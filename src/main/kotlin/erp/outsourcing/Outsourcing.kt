@@ -2,6 +2,10 @@ package erp.outsourcing
 
 import erp.access.Access
 import erp.production.ProductionOrders
+import erp.engineering.StockCatalog
+import erp.stock.Stock
+import erp.stock.Actor
+import erp.stock.MovementKind
 import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -30,7 +34,8 @@ private fun JsonNode.count(min:Int):Int {
 }
 @RestController
 @RequestMapping("/api/units/{plant}/outsourcing")
-class Outsourcing(private val access:Access,private val orders:ProductionOrders,private val db:JdbcTemplate) {
+class Outsourcing(private val access:Access,private val orders:ProductionOrders,private val db:JdbcTemplate,
+                  private val catalog:StockCatalog,private val stock:Stock) {
     private fun conflict():Nothing=throw ResponseStatusException(HttpStatus.CONFLICT,"Confira a remessa, a data e a quantidade pendente")
     private fun records(plant:String,id:UUID?=null):List<Shipment> {
         val where=if(id==null) "" else " and id=?"
@@ -56,13 +61,13 @@ class Outsourcing(private val access:Access,private val orders:ProductionOrders,
         access.check(jwt,"outsourcing.read",plant)
         return records(plant)
     }
-    private fun authorize(jwt:Jwt,plant:String) {
+    private fun authorize(jwt:Jwt,plant:String):String {
         access.check(jwt,"outsourcing.read",plant)
-        access.check(jwt,"outsourcing.write",plant)
+        return access.check(jwt,"outsourcing.write",plant)
     }
     @PutMapping("/{key}") @Transactional(isolation=Isolation.READ_COMMITTED)
     fun dispatch(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String,@PathVariable key:UUID,@RequestBody input:ShipmentInput):Shipment {
-        authorize(jwt,plant)
+        val group=authorize(jwt,plant)
         val order=orders.lock(plant,input.orderId)
         val index=input.pieceIndex.count(0)
         val piece=order.pieces.getOrNull(index) ?: throw IllegalArgumentException("Peça ausente da OS")
@@ -78,13 +83,17 @@ class Outsourcing(private val access:Access,private val orders:ProductionOrders,
             where r.plant_id=s.plant_id and r.shipment_id=s.id)),0) from external_shipment s where s.plant_id=? and s.order_id=? and s.piece_index=?""",
             Long::class.java,plant,order.id,index)!!
         if(order.status!="released" || qty+outstanding>order.quantity.toLong()*piece.perKit) conflict()
-        db.update("insert into external_shipment(plant_id,id,order_id,piece_index,partner,shipped,quantity,unit_price,actor_subject,actor_issuer) values(?,?,?,?,?,?,?,?,?,?)",
-            plant,key,order.id,index,partner,input.date,qty,price,jwt.subject,jwt.issuer.toString())
+        // Keep the material identity stable through catalog renames and partial returns.
+        val matches=catalog.list(group).filter { it.name.equals(piece.name,ignoreCase=true) }
+        if(matches.size>1) throw ResponseStatusException(HttpStatus.CONFLICT,"Há materiais homônimos para esta peça")
+        val material=matches.singleOrNull()
+        db.update("insert into external_shipment(plant_id,id,order_id,piece_index,partner,shipped,quantity,unit_price,actor_subject,actor_issuer,material_id,material_unit) values(?,?,?,?,?,?,?,?,?,?,?,?)",
+            plant,key,order.id,index,partner,input.date,qty,price,jwt.subject,jwt.issuer.toString(),material?.id,material?.unitId)
         return records(plant,key).single()
     }
     @PutMapping("/{key}/returns/{event}") @Transactional(isolation=Isolation.READ_COMMITTED)
     fun receive(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String,@PathVariable key:UUID,@PathVariable event:UUID,@RequestBody input:ReturnInput):Shipment {
-        authorize(jwt,plant)
+        val group=authorize(jwt,plant)
         val orderId=db.queryForList("select order_id from external_shipment where plant_id=? and id=?",UUID::class.java,plant,key).singleOrNull()
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         orders.lock(plant,orderId)
@@ -93,8 +102,16 @@ class Outsourcing(private val access:Access,private val orders:ProductionOrders,
         require(row.note.length in 1..500 && row.returned.toLong()+row.lost>0)
         s.deliveries.find { it.id==event }?.let { if(it!=row) conflict();return s }
         if(row.date<s.date || row.returned.toLong()+row.lost>s.remaining) conflict()
-        db.update("insert into external_return(plant_id,shipment_id,id,received,returned,lost,note,actor_subject,actor_issuer) values(?,?,?,?,?,?,?,?,?)",
-            plant,key,event,row.date,row.returned,row.lost,row.note,jwt.subject,jwt.issuer.toString())
+        val movement = if(row.returned>0) {
+            db.query("select material_id,material_unit from external_shipment where plant_id=? and id=? and material_id is not null",
+                { r,_ -> r.getObject(1,UUID::class.java) to r.getObject(2,UUID::class.java) },plant,key).singleOrNull()?.let { (material,unit) ->
+                val id=UUID.randomUUID()
+                stock.record(group,plant,material,id,MovementKind.receipt,Actor(jwt.issuer.toString(),jwt.subject),row.returned.toBigDecimal(),unit)
+                id
+            }
+        } else null
+        db.update("insert into external_return(plant_id,shipment_id,id,received,returned,lost,note,actor_subject,actor_issuer,stock_movement_id) values(?,?,?,?,?,?,?,?,?,?)",
+            plant,key,event,row.date,row.returned,row.lost,row.note,jwt.subject,jwt.issuer.toString(),movement)
         return records(plant,key).single()
     }
 }

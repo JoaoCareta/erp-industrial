@@ -33,17 +33,28 @@ export function Planning({api,scope,canWrite,canStock,summaryOnly=false}:ModuleP
           submit={(id,v)=>api("planning/movements/"+id,"PUT",{...v,partId:m.partId,kind:"reversal",quantity:m.quantity,origin:m.id})} done={reload}/></details>}</li>)}</ul>}
     {canStock && <Replenishment api={api}/>}</>;
 }
+/** Workbook weeks start on Sunday (TODAY - WEEKDAY + 1). */
+function currentWeek() {
+  const today = new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date());
+  const end = new Date(today+"T00:00:00Z");
+  const start = new Date(end);
+  start.setUTCDate(end.getUTCDate() - end.getUTCDay());
+  const localDate = (date: Date) => date.toISOString().slice(0,10);
+  return {from:localDate(start),until:localDate(end)};
+}
 function Replenishment({api}:Pick<ModuleProps,"api">) {
   const materials=useRead<{id:string;name:string}[]>(api,"stock/materials");
   const [path,setPath]=useState<string|null>(null);
   const result=useRead<{consumed:string;physical:string;available:string;unit:string;reorder:boolean}>(api,path);
   return <section><h2>Reposição de matéria-prima</h2><form onSubmit={e=>{e.preventDefault();
-    setPath("planning/replenishment?"+new URLSearchParams(Array.from(new FormData(e.currentTarget),([k,v])=>[k,String(v)])));}}>
+    const query=new URLSearchParams(Array.from(new FormData(e.currentTarget),([k,v])=>[k,String(v)]));
+    if (!query.get("threshold")) query.delete("threshold");
+    setPath("planning/replenishment?"+query);}}>
     <label>Material<select name="material" required><option value="">Selecione</option>{materials.value && materials.value!=="error" &&
       materials.value.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
-    <label>De<input name="from" type="date" required/></label><label>Até<input name="until" type="date" required/></label>
-    <label>Saldo de referência<select name="basis"><option value="available">Disponível</option><option value="physical">Físico</option></select></label>
-    <label>Limite na unidade do material<input name="threshold" type="number" step="any" min="0" required/></label><button>Simular reposição</button></form>
+    <label>De<input name="from" defaultValue={currentWeek().from} type="date" required/></label><label>Até<input name="until" defaultValue={currentWeek().until} type="date" required/></label>
+    <label>Saldo de referência<select name="basis" defaultValue="physical"><option value="available">Disponível</option><option value="physical">Físico</option></select></label>
+    <label>Limite na unidade do material<input name="threshold" type="number" step="any" min="0" placeholder="Consumo do período"/></label><button>Simular reposição</button></form>
     {materials.value==="error" && <ReadError retry={materials.reload}/>}
-    {result.value==="error" ? <ReadError retry={result.reload}/> : result.value && <p>Consumo no período: {result.value.consumed} {result.value.unit} · Físico: {result.value.physical} · Disponível: {result.value.available} · {result.value.reorder ? "Repor" : "Acima ou no limite"}</p>}</section>;
+    {result.value==="error" ? <ReadError retry={result.reload}/> : result.value && <p>Consumo no período: {result.value.consumed} {result.value.unit} · Físico: {result.value.physical} · Disponível: {result.value.available} · {result.value.reorder ? "Repor" : "Acima do limite"}</p>}</section>;
 }

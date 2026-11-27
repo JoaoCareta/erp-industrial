@@ -45,8 +45,8 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
     private val category by lazy { item(Kind.category,"Madeira") }
     private val unit by lazy { item(Kind.unit,"Placa") }
     private fun plate() = item(Kind.material,"Placa de MDF",category,unit)
-    private fun publish(vararg lines: Pair<UUID,String>): Int {
-        val sheet = Sheet(listOf(PieceLine(wheel,4,listOf("Corte","Montagem"))),
+    private fun publish(vararg lines: Pair<UUID,String>, times:Map<String,java.math.BigDecimal> = emptyMap()): Int {
+        val sheet = Sheet(listOf(PieceLine(wheel,4,listOf("Corte","Montagem"),stageMinutes=times)),
             lines.map { (id, perKit) -> MaterialLine(id,unit,perKit.toBigDecimal()) })
         val draft = sheets.create(group,product,sheet)
         return sheets.publish(group,product,draft.id,draft.revision,"Direção")
@@ -198,6 +198,8 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
     }
 
     @Test fun returnsToSupplierLedgerLeaveFortyPiecesOutstanding() {
+        val intermediate=item(Kind.material,"Roda",category,unit)
+        open(intermediate,"10")
         publish()
         val id=UUID.randomUUID()
         put("$base/$id",command())
@@ -212,8 +214,11 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
         val body=mapOf("date" to "2026-11-27","returned" to 60,"lost" to 0,"note" to "Entrega parcial")
         assertEquals(40,put(first,body)["remaining"].intValue())
         assertEquals(40,put(first,body)["remaining"].intValue())
+        balances(intermediate,"70","0","70")
+        assertEquals(2,get(stock(intermediate))["movements"].size())
         put("$path/returns/${UUID.randomUUID()}",body,409)
         assertEquals(0,put("$path/returns/${UUID.randomUUID()}",body+mapOf("returned" to 35,"lost" to 5))["remaining"].intValue())
+        balances(intermediate,"105","0","105")
     }
 
     @Test fun capacityUsesFreePartsAndIgnoresReplayedAssembly() {
@@ -236,7 +241,7 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
 
     @Test fun costsApplyEachStageRateAndChannelPercentages() {
         val material=plate()
-        publish(material to "1")
+        publish(material to "1",times=mapOf("Corte" to 6.toBigDecimal(),"Montagem" to 3.toBigDecimal()))
         put("/api/units/$plant/purchases/${UUID.randomUUID()}",mapOf("materialId" to material,"unitId" to unit,"quantity" to "10",
             "amount" to "120","date" to "2026-11-27","supplier" to "Fornecedor"))
         val path="/api/units/$plant/costs/products/$product/versions/1/simulation"
@@ -252,6 +257,23 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
         assertEquals("20.00",result["direct"].stringValue())
         assertEquals("33.33",result["price"].stringValue())
         simulate(body+("margin" to "85"),400)
+    }
+
+    @Test fun costsUsePublishedTimesAndRoundAfterSumming() {
+        val piece=PieceLine(wheel,2,listOf("Corte","Pintura"),piecesPerPlate=10,minutesPerCut=3.toBigDecimal(),
+            stageMinutes=mapOf("Pintura" to "0.3".toBigDecimal()))
+        val draft=sheets.create(group,product,Sheet(listOf(piece),emptyList()))
+        sheets.publish(group,product,draft.id,draft.revision,"Engenharia")
+        val estimate=mapOf("method" to "average","stages" to piece.steps.map { mapOf("name" to it,"rate" to "1","minutes" to "999") },
+            "external" to "0","channel" to "Loja","tax" to "0","margin" to "0","commission" to "0")
+        val response=mvc.post("/api/units/$plant/costs/products/$product/versions/1/simulation") {
+            with(admin);contentType=MediaType.APPLICATION_JSON;content=json.writeValueAsString(estimate)
+        }.andReturn().response
+        assertEquals(200,response.status)
+        val quote=json.readTree(response.contentAsString)
+        assertEquals(listOf("0.3","0.3"),quote["stages"].toList().map { it["minutes"].stringValue() })
+        assertEquals("0.01",quote["labor"].stringValue())
+        assertEquals("0.01",quote["price"].stringValue())
     }
 
     @Test fun shiftDashboardTracesReceivedKitsToTheirOrder() {
@@ -372,7 +394,10 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
         put("$path/${UUID.randomUUID()}/reversal",status=404)
         val planning="/api/units/$plant/planning/replenishment?material=$material&from=2026-01-01&until=2027-12-31"
         assertTrue(get("$planning&basis=available&threshold=11")["reorder"].booleanValue())
-        assertFalse(get("$planning&basis=physical&threshold=10")["reorder"].booleanValue())
+        assertTrue(get("$planning&basis=physical&threshold=10")["reorder"].booleanValue())
+        assertTrue(get("/api/units/$plant/planning/replenishment?material=${plate()}&from=2026-11-01&until=2026-11-07")["reorder"].booleanValue())
+        assertFalse(get("$planning&threshold=9")["reorder"].booleanValue())
+        for(offset in listOf(-1081,1081)) get("$planning&offset=$offset",400)
         get("$planning&basis=other&threshold=1",400)
         get("$planning&basis=physical&threshold=-1",400)
         get(planning.replace(material.toString(),UUID.randomUUID().toString())+"&basis=physical&threshold=0",404)
@@ -416,6 +441,22 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
         assertEquals(7,get(moves).size())
     }
 
+    @Test fun returnedIntermediateCreditsSixExactlyOnceAndLossCreditsNothing() {
+        val material=item(Kind.material,"RODA",category,unit)
+        open(material,"10")
+        publish()
+        val order=UUID.randomUUID()
+        put("$base/$order",command());put("$base/$order/release")
+        val shipment="/api/units/$plant/outsourcing/${UUID.randomUUID()}"
+        put(shipment,mapOf("orderId" to order,"pieceIndex" to 0,"quantity" to 10,"date" to "2026-11-27","partner" to "Oficina","unitPrice" to "1"))
+        val receipt="$shipment/returns/${UUID.randomUUID()}"
+        val body=mapOf("date" to "2026-11-27","returned" to 6,"lost" to 0,"note" to "Parcial")
+        put(receipt,body);put(receipt,body)
+        put("$shipment/returns/${UUID.randomUUID()}",body+mapOf("returned" to 0,"lost" to 4))
+        balances(material,"16","0","16")
+        assertEquals(2,get(stock(material))["movements"].size())
+    }
+
     @Test fun externalShipmentRejectsExcessAndConflictingReplays() {
         publish()
         val id=UUID.randomUUID()
@@ -441,11 +482,14 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
         put(receive,body)
         put(receive,body+("note" to "Outro"),409)
         assertEquals("80.00",get(root).single()["serviceOnReturned"].stringValue())
+        item(Kind.material,"Roda",category,unit)
+        item(Kind.material,"RODA",category,unit)
+        put("$root/${UUID.randomUUID()}",input,409)
     }
 
     @Test fun costingDistinguishesMissingPurchasesFromZeroCosts() {
         val material=plate()
-        publish(material to "0.5")
+        publish(material to "0.5",times=mapOf("Corte" to 3.toBigDecimal()))
         val root="/api/units/$plant/costs"
         assertEquals(1,get("$root/products").size())
         val path="$root/products/$product/versions/1"
@@ -503,10 +547,18 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
         val path="$base/$id"
         put(path,command());put("$path/release")
         put("$path/reports/${UUID.randomUUID()}",work(quantity=10,material=material,used="12"))
-        val date=java.time.LocalDate.now(java.time.ZoneOffset.UTC)
+        db.update("update stock_movement set occurred_at='2026-11-02 01:00:00' where plant_id=? and kind='consumption'",plant)
+        db.update("update production_stage_report set occurred_at='2026-11-02 01:00:00' where plant_id=?",plant)
+        val date=java.time.LocalDate.parse("2026-11-01")
+        val shift=get("/api/units/$plant/dashboard?from=$date&until=$date").single { it["kind"].stringValue()=="stage" }
+        assertEquals("2026-11-01T22:00-03:00",shift["date"].stringValue())
         fun check(from:java.time.LocalDate,until:java.time.LocalDate,status:Int=200)=get(
-            "/api/units/$plant/planning/replenishment?from=$from&until=$until&basis=available&material=$material&threshold=71",status)
+            "/api/units/$plant/planning/replenishment?from=$from&until=$until&basis=available&material=$material&offset=-180",status)
         assertEquals("12",check(date,date)["consumed"].stringValue())
+        assertFalse(check(date,date)["reorder"].booleanValue())
+        val local="/api/units/$plant/planning/replenishment?from=$date&until=$date&material=$material"
+        assertEquals("12",get(local)["consumed"].stringValue())
+        assertEquals("0",get("$local&offset=0")["consumed"].stringValue())
         assertEquals("0",check(date.plusDays(1),date.plusDays(2))["consumed"].stringValue())
         assertEquals("0",check(date.minusDays(2),date.minusDays(1))["consumed"].stringValue())
         check(date.plusDays(1),date,400)
@@ -773,6 +825,12 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
         get(path,403,regional)
         assertTrue(get("/api/units/birigui/production-orders/products",actor=regional).none { it["productId"].stringValue() == product.toString() })
         put("/api/units/birigui/production-orders/$id",command(),403,regional)
+    }
+
+    @Test fun rejectsUnrepresentableLotBeforeCreatingOrder() {
+        publish(plate() to "999999999999.999999")
+        put("$base/${UUID.randomUUID()}",command(kits=2),409)
+        assertTrue(get(base).isEmpty)
     }
 
     @Test fun rejectsUnpublishedSheetsAndNonIntegralKitCounts() {

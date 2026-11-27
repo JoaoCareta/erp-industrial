@@ -62,3 +62,20 @@ Em 27/11/2026, a verificação sobre a base `583b11d` aprovou os 75 cenários de
 O cadastro real dos responsáveis, a reconciliação dos saldos de abertura e a homologação dos parâmetros comerciais e industriais continuam sob responsabilidade das áreas identificadas acima.
 
 [Plano mestre](plano-mestre.md) · [Histórico do piloto](plano-piloto-fabrica.md) · [Catálogo de versões](versoes.md) · [Contrato OpenAPI](openapi.json)
+
+## Correções após a auditoria de 27/11/2026
+
+O solicitante do projeto aprovou no chat da auditoria a paridade para os seis pontos abaixo. A taxa horária por etapa e a baixa de matéria-prima pelo consumo real continuam regidas pelas decisões de 27/11. As áreas indicadas são responsáveis pela conferência dos dados de operação.
+
+| Área | Regra aplicada e exemplo reproduzível |
+|---|---|
+| Estoque / PCP | Na consulta padrão, o físico igual ou inferior ao consumo desde domingo aciona reposição, inclusive 0 contra 0 (aba 9, F:G). Período, limite e saldo disponível continuam acessíveis para simulações explícitas. |
+| Produção / Estoque | O painel e a reposição usam o calendário da fábrica em America/Sao_Paulo. Um apontamento em 02/11 às 01h UTC e seu consumo pertencem ao turno de 01/11 às 22h. Ambos os registros usam o mesmo instante. |
+| Produção externa / Estoque | Na remessa, o ERP associa o material ativo de mesmo nome da peça dentro do grupo (aba 9, C). O vínculo fixa o identificador e a unidade. Dois materiais candidatos exigem resolver a ambiguidade. Cada retorno credita apenas as peças devolvidas, na transação da remessa. Devolver seis com saldo dez resulta em 16, inclusive após reenvio. |
+| Engenharia / Estoque | Ficha e estoque compartilham a precisão de até seis casas decimais e 12 dígitos inteiros. Isso representa 0,13333 e 0,0164 da BOM. A ficha recusa 0,0000001 por kit. A criação da OS também valida o total do lote antes de gravá-lo. |
+| Engenharia / PCP | Duas placas por corte (aba 2, G). Com 49 peças por placa, o rendimento é 98. Para 150 kits de duas peças e 57 minutos por corte, são quatro cortes e 228 minutos. O simulador e os custos usam o rendimento derivado. |
+| Engenharia / Gestão | A ficha publicada fornece os minutos por kit de cada peça e etapa. O corte usa minutos por corte × peças por kit ÷ rendimento, como a aba 2, M. As demais etapas podem receber minutos na ficha e, quando ausentes, contribuem zero, como no roteiro da planilha. Custos agrega por etapa, aplica a respectiva taxa e arredonda o resultado monetário ao final. Duas etapas de 0,3 min a R$ 1/h somam R$ 0,01. |
+
+A migração V31 recupera o vínculo de material nas remessas anteriores com correspondência única. Devoluções já confirmadas antes da atualização exigem conciliação com as entradas manuais existentes. Para levantar essas linhas, consultar `external_return` com `returned > 0` e `stock_movement_id is null`, cruzando fábrica e remessa com `external_shipment`. Publicações antigas permanecem imutáveis. A edição de uma nova versão permite registrar tempos adicionais e corrigir parâmetros antigos.
+
+**Verificação de 27/11/2026.** Em PowerShell 7, `./scripts/setup.ps1` e `./scripts/verify.ps1 -Base 583b11d` terminaram com sucesso. Passaram 81/81 cenários obrigatórios, incluindo seis de paridade e dez jornadas no Chromium. A suíte final da interface aprovou 64/64 testes. A comparação direta das 11 linhas preenchidas da aba 14 reproduziu 34 cortes e 2.458 minutos. `python scripts/coverage.py --base cb6749c` também aprovou o mínimo de 90% por módulo nas mudanças desta correção.

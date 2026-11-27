@@ -2783,9 +2783,10 @@
           {
             "name": "basis",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "default": "physical"
             }
           },
           {
@@ -2800,10 +2801,22 @@
           {
             "name": "threshold",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "number"
-            }
+            },
+            "description": "Omitir para comparar com o consumo do período, inclusive na igualdade."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": -1080,
+              "maximum": 1080
+            },
+            "description": "Deslocamento de simulação em minutos. A fábrica usa America/Sao_Paulo por padrão."
           }
         ],
         "responses": {
@@ -3049,8 +3062,10 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "format": "int32"
-            }
+              "minimum": -1080,
+              "maximum": 1080
+            },
+            "description": "Deslocamento de simulação em minutos. A fábrica usa America/Sao_Paulo por padrão."
           }
         ],
         "responses": {
@@ -3973,11 +3988,20 @@
           },
           "piecesPerCut": {
             "type": "integer",
-            "nullable": true
+            "nullable": true,
+            "description": "Com peças por placa, a capacidade corresponde a duas placas. Somente fichas históricas podem conter exclusivamente o valor por corte."
           },
           "minutesPerCut": {
             "type": "number",
             "nullable": true
+          },
+          "stageMinutes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number",
+              "minimum": 0
+            },
+            "description": "Minutos por kit desta peça por etapa. O corte usa tempo por corte × peças por kit ÷ capacidade quando há parâmetros de máquina."
           }
         },
         "required": [
@@ -3999,8 +4023,11 @@
           },
           "quantity": {
             "type": "number",
-            "minimum": 0,
-            "exclusiveMinimum": true
+            "minimum": 0.000001,
+            "exclusiveMinimum": false,
+            "multipleOf": 1e-06,
+            "maximum": 1000000000000,
+            "exclusiveMaximum": true
           }
         },
         "required": [
@@ -4799,7 +4826,9 @@
             "type": "string"
           },
           "minutes": {
-            "type": "string"
+            "type": "string",
+            "deprecated": true,
+            "description": "Compatibilidade. A simulação usa o tempo da versão publicada."
           },
           "rate": {
             "type": "string"
@@ -4807,7 +4836,6 @@
         },
         "required": [
           "name",
-          "minutes",
           "rate"
         ]
       },

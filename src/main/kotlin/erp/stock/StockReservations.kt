@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
+import erp.fitsMaterialLedger
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -47,16 +48,16 @@ class StockReservations(private val db: JdbcTemplate) {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     fun consume(plant: String, orderId: UUID, reportId: UUID, materialId: UUID, quantity: BigDecimal,
-                issuer: String, subject: String) {
+                issuer: String, subject: String, occurredAt: java.time.LocalDateTime) {
         checkQuantity(quantity)
         lockAccount(plant, materialId)
         val changed = db.update("""update stock_reservation set consumed=consumed+?
             where plant_id=? and material_id=? and order_id=? and quantity-consumed-relinquished >= ?""",
             quantity, plant, materialId, orderId, quantity)
         if (changed == 0) throw ResponseStatusException(HttpStatus.CONFLICT, "Saldo reservado insuficiente para esta OS")
-        db.update("""insert into stock_movement(plant_id,material_id,request_id,kind,quantity,order_id,report_id,actor_issuer,actor_subject)
-            values(?,?,?,'consumption',?,?,?,?,?)""",
-            plant, materialId, UUID.randomUUID(), quantity.negate(), orderId, reportId, issuer, subject)
+        db.update("""insert into stock_movement(plant_id,material_id,request_id,kind,quantity,order_id,report_id,actor_issuer,actor_subject,occurred_at)
+            values(?,?,?,'consumption',?,?,?,?,?,?)""",
+            plant, materialId, UUID.randomUUID(), quantity.negate(), orderId, reportId, issuer, subject, occurredAt)
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -69,7 +70,7 @@ class StockReservations(private val db: JdbcTemplate) {
     }
 
     private fun checkQuantity(quantity: BigDecimal) {
-        if (quantity.signum() <= 0 || quantity > maxQuantity || quantity.stripTrailingZeros().scale() > 6) {
+        if (!quantity.fitsMaterialLedger()) {
             throw ResponseStatusException(HttpStatus.CONFLICT,
                 "Informe uma quantidade positiva com até 12 dígitos inteiros e seis casas decimais")
         }
@@ -80,7 +81,4 @@ class StockReservations(private val db: JdbcTemplate) {
         UUID::class.java, plant, material).singleOrNull()
         ?: throw ResponseStatusException(HttpStatus.CONFLICT, "Material sem saldo nesta fábrica")
 
-    private companion object {
-        val maxQuantity = BigDecimal("999999999999.999999")
-    }
 }

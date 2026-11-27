@@ -9,13 +9,12 @@ type Event={kind:string;sourceId:string;orderId:string|null;label:string;date:st
 const labels:Record<string,string>={order:"Ordens criadas",stage:"Peças apontadas nas etapas",finished:"Kits conferidos líquidos",sale:"Kits vendidos",purchase:"Compras líquidas (R$)"};
 const grants:Record<string,string>={order:"production.read",stage:"production.read",finished:"production.read",sale:"sales.read",purchase:"purchases.read"};
 export function Dashboard({api,actions,open}: {api:RequestApi;actions:string[];open:(page:string,id?:string)=>void}) {
-  const now=new Date();
-  const local=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  const local=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date());
   const [showPlanning,setShowPlanning]=useState(false);
   const [from,setFrom]=useState(local);
   const [until,setUntil]=useState(local);
   const valid=!!from && !!until && from<=until;
-  const result=useRead<Event[]>(api,valid ? "dashboard?"+new URLSearchParams({from,until,offset:String(-now.getTimezoneOffset())}) : null);
+  const result=useRead<Event[]>(api,valid ? "dashboard?"+new URLSearchParams({from,until}) : null);
   return <><label>Início do período<input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label>
     <label>Fim do período<input type="date" value={until} onChange={e=>setUntil(e.target.value)}/></label>
     {!valid ? <p>Confira as datas do período.</p> : result.value==="error" ? <ReadError retry={result.reload}/> : !result.value ?

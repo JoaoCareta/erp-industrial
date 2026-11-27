@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import { LaserPlanner } from "../src/engineering/LaserPlanner";
 
 it("arredonda cada peça para cortes inteiros antes de somar os minutos", () => {
-  render(<LaserPlanner pieces={[{name:"Casinha",quantity:2,piecesPerCut:98,minutesPerCut:57}]} />);
+  render(<LaserPlanner pieces={[{name:"Casinha",quantity:2,piecesPerPlate:49,piecesPerCut:49,minutesPerCut:57}]} />);
   fireEvent.change(screen.getByLabelText("Quantidade de kits"), {target:{value:"150"}});
   expect(screen.getByText("228 min · 3 h 48 min")).toBeTruthy();
   expect(screen.getByText("300")).toBeTruthy();

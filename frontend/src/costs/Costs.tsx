@@ -28,16 +28,17 @@ function Simulation({api,base}:{api:RequestApi;base:string}) {
     const v=(k:string)=>String(data.get(k));
     setBusy(true);setError("");setQuote(null);const current=revision.current;
     try {const result=await api<Quote>(base+"/simulation","POST",{method:v("method"),channel:v("channel"),commission:v("commission"),
-      tax:v("tax"),margin:v("margin"),external:v("external"),stages:steps.map((name,i)=>({name,minutes:v("m"+i),rate:v("r"+i)}))});
+      tax:v("tax"),margin:v("margin"),external:v("external"),stages:steps.map((name,i)=>({name,rate:v("r"+i)}))});
       if(current===revision.current)setQuote(result);
     } catch {setError("Confira os parâmetros e as deduções do canal.");} finally {setBusy(false);}
   }}><fieldset disabled={busy}><legend>Simulação por kit</legend><label>Custo dos materiais<select name="method"><option value="average">Média ponderada</option><option value="last">Última compra</option></select></label>
-    {steps.map((name,i)=><fieldset key={name}><legend>{name}</legend>{numeric("m"+i,"Minutos por kit em "+name)}{numeric("r"+i,"R$/hora em "+name)}</fieldset>)}
+    {steps.map((name,i)=><fieldset key={name}><legend>{name}</legend>{numeric("r"+i,"R$/hora em "+name)}</fieldset>)}
     {numeric("external","Serviço externo por kit (R$)")}<label>Canal<input required maxLength={120} name="channel"/></label>
     {numeric("commission","Comissão (%)")}{numeric("tax","Imposto (%)")}{numeric("margin","Margem (%)")}<button>Calcular preço</button></fieldset></form>
     {error && <p role="alert">{error}</p>}{quote && <section><h2>Memória de cálculo · {quote.channel}</h2><ul>
       {quote.materials.map((m,i)=><li key={i}>{m.name} · {m.quantity} {m.unit} × {m.unitCost ?? "sem compra"} = {m.amount ?? "pendente"}</li>)}
       {quote.stages.map(s=><li key={s.name}>{s.name} · {s.minutes} min × R$ {s.rate}/h ÷ 60 = R$ {s.amount}</li>)}</ul>
+      <p>Os totais somam os valores antes do arredondamento para centavos.</p>
       <p>Materiais: {quote.materialTotal ?? "pendente"} · Mão de obra: {quote.labor} · Serviço externo: {quote.external}</p>
       <p>Custo direto: {quote.direct ?? "pendente"} · Preço sugerido: {quote.price ?? "pendente"}</p></section>}</>;
 }

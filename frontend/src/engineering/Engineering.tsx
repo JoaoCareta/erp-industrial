@@ -208,11 +208,18 @@ type Piece = {
   partId: string;
   quantity: number;
   steps: string[];
+  stageMinutes?: Record<string,number>;
   thicknessMm?: number;
   piecesPerPlate?: number;
   piecesPerCut?: number;
   minutesPerCut?: number;
 };
+function routeMinutes(piece:Piece, step:string) {
+  const cut = piece.steps.find(name => /cort|laser/i.test(name)) ?? piece.steps[0];
+  const capacity = piece.piecesPerPlate ? 2 * piece.piecesPerPlate : piece.piecesPerCut;
+  if (step === cut && capacity && piece.minutesPerCut) return piece.quantity * piece.minutesPerCut / capacity;
+  return undefined;
+}
 type Material = { materialId: string; quantity: number; unitId: string };
 type Sheet = { pieces: Piece[]; materials: Material[] };
 type Snapshot = {
@@ -340,7 +347,13 @@ function Sheets({
                 <button
                   onClick={() => {
                     edit(true);
-                    setSheet(structuredClone(view.sheet));
+                    const copy=structuredClone(view.sheet);
+                    for(const piece of copy.pieces) {
+                      if (!piece.piecesPerPlate && piece.piecesPerCut && piece.piecesPerCut % 2 === 0)
+                        piece.piecesPerPlate = piece.piecesPerCut / 2;
+                      delete piece.piecesPerCut;
+                    }
+                    setSheet(copy);
                     setDraft(null);
                   }}
                 >
@@ -397,12 +410,22 @@ function Sheets({
                       }
                     />
                   </label>
-                  <RouteEditor steps={p.steps} update={steps => change(i,{steps})} />
+                  <RouteEditor steps={p.steps} update={steps => {
+                    const retained = Object.entries(p.stageMinutes ?? {}).filter(([name]) => steps.includes(name));
+                    change(i,{steps,stageMinutes:Object.fromEntries(retained)});
+                  }} />
+                  {[...new Set(p.steps)].map(step => {
+                    const derived = routeMinutes(p,step);
+                    return <label key={step}>Minutos por kit em {step}
+                      <input type="number" min="0" step="any" value={derived ?? p.stageMinutes?.[step] ?? ""}
+                        readOnly={derived !== undefined} placeholder="0"
+                        onChange={e => change(i,{stageMinutes:{...p.stageMinutes,[step]:Number(e.target.value)}})}/>
+                    </label>;
+                  })}
                   <details><summary>Parâmetros de corte</summary>{(
                     [
                       ["thicknessMm", "Espessura (mm)"],
                       ["piecesPerPlate", "Peças por placa"],
-                      ["piecesPerCut", "Peças por corte"],
                       ["minutesPerCut", "Minutos por corte"],
                     ] as const
                   ).map(([key, label]) => (
@@ -415,6 +438,7 @@ function Sheets({
                         value={p[key] ?? ""}
                         onChange={(e) =>
                           change(i, {
+                            ...(key === "piecesPerPlate" ? {piecesPerCut:undefined} : {}),
                             [key]: e.target.value
                               ? Number(e.target.value)
                               : undefined,
@@ -422,7 +446,7 @@ function Sheets({
                         }
                       />
                     </label>
-                  ))}</details>
+                  ))}<p>Peças por corte (duas placas): {p.piecesPerPlate ? p.piecesPerPlate * 2 : p.piecesPerCut ?? "—"}. O tempo do corte é calculado pelo rendimento.</p></details>
                   <button
                     type="button"
                     onClick={() =>
@@ -451,8 +475,8 @@ function Sheets({
                     <input
                       type="number"
                       required
-                      step="any"
-                      min="0"
+                      step="0.000001"
+                      min="0.000001"
                       value={m.quantity}
                       onChange={(e) =>
                         material(i, { quantity: Number(e.target.value) })

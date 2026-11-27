@@ -127,7 +127,7 @@ class StockTest @Autowired constructor(val mvc: MockMvc, val catalog: Catalog, v
         }
         fun consume(owner: UUID, amount: String, key: UUID = UUID.randomUUID(), plant: String = "eduk") {
             releaseTransaction.executeWithoutResult {
-                reservations.consume(plant, owner, key, plate, amount.toBigDecimal(), "local", "operator")
+                reservations.consume(plant, owner, key, plate, amount.toBigDecimal(), "local", "operator",java.time.LocalDateTime.now(java.time.ZoneOffset.UTC))
             }
         }
         fun balances(physical: String, reserved: String, available: String) {
@@ -174,7 +174,7 @@ class StockTest @Autowired constructor(val mvc: MockMvc, val catalog: Catalog, v
                 barrier.await(10,TimeUnit.SECONDS)
                 try {
                     releaseTransaction.executeWithoutResult {
-                        reservations.consume("eduk",order,UUID.randomUUID(),plate,"20".toBigDecimal(),"local","operator")
+                        reservations.consume("eduk",order,UUID.randomUUID(),plate,"20".toBigDecimal(),"local","operator",java.time.LocalDateTime.now(java.time.ZoneOffset.UTC))
                     }
                     200
                 } catch (failure: ResponseStatusException) { failure.statusCode.value() }

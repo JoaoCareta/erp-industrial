@@ -13,7 +13,7 @@ import java.util.UUID
 data class PublishedProduct(val productId: UUID, val code: String, val name: String, val version: Int)
 data class PublishedPiece(val name: String, val perKit: Int, val steps: List<String>, val partId:UUID?=null)
 data class PublishedRequirement(val materialId: UUID, val name: String, val unitId: UUID, val unitCode: String, val perKit: BigDecimal)
-data class ProductionSheet(val product: PublishedProduct, val pieces: List<PublishedPiece>, val materials: List<PublishedRequirement>)
+data class ProductionSheet(val product: PublishedProduct, val pieces: List<PublishedPiece>, val materials: List<PublishedRequirement>, val stageMinutes: Map<String,BigDecimal>)
 
 private data class MaterialNames(val material: Item, val unit: Item, val category: Item)
 private data class SavedSheet(val product: Item, val sheet: Sheet, val parts: List<Item>, val materials: List<MaterialNames>)
@@ -38,6 +38,8 @@ class ProductionCatalog(private val db: JdbcTemplate, private val json: ObjectMa
         val materials = saved.sheet.materials.zip(saved.materials) { line, names ->
             PublishedRequirement(line.materialId,names.material.value.name,line.unitId,names.unit.value.code,line.quantity)
         }
-        return ProductionSheet(PublishedProduct(product,saved.product.value.code,saved.product.value.name,version),pieces,materials)
+        val minutes = mutableMapOf<String,BigDecimal>()
+        saved.sheet.pieces.forEach { piece -> piece.minutesPerKit().forEach { (step,time) -> minutes.merge(step,time,BigDecimal::add) } }
+        return ProductionSheet(PublishedProduct(product,saved.product.value.code,saved.product.value.name,version),pieces,materials,minutes)
     }
 }

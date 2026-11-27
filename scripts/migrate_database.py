@@ -110,7 +110,7 @@ def require_versions(cursor, supported):
 
 
 def require_empty_stock_target(sql):
-    versions = require_versions(sql, {"1", "2", "5", "7", "9", "10", "12", "13", "15", "17", "19", "21", "23", "25", "27", "29"})
+    versions = require_versions(sql, {"1", "2", "5", "7", "9", "10", "12", "13", "15", "17", "19", "21", "23", "25", "27", "29", "31"})
     if "29" in versions:
         sql.execute("select 1 from operational_grant limit 1")
         if sql.fetchone() is not None:

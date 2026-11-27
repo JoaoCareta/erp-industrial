@@ -70,7 +70,22 @@ test("planejamento mostra o gargalo, movimenta peças, estorna e simula reposiç
   await field("Motivo do estorno","Conferência");await send("Confirmar estorno");
   await sent(m.fn,"planning/movements/",{partId:"r",kind:"reversal",reason:"Conferência",quantity:2,origin:"m1"});
   await field("Material","mdf");await field("De","2026-11-01");await field("Até","2026-11-27");
+  await send("Simular reposição");await screen.findByText(/Consumo no período: 25/);
+  expect(m.fn.mock.calls.some(([url])=>String(url).includes("basis=physical") && !String(url).includes("threshold="))).toBe(true);
   await field("Limite na unidade do material","25");await send("Simular reposição");await screen.findByText(/Consumo no período: 25/);
+});
+test("reposição recupera a consulta e mostra saldo acima do consumo", async () => {
+  let failed = false;
+  const m = mock(path => {
+    if (path === "stock/materials") return [material];
+    if (!path.startsWith("planning/replenishment?")) return [];
+    if (!failed) { failed = true; throw Error("indisponível"); }
+    return {consumed:"6",physical:"10",available:"10",unit:"PL",reorder:false};
+  });
+  render(<Planning {...m} canWrite={false} canStock/>);
+  await field("Material","mdf");await send("Simular reposição");
+  fireEvent.click(await screen.findByRole("button",{name:"Tentar novamente"}));
+  await screen.findByText(/Acima do limite/);
 });
 test("custos exigem taxas por etapa e identificam material sem compra",async()=>{
   let fail=true;
@@ -78,7 +93,7 @@ test("custos exigem taxas por etapa e identificam material sem compra",async()=>
     Promise.reject(Error()) : {channel:"Loja",materials:[{name:"MDF",quantity:"1",unit:"PL",unitCost:null,amount:null}],
       stages:[{name:"Corte",minutes:"6",rate:"60",amount:"6.00"}],external:"0",labor:"6.00",materialTotal:null,direct:null,price:null});
   render(<Costs api={fn as RequestApi}/>);
-  await field("Produto e versão","toy|1");await field("Minutos por kit em Corte","6");await field("R$/hora em Corte","60");
+  await field("Produto e versão","toy|1");await field("R$/hora em Corte","60");
   await field("Serviço externo por kit (R$)","0");await field("Canal","Loja");await field("Comissão (%)","10");await field("Imposto (%)","5");await field("Margem (%)","25");
   await send("Calcular preço");await screen.findByRole("alert");fail=false;await send("Calcular preço");
   await screen.findByText(/Preço sugerido: pendente/);

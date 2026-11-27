@@ -4,6 +4,12 @@ from xml.etree import ElementTree as ET
 import json
 
 suites = {
+    "paridade-planilha": ("build/test-results/test/TEST-*.xml", [
+        "filtersPurchasesAndCalculatesReplenishmentFromActualMovements()",
+        "replenishmentCountsActualConsumptionInTheSelectedInterval()",
+        "returnedIntermediateCreditsSixExactlyOnceAndLossCreditsNothing()",
+        "materialPrecisionMatchesStock()", "routingTimesUseTwoPlatesAndKeepOtherStages()",
+        "costsUsePublishedTimesAndRoundAfterSumming()"]),
     "atualizacao-legada": ("reports/upgrade-legacy.xml", ["readsLegacyInstallation()", "preservesAuditAndContinuesSequence()"]),
     "atualizacao-por-unidade": ("reports/upgrade-scoped.xml", ["readsLegacyInstallation()", "preservesAuditAndContinuesSequence()"]),
     "integracao": ("build/test-results/test/TEST-*.xml", [

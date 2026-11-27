@@ -91,17 +91,18 @@ class OrderExecution(private val db: JdbcTemplate, private val orders: Productio
         val piece = before.pieces.getOrNull(command.pieceIndex)
         val step = piece?.steps?.getOrNull(command.stepIndex) ?: throw IllegalArgumentException("Etapa ausente no roteiro da peça")
         if (command.quantity.toLong() > step.available.toLong()) throw conflict("Quantidade acima do saldo disponível nesta etapa")
+        val occurredAt = LocalDateTime.now(ZoneOffset.UTC).truncatedTo(java.time.temporal.ChronoUnit.MICROS)
         val used = command.consumption
         val amount = used?.let { material ->
             if (before.materials.none { it.materialId == material.materialId }) throw conflict("Material ausente na ficha da OS")
             val quantity = material.quantity.toBigDecimal()
-            stock.consume(plant,id,requestId,material.materialId,quantity,actor.issuer,actor.subject)
+            stock.consume(plant,id,requestId,material.materialId,quantity,actor.issuer,actor.subject,occurredAt)
             quantity
         }
         db.update("""insert into production_stage_report(plant_id, order_id, request_id, piece_index, step_index,
-            quantity, material_id, consumed, actor_name, actor_issuer, actor_subject) values(?,?,?,?,?,?,?,?,?,?,?)""",
+            quantity, material_id, consumed, actor_name, actor_issuer, actor_subject, occurred_at) values(?,?,?,?,?,?,?,?,?,?,?,?)""",
             plant,id,requestId,command.pieceIndex,command.stepIndex,command.quantity,used?.materialId,amount,
-            actorName,actor.issuer,actor.subject)
+            actorName,actor.issuer,actor.subject,occurredAt)
         return order.progress(reports(plant,id))
     }
 }

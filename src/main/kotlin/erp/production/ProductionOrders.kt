@@ -1,5 +1,6 @@
 package erp.production
 
+import erp.fitsMaterialLedger
 import erp.engineering.ProductionCatalog
 import erp.engineering.PublishedPiece
 import erp.stock.ReservationLine
@@ -78,8 +79,11 @@ class ProductionOrders(private val db: JdbcTemplate, private val json: ObjectMap
         val materials = sheet.materials.groupBy { it.materialId }.map { (_, lines) ->
             val first = lines.first()
             val perKit = lines.sumOf { it.perKit }
+            val required = perKit * quantity.toBigDecimal()
+            if (!required.fitsMaterialLedger()) throw ResponseStatusException(HttpStatus.CONFLICT,
+                "A necessidade de ${first.name} excede a precisão do estoque. Revise a ficha ou o lote.")
             OrderMaterial(first.materialId, first.name, first.unitId, first.unitCode,
-                perKit.stripTrailingZeros().toPlainString(), (perKit * quantity.toBigDecimal()).stripTrailingZeros().toPlainString())
+                perKit.stripTrailingZeros().toPlainString(), required.stripTrailingZeros().toPlainString())
         }
         db.update("""insert into production_order(plant_id,id,product_id,version,quantity,product_code,product_name,
             materials,pieces,created_by,created_issuer) values(?,?,?,?,?,?,?,?,?,?,?)

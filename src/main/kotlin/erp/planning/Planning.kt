@@ -94,15 +94,17 @@ class Planning(private val access:Access,private val db:JdbcTemplate,private val
     }
     @GetMapping("/replenishment") @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     fun replenishment(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String,@RequestParam from:LocalDate,@RequestParam until:LocalDate,
-                      @RequestParam basis:String,@RequestParam material:UUID,@RequestParam threshold:BigDecimal):Restock {
+                      @RequestParam(defaultValue="physical") basis:String,@RequestParam material:UUID,
+                      @RequestParam(required=false) threshold:BigDecimal?,@RequestParam(required=false) offset:Int?):Restock {
         val group=access.check(jwt,"planning.read",plant)
         access.check(jwt,"stock.read",plant)
-        require(from<=until && basis in setOf("physical","available") && threshold.signum()>=0)
+        require(from<=until && basis in setOf("physical","available") && (threshold == null || threshold.signum()>=0) && (offset == null || offset in -1080..1080))
         val item=stock.list(group,plant).singleOrNull { it.id==material } ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         val balance=stock.balance(group,plant,material)
-        val used=balance.movements.filter { it.kind==MovementKind.consumption && it.occurredAt.atZone(ZoneOffset.UTC).toLocalDate() in from..until }
+        val zone=offset?.let { ZoneOffset.ofTotalSeconds(it*60) } ?: java.time.ZoneId.of("America/Sao_Paulo")
+        val used=balance.movements.filter { it.kind==MovementKind.consumption && it.occurredAt.atZone(zone).toLocalDate() in from..until }
             .sumOf { -it.quantity.toBigDecimal() }
         val compared=if(basis=="physical") balance.physical else balance.available
-        return Restock(material,item.name,item.unitCode,balance.physical,balance.available,used.toPlainString(),compared.toBigDecimal()<threshold)
+        return Restock(material,item.name,item.unitCode,balance.physical,balance.available,used.toPlainString(),compared.toBigDecimal() <= (threshold ?: used))
     }
 }
