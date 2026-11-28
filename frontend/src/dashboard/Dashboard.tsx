@@ -40,8 +40,8 @@ export function Dashboard({api,actions,open,timeZone="America/Sao_Paulo"}:{api:R
     <CurrentSituation api={api} actions={actions} open={open} refresh={refresh} timeZone={timeZone}/>
     <h2>Movimentos do período</h2>
     <div className="shift-dates">
-      <label>Início do período<input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label>
-      <label>Fim do período<input type="date" value={until} onChange={e=>setUntil(e.target.value)}/></label>
+      <label>Início do período<input type="date" value={from} onInput={e=>setFrom(e.currentTarget.value)} onChange={e=>setFrom(e.target.value)}/></label>
+      <label>Fim do período<input type="date" value={until} onInput={e=>setUntil(e.currentTarget.value)} onChange={e=>setUntil(e.target.value)}/></label>
       <span>Calendário da fábrica · {timeZone}</span>
     </div>
     {!valid ? <p>Confira as datas do período.</p> : <>
