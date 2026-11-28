@@ -6,6 +6,18 @@ import {orderNumber} from "../production/execution";
 import {formatCents,minorUnits} from "../quantity";
 import "./lots.css";
 
+/** ISO weeks belong to the year of their Thursday. Shipment dates are civil dates. */
+function shipmentWeek(date:string) {
+  const thursday = new Date(date + "T00:00:00Z");
+  const weekday = thursday.getUTCDay() || 7;
+  thursday.setUTCDate(thursday.getUTCDate() + 4 - weekday);
+  const year = thursday.getUTCFullYear();
+  const firstDay = new Date(thursday);
+  firstDay.setUTCMonth(0, 1);
+  const week = 1 + Math.floor((thursday.getTime() - firstDay.getTime()) / (7 * 86400000));
+  return week + "/" + year;
+}
+
 type Source={id:string;number:number;productName:string;pieces:{name:string}[]};
 type Shipment={id:string;number:number;lotNumber:number;piece:string;partner:string;date:string;quantity:number;unitPrice:string;
   contractUnit:"piece"|"kit";delivered:number;pending:number;withPartner:number;releaseOnCompletion:boolean;releasedOn:string|null;
@@ -83,7 +95,8 @@ function LotDetail({api,scope,lot,canWrite,refresh,confirmed}:ModuleProps & {lot
   const percentage=(100*lot.delivered/lot.quantity).toLocaleString("pt-BR",{maximumFractionDigits:1});
   return <article className="lot-detail">
     <header><div><p>Lote {lot.lotNumber} · {lot.partner} · {orderNumber(lot.number)}</p><h3>{lot.piece}</h3>
-      <p>Envio em {lot.date} · R$ {formatCents(minorUnits(lot.unitPrice))}/{lot.contractUnit==="kit" ? "kit" : "peça"}</p></div>
+      <p>Envio em {lot.date} · R$ {formatCents(minorUnits(lot.unitPrice))}/{lot.contractUnit==="kit" ? "kit" : "peça"}</p>
+      <p>Semana ISO do envio · {shipmentWeek(lot.date)}</p></div>
       <strong>{percentage}% concluído</strong></header>
     <dl className="lot-numbers"><LotQuantities unit={unit} planned={lot.quantity} delivered={lot.delivered} pending={lot.pending}/></dl>
     <h3>Entregas recebidas</h3>

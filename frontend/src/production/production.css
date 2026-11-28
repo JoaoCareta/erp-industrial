@@ -210,6 +210,7 @@
   .order-detail .print-routing { display: table; width: 100%; border-collapse: collapse; margin-top: 5mm; font-size: 10pt; }
   .print-routing thead { display: table-header-group; }
   .print-routing tr { break-inside: avoid; }
+  .print-routing .routing-signature { min-width: 32mm; height: 8mm; }
   .print-routing th, .print-routing td { padding: 2mm; text-align: left; border-bottom: 1px solid #777; color: #111; }
   .order-detail .order-number, .order-detail .order-badge, .order-detail .order-subtitle { color: #222; }
 }

@@ -249,10 +249,10 @@ function OrderDetail({ api, id, back, canRelease, canReceive, canCorrect, canClo
         canReceive={canReceive && released} refresh={()=>refreshLines(n=>n+1)}/> :
         <FinishedKits closed={closed} onReceived={()=>refreshLines(n=>n+1)} key={"receipts-"+receiptRevision} api={api} path={path} canReceive={canReceive && released} storageKey={storageKey} />)}
       <table className="print-routing"><thead>
-        <tr><th colSpan={4}>{numberOf(order)} · {order.productName} · Ficha técnica v{order.version}</th></tr>
-        <tr>{["Peça","Por kit","No lote","Roteiro"].map(title=><th key={title}>{title}</th>)}</tr>
+        <tr><th colSpan={5}>{numberOf(order)} · {order.productName} · Ficha técnica v{order.version}</th></tr>
+        <tr>{["Peça","Por kit","No lote","Roteiro","Assinatura"].map(title=><th key={title}>{title}</th>)}</tr>
       </thead><tbody>{order.pieces.map((piece,index)=><tr key={index}><th>{piece.name}</th><td>{piece.perKit}</td>
-        <td>{quantityFormat.format(BigInt(piece.perKit)*BigInt(order.quantity))}</td><td>{piece.steps.join(" → ")}</td></tr>)}</tbody></table>
+        <td>{quantityFormat.format(BigInt(piece.perKit)*BigInt(order.quantity))}</td><td>{piece.steps.join(" → ")}</td><td className="routing-signature"/></tr>)}</tbody></table>
       <section className="order-pieces" aria-label="Peças e roteiro"><h2>Peças e roteiro</h2>
         <ul>{order.pieces.map((piece, index) => <li key={index}>
           <strong>{piece.name}</strong><span>{quantityFormat.format(piece.perKit)} por kit

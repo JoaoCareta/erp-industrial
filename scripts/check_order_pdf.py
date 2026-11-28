@@ -20,7 +20,7 @@ def check_order_pdf(path: Path, order_number: str) -> None:
         assert abs(width - 595) < 2 and abs(height - 842) < 2, f"Page {number} is not A4: {width} × {height}"
         text = compact(page.extract_text())
         assert heading in text, f"Missing order or V1 heading on page {number}"
-        assert compact("Peça Por kit No lote Roteiro") in text, f"Missing routing columns on page {number}"
+        assert compact("Peça Por kit No lote Roteiro Assinatura") in text, f"Missing routing columns on page {number}"
         texts.append(text)
 
     all_text = "\n".join(texts)
