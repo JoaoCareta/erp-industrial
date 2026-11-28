@@ -41,7 +41,21 @@ Fluxo acordado em 27/11 para uma OS aberta de 150 kits. Usar como base a quantid
 
 ## Homologação antes do uso real
 
-Comercial define o evento real de baixa e o tratamento do cancelamento da venda. Compras e Engenharia escolhem o método de valorização da ficha. Estoque define janela e limite de reposição. Produção confirma quando peças entram e saem do saldo livre e quem reconhece perdas em terceiros. Gestão fornece tempos, taxas, tratamento do serviço externo e parâmetros por canal. Até a homologação, essas escolhas são entradas explícitas dos ensaios e das simulações. RH, folha, financeiro e caixa seguem nos sistemas existentes.
+### Decisões e exemplos de aceite de 28/11/2026
+
+As respostas do cliente por áudio e texto e as decisões do solicitante neste chat orientam a próxima revisão do piloto. A coluna de origem identifica quem definiu cada regra. Os registros de 27/11 abaixo descrevem o comportamento entregue naquela data.
+
+Na revisão dos protótipos, o solicitante escolheu **Detalhe (layout 3)** tanto para Serviços de terceiros quanto para Estoque de montagem. Pediu consistência visual e alinhamento das colunas de reserva e saldo livre. [Plano de implementação e referências visuais](plano-regras-e-paineis-industriais.md)
+
+| Área responsável | Origem da decisão | Regra e exemplo de aceite |
+|---|---|---|
+| Comercial / Estoque | Solicitante, item 1. Cliente, áudio das 13h43 sobre devoluções. | Confirmar um pedido de 10 kits exibe 30 físicos, 10 reservados à venda e 20 disponíveis. Expedir os 10 deixa 20 físicos, zero reservados e 20 disponíveis. Se o pedido for cancelado antes da expedição, os 30 ficam disponíveis imediatamente. Após a expedição, a devolução exige recebimento e conferência das condições dos kits para disponibilizar os aproveitáveis e registrar as perdas. |
+| Compras / Engenharia | Cliente, resposta escrita à pergunta 2, imagem e áudio das 13h44. | A ficha deve usar o custo médio ponderado. Duas compras de dez placas por R$ 100 e R$ 140 totalizam R$ 240. Cada placa custa R$ 12 e meia placa custa R$ 6. O cliente aceita PEPS se a média for inviável. |
+| Estoque / Compras | Cliente, áudio das 13h46. Solicitante, item 3 e aprovação posterior dos avisos entre resumos. | O consumo de referência é semanal e as compras costumam ocorrer a cada 15 dias. Compras recebe um resumo semanal e vê o aviso assim que o saldo livre fica insuficiente. Com 50 placas físicas, 30 reservadas e consumo de 25 por semana, as 20 livres já justificam o alerta. A escolha entre sete dias móveis e semana fechada continua em aberto. |
+| Produção externa | Cliente, áudio das 13h48 sobre a entrega integral. Solicitante, item 4 sobre o pagamento. | O retorno parcial atualiza a quantidade pendente. Com 95 de 100 kits devolvidos, faltam cinco e o pagamento aguarda. A fábrica repõe a peça faltante para o terceiro completar a montagem. Ao entregar os 100 a R$ 2 cada, o lote é concluído e o valor integral do serviço fica liberado para pagamento no Financeiro. |
+| Produção / Estoque | Cliente, áudio das 13h49 sobre a destinação. Solicitante, item 5 sobre a separação. | A casinha entra no saldo de montagem quando é destinada à montagem. A separação para um kit retira duas casinhas do saldo livre e as vincula àquela ordem. De dez livres, sobram oito para até quatro outros kits, se os demais componentes bastarem. A conferência do kit preserva esse saldo. |
+
+**Dados para homologação de custos e preços.** Gestão fornecerá os tempos e as taxas de cada etapa de um produto real. Comercial fornecerá um canal, o custo do produto, a comissão, o imposto, a margem desejada e o preço final esperado. A taxa por etapa já foi definida em 27/11. Na pergunta 6, o cliente confirmou que enviaria os tempos.
 
 Na virada, reconciliar inventários e OS em aberto, ensaiar restauração e repetir a carga para identificar duplicações. Registrar data de corte, responsáveis pelos saldos e revisão aprovada.
 
