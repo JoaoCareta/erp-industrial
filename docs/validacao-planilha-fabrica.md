@@ -25,8 +25,8 @@ Os controles do painel sem uma célula equivalente têm ensaios próprios. Inclu
 ## Conciliações que exigem decisão
 
 - **Engenharia e Estoque.** A BOM pede a placa verde **UF**. O inventário contém uma placa verde **DF**. Com as identidades mantidas, a API recusa a liberação da OS por falta das 2,46 placas UF e preserva as reservas dos outros materiais. No ensaio seguinte, a entrada dessas 2,46 placas é identificada como simulada. A fábrica precisa confirmar o código do material. As buscas do painel original também devolvem 12 erros `#N/A` em E:G das linhas 7 e 10–12.
-- **Produção e PCP.** A aba 14 exibe montagem interna como produto-alvo, mas a referência de busca recupera o roteiro da variante desmontada selecionada para impressão. A validação usa o roteiro efetivamente calculado e identifica a variante nas evidências. A folha do Excel também prevê uma coluna para assinatura manual. A impressão do ERP exibe a OS e o roteiro, sem essa coluna.
-- **Produção externa.** A planilha calcula a semana ISO do envio. A consulta de lotes do piloto mostra a data de envio e não oferece a semana como campo próprio.
+- **Produção e PCP.** A aba 14 exibe montagem interna como produto-alvo, mas a referência de busca recupera o roteiro da variante desmontada selecionada para impressão. A validação usa o roteiro efetivamente calculado e identifica a variante nas evidências. A folha do Excel também prevê uma coluna para assinatura manual. A impressão do ERP inclui uma célula de assinatura por linha de roteiro.
+- **Produção externa.** A planilha calcula a semana ISO do envio. O detalhe do lote apresenta a data e a semana ISO do envio, com o ano ISO correspondente.
 - **Gestão, Engenharia e Custos.** A pasta não contém remessas preenchidas, preço completo de todos os insumos, taxa real por etapa, histórico de conferências parciais ou rateio de consumos anteriores. Para uso real, conferir os cadastros de custo, as taxas e a vinculação dos consumos às entradas internas pela ordem de lançamento. As regras de expedição, entrega integral e entrada parcial têm aprovação registrada em 28/11. [Referência das decisões](plano-paridade-industrial.md)
 
 ## Como repetir

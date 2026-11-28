@@ -55,7 +55,9 @@ it("confere lote, quantidades e roteiro impresso contra as doze linhas da ordem 
   expect(container.querySelector(".order-lot strong")?.textContent).toBe(numberAt(6,"C6")+" kits");
   const rows=Array.from(container.querySelectorAll<HTMLTableRowElement>(".print-routing tbody tr"));
   expect(rows).toHaveLength(12);
+  expect(container.querySelector(".print-routing thead tr:last-child th:last-child")?.textContent).toBe("Assinatura");
   for (const [index,row] of rows.entries()) {
+    expect(row.cells[4]?.textContent).toBe("");
     expect(row.cells[2].textContent,"Imprimir OS, linha "+(11+index)).toBe(String(numberAt(6,"D"+(11+index))));
     // E11:E21 and E22 use " > " between the stages; the printed ERP route uses an arrow.
     expect(row.cells[3].textContent).toBe(index<11 ? "Corte Laser → Limpeza → Emb. Parcial" : "Checklist → Embalagem Final → Etiquetagem");

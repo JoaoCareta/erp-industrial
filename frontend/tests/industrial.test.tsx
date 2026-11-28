@@ -69,14 +69,15 @@ test("terceiros exibem remessa parcial e lançam o retorno",async()=>{
   await field("Pesquisar OS, peça ou terceiro","inexistente");expect(screen.queryByText(/40 pendentes/)).toBeNull();
 });
 test("abre o lote indicado no painel, discrimina a unidade e repõe perdas antes da entrega final",async()=>{
-  const lot={id:"kit",lotNumber:104,orderId:"os",number:7,piece:"Vila",partner:"Oficina",date:"2026-11-26",
+  const lot={id:"kit",lotNumber:104,orderId:"os",number:7,piece:"Vila",partner:"Oficina",date:"2021-01-03",
     quantity:100,unitPrice:"2.00",contractUnit:"kit",delivered:95,pending:5,withPartner:0,releaseOnCompletion:true,
     supplements:[],deliveries:[{id:"r",date:"2026-11-27",returned:95,lost:5,note:"Avaria"}]};
   const m=mock(p=>p==="outsourcing/orders" ? [{id:"os",number:7,productName:"Vila",pieces:[]}] :
-    [{...lot,id:"done",lotNumber:103,delivered:100,pending:0,releasedOn:"2026-11-30",
+    [{...lot,id:"done",lotNumber:103,date:"2024-12-30",delivered:100,pending:0,releasedOn:"2026-11-30",
       supplements:[{id:"s",date:"2026-11-30",quantity:5,note:"Substituição de avarias"}]},lot]);
   render(<Outsourcing {...m} initialId="kit" canWrite/>);
   expect(await screen.findByText("95% concluído")).toBeTruthy();
+  expect(screen.getByText("Semana ISO do envio · 53/2020")).toBeTruthy();
   expect(screen.getByText(/liberação aguarda/i)).toBeTruthy();
   await field("Data do complemento","2026-11-30");await field("Quantidade de reposição","5");await field("Motivo do complemento","Reposição");
   await send("Registrar complemento");await sent(m.fn,"kit/supplements/",{date:"2026-11-30",quantity:5,note:"Reposição"});
@@ -84,6 +85,7 @@ test("abre o lote indicado no painel, discrimina a unidade e repõe perdas antes
   expect(document.activeElement).toBe(screen.getByRole("heading",{name:"Detalhe do lote"}));
   fireEvent.click(await screen.findByRole("button",{name:/Lote 103/}));
   expect(await screen.findByText(/R\$ 200,00 liberados/)).toBeTruthy();
+  expect(screen.getByText("Semana ISO do envio · 1/2025")).toBeTruthy();
   expect(screen.getByText(/Substituição de avarias/)).toBeTruthy();
   await field("OS e serviço","os|kit");await field("Terceiro","Oficina");await field("Data de envio","2026-11-27");
   await field("Quantidade enviada","100");await field("Valor unitário do serviço","2");await send("Registrar remessa");
