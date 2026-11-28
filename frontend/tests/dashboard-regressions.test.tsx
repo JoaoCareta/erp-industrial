@@ -94,6 +94,24 @@ test("o painel usa o dia da fábrica e descarta valores e movimentos de um perí
   expect(open).toHaveBeenCalledWith("Vendas", "venda-do-período");
 });
 
+test("preenchimento automático aplica as duas datas e mantém o período ao atualizar", async () => {
+  const api = vi.fn(async (_path: string) => []);
+  render(<Dashboard api={api as RequestApi} actions={[]} open={() => {}}/>);
+  for (const [label, value] of [["Início do período", "2026-01-01"], ["Fim do período", "2026-01-31"]]) {
+    const field = screen.getByLabelText(label) as HTMLInputElement;
+    await act(async () => {
+      field.value = value;
+      fireEvent.input(field);
+      fireEvent.change(field);
+    });
+  }
+  const query = "dashboard?from=2026-01-01&until=2026-01-31";
+  const reads = () => api.mock.calls.filter(([path]) => path === query).length;
+  expect(reads()).toBe(1);
+  await act(async () => { fireEvent.click(screen.getByText("Atualizar painel")); });
+  expect(reads()).toBe(2);
+});
+
 test("uma atualização do material substitui o vencimento anterior e cancela a consulta ao sair do painel", async () => {
   vi.useFakeTimers();
   const row = { materialId: "plate", name: "Placa", unit: "PL", physical: "50", reserved: "30", available: "20", consumed: "25" };
