@@ -8,16 +8,19 @@ import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
 
-data class KitBalance(val opening: Long, val produced: Long, val sold: Long, val disputed: Long = 0) {
-    val available get() = (opening + produced - sold - disputed).coerceAtLeast(0)
+data class KitBalance(val opening: Long, val produced: Long, val sold: Long, val disputed: Long = 0,
+                      val reserved: Long = 0, val returned: Long = 0) {
+    val physical get() = opening + produced - sold + returned
+    val available get() = (physical - reserved - disputed).coerceAtLeast(0)
 }
 
 /** The product account serializes receipts, sales and opening inventory across orders in one factory. */
 @Service
 class FinishedStock(private val db: JdbcTemplate) {
     fun balance(plant: String, product: UUID): KitBalance =
-        db.query("select opening,produced,sold,disputed from finished_stock where plant_id=? and product_id=?",
-            { r,_ -> KitBalance(r.getLong(1),r.getLong(2),r.getLong(3),r.getLong(4)) }, plant,product).singleOrNull() ?: KitBalance(0,0,0)
+        db.query("select opening,produced,sold+sale_returned,disputed,sale_reserved,sale_returned from finished_stock where plant_id=? and product_id=?",
+            { r,_ -> KitBalance(r.getLong(1),r.getLong(2),r.getLong(3),r.getLong(4),r.getLong(5),r.getLong(6)) },
+            plant,product).singleOrNull() ?: KitBalance(0,0,0)
 
     @Transactional(propagation = Propagation.MANDATORY)
     fun lock(plant: String, product: UUID) {
@@ -38,10 +41,29 @@ class FinishedStock(private val db: JdbcTemplate) {
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    fun sell(plant: String, product: UUID, quantity: Int) {
-        val changed = db.update("""update finished_stock set sold=sold+? where plant_id=? and product_id=?
-            and opening+produced-sold-disputed>=?""",quantity,plant,product,quantity)
+    fun reserveSale(plant: String, product: UUID, quantity: Int) {
+        val changed = db.update("""update finished_stock set sale_reserved=sale_reserved+? where plant_id=? and product_id=?
+            and opening+produced-sold-sale_reserved-disputed>=?""",quantity,plant,product,quantity)
         if (changed != 1) throw ResponseStatusException(HttpStatus.CONFLICT,"Saldo de acabados insuficiente")
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun dispatchSale(plant: String, product: UUID, quantity: Int) {
+        val changed=db.update("""update finished_stock set sale_reserved=sale_reserved-?,sold=sold+?
+            where plant_id=? and product_id=? and sale_reserved>=? and opening+produced-sold-disputed>=?""",
+            quantity,quantity,plant,product,quantity,quantity)
+        if(changed!=1) throw ResponseStatusException(HttpStatus.CONFLICT,"Saldo físico comprometido pela recontagem")
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun cancelSale(plant: String, product: UUID, quantity: Int) {
+        db.update("update finished_stock set sale_reserved=sale_reserved-? where plant_id=? and product_id=?",quantity,plant,product)
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun inspectReturn(plant: String, product: UUID, good: Int) {
+        db.update("update finished_stock set sold=sold-?,sale_returned=sale_returned+? where plant_id=? and product_id=?",
+            good,good,plant,product)
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

@@ -20,7 +20,8 @@ data class PieceLine(val partId: UUID, val quantity: Int, val steps: List<String
     }
 }
 data class MaterialLine(val materialId: UUID, val unitId: UUID, val quantity: BigDecimal)
-data class Sheet(val pieces: List<PieceLine>, val materials: List<MaterialLine>) {
+data class StockOutput(val materialId: UUID, val unitId: UUID)
+data class Sheet(val pieces: List<PieceLine>, val materials: List<MaterialLine>, val output: StockOutput? = null) {
     fun validate() {
         require(pieces.isNotEmpty()) { "Inclua uma peça" }
         require(pieces.distinctBy { it.partId }.size == pieces.size) { "Peça repetida" }

@@ -67,7 +67,9 @@ class OrderExecution(private val db: JdbcTemplate, private val orders: Productio
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun board(plant: String): List<Execution> {
-        val reports = db.query("select * from production_stage_report where plant_id=? order by sequence_id desc",
+        val reports = db.query("""select r.* from production_stage_report r join production_order o
+            on o.plant_id=r.plant_id and o.id=r.order_id where r.plant_id=? and o.released_at is not null
+            and o.closed_at is null order by r.sequence_id desc""",
             { row, _ -> row.getObject("order_id",UUID::class.java) to readReport(row) },plant)
             .groupBy({ it.first },{ it.second })
         return orders.released(plant).map { it.progress(reports[it.id].orEmpty()) }

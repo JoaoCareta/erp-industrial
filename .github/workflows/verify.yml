@@ -1,6 +1,7 @@
 name: Verificação do ERP
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [master]
   workflow_dispatch:
@@ -109,7 +110,7 @@ jobs:
           cp incoming/architecture/jacoco/test.exec reports/architecture.exec
       - shell: pwsh
         run: ./scripts/verify.ps1 -Stage Integration
-      - run: cp incoming/architecture/test-results/test/*.xml build/test-results/test/
+      - run: cp incoming/architecture/test-results/test/*.xml incoming/unit/test-results/test/*.xml build/test-results/test/
       - uses: actions/upload-artifact@v4
         with: {name: upgrade-evidence, path: reports/upgrade-*.xml, if-no-files-found: error}
       - uses: actions/upload-artifact@v4
@@ -122,8 +123,14 @@ jobs:
           if-no-files-found: error
 
   e2e:
-    name: E2E
-    needs: [frontend-quality, integration]
+    name: ${{ matrix.check }}
+    needs: [frontend-quality, backend-quality]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {stage: E2E, check: E2E, evidence: e2e-evidence}
+          - {stage: Operations, check: Carga e restauração, evidence: operational-evidence}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -137,11 +144,11 @@ jobs:
           mkdir -p build/install
           tar xf incoming/*.tar -C build/install
       - shell: pwsh
-        run: ./scripts/verify.ps1 -Stage E2E
+        run: ./scripts/verify.ps1 -Stage ${{ matrix.stage }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: e2e-evidence
+          name: ${{ matrix.evidence }}
           path: |
             reports/
             frontend/test-results/
@@ -229,6 +236,8 @@ jobs:
         with: {name: ui-evidence}
       - uses: actions/download-artifact@v4
         with: {name: e2e-evidence}
+      - uses: actions/download-artifact@v4
+        with: {name: operational-evidence}
       - run: python scripts/catalog.py
       - run: python scripts/test_merged_release.py
       - run: python scripts/test_upload_release.py

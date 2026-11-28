@@ -13,7 +13,7 @@ import java.util.UUID
 data class ReservationLine(val materialId: UUID, val unitId: UUID, val quantity: BigDecimal)
 
 @Service
-class StockReservations(private val db: JdbcTemplate) {
+class StockReservations(private val db: JdbcTemplate, private val internalStock: InternalProductionStock) {
     internal fun reserved(plant: String, materialId: UUID): BigDecimal = db.queryForObject(
         "select coalesce(sum(quantity - consumed - relinquished),0) from stock_reservation where plant_id=? and material_id=?",
         BigDecimal::class.java, plant, materialId)!!
@@ -55,9 +55,11 @@ class StockReservations(private val db: JdbcTemplate) {
             where plant_id=? and material_id=? and order_id=? and quantity-consumed-relinquished >= ?""",
             quantity, plant, materialId, orderId, quantity)
         if (changed == 0) throw ResponseStatusException(HttpStatus.CONFLICT, "Saldo reservado insuficiente para esta OS")
+        val movementId = UUID.randomUUID()
         db.update("""insert into stock_movement(plant_id,material_id,request_id,kind,quantity,order_id,report_id,actor_issuer,actor_subject,occurred_at)
             values(?,?,?,'consumption',?,?,?,?,?,?)""",
-            plant, materialId, UUID.randomUUID(), quantity.negate(), orderId, reportId, issuer, subject, occurredAt)
+            plant, materialId, movementId, quantity.negate(), orderId, reportId, issuer, subject, occurredAt)
+        internalStock.linkConsumption(plant,materialId,movementId,quantity)
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

@@ -5,15 +5,16 @@ import { useRead } from "../useRead";
 import { displayQuantity as display } from "../quantity";
 
 type Material = { id: string; code: string; name: string; unitId: string; unitCode: string; canReceive: boolean };
-type Kind = "opening" | "receipt" | "reversal" | "consumption";
-type Movement = { requestId: string; kind: Kind; sourceId: string | null; quantity: string; occurredAt: string };
+type Kind = "opening" | "receipt" | "reversal" | "consumption" | "internal";
+type Movement = { requestId: string; kind: Kind; sourceId: string | null; quantity: string; occurredAt: string;
+  orderId?:string; receiptId?:string; actorName?:string };
 type Balance = { physical: string; reserved: string; available: string; unitCode: string; movements: Movement[]; releases?: {orderId:string;quantity:string}[] };
 type Operation =
   | { kind: "opening" | "receipt"; quantity: string; unitId: string }
   | { kind: "reversal"; sourceId: string };
 type Intent = Operation & { requestId: string };
 
-const titles = { opening: "Inventário inicial", receipt: "Entrada", reversal: "Estorno", consumption: "Consumo da produção" };
+const titles = { opening: "Inventário inicial", receipt: "Entrada", reversal: "Estorno", consumption: "Consumo da produção", internal:"Produção interna" };
 const routes = { opening: "opening", receipt: "receipts", reversal: "reversals" };
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
@@ -22,11 +23,11 @@ function ReadError({ retry }: { retry: () => void }) {
     <button type="button" onClick={retry}>Tentar novamente</button></div>;
 }
 
-export function Stock({ api, canWrite, accountId, plantId }: {
-  api: RequestApi; canWrite: boolean; accountId: string; plantId: string;
+export function Stock({ api, canWrite, accountId, plantId, initialMaterial="" }: {
+  api: RequestApi; canWrite: boolean; accountId: string; plantId: string; initialMaterial?:string;
 }) {
   const materials = useRead<Material[]>(api, "stock/materials");
-  const [selected, select] = useState("");
+  const [selected, select] = useState(initialMaterial);
   if (!materials.value) return <p role="status">Carregando materiais…</p>;
   if (materials.value === "error") return <ReadError retry={materials.reload} />;
   if (!materials.value.length) return <p>Nenhum material disponível para esta unidade.</p>;
@@ -164,7 +165,8 @@ function MaterialStock({ api, canWrite, material, storageKey }: {
         <th>Data e hora</th><th>Movimento</th><th>Quantidade</th>{canWrite && <th>Ação</th>}
       </tr></thead><tbody>{movements.map(m => <tr key={m.requestId} id={"movement-" + m.requestId}>
         <td><time dateTime={m.occurredAt}>{dateFormat.format(new Date(m.occurredAt))}</time></td>
-        <td>{titles[m.kind]}{m.sourceId && <small><a href={"#movement-" + m.sourceId}>Origem: {originLabels.get(m.sourceId)}</a></small>}</td>
+        <td>{titles[m.kind]}{m.sourceId && <small><a href={"#movement-" + m.sourceId}>Origem: {originLabels.get(m.sourceId)}</a></small>}
+          {m.kind === "internal" && <small>OS {m.orderId} · Conferência {m.receiptId} · {m.actorName}</small>}</td>
         <td>{display(m.quantity, unitCode)}</td>
         {canWrite && <td>{(m.kind === "opening" || m.kind === "receipt") && !reversed.has(m.requestId) &&
           <button type="button" disabled={!!pending} onClick={() => confirm(m)}>Estornar</button>}</td>}

@@ -46,21 +46,53 @@ test("compras filtram período e fornecedor e estornam pela origem",async()=>{
   await field("Pesquisar fornecedor","outra");
   expect(screen.queryByText(/· Serraria/)).toBeNull();
 });
+test("a origem de um estorno no painel abre a compra correspondente",async()=>{
+  const purchase={id:"invoice",materialId:"mdf",date:"2026-11-27",supplier:"Serraria",quantity:"10",amount:"140",reversed:true};
+  const m=mock(p=>p==="purchases/materials" ? [material] : [purchase,{...purchase,id:"other",supplier:"Outro fornecedor"}]);
+  render(<Purchasing {...m} canWrite={false} initialId="invoice"/>);
+  await screen.findByText(/Serraria.*Estornada/);
+  expect(screen.queryByText(/Outro fornecedor/)).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Ver todas as compras"}));
+  expect(screen.getByText(/Outro fornecedor/)).toBeTruthy();
+});
 test("terceiros exibem remessa parcial e lançam o retorno",async()=>{
   const s={id:"ship",number:7,piece:"Roda",partner:"Oficina",date:"2026-11-27",quantity:100,remaining:40,
+    lotNumber:104,contractUnit:"piece",delivered:60,pending:40,withPartner:40,unitPrice:"2",supplements:[],
     serviceOnReturned:"120",deliveries:[{id:"r",date:"2026-11-27",returned:60,lost:0,note:"Parcial"}]};
   const m=mock(p=>p==="outsourcing/orders" ? [{id:"os",number:7,productName:"Kit",status:"released",pieces:[{name:"Roda"}]}] : [s,{...s,id:"done",remaining:0}]);
   render(<Outsourcing {...m} canWrite/>);
-  await field("OS e peça","os|0");await field("Terceiro","Oficina");await field("Data de envio","2026-11-27");
+  await field("OS e serviço","os|0");await field("Terceiro","Oficina");await field("Data de envio","2026-11-27");
   await field("Quantidade enviada","100");await field("Valor unitário do serviço","2");await send("Registrar remessa");
   await sent(m.fn,"outsourcing/",{orderId:"os",pieceIndex:0,partner:"Oficina",date:"2026-11-27",quantity:100,unitPrice:"2"});
   await field("Data do retorno","2026-11-28");await field("Devolvidas","35");await field("Perda confirmada","5");await field("Observação","Contagem");
   await send("Registrar retorno ou perda");await sent(m.fn,"ship/returns/",{date:"2026-11-28",returned:35,lost:5,note:"Contagem"});
   await field("Pesquisar OS, peça ou terceiro","inexistente");expect(screen.queryByText(/40 pendentes/)).toBeNull();
 });
+test("abre o lote indicado no painel, discrimina a unidade e repõe perdas antes da entrega final",async()=>{
+  const lot={id:"kit",lotNumber:104,orderId:"os",number:7,piece:"Vila",partner:"Oficina",date:"2026-11-26",
+    quantity:100,unitPrice:"2.00",contractUnit:"kit",delivered:95,pending:5,withPartner:0,releaseOnCompletion:true,
+    supplements:[],deliveries:[{id:"r",date:"2026-11-27",returned:95,lost:5,note:"Avaria"}]};
+  const m=mock(p=>p==="outsourcing/orders" ? [{id:"os",number:7,productName:"Vila",pieces:[]}] :
+    [{...lot,id:"done",lotNumber:103,delivered:100,pending:0,releasedOn:"2026-11-30",
+      supplements:[{id:"s",date:"2026-11-30",quantity:5,note:"Substituição de avarias"}]},lot]);
+  render(<Outsourcing {...m} initialId="kit" canWrite/>);
+  expect(await screen.findByText("95% concluído")).toBeTruthy();
+  expect(screen.getByText(/liberação aguarda/i)).toBeTruthy();
+  await field("Data do complemento","2026-11-30");await field("Quantidade de reposição","5");await field("Motivo do complemento","Reposição");
+  await send("Registrar complemento");await sent(m.fn,"kit/supplements/",{date:"2026-11-30",quantity:5,note:"Reposição"});
+  expect(await screen.findByText("Complemento do lote 104 registrado.")).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole("heading",{name:"Detalhe do lote"}));
+  fireEvent.click(await screen.findByRole("button",{name:/Lote 103/}));
+  expect(await screen.findByText(/R\$ 200,00 liberados/)).toBeTruthy();
+  expect(screen.getByText(/Substituição de avarias/)).toBeTruthy();
+  await field("OS e serviço","os|kit");await field("Terceiro","Oficina");await field("Data de envio","2026-11-27");
+  await field("Quantidade enviada","100");await field("Valor unitário do serviço","2");await send("Registrar remessa");
+  await sent(m.fn,"outsourcing/",{orderId:"os",contractUnit:"kit",partner:"Oficina",date:"2026-11-27",quantity:100,unitPrice:"2"});
+});
 test("planejamento mostra o gargalo, movimenta peças, estorna e simula reposição",async()=>{
   const m=mock(p=>p==="stock/materials" ? [material] : p==="planning/products" ? [product] : p==="planning/movements" ?
     [{id:"m1",partId:"r",kind:"assembly",quantity:2,reason:"Montagem",origin:null},{id:"m2",partId:"r",kind:"reversal",quantity:2,reason:"Ajuste",origin:"else"}] :
+    p==="planning/weekly" ? {asOf:"2026-11-28T12:00:00Z",rows:[]} : p.endsWith("/orders") ? [] :
     p.includes("capacity") ? {kits:5,parts:[{partId:"r",name:"Roda",perKit:2,ready:10,reserved:0,free:10,kits:5}]} :
     {consumed:"25",physical:"50",available:"20",unit:"PL",reorder:true});
   render(<Planning {...m} canWrite canStock/>);
@@ -78,6 +110,7 @@ test("reposição recupera a consulta e mostra saldo acima do consumo", async ()
   let failed = false;
   const m = mock(path => {
     if (path === "stock/materials") return [material];
+    if (path==="planning/weekly") return {asOf:"2026-11-28T12:00:00Z",rows:[]};
     if (!path.startsWith("planning/replenishment?")) return [];
     if (!failed) { failed = true; throw Error("indisponível"); }
     return {consumed:"6",physical:"10",available:"10",unit:"PL",reorder:false};
@@ -86,6 +119,70 @@ test("reposição recupera a consulta e mostra saldo acima do consumo", async ()
   await field("Material","mdf");await send("Simular reposição");
   fireEvent.click(await screen.findByRole("button",{name:"Tentar novamente"}));
   await screen.findByText(/Acima do limite/);
+});
+test("ficha aberta pelo painel simula, separa componentes pela OS e libera o restante",async()=>{
+  let separated=false;
+  const fn=vi.fn(async(path:string,method?:string)=>{
+    if(path==="planning/products") return [product];
+    if(path==="stock/materials") return [material];
+    if(path==="planning/movements") return [];
+    if(path.endsWith("/capacity")) return {kits:separated?4:5,parts:[{partId:"c",name:"Casinha",perKit:2,ready:10,reserved:separated?2:0,free:separated?8:10,kits:separated?4:5}]};
+    if(path.endsWith("/orders")) return [{orderId:"os",orderNumber:13,remaining:separated?9:10,separations:separated?[{id:"sep",quantity:1,consumed:0,cancelled:false}]:[]}];
+    if(method==="PUT") { separated=!path.endsWith("/cancellation");return {}; }
+    return {asOf:"2026-11-28T12:00:00Z",rows:[{materialId:"m",name:"Placa branca",unit:"PL",available:"20",reserved:"30",physical:"50",consumed:"25",reorder:true}]};
+  });
+  render(<Planning api={fn as RequestApi} scope="planta" initialVersion="toy|1" canStock canWrite/>);
+  await screen.findByText("Placa branca");
+  expect(await screen.findByText(/Capacidade de montagem: 5/)).toBeTruthy();
+  await field("OS da montagem","os");
+  await field("Kits para simular","6");await send("Simular separação");
+  expect(await screen.findByText(/Faltam 2 peças/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"Limpar simulação"}));
+  await field("Kits para simular","1");await send("Simular separação");
+  await screen.findByText("4 kits após separar");
+  expect(fn.mock.calls.some(([,method])=>method==="PUT")).toBe(false);
+  await send("Confirmar separação");
+  await screen.findByText(/Capacidade de montagem: 4/);
+  await field("OS da montagem","os");
+  await send("Cancelar separação");
+  await screen.findByText(/Capacidade de montagem: 5/);
+  expect(fn.mock.calls.some(([path])=>path==="planning/orders/os/separations/sep/cancellation")).toBe(true);
+});
+test("consulta de montagem recupera as OS e permite conferir uma separação cancelada em modo leitura",async()=>{
+  let fail=true;
+  const open=vi.fn();
+  const m=mock(path=>{
+    if(path==="planning/products") return [product];
+    if(path==="planning/movements") return [];
+    if(path.endsWith("/orders")) {
+      if(fail) {fail=false;throw Error("indisponível");}
+      return [{orderId:"os",orderNumber:4,remaining:1,separations:[{id:"s",quantity:2,consumed:1,cancelled:true}]}];
+    }
+    return {kits:5,parts:[{partId:"p",name:"Base",perKit:1,ready:5,reserved:0,free:5,kits:5}]};
+  });
+  render(<Planning {...m} initialVersion="toy|1" canStock={false} canWrite={false} openOrder={open}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Tentar novamente"}));
+  await field("OS da montagem","os");
+  await field("Kits para simular","2");await send("Simular separação");
+  await screen.findByText("A OS permite separar até 1 kit.");
+  expect(screen.getByText(/Saldo liberado/)).toBeTruthy();
+  expect(screen.queryByRole("button",{name:"Confirmar separação"})).toBeNull();
+  expect(screen.queryByRole("button",{name:"Cancelar separação"})).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Abrir conferências da OS"}));
+  expect(open).toHaveBeenCalledWith("os");
+});
+test("resumo de reposição atualiza quando a primeira baixa sai da janela sem outra operação",async()=>{
+  let reads=0;
+  const m=mock(path=>{
+    if(path!=="planning/weekly") return [];
+    const first=reads++===0;
+    return {asOf:"2026-11-28T12:00:00Z",expiresAt:first ? "2026-11-28T12:00:00.050Z" : null,
+      rows:[{materialId:"m",name:"Placa",unit:"PL",physical:"50",reserved:"30",available:"20",consumed:first?"25":"18",reorder:first}]};
+  });
+  render(<Planning {...m} canStock canWrite={false}/>);
+  await screen.findByText("Repor",{exact:true});
+  await screen.findByText("Saldo suficiente");
+  expect(reads).toBe(2);
 });
 test("custos exigem taxas por etapa e identificam material sem compra",async()=>{
   let fail=true;
@@ -100,15 +197,15 @@ test("custos exigem taxas por etapa e identificam material sem compra",async()=>
   await field("Custo dos materiais","last");expect(screen.queryByText(/Preço sugerido/)).toBeNull();
 });
 test("painel filtra datas, abre origem e só exibe áreas autorizadas",async()=>{
-  const m=mock(p=>p==="planning/products" ? [product] : p.includes("/capacity") ? {kits:5,parts:[]} : [{kind:"finished",sourceId:"rec",orderId:"os",label:"Kit",date:"2026-11-27",quantity:"30",unit:"kits"}]);
+  const m=mock(p=>p.includes("/current/") ? {asOf:"2026-11-27T12:00:00Z",rows:p.endsWith("/assembly") ?
+    [{productId:"toy",productName:"Kit",version:1,kits:5,limitingParts:["Roda"]}] : []} :
+    [{kind:"finished",sourceId:"rec",orderId:"os",label:"Kit",date:"2026-11-27",quantity:"30",unit:"kits"}]);
   const open=vi.fn();
   render(<Dashboard api={m.api} actions={["production.read","planning.read"]} open={open}/>);
   await screen.findByText(/Kits conferidos líquidos · 30/);
   fireEvent.click(screen.getByRole("button",{name:"Abrir OS",hidden:true}));expect(open).toHaveBeenCalledWith("Ordens de produção","os");
-  fireEvent.click(screen.getByText("Consultar capacidade e reposição atuais"));expect(open).toHaveBeenCalledWith("Planejamento");
-  fireEvent.click(screen.getByText("Capacidade e reposição atuais"));
-  await field("Ficha publicada","toy|1");
-  await screen.findByText(/Capacidade de montagem: 5/);
+  fireEvent.click(await screen.findByRole("button",{name:"Kit · V1"}));
+  expect(open).toHaveBeenCalledWith("Planejamento","toy|1");
   expect(screen.queryByText(/Kits vendidos/)).toBeNull();
   await field("Início do período","");await screen.findByText("Confira as datas do período.");
   await field("Início do período","2026-01-01");await field("Fim do período","2026-11-27");await screen.findByText(/Kits conferidos líquidos · 30/);
@@ -167,7 +264,8 @@ test("mostra módulos liberados no menu do posto",async()=>{
   const actions=["access.operations","dashboard.read","costs.read","planning.read","outsourcing.read","purchases.read","sales.read"];
   vi.stubGlobal("fetch",vi.fn(async(url:string)=>new Response(JSON.stringify(url.endsWith("me/context") ?
     {accountId:"a",units:[{id:"f",name:"Fábrica",groupName:"Grupo",actions,sectors:[]}]} :
-    url.endsWith("operational-access") ? {accounts:[],actions:[]} : []))));
+    url.endsWith("operational-access") ? {accounts:[],actions:[]} :
+    url.includes("dashboard/current/") ? {asOf:"2026-11-27T12:00:00Z",rows:[]} : []))));
   try{
     render(<Workspace token={async()=>"token"} logout={()=>{}}/>);
     for(const page of ["Permissões","Painel do turno","Custos e preços","Planejamento","Terceiros","Compras","Vendas"]){

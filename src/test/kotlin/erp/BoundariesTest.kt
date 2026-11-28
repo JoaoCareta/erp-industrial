@@ -21,8 +21,9 @@ class BoundariesTest {
         }
         noClasses().that().resideInAPackage("erp.stock..").should().dependOnClassesThat(privateEngineering).check(classes)
         val productionContracts = setOf("erp.engineering.ProductionCatalog", "erp.engineering.ProductionSheet",
+            "erp.engineering.PublishedOutput", "erp.engineering.MaterialReference", "erp.stock.InternalProductionStock", "erp.stock.InternalReceipt",
             "erp.engineering.PublishedProduct", "erp.engineering.PublishedPiece", "erp.engineering.PublishedRequirement",
-            "erp.stock.FinishedStock", "erp.stock.KitBalance", "erp.stock.StockReservations", "erp.stock.ReservationLine")
+            "erp.stock.FinishedStock", "erp.stock.KitBalance", "erp.stock.StockReservations", "erp.stock.ReservationLine", "erp.stock.AssemblyStock")
         val privateSuppliers = com.tngtech.archunit.base.DescribedPredicate.describe<com.tngtech.archunit.core.domain.JavaClass>("internos de Engenharia e Estoque") {
             (it.packageName.startsWith("erp.engineering") || it.packageName.startsWith("erp.stock")) && it.name !in productionContracts
         }

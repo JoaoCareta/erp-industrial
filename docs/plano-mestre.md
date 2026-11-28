@@ -74,6 +74,8 @@ Cada mudança de comportamento começa com um exemplo que falha pelo motivo espe
 
 ### Cobertura mínima e meta
 
+Por decisão do solicitante em 28/11/2026, cada PR executa os limites das regras industriais, sequências de conciliação, contratos de resposta e acesso, a jornada de Terceiros e os ensaios de carga e restauração. A verificação final exige os resultados desses cenários. Os volumes e limites iniciais da carga sintética estão no [roteiro de verificação](../README.md#testes-obrigatórios-de-cada-pr).
+
 **O mínimo obrigatório é 90% e a meta é sempre 100%.** A política vale para todos os módulos do backend e do frontend. Cada métrica e cada módulo precisam atingir o próprio mínimo.
 
 | O que medir | Mínimo obrigatório | Meta | Critério de aceite |

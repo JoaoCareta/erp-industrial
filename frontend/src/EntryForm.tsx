@@ -3,7 +3,7 @@ import type { RequestApi } from "./Workspace";
 import { ApiError } from "./ApiError";
 
 export type EntryField = {name:string; label:string; type?: "text"|"number"|"date"; min?:string; max?:string; step?:string;
-  options?: {value:string;label:string}[]; maxLength?:number};
+  options?: {value:string;label:string}[]; maxLength?:number; defaultValue?:string};
 type Intent = {id:string; values:Record<string,string>};
 
 /** Retain the submitted fields and command identity across reloads until the server confirms the outcome. */
@@ -41,11 +41,11 @@ export function EntryForm({scope, label, fields, submit, done, preview}: {
       } else setMessage("Resultado pendente. Reenvie para consultar a mesma operação.");
     } finally {lock.current=false;setBusy(false);}
   }}>
-    <fieldset disabled={!!pending || busy}><legend>{label}</legend>
+    {fields.length>0 && <fieldset disabled={!!pending || busy}><legend>{label}</legend>
       {fields.map(f=><label key={f.name}>{f.label}{f.options ? <select aria-label={f.label} required name={f.name} defaultValue={pending?.values[f.name] ?? ""}>
         <option value="">Selecione</option>{f.options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select> :
         <input required name={f.name} type={f.type ?? "text"} step={f.step} min={f.min} max={f.max} maxLength={f.maxLength}
-          defaultValue={pending?.values[f.name] ?? ""}/>}</label>)}</fieldset>
+          defaultValue={pending?.values[f.name] ?? f.defaultValue ?? ""}/>}</label>)}</fieldset>}
     {preview && <output>{preview(values)}</output>}
     <button type="submit" disabled={busy}>{pending ? "Reenviar "+label.toLowerCase() : label}</button>
     {message && <p role="status">{message}</p>}</form>;

@@ -1,15 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
-import { addCatalogItem, countingUnit } from "./catalog";
+import { addCatalogItem, countingUnit, loginToFactory } from "./catalog";
 
 test("inventário inicial preserva 100 placas após perder a resposta e reenviar", async ({ page }, testInfo) => {
-  const login = page.waitForRequest(request => request.url().endsWith("/api/me/context"));
-  await page.goto("/");
-  await page.locator("#username").fill("admin");
-  await page.locator("#password").fill("demo-industrial");
-  await page.locator("#kc-login").click();
-  const authorization = (await (await login).allHeaders()).authorization;
+  test.slow(); // Includes a new login, recovery after a lost reply, reload and two viewport captures.
+  const authorization = await loginToFactory(page);
   const suffix = randomUUID().slice(0, 8);
   const unitCode = "PL";
   const categoryId = await addCatalogItem(page.request, authorization, "category", {

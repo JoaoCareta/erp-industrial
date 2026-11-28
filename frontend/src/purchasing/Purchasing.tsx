@@ -7,7 +7,8 @@ type Material={id:string;name:string;unitId:string;unitCode:string;canReceive:bo
 type Purchase={id:string;materialId:string;date:string;supplier:string;quantity:string;amount:string;reversed:boolean};
 type Summary={quantity:string;amount:string;last:string|null;average:string|null};
 
-export function Purchasing({api,scope,canWrite}:ModuleProps & {canWrite:boolean}) {
+export function Purchasing({api,scope,canWrite,initialId=""}:ModuleProps & {canWrite:boolean;initialId?:string}) {
+  const [selected,selectPurchase]=useState(initialId);
   const materials=useRead<Material[]>(api,"purchases/materials");
   const history=useRead<Purchase[]>(api,"purchases");
   const [material,select]=useState("");
@@ -23,14 +24,14 @@ export function Purchasing({api,scope,canWrite}:ModuleProps & {canWrite:boolean}
   if(!materials.value || !history.value) return <p>Consultando compras…</p>;
   const all=materials.value;
   const options=all.filter(m=>m.canReceive).map(m=>({value:m.id+"|"+m.unitId,label:m.name+" ("+m.unitCode+")"}));
-  const rows=history.value.filter(p=>(!material || p.materialId===material) && p.supplier.toLowerCase().includes(supplier.toLowerCase())
+  const rows=history.value.filter(p=>(!selected || p.id===selected) && (!material || p.materialId===material) && p.supplier.toLowerCase().includes(supplier.toLowerCase())
     && (!from || p.date>=from) && (!until || p.date<=until));
   return <>{canWrite && <EntryForm scope={scope+".purchase"} label="Registrar compra" fields={[{name:"material",label:"Matéria-prima",options},
     {name:"supplier",label:"Fornecedor",maxLength:160},{name:"date",label:"Data da compra",type:"date"},
     {name:"quantity",label:"Quantidade comprada",type:"number",min:"0.000001",step:"0.000001"},
     {name:"amount",label:"Valor total (R$)",type:"number",min:"0",step:"0.01"}]}
     submit={(id,{material,...values})=>{const [materialId,unitId]=material.split("|");return api("purchases/"+id,"PUT",{materialId,unitId,...values});}} done={reload}/>}
-    <h2>Histórico de compras</h2><label>Material do resumo<select value={material} onChange={e=>select(e.target.value)}>
+    <h2>Histórico de compras</h2>{selected && <button onClick={()=>selectPurchase("")}>Ver todas as compras</button>}<label>Material do resumo<select value={material} onChange={e=>select(e.target.value)}>
       <option value="">Todos</option>{all.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
     <label>Pesquisar fornecedor<input value={supplier} onChange={e=>setSupplier(e.target.value)}/></label>
     <label>Data inicial<input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label>

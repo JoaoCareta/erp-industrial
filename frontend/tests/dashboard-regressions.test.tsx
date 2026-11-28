@@ -1,0 +1,125 @@
+import React from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { Workspace, type RequestApi } from "../src/Workspace";
+import { Dashboard } from "../src/dashboard/Dashboard";
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
+
+function deferred<T>() {
+  let resolve!: (result: T) => void;
+  const promise = new Promise<T>(done => { resolve = done; });
+  return { promise, resolve };
+}
+
+test("a resposta negada da fábrica anterior preserva o painel e os valores da fábrica selecionada", async () => {
+  const revoked = deferred<Response>();
+  const context = {
+    accountId: "regional",
+    units: ["Birigui", "Araçatuba"].map((name, index) => ({
+      id: String(index + 1), groupName: "Grupo", name, sectors: [],
+      actions: ["dashboard.read", "dashboard.management", "sales.read"],
+    })),
+  };
+  const fetch = vi.fn(async (url: string) => {
+    if (url.endsWith("/me/context")) return Response.json(context);
+    if (url.includes("/units/1/dashboard/management/sales?")) return revoked.promise;
+    if (url.includes("/units/2/dashboard/management/sales?")) return Response.json({ total: "125", entries: [] });
+    if (url.endsWith("/dashboard/changes")) return new Promise<Response>(() => {});
+    if (url.includes("/dashboard?")) return Response.json([]);
+    throw Error(url);
+  });
+  vi.stubGlobal("fetch", fetch);
+  render(<Workspace token={async () => "regional"} logout={() => {}}/>);
+
+  async function showDashboard(unit: string) {
+    fireEvent.change(await screen.findByLabelText("Trocar unidade"), { target: { value: unit } });
+    fireEvent.click(await screen.findByRole("button", { name: "Painel do turno" }));
+  }
+  await showDashboard("1");
+  await waitFor(() => expect(fetch.mock.calls.some(([url]) => url.includes("/units/1/dashboard/management/sales?"))).toBe(true));
+  await showDashboard("2");
+  await screen.findByText("Total líquido · R$ 125,00");
+
+  await act(async () => { revoked.resolve(new Response(null, { status: 403 })); });
+  expect(screen.getByRole("heading", { name: "Painel do turno" })).toBeTruthy();
+  expect((screen.getByLabelText("Trocar unidade") as HTMLSelectElement).value).toBe("2");
+  expect(screen.getByText("Total líquido · R$ 125,00")).toBeTruthy();
+});
+
+test("o painel usa o dia da fábrica e descarta valores e movimentos de um período anterior", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-11-29T03:30:00Z"));
+  const oldMovements = deferred<unknown[]>();
+  const oldSales = deferred<{ total: string; entries: unknown[] }>();
+  const movement = (id: string, quantity: string) => ({
+    kind: "sale", sourceId: id, recordId: id, orderId: null, label: id,
+    date: "2026-11-28", quantity, unit: "kits",
+  });
+  const api = vi.fn(async (path: string) => {
+    if (path === "dashboard/changes") return new Promise(() => {});
+    const sales = path.startsWith("dashboard/management/sales?");
+    if (path.endsWith("from=2026-11-28&until=2026-11-28")) {
+      return sales ? oldSales.promise : oldMovements.promise;
+    }
+    if (path.endsWith("from=2026-11-27&until=2026-11-28")) {
+      return sales ? { total: "320", entries: [] } : [movement("venda-do-período", "8")];
+    }
+    throw Error(path);
+  });
+  const open = vi.fn();
+  render(<Dashboard api={api as RequestApi} open={open} actions={["sales.read", "dashboard.management"]} timeZone="America/Manaus"/>);
+  const start = screen.getByLabelText("Início do período") as HTMLInputElement;
+  expect(start.value).toBe("2026-11-28");
+  expect((screen.getByLabelText("Fim do período") as HTMLInputElement).value).toBe("2026-11-28");
+  expect(api.mock.calls.map(([path]) => path)).toEqual(expect.arrayContaining([
+    "dashboard?from=2026-11-28&until=2026-11-28",
+    "dashboard/management/sales?from=2026-11-28&until=2026-11-28",
+  ]));
+
+  await act(async () => { fireEvent.change(start, { target: { value: "2026-11-27" } }); });
+  expect(screen.getByText("Total líquido · R$ 320,00")).toBeTruthy();
+  await act(async () => {
+    oldMovements.resolve([movement("venda-antiga", "2")]);
+    oldSales.resolve({ total: "80", entries: [] });
+  });
+  expect(screen.getByText("Total líquido · R$ 320,00")).toBeTruthy();
+  fireEvent.click(screen.getByText("Kits vendidos · 8 · data da venda"));
+  fireEvent.click(screen.getByRole("button", { name: "Abrir venda" }));
+  expect(open).toHaveBeenCalledWith("Vendas", "venda-do-período");
+});
+
+test("uma atualização do material substitui o vencimento anterior e cancela a consulta ao sair do painel", async () => {
+  vi.useFakeTimers();
+  const row = { materialId: "plate", name: "Placa", unit: "PL", physical: "50", reserved: "30", available: "20", consumed: "25" };
+  const materials = vi.fn()
+    .mockResolvedValueOnce({ asOf: "2026-11-28T15:00:00Z", expiresAt: "2026-11-28T15:00:02Z", rows: [row] })
+    .mockResolvedValueOnce({ asOf: "2026-11-28T15:00:01Z", expiresAt: "2026-11-28T15:00:06Z", rows: [row] })
+    .mockResolvedValueOnce({ asOf: "2026-11-28T15:00:06Z", expiresAt: "2026-11-28T15:00:08Z", rows: [{ ...row, name: "Chapa", materialId: "sheet" }] });
+  const api = async (path: string) => {
+    if (path.endsWith("/materials")) return materials();
+    if (path.endsWith("/assembly")) return { asOf: "2026-11-28T15:00:00Z", rows: [] };
+    if (path === "dashboard/changes") return new Promise(() => {});
+    return [];
+  };
+  const panel = render(<Dashboard api={api as RequestApi} actions={["stock.read", "planning.read"]} open={() => {}}/>);
+  const alerts = within(screen.getByRole("region", { name: "Materiais a repor" }));
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  expect(alerts.getByRole("button", { name: "Placa" })).toBeTruthy();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Atualizar painel" })); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(1001); });
+  expect(materials).toHaveBeenCalledTimes(2);
+  expect(alerts.getByRole("button", { name: "Placa" })).toBeTruthy();
+  await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+  expect(materials).toHaveBeenCalledTimes(3);
+  expect(alerts.queryByRole("button", { name: "Placa" })).toBeNull();
+  expect(alerts.getByRole("button", { name: "Chapa" })).toBeTruthy();
+  panel.unmount();
+  await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+  expect(materials).toHaveBeenCalledTimes(3);
+});

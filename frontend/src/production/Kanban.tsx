@@ -2,7 +2,7 @@ import { encodePending, savePending, readPending, scopeId } from "./pending";
 import React, { useState } from "react";
 import type { RequestApi } from "../Workspace";
 import { useRead } from "../useRead";
-import { type Execution, type PieceProgress, type StepProgress, type ReportData, orderNumber, quantityFormat } from "./execution";
+import { type Execution, type PieceProgress, type StepProgress, type ReportData, orderNumber, quantityFormat, stageFilter } from "./execution";
 import { WorkDetail } from "./WorkDetail";
 import { ReadError } from "./WorkDetails";
 import "./kanban.css";
@@ -34,13 +34,13 @@ function lanesFor(orders: Execution[]): Lane[] {
   return [...routes.values(), finished];
 }
 
-export function Kanban({ api, accountId, plantId, canReport, initialOrder, openOrder }: {
-  api: RequestApi; accountId: string; plantId: string; canReport: boolean; initialOrder: string; openOrder: (id: string) => void;
+export function Kanban({ api, accountId, plantId, canReport, initialOrder, initialStage="", openOrder }: {
+  api: RequestApi; accountId: string; plantId: string; canReport: boolean; initialOrder: string; initialStage?: string; openOrder: (id: string) => void;
 }) {
   const key = "erp.stage-report." + JSON.stringify([scopeId(accountId), scopeId(plantId)]);
   const [target, select] = useState<WorkTarget | null>(null);
   const [orderId, filterOrder] = useState(initialOrder);
-  const [stage, filterStage] = useState("");
+  const [stage, filterStage] = useState(initialStage);
   const [pending, setPending] = useState<ReportIntent | null>(() => readPending<ReportIntent>(key));
   function remember(intent: ReportIntent) {
     savePending(key, encodePending(intent));
@@ -100,7 +100,7 @@ function Board({ api, select, orderId, stage, filterOrder, filterStage, resume }
   </div>;
 }
 
-function laneKey(lane: Lane) { return lane.finished ? "#finished" : lane.name; }
+function laneKey(lane: Lane) { return stageFilter(lane.finished ? null : lane.name); }
 
 function WorkCard({ card: { order, piece, step, finished }, select }: { card: Card; select: (target: WorkTarget) => void }) {
   const lane = finished ? finishedLabel : step.name;

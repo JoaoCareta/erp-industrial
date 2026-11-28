@@ -1,0 +1,21 @@
+.lot-overview, .lot-section { min-width: 0; margin-bottom: 1rem; }
+.lot-numbers { display: flex; flex-wrap: wrap; gap: .65rem 0; margin: .85rem 0; padding-block: .75rem; border-block: 1px solid var(--edge); }
+.lot-numbers > div { flex: 1 1 7rem; padding-inline: .8rem; border-inline-start: 1px solid var(--edge); }
+.lot-numbers > div:first-child { padding-inline-start: 0; border: 0; }
+.lot-numbers dt, .lot-layout nav span { font-size: .85rem; color: var(--muted); }
+.lot-numbers dd { margin: 0; font-size: 1.3rem; font-weight: 650; }
+.lot-numbers small { font-size: .83rem; font-weight: 400; }
+.lot-layout { display: grid; grid-template-columns: minmax(10rem,1fr) minmax(0,2.75fr); gap: .85rem; }
+.lot-layout nav { display: grid; align-content: start; gap: .45rem; }
+.lot-layout nav button { text-align: start; display: grid; overflow-wrap: anywhere; }
+.lot-detail { min-width: 0; margin: 0; border: 1px solid var(--edge); border-radius: .45rem; overflow-wrap: anywhere; }
+.lot-detail header, .lot-history li { display: flex; align-items: start; justify-content: space-between; gap: .45rem 1rem; flex-wrap: wrap; }
+.lot-detail header > strong, .lot-payment { color: var(--accent); }
+.lot-history { list-style: none; padding: 0; }
+.lot-history li { border-block-end: 1px solid var(--edge); padding-block: .42rem; }
+.lot-payment { margin-block: .75rem; padding: .65rem; background: var(--field); border-inline-start: 3px solid var(--accent); }
+.lot-detail fieldset { min-width: 0; }
+@media(max-width: 42rem) {
+  .lot-layout { grid-template-columns: minmax(0,1fr); }
+  .lot-numbers > div { flex-basis: 6rem; }
+}

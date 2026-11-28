@@ -2,8 +2,8 @@ import React from "react";
 import { displayQuantity } from "../quantity";
 import type { MaterialUse } from "./execution";
 
-export function ReadError({ retry }: { retry: () => void }) {
-  return <div role="alert" className="order-error"><p>Não foi possível carregar os dados da produção.</p>
+export function ReadError({ retry, message="Não foi possível carregar os dados da produção." }: { retry: () => void; message?:string }) {
+  return <div role="alert" className="order-error"><p>{message}</p>
     <button type="button" onClick={retry}>Tentar novamente</button></div>;
 }
 

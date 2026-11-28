@@ -33,7 +33,15 @@ class Sheets(private val db: JdbcTemplate, private val catalog: Catalog, private
             mapOf("material" to material, "unit" to catalog.usable(group,line.unitId, Kind.unit),
                 "category" to catalog.get(group,requireNotNull(material.value.categoryId), Kind.category))
         }
-        return mapOf("product" to catalog.usable(group,product, Kind.product), "sheet" to sheet, "parts" to pieces, "materials" to materials)
+        val snapshot = mutableMapOf<String,Any>("product" to catalog.usable(group,product, Kind.product),
+            "sheet" to sheet, "parts" to pieces, "materials" to materials)
+        sheet.output?.let { output ->
+            val material = catalog.usable(group,output.materialId,Kind.material)
+            require(material.value.unitId == output.unitId) { "Confira a unidade de estoque do intermediário" }
+            val unit = catalog.usable(group,output.unitId,Kind.unit)
+            snapshot["output"] = PublishedOutput(material.id,material.value.code,material.value.name,unit.id,unit.value.code)
+        }
+        return snapshot
     }
     @Transactional fun create(group: String, product: UUID, sheet: Sheet): Draft {
         checkSheet(group,product, sheet)

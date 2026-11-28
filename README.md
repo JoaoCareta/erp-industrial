@@ -19,6 +19,12 @@ Pré-requisitos: Git, JDK 25 com `JAVA_HOME` configurado, Node 24 com npm, Pytho
 
 Abra [o ERP local](http://localhost:18080). Os serviços de desenvolvimento usam as portas de loopback 18080 e 55432. A verificação usa 18081 e 55433, cria banco e realm novos e remove apenas os volumes do projeto efêmero ao terminar. Execute uma verificação por vez nessa máquina. Para comparar um PR, use `./scripts/verify.ps1 -Base <SHA>`. Os resultados ficam em `reports/`, `build/reports/` e `frontend/coverage/`. O GitHub Actions usa os mesmos scripts. O comando de parada preserva os dados de desenvolvimento.
 
+### Testes obrigatórios de cada PR
+
+Ao abrir, reabrir ou atualizar um PR, o GitHub Actions executa a suíte completa. A verificação final exige os casos de aceite da [matriz](scripts/acceptance.py), incluindo os limites das 168 horas, a conciliação do extrato com sequências reproduzíveis, o contrato das respostas por perfil e fábrica e o lote de terceiros de 100 kits.
+
+Dois ensaios operacionais rodam no ambiente descartável. O de carga intercala quatro apontamentos e duas leituras do Kanban por rodada, durante dez rodadas. O critério inicial do CI é zero erros, reconciliação dos 40 consumos e percentil 95 de até cinco segundos para cada operação. O relatório fica em `reports/shift-load.json`. O ensaio de recuperação restaura um backup lógico em outro MariaDB vazio, compara a OS parcial e o extrato pela API e retoma o consumo na cópia. Ambos publicam o resultado em `reports/operations.xml`.
+
 ### Tema de acesso da estação
 
 O Compose disponibiliza o tema `estacao` no Keycloak e o realm de demonstração o seleciona na primeira importação. Em uma instalação existente, inclusive na hospedagem, copie a pasta [estacao](infra/themes/estacao/) para o diretório de temas do Keycloak e selecione **estacao** em **Realm settings → Themes → Login theme** no realm industrial. Em **Localization**, configure português do Brasil como idioma padrão. O pacote de interface do ERP e o tema do servidor de identidade têm destinos distintos. [Temas do Keycloak](https://www.keycloak.org/ui-customization/themes)

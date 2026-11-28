@@ -9,6 +9,7 @@ async function login(page: Page, user: string) {
   await page.locator("#kc-login").click();
 }
 test("setor e suspensão com o mesmo token", async ({ page, browser }) => {
+  test.slow(); // Two interactive sign-ins and an external database update share this test's budget.
   const req = page.waitForRequest((r) =>
     r.url().endsWith("/api/units/eduk/sectors/corte/team"),
   );

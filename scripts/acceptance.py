@@ -4,7 +4,57 @@ from xml.etree import ElementTree as ET
 import json
 
 suites = {
+    "gabarito-excel-api": ("build/test-results/test/TEST-erp.Workbook*Test.xml", [
+        "comparesReleasedRequirementsAndKanbanVolumesWithTheSelectedOrder()",
+        "sourceOrderReconcilesRequirementsAndAllTwelveRouteCards()",
+        "suppliedPurchaseMatchesStockAndZeroBinsDistinguishTheApprovedAlertRule()",
+        "materializedCapacityMatchesTheFiveZeroBinsInTheSource()",
+        "completingFiveSourceCardsMatchesTheRecalculatedBottleneckUntilASeparation()",
+        "purchaseSummaryFilterAndWeightedCostMatchThePurchasedMaterial()",
+        "lastSaleRowHasAValueAndEntersManagementOnDispatch()",
+        "partialExternalServiceHasAValueWhileTheContractAwaitsCompletion()",
+        "costOfIntermediateAndChannelPricesUseAllPricedMaterials()",
+        "laborUsesTheElevenLaserTimesOfTheUnassembledVariant()"]),
+    "gabarito-excel-interface": ("reports/ui.xml", [
+        "confere necessidade, rendimento, cortes, minutos por kit e carga das onze linhas de laser com o Excel",
+        "confere lote, quantidades e roteiro impresso contra as doze linhas da ordem selecionada no Excel"]),
+    "painel-geral": ("build/test-results/test/TEST-*.xml", [
+        "factoryCalendarIncludesLocalMidnightAndPreservesExplicitLegacyOffset()",
+        "currentDashboardExplainsStagesAndRollingMaterialShortages()",
+        "stageTotalsPreserveEveryPieceBeyondJavascriptAndLongLimits()",
+        "separationMovesSharedCapacityAndReceiptConsumesItOnce()",
+        "managementRecognizesShipmentAndCommercialAdjustmentOnTheirOwnDates()",
+        "kitServiceReleasesFullContractOnlyAfterTheLastDelivery()",
+        "managementTotalsAndRowsRequireBothCurrentPlantGrants()",
+        "changesWakeOnlyTheFactoryAfterCommittedWrites()",
+        "simultaneousFinalDeliveriesAndDispatchCancellationUseEachBalanceOnce()"]),
+    "painel-interface": ("reports/ui.xml", [
+        "a resposta negada da fábrica anterior preserva o painel e os valores da fábrica selecionada",
+        "o painel usa o dia da fábrica e descarta valores e movimentos de um período anterior",
+        "uma atualização do material substitui o vencimento anterior e cancela a consulta ao sair do painel",
+        "trocar a fábrica ou revogar Gestão em sessão aberta retira os valores exibidos",
+        "uma baixa que completa 168 horas sai do alerta sem aguardar outra movimentação"]),
+    "painel-no-posto": ("reports/journeys.xml", [
+        "58 placas aprovadas abastecem outra OS e recebem custo final de cinco reais",
+        "a reserva e a entrada em outro posto atualizam os materiais no painel aberto",
+        "o painel abre o extrato das 20 placas livres e o Kanban das quatro peças disponíveis",
+        "a Gestão abre os lançamentos da expedição e do estorno que somam R$ 320",
+        "painel abre a ficha de montagem, simula um kit e confirma a separação pela OS"]),
+    "historico-industrial": ("reports/upgrade-industrial.xml", [
+        "retainsLegacyPhysicalAndCommercialBalancesWithoutInventingRecognitionDates()"]),
+    "regressao-estoque": ("build/test-results/test/TEST-*.xml", [
+        "rollingReplenishmentUsesTheLast168HoursAtTheEvaluationInstant()",
+        "generatedStockCommandsReconcileAfterEveryCommitAndReplay()",
+        "checksPartialInternalProductionAndReconcilesTheConsumedPlatesAtClosure()"]),
+    "contratos-de-resposta": ("build/test-results/test/TEST-*.xml", [
+        "stockSuccessAndValidationErrorMatchResponseSchemas()",
+        "dashboardResponsesRespectSchemasRolesAndPlantScope()"]),
+    "terceiros": ("reports/journeys.xml", ["lote de 100 kits mantém cinco a entregar e libera R$ 200 uma única vez"]),
+    "operacao": ("reports/operations.xml", [
+        "turno simultâneo reconcilia apontamentos e leituras do Kanban",
+        "restaura a OS parcial em MariaDB vazio e retoma o consumo sem duplicação"]),
     "paridade-planilha": ("build/test-results/test/TEST-*.xml", [
+        "quotesFrozenVersionsUsingEffectiveWeightedPurchases()",
         "filtersPurchasesAndCalculatesReplenishmentFromActualMovements()",
         "replenishmentCountsActualConsumptionInTheSelectedInterval()",
         "returnedIntermediateCreditsSixExactlyOnceAndLossCreditsNothing()",
@@ -13,6 +63,10 @@ suites = {
     "atualizacao-legada": ("reports/upgrade-legacy.xml", ["readsLegacyInstallation()", "preservesAuditAndContinuesSequence()"]),
     "atualizacao-por-unidade": ("reports/upgrade-scoped.xml", ["readsLegacyInstallation()", "preservesAuditAndContinuesSequence()"]),
     "integracao": ("build/test-results/test/TEST-*.xml", [
+        "closingDuringConsumptionReleasesOnlyTheUnspentReservation()",
+        "mixedKitLotsAndLocalReceiptsConsumeSeparatedPartsOnce()",
+        "returnsStayWithinEachDispatchAndOnlyGoodKitsCanBeSoldAgain()",
+        "inspectionAndCommercialAdjustmentEnforceIndependentPlantGrants()",
         "saleReducesOnlyFinishedStockAndReplayIsSafe()", "finishedInventoryAndCompetingSalesNeverOverdraw()",
         "repeatedRecountsUseTheEffectiveRevisionAndPreserveHistory()", "reconcilesShortageAndClosesUnusedReservation()",
         "purchasesRemainLinkedToPhysicalReceiptsAndReversals()", "returnsToSupplierLedgerLeaveFortyPiecesOutstanding()",
@@ -33,6 +87,7 @@ suites = {
         "consumesOnlyTheReservationOfTheReportingOrder()", "competingConsumptionCannotOverdrawTheOrderReservation()"]),
     "contrato": ("build/test-results/test/TEST-*.xml", ["openApiMatchesHandlers()", "stockReadsRequestedVersion()"]),
     "interface": ("reports/ui.xml", ["arredonda cada peça para cortes inteiros antes de somar os minutos",
+        "recalcula cortes inteiros por peça nos limites de fichas atuais e antigas",
         "registra uma venda e consulta o total no histórico", "planejamento mostra o gargalo, movimenta peças, estorna e simula reposição",
         "custos exigem taxas por etapa e identificam material sem compra", "correção informa saldo projetado e envia revisão e justificativa",
         "prévia de materiais por linha", "abre e corrige o arquivo de prévia", "UI-A1 carregamento, equipe, lista vazia, erro e saída",

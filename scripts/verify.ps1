@@ -1,11 +1,12 @@
-param([string]$Base, [ValidateSet('All','Integration','E2E')][string]$Stage = 'All')
+param([string]$Base, [ValidateSet('All','Integration','E2E','Operations')][string]$Stage = 'All',
+    [ValidateRange(1,65535)][int]$DatabasePort = 55433, [ValidateRange(1,65535)][int]$WebPort = 18081)
 . "$PSScriptRoot/common.ps1"
 $project = 'erp-check-' + [guid]::NewGuid().ToString('N')
 $env:COMPOSE_FILE = 'compose.yaml' + [IO.Path]::PathSeparator + 'infra/compose.verify.yaml'
 $env:ERP_VERIFY_PROJECT = $project
-$env:DB_PORT = '55433'
-$env:WEB_PORT = '18081'
-$env:WEB_ORIGIN = 'http://localhost:18081'
+$env:DB_PORT = "$DatabasePort"
+$env:WEB_PORT = "$WebPort"
+$env:WEB_ORIGIN = "http://localhost:$WebPort"
 $env:DB_URL = "jdbc:mariadb://localhost:$($env:DB_PORT)/erp"
 $env:DB_USER = 'erp'
 $env:DB_PASSWORD = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
@@ -15,9 +16,9 @@ $env:OIDC_JWKS = "$env:OIDC_ISSUER/protocol/openid-connect/certs"
 $env:SPRING_FLYWAY_LOCATIONS = 'classpath:db/migration,classpath:db/demo'
 try {
     New-Item -ItemType Directory -Force reports | Out-Null
-    if ($Stage -ne 'E2E') { python scripts/test_migrate_database.py }
+    if ($Stage -in 'All','Integration') { python scripts/test_migrate_database.py }
     docker compose -p $project up -d --wait db
-    if ($Stage -ne 'E2E') { & "$PSScriptRoot/upgrade.ps1" -Project $project }
+    if ($Stage -in 'All','Integration') { & "$PSScriptRoot/upgrade.ps1" -Project $project }
     if ($Stage -eq 'Integration') {
         & $Gradle test --rerun jacocoTestReport '-PtestSuite=integration'
         return
@@ -29,19 +30,29 @@ try {
         Frontend @('audit','--audit-level=critical')
         python scripts/advisories.py
     }
-    $env:PLAYWRIGHT_JUNIT_OUTPUT_NAME = '../reports/journeys.xml'
-    Start-Erp $project 18081
+    Start-Erp $project $WebPort
     Frontend @('exec','--','playwright','install','chromium')
-    Frontend @('run','e2e','--','access.spec.ts','engineering.spec.ts','stock.spec.ts','production.spec.ts')
-    docker compose -p $project restart api
-    Wait-Endpoint 'http://localhost:18081/api/ready'
-    $env:PLAYWRIGHT_JUNIT_OUTPUT_NAME = '../reports/history.xml'
-    Frontend @('run','e2e','--','history.spec.ts')
+    if ($Stage -ne 'Operations') {
+        $pdfVenv = Join-Path (Get-Location).Path 'build/pdf-tests'
+        $env:ERP_PDF_PYTHON = Join-Path $pdfVenv $(if ($IsWindows) { 'Scripts/python.exe' } else { 'bin/python' })
+        if (!(Test-Path -LiteralPath $env:ERP_PDF_PYTHON)) { python -m venv $pdfVenv }
+        & $env:ERP_PDF_PYTHON -m pip install --disable-pip-version-check --require-hashes --only-binary=:all: -r scripts/pdf-requirements.txt
+        $env:PLAYWRIGHT_JUNIT_OUTPUT_NAME = '../reports/journeys.xml'
+        # The history journey reads data left by Engineering after the API restarts.
+        Frontend @('run','e2e','--','--grep-invert','history\.spec\.ts')
+        docker compose -p $project restart api
+        Wait-Endpoint "$env:WEB_ORIGIN/api/ready"
+        $env:PLAYWRIGHT_JUNIT_OUTPUT_NAME = '../reports/history.xml'
+        Frontend @('run','e2e','--','history.spec.ts')
+    }
     if ($Stage -eq 'E2E') { return }
+    $env:PLAYWRIGHT_JUNIT_OUTPUT_NAME = Join-Path (Get-Location).Path 'reports/operations.xml'
+    Frontend @('run','e2e','--','--config','operations/playwright.config.ts')
+    if ($Stage -eq 'Operations') { return }
     python scripts/acceptance.py
     python scripts/catalog.py
     python scripts/test_coverage.py
     if ($Base) { python scripts/coverage.py --base $Base } else { python scripts/coverage.py }
 } finally {
-    docker compose -p $project down -v --remove-orphans
+    docker compose -p $project --profile recovery down -v --remove-orphans
 }

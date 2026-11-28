@@ -67,6 +67,20 @@ Desenvolvimento começa pelo teste que demonstra o comportamento, verifica a ver
 
 Em PowerShell 7, executar `./scripts/setup.ps1` e `./scripts/verify.ps1 -Base <SHA da base do PR>`. Para a branch atual, a base é `583b11d`. Exigir ao menos 90% de linhas e branches em cada módulo, com meta de 100%. Registrar comando, resultado, lacunas e próximo teste. O roteiro de regressão começa pela impressão da V1 e pelos quatro cortes no simulador. A jornada transacional continua com a venda de dez dos trinta kits conferidos.
 
+### Onde cada etapa é testada no PR
+
+| Etapas | O que a regressão confere | Testes executáveis |
+|---|---|---|
+| 1 · Impressão e laser | Depois de publicar a V2, reabrir a OS de 150 kits e ler o PDF da V1. Cada página identifica a OS e a versão. O documento traz quatro materiais e os doze roteiros completos. As onze peças de corte somam 34 cortes e 2.458 minutos. | [Jornada no Chromium](../frontend/e2e/production.spec.ts) e [conferência do PDF](../scripts/check_order_pdf.py) |
+| 2–4 · Acabados, recontagem e encerramento | Reconciliar o saldo após venda e correção, limitar a devolução à expedição de origem e confrontar o extrato com o consumo quando o encerramento disputa a mesma reserva. | [Testes transacionais da OS e de Vendas](../src/test/kotlin/erp/ProductionOrderTest.kt) |
+| 5 e 8 · Compras, custos e preços | Duas fichas publicadas usam quantidades e tempos diferentes. Compras de volumes desiguais, datas fora de ordem e o reenvio de um estorno conferem o custo médio, o último preço e a memória do custo de cada versão. | [Custos industriais](../src/test/kotlin/erp/IndustrialCostingTest.kt) e [preços por canal](../src/test/kotlin/erp/ProductionOrderTest.kt) |
+| 6–7 · Terceiros, capacidade e reposição | Duas oficinas e a montagem interna entregam na mesma OS. As entregas consomem as peças separadas uma vez. A reposição usa as baixas da fábrica que permanecem na janela de 168 horas. | [Montagem e saldos](../src/test/kotlin/erp/ProductionOrderTest.kt), [extrato e janela móvel](../src/test/kotlin/erp/StockLedgerRegressionTest.kt) e [jornada de terceiros](../frontend/e2e/outsourcing.spec.ts) |
+| 9 · Painel do turno | Trocar de fábrica ou período com requisições pendentes preserva os dados da seleção atual. No Kanban, uma etapa cadastrada como `#finished` abre as peças disponíveis daquela etapa e a coluna de concluídas abre as peças finalizadas. | [Troca de contexto](../frontend/tests/dashboard-regressions.test.tsx) e [painel e Kanban no Chromium](../frontend/e2e/dashboard.spec.ts) |
+
+A [matriz de aceite](../scripts/acceptance.py) exige resultados JUnit aprovados para essas regressões na verificação final de cada PR.
+
+Em 28/11/2026, `./scripts/verify.ps1 -Base 583b11d` passou em banco descartável com os 127 cenários de aceite, 91 testes de interface, 16 jornadas em Chromium e os dois ensaios de carga e restauração. Nos 21 módulos, a menor cobertura de linhas foi 93,75% e a menor cobertura de branches foi 91,67%.
+
 ## Entrega local do piloto
 
 As nove etapas estão implementadas na branch `codex/paridade-industrial`. Em **Engenharia**, selecione o produto e a versão publicada para abrir **Planejamento laser**. Em **Ordens de produção**, abra a OS para imprimir a ficha congelada, conferir kits, corrigir a entrada ou encerrar a ordem. O extrato em **Estoque** identifica a OS que liberou a reserva.

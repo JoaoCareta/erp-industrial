@@ -10,6 +10,22 @@
     }
   ],
   "paths": {
+    "/api/units/{plant}/dashboard/changes": {
+      "get": {
+        "summary": "Aguardar mudanças confirmadas na fábrica com dashboard.read",
+        "description": "Sem cursor, retorna a revisão corrente. Com a mesma revisão, aguarda até 25 segundos. A resposta traz apenas um identificador opaco para reconsultar as fontes autorizadas.",
+        "parameters": [
+          {"name":"plant","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"after","in":"query","required":false,"schema":{"type":"string","format":"uuid"}}
+        ],
+        "responses": {
+          "200":{"description":"Revisão atual da fábrica","content":{"application/json":{"schema":{"type":"object","required":["revision"],"properties":{"revision":{"type":"string","format":"uuid"}}}}}},
+          "400":{"description":"Cursor inválido"},
+          "401":{"description":"Autenticação necessária"},
+          "403":{"description":"Painel indisponível nesta fábrica"}
+        }
+      }
+    },
     "/api/units/{plant}/production-orders/kanban": {
       "get": {
         "summary": "Consultar as OS liberadas e o andamento das peças por etapa, com production.read",
@@ -535,7 +551,14 @@
             }
           },
           "400": {
-            "description": "Identificador ou lançamento inválido"
+            "description": "Identificador ou lançamento inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            }
           },
           "401": {
             "description": "Credencial inválida"
@@ -606,7 +629,14 @@
             }
           },
           "400": {
-            "description": "Identificador ou lançamento inválido"
+            "description": "Identificador ou lançamento inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            }
           },
           "401": {
             "description": "Credencial inválida"
@@ -1385,6 +1415,10 @@
                                 }
                               }
                             }
+                          },
+                          "timeZone": {
+                            "type": "string",
+                            "description": "Fuso IANA do calendário operacional da fábrica."
                           }
                         }
                       }
@@ -1402,7 +1436,7 @@
     },
     "/api/units/{plant}/production-orders/{id}/finished-receipts": {
       "get": {
-        "summary": "Consultar kits recebidos e estoque do produto",
+        "summary": "Consultar saldo, perdas e quantidades conferidas da OS",
         "parameters": [
           {
             "name": "plant",
@@ -1444,8 +1478,11 @@
                       "format": "int32"
                     },
                     "stock": {
+                      "type": "number"
+                    },
+                    "lost": {
                       "type": "integer",
-                      "format": "int64"
+                      "format": "int32"
                     }
                   }
                 }
@@ -1466,7 +1503,7 @@
     },
     "/api/units/{plant}/production-orders/{id}/finished-receipts/{requestId}": {
       "put": {
-        "summary": "Conferir kits e registrar entrada com production.receive e production.read",
+        "summary": "Conferir a entrada física de kits ou de material intermediário na unidade",
         "parameters": [
           {
             "name": "plant",
@@ -1507,8 +1544,15 @@
                 "properties": {
                   "quantity": {
                     "type": "integer",
-                    "minimum": 1,
-                    "maximum": 2147483647
+                    "minimum": 0,
+                    "maximum": 2147483647,
+                    "description": "Unidades boas. Zero somente para uma conferência interna com perda."
+                  },
+                  "lost": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0,
+                    "default": 0
                   }
                 }
               }
@@ -1537,8 +1581,11 @@
                       "format": "int32"
                     },
                     "stock": {
+                      "type": "number"
+                    },
+                    "lost": {
                       "type": "integer",
-                      "format": "int64"
+                      "format": "int32"
                     }
                   }
                 }
@@ -1655,7 +1702,7 @@
     },
     "/api/units/{plant}/sales/{id}": {
       "put": {
-        "summary": "Registrar venda",
+        "summary": "Confirmar a venda e reservar o disponível até expedição ou cancelamento",
         "parameters": [
           {
             "name": "plant",
@@ -1838,7 +1885,19 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Reason"
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  },
+                  "totalCost": {
+                    "type": "string",
+                    "description": "Total final em reais, exigido no encerramento do intermediário."
+                  }
+                }
               }
             }
           }
@@ -3255,6 +3314,1131 @@
           }
         }
       }
+    },
+    "/api/units/{plant}/dashboard/management/{metric}": {
+      "get": {
+        "summary": "Consultar o valor gerencial e os lançamentos de origem na fábrica",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "metric",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sales",
+                "outsourcing"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Total líquido e lançamentos do período",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagementPeriod"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Período ou indicador inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão gerencial ou acesso à origem nesta fábrica"
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/costs/internal-orders/{id}": {
+      "get": {
+        "summary": "Consultar a valorização do intermediário com costs.read",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalValuation"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/costs/internal-orders/{id}/estimate": {
+      "put": {
+        "summary": "Fixar custo provisório e origem com costs.read e production.close",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalValuation"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "404": {
+            "description": "Origem ausente"
+          },
+          "409": {
+            "description": "Saldo, estado ou chave incompatível"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "unitCost",
+                  "source"
+                ],
+                "properties": {
+                  "unitCost": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/sales/{id}/dispatches": {
+      "get": {
+        "summary": "Consultar expedições da venda com sales.read",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SaleDispatch"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/sales/{id}/dispatches/{event}": {
+      "put": {
+        "summary": "Registrar expedição parcial ou integral",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "event",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sale"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "404": {
+            "description": "Origem ausente"
+          },
+          "409": {
+            "description": "Saldo, estado ou chave incompatível"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "date",
+                  "quantity"
+                ],
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "format": "int32"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/sales/{id}/cancellation": {
+      "put": {
+        "summary": "Cancelar o pedido antes da saída",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sale"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "404": {
+            "description": "Origem ausente"
+          },
+          "409": {
+            "description": "Saldo, estado ou chave incompatível"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "date"
+                ],
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/sales/{id}/dispatches/{dispatch}/adjustments/{event}": {
+      "put": {
+        "summary": "Reconhecer estorno comercial vinculado à expedição",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "dispatch",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "event",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sale"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "404": {
+            "description": "Origem ausente"
+          },
+          "409": {
+            "description": "Saldo, estado ou chave incompatível"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "date",
+                  "quantity",
+                  "reason"
+                ],
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "format": "int32"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/sales/{id}/dispatches/{dispatch}/inspections/{event}": {
+      "put": {
+        "summary": "Inspecionar retorno físico com sales.read e stock.write",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "dispatch",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "event",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sale"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "404": {
+            "description": "Origem ausente"
+          },
+          "409": {
+            "description": "Saldo, estado ou chave incompatível"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "date",
+                  "good",
+                  "damaged",
+                  "reason"
+                ],
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "good": {
+                    "type": "integer",
+                    "format": "int32"
+                  },
+                  "damaged": {
+                    "type": "integer",
+                    "format": "int32"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/outsourcing/{key}/supplements/{event}": {
+      "put": {
+        "summary": "Registrar complemento físico de um lote de montagem",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "event",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shipment"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "404": {
+            "description": "Origem ausente"
+          },
+          "409": {
+            "description": "Saldo, estado ou chave incompatível"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "date",
+                  "quantity",
+                  "note"
+                ],
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "format": "int32"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/dashboard/current/materials": {
+      "get": {
+        "summary": "Consultar situação atual com dashboard.read, planning.read e stock.read",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "asOf",
+                    "rows"
+                  ],
+                  "properties": {
+                    "asOf": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MaterialBalance"
+                      }
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true,
+                      "description": "Próximo instante em que um consumo sai da janela de 168 horas. Nulo quando a janela está vazia."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/dashboard/current/stages": {
+      "get": {
+        "summary": "Consultar situação atual com dashboard.read, production.read",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "asOf",
+                    "rows"
+                  ],
+                  "properties": {
+                    "asOf": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StageTotal"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/dashboard/current/assembly": {
+      "get": {
+        "summary": "Consultar situação atual com dashboard.read, planning.read",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "asOf",
+                    "rows"
+                  ],
+                  "properties": {
+                    "asOf": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AssemblyOption"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/dashboard/current/outsourcing": {
+      "get": {
+        "summary": "Consultar situação atual com dashboard.read, outsourcing.read",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "asOf",
+                    "rows"
+                  ],
+                  "properties": {
+                    "asOf": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ServiceGroup"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/planning/weekly": {
+      "get": {
+        "summary": "Consultar saldos e consumo nas últimas 168 horas com planning.read e stock.read",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "asOf",
+                    "rows"
+                  ],
+                  "properties": {
+                    "asOf": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MaterialBalance"
+                      }
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true,
+                      "description": "Próximo instante em que um consumo sai da janela de 168 horas. Nulo quando a janela está vazia."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/planning/products/{product}/versions/{version}/orders": {
+      "get": {
+        "summary": "Consultar ordens liberadas para separação da versão",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "product",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssemblyOrder"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/planning/orders/{id}/separations/{key}": {
+      "put": {
+        "summary": "Separar todos os componentes da OS em uma transação",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Separation"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "404": {
+            "description": "Origem ausente"
+          },
+          "409": {
+            "description": "Saldo, estado ou chave incompatível"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "quantity"
+                ],
+                "properties": {
+                  "quantity": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/planning/orders/{id}/separations/{key}/cancellation": {
+      "put": {
+        "summary": "Liberar o saldo da separação que ainda não entrou em kits",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Separation"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "404": {
+            "description": "Origem ausente"
+          },
+          "409": {
+            "description": "Saldo, estado ou chave incompatível"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3529,6 +4713,10 @@
             "format": "int32",
             "minimum": 1,
             "maximum": 2147483647
+          },
+          "outputUnitCode": {
+            "type": "string",
+            "nullable": true
           }
         }
       },
@@ -3707,6 +4895,36 @@
           "closureReason": {
             "type": "string",
             "nullable": true
+          },
+          "output": {
+            "type": "object",
+            "required": [
+              "materialId",
+              "unitId",
+              "materialCode",
+              "materialName",
+              "unitCode"
+            ],
+            "properties": {
+              "materialId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "unitId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "materialCode": {
+                "type": "string"
+              },
+              "materialName": {
+                "type": "string"
+              },
+              "unitCode": {
+                "type": "string"
+              }
+            },
+            "nullable": true
           }
         }
       },
@@ -3833,7 +5051,8 @@
               "opening",
               "receipt",
               "reversal",
-              "consumption"
+              "consumption",
+              "internal"
             ]
           },
           "quantity": {
@@ -3859,6 +5078,15 @@
           "occurredAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "receiptId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "actorName": {
+            "type": "string",
+            "nullable": true
           }
         }
       },
@@ -4023,7 +5251,7 @@
           },
           "quantity": {
             "type": "number",
-            "minimum": 0.000001,
+            "minimum": 1e-06,
             "exclusiveMinimum": false,
             "multipleOf": 1e-06,
             "maximum": 1000000000000,
@@ -4051,6 +5279,24 @@
             "items": {
               "$ref": "#/components/schemas/MaterialLine"
             }
+          },
+          "output": {
+            "type": "object",
+            "required": [
+              "materialId",
+              "unitId"
+            ],
+            "properties": {
+              "materialId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "unitId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "nullable": true
           }
         },
         "required": [
@@ -4124,6 +5370,36 @@
                 "unit"
               ]
             }
+          },
+          "output": {
+            "type": "object",
+            "required": [
+              "materialId",
+              "unitId",
+              "materialCode",
+              "materialName",
+              "unitCode"
+            ],
+            "properties": {
+              "materialId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "unitId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "materialCode": {
+                "type": "string"
+              },
+              "materialName": {
+                "type": "string"
+              },
+              "unitCode": {
+                "type": "string"
+              }
+            },
+            "nullable": true
           }
         },
         "required": [
@@ -4156,6 +5432,18 @@
             "format": "int64"
           },
           "available": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reserved": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "returned": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "physical": {
             "type": "integer",
             "format": "int64"
           }
@@ -4195,6 +5483,27 @@
           },
           "total": {
             "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "shipped",
+              "cancelled",
+              "legacy"
+            ]
+          },
+          "shipped": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "adjusted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inspected": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "required": [
@@ -4296,6 +5605,19 @@
           "revision": {
             "type": "integer",
             "format": "int32"
+          },
+          "lost": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "actor": {
+            "type": "string",
+            "nullable": true
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         },
         "required": [
@@ -4518,11 +5840,18 @@
           },
           "unitPrice": {
             "type": "string"
+          },
+          "contractUnit": {
+            "type": "string",
+            "enum": [
+              "kit",
+              "piece"
+            ],
+            "default": "piece"
           }
         },
         "required": [
           "orderId",
-          "pieceIndex",
           "partner",
           "date",
           "quantity",
@@ -4574,6 +5903,11 @@
           },
           "note": {
             "type": "string"
+          },
+          "kitReceiptId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
           }
         },
         "required": [
@@ -4632,6 +5966,43 @@
           },
           "serviceOnReturned": {
             "type": "string"
+          },
+          "contractUnit": {
+            "type": "string",
+            "enum": [
+              "kit",
+              "piece"
+            ]
+          },
+          "withPartner": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "delivered": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lotNumber": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "supplements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Supplement"
+            }
+          },
+          "releasedOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "releaseOnCompletion": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -5002,6 +6373,11 @@
           },
           "unit": {
             "type": "string"
+          },
+          "recordId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Registro no módulo de origem, inclusive a compra original de um estorno."
           }
         },
         "required": [
@@ -5010,7 +6386,8 @@
           "label",
           "date",
           "quantity",
-          "unit"
+          "unit",
+          "recordId"
         ]
       },
       "AccountGrant": {
@@ -5128,6 +6505,506 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DispatchPiece"
+            }
+          }
+        }
+      },
+      "ValidationError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "ManagementEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "label": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "unitPrice": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "dispatchId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Expedição de origem do lançamento comercial, quando aplicável."
+          }
+        },
+        "required": [
+          "id",
+          "sourceId",
+          "kind",
+          "date",
+          "label",
+          "quantity",
+          "unitPrice",
+          "amount"
+        ]
+      },
+      "ManagementPeriod": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "string"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ManagementEntry"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "entries"
+        ]
+      },
+      "ValuedUse": {
+        "type": "object",
+        "required": [
+          "orderId",
+          "reportId",
+          "movementId",
+          "quantity",
+          "value",
+          "adjustment"
+        ],
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reportId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "movementId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "adjustment": {
+            "type": "string"
+          }
+        }
+      },
+      "InternalValuation": {
+        "type": "object",
+        "required": [
+          "estimatedUnitCost",
+          "estimateSource",
+          "finalTotal",
+          "finalUnitCost",
+          "received",
+          "lost",
+          "provisionalValue",
+          "adjustment",
+          "remainingQuantity",
+          "remainingValue",
+          "consumptions",
+          "lossValue"
+        ],
+        "properties": {
+          "estimatedUnitCost": {
+            "type": "string",
+            "nullable": true
+          },
+          "estimateSource": {
+            "type": "string",
+            "nullable": true
+          },
+          "finalTotal": {
+            "type": "string",
+            "nullable": true
+          },
+          "finalUnitCost": {
+            "type": "string",
+            "nullable": true
+          },
+          "received": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lost": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "provisionalValue": {
+            "type": "string"
+          },
+          "adjustment": {
+            "type": "string"
+          },
+          "remainingQuantity": {
+            "type": "string"
+          },
+          "remainingValue": {
+            "type": "string"
+          },
+          "consumptions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValuedUse"
+            }
+          },
+          "lossValue": {
+            "type": "string"
+          }
+        }
+      },
+      "SaleDispatch": {
+        "type": "object",
+        "required": [
+          "id",
+          "date",
+          "quantity",
+          "adjusted",
+          "inspected"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "adjusted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inspected": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "Supplement": {
+        "type": "object",
+        "required": [
+          "id",
+          "date",
+          "quantity",
+          "note"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "MaterialBalance": {
+        "type": "object",
+        "required": [
+          "materialId",
+          "name",
+          "unit",
+          "physical",
+          "reserved",
+          "available",
+          "consumed",
+          "reorder"
+        ],
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "physical": {
+            "type": "string"
+          },
+          "reserved": {
+            "type": "string"
+          },
+          "available": {
+            "type": "string"
+          },
+          "consumed": {
+            "type": "string"
+          },
+          "reorder": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StageCard": {
+        "type": "object",
+        "required": [
+          "orderId",
+          "orderNumber",
+          "pieceIndex",
+          "pieceName",
+          "stepIndex",
+          "quantity"
+        ],
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pieceIndex": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pieceName": {
+            "type": "string"
+          },
+          "stepIndex": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
+        }
+      },
+      "StageTotal": {
+        "type": "object",
+        "required": [
+          "stage",
+          "cardCount",
+          "quantity",
+          "cards"
+        ],
+        "properties": {
+          "stage": {
+            "type": "string",
+            "nullable": true
+          },
+          "cardCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quantity": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "cards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StageCard"
+            }
+          }
+        }
+      },
+      "AssemblyOption": {
+        "type": "object",
+        "required": [
+          "productId",
+          "productName",
+          "version",
+          "kits",
+          "limitingParts"
+        ],
+        "properties": {
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kits": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "limitingParts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PendingLot": {
+        "type": "object",
+        "required": [
+          "shipmentId",
+          "orderId",
+          "orderNumber",
+          "lotNumber",
+          "quantity",
+          "pending"
+        ],
+        "properties": {
+          "shipmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lotNumber": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ServiceGroup": {
+        "type": "object",
+        "required": [
+          "partner",
+          "unit",
+          "openLots",
+          "pending",
+          "lots"
+        ],
+        "properties": {
+          "partner": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "kit",
+              "peça"
+            ]
+          },
+          "openLots": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PendingLot"
+            }
+          }
+        }
+      },
+      "Separation": {
+        "type": "object",
+        "required": [
+          "id",
+          "quantity",
+          "consumed",
+          "cancelled"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "consumed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cancelled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AssemblyOrder": {
+        "type": "object",
+        "required": [
+          "orderId",
+          "orderNumber",
+          "remaining",
+          "separations"
+        ],
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "remaining": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "separations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Separation"
             }
           }
         }

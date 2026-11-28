@@ -221,13 +221,14 @@ function routeMinutes(piece:Piece, step:string) {
   return undefined;
 }
 type Material = { materialId: string; quantity: number; unitId: string };
-type Sheet = { pieces: Piece[]; materials: Material[] };
+type Sheet = { pieces: Piece[]; materials: Material[]; output?: {materialId:string;unitId:string} | null };
 type Snapshot = {
   version: number;
   sheet: Sheet;
   parts: Item[];
   materials: { material: Item; unit: Item }[];
   product: Item;
+  output?: {materialCode:string;materialName:string;unitCode:string} | null;
 };
 const empty = (): Sheet => ({ pieces: [], materials: [] });
 const firstSheet = (): Sheet => ({pieces:[{partId:"",quantity:1,steps:[]}],materials:[]});
@@ -328,6 +329,7 @@ function Sheets({
               <h3>
                 {view.product.value.name} · V{view.version}
               </h3>
+              {view.output && <p>Intermediário produzido · {view.output.materialCode} · {view.output.materialName} ({view.output.unitCode})</p>}
               <ul>
                 {view.sheet.pieces.map((p, i) => (
                   <li key={p.partId}>
@@ -389,10 +391,19 @@ function Sheets({
               }}
             >
               <h3>Composição do produto</h3>
+              <label>Destino da produção<select value={sheet.output?.materialId ?? ""} onChange={e => {
+                const item = all.material.find(m => m.id === e.target.value);
+                setSheet({...sheet,output:item?.value.unitId ? {materialId:item.id,unitId:item.value.unitId} : null});
+              }}>
+                <option value="">Estoque de kits acabados</option>
+                {all.material.filter(m=>m.value.active && all.unit.some(u=>u.id===m.value.unitId && u.value.active)).map(m=>
+                  <option key={m.id} value={m.id}>{m.value.code} · {m.value.name} ({all.unit.find(u=>u.id===m.value.unitId)!.value.code})</option>)}
+              </select></label>
               {sheet.pieces.map((p, i) => (
                 <fieldset key={i}>
                   <legend>Peça {i + 1}</legend>
                   <label>Tipo de item<select value="part" onChange={()=>setSheet({
+                    ...sheet,
                     pieces:sheet.pieces.filter((_,index)=>index!==i),
                     materials:[...sheet.materials,{materialId:"",quantity:1,unitId:""}]
                   })}><option value="part">Peça</option><option value="material">Matéria-prima</option></select></label>
@@ -464,6 +475,7 @@ function Sheets({
                 <fieldset key={i}>
                   <legend>Material {i + 1}</legend>
                   <label>Tipo de item<select value="material" onChange={()=>setSheet({
+                    ...sheet,
                     materials:sheet.materials.filter((_,index)=>index!==i),
                     pieces:[...sheet.pieces,{partId:"",quantity:1,steps:[]}]
                   })}><option value="part">Peça</option><option value="material">Matéria-prima</option></select></label>

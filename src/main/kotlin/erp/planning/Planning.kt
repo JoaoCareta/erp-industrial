@@ -4,7 +4,6 @@ import erp.access.Access
 import erp.engineering.Catalog
 import erp.engineering.Kind
 import erp.engineering.ProductionCatalog
-import erp.production.ProductionOrders
 import erp.stock.MovementKind
 import erp.stock.Stock
 import org.springframework.http.HttpStatus
@@ -30,7 +29,7 @@ data class Restock(val id:UUID,val name:String,val unit:String,val physical:Stri
 @RestController
 @RequestMapping("/api/units/{plant}/planning")
 class Planning(private val access:Access,private val db:JdbcTemplate,private val catalog:Catalog,private val sheets:ProductionCatalog,
-               private val orders:ProductionOrders,private val stock:Stock) {
+               private val planning:FactoryPlanning,private val stock:Stock) {
     private fun conflict():Nothing=throw ResponseStatusException(HttpStatus.CONFLICT,"Confira o saldo, a origem e os dados do movimento")
     private fun changes(plant:String)=db.query("select * from piece_movement where plant_id=? order by created_at,id",{r,_->
         PartEvent(r.getObject("id",UUID::class.java),r.getObject("part_id",UUID::class.java),r.getString("kind"),r.getInt("quantity"),
@@ -45,16 +44,7 @@ class Planning(private val access:Access,private val db:JdbcTemplate,private val
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     fun capacity(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String,@PathVariable product:UUID,@PathVariable version:Int):Capacity {
         val group=access.check(jwt,"planning.read",plant)
-        val ready=orders.completedParts(group,plant)
-        val moves=changes(plant).groupBy { it.partId }
-        val parts=sheets.sheet(group,product,version).pieces.map { p->
-            val part=requireNotNull(p.partId)
-            val events=moves[part].orEmpty()
-            val physical=(ready[part] ?: 0L)+events.sumOf { it.physical.toLong() }
-            val reserved=events.sumOf { it.reserved.toLong() }
-            PartCapacity(part,p.name,p.perKit,physical,reserved,physical-reserved,(physical-reserved)/p.perKit)
-        }
-        return Capacity(parts.minOf { it.kits },parts)
+        return planning.capacity(group,plant,product,version)
     }
     @PutMapping("/movements/{key}") @Transactional(isolation=Isolation.READ_COMMITTED)
     fun move(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String,@PathVariable key:UUID,@RequestBody input:PieceMove):PartEvent {
@@ -85,13 +75,20 @@ class Planning(private val access:Access,private val db:JdbcTemplate,private val
             }
             else -> throw IllegalArgumentException("Tipo de movimento inválido")
         }
-        val available=(orders.completedParts(group,plant)[input.partId] ?: 0L)+part.sumOf { it.physical.toLong() }+physical
+        val balance=planning.balances(group,plant)[input.partId] ?: PartBalance()
         val held=part.sumOf { it.reserved.toLong() }+reserved
-        if(held<0 || held>available) conflict()
+        if(held<0 || balance.free+physical-reserved<0) conflict()
         db.update("""insert into piece_movement(plant_id,part_id,id,kind,quantity,physical_delta,reserved_delta,reason,origin,actor_subject,actor_issuer)
             values(?,?,?,?,?,?,?,?,?,?,?)""",plant,input.partId,key,input.kind,n,physical,reserved,input.reason.trim(),input.origin,jwt.subject,jwt.issuer.toString())
         return PartEvent(key,input.partId,input.kind,n,physical,reserved,input.reason.trim(),input.origin)
     }
+    @GetMapping("/weekly") @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
+    fun weekly(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String):PlanningWeek {
+        val group=access.check(jwt,"planning.read",plant)
+        access.check(jwt,"stock.read",plant)
+        return planning.week(group,plant,java.time.Instant.now())
+    }
+
     @GetMapping("/replenishment") @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     fun replenishment(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String,@RequestParam from:LocalDate,@RequestParam until:LocalDate,
                       @RequestParam(defaultValue="physical") basis:String,@RequestParam material:UUID,

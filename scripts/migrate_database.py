@@ -39,6 +39,10 @@ BOOTSTRAP = {
 
 BATCH_SIZE = 500
 
+# Each prefix through V5 or later is a supported core-only MariaDB installation.
+# Review new migrations before admitting them: any independent operational data must protect a retry.
+TARGET_CORE_VERSIONS = "1 2 5 7 9 10 12 13 15 17 19 21 23 25 27 29 31 42 43 44 45".split()
+
 
 def column_value(value):
     """Convert driver-specific scalars without parsing historical JSON or rounding numbers."""
@@ -104,17 +108,28 @@ def require_versions(cursor, supported):
     cursor.execute("select version, success from flyway_schema_history where version is not null")
     history = cursor.fetchall()
     versions = {version for version, _ in history}
-    if not {"1", "2", "5"} <= versions <= supported or not all(ok for _, ok in history):
+    if len(history) != len(versions) or not {"1", "2", "5"} <= versions <= supported or not all(ok for _, ok in history):
         raise ValueError("Unsupported Flyway history. Prepare the scoped source and core-only target.")
     return versions
 
 
 def require_empty_stock_target(sql):
-    versions = require_versions(sql, {"1", "2", "5", "7", "9", "10", "12", "13", "15", "17", "19", "21", "23", "25", "27", "29", "31"})
+    versions = require_versions(sql, set(TARGET_CORE_VERSIONS))
+    if versions != set(TARGET_CORE_VERSIONS[:len(versions)]):
+        raise ValueError("Unsupported Flyway history. The MariaDB core history contains gaps.")
+    # Entries introduced in V42–V44 reference existing orders, stock or sales through foreign keys.
+    # Checking the parent tables also protects internal receipts, dispatches and assembly separations.
+    if "45" in versions:
+        sql.execute("select 1 from plant_calendar limit 1")
+        if sql.fetchone() is not None:
+            raise ValueError("Destination already contains plant calendars. Use a fresh target for the transfer.")
     if "29" in versions:
         sql.execute("select 1 from operational_grant limit 1")
         if sql.fetchone() is not None:
             raise ValueError("Destination already contains operational grants. Use a fresh target for the transfer.")
+        sql.execute("select 1 from operational_decision limit 1")
+        if sql.fetchone() is not None:
+            raise ValueError("Destination already contains operational decisions. Use a fresh target for the transfer.")
     if "25" in versions:
         sql.execute("select 1 from piece_account limit 1")
         if sql.fetchone() is not None:

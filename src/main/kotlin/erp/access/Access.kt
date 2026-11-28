@@ -44,23 +44,25 @@ class Access(private val db: JdbcTemplate, private val audit: Audit) {
     fun context(jwt: Jwt): WorkContext {
         val id = db.queryForList("select id from account where issuer=? and subject=? and active",
             UUID::class.java, jwt.issuer.toString(),jwt.subject).firstOrNull() ?: deny(jwt,"context.read","login")
-        val units = db.query("""select distinct p.id,p.name,g.name as group_name from effective_role r
+        val units = db.query("""select distinct p.id,p.name,g.name as group_name,coalesce(c.time_zone,'America/Sao_Paulo') as zone from effective_role r
             join plant p on p.id=r.plant_id join business_group g on g.id=p.group_id
+            left join plant_calendar c on c.plant_id=p.id
             where r.account_id=? order by p.name,p.id""", { row, _ ->
             val plant = row.getString("id")
-            val actions = db.queryForList("select distinct action from effective_action where account_id=? and plant_id=? order by action",
+            val actions = db.queryForList("""select distinct action from effective_action where account_id=? and plant_id=?
+                and (sector_id is null or action not in (select action from operational_action)) order by action""",
                 String::class.java,id,plant)
             val sectors = db.query("""select distinct s.id,s.name from sector s join effective_action a
                 on a.plant_id=s.plant_id and (a.sector_id is null or a.sector_id=s.id)
                 where a.account_id=? and s.plant_id=? and a.action='team.read' order by s.name,s.id""",
                 { r, _ -> Sector(r.getString("id"),r.getString("name")) },id,plant)
-            WorkUnit(plant,row.getString("name"),row.getString("group_name"),actions,sectors)
+            WorkUnit(plant,row.getString("name"),row.getString("group_name"),actions,sectors,row.getString("zone"))
         },id)
         return WorkContext(id,units)
     }
 }
 data class Sector(val id: String, val name: String)
-data class WorkUnit(val id: String,val name: String,val groupName: String,val actions: List<String?>,val sectors: List<Sector>)
+data class WorkUnit(val id: String,val name: String,val groupName: String,val actions: List<String?>,val sectors: List<Sector>,val timeZone:String)
 data class WorkContext(val accountId: UUID,val units: List<WorkUnit>)
 data class TeamMember(val id: UUID, val name: String, val role: String?)
 

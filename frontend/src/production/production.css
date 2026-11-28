@@ -90,6 +90,8 @@
 }
 .order-columns section { margin: 0; padding: clamp(1rem, 2.1vw, 2rem); }
 .order-columns > .order-stage { grid-area: stage; }
+.order-columns > .internal-output { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.internal-output form, .internal-output details { margin-top: 1rem; }
 .order-columns:has(.finished-kits) { grid-template-areas: "stage materials" "finished materials" "pieces materials"; grid-template-rows: auto auto 1fr; }
 .order-columns > .finished-kits { grid-area: finished; }
 .order-materials { grid-area: materials; }

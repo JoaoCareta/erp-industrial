@@ -20,29 +20,38 @@ import java.time.LocalDate
 import java.util.UUID
 
 data class SaleInput(val productId: UUID, val date: LocalDate, val channel: String, val quantity: JsonNode, val unitPrice: String)
-data class Sale(val id: UUID, val productId: UUID, val date: LocalDate, val channel: String, val quantity: Int, val unitPrice: String) {
+data class Sale(val id: UUID, val productId: UUID, val date: LocalDate, val channel: String, val quantity: Int, val unitPrice: String,
+                val status: String = "confirmed", val shipped: Int = 0, val adjusted: Int = 0, val inspected: Int = 0) {
     val total get() = (unitPrice.toBigDecimal() * quantity.toBigDecimal()).toPlainString()
 }
 data class ProductBalance(val productId: UUID, val name: String, val balance: KitBalance)
 data class OpeningInput(val quantity: JsonNode)
 
-private fun JsonNode.quantity(min: Int): Int {
+internal fun JsonNode.quantity(min: Int): Int {
     require(isIntegralNumber && canConvertToInt() && intValue() >= min) { "Quantidade de kits inválida" }
     return intValue()
+}
+
+internal val saleMapper = RowMapper { row,_ ->
+    val shipped=row.getInt("shipped")
+    val status=when {
+        row.getBoolean("legacy") -> "legacy"
+        row.getDate("cancelled_on")!=null -> "cancelled"
+        shipped==row.getInt("quantity") -> "shipped"
+        else -> "confirmed"
+    }
+    Sale(row.getObject("request_id",UUID::class.java),row.getObject("product_id",UUID::class.java),
+        row.getObject("sale_date",LocalDate::class.java),row.getString("channel"),row.getInt("quantity"),
+        row.getBigDecimal("unit_price").toPlainString(),status,shipped,row.getInt("adjusted"),row.getInt("inspected"))
 }
 
 @RestController
 @RequestMapping("/api/units/{plant}/sales")
 class SalesApi(private val access: Access, private val db: JdbcTemplate, private val catalog: Catalog, private val stock: FinishedStock) {
-    private val mapper = RowMapper { row,_ ->
-        Sale(row.getObject("request_id",UUID::class.java),row.getObject("product_id",UUID::class.java),
-            row.getObject("sale_date",LocalDate::class.java),row.getString("channel"),row.getInt("quantity"),
-            row.getBigDecimal("unit_price").toPlainString())
-    }
     @GetMapping
     fun history(@AuthenticationPrincipal jwt: Jwt,@PathVariable plant: String): List<Sale> {
         access.check(jwt,"sales.read",plant)
-        return db.query("select * from product_sale where plant_id=? order by sale_date desc,created_at desc,request_id",mapper,plant)
+        return db.query("select * from product_sale where plant_id=? order by sale_date desc,created_at desc,request_id",saleMapper,plant)
     }
     @GetMapping("/products")
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
@@ -70,12 +79,13 @@ class SalesApi(private val access: Access, private val db: JdbcTemplate, private
         require(channel.length in 1..120 && input.unitPrice.matches(Regex("""\d{1,13}(\.\d{1,2})?"""))) { "Confira o canal e o preço" }
         val sale = Sale(id,input.productId,input.date,channel,input.quantity.quantity(1),input.unitPrice.toBigDecimal().setScale(2).toPlainString())
         stock.lock(plant,input.productId)
-        val previous = db.query("select * from product_sale where plant_id=? and request_id=?",mapper,plant,id).singleOrNull()
+        val previous = db.query("select * from product_sale where plant_id=? and request_id=?",saleMapper,plant,id).singleOrNull()
         if (previous != null) {
-            if (previous != sale) throw ResponseStatusException(HttpStatus.CONFLICT,"Chave já utilizada em outra venda")
+            if (previous.copy(status="confirmed",shipped=0,adjusted=0,inspected=0) != sale)
+                throw ResponseStatusException(HttpStatus.CONFLICT,"Chave já utilizada em outra venda")
             return previous
         }
-        stock.sell(plant,input.productId,sale.quantity)
+        stock.reserveSale(plant,input.productId,sale.quantity)
         db.update("""insert into product_sale(plant_id,request_id,product_id,sale_date,channel,quantity,unit_price,actor_subject,actor_issuer)
             values(?,?,?,?,?,?,?,?,?)""",plant,id,input.productId,input.date,channel,sale.quantity,sale.unitPrice,jwt.subject,jwt.issuer.toString())
         return sale

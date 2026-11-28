@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { addCatalogItem, countingUnit } from "./catalog";
+import { expect, test, type APIRequestContext } from "@playwright/test";
+import { addCatalogItem, countingUnit, loginToFactory } from "./catalog";
 
 const productName = "Vila Natalina 1 -Vermelha (Montagem Interna)";
 const plant = "/api/units/eduk";
@@ -41,7 +42,7 @@ async function prepareVillage(request: APIRequestContext, authorization: string)
     ["Moinho Branco", 1, 16, 93], ["Moinho Vermelho", 1, 30, 95],
     ["Igreja Branca", 1, 15, 57], ["Igreja Vermelha", 1, 56, 94],
     ["Chalé A Branca", 1, 33, 60], ["Chalé A Vermelha", 1, 49, 93],
-    ["Chalé B Branca", 1, 52, 104], ["Chalé B Vermelha", 1, 70, 80],
+    ["Chalé B Branca", 1, 52, 74], ["Chalé B Vermelha", 1, 70, 80],
     ["Arvore Verde", 2, 61, 54],
   ] as const) {
     const partId = await item("part", String(pieces.length + 1), name);
@@ -59,18 +60,9 @@ async function prepareVillage(request: APIRequestContext, authorization: string)
   return { productId, stock };
 }
 
-async function loginToVillage(page: Page) {
-  const login = page.waitForRequest(request => request.url().endsWith("/api/me/context"));
-  await page.goto("/");
-  await page.locator("#username").fill("admin");
-  await page.locator("#password").fill("demo-industrial");
-  await page.locator("#kc-login").click();
-  return (await (await login).allHeaders()).authorization;
-}
-
 test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disponíveis", async ({ page }) => {
   test.slow(); // Publish a 12-line sheet and open stock for each material before exercising the UI.
-  const authorization = await loginToVillage(page);
+  const authorization = await loginToFactory(page);
   const headers = { authorization };
   const { productId, stock } = await prepareVillage(page.request, authorization);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
@@ -79,8 +71,25 @@ test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disp
   await page.getByRole("combobox",{name:"Produto pai",exact:true}).selectOption(productId);
   await page.getByText("Planejamento laser",{exact:true}).click();
   await page.getByLabel("Quantidade de kits").fill("150");
-  const laserRow=page.getByRole("row").filter({has:page.getByText("Casinha Branca",{exact:true})}).filter({has:page.getByRole("cell",{name:"300",exact:true})});
-  for(const value of ["4","228"]) await expect(laserRow.getByRole("cell",{name:value,exact:true})).toBeVisible();
+  const laser = page.getByRole("table", { name: "Carga por peça da ficha publicada" });
+  // Names follow the selected red variant in Estrutura Roteiros. The expected numbers
+  // come from Planejamento Laser PCP C7:C17, E7:E17 and I7:I17 for the 150-kit lot.
+  const expectedLoads = [
+    ["Casinha Branca", 300, 4, 228], ["Casinha Vermelha", 300, 3, 171],
+    ["Moinho Branco", 150, 5, 465], ["Moinho Vermelho", 150, 3, 285],
+    ["Igreja Branca", 150, 5, 285], ["Igreja Vermelha", 150, 2, 188],
+    ["Chalé A Branca", 150, 3, 180], ["Chalé A Vermelha", 150, 2, 186],
+    ["Chalé B Branca", 150, 2, 148], ["Chalé B Vermelha", 150, 2, 160],
+    ["Arvore Verde", 300, 3, 162],
+  ] as const;
+  await expect(laser.locator("tbody tr")).toHaveCount(expectedLoads.length);
+  for (const [name, required, cuts, minutes] of expectedLoads) {
+    const cells = laser.getByRole("row").filter({ has: page.getByText(name, { exact: true }) }).getByRole("cell");
+    await expect(cells.nth(4)).toHaveText(String(required));
+    await expect(cells.nth(5)).toHaveText(String(cuts));
+    await expect(cells.nth(7)).toHaveText(String(minutes));
+  }
+  await expect(page.getByText("2.458 min · 40 h 58 min", { exact: true })).toBeVisible();
   await button("Ordens de produção").click();
   await button("Nova OS").click();
   await page.getByRole("combobox", { name: "Produto", exact: true }).selectOption(productId);
@@ -98,21 +107,26 @@ test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disp
   const productPath = plant + "/products/" + productId;
   const first = await (await page.request.get(productPath + "/versions/1", { headers })).json();
   const v2 = await page.request.post(productPath + "/drafts", { headers, data: {
-    ...first.sheet, pieces: first.sheet.pieces.map((piece: object) => ({ ...piece, steps: ["Roteiro exclusivo V2"] })),
+    ...first.sheet, pieces: [{ ...first.sheet.pieces[0], quantity: 7, steps: ["Roteiro exclusivo V2"] }],
+    materials: [{ ...first.sheet.materials[0], quantity: "0.7" }],
   } });
   expect(v2.ok()).toBe(true);
   const secondDraft = await v2.json();
   const published = await page.request.post(productPath + "/drafts/" + secondDraft.id + "/publication",
     { headers, data: { revision: secondDraft.revision } });
   expect(await published.json()).toBe(2);
+  const orderNumber = "OS-" + String(draft.number).padStart(4, "0");
+  await button("Voltar para ordens").click();
+  await page.getByRole("button", { name: new RegExp(orderNumber + "\\b") }).click();
   await page.emulateMedia({media:"print"});
   await expect(page.getByText("Ficha técnica v1",{exact:true})).toBeVisible();
   await expect(page.locator(".print-routing tbody tr").first().getByText(/Corte Laser/)).toBeVisible();
   await expect(page.getByText("Roteiro exclusivo V2")).toHaveCount(0);
   await expect(page.locator(".print-materials")).toContainText("30 PL");
   await expect(button("Imprimir OS")).toBeHidden();
-  const pdf = await page.pdf({format:"A4",path:resolve("../reports/os-v1.pdf")});
-  expect(pdf.subarray(0,5).toString()).toBe("%PDF-");
+  const pdfPath = resolve("../reports/os-v1.pdf");
+  await page.pdf({ format: "A4", scale: 1.15, path: pdfPath });
+  execFileSync(process.env.ERP_PDF_PYTHON || "python", ["-I", resolve("../scripts/check_order_pdf.py"), pdfPath, orderNumber]);
   await page.emulateMedia({media:"screen"});
   const whiteBefore = await page.request.get(stock[0].path, { headers });
   expect(await whiteBefore.json()).toMatchObject({ physical: "100", reserved: "0", available: "100" });
@@ -146,7 +160,7 @@ test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disp
 
 test("o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza", async ({ page }) => {
   test.slow();
-  const authorization = await loginToVillage(page);
+  const authorization = await loginToFactory(page);
   const headers = { authorization };
   const { productId, stock } = await prepareVillage(page.request, authorization);
   const orderId = randomUUID();
@@ -168,7 +182,10 @@ test("o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await button("Kanban").click();
   await expect(page.getByRole("heading", { level: 1, name: "Kanban de produção" })).toBeVisible();
+  const details = page.waitForResponse(response =>
+    response.request().method() === "GET" && new URL(response.url()).pathname === orderPath + "/execution");
   await card("Corte Laser").click();
+  expect((await details).status()).toBe(200);
   await expect(page.locator(".work-detail")).not.toHaveCSS("animation-name", "none");
   await page.getByLabel("Quantidade de peças", { exact: true }).fill("60");
   await page.getByRole("combobox", { name: "Material consumido", exact: true }).selectOption(stock[0].materialId);
@@ -230,7 +247,7 @@ test("o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza
 });
 
 test("conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta", async ({page}) => {
-  const headers = {authorization: await loginToVillage(page)};
+  const headers = {authorization: await loginToFactory(page)};
   const {productId} = await prepareVillage(page.request,headers.authorization);
   const path = plant + "/production-orders/" + randomUUID();
   expect((await page.request.put(path,{headers,data:{productId,quantity:150,version:1}})).ok()).toBe(true);
@@ -243,16 +260,24 @@ test("conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta", async
   await page.getByRole("button",{name:"Confirmar entrada"}).click();
   await expect(page.getByRole("status")).toContainText("Entrada confirmada de 30 kits");
   await expect(page.getByText("Liberada",{exact:true})).toBeVisible();
-  expect(await (await page.request.get(path + "/finished-receipts",{headers})).json()).toEqual({received:30,remaining:120,stock:30});
+  expect(await (await page.request.get(path + "/finished-receipts",{headers})).json()).toEqual({received:30,lost:0,remaining:120,stock:30});
   const button=(name:string)=>page.getByRole("button",{name,exact:true});
   await button("Vendas").click();
   await page.getByRole("combobox",{name:"Produto",exact:true}).selectOption(productId);
   await page.getByLabel("Data",{exact:true}).fill("2026-11-27");
-  await page.getByLabel("Canal",{exact:true}).fill("Loja");
+  const channel = "Loja " + order.id;
+  await page.getByLabel("Canal",{exact:true}).fill(channel);
   await page.getByLabel("Quantidade",{exact:true}).fill("10");
   await page.getByLabel("Preço unitário (R$)",{exact:true}).fill("12.50");
   await button("Registrar venda").click();
-  await expect(page.getByRole("listitem").filter({hasText:"Loja"}).last()).toContainText("125,00");
+  const sale = page.getByRole("listitem").filter({hasText:channel});
+  await expect(sale).toContainText("125,00");
+  await sale.getByRole("button").click();
+  const details = page.getByRole("region",{name:"Venda selecionada"});
+  await details.getByLabel("Data da expedição").fill("2026-11-27");
+  await details.getByLabel("Kits a expedir").fill("10");
+  await details.getByRole("button",{name:"Registrar expedição"}).click();
+  await expect(details.getByRole("heading")).toContainText("Expedida");
   await button("Ordens de produção").click();
   await page.getByRole("button",{name:new RegExp("OS-" + String(order.number).padStart(4,"0"))}).click();
   await page.getByText("Corrigir conferência",{exact:true}).click();
@@ -266,6 +291,6 @@ test("conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta", async
   await page.getByLabel("Motivo do encerramento").fill("Fim do lote");
   await button("Confirmar encerramento").click();
   await expect(page.getByText("Encerrada",{exact:true}).first()).toBeVisible();
-  expect(await (await page.request.get(path+"/finished-receipts",{headers})).json()).toEqual({received:28,remaining:122,stock:18});
+  expect(await (await page.request.get(path+"/finished-receipts",{headers})).json()).toEqual({received:28,lost:0,remaining:122,stock:18});
 
 });

@@ -10,3 +10,25 @@ services:
   api:
     environment:
       DB_PASSWORD: ${DB_PASSWORD:?verification database password required}
+  restore-db:
+    extends: {file: compose.yaml, service: db}
+    profiles: [recovery]
+    ports: !reset []
+    volumes: !reset []
+    tmpfs:
+      - /var/lib/mysql
+    environment:
+      MARIADB_PASSWORD: ${DB_PASSWORD:?verification database password required}
+      MARIADB_RANDOM_ROOT_PASSWORD: !reset null
+      MARIADB_ROOT_PASSWORD: ${ERP_VERIFY_ROOT_PASSWORD:?verification root password required}
+  restored-api:
+    extends: {file: compose.yaml, service: api}
+    profiles: [recovery]
+    depends_on: !override
+      restore-db: {condition: service_healthy}
+    environment:
+      DB_URL: jdbc:mariadb://restore-db:3306/erp
+      DB_PASSWORD: ${DB_PASSWORD:?verification database password required}
+    ports:
+      - target: 8080
+        host_ip: 127.0.0.1

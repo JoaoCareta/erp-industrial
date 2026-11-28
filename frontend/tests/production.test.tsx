@@ -1,5 +1,5 @@
 import React from "react";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { Workspace } from "../src/Workspace";
 
@@ -46,6 +46,51 @@ async function newOrder() {
   await enter("Versão da ficha", "1");
   await enter("Quantidade de kits", "100");
 }
+
+test("confere 58 placas, registra a avaria e consulta a diferença do custeio no encerramento", async () => {
+  const order = {...released,output:{materialId:"mdf",materialCode:"MDF",materialName:"Placa intermediária",unitId:"unit",unitCode:"PL"}};
+  let checked = false;
+  let estimated = false;
+  let closed = false;
+  const view = () => ({estimateSource:estimated ? "Ensaio de corte" : null, estimatedUnitCost:estimated ? "4" : null,
+    provisionalValue:checked ? "232.00" : "0.00", received:checked ? 58 : 0,lost:checked ? 2 : 0,
+    finalTotal:closed ? "290.00" : null,finalUnitCost:closed ? "5" : null,adjustment:closed ? "58.00" : "0.00",
+    remainingQuantity:checked ? "48" : "0",remainingValue:closed ? "240.00" : "0.00",lossValue:"0.00",consumptions:[]});
+  portal((path,init) => {
+    const body = init.body && JSON.parse(String(init.body));
+    if (path === base) return [order];
+    if (path.endsWith("/estimate")) {
+      expect(body).toEqual({unitCost:"4",source:"Ensaio de corte"});
+      estimated=true; return view();
+    }
+    if (path.startsWith("costs/internal-orders/")) return view();
+    if (path.includes("/finished-receipts")) {
+      if (init.method === "PUT") { expect(body).toEqual({quantity:58,lost:2}); checked=true; }
+      return {received:checked ? 58 : 0,lost:checked ? 2 : 0,stock:checked ? 58 : 0,remaining:checked ? 40 : 100};
+    }
+    if (path.endsWith("/receipt-lines")) return [];
+    if (path.endsWith("/closure")) { expect(body).toEqual({reason:"Fim do lote",totalCost:"290"}); closed=true; }
+    return {...order,status:closed ? "closed" : "released"};
+  },[...grants,"production.receive","production.close","costs.read"]);
+  await open();
+  await click(/Carrinho de madeira/);
+  await enter("Custo provisório por unidade (R$)","4");
+  await enter("Origem da estimativa","Ensaio de corte");
+  await click("Registrar estimativa");
+  await screen.findByText("Ensaio de corte");
+  await enter("Unidades aprovadas","58");
+  await enter("Unidades com avaria","2");
+  await click("Confirmar conferência");
+  await waitFor(() => {
+    expect(screen.getByText("Aprovadas", { selector: "dt" }).nextElementSibling?.textContent).toBe("58 PL");
+    expect(screen.getByText("Perdas", { selector: "dt" }).nextElementSibling?.textContent).toBe("2 PL");
+  });
+  await enter("Motivo do encerramento","Fim do lote");
+  await enter("Custo total apurado (R$)","290");
+  await click("Confirmar encerramento");
+  await screen.findByRole("heading",{name:"OS encerrada"});
+  expect(await screen.findByText(/290,00/)).toBeTruthy();
+});
 
 test("a fila de divergências abre a OS correspondente", async () => {
   portal(path => path === base + "/corrections" ? [{id:"question",orderId:draft.id,state:"pending",reason:"Conferir expedição"}] :

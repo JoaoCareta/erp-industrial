@@ -1,4 +1,15 @@
-import { expect, type APIRequestContext } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
+
+export async function loginToFactory(page: Page, user = "admin"): Promise<string> {
+  const login = page.waitForRequest(request => request.url().endsWith("/api/me/context"));
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.locator("#username").fill(user);
+  await page.locator("#password").fill("demo-industrial");
+  await page.locator("#kc-login").click();
+  const { authorization } = await (await login).allHeaders();
+  expect(authorization).toBeTruthy();
+  return authorization;
+}
 
 export async function addCatalogItem(
   request: APIRequestContext,
