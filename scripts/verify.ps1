@@ -14,6 +14,8 @@ $env:ERP_VERIFY_ROOT_PASSWORD = [Convert]::ToHexString([Security.Cryptography.Ra
 $env:OIDC_ISSUER = "$env:WEB_ORIGIN/auth/realms/industrial"
 $env:OIDC_JWKS = "$env:OIDC_ISSUER/protocol/openid-connect/certs"
 $env:SPRING_FLYWAY_LOCATIONS = 'classpath:db/migration,classpath:db/demo'
+$originalExtraCa = $env:NODE_EXTRA_CA_CERTS
+$recoveryTls = $null
 try {
     New-Item -ItemType Directory -Force reports | Out-Null
     if ($Stage -in 'All','Integration') { python scripts/test_migrate_database.py }
@@ -46,6 +48,16 @@ try {
         Frontend @('run','e2e','--','history.spec.ts')
     }
     if ($Stage -eq 'E2E') { return }
+    # The restored API receives a bearer token from a separate client on the host.
+    $recoveryTls = [IO.Directory]::CreateTempSubdirectory('erp-recovery-tls-').FullName
+    $env:ERP_RECOVERY_TLS_DIR = $recoveryTls
+    $env:ERP_RECOVERY_TLS_PASSWORD = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+    $keyTool = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin/keytool' } else { 'keytool' }
+    $keyStore = Join-Path $recoveryTls 'loopback.p12'
+    $certificate = Join-Path $recoveryTls 'loopback.pem'
+    & $keyTool -genkeypair -alias recovery -keyalg RSA -keysize 3072 -validity 1 -dname 'CN=127.0.0.1' -ext 'SAN=IP:127.0.0.1' -ext 'EKU=serverAuth' -storetype PKCS12 -keystore $keyStore -storepass:env ERP_RECOVERY_TLS_PASSWORD
+    & $keyTool -exportcert -rfc -alias recovery -keystore $keyStore -storepass:env ERP_RECOVERY_TLS_PASSWORD -file $certificate
+    $env:NODE_EXTRA_CA_CERTS = $certificate
     $env:PLAYWRIGHT_JUNIT_OUTPUT_NAME = Join-Path (Get-Location).Path 'reports/operations.xml'
     Frontend @('run','e2e','--','--config','operations/playwright.config.ts')
     if ($Stage -eq 'Operations') { return }
@@ -54,5 +66,14 @@ try {
     python scripts/test_coverage.py
     if ($Base) { python scripts/coverage.py --base $Base } else { python scripts/coverage.py }
 } finally {
-    docker compose -p $project --profile recovery down -v --remove-orphans
+    try { docker compose -p $project --profile recovery down -v --remove-orphans }
+    finally {
+        if ($recoveryTls) {
+            $env:NODE_EXTRA_CA_CERTS = $originalExtraCa
+            $env:ERP_RECOVERY_TLS_DIR = $null
+            $env:ERP_RECOVERY_TLS_PASSWORD = $null
+            foreach ($file in 'loopback.p12','loopback.pem') { [IO.File]::Delete((Join-Path $recoveryTls $file)) }
+            [IO.Directory]::Delete($recoveryTls)
+        }
+    }
 }

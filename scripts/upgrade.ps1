@@ -45,7 +45,7 @@ try {
     $grant | docker compose -p $Project exec -T db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -u root'
     $env:DB_URL = $originalUrl -replace '/erp$', '/erp_industrial_history'
     $env:SPRING_FLYWAY_LOCATIONS = 'classpath:db/migration'
-    $env:SPRING_FLYWAY_TARGET = '31'
+    $env:SPRING_FLYWAY_TARGET = '17'
     $env:ERP_INDUSTRIAL_UPGRADE = 'seed'
     & $Gradle test --rerun --tests erp.IndustrialUpgradeTest
     $env:SPRING_FLYWAY_TARGET = $null

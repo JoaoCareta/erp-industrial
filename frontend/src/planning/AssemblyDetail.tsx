@@ -36,7 +36,7 @@ export function AssemblyDetail({api,scope,version,capacity,canWrite,refresh,summ
     <p>Componente limitante · {capacity.parts.filter(part=>part.kits===capacity.kits).map(part=>part.name).join(", ")}</p>
     <div className="assembly-work">
       {!summaryOnly && <div>
-        {orders.value==="error" ? <ReadError retry={orders.reload}/> : orders.value && <label>OS da montagem
+        {orders.value==="error" ? <ReadError retry={orders.reload}/> : orders.value && <label>OS da montagem{" "}
           <select value={selected} onChange={e=>{select(e.target.value);notify("");}}><option value="">Selecione</option>
             {orders.value.map(o=><option key={o.orderId} value={o.orderId}>{orderNumber(o.orderNumber)} · {kits(o.remaining)} a separar</option>)}</select></label>}
         <form className="assembly-simulation" onSubmit={e=>{e.preventDefault();simulate(Number(count));}}>

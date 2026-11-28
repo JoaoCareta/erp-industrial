@@ -81,7 +81,7 @@ function Replenishment({api}:Pick<ModuleProps,"api">) {
       materials.value.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
     <label>De<input name="from" defaultValue={currentWeek().from} type="date" required/></label><label>Até<input name="until" defaultValue={currentWeek().until} type="date" required/></label>
     <label>Saldo de referência<select name="basis" defaultValue="physical"><option value="available">Disponível</option><option value="physical">Físico</option></select></label>
-    <label>Limite na unidade do material<input name="threshold" type="number" step="any" min="0" placeholder="Consumo do período"/></label><button>Simular reposição</button></form>
+    <label>Limite na unidade do material<input name="threshold" type="number" step="any" min="0" placeholder="Consumo do período"/></label><button type="submit">Simular reposição</button></form>
     {materials.value==="error" && <ReadError retry={materials.reload}/>}
     {result.value==="error" ? <ReadError retry={result.reload}/> : result.value && <p>Consumo no período: {result.value.consumed} {result.value.unit} · Físico: {result.value.physical} · Disponível: {result.value.available} · {result.value.reorder ? "Repor" : "Acima do limite"}</p>}</section>;
 }

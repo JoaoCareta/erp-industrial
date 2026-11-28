@@ -2,12 +2,13 @@
 import json
 import os
 import re
+import ssl
 import subprocess
 import sys
 import tempfile
 import time
 from urllib.error import URLError
-from urllib.request import ProxyHandler, build_opener
+from urllib.request import HTTPSHandler, ProxyHandler, build_opener
 
 
 def restore():
@@ -55,18 +56,21 @@ def restore():
     address = run("port", "restored-api", "8080", stdout=subprocess.PIPE).stdout.decode().strip()
     if not re.fullmatch(r"127\.0\.0\.1:[1-9][0-9]{0,4}", address):
         raise RuntimeError(f"Expected one loopback port for the restored API, got {address!r}.")
-    origin = "http://" + address
+    origin = "https://" + address
     deadline = time.monotonic() + 120
-    client = build_opener(ProxyHandler({}))
+    trust = ssl.create_default_context(cafile=os.path.join(os.environ["ERP_RECOVERY_TLS_DIR"], "loopback.pem"))
+    client = build_opener(ProxyHandler({}), HTTPSHandler(context=trust))
+    last_error = None
     while time.monotonic() < deadline:
         try:
             with client.open(origin + "/api/ready", timeout=3) as response:
                 if json.load(response).get("migrations") == expected_migrations:
                     return origin
-        except (OSError, URLError, ValueError):
-            pass
+        except (OSError, URLError, ValueError) as error:
+            last_error = error
         time.sleep(1)
-    raise RuntimeError("The restored API did not report the expected migrations within 120 seconds.")
+    run("logs", "--tail", "60", "restored-api")
+    raise RuntimeError("The restored API did not report the expected migrations within 120 seconds.") from last_error
 
 
 if __name__ == "__main__":

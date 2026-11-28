@@ -22,7 +22,7 @@ export function useDashboardChanges(api:RequestApi,update:()=>void) {
           const path="dashboard/changes"+(revision ? "?after="+encodeURIComponent(revision) : "");
           const next=await api<{revision:string}>(path,"GET",undefined,signal);
           if(signal.aborted) return;
-          if(typeof next?.revision!=="string" || !next.revision) throw Error("Revisão da fábrica indisponível");
+          if(typeof next?.revision!=="string" || !next.revision) throw new Error("Revisão da fábrica indisponível");
           if(next.revision!==revision) {
             revision=next.revision;
             update();

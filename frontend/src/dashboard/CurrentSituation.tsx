@@ -42,26 +42,26 @@ export function CurrentSituation({api,actions,refresh,timeZone,open}:Props) {
     {actions.includes("planning.read") && actions.includes("stock.read") &&
       <Block<Material> {...shared} title="Materiais a repor" source="materials" empty="0 materiais a repor.">
         {rows=><Grid columns={["Material","Físico","Reservado","Livre","Consumo em 168 h"]} rows={rows.map(m=>({
-          id:m.materialId,cells:[<button onClick={()=>open("Estoque",m.materialId)}>{m.name}</button>,
+          id:m.materialId,cells:[<button key="material" onClick={()=>open("Estoque",m.materialId)}>{m.name}</button>,
             ...[m.physical,m.reserved,m.available,m.consumed].map(n=>displayQuantity(n,m.unit))]
         }))}/>}
       </Block>}
     {actions.includes("production.read") &&
       <Block<Stage> {...shared} title="Produção por etapa" source="stages" empty="0 etapas com ordens liberadas.">
         {rows=><Grid columns={["Etapa","Cartões","Peças"]} rows={rows.map(s=>({
-          id:JSON.stringify(s.stage),cells:[<button onClick={()=>open("Kanban",stageFilter(s.stage))}>{s.stage ?? "Concluídas"}</button>,s.cardCount,BigInt(s.quantity).toLocaleString("pt-BR")]
+          id:JSON.stringify(s.stage),cells:[<button key="stage" onClick={()=>open("Kanban",stageFilter(s.stage))}>{s.stage ?? "Concluídas"}</button>,s.cardCount,BigInt(s.quantity).toLocaleString("pt-BR")]
         }))}/>}
       </Block>}
     {actions.includes("planning.read") &&
       <Block<Capacity> {...shared} title="Capacidade de montagem" source="assembly" empty="0 fichas de montagem.">
         {rows=><><Grid columns={["Produto e ficha","Kits","Componente limitante"]} rows={rows.map(r=>({
-          id:r.productId+"|"+r.version,cells:[<button onClick={()=>open("Planejamento",r.productId+"|"+r.version)}>{r.productName} · V{r.version}</button>,r.kits,r.limitingParts.join(", ") || "—"]
+          id:r.productId+"|"+r.version,cells:[<button key="product" onClick={()=>open("Planejamento",r.productId+"|"+r.version)}>{r.productName} · V{r.version}</button>,r.kits,r.limitingParts.join(", ") || "—"]
         }))}/><p className="shift-note">Cada capacidade considera o uso do estoque livre pelo produto selecionado.</p></>}
       </Block>}
     {actions.includes("outsourcing.read") &&
       <Block<Service> {...shared} title="Serviços de terceiros" source="outsourcing" empty="0 lotes em aberto.">
         {rows=><Grid columns={["Terceiro e lotes","Lotes abertos","A entregar"]} rows={rows.map(r=>({
-          id:JSON.stringify([r.partner,r.unit]),cells:[<details><summary>{r.partner}</summary><ul>{r.lots.map(l=>
+          id:JSON.stringify([r.partner,r.unit]),cells:[<details key="lots"><summary>{r.partner}</summary><ul>{r.lots.map(l=>
             <li key={l.shipmentId}><button onClick={()=>open("Terceiros",l.shipmentId)}>Lote {l.lotNumber} · {orderNumber(l.orderNumber)}</button>
               <small>{l.pending} de {l.quantity} {r.unit}{l.quantity!==1 && "s"} a entregar</small></li>)}</ul></details>,r.openLots,r.pending+" "+r.unit+(r.pending===1 ? "" : "s")]
         }))}/>}

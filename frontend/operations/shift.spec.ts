@@ -139,7 +139,7 @@ test("restaura a OS parcial em MariaDB vazio e retoma o consumo sem duplicação
   const before = await reconcile(request, authorization, order, [firstReport]);
   const { stdout } = await promisify(execFile)("python", ["scripts/restore_test_database.py"], { cwd: root, timeout: 180_000 });
   const copy = stdout.trim().split(/\r?\n/).at(-1)!;
-  expect(copy).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+  expect(copy).toMatch(/^https:\/\/127\.0\.0\.1:\d+$/);
   expect(await reconcile(request, authorization, order, [firstReport], copy)).toEqual(before);
   await json(await postCut(request, authorization, order, firstReport, copy));
   const next = randomUUID();

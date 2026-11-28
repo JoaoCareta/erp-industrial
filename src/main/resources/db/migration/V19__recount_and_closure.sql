@@ -1,6 +1,6 @@
 alter table finished_stock add disputed bigint not null default 0 check(disputed >= 0);
 alter table finished_kit_receipt add effective_quantity int, add revision int not null default 0;
-update finished_kit_receipt set effective_quantity=quantity;
+update finished_kit_receipt set effective_quantity=quantity where effective_quantity is null;
 alter table finished_kit_receipt modify effective_quantity int not null check(effective_quantity >= 0);
 
 create table kit_correction (

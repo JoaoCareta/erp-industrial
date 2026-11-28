@@ -29,6 +29,15 @@ services:
     environment:
       DB_URL: jdbc:mariadb://restore-db:3306/erp
       DB_PASSWORD: ${DB_PASSWORD:?verification database password required}
+      SERVER_SSL_ENABLED: "true"
+      SERVER_SSL_KEYSTORE: file:/recovery-tls/loopback.p12
+      SERVER_SSL_KEYSTORETYPE: PKCS12
+      SERVER_SSL_KEYSTOREPASSWORD: ${ERP_RECOVERY_TLS_PASSWORD:-}
+    volumes:
+      - type: bind
+        source: ${ERP_RECOVERY_TLS_DIR:-./build/recovery-tls}
+        target: /recovery-tls
+        read_only: true
     ports:
       - target: 8080
         host_ip: 127.0.0.1

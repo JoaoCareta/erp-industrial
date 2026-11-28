@@ -8,7 +8,7 @@ alter table product_sale add legacy boolean not null default true,
     add shipped int not null default 0, add adjusted int not null default 0, add inspected int not null default 0,
     add cancelled_on date, add cancelled_by longtext, add cancelled_issuer longtext,
     add check(shipped between 0 and quantity and adjusted between 0 and shipped and inspected between 0 and shipped);
-update product_sale set shipped=quantity;
+update product_sale set shipped=quantity where legacy and shipped=0;
 alter table product_sale alter column legacy set default false;
 
 create table sale_dispatch (
