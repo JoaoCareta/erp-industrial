@@ -57,6 +57,8 @@ Na revisão dos protótipos, o solicitante escolheu **Detalhe (layout 3)** tanto
 
 **Dados para homologação de custos e preços.** Gestão fornecerá os tempos e as taxas de cada etapa de um produto real. Comercial fornecerá um canal, o custo do produto, a comissão, o imposto, a margem desejada e o preço final esperado. A taxa por etapa já foi definida em 27/11. Na pergunta 6, o cliente confirmou que enviaria os tempos.
 
+**Complemento aprovado pelo solicitante em 28/11/2026.** Produção e Estoque dão entrada parcial do intermediário na conferência física das unidades aproveitáveis. O custo é provisório até o encerramento da OS. Na rodada do painel geral, a Gestão verá o valor das vendas na expedição e o valor liberado a terceiros na conclusão do lote. A consulta desses dois valores é restrita à Gestão na fábrica autorizada. O solicitante adiou o cadastro e a comparação de canais de venda. [Exemplos e critérios da rodada](plano-painel-geral-fabrica.md)
+
 Na virada, reconciliar inventários e OS em aberto, ensaiar restauração e repetir a carga para identificar duplicações. Registrar data de corte, responsáveis pelos saldos e revisão aprovada.
 
 ## Critério de conclusão de cada entrega

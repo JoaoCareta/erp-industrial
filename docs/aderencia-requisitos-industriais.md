@@ -51,3 +51,5 @@ O cliente confirmou as decisões abaixo, conforme retorno repassado pelo interlo
 **Exemplos para homologação.** Duas compras de dez placas a R$ 10 e a R$ 14 produzem último preço de R$ 14 e custo médio de R$ 12. Uma remessa de 100 peças com primeiro retorno de 60 deixa 40 por reconciliar até a confirmação de retorno ou perda. Se 40 peças ficaram prontas e 30 já foram utilizadas, um kit que exige duas dessas peças tem capacidade de cinco kits, desde que os demais componentes estejam disponíveis.
 
 O dashboard industrial acompanhará ordens, estoque, reposição, capacidade e produção. O PDF original da alternativa C pertence ao estudo visual anterior e inclui faturamento e despesas. Para a apresentação do escopo revisado, substituir esses indicadores por medidas de operação. As estimativas anteriores também incluíam RH e Financeiro.
+
+Na revisão de 28/11/2026, o solicitante acrescentou o valor das vendas pela data de expedição e o valor do serviço liberado na conclusão integral do lote. Ambos devem permitir conferir os lançamentos de origem com acesso restrito à Gestão na unidade. [Plano do painel geral](plano-painel-geral-fabrica.md)
