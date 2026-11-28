@@ -9,6 +9,7 @@ import tools.jackson.databind.JsonNode
 import java.util.UUID
 
 data class CreateOrder(val productId: UUID, val version: JsonNode, val quantity: JsonNode)
+data class CloseOrder(val reason: String, val totalCost: String? = null)
 
 internal fun JsonNode.integerAtLeast(minimum: Int): Int {
     require(isIntegralNumber && canConvertToInt() && intValue() >= minimum) { "Informe um número inteiro a partir de $minimum" }
@@ -35,6 +36,13 @@ class ProductionApi(private val access: Access, private val orders: ProductionOr
         access.check(jwt,"production.read",plant)
         val group = access.check(jwt,"production.create",plant)
         return orders.create(group,plant,id,input.productId,input.version.integerAtLeast(1),input.quantity.integerAtLeast(1),jwt.orderActor())
+    }
+    @PutMapping("/{id}/closure") fun close(@AuthenticationPrincipal jwt: Jwt,@PathVariable plant: String,
+        @PathVariable id: UUID,@RequestBody input: CloseOrder): ProductionOrder {
+        access.check(jwt,"production.read",plant)
+        access.check(jwt,"production.close",plant)
+        if (orders.get(plant,id).output != null) access.check(jwt,"costs.read",plant)
+        return orders.close(plant,id,jwt.orderActor(),Reason(input.reason).checked(),input.totalCost)
     }
     @PutMapping("/{id}/release") fun release(@AuthenticationPrincipal jwt: Jwt, @PathVariable plant: String, @PathVariable id: UUID): ProductionOrder {
         access.check(jwt,"production.read",plant)

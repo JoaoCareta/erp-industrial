@@ -4,6 +4,7 @@ O Gradle valida as dependências resolvidas contra o lock durante o build. O npm
 
 | Componente | Versão | Consumidor e finalidade | Origem | Manual oficial | Versão publicada |
 |---|---|---|---|---|---|
+| pypdf | 7.2.0 | Testes / conteúdo e paginação da OS | scripts/pdf-requirements.txt | [API](https://pypdf.readthedocs.io/en/7.2.0/user/extract-text.html) | [Release](https://pypi.org/project/pypdf/7.2.0/) |
 | org.springframework.boot:spring-boot-dependencies | 4.0.10 | Backend / spring-boot-dependencies | gradle.lockfile | [API](https://docs.spring.io/spring-boot/4.0/) | [Release](https://github.com/spring-projects/spring-boot/tree/v4.0.10) |
 | org.springframework.boot:spring-boot-starter-webmvc | 4.0.10 | Backend / spring-boot-starter-webmvc | gradle.lockfile | [API](https://docs.spring.io/spring-boot/4.0/reference/web/) | [Release](https://github.com/spring-projects/spring-boot/tree/v4.0.10) |
 | org.springframework.boot:spring-boot-starter-jdbc | 4.0.10 | Backend / spring-boot-starter-jdbc | gradle.lockfile | [API](https://docs.spring.io/spring-boot/4.0/reference/data/sql.html) | [Release](https://github.com/spring-projects/spring-boot/tree/v4.0.10) |

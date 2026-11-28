@@ -33,6 +33,26 @@ O servidor confere o SHA-256 do arquivo baixado, ativa a distribuição e regist
 
 Se alguma verificação pública falhar, o instalador restaura a API e o índice anterior da interface. As migrações SQL já aplicadas continuam no MariaDB. Antes de integrar uma alteração de esquema, verifique no ensaio que a versão anterior da API ainda consegue usar o esquema atualizado.
 
+### Instalações que já executaram V19 ou V43 durante o piloto
+
+A V19 inicializa `effective_quantity` nas conferências que ainda têm esse campo nulo. A V43 inicializa `shipped` nas vendas legadas com expedição zero. Logo após a criação das colunas, os registros preexistentes atendem a esses critérios. A quantidade inicial gravada é a mesma dos scripts publicados no commit `7367749`. O novo texto altera dois checksums validados pelo Flyway.
+
+| Versão | Checksum do piloto | Checksum corrigido |
+| --- | ---: | ---: |
+| V19 | `-33288567` | `2005329121` |
+| V43 | `1393876311` | `1759403579` |
+
+Antes da primeira ativação dessa distribuição sobre um MariaDB do piloto, confira o banco selecionado e consulte os registros com a API parada. Guarde a saída com o backup da instalação.
+
+```sql
+select database(), installed_rank, version, type, script, checksum, success
+from flyway_schema_history where version in ('19','43') order by installed_rank;
+```
+
+Para os registros SQL concluídos com o checksum do piloto, execute o arquivo abaixo uma vez na mesma base, pelo cliente MariaDB. Ele altera apenas os checksums que coincidirem com a versão, o nome do script e o valor antigo publicados. Confira a consulta novamente e inicie a API para que o Flyway valide o histórico completo. Uma versão ainda pendente será aplicada pelo Flyway na inicialização. Instalações novas ou já atualizadas seguem o deploy normal. Investigue qualquer valor desconhecido antes de ativar a distribuição. [SQL de compatibilidade](../scripts/upgrade/pilot-checksums.sql) · [Validação do Flyway](https://documentation.red-gate.com/flyway/reference/commands/validate)
+
+Se precisar voltar a um binário que contém os scripts anteriores, com a API parada, use o registro guardado para restabelecer somente os checksums que esse binário espera. Aplique a restituição apenas onde versão, nome do script e checksum atual corresponderem ao par da tabela. Para auditoria, conserve o resultado das consultas e o SHA das duas distribuições.
+
 ## Registro de validação em 26/11/2026
 
 `python -m unittest discover -s scripts -p 'test_*release.py' -v` passou nos 16 testes de identificação do PR, preparação e envio do pacote, ativação e recuperação com falhas simuladas. `python scripts/catalog.py` validou os 37 componentes do catálogo. No Windows, `./scripts/setup.ps1` e `./scripts/verify.ps1 -Base ca9d9a4` encontraram acesso negado ao Docker Desktop. O próximo teste é executar a verificação completa no GitHub Actions e conferir os artefatos da migração. A ativação por SSH depende dos caminhos e do comando de reinício confirmados na hospedagem.

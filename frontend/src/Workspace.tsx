@@ -3,17 +3,27 @@ import { Engineering } from "./engineering/Engineering";
 import { Stock } from "./stock/Stock";
 import { Production } from "./production/Production";
 import { Kanban } from "./production/Kanban";
+import { OperationalAccess } from "./OperationalAccess";
+import { Dashboard } from "./dashboard/Dashboard";
+import { Costs } from "./costs/Costs";
+import { Planning } from "./planning/Planning";
+import { Outsourcing } from "./outsourcing/Outsourcing";
+import { Purchasing } from "./purchasing/Purchasing";
+import { Sales } from "./sales/Sales";
+import { scoped } from "./EntryForm";
 import { ApiError } from "./ApiError";
 
 export type RequestApi = <T>(
   path: string,
   method?: string,
   data?: unknown,
+  signal?: AbortSignal,
 ) => Promise<T>;
 export type Run = (action: () => Promise<void>) => Promise<void>;
 type Sector = { id: string; name: string };
 type Plant = Sector & {
   groupName: string;
+  timeZone?: string;
   actions: string[];
   sectors: Sector[];
 };
@@ -31,16 +41,19 @@ export function Workspace({
   const [generation, reload] = useState(0);
   const [message, notify] = useState("");
   const request: RequestApi = useCallback(
-    async (path, method = "GET", data?: unknown) => {
+    async (path, method = "GET", data?: unknown, signal?:AbortSignal) => {
       let credential: string;
       try {
         credential = await token();
       } catch {
+        signal?.throwIfAborted();
         setContext(null);
         notify("Entre novamente");
         throw Error("Entre novamente");
       }
+      signal?.throwIfAborted();
       const response = await fetch("/api/" + path, {
+        signal,
         method,
         cache: "no-store",
         headers: {
@@ -49,6 +62,7 @@ export function Workspace({
         },
         body: JSON.stringify(data),
       });
+      signal?.throwIfAborted();
       if (!response.ok) {
         if (response.status === 401 || response.status === 403) {
           setContext(null);
@@ -149,22 +163,34 @@ function PlantWorkspace({
 }) {
   const pages = [
     "Equipe",
+    ...(plant.actions.includes("access.operations") ? ["Permissões"] : []),
+    ...(plant.actions.includes("dashboard.read") ? ["Painel do turno"] : []),
+    ...(plant.actions.includes("costs.read") ? ["Custos e preços"] : []),
+    ...(plant.actions.includes("planning.read") ? ["Planejamento"] : []),
+    ...(plant.actions.includes("outsourcing.read") ? ["Terceiros"] : []),
+    ...(plant.actions.includes("purchases.read") ? ["Compras"] : []),
+    ...(plant.actions.includes("sales.read") ? ["Vendas"] : []),
     ...(plant.actions.includes("engineering.read") ? ["Engenharia"] : []),
     ...(plant.actions.includes("stock.read") ? ["Estoque"] : []),
     ...(plant.actions.includes("production.read") ? ["Kanban", "Ordens de produção"] : []),
   ];
   const [page, setPage] = useState("Equipe");
-  const [orderTarget, setOrderTarget] = useState("");
-  function show(name: string, orderId = "") {
-    setOrderTarget(orderId);
+  const [target, setTarget] = useState("");
+  const [dispatchTarget, setDispatchTarget] = useState<string>();
+  const [boardOrder, setBoardOrder] = useState("");
+  function show(name: string, id = "", dispatchId?:string) {
+    setBoardOrder("");
+    setTarget(id);
+    setDispatchTarget(dispatchId);
     setPage(name);
   }
   const api: RequestApi = useCallback(
-    (path, method, data) =>
+    (path, method, data, signal) =>
       request(
         "units/" + encodeURIComponent(plant.id) + "/" + path,
         method,
         data,
+        signal,
       ),
     [plant.id, request],
   );
@@ -191,15 +217,31 @@ function PlantWorkspace({
         {page !== "Ordens de produção" && page !== "Kanban" && <h1>{page}</h1>}
         {page === "Equipe" ? (
           <section aria-label="Consulta de equipe"><Team sectors={plant.sectors} api={api} /></section>
+        ) : page === "Permissões" ? (
+          <OperationalAccess api={api} scope={scoped(accountId,plant.id)}/>
+        ) : page === "Painel do turno" ? (
+          <Dashboard api={api} actions={plant.actions} open={show} timeZone={plant.timeZone}/>
+        ) : page === "Custos e preços" ? (
+          <Costs api={api}/>
+        ) : page === "Planejamento" ? (
+          <Planning api={api} initialVersion={target} scope={scoped(accountId,plant.id)} canWrite={plant.actions.includes("planning.write")} canStock={plant.actions.includes("stock.read")}
+            timeZone={plant.timeZone} openOrder={plant.actions.includes("production.read") ? id=>show("Ordens de produção",id) : undefined}/>
+        ) : page === "Terceiros" ? (
+          <Outsourcing api={api} initialId={target} scope={scoped(accountId,plant.id)} canWrite={plant.actions.includes("outsourcing.write")} />
+        ) : page === "Compras" ? (
+          <Purchasing api={api} initialId={target} scope={scoped(accountId,plant.id)} canWrite={plant.actions.includes("purchases.write")} />
+        ) : page === "Vendas" ? (
+          <Sales api={api} initialId={target} initialDispatch={dispatchTarget} scope={scoped(accountId,plant.id)} canSell={plant.actions.includes("sales.write")} canOpen={plant.actions.includes("stock.write")} />
         ) : page === "Estoque" ? (
-          <Stock api={api} canWrite={plant.actions.includes("stock.write")} accountId={accountId} plantId={plant.id} />
+          <Stock api={api} initialMaterial={target} canWrite={plant.actions.includes("stock.write")} accountId={accountId} plantId={plant.id} />
         ) : page === "Ordens de produção" ? (
           <Production api={api} accountId={accountId} plantId={plant.id}
-            initialOrder={orderTarget} openBoard={id => show("Kanban", id)}
+            initialOrder={target} canCost={plant.actions.includes("costs.read")} openBoard={id => {show("Kanban");setBoardOrder(id);}}
+            canCorrect={plant.actions.includes("production.correct")} canClose={plant.actions.includes("production.close")}
             canCreate={plant.actions.includes("production.create")}
             canReceive={plant.actions.includes("production.receive")} canRelease={plant.actions.includes("production.release")} />
         ) : page === "Kanban" ? (
-          <Kanban api={api} accountId={accountId} plantId={plant.id} initialOrder={orderTarget}
+          <Kanban api={api} accountId={accountId} plantId={plant.id} initialOrder={boardOrder} initialStage={target}
             canReport={plant.actions.includes("production.report")} openOrder={id => show("Ordens de produção", id)} />
         ) : (
           <EngineeringPage api={api} plant={plant} />

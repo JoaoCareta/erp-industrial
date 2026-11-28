@@ -20,6 +20,14 @@ class JourneyTest @Autowired constructor(val mvc: MockMvc, val db: org.springfra
     val admin = principal("00000000-0000-4000-8000-000000000002")
     fun principal(id: String) = jwt().jwt { it.subject(id).issuer(System.getenv("OIDC_ISSUER")) }
 
+    @Test fun sectorGrantDoesNotAdvertisePlantManagement() {
+        db.update("insert into role_action(role_id,action) values('leader','dashboard.management')")
+        mvc.get("/api/me/context") { with(leader) }.andExpect {
+            jsonPath("$.units[0].actions[?(@ == 'dashboard.management')]") { isEmpty() }
+            jsonPath("$.units[0].sectors[0].id") { value("corte") }
+        }
+    }
+
     @Test fun sectorAndSuspension() {
         val account = "00000000-0000-4000-8000-000000000001"
         db.update("""insert into assignment(group_id,account_id,role_id,plant_id,sector_id)

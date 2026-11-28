@@ -229,10 +229,12 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
   for (const k of [
     "Espessura (mm)",
     "Peças por placa",
-    "Peças por corte",
+
     "Minutos por corte",
   ])
     field(k, "2");
+  expect((screen.getByLabelText("Minutos por kit em corte") as HTMLInputElement).readOnly).toBe(true);
+  field("Minutos por kit em pintura","3");
   field("Espessura (mm)", "");
   await click("Adicionar item");
   fireEvent.change(screen.getAllByLabelText("Tipo de item").at(-1)!,{target:{value:"material"}});

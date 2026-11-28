@@ -1,0 +1,127 @@
+import React from "react";
+import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
+import {afterEach, expect, test, vi} from "vitest";
+import {Dashboard} from "../src/dashboard/Dashboard";
+import type {RequestApi} from "../src/Workspace";
+
+afterEach(cleanup);
+const asOf = "2026-11-24T17:00:00Z";
+const actions = ["dashboard.read","production.read","stock.read","planning.read","outsourcing.read","sales.read","dashboard.management"];
+const data: Record<string, unknown[]> = {
+  materials: [{materialId:"wood",name:"Placa MDF",unit:"PL",physical:"50",reserved:"30",available:"20",consumed:"25"}],
+  stages: [{stage:"Corte",cardCount:1,quantity:"4",cards:[{orderId:"order",orderNumber:7,pieceIndex:0,stepIndex:0,pieceName:"Casinha",quantity:"4"}]}],
+  assembly: [{productId:"vila",productName:"Vila",version:2,kits:5,limitingParts:["Casinha"]}],
+  outsourcing: [{partner:"Oficina",unit:"kit",openLots:1,pending:5,lots:[{shipmentId:"lot",lotNumber:104,orderId:"order",orderNumber:7,quantity:100,pending:5}]}]
+};
+function read(path:string) {
+  if(path.startsWith("dashboard/current/")) return {asOf,rows:data[path.split("/").pop()!]};
+  if(path.startsWith("dashboard/management/sales")) return {total:"320.00",entries:[
+    {id:"ship",sourceId:"sale",dispatchId:"ship",kind:"shipment",date:"2026-11-24",label:"Vila",quantity:10,unitPrice:"40",amount:"400"},
+    {id:"credit",sourceId:"sale",dispatchId:"ship",kind:"adjustment",date:"2026-11-26",label:"Vila",quantity:-2,unitPrice:"40",amount:"-80"}]};
+  if(path.startsWith("dashboard/management/outsourcing")) return {total:"200",entries:[]};
+  return [];
+}
+test("saldos têm origem selecionada, datas só alteram movimentos e valores reconciliam",async()=>{
+  const api=vi.fn(async(path:string)=>read(path)); const open=vi.fn();
+  render(<Dashboard api={api as RequestApi} open={open} actions={actions}/>);
+  const materials=await screen.findByRole("region",{name:"Materiais a repor"});
+  fireEvent.click(await within(materials).findByRole("button",{name:"Placa MDF"}));
+  expect(open).toHaveBeenCalledWith("Estoque","wood");
+  fireEvent.click(screen.getByRole("button",{name:"Corte"}));
+  expect(open).toHaveBeenCalledWith("Kanban","Corte");
+  fireEvent.click(screen.getByRole("button",{name:/Vila · V2/}));
+  expect(open).toHaveBeenCalledWith("Planejamento","vila|2");
+  fireEvent.click(screen.getByRole("button",{name:/Lote.*OS-0007/}));
+  expect(open).toHaveBeenCalledWith("Terceiros","lot");
+  expect(await screen.findByText(/R\$ 320,00/)).toBeTruthy();
+  expect(screen.getByText(/R\$ 200,00/)).toBeTruthy();
+  const count=()=>api.mock.calls.filter(([path])=>path.includes("/current/")).length;
+  const initial=count();
+  fireEvent.change(screen.getByLabelText("Início do período"),{target:{value:"2026-01-01"}});
+  await waitFor(()=>expect(api.mock.calls.some(([p])=>p.includes("management/sales?from=2026-01-01"))).toBe(true));
+  expect(count()).toBe(initial);
+  fireEvent.click(screen.getByRole("button",{name:"Atualizar painel"}));
+  await waitFor(()=>expect(count()).toBe(initial*2));
+});
+test("etapa formata a quantidade inteira das três ordens sem arredondar as últimas peças",async()=>{
+  const api=vi.fn(async(path:string)=>path.endsWith("/stages") ? {asOf,rows:[{stage:"Corte",cardCount:3,quantity:"13835058042397261827"}]} : []);
+  render(<Dashboard api={api as RequestApi} open={()=>{}} actions={["production.read"]}/>);
+  await screen.findByText("13.835.058.042.397.261.827");
+});
+test("operador vê etapas e uma falha pode ser recuperada sem apresentar saldo zero",async()=>{
+  let failed=true;
+  const api=vi.fn(async(path:string)=>{
+    if(path.endsWith("/stages") && failed) throw Error("fonte indisponível");
+    return path.endsWith("/stages") ? {asOf,rows:[]} : read(path);
+  });
+  render(<Dashboard api={api as RequestApi} open={()=>{}} actions={["production.read"]}/>);
+  const stages=await screen.findByRole("region",{name:"Produção por etapa"});
+  failed=false;fireEvent.click(await within(stages).findByRole("button",{name:"Tentar novamente"}));
+  await within(stages).findByText(/0 etapas/);
+  expect(api.mock.calls.every(([p])=>!p.includes("management")&&!p.includes("assembly"))).toBe(true);
+});
+
+test("reabre expedição, liberação e compra estornada e recupera a consulta da Gestão",async()=>{
+  let failed=true;
+  const api=vi.fn(async(path:string)=>{
+    if(path.includes("management/outsourcing")) {
+      if(failed) throw Error();
+      return {total:"200",entries:[{id:"entry",sourceId:"ext",kind:"release",label:"Oficina Norte",date:"2026-11-27",quantity:100,unitPrice:"2",amount:"200"}]};
+    }
+    if(path.startsWith("dashboard?")) return [
+      {kind:"sale",sourceId:"sale",orderId:null,recordId:"sale",label:"Confirmada",date:"2026-11-23",quantity:"10",unit:"kits"},
+      {kind:"purchase",sourceId:"reversal",orderId:null,recordId:"purchase",label:"Estorno",date:"2026-11-24T01:00:00Z",quantity:"-285.50",unit:"R$"}];
+    if(path.endsWith("stages")) return {asOf,rows:[{stage:null,cardCount:1,quantity:"2"}]};
+    return read(path);
+  });
+  const open=vi.fn();
+  render(<Dashboard api={api as RequestApi} open={open} actions={[...actions,"purchases.read"]}/>);
+  const sales=screen.getByRole("region",{name:"Valor das vendas expedidas"});
+  fireEvent.click((await within(sales).findAllByRole("button",{name:"Vila",hidden:true}))[1]);
+  expect(open).toHaveBeenCalledWith("Vendas","sale","ship");
+  const service=screen.getByRole("region",{name:"Valor liberado a terceiros"});
+  failed=false; fireEvent.click(await within(service).findByRole("button",{name:"Tentar novamente"}));
+  fireEvent.click(await within(service).findByRole("button",{name:"Oficina Norte",hidden:true}));
+  expect(open).toHaveBeenCalledWith("Terceiros","ext");
+  fireEvent.click(screen.getByRole("button",{name:"Abrir compra",hidden:true}));
+  expect(open).toHaveBeenCalledWith("Compras","purchase");
+  fireEvent.click(screen.getByRole("button",{name:"Abrir venda",hidden:true}));
+  expect(open).toHaveBeenCalledWith("Vendas","sale");
+  fireEvent.click(screen.getByRole("button",{name:"Concluídas"}));
+  expect(open).toHaveBeenCalledWith("Kanban","#finished");
+});
+
+test("reconsulta no foco e durante o turno e interrompe ao sair do painel",async()=>{
+  vi.useFakeTimers();
+  try {
+    const api=vi.fn(async(path:string)=>read(path));
+    const view=render(<Dashboard api={api as RequestApi} open={()=>{}} actions={["production.read"]}/>);
+    await act(async()=>{window.dispatchEvent(new Event("focus"));});
+    const count=api.mock.calls.length;
+    await act(async()=>{await vi.advanceTimersByTimeAsync(30000);});
+    expect(api.mock.calls.length).toBeGreaterThan(count);
+    view.unmount();
+    const after=api.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(api.mock.calls.length).toBe(after);
+  } finally {vi.useRealTimers();}
+});
+
+test("uma baixa que completa 168 horas sai do alerta sem aguardar outra movimentação",async()=>{
+  vi.useFakeTimers();
+  try {
+    let first=true;
+    const api=vi.fn(async(path:string)=>{
+      if(!path.endsWith("/materials")) return path.includes("/current/") ? {asOf,rows:[]} : [];
+      if(!first) return {asOf,rows:[],expiresAt:null};
+      first=false;
+      return {asOf,rows:data.materials,expiresAt:"2026-11-24T17:00:02Z"};
+    });
+    render(<Dashboard api={api as RequestApi} open={()=>{}} actions={["planning.read","stock.read"]}/>);
+    await act(async()=>{});
+    expect(screen.getByText("Placa MDF")).toBeTruthy();
+    await act(async()=>{await vi.advanceTimersByTimeAsync(2001);});
+    expect(screen.getByText("0 materiais a repor.")).toBeTruthy();
+    expect(api.mock.calls.filter(([p])=>p.endsWith("/materials"))).toHaveLength(2);
+  } finally {vi.useRealTimers();}
+});

@@ -1,5 +1,6 @@
 """Checks for representations that change between the two database drivers."""
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from unittest import TestCase, main
 from uuid import UUID
 
@@ -8,7 +9,55 @@ from unittest.mock import Mock, patch
 from migrate_database import BOOTSTRAP, column_value, configured_host, endpoint_host, endpoint_name, endpoint_port, require_empty_stock_target, signature
 
 
+def migration_versions(directory):
+    scripts = Path(__file__).resolve().parents[1] / "src/main/resources/db" / directory
+    return sorted(int(path.name.split("__")[0][1:]) for path in scripts.glob("V*.sql"))
+
+
 class TransferTest(TestCase):
+    def test_transfer_accepts_each_released_core_schema_and_its_repeat(self):
+        versions = migration_versions("migration")
+        for length in range(versions.index(5) + 1, len(versions) + 1):
+            with self.subTest(version=versions[length - 1]):
+                cursor = Mock()
+                cursor.fetchall.return_value = [(str(v), 1) for v in versions[:length]]
+                cursor.fetchone.return_value = None
+                require_empty_stock_target(cursor)
+                require_empty_stock_target(cursor)
+
+    def test_transfer_rejects_each_demo_migration_on_top_of_the_current_core_schema(self):
+        core = migration_versions("migration")
+        for demo in migration_versions("demo"):
+            with self.subTest(demo=demo):
+                cursor = Mock()
+                cursor.fetchall.return_value = [(str(v), 1) for v in [*core, demo]]
+                cursor.fetchone.return_value = None
+                with self.assertRaisesRegex(ValueError, "Unsupported Flyway history"):
+                    require_empty_stock_target(cursor)
+
+    def test_transfer_refuses_to_replace_a_factory_calendar_after_cutover(self):
+        cursor = Mock()
+        cursor.fetchall.return_value = [(str(v), 1) for v in migration_versions("migration")]
+        cursor.fetchone.side_effect = lambda: (1,) if "from plant_calendar " in cursor.execute.call_args.args[0] else None
+        with self.assertRaisesRegex(ValueError, "already contains plant calendars"):
+            require_empty_stock_target(cursor)
+
+    def test_transfer_rejects_incomplete_demo_unknown_and_failed_target_histories(self):
+        for tail in ([("9", 1)], [("3", 1)], [("999", 1)], [("7", 0)], [("7", 1), ("7", 1)]):
+            with self.subTest(tail=tail):
+                cursor = Mock()
+                cursor.fetchall.return_value = [("1", 1), ("2", 1), ("5", 1), *tail]
+                cursor.fetchone.return_value = None
+                with self.assertRaisesRegex(ValueError, "Unsupported Flyway history"):
+                    require_empty_stock_target(cursor)
+
+    def test_transfer_refuses_a_recorded_operational_decision_without_a_current_grant(self):
+        cursor = Mock()
+        cursor.fetchall.return_value = [(v, 1) for v in "1 2 5 7 9 10 12 13 15 17 19 21 23 25 27 29".split()]
+        cursor.fetchone.side_effect = lambda: (1,) if "from operational_decision " in cursor.execute.call_args.args[0] else None
+        with self.assertRaisesRegex(ValueError, "already contains operational decisions"):
+            require_empty_stock_target(cursor)
+
     def test_transfer_rejects_a_target_with_orders_even_before_inventory(self):
         cursor = Mock()
         cursor.fetchall.return_value = [(v, 1) for v in ("1", "2", "5", "7", "9", "10", "12", "13", "15")]

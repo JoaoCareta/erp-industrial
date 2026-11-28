@@ -1,0 +1,88 @@
+import React from "react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { Dashboard } from "../src/dashboard/Dashboard";
+import { Purchasing } from "../src/purchasing/Purchasing";
+import { Stock } from "../src/stock/Stock";
+import type { RequestApi } from "../src/Workspace";
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const plate = { id: "plate", code: "PL", name: "Placa", unitId: "unit", unitCode: "PL", canReceive: true };
+
+test("compra aberta pelo painel mantém a origem, permite voltar ao histórico e repetir o resumo", async () => {
+  const purchase = { id: "first", materialId: plate.id, date: "2026-11-25", supplier: "Serraria A", quantity: "4", amount: "20", reversed: false };
+  let summaryAttempts = 0;
+  const api = vi.fn(async (path: string) => {
+    if (path === "purchases/materials") return [plate];
+    if (path === "purchases") return [purchase, { ...purchase, id: "second", supplier: "Serraria B", reversed: true }];
+    expect(path).toBe("purchases/summary?materialId=plate&supplier=");
+    if (++summaryAttempts === 1) throw Error("Falha ao consultar o resumo");
+    return { quantity: "0", amount: "0.00", last: null, average: null };
+  });
+  render(<Purchasing api={api as RequestApi} scope="turno" canWrite={false} initialId="second"/>);
+  const list = await screen.findByRole("list");
+  expect(within(list).getByText(/Serraria B.*Estornada/)).toBeTruthy();
+  expect(within(list).queryByText(/Serraria A/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Ver todas as compras" }));
+  expect(within(list).getByText(/Serraria A/)).toBeTruthy();
+  expect(screen.queryByText("Estornar compra")).toBeNull();
+  fireEvent.change(screen.getByLabelText("Material do resumo"), { target: { value: plate.id } });
+  fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
+  await screen.findByText(/Último preço: — · Custo médio: —/);
+  expect(summaryAttempts).toBe(2);
+});
+
+test("produção interna identifica a OS, a conferência e a pessoa no extrato do intermediário", async () => {
+  const api = vi.fn(async (path: string) => {
+    if (path === "stock/materials") return [plate];
+    expect(path).toBe("stock/materials/plate");
+    return { physical: "58", available: "58", reserved: "0", unitCode: "PL", movements: [{
+      kind: "internal", requestId: "receipt", sourceId: null, quantity: "58", occurredAt: "2026-11-25T12:00:00Z",
+      orderId: "os-41", receiptId: "parcial-1", actorName: "Ana",
+    }] };
+  });
+  render(<Stock api={api as RequestApi} canWrite accountId="operator" plantId="factory" initialMaterial={plate.id}/>);
+  const ledger = await screen.findByRole("table", { name: "Extrato de movimentos" });
+  const row = within(ledger).getByText("Produção interna").closest("tr")!;
+  expect(within(row).getByText("OS os-41 · Conferência parcial-1 · Ana")).toBeTruthy();
+  expect(within(row).getByRole("cell", { name: "58 PL" })).toBeTruthy();
+  expect(within(row).queryByRole("button", { name: "Estornar" })).toBeNull();
+});
+
+test("painel com acesso parcial abre a compra histórica e distingue uma entrega singular", async () => {
+  const asOf = "2026-11-28T12:00:00Z";
+  const open = vi.fn();
+  const api = vi.fn(async (path: string) => {
+    if (path === "dashboard/current/assembly") return { asOf, rows: [
+      { productId: "kit", productName: "Kit", version: 1, kits: 0, limitingParts: [] },
+    ] };
+    if (path === "dashboard/current/outsourcing") return { asOf, rows: [{
+      partner: "Oficina", unit: "kit", openLots: 1, pending: 1,
+      lots: [{ shipmentId: "lote", lotNumber: 2, orderNumber: 9, quantity: 1, pending: 1 }],
+    }] };
+    expect(path).toMatch(/^dashboard\?/);
+    return [{ kind: "purchase", sourceId: "old-purchase", label: "Compra histórica", date: "2026-11-28", quantity: "15", unit: "R$" }];
+  });
+  render(<Dashboard api={api as RequestApi} actions={["planning.read", "outsourcing.read", "purchases.read"]} open={open}/>);
+  const capacity = await screen.findByRole("region", { name: "Capacidade de montagem" });
+  expect(await within(capacity).findByRole("cell", { name: "—" })).toBeTruthy();
+  const services = screen.getByRole("region", { name: "Serviços de terceiros" });
+  expect(within(services).getByText("1 de 1 kit a entregar")).toBeTruthy();
+  expect(within(services).getByRole("cell", { name: "1 kit" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Abrir compra", hidden: true }));
+  expect(open).toHaveBeenCalledWith("Compras", "old-purchase");
+  expect(screen.queryByRole("heading", { name: "Gestão" })).toBeNull();
+  expect(api.mock.calls.some(([path]) => path.includes("/materials") || path.includes("/management"))).toBe(false);
+
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  api.mockClear();
+  fireEvent(document, new Event("visibilitychange"));
+  expect(api).not.toHaveBeenCalled();
+  visibility.mockReturnValue("visible");
+  fireEvent(document, new Event("visibilitychange"));
+  await waitFor(() => expect(api).toHaveBeenCalledWith("dashboard/current/assembly", "GET", undefined, expect.any(AbortSignal)));
+});

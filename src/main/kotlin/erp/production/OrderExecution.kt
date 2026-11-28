@@ -49,7 +49,7 @@ private fun ProductionOrder.progress(reports: List<StageReport>): Execution {
     val materials = this.materials.map { material ->
         val used = consumed.getOrDefault(material.materialId,BigDecimal.ZERO)
         MaterialProgress(material.materialId,material.name,material.unitCode,material.required,used.display(),
-            (material.required.toBigDecimal() - used).display())
+            if (closedAt == null) (material.required.toBigDecimal() - used).display() else "0")
     }
     return Execution(id,number,productName,quantity,version,pieces,materials,reports)
 }
@@ -67,7 +67,9 @@ class OrderExecution(private val db: JdbcTemplate, private val orders: Productio
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun board(plant: String): List<Execution> {
-        val reports = db.query("select * from production_stage_report where plant_id=? order by sequence_id desc",
+        val reports = db.query("""select r.* from production_stage_report r join production_order o
+            on o.plant_id=r.plant_id and o.id=r.order_id where r.plant_id=? and o.released_at is not null
+            and o.closed_at is null order by r.sequence_id desc""",
             { row, _ -> row.getObject("order_id",UUID::class.java) to readReport(row) },plant)
             .groupBy({ it.first },{ it.second })
         return orders.released(plant).map { it.progress(reports[it.id].orEmpty()) }
@@ -87,20 +89,22 @@ class OrderExecution(private val db: JdbcTemplate, private val orders: Productio
                 throw conflict("Chave de apontamento reutilizada com outros dados")
             return before
         }
+        if (order.closedAt != null) throw conflict("OS encerrada")
         val piece = before.pieces.getOrNull(command.pieceIndex)
         val step = piece?.steps?.getOrNull(command.stepIndex) ?: throw IllegalArgumentException("Etapa ausente no roteiro da peça")
         if (command.quantity.toLong() > step.available.toLong()) throw conflict("Quantidade acima do saldo disponível nesta etapa")
+        val occurredAt = LocalDateTime.now(ZoneOffset.UTC).truncatedTo(java.time.temporal.ChronoUnit.MICROS)
         val used = command.consumption
         val amount = used?.let { material ->
             if (before.materials.none { it.materialId == material.materialId }) throw conflict("Material ausente na ficha da OS")
             val quantity = material.quantity.toBigDecimal()
-            stock.consume(plant,id,requestId,material.materialId,quantity,actor.issuer,actor.subject)
+            stock.consume(plant,id,requestId,material.materialId,quantity,actor.issuer,actor.subject,occurredAt)
             quantity
         }
         db.update("""insert into production_stage_report(plant_id, order_id, request_id, piece_index, step_index,
-            quantity, material_id, consumed, actor_name, actor_issuer, actor_subject) values(?,?,?,?,?,?,?,?,?,?,?)""",
+            quantity, material_id, consumed, actor_name, actor_issuer, actor_subject, occurred_at) values(?,?,?,?,?,?,?,?,?,?,?,?)""",
             plant,id,requestId,command.pieceIndex,command.stepIndex,command.quantity,used?.materialId,amount,
-            actorName,actor.issuer,actor.subject)
+            actorName,actor.issuer,actor.subject,occurredAt)
         return order.progress(reports(plant,id))
     }
 }

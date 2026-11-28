@@ -13,6 +13,8 @@ $fixtureHistory = $env:ERP_FIXTURE_HISTORY
 $locations = $env:SPRING_FLYWAY_LOCATIONS
 $sourcePassword = $env:ERP_SOURCE_PASSWORD
 $targetPassword = $env:ERP_TARGET_PASSWORD
+$industrialUpgrade = $env:ERP_INDUSTRIAL_UPGRADE
+$flywayTarget = $env:SPRING_FLYWAY_TARGET
 
 function Export-Revision([string]$Revision, [string]$Directory) {
     git archive --format=zip --output="$workspace/$Directory.zip" $Revision
@@ -39,6 +41,20 @@ function Test-Transfer([string]$History, [string]$SourceDatabase, [string]$Targe
 }
 
 try {
+    $grant = "CREATE DATABASE erp_industrial_history; GRANT ALL ON erp_industrial_history.* TO 'erp'@'%';"
+    $grant | docker compose -p $Project exec -T db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -u root'
+    $env:DB_URL = $originalUrl -replace '/erp$', '/erp_industrial_history'
+    $env:SPRING_FLYWAY_LOCATIONS = 'classpath:db/migration'
+    $env:SPRING_FLYWAY_TARGET = '17'
+    $env:ERP_INDUSTRIAL_UPGRADE = 'seed'
+    & $Gradle test --rerun --tests erp.IndustrialUpgradeTest
+    $env:SPRING_FLYWAY_TARGET = $null
+    $env:ERP_INDUSTRIAL_UPGRADE = 'check'
+    & $Gradle test --rerun --tests erp.IndustrialUpgradeTest
+    Copy-Item build/test-results/test/TEST-erp.IndustrialUpgradeTest.xml "reports/upgrade-industrial.xml"
+    $env:ERP_INDUSTRIAL_UPGRADE = $industrialUpgrade
+    $env:SPRING_FLYWAY_TARGET = $flywayTarget
+    $env:SPRING_FLYWAY_LOCATIONS = $locations
     docker @postgresCompose up -d --wait postgres-source
     $sourcePort = ([uri]("tcp://" + (docker @postgresCompose port postgres-source 5432))).Port
     $venv = 'build/upgrade/venv'
@@ -72,6 +88,8 @@ try {
     & $Gradle -p "$workspace/scoped" test --tests erp.LegacyFixtureTest
     Test-Transfer 'scoped' 'erp_scoped' 'erp_upgrade_scoped'
 } finally {
+    $env:ERP_INDUSTRIAL_UPGRADE = $industrialUpgrade
+    $env:SPRING_FLYWAY_TARGET = $flywayTarget
     $env:DB_URL = $originalUrl
     $env:SPRING_FLYWAY_LOCATIONS = $locations
     $env:ERP_LEGACY_CATALOG_GROUP = $catalogGroup

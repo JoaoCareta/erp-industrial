@@ -1,0 +1,74 @@
+import {randomUUID} from "node:crypto";
+import {resolve} from "node:path";
+import {expect,test} from "@playwright/test";
+import {addCatalogItem,countingUnit,loginToFactory} from "./catalog";
+
+test("o painel abre o extrato das 20 placas livres e o Kanban das quatro peças disponíveis",async({page})=>{
+  test.slow();
+  const authorization=await loginToFactory(page);
+  const headers={authorization};
+  const nonce=randomUUID().slice(0,8);
+  const unit="/api/units/eduk";
+  const materialName="Placa de reposição "+nonce;
+  const step="Corte de placas "+nonce;
+  const item=(kind:string,name:string,extra:Record<string,string>={})=>addCatalogItem(page.request,authorization,kind,{
+    code:kind+"-"+nonce,name,...extra
+  });
+  const unitId=await countingUnit(page.request,authorization,"PL","Placa");
+  const categoryId=await item("category","Madeira "+nonce);
+  const materialId=await item("material",materialName,{categoryId,unitId});
+  const productId=await item("product","Kit de reposição "+nonce);
+  const partId=await item("part","Casinha "+nonce);
+  const draftPath=unit+"/products/"+productId+"/drafts";
+  const draft=await page.request.post(draftPath,{headers,data:{pieces:[{partId,quantity:1,steps:[step,"#finished"]}],materials:[{materialId,unitId,quantity:"5.5"}]}});
+  await expect(draft).toBeOK();
+  await expect(await page.request.post(draftPath+"/"+(await draft.json()).id+"/publication",{headers,data:{revision:1}})).toBeOK();
+  const ledger=unit+"/stock/materials/"+materialId;
+  const put=async(path:string,data?:object)=>expect(await page.request.put(path,{headers,data})).toBeOK();
+  await put(ledger+"/opening/"+randomUUID(),{quantity:"75",unitId});
+  const orderId=randomUUID();
+  const order=unit+"/production-orders/"+orderId;
+  await put(order,{productId,version:1,quantity:10});
+  await put(order+"/release");
+  await put(order+"/reports/"+randomUUID(),{pieceIndex:0,stepIndex:0,quantity:6,consumption:{materialId,quantity:"25"}});
+  await put(order+"/reports/"+randomUUID(),{pieceIndex:0,stepIndex:1,quantity:2});
+  const panel=page.getByRole("button",{name:"Painel do turno",exact:true});
+  await panel.click();
+  const row=page.getByRole("region",{name:"Materiais a repor"}).getByRole("row").filter({hasText:materialName});
+  for(const width of [320,768,1024]) {
+    await page.setViewportSize({width,height:830});
+    await expect(row).toContainText("20 PL");
+    await expect(row).toContainText("25 PL");
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({path:resolve("../reports/painel-fabrica-"+width+".png"),animations:"disabled"});
+  }
+  await row.getByRole("button").click();
+  await expect(page.getByRole("combobox",{name:"Material",exact:true})).toHaveValue(materialId);
+  await expect(page.getByText("Extrato de movimentos")).toBeVisible();
+  await panel.click();
+  const lane=page.getByRole("region",{name:"Produção por etapa"}).getByRole("row").filter({hasText:step});
+  await expect(lane.getByRole("cell",{name:"4",exact:true})).toBeVisible();
+  await lane.getByRole("button",{name:step}).click();
+  await expect(page.getByLabel("Filtrar por etapa")).toHaveValue(step);
+  await page.getByRole("button",{name:new RegExp("Casinha "+nonce)}).click();
+  await expect(page.getByText("Casinha "+nonce,{exact:true}).first()).toBeVisible();
+  await test.step("Etapa chamada #finished e peças concluídas abrem colunas distintas", async () => {
+    const stages = page.getByRole("region", {name:"Produção por etapa"});
+    const board = page.getByRole("group", {name:"Etapas do roteiro"});
+    for (const [button, lane, quantity] of [
+      ["#finished", "#finished", "4 disponíveis"],
+      ["Concluídas", "Concluído", "2 concluídas"],
+    ]) {
+      await panel.click();
+      await stages.getByRole("button", {name:button, exact:true}).click();
+      await expect(board.getByRole("region")).toHaveCount(1);
+      const card = board.getByRole("region", {name:lane, exact:true})
+        .getByRole("button", {name:new RegExp("Casinha "+nonce)});
+      await expect(card).toContainText(quantity);
+    }
+  });
+  await panel.click();
+  await expect(row).toBeVisible();
+  await put(ledger+"/receipts/"+randomUUID(),{quantity:"10",unitId});
+  await expect(row).toHaveCount(0,{timeout:10_000});
+});

@@ -15,18 +15,20 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.UUID
 
-enum class MovementKind { opening, receipt, reversal, consumption }
+enum class MovementKind { opening, receipt, reversal, consumption, `internal` }
 data class StockMaterial(val id: UUID, val code: String, val name: String, val unitId: UUID, val unitCode: String, val canReceive: Boolean)
 data class Movement(val requestId: UUID, val quantity: String, val occurredAt: Instant, val kind: MovementKind,
-                    val sourceId: UUID?, val orderId: UUID?, val reportId: UUID?)
-data class Balance(val physical: String, val reserved: String, val available: String, val unitCode: String, val movements: List<Movement>)
+                    val sourceId: UUID?, val orderId: UUID?, val reportId: UUID?, val receiptId: UUID? = null, val actorName: String? = null)
+data class ReservationRelease(val orderId:UUID,val quantity:String)
+data class Balance(val physical: String, val reserved: String, val available: String, val unitCode: String, val movements: List<Movement>, val releases: List<ReservationRelease>)
 data class Actor(val issuer: String, val subject: String)
 private fun BigDecimal.decimalString() = stripTrailingZeros().toPlainString()
 private fun conflict(reason: String) = ResponseStatusException(HttpStatus.CONFLICT, reason)
 private fun missing() = ResponseStatusException(HttpStatus.NOT_FOUND, "Material ou movimento ausente")
 
 @Service
-class Stock(private val db: JdbcTemplate, private val catalog: StockCatalog, private val reservations: StockReservations) {
+class Stock(private val db: JdbcTemplate, private val catalog: StockCatalog, private val reservations: StockReservations,
+            private val internalStock: InternalProductionStock) {
     private val account = RowMapper { row, _ ->
         MaterialReference(row.getObject("material_id", UUID::class.java), row.getString("material_code"),
             row.getString("material_name"),row.getObject("unit_id",UUID::class.java),row.getString("unit_code"))
@@ -45,17 +47,22 @@ class Stock(private val db: JdbcTemplate, private val catalog: StockCatalog, pri
     }
 
     private fun history(plant: String, reference: MaterialReference): Balance {
-        val events = db.query("""select request_id, quantity, occurred_at, kind, source_id, order_id, report_id from stock_movement
-                where plant_id=? and material_id=? order by sequence_id""", { row, _ ->
+        val events = db.query("""select m.request_id,m.quantity,m.occurred_at,m.kind,m.source_id,
+                coalesce(r.order_id,m.order_id) as order_id,m.report_id,r.request_id as receipt_id,r.actor_name
+                from stock_movement m left join internal_receipt r on r.plant_id=m.plant_id and r.movement_id=m.request_id
+                where m.plant_id=? and m.material_id=? order by m.sequence_id""", { row, _ ->
             Movement(row.getObject("request_id", UUID::class.java), row.getBigDecimal("quantity").decimalString(),
                 row.getObject("occurred_at", LocalDateTime::class.java).toInstant(ZoneOffset.UTC),
                 MovementKind.valueOf(row.getString("kind")),row.getObject("source_id",UUID::class.java),
-                row.getObject("order_id", UUID::class.java), row.getObject("report_id", UUID::class.java))
+                row.getObject("order_id", UUID::class.java), row.getObject("report_id", UUID::class.java),
+                row.getObject("receipt_id", UUID::class.java),row.getString("actor_name"))
         }, plant, reference.id)
         val physical = events.sumOf { it.quantity.toBigDecimal() }
         val reserved = reservations.reserved(plant, reference.id)
+        val releases=db.query("select order_id,relinquished from stock_reservation where plant_id=? and material_id=? and relinquished>0 order by order_id",
+            {r,_ -> ReservationRelease(r.getObject("order_id",UUID::class.java),r.getBigDecimal("relinquished").decimalString())},plant,reference.id)
         return Balance(physical.decimalString(), reserved.decimalString(), (physical - reserved).decimalString(),
-            reference.unitCode, events)
+            reference.unitCode, events,releases)
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -91,7 +98,7 @@ class Stock(private val db: JdbcTemplate, private val catalog: StockCatalog, pri
         }
         val delta = if (kind == MovementKind.reversal) {
             val origin = before.movements.find { it.requestId == source } ?: throw missing()
-            if (origin.kind == MovementKind.reversal || origin.kind == MovementKind.consumption || before.movements.any { it.sourceId == source }) {
+            if (origin.kind !in setOf(MovementKind.opening,MovementKind.receipt) || before.movements.any { it.sourceId == source }) {
                 throw conflict("Movimento já estornado ou inválido para estorno")
             }
             origin.quantity.toBigDecimal().negate()
@@ -102,6 +109,8 @@ class Stock(private val db: JdbcTemplate, private val catalog: StockCatalog, pri
             quantity!!
         }
         if (before.available.toBigDecimal() + delta < BigDecimal.ZERO) throw conflict("Saldo disponível insuficiente")
+        if (kind == MovementKind.reversal && before.physical.toBigDecimal() + delta < internalStock.unspent(plant,material))
+            throw conflict("O estorno atingiria unidades de produção interna vinculadas a outras entradas")
         db.update("""insert into stock_movement(plant_id,material_id,request_id,kind,quantity,source_id,actor_issuer,actor_subject)
             values(?,?,?,?,?,?,?,?)""", plant, material, request, kind.name, delta, source, actor.issuer, actor.subject)
         return history(plant,saved)

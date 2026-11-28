@@ -6,15 +6,16 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
+import erp.fitsMaterialLedger
 import java.math.BigDecimal
 import java.util.UUID
 
 data class ReservationLine(val materialId: UUID, val unitId: UUID, val quantity: BigDecimal)
 
 @Service
-class StockReservations(private val db: JdbcTemplate) {
+class StockReservations(private val db: JdbcTemplate, private val internalStock: InternalProductionStock) {
     internal fun reserved(plant: String, materialId: UUID): BigDecimal = db.queryForObject(
-        "select coalesce(sum(quantity - consumed),0) from stock_reservation where plant_id=? and material_id=?",
+        "select coalesce(sum(quantity - consumed - relinquished),0) from stock_reservation where plant_id=? and material_id=?",
         BigDecimal::class.java, plant, materialId)!!
 
     /**
@@ -47,20 +48,31 @@ class StockReservations(private val db: JdbcTemplate) {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     fun consume(plant: String, orderId: UUID, reportId: UUID, materialId: UUID, quantity: BigDecimal,
-                issuer: String, subject: String) {
+                issuer: String, subject: String, occurredAt: java.time.LocalDateTime) {
         checkQuantity(quantity)
         lockAccount(plant, materialId)
         val changed = db.update("""update stock_reservation set consumed=consumed+?
-            where plant_id=? and material_id=? and order_id=? and quantity-consumed >= ?""",
+            where plant_id=? and material_id=? and order_id=? and quantity-consumed-relinquished >= ?""",
             quantity, plant, materialId, orderId, quantity)
         if (changed == 0) throw ResponseStatusException(HttpStatus.CONFLICT, "Saldo reservado insuficiente para esta OS")
-        db.update("""insert into stock_movement(plant_id,material_id,request_id,kind,quantity,order_id,report_id,actor_issuer,actor_subject)
-            values(?,?,?,'consumption',?,?,?,?,?)""",
-            plant, materialId, UUID.randomUUID(), quantity.negate(), orderId, reportId, issuer, subject)
+        val movementId = UUID.randomUUID()
+        db.update("""insert into stock_movement(plant_id,material_id,request_id,kind,quantity,order_id,report_id,actor_issuer,actor_subject,occurred_at)
+            values(?,?,?,'consumption',?,?,?,?,?,?)""",
+            plant, materialId, movementId, quantity.negate(), orderId, reportId, issuer, subject, occurredAt)
+        internalStock.linkConsumption(plant,materialId,movementId,quantity)
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun releaseRemaining(plant: String, order: UUID, materials: List<UUID>) {
+        for (material in materials.sorted()) {
+            lockAccount(plant,material)
+            db.update("update stock_reservation set relinquished=quantity-consumed where plant_id=? and material_id=? and order_id=?",
+                plant,material,order)
+        }
     }
 
     private fun checkQuantity(quantity: BigDecimal) {
-        if (quantity.signum() <= 0 || quantity > maxQuantity || quantity.stripTrailingZeros().scale() > 6) {
+        if (!quantity.fitsMaterialLedger()) {
             throw ResponseStatusException(HttpStatus.CONFLICT,
                 "Informe uma quantidade positiva com até 12 dígitos inteiros e seis casas decimais")
         }
@@ -71,7 +83,4 @@ class StockReservations(private val db: JdbcTemplate) {
         UUID::class.java, plant, material).singleOrNull()
         ?: throw ResponseStatusException(HttpStatus.CONFLICT, "Material sem saldo nesta fábrica")
 
-    private companion object {
-        val maxQuantity = BigDecimal("999999999999.999999")
-    }
 }
