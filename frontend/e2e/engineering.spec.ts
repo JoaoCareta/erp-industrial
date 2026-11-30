@@ -80,6 +80,19 @@ test("publica V1 e V2 e preserva a composição e o roteiro", async ({
     page.getByText("Roda · 2 por kit · corte → pintura"),
   ).toBeVisible();
   await click("Editar composição");
+  await click("Adicionar item");
+  const addedType = page.getByRole("combobox", { name: "Tipo de item" }).last();
+  await expect(addedType).toHaveValue("part");
+  await expect(addedType).toBeFocused();
+  await expect(addedType).toBeInViewport();
+  await click("Novo");
+  await field("Código").fill("DESCARTAR");
+  await click("Cancelar cadastro");
+  await expect(addedType).toHaveValue("part");
+  await click("Cancelar edição");
+  await expect(page.getByText("Painel · 0.5 PL")).toBeVisible();
+  await click("Editar composição");
+  await expect(page.getByRole("combobox", { name: "Tipo de item" })).toHaveCount(3);
   await field("Quantidade por kit").first().fill("4");
   await page.getByRole("checkbox", {name:/^lixamento$/i}).first().check();
   const route = page.getByRole("list",{name:"Prévia do roteiro"}).first();

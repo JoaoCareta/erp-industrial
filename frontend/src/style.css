@@ -215,7 +215,8 @@ select { cursor: pointer; }
 .team-error { border-left: 3px solid #f5a496; padding-left: 1rem; }
 .team-error button { margin-top: .55rem; }
 .sheet-toolbar, .catalog-panel form { align-items: flex-end; margin: 1.25rem 0; }
-.sheet-toolbar label, .catalog-panel form label { margin: 0; }
+.pricing-fields { align-items: flex-end; }
+.sheet-toolbar label, .catalog-panel form label, .pricing-fields label { margin: 0; }
 .sheet-toolbar select { min-width: min(16rem, 100%); }
 .catalog-panel, .sheet-editor fieldset { background: var(--panel-inset); }
 .catalog-panel h2 { margin-bottom: .7rem; }
@@ -229,9 +230,7 @@ select { cursor: pointer; }
   width: 100%;
   margin-block: .75rem;
   border-style: dashed;
-  font-size: 1.3rem;
 }
-.sheet-editor button[value=publish] { margin-left: .65rem; }
 .route-editor { margin-block: 1rem; }
 .route-choices, .route-preview { margin: .5rem 0 .8rem; }
 .route-choices label, .route-preview button {
@@ -349,6 +348,4 @@ th { color: var(--muted); font-size: .85rem; }
   .workspace-content { padding-block: 1.5rem; }
   .sheet-toolbar, .catalog-panel form { gap: .55rem; }
   .engineering-workspace > details { overflow-x: auto; }
-  .sheet-editor button[value=publish] { margin: .3rem .5rem .3rem 0; }
-  .sheet-editor button[value=save] { margin-right: .5rem; }
 }
