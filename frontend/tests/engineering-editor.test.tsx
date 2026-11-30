@@ -1,0 +1,103 @@
+import React from "react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { Engineering } from "../src/engineering/Engineering";
+
+afterEach(cleanup);
+
+const product = { id: "kit", value: { code: "KIT", name: "Kit", active: true } };
+const material = { id: "mdf", value: { code: "MDF", name: "Madeira", active: true, unitId: "pl" } };
+const unit = { id: "pl", value: { code: "PL", name: "Placa", active: true } };
+const savedMaterial = { materialId: "mdf", quantity: 2, unitId: "pl" };
+const button = (name: string) => screen.getByRole("button", { name, exact: true });
+const change = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
+
+async function openProduct(published = true) {
+  const write = vi.fn();
+  const reads: Record<string, unknown> = {
+    "catalog/product": [product], "catalog/material": [material], "catalog/unit": [unit],
+    "products/kit/versions": published ? [1] : [],
+    "products/kit/versions/1": {
+      version: 1, product, sheet: { pieces: [], materials: [savedMaterial] },
+      parts: [], materials: [{ material, unit }],
+    },
+  };
+  render(<Engineering canEdit canPublish run={action => action()}
+    api={async <T,>(path: string, method?: string, data?: unknown) => {
+      if (method) {
+        write(path, method, data);
+        return { id: "draft", revision: 1 } as T;
+      }
+      return (reads[path] ?? []) as T;
+    }} />);
+  await screen.findByRole("option", { name: "Kit" });
+  await act(async () => { change("Produto pai", "kit"); });
+  if (published) fireEvent.click(button("Editar composição"));
+  return write;
+}
+
+test("adiciona o item ao fim da composição mista e permite trocar seu tipo no lugar", async () => {
+  const write = await openProduct();
+  fireEvent.click(button("Adicionar item"));
+  const types = () => screen.getAllByLabelText<HTMLSelectElement>("Tipo de item");
+  expect(types().map(select => select.value)).toEqual(["material", "part"]);
+  expect(document.activeElement).toBe(types()[1]);
+  change("Peça do kit", "busca de peça");
+  fireEvent.click(button("Adicionar item"));
+  fireEvent.change(types()[1], { target: { value: "material" } });
+  expect(types().map(select => select.value)).toEqual(["material", "material", "part"]);
+  expect(screen.queryByDisplayValue("busca de peça")).toBeNull();
+  fireEvent.change(types()[1], { target: { value: "part" } });
+  fireEvent.click(within(screen.getByRole("group", { name: "Peça 1" })).getByText("Remover peça"));
+  expect(types().map(select => select.value)).toEqual(["material", "part"]);
+  expect(screen.getByDisplayValue("MDF · Madeira")).toBeTruthy();
+  expect(write).not.toHaveBeenCalled();
+});
+
+test("cancelar Novo fecha o cadastro e mantém as alterações da composição", async () => {
+  const write = await openProduct();
+  change("Quantidade por produto", "8");
+  fireEvent.click(button("Novo"));
+  change("Código", "ACIDENTAL");
+  fireEvent.click(button("Cancelar cadastro"));
+  expect(screen.queryByRole("heading", { name: "Cadastros" })).toBeNull();
+  expect(screen.getByDisplayValue("8")).toBeTruthy();
+  fireEvent.click(button("Novo"));
+  expect(screen.getByLabelText<HTMLInputElement>("Código").value).toBe("");
+  expect(write).not.toHaveBeenCalled();
+});
+
+test("cancelar a composição volta à publicação e preserva somente o rascunho salvo", async () => {
+  const write = await openProduct();
+  change("Quantidade por produto", "8");
+  fireEvent.click(button("Cancelar edição"));
+  expect(screen.getByText("Madeira · 2 PL")).toBeTruthy();
+  expect(write).not.toHaveBeenCalled();
+  fireEvent.click(button("Editar composição"));
+  expect(screen.getByDisplayValue("2")).toBeTruthy();
+  change("Quantidade por produto", "3");
+  await act(async () => { fireEvent.click(button("Salvar rascunho")); });
+  expect(write).toHaveBeenCalledWith("products/kit/drafts", "POST", {
+    pieces: [], materials: [{ ...savedMaterial, quantity: 3 }],
+  });
+  fireEvent.click(button("Adicionar item"));
+  fireEvent.click(button("Cancelar edição"));
+  expect(screen.getByText("Madeira · 2 PL")).toBeTruthy();
+  fireEvent.click(button("Retomar rascunho"));
+  expect(screen.getByDisplayValue("3")).toBeTruthy();
+  expect(screen.queryByLabelText("Peça do kit")).toBeNull();
+  await act(async () => { fireEvent.click(button("Salvar rascunho")); });
+  expect(write).toHaveBeenCalledTimes(1);
+});
+
+test("cancelar a primeira composição permite recomeçar no mesmo produto", async () => {
+  const write = await openProduct(false);
+  change("Quantidade por kit", "8");
+  fireEvent.click(button("Cancelar edição"));
+  expect(screen.queryByLabelText("Peça do kit")).toBeNull();
+  expect(screen.getByLabelText<HTMLSelectElement>("Produto pai").value).toBe("kit");
+  fireEvent.click(button("Criar composição"));
+  expect(screen.getByLabelText<HTMLInputElement>("Quantidade por kit").value).toBe("1");
+  expect(write).not.toHaveBeenCalled();
+});

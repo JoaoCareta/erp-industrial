@@ -66,10 +66,15 @@ export function Engineering({ api, run, canEdit, canPublish }: Props) {
     setValue(blank());
     setId("");
   };
+  const closeCatalog = () => {
+    reset();
+    filter("");
+    openCatalog(false);
+  };
   const catalog = catalogOpen && (
     <section className="catalog-panel">
       <h2>Cadastros</h2>
-      <button onClick={() => openCatalog(false)}>Fechar cadastros</button>
+      <button onClick={closeCatalog}>Fechar cadastros</button>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -165,6 +170,7 @@ export function Engineering({ api, run, canEdit, canPublish }: Props) {
             <button type="button" onClick={reset}>
               Limpar campos
             </button>
+            <button type="button" onClick={closeCatalog}>Cancelar cadastro</button>
           </>
         )}
       </form>
@@ -230,8 +236,33 @@ type Snapshot = {
   product: Item;
   output?: {materialCode:string;materialName:string;unitCode:string} | null;
 };
-const empty = (): Sheet => ({ pieces: [], materials: [] });
-const firstSheet = (): Sheet => ({pieces:[{partId:"",quantity:1,steps:[]}],materials:[]});
+type SheetLine = { key: number; item: Piece | Material };
+type EditableSheet = { lines: SheetLine[]; output?: Sheet["output"] };
+const blankPiece = (): Piece => ({ partId: "", quantity: 1, steps: [] });
+const firstSheet = (): EditableSheet => ({ lines: [{ key: 1, item: blankPiece() }] });
+
+/** The editor keeps insertion order across item types. The API groups lines by type. */
+function editPublishedSheet(sheet: Sheet): EditableSheet {
+  const copy = structuredClone(sheet);
+  for (const piece of copy.pieces) {
+    if (!piece.piecesPerPlate && piece.piecesPerCut && piece.piecesPerCut % 2 === 0)
+      piece.piecesPerPlate = piece.piecesPerCut / 2;
+    delete piece.piecesPerCut;
+  }
+  return {
+    output: copy.output,
+    lines: [...copy.pieces, ...copy.materials].map((item, index) => ({ key: index + 1, item })),
+  };
+}
+
+function toSheet(editor: EditableSheet): Sheet {
+  const sheet: Sheet = { pieces: [], materials: [], output: editor.output };
+  for (const { item } of editor.lines) {
+    if ("partId" in item) sheet.pieces.push(item);
+    else sheet.materials.push(item);
+  }
+  return sheet;
+}
 function Sheets({
   all, initialProduct, catalog, onCatalog,
   api,
@@ -240,38 +271,32 @@ function Sheets({
   canPublish,
 }: Props & { all: Catalog; initialProduct: string; catalog: React.ReactNode; onCatalog: (kind: Kind) => void }) {
   const [product, setProduct] = useState(initialProduct);
-  const [editing, edit] = useState(Boolean(initialProduct));
-  const [sheet, setSheet] = useState<Sheet>(() => initialProduct ? firstSheet() : empty());
+  const [sheet, setSheet] = useState<EditableSheet | null>(() => initialProduct ? firstSheet() : null);
+  const focusLine = useRef<number | null>(null);
   const [draft, setDraft] = useState<{
     id: string;
     revision: number;
-    saved: Sheet;
+    saved: EditableSheet;
+    baseVersion?: number;
   } | null>(null);
-  const [versions, setVersions] = useState<number[]>([]);
+  const [versions, setVersions] = useState<number[] | null>(initialProduct ? [] : null);
   const [view, setView] = useState<Snapshot | null>(null);
   const base = "products/" + product;
-  const change = (i: number, update: Partial<Piece>) =>
-    setSheet({
-      ...sheet,
-      pieces: sheet.pieces.map((p, j) => (i === j ? { ...p, ...update } : p)),
-    });
-  const material = (i: number, update: Partial<Material>) =>
-    setSheet({
-      ...sheet,
-      materials: sheet.materials.map((p, j) =>
-        i === j ? { ...p, ...update } : p,
-      ),
-    });
-  const persist = async () => {
-    if (draft?.saved === sheet) return draft;
+  const resumable = draft && draft.baseVersion === view?.version ? draft : null;
+  const compositionAction = view ? "Editar composição" : "Criar composição";
+  const persist = async (editor: EditableSheet) => {
+    if (draft?.saved === editor) return draft;
+    const sheet = toSheet(editor);
     const next = await api<{ id: string; revision: number }>(
       base + "/drafts" + (draft ? "/" + draft.id : ""),
       draft ? "PUT" : "POST",
       draft ? { revision: draft.revision, sheet } : sheet,
     );
-    setDraft({ ...next, saved: sheet });
+    setDraft({ ...next, saved: editor, baseVersion: view?.version });
     return next;
   };
+  let pieceNumber = 0;
+  let materialNumber = 0;
   return (
     <section>
       <h2>Ficha do produto e roteiro</h2>
@@ -284,18 +309,17 @@ function Sheets({
           onChange={(e) => {
             const id = e.target.value;
             setProduct(id);
-            edit(false);
-            setSheet(empty());
+            setSheet(null);
             setDraft(null);
             setView(null);
-            setVersions([]);
+            setVersions(null);
             if (id)
               void run(async () => {
                 const path = "products/" + id + "/versions";
                 const list = await api<number[]>(path);
                 setVersions(list);
                 if (list.length) setView(await api<Snapshot>(path + "/" + Math.max(...list)));
-                else { setSheet(firstSheet()); edit(true); }
+                else setSheet(firstSheet());
               });
           }}
         >
@@ -309,14 +333,14 @@ function Sheets({
       {product && (
         <>
           <div className="row">
-            {versions.map((v) => (
+            {versions?.map((v) => (
               <button
                 key={v}
-                aria-pressed={!editing && view?.version === v}
+                aria-pressed={!sheet && view?.version === v}
                 onClick={() =>
                   run(async () => {
                     setView(await api<Snapshot>(base + "/versions/" + v));
-                    edit(false);
+                    setSheet(null);
                   })
                 }
               >
@@ -324,7 +348,7 @@ function Sheets({
               </button>
             ))}
           </div>
-          {view && !editing && (
+          {view && !sheet && (
             <article key={view.version} className="published-sheet">
               <h3>
                 {view.product.value.name} · V{view.version}
@@ -345,26 +369,17 @@ function Sheets({
                 ))}
               </ul>
               <LaserPlanner pieces={view.sheet.pieces.map((p,i) => ({...p, name:view.parts[i].value.name}))} />
-              {canEdit && (
-                <button
-                  onClick={() => {
-                    edit(true);
-                    const copy=structuredClone(view.sheet);
-                    for(const piece of copy.pieces) {
-                      if (!piece.piecesPerPlate && piece.piecesPerCut && piece.piecesPerCut % 2 === 0)
-                        piece.piecesPerPlate = piece.piecesPerCut / 2;
-                      delete piece.piecesPerCut;
-                    }
-                    setSheet(copy);
-                    setDraft(null);
-                  }}
-                >
-                  Editar composição
-                </button>
-              )}
             </article>
           )}
-          {canEdit && editing && (
+          {canEdit && !sheet && (view || versions?.length === 0) && (
+            <button type="button" onClick={() => {
+              setDraft(resumable);
+              setSheet(resumable?.saved ?? (view ? editPublishedSheet(view.sheet) : firstSheet()));
+            }}>
+              {resumable ? "Retomar rascunho" : compositionAction}
+            </button>
+          )}
+          {canEdit && sheet && (
             <form className="sheet-editor"
               onSubmit={(e) => {
                 e.preventDefault();
@@ -373,7 +388,7 @@ function Sheets({
                     "value",
                   ) === "publish";
                 void run(async () => {
-                  const next = await persist();
+                  const next = await persist(sheet);
                   if (publish) {
                     await api(
                       base + "/drafts/" + next.id + "/publication",
@@ -381,11 +396,10 @@ function Sheets({
                       { revision: next.revision },
                     );
                     setDraft(null);
-                    setSheet(empty());
+                    setSheet(null);
                     const list = await api<number[]>(base + "/versions");
                     setVersions(list);
                     setView(await api<Snapshot>(base + "/versions/" + Math.max(...list)));
-                    edit(false);
                   }
                 });
               }}
@@ -399,140 +413,108 @@ function Sheets({
                 {all.material.filter(m=>m.value.active && all.unit.some(u=>u.id===m.value.unitId && u.value.active)).map(m=>
                   <option key={m.id} value={m.id}>{m.value.code} · {m.value.name} ({all.unit.find(u=>u.id===m.value.unitId)!.value.code})</option>)}
               </select></label>
-              {sheet.pieces.map((p, i) => (
-                <fieldset key={i}>
-                  <legend>Peça {i + 1}</legend>
-                  <label>Tipo de item<select value="part" onChange={()=>setSheet({
-                    ...sheet,
-                    pieces:sheet.pieces.filter((_,index)=>index!==i),
-                    materials:[...sheet.materials,{materialId:"",quantity:1,unitId:""}]
-                  })}><option value="part">Peça</option><option value="material">Matéria-prima</option></select></label>
-                  <ItemSearch key={p.partId} label="Peça do kit" items={all.part} id={p.partId}
-                    choose={partId => change(i,{partId})} create={() => onCatalog("part")} />
+              {sheet.lines.map(({ key, item }) => {
+                const isPiece = "partId" in item;
+                const replaceItem = (next: Piece | Material) => setSheet({
+                  ...sheet, lines: sheet.lines.map(line => line.key === key ? { key, item: next } : line),
+                });
+                return <fieldset key={key}>
+                  <legend>{isPiece ? "Peça " + ++pieceNumber : "Material " + ++materialNumber}</legend>
+                  <label>Tipo de item<select value={isPiece ? "part" : "material"}
+                    ref={select => {
+                      if (select && focusLine.current === key) {
+                        focusLine.current = null;
+                        select.focus();
+                      }
+                    }}
+                    onChange={e => replaceItem(e.target.value === "part" ? blankPiece() :
+                      { materialId: "", quantity: 1, unitId: "" })}>
+                    <option value="part">Peça</option><option value="material">Matéria-prima</option>
+                  </select></label>
+                  <ItemSearch
+                    key={isPiece ? "part:" + item.partId : "material:" + item.materialId}
+                    label={isPiece ? "Peça do kit" : "Matéria-prima do produto"}
+                    items={isPiece ? all.part : all.material}
+                    id={isPiece ? item.partId : item.materialId}
+                    choose={id => replaceItem(isPiece ? { ...item, partId: id } : {
+                      ...item, materialId: id, unitId: all.material.find(m => m.id === id)?.value.unitId || "",
+                    })}
+                    create={() => onCatalog(isPiece ? "part" : "material")}
+                  />
                   <label>
-                    Quantidade por kit
+                    {isPiece ? "Quantidade por kit" : "Quantidade por produto"}
                     <input
                       type="number"
-                      min="1"
+                      min={isPiece ? 1 : 0.000001}
+                      step={isPiece ? 1 : 0.000001}
                       required
-                      value={p.quantity}
+                      value={item.quantity}
                       onChange={(e) =>
-                        change(i, { quantity: Number(e.target.value) })
+                        replaceItem({ ...item, quantity: Number(e.target.value) })
                       }
                     />
                   </label>
-                  <RouteEditor steps={p.steps} update={steps => {
-                    const retained = Object.entries(p.stageMinutes ?? {}).filter(([name]) => steps.includes(name));
-                    change(i,{steps,stageMinutes:Object.fromEntries(retained)});
-                  }} />
-                  {[...new Set(p.steps)].map(step => {
-                    const derived = routeMinutes(p,step);
-                    return <label key={step}>Minutos por kit em {step}
-                      <input type="number" min="0" step="any" value={derived ?? p.stageMinutes?.[step] ?? ""}
-                        readOnly={derived !== undefined} placeholder="0"
-                        onChange={e => change(i,{stageMinutes:{...p.stageMinutes,[step]:Number(e.target.value)}})}/>
-                    </label>;
-                  })}
-                  <details><summary>Parâmetros de corte</summary>{(
-                    [
-                      ["thicknessMm", "Espessura (mm)"],
-                      ["piecesPerPlate", "Peças por placa"],
-                      ["minutesPerCut", "Minutos por corte"],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <label key={key}>
-                      {label}
-                      <input
-                        type="number"
-                        min="0"
-                        step={key.startsWith("pieces") ? "1" : "any"}
-                        value={p[key] ?? ""}
-                        onChange={(e) =>
-                          change(i, {
-                            ...(key === "piecesPerPlate" ? {piecesPerCut:undefined} : {}),
-                            [key]: e.target.value
-                              ? Number(e.target.value)
-                              : undefined,
-                          })
-                        }
-                      />
-                    </label>
-                  ))}<p>Peças por corte (duas placas): {p.piecesPerPlate ? p.piecesPerPlate * 2 : p.piecesPerCut ?? "—"}. O tempo do corte é calculado pelo rendimento.</p></details>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSheet({
-                        ...sheet,
-                        pieces: sheet.pieces.filter((_, j) => j !== i),
-                      })
-                    }
-                  >
-                    Remover peça
+                  {isPiece
+                    ? <PieceRouteFields piece={item} update={replaceItem} />
+                    : <span>{all.unit.find(u => u.id === item.unitId)?.value.code}</span>}
+                  <button type="button" onClick={() => setSheet({
+                    ...sheet, lines: sheet.lines.filter(line => line.key !== key),
+                  })}>
+                    {isPiece ? "Remover peça" : "Remover material"}
                   </button>
-                </fieldset>
-              ))}
-              {sheet.materials.map((m, i) => (
-                <fieldset key={i}>
-                  <legend>Material {i + 1}</legend>
-                  <label>Tipo de item<select value="material" onChange={()=>setSheet({
-                    ...sheet,
-                    materials:sheet.materials.filter((_,index)=>index!==i),
-                    pieces:[...sheet.pieces,{partId:"",quantity:1,steps:[]}]
-                  })}><option value="part">Peça</option><option value="material">Matéria-prima</option></select></label>
-                  <ItemSearch key={m.materialId} label="Matéria-prima do produto" items={all.material} id={m.materialId}
-                    choose={id => material(i,{materialId:id,unitId:all.material.find(x=>x.id===id)?.value.unitId || ""})}
-                    create={() => onCatalog("material")} />
-                  <label>
-                    Quantidade por produto
-                    <input
-                      type="number"
-                      required
-                      step="0.000001"
-                      min="0.000001"
-                      value={m.quantity}
-                      onChange={(e) =>
-                        material(i, { quantity: Number(e.target.value) })
-                      }
-                    />
-                  </label>
-                  <span>
-                    {all.unit.find((u) => u.id === m.unitId)?.value.code}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSheet({
-                        ...sheet,
-                        materials: sheet.materials.filter((_, j) => i !== j),
-                      })
-                    }
-                  >
-                    Remover material
-                  </button>
-                </fieldset>
-              ))}
-              <button className="add-line"
-                type="button" aria-label="Adicionar item" title="Adicionar item"
-                onClick={() =>
-                  setSheet({
-                    ...sheet,
-                    pieces: [
-                      ...sheet.pieces,
-                      { partId: "", quantity: 1, steps: [] },
-                    ],
-                  })
-                }
-              >
-                +
+                </fieldset>;
+              })}
+              <button className="add-line" type="button" onClick={() => {
+                const key = (sheet.lines.at(-1)?.key ?? 0) + 1;
+                focusLine.current = key;
+                setSheet({ ...sheet, lines: [...sheet.lines, { key, item: blankPiece() }] });
+              }}>
+                <span aria-hidden="true">+ </span>Adicionar item
               </button>
-              <button type="submit" value="save">Salvar rascunho</button>
-              {canPublish && <button type="submit" value="publish">Publicar ficha</button>}
+              <div className="row">
+                <button type="submit" value="save">Salvar rascunho</button>
+                {canPublish && <button type="submit" value="publish">Publicar ficha</button>}
+                <button type="button" onClick={() => setSheet(null)}>Cancelar edição</button>
+              </div>
             </form>
           )}
         </>
       )}
     </section>
   );
+}
+function PieceRouteFields({ piece, update }: { piece: Piece; update: (piece: Piece) => void }) {
+  return <>
+    <RouteEditor steps={piece.steps} update={steps => {
+      const retained = Object.entries(piece.stageMinutes ?? {}).filter(([name]) => steps.includes(name));
+      update({ ...piece, steps, stageMinutes: Object.fromEntries(retained) });
+    }} />
+    {[...new Set(piece.steps)].map(step => {
+      const derived = routeMinutes(piece, step);
+      return <label key={step}>Minutos por kit em {step}
+        <input type="number" min="0" step="any" value={derived ?? piece.stageMinutes?.[step] ?? ""}
+          readOnly={derived !== undefined} placeholder="0"
+          onChange={e => update({ ...piece, stageMinutes: { ...piece.stageMinutes, [step]: Number(e.target.value) } })} />
+      </label>;
+    })}
+    <details>
+      <summary>Parâmetros de corte</summary>
+      {([
+        ["thicknessMm", "Espessura (mm)"],
+        ["piecesPerPlate", "Peças por placa"],
+        ["minutesPerCut", "Minutos por corte"],
+      ] as const).map(([key, label]) => <label key={key}>
+        {label}
+        <input type="number" min="0" step={key === "piecesPerPlate" ? 1 : "any"} value={piece[key] ?? ""}
+          onChange={e => update({
+            ...piece,
+            ...(key === "piecesPerPlate" ? { piecesPerCut: undefined } : {}),
+            [key]: e.target.value ? Number(e.target.value) : undefined,
+          })} />
+      </label>)}
+      <p>Peças por corte (duas placas): {piece.piecesPerPlate ? piece.piecesPerPlate * 2 : piece.piecesPerCut ?? "—"}. O tempo do corte é calculado pelo rendimento.</p>
+    </details>
+  </>;
 }
 function ItemSearch({label,items,id,choose,create}:{
   label:string; items:Item[]; id:string; choose:(id:string)=>void; create:()=>void;
