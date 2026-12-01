@@ -1134,6 +1134,33 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
         get("/api/units/$plant/dashboard/management/unknown?from=2026-11-24&until=2026-11-24",400)
     }
 
+    @Test fun channelNegotiationReservesOnceAndKeepsHistoricalTermsOnRetry() {
+        val sales="/api/units/$plant/sales"
+        val endpoint="/api/units/$plant/costs/channels/ml"
+        fun configure(body:Map<String,Any>) {
+            mvc.patch(endpoint) { with(admin);contentType=MediaType.APPLICATION_JSON;content=json.writeValueAsString(body) }
+                .andExpect { status { isOk() } }
+        }
+        put("$sales/products/$product/opening/${UUID.randomUUID()}",mapOf("quantity" to 5))
+        val path="$sales/${UUID.randomUUID()}"
+        val data=mapOf("productId" to product,"quantity" to 1,"date" to "2026-11-27","channel" to "Mercado Livre",
+            "channelId" to "ml","unitPrice" to "18","referencePrice" to "20")
+        put(path,data,400)
+        configure(mapOf("active" to true))
+        put(path,data+("referencePrice" to "1.123"),400)
+        val saved=put(path,data)
+        assertEquals("ml",saved["channelId"].stringValue())
+        assertEquals("20.00",saved["referencePrice"].stringValue())
+        configure(mapOf("name" to "Outro nome","active" to false))
+        assertEquals(saved,put(path,data))
+        put(path,data+("referencePrice" to "21"),409)
+        put(path,data+("channelId" to "shopee"),409)
+        put("$sales/${UUID.randomUUID()}",data,400)
+        assertEquals(saved,get(sales).single())
+        assertEquals(1,get("$sales/products").single()["balance"]["reserved"].intValue())
+        assertEquals(5,get("$sales/products").single()["balance"]["physical"].intValue())
+    }
+
     @Test fun finishedInventoryAndCompetingSalesNeverOverdraw() {
         publish()
         val sales="/api/units/$plant/sales"

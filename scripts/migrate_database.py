@@ -41,7 +41,7 @@ BATCH_SIZE = 500
 
 # Each prefix through V5 or later is a supported core-only MariaDB installation.
 # Review new migrations before admitting them: any independent operational data must protect a retry.
-TARGET_CORE_VERSIONS = "1 2 5 7 9 10 12 13 15 17 19 21 23 25 27 29 31 42 43 44 45".split()
+TARGET_CORE_VERSIONS = "1 2 5 7 9 10 12 13 15 17 19 21 23 25 27 29 31 42 43 44 45 47 48".split()
 
 
 def column_value(value):
@@ -119,6 +119,11 @@ def require_empty_stock_target(sql):
         raise ValueError("Unsupported Flyway history. The MariaDB core history contains gaps.")
     # Entries introduced in V42–V44 reference existing orders, stock or sales through foreign keys.
     # Checking the parent tables also protects internal receipts, dispatches and assembly separations.
+    if "47" in versions:
+        # Product-specific prices reference these same channel rows.
+        sql.execute("select 1 from sales_channel limit 1")
+        if sql.fetchone() is not None:
+            raise ValueError("Destination already contains sales channels. Use a fresh target for the transfer.")
     if "45" in versions:
         sql.execute("select 1 from plant_calendar limit 1")
         if sql.fetchone() is not None:

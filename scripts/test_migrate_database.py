@@ -42,6 +42,13 @@ class TransferTest(TestCase):
         with self.assertRaisesRegex(ValueError, "already contains plant calendars"):
             require_empty_stock_target(cursor)
 
+    def test_transfer_preserves_commercial_channel_settings(self):
+        cursor = Mock()
+        cursor.fetchall.return_value = [(str(v), 1) for v in migration_versions("migration")]
+        cursor.fetchone.side_effect = lambda: (1,) if "from sales_channel " in cursor.execute.call_args.args[0] else None
+        with self.assertRaisesRegex(ValueError, "already contains sales channels"):
+            require_empty_stock_target(cursor)
+
     def test_transfer_rejects_incomplete_demo_unknown_and_failed_target_histories(self):
         for tail in ([("9", 1)], [("3", 1)], [("999", 1)], [("7", 0)], [("7", 1), ("7", 1)]):
             with self.subTest(tail=tail):

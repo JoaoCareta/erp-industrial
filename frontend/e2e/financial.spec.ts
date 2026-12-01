@@ -10,11 +10,14 @@ test("a Gestão abre os lançamentos da expedição e do estorno que somam R$ 32
   const name="Kit comercial "+suffix;
   const productId=await addCatalogItem(page.request,authorization,"product",{code:"COM-"+suffix,name});
   const sales="/api/units/eduk/sales";
+  const channelId=randomUUID();
+  await expect(await page.request.patch("/api/units/eduk/costs/channels/"+channelId,
+    {headers,data:{name:"Loja "+suffix,active:true}})).toBeOK();
   await expect(await page.request.put(sales+"/products/"+productId+"/opening/"+randomUUID(),{headers,data:{quantity:30}})).toBeOK();
   await page.getByRole("button",{name:"Vendas",exact:true}).click();
   await page.getByLabel("Produto",{exact:true}).selectOption(productId);
   await page.getByLabel("Data",{exact:true}).fill("2026-11-23");
-  await page.getByLabel("Canal",{exact:true}).fill("Loja "+suffix);
+  await page.getByLabel("Canal",{exact:true}).selectOption(channelId);
   await page.getByLabel("Quantidade",{exact:true}).fill("10");
   await page.getByLabel("Preço unitário (R$)").fill("40");
   await page.getByRole("button",{name:"Registrar venda",exact:true}).click();

@@ -5,7 +5,7 @@ import { Production } from "./production/Production";
 import { Kanban } from "./production/Kanban";
 import { OperationalAccess } from "./OperationalAccess";
 import { Dashboard } from "./dashboard/Dashboard";
-import { Costs } from "./costs/Costs";
+import { Costs, type PreparedSale } from "./costs/Costs";
 import { Planning } from "./planning/Planning";
 import { Outsourcing } from "./outsourcing/Outsourcing";
 import { Purchasing } from "./purchasing/Purchasing";
@@ -178,7 +178,10 @@ function PlantWorkspace({
   const [target, setTarget] = useState("");
   const [dispatchTarget, setDispatchTarget] = useState<string>();
   const [boardOrder, setBoardOrder] = useState("");
+  const [preparedSale, setPreparedSale] = useState<PreparedSale>();
+  const canRegisterSale = plant.actions.includes("sales.read") && plant.actions.includes("sales.write");
   function show(name: string, id = "", dispatchId?:string) {
+    setPreparedSale(undefined);
     setBoardOrder("");
     setTarget(id);
     setDispatchTarget(dispatchId);
@@ -222,7 +225,8 @@ function PlantWorkspace({
         ) : page === "Painel do turno" ? (
           <Dashboard api={api} actions={plant.actions} open={show} timeZone={plant.timeZone}/>
         ) : page === "Custos e preços" ? (
-          <Costs api={api}/>
+          <Costs api={api} canManage={plant.actions.includes("costs.write")}
+            onPrepareSale={canRegisterSale ? draft=>{show("Vendas");setPreparedSale(draft);} : undefined}/>
         ) : page === "Planejamento" ? (
           <Planning api={api} initialVersion={target} scope={scoped(accountId,plant.id)} canWrite={plant.actions.includes("planning.write")} canStock={plant.actions.includes("stock.read")}
             timeZone={plant.timeZone} openOrder={plant.actions.includes("production.read") ? id=>show("Ordens de produção",id) : undefined}/>
@@ -231,7 +235,8 @@ function PlantWorkspace({
         ) : page === "Compras" ? (
           <Purchasing api={api} initialId={target} scope={scoped(accountId,plant.id)} canWrite={plant.actions.includes("purchases.write")} />
         ) : page === "Vendas" ? (
-          <Sales api={api} initialId={target} initialDispatch={dispatchTarget} scope={scoped(accountId,plant.id)} canSell={plant.actions.includes("sales.write")} canOpen={plant.actions.includes("stock.write")} />
+          <Sales api={api} initialId={target} initialDispatch={dispatchTarget} initialDraft={preparedSale} onDraftConsumed={()=>setPreparedSale(undefined)}
+            scope={scoped(accountId,plant.id)} canSell={canRegisterSale} canOpen={plant.actions.includes("stock.write")} />
         ) : page === "Estoque" ? (
           <Stock api={api} initialMaterial={target} canWrite={plant.actions.includes("stock.write")} accountId={accountId} plantId={plant.id} />
         ) : page === "Ordens de produção" ? (

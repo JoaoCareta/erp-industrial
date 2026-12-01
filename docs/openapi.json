@@ -2907,6 +2907,228 @@
         }
       }
     },
+    "/api/units/{plant}/costs/channels": {
+      "get": {
+        "summary": "Consultar canais da unidade, padrões de taxas e condições do produto",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChannelPricing"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Identidade inválida"
+          },
+          "403": {
+            "description": "Sem concessão na unidade"
+          },
+          "404": {
+            "description": "Cadastro ausente"
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/costs/channels/{channelId}": {
+      "patch": {
+        "summary": "Salvar os campos informados do canal ou criar um canal com UUID fornecido pelo cliente",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelPricing"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Identidade inválida"
+          },
+          "403": {
+            "description": "Sem concessão na unidade"
+          },
+          "404": {
+            "description": "Cadastro ausente"
+          },
+          "409": {
+            "description": "Nome de canal já utilizado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChannelChange"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/costs/products/{productId}/channels/{channelId}": {
+      "patch": {
+        "summary": "Salvar referência e exceção de taxa fixa para este produto, canal e unidade",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelPricing"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Identidade inválida"
+          },
+          "403": {
+            "description": "Sem concessão na unidade"
+          },
+          "404": {
+            "description": "Cadastro ausente"
+          },
+          "409": {
+            "description": "Nome de canal já utilizado"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductChannelChange"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/sales/channels": {
+      "get": {
+        "summary": "Listar os canais habilitados para registrar uma venda",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SalesChannelOption"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Identidade inválida"
+          },
+          "403": {
+            "description": "Sem concessão na unidade"
+          },
+          "404": {
+            "description": "Cadastro ausente"
+          }
+        }
+      }
+    },
     "/api/units/{plant}/costs/products": {
       "get": {
         "summary": "Produtos para simulação",
@@ -5456,9 +5678,201 @@
           "available"
         ]
       },
+      "SalesChannelOption": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 70
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "ChannelRates": {
+        "type": "object",
+        "properties": {
+          "commission": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 10000,
+            "nullable": true,
+            "description": "Pontos-base sobre o preço final da unidade. Dez por cento corresponde a 1000."
+          },
+          "fixed": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 999999999999999,
+            "nullable": true,
+            "description": "Centavos por unidade. O valor zero é uma taxa configurada."
+          },
+          "payment": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 10000,
+            "nullable": true,
+            "description": "Pontos-base sobre o preço final da unidade. Dez por cento corresponde a 1000."
+          },
+          "tax": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 10000,
+            "nullable": true,
+            "description": "Pontos-base sobre o preço final da unidade. Dez por cento corresponde a 1000."
+          }
+        },
+        "required": [
+          "commission",
+          "fixed",
+          "payment",
+          "tax"
+        ]
+      },
+      "ChannelPricing": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 70
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "rates": {
+            "$ref": "#/components/schemas/ChannelRates"
+          },
+          "ref": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 999999999999999,
+            "nullable": true,
+            "description": "Preço de referência do produto em centavos."
+          },
+          "fixedOverride": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 999999999999999,
+            "nullable": true,
+            "description": "Taxa fixa em centavos exclusiva do produto neste canal. Nulo usa o padrão do canal."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "active",
+          "rates",
+          "ref",
+          "fixedOverride"
+        ]
+      },
+      "ChannelChange": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 70
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "rates": {
+            "type": "object",
+            "properties": {
+              "commission": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0,
+                "maximum": 10000,
+                "nullable": true,
+                "description": "Pontos-base sobre o preço final da unidade. Dez por cento corresponde a 1000."
+              },
+              "fixed": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0,
+                "maximum": 999999999999999,
+                "nullable": true,
+                "description": "Centavos por unidade. O valor zero é uma taxa configurada."
+              },
+              "payment": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0,
+                "maximum": 10000,
+                "nullable": true,
+                "description": "Pontos-base sobre o preço final da unidade. Dez por cento corresponde a 1000."
+              },
+              "tax": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0,
+                "maximum": 10000,
+                "nullable": true,
+                "description": "Pontos-base sobre o preço final da unidade. Dez por cento corresponde a 1000."
+              }
+            },
+            "additionalProperties": false,
+            "minProperties": 1
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false,
+        "description": "Campos omitidos conservam os valores. Uma taxa nula volta a ficar pendente."
+      },
+      "ProductChannelChange": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 999999999999999,
+            "nullable": true,
+            "description": "Preço de referência do produto em centavos."
+          },
+          "fixedOverride": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 999999999999999,
+            "nullable": true,
+            "description": "Taxa fixa em centavos exclusiva do produto neste canal. Nulo usa o padrão do canal."
+          }
+        },
+        "additionalProperties": false,
+        "minProperties": 1,
+        "description": "Campos omitidos conservam os valores anteriores. Use null para remover a referência ou a exceção."
+      },
       "Sale": {
         "type": "object",
         "properties": {
+          "channelId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Identificador do canal registrado. Vendas anteriores podem ter apenas o nome."
+          },
+          "referencePrice": {
+            "type": "string",
+            "nullable": true,
+            "description": "Preço de referência da unidade no momento da negociação, em reais."
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -5519,6 +5933,17 @@
       "SaleInput": {
         "type": "object",
         "properties": {
+          "channelId": {
+            "type": "string",
+            "maxLength": 120,
+            "nullable": true,
+            "description": "O canal precisa estar habilitado para uma nova venda pelo cadastro. Reenvios preservam a venda original."
+          },
+          "referencePrice": {
+            "type": "string",
+            "pattern": "^[0-9]{1,13}(\\.[0-9]{1,2})?$",
+            "nullable": true
+          },
           "productId": {
             "type": "string",
             "format": "uuid"
@@ -6212,7 +6637,12 @@
       },
       "Estimate": {
         "type": "object",
+        "description": "Para calcular somente o custo industrial, omita canal, comissão, imposto e margem. Para simular o preço pela margem desejada, informe o conjunto completo.",
         "properties": {
+          "fixedFee": {
+            "type": "string",
+            "description": "Taxa fixa por unidade em reais para a simulação de preço. Padrão zero."
+          },
           "method": {
             "type": "string"
           },
@@ -6241,11 +6671,7 @@
         "required": [
           "method",
           "stages",
-          "external",
-          "channel",
-          "commission",
-          "tax",
-          "margin"
+          "external"
         ]
       },
       "CostLine": {
