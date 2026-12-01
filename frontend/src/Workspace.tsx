@@ -101,6 +101,7 @@ export function Workspace({
     };
   }, [request, generation]);
   const plant = context?.units.find((p) => p.id === selected);
+  const groupName = (plant ?? context?.units[0])?.groupName;
   function choose(id: string) {
     select(id);
     localStorage.setItem("erp.plant." + context!.accountId, id);
@@ -116,12 +117,21 @@ export function Workspace({
   );
   const controls = (
     <div className="station-controls">
-      <div className="station-context">
-        {context && context.units.length > 0 && <span>Grupo: {context.units[0].groupName}</span>}
-        {plant && !unitPicker && <span>Unidade: {plant.name}</span>}
-      </div>
-      {plant && unitPicker}
-      <button type="button" onClick={logout}>Sair</button>
+      {groupName !== undefined && (
+        <div className="station-context">
+          <dl>
+            <div><dt>Grupo</dt><dd>{groupName}</dd></div>
+            {plant && !unitPicker && <div><dt>Unidade</dt><dd>{plant.name}</dd></div>}
+          </dl>
+          {plant && unitPicker}
+        </div>
+      )}
+      <button type="button" onClick={logout}>
+        <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M10 4H5v16h5M9 12h12m-5-5 5 5-5 5" />
+        </svg>
+        Sair
+      </button>
     </div>
   );
   if (plant) {
@@ -143,9 +153,11 @@ export function Workspace({
 function StationHeader({ controls, children }: { controls: React.ReactNode; children?: React.ReactNode }) {
   return <header className="station-header">
     <div className="station-bar">
-      <div className="station-brand"><strong>ERP Fábrica</strong><span>Estação de turno</span></div>
+      <div className="station-identity">
+        <div className="station-brand"><strong>ERP Fábrica</strong><span>Estação de turno</span></div>
+        {controls}
+      </div>
       {children}
-      {controls}
     </div>
   </header>;
 }
@@ -206,11 +218,10 @@ function PlantWorkspace({
               <button
                 key={name}
                 type="button"
-                aria-label={name}
                 aria-current={name === page ? "page" : undefined}
                 onClick={() => show(name)}
               >
-                {name === "Ordens de produção" ? <><span className="nav-order-long">{name}</span><span className="nav-order-short">Ordens</span></> : name}
+                {name}
               </button>
             ))}
           </nav>
