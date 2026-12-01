@@ -1,6 +1,11 @@
+import json
+import tempfile
 import unittest
+from io import BytesIO
+from pathlib import Path
+from unittest.mock import patch
 
-from pull_release import eligible, select_artifact
+from pull_release import eligible, poll, select_artifact
 
 
 class PullReleaseTest(unittest.TestCase):
@@ -12,6 +17,33 @@ class PullReleaseTest(unittest.TestCase):
         for change in (dict(event="pull_request"), dict(head_branch="feature"), dict(status="completed"),
                        dict(run_number=13), dict(head_repository={"full_name": "fork/erp-industrial"})):
             self.assertFalse(eligible(dict(run, **change), 14))
+
+    def test_receipt_for_an_active_release_requires_the_directory_check(self):
+        release = {"sha": "a" * 40, "run": 15}
+        run = dict(event="push", head_branch="master", status="in_progress", run_number=15,
+                   path=".github/workflows/verify.yml", head_sha=release["sha"], id=22,
+                   head_repository={"full_name": "JoaoCareta/erp-industrial"}, run_attempt=2)
+        artifact = dict(name="production-2", expired=False, id=91)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "active.json").write_text(json.dumps(release))
+            (root / "actions-token").write_text("test")
+            (root / "deploy.json").write_text(json.dumps({"web_root": tmp}))
+            receipt = root / "erp-release.json"
+            def reply(path, token):
+                data = {"artifacts": [artifact]} if "/artifacts?" in path else {"workflow_runs": [run]}
+                return BytesIO(json.dumps(data).encode())
+            with patch("pull_release.STORE", root), patch("pull_release.CONFIG", root), \
+                    patch("pull_release.api", side_effect=reply), \
+                    patch("pull_release.check_configured_directory", create=True) as check:
+                check.side_effect = RuntimeError("directory unavailable")
+                with self.assertRaises(RuntimeError):
+                    poll()
+                self.assertFalse(receipt.exists())
+                check.side_effect = None
+                poll()
+                self.assertEqual(json.loads(receipt.read_text()),
+                                 dict(release, attempt=2, artifact=91, directory_checked=True))
 
     def test_retries_use_only_the_current_attempt(self):
         artifact = dict(name="production-2", expired=False, id=91)

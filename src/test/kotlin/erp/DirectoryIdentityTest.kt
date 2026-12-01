@@ -14,6 +14,18 @@ import java.util.UUID
 
 @Tag("unit")
 class DirectoryIdentityTest {
+    @Test fun configurationReportsOnlyThePresenceOfServiceCredentials() {
+        val mapper = JsonMapper.builder().build()
+        val issuer = "https://erp.example/realms/industrial"
+        val base = "http://localhost:8080/auth"
+        fun configured(url: String, client: String, secret: String) =
+            DirectoryIdentity(mapper,issuer,url,client,secret).configured
+        assertTrue(configured(base,"directory","secret"))
+        assertFalse(configured(" ","directory","secret"))
+        assertFalse(configured(base," ","secret"))
+        assertFalse(configured(base,"directory"," "))
+    }
+
     @Test fun firstLoginRequiresAPasswordChangeAndRetriesDoNotClaimExistingUsers() {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val json = JsonMapper.builder().build()
@@ -88,12 +100,13 @@ class DirectoryIdentityTest {
         val issuer="https://test.invalid/realms/industrial"
         val account=UUID.randomUUID()
         var token="""{"access_token":"session"}"""
+        var tokenStatus=200
         var status=201
         var users="[]"
         server.createContext("/") { exchange ->
             val path=exchange.requestURI.path
             val (code,reply)=when {
-                path.endsWith("/token") -> 200 to token
+                path.endsWith("/token") -> tokenStatus to token
                 exchange.requestMethod=="GET" -> 200 to users
                 else -> status to ""
             }
@@ -124,6 +137,11 @@ class DirectoryIdentityTest {
             }
             status=404
             directory.disable(issuer,"subject")
+            for (rejected in listOf(400,401,403,404,409)) {
+                tokenStatus=rejected
+                fails(503) { create() }
+            }
+            tokenStatus=200
             token="{}"
             fails(503) { create() }
             fails(503) { DirectoryIdentity(mapper,issuer,"","client","secret").disable(issuer,"id") }

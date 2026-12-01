@@ -23,14 +23,17 @@ class DirectoryIdentity(
     @Value("\${ERP_DIRECTORY_CLIENT:erp-directory}") private val clientId: String,
     @Value("\${ERP_DIRECTORY_SECRET:}") private val secret: String
 ) {
+    /** Indicates whether this process received the service configuration. It does not contact the realm. */
+    val configured: Boolean get() = base.isNotBlank() && clientId.isNotBlank() && secret.isNotBlank()
+
     private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).build()
     private val realm get() = segment(trustedIssuer.substringAfterLast("/"))
     private val users get() = base.trimEnd('/') + "/admin/realms/" + realm + "/users"
     private fun segment(value: String) = URLEncoder.encode(value, Charsets.UTF_8).replace("+", "%20")
     private fun unavailable(): Nothing = throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Diretório de identidades indisponível")
 
-    private fun send(request: HttpRequest.Builder, accepted: Set<Int>): HttpResponse<String> {
-        val response = try {
+    private fun exchange(request: HttpRequest.Builder): HttpResponse<String> =
+        try {
             http.send(request.timeout(Duration.ofSeconds(8)).build(), HttpResponse.BodyHandlers.ofString())
         } catch (_: IOException) {
             unavailable()
@@ -38,6 +41,9 @@ class DirectoryIdentity(
             Thread.currentThread().interrupt()
             unavailable()
         }
+
+    private fun send(request: HttpRequest.Builder, accepted: Set<Int>): HttpResponse<String> {
+        val response = exchange(request)
         if (response.statusCode() !in accepted) {
             when (response.statusCode()) {
                 400 -> throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Cadastro recusado pelo diretório")
@@ -49,11 +55,13 @@ class DirectoryIdentity(
     }
 
     private fun token(issuer: String): String {
-        if (issuer != trustedIssuer || base.isBlank() || secret.isBlank()) unavailable()
+        if (issuer != trustedIssuer || !configured) unavailable()
         val body = "grant_type=client_credentials&client_id=" + segment(clientId) + "&client_secret=" + segment(secret)
         val request = HttpRequest.newBuilder(URI.create(base.trimEnd('/') + "/realms/" + realm + "/protocol/openid-connect/token"))
             .header("Content-Type", "application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(body))
-        return json.readTree(send(request,setOf(200)).body()).path("access_token").asString("").ifBlank { unavailable() }
+        val response = exchange(request)
+        if (response.statusCode() != 200) unavailable()
+        return json.readTree(response.body()).path("access_token").asString("").ifBlank { unavailable() }
     }
 
     private fun request(url: String, bearer: String) = HttpRequest.newBuilder(URI.create(url))

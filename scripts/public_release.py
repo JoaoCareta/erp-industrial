@@ -6,7 +6,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.error import URLError
 
-from deploy_release import ISSUER, ORIGIN, fetch
+from deploy_release import ISSUER, ORIGIN, fetch, validate_readiness
 
 
 class AssetLinks(HTMLParser):
@@ -27,9 +27,7 @@ def links(markup):
 
 
 def verify(root):
-    migrations = json.loads(fetch(ORIGIN + "/api/ready"))["migrations"]
-    if type(migrations) is not int or migrations < 1:
-        raise ValueError("Public API is not ready.")
+    validate_readiness(fetch(ORIGIN + "/api/ready"))
     if json.loads(fetch(ISSUER + "/.well-known/openid-configuration"))["issuer"] != ISSUER:
         raise ValueError("Unexpected public issuer.")
     expected = links((root / "index.html").read_text(encoding="utf8"))
@@ -43,7 +41,8 @@ def verify(root):
 if __name__ == "__main__":
     if os.environ.get("ERP_ARTIFACT_ID"):
         expected = {"sha": os.environ["GITHUB_SHA"], "run": int(os.environ["GITHUB_RUN_NUMBER"]),
-                    "attempt": int(os.environ["GITHUB_RUN_ATTEMPT"]), "artifact": int(os.environ["ERP_ARTIFACT_ID"])}
+                    "attempt": int(os.environ["GITHUB_RUN_ATTEMPT"]), "artifact": int(os.environ["ERP_ARTIFACT_ID"]),
+                    "directory_checked": True}
         deadline = time.monotonic() + 600
         while time.monotonic() < deadline:
             try:
@@ -53,5 +52,5 @@ if __name__ == "__main__":
                 pass
             time.sleep(10)
         else:
-            raise SystemExit("Production did not acknowledge this SHA and artifact within ten minutes.")
+            raise SystemExit("Production did not confirm this SHA, artifact and identity directory within ten minutes.")
     verify(Path("artifacts/web"))

@@ -38,7 +38,9 @@
 .ua-checks {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.6rem}
 .ua-form label.ua-rule {display:grid;grid-template-columns:minmax(8rem,1fr) minmax(8rem,12rem);align-items:center}
 .ua-form summary {cursor:pointer;padding:.45rem 0;font-weight:600}
-.ua-feedback {display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+.ua-feedback {display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;width:fit-content;max-width:100%;padding:.65rem 1rem;border-inline-start:3px solid var(--accent);background:var(--panel);scroll-margin-block:5rem}
+.ua-feedback[role=alert] {border-color:#ffb7af}
+.ua-field-error {display:block;color:#ffb7af;font-size:.9rem}
 @media (max-width:42rem) {
   .ua-directory {grid-template-columns:1fr}
   .ua-person-list {grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))}

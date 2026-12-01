@@ -54,8 +54,13 @@ function TeamDirectory({directory,edit,remove}:{directory:Directory;edit:(t:Team
   </section>)}{!directory.teams.length && <p>Nenhuma equipe cadastrada.</p>}</div>;
 }
 
-function administrationError(error:unknown) {
+function focusFeedback(notice:HTMLDivElement|null) {
+  notice?.focus();
+}
+
+function administrationError(error:unknown,kind:"people"|"teams") {
   if(error instanceof ApiError) {
+    if(error.status===503 && kind==="people")return "O servidor não confirmou a operação. Confira o cadastro antes de tentar novamente. Se o problema persistir, peça à administração para verificar o serviço de identidades.";
     if(error.status===409)return "Os dados mudaram ou já existe um cadastro com essas informações. Confira a ficha atual antes de salvar novamente.";
     if(error.status===400)return "Confira os dados informados e tente novamente.";
     if(error.status===401 || error.status===403)return "Acesso negado.";
@@ -79,8 +84,11 @@ export function UserAdministration({api}:{api:RequestApi}) {
     if(next==="newPerson" || next==="newTeam")createId.current=crypto.randomUUID();
     setFault(false);setMessage("");setScreen(next);
   }
-  if(value==="error")return <div className="ua-section"><p role="status">Administração de usuários indisponível.</p><button onClick={reload}>Tentar novamente</button></div>;
-  if(!value)return <p role="status">Consultando usuários e equipes…</p>;
+  const feedback=message && <div className="ua-feedback" role={fault?"alert":"status"} tabIndex={-1} ref={focusFeedback}>
+    {message}{fault && <button disabled={busy} onClick={()=>{open(screen.toLowerCase().includes("team")?"teams":"people");reload();}}>Recarregar cadastros</button>}
+  </div>;
+  if(value==="error")return <div className="ua-section">{feedback}<p role="status">Administração de usuários indisponível.</p><button onClick={reload}>Tentar novamente</button></div>;
+  if(!value)return <div className="ua-section">{feedback}<p role="status">Consultando usuários e equipes…</p></div>;
   const directory=value;
   const person=directory.people.find(p=>p.id===personId) ?? directory.people[0];
   const team=directory.teams.find(t=>t.id===teamId);
@@ -99,7 +107,7 @@ export function UserAdministration({api}:{api:RequestApi}) {
       setScreen(kind==="people"?"people":"teams");
       reload();
     } catch(error) {
-      setFault(true);setMessage(administrationError(error));
+      setFault(true);setMessage(administrationError(error,kind));
     } finally {pending.current=false;setBusy(false);}
   }
   let content:React.ReactNode;
@@ -134,6 +142,5 @@ export function UserAdministration({api}:{api:RequestApi}) {
           <span>{p.name}<small>{p.administrator ? "Administrador" : directory.teams.filter(t=>p.teamIds.includes(t.id)).map(t=>t.name).join(", ") || "Sem equipe"}</small></span>
         </button>)}</nav><PersonDetails person={person} directory={directory} open={open}/></div> : <p>Nenhum usuário cadastrado.</p>}</>;
   }
-  return <div className="ua-section">{message && <div className="ua-feedback" role={fault?"alert":"status"}>{message}
-    {fault && <button disabled={busy} onClick={()=>{open(screen.toLowerCase().includes("team")?"teams":"people");reload();}}>Recarregar cadastros</button>}</div>}{content}</div>;
+  return <div className="ua-section">{!fault && feedback}{content}{fault && feedback}</div>;
 }

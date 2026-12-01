@@ -22,6 +22,10 @@ $recoveryTls = $null
 try {
     New-Item -ItemType Directory -Force reports | Out-Null
     if ($Stage -in 'All','Integration') { python scripts/test_migrate_database.py }
+    if ($Stage -eq 'All') {
+        python scripts/test_deploy_release.py
+        python scripts/test_configure_directory.py
+    }
     docker compose -p $project up -d --wait db
     if ($Stage -in 'All','Integration') { & "$PSScriptRoot/upgrade.ps1" -Project $project }
     if ($Stage -eq 'Integration') {

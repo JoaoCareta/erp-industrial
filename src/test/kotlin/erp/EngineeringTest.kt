@@ -142,7 +142,11 @@ class EngineeringTest @Autowired constructor(val mvc: MockMvc, val json: ObjectM
         assertThrows<ResponseStatusException> { sheets.edit("mundo-eduk",product.id,id,Edit(1,sheet)) }
     }
     @Test fun httpErrorsAndReadiness() {
-        mvc.get("/api/ready").andExpect { status { isOk() } }
+        mvc.get("/api/ready").andExpect {
+            status { isOk() }
+            jsonPath("$.directoryConfigured") { isBoolean() }
+            jsonPath("$.migrations") { isNumber() }
+        }
         mvc.get("/api/units/eduk/sectors/corte/team").andExpect { status { isUnauthorized() } }
         mvc.post("/api/units/eduk/catalog/part") { with(actor); contentType=MediaType.APPLICATION_JSON;content="""{"code":"","name":"teste"}""" }.andExpect { status { isBadRequest() } }
         val original = item(Kind.part)

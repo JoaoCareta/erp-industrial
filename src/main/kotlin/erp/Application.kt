@@ -1,5 +1,6 @@
 package erp
 
+import erp.access.DirectoryIdentity
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.runApplication
 import org.springframework.context.annotation.Bean
@@ -23,9 +24,11 @@ class Application {
 fun main(args: Array<String>) { runApplication<Application>(*args) }
 
 @RestController
-class Readiness(private val db: JdbcTemplate) {
-    @GetMapping("/api/ready") fun ready() = mapOf("migrations" to db.queryForObject(
-        "select count(*) from flyway_schema_history where success", Long::class.java))
+class Readiness(private val db: JdbcTemplate, private val directory: DirectoryIdentity) {
+    @GetMapping("/api/ready") fun ready() = mapOf(
+        "migrations" to db.queryForObject("select count(*) from flyway_schema_history where success", Long::class.java),
+        "directoryConfigured" to directory.configured
+    )
 }
 
 @RestControllerAdvice

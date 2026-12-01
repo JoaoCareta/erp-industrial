@@ -242,6 +242,7 @@ jobs:
       - run: python scripts/test_merged_release.py
       - run: python scripts/test_upload_release.py
       - run: python scripts/test_deploy_release.py
+      - run: python scripts/test_configure_directory.py
       - run: python scripts/test_public_release.py
       - run: python scripts/test_pull_release.py
       - uses: actions/download-artifact@v4

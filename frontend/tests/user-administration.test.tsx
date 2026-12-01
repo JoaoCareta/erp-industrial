@@ -52,6 +52,26 @@ test("sincroniza o perfil e o controle Administrador, preserva as regras por set
   expect(screen.queryByRole("heading",{name:"Miguel"})).toBeNull();
 });
 
+test("indica o campo inválido e mantém o foco no aviso de uma edição recusada",async()=>{
+  const api=server((_path,method)=>{if(method==="PUT")throw new ApiError(503);return directory;});
+  render(<UserAdministration api={api as RequestApi}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Editar usuário"}));
+  const name=screen.getByLabelText("Nome",{exact:true});
+  const save=screen.getByRole("button",{name:"Salvar alterações"});
+  fireEvent.change(name,{target:{value:"   "}});
+  fireEvent.click(save);
+  expect(screen.getByRole("alert").textContent).toContain("Informe o nome do usuário.");
+  expect(name.getAttribute("aria-invalid")).toBe("true");
+  expect(api.mock.calls.some(([,method])=>method==="PUT")).toBe(false);
+  fireEvent.input(name,{target:{value:"Nome revisado"}});
+  expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.click(save);
+  const alert=await screen.findByRole("alert");
+  expect(document.activeElement).toBe(alert);
+  expect(save.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect((name as HTMLInputElement).value).toBe("Nome revisado");
+});
+
 test("carrega a visão do operador do servidor e confirma exclusão com o nome histórico",async () => {
   const api=server((path)=>path.endsWith("/preview")?{available:true,lanes:[{name:"Pintura",cards:[{order:"OS-11",label:"Placas",fields:[]}]}]}:directory);
   render(<UserAdministration api={api as RequestApi}/>);
@@ -210,10 +230,24 @@ test("seleciona outro usuário e reflete o perfil e o resumo fornecidos",async()
   expect(screen.getByRole("heading",{name:"João"})).toBeDefined();
 });
 
+test("preserva a edição do usuário e orienta como conferir a gravação após um 503",async()=>{
+  const api=server((_path,method)=>{if(method==="PUT")throw new ApiError(503);return directory;});
+  render(<UserAdministration api={api as RequestApi}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Editar usuário"}));
+  const name=screen.getByLabelText<HTMLInputElement>("Nome");
+  fireEvent.change(name,{target:{value:"Maria Ferreira"}});
+  fireEvent.click(screen.getByRole("button",{name:"Salvar alterações"}));
+  const alert=await screen.findByRole("alert");
+  expect(alert.textContent).toContain("O servidor não confirmou a operação. Confira o cadastro antes de tentar novamente. Se o problema persistir, peça à administração para verificar o serviço de identidades.");
+  expect(name.value).toBe("Maria Ferreira");
+  expect(within(alert).getByRole("button",{name:"Recarregar cadastros"})).toBeDefined();
+});
+
 test.each([
   [400,"Confira os dados informados e tente novamente."],
   [403,"Acesso negado."],
   [500,"O servidor não confirmou a operação. Confira os dados antes de reenviar."],
+  [503,"O servidor não confirmou a operação. Confira os dados antes de reenviar."],
 ])("informa recusa %s sem atualizar os dados localmente",async(status,message)=>{
   const api=server((_path,method)=>{if(method==="DELETE")throw new ApiError(Number(status));return directory;});
   render(<UserAdministration api={api as RequestApi}/>);
