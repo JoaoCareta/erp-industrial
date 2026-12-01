@@ -102,13 +102,20 @@ def fetch(url):
         return response.read()
 
 
-def wait_ready(web, expected_index=None):
+def validate_readiness(payload, require_directory=True):
+    status = json.loads(payload)
+    migrations = status["migrations"]
+    if type(migrations) is not int or migrations < 1:
+        raise ValueError("The API has not confirmed its migrations.")
+    if require_directory and status.get("directoryConfigured") is not True:
+        raise ValueError("The running API has not confirmed its directory configuration.")
+
+
+def wait_ready(web, expected_index=None, require_directory=True):
     deadline = time.monotonic() + 120
     while True:
         try:
-            migrations = json.loads(fetch("http://127.0.0.1:38080/api/ready"))["migrations"]
-            if type(migrations) is not int or migrations < 1:
-                raise ValueError("The public API has not confirmed its migrations.")
+            validate_readiness(fetch("http://127.0.0.1:38080/api/ready"), require_directory)
             discovery = "http://127.0.0.1:38081/auth/realms/industrial/.well-known/openid-configuration"
             if json.loads(fetch(discovery))["issuer"] != ISSUER:
                 raise ValueError("Unexpected public OIDC issuer.")
@@ -119,6 +126,14 @@ def wait_ready(web, expected_index=None):
             if time.monotonic() >= deadline:
                 raise RuntimeError("Origin release checks failed: " + str(error)) from error
             time.sleep(2)
+
+
+def check_configured_directory(config):
+    """Require the host's private directory check before activating a new release."""
+    command = config.get("directory_check")
+    if not isinstance(command, list) or not command or not all(isinstance(arg, str) and arg.strip() for arg in command):
+        raise ValueError("directory_check must be a nonempty argument list.")
+    subprocess.run(command, cwd=str(Path.home()), check=True, stdin=subprocess.DEVNULL, timeout=30)
 
 
 def promote(sha, run_number, bundle, config, store):
@@ -148,7 +163,7 @@ def promote(sha, run_number, bundle, config, store):
         atomic_write(web / "index.html", previous_index)
         switch_lib(link, Path(previous["previous_lib"]))
         restart_api()
-        wait_ready(web, previous_index)
+        wait_ready(web, previous_index, require_directory=False)
         pending.unlink()
 
     if pending.exists():
@@ -163,6 +178,8 @@ def promote(sha, run_number, bundle, config, store):
             raise ValueError("This workflow run already published a different commit.")
         print("This release is already active or a newer run was deployed.")
         return
+
+    check_configured_directory(config)
 
     previous_lib = current_lib(link)
     if not any(previous_lib.glob("mariadb-java-client*.jar")):

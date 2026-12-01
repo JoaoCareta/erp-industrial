@@ -10,6 +10,15 @@ function Actions({busy,onCancel,label}:{busy:boolean;onCancel:()=>void;label:str
     <button type="button" disabled={busy} onClick={onCancel}>Cancelar</button></div>;
 }
 
+function PersonField({label,help,error,...input}:React.ComponentProps<"input">&{label:string;help?:string;error:string}) {
+  const [invalid,setInvalid]=useState(false);
+  const description=React.useId();
+  return <div><label>{label}<input {...input} aria-invalid={invalid || undefined} aria-describedby={description}
+    onInvalid={()=>setInvalid(true)} onInput={e=>setInvalid(!e.currentTarget.validity.valid && invalid)}/></label>
+    <div id={description}>{help && <small>{help}</small>}{invalid && <span className="ua-field-error" role="alert">{error}</span>}</div>
+  </div>;
+}
+
 function Rules({directory,rules,change}:{directory:Directory;rules:Rule[];change:(rules:Rule[])=>void}) {
   const [sector,setSector]=useState("");
   function update(key:string,value:string) {
@@ -48,13 +57,15 @@ export function PersonEditor({directory,person,busy,onSave,onCancel}:EditorProps
       ...(temporaryPassword && {temporaryPassword})});
   }}>
     <fieldset disabled={busy}><legend>{person ? "Editar usuário" : "Cadastrar usuário"}</legend>
-      <div className="ua-grid"><label>Nome<input name="name" required pattern=".*\S.*" maxLength={64} defaultValue={person?.name}/></label>
-        <div><label>Login<input name="login" required={!preserveLogin} pattern=".*\S.*" maxLength={64} autoCapitalize="none" spellCheck={false}
-          autoComplete="off" defaultValue={person?.login} aria-describedby={preserveLogin ? "ua-login-help" : undefined}/></label>
-          {preserveLogin && <small id="ua-login-help">Deixe em branco para manter o login atual.</small>}</div>
-        <div><label>Senha temporária<input name="password" type="password" autoComplete="new-password" required={!person} minLength={12} maxLength={128}
-          aria-describedby="ua-password-help"/></label>
-          <small id="ua-password-help">{person ? "Deixe em branco para manter a senha atual. " : ""}Use de 12 a 128 caracteres. O usuário deverá trocar a senha temporária no próximo acesso.</small></div>
+      <div className="ua-grid">
+        <PersonField label="Nome" name="name" required pattern=".*\S.*" maxLength={64} defaultValue={person?.name}
+          error="Informe o nome do usuário."/>
+        <PersonField label="Login" name="login" required={!preserveLogin} pattern="\s*\S+\s*" maxLength={64}
+          autoCapitalize="none" spellCheck={false} autoComplete="off" defaultValue={person?.login}
+          help={preserveLogin ? "Deixe em branco para manter o login atual." : undefined} error="Informe um login sem espaços entre os caracteres."/>
+        <PersonField label="Senha temporária" name="password" type="password" autoComplete="new-password" required={!person} minLength={12} maxLength={128}
+          help={(person ? "Deixe em branco para manter a senha atual. " : "")+"Use de 12 a 128 caracteres. O usuário deverá trocar a senha temporária no próximo acesso."}
+          error="Informe uma senha temporária de 12 a 128 caracteres."/>
       </div>
       <section className="ua-block"><label>Perfil de acesso<select disabled={!canDelegate} value={administrator?"admin":"custom"} onChange={e=>setAdministrator(e.target.value==="admin")}>
         <option value="custom">Personalizado</option><option value="admin">Administrador</option>

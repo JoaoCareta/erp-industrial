@@ -1,0 +1,253 @@
+"""Provision the ERP's confidential directory client using an existing kcadm session."""
+import argparse
+from contextlib import suppress
+import hmac
+import ipaddress
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import stat
+import subprocess
+import tempfile
+from urllib.parse import urlsplit
+
+CLIENT = "erp-directory"
+PRODUCTION_BASE = "http://127.0.0.1:38081/auth"
+PRODUCTION_ISSUER = "https://mundoeduk.lufan.com.br/auth/realms/industrial"
+HEADER = "# Managed by configure_directory.py\n"
+SETTINGS = {
+    "clientId": CLIENT, "protocol": "openid-connect", "clientAuthenticatorType": "client-secret",
+    "publicClient": False, "bearerOnly": False, "enabled": True, "serviceAccountsEnabled": True,
+    "standardFlowEnabled": False, "implicitFlowEnabled": False, "directAccessGrantsEnabled": False,
+}
+ATTRIBUTE = {"name": "erpAccountId", "multivalued": False, "permissions": {"view": ["admin"], "edit": ["admin"]}}
+
+
+class SetupError(Exception):
+    pass
+
+
+def endpoints(server, realm):
+    """Use the same loopback Keycloak for the admin session and the service credential."""
+    url = urlsplit(server)
+    try:
+        loopback = ipaddress.ip_address(url.hostname or "").is_loopback
+        port = url.port
+    except ValueError:
+        loopback, port = False, None
+    if (not loopback or not port or url.scheme not in ("http", "https") or url.username is not None
+            or url.password is not None or url.query or url.fragment or url.path not in ("", "/auth")
+            or not re.fullmatch(r"[a-zA-Z0-9_-]+", realm)):
+        raise SetupError("Use uma base de loopback com porta explícita e o nome do realm de destino.")
+    if realm == "master" or (server == PRODUCTION_BASE and realm != "industrial"):
+        raise SetupError("A administração do ERP pertence ao realm industrial da hospedagem.")
+    if server == PRODUCTION_BASE:
+        return PRODUCTION_ISSUER
+    return server + "/realms/" + realm
+
+
+class Kcadm:
+    def __init__(self, executable, config, server, realm):
+        self.executable = executable
+        self.options = ["--server", server, "-r", realm]
+        if config:
+            self.options.extend(["--config", str(config)])
+
+    def call(self, command, path, *, query=None, data=None):
+        argv = [self.executable, command, path, *self.options]
+        if command == "get" and path.startswith("realms/"):
+            argv.extend(["--fields", "realm,registrationEmailAsUsername,editUsernameAllowed,registrationAllowed"])
+        if command == "update":
+            argv.append("--no-merge")
+        if query:
+            argv.extend(["-q", query])
+        if data is not None:
+            argv.extend(["-f", "-"])
+        result = subprocess.run(argv, input=None if data is None else json.dumps(data), universal_newlines=True,
+                                encoding="utf-8", stdout=subprocess.PIPE, stderr=subprocess.PIPE, shell=False, timeout=60)
+        if result.returncode:
+            raise SetupError(f"kcadm falhou em {command} {path}. Confira a sessão e as permissões.")
+        if command == "get":
+            return json.loads(result.stdout)
+
+
+def private_file(path):
+    try:
+        mode = path.lstat()
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISREG(mode.st_mode) or (os.name == "posix" and
+            (mode.st_uid != os.geteuid() or stat.S_IMODE(mode.st_mode) & 0o077)):
+        raise SetupError("O arquivo de configuração deve ser regular, privado e pertencer ao operador.")
+    return path.read_text(encoding="utf-8")
+
+
+def write_private(path, contents):
+    fd, tmp = tempfile.mkstemp(dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(contents)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+    finally:
+        with suppress(FileNotFoundError):
+            Path(tmp).unlink()
+
+
+def get_id(record):
+    value = record.get("id")
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", value):
+        raise SetupError("O diretório retornou uma identificação inválida.")
+    return value
+
+
+def find_client(admin, name):
+    rows = admin.call("get", "clients", query="clientId=" + name)
+    matches = [row for row in rows if row.get("clientId") == name]
+    if len(matches) > 1:
+        raise SetupError("O diretório retornou clientes ambíguos.")
+    return matches[0] if matches else None
+
+
+def plan_settings(admin, issuer, enable_login_edit):
+    realm_name = issuer.rsplit("/", 1)[1]
+    realm_path = "realms/" + realm_name
+    realm = admin.call("get", realm_path)
+    if realm.get("realm") != realm_name or realm.get("registrationEmailAsUsername") is not False:
+        raise SetupError("O ERP requer um realm verificado com login separado do e-mail.")
+    enable = not realm.get("editUsernameAllowed")
+    if enable and not enable_login_edit:
+        raise SetupError("O realm bloqueia a edição de login. Revise e use --enable-admin-login-edit para habilitá-la para o administrador.")
+    profile = admin.call("get", "users/profile")
+    attrs = profile["attributes"]
+    managed = {item["name"]: item for item in attrs}
+    if len(managed) != len(attrs):
+        raise SetupError("O perfil contém atributos duplicados.")
+    username = managed.get("username", {})
+    perms = username.get("permissions") or {}
+    edit_roles = perms.get("edit", []) if perms else ["admin", "user"]
+    if "admin" not in edit_roles or "admin" not in managed.get("firstName", {}).get("permissions", {}).get("edit", []):
+        raise SetupError("O administrador do diretório precisa poder editar username e firstName no perfil.")
+    changed = False
+    if enable and "user" in edit_roles:
+        if realm.get("registrationAllowed") or any(p.get("enabled") for p in admin.call("get", "identity-provider/instances")):
+            raise SetupError("Há autocadastro ou provedor externo. Revise com o responsável como manter a entrada dessas pessoas ao habilitar a edição administrativa do login.")
+        if not username:
+            raise SetupError("O atributo username precisa estar declarado no perfil.")
+        if not perms.get("view"):
+            perms["view"] = list(edit_roles)
+        perms["edit"] = [r for r in edit_roles if r != "user"]
+        username["permissions"] = perms
+        changed = True
+    attribute = managed.get(ATTRIBUTE["name"])
+    if attribute is None:
+        attrs.append(ATTRIBUTE)
+        changed = True
+    elif attribute.get("permissions") != ATTRIBUTE["permissions"] or attribute.get("multivalued", False):
+        raise SetupError("O atributo erpAccountId existente precisa ser de valor único e exclusivo de administradores.")
+    return realm_path, enable, profile if changed else None
+
+
+def configure(admin, folder, server, issuer, check_directory, enable_login_edit=False):
+    output, pending = folder / "directory.env", folder / "directory.pending"
+    prefix = HEADER + f"# Realm: {issuer}\nERP_DIRECTORY_BASE={server}\nERP_DIRECTORY_CLIENT={CLIENT}\nERP_DIRECTORY_SECRET="
+    existing = private_file(output)
+    staged = private_file(pending)
+    credentials = []
+    for content in (existing, staged):
+        if content is not None:
+            match = re.fullmatch(re.escape(prefix) + r"([A-Za-z0-9_-]{32,256})\n", content)
+            if not match:
+                raise SetupError("Arquivo de ambiente desconhecido ou pertencente a outro destino.")
+            credentials.append(match[1])
+    if len(set(credentials)) > 1:
+        raise SetupError("Arquivos locais do diretório têm credenciais divergentes.")
+    realm_path, enable, profile = plan_settings(admin, issuer, enable_login_edit)
+    management = find_client(admin, "realm-management")
+    if not management:
+        raise SetupError("O realm não contém o cliente realm-management.")
+    management_id = get_id(management)
+    role = admin.call("get", "clients/" + management_id + "/roles/manage-users")
+    if role.get("name") != "manage-users" or role.get("containerId") != management_id or not role.get("clientRole"):
+        raise SetupError("Papel manage-users incompatível.")
+    role_id = get_id(role)
+    client = find_client(admin, CLIENT)
+    if client is None:
+        if not credentials:
+            credentials.append(secrets.token_urlsafe(32))
+            write_private(pending, prefix + credentials[0] + "\n")
+        admin.call("create", "clients", data={**SETTINGS, "secret": credentials[0]})
+        client = find_client(admin, CLIENT)
+    if not client:
+        raise SetupError("Não foi possível reler o cliente depois da criação.")
+    client_path = "clients/" + get_id(client)
+    registered = admin.call("get", client_path)
+    if any(registered.get(key) != value for key, value in SETTINGS.items()):
+        raise SetupError("O cliente existente é incompatível com uma conta de serviço dedicada.")
+    account = admin.call("get", client_path + "/service-account-user")
+    if account.get("username") != "service-account-" + CLIENT or account.get("serviceAccountClientId", CLIENT) != CLIENT:
+        raise SetupError("Conta de serviço incompatível com o cliente.")
+    mappings = "users/" + get_id(account) + "/role-mappings/clients/" + management_id
+    roles = admin.call("get", mappings)
+    if any(get_id(r) != role_id for r in roles):
+        raise SetupError("A conta de serviço já possui outros papéis de administração do realm.")
+    secret = admin.call("get", client_path + "/client-secret").get("value")
+    if not isinstance(secret, str) or not re.fullmatch(r"[A-Za-z0-9_-]{32,256}", secret):
+        raise SetupError("O cliente não possui um segredo de serviço compatível.")
+    if credentials and not hmac.compare_digest(credentials[0], secret):
+        raise SetupError("A credencial local não pertence ao cliente existente.")
+    if not roles and not credentials:
+        raise SetupError("Confirme a titularidade do cliente existente antes de atribuir manage-users.")
+    if profile is not None or enable:
+        # Profile updates replace the full representation. Re-read it immediately before writing.
+        realm_path, enable, profile = plan_settings(admin, issuer, enable_login_edit)
+        if profile is not None:
+            admin.call("update", "users/profile", data=profile)
+        if enable:
+            admin.call("update", realm_path, data={"editUsernameAllowed": True})
+        if plan_settings(admin, issuer, False)[2] is not None:
+            raise SetupError("O diretório não confirmou o perfil configurado.")
+    if not roles:
+        admin.call("create", mappings, data=[role])
+    check_directory(issuer, server, CLIENT, secret)
+    contents = prefix + secret + "\n"
+    if existing != contents:
+        write_private(output, contents)
+    if pending.exists():
+        pending.unlink()
+
+
+def main():
+    import fcntl  # The ERP host uses Linux/systemd.
+    from check_directory import check_directory, DirectoryCheckError
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--kcadm", required=True, help="Executável kcadm.sh do Keycloak")
+    parser.add_argument("--config", type=Path, help="Configuração de uma sessão kcadm já autenticada")
+    parser.add_argument("--server", default=PRODUCTION_BASE, help="Base de loopback do Keycloak vista pela API e pelo kcadm")
+    parser.add_argument("--realm", default="industrial")
+    parser.add_argument("--enable-admin-login-edit", action="store_true", help="Habilitar a edição administrativa no realm preservando a restrição do titular")
+    args = parser.parse_args()
+    try:
+        server = args.server.rstrip("/")
+        issuer = endpoints(server, args.realm)
+        folder = Path.home() / ".config" / "erp-industrial"
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        mode = folder.lstat()
+        if not stat.S_ISDIR(mode.st_mode) or mode.st_uid != os.geteuid() or mode.st_mode & 0o022:
+            raise SetupError("Diretório de configuração público para escrita ou de outro usuário.")
+        with (folder / "directory.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            configure(Kcadm(args.kcadm, args.config, server, args.realm), folder, server, issuer, check_directory,
+                      enable_login_edit=args.enable_admin_login_edit)
+        print(f"Cliente de diretório verificado. Ambiente da API em {folder / 'directory.env'}.")
+    except (SetupError, DirectoryCheckError) as error:
+        parser.exit(1, f"{error}\n")
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+        parser.exit(1, "Não foi possível confirmar o provisionamento pela sessão kcadm e pelo serviço local.\n")
+
+
+if __name__ == "__main__":
+    main()

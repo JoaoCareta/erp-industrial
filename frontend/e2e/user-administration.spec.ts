@@ -7,6 +7,15 @@ test("um administrador cadastra outro administrador, que entra, e revoga seu per
   const login="teste-"+randomUUID();
   const initial="Temporaria-"+randomUUID();
   const personal="Pessoal-"+randomUUID();
+  const name="Administradora de teste "+login.slice(-8);
+  const renamed="edicao."+login.slice(-8);
+  const detail=page.locator(".ua-detail");
+  async function reopenRenamedPerson() {
+    await page.reload();
+    await page.getByRole("button",{name:"Permissões",exact:true}).click();
+    await page.getByRole("navigation",{name:"Pessoas"}).getByRole("button").filter({hasText:renamed}).click();
+    await expect(detail.getByRole("heading",{name:renamed,exact:true})).toBeVisible();
+  }
   await page.goto("/");
   await page.locator("#username").fill("admin");
   await page.locator("#password").fill("demo-industrial");
@@ -22,12 +31,33 @@ test("um administrador cadastra outro administrador, que entra, e revoga seu per
   expect(columns[0].label).toBeGreaterThan(columns[0].icon!);
   expect(columns.every(cell => cell.icon === columns[0].icon && cell.label === columns[0].label)).toBeTruthy();
   await page.getByRole("button",{name:"Cadastrar usuário",exact:true}).click();
-  await page.getByLabel("Nome",{exact:true}).fill("Administradora de teste");
+  await page.getByLabel("Nome",{exact:true}).fill(name);
   await page.getByLabel("Login",{exact:true}).fill(login);
   await page.getByLabel(/Senha temporária/).fill(initial);
   await page.getByRole("checkbox",{name:"Administrador",exact:true}).check();
   await page.getByRole("button",{name:"Salvar usuário",exact:true}).click();
-  await expect(page.getByRole("button",{name:"Editar usuário",exact:true})).toBeVisible();
+  await expect(detail.getByRole("heading",{name,exact:true})).toBeVisible();
+  await detail.getByRole("button",{name:"Editar usuário"}).click();
+  const editName=page.getByLabel("Nome",{exact:true});
+  const saveChanges=page.getByRole("button",{name:"Salvar alterações",exact:true});
+  await editName.fill("   ");
+  await saveChanges.click();
+  await expect(page.getByText("Informe o nome do usuário.",{exact:true})).toBeInViewport();
+  await editName.fill(renamed);
+  await page.getByLabel("Perfil de acesso").selectOption("custom");
+  await page.route("**/user-administration/people/*",route=>route.fulfill({status:503}),{times:1});
+  await saveChanges.click();
+  const error=page.getByRole("alert");
+  await expect(error).toContainText("O servidor não confirmou a operação.");
+  await expect(error).toBeFocused();
+  await expect(error).toBeInViewport();
+  await expect(editName).toHaveValue(renamed);
+  await page.getByLabel("Perfil de acesso").selectOption("admin");
+  await saveChanges.click();
+  await expect(page.getByText("Alterações confirmadas.",{exact:true})).toBeInViewport();
+  await expect(detail.getByRole("heading",{name:renamed,exact:true})).toBeVisible();
+  await reopenRenamedPerson();
+  await expect(detail.getByText(login+" · Administrador",{exact:true})).toBeVisible();
   const other=await browser.newPage({baseURL:process.env.WEB_ORIGIN || "http://localhost:18081"});
   try{
     await other.goto("/");
@@ -39,6 +69,7 @@ test("um administrador cadastra outro administrador, que entra, e revoga seu per
     await other.locator('button[type="submit"], input[type="submit"]').first().click();
     await other.getByRole("button",{name:"Permissões",exact:true}).click();
     await expect(other.getByRole("button",{name:"Cadastrar usuário",exact:true})).toBeVisible();
+    const operatorSession=await other.evaluate(()=>performance.timeOrigin);
     await page.getByRole("button",{name:"Editar usuário",exact:true}).click();
     const role=page.getByRole("checkbox",{name:"Administrador",exact:true});
     await expect(role).toBeChecked();
@@ -48,6 +79,9 @@ test("um administrador cadastra outro administrador, que entra, e revoga seu per
     await other.bringToFront();
     await expect(other.getByRole("heading",{name:"Nenhum módulo liberado"})).toBeVisible({timeout:20000});
     await expect(other.getByRole("button",{name:"Permissões",exact:true})).toHaveCount(0);
+    expect(await other.evaluate(()=>performance.timeOrigin)).toBe(operatorSession);
+    await reopenRenamedPerson();
+    await expect(detail.getByText(login+" · Personalizado",{exact:true})).toBeVisible();
 
     await other.getByRole("button",{name:"Sair",exact:true}).click();
     await expect(other.locator("#username")).toBeVisible();

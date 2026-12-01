@@ -959,7 +959,7 @@
     },
     "/api/ready": {
       "get": {
-        "summary": "Consultar migrações aplicadas",
+        "summary": "Consultar migrações aplicadas e configuração do diretório na API",
         "parameters": [],
         "responses": {
           "200": {
@@ -971,10 +971,15 @@
                   "properties": {
                     "migrations": {
                       "type": "integer"
+                    },
+                    "directoryConfigured": {
+                      "type": "boolean",
+                      "description": "Indica se o processo da API recebeu a base do diretório, o identificador do cliente e o segredo de serviço. A autenticação no Keycloak é verificada separadamente na implantação."
                     }
                   },
                   "required": [
-                    "migrations"
+                    "migrations",
+                    "directoryConfigured"
                   ]
                 }
               }

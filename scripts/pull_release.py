@@ -9,7 +9,7 @@ from urllib.parse import quote, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zipfile import ZipFile
 
-from deploy_release import atomic_write, promote
+from deploy_release import atomic_write, check_configured_directory, promote
 
 REPO = "JoaoCareta/erp-industrial"
 API = "https://api.github.com/repos/" + REPO + "/actions/"
@@ -43,7 +43,7 @@ def eligible(run, active_run):
 
 
 def select_artifact(artifacts, attempt):
-    name = "production-{}".format(attempt)
+    name = "production-directory-v1-{}".format(attempt)
     return next((a for a in artifacts if a["name"] == name and not a["expired"]), None)
 
 
@@ -84,7 +84,8 @@ def poll():
             active = json.loads((STORE / "active.json").read_text())
         if active != release:
             raise RuntimeError("Production did not activate the expected merge.")
-        receipt = dict(release, attempt=run["run_attempt"], artifact=artifact["id"])
+        check_configured_directory(config)
+        receipt = dict(release, attempt=run["run_attempt"], artifact=artifact["id"], directory_checked=True)
         atomic_write(Path(config["web_root"]) / "erp-release.json", json.dumps(receipt).encode())
 
 

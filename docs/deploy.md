@@ -62,3 +62,39 @@ Se precisar voltar a um binário que contém os scripts anteriores, com a API pa
 A API usa um cliente confidencial do mesmo realm do login. Configure `ERP_DIRECTORY_BASE` com a base interna confiável do Keycloak (incluindo `/auth`, quando aplicável), `ERP_DIRECTORY_CLIENT` com o ID do cliente e `ERP_DIRECTORY_SECRET` com o segredo do ambiente. Use HTTPS fora da rede privada do Compose. Habilite as credenciais de cliente e atribua à conta de serviço o papel `realm-management/manage-users`. Permita a edição de login no realm e declare o atributo `erpAccountId` com leitura e escrita exclusivas de administradores do diretório. A API usa a marca para retomar a mesma criação após uma interrupção. [Keycloak Admin REST API](https://www.keycloak.org/docs-api/latest/rest-api/index.html)
 
 O titular troca a senha temporária no primeiro login. No ambiente real, a vinculação inicial de administradores usa o emissor e o sujeito verificados no diretório. O nome de login por si só não concede privilégios. A carga sintética cadastra `joao.otavio` e `eder.araujo` apenas na unidade de demonstração. Para um realm local novo, `scripts/up.ps1` gera as credenciais de desenvolvimento e guarda a senha inicial na pasta local ignorada pelo Git, em `.erp-local/demo-first-login`. O import do Keycloak só cria realms novos. Volumes existentes requerem configuração do cliente e do atributo no próprio realm.
+
+## Ativar o cadastro em um realm que já existe
+
+O import de `infra/realm.json` configura instalações novas. Uma publicação do ERP sobre a instalação existente troca os artefatos da aplicação. O cliente confidencial usado pela API precisa existir no realm `industrial` da hospedagem. O cliente `erp-web` atende ao login no navegador. É possível entrar e consultar Permissões mesmo quando a criação de usuários e a edição de uma identidade estão indisponíveis.
+
+Em 01/12/2026, a página de autorização de produção respondeu `Client not found` para `erp-directory` após a publicação de `4123320`. Quando o Keycloak recusa a atualização de uma identidade, a transação também desfaz as alterações locais da mesma ficha. Uma edição exclusivamente de permissões usa o banco do ERP.
+
+### Configuração pelo responsável pela hospedagem
+
+1. Na conta que executa a API, autentique a CLI administrativa do Keycloak com um operador autorizado a configurar o realm. Na hospedagem, o Keycloak atende em `http://127.0.0.1:38081/auth`. Por exemplo, `kcadm.sh config credentials --server http://127.0.0.1:38081/auth --realm master --user NOME_DO_OPERADOR` solicita a senha de forma interativa. Para um administrador local do realm, use `--realm industrial`. [CLI administrativa do Keycloak](https://www.keycloak.org/docs/latest/server_admin/index.html#admin-cli)
+2. Execute `python3 scripts/configure_directory.py --kcadm /CAMINHO/keycloak/bin/kcadm.sh` a partir da cópia aprovada. Ele usa a sessão da CLI, configura o cliente de serviço e grava suas variáveis em `~/.config/erp-industrial/directory.env`, um arquivo privado. Uma segunda execução reutiliza o cliente e o segredo. Se o realm antigo bloquear a edição de login, o configurador informa o impedimento. O responsável pelo realm pode acrescentar `--enable-admin-login-edit` para habilitar a edição administrativa e conservar o bloqueio de alteração pelo próprio titular. O instalador pede revisão do responsável quando a mudança também afetaria autocadastro ou provedores externos. As exigências de e-mail e sobrenome são preservadas. Quando obrigatórios, o Keycloak solicita esses dados ao titular no primeiro acesso.
+3. Acrescente o arquivo privado ao serviço `erp-api.service` com a diretiva abaixo em um *drop-in*. Confira que o lançador da API recebe os mesmos valores. Em seguida, execute `systemctl --user daemon-reload` e `systemctl --user restart erp-api.service`.
+
+```ini
+[Service]
+EnvironmentFile=%h/.config/erp-industrial/directory.env
+```
+
+### Conferência antes de ativar uma distribuição
+
+O workflow entrega o pacote `production-directory-v1-<tentativa>`. O publicador anterior busca o nome exato `production-<tentativa>` e ignora o novo pacote. Se o merge ocorrer antes da atualização do publicador, a hospedagem continua com a versão anterior e o job **Deploy ERP** aguarda o recibo por até dez minutos.
+
+Antes da ativação, instale `deploy_release.py`, `pull_release.py` e `check_directory.py` em `~/.local/lib/erp-industrial/`. Salve o executável abaixo como `~/.local/lib/erp-industrial/check-directory`, com permissão de execução para o dono. Acrescente `"directory_check": ["/home/mundoluf/.local/lib/erp-industrial/check-directory"]` a `~/.config/erp-industrial/deploy.json`. O publicador executa a conferência antes da ativação e antes de emitir o recibo `directory_checked` que o GitHub Actions exige. A prontidão da nova versão também exige `directoryConfigured` em `/api/ready`, calculado a partir das variáveis carregadas na própria JVM. O verificador deve receber os mesmos valores carregados pela API.
+
+```sh
+#!/bin/sh
+set -eu
+set -a
+. "$HOME/erp-runtime/config/api.env"
+. "$HOME/.config/erp-industrial/directory.env"
+exec python3 "$HOME/.local/lib/erp-industrial/check_directory.py"
+```
+
+Execute esse verificador e confira seu código de saída. Ele valida a autenticação do cliente e o papel necessário para administrar usuários. O aceite funcional em produção usa uma conta exclusiva de teste. Crie a conta com uma permissão de consulta, edite o nome, recarregue a ficha e confira o novo valor. Revogue a permissão, recarregue a ficha e confira que o módulo também desapareceu da sessão do titular.
+
+Se o job de deploy já tiver expirado, abra a execução de **Verificação do ERP** do mesmo push na `master` e selecione **Re-run failed jobs**. O GitHub gera um pacote com o novo número de tentativa. O publicador atualizado confere o diretório e, após a ativação, registra o SHA, o número da tentativa e o ID desse artefato no recibo.
