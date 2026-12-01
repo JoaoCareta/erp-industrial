@@ -59,6 +59,8 @@ test("painel com acesso parcial abre a compra histórica e distingue uma entrega
   const api = vi.fn(async (path: string) => {
     if (path === "dashboard/current/assembly") return { asOf, rows: [
       { productId: "kit", productName: "Kit", version: 1, kits: 0, limitingParts: [] },
+      { productId: "kit", productName: "Kit", version: 2, kits: 1, limitingParts:
+        ["Casinha Branca", "Moinho DOURADO", "Árvore Verde", "Casinha Branca", "[MONTAGEM FINAL]", "Gabarito [MONTAGEM FINAL]"] },
     ] };
     if (path === "dashboard/current/outsourcing") return { asOf, rows: [{
       partner: "Oficina", unit: "kit", openLots: 1, pending: 1,
@@ -69,7 +71,22 @@ test("painel com acesso parcial abre a compra histórica e distingue uma entrega
   });
   render(<Dashboard api={api as RequestApi} actions={["planning.read", "outsourcing.read", "purchases.read"]} open={open}/>);
   const capacity = await screen.findByRole("region", { name: "Capacidade de montagem" });
-  expect(await within(capacity).findByRole("cell", { name: "—" })).toBeTruthy();
+  const firstSheet = within(await within(capacity).findByRole("group", { name: "Kit · V1" }));
+  expect(firstSheet.getByText("0 kits")).toBeTruthy();
+  expect(firstSheet.getByRole("heading", { name: "Componentes limitantes · 0" })).toBeTruthy();
+  expect(firstSheet.queryByRole("list")).toBeNull();
+  const nextSheet = within(capacity).getByRole("group", { name: "Kit · V2" });
+  expect(within(nextSheet).getByText("1 kit")).toBeTruthy();
+  expect(within(nextSheet).getByRole("heading", { name: "Componentes limitantes · 6" })).toBeTruthy();
+  const tags = within(nextSheet).getAllByRole("listitem");
+  expect(tags.map(tag => [tag.textContent, tag.getAttribute("data-color")])).toEqual([
+    ["Casinha Branca", "white"], ["Moinho DOURADO", "gold"], ["Árvore Verde", "green"],
+    ["Casinha Branca", "white"], ["Montagem final", null], ["Gabarito [MONTAGEM FINAL]", null],
+  ]);
+  expect(tags[4].querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+  expect(tags[5].querySelector("svg")).toBeNull();
+  fireEvent.click(within(nextSheet).getByRole("button", { name: "Kit · V2" }));
+  expect(open).toHaveBeenCalledWith("Planejamento", "kit|2");
   const services = screen.getByRole("region", { name: "Serviços de terceiros" });
   expect(within(services).getByText("1 de 1 kit a entregar")).toBeTruthy();
   expect(within(services).getByRole("cell", { name: "1 kit" })).toBeTruthy();

@@ -12,6 +12,7 @@
   --link: #9fcaff;
   --accent: #ffc400;
   --page-gutter: clamp(1rem, 3.4vw, 3.5rem);
+  --section-gap: clamp(1.5rem, 2.5vw, 2.5rem);
   font: 16px/1.5 "Segoe UI", system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   color: var(--text);
@@ -22,7 +23,7 @@ body { margin: 0; }
 h1, h2, h3, p { margin: 0; }
 h1, h2, h3 { line-height: 1.2; }
 h1 {
-  margin-bottom: 1.5rem;
+  margin-bottom: var(--section-gap);
   font-size: clamp(1.85rem, 3vw, 2.75rem);
   letter-spacing: -.035em;
 }
@@ -120,6 +121,11 @@ section, fieldset, .engineering-workspace > details {
 legend { padding-inline: .4rem; font-weight: 650; }
 .engineering-workspace { padding: 0; border: 0; background: transparent; }
 .engineering-workspace > details { background: var(--panel-inset); }
+:is(.workspace-content, .engineering-workspace, .stock-detail) > * + :is(h2, section, form, details),
+.stock-detail > * + .stock-ledger {
+  margin-block-start: var(--section-gap);
+}
+.workspace-content > h2 { margin-block-end: .75rem; }
 details > summary { width: fit-content; max-width: 100%; cursor: pointer; font-weight: 600; }
 summary::marker { color: var(--link); }
 details[open] > summary { margin-bottom: .75rem; }

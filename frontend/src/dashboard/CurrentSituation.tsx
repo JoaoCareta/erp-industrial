@@ -32,8 +32,52 @@ function Block<T>({title, source, empty, api, refresh, timeZone, children}: Pick
 
 type TableRow = {id:string; cells:ReactNode[]};
 function Grid({columns,rows}:{columns:string[];rows:TableRow[]}) {
-  return <table className="shift-table"><thead><tr>{columns.map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
-    <tbody>{rows.map(row=><tr key={row.id}>{row.cells.map((cell,i)=><td key={columns[i]} data-label={columns[i]}>{cell}</td>)}</tr>)}</tbody></table>;
+  return <div className="shift-table-scroll">
+    <table className="shift-table"><thead><tr>{columns.map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
+      <tbody>{rows.map(row=><tr key={row.id}>{row.cells.map((cell,i)=><td key={columns[i]} data-label={columns[i]}>{cell}</td>)}</tr>)}</tbody>
+    </table>
+  </div>;
+}
+
+const partColors = new Map([
+  ["branca", "white"], ["branco", "white"], ["dourada", "gold"], ["dourado", "gold"], ["verde", "green"],
+]);
+
+/** Matches a whole color word in a catalog name for the decorative swatch. */
+function partColor(name: string) {
+  for (const word of name.toLocaleLowerCase("pt-BR").split(/[^\p{L}\p{N}]+/u)) {
+    const color = partColors.get(word);
+    if (color) return color;
+  }
+}
+
+/** The workbook identifies final assembly with a bracketed name in the published sheet. */
+function LimitingPart({name}: {name: string}) {
+  if (/^\s*\[\s*montagem\s+final\s*\]\s*$/iu.test(name)) {
+    return <li className="assembly-final">
+      <svg aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none"
+        stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round">
+        <path d="m8 2 6 3.2L8 8.4 2 5.2 8 2ZM2 8l6 3.2L14 8M2 11l6 3.2 6-3.2"/>
+      </svg>Montagem final
+    </li>;
+  }
+  return <li data-color={partColor(name)}>{name}</li>;
+}
+
+function AssemblyProduct({row, open}: {row: Capacity; open: Props["open"]}) {
+  const product = row.productName + " · V" + row.version;
+  return <div className="assembly-entry" role="group" aria-label={product}>
+    <div className="assembly-product">
+      <div className="assembly-product-name">
+        <button onClick={() => open("Planejamento", row.productId + "|" + row.version)}>{product}</button>
+      </div>
+      <span className="assembly-kits">{row.kits} {row.kits === 1 ? "kit" : "kits"}</span>
+    </div>
+    <h4>Componentes limitantes <span>· {row.limitingParts.length}</span></h4>
+    {row.limitingParts.length > 0 && <ul className="assembly-tags" role="list" aria-label="Componentes limitantes">
+      {row.limitingParts.map((name, index) => <LimitingPart key={name + "|" + index} name={name}/>)}
+    </ul>}
+  </div>;
 }
 
 export function CurrentSituation({api,actions,refresh,timeZone,open}:Props) {
@@ -54,9 +98,8 @@ export function CurrentSituation({api,actions,refresh,timeZone,open}:Props) {
       </Block>}
     {actions.includes("planning.read") &&
       <Block<Capacity> {...shared} title="Capacidade de montagem" source="assembly" empty="0 fichas de montagem.">
-        {rows=><><Grid columns={["Produto e ficha","Kits","Componente limitante"]} rows={rows.map(r=>({
-          id:r.productId+"|"+r.version,cells:[<button key="product" onClick={()=>open("Planejamento",r.productId+"|"+r.version)}>{r.productName} · V{r.version}</button>,r.kits,r.limitingParts.join(", ") || "—"]
-        }))}/><p className="shift-note">Cada capacidade considera o uso do estoque livre pelo produto selecionado.</p></>}
+        {rows=><>{rows.map(row=><AssemblyProduct key={row.productId+"|"+row.version} row={row} open={open}/>)}
+          <p className="shift-note">Cada capacidade considera o uso do estoque livre pelo produto selecionado.</p></>}
       </Block>}
     {actions.includes("outsourcing.read") &&
       <Block<Service> {...shared} title="Serviços de terceiros" source="outsourcing" empty="0 lotes em aberto.">

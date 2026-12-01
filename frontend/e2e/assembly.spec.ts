@@ -3,6 +3,28 @@ import {resolve} from "node:path";
 import {expect,test} from "@playwright/test";
 import {addCatalogItem,loginToFactory} from "./catalog";
 
+test("simulação de reposição mantém a ação à direita do formulário", async ({page}) => {
+  await loginToFactory(page);
+  await page.getByRole("button", {name:"Planejamento", exact:true}).click();
+  const submit = page.getByRole("button", {name:"Simular reposição"});
+  const form = page.locator("form").filter({has:submit});
+  const limit = page.getByLabel("Limite na unidade do material");
+  for (const width of [1600, 360]) {
+    await page.setViewportSize({width, height:900});
+    await submit.scrollIntoViewIfNeeded();
+    const bounds = (await form.boundingBox())!;
+    const button = (await submit.boundingBox())!;
+    const field = (await limit.boundingBox())!;
+    expect(Math.abs(bounds.x + bounds.width - button.x - button.width)).toBeLessThanOrEqual(1);
+    if (width === 1600) {
+      expect(Math.abs(field.y + field.height - button.y - button.height)).toBeLessThanOrEqual(1);
+    } else {
+      expect(button.y).toBeGreaterThan(field.y + field.height);
+      expect(button.x + button.width).toBeLessThanOrEqual(width);
+    }
+  }
+});
+
 test("painel abre a ficha de montagem, simula um kit e confirma a separação pela OS",async({page})=>{
   test.slow();
   const authorization=await loginToFactory(page);

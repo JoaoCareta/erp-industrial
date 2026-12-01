@@ -73,7 +73,7 @@ function Replenishment({api}:Pick<ModuleProps,"api">) {
   const materials=useRead<{id:string;name:string}[]>(api,"stock/materials");
   const [path,setPath]=useState<string|null>(null);
   const result=useRead<{consumed:string;physical:string;available:string;unit:string;reorder:boolean}>(api,path);
-  return <section><h2>Reposição de matéria-prima</h2><form onSubmit={e=>{e.preventDefault();
+  return <section><h2>Reposição de matéria-prima</h2><form className="replenishment-form" onSubmit={e=>{e.preventDefault();
     const query=new URLSearchParams(Array.from(new FormData(e.currentTarget),([k,v])=>[k,String(v)]));
     if (!query.get("threshold")) query.delete("threshold");
     setPath("planning/replenishment?"+query);}}>
