@@ -8,6 +8,48 @@ async function login(page: Page, user: string) {
   await page.locator("#password").fill("demo-industrial");
   await page.locator("#kc-login").click();
 }
+
+async function checkModuleHeader(page: Page) {
+  const labels = ["Equipe", "Permissões", "Painel do turno", "Custos e preços", "Planejamento", "Terceiros",
+    "Compras", "Vendas", "Engenharia", "Estoque", "Kanban", "Ordens de produção"];
+  const menu = page.getByRole("navigation", { name: "Menu principal" });
+  const buttons = menu.getByRole("button");
+  const banner = page.getByRole("banner");
+  await expect(buttons).toHaveCount(labels.length);
+  for (const width of [320, 736, 1572]) {
+    await page.setViewportSize({ width, height: 800 });
+    const [context, logout, navigation, content] = await Promise.all([
+      banner.locator(".station-context").boundingBox(),
+      banner.getByRole("button", { name: "Sair" }).boundingBox(),
+      menu.boundingBox(), page.getByRole("main").boundingBox(),
+    ]);
+    expect(Math.abs(context!.y + context!.height / 2 - logout!.y - logout!.height / 2)).toBeLessThanOrEqual(1);
+    expect(logout!.x).toBeGreaterThan(context!.x + context!.width);
+    expect(logout!.x + logout!.width).toBeGreaterThan(width * .9);
+    expect(navigation!.y).toBeGreaterThanOrEqual(Math.max(context!.y + context!.height, logout!.y + logout!.height));
+    expect(navigation!.y + navigation!.height).toBeLessThanOrEqual(content!.y);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+
+    const modules = await buttons.evaluateAll(nodes => nodes.map(button => {
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      const textBoxes = Array.from(range.getClientRects()).filter(box => box.width > 0 && box.height > 0);
+      const { top, left, right } = button.getBoundingClientRect();
+      const lines = new Set(textBoxes.map(box => Math.round(box.y))).size;
+      return { label: (button as HTMLButtonElement).innerText, top, left, right, lines };
+    }));
+    expect(modules.map(module => module.label)).toEqual(labels);
+    for (const module of modules) {
+      expect(module.lines, module.label).toBe(1);
+      expect(module.left, module.label).toBeGreaterThanOrEqual(0);
+      expect(module.right, module.label).toBeLessThanOrEqual(width);
+    }
+    const rows = new Set(modules.map(module => module.top));
+    if (width === 1572) expect(rows.size).toBe(1);
+    else expect(rows.size).toBeGreaterThan(1);
+  }
+}
+
 test("setor e suspensão com o mesmo token", async ({ page, browser }) => {
   test.slow(); // Two interactive sign-ins and an external database update share this test's budget.
   const req = page.waitForRequest((r) =>
@@ -17,7 +59,7 @@ test("setor e suspensão com o mesmo token", async ({ page, browser }) => {
 
   const headers = await (await req).allHeaders();
   await expect(page.getByText("Ana", { exact: true })).toBeVisible();
-  await expect(page.getByText("Unidade: Mundo Eduk", { exact: true })).toBeVisible();
+  await expect(page.getByRole("banner").locator('dt:text-is("Unidade") + dd')).toHaveText("Mundo Eduk");
   await expect(page.getByRole("button", { name: "Equipe", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Atualizar equipe" })).toHaveCount(0);
   const member = page.getByRole("listitem").filter({ hasText: "Ana" });
@@ -42,13 +84,7 @@ test("setor e suspensão com o mesmo token", async ({ page, browser }) => {
   await expect(admin.getByRole("navigation", {name:"Menu principal"})).toBeVisible();
   await expect(admin.getByRole("button", {name:"Acessos"})).toHaveCount(0);
   await expect(admin.locator("html")).toHaveCSS("color-scheme", "dark");
-  for (const width of [1280, 390]) {
-    await admin.setViewportSize({ width, height: 800 });
-    const menu = await admin.getByRole("navigation", { name: "Menu principal" }).boundingBox();
-    const content = await admin.getByRole("main").boundingBox();
-    expect(menu!.y + menu!.height).toBeLessThanOrEqual(content!.y);
-    expect(await admin.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-  }
+  await checkModuleHeader(admin);
   // Simulate an external account suspension in the disposable verification database.
   const project = process.env.ERP_VERIFY_PROJECT;
   if (!project || !/^erp-check-[a-f0-9]{32}$/.test(project)) throw Error("Use scripts/verify.ps1");

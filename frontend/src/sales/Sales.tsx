@@ -3,14 +3,17 @@ import {EntryForm,type ModuleProps} from "../EntryForm";
 import {formatCents,minorUnits} from "../quantity";
 import {useRead} from "../useRead";
 import {ReadError} from "../production/WorkDetails";
+import {ApiError} from "../ApiError";
+import type {PreparedSale} from "../costs/Costs";
 type Product = {productId:string; name:string; balance:{opening:number;produced:number;sold:number;physical:number;reserved:number;available:number;returned:number}};
-type Sale = {id:string;productId:string;date:string;channel:string;quantity:number;unitPrice:string;total:string;
+type Sale = {id:string;productId:string;date:string;channel:string;channelId?:string|null;referencePrice?:string|null;quantity:number;unitPrice:string|null;total:string|null;
   status:"confirmed"|"shipped"|"cancelled"|"legacy";shipped:number;adjusted:number;inspected:number};
 type Dispatch = {id:string;date:string;quantity:number;adjusted:number;inspected:number};
 const money = (value:string) => "R$ "+formatCents(minorUnits(value));
 const statuses={confirmed:"Confirmada",shipped:"Expedida",cancelled:"Cancelada",legacy:"Venda histórica"};
 
-export function Sales({api,scope,canSell,canOpen,initialId,initialDispatch}:ModuleProps & {canSell:boolean;canOpen:boolean;initialId?:string;initialDispatch?:string}) {
+type DraftProps={initialDraft?:PreparedSale;onDraftConsumed?:()=>void};
+export function Sales({api,scope,canSell,canOpen,initialId,initialDispatch,initialDraft,onDraftConsumed}:ModuleProps & DraftProps & {canSell:boolean;canOpen:boolean;initialId?:string;initialDispatch?:string}) {
   const products = useRead<Product[]>(api,"sales/products");
   const sales = useRead<Sale[]>(api,"sales");
   const [query,filter] = useState("");
@@ -27,21 +30,56 @@ export function Sales({api,scope,canSell,canOpen,initialId,initialDispatch}:Modu
     <tbody>{products.value.map(p=><tr key={p.productId}><th>{p.name}</th><td>{p.balance.opening}</td><td>{p.balance.produced}</td>
       <td>{p.balance.sold}</td><td>{p.balance.returned}</td><td>{p.balance.physical}</td><td>{p.balance.reserved}</td>
       <td>{p.balance.available}</td></tr>)}</tbody></table></div>
-    {canSell && <EntryForm scope={scope+".sale"} label="Registrar venda" fields={[product,{name:"date",label:"Data",type:"date"},
-      {name:"channel",label:"Canal",maxLength:120},{name:"quantity",label:"Quantidade",type:"number",min:"1",step:"1"},
-      {name:"unitPrice",label:"Preço unitário (R$)",type:"number",min:"0",step:"0.01"}]}
-      submit={(id,v)=>api("sales/"+id,"PUT",{...v,quantity:Number(v.quantity)})} done={refresh}/>}
+    {canSell && <RegisterSale api={api} scope={scope+".sale"} products={options} initialDraft={initialDraft}
+      onDraftConsumed={onDraftConsumed} refresh={refresh}/>}
     {canOpen && <details><summary>Inventário inicial de acabados</summary><EntryForm scope={scope+".opening"} label="Registrar inventário"
       fields={[{...product,label:"Produto do inventário"},{name:"quantity",label:"Saldo inicial",type:"number",min:"0",step:"1"}]}
       submit={(id,v)=>api("sales/products/"+encodeURIComponent(v.productId)+"/opening/"+id,"PUT",{quantity:Number(v.quantity)})} done={refresh}/></details>}
     <h2>Histórico de vendas</h2><label>Filtrar por produto, canal ou data<input value={query} onChange={e=>filter(e.target.value)}/></label>
     <ul>{sales.value.filter(s=>[names.get(s.productId),s.date,s.channel].join(" ").toLocaleLowerCase().includes(query.toLocaleLowerCase())).map(s=>
       <li key={s.id}><button type="button" aria-pressed={s.id===selected} onClick={()=>select(s.id)}>
-        {s.date} · {names.get(s.productId)} · {s.channel} · {s.quantity} × {money(s.unitPrice)} = {money(s.total)}</button></li>)}</ul>
+        {s.date} · {names.get(s.productId)} · {s.channel} · {s.quantity}{s.unitPrice!=null && s.total!=null ? <> × {money(s.unitPrice)} = {money(s.total)}</> : " kits"}</button></li>)}</ul>
     {detail && <section aria-label="Venda selecionada"><h2>{names.get(detail.productId)} · {statuses[detail.status]}</h2>
-      <p>{detail.channel} · {detail.date} · {detail.quantity} kits · {money(detail.total)}</p>
+      <p>{detail.channel} · {detail.date} · {detail.quantity} kits{detail.total!=null && <> · {money(detail.total)}</>}</p>
+      {detail.referencePrice!=null && detail.unitPrice!=null && <p>Preço de referência por unidade {money(detail.referencePrice)} · Preço final por unidade {money(detail.unitPrice)}</p>}
       {detail.status==="legacy" ? <p>Saída física registrada no histórico. A data de expedição não foi informada.</p> :
         <SaleOperations key={detail.id} api={api} scope={scope+"."+detail.id} sale={detail} initialDispatch={detail.id===initialId ? initialDispatch : undefined} canSell={canSell} canInspect={canOpen} refresh={refresh}/>}</section>}
+  </>;
+}
+
+/** Freeze the channel and price snapshot when the operator confirms. Retries replay that snapshot even after a channel change. */
+function RegisterSale({api,scope,products,initialDraft,onDraftConsumed,refresh}:ModuleProps & DraftProps & {
+  products:{value:string;label:string}[];refresh:()=>void;
+}) {
+  const channels=useRead<{id:string;name:string}[]>(api,"sales/channels");
+  if(channels.value==="error")return <ReadError message="Não foi possível carregar os canais de venda." retry={channels.reload}/>;
+  if(!channels.value)return <p>Consultando canais de venda…</p>;
+  const active=channels.value;
+  const draft=initialDraft && products.some(p=>p.value===initialDraft.productId) && active.some(c=>c.id===initialDraft.channelId)
+    ? initialDraft : undefined;
+  const referenceFor=(values:Record<string,string>)=>draft && (values.productId ?? draft.productId)===draft.productId &&
+    (values.channel ?? draft.channelId)===draft.channelId ? draft.referencePrice : null;
+  return <>{!active.length && <p>Habilite um canal de venda em Custos e preços para registrar novas vendas.</p>}
+    <EntryForm scope={scope} label="Registrar venda" fields={[
+      {name:"productId",label:"Produto",options:products,defaultValue:draft?.productId},
+      {name:"date",label:"Data",type:"date"},
+      {name:"channel",label:"Canal",options:active.map(c=>({value:c.id,label:c.name})),defaultValue:draft?.channelId},
+      {name:"quantity",label:"Quantidade",type:"number",min:"1",step:"1"},
+      {name:"unitPrice",label:"Preço unitário (R$)",type:"number",min:"0",step:"0.01",defaultValue:draft?.unitPrice,clearWhen:["productId","channel"]}]}
+      capture={values=>{
+        const channel=active.find(c=>c.id===values.channel);
+        if(!channel)throw new ApiError(400);
+        const payload={...values,channel:channel.name,channelId:channel.id};
+        const referencePrice=referenceFor(values);
+        return referencePrice!=null ? {...payload,referencePrice} : payload;
+      }}
+      preview={(values,submitted)=>{
+        const reference=submitted ? submitted.referencePrice : referenceFor(values);
+        return reference!=null ? "Preço de referência por unidade "+money(reference) : "";
+      }}
+      submit={(id,v)=>api("sales/"+id,"PUT",{...v,quantity:Number(v.quantity)})}
+      draftKey={initialDraft && JSON.stringify([initialDraft.productId,initialDraft.channelId,initialDraft.unitPrice,initialDraft.referencePrice])}
+      onDraftConfirmed={onDraftConsumed} done={refresh}/>
   </>;
 }
 

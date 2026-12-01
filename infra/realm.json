@@ -4,7 +4,9 @@
   "displayName": "ERP Fábrica",
   "loginTheme": "estacao",
   "internationalizationEnabled": true,
-  "supportedLocales": ["pt-BR"],
+  "supportedLocales": [
+    "pt-BR"
+  ],
   "defaultLocale": "pt-BR",
   "sslRequired": "none",
   "registrationAllowed": false,
@@ -34,6 +36,17 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "erp-directory",
+      "enabled": "${ERP_DIRECTORY_ENABLED}",
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${ERP_DIRECTORY_SECRET}",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
     }
   ],
   "users": [
@@ -148,6 +161,62 @@
           "temporary": false
         }
       ]
+    },
+    {
+      "username": "service-account-erp-directory",
+      "enabled": true,
+      "serviceAccountClientId": "erp-directory",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users"
+        ]
+      }
+    },
+    {
+      "id": "6fe7523b-39cd-46fc-8f93-2eddaa926d00",
+      "username": "joao.otavio",
+      "enabled": "${ERP_DIRECTORY_ENABLED}",
+      "firstName": "João Otávio",
+      "lastName": "Demonstração",
+      "emailVerified": true,
+      "email": "joao.otavio@example.invalid",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ERP_DEMO_ADMIN_PASSWORD}",
+          "temporary": true
+        }
+      ]
+    },
+    {
+      "id": "6fe7523b-39cd-46fc-8f93-2eddaa926d01",
+      "username": "eder.araujo",
+      "enabled": "${ERP_DIRECTORY_ENABLED}",
+      "firstName": "Eder Araújo",
+      "lastName": "Demonstração",
+      "emailVerified": true,
+      "email": "eder.araujo@example.invalid",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ERP_DEMO_ADMIN_PASSWORD}",
+          "temporary": true
+        }
+      ]
     }
-  ]
+  ],
+  "editUsernameAllowed": true,
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "name": "declarative-user-profile",
+        "providerId": "declarative-user-profile",
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\":[{\"name\":\"username\",\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"validations\":{\"length\":{\"min\":1,\"max\":191}}},{\"name\":\"email\",\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]}},{\"name\":\"firstName\",\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]}},{\"name\":\"lastName\",\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]}},{\"name\":\"erpAccountId\",\"permissions\":{\"view\":[\"admin\"],\"edit\":[\"admin\"]},\"multivalued\":false}]}"
+          ]
+        }
+      }
+    ]
+  }
 }

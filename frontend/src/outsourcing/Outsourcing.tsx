@@ -19,9 +19,9 @@ function shipmentWeek(date:string) {
 }
 
 type Source={id:string;number:number;productName:string;pieces:{name:string}[]};
-type Shipment={id:string;number:number;lotNumber:number;piece:string;partner:string;date:string;quantity:number;unitPrice:string;
+type Shipment={id:string;number:number;lotNumber:number;piece:string;partner:string;date:string;quantity:number;unitPrice:string|null;
   contractUnit:"piece"|"kit";delivered:number;pending:number;withPartner:number;releaseOnCompletion:boolean;releasedOn:string|null;
-  serviceOnReturned:string;deliveries:{id:string;date:string;returned:number;lost:number;note:string}[];
+  serviceOnReturned:string|null;deliveries:{id:string;date:string;returned:number;lost:number;note:string}[];
   supplements:{id:string;date:string;quantity:number;note:string}[]};
 const units={piece:"peças",kit:"kits"};
 
@@ -95,7 +95,7 @@ function LotDetail({api,scope,lot,canWrite,refresh,confirmed}:ModuleProps & {lot
   const percentage=(100*lot.delivered/lot.quantity).toLocaleString("pt-BR",{maximumFractionDigits:1});
   return <article className="lot-detail">
     <header><div><p>Lote {lot.lotNumber} · {lot.partner} · {orderNumber(lot.number)}</p><h3>{lot.piece}</h3>
-      <p>Envio em {lot.date} · R$ {formatCents(minorUnits(lot.unitPrice))}/{lot.contractUnit==="kit" ? "kit" : "peça"}</p>
+      <p>Envio em {lot.date}{lot.unitPrice!=null && <> · R$ {formatCents(minorUnits(lot.unitPrice))}/{lot.contractUnit==="kit" ? "kit" : "peça"}</>}</p>
       <p>Semana ISO do envio · {shipmentWeek(lot.date)}</p></div>
       <strong>{percentage}% concluído</strong></header>
     <dl className="lot-numbers"><LotQuantities unit={unit} planned={lot.quantity} delivered={lot.delivered} pending={lot.pending}/></dl>
@@ -104,9 +104,10 @@ function LotDetail({api,scope,lot,canWrite,refresh,confirmed}:ModuleProps & {lot
       <span><time>{r.date}</time> · {r.note}</span><strong>{r.returned} {unit} · {r.lost} perdas</strong></li>)}</ul> : <p>Nenhuma entrega recebida.</p>}
     {lot.supplements.length>0 && <><h3>Complementos enviados</h3><ul className="lot-history">{lot.supplements.map(r=><li key={r.id}>
       <span>{r.date} · {r.note}</span><strong>{r.quantity} {unit}</strong></li>)}</ul></>}
-    <p className="lot-payment">{lot.releasedOn ?
-      "R$ "+formatCents(minorUnits(lot.unitPrice)*BigInt(lot.quantity))+" liberados em "+lot.releasedOn :
-      lot.releaseOnCompletion ? "A liberação aguarda a conclusão do lote." : "Serviço sobre peças devolvidas · R$ "+formatCents(minorUnits(lot.serviceOnReturned))}</p>
+    {lot.releasedOn ? <p className="lot-payment">{lot.unitPrice!=null ?
+      "R$ "+formatCents(minorUnits(lot.unitPrice)*BigInt(lot.quantity))+" liberados" : "Serviço liberado"} em {lot.releasedOn}</p> :
+      lot.releaseOnCompletion ? <p className="lot-payment">A liberação aguarda a conclusão do lote.</p> :
+      lot.serviceOnReturned!=null && <p className="lot-payment">Serviço sobre peças devolvidas · R$ {formatCents(minorUnits(lot.serviceOnReturned))}</p>}
     {canWrite && lot.withPartner>0 && <details><summary>Receber lote {lot.lotNumber} · {lot.withPartner} {unit} com o terceiro</summary>
       <EntryForm scope={scope+"."+lot.id+".return"} label="Registrar retorno ou perda" fields={[
         {name:"date",label:"Data do retorno",type:"date"},{name:"returned",label:"Devolvidas",type:"number",min:"0",step:"1"},

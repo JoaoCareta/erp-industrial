@@ -13,13 +13,14 @@ const labels:Record<string,string>={order:"Ordens criadas",stage:"Peças apontad
 const grants:Record<string,string>={order:"production.read",stage:"production.read",finished:"production.read",sale:"sales.read",purchase:"purchases.read"};
 type Open=(page:string,id?:string,dispatchId?:string)=>void;
 
-export function Dashboard({api,actions,open,timeZone="America/Sao_Paulo"}:{api:RequestApi;actions:string[];open:Open;timeZone?:string}) {
+export function Dashboard({api,actions,open,timeZone="America/Sao_Paulo",managed=false}:{api:RequestApi;actions:string[];open:Open;timeZone?:string;managed?:boolean}) {
   const today=new Intl.DateTimeFormat("sv-SE",{timeZone}).format(new Date());
   const [from,setFrom]=useState(today);
   const [until,setUntil]=useState(today);
   const [refresh,setRefresh]=useState(0);
   const update=useCallback(()=>setRefresh(value=>value+1),[]);
-  useDashboardChanges(api,update);
+  const whole = !managed || actions.includes("dashboard.unit");
+  useDashboardChanges(api,update,whole);
   useEffect(()=>{
     const visible=()=>{if(document.visibilityState==="visible") update();};
     const timer=window.setInterval(visible,30_000);
@@ -34,10 +35,21 @@ export function Dashboard({api,actions,open,timeZone="America/Sao_Paulo"}:{api:R
   const valid=Boolean(from && until && from<=until);
   const query=new URLSearchParams({from,until}).toString();
   const result=useRead<ShiftEvent[]>(api,valid ? "dashboard?"+query : null,refresh);
-  const metrics=(["sales","outsourcing"] as const).filter(key=>actions.includes("dashboard.management") && actions.includes(key+".read"));
+  const metrics=(["sales","outsourcing"] as const).filter(key=>actions.includes("dashboard.management") && actions.includes(key+".read") &&
+    (!managed || whole && actions.includes(key+".unit") && actions.includes("dashboard.data."+(key==="sales"?"prices":"costs"))));
+  function showKind(kind:string) {
+    if(!managed) return actions.includes(grants[kind]);
+    if(kind==="stage") return actions.includes("board.open");
+    if(kind==="purchase") return whole && actions.includes("purchases.unit") && actions.includes("dashboard.data.prices");
+    return whole && actions.includes(kind==="sale"?"sales.unit":"orders.unit");
+  }
+  const sources=managed ? [
+    ...(actions.includes("board.open")?["production.read"]:[]),
+    ...["planning","stock","outsourcing"].filter(key=>whole && actions.includes(key+".unit")).map(key=>key+".read")
+  ] : actions;
   return <div className="shift-dashboard">
     <div className="shift-title"><h2>Situação atual</h2><button onClick={update}>Atualizar painel</button></div>
-    <CurrentSituation api={api} actions={actions} open={open} refresh={refresh} timeZone={timeZone}/>
+    <CurrentSituation api={api} actions={sources} open={open} refresh={refresh} timeZone={timeZone}/>
     <h2>Movimentos do período</h2>
     <div className="shift-dates">
       <label>Início do período<input type="date" value={from} onInput={e=>setFrom(e.currentTarget.value)} onChange={e=>setFrom(e.target.value)}/></label>
@@ -46,7 +58,7 @@ export function Dashboard({api,actions,open,timeZone="America/Sao_Paulo"}:{api:R
     </div>
     {!valid ? <p>Confira as datas do período.</p> : <>
       {result.value==="error" ? <ReadError retry={result.reload} message="Falha ao atualizar os movimentos do período."/> : !result.value ? <p>Consultando indicadores…</p> :
-        <div className="shift-events">{Object.entries(labels).filter(([key])=>actions.includes(grants[key])).map(([kind,label])=>{
+        <div className="shift-events">{Object.entries(labels).filter(([key])=>showKind(key)).map(([kind,label])=>{
           const rows=(result.value as ShiftEvent[]).filter(e=>e.kind===kind);
           const total=kind==="purchase" ? formatCents(rows.reduce((sum,e)=>sum+minorUnits(e.quantity),0n)) :
             rows.reduce((sum,e)=>sum+BigInt(e.quantity),0n).toLocaleString("pt-BR");

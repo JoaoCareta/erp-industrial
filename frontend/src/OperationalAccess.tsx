@@ -6,7 +6,7 @@ const actionNames:Record<string,string>={"production.read":"Consultar produção
   "production.report":"Apontar produção","production.receive":"Conferir kits","production.correct":"Corrigir conferência","production.close":"Encerrar OS",
   "stock.read":"Consultar estoque","stock.write":"Lançar estoque","sales.read":"Consultar vendas","sales.write":"Registrar vendas",
   "purchases.read":"Consultar compras","purchases.write":"Registrar compras","outsourcing.read":"Consultar remessas","outsourcing.write":"Movimentar remessas",
-  "planning.read":"Consultar planejamento","planning.write":"Movimentar peças","costs.read":"Simular custos e preços","dashboard.read":"Ver painel do turno",
+  "planning.read":"Consultar planejamento","planning.write":"Movimentar peças","costs.read":"Simular custos e preços","costs.write":"Configurar canais, taxas e preços de referência","dashboard.read":"Ver painel do turno",
   "dashboard.management":"Consultar valores de Gestão no painel"};
 export function OperationalAccess({api,scope}:ModuleProps) {
   const grants=useRead<{actions:string[];accounts:{id:string;name:string;actions:string[]}[]}>(api,"operational-access");

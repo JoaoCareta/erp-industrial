@@ -1,0 +1,125 @@
+package erp
+
+import erp.engineering.Catalog
+import erp.engineering.ItemInput
+import erp.engineering.Kind
+import erp.engineering.Sheets
+import erp.engineering.domain.MaterialLine
+import erp.engineering.domain.PieceLine
+import erp.engineering.domain.Sheet
+import erp.engineering.domain.StockOutput
+import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
+import org.springframework.transaction.annotation.Transactional
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
+import java.util.UUID
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class StockCategoriesTest @Autowired constructor(
+    private val mvc: MockMvc, private val db: JdbcTemplate, private val catalog: Catalog,
+    private val sheets: Sheets, private val json: ObjectMapper
+) {
+    private val group = "mundo-eduk"
+    private val actor = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000002").issuer(System.getenv("OIDC_ISSUER")) }
+    private fun read(path: String, status: Int = 200, plant: String = "eduk"): JsonNode {
+        val response = mvc.get("/api/units/$plant/stock/$path") { with(actor) }.andReturn().response
+        assertEquals(status, response.status, response.contentAsString)
+        return json.readTree(response.contentAsString.ifEmpty { "null" })
+    }
+
+    private fun item(kind: Kind, name: String, unit: UUID? = null, category: UUID? = null) =
+        catalog.save(group, kind, ItemInput(UUID.randomUUID().toString(), name,
+            dimension = if (kind == Kind.unit) "contagem" else "", unitId = unit, categoryId = category), null)
+
+    @Test fun distinguishesAnIntermediateFromItsParentsAcrossPublications() {
+        val category = item(Kind.category, "Madeira").id
+        val unit = item(Kind.unit, "Placa").id
+        val raw = item(Kind.material, "Placa crua", unit, category).id
+        val plate = item(Kind.material, "Placa 2,5 mm branca UF", unit, category).id
+        val part = item(Kind.part, "Base").id
+        val prepainted = item(Kind.material, "Placa já pintada", unit, category).id
+        db.update("update item set is_subproduct=true where id=?", prepainted)
+        val coating = item(Kind.product, "Pintura da placa").id
+        val board = item(Kind.product, "Quadro de rotina")
+        val alphabet = item(Kind.product, "Prancha do alfabeto")
+        val blankSheet = Sheet(listOf(PieceLine(part, 1, listOf("corte"))), emptyList())
+        val plateLine = MaterialLine(plate, unit, 1.toBigDecimal())
+        fun publish(product: UUID, sheet: Sheet) {
+            val draft = sheets.create(group, product, sheet)
+            sheets.publish(group, product, draft.id, draft.revision, "engenharia")
+        }
+        fun material(id: UUID) = read("materials").single { it["id"].stringValue() == id.toString() }
+        val rawLine = MaterialLine(raw, unit, 1.toBigDecimal())
+        val coatingSheet = blankSheet.copy(materials = listOf(rawLine, rawLine), output = StockOutput(plate, unit))
+        sheets.create(group, coating, coatingSheet)
+        assertEquals("subproduct", material(prepainted)["category"].stringValue())
+        assertTrue(material(prepainted)["parents"].isEmpty)
+        assertEquals("raw", material(plate)["category"].stringValue())
+        publish(coating, coatingSheet)
+        publish(board.id, blankSheet.copy(materials = listOf(plateLine, plateLine)))
+        publish(alphabet.id, blankSheet.copy(materials = listOf(plateLine)))
+        val subproduct = material(plate)
+        assertEquals("subproduct", subproduct["category"].stringValue())
+        val inputMaterial = material(raw)
+        assertEquals("raw", inputMaterial["category"].stringValue())
+        assertEquals(plate.toString(), inputMaterial["subproducts"].single()["id"].stringValue())
+        assertEquals("Placa 2,5 mm branca UF", inputMaterial["subproducts"].single()["name"].stringValue())
+        assertTrue(subproduct["subproducts"].isEmpty)
+        assertEquals(plate.toString(), read("products/${board.id}")["subproducts"].single()["id"].stringValue())
+        assertEquals(listOf(board, alphabet).sortedBy { it.value.code }.map { it.id.toString() },
+            subproduct["parents"].values().map { it["id"].stringValue() })
+        assertTrue(subproduct["parents"].any { it["code"].stringValue() == board.value.code && it["name"].stringValue() == board.value.name })
+        assertTrue(read("products").none { it["id"].stringValue() == coating.toString() })
+        val alternative = item(Kind.product, "Pintura alternativa").id
+        publish(alternative, coatingSheet)
+        assertEquals(plate.toString(), material(raw)["subproducts"].single()["id"].stringValue())
+        publish(alternative, coatingSheet.copy(output = StockOutput(prepainted, unit)))
+        assertEquals(setOf(plate.toString(), prepainted.toString()), material(raw)["subproducts"].values().map { it["id"].stringValue() }.toSet())
+        publish(alternative, blankSheet)
+        read("products/$coating", 404)
+        db.update("insert into finished_stock(plant_id,product_id,opening) values('eduk',?,2)", coating)
+        assertEquals(2L, read("products/$coating")["physical"].longValue())
+        publish(board.id, blankSheet.copy(materials = listOf(rawLine, MaterialLine(prepainted, unit, 1.toBigDecimal()))))
+        publish(coating, blankSheet)
+        assertTrue(material(raw)["subproducts"].isEmpty)
+        assertEquals(prepainted.toString(), read("products/${board.id}")["subproducts"].single()["id"].stringValue())
+        assertEquals("subproduct", material(plate)["category"].stringValue())
+        assertEquals(alphabet.id.toString(), material(plate)["parents"].single()["id"].stringValue())
+        catalog.save(group, Kind.product, alphabet.value.copy(active = false), alphabet.id)
+        assertTrue(material(plate)["parents"].isEmpty)
+    }
+
+    @Test fun usesFinishedAccountsInTheSelectedPlantAndPreservesInactiveStock() {
+        val product = item(Kind.product, "Kit acabado")
+        val route = "products/${product.id}"
+        assertTrue(read("products").any { it["id"].stringValue() == product.id.toString() })
+        assertEquals(0L, read(route)["available"].longValue())
+        db.update("""insert into finished_stock(plant_id,product_id,opening,produced,sold,disputed,sale_reserved)
+            values('eduk',?,10,4,3,1,2)""", product.id)
+        catalog.save(group, Kind.product, product.value.copy(active = false), product.id)
+        val historical = read("products").single { it["id"].stringValue() == product.id.toString() }
+        assertEquals(product.value.name, historical["name"].stringValue())
+        val balance = read(route)
+        assertEquals(listOf(11L,2L,8L), listOf("physical","reserved","available").map { balance[it].longValue() })
+        val second = "stock-" + UUID.randomUUID()
+        db.update("insert into plant(id,group_id,name) values(?,?,?)", second, group, second)
+        read(route, 404, second)
+        catalog.save(group, Kind.product, product.value, product.id)
+        assertEquals(0L, read(route, plant = second)["physical"].longValue())
+        read("products/${UUID.randomUUID()}", 404)
+        val foreign = catalog.save("grupo-demo", Kind.product, ItemInput(UUID.randomUUID().toString(), "Outro grupo"), null)
+        read("products/${foreign.id}", 404)
+        read("products", 403, "birigui")
+        read(route, 403, "birigui")
+    }
+}

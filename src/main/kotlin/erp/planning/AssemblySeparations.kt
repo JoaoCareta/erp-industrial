@@ -32,6 +32,7 @@ class AssemblySeparations(private val access:Access,private val orders:Productio
         ordered-received-separations.filterNot { it.cancelled }.sumOf { it.quantity-it.consumed }
 
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
+    @erp.ScopedProjection
     @GetMapping("/products/{product}/versions/{version}/orders")
     fun choices(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String,@PathVariable product:UUID,@PathVariable version:Int):List<AssemblyOrder> {
         access.check(jwt,"planning.read",plant)
@@ -47,6 +48,7 @@ class AssemblySeparations(private val access:Access,private val orders:Productio
     }
 
     @Transactional(isolation=Isolation.READ_COMMITTED)
+    @erp.ScopedProjection
     @PutMapping("/orders/{id}/separations/{key}")
     fun separate(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String,@PathVariable id:UUID,
                  @PathVariable key:UUID,@RequestBody input:SeparateKits):Separation {
@@ -78,6 +80,7 @@ class AssemblySeparations(private val access:Access,private val orders:Productio
     }
 
     @Transactional(isolation=Isolation.READ_COMMITTED)
+    @erp.ScopedProjection
     @PutMapping("/orders/{id}/separations/{key}/cancellation")
     fun cancel(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String,@PathVariable id:UUID,@PathVariable key:UUID):Separation {
         authorize(jwt,plant)

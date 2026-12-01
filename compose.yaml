@@ -20,6 +20,9 @@ services:
     image: quay.io/keycloak/keycloak:26.6.1@sha256:dea26401d06341095cc4ea9d66896200b55de5ca1daa1d2fcbe58493afa6e0ad
     command: ["start-dev", "--import-realm"]
     environment:
+      ERP_DIRECTORY_SECRET: ${ERP_DIRECTORY_SECRET:-}
+      ERP_DIRECTORY_ENABLED: ${ERP_DIRECTORY_ENABLED:-false}
+      ERP_DEMO_ADMIN_PASSWORD: ${ERP_DEMO_ADMIN_PASSWORD:-}
       WEB_ORIGIN: http://localhost:${WEB_PORT:-18080}
       JAVA_OPTS_KC_HEAP: -Xms128m -Xmx768m
       KC_HOSTNAME: http://localhost:${WEB_PORT:-18080}/auth
@@ -37,6 +40,8 @@ services:
       DB_USER: erp
       DB_PASSWORD: local-demo
       OIDC_ISSUER: http://localhost:${WEB_PORT:-18080}/auth/realms/industrial
+      ERP_DIRECTORY_BASE: http://identity:8080/auth
+      ERP_DIRECTORY_SECRET: ${ERP_DIRECTORY_SECRET:-}
       OIDC_JWKS: http://identity:8080/auth/realms/industrial/protocol/openid-connect/certs
       SPRING_FLYWAY_LOCATIONS: ${ERP_FLYWAY_LOCATIONS:-classpath:db/migration,classpath:db/demo}
     depends_on:

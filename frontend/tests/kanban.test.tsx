@@ -24,11 +24,11 @@ const afterCut = {
     { ...initial.pieces[0].steps[1], available: "60" },
   ] }],
 };
-const board = "production-orders/kanban", execution = "production-orders/vila/execution";
+const board = "production-orders/kanban", execution = "production-orders/vila/execution?view=board";
 type Handler = (path: string, method: string, body?: string) => unknown;
-function portal(handler: Handler, actions = ["production.read", "production.report"]) {
+function portal(handler: Handler, actions = ["production.read", "production.report"], managed = false) {
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
-    const result = url === "/api/me/context" ? { accountId: "ana", units: [{...plant, actions}] }
+    const result = url === "/api/me/context" ? { accountId: "ana", units: [{...plant, actions, managed}] }
       : await handler(url.replace("/api/units/eduk/", ""), init.method!, init.body as string);
     return result instanceof Response ? result : new Response(JSON.stringify(result));
   }));
@@ -38,6 +38,28 @@ afterEach(() => { cleanup(); sessionStorage.clear(); vi.unstubAllGlobals(); });
 const click = async (name: string | RegExp) => fireEvent.click(await screen.findByRole("button", { name, exact: true }));
 const change = async (label: string, value: string) => fireEvent.change(await screen.findByLabelText(label), {target: {value}});
 const cut = "OS-0001 · Casinha Branca · Corte Laser";
+
+test("campos liberados da etapa aparecem no cartão e no detalhe do operador sem acesso às ordens", async () => {
+  const step = {...initial.pieces[0].steps[0],canReport:false,fields:[{label:"Preço de referência · Loja",value:"R$ 55,90"}]};
+  const projected = {...initial,partial:true,materials:[],pieces:[{...initial.pieces[0],includesLastStep:false,steps:[step]}]};
+  portal(path => path===board ? [projected] : projected, ["board.open","board.report"], true);
+  const card=await screen.findByRole("button",{name:cut});
+  expect(card.textContent).toContain("R$ 55,90");
+  fireEvent.click(card);
+  expect(await screen.findByText("Preço de referência · Loja",{exact:true})).toBeTruthy();
+  expect(screen.getByText("R$ 55,90",{exact:true})).toBeTruthy();
+  expect(screen.queryByRole("button",{name:"Abrir OS"})).toBeNull();
+  expect(screen.queryByRole("button",{name:"Registrar apontamento"})).toBeNull();
+  expect(screen.queryByRole("heading",{name:"Materiais da ordem"})).toBeNull();
+});
+
+test.each([{target:"peça",pieces:[]},{target:"etapa",pieces:[{...initial.pieces[0],steps:[]}]}])("a perda de acesso à $target entre a lista e o detalhe permite voltar ao quadro",async ({pieces}) => {
+  portal(path=>path===board ? [initial] : {...initial,pieces});
+  await click("Kanban"); await click(cut);
+  expect(await screen.findByText("Esta etapa não está disponível.")).toBeTruthy();
+  await click("Voltar ao Kanban");
+  expect(await screen.findByRole("button",{name:cut})).toBeTruthy();
+});
 
 test("UI-KAN corte da Casinha Branca consome 12 placas e libera peças para limpeza", async () => {
   let saved = false;
@@ -161,7 +183,7 @@ test("ligação entre OS e quadro preserva a seleção e mostra as reservas apó
     if (path === board) return [afterCut, {...initial, orderId:"other", number:2}];
     if (path.endsWith("/finished-receipts")) return {received:0,lost:0,remaining:order.quantity,stock:0};
     if (path === "production-orders") return [order];
-    if (path === execution) return ++reads === 1 ? new Response("",{status:503}) : afterCut;
+    if (path === execution || path === "production-orders/vila/execution") return ++reads === 1 ? new Response("",{status:503}) : afterCut;
     return order;
   });
   await click("Ordens de produção"); await click(/OS-0001/); await click("Tentar novamente");

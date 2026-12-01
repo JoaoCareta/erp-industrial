@@ -16,6 +16,8 @@ type Product = { productId: string; code: string; name: string; version: number;
 type Create = { productId: string; version: number; quantity: number };
 type Intent = { id: string; data: Create; productName: string; unit?:string };
 type Order = Create & {
+  partial?: boolean;
+  canSeeInternalCosts?: boolean;
   id: string; number: number; productCode: string; productName: string;
   status: "draft" | "released" | "closed"; closureReason?:string; closedAt?:string; createdAt: string; releasedAt: string | null;
   materials: { materialId: string; name: string; unitCode: string; perKit: string; required: string }[];
@@ -28,7 +30,7 @@ const stage = { draft: "Rascunho", released: "Liberada", closed:"Encerrada" };
 
 export function Production({ api, accountId, plantId, canCreate, canRelease, canReceive, canCorrect, canClose, canCost, initialOrder, openBoard }: {
   api: RequestApi; accountId: string; plantId: string; canCreate: boolean; canRelease: boolean;
-  canCorrect?:boolean; canClose?:boolean; canCost?:boolean; canReceive: boolean; initialOrder: string; openBoard: (id: string) => void;
+  canCorrect?:boolean; canClose?:boolean; canCost?:boolean; canReceive: boolean; initialOrder: string; openBoard?: (id: string) => void;
 }) {
   const storageKey = "erp.production.create." + JSON.stringify([scopeId(accountId), scopeId(plantId)]);
   const [view, navigate] = useState(initialOrder || "list");
@@ -58,7 +60,7 @@ function OrderList({ api, open, canCreate, pending, canReview }: {
       <ul className="order-list" aria-label="Ordens da unidade">{list.value.map(order => <li key={order.id}>
         <button type="button" onClick={() => open(order.id)}>
           <span className="order-number">{numberOf(order)}</span><strong>{order.productName}</strong>
-          <span>{quantityFormat.format(order.quantity)} {order.output?.unitCode ?? "kits"}</span>
+          <span>{quantityFormat.format(order.quantity)} {order.output?.unitCode ?? (order.partial ? "unidades" : "kits")}</span>
           <span className="order-badge" data-status={order.status}>{stage[order.status]}</span>
         </button></li>)}</ul>}
   </div>;
@@ -155,7 +157,7 @@ function CreateForm({ api, save }: { api: RequestApi; save: (data: Create, produ
 }
 
 function OrderDetail({ api, id, back, canRelease, canReceive, canCorrect, canClose, canCost, storageKey, openBoard }: {
-  api: RequestApi; id: string; back: () => void; canRelease: boolean; canCorrect?:boolean; canClose?:boolean; canCost?:boolean; canReceive: boolean; storageKey: string; openBoard: (id: string) => void;
+  api: RequestApi; id: string; back: () => void; canRelease: boolean; canCorrect?:boolean; canClose?:boolean; canCost?:boolean; canReceive: boolean; storageKey: string; openBoard?: (id: string) => void;
 }) {
   const path = ordersPath + "/" + encodeURIComponent(id);
   const result = useRead<Order>(api, path);
@@ -190,6 +192,8 @@ function OrderDetail({ api, id, back, canRelease, canReceive, canCorrect, canClo
   const released = order.status === "released";
   const closed=order.status==="closed";
   const hasMaterials = order.materials.length > 0;
+  const whole = !order.partial;
+  const showCosts = order.canSeeInternalCosts ?? canCost;
   const started = progress.value && progress.value !== "error" && progress.value.reports.length > 0;
   return <div className="order-detail">
     <Back back={back} />
@@ -200,17 +204,17 @@ function OrderDetail({ api, id, back, canRelease, canReceive, canCorrect, canClo
         <div className="order-subtitle"><strong className="order-number">{numberOf(order)}</strong>
           <span>{order.productCode}</span><span>Ficha técnica v{order.version}</span></div></div>
       <div className="order-lot"><span className="order-label">Lote de produção</span>
-        <strong>{quantityFormat.format(order.quantity)} {order.output?.unitCode ?? "kits"}</strong></div>
+        <strong>{quantityFormat.format(order.quantity)} {order.output?.unitCode ?? (order.partial ? "unidades" : "kits")}</strong></div>
     </div>
     <div className="order-columns">
       <section key={"stage-" + order.status} className="order-stage" aria-label="Liberação da ordem">
         <span className="order-label">{started ? "Execução da ordem" : "Liberação da ordem"}</span>
         <h2>{closed ? "OS encerrada" : started ? "Em andamento" : released ? (hasMaterials ? "Reserva confirmada" : "OS liberada") : "Aguardando liberação"}</h2>
-        <p>{closed ? order.closureReason : !hasMaterials ? "A liberação desta OS mantém os saldos de estoque." :
+        <p>{order.partial ? "Roteiro do setor autorizado para esta ordem." : closed ? order.closureReason : !hasMaterials ? "A liberação desta OS mantém os saldos de estoque." :
           released ? "Acompanhe os saldos de material e as etapas das peças desta OS." :
           "A liberação reserva os materiais da ficha para este lote e mantém o saldo físico."}</p>
-        {released && <button type="button" className="order-action" onClick={() => openBoard(id)}>Acompanhar etapas</button>}
-        {canRelease && order.status==="draft" && (confirm ?
+        {released && openBoard && <button type="button" className="order-action" onClick={() => openBoard(id)}>Acompanhar etapas</button>}
+        {whole && canRelease && order.status==="draft" && (confirm ?
           <div className="order-confirm" role="group" aria-label="Confirmar reserva dos materiais">
             <p>{hasMaterials ? "Confirmar a reserva" : "Confirmar a liberação"} para {quantityFormat.format(order.quantity)} {order.output?.unitCode ?? "kits"}?</p>
             {error && <p role="alert">{error}</p>}
@@ -224,7 +228,7 @@ function OrderDetail({ api, id, back, canRelease, canReceive, canCorrect, canClo
           {order.releasedAt && <div><dt>Liberação</dt><dd><time dateTime={order.releasedAt}>{dateFormat.format(new Date(order.releasedAt))}</time></dd></div>}
         </dl>
       </section>
-      <section key={"materials-" + order.status} aria-label="Materiais da ordem" className="order-materials">
+      {whole && <section key={"materials-" + order.status} aria-label="Materiais da ordem" className="order-materials">
         <h2 className="order-label">Materiais da ordem</h2>
         {!hasMaterials && <p>Esta ficha não exige reserva de material.</p>}
         {released && hasMaterials ? progress.value === "error" ? <ReadError retry={progress.reload} /> :
@@ -235,17 +239,17 @@ function OrderDetail({ api, id, back, canRelease, canReceive, canCorrect, canClo
           <dl><div><dt>Por kit</dt><dd>{displayQuantity(m.perKit, m.unitCode)}</dd></div>
             <div><dt>Necessário para a OS</dt>
               <dd>{displayQuantity(m.required, m.unitCode)}</dd></div></dl></div>)}
-      </section>
-      <section className="print-materials"><h2>Materiais da ficha</h2><ul>{order.materials.map(m => <li key={m.materialId}>{m.name} · {displayQuantity(m.required,m.unitCode)} no lote</li>)}</ul></section>
-      {order.output && canCost && <InternalCosts key={order.status} api={api} id={id} scope={storageKey} output={order.output}
+      </section>}
+      {whole && <section className="print-materials"><h2>Materiais da ficha</h2><ul>{order.materials.map(m => <li key={m.materialId}>{m.name} · {displayQuantity(m.required,m.unitCode)} no lote</li>)}</ul></section>}
+      {whole && order.output && showCosts && <InternalCosts key={order.status} api={api} id={id} scope={storageKey} output={order.output}
         canEstimate={!!canClose && !closed} revision={linesRevision}/>}
-      {canClose && released && (!order.output || canCost) && <section className="no-print"><details><summary>Encerrar OS</summary>
+      {whole && canClose && released && (!order.output || showCosts) && <section className="no-print"><details><summary>Encerrar OS</summary>
         <p>Confira as unidades recebidas e a reserva restante de cada material antes de encerrar.</p>
         <EntryForm scope={storageKey+".close"} label="Confirmar encerramento" fields={[{name:"reason",label:"Motivo do encerramento",maxLength:500},
           ...(order.output ? [{name:"totalCost",label:"Custo total apurado (R$)",type:"number" as const,min:"0",step:"0.01"}] : [])]}
         submit={(_,body)=>api(path+"/closure","PUT",body)} done={result.reload}/></details></section>}
-      {canCorrect && !order.output && (released || closed) && <Recounts key={"recount-"+linesRevision} api={api} scope={storageKey} id={id} refresh={()=>refreshReceipts(n=>n+1)}/>}
-      {(released || closed) && (order.output ? <InternalReceipt api={api} path={path} scope={storageKey} output={order.output}
+      {whole && canCorrect && !order.output && (released || closed) && <Recounts key={"recount-"+linesRevision} api={api} scope={storageKey} id={id} refresh={()=>refreshReceipts(n=>n+1)}/>}
+      {whole && (released || closed) && (order.output ? <InternalReceipt api={api} path={path} scope={storageKey} output={order.output}
         canReceive={canReceive && released} refresh={()=>refreshLines(n=>n+1)}/> :
         <FinishedKits closed={closed} onReceived={()=>refreshLines(n=>n+1)} key={"receipts-"+receiptRevision} api={api} path={path} canReceive={canReceive && released} storageKey={storageKey} />)}
       <table className="print-routing"><thead>

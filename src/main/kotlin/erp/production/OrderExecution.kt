@@ -17,13 +17,24 @@ import java.util.UUID
 data class Consumption(val materialId: UUID, val quantity: String)
 data class StageCommand(val pieceIndex: Int, val stepIndex: Int, val quantity: Int, val consumption: Consumption?)
 data class StageReport(val requestId: UUID, val pieceIndex: Int, val stepIndex: Int, val quantity: Int,
-                       val consumption: Consumption?, val actor: String, val occurredAt: Instant)
-data class StageProgress(val stepIndex: Int, val name: String, val available: String, val completed: String)
-data class PieceProgress(val pieceIndex: Int, val name: String, val total: String, val steps: List<StageProgress>)
+                       val consumption: Consumption?,
+                       @get:com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                       val actor: String?, val occurredAt: Instant)
+data class StageProgress(val stepIndex: Int, val name: String, val available: String, val completed: String,
+                         @get:com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+                         val fields:List<PreviewField> = emptyList(),
+                         @get:com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                         val canReport:Boolean? = null)
+data class PieceProgress(val pieceIndex: Int, val name: String, val total: String, val steps: List<StageProgress>,
+                         @get:com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                         val includesLastStep:Boolean? = null)
 data class MaterialProgress(val materialId: UUID, val name: String, val unitCode: String,
                             val initial: String, val consumed: String, val remaining: String)
 data class Execution(val orderId: UUID, val number: Long, val productName: String, val quantity: Int, val version: Int,
-                     val pieces: List<PieceProgress>, val materials: List<MaterialProgress>, val reports: List<StageReport>)
+                     val pieces: List<PieceProgress>, val materials: List<MaterialProgress>, val reports: List<StageReport>,
+                     @get:com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT)
+                     val partial:Boolean = false,
+                     @get:com.fasterxml.jackson.annotation.JsonIgnore val productId:UUID)
 
 private fun conflict(message: String) = ResponseStatusException(HttpStatus.CONFLICT,message)
 private fun BigDecimal.display() = stripTrailingZeros().toPlainString()
@@ -51,7 +62,7 @@ private fun ProductionOrder.progress(reports: List<StageReport>): Execution {
         MaterialProgress(material.materialId,material.name,material.unitCode,material.required,used.display(),
             if (closedAt == null) (material.required.toBigDecimal() - used).display() else "0")
     }
-    return Execution(id,number,productName,quantity,version,pieces,materials,reports)
+    return Execution(id,number,productName,quantity,version,pieces,materials,reports,productId=productId)
 }
 
 @Service
@@ -59,15 +70,15 @@ class OrderExecution(private val db: JdbcTemplate, private val orders: Productio
     private fun readReport(row: ResultSet) = StageReport(row.getObject("request_id",UUID::class.java),
         row.getInt("piece_index"),row.getInt("step_index"),row.getInt("quantity"),
         row.getObject("material_id",UUID::class.java)?.let { Consumption(it,row.getBigDecimal("consumed").display()) },
-        row.getString("actor_name"),row.getObject("occurred_at",LocalDateTime::class.java).toInstant(ZoneOffset.UTC))
+        row.getString("display_actor"),row.getObject("occurred_at",LocalDateTime::class.java).toInstant(ZoneOffset.UTC))
 
     private fun reports(plant: String, id: UUID) = db.query(
-        "select * from production_stage_report where plant_id=? and order_id=? order by sequence_id desc",
+        "select * from stage_report_author where plant_id=? and order_id=? order by sequence_id desc",
         { row, _ -> readReport(row) },plant,id)
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun board(plant: String): List<Execution> {
-        val reports = db.query("""select r.* from production_stage_report r join production_order o
+        val reports = db.query("""select r.* from stage_report_author r join production_order o
             on o.plant_id=r.plant_id and o.id=r.order_id where r.plant_id=? and o.released_at is not null
             and o.closed_at is null order by r.sequence_id desc""",
             { row, _ -> row.getObject("order_id",UUID::class.java) to readReport(row) },plant)

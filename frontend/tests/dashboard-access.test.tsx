@@ -1,9 +1,60 @@
 import React from "react";
 import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {afterEach,expect,test,vi} from "vitest";
-import {Workspace} from "../src/Workspace";
+import {Workspace, type RequestApi} from "../src/Workspace";
+import {Dashboard} from "../src/dashboard/Dashboard";
 
 afterEach(()=>{cleanup();vi.unstubAllGlobals();localStorage.clear();});
+
+test("uma sessão aberta recebe e perde módulos e campos quando o administrador altera as permissões",async()=>{
+  let revision=0;
+  const token=vi.fn(async()=>"sessao-do-operador");
+  vi.stubGlobal("fetch",vi.fn(async(path:string)=>{
+    if(path.endsWith("me/context")) return Response.json({accountId:"maria",units:[{
+      id:"f",name:"Fábrica",groupName:"Grupo",managed:true,accessRevision:String(revision),
+      actions:revision===0 || revision===4 ? [] : ["team.open"],
+      sectors:[{id:"p",name:"Pintura"}]}]});
+    return Response.json(revision===2 ? [{id:"a",name:"Pessoa autorizada",role:"Pintora"}] : []);
+  }));
+  render(<Workspace token={token} logout={()=>{}}/>);
+  await screen.findByRole("heading",{name:"Nenhum módulo liberado"});
+  function apply(value:number){revision=value;fireEvent.focus(window);}
+  apply(1);
+  await screen.findByText("Equipe vazia");
+  apply(2);
+  await screen.findByText("Pessoa autorizada");
+  apply(3);
+  await screen.findByText("Equipe vazia");
+  expect(screen.queryByText("Pessoa autorizada")).toBeNull();
+  apply(4);
+  await screen.findByRole("heading",{name:"Nenhum módulo liberado"});
+  expect(screen.queryByRole("heading",{name:"Equipe"})).toBeNull();
+});
+
+test("painel acompanha concessões de módulo, setor e valores financeiros",async()=>{
+  const api=vi.fn(async(path:string)=>{
+    if(path.startsWith("dashboard/current/")) return {asOf:"2026-11-28T18:00:00Z",rows:[]};
+    if(path.startsWith("dashboard/management/")) return {total:"0",entries:[]};
+    if(path==="dashboard/changes") return new Promise(()=>{});
+    return [];
+  });
+  const props={api:api as RequestApi,managed:true,open:vi.fn()};
+  const {rerender}=render(<Dashboard {...props} actions={["board.open"]}/>);
+  await screen.findByText(/Peças apontadas nas etapas/);
+  expect(screen.queryByText(/Compras líquidas/)).toBeNull();
+  expect(api.mock.calls.some(([path])=>path.includes("changes"))).toBe(false);
+  const general=["dashboard.unit","dashboard.management","board.open","orders.unit","sales.read","sales.unit",
+    "purchases.unit","planning.unit","stock.unit","outsourcing.read","outsourcing.unit"];
+  rerender(<Dashboard {...props} actions={general}/>);
+  await screen.findByText(/Ordens criadas/);
+  expect(screen.queryByRole("heading",{name:"Gestão"})).toBeNull();
+  rerender(<Dashboard {...props} actions={[...general,"dashboard.data.prices","dashboard.data.costs"]}/>);
+  await screen.findByText(/Compras líquidas/);
+  for(const key of ["outsourcing","sales"]) await waitFor(()=>expect(api.mock.calls.some(([path])=>path.includes("management/"+key))).toBe(true));
+  rerender(<Dashboard {...props} actions={[]}/>);
+  expect(screen.queryByRole("heading",{name:"Gestão"})).toBeNull();
+  expect(screen.queryByText(/Compras líquidas/)).toBeNull();
+});
 
 test("trocar a fábrica ou revogar Gestão em sessão aberta retira os valores exibidos",async()=>{
   let manager=true;

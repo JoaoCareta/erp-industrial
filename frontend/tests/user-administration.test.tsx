@@ -1,0 +1,188 @@
+import React from "react";
+import {cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
+import {afterEach, expect, test, vi} from "vitest";
+import {UserAdministration} from "../src/access/UserAdministration";
+import {ApiError} from "../src/ApiError";
+import type {RequestApi} from "../src/Workspace";
+
+afterEach(cleanup);
+
+const directory = {
+  capabilities: ["people.write","people.delete","people.preview","people.delegate","teams.write","teams.delete"],
+  people: [{id:"p1", name:"Maria", login:"maria", administrator:false, revision:1, teamIds:["t1"], rules:[], effective:[]}],
+  teams: [{id:"t1",name:"Pintura das placas",sectorId:"s1",revision:2,rights:["board.open"]}],
+  sectors: [{id:"s1",name:"Pintura"}],
+  modules: [{id:"board",name:"Kanban",actions:[{key:"board.open",label:"Consultar"}],fields:[{key:"board.data.costs",label:"Custos"}]}]
+};
+function server(response: (path:string,method?:string,data?:unknown) => unknown = () => directory) {
+  return vi.fn(async (path:string, method?:string, data?:unknown) => response(path,method,data));
+}
+
+test("não apresenta cadastros, prévias ou operações quando a leitura falha",async () => {
+  const api = server(() => {throw Error();});
+  render(<UserAdministration api={api as RequestApi}/>);
+  await screen.findByText("Administração de usuários indisponível.");
+  expect(screen.queryByRole("button",{name:"Cadastrar usuário"})).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Tentar novamente"}));
+  await waitFor(()=>expect(api).toHaveBeenCalledTimes(2));
+});
+
+test("sincroniza o perfil e o controle Administrador, preserva as regras por setor e espera confirmação",async () => {
+  const api = server();
+  render(<UserAdministration api={api as RequestApi}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Cadastrar usuário"}));
+  fireEvent.change(screen.getByLabelText("Nome"),{target:{value:"  Miguel  "}});
+  fireEvent.change(screen.getByLabelText("Login"),{target:{value:"miguel"}});
+  fireEvent.change(screen.getByLabelText("Senha temporária"),{target:{value:"Senha-de-teste-01"}});
+  fireEvent.click(screen.getByLabelText("Administrador",{selector:"input"}));
+  expect((screen.getByLabelText("Perfil de acesso") as HTMLSelectElement).value).toBe("admin");
+  fireEvent.change(screen.getByLabelText("Perfil de acesso"),{target:{value:"custom"}});
+  expect((screen.getByLabelText("Administrador",{selector:"input"}) as HTMLInputElement).checked).toBe(false);
+  fireEvent.change(screen.getByLabelText("Aplicar aos registros de"),{target:{value:"s1"}});
+  fireEvent.change(screen.getByLabelText("Kanban · Custos"),{target:{value:"deny"}});
+  fireEvent.click(screen.getByLabelText("Pintura das placas"));
+  fireEvent.click(screen.getByRole("button",{name:"Salvar usuário"}));
+  await waitFor(()=>expect(api.mock.calls.some(([path,method,data])=>path==="user-administration/people" && method==="POST" &&
+    JSON.stringify(data).includes('"name":"Miguel"') && JSON.stringify(data).includes('"key":"board.data.costs"') &&
+    JSON.stringify(data).includes('"sectorId":"s1"'))).toBe(true));
+  await screen.findByRole("button",{name:"Editar usuário"});
+  expect(screen.queryByRole("heading",{name:"Miguel"})).toBeNull();
+});
+
+test("carrega a visão do operador do servidor e confirma exclusão com o nome histórico",async () => {
+  const api=server((path)=>path.endsWith("/preview")?{available:true,lanes:[{name:"Pintura",cards:[{order:"OS-11",label:"Placas",fields:[]}]}]}:directory);
+  render(<UserAdministration api={api as RequestApi}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Ver Kanban como Maria"}));
+  const preview=await screen.findByRole("region",{name:"Kanban de Maria"});
+  expect(within(preview).getByText("OS-11")).toBeDefined();
+  expect(within(preview).queryByText("Custos")).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Voltar à ficha"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Excluir usuário"}));
+  expect(screen.getByText("Maria (Removido)")).toBeDefined();
+  expect(api.mock.calls.some(([,method])=>method==="DELETE")).toBe(false);
+  fireEvent.click(screen.getByRole("button",{name:"Confirmar exclusão"}));
+  await waitFor(()=>expect(api.mock.calls.some(([path,method])=>path==="user-administration/people/p1" && method==="DELETE")).toBe(true));
+});
+test("edita integrantes e acessos de equipe, cria e confirma a exclusão separadamente",async()=>{
+  const api=server();
+  render(<UserAdministration api={api as RequestApi}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Gerenciar equipes"}));
+  fireEvent.click(screen.getByRole("button",{name:"Editar equipe"}));
+  fireEvent.click(screen.getByLabelText("Maria"));
+  fireEvent.click(screen.getByLabelText("Custos"));
+  fireEvent.click(screen.getByRole("button",{name:"Salvar equipe"}));
+  await screen.findByRole("button",{name:"Editar equipe"});
+  expect(api.mock.calls.find(([,method])=>method==="PUT")?.slice(0,3)).toEqual(["user-administration/teams/t1","PUT",{
+    name:"Pintura das placas",sectorId:"s1",memberIds:[],rights:["board.open","board.data.costs"],revision:2
+  }]);
+  fireEvent.click(screen.getByRole("button",{name:"Criar equipe"}));
+  fireEvent.change(screen.getByLabelText("Nome da equipe"),{target:{value:"Pintura 2"}});
+  fireEvent.change(screen.getByLabelText("Setor"),{target:{value:"s1"}});
+  fireEvent.click(screen.getByLabelText("Maria"));
+  fireEvent.click(screen.getByRole("button",{name:"Salvar equipe"}));
+  await screen.findByRole("button",{name:"Editar equipe"});
+  expect(api.mock.calls.find(([,method])=>method==="POST")?.[2]).toMatchObject({name:"Pintura 2",id:expect.any(String),memberIds:["p1"]});
+  fireEvent.click(screen.getByRole("button",{name:"Excluir equipe"}));
+  fireEvent.click(screen.getByRole("button",{name:"Cancelar"}));
+  expect(api.mock.calls.some(([,method])=>method==="DELETE")).toBe(false);
+  fireEvent.click(screen.getByRole("button",{name:"Excluir equipe"}));
+  fireEvent.click(screen.getByRole("button",{name:"Confirmar exclusão"}));
+  await screen.findByRole("button",{name:"Voltar às pessoas"});
+  expect(api.mock.calls.find(([,method])=>method==="DELETE")?.slice(0,3)).toEqual(["user-administration/teams/t1","DELETE",{revision:2}]);
+});
+
+test("preserva o formulário na recusa e recarrega a ficha do servidor",async()=>{
+  const api=server((path,method)=>{if(method==="PUT")throw new ApiError(409);return directory;});
+  render(<UserAdministration api={api as RequestApi}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Editar usuário"}));
+  expect(screen.queryByLabelText("Senha temporária")).toBeNull();
+  fireEvent.change(screen.getByLabelText("Nome"),{target:{value:"Maria atualizada"}});
+  fireEvent.click(screen.getByRole("button",{name:"Salvar alterações"}));
+  await screen.findByRole("alert");
+  expect((screen.getByLabelText("Nome") as HTMLInputElement).value).toBe("Maria atualizada");
+  expect(api.mock.calls.find(([,method])=>method==="PUT")?.[2]).toMatchObject({name:"Maria atualizada",revision:1});
+  fireEvent.click(screen.getByRole("button",{name:"Recarregar cadastros"}));
+  await screen.findByRole("heading",{name:"Maria"});
+});
+
+test("respeita as capacidades recebidas, exibe o resumo e usa o estado negativo da prévia",async()=>{
+  const snapshot={...directory,capabilities:["people.preview"],people:[{...directory.people[0],effective:[{moduleId:"board",access:"Consultar",scope:"Pintura"}]}]};
+  const api=server(path=>path.endsWith("/preview")?{available:false,lanes:[]}:snapshot);
+  render(<UserAdministration api={api as RequestApi}/>);
+  await screen.findByRole("heading",{name:"Maria"});
+  expect(screen.getByText("Consultar")).toBeDefined();
+  expect(screen.queryByRole("button",{name:"Editar usuário"})).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Ver Kanban como Maria"}));
+  await screen.findByText("Esta pessoa não tem acesso ao Kanban.");
+});
+
+test("remove a exceção de todos os setores sem descartar a regra específica",async()=>{
+  const rules=[{key:"board.data.costs",sectorId:null,decision:"allow"},{key:"board.data.costs",sectorId:"s1",decision:"deny"}];
+  const api=server(()=>({...directory,people:[{...directory.people[0],rules}]}));
+  render(<UserAdministration api={api as RequestApi}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Editar usuário"}));
+  const select=screen.getByLabelText("Kanban · Custos") as HTMLSelectElement;
+  expect(select.value).toBe("allow");
+  fireEvent.change(select,{target:{value:""}});
+  fireEvent.change(screen.getByLabelText("Aplicar aos registros de"),{target:{value:"s1"}});
+  expect(select.value).toBe("deny");
+  fireEvent.click(screen.getByRole("button",{name:"Salvar alterações"}));
+  await waitFor(()=>expect(api.mock.calls.find(([,m])=>m==="PUT")?.[2]).toMatchObject({rules:[rules[1]]}));
+});
+
+test("distingue cadastro vazio de operação indisponível",async()=>{
+  const api=server(()=>({...directory,teams:[],people:[]}));
+  render(<UserAdministration api={api as RequestApi}/>);
+  await screen.findByText("Nenhum usuário cadastrado.");
+  fireEvent.click(screen.getByRole("button",{name:"Cadastrar usuário"}));
+  expect(screen.getByText("Nenhuma equipe cadastrada.")).toBeDefined();
+  fireEvent.click(screen.getByRole("button",{name:"Cancelar"}));
+  fireEvent.click(screen.getByRole("button",{name:"Gerenciar equipes"}));
+  expect(screen.getByText("Nenhuma equipe cadastrada.")).toBeDefined();
+  fireEvent.click(screen.getByRole("button",{name:"Criar equipe"}));
+  expect(screen.getByText("Nenhum usuário cadastrado.")).toBeDefined();
+  fireEvent.click(screen.getByRole("button",{name:"Cancelar"}));
+  fireEvent.click(screen.getByRole("button",{name:"Voltar às pessoas"}));
+  expect(screen.getByRole("heading",{name:"Pessoas e acessos"})).toBeDefined();
+});
+
+test("a prévia pode falhar e ser consultada novamente, com campos retornados pelo servidor",async()=>{
+  let failed=true;
+  const api=server(path=>{
+    if(!path.endsWith("/preview"))return directory;
+    if(failed){failed=false;throw Error();}
+    return {available:true,lanes:[{name:"Em andamento",cards:[{order:"OS-11",label:"Placas",fields:[{label:"Responsável",value:"Ana (Removido)"}]}]},{name:"Concluído",cards:[]}]};
+  });
+  render(<UserAdministration api={api as RequestApi}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Ver Kanban como Maria"}));
+  await screen.findByText("Prévia indisponível.");
+  fireEvent.click(screen.getByRole("button",{name:"Tentar novamente"}));
+  await screen.findByText("Ana (Removido)");
+  expect(screen.getByText("Nenhum cartão nesta etapa.")).toBeDefined();
+});
+
+test("seleciona outro usuário e reflete o perfil e o resumo fornecidos",async()=>{
+  const snapshot={...directory,teams:[],people:[{...directory.people[0],teamIds:[]},{...directory.people[0],id:"p2",name:"João",administrator:true,teamIds:[],effective:undefined}]};
+  render(<UserAdministration api={server(()=>snapshot) as RequestApi}/>);
+  fireEvent.click(await screen.findByRole("button",{name:/João Administrador/}));
+  expect(screen.getByText("Resumo de acesso indisponível.")).toBeDefined();
+  expect(screen.getByRole("heading",{name:"João"})).toBeDefined();
+  fireEvent.click(screen.getByRole("button",{name:"Excluir usuário"}));
+  fireEvent.click(screen.getByRole("button",{name:"Cancelar"}));
+  expect(screen.getByRole("heading",{name:"João"})).toBeDefined();
+});
+
+test.each([
+  [400,"Confira os dados informados e tente novamente."],
+  [403,"Acesso negado."],
+  [500,"O servidor não confirmou a operação. Confira os dados antes de reenviar."],
+])("informa recusa %s sem atualizar os dados localmente",async(status,message)=>{
+  const api=server((_path,method)=>{if(method==="DELETE")throw new ApiError(Number(status));return directory;});
+  render(<UserAdministration api={api as RequestApi}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Gerenciar equipes"}));
+  fireEvent.click(screen.getByRole("button",{name:"Excluir equipe"}));
+  fireEvent.click(screen.getByRole("button",{name:"Confirmar exclusão"}));
+  await screen.findByText(message);
+  fireEvent.click(screen.getByRole("button",{name:"Recarregar cadastros"}));
+  await screen.findByRole("heading",{name:"Pintura das placas"});
+});

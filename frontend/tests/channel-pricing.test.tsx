@@ -1,0 +1,169 @@
+import React from "react";
+import {cleanup,fireEvent,render,screen,waitFor,within} from "@testing-library/react";
+import {afterEach,expect,test,vi} from "vitest";
+import {Costs} from "../src/costs/Costs";
+import type {RequestApi} from "../src/Workspace";
+import {asUnits,type Channel} from "../src/costs/pricing";
+
+afterEach(cleanup);
+const channel={id:"shopee",name:"Shopee",active:true,rates:{commission:2000,fixed:400,payment:0,tax:1100},ref:2800,fixedOverride:null};
+const unconfigured:Channel={id:"ml",name:"Mercado Livre",active:false,ref:null,fixedOverride:null,rates:{commission:null,fixed:null,payment:null,tax:null}};
+function fixture(initial?:Channel[],canManage=true,canSell=true) {
+  const rows=initial??[structuredClone(channel),{...structuredClone(channel),id:"site",name:"Site próprio",ref:1800,rates:{commission:0,fixed:0,payment:300,tax:1100}}];
+  const unavailable=new Set<string>();
+  const api=vi.fn(async(path:string,method?:string,body?:any)=>{
+    if(unavailable.has(path))throw Error("Falha de conexão");
+    if(path==="costs/products") return [{productId:"p",name:"Relógio",version:1}];
+    if(path.endsWith("/stages")) return ["Corte"];
+    if(path.endsWith("/simulation")) return {materials:[],stages:[],external:"0.00",materialTotal:"4.50",labor:"1.66",direct:"6.16",price:body.margin==="99.99"?null:body.margin?"26.05":null};
+    if(path.startsWith("costs/channels?") || path==="costs/channels") return structuredClone(rows);
+    if(method==="PATCH") {
+      const id=path.split("/").pop()!;
+      let row=rows.find(r=>r.id===id);
+      if(!row){row={...structuredClone(unconfigured),id};rows.push(row);}
+      Object.assign(row,{...body,rates:{...row.rates,...body.rates}});
+      return structuredClone(path.startsWith("costs/channels/")?{...row,ref:null,fixedOverride:null}:row);
+    }
+    throw Error(path);
+  });
+  const prepare=vi.fn();
+  render(<Costs api={api as RequestApi} canManage={canManage} onPrepareSale={canSell?prepare:undefined}/>);
+  return {api,prepare,rows,unavailable};
+}
+const button=(name:string)=>screen.getByRole("button",{name,exact:true});
+async function openProduct() {
+  await screen.findByRole("option",{name:"Relógio · V1"});
+  fireEvent.change(screen.getByLabelText("Produto e versão"),{target:{value:"p|1"}});
+  await screen.findByLabelText("R$/hora em Corte");
+}
+test("um custo por ficha alimenta o desconto e o resultado do canal selecionado",async()=>{
+  const {api,prepare}=fixture();await openProduct();
+  fireEvent.change(screen.getByLabelText("R$/hora em Corte"),{target:{value:"10"}});
+  fireEvent.click(button("Calcular custo"));
+  await screen.findByText("R$ 6,16");
+  expect(api).toHaveBeenCalledWith("costs/products/p/versions/1/simulation","POST",{method:"average",external:"0",stages:[{name:"Corte",rate:"10"}]});
+  fireEvent.click(button("Preços por canal"));
+  fireEvent.change(await screen.findByLabelText("Canal de venda"),{target:{value:"shopee"}});
+  expect(await screen.findByText("R$ 9,16")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Ajustar por"),{target:{value:"discount"}});
+  fireEvent.change(screen.getByLabelText("Desconto (%)"),{target:{value:"10"}});
+  expect(await screen.findByText("R$ 7,23")).toBeTruthy();
+  fireEvent.click(button("Usar nesta venda"));
+  expect(prepare).toHaveBeenCalledWith({productId:"p",channelId:"shopee",channel:"Shopee",unitPrice:"25.20",referencePrice:"28.00"});
+});
+
+const change=(label:string,value:string)=>fireEvent.change(screen.getByLabelText(label,{exact:true}),{target:{value}});
+const click=(label:string)=>fireEvent.click(button(label));
+async function chooseChannel(id:string) {
+  click("Preços por canal");
+  await screen.findByLabelText("Canal de venda");change("Canal de venda",id);
+}
+async function saveForm(setting:string) {
+  const form=screen.getByRole("form",{name:"Editar "+setting});
+  fireEvent.click(within(form).getByRole("button",{name:"Salvar"}));
+  await waitFor(()=>expect(form.isConnected).toBe(false));
+}
+test("configura taxas por unidade, habilita canais e inclui um novo com um identificador estável",async()=>{
+  const {rows,unavailable}=fixture([structuredClone(unconfigured),structuredClone(channel)]);
+  click("Configurar canais");
+  const trigger=await screen.findByRole("button",{name:"Configurar taxas de Mercado Livre"});
+  fireEvent.click(trigger);
+  let form=screen.getByRole("form",{name:"Editar Taxas e imposto"});
+  expect(trigger.closest(".channel-row")?.nextElementSibling).toBe(form);
+  expect(document.activeElement).toBe(within(form).getByLabelText("Comissão (%)"));
+  change("Comissão (%)","101");fireEvent.submit(form);
+  expect(await screen.findByText("Confira o valor e use até duas casas decimais.")).toBeTruthy();
+  change("Comissão (%)","16");change("Taxa fixa (R$)","4");change("Meio de pagamento (%)","0");change("Imposto (%)","11");
+  unavailable.add("costs/channels/ml");fireEvent.submit(form);await screen.findByText(/Não foi possível salvar/);
+  unavailable.clear();await saveForm("Taxas e imposto");
+  expect(rows[0].rates).toEqual({commission:1600,fixed:400,payment:0,tax:1100});
+  expect(document.activeElement).toBe(button("Taxas de Mercado Livre"));
+  click("Taxas de Mercado Livre");click("Taxas de Mercado Livre");
+  unavailable.add("costs/channels/ml");fireEvent.click(screen.getByLabelText("Habilitar Mercado Livre"));await screen.findByRole("alert");
+  unavailable.clear();fireEvent.click(screen.getByLabelText("Habilitar Mercado Livre"));await waitFor(()=>expect(rows[0].active).toBe(true));
+  click("Adicionar canal");form=screen.getByRole("form",{name:"Adicionar canal"});
+  expect(button("Adicionar canal").nextElementSibling).toBe(form);
+  change("Nome do canal"," shopee ");fireEvent.submit(form);await screen.findByText("Informe um nome de canal único.");
+  click("Cancelar");click("Adicionar canal");change("Nome do canal","Loja física");fireEvent.submit(screen.getByRole("form",{name:"Adicionar canal"}));
+  await screen.findByText("Loja física");expect(document.activeElement).toBe(button("Taxas de Loja física"));click("Voltar à ficha");
+  await openProduct();await chooseChannel(rows[2].id);
+  expect(screen.queryByRole("option",{name:"Loja física"})).toBeTruthy();
+});
+test("referência e taxa fixa específica pertencem ao produto; taxa em branco volta ao padrão",async()=>{
+  const {rows,prepare}=fixture([{...structuredClone(unconfigured),active:true}]);await openProduct();await chooseChannel("ml");
+  click("Editar Preço de referência");const refForm=screen.getByRole("form",{name:"Editar Preço de referência"});
+  expect(button("Editar Preço de referência").closest(".price-row")?.nextElementSibling).toBe(refForm);
+  change("Preço de referência (R$)","0");fireEvent.submit(refForm);await screen.findByRole("alert");change("Preço de referência (R$)","20");
+  await saveForm("Preço de referência");expect(rows[0].ref).toBe(2000);
+  change("Preço final (R$)","21");expect(screen.getByText("Acréscimo desta venda")).toBeTruthy();
+  click("Editar Taxas e imposto");const all=screen.getByRole("form",{name:"Editar Taxas e imposto"});
+  expect(button("Editar Taxas e imposto").closest(".price-row")?.nextElementSibling).toBe(all);
+  await saveForm("Taxas e imposto");expect(rows[0].rates.fixed).toBeNull();
+  fireEvent.click(screen.getByText("Composição das taxas"));
+  click("Editar Taxa fixa específica");change("Taxa fixa específica (R$)","5");await saveForm("Taxa fixa específica");
+  expect(rows[0].fixedOverride).toBe(500);
+  click("Editar Taxa fixa específica");change("Taxa fixa específica (R$)","");await saveForm("Taxa fixa específica");
+  click("Editar Preço de referência");change("Preço de referência (R$)","");await saveForm("Preço de referência");
+  click("Usar nesta venda");expect(prepare).toHaveBeenCalledWith(expect.objectContaining({unitPrice:"21.00",referencePrice:null}));
+  click("Editar Imposto");click("Editar Comissão");expect(screen.queryByRole("form",{name:"Editar Imposto"})).toBeNull();click("Cancelar");
+  expect(document.activeElement).toBe(button("Editar Comissão"));
+});
+test("cadastro com resposta perdida pode ser reenviado usando o mesmo ID",async()=>{
+  const {api}=fixture();click("Configurar canais");await screen.findByRole("button",{name:"Adicionar canal"});
+  click("Adicionar canal");change("Nome do canal","Feira");api.mockRejectedValueOnce(Error("Conexão"));
+  click("Adicionar e habilitar");await screen.findByText("Não foi possível adicionar o canal.");
+  const first=api.mock.calls.at(-1);
+  click("Adicionar e habilitar");await screen.findByText("Feira");expect(api.mock.calls.at(-1)).toEqual(first);
+});
+test("sugere preço pela API com base industrial integral e soma fixa sem contaminar o custo",async()=>{
+  const {api,unavailable}=fixture();await openProduct();await chooseChannel("shopee");
+  change("Ajustar por","margin");expect(screen.getByText(/Calcule o custo do produto/)).toBeTruthy();
+  click("Custo do produto");change("R$/hora em Corte","0");click("Calcular custo");await screen.findByRole("heading",{name:"Custo direto por kit"});
+  click("Preços por canal");change("Margem desejada (%)","30");
+  const endpoint="costs/products/p/versions/1/simulation";
+  unavailable.add(endpoint);click("Calcular preço");await screen.findByRole("alert");
+  unavailable.clear();click("Calcular preço");await screen.findByText("R$ 26,05");
+  expect(api).toHaveBeenCalledWith(endpoint,"POST",{method:"average",stages:[{name:"Corte",rate:"0"}],external:"0",channel:"Shopee",commission:"20.00",tax:"11.00",margin:"30.00",fixedFee:"4.00"});
+  change("Margem desejada (%)","99.99");click("Calcular preço");await waitFor(()=>expect(button("Calcular preço")).not.toHaveProperty("disabled",true));
+  expect(button("Usar nesta venda")).toHaveProperty("disabled",true);
+  change("Ajustar por","price");change("Preço final (R$)","1.234");await screen.findByRole("alert");
+  change("Preço final (R$)","0");await screen.findByText("Margem indisponível com preço zero.");
+  change("Ajustar por","discount");change("Desconto (%)","100");change("Ajustar por","price");expect(screen.getByLabelText("Preço final (R$)")).toHaveProperty("value","0.00");
+});
+test("sem gestão consulta valores pendentes, sem canal habilitado e falha de leitura com recuperação",async()=>{
+  const {unavailable}=fixture([structuredClone(unconfigured)],false,false);await openProduct();unavailable.add("costs/channels?productId=p");
+  click("Preços por canal");await screen.findByText("Não foi possível carregar os canais de venda.");unavailable.clear();click("Tentar novamente");
+  await screen.findByText("Nenhum canal habilitado para esta unidade.");expect(screen.queryByRole("button",{name:"Configurar canais"})).toBeNull();
+  cleanup();fixture([{...structuredClone(unconfigured),active:true}],false,false);await openProduct();await chooseChannel("ml");
+  expect(screen.getAllByText("Pendente").length).toBeGreaterThan(0);expect(screen.queryByText("A configurar")).toBeNull();expect(screen.queryByRole("button",{name:"Usar nesta venda"})).toBeNull();
+  change("Preço final (R$)","10");expect(screen.queryByRole("button",{name:/Editar/})).toBeNull();
+});
+test("interpreta limites decimais do contrato sem arredondar uma taxa inválida",()=>{
+  expect(asUnits("9999999999999.99")).toBe(999999999999999);expect(asUnits("10000000000000")).toBeNull();
+  expect(asUnits("100.01",10000)).toBeNull();expect(asUnits("-0.01")).toBeNull();
+});
+test("trocar o modo preserva os centavos negociados quando o percentual exibido é aproximado",async()=>{
+  const {prepare}=fixture([{...structuredClone(channel),ref:1000000}]);await openProduct();await chooseChannel("shopee");
+  change("Preço final (R$)","8765.43");change("Ajustar por","discount");
+  expect(screen.getByLabelText("Desconto (%)")).toHaveProperty("value","12.35");
+  click("Usar nesta venda");expect(prepare).toHaveBeenLastCalledWith(expect.objectContaining({unitPrice:"8765.43"}));
+  change("Desconto (%)","15");change("Ajustar por","price");
+  expect(screen.getByLabelText("Preço final (R$)")).toHaveProperty("value","8500.00");
+  change("Preço final (R$)","10001");change("Ajustar por","discount");
+  expect(screen.getByLabelText("Desconto (%)")).toHaveProperty("value","0");
+});
+
+test("editores ficam abaixo da linha escolhida e o preço negociado sobrevive à alteração de taxa",async()=>{
+  const {api}=fixture();await openProduct();fireEvent.click(button("Preços por canal"));
+  fireEvent.change(await screen.findByLabelText("Canal de venda"),{target:{value:"site"}});
+  fireEvent.change(screen.getByLabelText("Preço final (R$)"),{target:{value:"17"}});
+  fireEvent.click(screen.getByText("Composição das taxas"));
+  const edit=button("Editar Meio de pagamento");
+  fireEvent.click(edit);
+  const form=screen.getByRole("form",{name:"Editar Meio de pagamento"});
+  expect(edit.closest(".price-row")?.nextElementSibling).toBe(form);
+  fireEvent.change(within(form).getByRole("spinbutton"),{target:{value:"4.50"}});
+  fireEvent.click(within(form).getByRole("button",{name:"Salvar"}));
+  await waitFor(()=>expect(api).toHaveBeenCalledWith("costs/channels/site","PATCH",{rates:{payment:450}}));
+  expect((screen.getByLabelText("Preço final (R$)") as HTMLInputElement).value).toBe("17");
+});

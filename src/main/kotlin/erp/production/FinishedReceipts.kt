@@ -64,6 +64,7 @@ class FinishedReceipts(private val access: Access,private val orders: Production
         return FinishedBalance(received,order.quantity-received-lost,stock.available(plant,output.materialId),lost)
     }
 
+    @erp.ScopedProjection
     @GetMapping
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     fun get(@AuthenticationPrincipal jwt: Jwt,@PathVariable plant: String,@PathVariable id: UUID): FinishedBalance {
@@ -72,6 +73,7 @@ class FinishedReceipts(private val access: Access,private val orders: Production
     }
 
     /** A ficha fixada na OS define o destino da conferência. Apenas unidades aprovadas entram no estoque. */
+    @erp.ScopedProjection
     @PutMapping("/{requestId}")
     @Transactional(isolation=Isolation.READ_COMMITTED)
     fun receive(@AuthenticationPrincipal jwt: Jwt,@PathVariable plant: String,@PathVariable id: UUID,

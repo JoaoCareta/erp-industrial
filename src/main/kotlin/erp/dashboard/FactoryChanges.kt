@@ -56,6 +56,7 @@ class FactoryChanges {
 @RestController
 @RequestMapping("/api/units/{plant}/dashboard")
 class FactoryChangesApi(private val access:Access,private val changes:FactoryChanges) {
+    @erp.ScopedProjection
     @GetMapping("/changes")
     fun changes(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String,@RequestParam(required=false) after:UUID?):DeferredResult<FactoryRevision> {
         access.check(jwt,"dashboard.read",plant)

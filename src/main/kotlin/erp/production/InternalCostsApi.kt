@@ -1,6 +1,7 @@
 package erp.production
 
 import erp.access.Access
+import erp.ScopedProjection
 import erp.costs.InternalEstimate
 import erp.costs.InternalOrderCosts
 import erp.costs.InternalValuation
@@ -20,19 +21,26 @@ class InternalCostsApi(private val access: Access,private val orders: Production
         if (order.output == null) throw ResponseStatusException(HttpStatus.NOT_FOUND,"A OS não abastece um intermediário")
     }
 
+    private fun authorize(jwt:Jwt,plant:String) {
+        if (!access.managed(jwt,plant)) { access.check(jwt,"costs.read",plant); return }
+        val scope = access.unitScope(jwt,"orders.open",plant)
+        if (!scope.allowsField("orders.data.costs")) throw ResponseStatusException(HttpStatus.FORBIDDEN)
+    }
+    @ScopedProjection
     @GetMapping
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     fun read(@AuthenticationPrincipal jwt: Jwt,@PathVariable plant: String,@PathVariable id: UUID): InternalValuation {
-        access.check(jwt,"costs.read",plant)
+        authorize(jwt,plant)
         requireInternal(orders.get(plant,id))
         return costs.value(plant,id)
     }
 
+    @ScopedProjection
     @PutMapping("/estimate")
     @Transactional(isolation=Isolation.READ_COMMITTED)
     fun estimate(@AuthenticationPrincipal jwt: Jwt,@PathVariable plant: String,@PathVariable id: UUID,
                  @RequestBody input: InternalEstimate): InternalValuation {
-        access.check(jwt,"costs.read",plant)
+        authorize(jwt,plant)
         access.check(jwt,"production.close",plant)
         val order = orders.lock(plant,id)
         requireInternal(order)

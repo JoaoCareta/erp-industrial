@@ -1,6 +1,7 @@
 package erp.sales
 
 import erp.access.Access
+import erp.ScopedProjection
 import erp.stock.FinishedStock
 import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.JdbcTemplate
@@ -45,6 +46,7 @@ class SaleFulfillment(private val access: Access, private val db: JdbcTemplate, 
         { row,_ -> SaleDispatch(row.getObject("id",UUID::class.java),row.getObject("event_date",LocalDate::class.java),
             row.getInt("quantity"),row.getInt("adjusted"),row.getInt("inspected")) },plant,id)
 
+    @ScopedProjection
     @GetMapping("/dispatches")
     fun list(@AuthenticationPrincipal jwt: Jwt, @PathVariable plant: String, @PathVariable id: UUID): List<SaleDispatch> {
         access.check(jwt,"sales.read",plant)

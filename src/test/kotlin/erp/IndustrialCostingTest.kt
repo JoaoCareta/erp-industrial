@@ -70,6 +70,18 @@ class IndustrialCostingTest @Autowired constructor(
         assertEquals("6.50", original.materialTotal)
         assertEquals("10.50", original.direct)
         assertEquals("13.13", original.price)
+        val base=Estimate("average", listOf(StageRate("Corte Laser",rate="60"),StageRate("Pintura",rate="50")),"0")
+        val industrial=costing.simulate(admin,plant,product,v1,base)
+        assertEquals(original.direct,industrial.direct)
+        assertEquals(null,industrial.price)
+        assertEquals("",industrial.channel)
+        val withFee=base.copy(channel="Loja",commission="15",tax="5",margin="0",fixedFee="4.00")
+        assertEquals("18.13",costing.simulate(admin,plant,product,v1,withFee).price)
+        for (invalid in listOf(base.copy(commission="0"),base.copy(tax="0"),base.copy(margin="0"),
+            base.copy(fixedFee="1.00"),withFee.copy(tax=null),withFee.copy(channel=" "),withFee.copy(channel="a".repeat(121)),
+            withFee.copy(fixedFee="0.001"),withFee.copy(margin="80"))) {
+            org.junit.jupiter.api.assertThrows<IllegalArgumentException> { costing.simulate(admin,plant,product,v1,invalid) }
+        }
         assertEquals("14", quote(v1, "last").materials.single().unitCost)
         assertEquals("31.50", quote(v2).direct)
 

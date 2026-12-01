@@ -163,6 +163,9 @@
   .order-form input { width: 100%; }
   .order-title-row { align-items: start; }
 }
+@media screen {
+  .order-columns { row-gap: var(--section-gap); }
+}
 @media (prefers-reduced-motion: no-preference) {
   .order-index, .order-new, .order-detail, .order-confirm, .order-list,
   .order-new section, .order-detail section, .order-stage > button, .order-empty {

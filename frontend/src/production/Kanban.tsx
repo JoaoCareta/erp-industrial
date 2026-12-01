@@ -28,14 +28,14 @@ function lanesFor(orders: Execution[]): Lane[] {
         if (step.available !== "0") lane.cards.push({ order, piece, step, finished: false });
       }
       const last = piece.steps[piece.steps.length - 1];
-      if (last.completed !== "0") finished.cards.push({ order, piece, step: last, finished: true });
+      if (piece.includesLastStep !== false && last && last.completed !== "0") finished.cards.push({ order, piece, step: last, finished: true });
     }
   }
   return [...routes.values(), finished];
 }
 
 export function Kanban({ api, accountId, plantId, canReport, initialOrder, initialStage="", openOrder }: {
-  api: RequestApi; accountId: string; plantId: string; canReport: boolean; initialOrder: string; initialStage?: string; openOrder: (id: string) => void;
+  api: RequestApi; accountId: string; plantId: string; canReport: boolean; initialOrder: string; initialStage?: string; openOrder?: (id: string) => void;
 }) {
   const key = "erp.stage-report." + JSON.stringify([scopeId(accountId), scopeId(plantId)]);
   const [target, select] = useState<WorkTarget | null>(null);
@@ -111,6 +111,7 @@ function WorkCard({ card: { order, piece, step, finished }, select }: { card: Ca
       stepIndex: step.stepIndex, finished})} aria-label={[orderNumber(order.number), piece.name, lane].join(" · ")}>
     <span className="order-number">{orderNumber(order.number)}</span><strong>{piece.name}</strong>
     <span className="card-product">{order.productName}</span>
+    {step.fields?.map(field=><span key={field.label}>{field.label} · {field.value}</span>)}
     <span className="card-quantity">{quantity} {finished ? "concluídas" : "disponíveis"}</span>
     <span className="card-progress"><progress aria-label="Progresso desta etapa" max={100} value={percent} /><small>{percent}%</small></span>
   </button>;

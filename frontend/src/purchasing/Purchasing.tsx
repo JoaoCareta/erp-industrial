@@ -4,8 +4,8 @@ import {useRead} from "../useRead";
 import {ReadError} from "../production/WorkDetails";
 
 type Material={id:string;name:string;unitId:string;unitCode:string;canReceive:boolean};
-type Purchase={id:string;materialId:string;date:string;supplier:string;quantity:string;amount:string;reversed:boolean};
-type Summary={quantity:string;amount:string;last:string|null;average:string|null};
+type Purchase={id:string;materialId:string;date:string;supplier:string;quantity:string;amount?:string|null;reversed:boolean};
+type Summary={quantity:string;amount:string|null;last:string|null;average:string|null};
 
 export function Purchasing({api,scope,canWrite,initialId=""}:ModuleProps & {canWrite:boolean;initialId?:string}) {
   const [selected,selectPurchase]=useState(initialId);
@@ -37,8 +37,8 @@ export function Purchasing({api,scope,canWrite,initialId=""}:ModuleProps & {canW
     <label>Data inicial<input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label>
     <label>Data final<input type="date" value={until} onChange={e=>setUntil(e.target.value)}/></label>
     {material && (summary.value==="error" ? <ReadError retry={summary.reload}/> : summary.value && <p>
-      Quantidade: {summary.value.quantity} · Gasto: R$ {summary.value.amount} · Último preço: {summary.value.last ?? "—"} · Custo médio: {summary.value.average ?? "—"}</p>)}
-    <ul>{rows.map(p=><li key={p.id}>{p.date} · {p.supplier} · {all.find(m=>m.id===p.materialId)?.name} · {p.quantity} · R$ {p.amount}
+      Quantidade: {summary.value.quantity}{summary.value.amount!=null && <> · Gasto: R$ {summary.value.amount} · Último preço: {summary.value.last ?? "—"} · Custo médio: {summary.value.average ?? "—"}</>}</p>)}
+    <ul>{rows.map(p=><li key={p.id}>{p.date} · {p.supplier} · {all.find(m=>m.id===p.materialId)?.name} · {p.quantity}{p.amount!=null && <> · R$ {p.amount}</>}
       {p.reversed ? " · Estornada" : canWrite && <details><summary>Estornar compra</summary><EntryForm label="Confirmar estorno" scope={scope+p.id}
         fields={[]} submit={()=>api("purchases/"+p.id+"/reversal","PUT")} done={reload}/></details>}</li>)}</ul></>;
 }

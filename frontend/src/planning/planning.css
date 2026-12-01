@@ -14,8 +14,20 @@
 .piece-comparison .sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .weekly-table th:first-child {width:32%}
 .planning-week header {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem}
+.replenishment-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-block-start: 1rem;
+}
+.replenishment-form > label { margin: 0; }
+.replenishment-form > label:first-child { width: min(17rem, 100%); }
+.replenishment-form input[type=number] { width: 100%; }
+.replenishment-form > button { margin-inline-start: auto; }
 @media(max-width:800px){.assembly-work{grid-template-columns:1fr}}
 @media(max-width:600px){
+  .replenishment-form > label { flex-basis: 100%; }
   .component-table,.weekly-table,.component-table tbody,.weekly-table tbody {display:block}
   .component-table thead,.weekly-table thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .component-table tr,.weekly-table tr {display:block;padding:.55rem 0;border-bottom:1px solid var(--edge)}

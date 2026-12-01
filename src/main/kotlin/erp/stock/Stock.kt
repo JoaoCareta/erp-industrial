@@ -48,8 +48,8 @@ class Stock(private val db: JdbcTemplate, private val catalog: StockCatalog, pri
 
     private fun history(plant: String, reference: MaterialReference): Balance {
         val events = db.query("""select m.request_id,m.quantity,m.occurred_at,m.kind,m.source_id,
-                coalesce(r.order_id,m.order_id) as order_id,m.report_id,r.request_id as receipt_id,r.actor_name
-                from stock_movement m left join internal_receipt r on r.plant_id=m.plant_id and r.movement_id=m.request_id
+                coalesce(r.order_id,m.order_id) as order_id,m.report_id,r.request_id as receipt_id,r.display_actor as actor_name
+                from stock_movement m left join internal_receipt_author r on r.plant_id=m.plant_id and r.movement_id=m.request_id
                 where m.plant_id=? and m.material_id=? order by m.sequence_id""", { row, _ ->
             Movement(row.getObject("request_id", UUID::class.java), row.getBigDecimal("quantity").decimalString(),
                 row.getObject("occurred_at", LocalDateTime::class.java).toInstant(ZoneOffset.UTC),

@@ -31,29 +31,30 @@ class Reconciliation(private val access:Access,private val orders:ProductionOrde
                      private val assembly:AssemblyStock, private val internalStock:InternalProductionStock) {
     private val mapper=RowMapper { r,_ -> Correction(r.getObject("id",UUID::class.java),r.getObject("order_id",UUID::class.java),
         r.getObject("receipt_id",UUID::class.java),r.getInt("revision"),r.getInt("prior"),r.getInt("counted"),
-        r.getString("state"),r.getString("reason"),r.getString("resolution"),r.getString("actor_subject"),r.getString("created_at")) }
+        r.getString("state"),r.getString("reason"),r.getString("resolution"),r.getString("display_actor"),r.getString("created_at")) }
     private fun conflict():Nothing=throw ResponseStatusException(HttpStatus.CONFLICT,"Confira a revisão, a pendência e o saldo")
     private fun missing():Nothing=throw ResponseStatusException(HttpStatus.NOT_FOUND,"Registro ausente nesta fábrica")
     private fun entries(plant:String,id:UUID)=db.query(
         "select * from finished_kit_receipt where plant_id=? and order_id=? order by received_at,request_id",
         { r,_ -> ReceiptLine(r.getObject("request_id",UUID::class.java),r.getInt("quantity"),r.getInt("effective_quantity"),r.getInt("revision")) },plant,id)
-    private fun find(plant:String,id:UUID,key:UUID)=db.query("select * from kit_correction where plant_id=? and order_id=? and id=?",mapper,plant,id,key).singleOrNull()
+    private fun find(plant:String,id:UUID,key:UUID)=db.query("select * from kit_correction_author where plant_id=? and order_id=? and id=?",mapper,plant,id,key).singleOrNull()
     private fun authorize(jwt:Jwt,plant:String) {
         access.check(jwt,"production.read",plant)
         access.check(jwt,"production.correct",plant)
     }
+    @erp.ScopedProjection
     @GetMapping("/{id}/receipt-lines")
     fun receipts(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String,@PathVariable id:UUID):List<ReceiptLine> {
-        access.check(jwt,"production.read",plant)
+        val scope=access.unitScope(jwt,"orders.open",plant)
         if (orders.get(plant,id).output != null) return internalStock.receipts(plant,id).map {
-            ReceiptLine(it.id,it.quantity,it.quantity,0,it.lost,it.actor,it.receivedAt)
+            ReceiptLine(it.id,it.quantity,it.quantity,0,it.lost,it.actor.takeIf { scope.allowsField("orders.data.people") },it.receivedAt)
         }
         return entries(plant,id)
     }
     @GetMapping("/corrections")
     fun history(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String):List<Correction> {
         access.check(jwt,"production.read",plant)
-        return db.query("select * from kit_correction where plant_id=? order by created_at desc,id",mapper,plant)
+        return db.query("select * from kit_correction_author where plant_id=? order by created_at desc,id",mapper,plant)
     }
     @PutMapping("/{id}/corrections/{key}")
     @Transactional(isolation=Isolation.READ_COMMITTED)

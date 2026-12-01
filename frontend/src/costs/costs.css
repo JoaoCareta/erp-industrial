@@ -1,0 +1,51 @@
+.cost-ficha {container-type:inline-size}
+.cost-ficha :where([hidden]) {display:none !important}
+.cost-ficha .configure-channels {margin:.35rem 0}
+.cost-tabs,.price-actions,.price-fields {display:flex;align-items:end;flex-wrap:wrap;gap:.65rem;margin:.75rem 0}
+.cost-tabs {border-bottom:1px solid var(--edge);gap:1.2rem}
+.cost-tabs button {border:0;border-radius:0;background:transparent;padding-inline:.1rem}
+.cost-tabs button[aria-pressed=true] {border-bottom:3px solid var(--accent);background:transparent}
+.cost-columns {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start;gap:1rem}
+.cost-columns section,.cost-config {overflow-wrap:anywhere}
+.cost-columns h3 {margin-bottom:.55rem}
+.price-fields label {margin:0}
+.price-row {display:flex;align-items:baseline;justify-content:space-between;gap:1rem;padding:.55rem 0;border-bottom:1px solid var(--edge)}
+.price-row > :first-child {min-width:0;color:var(--muted)}
+.price-row > :last-child {min-width:0;text-align:right}
+.price-row small,.channel-row small {display:block;font-size:.78rem;color:var(--muted)}
+.price-result {display:block;margin:.4rem 0;font-size:1.8rem}
+.price-use {margin-top:1rem}
+.price-link {min-height:1.65rem;border:0;background:transparent;color:var(--link);text-decoration:underline;text-underline-offset:.18em;padding:.1rem .2rem;font-size:.86rem}
+.cost-ficha details {margin-top:.75rem}
+.price-editor {margin:.5rem 0 1rem;padding:.8rem;border:1px solid var(--control-edge);border-radius:.35rem;background:var(--panel-inset)}
+.price-editor p,.price-note {font-size:.87rem}
+.price-editor .price-actions {margin-bottom:0}
+.cost-config,.channel-list {margin-block:1rem}
+.channel-list {border:1px solid var(--edge);border-radius:.4rem;background:var(--panel);padding:.2rem clamp(.6rem,2cqw,1.4rem)}
+.channel-list > :not(:last-child) {border-bottom:1px solid var(--edge)}
+.channel-row {display:grid;grid-template-columns:minmax(0,1fr) 4.5rem 8.5rem;align-items:center;gap:.7rem;padding:.55rem 0}
+.channel-row > :first-child {min-width:0;overflow-wrap:anywhere}
+.channel-row > button {width:100%;padding-inline:.25rem}
+.channel-toggle {display:grid;grid-template-columns:2rem minmax(0,1fr);align-items:center;gap:.4rem;margin:0;min-height:2.65rem;cursor:pointer}
+.channel-toggle input[type=checkbox] {
+  appearance:none;position:relative;width:2rem;height:1.15rem;margin:0;border:1px solid var(--control-edge);
+  border-radius:1rem;background:var(--panel-inset);cursor:inherit;
+}
+.channel-toggle input::before {
+  content:"";position:absolute;left:.13rem;top:50%;transform:translateY(-50%);width:.78rem;height:.78rem;
+  border-radius:50%;background:var(--muted);
+}
+.channel-toggle input:checked {background:var(--accent);border-color:var(--accent)}
+.channel-toggle input:checked::before {left:1rem;background:var(--canvas)}
+.channel-toggle input:disabled {opacity:.62;cursor:default}
+@media (forced-colors:active) {
+  .channel-toggle input[type=checkbox] {appearance:auto}
+  .channel-toggle input::before {content:none}
+}
+@container (max-width:42rem) {.cost-columns {grid-template-columns:1fr}}
+@container (max-width:26rem) {
+  .channel-row {grid-template-columns:minmax(0,1fr) 3.4rem 7.4rem;gap:.4rem}
+  .channel-toggle,.channel-row > button {font-size:.82rem}
+  .price-fields {align-items:stretch}
+  .price-row {gap:.5rem}
+}

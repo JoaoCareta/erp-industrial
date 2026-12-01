@@ -1,5 +1,7 @@
 import { LaserPlanner } from "./LaserPlanner";
 import { MaterialPreview } from "./MaterialPreview";
+import { ItemPhotoField, type PhotoChange } from "./ItemPhotoField";
+import "./photo.css";
 import React, { useEffect, useRef, useState } from "react";
 import type { RequestApi, Run } from "../Workspace";
 type Props = {
@@ -11,7 +13,7 @@ type Props = {
 const labels = {
   category: "Categoria",
   unit: "Unidade",
-  material: "Matéria-prima",
+  material: "Material (matéria-prima ou subproduto)",
   product: "Produto",
   part: "Peça",
 };
@@ -23,6 +25,7 @@ type Value = {
   dimension: string;
   categoryId?: string;
   unitId?: string;
+  isSubproduct?: boolean;
 };
 type Item = { id: string; kind: Kind; value: Value };
 const blank = (): Value => ({
@@ -52,6 +55,12 @@ export function Engineering({ api, run, canEdit, canPublish }: Props) {
   const [kind, setKind] = useState<Kind>("category");
   const [value, setValue] = useState<Value>(blank);
   const [id, setId] = useState("");
+  const [photo, setPhoto] = useState<PhotoChange>();
+  const [photoEditor, setPhotoEditor] = useState(0);
+  function resetPhoto() {
+    setPhoto(undefined);
+    setPhotoEditor(previous => previous + 1);
+  }
   const [query, filter] = useState("");
   const load = async () => {
     const lists = await Promise.all(
@@ -63,6 +72,7 @@ export function Engineering({ api, run, canEdit, canPublish }: Props) {
   const [createdProduct, setCreatedProduct] = useState("");
   useEffect(() => { void run(load); }, [api]);
   const reset = () => {
+    resetPhoto();
     setValue(blank());
     setId("");
   };
@@ -82,7 +92,7 @@ export function Engineering({ api, run, canEdit, canPublish }: Props) {
             const saved = await api<Item>(
               "catalog/" + kind + (id ? "/" + id : ""),
               id ? "PUT" : "POST",
-              value,
+              photo === undefined ? value : {...value, photo},
             );
             reset();
             await load();
@@ -156,6 +166,15 @@ export function Engineering({ api, run, canEdit, canPublish }: Props) {
                   </select>
                 </label>
               ))}
+            {kind === "material" && <>
+              <label>Classificar como subproduto
+                <input type="checkbox" checked={value.isSubproduct ?? false} aria-describedby="stock-classification-help"
+                  onChange={e => setValue({ ...value, isSubproduct: e.target.checked })} />
+              </label>
+              <small id="stock-classification-help">Saídas intermediárias de fichas publicadas também aparecem na aba Subprodutos.</small>
+            </>}
+            {(kind === "material" || kind === "product") && <ItemPhotoField key={photoEditor} api={api}
+              path={id ? "catalog/" + kind + "/" + id + "/photo" : null} change={photo} onChange={setPhoto}/>}
             <label>
               Ativo
               <input
@@ -190,6 +209,7 @@ export function Engineering({ api, run, canEdit, canPublish }: Props) {
               <button
                 aria-pressed={id === i.id}
                 onClick={() => {
+                  resetPhoto();
                   setId(i.id);
                   setValue(i.value);
                 }}
