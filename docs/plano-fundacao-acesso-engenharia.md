@@ -62,6 +62,20 @@ Cada PR começa por um exemplo que falha pelo motivo esperado. A revisão recebe
 
 O primeiro PR funcional entrega a consulta. O fechamento de R0 para uso real ainda exige o ciclo administrativo do plano mestre, incluindo provisionamento, escopo hierárquico explícito, concessões críticas, MFA administrativo e encerramento do SSO na troca de operador. Vincular essas homologações ao marco de uso real.
 
+### Administração de pessoas e equipes
+
+O solicitante do ERP aprovou a ficha em 1º de dezembro de 2026 nesta conversa, na decisão “aprovado. faça a implementação em `codex/layout-painel-do-turno`”. O administrador da unidade responde pelos cadastros e concessões. O servidor registra o autor e o alvo das alterações.
+
+| Regra aprovada | Exemplo de aceite |
+|---|---|
+| Um administrador pode cadastrar, editar e excluir pessoas, criar ou excluir equipes e alterar seus integrantes. Pode conceder e revogar o perfil Administrador. | Eder marca **Administrador** no cadastro. A nova pessoa troca a senha temporária e pode nomear outro administrador na unidade. Após revogação, a próxima consulta administrativa exige nova autorização e é negada. |
+| A decisão individual do setor prevalece sobre a decisão individual para a unidade. Ao herdar, a equipe pode conceder acesso ao setor. A pessoa precisa de acesso à tela, à ação e aos campos exibidos. | Maria consulta o Kanban de Pintura e aponta as peças. Custos, preços e margens ficam ausentes da resposta enquanto não forem liberados nesse módulo e setor. Liberar custos em Ordens de produção mantém a regra do Kanban. |
+| Filtrar registros antes de exibir listas e totalizar indicadores. Dados identificados apenas por unidade exigem escopo de unidade. | Heitor e Wellington veem as etapas do corte a laser e Miguel vê as de montagem. Uma equipe de um setor não pode consultar por esse vínculo o estoque agregado de toda a unidade. |
+| Contas novas e existentes usam as concessões vigentes, inclusive em uma sessão aberta. Cada nova requisição consulta as regras no servidor. A aba atualiza as permissões ao voltar ao primeiro plano e a cada dez segundos enquanto visível. | O administrador libera o Kanban de Pintura para Maria e depois os valores autorizados. Ao revogar só o campo, Maria continua no Kanban e os valores desaparecem. Ao revogar a consulta ao Kanban, a página sai da navegação e uma nova consulta à API recebe 403. |
+| Preservar a autoria histórica após excluir uma pessoa. Remover alguém da equipe apenas altera as concessões herdadas. | Ao excluir Maria, um apontamento anterior passa a identificar **Maria (Removido)**. O apontamento de uma homônima permanece associado ao seu próprio identificador. |
+
+A integração com o diretório e o primeiro login estão documentados no [guia de implantação](deploy.md).
+
 ## 3. Cadastros e engenharia de produto
 
 | Objeto | Dados e comportamento a implementar |

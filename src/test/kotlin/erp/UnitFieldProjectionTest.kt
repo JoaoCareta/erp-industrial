@@ -1,0 +1,208 @@
+package erp
+
+import java.util.UUID
+import erp.engineering.Catalog
+import erp.engineering.ItemInput
+import erp.engineering.Kind
+import erp.engineering.Sheets
+import erp.engineering.domain.Sheet
+import erp.engineering.domain.PieceLine
+import org.junit.jupiter.api.Assertions.*
+import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
+import tools.jackson.databind.ObjectMapper
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
+import org.springframework.transaction.annotation.Transactional
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class UnitFieldProjectionTest @Autowired constructor(val mvc:MockMvc,val db:JdbcTemplate,val catalog:Catalog,val sheets:Sheets,val json:ObjectMapper) {
+    @Test fun pricesCommissionsAndSimulationUseIndependentPermissions() {
+        val id=UUID.randomUUID()
+        val issuer=System.getenv("OIDC_ISSUER")
+        val group=db.queryForObject("select group_id from plant where id='eduk'",String::class.java)!!
+        db.update("insert into account(id,group_id,issuer,subject,name) values (?,?,?,?,?)",id,group,issuer,id.toString(),"Operador do teste financeiro")
+        db.update("insert into user_policy(plant_id,account_id) values ('eduk',?)",id)
+        fun allow(key:String) {db.update("insert into person_rule(plant_id,account_id,permission_key,decision) values ('eduk',?,?,'allow')",id,key)}
+        val user=jwt().jwt { it.issuer(issuer).subject(id.toString()) }
+        val product=catalog.save(group,Kind.product,ItemInput("PR-$id","Kit do ensaio"),null).id
+        val part=catalog.save(group,Kind.part,ItemInput("PE-$id","Peça do ensaio"),null).id
+        val draft=sheets.create(group,product,Sheet(listOf(PieceLine(part,1,listOf("Corte"))),emptyList()))
+        val version=sheets.publish(group,product,draft.id,draft.revision,"Engenharia de teste")
+        val sale=UUID.randomUUID()
+        db.update("insert into finished_stock(plant_id,product_id,opening) values ('eduk',?,2)",product)
+        db.update("""insert into product_sale(plant_id,request_id,product_id,sale_date,channel,quantity,unit_price,actor_issuer,actor_subject)
+            values ('eduk',?,?,'2026-11-20','Venda de teste',2,91.50,?,?)""",sale,product,issuer,id.toString())
+        val channel=UUID.randomUUID().toString()
+        db.update("insert into sales_channel(plant_id,channel_id,name,name_key,active,commission_bp) values ('eduk',?,?,?,true,725)",channel,channel,channel)
+        db.update("insert into product_channel_price(group_id,plant_id,product_id,channel_id,reference_cents) values (?,'eduk',?,?,11900)",group,product,channel)
+        fun row(path:String,rowId:String) = json.readTree(mvc.get("/api/units/eduk/"+path) { with(user) }.andExpect { status { isOk() } }.andReturn().response.contentAsByteArray)
+            .first { it["id"].stringValue()==rowId }
+        val channels="costs/channels?productId=$product"
+        val simulation="/api/units/eduk/costs/products/$product/versions/$version/simulation"
+        fun simulate()=mvc.post(simulation) {
+            with(user); contentType=MediaType.APPLICATION_JSON
+            content="""{"method":"last","stages":[{"name":"Corte","rate":"0"}],"external":"23","channel":"Teste","commission":"0","tax":"0","margin":"0"}"""
+        }
+        allow("sales.open");allow("costs.open")
+        val hidden=row("sales",sale.toString())
+        assertEquals(2,hidden["quantity"].intValue())
+        assertTrue(hidden["unitPrice"].isNull && hidden["total"].isNull)
+        allow("sales.data.prices")
+        assertEquals("183.00",row("sales",sale.toString())["total"].stringValue())
+        allow("costs.data.prices")
+        val prices=row(channels,channel)
+        assertEquals(11900,prices["ref"].intValue())
+        assertTrue(prices["rates"]["commission"].isNull)
+        allow("costs.data.margin")
+        assertEquals(725,row(channels,channel)["rates"]["commission"].intValue())
+        simulate().andExpect { status { isForbidden() } }
+        allow("costs.simulate")
+        simulate().andExpect {status { isOk() };jsonPath("$.direct"){doesNotExist()};jsonPath("$.price"){doesNotExist()}}
+        allow("costs.data.costs")
+        simulate().andExpect {status { isOk() };jsonPath("$.direct"){value("23.00")};jsonPath("$.price"){value("23.00")}}
+        val products=json.readTree(mvc.get("/api/units/eduk/costs/products"){with(user)}.andExpect {status {isOk()}}.andReturn().response.contentAsByteArray)
+        assertTrue(products.first { it["productId"].stringValue()==product.toString() }["visibleFields"]["costs"].booleanValue())
+        for (withheld in listOf("costs.data.prices","costs.data.margin")) {
+            db.update("delete from person_rule where plant_id='eduk' and account_id=? and permission_key=?",id,withheld)
+            simulate().andExpect {status {isOk()};jsonPath("$.direct"){value("23.00")};jsonPath("$.price"){doesNotExist()}}
+            allow(withheld)
+        }
+    }
+
+    @Test fun receiptAndVendorLotKeepQuantitiesWhenTheirFinancialFieldsAreHidden() {
+        val id=UUID.randomUUID()
+        val group="mundo-eduk"
+        val issuer=System.getenv("OIDC_ISSUER")
+        db.update("insert into account(id,group_id,issuer,subject,name) values (?,?,?,?,?)",id,group,issuer,id.toString(),"Conferente teste")
+        db.update("insert into user_policy(plant_id,account_id) values ('eduk',?)",id)
+        fun allow(key:String) { db.update("insert into person_rule(plant_id,account_id,permission_key,decision) values ('eduk',?,?,'allow')",id,key) }
+        val user=jwt().jwt { it.issuer(issuer).subject(id.toString()) }
+        val admin=jwt().jwt { it.issuer(issuer).subject("00000000-0000-4000-8000-000000000002") }
+        val prefix="/api/units/eduk/"
+        fun command(path:String,body:Map<String,Any> = emptyMap()) {
+            mvc.put(prefix+path) { with(admin); if(body.isNotEmpty()) {contentType=MediaType.APPLICATION_JSON;content=json.writeValueAsBytes(body)} }
+                .andExpect {status { isOk() }}
+        }
+        fun read(path:String)=json.readTree(mvc.get(prefix+path) { with(user) }.andExpect {status {isOk()}}.andReturn().response.contentAsByteArray)
+        fun row(path:String,uuid:UUID)=read(path).first { it["id"].stringValue()==uuid.toString() }
+        val unit=catalog.save(group,Kind.unit,ItemInput("U-$id","Unidade de teste","quantidade"),null).id
+        val cat=catalog.save(group,Kind.category,ItemInput("C-$id","Categoria de teste"),null).id
+        val material=catalog.save(group,Kind.material,ItemInput("M-$id","Chapa de teste",categoryId=cat,unitId=unit),null).id
+        val receipt=UUID.randomUUID()
+        command("purchases/$receipt",mapOf("unitId" to unit,"materialId" to material,"quantity" to "5","amount" to "35","date" to "2026-11-20","supplier" to "Chapas de teste"))
+        allow("purchases.open")
+        val purchase=row("purchases",receipt)
+        assertEquals("5",purchase["quantity"].stringValue())
+        assertFalse(purchase.has("amount"))
+        allow("purchases.data.prices")
+        assertEquals("35.00",row("purchases",receipt)["amount"].stringValue())
+        allow("stock.open")
+        val movement=read("stock/materials/$material")["movements"][0]
+        assertEquals("5",movement["quantity"].stringValue())
+        assertTrue(movement["actorName"].isNull)
+        allow("stock.data.people")
+        assertEquals("5",read("stock/materials/$material")["physical"].stringValue())
+
+        val product=catalog.save(group,Kind.product,ItemInput("P-$id","Kit do lote"),null).id
+        val part=catalog.save(group,Kind.part,ItemInput("T-$id","Peça do lote"),null).id
+        val draft=sheets.create(group,product,Sheet(listOf(PieceLine(part,1,listOf("Montagem"))),emptyList()))
+        sheets.publish(group,product,draft.id,draft.revision,"Engenharia de teste")
+        val order=UUID.randomUUID()
+        command("production-orders/$order",mapOf("productId" to product,"version" to 1,"quantity" to 2))
+        command("production-orders/$order/release")
+        val lot=UUID.randomUUID()
+        command("outsourcing/$lot",mapOf("orderId" to order,"contractUnit" to "kit","date" to "2026-11-20","quantity" to 2,"partner" to "Oficina","unitPrice" to "17.50"))
+        allow("outsourcing.open")
+        val hidden=row("outsourcing",lot)
+        assertEquals(2,hidden["pending"].intValue())
+        assertTrue(hidden["unitPrice"].isNull && hidden["serviceOnReturned"].isNull)
+        allow("outsourcing.data.prices")
+        assertTrue(row("outsourcing",lot)["unitPrice"].isNull)
+        allow("outsourcing.data.costs")
+        assertEquals("17.50",row("outsourcing",lot)["unitPrice"].stringValue())
+        db.update("delete from person_rule where plant_id='eduk' and account_id=? and permission_key='outsourcing.data.prices'",id)
+        assertTrue(row("outsourcing",lot)["unitPrice"].isNull)
+    }
+
+    @Test fun aCustomLegacyGrantNeverMakesItsOwnerAnAdministrator() {
+        val id=UUID.randomUUID()
+        val group="mundo-eduk"
+        val issuer=System.getenv("OIDC_ISSUER")
+        val role="legado-$id"
+        db.update("insert into account(id,group_id,issuer,subject,name) values (?,?,?,?,?)",id,group,issuer,id.toString(),"Operador legado")
+        db.update("insert into job_role(id,name) values (?,?)",role,"Legado especial")
+        for(key in listOf("access.operations","admin.open","stock.read"))
+            db.update("insert into role_action(role_id,action) values (?,?)",role,key)
+        db.update("insert into assignment(group_id,account_id,role_id,plant_id) values (?,?,?,'eduk')",group,id,role)
+        val user=jwt().jwt { it.issuer(issuer).subject(id.toString()) }
+        val route="/api/units/eduk/operational-access"
+        val view=mvc.get("/api/me/context"){with(user)}.andExpect {status {isOk()}}.andReturn().response.contentAsByteArray
+        val actions=json.readTree(view)["units"][0]["actions"].values().map { it.stringValue() }
+        assertTrue("stock.read" in actions)
+        assertTrue("access.operations" !in actions && "admin.open" !in actions)
+        mvc.get(route){with(user)}.andExpect { status {isForbidden()} }
+        mvc.put("$route/00000000-0000-4000-8000-000000000001/sales.read") {
+            with(user);contentType=MediaType.APPLICATION_JSON
+            content="""{"requestId":"${UUID.randomUUID()}","enabled":true,"reason":"Teste de papéis legados"}"""
+        }.andExpect {status {isForbidden()}}
+        mvc.get("/api/units/eduk/user-administration"){with(user)}.andExpect {status {isForbidden()}}
+        val admin=jwt().jwt { it.issuer(issuer).subject("00000000-0000-4000-8000-000000000002") }
+        mvc.get(route){with(admin)}.andExpect {status {isOk()}}
+    }
+
+    @Test fun operationalReadsRemainAvailableWithoutMoneyAndSectorGrantsDoNotExposePlantWideRecords() {
+        val id=UUID.randomUUID()
+        val issuer=System.getenv("OIDC_ISSUER")
+        val user=jwt().jwt { it.issuer(issuer).subject(id.toString()) }
+        db.update("insert into account(id,group_id,issuer,subject,name) select ?,group_id,?,?,? from plant where id='eduk'",id,issuer,id.toString(),"Operador de teste")
+        db.update("insert into user_policy(plant_id,account_id) values ('eduk',?)",id)
+        fun allow(key:String,sector:String?=null) {
+            db.update("insert into person_rule(plant_id,account_id,permission_key,sector_id,decision) values ('eduk',?,?,?,'allow')",id,key,sector)
+        }
+        val prefix="/api/units/eduk/"
+        fun actions():Set<String> {
+            val response=mvc.get("/api/me/context"){with(user)}.andExpect {status {isOk()}}.andReturn().response.contentAsByteArray
+            return json.readTree(response)["units"][0]["actions"].values().map { it.stringValue() }.toSet()
+        }
+        allow("admin.open")
+        allow("sales.open","pintura")
+        assertTrue("sales.open" in actions())
+        assertTrue(actions().intersect(setOf("admin.open","access.operations","sales.unit")).isEmpty())
+        mvc.get(prefix+"user-administration"){with(user)}.andExpect {status {isForbidden()}}
+        mvc.get(prefix+"sales"){with(user)}.andExpect { status { isForbidden() } }
+        allow("purchases.open")
+        val summary=prefix+"purchases/summary?materialId="+UUID.randomUUID()
+        mvc.get(summary){with(user)}.andExpect { status { isOk() }; jsonPath("$.quantity"){value("0")}; jsonPath("$.amount"){doesNotExist()} }
+        allow("purchases.data.prices")
+        mvc.get(summary){with(user)}.andExpect { status { isOk() }; jsonPath("$.amount"){value("0.00")} }
+        allow("stock.open")
+        mvc.get(prefix+"stock/materials"){with(user)}.andExpect { status { isOk() } }
+        allow("outsourcing.open")
+        mvc.get(prefix+"outsourcing"){with(user)}.andExpect { status { isOk() } }
+        allow("sales.open")
+        mvc.get(prefix+"sales/products"){with(user)}.andExpect { status { isOk() } }
+        allow("sales.write");allow("sales.data.prices");allow("sales.data.people")
+        assertFalse("sales.write.unit" in actions())
+        allow("sales.data.margin")
+        assertTrue("sales.write.unit" in actions())
+        allow("stock.write","pintura")
+        assertFalse("sales.stock.unit" in actions())
+        allow("stock.write")
+        assertTrue("sales.stock.unit" in actions())
+        allow("costs.open");allow("costs.simulate","pintura")
+        assertFalse("costs.simulate.unit" in actions())
+        allow("costs.simulate")
+        assertTrue("costs.simulate.unit" in actions())
+        mvc.get(prefix+"costs/channels"){with(user)}.andExpect { status { isOk() }; jsonPath("$[0].id"){exists()};jsonPath("$[0].visibleFields.prices"){value(false)} }
+    }
+}

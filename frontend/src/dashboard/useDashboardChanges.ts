@@ -2,8 +2,9 @@ import {useEffect} from "react";
 import type {RequestApi} from "../Workspace";
 
 /** Revalida o painel após o primeiro cursor e seus avanços. A pausa entre pedidos agrupa lançamentos sucessivos. */
-export function useDashboardChanges(api:RequestApi,update:()=>void) {
+export function useDashboardChanges(api:RequestApi,update:()=>void,enabled=true) {
   useEffect(()=>{
+    if (!enabled) return;
     let controller:AbortController;
     let timer:number;
     let revision="";
@@ -37,5 +38,5 @@ export function useDashboardChanges(api:RequestApi,update:()=>void) {
     connect();
     document.addEventListener("visibilitychange",connect);
     return ()=>{stop();document.removeEventListener("visibilitychange",connect);};
-  },[api,update]);
+  },[api,update,enabled]);
 }

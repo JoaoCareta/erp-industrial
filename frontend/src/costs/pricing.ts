@@ -5,7 +5,8 @@ export type RateKey=keyof typeof rateLabels;
 export const rateKeys=Object.keys(rateLabels) as RateKey[];
 export type Rates=Record<RateKey,number|null>;
 /** Monetary values are cents, while one percentage point is 100 basis points. Null is an unconfigured rate. */
-export type Channel={id:string;name:string;active:boolean;rates:Rates;ref:number|null;fixedOverride:number|null};
+export type CostFields={costs:boolean;prices:boolean;margin:boolean};
+export type Channel={visibleFields?:CostFields;id:string;name:string;active:boolean;rates:Rates;ref:number|null;fixedOverride:number|null};
 export type ChannelPatch={name?:string;active?:boolean;rates?:Partial<Rates>;ref?:number|null;fixedOverride?:number|null};
 export type WriteChannel=(id:string,patch:ChannelPatch,productSetting?:boolean)=>Promise<void>;
 export type PreparedSale={productId:string;channelId:string;channel:string;unitPrice:string;referencePrice:string|null};

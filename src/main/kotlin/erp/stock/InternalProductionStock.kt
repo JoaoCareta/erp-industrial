@@ -19,7 +19,7 @@ data class InternalUse(val orderId: UUID, val reportId: UUID, val movementId: UU
 @Service
 class InternalProductionStock(private val db: JdbcTemplate) {
     fun receipts(plant: String, order: UUID): List<InternalReceipt> = db.query(
-        """select request_id,accepted,lost,actor_name,received_at from internal_receipt
+        """select request_id,accepted,lost,display_actor,received_at from internal_receipt_author
            where plant_id=? and order_id=? order by received_at,request_id""",{r,_ ->
             InternalReceipt(r.getObject(1,UUID::class.java),r.getInt(2),r.getInt(3),r.getString(4),
                 r.getObject(5,LocalDateTime::class.java).toInstant(ZoneOffset.UTC).toString())

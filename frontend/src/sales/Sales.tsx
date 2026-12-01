@@ -6,7 +6,7 @@ import {ReadError} from "../production/WorkDetails";
 import {ApiError} from "../ApiError";
 import type {PreparedSale} from "../costs/Costs";
 type Product = {productId:string; name:string; balance:{opening:number;produced:number;sold:number;physical:number;reserved:number;available:number;returned:number}};
-type Sale = {id:string;productId:string;date:string;channel:string;channelId?:string|null;referencePrice?:string|null;quantity:number;unitPrice:string;total:string;
+type Sale = {id:string;productId:string;date:string;channel:string;channelId?:string|null;referencePrice?:string|null;quantity:number;unitPrice:string|null;total:string|null;
   status:"confirmed"|"shipped"|"cancelled"|"legacy";shipped:number;adjusted:number;inspected:number};
 type Dispatch = {id:string;date:string;quantity:number;adjusted:number;inspected:number};
 const money = (value:string) => "R$ "+formatCents(minorUnits(value));
@@ -38,10 +38,10 @@ export function Sales({api,scope,canSell,canOpen,initialId,initialDispatch,initi
     <h2>Histórico de vendas</h2><label>Filtrar por produto, canal ou data<input value={query} onChange={e=>filter(e.target.value)}/></label>
     <ul>{sales.value.filter(s=>[names.get(s.productId),s.date,s.channel].join(" ").toLocaleLowerCase().includes(query.toLocaleLowerCase())).map(s=>
       <li key={s.id}><button type="button" aria-pressed={s.id===selected} onClick={()=>select(s.id)}>
-        {s.date} · {names.get(s.productId)} · {s.channel} · {s.quantity} × {money(s.unitPrice)} = {money(s.total)}</button></li>)}</ul>
+        {s.date} · {names.get(s.productId)} · {s.channel} · {s.quantity}{s.unitPrice!=null && s.total!=null ? <> × {money(s.unitPrice)} = {money(s.total)}</> : " kits"}</button></li>)}</ul>
     {detail && <section aria-label="Venda selecionada"><h2>{names.get(detail.productId)} · {statuses[detail.status]}</h2>
-      <p>{detail.channel} · {detail.date} · {detail.quantity} kits · {money(detail.total)}</p>
-      {detail.referencePrice!=null && <p>Preço de referência por unidade {money(detail.referencePrice)} · Preço final por unidade {money(detail.unitPrice)}</p>}
+      <p>{detail.channel} · {detail.date} · {detail.quantity} kits{detail.total!=null && <> · {money(detail.total)}</>}</p>
+      {detail.referencePrice!=null && detail.unitPrice!=null && <p>Preço de referência por unidade {money(detail.referencePrice)} · Preço final por unidade {money(detail.unitPrice)}</p>}
       {detail.status==="legacy" ? <p>Saída física registrada no histórico. A data de expedição não foi informada.</p> :
         <SaleOperations key={detail.id} api={api} scope={scope+"."+detail.id} sale={detail} initialDispatch={detail.id===initialId ? initialDispatch : undefined} canSell={canSell} canInspect={canOpen} refresh={refresh}/>}</section>}
   </>;

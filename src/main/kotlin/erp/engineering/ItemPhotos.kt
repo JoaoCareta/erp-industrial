@@ -83,11 +83,13 @@ class ItemPhotos(private val db: JdbcTemplate) {
 
 @RestController
 class ItemPhotoApi(private val access: Access, private val photos: ItemPhotos) {
+    @erp.ScopedProjection
     @GetMapping("/api/units/{plant}/catalog/{kind}/{id}/photo")
     fun catalogPhoto(@AuthenticationPrincipal jwt: Jwt, @PathVariable plant: String,
                      @PathVariable kind: Kind, @PathVariable id: UUID) =
         photos.get(access.check(jwt, "engineering.read", plant), id, kind)
 
+    @erp.ScopedProjection
     @GetMapping("/api/units/{plant}/stock/items/{id}/photo")
     fun stockPhoto(@AuthenticationPrincipal jwt: Jwt, @PathVariable plant: String, @PathVariable id: UUID) =
         photos.get(access.check(jwt, "stock.read", plant), id)

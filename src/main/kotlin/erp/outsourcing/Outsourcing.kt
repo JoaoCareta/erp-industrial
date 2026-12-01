@@ -1,6 +1,7 @@
 package erp.outsourcing
 
 import erp.access.Access
+import erp.ScopedProjection
 import erp.production.ProductionOrders
 import erp.production.KitReceipts
 import erp.production.OrderActor
@@ -30,13 +31,13 @@ data class Delivery(val id:UUID,val date:LocalDate,val returned:Int,val lost:Int
 data class Supplement(val id:UUID,val date:LocalDate,val quantity:Int,val note:String)
 /** O saldo físico acompanha perdas e complementos. A obrigação dos novos contratos se encerra após receber todas as unidades contratadas. */
 data class Shipment(val id:UUID,val orderId:UUID,val pieceIndex:Int,val piece:String,val number:Long,val partner:String,val date:LocalDate,
-                    val quantity:Int,val unitPrice:String,val deliveries:List<Delivery>,val contractUnit:String,
+                    val quantity:Int,val unitPrice:String?,val deliveries:List<Delivery>,val contractUnit:String,
                     val releasedOn:LocalDate?,val supplements:List<Supplement>,val lotNumber:Long,val releaseOnCompletion:Boolean) {
     val delivered get()=deliveries.sumOf { it.returned }
     val withPartner get()=quantity.toLong()-delivered-deliveries.sumOf { it.lost.toLong() }+supplements.sumOf { it.quantity.toLong() }
     val pending get()=if(releaseOnCompletion) quantity.toLong()-delivered else withPartner
     val remaining get()=withPartner
-    val serviceOnReturned get()=(unitPrice.toBigDecimal()*deliveries.sumOf { it.returned }.toBigDecimal()).toPlainString()
+    val serviceOnReturned get()=unitPrice?.toBigDecimal()?.multiply(delivered.toBigDecimal())?.toPlainString()
 }
 private fun JsonNode.count(min:Int):Int {
     require(isIntegralNumber && canConvertToInt() && intValue()>=min)
@@ -73,16 +74,20 @@ class Outsourcing(private val access:Access,private val orders:ProductionOrders,
                 r.getObject("release_date",LocalDate::class.java),supplements[key].orEmpty(),r.getLong("lot_number"),r.getBoolean("release_on_completion"))
         },*args)
     }
+    @ScopedProjection
     @GetMapping("/orders") fun choices(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String):List<DispatchOrder> {
         authorize(jwt,plant)
         return orders.list(plant).filter { it.status=="released" }.map { o ->
             DispatchOrder(o.id,o.number,o.productName,o.pieces.map { DispatchPiece(it.name) })
         }
     }
+    @ScopedProjection
     @GetMapping @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     fun list(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String):List<Shipment> {
-        access.check(jwt,"outsourcing.read",plant)
-        return records(plant)
+        val scope=access.unitScope(jwt,"outsourcing.read",plant)
+        // Unit price and recognized service value reveal each other for a known quantity.
+        val money=scope.legacy || (scope.allowsField("outsourcing.data.costs") && scope.allowsField("outsourcing.data.prices"))
+        return records(plant).map { if (money) it else it.copy(unitPrice=null) }
     }
     private fun authorize(jwt:Jwt,plant:String):String {
         access.check(jwt,"outsourcing.read",plant)

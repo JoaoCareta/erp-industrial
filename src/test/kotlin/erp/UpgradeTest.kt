@@ -37,7 +37,7 @@ class UpgradeTest @Autowired constructor(val mvc: MockMvc, val json: ObjectMappe
             .andExpect { status { isOk() } }.andReturn().response.contentAsString)
         val actions = json.treeToValue(context, erp.access.WorkContext::class.java).units.single().actions.toSet()
         val operational=db.queryForList("select action from operational_action",String::class.java).toSet()
-        assertEquals(setOf("team.read","engineering.read","engineering.edit","engineering.publish")+operational,actions)
+        assertEquals(setOf("team.read","engineering.read","engineering.edit","engineering.publish","admin.open")+operational,actions)
         val product = reference["product"].stringValue()
         assertEquals("[1]",get("products/$product/versions",2).toString())
         assertEquals(snapshot(reference["sheet"]), snapshot(get("products/$product/versions/1",2)))

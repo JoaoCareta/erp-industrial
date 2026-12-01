@@ -1,6 +1,7 @@
 package erp.stock
 
 import erp.access.Access
+import erp.ScopedProjection
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.web.bind.annotation.*
@@ -20,11 +21,17 @@ data class ReverseStock(val sourceId: UUID)
 @RestController
 @RequestMapping("/api/units/{plant}/stock/materials")
 class StockApi(private val access: Access, private val stock: Stock, private val inventory: StockInventory) {
+    @ScopedProjection
     @GetMapping fun materials(@AuthenticationPrincipal jwt: Jwt, @PathVariable plant: String) =
         inventory.materials(access.check(jwt, "stock.read", plant), plant)
 
-    @GetMapping("/{materialId}") fun balance(@AuthenticationPrincipal jwt: Jwt, @PathVariable plant: String, @PathVariable materialId: UUID) =
-        stock.balance(access.check(jwt, "stock.read", plant), plant, materialId)
+    @ScopedProjection
+    @GetMapping("/{materialId}") fun balance(@AuthenticationPrincipal jwt: Jwt, @PathVariable plant: String, @PathVariable materialId: UUID):Balance {
+        val scope=access.unitScope(jwt,"stock.read",plant)
+        val balance=stock.balance(scope.groupId,plant,materialId)
+        return if (scope.legacy || scope.allowsField("stock.data.people")) balance
+        else balance.copy(movements=balance.movements.map { it.copy(actorName=null) })
+    }
 
     @PutMapping("/{materialId}/opening/{requestId}") fun open(@AuthenticationPrincipal jwt: Jwt, @PathVariable plant: String,
         @PathVariable materialId: UUID, @PathVariable requestId: UUID, @RequestBody input: IncomingStock) =
@@ -53,9 +60,11 @@ class StockApi(private val access: Access, private val stock: Stock, private val
 @RestController
 @RequestMapping("/api/units/{plant}/stock/products")
 class ProductStockApi(private val access: Access, private val inventory: StockInventory) {
+    @ScopedProjection
     @GetMapping fun products(@AuthenticationPrincipal jwt: Jwt, @PathVariable plant: String) =
         inventory.products(access.check(jwt, "stock.read", plant), plant)
 
+    @ScopedProjection
     @GetMapping("/{productId}") fun balance(@AuthenticationPrincipal jwt: Jwt, @PathVariable plant: String,
                                             @PathVariable productId: UUID) =
         inventory.productBalance(access.check(jwt, "stock.read", plant), plant, productId)

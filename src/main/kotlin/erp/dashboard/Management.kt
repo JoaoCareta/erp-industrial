@@ -20,6 +20,7 @@ data class ManagementPeriod(val total: String, val entries: List<ManagementEntry
 @RequestMapping("/api/units/{plant}/dashboard/management")
 class Management(private val access: Access, private val db: JdbcTemplate) {
     /** As datas são as datas de negócio da unidade. O total e seu extrato compartilham a decisão de acesso e as mesmas linhas. */
+    @erp.ScopedProjection
     @GetMapping("/{metric}")
     fun period(@AuthenticationPrincipal jwt: Jwt, @PathVariable plant: String, @PathVariable metric: String,
                @RequestParam from: LocalDate, @RequestParam until: LocalDate): ManagementPeriod {
@@ -27,6 +28,7 @@ class Management(private val access: Access, private val db: JdbcTemplate) {
         access.check(jwt,"dashboard.management",plant)
         require(metric in setOf("sales","outsourcing") && from <= until)
         access.check(jwt,"$metric.read",plant)
+        if (access.managed(jwt,plant)) access.check(jwt,if (metric=="sales") "dashboard.data.prices" else "dashboard.data.costs",plant)
         val rows = db.query("""select * from management_posting where plant_id=? and metric=? and event_date between ? and ?
             order by event_date desc,source_id,kind,id""", { row, _ ->
             ManagementEntry(row.getObject("id",UUID::class.java),row.getObject("source_id",UUID::class.java),

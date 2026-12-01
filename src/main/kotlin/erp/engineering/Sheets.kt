@@ -65,7 +65,7 @@ class Sheets(private val db: JdbcTemplate, private val catalog: Catalog, private
     private fun published(id: UUID) = db.queryForList("select version from publication where draft_id=?", Int::class.java,id).firstOrNull()
 
     /** O bloqueio do produto serializa a numeração de versões, inclusive para rascunhos distintos. */
-    @Transactional fun publish(group: String, product: UUID, id: UUID, revision: Int, actor: String): Int {
+    @Transactional fun publish(group: String, product: UUID, id: UUID, revision: Int, actor: String, issuer: String? = null, authorName: String? = null): Int {
         catalog.get(group,product,Kind.product)
         val draft = lockDraft(product,id)
         if (draft.revision != revision) throw ResponseStatusException(HttpStatus.CONFLICT)
@@ -74,14 +74,21 @@ class Sheets(private val db: JdbcTemplate, private val catalog: Catalog, private
         val body = checkSheet(group,product,draft.sheet)
         val nextVersion = db.queryForObject("select coalesce(max(version),0)+1 from publication where product_id=?",
             Int::class.java, product)!!
-        db.update("insert into publication(product_id,version,draft_id,actor,body) values(?,?,?,?,?)",
-            product, nextVersion, id, actor, json.writeValueAsString(body))
+        db.update("insert into publication(product_id,version,draft_id,actor,body,actor_issuer,actor_snapshot) values(?,?,?,?,?,?,?)",
+            product, nextVersion, id, actor, json.writeValueAsString(body),issuer,authorName)
         return nextVersion
     }
     fun versions(group: String, product: UUID) = db.query("select version from publication where product_id in (select id from item where group_id=? and id=?) order by version", { r, _ -> r.getInt(1) }, group,product)
     fun version(group: String, product: UUID, version: Int): JsonNode = db.query(
-        """select body,version,published_at,actor from publication
-            where product_id in (select id from item where group_id=? and id=?) and version=?""",
+        """select p.body,p.version,p.published_at,
+            case when a.removed_at is not null then concat(coalesce(p.actor_snapshot,a.name),' (Removido)')
+                 when legacy.removed_at is not null then concat(legacy.name,' (Removido)')
+                 else coalesce(p.actor_snapshot,p.actor) end as actor from publication p
+            join item i on i.id=p.product_id
+            left join account a on a.issuer=p.actor_issuer and a.subject=p.actor
+            left join account legacy on p.actor_issuer is null and legacy.group_id=i.group_id and legacy.subject=p.actor
+                and not exists(select 1 from account other where other.group_id=i.group_id and other.subject=p.actor and other.id<>legacy.id)
+            where i.group_id=? and p.product_id=? and p.version=?""",
         { r, _ ->
             val publishedAt = r.getObject("published_at", LocalDateTime::class.java)
             json.readValue(r.getString("body"), ObjectNode::class.java).apply {
@@ -96,24 +103,31 @@ class Sheets(private val db: JdbcTemplate, private val catalog: Catalog, private
 @RestController
 @RequestMapping("/api/units/{plant}/products/{product}")
 class SheetApi(private val sheets: Sheets, private val access: Access) {
+    @erp.ScopedProjection
     @PostMapping("/drafts") fun create(@AuthenticationPrincipal jwt: Jwt, @PathVariable plant: String, @PathVariable product: UUID, @RequestBody sheet: Sheet): Draft {
         val group = access.check(jwt,"engineering.edit",plant)
         return sheets.create(group,product,sheet)
     }
+    @erp.ScopedProjection
     @PutMapping("/drafts/{id}") fun edit(@AuthenticationPrincipal jwt: Jwt, @PathVariable plant: String, @PathVariable product: UUID, @PathVariable id: UUID, @RequestBody edit: Edit): Draft {
         val group = access.check(jwt,"engineering.edit",plant)
         return sheets.edit(group,product,id,edit)
     }
+    @erp.ScopedProjection
     @PostMapping("/drafts/{id}/publication") fun publish(@AuthenticationPrincipal jwt: Jwt, @PathVariable plant: String, @PathVariable product: UUID, @PathVariable id: UUID, @RequestBody rev: Revision): Int {
         val group = access.check(jwt,"engineering.publish",plant)
-        return sheets.publish(group,product,id,rev.revision,jwt.subject)
+        return sheets.publish(group,product,id,rev.revision,jwt.subject,jwt.issuer.toString(),access.actorName(jwt,"engineering.publish",plant))
     }
+    @erp.ScopedProjection
     @GetMapping("/versions") fun versions(@AuthenticationPrincipal jwt: Jwt, @PathVariable plant: String, @PathVariable product: UUID): List<Int> {
         val group = access.check(jwt,"engineering.read",plant)
         return sheets.versions(group,product)
     }
+    @erp.ScopedProjection
     @GetMapping("/versions/{version}") fun version(@AuthenticationPrincipal jwt: Jwt, @PathVariable plant: String, @PathVariable product: UUID, @PathVariable version: Int): JsonNode {
-        val group = access.check(jwt,"engineering.read",plant)
-        return sheets.version(group,product,version)
+        val scope=access.unitScope(jwt,"engineering.read",plant)
+        val versionBody=sheets.version(scope.groupId,product,version)
+        if (!scope.allowsField("engineering.data.people")) (versionBody as ObjectNode).remove("actor")
+        return versionBody
     }
 }

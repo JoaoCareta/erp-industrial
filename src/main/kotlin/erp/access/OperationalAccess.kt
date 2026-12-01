@@ -18,9 +18,10 @@ data class GrantPage(val actions:List<String>,val accounts:List<AccountGrant>)
 class OperationalAccess(private val access:Access,private val audit:Audit,private val db:JdbcTemplate) {
     private fun actions()=db.queryForList("select action from operational_action where action<>'access.operations' order by action",String::class.java).filterNotNull()
     private val accounts="""select distinct a.id,a.name from effective_role r join account a on a.id=r.account_id where r.plant_id=?
+        and not exists(select 1 from user_policy managed where managed.plant_id=r.plant_id and managed.account_id=r.account_id)
         and not exists(select 1 from effective_role admin where admin.plant_id=r.plant_id and admin.account_id=r.account_id and admin.role_id='admin')"""
     @GetMapping fun list(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String):GrantPage {
-        access.check(jwt,"access.operations",plant)
+        access.requireAdmin(jwt,plant)
         val actions=actions()
         val people=db.query(accounts+" order by a.name,a.id",{r,_->
             val id=r.getObject("id",UUID::class.java)
@@ -32,7 +33,7 @@ class OperationalAccess(private val access:Access,private val audit:Audit,privat
     }
     @PutMapping("/{id}/{action}") @Transactional
     fun set(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String,@PathVariable id:UUID,@PathVariable action:String,@RequestBody input:GrantDecision):GrantPage {
-        val group=access.check(jwt,"access.operations",plant)
+        val group=access.requireAdmin(jwt,plant)
         require(action in actions() && input.reason.trim().length in 1..500)
         if(db.queryForList(accounts+" and a.id=? and not(a.issuer=? and a.subject=?)",plant,id,jwt.issuer.toString(),jwt.subject).isEmpty())
             throw ResponseStatusException(HttpStatus.FORBIDDEN)

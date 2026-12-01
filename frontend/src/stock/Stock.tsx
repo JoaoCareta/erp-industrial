@@ -261,7 +261,7 @@ function MaterialStock({ api, canWrite, material, storageKey }: {
       </tr></thead><tbody>{movements.map(m => <tr key={m.requestId} id={"movement-" + m.requestId}>
         <td><time dateTime={m.occurredAt}>{dateFormat.format(new Date(m.occurredAt))}</time></td>
         <td>{titles[m.kind]}{m.sourceId && <small><a href={"#movement-" + m.sourceId}>Origem: {originLabels.get(m.sourceId)}</a></small>}
-          {m.kind === "internal" && <small>OS {m.orderId} · Conferência {m.receiptId} · {m.actorName}</small>}</td>
+          {m.kind === "internal" && <small>OS {m.orderId} · Conferência {m.receiptId}{m.actorName && <> · {m.actorName}</>}</small>}</td>
         <td>{display(m.quantity, unitCode)}</td>
         {canWrite && <td>{(m.kind === "opening" || m.kind === "receipt") && !reversed.has(m.requestId) &&
           <button type="button" disabled={!!pending} onClick={() => confirm(m)}>Estornar</button>}</td>}

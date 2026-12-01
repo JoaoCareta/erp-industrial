@@ -69,6 +69,166 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
         put("${stock(material)}/opening/${UUID.randomUUID()}",mapOf("unitId" to unit,"quantity" to quantity))
     private fun command(kits: Int = 100, version: Int = 1) =
         mapOf("productId" to product,"version" to version,"quantity" to kits)
+    @Test fun dashboardAggregatesOnlyTheStagesVisibleInBothModules() {
+        publish()
+        val order=UUID.randomUUID()
+        put("$base/$order",command())
+        put("$base/$order/release")
+        val worker=UUID.randomUUID()
+        db.update("insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
+            worker,group,System.getenv("OIDC_ISSUER"),worker.toString(),"Operadora de corte")
+        db.update("insert into sector(plant_id,id,name) values(?,'corte','Corte'),(?,'montagem','Montagem')",plant,plant)
+        db.update("insert into user_policy(plant_id,account_id,administrator) values(?,?,false)",plant,worker)
+        for (key in listOf("dashboard.open","board.open","board.report")) {
+            db.update("insert into person_rule(plant_id,account_id,permission_key,sector_id,decision) values(?,?,?,'corte','allow')",plant,worker,key)
+        }
+        val report=mapOf("pieceIndex" to 0,"stepIndex" to 0,"quantity" to 1)
+        put("$base/$order/reports/${UUID.randomUUID()}",report,actor=user(worker))
+        put("$base/$order/reports/${UUID.randomUUID()}",report+("stepIndex" to 1))
+        val dashboard="/api/units/$plant/dashboard"
+        val movements=get("$dashboard?from=2020-01-01&until=2099-01-01",actor=user(worker))
+        assertEquals(1,movements.size())
+        assertTrue(movements.single()["label"].asString().endsWith("Corte"))
+        assertEquals(listOf("Corte"),get("$dashboard/current/stages",actor=user(worker))["rows"].values().map { it["stage"].asString() })
+        get("$dashboard/management/sales?from=2020-01-01&until=2099-01-01",403,user(worker))
+
+        fun assertOnlyCut() {
+            val events=get("$dashboard?from=2020-01-01&until=2099-01-01",actor=user(worker))
+            assertEquals(listOf("Corte"),events.values().map { it["label"].asString().substringAfterLast(" · ") })
+            val stages=get("$dashboard/current/stages",actor=user(worker))["rows"]
+            assertEquals(listOf("Corte"),stages.values().map { it["stage"].asString() })
+        }
+        // A unit-wide source still respects the partial dashboard, including stages without a matching sector.
+        db.update("insert into person_rule(plant_id,account_id,permission_key,decision) values(?,?,'board.open','allow')",plant,worker)
+        assertOnlyCut()
+        db.update("delete from sector where plant_id=? and id='montagem'",plant)
+        assertOnlyCut()
+        // Conversely a unit-wide dashboard cannot broaden a partial source.
+        db.update("update person_rule set permission_key='dashboard.open' where plant_id=? and account_id=? and sector_id is null",plant,worker)
+        assertOnlyCut()
+    }
+
+    @Test fun managedUnitDashboardAndPublishedAuthorRespondToChangesInTheSameSession() {
+        val issuer=System.getenv("OIDC_ISSUER")
+        val worker=UUID.randomUUID()
+        val actor=user(worker)
+        db.update("insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",worker,group,issuer,worker.toString(),"Leitora")
+        db.update("insert into user_policy(plant_id,account_id) values(?,?)",plant,worker)
+        fun grant(vararg keys:String) {
+            for (key in keys) db.update("""insert into person_rule(plant_id,account_id,permission_key,decision)
+                values(?,?,?,'allow')""",plant,worker,key)
+        }
+        val dashboard="/api/units/$plant/dashboard"
+        val period="?from=2020-01-01&until=2099-01-01"
+        grant("dashboard.open")
+        assertTrue(get(dashboard+period,actor=actor).isEmpty)
+        grant("orders.open","dashboard.data.management","sales.open","purchases.open","outsourcing.open")
+        for (metric in listOf("sales","outsourcing")) get("$dashboard/management/$metric$period",403,actor)
+        grant("dashboard.data.prices","dashboard.data.costs","board.open")
+        for (metric in listOf("sales","outsourcing"))
+            assertEquals("0.00",get("$dashboard/management/$metric$period",actor=actor)["total"].asString())
+        val draft=sheets.create(group,product,Sheet(listOf(PieceLine(wheel,1,listOf("Corte"))),emptyList()))
+        sheets.publish(group,product,draft.id,draft.revision,account.toString(),issuer,"Direção de teste")
+        val order=UUID.randomUUID()
+        put("$base/$order",command())
+        assertTrue(get(dashboard+period,actor=actor).values().any { it["kind"].asString()=="order" })
+        get("$dashboard/current/stages",actor=actor)
+
+        val version="/api/units/$plant/products/$product/versions/1"
+        get(version,403,actor)
+        grant("engineering.open")
+        assertFalse(get(version,actor=actor).has("actor"))
+        grant("engineering.data.people")
+        assertEquals("Direção de teste",get(version,actor=actor)["actor"].asString())
+        db.update("update account set removed_at=utc_timestamp(6),active=false where id=?",account)
+        assertEquals("Direção de teste (Removido)",get(version,actor=actor)["actor"].asString())
+        db.update("delete from person_rule where account_id=? and permission_key='engineering.data.people'",worker)
+        assertFalse(get(version,actor=actor).has("actor"))
+    }
+
+    @Test fun removingAnAuthorMarksOnlyTheirOwnHistoricalReports() {
+        publish()
+        val id=UUID.randomUUID()
+        put("$base/$id",command())
+        put("$base/$id/release")
+        val other=UUID.randomUUID()
+        val issuer=System.getenv("OIDC_ISSUER")
+        db.update("insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",other,group,issuer,other.toString(),"Direção de teste")
+        val logins=listOf(account,other)
+        for (actor in logins) db.update("""insert into production_stage_report
+            (plant_id,order_id,request_id,piece_index,step_index,quantity,actor_name,actor_issuer,actor_subject)
+            values(?,?,?,0,0,1,'Direção de teste',?,?)""",plant,id,UUID.randomUUID(),issuer,actor.toString())
+        db.update("update account set active=false,removed_at=utc_timestamp(6) where id=?",other)
+        val actors=get("$base/$id/execution")["reports"].values().map { it["actor"].asString() }
+        assertEquals(listOf("Direção de teste (Removido)","Direção de teste"),actors)
+    }
+
+    @Test fun previewShowsVisibleAuthorsAndFinishedCardsOnlyAfterTheLastRealStep() {
+        val secondPiece=item(Kind.part,"Eixo")
+        val draft=sheets.create(group,product,Sheet(listOf(PieceLine(wheel,1,listOf("Corte","Montagem")),
+            PieceLine(secondPiece,1,listOf("Corte"))),emptyList()))
+        sheets.publish(group,product,draft.id,draft.revision,"Engenharia")
+        val order=UUID.randomUUID()
+        val path="$base/$order"
+        put(path,command(kits=2))
+        put("$path/release")
+        val preview="/api/units/$plant/user-administration/people/$account/preview"
+        val initial=get(preview)
+        assertTrue(initial["available"].booleanValue())
+        assertFalse(initial.toString().contains("Concluído"))
+        put("$path/reports/${UUID.randomUUID()}",work(0,0,2))
+        put("$path/reports/${UUID.randomUUID()}",work(0,1,1))
+        put("$path/reports/${UUID.randomUUID()}",work(1,0,1))
+        val full=get(preview)["lanes"].values()
+        val finished=full.single { it["name"].stringValue()=="Concluído" }["cards"].values()
+        assertEquals(setOf("Roda","Eixo"),finished.map { it["label"].stringValue() }.toSet())
+        assertTrue(finished.all { card -> card["fields"].values().any { it["label"].stringValue()=="Responsável" && it["value"].stringValue()=="Direção de teste" } })
+        val cut=full.single { it["name"].stringValue()=="Corte" }["cards"].values()
+        assertEquals(listOf("Eixo"),cut.map { it["label"].stringValue() })
+
+        val reader=UUID.randomUUID()
+        db.update("insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",reader,group,System.getenv("OIDC_ISSUER"),reader.toString(),"Corte")
+        db.update("insert into sector(plant_id,id,name) values(?,'cut','Corte')",plant)
+        db.update("insert into user_policy(plant_id,account_id) values(?,?)",plant,reader)
+        db.update("insert into person_rule(plant_id,account_id,permission_key,sector_id,decision) values(?,?,'board.open','cut','allow')",plant,reader)
+        val partial=get("/api/units/$plant/user-administration/people/$reader/preview")
+        val partialFinished=partial["lanes"].values().single { it["name"].stringValue()=="Concluído" }["cards"].values()
+        assertEquals(listOf("Eixo"),partialFinished.map { it["label"].stringValue() })
+        assertFalse(partial.toString().contains("Responsável"))
+    }
+
+    @Test fun internalOrderValuationAndReceiptAuthorsHaveIndependentFieldGrants() {
+        val producer=item(Kind.product,"Intermediário do ensaio")
+        val draft=sheets.create(group,producer,Sheet(listOf(PieceLine(wheel,1,listOf("Corte"))),emptyList(),StockOutput(plate(),unit)))
+        sheets.publish(group,producer,draft.id,draft.revision,"Engenharia")
+        val order=UUID.randomUUID()
+        val path="$base/$order"
+        put(path,mapOf("productId" to producer,"version" to 1,"quantity" to 2))
+        put("$path/release")
+        put("$path/reports/${UUID.randomUUID()}",work(quantity=2))
+        val cost="/api/units/$plant/costs/internal-orders/$order"
+        val estimate=mapOf("unitCost" to "3.00","source" to "Ensaio da fábrica")
+        put("$cost/estimate",estimate)
+        put("$path/finished-receipts/${UUID.randomUUID()}",mapOf("quantity" to 1,"lost" to 0))
+        val reader=UUID.randomUUID()
+        db.update("insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",reader,group,System.getenv("OIDC_ISSUER"),reader.toString(),"Operador")
+        db.update("insert into user_policy(plant_id,account_id) values(?,?)",plant,reader)
+        fun allow(key:String) { db.update("insert into person_rule(plant_id,account_id,permission_key,decision) values(?,?,?,'allow')",plant,reader,key) }
+        allow("orders.open")
+        val actor=user(reader)
+        get(cost,403,actor)
+        val receipts="$path/receipt-lines"
+        assertTrue(get(receipts,actor=actor).single()["actor"].isNull)
+        allow("orders.data.costs")
+        assertEquals("Ensaio da fábrica",get(cost,actor=actor)["estimateSource"].stringValue())
+        put("$cost/estimate",estimate,403,actor)
+        allow("orders.close")
+        put("$cost/estimate",estimate,200,actor)
+        allow("orders.data.people")
+        assertEquals("Direção de teste",get(receipts,actor=actor).single()["actor"].stringValue())
+    }
+
+
     @Test fun factoryCalendarIncludesLocalMidnightAndPreservesExplicitLegacyOffset() {
         db.update("insert into plant_calendar(plant_id,time_zone) values(?,?)",plant,"America/Manaus")
         publish()
@@ -79,6 +239,102 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
         assertEquals("America/Manaus",get("/api/me/context")["units"].single()["timeZone"].stringValue())
         assertEquals(id.toString(),get(path).single()["recordId"].stringValue())
         assertTrue(get("$path&offset=-180").isEmpty)
+    }
+    @Test fun scopedReadersCannotActOnForeignOrdersOrConsumeUnitWideStock() {
+        publish()
+        val id=UUID.randomUUID()
+        val path="$base/$id"
+        put(path,command())
+        put("$path/release")
+        val member=UUID.randomUUID()
+        val operator=user(member)
+        val issuer=System.getenv("OIDC_ISSUER")
+        db.update("insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",member,group,issuer,member.toString(),"Operador")
+        db.update("insert into user_policy(plant_id,account_id) values(?,?)",plant,member)
+        for ((key,name) in listOf("cut" to "Corte","paint" to "Pintura"))
+            db.update("insert into sector(plant_id,id,name) values(?,?,?)",plant,key,name)
+        fun allow(key:String,sector:String?=null) {
+            db.update("insert into person_rule(plant_id,account_id,permission_key,sector_id,decision) values(?,?,?,?,'allow')",plant,member,key,sector)
+        }
+        val event="$path/reports/"+UUID.randomUUID()
+        fun report(step:Int=0,view:String="board",code:Int,consume:Boolean=false) {
+            val body=mutableMapOf<String,Any>("pieceIndex" to 0,"stepIndex" to step,"quantity" to 1)
+            if (consume) body["consumption"]=mapOf("materialId" to UUID.randomUUID(),"quantity" to "1")
+            put("$event?view=$view",body,code,operator)
+        }
+        allow("board.open","paint"); allow("board.report","paint")
+        allow("orders.open","paint"); allow("orders.report","paint")
+        get(path,404,operator)
+        get("$path/execution?view=board",404,operator)
+        report(view="orders",code=404)
+        get("$path/execution?view=estoque",400,operator)
+        report(view="estoque",code=400)
+        allow("board.open","cut"); allow("board.report","cut")
+        get("$path/execution?view=board",actor=operator)
+        report(step=99,code=403)
+        report(code=403,consume=true)
+        allow("board.open")
+        val broadRead=get("$path/execution?view=board",actor=operator)
+        assertFalse(broadRead.at("/pieces/0/steps/1/canReport").booleanValue())
+        report(step=1,code=403)
+        report(step=99,code=403)
+        report(code=403,consume=true)
+        allow("board.report")
+        report(step=99,code=400)
+        allow("orders.open");allow("orders.report")
+        report(view="orders",code=200)
+        get("$path/execution?view=orders",actor=operator)
+    }
+
+    @Test fun operatorScopeProtectsKanbanReportsOrderAndPrintableRouting() {
+        publish()
+        val id = UUID.randomUUID()
+        val path = "$base/$id"
+        put(path,command())
+        put("$path/release")
+        val member = UUID.randomUUID()
+        val operator = user(member)
+        db.update("insert into sector(plant_id,id,name) values(?,?,?)",plant,"cut","Corte")
+        db.update("insert into sector(plant_id,id,name) values(?,?,?)",plant,"assembly","Montagem")
+        db.update("insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",member,group,System.getenv("OIDC_ISSUER"),member.toString(),"Operador")
+        db.update("insert into user_policy(plant_id,account_id) values(?,?)",plant,member)
+        for (key in listOf("board.open","board.report","orders.open"))
+            db.update("insert into person_rule(plant_id,account_id,permission_key,sector_id,decision) values(?,?,?,?,'allow')",plant,member,key,"cut")
+        val data = get("$base/kanban",actor=operator).single()
+        assertTrue(data.path("pieces").isArray, data.toString())
+        assertEquals("Corte",data.at("/pieces/0/steps/0/name").stringValue())
+        assertFalse(data.toString().contains("Montagem"))
+        assertFalse(get(path,actor=operator).toString().contains("Montagem"))
+        db.update("insert into sales_channel(plant_id,channel_id,name,name_key,active,commission_bp) values(?,'test','Loja','loja',true,800)",plant)
+        db.update("insert into product_channel_price(group_id,plant_id,product_id,channel_id,reference_cents) values(?,?,?,'test',5590)",group,plant,product)
+        assertFalse(get("$base/kanban",actor=operator).toString().contains("55,90"))
+        db.update("insert into person_rule(plant_id,account_id,permission_key,sector_id,decision) values(?,?,'board.data.prices','cut','allow')",plant,member)
+        val prices = get("$base/kanban",actor=operator).toString()
+        assertTrue(prices.contains("55,90"),prices)
+        assertFalse(prices.contains("Comissão"))
+        db.update("insert into person_rule(plant_id,account_id,permission_key,sector_id,decision) values(?,?,'board.data.margin','cut','allow')",plant,member)
+        val commercial = get("$base/kanban",actor=operator).toString()
+        assertTrue(commercial.contains("Comissão · Loja"),commercial)
+        assertTrue(commercial.contains("8%"),commercial)
+        assertFalse(get("$path/execution",actor=operator).toString().contains("55,90"))
+        val key = UUID.randomUUID()
+        put("$path/reports/$key",mapOf("pieceIndex" to 0,"stepIndex" to 1,"quantity" to 1),403,operator)
+        db.update("insert into person_rule(plant_id,account_id,permission_key,sector_id,decision) values(?,?,'board.open','assembly','allow')",plant,member)
+        put("$path/reports/$key",mapOf("pieceIndex" to 0,"stepIndex" to 1,"quantity" to 1),403,operator)
+        db.update("delete from person_rule where plant_id=? and account_id=? and sector_id='assembly'",plant,member)
+        val result = put("$path/reports/$key",mapOf("pieceIndex" to 0,"stepIndex" to 0,"quantity" to 1),200,operator)
+        assertFalse(result["reports"].single().has("actor"))
+        val preview = get("/api/units/$plant/user-administration/people/$member/preview")
+        assertTrue(preview["available"].booleanValue())
+        assertEquals(1,preview["lanes"].size())
+        assertEquals("Corte",preview.at("/lanes/0/name").stringValue())
+        get("/api/units/$plant/user-administration/people/$member/preview",403,operator)
+        db.update("delete from person_rule where plant_id=? and account_id=? and permission_key='board.open'",plant,member)
+        get("$base/kanban",403,operator)
+        get("$path/execution?view=board",403,operator)
+        put("$path/reports/${UUID.randomUUID()}",mapOf("pieceIndex" to 0,"stepIndex" to 0,"quantity" to 1),403,operator)
+        assertFalse(get("/api/units/$plant/user-administration/people/$member/preview")["available"].booleanValue())
+        assertFalse(get(path,actor=operator).toString().contains("Montagem"))
     }
     private fun balances(material: UUID, physical: String, reserved: String, available: String) {
         val current = get(stock(material))
@@ -111,6 +367,8 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
         put("$costs/estimate",estimate + ("unitCost" to "-1"),400)
         put("$costs/estimate",estimate + ("source" to " "),400)
         put("$costs/estimate",estimate)
+        val boardCosts=get("$base/kanban").toString()
+        assertTrue(boardCosts.contains("Custo unitário estimado") && boardCosts.contains("R$ 4,00"),boardCosts)
         put("$costs/estimate",estimate)
         put("$costs/estimate",estimate + ("source" to "Outra referência"),409)
         put("$costs/estimate",estimate + ("unitCost" to "3.50"),409)
@@ -538,7 +796,7 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
         put(path,mapOf("quantity" to 1),409)
         opening(roof,10)
         val dashboard="/api/units/$plant/dashboard/current/assembly"
-        fun capacities()=get(dashboard)["rows"].toList().map { it["kits"].intValue() }
+        fun capacities()=get(dashboard)["rows"].values().map { it["kits"].intValue() }
         assertEquals(listOf(5,5),capacities())
         val confirmed=put(path,mapOf("quantity" to 1))
         assertEquals(confirmed,put(path,mapOf("quantity" to 1)))

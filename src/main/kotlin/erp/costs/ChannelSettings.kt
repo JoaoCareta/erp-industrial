@@ -1,5 +1,7 @@
 package erp.costs
 
+import com.fasterxml.jackson.annotation.JsonInclude
+import erp.ScopedProjection
 import erp.access.Access
 import erp.engineering.Catalog
 import erp.engineering.Kind
@@ -21,7 +23,8 @@ import java.util.UUID
 /** Percentages use basis points. Monetary values use cents. Null means the seller has not supplied a rate. */
 data class ChannelRates(val commission:Long?=null,val fixed:Long?=null,val payment:Long?=null,val tax:Long?=null)
 data class ChannelSettings(val id:String,val name:String,val active:Boolean=false,val rates:ChannelRates=ChannelRates(),
-                           val ref:Long?=null,val fixedOverride:Long?=null)
+                           val ref:Long?=null,val fixedOverride:Long?=null,
+                           @get:JsonInclude(JsonInclude.Include.NON_NULL) val visibleFields:CostFields?=null)
 data class ActiveSalesChannel(val id:String,val name:String)
 
 private val defaults=mapOf("shopee" to "Shopee","ml" to "Mercado Livre","tiktok" to "TikTok Shop",
@@ -127,17 +130,24 @@ class ChannelDirectory(private val db:JdbcTemplate) {
 @RestController
 @RequestMapping("/api/units/{plant}")
 class ChannelSettingsApi(private val access:Access,private val catalog:Catalog,private val directory:ChannelDirectory) {
+    @ScopedProjection
     @GetMapping("/sales/channels")
     fun sales(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String):List<ActiveSalesChannel> {
         access.check(jwt,"sales.read",plant)
         return directory.list(plant).filter { it.active }.map { ActiveSalesChannel(it.id,it.name) }
     }
 
+    @ScopedProjection
     @GetMapping("/costs/channels")
     fun list(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String,@RequestParam(required=false) productId:UUID?):List<ChannelSettings> {
-        val group=access.check(jwt,"costs.read",plant)
-        if (productId!=null) catalog.get(group,productId,Kind.product)
-        return directory.list(plant,productId)
+        val scope=access.unitScope(jwt,"costs.read",plant)
+        if (productId!=null) catalog.get(scope.groupId,productId,Kind.product)
+        val fields=scope.costFields()
+        return directory.list(plant,productId).map { channel ->
+            if (scope.legacy) channel else channel.copy(ref=channel.ref.takeIf { fields.prices },
+                rates=if (fields.margin) channel.rates else ChannelRates(),
+                fixedOverride=channel.fixedOverride.takeIf { fields.margin },visibleFields=fields)
+        }
     }
 
     private fun writableGroup(jwt:Jwt,plant:String):String {

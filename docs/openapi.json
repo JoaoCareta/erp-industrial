@@ -10,6 +10,167 @@
     }
   ],
   "paths": {
+    "/api/units/{plant}/user-administration": {
+      "get": {
+        "summary": "Listar usuários, equipes, setores e catálogo de permissões da unidade",
+        "parameters": [{"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryView"}}}
+          },
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Exige administrador da unidade"}
+        }
+      }
+    },
+    "/api/units/{plant}/user-administration/people": {
+      "post": {
+        "summary": "Cadastrar usuário na unidade",
+        "parameters": [{"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryPerson"}}}
+          },
+          "400": {"description": "Dados inválidos"},
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Exige administrador da unidade"},
+          "409": {"description": "Revisão desatualizada ou cadastro conflitante"},
+          "503": {"description": "Diretório de identidade indisponível"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CreateDirectoryPerson"}}}
+        }
+      }
+    },
+    "/api/units/{plant}/user-administration/people/{id}": {
+      "put": {
+        "summary": "Editar usuário pela revisão do cadastro",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryPerson"}}}
+          },
+          "400": {"description": "Dados inválidos"},
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Exige administrador da unidade"},
+          "404": {"description": "Cadastro não encontrado na unidade"},
+          "409": {"description": "Revisão desatualizada ou cadastro conflitante"},
+          "503": {"description": "Diretório de identidade indisponível"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/UpdateDirectoryPerson"}}}
+        }
+      },
+      "delete": {
+        "summary": "Excluir usuário e preservar a autoria histórica",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "204": {"description": "Exclusão confirmada"},
+          "400": {"description": "Dados inválidos"},
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Exige administrador da unidade"},
+          "404": {"description": "Cadastro não encontrado na unidade"},
+          "409": {"description": "Revisão desatualizada ou cadastro conflitante"},
+          "503": {"description": "Diretório de identidade indisponível"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryRevision"}}}
+        }
+      }
+    },
+    "/api/units/{plant}/user-administration/teams": {
+      "post": {
+        "summary": "Cadastrar equipe na unidade",
+        "parameters": [{"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryTeam"}}}
+          },
+          "400": {"description": "Dados inválidos"},
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Exige administrador da unidade"},
+          "409": {"description": "Revisão desatualizada ou cadastro conflitante"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CreateDirectoryTeam"}}}
+        }
+      }
+    },
+    "/api/units/{plant}/user-administration/teams/{id}": {
+      "put": {
+        "summary": "Editar equipe pela revisão do cadastro",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryTeam"}}}
+          },
+          "400": {"description": "Dados inválidos"},
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Exige administrador da unidade"},
+          "404": {"description": "Cadastro não encontrado na unidade"},
+          "409": {"description": "Revisão desatualizada ou cadastro conflitante"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/UpdateDirectoryTeam"}}}
+        }
+      },
+      "delete": {
+        "summary": "Excluir a equipe e suas concessões",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "204": {"description": "Exclusão confirmada"},
+          "400": {"description": "Dados inválidos"},
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Exige administrador da unidade"},
+          "404": {"description": "Cadastro não encontrado na unidade"},
+          "409": {"description": "Revisão desatualizada ou cadastro conflitante"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryRevision"}}}
+        }
+      }
+    },
+    "/api/units/{plant}/user-administration/people/{id}/preview": {
+      "get": {
+        "summary": "Consultar o Kanban visível ao usuário segundo suas permissões atuais",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BoardPreview"}}}
+          },
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Exige administrador da unidade"},
+          "404": {"description": "Cadastro não encontrado na unidade"}
+        }
+      }
+    },
     "/api/units/{plant}/dashboard/changes": {
       "get": {
         "summary": "Aguardar mudanças confirmadas na fábrica com dashboard.read",
@@ -59,7 +220,8 @@
           "403": {
             "description": "Ação não concedida nesta fábrica"
           }
-        }
+        },
+        "description": "Restringe etapas ao setor autorizado. Cada etapa inclui somente os campos financeiros concedidos e com dados registrados."
       }
     },
     "/api/units/{plant}/production-orders/{id}/execution": {
@@ -82,6 +244,20 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "board",
+                "orders"
+              ],
+              "default": "orders"
+            },
+            "description": "Tela de origem. A API verifica a ação, o setor e os campos concedidos para essa tela."
           }
         ],
         "responses": {
@@ -102,7 +278,7 @@
             "description": "Ação não concedida nesta fábrica"
           },
           "404": {
-            "description": "OS ausente nesta fábrica"
+            "description": "OS ausente ou fora dos setores visíveis"
           },
           "409": {
             "description": "OS ainda não liberada"
@@ -139,6 +315,20 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "board",
+                "orders"
+              ],
+              "default": "board"
+            },
+            "description": "Tela de origem. A API verifica a ação, o setor e os campos concedidos para essa tela."
           }
         ],
         "requestBody": {
@@ -172,7 +362,7 @@
             "description": "Ação não concedida nesta fábrica"
           },
           "404": {
-            "description": "OS ausente nesta fábrica"
+            "description": "OS ausente ou fora dos setores visíveis"
           },
           "409": {
             "description": "OS não liberada, quantidade indisponível na etapa, reserva insuficiente ou chave reutilizada com outros dados"
@@ -1440,7 +1630,9 @@
                           "name",
                           "groupName",
                           "actions",
-                          "sectors"
+                          "sectors",
+                          "managed",
+                          "accessRevision"
                         ],
                         "properties": {
                           "id": {
@@ -1479,6 +1671,15 @@
                           "timeZone": {
                             "type": "string",
                             "description": "Fuso IANA do calendário operacional da fábrica."
+                          },
+                          "accessRevision": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$",
+                            "description": "Revisão opaca e estável das permissões da pessoa nesta unidade, inclusive setores, equipes e campos."
+                          },
+                          "managed": {
+                            "type": "boolean",
+                            "description": "A unidade usa regras por módulo, campo e setor para esta pessoa. O catálogo de ações inclui a abertura de cada módulo."
                           }
                         }
                       }
@@ -3210,7 +3411,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/ProductionProduct"
+                    "$ref": "#/components/schemas/CostProduct"
                   }
                 }
               }
@@ -4732,6 +4933,215 @@
       }
     },
     "schemas": {
+      "DirectoryRule": {
+        "type": "object",
+        "properties": {
+          "key": {"type": "string", "description": "Chave publicada por modules.actions ou modules.fields."},
+          "sectorId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Nulo ou ausente aplica a regra à unidade. Uma regra setorial da pessoa tem precedência."
+          },
+          "decision": {"type": "string", "enum": ["allow", "deny"]}
+        },
+        "required": ["key", "decision"],
+        "description": "A ausência da regra herda os acessos das equipes. O perfil Administrador concede todos os acessos da unidade."
+      },
+      "PermissionModule": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"key": {"type": "string"}, "label": {"type": "string"}},
+              "required": ["key", "label"]
+            }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"key": {"type": "string"}, "label": {"type": "string"}},
+              "required": ["key", "label"]
+            }
+          }
+        },
+        "required": ["id", "name", "actions", "fields"]
+      },
+      "DirectoryPerson": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string", "minLength": 1, "maxLength": 128},
+          "login": {"type": "string", "maxLength": 128},
+          "administrator": {"type": "boolean"},
+          "revision": {"type": "integer", "minimum": 0},
+          "teamIds": {"type": "array", "items": {"type": "string", "format": "uuid"}},
+          "rules": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryRule"}},
+          "effective": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"moduleId": {"type": "string"}, "access": {"type": "string"}, "scope": {"type": "string"}},
+              "required": ["moduleId", "access", "scope"]
+            }
+          }
+        },
+        "required": ["id", "name", "login", "administrator", "revision", "teamIds", "rules", "effective"]
+      },
+      "CreateDirectoryPerson": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string", "minLength": 1, "maxLength": 128},
+          "login": {"type": "string", "maxLength": 128, "minLength": 1},
+          "administrator": {"type": "boolean"},
+          "teamIds": {"type": "array", "items": {"type": "string", "format": "uuid"}},
+          "rules": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryRule"}},
+          "temporaryPassword": {
+            "type": "string",
+            "format": "password",
+            "minLength": 12,
+            "maxLength": 128,
+            "writeOnly": true,
+            "description": "Senha temporária com troca no primeiro acesso."
+          }
+        },
+        "required": ["name", "login", "temporaryPassword"]
+      },
+      "UpdateDirectoryPerson": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string", "minLength": 1, "maxLength": 128},
+          "login": {"type": "string", "maxLength": 128},
+          "administrator": {"type": "boolean"},
+          "teamIds": {"type": "array", "items": {"type": "string", "format": "uuid"}},
+          "rules": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryRule"}},
+          "revision": {"type": "integer", "minimum": 0}
+        },
+        "required": ["name", "revision"]
+      },
+      "DirectoryTeam": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string", "minLength": 1, "maxLength": 128},
+          "sectorId": {"type": "string"},
+          "revision": {"type": "integer", "minimum": 0},
+          "rights": {"type": "array", "items": {"type": "string"}},
+          "memberIds": {"type": "array", "items": {"type": "string", "format": "uuid"}}
+        },
+        "required": ["id", "name", "sectorId", "revision", "rights", "memberIds"]
+      },
+      "CreateDirectoryTeam": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string", "minLength": 1, "maxLength": 128},
+          "sectorId": {"type": "string"},
+          "rights": {"type": "array", "items": {"type": "string"}},
+          "memberIds": {"type": "array", "items": {"type": "string", "format": "uuid"}}
+        },
+        "required": ["name", "sectorId"]
+      },
+      "UpdateDirectoryTeam": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string", "minLength": 1, "maxLength": 128},
+          "sectorId": {"type": "string"},
+          "rights": {"type": "array", "items": {"type": "string"}},
+          "memberIds": {"type": "array", "items": {"type": "string", "format": "uuid"}},
+          "revision": {"type": "integer", "minimum": 0}
+        },
+        "required": ["name", "sectorId", "revision"]
+      },
+      "DirectoryRevision": {
+        "type": "object",
+        "properties": {"revision": {"type": "integer", "minimum": 0}},
+        "required": ["revision"]
+      },
+      "DirectoryView": {
+        "type": "object",
+        "properties": {
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "people.write",
+                "people.delete",
+                "people.preview",
+                "people.delegate",
+                "teams.write",
+                "teams.delete"
+              ]
+            }
+          },
+          "people": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryPerson"}},
+          "teams": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryTeam"}},
+          "sectors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"id": {"type": "string"}, "name": {"type": "string"}},
+              "required": ["id", "name"]
+            }
+          },
+          "modules": {"type": "array", "items": {"$ref": "#/components/schemas/PermissionModule"}}
+        },
+        "required": ["capabilities", "people", "teams", "sectors", "modules"]
+      },
+      "PreviewField": {
+        "type": "object",
+        "properties": {"label": {"type": "string"}, "value": {"type": "string"}},
+        "required": ["label", "value"]
+      },
+      "BoardPreview": {
+        "type": "object",
+        "properties": {
+          "available": {"type": "boolean"},
+          "lanes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {"type": "string"},
+                "cards": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "order": {"type": "string"},
+                      "label": {"type": "string"},
+                      "fields": {"type": "array", "items": {"$ref": "#/components/schemas/PreviewField"}}
+                    },
+                    "required": ["order", "label", "fields"]
+                  }
+                }
+              },
+              "required": ["name", "cards"]
+            }
+          }
+        },
+        "required": ["available", "lanes"]
+      },
+      "FinancialVisibility": {
+        "type": "object",
+        "properties": {"costs": {"type": "boolean"}, "prices": {"type": "boolean"}, "margin": {"type": "boolean"}},
+        "required": ["costs", "prices", "margin"]
+      },
+      "CostProduct": {
+        "allOf": [
+          {"$ref": "#/components/schemas/ProductionProduct"},
+          {
+            "type": "object",
+            "properties": {"visibleFields": {"$ref": "#/components/schemas/FinancialVisibility"}}
+          }
+        ]
+      },
       "StageConsumption": {
         "type": "object",
         "required": [
@@ -4806,6 +5216,17 @@
             "type": "string",
             "pattern": "^[0-9]+$",
             "description": "Quantidade de peças em inteiro decimal exato."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviewField"
+            },
+            "description": "Valores financeiros disponíveis no Kanban por etapa. Custos autorizam o custo unitário estimado. Preços e margens autorizam, respectivamente, o preço de referência e a comissão por canal. Omitido quando vazio."
+          },
+          "canReport": {
+            "type": "boolean",
+            "description": "Falso quando a ação de apontar está bloqueada neste setor."
           }
         }
       },
@@ -4836,6 +5257,10 @@
             "items": {
               "$ref": "#/components/schemas/OrderStage"
             }
+          },
+          "includesLastStep": {
+            "type": "boolean",
+            "description": "Indica se a última etapa real está incluída na projeção da peça."
           }
         }
       },
@@ -4879,7 +5304,6 @@
           "stepIndex",
           "quantity",
           "consumption",
-          "actor",
           "occurredAt"
         ],
         "properties": {
@@ -4968,6 +5392,11 @@
             "items": {
               "$ref": "#/components/schemas/StageReport"
             }
+          },
+          "partial": {
+            "type": "boolean",
+            "default": false,
+            "description": "Verdadeiro para uma visão restrita a setores. Os índices de execução identificam as posições originais."
           }
         }
       },
@@ -5207,6 +5636,15 @@
               }
             },
             "nullable": true
+          },
+          "partial": {
+            "type": "boolean",
+            "default": false,
+            "description": "Verdadeiro para uma visão restrita a setores. Os índices de execução identificam as posições originais."
+          },
+          "canSeeInternalCosts": {
+            "type": "boolean",
+            "description": "Indica a visibilidade de custos internos quando aplicável à OS."
           }
         }
       },
@@ -5874,6 +6312,9 @@
             "maximum": 999999999999999,
             "nullable": true,
             "description": "Taxa fixa em centavos exclusiva do produto neste canal. Nulo usa o padrão do canal."
+          },
+          "visibleFields": {
+            "$ref": "#/components/schemas/FinancialVisibility"
           }
         },
         "required": [
@@ -5997,10 +6438,12 @@
             "format": "int32"
           },
           "unitPrice": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "total": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "status": {
             "type": "string",
@@ -6256,7 +6699,8 @@
             "type": "string"
           },
           "amount": {
-            "type": "string"
+            "type": "string",
+            "description": "Omitido quando a pessoa não tem visibilidade de valores comerciais em Compras."
           },
           "date": {
             "type": "string",
@@ -6282,7 +6726,6 @@
           "materialId",
           "unitId",
           "quantity",
-          "amount",
           "date",
           "supplier",
           "movementId",
@@ -6331,7 +6774,8 @@
             "type": "string"
           },
           "amount": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "average": {
             "type": "string",
@@ -6481,7 +6925,8 @@
             "format": "int32"
           },
           "unitPrice": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "deliveries": {
             "type": "array",
@@ -6494,7 +6939,8 @@
             "format": "int32"
           },
           "serviceOnReturned": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "contractUnit": {
             "type": "string",
@@ -6815,10 +7261,12 @@
             "type": "string"
           },
           "rate": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "amount": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -6847,7 +7295,8 @@
             "type": "string"
           },
           "external": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "channel": {
             "type": "string"
@@ -6857,7 +7306,8 @@
             "nullable": true
           },
           "labor": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "direct": {
             "type": "string",

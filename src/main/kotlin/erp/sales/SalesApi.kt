@@ -1,6 +1,7 @@
 package erp.sales
 
 import erp.access.Access
+import erp.ScopedProjection
 import erp.costs.ChannelDirectory
 import erp.engineering.Catalog
 import erp.engineering.Kind
@@ -22,10 +23,10 @@ import java.util.UUID
 
 data class SaleInput(val productId: UUID, val date: LocalDate, val channel: String, val quantity: JsonNode, val unitPrice: String,
                      val channelId:String?=null, val referencePrice:String?=null)
-data class Sale(val id: UUID, val productId: UUID, val date: LocalDate, val channel: String, val quantity: Int, val unitPrice: String,
+data class Sale(val id: UUID, val productId: UUID, val date: LocalDate, val channel: String, val quantity: Int, val unitPrice: String?,
                 val status: String = "confirmed", val shipped: Int = 0, val adjusted: Int = 0, val inspected: Int = 0,
                 val channelId:String?=null, val referencePrice:String?=null) {
-    val total get() = (unitPrice.toBigDecimal() * quantity.toBigDecimal()).toPlainString()
+    val total get() = unitPrice?.toBigDecimal()?.multiply(quantity.toBigDecimal())?.toPlainString()
 }
 data class ProductBalance(val productId: UUID, val name: String, val balance: KitBalance)
 data class OpeningInput(val quantity: JsonNode)
@@ -59,11 +60,14 @@ private fun normalizedPrice(value:String):String {
 @RequestMapping("/api/units/{plant}/sales")
 class SalesApi(private val access: Access, private val db: JdbcTemplate, private val catalog: Catalog, private val stock: FinishedStock,
                private val channels:ChannelDirectory) {
+    @ScopedProjection
     @GetMapping
     fun history(@AuthenticationPrincipal jwt: Jwt,@PathVariable plant: String): List<Sale> {
-        access.check(jwt,"sales.read",plant)
-        return db.query("select * from product_sale where plant_id=? order by sale_date desc,created_at desc,request_id",saleMapper,plant)
+        val scope=access.unitScope(jwt,"sales.read",plant)
+        val prices=scope.legacy || scope.allowsField("sales.data.prices")
+        return db.query("select * from product_sale where plant_id=? order by sale_date desc,created_at desc,request_id",saleMapper,plant).map { if (prices) it else it.copy(unitPrice=null,referencePrice=null) }
     }
+    @ScopedProjection
     @GetMapping("/products")
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     fun products(@AuthenticationPrincipal jwt: Jwt,@PathVariable plant: String): List<ProductBalance> {

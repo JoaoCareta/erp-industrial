@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Engineering } from "./engineering/Engineering";
 import { Stock } from "./stock/Stock";
 import { Production } from "./production/Production";
 import { Kanban } from "./production/Kanban";
+import { UserAdministration } from "./access/UserAdministration";
 import { OperationalAccess } from "./OperationalAccess";
 import { Dashboard } from "./dashboard/Dashboard";
 import { Costs, type PreparedSale } from "./costs/Costs";
@@ -22,6 +23,8 @@ export type RequestApi = <T>(
 export type Run = (action: () => Promise<void>) => Promise<void>;
 type Sector = { id: string; name: string };
 type Plant = Sector & {
+  managed?: boolean;
+  accessRevision?: string;
   groupName: string;
   timeZone?: string;
   actions: string[];
@@ -39,6 +42,7 @@ export function Workspace({
   const [context, setContext] = useState<Context | null>(null);
   const [selected, select] = useState("");
   const [generation, reload] = useState(0);
+  const deniedPaths = useRef(new Set<string>());
   const [message, notify] = useState("");
   const request: RequestApi = useCallback(
     async (path, method = "GET", data?: unknown, signal?:AbortSignal) => {
@@ -65,23 +69,33 @@ export function Workspace({
       signal?.throwIfAborted();
       if (!response.ok) {
         if (response.status === 401 || response.status === 403) {
-          setContext(null);
-          notify("Acesso negado");
-          if (path !== "me/context") reload((n) => n + 1);
+          // Remount once to clear previously visible data and reload the identity's current grants.
+          // A consistently denied row in an otherwise accessible module is then a local read error.
+          if (path === "me/context" || response.status === 401 || !deniedPaths.current.has(path)) {
+            if (response.status === 403) deniedPaths.current.add(path);
+            setContext(null);
+            notify("Acesso negado");
+            if (path !== "me/context") reload((n) => n + 1);
+          }
           throw Error("Acesso negado");
         }
         throw new ApiError(response.status);
       }
+      deniedPaths.current.delete(path);
       const body = await response.text();
       return body ? JSON.parse(body) : undefined;
     },
     [token],
   );
   useEffect(() => {
-    let active = true;
-    request<Context>("me/context")
-      .then((c) => {
-        if (!active) return;
+    const controller = new AbortController();
+    let pending = false;
+    async function refreshContext() {
+      if (pending) return;
+      pending = true;
+      try {
+        const c = await request<Context>("me/context","GET",undefined,controller.signal);
+        if (controller.signal.aborted) return;
         const key = "erp.plant." + c.accountId;
         const last = localStorage.getItem(key);
         const current =
@@ -92,12 +106,27 @@ export function Workspace({
         if (!current) localStorage.removeItem(key);
         setContext(c);
         notify("");
-      })
-      .catch((e: Error) => {
-        if (active) notify(e.message);
-      });
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setContext(null);
+          notify((error as Error).message);
+        }
+      } finally {
+        pending = false;
+      }
+    }
+    function refreshVisible() {
+      if (document.visibilityState === "visible") void refreshContext();
+    }
+    void refreshContext();
+    const timer = window.setInterval(refreshVisible, 10_000);
+    window.addEventListener("focus",refreshVisible);
+    document.addEventListener("visibilitychange",refreshVisible);
     return () => {
-      active = false;
+      controller.abort();
+      window.clearInterval(timer);
+      window.removeEventListener("focus",refreshVisible);
+      document.removeEventListener("visibilitychange",refreshVisible);
     };
   }, [request, generation]);
   const plant = context?.units.find((p) => p.id === selected);
@@ -135,7 +164,7 @@ export function Workspace({
     </div>
   );
   if (plant) {
-    return <PlantWorkspace key={plant.id} plant={plant} request={request} controls={controls} accountId={context!.accountId} />;
+    return <PlantSession key={context!.accountId + "/" + plant.id} plant={plant} request={request} controls={controls} accountId={context!.accountId} />;
   }
   return <>
     <StationHeader controls={controls} />
@@ -162,37 +191,43 @@ function StationHeader({ controls, children }: { controls: React.ReactNode; chil
   </header>;
 }
 
+type PlantProps = { plant: Plant; request: RequestApi; controls: React.ReactNode; accountId: string };
+
+function PlantSession(props: PlantProps) {
+  const [chosenPage, setPage] = useState("Equipe");
+  // Preserve navigation while discarding cached rows, open details and drafts when permissions change.
+  const revision = props.plant.accessRevision ?? JSON.stringify([props.plant.actions, props.plant.sectors]);
+  return <PlantWorkspace key={revision} {...props} chosenPage={chosenPage} setPage={setPage}/>;
+}
+
 function PlantWorkspace({
-  plant,
-  request,
-  controls,
-  accountId,
-}: {
-  plant: Plant;
-  request: RequestApi;
-  controls: React.ReactNode;
-  accountId: string;
-}) {
+  plant, request, controls, accountId, chosenPage, setPage,
+}: PlantProps & {chosenPage: string; setPage: (page: string) => void}) {
+  const allowed = (key: string, legacy: string) => plant.actions.includes(plant.managed ? key : legacy);
+  const canOpenBoard = allowed("board.open","production.read");
+  const canOpenOrders = allowed("orders.open","production.read");
   const pages = [
-    "Equipe",
+    ...(!plant.managed || plant.actions.includes("team.open") ? ["Equipe"] : []),
     ...(plant.actions.includes("access.operations") ? ["Permissões"] : []),
     ...(plant.actions.includes("dashboard.read") ? ["Painel do turno"] : []),
-    ...(plant.actions.includes("costs.read") ? ["Custos e preços"] : []),
-    ...(plant.actions.includes("planning.read") ? ["Planejamento"] : []),
-    ...(plant.actions.includes("outsourcing.read") ? ["Terceiros"] : []),
-    ...(plant.actions.includes("purchases.read") ? ["Compras"] : []),
-    ...(plant.actions.includes("sales.read") ? ["Vendas"] : []),
-    ...(plant.actions.includes("engineering.read") ? ["Engenharia"] : []),
-    ...(plant.actions.includes("stock.read") ? ["Estoque"] : []),
-    ...(plant.actions.includes("production.read") ? ["Kanban", "Ordens de produção"] : []),
+    ...(allowed("costs.unit","costs.read") ? ["Custos e preços"] : []),
+    ...(allowed("planning.unit","planning.read") ? ["Planejamento"] : []),
+    ...(allowed("outsourcing.unit","outsourcing.read") ? ["Terceiros"] : []),
+    ...(allowed("purchases.unit","purchases.read") ? ["Compras"] : []),
+    ...(allowed("sales.unit","sales.read") ? ["Vendas"] : []),
+    ...(allowed("engineering.unit","engineering.read") ? ["Engenharia"] : []),
+    ...(allowed("stock.unit","stock.read") ? ["Estoque"] : []),
+    ...(canOpenBoard ? ["Kanban"] : []),
+    ...(canOpenOrders ? ["Ordens de produção"] : []),
   ];
-  const [page, setPage] = useState("Equipe");
+  const page = pages.includes(chosenPage) ? chosenPage : pages[0];
   const [target, setTarget] = useState("");
   const [dispatchTarget, setDispatchTarget] = useState<string>();
   const [boardOrder, setBoardOrder] = useState("");
   const [preparedSale, setPreparedSale] = useState<PreparedSale>();
-  const canRegisterSale = plant.actions.includes("sales.read") && plant.actions.includes("sales.write");
+  const canRegisterSale = allowed("sales.write.unit","sales.write") && allowed("sales.unit","sales.read");
   function show(name: string, id = "", dispatchId?:string) {
+    if (!pages.includes(name)) return;
     setPreparedSale(undefined);
     setBoardOrder("");
     setTarget(id);
@@ -228,40 +263,40 @@ function PlantWorkspace({
         )}
       </StationHeader>
       <main className="workspace-content" key={page}>
-        {page !== "Ordens de produção" && page !== "Kanban" && <h1>{page}</h1>}
+        {page !== "Ordens de produção" && page !== "Kanban" && <h1>{page || "Nenhum módulo liberado"}</h1>}
         {page === "Equipe" ? (
           <section aria-label="Consulta de equipe"><Team sectors={plant.sectors} api={api} /></section>
         ) : page === "Permissões" ? (
-          <OperationalAccess api={api} scope={scoped(accountId,plant.id)}/>
+          plant.actions.includes("admin.open") ? <UserAdministration api={api}/> : <OperationalAccess api={api} scope={scoped(accountId,plant.id)}/>
         ) : page === "Painel do turno" ? (
-          <Dashboard api={api} actions={plant.actions} open={show} timeZone={plant.timeZone}/>
+          <Dashboard api={api} actions={plant.actions} managed={plant.managed} open={show} timeZone={plant.timeZone}/>
         ) : page === "Custos e preços" ? (
-          <Costs api={api} canManage={plant.actions.includes("costs.write")}
+          <Costs api={api} canSimulate={!plant.managed || plant.actions.includes("costs.simulate.unit")} canManage={allowed("costs.write.unit","costs.write")}
             onPrepareSale={canRegisterSale ? draft=>{show("Vendas");setPreparedSale(draft);} : undefined}/>
         ) : page === "Planejamento" ? (
-          <Planning api={api} initialVersion={target} scope={scoped(accountId,plant.id)} canWrite={plant.actions.includes("planning.write")} canStock={plant.actions.includes("stock.read")}
-            timeZone={plant.timeZone} openOrder={plant.actions.includes("production.read") ? id=>show("Ordens de produção",id) : undefined}/>
+          <Planning api={api} initialVersion={target} scope={scoped(accountId,plant.id)} canWrite={plant.actions.includes("planning.write")} canStock={allowed("stock.unit","stock.read")}
+            timeZone={plant.timeZone} openOrder={canOpenOrders ? id=>show("Ordens de produção",id) : undefined}/>
         ) : page === "Terceiros" ? (
-          <Outsourcing api={api} initialId={target} scope={scoped(accountId,plant.id)} canWrite={plant.actions.includes("outsourcing.write")} />
+          <Outsourcing api={api} initialId={target} scope={scoped(accountId,plant.id)} canWrite={allowed("outsourcing.write.unit","outsourcing.write")} />
         ) : page === "Compras" ? (
-          <Purchasing api={api} initialId={target} scope={scoped(accountId,plant.id)} canWrite={plant.actions.includes("purchases.write")} />
+          <Purchasing api={api} initialId={target} scope={scoped(accountId,plant.id)} canWrite={allowed("purchases.write.unit","purchases.write")} />
         ) : page === "Vendas" ? (
           <Sales api={api} initialId={target} initialDispatch={dispatchTarget} initialDraft={preparedSale} onDraftConsumed={()=>setPreparedSale(undefined)}
-            scope={scoped(accountId,plant.id)} canSell={canRegisterSale} canOpen={plant.actions.includes("stock.write")} />
+            scope={scoped(accountId,plant.id)} canSell={canRegisterSale} canOpen={allowed("sales.stock.unit","stock.write")} />
         ) : page === "Estoque" ? (
-          <Stock api={api} initialMaterial={target} canWrite={plant.actions.includes("stock.write")} accountId={accountId} plantId={plant.id} />
+          <Stock api={api} initialMaterial={target} canWrite={allowed("stock.write.unit","stock.write")} accountId={accountId} plantId={plant.id} />
         ) : page === "Ordens de produção" ? (
           <Production api={api} accountId={accountId} plantId={plant.id}
-            initialOrder={target} canCost={plant.actions.includes("costs.read")} openBoard={id => {show("Kanban");setBoardOrder(id);}}
+            initialOrder={target} canCost={allowed("orders.data.costs","costs.read")} openBoard={canOpenBoard ? id => {show("Kanban");setBoardOrder(id);} : undefined}
             canCorrect={plant.actions.includes("production.correct")} canClose={plant.actions.includes("production.close")}
             canCreate={plant.actions.includes("production.create")}
             canReceive={plant.actions.includes("production.receive")} canRelease={plant.actions.includes("production.release")} />
         ) : page === "Kanban" ? (
           <Kanban api={api} accountId={accountId} plantId={plant.id} initialOrder={boardOrder} initialStage={target}
-            canReport={plant.actions.includes("production.report")} openOrder={id => show("Ordens de produção", id)} />
-        ) : (
+            canReport={allowed("board.report","production.report")} openOrder={canOpenOrders ? id => show("Ordens de produção", id) : undefined} />
+        ) : page === "Engenharia" ? (
           <EngineeringPage api={api} plant={plant} />
-        )}
+        ) : null}
       </main>
     </>
   );

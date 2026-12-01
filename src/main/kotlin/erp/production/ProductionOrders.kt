@@ -28,7 +28,11 @@ data class ProductionOrder(
     val id: UUID, val number: Long, val productId: UUID, val productCode: String, val productName: String,
     val version: Int, val quantity: Int, val createdAt: Instant, val releasedAt: Instant?,
     val pieces: List<PublishedPiece>, val materials: List<OrderMaterial>, val closedAt: Instant? = null, val closureReason: String? = null,
-    val output: PublishedOutput? = null
+    val output: PublishedOutput? = null,
+    @get:com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT)
+    val partial:Boolean = false,
+    @get:com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    val canSeeInternalCosts:Boolean? = null
 ) {
     val status: String get() = when { closedAt != null -> "closed"; releasedAt == null -> "draft"; else -> "released" }
 }

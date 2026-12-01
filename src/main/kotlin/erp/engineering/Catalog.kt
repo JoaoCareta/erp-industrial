@@ -64,14 +64,17 @@ class Catalog(private val db: JdbcTemplate, private val photos: ItemPhotos) {
 @RestController
 @RequestMapping("/api/units/{plant}/catalog/{kind}")
 class CatalogApi(private val access: Access, private val catalog: Catalog) {
+    @erp.ScopedProjection
     @GetMapping fun list(@AuthenticationPrincipal jwt: Jwt, @PathVariable plant: String, @PathVariable kind: Kind): List<Item> {
         val group = access.check(jwt, "engineering.read",plant)
         return catalog.list(group,kind)
     }
+    @erp.ScopedProjection
     @PostMapping fun create(@AuthenticationPrincipal jwt: Jwt, @PathVariable plant: String, @PathVariable kind: Kind, @RequestBody input: ItemInput): Item {
         val group = access.check(jwt, "engineering.edit",plant)
         return catalog.save(group,kind, input, null)
     }
+    @erp.ScopedProjection
     @PutMapping("/{id}") fun update(@AuthenticationPrincipal jwt: Jwt, @PathVariable plant: String, @PathVariable kind: Kind, @PathVariable id: UUID, @RequestBody input: ItemInput): Item {
         val group = access.check(jwt, "engineering.edit",plant)
         return catalog.save(group,kind, input, id)

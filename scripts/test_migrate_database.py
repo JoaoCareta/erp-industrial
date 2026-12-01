@@ -49,11 +49,13 @@ class TransferTest(TestCase):
         with self.assertRaisesRegex(ValueError, "already contains sales channels"):
             require_empty_stock_target(cursor)
 
-    def test_transfer_preserves_item_photos_and_subproduct_classification_after_cutover(self):
+    def test_transfer_preserves_post_cutover_data_and_access_decisions(self):
         core = migration_versions("migration")
         for version, query, message in (
             (49, "from item_photo ", "already contains item photos"),
             (50, "from item where is_subproduct", "already contains subproduct classifications"),
+            (51, "from user_policy ", "already contains directory changes"),
+            (53, "from publication where actor_issuer", "already contains publication author identities"),
         ):
             with self.subTest(version=version):
                 cursor = Mock()

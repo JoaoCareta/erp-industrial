@@ -35,17 +35,21 @@ class Planning(private val access:Access,private val db:JdbcTemplate,private val
         PartEvent(r.getObject("id",UUID::class.java),r.getObject("part_id",UUID::class.java),r.getString("kind"),r.getInt("quantity"),
             r.getInt("physical_delta"),r.getInt("reserved_delta"),r.getString("reason"),r.getObject("origin",UUID::class.java))
     },plant)
+    @erp.ScopedProjection
     @GetMapping("/products") fun products(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String)=sheets.products(access.check(jwt,"planning.read",plant))
+    @erp.ScopedProjection
     @GetMapping("/movements") fun history(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String):List<PartEvent> {
         access.check(jwt,"planning.read",plant)
         return changes(plant)
     }
+    @erp.ScopedProjection
     @GetMapping("/products/{product}/versions/{version}/capacity")
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     fun capacity(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String,@PathVariable product:UUID,@PathVariable version:Int):Capacity {
         val group=access.check(jwt,"planning.read",plant)
         return planning.capacity(group,plant,product,version)
     }
+    @erp.ScopedProjection
     @PutMapping("/movements/{key}") @Transactional(isolation=Isolation.READ_COMMITTED)
     fun move(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String,@PathVariable key:UUID,@RequestBody input:PieceMove):PartEvent {
         val group=access.check(jwt,"planning.read",plant)
@@ -82,6 +86,7 @@ class Planning(private val access:Access,private val db:JdbcTemplate,private val
             values(?,?,?,?,?,?,?,?,?,?,?)""",plant,input.partId,key,input.kind,n,physical,reserved,input.reason.trim(),input.origin,jwt.subject,jwt.issuer.toString())
         return PartEvent(key,input.partId,input.kind,n,physical,reserved,input.reason.trim(),input.origin)
     }
+    @erp.ScopedProjection
     @GetMapping("/weekly") @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     fun weekly(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String):PlanningWeek {
         val group=access.check(jwt,"planning.read",plant)
@@ -89,6 +94,7 @@ class Planning(private val access:Access,private val db:JdbcTemplate,private val
         return planning.week(group,plant,java.time.Instant.now())
     }
 
+    @erp.ScopedProjection
     @GetMapping("/replenishment") @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     fun replenishment(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String,@RequestParam from:LocalDate,@RequestParam until:LocalDate,
                       @RequestParam(defaultValue="physical") basis:String,@RequestParam material:UUID,
