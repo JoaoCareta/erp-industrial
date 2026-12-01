@@ -10,7 +10,7 @@ import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.server.ResponseStatusException
 
-data class PersonInput(val name:String, val login:String="", val administrator:Boolean=false, val teamIds:Set<UUID> = emptySet(),
+class PersonInput(val name:String, val login:String?=null, val administrator:Boolean=false, val teamIds:Set<UUID> = emptySet(),
     val rules:List<PersonRule> = emptyList(), val revision:Int?=null, val id:UUID?=null, val temporaryPassword:String?=null)
 data class AdminPerson(val id:UUID, val name:String, val login:String, val administrator:Boolean, val revision:Int,
     val teamIds:Set<UUID>, val rules:List<PersonRule>, val effective:List<EffectiveModule>)
@@ -52,12 +52,15 @@ class UserAdministration(private val db:JdbcTemplate, private val access:Access,
         return db.query("select name,sector_id,revision from access_team where plant_id=? and id=?",
             {r,_->AdminTeam(id,r.getString(1),r.getString(2),rights,members,r.getInt(3))},plant,id).firstOrNull() ?: missing()
     }
+    /** A legacy plant shares the newest known revision until its first local policy is saved. Identity edits advance all policies. */
     private fun person(plant:String,id:UUID,sectors:List<Sector>?=null):AdminPerson {
         if(!policies.present(id,plant)) missing()
         val policy=policies.load(id,plant,sectors) ?: missing()
         val teams=db.queryForList("select team_id from access_team_member where plant_id=? and account_id=? order by team_id",UUID::class.java,plant,id)
             .filterNotNull().toSet()
-        return db.query("""select a.name,a.directory_login,coalesce(p.revision,0) from account a left join user_policy p
+        return db.query("""select a.name,a.directory_login,
+            coalesce(p.revision,(select max(u.revision) from user_policy u where u.account_id=a.id),0)
+            from account a left join user_policy p
             on p.account_id=a.id and p.plant_id=? where a.id=? and a.active""",
             {r,_->AdminPerson(id,r.getString(1),r.getString(2).orEmpty(),policy.administrator,r.getInt(3),teams,policy.editableRules(),policy.summary())},plant,id).single()
     }
@@ -78,8 +81,12 @@ class UserAdministration(private val db:JdbcTemplate, private val access:Access,
         for(rule in rules) db.update("insert into person_rule(plant_id,account_id,permission_key,sector_id,decision) values(?,?,?,?,?)",
             plant,id,rule.key,rule.sectorId,rule.decision)
     }
-    private fun createPolicy(plant:String,id:UUID,legacy:AdminPerson) {
-        db.update("insert into user_policy(plant_id,account_id,administrator) values(?,?,?)",plant,id,legacy.administrator)
+    private fun hasPolicy(plant:String,id:UUID) = db.queryForObject(
+        "select count(*) from user_policy where plant_id=? and account_id=?",Int::class.java,plant,id)!! > 0
+
+    private fun createPolicyForMembership(plant:String,id:UUID,legacy:AdminPerson) {
+        db.update("insert into user_policy(plant_id,account_id,administrator,revision) values(?,?,?,?)",
+            plant,id,legacy.administrator,legacy.revision)
         writeRules(plant,id,legacy.rules)
     }
     private fun setTeams(plant:String,id:UUID,before:Set<UUID>,after:Set<UUID>) {
@@ -113,19 +120,22 @@ class UserAdministration(private val db:JdbcTemplate, private val access:Access,
     @PutMapping("/people/{id}") @Transactional(isolation=Isolation.READ_COMMITTED)
     fun updatePerson(@AuthenticationPrincipal jwt:Jwt,@PathVariable plant:String,@PathVariable id:UUID,@RequestBody input:PersonInput):AdminPerson =
         savePerson(jwt,plant,id,input,false)
+    /** Flushes the local changes and audit before editing the directory, so a rejected directory update rolls the transaction back. */
     private fun savePerson(jwt:Jwt,plant:String,id:UUID,input:PersonInput,create:Boolean):AdminPerson {
         val group=lockedGroup(jwt,plant)
         val name=input.name.trim()
-        val login=input.login.trim()
+        val login=input.login?.trim().orEmpty()
+        val password=input.temporaryPassword
+        require(password==null || password.length in 12..128) { "Use de 12 a 128 caracteres na senha temporária" }
         require(name.length in 1..128 && login.length<=128 && login.none { it.isWhitespace() || it.isISOControl() }) { "Nome ou login inválido" }
         validateRules(plant,input.rules)
         for(team in input.teamIds) sectorTeam(plant,team)
         val existing=if(policies.present(id,plant)) person(plant,id) else null
+        var updateDirectory: (() -> Unit)? = null
         if(create) {
-            val password=input.temporaryPassword
-            require(login.isNotEmpty() && password!=null && password.length in 12..128) { "Informe um login e uma senha temporária entre 12 e 128 caracteres" }
+            require(login.isNotEmpty() && password!=null) { "Informe um login e uma senha temporária entre 12 e 128 caracteres" }
             if(existing!=null) {
-                if(existing.revision==1 && existing.name==name && existing.login==login && existing.teamIds==input.teamIds &&
+                if(existing.revision==1 && hasPolicy(plant,id) && existing.name==name && existing.login==login && existing.teamIds==input.teamIds &&
                     existing.administrator==input.administrator && existing.rules.toSet()==input.rules.toSet()) return existing
                 conflict()
             }
@@ -138,24 +148,33 @@ class UserAdministration(private val db:JdbcTemplate, private val access:Access,
         } else {
             val prior=existing ?: missing()
             requireRevision(prior.revision,input.revision)
-            require(input.temporaryPassword==null && (login.isNotBlank() || (prior.login.isEmpty() && name==prior.name))) { "Informe o login para alterar o nome" }
-            if(name!=prior.name || login!=prior.login) {
+            val editedLogin = if (input.login == null) prior.login else login
+            require(editedLogin.isNotEmpty() || prior.login.isEmpty()) { "Informe o login do usuário" }
+            val newLogin = editedLogin.takeIf { it != prior.login }
+            val newName = name.takeIf { it != prior.name }
+            if (newLogin != null || newName != null || password != null) {
                 ensureAdminEverywhere(jwt,id)
                 val (issuer,subject)=boundIdentity(id)
-                checkLogin(issuer,login,id)
-                identity.update(issuer,subject,login,name)
-                db.update("update account set name=?,directory_login=? where id=?",name,login,id)
+                if (newLogin != null) checkLogin(issuer,newLogin,id)
+                if (newName != null || newLogin != null) {
+                    db.update("update account set name=?,directory_login=? where id=?",name,editedLogin.ifEmpty { null },id)
+                }
                 db.update("update user_policy set revision=revision+1 where account_id=? and plant_id<>?",id,plant)
+                if (password != null) log(jwt,"account.password.reset",plant,id)
+                updateDirectory = { identity.update(issuer,subject,newLogin,newName,password) }
             }
-            if(prior.revision==0) db.update("insert into user_policy(plant_id,account_id,administrator) values(?,?,?)",plant,id,input.administrator)
-            else db.update("update user_policy set administrator=?,revision=revision+1 where plant_id=? and account_id=?",input.administrator,plant,id)
+            db.update("""insert into user_policy(plant_id,account_id,administrator,revision) values(?,?,?,?)
+                on duplicate key update administrator=values(administrator),revision=values(revision)""",
+                plant,id,input.administrator,prior.revision+1)
         }
         setTeams(plant,id,existing?.teamIds.orEmpty(),input.teamIds)
         writeRules(plant,id,input.rules)
         logRules(jwt,plant,id,existing?.rules.orEmpty(),input.rules)
         log(jwt,if(create) "account.create" else "account.update",plant,id)
         if(input.administrator!=(existing?.administrator ?: false)) log(jwt,if(input.administrator) "admin.grant" else "admin.revoke",plant,id)
-        return person(plant,id)
+        val saved = person(plant,id)
+        updateDirectory?.invoke()
+        return saved
     }
 
     @DeleteMapping("/people/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) @Transactional(isolation=Isolation.READ_COMMITTED)
@@ -200,11 +219,11 @@ class UserAdministration(private val db:JdbcTemplate, private val access:Access,
         for(personId in before-input.memberIds) db.update("delete from access_team_member where plant_id=? and team_id=? and account_id=?",plant,id,personId)
         for(personId in input.memberIds-before) {
             val legacy=members.getValue(personId)
-            if(legacy.revision==0) createPolicy(plant,personId,legacy)
+            if(!hasPolicy(plant,personId)) createPolicyForMembership(plant,personId,legacy)
             db.update("insert into access_team_member(plant_id,team_id,account_id) values(?,?,?)",plant,id,personId)
         }
         for(personId in (before-input.memberIds)+(input.memberIds-before)) {
-            if(members[personId]?.revision!=0) db.update("update user_policy set revision=revision+1 where plant_id=? and account_id=?",plant,personId)
+            db.update("update user_policy set revision=revision+1 where plant_id=? and account_id=?",plant,personId)
         }
         logRules(jwt,plant,id,existing?.rights.orEmpty().map { PersonRule(it,existing?.sectorId,"allow") },
             input.rights.map { PersonRule(it,input.sectorId,"allow") })

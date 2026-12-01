@@ -64,7 +64,7 @@ class DirectoryIdentity(
         val user = mapOf("username" to login, "firstName" to name, "enabled" to true,
             "attributes" to mapOf("erpAccountId" to listOf(accountId.toString())),
             "requiredActions" to listOf("UPDATE_PASSWORD"),
-            "credentials" to listOf(mapOf("type" to "password","value" to temporaryPassword,"temporary" to true)))
+            "credentials" to temporaryCredentials(temporaryPassword))
         val result = send(request(users,bearer).POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(user))),setOf(201,409))
         if (result.statusCode() == 201) {
             val subject = result.headers().firstValue("Location").orElse("").substringAfterLast("/")
@@ -79,8 +79,18 @@ class DirectoryIdentity(
         throw ResponseStatusException(HttpStatus.CONFLICT, "Login em uso")
     }
 
-    fun update(issuer: String, subject: String, login: String, name: String) =
-        put(issuer,subject,mapOf("username" to login,"firstName" to name),setOf(204))
+    private fun temporaryCredentials(password: String) =
+        listOf(mapOf("type" to "password", "value" to password, "temporary" to true))
+
+    /** Keycloak applies these changes together. A temporary credential adds UPDATE_PASSWORD to existing required actions. */
+    fun update(issuer: String, subject: String, login: String?, name: String?, temporaryPassword: String? = null) {
+        val changes = buildMap<String, Any> {
+            if (login != null) put("username", login)
+            if (name != null) put("firstName", name)
+            if (temporaryPassword != null) put("credentials", temporaryCredentials(temporaryPassword))
+        }
+        put(issuer, subject, changes, setOf(204))
+    }
 
     fun disable(issuer: String, subject: String) =
         put(issuer,subject,mapOf("enabled" to false),setOf(204,404))

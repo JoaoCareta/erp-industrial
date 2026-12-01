@@ -3,6 +3,7 @@ import {expect,test,type Page} from "@playwright/test";
 import {addCatalogItem,loginToFactory} from "./catalog";
 
 test("um administrador cadastra outro administrador, que entra, e revoga seu perfil", async ({page,browser})=>{
+  test.slow();
   const login="teste-"+randomUUID();
   const initial="Temporaria-"+randomUUID();
   const personal="Pessoal-"+randomUUID();
@@ -47,6 +48,21 @@ test("um administrador cadastra outro administrador, que entra, e revoga seu per
     await other.bringToFront();
     await expect(other.getByRole("heading",{name:"Nenhum módulo liberado"})).toBeVisible({timeout:20000});
     await expect(other.getByRole("button",{name:"Permissões",exact:true})).toHaveCount(0);
+
+    await other.getByRole("button",{name:"Sair",exact:true}).click();
+    await expect(other.locator("#username")).toBeVisible();
+    await page.getByRole("button",{name:"Editar usuário",exact:true}).click();
+    const replacement="Temporaria-"+randomUUID();
+    await page.getByLabel(/Senha temporária/).fill(replacement);
+    await page.getByRole("button",{name:"Salvar alterações",exact:true}).click();
+    await expect(page.getByRole("button",{name:"Editar usuário",exact:true})).toBeVisible();
+    await other.locator("#username").fill(login);
+    await other.locator("#password").fill(personal);
+    await other.locator("#kc-login").click();
+    await expect(other.locator("#input-error")).toBeVisible();
+    await other.locator("#password").fill(replacement);
+    await other.locator("#kc-login").click();
+    await expect(other.locator("#password-new")).toBeVisible();
   } finally {await other.close();}
 });
 
@@ -94,6 +110,12 @@ for (const kind of ["nova","existente"] as const) {
     } else {
       await page.getByRole("navigation",{name:"Pessoas"}).getByRole("button",{name:/Bia/}).click();
       await adminButton("Editar usuário").click();
+      await expect(page.getByLabel("Login",{exact:true})).toHaveValue("");
+      await page.getByLabel("Nome",{exact:true}).fill("Bia da pintura");
+      await adminButton("Salvar alterações").click();
+      await expect(page.getByRole("heading",{name:"Bia da pintura",exact:true})).toBeVisible();
+      await adminButton("Editar usuário").click();
+      await page.getByLabel("Nome",{exact:true}).fill("Bia");
       await page.getByLabel("Kanban · Consultar",{exact:true}).selectOption("deny");
       await adminButton("Salvar alterações").click();
     }

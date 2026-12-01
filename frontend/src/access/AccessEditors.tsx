@@ -39,17 +39,22 @@ export function PersonEditor({directory,person,busy,onSave,onCancel}:EditorProps
   const [teamIds,setTeamIds]=useState(person?.teamIds ?? []);
   const [rules,setRules]=useState(person?.rules ?? []);
   const canDelegate=directory.capabilities.includes("people.delegate");
+  const preserveLogin=person?.login==="";
   return <form className="ua-form" onSubmit={e=>{
     e.preventDefault();
     const data=new FormData(e.currentTarget);
+    const temporaryPassword=data.get("password") as string;
     onSave({name:String(data.get("name")).trim(),login:String(data.get("login")).trim(),administrator,teamIds,rules,
-      ...(!person && {temporaryPassword:String(data.get("password"))})});
+      ...(temporaryPassword && {temporaryPassword})});
   }}>
     <fieldset disabled={busy}><legend>{person ? "Editar usuário" : "Cadastrar usuário"}</legend>
       <div className="ua-grid"><label>Nome<input name="name" required pattern=".*\S.*" maxLength={64} defaultValue={person?.name}/></label>
-        <label>Login<input name="login" required={!person || !!person.login} pattern=".*\S.*" maxLength={64} autoCapitalize="none" spellCheck={false} autoComplete="off" defaultValue={person?.login}/></label>
-        {!person && <div><label>Senha temporária<input name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={128}
-          aria-describedby="ua-password-help"/></label><small id="ua-password-help">Use de 12 a 128 caracteres. A troca é obrigatória no primeiro acesso.</small></div>}
+        <div><label>Login<input name="login" required={!preserveLogin} pattern=".*\S.*" maxLength={64} autoCapitalize="none" spellCheck={false}
+          autoComplete="off" defaultValue={person?.login} aria-describedby={preserveLogin ? "ua-login-help" : undefined}/></label>
+          {preserveLogin && <small id="ua-login-help">Deixe em branco para manter o login atual.</small>}</div>
+        <div><label>Senha temporária<input name="password" type="password" autoComplete="new-password" required={!person} minLength={12} maxLength={128}
+          aria-describedby="ua-password-help"/></label>
+          <small id="ua-password-help">{person ? "Deixe em branco para manter a senha atual. " : ""}Use de 12 a 128 caracteres. O usuário deverá trocar a senha temporária no próximo acesso.</small></div>
       </div>
       <section className="ua-block"><label>Perfil de acesso<select disabled={!canDelegate} value={administrator?"admin":"custom"} onChange={e=>setAdministrator(e.target.value==="admin")}>
         <option value="custom">Personalizado</option><option value="admin">Administrador</option>
