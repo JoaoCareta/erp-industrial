@@ -12,7 +12,7 @@ test("a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque
   const editor = async () => {
     await button("Engenharia").click();
     await button("Novo").click();
-    await page.getByLabel("Tipo", {exact:true}).selectOption("material");
+    await page.getByRole("combobox", {name:"Tipo", exact:true}).selectOption("material");
   };
   const photo = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
@@ -25,8 +25,8 @@ test("a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque
   await editor();
   await page.getByLabel("Código", {exact:true}).fill(code);
   await page.getByLabel("Descrição", {exact:true}).fill(name);
-  await page.getByLabel("Categoria de referência").selectOption(category);
-  await page.getByLabel("Unidade de referência").selectOption(unit);
+  await page.getByRole("combobox", {name:"Categoria de referência", exact:true}).selectOption(category);
+  await page.getByRole("combobox", {name:"Unidade de referência", exact:true}).selectOption(unit);
   await page.getByLabel("Classificar como subproduto").check();
   await page.getByLabel("Foto do item").setInputFiles({
     name:"placa-branca.png", mimeType:"image/png", buffer:Buffer.from(photo.split(",")[1], "base64"),
