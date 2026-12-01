@@ -82,7 +82,9 @@ EnvironmentFile=%h/.config/erp-industrial/directory.env
 
 ### Conferência antes de ativar uma distribuição
 
-Antes do merge que introduz o novo recibo, instale `deploy_release.py`, `pull_release.py` e `check_directory.py` em `~/.local/lib/erp-industrial/`. Salve o executável abaixo como `~/.local/lib/erp-industrial/check-directory`, com permissão de execução para o dono. Acrescente `"directory_check": ["/home/mundoluf/.local/lib/erp-industrial/check-directory"]` a `~/.config/erp-industrial/deploy.json`. O publicador executa a conferência antes da ativação e antes de emitir o recibo `directory_checked` que o GitHub Actions exige. A prontidão da nova versão também exige `directoryConfigured` em `/api/ready`, calculado a partir das variáveis carregadas na própria JVM. O verificador deve receber os mesmos valores carregados pela API.
+O workflow entrega o pacote `production-directory-v1-<tentativa>`. O publicador anterior busca o nome exato `production-<tentativa>` e ignora o novo pacote. Se o merge ocorrer antes da atualização do publicador, a hospedagem continua com a versão anterior e o job **Deploy ERP** aguarda o recibo por até dez minutos.
+
+Antes da ativação, instale `deploy_release.py`, `pull_release.py` e `check_directory.py` em `~/.local/lib/erp-industrial/`. Salve o executável abaixo como `~/.local/lib/erp-industrial/check-directory`, com permissão de execução para o dono. Acrescente `"directory_check": ["/home/mundoluf/.local/lib/erp-industrial/check-directory"]` a `~/.config/erp-industrial/deploy.json`. O publicador executa a conferência antes da ativação e antes de emitir o recibo `directory_checked` que o GitHub Actions exige. A prontidão da nova versão também exige `directoryConfigured` em `/api/ready`, calculado a partir das variáveis carregadas na própria JVM. O verificador deve receber os mesmos valores carregados pela API.
 
 ```sh
 #!/bin/sh
@@ -94,3 +96,5 @@ exec python3 "$HOME/.local/lib/erp-industrial/check_directory.py"
 ```
 
 Execute esse verificador e confira seu código de saída. Ele valida a autenticação do cliente e o papel necessário para administrar usuários. O aceite funcional em produção usa uma conta exclusiva de teste. Crie a conta com uma permissão de consulta, edite o nome, recarregue a ficha e confira o novo valor. Revogue a permissão, recarregue a ficha e confira que o módulo também desapareceu da sessão do titular.
+
+Se o job de deploy já tiver expirado, abra a execução de **Verificação do ERP** do mesmo push na `master` e selecione **Re-run failed jobs**. O GitHub gera um pacote com o novo número de tentativa. O publicador atualizado confere o diretório e, após a ativação, registra o SHA, o número da tentativa e o ID desse artefato no recibo.

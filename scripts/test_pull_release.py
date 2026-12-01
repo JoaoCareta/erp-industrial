@@ -1,4 +1,5 @@
 import json
+import re
 import tempfile
 import unittest
 from io import BytesIO
@@ -23,7 +24,7 @@ class PullReleaseTest(unittest.TestCase):
         run = dict(event="push", head_branch="master", status="in_progress", run_number=15,
                    path=".github/workflows/verify.yml", head_sha=release["sha"], id=22,
                    head_repository={"full_name": "JoaoCareta/erp-industrial"}, run_attempt=2)
-        artifact = dict(name="production-2", expired=False, id=91)
+        artifact = dict(name="production-directory-v1-2", expired=False, id=91)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "active.json").write_text(json.dumps(release))
@@ -45,10 +46,16 @@ class PullReleaseTest(unittest.TestCase):
                 self.assertEqual(json.loads(receipt.read_text()),
                                  dict(release, attempt=2, artifact=91, directory_checked=True))
 
-    def test_retries_use_only_the_current_attempt(self):
-        artifact = dict(name="production-2", expired=False, id=91)
-        self.assertEqual(select_artifact([artifact, dict(artifact, name="production-1")], 2), artifact)
-        self.assertIsNone(select_artifact([dict(artifact, expired=True)], 2))
+    def test_workflow_publishes_only_the_versioned_package_for_the_current_attempt(self):
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/verify.yml").read_text(encoding="utf8")
+        names = re.findall(r"^ +name: (.+)\n +path: package/release\.tar\.gz$", workflow, re.MULTILINE)
+        self.assertEqual(len(names), 1)
+        first, retry = [dict(name=names[0].replace("${{ github.run_attempt }}", str(attempt)), expired=False, id=attempt)
+                        for attempt in (1, 2)]
+        legacy = dict(name="production-2", expired=False, id=81)
+        self.assertNotEqual(retry["name"], legacy["name"])  # The installed legacy worker matches this exact name.
+        self.assertEqual(select_artifact([legacy, first, retry], 2), retry)
+        self.assertIsNone(select_artifact([legacy, first, dict(retry, expired=True)], 2))
 
 
 if __name__ == "__main__":

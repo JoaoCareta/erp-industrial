@@ -43,7 +43,7 @@ def eligible(run, active_run):
 
 
 def select_artifact(artifacts, attempt):
-    name = "production-{}".format(attempt)
+    name = "production-directory-v1-{}".format(attempt)
     return next((a for a in artifacts if a["name"] == name and not a["expired"]), None)
 
 
