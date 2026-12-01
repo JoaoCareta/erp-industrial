@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.web.server.ResponseStatusException
+import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.net.InetSocketAddress
 import java.util.UUID
@@ -19,6 +20,7 @@ class DirectoryIdentityTest {
         val account = UUID.randomUUID()
         val subject = UUID.randomUUID().toString()
         val calls = mutableListOf<String>()
+        val updates = mutableListOf<String>()
         var duplicate = false
         var owned = true
         server.createContext("/") { request ->
@@ -41,7 +43,10 @@ class DirectoryIdentityTest {
                 path.endsWith("/users") && request.requestMethod == "GET" ->
                     reply = json.writeValueAsString(listOf(mapOf("id" to subject, "username" to "maria",
                         "attributes" to mapOf("erpAccountId" to listOf(if (owned) account.toString() else "another")))))
-                path.endsWith("/" + subject) && request.requestMethod == "PUT" -> status = 204
+                path.endsWith("/" + subject) && request.requestMethod == "PUT" -> {
+                    updates += body
+                    status = 204
+                }
                 else -> status = 404
             }
             val bytes = reply.toByteArray()
@@ -58,6 +63,18 @@ class DirectoryIdentityTest {
             owned = false
             assertEquals(409,assertThrows<ResponseStatusException> { directory.provision(issuer,account,"maria","Maria","Temporaria-4567") }.statusCode.value())
             directory.update(issuer,subject,"maria.p","Maria P.")
+            directory.update(issuer,subject,null,"Maria P.")
+            val password = "Temporaria-7890"
+            directory.update(issuer,subject,"maria.r","Maria R.",password)
+            directory.update(issuer,subject,null,null,password)
+            val credential = listOf(mapOf("type" to "password", "value" to password, "temporary" to true))
+            val expected = listOf(
+                mapOf("firstName" to "Maria P.", "username" to "maria.p"),
+                mapOf("firstName" to "Maria P."),
+                mapOf("firstName" to "Maria R.", "username" to "maria.r", "credentials" to credential),
+                mapOf("credentials" to credential)
+            )
+            assertEquals(expected.map { json.valueToTree<JsonNode>(it) }, updates.map { json.readTree(it) })
             directory.disable(issuer,subject)
             val count = calls.size
             assertThrows<ResponseStatusException> { directory.disable("https://elsewhere.example",subject) }

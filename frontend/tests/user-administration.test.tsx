@@ -33,7 +33,9 @@ test("sincroniza o perfil e o controle Administrador, preserva as regras por set
   fireEvent.click(await screen.findByRole("button",{name:"Cadastrar usuário"}));
   fireEvent.change(screen.getByLabelText("Nome"),{target:{value:"  Miguel  "}});
   fireEvent.change(screen.getByLabelText("Login"),{target:{value:"miguel"}});
-  fireEvent.change(screen.getByLabelText("Senha temporária"),{target:{value:"Senha-de-teste-01"}});
+  const password=screen.getByLabelText<HTMLInputElement>("Senha temporária");
+  expect(password.validity.valueMissing).toBe(true);
+  fireEvent.change(password,{target:{value:"Senha-de-teste-01"}});
   fireEvent.click(screen.getByLabelText("Administrador",{selector:"input"}));
   expect((screen.getByLabelText("Perfil de acesso") as HTMLSelectElement).value).toBe("admin");
   fireEvent.change(screen.getByLabelText("Perfil de acesso"),{target:{value:"custom"}});
@@ -45,6 +47,7 @@ test("sincroniza o perfil e o controle Administrador, preserva as regras por set
   await waitFor(()=>expect(api.mock.calls.some(([path,method,data])=>path==="user-administration/people" && method==="POST" &&
     JSON.stringify(data).includes('"name":"Miguel"') && JSON.stringify(data).includes('"key":"board.data.costs"') &&
     JSON.stringify(data).includes('"sectorId":"s1"'))).toBe(true));
+  expect(api.mock.calls.find(([,method])=>method==="POST")?.[2]).toMatchObject({temporaryPassword:"Senha-de-teste-01"});
   await screen.findByRole("button",{name:"Editar usuário"});
   expect(screen.queryByRole("heading",{name:"Miguel"})).toBeNull();
 });
@@ -95,7 +98,6 @@ test("preserva o formulário na recusa e recarrega a ficha do servidor",async()=
   const api=server((path,method)=>{if(method==="PUT")throw new ApiError(409);return directory;});
   render(<UserAdministration api={api as RequestApi}/>);
   fireEvent.click(await screen.findByRole("button",{name:"Editar usuário"}));
-  expect(screen.queryByLabelText("Senha temporária")).toBeNull();
   fireEvent.change(screen.getByLabelText("Nome"),{target:{value:"Maria atualizada"}});
   fireEvent.click(screen.getByRole("button",{name:"Salvar alterações"}));
   await screen.findByRole("alert");
@@ -103,6 +105,42 @@ test("preserva o formulário na recusa e recarrega a ficha do servidor",async()=
   expect(api.mock.calls.find(([,method])=>method==="PUT")?.[2]).toMatchObject({name:"Maria atualizada",revision:1});
   fireEvent.click(screen.getByRole("button",{name:"Recarregar cadastros"}));
   await screen.findByRole("heading",{name:"Maria"});
+});
+
+test("edita o nome de quem tem login em branco e preserva as credenciais",async()=>{
+  const legacy={...directory.people[0],login:""};
+  const api=server(()=>({...directory,people:[legacy]}));
+  render(<UserAdministration api={api as RequestApi}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Editar usuário"}));
+  const login=screen.getByRole<HTMLInputElement>("textbox",{name:"Login",description:/manter o login atual/i});
+  expect(login.value).toBe("");
+  expect(login.checkValidity()).toBe(true);
+  const password=screen.getByLabelText<HTMLInputElement>("Senha temporária");
+  expect(password.value).toBe("");
+  expect(password.required).toBe(false);
+  fireEvent.change(screen.getByLabelText("Nome"),{target:{value:"Maria atualizada"}});
+  fireEvent.click(screen.getByRole("button",{name:"Salvar alterações"}));
+  await screen.findByRole("button",{name:"Editar usuário"});
+  const payload=api.mock.calls.find(([,method])=>method==="PUT")?.[2];
+  expect(payload).toMatchObject({name:"Maria atualizada",login:"",revision:1});
+  expect(payload).not.toHaveProperty("temporaryPassword");
+});
+
+test("envia a senha temporária digitada na edição e limpa o campo ao reabrir",async()=>{
+  const api=server();
+  render(<UserAdministration api={api as RequestApi}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Editar usuário"}));
+  const password=screen.getByLabelText<HTMLInputElement>("Senha temporária");
+  expect(password.type).toBe("password");
+  expect(password.autocomplete).toBe("new-password");
+  expect(password.minLength).toBe(12);
+  expect(password.maxLength).toBe(128);
+  const temporaryPassword=" Senha de teste ";
+  fireEvent.change(password,{target:{value:temporaryPassword}});
+  fireEvent.click(screen.getByRole("button",{name:"Salvar alterações"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Editar usuário"}));
+  expect(api.mock.calls.find(([,method])=>method==="PUT")?.[2]).toMatchObject({login:"maria",revision:1,temporaryPassword});
+  expect(screen.getByLabelText<HTMLInputElement>("Senha temporária").value).toBe("");
 });
 
 test("respeita as capacidades recebidas, exibe o resumo e usa o estado negativo da prévia",async()=>{

@@ -59,7 +59,7 @@
           },
           "400": {"description": "Dados inválidos"},
           "401": {"description": "Credencial inválida"},
-          "403": {"description": "Exige administrador da unidade"},
+          "403": {"description": "Alterar nome, login ou senha exige administração em todas as unidades da conta. Alterações de acesso exigem administração na unidade selecionada."},
           "404": {"description": "Cadastro não encontrado na unidade"},
           "409": {"description": "Revisão desatualizada ou cadastro conflitante"},
           "503": {"description": "Diretório de identidade indisponível"}
@@ -5016,7 +5016,15 @@
         "type": "object",
         "properties": {
           "name": {"type": "string", "minLength": 1, "maxLength": 128},
-          "login": {"type": "string", "maxLength": 128},
+          "login": {
+            "type": "string", "maxLength": 128,
+            "description": "Omita para preservar o login atual. Contas antigas sem login registrado no ERP também aceitam o campo vazio."
+          },
+          "temporaryPassword": {
+            "type": "string", "format": "password", "writeOnly": true,
+            "minLength": 12, "maxLength": 128,
+            "description": "Define uma senha temporária com troca obrigatória no próximo acesso. Omita para manter a senha atual."
+          },
           "administrator": {"type": "boolean"},
           "teamIds": {"type": "array", "items": {"type": "string", "format": "uuid"}},
           "rules": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryRule"}},

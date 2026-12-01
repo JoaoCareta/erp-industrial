@@ -34,6 +34,12 @@ class ContractTest @Autowired constructor(@Qualifier("requestMappingHandlerMappi
         val contract=json.readTree(File("docs/openapi.json"))
         val schemas=contract["components"]["schemas"]
         assertEquals(true,schemas["CreateDirectoryPerson"]["properties"]["temporaryPassword"]["writeOnly"].booleanValue())
+        val update = schemas["UpdateDirectoryPerson"]
+        val password = update["properties"]["temporaryPassword"]
+        assertEquals(true, password["writeOnly"].booleanValue())
+        assertEquals(12, password["minLength"].intValue())
+        assertEquals(128, password["maxLength"].intValue())
+        assertFalse(update["required"].any { it.stringValue() == "temporaryPassword" })
         assertEquals(null,schemas["DirectoryPerson"]["properties"]["temporaryPassword"])
         assertEquals(true,schemas["Sale"]["properties"]["total"]["nullable"].booleanValue())
         assertFalse(schemas["StageReport"]["required"].any { it.stringValue()=="actor" })
