@@ -17,7 +17,8 @@ class BoundariesTest {
         noClasses().that().resideOutsideOfPackage("erp.access..").should().dependOnClassesThat(privateAccess).check(classes)
         val privateEngineering = com.tngtech.archunit.base.DescribedPredicate.describe<com.tngtech.archunit.core.domain.JavaClass>("internos de engenharia") {
             it.packageName.startsWith("erp.engineering") &&
-                it.name !in setOf("erp.engineering.StockCatalog", "erp.engineering.MaterialReference")
+                it.name !in setOf("erp.engineering.StockCatalog", "erp.engineering.MaterialReference",
+                    "erp.engineering.StockItemReference", "erp.engineering.StockMaterialUse")
         }
         noClasses().that().resideInAPackage("erp.stock..").should().dependOnClassesThat(privateEngineering).check(classes)
         val productionContracts = setOf("erp.engineering.ProductionCatalog", "erp.engineering.ProductionSheet",

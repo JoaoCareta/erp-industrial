@@ -33,6 +33,10 @@ O Compose disponibiliza o tema `estacao` no Keycloak e o realm de demonstração
 
 Entre como `admin` e selecione **Estoque**. Se o catálogo estiver vazio, cadastre em Engenharia uma categoria, uma unidade de medida para placas e uma matéria-prima vinculada a ambas. Em Estoque, escolha o material e registre **100** em **Quantidade inicial**. A tela mostra o saldo físico, o reservado, o disponível e o extrato da fábrica selecionada.
 
+A proposta de **abas por categoria**, aprovada pelo solicitante após a comparação das três prévias, separa matéria-prima, subprodutos e produtos acabados. Engenharia mantém a classificação e a foto do item. Para consultar a **Placa 2,5 mm branca UF** em Subprodutos, abra seu cadastro de material, marque **Classificar como subproduto** e salve. Um material definido como saída intermediária em uma ficha publicada já aparece nessa aba. A lista de produtos pai reúne os produtos ativos que usam a placa na versão publicada mais recente de suas fichas. A placa conserva um único saldo por fábrica.
+
+Na aba **Matéria-prima**, o detalhe mostra quais subprodutos usam o insumo. Na aba **Produtos**, o detalhe identifica os subprodutos da ficha vigente e consulta os saldos de kits acabados da fábrica selecionada. O campo opcional **Foto do item** aceita arquivos JPEG e PNG de até 512 KiB e 16 megapixels. A mesma foto acompanha o item na consulta de estoque.
+
 Se a confirmação se perder durante o envio, **Reenviar lançamento** usa a mesma operação. O inventário de 100 placas deixa um único movimento. Uma entrada posterior de 12 leva o saldo a 112. Estornar essa entrada acrescenta um movimento de −12 ligado à origem e devolve o saldo a 100. As permissões `stock.read` e `stock.write` seguem o escopo de unidade da conta. A migração de demonstração concede consulta e escrita ao administrador e consulta ao regional. A definição dos responsáveis da fábrica continua com a direção.
 
 ### Criar e liberar a OS da Vila Natalina

@@ -49,6 +49,19 @@ class TransferTest(TestCase):
         with self.assertRaisesRegex(ValueError, "already contains sales channels"):
             require_empty_stock_target(cursor)
 
+    def test_transfer_preserves_item_photos_and_subproduct_classification_after_cutover(self):
+        core = migration_versions("migration")
+        for version, query, message in (
+            (49, "from item_photo ", "already contains item photos"),
+            (50, "from item where is_subproduct", "already contains subproduct classifications"),
+        ):
+            with self.subTest(version=version):
+                cursor = Mock()
+                cursor.fetchall.return_value = [(str(v), 1) for v in core if v <= version]
+                cursor.fetchone.side_effect = lambda: (1,) if query in cursor.execute.call_args.args[0] else None
+                with self.assertRaisesRegex(ValueError, message):
+                    require_empty_stock_target(cursor)
+
     def test_transfer_rejects_incomplete_demo_unknown_and_failed_target_histories(self):
         for tail in ([("9", 1)], [("3", 1)], [("999", 1)], [("7", 0)], [("7", 1), ("7", 1)]):
             with self.subTest(tail=tail):

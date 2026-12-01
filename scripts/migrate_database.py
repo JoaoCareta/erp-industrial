@@ -41,7 +41,7 @@ BATCH_SIZE = 500
 
 # Each prefix through V5 or later is a supported core-only MariaDB installation.
 # Review new migrations before admitting them: any independent operational data must protect a retry.
-TARGET_CORE_VERSIONS = "1 2 5 7 9 10 12 13 15 17 19 21 23 25 27 29 31 42 43 44 45 47 48".split()
+TARGET_CORE_VERSIONS = "1 2 5 7 9 10 12 13 15 17 19 21 23 25 27 29 31 42 43 44 45 47 48 49 50".split()
 
 
 def column_value(value):
@@ -117,6 +117,15 @@ def require_empty_stock_target(sql):
     versions = require_versions(sql, set(TARGET_CORE_VERSIONS))
     if versions != set(TARGET_CORE_VERSIONS[:len(versions)]):
         raise ValueError("Unsupported Flyway history. The MariaDB core history contains gaps.")
+    # The legacy PostgreSQL item projection does not include either of these catalog edits.
+    if "49" in versions:
+        sql.execute("select 1 from item_photo limit 1")
+        if sql.fetchone() is not None:
+            raise ValueError("Destination already contains item photos. Use a fresh target for the transfer.")
+    if "50" in versions:
+        sql.execute("select 1 from item where is_subproduct limit 1")
+        if sql.fetchone() is not None:
+            raise ValueError("Destination already contains subproduct classifications. Use a fresh target for the transfer.")
     # Entries introduced in V42–V44 reference existing orders, stock or sales through foreign keys.
     # Checking the parent tables also protects internal receipts, dispatches and assembly separations.
     if "47" in versions:

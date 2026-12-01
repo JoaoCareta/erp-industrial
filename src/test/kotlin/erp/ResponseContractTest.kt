@@ -77,6 +77,24 @@ class ResponseContractTest @Autowired constructor(
 
     private fun principal(id: UUID) = jwt().jwt { it.subject(id.toString()).issuer(System.getenv("OIDC_ISSUER")) }
 
+    @Test fun inventoryTabsAndItemPhotosMatchTheirResponseSchemas() {
+        val code = UUID.randomUUID().toString()
+        val group = "mundo-eduk"
+        val category = catalog.save(group, Kind.category, ItemInput(code, "Madeira"), null)
+        val unit = catalog.save(group, Kind.unit, ItemInput(code, "Placa", "contagem"), null)
+        val material = catalog.save(group, Kind.material,
+            ItemInput(code, "Placa branca", categoryId = category.id, unitId = unit.id, isSubproduct = true), null)
+        val product = catalog.save(group, Kind.product, ItemInput(code, "Quadro"), null)
+        val actor = principal(UUID.fromString("00000000-0000-4000-8000-000000000002"))
+        for (route in listOf("stock/materials", "stock/products", "stock/products/{productId}",
+            "stock/items/{id}/photo", "catalog/{kind}/{id}/photo")) {
+            val template = "/api/units/{plant}/$route"
+            val url = template.replace("{plant}", "eduk").replace("{kind}", "material")
+                .replace("{productId}", product.id.toString()).replace("{id}", material.id.toString())
+            response(template, "get", 200, mvc.get(url) { with(actor) }.andReturn().response)
+        }
+    }
+
     @Test fun stockSuccessAndValidationErrorMatchResponseSchemas() {
         val code = UUID.randomUUID().toString()
         val category = catalog.save("mundo-eduk", Kind.category, ItemInput(code, "Madeira"), null).id

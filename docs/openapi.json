@@ -407,6 +407,49 @@
         }
       }
     },
+    "/api/units/{plant}/stock/items/{id}/photo": {
+      "get": {
+        "summary": "Consultar a foto do item no estoque com stock.read",
+        "parameters": [
+          {"name":"plant","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        ],
+        "responses": {
+          "200": {"description":"Foto atual, inclusive quando ainda não cadastrada","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ItemPhoto"}}}},
+          "400": {"description":"Identificador inválido"},
+          "401": {"description":"Credencial inválida"},
+          "403": {"description":"Sem permissão de consulta nesta unidade"},
+          "404": {"description":"Item ausente"}
+        }
+      }
+    },
+    "/api/units/{plant}/stock/products": {
+      "get": {
+        "summary": "Listar produtos acabados disponíveis para consulta com stock.read",
+        "parameters": [{"name":"plant","in":"path","required":true,"schema":{"type":"string"}}],
+        "responses": {
+          "200": {"description":"Produtos do grupo, incluindo contas históricas da unidade","content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/StockItemReference"}}}}},
+          "401": {"description":"Credencial inválida"},
+          "403": {"description":"Sem permissão de Estoque nesta unidade"}
+        }
+      }
+    },
+    "/api/units/{plant}/stock/products/{productId}": {
+      "get": {
+        "summary": "Consultar o saldo de kits acabados com stock.read",
+        "parameters": [
+          {"name":"plant","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"productId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        ],
+        "responses": {
+          "200": {"description":"Saldos de acabados na unidade selecionada e subprodutos da ficha vigente","content":{"application/json":{"schema":{"$ref":"#/components/schemas/InventoryProductBalance"}}}},
+          "400": {"description":"Identificador inválido"},
+          "401": {"description":"Credencial inválida"},
+          "403": {"description":"Sem permissão de Estoque nesta unidade"},
+          "404": {"description":"Produto ausente"}
+        }
+      }
+    },
     "/api/units/{plant}/stock/materials": {
       "get": {
         "summary": "Listar materiais disponíveis e materiais com histórico nesta unidade",
@@ -428,7 +471,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/StockMaterial"
+                    "$ref": "#/components/schemas/InventoryMaterial"
                   }
                 }
               }
@@ -942,10 +985,27 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ItemInput"
+                "$ref": "#/components/schemas/CatalogWrite"
               }
             }
           }
+        }
+      }
+    },
+    "/api/units/{plant}/catalog/{kind}/{id}/photo": {
+      "get": {
+        "summary": "Consultar a foto no cadastro de materiais e produtos com engineering.read",
+        "parameters": [
+          {"name":"plant","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"kind","in":"path","required":true,"schema":{"type":"string","enum":["material","product"]}},
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        ],
+        "responses": {
+          "200": {"description":"Foto atual, inclusive quando ainda não cadastrada","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ItemPhoto"}}}},
+          "400": {"description":"Identificador inválido"},
+          "401": {"description":"Credencial inválida"},
+          "403": {"description":"Sem permissão de Engenharia nesta unidade"},
+          "404": {"description":"Cadastro ausente"}
         }
       }
     },
@@ -1011,7 +1071,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ItemInput"
+                "$ref": "#/components/schemas/CatalogWrite"
               }
             }
           }
@@ -5186,6 +5246,33 @@
         "description": "Quantidade decimal na unidade do material, com ponto decimal e até seis casas.",
         "example": "100"
       },
+      "StockItemReference": {
+        "type":"object",
+        "required":["id","code","name"],
+        "properties":{
+          "id":{"type":"string","format":"uuid"},
+          "code":{"type":"string"},
+          "name":{"type":"string"}
+        }
+      },
+      "InventoryMaterial": {
+        "allOf":[
+          {"$ref":"#/components/schemas/StockMaterial"},
+          {"type":"object","required":["category","parents","subproducts"],"properties":{
+            "category":{"type":"string","enum":["raw","subproduct"]},
+            "parents":{"type":"array","description":"Produtos ativos cuja última ficha publicada utiliza o material.","items":{"$ref":"#/components/schemas/StockItemReference"}},
+            "subproducts":{"type":"array","description":"Subprodutos gerados por fichas vigentes que utilizam o material.","items":{"$ref":"#/components/schemas/StockItemReference"}}
+          }}
+        ]
+      },
+      "InventoryProductBalance": {
+        "allOf":[
+          {"$ref":"#/components/schemas/KitBalance"},
+          {"type":"object","required":["physical","reserved","subproducts"],"properties":{
+            "subproducts":{"type":"array","description":"Subprodutos utilizados na versão publicada mais recente do produto.","items":{"$ref":"#/components/schemas/StockItemReference"}}
+          }}
+        ]
+      },
       "StockMaterial": {
         "type": "object",
         "required": [
@@ -5348,9 +5435,26 @@
           }
         }
       },
+      "ItemPhoto": {
+        "type":"object",
+        "required":["dataUrl"],
+        "properties":{"dataUrl":{"type":"string","nullable":true,"description":"PNG ou JPEG em data URL base64 com até 512 KiB e 16 megapixels. O valor nulo indica ausência de foto."}}
+      },
+      "CatalogWrite": {
+        "allOf":[
+          {"$ref":"#/components/schemas/ItemInput"},
+          {"type":"object","properties":{"photo":{"$ref":"#/components/schemas/ItemPhoto"}}}
+        ],
+        "description":"Omitir photo preserva a foto em uma atualização. Enviar photo com dataUrl nula remove a foto."
+      },
       "ItemInput": {
         "type": "object",
         "properties": {
+          "isSubproduct": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Classificação explícita de um material como subproduto. Omitir o campo preserva a classificação ao editar."
+          },
           "code": {
             "type": "string"
           },

@@ -19,9 +19,9 @@ data class ReverseStock(val sourceId: UUID)
 
 @RestController
 @RequestMapping("/api/units/{plant}/stock/materials")
-class StockApi(private val access: Access, private val stock: Stock) {
+class StockApi(private val access: Access, private val stock: Stock, private val inventory: StockInventory) {
     @GetMapping fun materials(@AuthenticationPrincipal jwt: Jwt, @PathVariable plant: String) =
-        stock.list(access.check(jwt, "stock.read", plant), plant)
+        inventory.materials(access.check(jwt, "stock.read", plant), plant)
 
     @GetMapping("/{materialId}") fun balance(@AuthenticationPrincipal jwt: Jwt, @PathVariable plant: String, @PathVariable materialId: UUID) =
         stock.balance(access.check(jwt, "stock.read", plant), plant, materialId)
@@ -48,4 +48,15 @@ class StockApi(private val access: Access, private val stock: Stock) {
         @PathVariable materialId: UUID, @PathVariable requestId: UUID, @RequestBody input: ReverseStock) =
         stock.record(writeGroup(jwt,plant), plant, materialId, requestId, MovementKind.reversal,
             Actor(jwt.issuer.toString(),jwt.subject), source=input.sourceId)
+}
+
+@RestController
+@RequestMapping("/api/units/{plant}/stock/products")
+class ProductStockApi(private val access: Access, private val inventory: StockInventory) {
+    @GetMapping fun products(@AuthenticationPrincipal jwt: Jwt, @PathVariable plant: String) =
+        inventory.products(access.check(jwt, "stock.read", plant), plant)
+
+    @GetMapping("/{productId}") fun balance(@AuthenticationPrincipal jwt: Jwt, @PathVariable plant: String,
+                                            @PathVariable productId: UUID) =
+        inventory.productBalance(access.check(jwt, "stock.read", plant), plant, productId)
 }
