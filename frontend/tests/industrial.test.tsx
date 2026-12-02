@@ -686,6 +686,7 @@ test("planejamento exige OS para simular, explica o movimento e mostra a reposi�
   expect(
     await screen.findByText("De: Livre (12) → Para: Reservado. Saldo livre insuficiente: 12 livres, 20 pedidas."),
   ).toBeTruthy();
+  expect((screen.getByLabelText("Peças estão em") as HTMLInputElement).value).toBe("Livre (12)");
   const replenish = await screen.findByRole("button", { name: "Simular reposição" });
   const weekly = await screen.findByText(/Resumo semanal/);
   expect(replenish.compareDocumentPosition(weekly) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

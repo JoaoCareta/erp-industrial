@@ -5,7 +5,14 @@ import { EntryForm } from "../../shared/ui/EntryForm";
 import { ReadError } from "../../shared/ui/ReadError";
 import { movePieces, planningPaths } from "../api";
 import type { Part } from "../domain/assembly";
-import { canReverse, describeMove, manualMoves, moveLabels, type PieceMove } from "../domain/pieceMovements";
+import {
+  canReverse,
+  currentPlace,
+  describeMove,
+  manualMoves,
+  moveLabels,
+  type PieceMove,
+} from "../domain/pieceMovements";
 
 export function PieceMovementForm({ parts, done }: { parts: Part[]; done: () => void }) {
   const api = useApi();
@@ -19,6 +26,15 @@ export function PieceMovementForm({ parts, done }: { parts: Part[]; done: () => 
         { name: "quantity", label: "Quantidade de peças", kind: "integer", min: "1" },
         { name: "reason", label: "Motivo", maxLength: 500 },
       ]}
+      shown={{
+        after: "kind",
+        label: "Peças estão em",
+        value: (v) =>
+          currentPlace(
+            v.kind,
+            parts.find((p) => p.partId === v.partId),
+          ),
+      }}
       preview={(v) =>
         describeMove(
           v.kind,

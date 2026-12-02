@@ -45,6 +45,16 @@ const outside: Record<string, string> = {
   loss: "Baixa por perda",
 };
 
+function place(kind: string, s: Side | null, part: { free: number } | undefined): string {
+  return s === null ? outside[kind] : sides[s] + (s === "free" && part ? " (" + part.free + ")" : "");
+}
+
+/** Onde as peças estão antes da operação, mostrado ao lado do campo Operação; vazio sem operação escolhida. */
+export function currentPlace(kind: string, part: { free: number } | undefined): string {
+  const flow = moveFlow[kind];
+  return flow ? place(kind, flow[0], part) : "";
+}
+
 /**
  * Explica a operação antes do envio. Só o livre é conferido aqui: o servidor confere a reserva manual, que exclui as
  * peças separadas para OS e por isso não aparece no saldo da ficha.
@@ -52,9 +62,7 @@ const outside: Record<string, string> = {
 export function describeMove(kind: string, part: { free: number } | undefined, quantity: number): string {
   const flow = moveFlow[kind];
   if (!flow) return "Escolha a peça e a operação para ver de onde as peças saem e para onde vão.";
-  const side = (s: Side | null) =>
-    s === null ? outside[kind] : sides[s] + (s === "free" && part ? " (" + part.free + ")" : "");
-  const text = "De: " + side(flow[0]) + " → Para: " + side(flow[1]);
+  const text = "De: " + place(kind, flow[0], part) + " → Para: " + place(kind, flow[1], part);
   if (flow[0] === "free" && part && quantity > part.free)
     return text + ". Saldo livre insuficiente: " + part.free + " livres, " + quantity + " pedidas.";
   return text;

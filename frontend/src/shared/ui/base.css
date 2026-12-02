@@ -221,6 +221,16 @@ legend + * {
 .entry-form > p[role="status"] {
   margin: 0.75rem 0 0;
 }
+/* A explicação da operação fica numa linha própria, acima do botão, e não colada nele. */
+.entry-form > output {
+  display: block;
+  margin: 0 0 0.75rem;
+}
+/* Campo calculado: aparece como campo, mas só informa. */
+.entry-form input[readonly] {
+  background: var(--panel-inset);
+  color: var(--muted);
+}
 .engineering-workspace {
   padding: 0;
   border: 0;
@@ -447,6 +457,10 @@ select {
   display: flex;
   flex-wrap: wrap;
   gap: 0.7rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.4rem;
+  background: var(--panel);
 }
 .catalog-panel li + li {
   margin-top: 0.35rem;
