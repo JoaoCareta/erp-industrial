@@ -101,7 +101,8 @@ test("seleção de unidade, setores e revogação", async () => {
       { id: "pintura", name: "Pintura" },
     ],
   };
-  let units = [u, { ...u, id: "outra", name: "Outra" }];
+  const otherUnit = { ...u, id: "outra", name: "Outra", groupName: "Grupo regional" };
+  let units = [u, otherUnit];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (p: string) =>
@@ -114,7 +115,11 @@ test("seleção de unidade, setores e revogação", async () => {
   );
   render(<Workspace token={async () => "jwt"} logout={() => {}} />);
   await screen.findByLabelText("Trocar unidade");
-  field("Trocar unidade", "outra");
+  const groupAtSignOut = () => within(button("Sair").parentElement!).getByRole("definition").textContent;
+  field("Trocar unidade", u.id);
+  expect(groupAtSignOut()).toBe(u.groupName);
+  field("Trocar unidade", otherUnit.id);
+  expect(groupAtSignOut()).toBe(otherUnit.groupName);
   field("Setor", "corte");
   await screen.findByText("Ana");
   units = [];

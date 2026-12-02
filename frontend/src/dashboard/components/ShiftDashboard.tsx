@@ -4,14 +4,13 @@ import { useLiveRefresh } from "../../shared/reads/useLiveRefresh";
 import { useRead } from "../../shared/reads/useRead";
 import { useApi, usePlantSession, useTimeZone } from "../../shared/session/PlantSession";
 import { ReadError } from "../../shared/ui/ReadError";
+import { dashboardAccess } from "../domain/access";
 import type { ShiftEvent } from "../domain/indicators";
 import { useDashboardChanges } from "../hooks/useDashboardChanges";
 import { CurrentSituation } from "./CurrentSituation";
 import { ManagementIndicator } from "./ManagementIndicator";
 import { PeriodEvents } from "./PeriodEvents";
 import "../dashboard.css";
-
-const metrics = ["sales", "outsourcing"] as const;
 
 /**
  * Painel do turno: situação atual e movimentos do período no calendário da fábrica. Revalida a cada
@@ -24,12 +23,11 @@ export function ShiftDashboard() {
   const [from, setFrom] = useState(() => todayIn(timeZone));
   const [until, setUntil] = useState(() => todayIn(timeZone));
   const { revision: refresh, refresh: update } = useLiveRefresh(30_000);
-  useDashboardChanges(api, update);
+  const { whole, metrics: visible } = dashboardAccess(plant);
+  useDashboardChanges(api, update, whole);
   const valid = Boolean(from && until && from <= until);
   const query = new URLSearchParams({ from, until }).toString();
   const result = useRead<ShiftEvent[]>(api, valid ? "dashboard?" + query : null, refresh);
-  const can = (action: string) => plant.actions.includes(action);
-  const visible = metrics.filter((key) => can("dashboard.management") && can(key + ".read"));
   return (
     <div className="shift-dashboard">
       <div className="shift-title">

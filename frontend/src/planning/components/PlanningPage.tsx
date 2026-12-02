@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useRead } from "../../shared/reads/useRead";
-import { useApi, usePermission } from "../../shared/session/PlantSession";
+import { useApi, useAllowed, usePermission } from "../../shared/session/PlantSession";
 import { ReadError } from "../../shared/ui/ReadError";
 import { planningPaths } from "../api";
 import type { Capacity, PublishedSheet } from "../domain/assembly";
@@ -34,7 +34,7 @@ function SheetPicker({ selection, select }: { selection: string; select: (value:
 export function PlanningPage({ sheet }: Props) {
   const api = useApi();
   const canWrite = usePermission("planning.write");
-  const canStock = usePermission("stock.read");
+  const canStock = useAllowed("stock.unit", "stock.read");
   const [selection, select] = useState(sheet ? sheet.productId + "|" + sheet.version : "");
   const [generation, update] = useState(0);
   const [product, version] = selection.split("|");

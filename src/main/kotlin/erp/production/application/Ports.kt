@@ -54,6 +54,9 @@ interface StageReports {
 
     fun assemblyProgress(plant: String): List<StepTotal>
 
+    /** Nome da etapa de cada apontamento, pela OS e pela chave do apontamento. */
+    fun stageNames(plant: String, reports: Collection<Pair<UUID, UUID>>): Map<Pair<UUID, UUID>, String>
+
     fun insert(plant: String, order: UUID, request: UUID, command: StageCommand, actor: Actor, actorName: String, at: LocalDateTime)
 }
 

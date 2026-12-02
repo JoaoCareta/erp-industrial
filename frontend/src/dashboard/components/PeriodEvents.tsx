@@ -2,6 +2,7 @@ import React from "react";
 import { formatDateTime } from "../../shared/format/dates";
 import { routes } from "../../shared/navigation/routes";
 import { usePlantSession, useTimeZone } from "../../shared/session/PlantSession";
+import { dashboardAccess } from "../domain/access";
 import { eventGroups, eventTotal, type ShiftEvent } from "../domain/indicators";
 
 function EventLink({ event: e, kind }: { event: ShiftEvent; kind: string }) {
@@ -21,12 +22,12 @@ function EventLink({ event: e, kind }: { event: ShiftEvent; kind: string }) {
 
 /** Movimentos do período por grupo, com o total no resumo e o vínculo de cada lançamento. */
 export function PeriodEvents({ events }: { events: ShiftEvent[] }) {
-  const { plant } = usePlantSession();
+  const { showKind } = dashboardAccess(usePlantSession().plant);
   const timeZone = useTimeZone();
   return (
     <div className="shift-events">
       {eventGroups
-        .filter((group) => plant.actions.includes(group.action))
+        .filter((group) => showKind(group.kind))
         .map(({ kind, label }) => {
           const rows = events.filter((e) => e.kind === kind);
           return (

@@ -3,6 +3,7 @@ package erp.planning.adapters.web
 import erp.access.api.Actions
 import erp.access.api.PlantAccess
 import erp.access.api.RequiresAction
+import erp.access.api.ScopedProjection
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.PublishedProduct
 import erp.planning.api.PlanningWeek
@@ -47,19 +48,23 @@ class PlanningController(
     private val separations: SeparationService,
     private val replenishment: Replenishment,
 ) {
+    @ScopedProjection
     @GetMapping("/products")
     @RequiresAction(Actions.PLANNING_READ)
     fun products(access: PlantAccess): List<PublishedProduct> = sheets.products(access.group)
 
+    @ScopedProjection
     @GetMapping("/movements")
     @RequiresAction(Actions.PLANNING_READ)
     fun history(access: PlantAccess): List<PartEvent> = planning.history(access.plant.value)
 
+    @ScopedProjection
     @GetMapping("/products/{product}/versions/{version}/capacity")
     @RequiresAction(Actions.PLANNING_READ)
     fun capacity(access: PlantAccess, @PathVariable product: UUID, @PathVariable version: Int): Capacity =
         planning.capacity(access.group, access.plant.value, product, version)
 
+    @ScopedProjection
     @PutMapping("/movements/{key}")
     @RequiresAction(Actions.PLANNING_READ, Actions.PLANNING_WRITE)
     fun move(access: PlantAccess, @PathVariable key: UUID, @RequestBody input: PieceMove): PartEvent {
@@ -70,10 +75,12 @@ class PlanningController(
         return planning.move(access.group, access.plant.value, move, access.actor)
     }
 
+    @ScopedProjection
     @GetMapping("/weekly")
     @RequiresAction(Actions.PLANNING_READ, Actions.STOCK_READ)
     fun weekly(access: PlantAccess): PlanningWeek = planning.week(access.group, access.plant.value)
 
+    @ScopedProjection
     @GetMapping("/replenishment")
     @RequiresAction(Actions.PLANNING_READ, Actions.STOCK_READ)
     fun replenishment(
@@ -93,16 +100,19 @@ class PlanningController(
         return replenishment.check(access.group, access.plant.value, material, from..until, zone, basis == "available", threshold)
     }
 
+    @ScopedProjection
     @GetMapping("/products/{product}/versions/{version}/orders")
     @RequiresAction(Actions.PLANNING_READ)
     fun choices(access: PlantAccess, @PathVariable product: UUID, @PathVariable version: Int): List<AssemblyOrder> =
         separations.choices(access.plant.value, product, version)
 
+    @ScopedProjection
     @PutMapping("/orders/{id}/separations/{key}")
     @RequiresAction(Actions.PLANNING_READ, Actions.PLANNING_WRITE)
     fun separate(access: PlantAccess, @PathVariable id: UUID, @PathVariable key: UUID, @RequestBody input: SeparateKits): Separation =
         separations.separate(access.group, access.plant.value, id, key, input.quantity.integerAtLeast(1), access.actor)
 
+    @ScopedProjection
     @PutMapping("/orders/{id}/separations/{key}/cancellation")
     @RequiresAction(Actions.PLANNING_READ, Actions.PLANNING_WRITE)
     fun cancel(access: PlantAccess, @PathVariable id: UUID, @PathVariable key: UUID): Separation =

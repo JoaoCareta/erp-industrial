@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { IntermediateCost } from "../../costs";
 import { integerFormat } from "../../shared/format/quantity";
 import { useRead } from "../../shared/reads/useRead";
-import { useApi, usePermission } from "../../shared/session/PlantSession";
+import { useApi, useAllowed, usePermission } from "../../shared/session/PlantSession";
 import { EntryForm, type EntryField } from "../../shared/ui/EntryForm";
 import { closeOrder, productionPaths } from "../api";
 import { orderNumber, type Execution } from "../domain/execution";
@@ -74,7 +74,8 @@ type Revisions = { lines: number; refreshLines: () => void; refreshReceipts: () 
 /** Custeio do intermediário e encerramento. Sem leitura de custos, a OS de intermediário não é encerrada aqui. */
 function CostAndClosure({ order, reload, lines }: Pick<Loaded, "order" | "reload"> & { lines: number }) {
   const canClose = usePermission("production.close");
-  const canCost = usePermission("costs.read");
+  const costsGranted = useAllowed("orders.data.costs", "costs.read");
+  const canCost = order.canSeeInternalCosts ?? costsGranted;
   const output = order.output;
   return (
     <>
@@ -143,8 +144,12 @@ function LoadedOrder({ order, progress, update, reload }: Loaded) {
       <Summary order={order} />
       <div className="order-columns">
         <OrderRelease key={"stage-" + order.status} order={order} started={started} update={update} />
-        <OrderMaterials key={"materials-" + order.status} order={order} progress={progress} />
-        <ExecutionSections order={order} reload={reload} />
+        {!order.partial && (
+          <>
+            <OrderMaterials key={"materials-" + order.status} order={order} progress={progress} />
+            <ExecutionSections order={order} reload={reload} />
+          </>
+        )}
         <OrderPieces order={order} />
       </div>
     </div>

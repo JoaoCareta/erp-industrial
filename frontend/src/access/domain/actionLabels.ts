@@ -21,6 +21,7 @@ export const actionLabels: Record<string, string> = {
   "planning.read": "Consultar planejamento",
   "planning.write": "Movimentar peças",
   "costs.read": "Simular custos e preços",
+  "costs.write": "Configurar canais, taxas e preços de referência",
   "dashboard.read": "Ver painel do turno",
   "dashboard.management": "Consultar valores de Gestão no painel",
   "access.operations": "Administrar permissões operacionais",

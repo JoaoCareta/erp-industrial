@@ -14,11 +14,18 @@ $env:ERP_VERIFY_ROOT_PASSWORD = [Convert]::ToHexString([Security.Cryptography.Ra
 $env:OIDC_ISSUER = "$env:WEB_ORIGIN/auth/realms/industrial"
 $env:OIDC_JWKS = "$env:OIDC_ISSUER/protocol/openid-connect/certs"
 $env:SPRING_FLYWAY_LOCATIONS = 'classpath:db/migration,classpath:db/demo'
+$env:ERP_DIRECTORY_SECRET = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+$env:ERP_DEMO_ADMIN_PASSWORD = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+$env:ERP_DIRECTORY_ENABLED = 'true'
 $originalExtraCa = $env:NODE_EXTRA_CA_CERTS
 $recoveryTls = $null
 try {
     New-Item -ItemType Directory -Force reports | Out-Null
     if ($Stage -in 'All','Integration') { python scripts/test_migrate_database.py }
+    if ($Stage -eq 'All') {
+        python scripts/test_deploy_release.py
+        python scripts/test_configure_directory.py
+    }
     docker compose -p $project up -d --wait db
     if ($Stage -in 'All','Integration') { & "$PSScriptRoot/upgrade.ps1" -Project $project }
     if ($Stage -eq 'Integration') {

@@ -1,0 +1,188 @@
+import React, { useEffect, useId, useRef, useState } from "react";
+import { rateKeys, type Channel, type WriteChannel } from "../domain/pricing";
+import { ChannelEditor } from "./ChannelEditor";
+
+type Props = { channels: Channel[]; write: WriteChannel; busy: boolean };
+type RowProps = {
+  channel: Channel;
+  prefix: string;
+  opened: boolean;
+  busy: boolean;
+  write: WriteChannel;
+  toggle: (button: HTMLButtonElement) => void;
+  close: () => void;
+  fail: (message: string) => void;
+};
+
+function ChannelRow({ channel: c, prefix, opened, busy, write, toggle, close, fail }: RowProps) {
+  const pending = rateKeys.some((key) => c.rates[key] === null);
+  const controls = opened ? prefix + c.id : undefined;
+  const expand = (e: React.MouseEvent<HTMLButtonElement>) => toggle(e.currentTarget);
+  return (
+    <div>
+      <div className="channel-row">
+        <div>
+          <strong>{c.name}</strong>
+          <small>
+            {pending ? (
+              <button
+                type="button"
+                className="price-link"
+                disabled={busy}
+                aria-label={"Configurar taxas de " + c.name}
+                aria-controls={controls}
+                aria-expanded={opened}
+                onClick={expand}
+              >
+                Taxas a configurar
+              </button>
+            ) : (
+              "Taxas definidas"
+            )}
+          </small>
+        </div>
+        <button
+          id={prefix + c.id + "-trigger"}
+          type="button"
+          disabled={busy}
+          aria-controls={controls}
+          aria-expanded={opened}
+          onClick={expand}
+          aria-label={"Taxas de " + c.name}
+        >
+          Taxas
+        </button>
+        <label className="channel-toggle">
+          <input
+            type="checkbox"
+            checked={c.active}
+            disabled={busy}
+            aria-label={"Habilitar " + c.name}
+            onChange={() => {
+              fail("");
+              write(c.id, { active: !c.active }).catch(() => fail("Não foi possível alterar o canal " + c.name + "."));
+            }}
+          />
+          {c.active ? "Habilitado" : "Desabilitado"}
+        </label>
+      </div>
+      {opened && <ChannelEditor id={prefix + c.id} setting="rates" channel={c} write={write} close={close} />}
+    </div>
+  );
+}
+
+type NewProps = {
+  id: string;
+  channels: Channel[];
+  busy: boolean;
+  add: (name: string) => Promise<void>;
+  cancel: () => void;
+};
+
+/** O identificador nasce com o formulário: um reenvio após resposta perdida grava o mesmo canal. */
+function NewChannel({ id, channels, busy, add, cancel }: NewProps) {
+  const [name, setName] = useState("");
+  const [error, setError] = useState("");
+  async function submit() {
+    const trimmed = name.trim();
+    const taken = channels.some((c) => c.name.toLocaleLowerCase("pt-BR") === trimmed.toLocaleLowerCase("pt-BR"));
+    if (!trimmed || taken) return setError("Informe um nome de canal único.");
+    setError("");
+    try {
+      await add(trimmed);
+    } catch {
+      setError("Não foi possível adicionar o canal.");
+    }
+  }
+  return (
+    <form
+      id={id}
+      className="price-editor"
+      aria-label="Adicionar canal"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <label htmlFor={id + "-name"}>Nome do canal</label>
+      <input
+        autoFocus
+        id={id + "-name"}
+        maxLength={70}
+        required
+        value={name}
+        disabled={busy}
+        onChange={(e) => setName(e.target.value)}
+      />
+      <div className="price-actions">
+        <button type="submit" disabled={busy}>
+          Adicionar e habilitar
+        </button>
+        <button type="button" disabled={busy} onClick={cancel}>
+          Cancelar
+        </button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+    </form>
+  );
+}
+
+/** Canais da unidade: habilitação, taxas padrão e inclusão. O foco volta ao gatilho ao fechar um editor. */
+export function ChannelSettings({ channels, write, busy }: Props) {
+  const [edit, setEdit] = useState("");
+  const [error, setError] = useState("");
+  const [newId, setNewId] = useState(() => crypto.randomUUID());
+  const prefix = useId();
+  const opener = useRef<{ button: HTMLButtonElement | null; fallback: string } | null>(null);
+  function toggle(id: string, button: HTMLButtonElement) {
+    opener.current = { button, fallback: prefix + id + "-trigger" };
+    setEdit(edit === id ? "" : id);
+    setError("");
+  }
+  useEffect(() => {
+    if (edit || !opener.current) return;
+    const { button, fallback } = opener.current;
+    (button?.isConnected ? button : document.getElementById(fallback))?.focus();
+    opener.current = null;
+  }, [edit]);
+  async function add(name: string) {
+    await write(newId, { name, active: true });
+    opener.current = { button: null, fallback: prefix + newId + "-trigger" };
+    setNewId(crypto.randomUUID());
+    setEdit("");
+  }
+  return (
+    <>
+      <h2>Canais de venda</h2>
+      <p>Habilite os canais usados pela unidade e defina as taxas padrão.</p>
+      <div className="channel-list">
+        {channels.map((c) => (
+          <ChannelRow
+            key={c.id}
+            channel={c}
+            prefix={prefix}
+            opened={edit === c.id}
+            busy={busy}
+            write={write}
+            toggle={(button) => toggle(c.id, button)}
+            close={() => setEdit("")}
+            fail={setError}
+          />
+        ))}
+      </div>
+      <button
+        type="button"
+        aria-expanded={edit === "new"}
+        aria-controls={edit === "new" ? prefix + "-new" : undefined}
+        disabled={busy}
+        onClick={(e) => toggle("new", e.currentTarget)}
+      >
+        Adicionar canal
+      </button>
+      {edit === "new" && (
+        <NewChannel id={prefix + "-new"} channels={channels} busy={busy} add={add} cancel={() => setEdit("")} />
+      )}
+      {error && <p role="alert">{error}</p>}
+    </>
+  );
+}

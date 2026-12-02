@@ -22,3 +22,9 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Estimativa e custo final da OS de intermediário | `InternalCost` | Costs | |
 | Simulação de preço | `CostSimulation`, `Quote` | Costs | |
 | Eventos do turno | `ShiftEvent` (visão `shift_event`) | Dashboard | |
+| Perfil gerenciado (equipes e regras pessoais) | `Authority`, `managed` | Access | Conta com `user_policy` na fábrica; sem ela, vale a concessão legada (`effective_action`). |
+| Escopo da ação (unidade ou setores) e campos protegidos | `RecordScope`, `<módulo>.data.<campo>` | Access | Handlers marcados com `@ScopedProjection` projetam linhas e campos; os demais exigem a unidade inteira. |
+| Administração de usuários e equipes | `UserAdministrationService` | Access | |
+| Canal de venda e preço de referência | `SalesChannel`, `ChannelSettings` | Costs | A venda congela o canal e o preço de referência na confirmação. |
+| Foto do item | `PhotoContent`, `item_photo` | Engineering | PNG ou JPEG, até 512 KiB. |
+| Subproduto | `isSubproduct` | Engineering | Só materiais. |

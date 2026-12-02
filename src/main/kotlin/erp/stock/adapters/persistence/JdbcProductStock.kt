@@ -21,6 +21,14 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
         product,
     ).singleOrNull()
 
+    override fun products(plant: String, product: UUID?): Set<UUID> = db.queryForList(
+        "select product_id from finished_stock where plant_id=? and (? is null or product_id=?)",
+        UUID::class.java,
+        plant,
+        product,
+        product,
+    ).filterNotNull().toSet()
+
     override fun lock(plant: String, product: UUID) {
         db.update(
             "insert into finished_stock(plant_id,product_id) values(?,?) on duplicate key update product_id=values(product_id)",

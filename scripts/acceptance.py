@@ -4,6 +4,10 @@ from xml.etree import ElementTree as ET
 import json
 
 suites = {
+    "ciclo-de-acesso": ("reports/journeys.xml", [
+        "a sessão da conta nova acompanha concessão, retirada do preço e revogação do Kanban",
+        "a sessão da conta existente acompanha concessão, retirada do preço e revogação do Kanban",
+        "um administrador cadastra outro administrador, que entra, e revoga seu perfil"]),
     "gabarito-excel-api": ("build/test-results/test/TEST-erp.Workbook*Test.xml", [
         "comparesReleasedRequirementsAndKanbanVolumesWithTheSelectedOrder()",
         "sourceOrderReconcilesRequirementsAndAllTwelveRouteCards()",

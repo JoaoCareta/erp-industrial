@@ -1,5 +1,6 @@
 package erp.production.application
 
+import erp.access.api.RecordScope
 import erp.engineering.api.MaterialReference
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.FinishedBalance
@@ -142,9 +143,13 @@ class RecountService(
     private val external: ExternalKitBacklog,
     private val events: ApplicationEventPublisher,
 ) {
-    fun lines(plant: String, id: UUID): List<ReceiptLine> {
+    /** O autor de cada conferência de intermediário aparece só para quem vê o campo de pessoas das OS. */
+    fun lines(plant: String, id: UUID, scope: RecordScope): List<ReceiptLine> {
         if (orders.aggregate(plant, id).producesIntermediate) {
-            return internal.receipts(plant, id).map { ReceiptLine(it.id, it.quantity, it.quantity, 0, it.lost, it.actor, it.receivedAt) }
+            val people = scope.allowsField("orders.data.people")
+            return internal.receipts(plant, id).map {
+                ReceiptLine(it.id, it.quantity, it.quantity, 0, it.lost, it.actor.takeIf { people }, it.receivedAt)
+            }
         }
         return receipts.lines(plant, id).map { ReceiptLine(it.id, it.quantity, it.effective, it.revision) }
     }

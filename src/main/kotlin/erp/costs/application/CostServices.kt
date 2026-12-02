@@ -1,5 +1,6 @@
 package erp.costs.application
 
+import erp.costs.domain.CostFields
 import erp.costs.domain.CostSimulation
 import erp.costs.domain.Estimate
 import erp.costs.domain.InternalCost
@@ -36,6 +37,9 @@ interface InternalCostRepository {
     fun insert(plant: String, order: UUID, unitCost: BigDecimal, source: String, actor: Actor)
 
     fun finalize(plant: String, order: UUID, total: BigDecimal)
+
+    /** Custo unitário estimado das OS que já o registraram. */
+    fun estimates(plant: String, orders: Collection<UUID>): Map<UUID, BigDecimal>
 }
 
 /** Simulação de preço de um kit a partir da ficha publicada e das compras da fábrica. */
@@ -48,13 +52,14 @@ class CostingService(private val sheets: ProductionCatalog, private val prices: 
     }.distinct()
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun simulate(group: GroupId, plant: String, product: UUID, version: Int, input: Estimate): Quote {
+    fun simulate(group: GroupId, plant: String, product: UUID, version: Int, input: Estimate, visible: CostFields): Quote {
         val sheet = sheets.sheet(group, product, version)
         val steps = sheet.pieces.flatMap { it.steps }.distinct()
         val materials = sheet.materials.map { RoutedMaterial(it.materialId, it.name, it.unitCode, it.perKit) }
         val method = PriceMethod.entries.find { it.name == input.method }
-        val unitCosts = method?.let { prices.unitCosts(plant, it) }.orEmpty()
-        return CostSimulation.quote(materials, steps, sheet.stageMinutes, input, unitCosts)
+        // Sem custos visíveis a simulação não lê as compras: nenhum valor derivado delas chega à resposta.
+        val unitCosts = method?.takeIf { visible.costs }?.let { prices.unitCosts(plant, it) }.orEmpty()
+        return CostSimulation.quote(materials, steps, sheet.stageMinutes, input, unitCosts, visible)
     }
 }
 

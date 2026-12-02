@@ -1,21 +1,43 @@
 import React, { useRef, useState } from "react";
-import { ApiError } from "../../shared/api/http";
+import { minorUnits } from "../../shared/format/money";
 import { useRead } from "../../shared/reads/useRead";
 import { useApi } from "../../shared/session/PlantSession";
 import { ReadError } from "../../shared/ui/ReadError";
-import { costPaths, simulate, type Quote } from "../api";
+import { costPaths, simulate, type CostedProduct, type Quote } from "../api";
+import { currency, type CostInputs } from "../domain/pricing";
 
-const numeric = (name: string, label: string) => (
-  <label>
-    {label}
-    <input name={name} type="number" required min="0" step="0.000001" />
-  </label>
-);
+/** O custo calculado e os parâmetros que o geraram, reaproveitados na sugestão de preço por margem. */
+export type Costing = { quote: Quote; inputs: CostInputs };
+
+function useStages(product: CostedProduct) {
+  return useRead<string[]>(useApi(), costPaths.stages(product.productId, String(product.version)));
+}
+
+const routeError = "Não foi possível carregar o roteiro.";
+
+export function ProductRoute({ product }: { product: CostedProduct }) {
+  const stages = useStages(product);
+  if (stages.value === "error") return <ReadError retry={stages.reload} message={routeError} />;
+  if (!stages.value) return <p>Consultando roteiro…</p>;
+  return (
+    <section>
+      <h3>Roteiro do produto</h3>
+      <ol>
+        {stages.value.map((stage) => (
+          <li key={stage}>{stage}</li>
+        ))}
+      </ol>
+    </section>
+  );
+}
 
 function QuoteMemory({ quote }: { quote: Quote }) {
   return (
     <section>
-      <h2>Memória de cálculo · {quote.channel}</h2>
+      <h2>Custo direto por kit</h2>
+      <strong className="price-result">
+        {quote.direct === null ? "Pendente" : currency(minorUnits(quote.direct))}
+      </strong>
       <ul>
         {quote.materials.map((m, i) => (
           <li key={i}>
@@ -28,53 +50,46 @@ function QuoteMemory({ quote }: { quote: Quote }) {
           </li>
         ))}
       </ul>
-      <p>Os totais somam os valores antes do arredondamento para centavos.</p>
       <p>
         Materiais: {quote.materialTotal ?? "pendente"} · Mão de obra: {quote.labor} · Serviço externo: {quote.external}
       </p>
-      <p>
-        Custo direto: {quote.direct ?? "pendente"} · Preço sugerido: {quote.price ?? "pendente"}
-      </p>
+      <p>Os totais somam os valores antes do arredondamento para centavos.</p>
     </section>
   );
 }
 
-function body(form: HTMLFormElement, steps: string[]) {
+function inputsOf(form: HTMLFormElement, stages: string[]): CostInputs {
   const data = new FormData(form);
-  const v = (k: string) => String(data.get(k));
   return {
-    method: v("method"),
-    channel: v("channel"),
-    commission: v("commission"),
-    tax: v("tax"),
-    margin: v("margin"),
-    external: v("external"),
-    stages: steps.map((name, i) => ({ name, rate: v("r" + i) })),
+    method: String(data.get("method")),
+    external: String(data.get("external")),
+    stages: stages.map((name, i) => ({ name, rate: String(data.get("r" + i)) })),
   };
 }
 
-/** Qualquer alteração descarta o resultado anterior: a memória sempre corresponde aos campos visíveis. */
-export function SimulationForm({ productId, version }: { productId: string; version: string }) {
+type Props = { product: CostedProduct; quote: Quote | null; onCost: (value: Costing | null) => void };
+
+/** Qualquer alteração descarta o custo anterior: o resultado sempre corresponde aos campos visíveis. */
+export function CostForm({ product, quote, onCost }: Props) {
   const api = useApi();
-  const stages = useRead<string[]>(api, costPaths.stages(productId, version));
-  const [quote, setQuote] = useState<Quote | null>(null);
-  const [error, setError] = useState("");
+  const stages = useStages(product);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
   const revision = useRef(0);
-  if (stages.value === "error")
-    return <ReadError retry={stages.reload} message="Não foi possível carregar os dados da produção." />;
+  if (stages.value === "error") return <ReadError retry={stages.reload} message={routeError} />;
   if (!stages.value) return <p>Consultando roteiro…</p>;
-  const steps = stages.value;
+  const names = stages.value;
   async function submit(form: HTMLFormElement) {
-    setBusy(true);
-    setError("");
-    setQuote(null);
+    const inputs = inputsOf(form, names);
     const current = revision.current;
+    setBusy(true);
+    setError(false);
+    onCost(null);
     try {
-      const result = await simulate(api, productId, version, body(form, steps));
-      if (current === revision.current) setQuote(result);
-    } catch (reason) {
-      setError((reason instanceof ApiError && reason.serverMessage) || "Confira os parâmetros e as deduções do canal.");
+      const value = await simulate(api, product.productId, String(product.version), inputs);
+      if (current === revision.current) onCost({ inputs, quote: value });
+    } catch {
+      setError(true);
     } finally {
       setBusy(false);
     }
@@ -84,8 +99,8 @@ export function SimulationForm({ productId, version }: { productId: string; vers
       <form
         onChange={() => {
           revision.current++;
-          setQuote(null);
-          setError("");
+          onCost(null);
+          setError(false);
         }}
         onSubmit={(e) => {
           e.preventDefault();
@@ -93,7 +108,7 @@ export function SimulationForm({ productId, version }: { productId: string; vers
         }}
       >
         <fieldset disabled={busy}>
-          <legend>Simulação por kit</legend>
+          <legend>Custo por kit</legend>
           <label>
             Custo dos materiais
             <select name="method">
@@ -101,26 +116,25 @@ export function SimulationForm({ productId, version }: { productId: string; vers
               <option value="last">Última compra</option>
             </select>
           </label>
-          {steps.map((name, i) => (
+          {names.map((name, i) => (
             <fieldset key={name}>
               <legend>{name}</legend>
-              {numeric("r" + i, "R$/hora em " + name)}
+              <label>
+                R$/hora em {name}
+                <input name={"r" + i} type="number" min="0" step="0.000001" required />
+              </label>
             </fieldset>
           ))}
           <div className="row pricing-fields">
-            {numeric("external", "Serviço externo por kit (R$)")}
             <label>
-              Canal
-              <input required maxLength={120} name="channel" />
+              Serviço externo por kit (R$)
+              <input name="external" type="number" min="0" step="0.000001" defaultValue="0" required />
             </label>
-            {numeric("commission", "Comissão (%)")}
-            {numeric("tax", "Imposto (%)")}
-            {numeric("margin", "Margem (%)")}
-            <button type="submit">Calcular preço</button>
+            <button type="submit">Calcular custo</button>
           </div>
         </fieldset>
       </form>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">Não foi possível calcular o custo. Confira os valores e tente novamente.</p>}
       {quote && <QuoteMemory quote={quote} />}
     </>
   );

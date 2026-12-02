@@ -7,6 +7,7 @@ import type { Navigate } from "../navigation/routes";
 export type Action =
   | "access.operations"
   | "costs.read"
+  | "costs.write"
   | "dashboard.management"
   | "dashboard.read"
   | "engineering.edit"
@@ -32,7 +33,19 @@ export type Action =
   | "team.read";
 
 export type Sector = { id: string; name: string };
-export type Plant = Sector & { groupName: string; timeZone?: string; actions: string[]; sectors: Sector[] };
+/**
+ * `managed`: a unidade usa a administração de usuários e as ações vêm do perfil por setor (`stock.unit`,
+ * `board.open`...). Sem ela valem as concessões operacionais (`stock.read`...). `accessRevision` muda a cada
+ * alteração de permissão e descarta dados, detalhes abertos e rascunhos da tela.
+ */
+export type Plant = Sector & {
+  groupName: string;
+  timeZone?: string;
+  actions: string[];
+  sectors: Sector[];
+  managed?: boolean;
+  accessRevision?: string;
+};
 
 export type PlantSession = {
   plant: Plant;
@@ -60,6 +73,15 @@ export function useNavigate(): Navigate {
 
 export function usePermission(action: Action): boolean {
   return usePlantSession().plant.actions.includes(action);
+}
+
+/** Ação exigida conforme o modelo da unidade: a do perfil (`managed`) ou a concessão operacional. */
+export function allows(plant: Plant, managed: string, legacy: Action): boolean {
+  return plant.actions.includes(plant.managed ? managed : legacy);
+}
+
+export function useAllowed(managed: string, legacy: Action): boolean {
+  return allows(usePlantSession().plant, managed, legacy);
 }
 
 /** Fuso da fábrica para datas e para o calendário do turno. */

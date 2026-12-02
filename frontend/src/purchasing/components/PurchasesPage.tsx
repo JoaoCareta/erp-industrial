@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { money } from "../../shared/format/money";
 import { useRead } from "../../shared/reads/useRead";
-import { useApi, usePermission } from "../../shared/session/PlantSession";
+import { useApi, useAllowed } from "../../shared/session/PlantSession";
 import { EntryForm } from "../../shared/ui/EntryForm";
 import { ReadError } from "../../shared/ui/ReadError";
 import {
@@ -80,10 +80,11 @@ function Filters({
 
 function Row({ purchase: p, name, done }: { purchase: Purchase; name?: string; done: () => void }) {
   const api = useApi();
-  const canWrite = usePermission("purchases.write");
+  const canWrite = useAllowed("purchases.write.unit", "purchases.write");
   return (
     <li>
-      {p.date} · {p.supplier} · {name} · {p.quantity} · {money(p.amount)}
+      {p.date} · {p.supplier} · {name} · {p.quantity}
+      {p.amount != null && <> · {money(p.amount)}</>}
       {p.reversed
         ? " · Estornada"
         : canWrite && (
@@ -111,8 +112,13 @@ function Summary({ filter, revision }: { filter: PurchaseFilter; revision: numbe
   if (!s) return null;
   return (
     <p>
-      Quantidade: {s.quantity} · Gasto: {money(s.amount)} · Último preço: {s.last ?? "—"} · Custo médio:{" "}
-      {s.average ?? "—"}
+      Quantidade: {s.quantity}
+      {s.amount != null && (
+        <>
+          {" "}
+          · Gasto: {money(s.amount)} · Último preço: {s.last ?? "—"} · Custo médio: {s.average ?? "—"}
+        </>
+      )}
     </p>
   );
 }
@@ -120,7 +126,7 @@ function Summary({ filter, revision }: { filter: PurchaseFilter; revision: numbe
 /** Compras de matéria-prima com resumo de preço por material e estorno único. */
 export function PurchasesPage({ purchaseId = "" }: { purchaseId?: string }) {
   const api = useApi();
-  const canWrite = usePermission("purchases.write");
+  const canWrite = useAllowed("purchases.write.unit", "purchases.write");
   const [selected, selectPurchase] = useState(purchaseId);
   const materials = useRead<PurchaseMaterial[]>(api, purchasePaths.materials);
   const history = useRead<Purchase[]>(api, purchasePaths.purchases);

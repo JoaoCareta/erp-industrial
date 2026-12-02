@@ -338,11 +338,18 @@ test("conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta", async
     stock: 30,
   });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const channel = "Loja " + order.id;
+  const channelId = randomUUID();
+  await expect(
+    await page.request.patch(plant + "/costs/channels/" + channelId, {
+      headers,
+      data: { name: channel, active: true },
+    }),
+  ).toBeOK();
   await button("Vendas").click();
   await page.getByRole("combobox", { name: "Produto", exact: true }).selectOption(productId);
   await page.getByLabel("Data", { exact: true }).fill("2026-11-27");
-  const channel = "Loja " + order.id;
-  await page.getByLabel("Canal", { exact: true }).fill(channel);
+  await page.getByLabel("Canal", { exact: true }).selectOption(channelId);
   await page.getByLabel("Quantidade", { exact: true }).fill("10");
   await page.getByLabel("Preço unitário (R$)", { exact: true }).fill("12.50");
   await button("Registrar venda").click();

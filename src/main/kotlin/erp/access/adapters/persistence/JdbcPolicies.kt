@@ -1,0 +1,124 @@
+package erp.access.adapters.persistence
+
+import erp.access.application.PolicyRepository
+import erp.access.domain.Authority
+import erp.access.domain.PersonRule
+import erp.access.domain.Sector
+import erp.shared.kernel.Actor
+import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.stereotype.Repository
+import java.util.UUID
+
+/** Uma conta participa da fábrica por papel legado, escala de equipe legada ou política gerenciada. */
+internal const val PLANT_MEMBERSHIP = """select plant_id,account_id from effective_role union
+    select plant_id,account_id from team_member union select plant_id,account_id from user_policy"""
+
+@Repository
+class JdbcPolicyRepository(private val db: JdbcTemplate) : PolicyRepository {
+    override fun account(actor: Actor): UUID? = db.queryForList(
+        "select id from account where issuer=? and subject=? and active",
+        UUID::class.java,
+        actor.issuer,
+        actor.subject,
+    ).firstOrNull()
+
+    override fun accountName(account: UUID): String =
+        db.queryForObject("select name from account where id=?", String::class.java, account)!!
+
+    override fun present(account: UUID, plant: PlantId): Boolean = db.queryForObject(
+        """select count(*) from account a join plant p on p.group_id=a.group_id
+            where a.id=? and p.id=? and a.active and exists(select 1 from ($PLANT_MEMBERSHIP) x where x.account_id=a.id and x.plant_id=p.id)""",
+        Int::class.java,
+        account,
+        plant.value,
+    )!! > 0
+
+    override fun sectors(plant: PlantId): List<Sector> = db.query(
+        "select id,name from sector where plant_id=? order by name,id",
+        { row, _ -> Sector(row.getString(1), row.getString(2)) },
+        plant.value,
+    )
+
+    override fun plantsOf(account: UUID): List<PlantId> = db.queryForList(
+        "select distinct plant_id from ($PLANT_MEMBERSHIP) x where account_id=?",
+        String::class.java,
+        account,
+    ).filterNotNull().map(::PlantId)
+
+    override fun load(account: UUID, plant: PlantId, knownSectors: List<Sector>?): Authority? {
+        val group = db.queryForList(
+            "select a.group_id from account a join plant p on p.group_id=a.group_id where p.id=? and a.id=? and a.active",
+            String::class.java,
+            plant.value,
+            account,
+        ).firstOrNull() ?: return null
+        val managed = db.query(
+            "select administrator from user_policy where plant_id=? and account_id=?",
+            { row, _ -> row.getBoolean(1) },
+            plant.value,
+            account,
+        ).firstOrNull()
+        val administrator = managed ?: (
+            db.queryForObject(
+                "select count(*) from effective_role where account_id=? and plant_id=? and role_id='admin' and sector_id is null",
+                Int::class.java,
+                account,
+                plant.value,
+            )!! > 0
+            )
+        val rules = if (managed == null) {
+            emptyList()
+        } else {
+            db.query(
+                "select permission_key,sector_id,decision from person_rule where plant_id=? and account_id=? order by permission_key,sector_scope",
+                { row, _ -> PersonRule(row.getString(1), row.getString(2), row.getString(3)) },
+                plant.value,
+                account,
+            )
+        }
+        val inherited = if (managed == null) {
+            emptySet()
+        } else {
+            db.query(
+                """select distinct rt.permission_key,t.sector_id from access_team_member m
+                    join access_team t on t.id=m.team_id and t.plant_id=m.plant_id join access_team_right rt on rt.team_id=t.id
+                    where m.plant_id=? and m.account_id=?""",
+                { row, _ -> row.getString(1) to row.getString(2) },
+                plant.value,
+                account,
+            ).toSet()
+        }
+        val old = if (managed != null) {
+            emptySet()
+        } else {
+            db.query(
+                "select distinct action,sector_id from effective_action where plant_id=? and account_id=?",
+                { row, _ -> row.getString(1) to row.getString(2) },
+                plant.value,
+                account,
+            ).toSet()
+        }
+        return Authority(account, GroupId(group), managed != null, administrator, knownSectors ?: sectors(plant), rules, inherited, old)
+    }
+
+    override fun memberships(plant: PlantId, authority: Authority): List<Any?> = if (authority.managed) {
+        db.query(
+            """select t.id,t.sector_id,t.revision,r.permission_key
+                from access_team_member m join access_team t on t.id=m.team_id
+                left join access_team_right r on r.team_id=t.id where m.plant_id=? and m.account_id=?
+                order by t.id,r.permission_key""",
+            { row, _ -> listOf(row.getString(1), row.getString(2), row.getInt(3), row.getString(4)) },
+            plant.value,
+            authority.accountId,
+        )
+    } else {
+        db.queryForList(
+            "select sector_id from team_member where plant_id=? and account_id=? order by sector_id",
+            String::class.java,
+            plant.value,
+            authority.accountId,
+        )
+    }
+}

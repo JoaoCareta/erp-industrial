@@ -33,11 +33,11 @@ data class ShiftPeriod(val from: LocalDate, val until: LocalDate, val zone: Zone
     }
 }
 
-/** Métricas gerenciais; cada uma exige também a leitura do seu módulo. */
+/** Métricas gerenciais; cada uma exige também a leitura do seu módulo e, em política gerenciada, o campo financeiro do Painel. */
 @Suppress("EnumEntryName")
-enum class ManagementMetric(val readAction: String) {
-    sales("sales.read"),
-    outsourcing("outsourcing.read"),
+enum class ManagementMetric(val readAction: String, val dashboardField: String) {
+    sales("sales.read", "dashboard.data.prices"),
+    outsourcing("outsourcing.read", "dashboard.data.costs"),
     ;
 
     companion object {

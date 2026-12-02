@@ -2,32 +2,15 @@ import React from "react";
 import { formatDateTime } from "../../shared/format/dates";
 import { displayQuantity as display } from "../../shared/format/quantity";
 import { useRead } from "../../shared/reads/useRead";
-import { useApi, usePermission, useTimeZone } from "../../shared/session/PlantSession";
+import { useAllowed, useApi, useTimeZone } from "../../shared/session/PlantSession";
 import { ReadError } from "../../shared/ui/ReadError";
 import { stockPaths } from "../api";
+import { relatedItems } from "../domain/categories";
 import { movementTitles, STOCK_READ_ERROR, type Balance, type StockMaterial } from "../domain/movements";
 import { MaterialLedger } from "./MaterialLedger";
 import { StockEntry } from "./StockEntry";
+import { RelatedItems, StockSummary } from "./StockSummary";
 import { useStockCommand } from "./useStockCommand";
-
-function Balances({ balance: { physical, reserved, available, unitCode } }: { balance: Balance }) {
-  return (
-    <dl className="stock-balances" aria-label="Saldos do material">
-      <div>
-        <dt>Físico</dt>
-        <dd>{display(physical, unitCode)}</dd>
-      </div>
-      <div>
-        <dt>Reservado</dt>
-        <dd>{display(reserved, unitCode)}</dd>
-      </div>
-      <div>
-        <dt>Disponível</dt>
-        <dd>{display(available, unitCode)}</dd>
-      </div>
-    </dl>
-  );
-}
 
 function Releases({ balance }: { balance: Balance }) {
   if (!balance.releases?.length) return null;
@@ -47,7 +30,7 @@ function Releases({ balance }: { balance: Balance }) {
 
 export function MaterialStock({ material }: { material: StockMaterial }) {
   const api = useApi();
-  const canWrite = usePermission("stock.write");
+  const canWrite = useAllowed("stock.write.unit", "stock.write");
   const timeZone = useTimeZone();
   const stock = useRead<Balance>(api, stockPaths.material(material.id));
   const balance = stock.value && stock.value !== "error" ? stock.value : null;
@@ -60,7 +43,14 @@ export function MaterialStock({ material }: { material: StockMaterial }) {
   );
   return (
     <div className="stock-detail">
-      <Balances balance={balance} />
+      <StockSummary
+        item={material}
+        category={material.category}
+        physical={display(balance.physical, balance.unitCode)}
+        reserved={display(balance.reserved, balance.unitCode)}
+        available={display(balance.available, balance.unitCode)}
+      />
+      <RelatedItems category={material.category} items={relatedItems(material)} />
       {notice && <p role="status">{notice}</p>}
       {canWrite && (
         <section key={open?.requestId ?? source?.requestId ?? "entry"} aria-label="Lançamentos de estoque">

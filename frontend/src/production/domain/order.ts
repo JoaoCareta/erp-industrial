@@ -16,6 +16,10 @@ export type CreateOrder = { productId: string; version: number; quantity: number
 export type OrderStatus = "draft" | "released" | "closed";
 export type OrderMaterial = { materialId: string; name: string; unitCode: string; perKit: string; required: string };
 export type Order = CreateOrder & {
+  /** Visão do setor: só o roteiro autorizado, sem materiais, conferência, custos nem encerramento. */
+  partial?: boolean;
+  /** Decisão do servidor sobre os custos internos; ausente, vale a concessão de custos da unidade. */
+  canSeeInternalCosts?: boolean;
   id: string;
   number: number;
   productCode: string;
@@ -37,8 +41,9 @@ export const statusLabels: Record<OrderStatus, string> = {
   closed: "Encerrada",
 };
 
-/** Unidade do lote: o intermediário produzido ou kits. */
-export const lotUnit = (order: { output?: { unitCode: string } | null }) => order.output?.unitCode ?? "kits";
+/** Unidade do lote: o intermediário produzido, kits ou, na visão parcial do setor, unidades. */
+export const lotUnit = (order: { output?: { unitCode: string } | null; partial?: boolean }) =>
+  order.output?.unitCode ?? (order.partial ? "unidades" : "kits");
 
 /**
  * Produtos com ficha publicada. O seletor mostra o nome da versão mais recente; o comando guarda a
@@ -60,6 +65,7 @@ export function releaseHeading(order: Order, started: boolean): string {
 }
 
 export function releaseText(order: Order): string | undefined {
+  if (order.partial) return "Roteiro do setor autorizado para esta ordem.";
   if (order.status === "closed") return order.closureReason;
   if (!order.materials.length) return "A liberação desta OS mantém os saldos de estoque.";
   if (order.status === "released") return "Acompanhe os saldos de material e as etapas das peças desta OS.";

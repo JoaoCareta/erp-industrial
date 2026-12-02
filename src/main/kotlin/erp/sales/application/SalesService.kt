@@ -1,5 +1,7 @@
 package erp.sales.application
 
+import erp.access.api.RecordScope
+import erp.costs.api.SalesChannelDirectory
 import erp.engineering.api.CatalogLookup
 import erp.sales.domain.ReturnKind
 import erp.sales.domain.ReturnRecord
@@ -50,9 +52,14 @@ class SalesService(
     private val sales: SaleRepository,
     private val catalog: CatalogLookup,
     private val stock: FinishedStock,
+    private val channels: SalesChannelDirectory,
     private val events: ApplicationEventPublisher,
 ) {
-    fun history(plant: String): List<Sale> = sales.all(plant)
+    /** Sem o campo de preços de Vendas, o histórico segue sem os preços. */
+    fun history(plant: String, scope: RecordScope): List<Sale> {
+        val prices = scope.legacy || scope.allowsField("sales.data.prices")
+        return sales.all(plant).map { if (prices) it else it.withoutPrices() }
+    }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun products(group: GroupId, plant: String): List<ProductBalance> =
@@ -67,11 +74,13 @@ class SalesService(
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun sell(group: GroupId, plant: String, sale: Sale, actor: Actor): Sale {
+    fun sell(group: GroupId, plant: String, request: Sale, actor: Actor): Sale {
         events.publishEvent(PlantChanged(PlantId(plant)))
-        catalog.product(group, sale.productId)
-        stock.lock(plant, sale.productId)
-        sales.find(plant, sale.id)?.let {
+        catalog.product(group, request.productId)
+        stock.lock(plant, request.productId)
+        val previous = sales.find(plant, request.id)
+        val sale = request.ofChannel(previous) { channels.activeName(plant, it) }
+        previous?.let {
             it.requireSameAs(sale)
             return it
         }

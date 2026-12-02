@@ -68,6 +68,20 @@ async function click(label: string | RegExp) {
 async function enter(label: string, value: string) {
   fireEvent.change(await screen.findByLabelText(label), { target: { value } });
 }
+test("a impressão de uma OS setorial usa apenas seu roteiro e omite os totais de materiais da unidade", async () => {
+  const partial = { ...released, partial: true, materials: [], pieces: [{ ...draft.pieces[0], steps: ["Pintura"] }] };
+  const print = vi.fn();
+  vi.stubGlobal("print", print);
+  portal((path) => (path === base ? [partial] : partial), ["production.read"]);
+  await click("Ordens de produção");
+  await click(/OS-0019/);
+  await click("Imprimir OS");
+  expect(print).toHaveBeenCalledOnce();
+  expect(document.querySelector(".print-routing")?.textContent).toContain("Pintura");
+  expect(document.querySelector(".print-routing")?.textContent).not.toContain("Corte");
+  expect(document.querySelector(".print-materials")).toBeNull();
+  expect(screen.queryByText("Recebimento de kits")).toBeNull();
+});
 async function open() {
   await click("Ordens de produção");
 }

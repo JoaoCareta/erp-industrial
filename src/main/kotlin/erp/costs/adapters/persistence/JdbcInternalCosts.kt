@@ -33,4 +33,15 @@ class JdbcInternalCosts(private val db: JdbcTemplate) : InternalCostRepository {
     override fun finalize(plant: String, order: UUID, total: BigDecimal) {
         db.update("update internal_order_cost set final_total=? where plant_id=? and order_id=?", total, plant, order)
     }
+
+    override fun estimates(plant: String, orders: Collection<UUID>): Map<UUID, BigDecimal> = orders.chunked(250).flatMap { ids ->
+        db.query(
+            "select order_id,estimated_unit_cost from internal_order_cost where plant_id=? and order_id in (${ids.joinToString(",") {
+                "?"
+            }})",
+            { row, _ -> row.getObject(1, UUID::class.java) to row.getBigDecimal(2) },
+            plant,
+            *ids.toTypedArray(),
+        )
+    }.toMap()
 }

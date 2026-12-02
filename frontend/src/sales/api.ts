@@ -20,14 +20,20 @@ export type Sale = {
   productId: string;
   date: string;
   channel: string;
+  /** Vendas anteriores ao cadastro de canais têm só o nome. */
+  channelId?: string | null;
+  /** Preço de referência por unidade no momento da negociação. */
+  referencePrice?: string | null;
   quantity: number;
-  unitPrice: string;
-  total: string;
+  /** `null` quando a unidade oculta os preços. */
+  unitPrice: string | null;
+  total: string | null;
   status: SaleStatus;
   shipped: number;
   adjusted: number;
   inspected: number;
 };
+export type SalesChannel = { id: string; name: string };
 export type Dispatch = { id: string; date: string; quantity: number; adjusted: number; inspected: number };
 
 const sale = (id: string) => urlPath("sales", id);
@@ -36,6 +42,8 @@ const dispatch = (saleId: string, dispatchId: string) => sale(saleId) + "/" + ur
 export const salesPaths = {
   products: "sales/products",
   sales: "sales",
+  /** Canais habilitados para novas vendas. */
+  channels: "sales/channels",
   dispatches: (saleId: string) => sale(saleId) + "/dispatches",
 };
 

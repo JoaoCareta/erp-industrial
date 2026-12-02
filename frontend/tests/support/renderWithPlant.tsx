@@ -10,6 +10,8 @@ type Options = {
   timeZone?: string;
   accountId?: string;
   plantId?: string;
+  /** Unidade com administração de usuários: as ações seguem o perfil por setor. */
+  managed?: boolean;
 };
 
 /** Renderiza uma tela de contexto dentro de uma unidade, com a navegação espionada. */
@@ -23,6 +25,7 @@ export function renderWithPlant(ui: ReactElement, options: Options) {
       timeZone: options.timeZone,
       actions: options.actions ?? [],
       sectors: [],
+      managed: options.managed,
     },
     accountId: options.accountId ?? "account",
     api: options.api as ApiClient,

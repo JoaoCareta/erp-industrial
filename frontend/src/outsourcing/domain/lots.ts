@@ -10,14 +10,15 @@ export type Shipment = {
   partner: string;
   date: string;
   quantity: number;
-  unitPrice: string;
+  /** Valores ficam `null` quando o perfil não libera os custos. */
+  unitPrice: string | null;
   contractUnit: ContractUnit;
   delivered: number;
   pending: number;
   withPartner: number;
   releaseOnCompletion: boolean;
   releasedOn: string | null;
-  serviceOnReturned: string;
+  serviceOnReturned: string | null;
   deliveries: { id: string; date: string; returned: number; lost: number; note: string }[];
   supplements: { id: string; date: string; quantity: number; note: string }[];
 };
@@ -55,10 +56,15 @@ export function completion(lot: Shipment): string {
   return ((100 * lot.delivered) / lot.quantity).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 }
 
-/** Pagamento: valor integral liberado na conclusão, ou serviço pago sobre as peças devolvidas. */
-export function paymentText(lot: Shipment): string {
-  if (lot.releasedOn)
-    return "R$ " + formatCents(minorUnits(lot.unitPrice) * BigInt(lot.quantity)) + " liberados em " + lot.releasedOn;
+/** Pagamento: valor integral liberado na conclusão, ou serviço pago sobre as peças devolvidas. Sem valor visível, só a data. */
+export function paymentText(lot: Shipment): string | null {
+  if (lot.releasedOn) {
+    const amount = lot.unitPrice == null ? null : minorUnits(lot.unitPrice) * BigInt(lot.quantity);
+    return (
+      (amount === null ? "Serviço liberado" : "R$ " + formatCents(amount) + " liberados") + " em " + lot.releasedOn
+    );
+  }
   if (lot.releaseOnCompletion) return "A liberação aguarda a conclusão do lote.";
+  if (lot.serviceOnReturned == null) return null;
   return "Serviço sobre peças devolvidas · R$ " + formatCents(minorUnits(lot.serviceOnReturned));
 }

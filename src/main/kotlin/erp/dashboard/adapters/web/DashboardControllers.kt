@@ -4,6 +4,7 @@ import erp.access.api.Actions
 import erp.access.api.Authorizer
 import erp.access.api.PlantAccess
 import erp.access.api.RequiresAction
+import erp.access.api.ScopedProjection
 import erp.dashboard.application.ChangeNotifier
 import erp.dashboard.application.CurrentRows
 import erp.dashboard.application.CurrentSituation
@@ -18,6 +19,7 @@ import erp.planning.api.PlanningWeek
 import erp.production.api.StageTotal
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.ensureNotNull
+import erp.shared.web.currentActor
 import org.springframework.stereotype.Component
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -81,21 +83,23 @@ class DashboardController(
     private val changes: FactoryChanges,
     private val authorizer: Authorizer,
 ) {
+    @ScopedProjection
     @GetMapping
-    @RequiresAction(Actions.DASHBOARD_READ)
     fun events(
-        access: PlantAccess,
+        @PathVariable plant: String,
         @RequestParam from: LocalDate,
         @RequestParam until: LocalDate,
         @RequestParam(required = false) offset: Int?,
-    ): List<ShiftEvent> = shifts.events(access.actor, access.plant, from, until, offset)
+    ): List<ShiftEvent> = shifts.events(currentActor(), PlantId(plant), from, until, offset)
 
+    @ScopedProjection
     @GetMapping("/changes")
     @RequiresAction(Actions.DASHBOARD_READ)
     fun changes(access: PlantAccess, @RequestParam(required = false) after: UUID?): DeferredResult<FactoryRevision> =
         changes.listen(access.plant, after)
 
-    /** A métrica escolhida exige também a leitura do módulo de origem. */
+    /** A métrica escolhida exige também a leitura do módulo de origem e, em política gerenciada, o campo financeiro do Painel. */
+    @ScopedProjection
     @GetMapping("/management/{metric}")
     @RequiresAction(Actions.DASHBOARD_READ, Actions.DASHBOARD_MANAGEMENT)
     fun management(
@@ -106,6 +110,7 @@ class DashboardController(
     ): ManagementPeriod {
         val chosen = ensureNotNull(ManagementMetric.parse(metric)) { "Métrica gerencial desconhecida" }
         authorizer.require(access.actor, chosen.readAction, access.plant)
+        if (authorizer.managed(access.actor, access.plant)) authorizer.require(access.actor, chosen.dashboardField, access.plant)
         return management.period(access.plant.value, chosen, from, until)
     }
 }
@@ -113,18 +118,21 @@ class DashboardController(
 @RestController
 @RequestMapping("/api/units/{plant}/dashboard/current")
 class CurrentDashboardController(private val current: CurrentSituation) {
+    @ScopedProjection
     @GetMapping("/materials")
     @RequiresAction(Actions.DASHBOARD_READ, Actions.PLANNING_READ, Actions.STOCK_READ)
     fun materials(access: PlantAccess): PlanningWeek = current.materials(access.group, access.plant.value)
 
+    @ScopedProjection
     @GetMapping("/stages")
-    @RequiresAction(Actions.DASHBOARD_READ, Actions.PRODUCTION_READ)
-    fun stages(access: PlantAccess): CurrentRows<StageTotal> = current.stages(access.plant.value)
+    fun stages(@PathVariable plant: String): CurrentRows<StageTotal> = current.stages(currentActor(), PlantId(plant))
 
+    @ScopedProjection
     @GetMapping("/assembly")
     @RequiresAction(Actions.DASHBOARD_READ, Actions.PLANNING_READ)
     fun assembly(access: PlantAccess): CurrentRows<AssemblyOption> = current.assembly(access.group, access.plant.value)
 
+    @ScopedProjection
     @GetMapping("/outsourcing")
     @RequiresAction(Actions.DASHBOARD_READ, Actions.OUTSOURCING_READ)
     fun outsourcing(access: PlantAccess): CurrentRows<ServiceGroup> = current.outsourcing(access.plant.value)

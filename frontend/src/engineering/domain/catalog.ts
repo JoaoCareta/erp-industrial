@@ -3,7 +3,7 @@ import type { components } from "../../shared/api/schema";
 export const kindLabels = {
   category: "Categoria",
   unit: "Unidade",
-  material: "Matéria-prima",
+  material: "Material (matéria-prima ou subproduto)",
   product: "Produto",
   part: "Peça",
 };
@@ -17,7 +17,10 @@ export type ItemValue = {
   dimension: string;
   categoryId?: string;
   unitId?: string;
+  isSubproduct?: boolean;
 };
+/** Foto escolhida no cadastro; `dataUrl` nula remove a foto salva. */
+export type PhotoChange = { dataUrl: string | null };
 export type Item = { id: string; kind: Kind; value: ItemValue };
 export type Catalog = Record<Kind, Item[]>;
 

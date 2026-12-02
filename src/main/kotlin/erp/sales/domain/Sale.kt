@@ -21,13 +21,18 @@ data class Sale(
     val date: LocalDate,
     val channel: String,
     val quantity: Int,
-    val unitPrice: String,
+    val unitPrice: String?,
     val status: SaleStatus = SaleStatus.confirmed,
     val shipped: Int = 0,
     val adjusted: Int = 0,
     val inspected: Int = 0,
+    val channelId: String? = null,
+    val referencePrice: String? = null,
 ) {
-    val total get() = (unitPrice.toBigDecimal() * quantity.toBigDecimal()).toPlainString()
+    val total get() = unitPrice?.toBigDecimal()?.multiply(quantity.toBigDecimal())?.toPlainString()
+
+    /** Sem o campo de preços, a venda segue sem preço unitário, preço de referência e total. */
+    fun withoutPrices() = copy(unitPrice = null, referencePrice = null)
 
     /** A chave da venda só pode ser repetida com os mesmos dados da confirmação. */
     fun requireSameAs(request: Sale) =
@@ -48,11 +53,42 @@ data class Sale(
         return true
     }
 
+    /** Uma confirmação já gravada conserva o nome original do canal e continua repetível depois que o canal é desabilitado. */
+    fun ofChannel(previous: Sale?, currentName: (channelId: String) -> String): Sale =
+        if (channelId == null) this else copy(channel = previous?.channel ?: currentName(channelId))
+
     companion object {
-        fun confirm(id: UUID, productId: UUID, date: LocalDate, channel: String, quantity: Int, unitPrice: String): Sale {
+        /**
+         * Pedido de venda com o nome do canal informado. Com [channelId], a venda é de um canal configurado em Custos e
+         * guarda o nome vigente dele (veja [ofChannel]).
+         */
+        fun confirm(
+            id: UUID,
+            productId: UUID,
+            date: LocalDate,
+            channel: String,
+            quantity: Int,
+            unitPrice: String,
+            channelId: String? = null,
+            referencePrice: String? = null,
+        ): Sale {
             val name = channel.trim()
-            ensure(name.length in 1..120 && PRICE.matches(unitPrice)) { "Confira o canal e o preço" }
-            return Sale(id, productId, date, name, quantity, unitPrice.toBigDecimal().setScale(2).toPlainString())
+            ensure(name.length in 1..120) { "Confira o canal" }
+            return Sale(
+                id,
+                productId,
+                date,
+                name,
+                quantity,
+                normalizedPrice(unitPrice),
+                channelId = channelId,
+                referencePrice = referencePrice?.let(::normalizedPrice),
+            )
+        }
+
+        private fun normalizedPrice(value: String): String {
+            ensure(PRICE.matches(value)) { "Informe um preço com até duas casas decimais" }
+            return value.toBigDecimal().setScale(2).toPlainString()
         }
     }
 }

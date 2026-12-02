@@ -17,20 +17,64 @@ annotation class RequiresAction(vararg val actions: String, val sector: Boolean 
 /** Concessão vigente da conta na fábrica, com o nome da pessoa para o histórico da operação. */
 data class PlantAccess(val plant: PlantId, val group: GroupId, val actor: Actor, val actorName: String)
 
-/** Verificação de concessões que dependem do estado do registro, feita pelos casos de uso. */
-fun interface Authorizer {
-    fun require(actor: Actor, action: String, plant: PlantId): PlantAccess
+/**
+ * Handler que projeta cada registro e campo devolvido pelo [RecordScope] da pessoa.
+ * Rotas de unidade sem esta marca exigem a unidade inteira e todos os campos do módulo (veja `UnitProjectionGuard`).
+ */
+@Target(AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.RUNTIME)
+annotation class ScopedProjection
+
+/**
+ * Registros e campos que uma ação alcança na fábrica: a fábrica inteira ([unrestricted]) ou alguns [sectors].
+ * Um campo protegido (`<módulo>.data.<campo>`) segue o mesmo setor da linha que o contém.
+ * [legacy] indica conta ainda sem política gerenciada, que enxerga todos os campos da ação concedida.
+ */
+class RecordScope(
+    val group: GroupId,
+    val unrestricted: Boolean,
+    val sectors: Set<String>,
+    val legacy: Boolean,
+    private val fieldPermission: (field: String, sector: String?) -> Boolean,
+) {
+    val granted: Boolean get() = unrestricted || sectors.isNotEmpty()
+
+    fun allows(sector: String): Boolean = unrestricted || sector in sectors
+
+    fun allowsField(field: String, sector: String? = null): Boolean =
+        (if (sector == null) unrestricted else allows(sector)) && fieldPermission(field, sector)
+}
+
+/** Verificações feitas pelos handlers e casos de uso além de [RequiresAction]. Toda negativa é auditada e vira 403. */
+interface Authorizer {
+    /** Exige a ação na fábrica inteira ou, com [sector], naquele setor. */
+    fun require(actor: Actor, action: String, plant: PlantId, sector: String? = null): PlantAccess
+
+    /** Escopo da ação; nega quando ela não vale em nenhum setor. */
+    fun scope(actor: Actor, action: String, plant: PlantId): RecordScope
+
+    /** Escopo da ação exigindo a fábrica inteira. */
+    fun unitScope(actor: Actor, action: String, plant: PlantId): RecordScope
+
+    /** Escopo da ação, possivelmente vazio, para quem participa da fábrica. Usado por leituras que combinam módulos. */
+    fun availableScope(actor: Actor, action: String, plant: PlantId): RecordScope
+
+    /** A conta tem política gerenciada (equipes e regras pessoais) na fábrica. */
+    fun managed(actor: Actor, plant: PlantId): Boolean
 }
 
 /** Ações operacionais concedidas por fábrica. Os nomes coincidem com a tabela `action`. */
 object Actions {
     const val ACCESS_OPERATIONS = "access.operations"
     const val COSTS_READ = "costs.read"
+    const val COSTS_SIMULATE = "costs.simulate"
+    const val COSTS_WRITE = "costs.write"
     const val DASHBOARD_MANAGEMENT = "dashboard.management"
     const val DASHBOARD_READ = "dashboard.read"
     const val ENGINEERING_EDIT = "engineering.edit"
     const val ENGINEERING_PUBLISH = "engineering.publish"
     const val ENGINEERING_READ = "engineering.read"
+    const val ORDERS_OPEN = "orders.open"
     const val OUTSOURCING_READ = "outsourcing.read"
     const val OUTSOURCING_WRITE = "outsourcing.write"
     const val PLANNING_READ = "planning.read"

@@ -1,0 +1,67 @@
+import React from "react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { AppShell as Workspace } from "../src/app/AppShell";
+
+const offer = {
+  productId: "produto",
+  channelId: "ml",
+  channel: "Mercado Livre",
+  unitPrice: "53.00",
+  referencePrice: "60.00",
+};
+vi.mock("../src/costs", async (original) => ({
+  ...(await original<typeof import("../src/costs")>()),
+  PriceSimulation: ({
+    canManage,
+    onPrepareSale,
+  }: {
+    canManage: boolean;
+    onPrepareSale?: (value: typeof offer) => void;
+  }) => (
+    <>
+      {canManage && <span>Editor habilitado</span>}
+      {onPrepareSale && <button onClick={() => onPrepareSale(offer)}>Preparar negociação</button>}
+    </>
+  ),
+}));
+vi.mock("../src/sales", () => ({
+  SalesPage: ({ initialDraft }: { initialDraft?: typeof offer }) => (
+    <output>{initialDraft ? JSON.stringify(initialDraft) : "Venda em branco"}</output>
+  ),
+}));
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
+
+async function openCosts(actions: string[]) {
+  const context = {
+    accountId: "user",
+    units: [{ id: "fabrica", name: "Fábrica", groupName: "Grupo", actions: ["costs.read", ...actions], sectors: [] }],
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json(context)),
+  );
+  render(<Workspace token={async () => "test"} logout={() => {}} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Custos e preços" }));
+}
+
+test("leva a negociação a Vendas uma vez e mantém a edição sujeita à concessão da unidade", async () => {
+  await openCosts(["costs.write", "sales.read", "sales.write"]);
+  expect(screen.getByText("Editor habilitado")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Preparar negociação" }));
+  expect(screen.getByText(JSON.stringify(offer))).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Equipe" }));
+  fireEvent.click(screen.getByRole("button", { name: "Vendas" }));
+  expect(screen.getByText("Venda em branco")).toBeTruthy();
+});
+
+test("consulta de custos ou de vendas sozinha não libera gravações", async () => {
+  await openCosts(["sales.read"]);
+  expect(screen.queryByRole("button", { name: "Preparar negociação" })).toBeNull();
+  expect(screen.queryByText("Editor habilitado")).toBeNull();
+});

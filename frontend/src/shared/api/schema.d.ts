@@ -4,6 +4,555 @@
  */
 
 export interface paths {
+    "/api/units/{plant}/user-administration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar usuários, equipes, setores e catálogo de permissões da unidade */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DirectoryView"];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Exige administrador da unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/user-administration/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cadastrar usuário na unidade */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateDirectoryPerson"];
+                };
+            };
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DirectoryPerson"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Exige administrador da unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Revisão desatualizada ou cadastro conflitante */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Diretório de identidade indisponível */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/user-administration/people/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Editar usuário pela revisão do cadastro */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateDirectoryPerson"];
+                };
+            };
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DirectoryPerson"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Alterar nome, login ou senha exige administração em todas as unidades da conta. Alterações de acesso exigem administração na unidade selecionada. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Cadastro não encontrado na unidade */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Revisão desatualizada ou cadastro conflitante */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Diretório de identidade indisponível */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        /** Excluir usuário e preservar a autoria histórica */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DirectoryRevision"];
+                };
+            };
+            responses: {
+                /** @description Exclusão confirmada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Exige administrador da unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Cadastro não encontrado na unidade */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Revisão desatualizada ou cadastro conflitante */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Diretório de identidade indisponível */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/user-administration/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cadastrar equipe na unidade */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateDirectoryTeam"];
+                };
+            };
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DirectoryTeam"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Exige administrador da unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Revisão desatualizada ou cadastro conflitante */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/user-administration/teams/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Editar equipe pela revisão do cadastro */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateDirectoryTeam"];
+                };
+            };
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DirectoryTeam"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Exige administrador da unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Cadastro não encontrado na unidade */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Revisão desatualizada ou cadastro conflitante */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        /** Excluir a equipe e suas concessões */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DirectoryRevision"];
+                };
+            };
+            responses: {
+                /** @description Exclusão confirmada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Exige administrador da unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Cadastro não encontrado na unidade */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Revisão desatualizada ou cadastro conflitante */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/user-administration/people/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consultar o Kanban visível ao usuário segundo suas permissões atuais */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BoardPreview"];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Exige administrador da unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Cadastro não encontrado na unidade */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/dashboard/changes": {
         parameters: {
             query?: never;
@@ -78,7 +627,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Consultar as OS liberadas e o andamento das peças por etapa, com production.read */
+        /**
+         * Consultar as OS liberadas e o andamento das peças por etapa, com production.read
+         * @description Restringe etapas ao setor autorizado. Cada etapa inclui somente os campos financeiros concedidos e com dados registrados.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -133,7 +685,10 @@ export interface paths {
         /** Consultar roteiro, quantidades por etapa, materiais e histórico da OS liberada */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Tela de origem. A API verifica a ação, o setor e os campos concedidos para essa tela. */
+                    view?: "board" | "orders";
+                };
                 header?: never;
                 path: {
                     plant: string;
@@ -166,7 +721,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description OS ausente nesta fábrica */
+                /** @description OS ausente ou fora dos setores visíveis */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -201,7 +756,10 @@ export interface paths {
         /** Apontar peças e consumo opcional, com production.read e production.report. Reenviar a mesma chave com os mesmos dados preserva peças e saldos. */
         put: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Tela de origem. A API verifica a ação, o setor e os campos concedidos para essa tela. */
+                    view?: "board" | "orders";
+                };
                 header?: never;
                 path: {
                     plant: string;
@@ -246,7 +804,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description OS ausente nesta fábrica */
+                /** @description OS ausente ou fora dos setores visíveis */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -569,6 +1127,192 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/stock/items/{id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consultar a foto do item no estoque com stock.read */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Foto atual, inclusive quando ainda não cadastrada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ItemPhoto"];
+                    };
+                };
+                /** @description Identificador inválido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem permissão de consulta nesta unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Item ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/stock/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar produtos acabados disponíveis para consulta com stock.read */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Produtos do grupo, incluindo contas históricas da unidade */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StockItemReference"][];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem permissão de Estoque nesta unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/stock/products/{productId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consultar o saldo de kits acabados com stock.read */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    productId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Saldos de acabados na unidade selecionada e subprodutos da ficha vigente */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InventoryProductBalance"];
+                    };
+                };
+                /** @description Identificador inválido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem permissão de Estoque nesta unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Produto ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/stock/materials": {
         parameters: {
             query?: never;
@@ -594,7 +1338,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["StockMaterial"][];
+                        "application/json": components["schemas"]["InventoryMaterial"][];
                     };
                 };
                 /** @description Identificador ou lançamento inválido */
@@ -959,7 +1703,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Consultar migrações aplicadas */
+        /** Consultar migrações aplicadas e configuração do diretório na API */
         get: {
             parameters: {
                 query?: never;
@@ -977,6 +1721,8 @@ export interface paths {
                     content: {
                         "application/json": {
                             migrations: number;
+                            /** @description Indica se o processo da API recebeu a base do diretório, o identificador do cliente e o segredo de serviço. A autenticação no Keycloak é verificada separadamente na implantação. */
+                            directoryConfigured: boolean;
                         };
                     };
                 };
@@ -1185,7 +1931,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ItemInput"];
+                    "application/json": components["schemas"]["CatalogWrite"];
                 };
             };
             responses: {
@@ -1241,6 +1987,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/catalog/{kind}/{id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consultar a foto no cadastro de materiais e produtos com engineering.read */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    kind: "material" | "product";
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Foto atual, inclusive quando ainda não cadastrada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ItemPhoto"];
+                    };
+                };
+                /** @description Identificador inválido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem permissão de Engenharia nesta unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Cadastro ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/catalog/{kind}/{id}": {
         parameters: {
             query?: never;
@@ -1263,7 +2077,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ItemInput"];
+                    "application/json": components["schemas"]["CatalogWrite"];
                 };
             };
             responses: {
@@ -1747,6 +2561,10 @@ export interface paths {
                                 }[];
                                 /** @description Fuso IANA do calendário operacional da fábrica. */
                                 timeZone?: string;
+                                /** @description Revisão opaca e estável das permissões da pessoa nesta unidade, inclusive setores, equipes e campos. */
+                                accessRevision: string;
+                                /** @description A unidade usa regras por módulo, campo e setor para esta pessoa. O catálogo de ações inclui a abertura de cada módulo. */
+                                managed: boolean;
                             }[];
                         };
                     };
@@ -3608,6 +4426,297 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/costs/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consultar canais da unidade, padrões de taxas e condições do produto */
+        get: {
+            parameters: {
+                query?: {
+                    productId?: string;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChannelPricing"][];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Cadastro ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/costs/channels/{channelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Salvar os campos informados do canal ou criar um canal com UUID fornecido pelo cliente */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    channelId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChannelChange"];
+                };
+            };
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChannelPricing"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Cadastro ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Nome de canal já utilizado */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/units/{plant}/costs/products/{productId}/channels/{channelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Salvar referência e exceção de taxa fixa para este produto, canal e unidade */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    productId: string;
+                    channelId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProductChannelChange"];
+                };
+            };
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChannelPricing"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Cadastro ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Nome de canal já utilizado */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/units/{plant}/sales/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar os canais habilitados para registrar uma venda */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SalesChannelOption"][];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Cadastro ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/costs/products": {
         parameters: {
             query?: never;
@@ -3633,7 +4742,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ProductionProduct"][];
+                        "application/json": components["schemas"]["CostProduct"][];
                     };
                 };
                 /** @description Dados inválidos */
@@ -5319,6 +6428,130 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description A ausência da regra herda os acessos das equipes. O perfil Administrador concede todos os acessos da unidade. */
+        DirectoryRule: {
+            /** @description Chave publicada por modules.actions ou modules.fields. */
+            key: string;
+            /** @description Nulo ou ausente aplica a regra à unidade. Uma regra setorial da pessoa tem precedência. */
+            sectorId?: string | null;
+            /** @enum {string} */
+            decision: "allow" | "deny";
+        };
+        PermissionModule: {
+            id: string;
+            name: string;
+            actions: {
+                key: string;
+                label: string;
+            }[];
+            fields: {
+                key: string;
+                label: string;
+            }[];
+        };
+        DirectoryPerson: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            login: string;
+            administrator: boolean;
+            revision: number;
+            teamIds: string[];
+            rules: components["schemas"]["DirectoryRule"][];
+            effective: {
+                moduleId: string;
+                access: string;
+                scope: string;
+            }[];
+        };
+        CreateDirectoryPerson: {
+            /** Format: uuid */
+            id?: string;
+            name: string;
+            login: string;
+            administrator?: boolean;
+            teamIds?: string[];
+            rules?: components["schemas"]["DirectoryRule"][];
+            /**
+             * Format: password
+             * @description Senha temporária com troca no primeiro acesso.
+             */
+            temporaryPassword: string;
+        };
+        UpdateDirectoryPerson: {
+            name: string;
+            /** @description Omita para preservar o login atual. Contas antigas sem login registrado no ERP também aceitam o campo vazio. */
+            login?: string;
+            /**
+             * Format: password
+             * @description Define uma senha temporária com troca obrigatória no próximo acesso. Omita para manter a senha atual.
+             */
+            temporaryPassword?: string;
+            administrator?: boolean;
+            teamIds?: string[];
+            rules?: components["schemas"]["DirectoryRule"][];
+            revision: number;
+        };
+        DirectoryTeam: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            sectorId: string;
+            revision: number;
+            rights: string[];
+            memberIds: string[];
+        };
+        CreateDirectoryTeam: {
+            /** Format: uuid */
+            id?: string;
+            name: string;
+            sectorId: string;
+            rights?: string[];
+            memberIds?: string[];
+        };
+        UpdateDirectoryTeam: {
+            name: string;
+            sectorId: string;
+            rights?: string[];
+            memberIds?: string[];
+            revision: number;
+        };
+        DirectoryRevision: {
+            revision: number;
+        };
+        DirectoryView: {
+            capabilities: ("people.write" | "people.delete" | "people.preview" | "people.delegate" | "teams.write" | "teams.delete")[];
+            people: components["schemas"]["DirectoryPerson"][];
+            teams: components["schemas"]["DirectoryTeam"][];
+            sectors: {
+                id: string;
+                name: string;
+            }[];
+            modules: components["schemas"]["PermissionModule"][];
+        };
+        PreviewField: {
+            label: string;
+            value: string;
+        };
+        BoardPreview: {
+            available: boolean;
+            lanes: {
+                name: string;
+                cards: {
+                    order: string;
+                    label: string;
+                    fields: components["schemas"]["PreviewField"][];
+                }[];
+            }[];
+        };
+        FinancialVisibility: {
+            costs: boolean;
+            prices: boolean;
+            margin: boolean;
+        };
+        CostProduct: components["schemas"]["ProductionProduct"] & {
+            visibleFields?: components["schemas"]["FinancialVisibility"];
+        };
         StageConsumption: {
             /** Format: uuid */
             materialId: string;
@@ -5342,6 +6575,10 @@ export interface components {
             available: string;
             /** @description Quantidade de peças em inteiro decimal exato. */
             completed: string;
+            /** @description Valores financeiros disponíveis no Kanban por etapa. Custos autorizam o custo unitário estimado. Preços e margens autorizam, respectivamente, o preço de referência e a comissão por canal. Omitido quando vazio. */
+            fields?: components["schemas"]["PreviewField"][];
+            /** @description Falso quando a ação de apontar está bloqueada neste setor. */
+            canReport?: boolean;
         };
         ExecutionPiece: {
             /** Format: int32 */
@@ -5350,6 +6587,8 @@ export interface components {
             /** @description Quantidade de peças em inteiro decimal exato. */
             total: string;
             steps: components["schemas"]["OrderStage"][];
+            /** @description Indica se a última etapa real está incluída na projeção da peça. */
+            includesLastStep?: boolean;
         };
         ExecutionMaterial: {
             /** Format: uuid */
@@ -5370,7 +6609,7 @@ export interface components {
             /** Format: int32 */
             quantity: number;
             consumption: components["schemas"]["StageConsumption"];
-            actor: string;
+            actor?: string;
             /** Format: date-time */
             occurredAt: string;
         };
@@ -5387,6 +6626,11 @@ export interface components {
             pieces: components["schemas"]["ExecutionPiece"][];
             materials: components["schemas"]["ExecutionMaterial"][];
             reports: components["schemas"]["StageReport"][];
+            /**
+             * @description Verdadeiro para uma visão restrita a setores. Os índices de execução identificam as posições originais.
+             * @default false
+             */
+            partial: boolean;
         };
         ProductionProduct: {
             /** Format: uuid */
@@ -5458,6 +6702,13 @@ export interface components {
                 materialName: string;
                 unitCode: string;
             } | null;
+            /**
+             * @description Verdadeiro para uma visão restrita a setores. Os índices de execução identificam as posições originais.
+             * @default false
+             */
+            partial: boolean;
+            /** @description Indica a visibilidade de custos internos quando aplicável à OS. */
+            canSeeInternalCosts?: boolean;
         };
         /** @description Saldos do material na fábrica consultada e extrato em ordem de lançamento. */
         StockBalance: {
@@ -5472,6 +6723,24 @@ export interface components {
          * @example 100
          */
         StockQuantity: string;
+        StockItemReference: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+        };
+        InventoryMaterial: components["schemas"]["StockMaterial"] & {
+            /** @enum {string} */
+            category: "raw" | "subproduct";
+            /** @description Produtos ativos cuja última ficha publicada utiliza o material. */
+            parents: components["schemas"]["StockItemReference"][];
+            /** @description Subprodutos gerados por fichas vigentes que utilizam o material. */
+            subproducts: components["schemas"]["StockItemReference"][];
+        };
+        InventoryProductBalance: components["schemas"]["KitBalance"] & {
+            /** @description Subprodutos utilizados na versão publicada mais recente do produto. */
+            subproducts: components["schemas"]["StockItemReference"][];
+        };
         StockMaterial: {
             /** Format: uuid */
             id: string;
@@ -5528,7 +6797,17 @@ export interface components {
             movements: components["schemas"]["StockMovement"][];
             releases?: components["schemas"]["ReservationRelease"][];
         };
+        ItemPhoto: {
+            /** @description PNG ou JPEG em data URL base64 com até 512 KiB e 16 megapixels. O valor nulo indica ausência de foto. */
+            dataUrl: string | null;
+        };
+        /** @description Omitir photo preserva a foto em uma atualização. Enviar photo com dataUrl nula remove a foto. */
+        CatalogWrite: components["schemas"]["ItemInput"] & {
+            photo?: components["schemas"]["ItemPhoto"];
+        };
         ItemInput: {
+            /** @description Classificação explícita de um material como subproduto. Omitir o campo preserva a classificação ao editar. */
+            isSubproduct?: boolean | null;
             code: string;
             name: string;
             dimension?: string;
@@ -5626,7 +6905,94 @@ export interface components {
             /** Format: int64 */
             physical?: number;
         };
+        SalesChannelOption: {
+            id: string;
+            name: string;
+        };
+        ChannelRates: {
+            /**
+             * Format: int64
+             * @description Pontos-base sobre o preço final da unidade. Dez por cento corresponde a 1000.
+             */
+            commission: number | null;
+            /**
+             * Format: int64
+             * @description Centavos por unidade. O valor zero é uma taxa configurada.
+             */
+            fixed: number | null;
+            /**
+             * Format: int64
+             * @description Pontos-base sobre o preço final da unidade. Dez por cento corresponde a 1000.
+             */
+            payment: number | null;
+            /**
+             * Format: int64
+             * @description Pontos-base sobre o preço final da unidade. Dez por cento corresponde a 1000.
+             */
+            tax: number | null;
+        };
+        ChannelPricing: {
+            id: string;
+            name: string;
+            active: boolean;
+            rates: components["schemas"]["ChannelRates"];
+            /**
+             * Format: int64
+             * @description Preço de referência do produto em centavos.
+             */
+            ref: number | null;
+            /**
+             * Format: int64
+             * @description Taxa fixa em centavos exclusiva do produto neste canal. Nulo usa o padrão do canal.
+             */
+            fixedOverride: number | null;
+            visibleFields?: components["schemas"]["FinancialVisibility"];
+        };
+        /** @description Campos omitidos conservam os valores. Uma taxa nula volta a ficar pendente. */
+        ChannelChange: {
+            name?: string;
+            active?: boolean;
+            rates?: {
+                /**
+                 * Format: int64
+                 * @description Pontos-base sobre o preço final da unidade. Dez por cento corresponde a 1000.
+                 */
+                commission?: number | null;
+                /**
+                 * Format: int64
+                 * @description Centavos por unidade. O valor zero é uma taxa configurada.
+                 */
+                fixed?: number | null;
+                /**
+                 * Format: int64
+                 * @description Pontos-base sobre o preço final da unidade. Dez por cento corresponde a 1000.
+                 */
+                payment?: number | null;
+                /**
+                 * Format: int64
+                 * @description Pontos-base sobre o preço final da unidade. Dez por cento corresponde a 1000.
+                 */
+                tax?: number | null;
+            };
+        };
+        /** @description Campos omitidos conservam os valores anteriores. Use null para remover a referência ou a exceção. */
+        ProductChannelChange: {
+            /**
+             * Format: int64
+             * @description Preço de referência do produto em centavos.
+             */
+            ref?: number | null;
+            /**
+             * Format: int64
+             * @description Taxa fixa em centavos exclusiva do produto neste canal. Nulo usa o padrão do canal.
+             */
+            fixedOverride?: number | null;
+        };
         Sale: {
+            /** @description Identificador do canal registrado. Vendas anteriores podem ter apenas o nome. */
+            channelId?: string | null;
+            /** @description Preço de referência da unidade no momento da negociação, em reais. */
+            referencePrice?: string | null;
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -5636,8 +7002,8 @@ export interface components {
             channel: string;
             /** Format: int32 */
             quantity: number;
-            unitPrice: string;
-            total: string;
+            unitPrice: string | null;
+            total: string | null;
             /** @enum {string} */
             status?: "confirmed" | "shipped" | "cancelled" | "legacy";
             /** Format: int32 */
@@ -5648,6 +7014,9 @@ export interface components {
             inspected?: number;
         };
         SaleInput: {
+            /** @description O canal precisa estar habilitado para uma nova venda pelo cadastro. Reenvios preservam a venda original. */
+            channelId?: string | null;
+            referencePrice?: string | null;
             /** Format: uuid */
             productId: string;
             /** Format: date */
@@ -5717,7 +7086,8 @@ export interface components {
             /** Format: uuid */
             unitId: string;
             quantity: string;
-            amount: string;
+            /** @description Omitido quando a pessoa não tem visibilidade de valores comerciais em Compras. */
+            amount?: string;
             /** Format: date */
             date: string;
             supplier: string;
@@ -5740,7 +7110,7 @@ export interface components {
         };
         PurchaseSummary: {
             quantity: string;
-            amount: string;
+            amount: string | null;
             average?: string | null;
             last?: string | null;
         };
@@ -5794,11 +7164,11 @@ export interface components {
             date: string;
             /** Format: int32 */
             quantity: number;
-            unitPrice: string;
+            unitPrice: string | null;
             deliveries: components["schemas"]["Delivery"][];
             /** Format: int32 */
             remaining: number;
-            serviceOnReturned: string;
+            serviceOnReturned: string | null;
             /** @enum {string} */
             contractUnit?: "kit" | "piece";
             /** Format: int64 */
@@ -5878,14 +7248,17 @@ export interface components {
             minutes?: string;
             rate: string;
         };
+        /** @description Para calcular somente o custo industrial, omita canal, comissão, imposto e margem. Para simular o preço pela margem desejada, informe o conjunto completo. */
         Estimate: {
+            /** @description Taxa fixa por unidade em reais para a simulação de preço. Padrão zero. */
+            fixedFee?: string;
             method: string;
             stages: components["schemas"]["StageRate"][];
             external: string;
-            channel: string;
-            commission: string;
-            tax: string;
-            margin: string;
+            channel?: string;
+            commission?: string;
+            tax?: string;
+            margin?: string;
         };
         CostLine: {
             name: string;
@@ -5897,17 +7270,17 @@ export interface components {
         StageCost: {
             name: string;
             minutes: string;
-            rate: string;
-            amount: string;
+            rate: string | null;
+            amount: string | null;
         };
         Quote: {
             materials: components["schemas"]["CostLine"][];
             stages: components["schemas"]["StageCost"][];
             method: string;
-            external: string;
+            external: string | null;
             channel: string;
             materialTotal?: string | null;
-            labor: string;
+            labor: string | null;
             direct?: string | null;
             price?: string | null;
         };

@@ -58,15 +58,16 @@ data class PurchaseOrder(
     }
 }
 
-data class PurchaseSummary(val quantity: String, val amount: String, val average: String?, val last: String?)
+data class PurchaseSummary(val quantity: String, val amount: String?, val average: String?, val last: String?)
 
 /** Compras efetivas (sem estorno) em ordem da mais recente para a mais antiga. */
 object PurchaseMath {
     private fun price(amount: BigDecimal, quantity: BigDecimal) = amount.divide(quantity, 2, RoundingMode.HALF_UP).toPlainString()
 
-    /** Quantidade e valor totais, preço médio ponderado e preço da compra mais recente. */
-    fun summary(rows: List<Purchase>): PurchaseSummary {
+    /** Quantidade e valor totais, preço médio ponderado e preço da compra mais recente; sem [prices], só a quantidade. */
+    fun summary(rows: List<Purchase>, prices: Boolean = true): PurchaseSummary {
         val quantity = rows.sumOf { it.quantity.toBigDecimal() }
+        if (!prices) return PurchaseSummary(quantity.plain(), null, null, null)
         val total = rows.sumOf { it.amount.toBigDecimal() }
         return PurchaseSummary(
             quantity.plain(),

@@ -50,6 +50,24 @@ class EngineeringTest @Autowired constructor(
     }.andExpect { status { isOk() } }
     fun item(kind: Kind, value: ItemInput = ItemInput(kind.name, kind.name)): Item = json.readValue(post("catalog/$kind", value))
 
+    @Test fun materialCanBeClassifiedBeforeItHasAProductionSheet() {
+        val category = item(Kind.category)
+        val unit = item(Kind.unit, ItemInput("PL", "Placa", "contagem"))
+        val input = mapOf("code" to "UF", "name" to "Placa 2,5 mm branca UF", "categoryId" to category.id, "unitId" to unit.id)
+        val material = json.readTree(post("catalog/material", input))
+        assertFalse(material["value"]["isSubproduct"].booleanValue())
+        val path = "catalog/material/${material["id"].stringValue()}"
+        put(path, input + ("isSubproduct" to true)).andExpect { jsonPath("$.value.isSubproduct") { value(true) } }
+        // Older clients update the description without sending a classification.
+        put(path, input + ("name" to "Placa pintada")).andExpect { jsonPath("$.value.isSubproduct") { value(true) } }
+        put(path, input + ("isSubproduct" to false)).andExpect { jsonPath("$.value.isSubproduct") { value(false) } }
+        mvc.post("/api/units/eduk/catalog/product") {
+            with(actor)
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"code":"PA","name":"Quadro","isSubproduct":true}"""
+        }.andExpect { status { isBadRequest() } }
+    }
+
     @Test fun preservesPublishedVersions() {
         val category = item(Kind.category)
         val unit = item(Kind.unit, ItemInput("pl", "Placa", "contagem"))
@@ -175,7 +193,11 @@ class EngineeringTest @Autowired constructor(
     }
 
     @Test fun httpErrorsAndReadiness() {
-        mvc.get("/api/ready").andExpect { status { isOk() } }
+        mvc.get("/api/ready").andExpect {
+            status { isOk() }
+            jsonPath("$.directoryConfigured") { isBoolean() }
+            jsonPath("$.migrations") { isNumber() }
+        }
         mvc.get("/api/units/eduk/sectors/corte/team").andExpect { status { isUnauthorized() } }
         mvc.post("/api/units/eduk/catalog/part") {
             with(actor)

@@ -14,6 +14,9 @@ sealed class DomainError(message: String) : RuntimeException(message) {
     /** O pedido é válido, mas conflita com o estado atual ou com uma chave já usada. */
     class Conflict(message: String) : DomainError(message)
 
+    /** Um serviço externo necessário à operação, como o diretório de identidades, não respondeu ou não está configurado. */
+    class Unavailable(message: String) : DomainError(message)
+
     /** A conta não tem a concessão exigida pela operação. */
     class Forbidden(message: String = "Sem acesso efetivo") : DomainError(message)
 }

@@ -43,7 +43,10 @@ object RoutingProgress {
             val remaining = if (order.closedAt == null) (material.required.toBigDecimal() - used).plain() else "0"
             MaterialProgress(material.materialId, material.name, material.unitCode, material.required, used.plain(), remaining)
         }
-        return Execution(order.id, order.number, order.productName, order.quantity, order.version, pieces, materials, reports)
+        return Execution(
+            order.id, order.number, order.productName, order.quantity, order.version, pieces, materials, reports,
+            productId = order.productId,
+        )
     }
 
     /**

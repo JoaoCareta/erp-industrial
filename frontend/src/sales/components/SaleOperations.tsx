@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { useRead } from "../../shared/reads/useRead";
-import { useApi, usePermission } from "../../shared/session/PlantSession";
+import { useApi } from "../../shared/session/PlantSession";
 import { EntryForm, type EntryField } from "../../shared/ui/EntryForm";
 import { ReadError } from "../../shared/ui/ReadError";
 import { adjust, cancelSale, inspect, salesPaths, ship, type Dispatch, type Sale } from "../api";
+import { useSalesAccess } from "./useSalesAccess";
 
 const count = (name: string, label: string, min = "0", max?: number): EntryField => ({
   name,
@@ -17,8 +18,7 @@ const reason = (label: string): EntryField => ({ name: "reason", label, maxLengt
 
 function DispatchOperations({ sale, dispatch, done }: { sale: Sale; dispatch: Dispatch; done: () => void }) {
   const api = useApi();
-  const canSell = usePermission("sales.write");
-  const canInspect = usePermission("stock.write");
+  const { canSell, canOpen: canInspect } = useSalesAccess();
   return (
     <>
       <p>
@@ -74,7 +74,7 @@ export function SaleOperations({
   dispatchId?: string;
 }) {
   const api = useApi();
-  const canSell = usePermission("sales.write");
+  const { canSell } = useSalesAccess();
   const shipments = useRead<Dispatch[]>(api, salesPaths.dispatches(sale.id));
   const [active, select] = useState(dispatchId ?? "");
   if (shipments.value === "error") return <ReadError retry={shipments.reload} />;

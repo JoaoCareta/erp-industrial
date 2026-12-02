@@ -1,7 +1,11 @@
 package erp.engineering.application
 
+import erp.access.api.AccountName
+import erp.access.api.AccountNames
+import erp.access.api.RecordScope
 import erp.engineering.api.CatalogEntry
 import erp.engineering.api.CatalogLookup
+import erp.engineering.api.ItemPhoto
 import erp.engineering.api.MaterialReference
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.ProductionSheet
@@ -10,11 +14,14 @@ import erp.engineering.api.PublishedPiece
 import erp.engineering.api.PublishedProduct
 import erp.engineering.api.PublishedRequirement
 import erp.engineering.api.StockCatalog
+import erp.engineering.api.StockItemReference
+import erp.engineering.api.StockMaterialUse
 import erp.engineering.domain.CatalogRules
 import erp.engineering.domain.Draft
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.engineering.domain.PhotoContent
 import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
 import erp.shared.kernel.CatalogChanged
@@ -27,7 +34,11 @@ import java.util.UUID
 
 /** Cadastros do grupo: categorias, unidades, matérias-primas, produtos e peças. */
 @Service
-class CatalogService(private val items: CatalogRepository, private val events: ApplicationEventPublisher) : CatalogLookup {
+class CatalogService(
+    private val items: CatalogRepository,
+    private val photos: ItemPhotoRepository,
+    private val events: ApplicationEventPublisher,
+) : CatalogLookup {
     fun list(group: GroupId, kind: Kind) = items.list(group, kind)
 
     override fun products(group: GroupId) = list(group, Kind.product).map { it.entry() }
@@ -40,15 +51,24 @@ class CatalogService(private val items: CatalogRepository, private val events: A
 
     fun get(group: GroupId, id: UUID, kind: Kind): Item = items.find(group, id, kind) ?: notFound("Cadastro ausente: $kind")
 
+    /** Sem [photo], a foto gravada não muda; com `dataUrl` nulo, ela é removida. */
     @Transactional
-    fun save(group: GroupId, kind: Kind, input: ItemInput, existing: UUID?): Item {
+    fun save(group: GroupId, kind: Kind, input: ItemInput, existing: UUID?, photo: ItemPhoto? = null): Item {
         events.publishEvent(CatalogChanged(group))
+        if (photo != null) CatalogRules.requirePhotoAllowed(kind)
+        val content = photo?.dataUrl?.let(PhotoContent::decode)
         CatalogRules.validate(kind, input) { id, type -> get(group, id, type) }
         val normalized = CatalogRules.normalized(input)
         val id = existing ?: UUID.randomUUID()
         if (existing == null) items.insert(group, id, kind, normalized) else items.update(group, id, kind, normalized)
-        return get(group, id, kind)
+        val saved = get(group, id, kind)
+        if (photo != null) photos.replace(saved.id, content)
+        return saved
     }
+
+    /** Foto de um material ou produto, restrita a [kind] quando informado. */
+    fun photo(group: GroupId, item: UUID, kind: Kind? = null): ItemPhoto =
+        ItemPhoto((photos.find(group, item, kind) ?: notFound("Item de estoque ausente")).content?.dataUrl())
 }
 
 /** Rascunhos e publicações de fichas técnicas. Uma publicação é imutável e recebe a próxima versão do produto. */
@@ -56,6 +76,7 @@ class CatalogService(private val items: CatalogRepository, private val events: A
 class SheetService(
     private val sheets: SheetRepository,
     private val catalog: CatalogService,
+    private val accounts: AccountNames,
     private val events: ApplicationEventPublisher,
 ) {
     private fun snapshot(group: GroupId, product: UUID, sheet: Sheet) =
@@ -81,7 +102,15 @@ class SheetService(
 
     /** O bloqueio do produto serializa a numeração de versões, inclusive para rascunhos distintos. */
     @Transactional
-    fun publish(group: GroupId, product: UUID, id: UUID, revision: Int, actor: String): Int {
+    fun publish(
+        group: GroupId,
+        product: UUID,
+        id: UUID,
+        revision: Int,
+        actor: String,
+        issuer: String? = null,
+        authorName: String? = null,
+    ): Int {
         events.publishEvent(CatalogChanged(group))
         catalog.get(group, product, Kind.product)
         val draft = lockDraft(product, id)
@@ -90,7 +119,7 @@ class SheetService(
         sheets.lockProduct(product)
         val snapshot = snapshot(group, product, draft.sheet)
         val version = sheets.nextVersion(product)
-        sheets.publish(product, version, id, actor, snapshot)
+        sheets.publish(product, version, id, PublicationAuthor(actor, issuer, authorName), snapshot)
         return version
     }
 
@@ -98,7 +127,23 @@ class SheetService(
 
     fun version(group: GroupId, product: UUID, version: Int): PublicationRecord =
         sheets.publication(group, product, version) ?: notFound("Versão publicada ausente")
+
+    /** Versão com o nome exibido do autor, que só aparece para quem vê `engineering.data.people`. */
+    fun publishedVersion(scope: RecordScope, product: UUID, version: Int): PublishedVersion {
+        val record = version(scope.group, product, version)
+        val author = record.author.takeIf { scope.allowsField("engineering.data.people") }
+        return PublishedVersion(record, author?.display(accounts.find(scope.group, author.issuer, author.subject)))
+    }
 }
+
+data class PublishedVersion(val record: PublicationRecord, val actor: String?)
+
+/**
+ * Nome exibido do autor: o nome gravado na publicação ou, nas antigas, o assunto do token.
+ * Uma conta removida mantém o nome histórico com o sufixo " (Removido)".
+ */
+fun PublicationAuthor.display(account: AccountName?): String =
+    if (account?.removed == true) "${snapshot ?: account.name} (Removido)" else snapshot ?: subject
 
 @Service
 class PublishedSheets(private val sheets: SheetRepository) : ProductionCatalog {
@@ -124,10 +169,24 @@ class PublishedSheets(private val sheets: SheetRepository) : ProductionCatalog {
 }
 
 @Service
-class MaterialReferences(private val materials: MaterialReferenceRepository) : StockCatalog {
+class MaterialReferences(private val materials: MaterialReferenceRepository, private val catalog: CatalogService) : StockCatalog {
     override fun list(group: GroupId): List<MaterialReference> = materials.active(group)
 
     override fun find(group: GroupId, id: UUID): MaterialReference? = materials.active(group, id)
 
     override fun lockForReceipt(group: GroupId, id: UUID): MaterialReference? = materials.lockActive(group, id)
+
+    /** Uma saída publicada continua sendo subproduto mesmo se a ficha produtora mudar de destino. */
+    override fun subproducts(group: GroupId): Set<UUID> = materials.subproducts(group)
+
+    override fun materialUses(group: GroupId, product: UUID?): List<StockMaterialUse> = materials.materialUses(group, product)
+
+    /**
+     * Um produto ativo pode abrir estoque de kits sem ficha. A conta local conserva o histórico
+     * de acabados quando o produto é desativado ou a ficha passa a produzir um intermediário.
+     */
+    override fun finishedProducts(group: GroupId, accounts: Set<UUID>, product: UUID?): List<StockItemReference> =
+        materials.finishedCandidates(group, product).filter { (item, eligible) -> eligible || item.id in accounts }.map { it.first }
+
+    override fun photo(group: GroupId, item: UUID): ItemPhoto = catalog.photo(group, item)
 }

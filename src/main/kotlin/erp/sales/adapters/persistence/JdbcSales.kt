@@ -27,6 +27,7 @@ class JdbcSales(private val db: JdbcTemplate) : SaleRepository {
             row.getObject("request_id", UUID::class.java), row.getObject("product_id", UUID::class.java),
             row.getObject("sale_date", LocalDate::class.java), row.getString("channel"), row.getInt("quantity"),
             row.getBigDecimal("unit_price").toPlainString(), status, shipped, row.getInt("adjusted"), row.getInt("inspected"),
+            row.getString("channel_id"), row.getBigDecimal("reference_price")?.toPlainString(),
         )
     }
 
@@ -45,9 +46,9 @@ class JdbcSales(private val db: JdbcTemplate) : SaleRepository {
 
     override fun insert(plant: String, sale: Sale, actor: Actor) = with(sale) {
         db.update(
-            """insert into product_sale(plant_id,request_id,product_id,sale_date,channel,quantity,unit_price,actor_subject,actor_issuer)
-            values(?,?,?,?,?,?,?,?,?)""",
-            plant, id, productId, date, channel, quantity, unitPrice, actor.subject, actor.issuer,
+            """insert into product_sale(plant_id,request_id,product_id,sale_date,channel,quantity,unit_price,actor_subject,actor_issuer,
+            channel_id,reference_price) values(?,?,?,?,?,?,?,?,?,?,?)""",
+            plant, id, productId, date, channel, quantity, unitPrice, actor.subject, actor.issuer, channelId, referencePrice,
         )
         Unit
     }

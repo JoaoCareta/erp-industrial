@@ -433,17 +433,14 @@ test("custos exigem taxas por etapa e identificam material sem compra", async ()
   await field("Produto e versão", "toy|1");
   await field("R$/hora em Corte", "60");
   await field("Serviço externo por kit (R$)", "0");
-  await field("Canal", "Loja");
-  await field("Comissão (%)", "10");
-  await field("Imposto (%)", "5");
-  await field("Margem (%)", "25");
-  await send("Calcular preço");
+  await send("Calcular custo");
   await screen.findByRole("alert");
   fail = false;
-  await send("Calcular preço");
-  await screen.findByText(/Preço sugerido: pendente/);
+  await send("Calcular custo");
+  await screen.findByText(/MDF · 1 PL × sem compra = pendente/);
+  expect(screen.getByText("Pendente", { exact: true })).toBeTruthy();
   await field("Custo dos materiais", "last");
-  expect(screen.queryByText(/Preço sugerido/)).toBeNull();
+  expect(screen.queryByText("Custo direto por kit")).toBeNull();
 });
 test("painel filtra datas, abre origem e só exibe áreas autorizadas", async () => {
   const m = mock((p) =>

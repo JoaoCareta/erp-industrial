@@ -1,7 +1,6 @@
 package erp.access.domain
 
 import erp.access.api.Actions
-import erp.shared.kernel.GroupId
 import erp.shared.kernel.Reason
 import erp.shared.kernel.ensure
 import erp.shared.kernel.forbidden
@@ -9,9 +8,6 @@ import java.util.UUID
 
 /** Fuso usado quando a fábrica ainda não tem calendário próprio. */
 const val DEFAULT_TIME_ZONE = "America/Sao_Paulo"
-
-/** Concessão efetiva de uma ação: o grupo dono da fábrica e o nome da pessoa para o histórico. */
-data class Grant(val group: GroupId, val accountName: String)
 
 data class Sector(val id: String, val name: String)
 
@@ -22,7 +18,12 @@ data class WorkUnit(
     val actions: List<String?>,
     val sectors: List<Sector>,
     val timeZone: String,
+    val managed: Boolean,
+    val accessRevision: String,
 )
+
+/** Fábrica em que a conta participa, antes de aplicar a autoridade. */
+data class PlantUnit(val id: String, val name: String, val groupName: String, val timeZone: String)
 
 data class WorkContext(val accountId: UUID, val units: List<WorkUnit>)
 

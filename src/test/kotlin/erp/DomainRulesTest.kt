@@ -1,5 +1,6 @@
 package erp
 
+import erp.costs.domain.CostFields
 import erp.costs.domain.CostSimulation
 import erp.costs.domain.Estimate
 import erp.costs.domain.InternalCost
@@ -132,7 +133,7 @@ class DomainRulesTest {
         val material = RoutedMaterial(id(), "MDF", "PL", "0.5".toBigDecimal())
         val estimate = Estimate("average", listOf(StageRate("Corte", rate = "60")), "1", "Loja", "10", "5", "5")
         val minutes = mapOf("Corte" to "3".toBigDecimal())
-        val open = CostSimulation.quote(listOf(material), listOf("Corte"), minutes, estimate, emptyMap())
+        val open = CostSimulation.quote(listOf(material), listOf("Corte"), minutes, estimate, emptyMap(), CostFields.ALL)
         assertNull(open.price)
         assertEquals("3.00", open.labor)
         val priced = CostSimulation.quote(
@@ -141,14 +142,15 @@ class DomainRulesTest {
             minutes,
             estimate,
             mapOf(material.materialId to BigDecimal.TEN),
+            CostFields.ALL,
         )
         assertEquals("9.00", priced.direct)
         assertEquals("11.25", priced.price)
         assertThrows<DomainError.Invalid> {
-            CostSimulation.quote(listOf(material), listOf("Corte", "Pintura"), minutes, estimate, emptyMap())
+            CostSimulation.quote(listOf(material), listOf("Corte", "Pintura"), minutes, estimate, emptyMap(), CostFields.ALL)
         }
         assertThrows<DomainError.Invalid> {
-            CostSimulation.quote(listOf(material), listOf("Corte"), minutes, estimate.copy(margin = "85"), emptyMap())
+            CostSimulation.quote(listOf(material), listOf("Corte"), minutes, estimate.copy(margin = "85"), emptyMap(), CostFields.ALL)
         }
     }
 

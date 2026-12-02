@@ -3,7 +3,7 @@ import { orderNumber } from "../../production";
 import { kits } from "../../shared/format/quantity";
 import { routes } from "../../shared/navigation/routes";
 import { useRead } from "../../shared/reads/useRead";
-import { useApi, useNavigate, usePermission } from "../../shared/session/PlantSession";
+import { useApi, useNavigate, useAllowed } from "../../shared/session/PlantSession";
 import { ReadError } from "../../shared/ui/ReadError";
 import { planningPaths } from "../api";
 import { limitingParts, missingText, shortages, type AssemblyOrder, type Capacity } from "../domain/assembly";
@@ -33,7 +33,7 @@ function SimulationResult(props: { capacity: Capacity; simulated: number; order?
 export function AssemblySeparation({ productId, version, capacity, refresh }: Props) {
   const api = useApi();
   const navigate = useNavigate();
-  const canOpenOrder = usePermission("production.read");
+  const canOpenOrder = useAllowed("orders.open", "production.read");
   const orders = useRead<AssemblyOrder[]>(api, planningPaths.orders(productId, version));
   const [selected, select] = useState("");
   const [count, setCount] = useState("");

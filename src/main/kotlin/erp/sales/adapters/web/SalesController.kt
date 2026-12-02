@@ -1,8 +1,12 @@
 package erp.sales.adapters.web
 
 import erp.access.api.Actions
+import erp.access.api.Authorizer
 import erp.access.api.PlantAccess
 import erp.access.api.RequiresAction
+import erp.access.api.ScopedProjection
+import erp.costs.api.ActiveSalesChannel
+import erp.costs.api.SalesChannelDirectory
 import erp.sales.application.ProductBalance
 import erp.sales.application.SalesService
 import erp.sales.domain.ReturnKind
@@ -22,7 +26,15 @@ import tools.jackson.databind.JsonNode
 import java.time.LocalDate
 import java.util.UUID
 
-data class SaleInput(val productId: UUID, val date: LocalDate, val channel: String, val quantity: JsonNode, val unitPrice: String)
+data class SaleInput(
+    val productId: UUID,
+    val date: LocalDate,
+    val channel: String,
+    val quantity: JsonNode,
+    val unitPrice: String,
+    val channelId: String? = null,
+    val referencePrice: String? = null,
+)
 
 data class OpeningInput(val quantity: JsonNode)
 
@@ -38,11 +50,19 @@ private fun JsonNode.kits(minimum: Int) = integerAtLeast(minimum, "Quantidade de
 
 @RestController
 @RequestMapping("/api/units/{plant}/sales")
-class SalesController(private val sales: SalesService) {
+class SalesController(private val sales: SalesService, private val channels: SalesChannelDirectory, private val authorizer: Authorizer) {
+    @ScopedProjection
     @GetMapping
     @RequiresAction(Actions.SALES_READ)
-    fun history(access: PlantAccess): List<Sale> = sales.history(access.plant.value)
+    fun history(access: PlantAccess): List<Sale> =
+        sales.history(access.plant.value, authorizer.unitScope(access.actor, Actions.SALES_READ, access.plant))
 
+    @ScopedProjection
+    @GetMapping("/channels")
+    @RequiresAction(Actions.SALES_READ)
+    fun channels(access: PlantAccess): List<ActiveSalesChannel> = channels.active(access.plant.value)
+
+    @ScopedProjection
     @GetMapping("/products")
     @RequiresAction(Actions.SALES_READ)
     fun products(access: PlantAccess): List<ProductBalance> = sales.products(access.group, access.plant.value)
@@ -55,10 +75,20 @@ class SalesController(private val sales: SalesService) {
     @PutMapping("/{id}")
     @RequiresAction(Actions.SALES_READ, Actions.SALES_WRITE)
     fun sell(access: PlantAccess, @PathVariable id: UUID, @RequestBody input: SaleInput): Sale {
-        val sale = Sale.confirm(id, input.productId, input.date, input.channel, input.quantity.kits(1), input.unitPrice)
+        val sale = Sale.confirm(
+            id,
+            input.productId,
+            input.date,
+            input.channel,
+            input.quantity.kits(1),
+            input.unitPrice,
+            input.channelId,
+            input.referencePrice,
+        )
         return sales.sell(access.group, access.plant.value, sale, access.actor)
     }
 
+    @ScopedProjection
     @GetMapping("/{id}/dispatches")
     @RequiresAction(Actions.SALES_READ)
     fun dispatches(access: PlantAccess, @PathVariable id: UUID): List<SaleDispatch> = sales.dispatches(access.plant.value, id)

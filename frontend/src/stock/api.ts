@@ -4,6 +4,9 @@ import type { Balance, StockIntent } from "./domain/movements";
 export const stockPaths = {
   materials: "stock/materials",
   material: (materialId: string) => urlPath("stock", "materials", materialId),
+  products: "stock/products",
+  product: (productId: string) => urlPath("stock", "products", productId),
+  photo: (itemId: string) => urlPath("stock", "items", itemId, "photo"),
 };
 
 const commandPaths = { opening: "opening", receipt: "receipts", reversal: "reversals" };

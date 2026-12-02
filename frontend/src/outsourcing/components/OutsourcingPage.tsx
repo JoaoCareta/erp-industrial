@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react";
 import { orderNumber } from "../../production";
 import { useRead } from "../../shared/reads/useRead";
-import { useApi, usePermission } from "../../shared/session/PlantSession";
+import { useApi, useAllowed } from "../../shared/session/PlantSession";
 import { EntryForm } from "../../shared/ui/EntryForm";
 import { ReadError } from "../../shared/ui/ReadError";
 import { dispatchLot, outsourcingPaths } from "../api";
@@ -41,7 +41,7 @@ function matches(s: Shipment, query: string) {
 /** Lotes enviados a terceiros, com remessa, retorno, perda e complemento idempotentes. */
 export function OutsourcingPage({ lotId }: { lotId?: string }) {
   const api = useApi();
-  const canWrite = usePermission("outsourcing.write");
+  const canWrite = useAllowed("outsourcing.write.unit", "outsourcing.write");
   const orders = useRead<SourceOrder[]>(api, canWrite ? outsourcingPaths.orders : null);
   const shipments = useRead<Shipment[]>(api, outsourcingPaths.shipments);
   const [query, search] = useState("");

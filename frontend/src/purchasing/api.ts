@@ -7,10 +7,11 @@ export type Purchase = {
   date: string;
   supplier: string;
   quantity: string;
-  amount: string;
+  /** Ausente quando o perfil não libera os valores. */
+  amount?: string | null;
   reversed: boolean;
 };
-export type PurchaseSummary = { quantity: string; amount: string; last: string | null; average: string | null };
+export type PurchaseSummary = { quantity: string; amount: string | null; last: string | null; average: string | null };
 export type PurchaseFilter = { material: string; supplier: string; from: string; until: string };
 
 export const purchasePaths = {

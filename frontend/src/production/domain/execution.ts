@@ -1,7 +1,22 @@
 import { displayQuantity } from "../../shared/format/quantity";
 
-export type StepProgress = { stepIndex: number; name: string; completed: string; available: string };
-export type PieceProgress = { pieceIndex: number; name: string; total: string; steps: StepProgress[] };
+/** Campos da etapa liberados pelo perfil (`fields`) e se o setor pode apontá-la (`canReport`). */
+export type StepProgress = {
+  stepIndex: number;
+  name: string;
+  completed: string;
+  available: string;
+  canReport?: boolean;
+  fields?: { label: string; value: string }[];
+};
+/** `includesLastStep: false`: o setor vê só parte do roteiro, então a peça não entra em Concluído. */
+export type PieceProgress = {
+  pieceIndex: number;
+  name: string;
+  total: string;
+  includesLastStep?: boolean;
+  steps: StepProgress[];
+};
 export type MaterialUse = {
   materialId: string;
   name: string;
@@ -12,13 +27,15 @@ export type MaterialUse = {
 };
 export type Consumption = { materialId: string; quantity: string };
 export type ReportData = { pieceIndex: number; stepIndex: number; quantity: number; consumption: Consumption | null };
-export type StageReport = ReportData & { requestId: string; actor: string; occurredAt: string };
+export type StageReport = ReportData & { requestId: string; actor?: string; occurredAt: string };
 export type Execution = {
   orderId: string;
   number: number;
   productName: string;
   quantity: number;
   version: number;
+  /** Visão parcial do setor: sem os materiais da ordem. */
+  partial?: boolean;
   pieces: PieceProgress[];
   materials: MaterialUse[];
   reports: StageReport[];

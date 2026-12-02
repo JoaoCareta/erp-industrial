@@ -64,6 +64,22 @@ test("adiciona o item ao fim da composição mista e permite trocar seu tipo no 
   expect(write).not.toHaveBeenCalled();
 });
 
+test("classifica um material já cadastrado como subproduto", async () => {
+  const write = await openProduct();
+  fireEvent.click(button("Novo"));
+  change("Tipo", "material");
+  fireEvent.click(button("MDF · Madeira"));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Classificar como subproduto" }));
+  await act(async () => {
+    fireEvent.submit(button("Salvar cadastro").closest("form")!);
+  });
+  expect(write).toHaveBeenCalledWith(
+    "catalog/material/mdf",
+    "PUT",
+    expect.objectContaining({ name: "Madeira", isSubproduct: true }),
+  );
+});
+
 test("cancelar Novo fecha o cadastro e mantém as alterações da composição", async () => {
   const write = await openProduct();
   change("Quantidade por produto", "8");

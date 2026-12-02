@@ -1,6 +1,7 @@
 package erp
 
 import erp.costs.application.CostingService
+import erp.costs.domain.CostFields
 import erp.costs.domain.Estimate
 import erp.costs.domain.StageCost
 import erp.costs.domain.StageRate
@@ -14,9 +15,11 @@ import erp.engineering.domain.Sheet
 import erp.purchasing.application.PurchaseService
 import erp.purchasing.domain.PurchaseOrder
 import erp.shared.kernel.Actor
+import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.transaction.annotation.Transactional
@@ -99,6 +102,7 @@ class IndustrialCostingTest @Autowired constructor(
                 tax = "5",
                 margin = "0",
             ),
+            CostFields.ALL,
         )
 
         val original = quote(v1)
@@ -107,6 +111,27 @@ class IndustrialCostingTest @Autowired constructor(
         assertEquals("6.50", original.materialTotal)
         assertEquals("10.50", original.direct)
         assertEquals("13.13", original.price)
+        fun simulate(input: Estimate, fields: CostFields = CostFields.ALL) =
+            costing.simulate(GroupId(group), plant, product, v1, input, fields)
+        val base = Estimate("average", listOf(StageRate("Corte Laser", rate = "60"), StageRate("Pintura", rate = "50")), "0")
+        val industrial = simulate(base)
+        assertEquals(original.direct, industrial.direct)
+        assertEquals(null, industrial.price)
+        assertEquals("", industrial.channel)
+        val withFee = base.copy(channel = "Loja", commission = "15", tax = "5", margin = "0", fixedFee = "4.00")
+        assertEquals("18.13", simulate(withFee).price)
+        val hidden = simulate(withFee, CostFields(costs = false, prices = true, margin = true))
+        assertEquals(listOf(null), hidden.materials.map { it.amount })
+        assertEquals(listOf(null, null), hidden.stages.map { it.amount })
+        assertEquals(listOf(null, null, null, null), listOf(hidden.labor, hidden.direct, hidden.external, hidden.price))
+        assertEquals(null, simulate(withFee, CostFields(costs = true, prices = true, margin = false)).price)
+        for (invalid in listOf(
+            base.copy(commission = "0"), base.copy(tax = "0"), base.copy(margin = "0"), base.copy(fixedFee = "1.00"),
+            withFee.copy(tax = null), withFee.copy(channel = " "), withFee.copy(channel = "a".repeat(121)),
+            withFee.copy(fixedFee = "0.001"), withFee.copy(margin = "80"),
+        )) {
+            assertThrows<DomainError.Invalid> { simulate(invalid) }
+        }
         assertEquals("14", quote(v1, "last").materials.single().unitCost)
         assertEquals("31.50", quote(v2).direct)
 

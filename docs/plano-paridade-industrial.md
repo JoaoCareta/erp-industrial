@@ -59,6 +59,12 @@ Na revisão dos protótipos, o solicitante escolheu **Detalhe (layout 3)** tanto
 
 **Homologação de custos e preços.** Gestão usa os tempos da ficha publicada e informa a taxa de cada etapa em **Custos e preços**. Para conferir o preço de venda, continua pendente o exemplo de um canal com custo do produto, comissão, imposto, margem desejada e preço final esperado pelo Comercial.
 
+**Configuração por canal.** Em 01/12/2026, o solicitante autorizou implementar a ficha com abas e corrigiu a posição do editor ao clicar em **Comissão**. O mesmo comportamento se aplica às demais linhas. O formulário abre imediatamente abaixo do campo acionado. Em **Permissões**, a ação **Configurar canais, taxas e preços de referência** permite à gestão gravar os parâmetros da unidade. O Comercial pode negociar o preço final de cada venda.
+
+O canal guarda sua habilitação, a comissão, o percentual do meio de pagamento, o imposto estimado e a taxa fixa por unidade. O preço de referência e a exceção de taxa fixa pertencem ao par produto e canal naquela unidade. Zero indica uma cobrança configurada como gratuita. Um campo em branco deixa a estimativa pendente. O desconto pertence à venda em preparação.
+
+No exemplo de aceite, uma unidade é vendida a R$ 53,00. Comissão de 10%, pagamento de 3%, imposto de 5% e taxa fixa de R$ 2,00 somam R$ 11,54. O cálculo aplica cada percentual ao preço final e arredonda sua parcela para centavos. Com custo de R$ 6,16, o resultado estimado é R$ 35,30. Os valores são ilustrativos. Cabe ao responsável comercial da unidade definir os valores reais.
+
 **Complemento aprovado pelo solicitante em 28/11/2026.** Produção e Estoque dão entrada parcial do intermediário na conferência física das unidades aproveitáveis. O custo é provisório até o encerramento da OS. Na rodada do painel geral, a Gestão verá o valor das vendas na expedição e o valor liberado a terceiros na conclusão do lote. A consulta desses dois valores é restrita à Gestão na fábrica autorizada. O solicitante adiou o cadastro e a comparação de canais de venda. [Exemplos e critérios da rodada](plano-painel-geral-fabrica.md)
 
 Na virada, reconciliar inventários e OS em aberto, ensaiar restauração e repetir a carga para identificar duplicações. Registrar data de corte, responsáveis pelos saldos e revisão aprovada.

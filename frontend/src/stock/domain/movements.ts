@@ -1,12 +1,24 @@
 import { isDecimal, isKey, isRecord } from "../../shared/commands/intent";
 
-export type StockMaterial = {
-  id: string;
-  code: string;
-  name: string;
+export type StockItem = { id: string; code: string; name: string };
+export type StockCategory = "raw" | "subproduct" | "product";
+export type StockMaterial = StockItem & {
   unitId: string;
   unitCode: string;
   canReceive: boolean;
+  category: "raw" | "subproduct";
+  /** Produtos cuja ficha vigente usa o subproduto. */
+  parents: StockItem[];
+  /** Subprodutos gerados a partir desta matéria-prima. */
+  subproducts: StockItem[];
+};
+/** Saldo de produto acabado em kits, com os subprodutos da ficha vigente. */
+export type ProductBalance = {
+  physical: number;
+  reserved: number;
+  available: number;
+  disputed: number;
+  subproducts: StockItem[];
 };
 export type MovementKind = "opening" | "receipt" | "reversal" | "consumption" | "internal";
 export type Movement = {

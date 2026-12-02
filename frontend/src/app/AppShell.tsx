@@ -7,7 +7,10 @@ import { useRoute } from "./navigation";
 
 type Context = { accountId: string; units: Plant[] };
 
-/** Contexto da pessoa: unidades, permissões e unidade escolhida. 401 e 403 fazem o contexto ser relido. */
+/**
+ * Contexto da pessoa: unidades, permissões e unidade escolhida. 401 e 403 fazem o contexto ser relido, e a
+ * cada 10 s com a aba visível, no foco e ao voltar à aba ele é relido para aplicar permissões alteradas.
+ */
 function useAccountContext(token: () => Promise<string>) {
   const [context, setContext] = useState<Context | null>(null);
   const [selected, select] = useState("");
@@ -24,25 +27,40 @@ function useAccountContext(token: () => Promise<string>) {
     [token],
   );
   useEffect(() => {
-    let active = true;
-    api<Context>("me/context").then(
-      (next) => {
-        if (!active) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let pending = false;
+    async function refresh() {
+      if (pending) return;
+      pending = true;
+      try {
+        const next = await api<Context>("me/context", "GET", undefined, signal);
         const last = rememberedPlant(next.accountId);
         const current = next.units.length === 1 ? next.units[0] : next.units.find((p) => p.id === last);
         select(current?.id ?? "");
         if (!current) forgetPlant(next.accountId);
         setContext(next);
         notify("");
-      },
-      (error: Error) => {
-        if (!active) return;
+      } catch (error) {
+        if (signal.aborted) return;
         setContext(null);
-        notify(error.message);
-      },
-    );
+        notify((error as Error).message);
+      } finally {
+        pending = false;
+      }
+    }
+    const visible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    void refresh();
+    const timer = window.setInterval(visible, 10_000);
+    window.addEventListener("focus", visible);
+    document.addEventListener("visibilitychange", visible);
     return () => {
-      active = false;
+      controller.abort();
+      window.clearInterval(timer);
+      window.removeEventListener("focus", visible);
+      document.removeEventListener("visibilitychange", visible);
     };
   }, [api, generation]);
   const choose = useCallback(
@@ -75,6 +93,26 @@ function UnitPicker({ context, selected, choose }: Picker) {
   );
 }
 
+function SignOutIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M10 4H5v16h5M9 12h12m-5-5 5 5-5 5" />
+    </svg>
+  );
+}
+
+/** Grupo da unidade escolhida (ou da primeira), a unidade e o botão Sair na mesma faixa. */
 function Controls({
   context,
   plant,
@@ -86,18 +124,37 @@ function Controls({
   picker: ReactNode;
   logout: () => void;
 }) {
+  const groupName = (plant ?? context?.units[0])?.groupName;
   return (
     <div className="station-controls">
-      <div className="station-context">
-        {context && context.units.length > 0 && <span>Grupo: {context.units[0].groupName}</span>}
-        {plant && !picker && <span>Unidade: {plant.name}</span>}
-      </div>
-      {plant && picker}
+      {groupName !== undefined && (
+        <div className="station-context">
+          <dl>
+            <div>
+              <dt>Grupo</dt>
+              <dd>{groupName}</dd>
+            </div>
+            {plant && !picker && (
+              <div>
+                <dt>Unidade</dt>
+                <dd>{plant.name}</dd>
+              </div>
+            )}
+          </dl>
+          {plant && picker}
+        </div>
+      )}
       <button type="button" onClick={logout}>
+        <SignOutIcon />
         Sair
       </button>
     </div>
   );
+}
+
+/** Uma permissão alterada remonta a unidade: descarta dados, detalhes e rascunhos, mas mantém a rota. */
+function accessRevision(plant: Plant): string {
+  return plant.accessRevision ?? JSON.stringify([plant.actions, plant.sectors]);
 }
 
 function statusText(message: string, context: Context | null): string {
@@ -124,7 +181,7 @@ export function AppShell({ token, logout }: { token: () => Promise<string>; logo
   if (context && plant) {
     return (
       <PlantWorkspace
-        key={plant.id}
+        key={context.accountId + "/" + plant.id + "/" + accessRevision(plant)}
         session={{ plant, accountId: context.accountId, api, navigate }}
         route={route}
         controls={controls}

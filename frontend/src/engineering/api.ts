@@ -1,5 +1,5 @@
 import { urlPath, type ApiClient } from "../shared/api/http";
-import { kinds, type Catalog, type Item, type ItemValue, type Kind } from "./domain/catalog";
+import { kinds, type Catalog, type Item, type ItemValue, type Kind, type PhotoChange } from "./domain/catalog";
 import { toSheet, type EditableSheet, type Snapshot } from "./domain/sheet";
 import type { Reference } from "./domain/materialFile";
 
@@ -10,11 +10,14 @@ export async function loadCatalog(api: ApiClient): Promise<Catalog> {
   return Object.fromEntries(kinds.map((k, i) => [k, lists[i]])) as Catalog;
 }
 
-export function saveItem(api: ApiClient, kind: Kind, id: string, value: ItemValue): Promise<Item> {
+/** Sem `photo`, o servidor preserva a foto salva. */
+export function saveItem(api: ApiClient, kind: Kind, id: string, value: ItemValue & { photo?: PhotoChange }) {
   return id
     ? api<Item>(urlPath("catalog", kind, id), "PUT", value)
     : api<Item>(urlPath("catalog", kind), "POST", value);
 }
+
+export const itemPhotoPath = (kind: Kind, id: string) => urlPath("catalog", kind, id, "photo");
 
 export function materialCatalogs(api: ApiClient): Promise<[Reference[], Reference[]]> {
   return Promise.all([api<Reference[]>("catalog/material"), api<Reference[]>("catalog/unit")]);

@@ -2,8 +2,9 @@ import { useEffect } from "react";
 import type { ApiClient } from "../../shared/api/http";
 
 /** Revalida o painel após o primeiro cursor e seus avanços. A pausa entre pedidos agrupa lançamentos sucessivos. */
-export function useDashboardChanges(api: ApiClient, update: () => void) {
+export function useDashboardChanges(api: ApiClient, update: () => void, enabled = true) {
   useEffect(() => {
+    if (!enabled) return;
     let controller: AbortController | undefined;
     let timer: number | undefined;
     let revision = "";
@@ -39,5 +40,5 @@ export function useDashboardChanges(api: ApiClient, update: () => void) {
       stop();
       document.removeEventListener("visibilitychange", connect);
     };
-  }, [api, update]);
+  }, [api, update, enabled]);
 }

@@ -4,6 +4,7 @@ import { displayInteger, displayQuantity } from "../../shared/format/quantity";
 import { routes, stageFilter } from "../../shared/navigation/routes";
 import { useNavigate, usePlantSession } from "../../shared/session/PlantSession";
 import { DataTable } from "../../shared/ui/DataTable";
+import { dashboardAccess } from "../domain/access";
 import { plural } from "../domain/indicators";
 import { AssemblyProduct, type AssemblyCapacity } from "./AssemblyProduct";
 import { SnapshotBlock } from "./SnapshotBlock";
@@ -92,7 +93,7 @@ function Services({ rows }: { rows: Service[] }) {
 /** Situação atual da fábrica; cada bloco aparece só com as leituras que ele exige. */
 export function CurrentSituation({ refresh }: { refresh: number }) {
   const { plant } = usePlantSession();
-  const can = (action: string) => plant.actions.includes(action);
+  const can = dashboardAccess(plant).canRead;
   return (
     <div className="shift-grid">
       {can("planning.read") && can("stock.read") && (

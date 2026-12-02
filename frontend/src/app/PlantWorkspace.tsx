@@ -1,4 +1,5 @@
-import React, { useMemo } from "react";
+import React, { useCallback, useMemo, useState } from "react";
+import type { PreparedSale } from "../costs";
 import { plantClient } from "../shared/api/http";
 import type { Route } from "../shared/navigation/routes";
 import { PlantSessionContext, type PlantSession } from "../shared/session/PlantSession";
@@ -9,15 +10,41 @@ export function StationHeader({ controls, children }: { controls: React.ReactNod
   return (
     <header className="station-header">
       <div className="station-bar">
-        <div className="station-brand">
-          <strong>ERP Fábrica</strong>
-          <span>Estação de turno</span>
+        <div className="station-identity">
+          <div className="station-brand">
+            <strong>ERP Fábrica</strong>
+            <span>Estação de turno</span>
+          </div>
+          {controls}
         </div>
         {children}
-        {controls}
       </div>
     </header>
   );
+}
+
+/**
+ * Negociação levada de Custos e preços a Vendas. Vale só para a próxima tela: qualquer outra navegação a
+ * descarta, então voltar a Vendas pelo menu abre a venda em branco.
+ */
+function usePreparedSale(navigate: PlantSession["navigate"]) {
+  const [draft, setDraft] = useState<PreparedSale>();
+  const go = useCallback(
+    (route: Route) => {
+      setDraft(undefined);
+      navigate(route);
+    },
+    [navigate],
+  );
+  const prepare = useCallback(
+    (next: PreparedSale) => {
+      navigate({ page: "sales" });
+      setDraft(next);
+    },
+    [navigate],
+  );
+  const consume = useCallback(() => setDraft(undefined), []);
+  return { navigate: go, sale: { draft, prepare, consume } };
 }
 
 /** Tela de uma unidade: menu pelas permissões e a rota atual. Cada tela lê a sessão por contexto React. */
@@ -30,12 +57,13 @@ export function PlantWorkspace({
   route: Route;
   controls: React.ReactNode;
 }) {
-  const { plant, api: rootApi, accountId, navigate } = session;
+  const { plant, api: rootApi, accountId } = session;
+  const { navigate, sale } = usePreparedSale(session.navigate);
   const api = useMemo(() => plantClient(rootApi, plant.id), [rootApi, plant.id]);
   const value = useMemo(() => ({ plant, accountId, api, navigate }), [plant, accountId, api, navigate]);
   const current = allowedRoute(route, plant);
   const entries = visibleMenu(plant);
-  const page = menuPage(current);
+  const page = current && menuPage(current);
   const label = menu.find((entry) => entry.page === page)?.label;
   return (
     <PlantSessionContext.Provider value={value}>
@@ -46,26 +74,18 @@ export function PlantWorkspace({
               <button
                 key={entry.page}
                 type="button"
-                aria-label={entry.label}
                 aria-current={entry.page === page ? "page" : undefined}
                 onClick={() => navigate({ page: entry.page } as Route)}
               >
-                {entry.page === "orders" ? (
-                  <>
-                    <span className="nav-order-long">{entry.label}</span>
-                    <span className="nav-order-short">Ordens</span>
-                  </>
-                ) : (
-                  entry.label
-                )}
+                {entry.label}
               </button>
             ))}
           </nav>
         )}
       </StationHeader>
       <main className="workspace-content" key={JSON.stringify(current)}>
-        {page !== "orders" && page !== "kanban" && <h1>{label}</h1>}
-        <PageContent route={current} />
+        {page !== "orders" && page !== "kanban" && <h1>{label ?? "Nenhum módulo liberado"}</h1>}
+        {current && <PageContent route={current} sale={sale} />}
       </main>
     </PlantSessionContext.Provider>
   );

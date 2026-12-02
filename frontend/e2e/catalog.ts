@@ -15,7 +15,7 @@ export async function addCatalogItem(
   request: APIRequestContext,
   authorization: string,
   kind: string,
-  data: Record<string, string>,
+  data: Record<string, unknown>,
 ): Promise<string> {
   const response = await request.post("/api/units/eduk/catalog/" + kind, {
     headers: { authorization },

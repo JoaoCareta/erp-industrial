@@ -2,7 +2,7 @@ import React from "react";
 import { orderNumber } from "../../production";
 import { isoWeek } from "../../shared/format/dates";
 import { money } from "../../shared/format/money";
-import { useApi, usePermission } from "../../shared/session/PlantSession";
+import { useApi, useAllowed } from "../../shared/session/PlantSession";
 import { EntryForm } from "../../shared/ui/EntryForm";
 import { registerReturn, registerSupplement } from "../api";
 import { completion, paymentText, unitLabels, type Shipment } from "../domain/lots";
@@ -85,7 +85,7 @@ export function LotDetail({
   confirmed: (message: string) => void;
 }) {
   const api = useApi();
-  const canWrite = usePermission("outsourcing.write");
+  const canWrite = useAllowed("outsourcing.write.unit", "outsourcing.write");
   const unit = unitLabels[lot.contractUnit];
   const remainingLoss = lot.pending - lot.withPartner;
   return (
@@ -97,7 +97,13 @@ export function LotDetail({
           </p>
           <h3>{lot.piece}</h3>
           <p>
-            Envio em {lot.date} · {money(lot.unitPrice)}/{lot.contractUnit === "kit" ? "kit" : "peça"}
+            Envio em {lot.date}
+            {lot.unitPrice != null && (
+              <>
+                {" "}
+                · {money(lot.unitPrice)}/{lot.contractUnit === "kit" ? "kit" : "peça"}
+              </>
+            )}
           </p>
           <p>Semana ISO do envio · {isoWeek(lot.date)}</p>
         </div>
@@ -107,7 +113,7 @@ export function LotDetail({
         <LotQuantities unit={unit} planned={lot.quantity} delivered={lot.delivered} pending={lot.pending} />
       </dl>
       <History lot={lot} unit={unit} />
-      <p className="lot-payment">{paymentText(lot)}</p>
+      {paymentText(lot) !== null && <p className="lot-payment">{paymentText(lot)}</p>}
       {canWrite && lot.withPartner > 0 && (
         <details>
           <summary>

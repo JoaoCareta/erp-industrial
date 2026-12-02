@@ -4,11 +4,11 @@ import { formatDateTime } from "../../shared/format/dates";
 import { integerFormat } from "../../shared/format/quantity";
 import { routes } from "../../shared/navigation/routes";
 import { useRead } from "../../shared/reads/useRead";
-import { useApi, useNavigate, useTimeZone } from "../../shared/session/PlantSession";
+import { useAllowed, useApi, useNavigate, useTimeZone } from "../../shared/session/PlantSession";
 import { productionPaths, reportStage } from "../api";
-import { consumptionLabel, orderNumber, type Execution } from "../domain/execution";
+import { consumptionLabel, orderNumber, type Execution, type StepProgress } from "../domain/execution";
 import type { ReportIntent } from "../domain/intents";
-import { stepOf, type WorkTarget } from "../domain/kanban";
+import type { WorkTarget } from "../domain/kanban";
 import { MaterialTotals, ProductionError } from "./common";
 import type { ReportCommand } from "./KanbanBoard";
 import { ReportArea } from "./ReportArea";
@@ -26,7 +26,7 @@ function History({ work, target }: { work: Execution; target: WorkTarget }) {
         <div className="work-event" key={r.requestId}>
           <time dateTime={r.occurredAt}>{formatDateTime(r.occurredAt, timeZone)}</time>
           <strong>{integerFormat.format(r.quantity)} peças</strong>
-          <span>{r.actor}</span>
+          {r.actor && <span>{r.actor}</span>}
           {r.consumption && <small>{consumptionLabel(work.materials, r.consumption)}</small>}
         </div>
       ))}
@@ -36,20 +36,25 @@ function History({ work, target }: { work: Execution; target: WorkTarget }) {
 
 function Header({ work, target }: { work: Execution; target: WorkTarget }) {
   const navigate = useNavigate();
+  const canOpenOrder = useAllowed("orders.open", "production.read");
   const piece = work.pieces.find((p) => p.pieceIndex === target.pieceIndex);
   return (
     <div className="order-summary">
       <div>
         <h1>{piece?.name}</h1>
         <div className="order-subtitle">
-          <button
-            type="button"
-            className="work-order-link"
-            aria-label="Abrir OS"
-            onClick={() => navigate(routes.order(work.orderId))}
-          >
-            {orderNumber(work.number)} ›
-          </button>
+          {canOpenOrder ? (
+            <button
+              type="button"
+              className="work-order-link"
+              aria-label="Abrir OS"
+              onClick={() => navigate(routes.order(work.orderId))}
+            >
+              {orderNumber(work.number)} ›
+            </button>
+          ) : (
+            <span>{orderNumber(work.number)}</span>
+          )}
           <span>{work.productName}</span>
           <span>Ficha técnica v{work.version}</span>
         </div>
@@ -65,6 +70,7 @@ function Header({ work, target }: { work: Execution; target: WorkTarget }) {
 type Feedback = { notice: string; error: string };
 type StepProps = Omit<Props, "back"> & {
   work: Execution;
+  step: StepProgress;
   feedback: Feedback;
   setFeedback: (feedback: Feedback) => void;
   update: (work: Execution) => void;
@@ -77,10 +83,20 @@ const quiet: Feedback = { notice: "", error: "" };
  * Saldo da etapa e apontamento; a mensagem do resultado fica junto do formulário. A mensagem vive
  * em `StageWork` porque a recusa recarrega a etapa e desmonta esta seção enquanto consulta.
  */
-function StepSection({ work, target, canReport, command, resume, update, reload, feedback, setFeedback }: StepProps) {
+function StepSection({
+  work,
+  step,
+  target,
+  canReport,
+  command,
+  resume,
+  update,
+  reload,
+  feedback,
+  setFeedback,
+}: StepProps) {
   const api = useApi();
   const { notice, error } = feedback;
-  const step = stepOf(work, target);
   async function send(intent: ReportIntent) {
     setFeedback(quiet);
     const outcome = await command.submit(intent, (i) => reportStage(api, i));
@@ -103,6 +119,12 @@ function StepSection({ work, target, canReport, command, resume, update, reload,
           <dt>Disponíveis para esta etapa</dt>
           <dd>{integerFormat.format(BigInt(step.available))}</dd>
         </div>
+        {step.fields?.map((field) => (
+          <div key={field.label}>
+            <dt>{field.label}</dt>
+            <dd>{field.value}</dd>
+          </div>
+        ))}
         <div>
           <dt>Apontadas nesta etapa</dt>
           <dd>{integerFormat.format(BigInt(step.completed))}</dd>
@@ -110,7 +132,7 @@ function StepSection({ work, target, canReport, command, resume, update, reload,
       </dl>
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
-      {canReport && (
+      {canReport && step.canReport !== false && (
         <ReportArea
           work={work}
           target={target}
@@ -127,7 +149,7 @@ function StepSection({ work, target, canReport, command, resume, update, reload,
 /** Uma etapa de uma peça: saldo disponível, apontamento (ou reenvio do pendente) e histórico. */
 export function StageWork({ back, ...props }: Props) {
   const api = useApi();
-  const read = useRead<Execution>(api, productionPaths.execution(props.target.orderId));
+  const read = useRead<Execution>(api, productionPaths.execution(props.target.orderId) + "?view=board");
   const [feedback, setFeedback] = useState(quiet);
   const returnButton = (
     <button type="button" className="order-back" onClick={back}>
@@ -142,6 +164,15 @@ export function StageWork({ back, ...props }: Props) {
         {work === null ? <p role="status">Consultando etapa…</p> : <ProductionError retry={read.reload} />}
       </>
     );
+  const { pieceIndex, stepIndex } = props.target;
+  const step = work.pieces.find((p) => p.pieceIndex === pieceIndex)?.steps.find((s) => s.stepIndex === stepIndex);
+  if (!step)
+    return (
+      <>
+        {returnButton}
+        <p role="status">Esta etapa não está disponível.</p>
+      </>
+    );
   return (
     <div className="work-detail">
       {returnButton}
@@ -152,16 +183,19 @@ export function StageWork({ back, ...props }: Props) {
           feedback={feedback}
           setFeedback={setFeedback}
           work={work}
+          step={step}
           update={read.setValue}
           reload={read.refresh}
         />
-        <section className="order-materials" aria-label="Materiais da etapa">
-          <h2 className="order-label">Materiais da ordem</h2>
-          {work.materials.map((m) => (
-            <MaterialTotals key={m.materialId} material={m} />
-          ))}
-          {!work.materials.length && <p>Esta ficha não exige reserva de material.</p>}
-        </section>
+        {!work.partial && (
+          <section className="order-materials" aria-label="Materiais da etapa">
+            <h2 className="order-label">Materiais da ordem</h2>
+            {work.materials.map((m) => (
+              <MaterialTotals key={m.materialId} material={m} />
+            ))}
+            {!work.materials.length && <p>Esta ficha não exige reserva de material.</p>}
+          </section>
+        )}
         <History work={work} target={props.target} />
       </div>
     </div>

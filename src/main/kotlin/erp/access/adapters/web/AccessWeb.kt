@@ -3,6 +3,7 @@ package erp.access.adapters.web
 import erp.access.api.Actions
 import erp.access.api.PlantAccess
 import erp.access.api.RequiresAction
+import erp.access.api.ScopedProjection
 import erp.access.application.AuthorizationService
 import erp.access.application.OperationalGrants
 import erp.access.application.TeamQuery
@@ -36,12 +37,13 @@ import java.util.UUID
 private const val ACCESS_ATTRIBUTE = "erp.access.grant"
 
 /**
- * Aplica [RequiresAction] antes do handler, na ordem declarada, e entrega a última concessão ao parâmetro [PlantAccess].
- * A negativa é auditada e interrompe a requisição antes da leitura do corpo.
+ * Antes do handler, primeiro o [UnitProjectionGuard] (rotas de unidade) e depois [RequiresAction], na ordem declarada;
+ * a última concessão chega ao parâmetro [PlantAccess]. A negativa é auditada e interrompe a requisição antes da leitura do corpo.
  */
 @Configuration
 class AccessWebConfiguration(private val authorization: AuthorizationService) : WebMvcConfigurer {
     override fun addInterceptors(registry: InterceptorRegistry) {
+        registry.addInterceptor(UnitProjectionGuard(authorization)).addPathPatterns("/api/units/**")
         registry.addInterceptor(object : HandlerInterceptor {
             override fun preHandle(request: HttpServletRequest, response: HttpServletResponse, handler: Any): Boolean {
                 val required = (handler as? HandlerMethod)?.getMethodAnnotation(RequiresAction::class.java) ?: return true
@@ -78,26 +80,26 @@ class AccountsController(private val contexts: WorkContextQuery, private val tea
     @GetMapping("/me/context")
     fun context(): WorkContext = contexts.context(currentActor())
 
+    @ScopedProjection
     @GetMapping("/units/{plant}/sectors/{sector}/team")
     @RequiresAction(Actions.TEAM_READ, sector = true)
-    fun team(access: PlantAccess, @PathVariable sector: String): List<TeamMember> = teams.team(access.plant, sector)
+    fun team(access: PlantAccess, @PathVariable sector: String): List<TeamMember> = teams.team(access.actor, access.plant, sector)
 }
 
 data class GrantDecisionRequest(val enabled: Boolean, val reason: String, val requestId: UUID)
 
+/** Ações operacionais das contas legadas; só o administrador da fábrica consulta e decide. */
 @RestController
 @RequestMapping("/api/units/{plant}/operational-access")
 class OperationalAccessController(private val grants: OperationalGrants) {
     @GetMapping
-    @RequiresAction(Actions.ACCESS_OPERATIONS)
-    fun list(access: PlantAccess): GrantPage = grants.page(access.plant)
+    fun list(@PathVariable plant: String): GrantPage = grants.page(currentActor(), PlantId(plant))
 
     @PutMapping("/{id}/{action}")
-    @RequiresAction(Actions.ACCESS_OPERATIONS)
     fun set(
-        access: PlantAccess,
+        @PathVariable plant: String,
         @PathVariable id: UUID,
         @PathVariable action: String,
         @RequestBody input: GrantDecisionRequest,
-    ): GrantPage = grants.decide(access, id, action, input.requestId, input.enabled, input.reason)
+    ): GrantPage = grants.decide(currentActor(), PlantId(plant), id, action, input.requestId, input.enabled, input.reason)
 }

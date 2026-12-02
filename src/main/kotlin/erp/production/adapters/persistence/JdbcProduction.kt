@@ -29,6 +29,8 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.UUID
 
+private const val CHUNK = 500
+
 private fun ResultSet.instant(column: String) = getObject(column, LocalDateTime::class.java)?.toInstant(ZoneOffset.UTC)
 
 @Repository
@@ -108,19 +110,19 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
         row.getInt("step_index"),
         row.getInt("quantity"),
         row.getObject("material_id", UUID::class.java)?.let { Consumption(it, row.getBigDecimal("consumed").plain()) },
-        row.getString("actor_name"),
+        row.getString("display_actor"),
         checkNotNull(row.instant("occurred_at")),
     )
 
     override fun forOrder(plant: String, order: UUID): List<StageReport> = db.query(
-        "select * from production_stage_report where plant_id=? and order_id=? order by sequence_id desc",
+        "select * from stage_report_author where plant_id=? and order_id=? order by sequence_id desc",
         { row, _ -> report(row) },
         plant,
         order,
     )
 
     override fun forOpenOrders(plant: String): Map<UUID, List<StageReport>> = db.query(
-        """select r.* from production_stage_report r join production_order o
+        """select r.* from stage_report_author r join production_order o
             on o.plant_id=r.plant_id and o.id=r.order_id where r.plant_id=? and o.released_at is not null
             and o.closed_at is null order by r.sequence_id desc""",
         { row, _ -> row.getObject("order_id", UUID::class.java) to report(row) },
@@ -141,6 +143,23 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
         },
         plant,
     )
+
+    override fun stageNames(plant: String, reports: Collection<Pair<UUID, UUID>>): Map<Pair<UUID, UUID>, String> {
+        val wanted = reports.toSet()
+        return wanted.map { it.second }.distinct().chunked(CHUNK).flatMap { requests ->
+            db.query(
+                """select r.order_id,r.request_id,json_unquote(json_extract(o.pieces,
+                concat('${'$'}[',r.piece_index,'].steps[',r.step_index,']'))) as stage from production_stage_report r
+                join production_order o on o.plant_id=r.plant_id and o.id=r.order_id
+                where r.plant_id=? and r.request_id in (${requests.joinToString(",") { "?" }})""",
+                { row, _ ->
+                    (row.getObject("order_id", UUID::class.java) to row.getObject("request_id", UUID::class.java)) to row.getString("stage")
+                },
+                plant,
+                *requests.toTypedArray(),
+            )
+        }.filter { it.first in wanted && it.second != null }.toMap()
+    }
 
     override fun insert(
         plant: String,
@@ -227,16 +246,16 @@ class JdbcRecounts(private val db: JdbcTemplate) : RecountRepository {
                 RecountState.valueOf(row.getString("state")),
                 row.getString("resolution"),
             ),
-            row.getString("actor_subject"),
+            row.getString("display_actor"),
             row.getString("created_at"),
         )
     }
 
     override fun all(plant: String): List<StoredRecount> =
-        db.query("select * from kit_correction where plant_id=? order by created_at desc,id", recount, plant)
+        db.query("select * from kit_correction_author where plant_id=? order by created_at desc,id", recount, plant)
 
     override fun find(plant: String, order: UUID, id: UUID): StoredRecount? =
-        db.query("select * from kit_correction where plant_id=? and order_id=? and id=?", recount, plant, order, id).singleOrNull()
+        db.query("select * from kit_correction_author where plant_id=? and order_id=? and id=?", recount, plant, order, id).singleOrNull()
 
     override fun insert(plant: String, order: UUID, id: UUID, recount: KitRecount, actor: Actor) {
         db.update(

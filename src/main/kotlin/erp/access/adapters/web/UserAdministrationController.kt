@@ -1,0 +1,55 @@
+package erp.access.adapters.web
+
+import erp.access.application.UserAdministrationService
+import erp.access.domain.AdminPerson
+import erp.access.domain.AdminTeam
+import erp.access.domain.DirectoryView
+import erp.access.domain.PersonInput
+import erp.access.domain.RevisionInput
+import erp.access.domain.TeamInput
+import erp.shared.kernel.PlantId
+import erp.shared.web.currentActor
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.bind.annotation.RestController
+import java.util.UUID
+
+@RestController
+@RequestMapping("/api/units/{plant}/user-administration")
+class UserAdministrationController(private val administration: UserAdministrationService) {
+    @GetMapping
+    fun view(@PathVariable plant: String): DirectoryView = administration.view(currentActor(), PlantId(plant))
+
+    @PostMapping("/people")
+    fun createPerson(@PathVariable plant: String, @RequestBody input: PersonInput): AdminPerson =
+        administration.createPerson(currentActor(), PlantId(plant), input)
+
+    @PutMapping("/people/{id}")
+    fun updatePerson(@PathVariable plant: String, @PathVariable id: UUID, @RequestBody input: PersonInput): AdminPerson =
+        administration.updatePerson(currentActor(), PlantId(plant), id, input)
+
+    @DeleteMapping("/people/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deletePerson(@PathVariable plant: String, @PathVariable id: UUID, @RequestBody input: RevisionInput) =
+        administration.deletePerson(currentActor(), PlantId(plant), id, input.revision)
+
+    @PostMapping("/teams")
+    fun createTeam(@PathVariable plant: String, @RequestBody input: TeamInput): AdminTeam =
+        administration.createTeam(currentActor(), PlantId(plant), input)
+
+    @PutMapping("/teams/{id}")
+    fun updateTeam(@PathVariable plant: String, @PathVariable id: UUID, @RequestBody input: TeamInput): AdminTeam =
+        administration.updateTeam(currentActor(), PlantId(plant), id, input)
+
+    @DeleteMapping("/teams/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteTeam(@PathVariable plant: String, @PathVariable id: UUID, @RequestBody input: RevisionInput) =
+        administration.deleteTeam(currentActor(), PlantId(plant), id, input.revision)
+}

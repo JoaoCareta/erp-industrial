@@ -18,17 +18,11 @@ export function lanesFor(orders: Execution[]): Lane[] {
         if (step.available !== "0") lane.cards.push({ order, piece, step, finished: false });
       }
       const last = piece.steps[piece.steps.length - 1];
-      if (last.completed !== "0") finished.cards.push({ order, piece, step: last, finished: true });
+      if (piece.includesLastStep !== false && last && last.completed !== "0")
+        finished.cards.push({ order, piece, step: last, finished: true });
     }
   }
   return [...routes.values(), finished];
 }
 
 export const laneKey = (lane: Lane) => stageFilter(lane.finished ? null : lane.name);
-
-/** Etapa do cartão escolhido. Uma etapa que sumiu da OS aparece vazia, sem saldo para apontar. */
-export function stepOf(work: Execution, target: WorkTarget): StepProgress {
-  const piece = work.pieces.find((p) => p.pieceIndex === target.pieceIndex);
-  const step = piece?.steps.find((s) => s.stepIndex === target.stepIndex);
-  return step ?? { stepIndex: target.stepIndex, name: "", completed: "0", available: "0" };
-}

@@ -17,6 +17,8 @@ data class ItemInput(
     val active: Boolean = true,
     val categoryId: UUID? = null,
     val unitId: UUID? = null,
+    /** Somente matérias-primas têm classificação; nulo nos demais cadastros e, numa edição, mantém a classificação gravada. */
+    val isSubproduct: Boolean? = null,
 )
 
 /** Cadastro do grupo. Uma ficha publicada guarda uma cópia deste registro. */
@@ -26,12 +28,17 @@ data class Item(val id: UUID, val kind: Kind, val value: ItemInput) {
 }
 
 /**
- * Regras de um cadastro: código e descrição obrigatórios, dimensão para unidades
- * e vínculo com categoria e unidade ativas somente para matérias-primas.
+ * Regras de um cadastro: código e descrição obrigatórios, dimensão para unidades,
+ * vínculo com categoria e unidade ativas e classificação de subproduto somente para matérias-primas.
  */
 object CatalogRules {
+    /** Fotos pertencem só aos itens de estoque: materiais e produtos. */
+    fun requirePhotoAllowed(kind: Kind) =
+        ensure(kind == Kind.material || kind == Kind.product) { "Fotos são exclusivas de materiais e produtos" }
+
     fun validate(kind: Kind, input: ItemInput, references: (UUID, Kind) -> Item) {
         ensure(input.code.isNotBlank() && input.name.isNotBlank()) { "Informe código e descrição" }
+        ensure(kind == Kind.material || input.isSubproduct != true) { "Somente materiais podem ser classificados como subprodutos" }
         if (kind == Kind.unit) ensure(input.dimension.isNotBlank()) { "Informe a dimensão" }
         if (kind == Kind.material) {
             references(ensureNotNull(input.categoryId) { "Informe a categoria" }, Kind.category).usable()

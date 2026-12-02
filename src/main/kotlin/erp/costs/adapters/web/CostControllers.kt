@@ -1,51 +1,169 @@
 package erp.costs.adapters.web
 
+import com.fasterxml.jackson.annotation.JsonInclude
+import com.fasterxml.jackson.annotation.JsonUnwrapped
 import erp.access.api.Actions
+import erp.access.api.Authorizer
 import erp.access.api.PlantAccess
+import erp.access.api.RecordScope
 import erp.access.api.RequiresAction
+import erp.access.api.ScopedProjection
 import erp.costs.application.CostingService
 import erp.costs.application.InternalCostService
+import erp.costs.application.SalesChannelService
+import erp.costs.domain.ChannelChange
+import erp.costs.domain.ChannelSettings
+import erp.costs.domain.CostFields
 import erp.costs.domain.Estimate
 import erp.costs.domain.InternalEstimate
 import erp.costs.domain.InternalValuation
+import erp.costs.domain.ListingChange
 import erp.costs.domain.Quote
+import erp.costs.domain.RatesChange
+import erp.costs.domain.Replacement
 import erp.engineering.api.PublishedProduct
+import erp.shared.kernel.Actor
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.ensure
+import erp.shared.kernel.forbidden
+import erp.shared.web.currentActor
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import tools.jackson.databind.JsonNode
 import java.util.UUID
+
+/** Campos de Custos visíveis, informados só a contas com política gerenciada. */
+private fun RecordScope.visibleFields() = CostFields.of(this).takeUnless { legacy }
+
+data class CostProduct(
+    @get:JsonUnwrapped val product: PublishedProduct,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val visibleFields: CostFields?,
+)
+
+data class ChannelView(
+    @get:JsonUnwrapped val channel: ChannelSettings,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val visibleFields: CostFields?,
+)
 
 @RestController
 @RequestMapping("/api/units/{plant}/costs")
-class CostingController(private val costing: CostingService) {
+class CostingController(private val costing: CostingService, private val authorizer: Authorizer) {
+    @ScopedProjection
     @GetMapping("/products")
     @RequiresAction(Actions.COSTS_READ)
-    fun products(access: PlantAccess): List<PublishedProduct> = costing.products(access.group)
+    fun products(access: PlantAccess): List<CostProduct> {
+        val fields = authorizer.unitScope(access.actor, Actions.COSTS_READ, access.plant).visibleFields()
+        return costing.products(access.group).map { CostProduct(it, fields) }
+    }
 
+    @ScopedProjection
     @GetMapping("/products/{product}/versions/{version}/stages")
     @RequiresAction(Actions.COSTS_READ)
     fun stages(access: PlantAccess, @PathVariable product: UUID, @PathVariable version: Int): List<String> =
         costing.stages(access.group, product, version)
 
+    @ScopedProjection
     @PostMapping("/products/{product}/versions/{version}/simulation")
-    @RequiresAction(Actions.COSTS_READ)
-    fun simulate(access: PlantAccess, @PathVariable product: UUID, @PathVariable version: Int, @RequestBody input: Estimate): Quote =
-        costing.simulate(access.group, access.plant.value, product, version, input)
+    @RequiresAction(Actions.COSTS_READ, Actions.COSTS_SIMULATE)
+    fun simulate(access: PlantAccess, @PathVariable product: UUID, @PathVariable version: Int, @RequestBody input: Estimate): Quote {
+        val scope = authorizer.unitScope(access.actor, Actions.COSTS_READ, access.plant)
+        return costing.simulate(access.group, access.plant.value, product, version, input, CostFields.of(scope))
+    }
 }
 
+/** Configuração dos canais de venda: taxas da fábrica e preço de referência por produto. */
+@RestController
+@RequestMapping("/api/units/{plant}/costs")
+class ChannelController(private val channels: SalesChannelService, private val authorizer: Authorizer) {
+    @ScopedProjection
+    @GetMapping("/channels")
+    @RequiresAction(Actions.COSTS_READ)
+    fun list(access: PlantAccess, @RequestParam(required = false) productId: UUID?): List<ChannelView> {
+        val scope = authorizer.unitScope(access.actor, Actions.COSTS_READ, access.plant)
+        val fields = scope.visibleFields()
+        return channels.read(scope, access.plant.value, productId).map { ChannelView(it, fields) }
+    }
+
+    @PatchMapping("/channels/{channelId}")
+    @RequiresAction(Actions.COSTS_READ, Actions.COSTS_WRITE)
+    fun change(access: PlantAccess, @PathVariable channelId: String, @RequestBody patch: JsonNode): ChannelSettings {
+        patch.allow("name", "active", "rates")
+        val name = patch.get("name")?.let {
+            ensure(it.isString) { "Informe o nome do canal" }
+            it.stringValue()
+        }
+        val active = patch.get("active")?.let {
+            ensure(it.isBoolean) { "Habilitação inválida" }
+            it.booleanValue()
+        }
+        val rates = patch.get("rates")?.let {
+            it.allow("commission", "fixed", "payment", "tax")
+            RatesChange(it.amount("commission"), it.amount("fixed"), it.amount("payment"), it.amount("tax"))
+        }
+        return channels.change(access.plant.value, channelId, ChannelChange(name, active, rates))
+    }
+
+    @PatchMapping("/products/{productId}/channels/{channelId}")
+    @RequiresAction(Actions.COSTS_READ, Actions.COSTS_WRITE)
+    fun listing(
+        access: PlantAccess,
+        @PathVariable productId: UUID,
+        @PathVariable channelId: String,
+        @RequestBody patch: JsonNode,
+    ): ChannelSettings {
+        patch.allow("ref", "fixedOverride")
+        val change = ListingChange(patch.amount("ref"), patch.amount("fixedOverride"))
+        return channels.listing(access.group, access.plant.value, productId, channelId, change)
+    }
+
+    private fun JsonNode.allow(vararg fields: String) =
+        ensure(isObject && !isEmpty && propertyNames().all { it in fields }) { "Confira os campos informados" }
+
+    /** Membro ausente conserva o valor atual; `null` explícito limpa somente aquele campo. */
+    private fun JsonNode.amount(key: String): Replacement<Long?>? {
+        val value = get(key) ?: return null
+        if (value.isNull) return Replacement(null)
+        ensure(value.isIntegralNumber && value.canConvertToLong()) { "Valor inválido para $key" }
+        return Replacement(value.longValue())
+    }
+}
+
+/**
+ * Custo das OS de intermediário. Conta sem política gerenciada precisa de Custos; com política, precisa abrir as OS
+ * na fábrica inteira e ver o campo de custos das OS.
+ */
 @RestController
 @RequestMapping("/api/units/{plant}/costs/internal-orders/{id}")
-class InternalCostController(private val costs: InternalCostService) {
+class InternalCostController(private val costs: InternalCostService, private val authorizer: Authorizer) {
+    @ScopedProjection
     @GetMapping
-    @RequiresAction(Actions.COSTS_READ)
-    fun read(access: PlantAccess, @PathVariable id: UUID): InternalValuation = costs.read(access.plant.value, id)
+    fun read(@PathVariable plant: String, @PathVariable id: UUID): InternalValuation {
+        authorize(PlantId(plant))
+        return costs.read(plant, id)
+    }
 
+    @ScopedProjection
     @PutMapping("/estimate")
-    @RequiresAction(Actions.COSTS_READ, Actions.PRODUCTION_CLOSE)
-    fun estimate(access: PlantAccess, @PathVariable id: UUID, @RequestBody input: InternalEstimate): InternalValuation =
-        costs.estimate(access.plant.value, id, input, access.actor)
+    fun estimate(@PathVariable plant: String, @PathVariable id: UUID, @RequestBody input: InternalEstimate): InternalValuation {
+        val actor = authorize(PlantId(plant))
+        val access = authorizer.require(actor, Actions.PRODUCTION_CLOSE, PlantId(plant))
+        return costs.estimate(plant, id, input, access.actor)
+    }
+
+    private fun authorize(plant: PlantId): Actor {
+        val actor = currentActor()
+        if (!authorizer.managed(actor, plant)) {
+            authorizer.require(actor, Actions.COSTS_READ, plant)
+        } else if (!authorizer.unitScope(actor, Actions.ORDERS_OPEN, plant).allowsField("orders.data.costs")) {
+            forbidden()
+        }
+        return actor
+    }
 }

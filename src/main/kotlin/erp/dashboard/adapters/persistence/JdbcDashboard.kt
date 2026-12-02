@@ -18,18 +18,23 @@ import java.util.UUID
 class JdbcDashboard(private val db: JdbcTemplate, private val named: NamedParameterJdbcTemplate) :
     ShiftEventLog,
     ManagementLedger {
-    override fun events(plant: String, actions: Set<String>, period: ShiftPeriod): List<ShiftEventRow> {
-        if (actions.isEmpty()) return emptyList()
+    override fun events(plant: String, actions: Set<String>, period: ShiftPeriod) = query(plant, "grant_name", actions, period)
+
+    override fun eventsOfKinds(plant: String, kinds: Set<String>, period: ShiftPeriod) = query(plant, "kind", kinds, period)
+
+    /** [column] é um nome fixo deste adaptador, nunca um valor do pedido. */
+    private fun query(plant: String, column: String, values: Set<String>, period: ShiftPeriod): List<ShiftEventRow> {
+        if (values.isEmpty()) return emptyList()
         val params = mapOf(
             "plant" to plant,
-            "actions" to actions,
+            "values" to values,
             "from" to period.from,
             "until" to period.until,
             "start" to period.start,
             "end" to period.end,
         )
         return named.query(
-            """select * from shift_event where plant_id=:plant and grant_name in (:actions)
+            """select * from shift_event where plant_id=:plant and $column in (:values)
             and ((commercial_date is not null and commercial_date between :from and :until) or
             (commercial_date is null and occurred_at>=:start and occurred_at<:end)) order by occurred_at desc,source_id""",
             params,

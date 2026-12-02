@@ -3,32 +3,51 @@ import { useRead } from "../../shared/reads/useRead";
 import { useApi } from "../../shared/session/PlantSession";
 import { ReadError } from "../../shared/ui/ReadError";
 import { costPaths, type CostedProduct } from "../api";
-import { SimulationForm } from "./SimulationForm";
+import type { PreparedSale } from "../domain/pricing";
+import { ProductSheet } from "./ProductSheet";
+import "../costs.css";
 
-/** Simulação de preço por kit sobre uma versão publicada da ficha. */
-export function PriceSimulation() {
+export type PriceSimulationProps = {
+  /** Configura canais, taxas e referências. O shell decide pela permissão da unidade. */
+  canManage?: boolean;
+  /** Calcula o custo por kit; sem ela a ficha mostra só o roteiro. */
+  canSimulate?: boolean;
+  /** Leva a negociação para o registro de venda. Ausente, o botão não aparece. */
+  onPrepareSale?: (draft: PreparedSale) => void;
+};
+
+const keyOf = (p: CostedProduct) => p.productId + "|" + p.version;
+
+/** Ficha de custo e preços por canal de uma versão publicada do produto. */
+export function PriceSimulation({ canManage = false, canSimulate = true, onPrepareSale }: PriceSimulationProps) {
   const api = useApi();
   const products = useRead<CostedProduct[]>(api, costPaths.products);
-  const [selection, setSelection] = useState("");
-  const [product, version] = selection.split("|");
+  const [selection, select] = useState("");
+  const product = Array.isArray(products.value) ? products.value.find((p) => keyOf(p) === selection) : undefined;
   return (
-    <>
+    <div className="cost-ficha">
       {products.value === "error" ? (
-        <ReadError retry={products.reload} message="Não foi possível carregar os dados da produção." />
+        <ReadError message="Não foi possível carregar os produtos." retry={products.reload} />
       ) : (
         <label>
           Produto e versão
-          <select value={selection} onChange={(e) => setSelection(e.target.value)}>
+          <select value={selection} onChange={(e) => select(e.target.value)}>
             <option value="">Selecione</option>
             {products.value?.map((p) => (
-              <option key={p.productId + p.version} value={p.productId + "|" + p.version}>
+              <option key={keyOf(p)} value={keyOf(p)}>
                 {p.name} · V{p.version}
               </option>
             ))}
           </select>
         </label>
       )}
-      {selection && <SimulationForm key={selection} productId={product} version={version} />}
-    </>
+      <ProductSheet
+        key={selection}
+        product={product}
+        canManage={canManage}
+        canSimulate={canSimulate}
+        onPrepareSale={onPrepareSale}
+      />
+    </div>
   );
 }

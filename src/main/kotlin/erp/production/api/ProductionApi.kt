@@ -1,9 +1,12 @@
 package erp.production.api
 
+import com.fasterxml.jackson.annotation.JsonIgnore
+import com.fasterxml.jackson.annotation.JsonInclude
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import java.math.BigDecimal
 import java.time.Instant
+import java.util.Locale
 import java.util.UUID
 
 /* Linguagem publicada da Produção: modelos de leitura da OS e as interfaces usadas por Planejamento, Terceirização e Painel. */
@@ -42,6 +45,9 @@ data class OrderView(
     val closureReason: String? = null,
     val output: OrderOutput? = null,
     val status: OrderStatus,
+    /** A OS aparece recortada pelos setores da pessoa: sem materiais, encerramento e intermediário. */
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val partial: Boolean = false,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val canSeeInternalCosts: Boolean? = null,
 )
 
 data class Consumption(val materialId: UUID, val quantity: String)
@@ -52,13 +58,29 @@ data class StageReport(
     val stepIndex: Int,
     val quantity: Int,
     val consumption: Consumption?,
-    val actor: String,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val actor: String?,
     val occurredAt: Instant,
 )
 
-data class StageProgress(val stepIndex: Int, val name: String, val available: String, val completed: String)
+/** Campo rotulado de um cartão do Kanban ou da prévia do administrador. */
+data class PreviewField(val label: String, val value: String)
 
-data class PieceProgress(val pieceIndex: Int, val name: String, val total: String, val steps: List<StageProgress>)
+data class StageProgress(
+    val stepIndex: Int,
+    val name: String,
+    val available: String,
+    val completed: String,
+    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val fields: List<PreviewField> = emptyList(),
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val canReport: Boolean? = null,
+)
+
+data class PieceProgress(
+    val pieceIndex: Int,
+    val name: String,
+    val total: String,
+    val steps: List<StageProgress>,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val includesLastStep: Boolean? = null,
+)
 
 data class MaterialProgress(
     val materialId: UUID,
@@ -78,6 +100,8 @@ data class Execution(
     val pieces: List<PieceProgress>,
     val materials: List<MaterialProgress>,
     val reports: List<StageReport>,
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val partial: Boolean = false,
+    @get:JsonIgnore val productId: UUID,
 )
 
 data class StageCard(
@@ -121,6 +145,23 @@ interface KitReceiving {
     fun receiveExternal(plant: String, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String): FinishedBalance
 }
 
+/** Etapas livres do roteiro casam somente com o identificador ou o nome único de um setor da mesma fábrica. */
+class StageSectors(sectors: List<Pair<String, String>>) {
+    private val matches = sectors.flatMap { (id, name) -> listOf(id to id, name to id) }
+        .groupBy({ it.first.trim().lowercase(Locale.ROOT) }, { it.second })
+        .mapValues { (_, ids) -> ids.distinct().singleOrNull() }
+
+    fun resolve(stage: String): String? = matches[stage.trim().lowercase(Locale.ROOT)]
+}
+
+/** Situa etapas e apontamentos nos setores da fábrica, para leituras recortadas por setor. */
+interface StageLocator {
+    fun sectors(plant: String): StageSectors
+
+    /** Nome da etapa de cada apontamento, pela OS e pela chave do apontamento. */
+    fun reportStages(plant: String, reports: Collection<Pair<UUID, UUID>>): Map<Pair<UUID, UUID>, String>
+}
+
 /** Colunas do Kanban por etapa. */
 fun interface StageTotals {
     fun rows(plant: String): List<StageTotal>
@@ -129,6 +170,15 @@ fun interface StageTotals {
 /** Implementado pela Terceirização: kits da OS ainda com terceiros. */
 fun interface ExternalKitBacklog {
     fun outstandingKits(plant: String, order: UUID): Long
+}
+
+/** Valor financeiro de um cartão do Kanban. [permission] é o campo protegido (`costs`, `prices` ou `margin`). */
+data class BoardAmount(val permission: String, val label: String, val value: String)
+
+/** Implementado por Custos: estimativas unitárias registradas e preços publicados por canal, sem presumir um canal de venda. */
+fun interface BoardFinances {
+    /** [orders] associa cada OS ao seu produto; devolve os valores por OS. */
+    fun values(plant: String, orders: Map<UUID, UUID>): Map<UUID, List<BoardAmount>>
 }
 
 /** Implementado por Custos: a estimativa e o custo final das OS de intermediário. */

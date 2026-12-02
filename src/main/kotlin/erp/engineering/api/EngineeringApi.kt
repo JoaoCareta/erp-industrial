@@ -40,7 +40,16 @@ interface ProductionCatalog {
     fun sheets(group: GroupId): List<ProductionSheet>
 }
 
-/** Materiais ativos do grupo na unidade de medida de referência. */
+/** Identificação de um material ou produto nas classificações do Estoque. */
+data class StockItemReference(val id: UUID, val code: String, val name: String)
+
+/** Insumo distinto da ficha vigente de [parent], com a saída intermediária dessa ficha quando existe. */
+data class StockMaterialUse(val input: StockItemReference, val parent: StockItemReference, val output: StockItemReference?)
+
+/** Foto de um material ou produto como URL de dados; nula quando o item não tem foto. */
+data class ItemPhoto(val dataUrl: String?)
+
+/** Materiais ativos do grupo na unidade de medida de referência e as relações entre fichas que o Estoque exibe. */
 interface StockCatalog {
     fun list(group: GroupId): List<MaterialReference>
 
@@ -48,6 +57,18 @@ interface StockCatalog {
 
     /** Na transação de recebimento, conserva a unidade e o estado do cadastro até o commit. */
     fun lockForReceipt(group: GroupId, id: UUID): MaterialReference?
+
+    /** Materiais classificados como subproduto ou já publicados como saída de alguma ficha. */
+    fun subproducts(group: GroupId): Set<UUID>
+
+    /** Insumos das fichas vigentes dos produtos ativos ou, com [product], só daquele produto, ativo ou não. */
+    fun materialUses(group: GroupId, product: UUID? = null): List<StockMaterialUse>
+
+    /** Produtos que podem ter estoque de kits, mais os que já têm conta em [accounts]. */
+    fun finishedProducts(group: GroupId, accounts: Set<UUID>, product: UUID? = null): List<StockItemReference>
+
+    /** Foto de um material ou produto do grupo. Falha com "Item de estoque ausente" para outros cadastros. */
+    fun photo(group: GroupId, item: UUID): ItemPhoto
 }
 
 /** Cadastro resumido de produto ou peça para os contextos que só precisam identificar o item. */

@@ -1,0 +1,262 @@
+.ua-section {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+.ua-section h4,
+.ua-section dl,
+.ua-section dd {
+  margin: 0;
+}
+.ua-section small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.ua-heading,
+.ua-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.ua-tools {
+  justify-content: flex-start;
+}
+.ua-heading p {
+  margin-top: 0.25rem;
+}
+.ua-directory {
+  display: grid;
+  grid-template-columns: minmax(10rem, 0.65fr) minmax(0, 1.5fr);
+  gap: 1rem;
+  align-items: start;
+}
+.ua-card,
+.ua-form {
+  min-width: 0;
+  border: 1px solid var(--edge);
+  border-radius: 0.65rem;
+  background: var(--panel);
+  padding: clamp(0.85rem, 2vw, 1.4rem);
+}
+.ua-card h3,
+.ua-card h4 {
+  margin-bottom: 0.25rem;
+}
+.ua-person-list,
+.ua-detail,
+.ua-cards,
+.ua-form,
+.ua-block,
+.ua-form > fieldset,
+.ua-ticket {
+  display: grid;
+  align-content: start;
+  gap: 0.9rem;
+}
+.ua-person-list {
+  gap: 0.3rem;
+}
+.ua-person-list button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.65rem;
+  text-align: left;
+  background: transparent;
+  border-color: transparent;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.ua-person-list button[aria-pressed="true"] {
+  background: var(--panel-inset);
+  border-color: var(--accent);
+}
+.ua-avatar {
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  background: var(--field);
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  border-radius: 0.4rem;
+}
+.ua-person-list button small {
+  font-weight: 400;
+}
+.ua-effective > div,
+.ua-ticket dl > div,
+.ua-rule {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--edge);
+  padding: 0.6rem 0;
+}
+.ua-effective > div:last-child,
+.ua-ticket dl > div:last-child {
+  border: 0;
+}
+.ua-effective > div {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.ua-effective dd {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.5rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.ua-effective dd svg {
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.15em;
+}
+.ua-ticket dd {
+  text-align: right;
+}
+.ua-cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+.ua-cards > .ua-card {
+  display: grid;
+  align-content: start;
+  gap: 0.6rem;
+}
+.ua-ticket,
+.ua-block {
+  border-top: 1px solid var(--edge);
+  padding-top: 1rem;
+}
+.ua-primary,
+.ua-section button.ua-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--canvas);
+  font-weight: 700;
+}
+.ua-section button.ua-danger {
+  color: #ffb7af;
+  border-color: #965f65;
+}
+.ua-form {
+  max-width: 65rem;
+  width: 100%;
+}
+.ua-form fieldset {
+  margin: 0;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}
+.ua-form fieldset.ua-block {
+  border-top: 1px solid var(--edge);
+  padding-top: 1rem;
+}
+.ua-form legend,
+.ua-form h3 {
+  font-weight: 650;
+}
+.ua-form > fieldset > legend {
+  font-size: 1.4rem;
+  padding-bottom: 1rem;
+}
+.ua-form fieldset fieldset > legend {
+  padding-block: 0.4rem;
+}
+.ua-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+.ua-form label {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  min-width: 0;
+}
+.ua-form :is(input:not([type="checkbox"]), select) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
+.ua-form input[type="checkbox"] {
+  accent-color: var(--accent);
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+  margin: 0;
+}
+.ua-form :is(.ua-check, .ua-checks label) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ua-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.6rem;
+}
+.ua-form label.ua-rule {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) minmax(8rem, 12rem);
+  align-items: center;
+}
+.ua-form summary {
+  cursor: pointer;
+  padding: 0.45rem 0;
+  font-weight: 600;
+}
+.ua-feedback {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.65rem 1rem;
+  border-inline-start: 3px solid var(--accent);
+  background: var(--panel);
+  scroll-margin-block: 5rem;
+}
+.ua-feedback[role="alert"] {
+  border-color: #ffb7af;
+}
+.ua-field-error {
+  display: block;
+  color: #ffb7af;
+  font-size: 0.9rem;
+}
+@media (max-width: 42rem) {
+  .ua-directory {
+    grid-template-columns: 1fr;
+  }
+  .ua-person-list {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  }
+  .ua-person-list h3 {
+    grid-column: 1/-1;
+  }
+  .ua-form label.ua-rule {
+    grid-template-columns: 1fr;
+    gap: 0.3rem;
+  }
+  .ua-form .ua-heading {
+    align-items: stretch;
+  }
+}
+@media (pointer: coarse) {
+  .ua-section button,
+  .ua-form summary,
+  .ua-checks label,
+  .ua-check {
+    min-height: 44px;
+  }
+}

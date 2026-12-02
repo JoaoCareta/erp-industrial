@@ -15,19 +15,27 @@ class TableOwnershipTest {
         "access" to setOf(
             "access_audit", "account", "assignment", "business_group", "effective_action", "effective_role", "job_role",
             "operational_action", "operational_decision", "operational_grant", "plant", "plant_calendar", "role_action", "sector",
-            "team_member",
+            "team_member", "user_policy", "person_rule", "access_team", "access_team_member", "access_team_right",
         ),
-        "costs" to setOf("internal_order_cost"),
+        "costs" to setOf("internal_order_cost", "sales_channel", "product_channel_price"),
         "dashboard" to setOf("management_posting", "shift_event"),
-        "engineering" to setOf("draft", "item", "publication"),
+        "engineering" to setOf("draft", "item", "item_photo", "publication"),
         "outsourcing" to setOf("external_lot_balance", "external_return", "external_shipment", "external_supplement"),
         "planning" to setOf("piece_movement"),
-        "production" to setOf("finished_kit_receipt", "kit_correction", "production_order", "production_stage_report"),
+        "production" to setOf(
+            "finished_kit_receipt",
+            "kit_correction",
+            "kit_correction_author",
+            "production_order",
+            "production_stage_report",
+            "stage_report_author",
+        ),
         "purchasing" to setOf("material_purchase"),
         "sales" to setOf("product_sale", "sale_dispatch", "sale_return_event"),
         "stock" to setOf(
             "assembly_component", "assembly_receipt", "assembly_separation", "assembly_separation_balance", "finished_stock",
-            "internal_consumption", "internal_receipt", "piece_account", "stock_account", "stock_movement", "stock_reservation",
+            "internal_consumption", "internal_receipt", "internal_receipt_author", "piece_account", "stock_account", "stock_movement",
+            "stock_reservation",
         ),
     )
 

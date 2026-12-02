@@ -1,11 +1,13 @@
 import React, { useState } from "react";
 import { money } from "../../shared/format/money";
 import { useRead } from "../../shared/reads/useRead";
-import { useApi, usePermission } from "../../shared/session/PlantSession";
+import { useApi } from "../../shared/session/PlantSession";
 import { EntryForm } from "../../shared/ui/EntryForm";
 import { ReadError } from "../../shared/ui/ReadError";
-import { registerOpening, registerSale, salesPaths, type FinishedProduct, type Sale, type SaleStatus } from "../api";
+import { registerOpening, salesPaths, type FinishedProduct, type Sale, type SaleStatus } from "../api";
+import { RegisterSale, type DraftProps } from "./RegisterSale";
 import { SaleOperations } from "./SaleOperations";
+import { useSalesAccess } from "./useSalesAccess";
 
 const statuses: Record<SaleStatus, string> = {
   confirmed: "Confirmada",
@@ -51,26 +53,20 @@ function FinishedStock({ products }: { products: FinishedProduct[] }) {
   );
 }
 
-function SaleForms({ products, refresh }: { products: FinishedProduct[]; refresh: () => void }) {
+type FormsProps = DraftProps & { products: FinishedProduct[]; refresh: () => void };
+
+function SaleForms({ products, refresh, initialDraft, onDraftConsumed }: FormsProps) {
   const api = useApi();
-  const canSell = usePermission("sales.write");
-  const canOpen = usePermission("stock.write");
+  const { canSell, canOpen } = useSalesAccess();
   const options = products.map((p) => ({ value: p.productId, label: p.name }));
   return (
     <>
       {canSell && (
-        <EntryForm
-          command="sales.sale"
-          label="Registrar venda"
-          fields={[
-            { name: "productId", label: "Produto", options },
-            { name: "date", label: "Data", kind: "date" },
-            { name: "channel", label: "Canal", maxLength: 120 },
-            { name: "quantity", label: "Quantidade", kind: "integer", min: "1" },
-            { name: "unitPrice", label: "Preço unitário (R$)", kind: "decimal", min: "0" },
-          ]}
-          submit={(id, v) => registerSale(api, id, v)}
-          done={refresh}
+        <RegisterSale
+          products={options}
+          initialDraft={initialDraft}
+          onDraftConsumed={onDraftConsumed}
+          refresh={refresh}
         />
       )}
       {canOpen && (
@@ -92,8 +88,31 @@ function SaleForms({ products, refresh }: { products: FinishedProduct[]; refresh
   );
 }
 
-/** Estoque de acabados, vendas e operações da venda selecionada. */
-export function SalesPage({ saleId, dispatchId }: { saleId?: string; dispatchId?: string }) {
+const amount = (s: Sale) =>
+  s.unitPrice != null && s.total != null ? " × " + money(s.unitPrice) + " = " + money(s.total) : " kits";
+
+function SaleDetail({ sale, name }: { sale: Sale; name?: string }) {
+  return (
+    <>
+      <h2>
+        {name} · {statuses[sale.status]}
+      </h2>
+      <p>
+        {sale.channel} · {sale.date} · {sale.quantity} kits{sale.total != null && " · " + money(sale.total)}
+      </p>
+      {sale.referencePrice != null && sale.unitPrice != null && (
+        <p>
+          Preço de referência por unidade {money(sale.referencePrice)} · Preço final por unidade {money(sale.unitPrice)}
+        </p>
+      )}
+    </>
+  );
+}
+
+type Props = DraftProps & { saleId?: string; dispatchId?: string };
+
+/** Estoque de acabados, vendas e operações da venda selecionada. Um rascunho vindo de Custos preenche a venda. */
+export function SalesPage({ saleId, dispatchId, initialDraft, onDraftConsumed }: Props) {
   const api = useApi();
   const products = useRead<FinishedProduct[]>(api, salesPaths.products);
   const sales = useRead<Sale[]>(api, salesPaths.sales);
@@ -111,7 +130,12 @@ export function SalesPage({ saleId, dispatchId }: { saleId?: string; dispatchId?
   return (
     <>
       <FinishedStock products={products.value} />
-      <SaleForms products={products.value} refresh={refresh} />
+      <SaleForms
+        products={products.value}
+        refresh={refresh}
+        initialDraft={initialDraft}
+        onDraftConsumed={onDraftConsumed}
+      />
       <h2>Histórico de vendas</h2>
       <label>
         Filtrar por produto, canal ou data
@@ -123,20 +147,15 @@ export function SalesPage({ saleId, dispatchId }: { saleId?: string; dispatchId?
           .map((s) => (
             <li key={s.id}>
               <button type="button" aria-pressed={s.id === selected} onClick={() => select(s.id)}>
-                {s.date} · {names.get(s.productId)} · {s.channel} · {s.quantity} × {money(s.unitPrice)} ={" "}
-                {money(s.total)}
+                {s.date} · {names.get(s.productId)} · {s.channel} · {s.quantity}
+                {amount(s)}
               </button>
             </li>
           ))}
       </ul>
       {detail && (
         <section aria-label="Venda selecionada">
-          <h2>
-            {names.get(detail.productId)} · {statuses[detail.status]}
-          </h2>
-          <p>
-            {detail.channel} · {detail.date} · {detail.quantity} kits · {money(detail.total)}
-          </p>
+          <SaleDetail sale={detail} name={names.get(detail.productId)} />
           {detail.status === "legacy" ? (
             <p>Saída física registrada no histórico. A data de expedição não foi informada.</p>
           ) : (

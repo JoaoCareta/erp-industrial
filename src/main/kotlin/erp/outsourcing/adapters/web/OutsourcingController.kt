@@ -1,8 +1,10 @@
 package erp.outsourcing.adapters.web
 
 import erp.access.api.Actions
+import erp.access.api.Authorizer
 import erp.access.api.PlantAccess
 import erp.access.api.RequiresAction
+import erp.access.api.ScopedProjection
 import erp.outsourcing.application.DispatchOrder
 import erp.outsourcing.application.OutsourcingService
 import erp.outsourcing.application.Shipment
@@ -10,7 +12,9 @@ import erp.outsourcing.domain.ContractUnit
 import erp.outsourcing.domain.Delivery
 import erp.outsourcing.domain.Dispatch
 import erp.outsourcing.domain.Supplement
+import erp.shared.kernel.PlantId
 import erp.shared.kernel.ensureNotNull
+import erp.shared.web.currentActor
 import erp.shared.web.integerAtLeast
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -38,14 +42,16 @@ data class SupplementInput(val date: LocalDate, val quantity: JsonNode, val note
 
 @RestController
 @RequestMapping("/api/units/{plant}/outsourcing")
-class OutsourcingController(private val outsourcing: OutsourcingService) {
+class OutsourcingController(private val outsourcing: OutsourcingService, private val authorizer: Authorizer) {
+    @ScopedProjection
     @GetMapping("/orders")
     @RequiresAction(Actions.OUTSOURCING_READ, Actions.OUTSOURCING_WRITE)
     fun choices(access: PlantAccess): List<DispatchOrder> = outsourcing.choices(access.plant.value)
 
+    @ScopedProjection
     @GetMapping
-    @RequiresAction(Actions.OUTSOURCING_READ)
-    fun list(access: PlantAccess): List<Shipment> = outsourcing.list(access.plant.value)
+    fun list(@PathVariable plant: String): List<Shipment> =
+        outsourcing.list(plant, authorizer.unitScope(currentActor(), Actions.OUTSOURCING_READ, PlantId(plant)))
 
     @PutMapping("/{key}")
     @RequiresAction(Actions.OUTSOURCING_READ, Actions.OUTSOURCING_WRITE)

@@ -1,4 +1,5 @@
 """Local regression checks for installing the workflow's two build artifacts."""
+import base64
 import io
 import json
 import os
@@ -6,6 +7,9 @@ from pathlib import Path
 import tarfile
 import tempfile
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+from urllib.parse import parse_qs
 from unittest.mock import patch
 
 from deploy_release import ISSUER, promote, publish_assets, unpack_release, wait_ready
@@ -66,7 +70,8 @@ class ReleaseBundleTest(unittest.TestCase):
         else:
             self.link.symlink_to(previous, target_is_directory=True)
             self.active = self.link.resolve
-        self.config = {"api_lib": str(self.link), "web_root": str(web), "restart_api": ["restart-api-only"]}
+        self.config = {"api_lib": str(self.link), "web_root": str(web), "restart_api": ["restart-api-only"],
+                       "directory_check": ["directory-check"]}
         self.store = self.root / "state"
         self.store.mkdir()
         self.archive({"web/index.html": b"new index", "web/assets/current-abcd.js": b"new bundle",
@@ -89,9 +94,10 @@ class ReleaseBundleTest(unittest.TestCase):
         self.assertEqual((web / "assets/current-abcd.js").read_bytes(), b"new bundle")
         self.assertEqual((web / ".htaccess").read_bytes(), b"Apache configuration")
         self.assertEqual(json.loads((self.store / "active.json").read_text()), {"sha": sha, "run": 23})
+        del self.config["directory_check"]
         promote(sha, 23, self.bundle, self.config, self.store)
         promote("b" * 40, 22, self.bundle, self.config, self.store)
-        self.assertEqual(restart.call_count, 1)
+        self.assertEqual([call.args[0] for call in restart.call_args_list], [["directory-check"], ["restart-api-only"]])
 
     @patch("deploy_release.wait_ready")
     @patch("subprocess.run")
@@ -106,8 +112,9 @@ class ReleaseBundleTest(unittest.TestCase):
                 self.assertEqual((web / "index.html").read_bytes(), b"previous index")
                 self.assertFalse((self.store / "active.json").exists())
                 self.assertFalse((self.store / "pending.json").exists())
-        self.assertEqual(restart.call_count, 4)
-        self.assertEqual([call.kwargs["cwd"] for call in restart.call_args_list], [str(Path.home())] * 4)
+        self.assertEqual([call.args[0] for call in restart.call_args_list],
+                         [["directory-check"], ["restart-api-only"], ["restart-api-only"]] * 2)
+        self.assertTrue(all(call.kwargs["cwd"] == str(Path.home()) for call in restart.call_args_list))
 
     def test_asset_below_a_linked_directory_cannot_escape_the_document_root(self):
         source, web, outside = (self.root / name for name in ("build", "www", "outside"))
@@ -144,9 +151,14 @@ class ReleaseBundleTest(unittest.TestCase):
             promote(sha, 24, self.bundle, self.config, self.store)
         self.assertTrue((self.store / "pending.json").exists())
         restored = []
-        health.side_effect = lambda root, expected=None: restored.append((self.active(), expected))
+        health.side_effect = lambda root, expected=None, require_directory=True: restored.append((self.active(), expected, require_directory))
+        del self.config["directory_check"]
+        with self.assertRaisesRegex(ValueError, "directory_check"):
+            promote(sha, 24, self.bundle, self.config, self.store)
+        self.assertEqual(self.active(), previous)
+        self.config["directory_check"] = ["directory-check"]
         promote(sha, 24, self.bundle, self.config, self.store)
-        self.assertEqual(restored[0], (previous, b"previous index"))
+        self.assertEqual(restored[0], (previous, b"previous index", False))
         self.assertEqual((web / "index.html").read_bytes(), b"new index")
         self.assertFalse((self.store / "pending.json").exists())
 
@@ -160,13 +172,35 @@ class ReleaseBundleTest(unittest.TestCase):
         self.assertEqual(collision.read_bytes(), b"existing immutable content")
         self.assertEqual((web / "index.html").read_bytes(), b"previous index")
         self.assertEqual(self.active(), previous)
-        restart.assert_not_called()
+        self.assertEqual([call.args[0] for call in restart.call_args_list], [["directory-check"]])
+
+    @patch("deploy_release.wait_ready")
+    @patch("subprocess.run")
+    def test_directory_check_gates_activation_without_restarting_the_live_api(self, run, health):
+        web, previous = self.deployment()
+        del self.config["directory_check"]
+        with self.assertRaisesRegex(ValueError, "directory_check"):
+            promote("c" * 40, 25, self.bundle, self.config, self.store)
+        for invalid in ([], "", [""], [None]):
+            self.config["directory_check"] = invalid
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "directory_check"):
+                promote("c" * 40, 25, self.bundle, self.config, self.store)
+        run.assert_not_called()
+        self.config["directory_check"] = ["directory-check"]
+        run.side_effect = RuntimeError("Directory check failed")
+        with self.assertRaisesRegex(RuntimeError, "Directory check failed"):
+            promote("c" * 40, 25, self.bundle, self.config, self.store)
+        self.assertEqual([call.args[0] for call in run.call_args_list], [["directory-check"]])
+        self.assertEqual(self.active(), previous)
+        self.assertEqual((web / "index.html").read_bytes(), b"previous index")
+        self.assertFalse((self.store / "pending.json").exists())
+        health.assert_not_called()
 
     @patch("deploy_release.fetch")
     def test_origin_checks_use_local_services_and_apache_index(self, fetch):
         web = self.destination
         (web / "index.html").write_bytes(b"published")
-        migrations = b'{"migrations":3}'
+        migrations = b'{"migrations":3,"directoryConfigured":true}'
         discovery = json.dumps({"issuer": ISSUER}).encode()
         fetch.side_effect = [migrations, discovery]
         wait_ready(web, b"published")
@@ -174,12 +208,84 @@ class ReleaseBundleTest(unittest.TestCase):
             "http://127.0.0.1:38080/api/ready",
             "http://127.0.0.1:38081/auth/realms/industrial/.well-known/openid-configuration",
         ])
-        for responses in ([b'{"migrations":0}'], [migrations, b'{"issuer":"wrong"}'],
+        fetch.side_effect = [b'{"migrations":3}', discovery]
+        wait_ready(web, b"published", require_directory=False)
+        for responses in ([b'{"migrations":0}'], [b'{"migrations":3}'],
+                            [b'{"migrations":3,"directoryConfigured":false}'], [migrations, b'{"issuer":"wrong"}'],
                             [migrations, discovery]):
             with self.subTest(responses=responses), patch("time.monotonic", side_effect=[0, 121]):
                 fetch.side_effect = responses
                 with self.assertRaisesRegex(RuntimeError, "Origin release checks failed"):
                     wait_ready(web, b"different")
+
+
+class DirectoryCheckTest(unittest.TestCase):
+    def setUp(self):
+        self.requests = []
+        self.status = 200
+        self.issuer = "https://erp.example/auth/realms/industrial"
+        self.claims = {"iss": self.issuer, "azp": "directory", "resource_access": {"realm-management": {"roles": ["manage-users"]}}}
+
+        def handle(request):
+            path = request.path
+            fields = parse_qs(request.rfile.read(int(request.headers.get("Content-Length", 0))).decode())
+            self.requests.append((path, fields))
+            request.send_response(self.status)
+            if self.status in (302, 307):
+                request.send_header("Location", self.base + "/unexpected")
+            request.end_headers()
+            encoded = base64.urlsafe_b64encode(json.dumps(self.claims).encode()).decode().rstrip("=")
+            request.wfile.write(json.dumps({"access_token": "header." + encoded + ".signature"}).encode())
+
+        class Handler(BaseHTTPRequestHandler):
+            do_POST = handle
+            do_GET = handle
+            def log_message(self, *args):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(thread.join)
+        self.addCleanup(server.shutdown)
+        self.base = "http://127.0.0.1:" + str(server.server_port) + "/auth"
+
+    def check(self):
+        from check_directory import check_directory
+        check_directory(self.issuer, self.base, "directory", "example+secret")
+
+    def test_checks_grants_of_issued_token_without_accessing_accounts(self):
+        self.check()
+        self.assertEqual(self.requests, [("/auth/realms/industrial/protocol/openid-connect/token", {
+            "grant_type": ["client_credentials"], "client_id": ["directory"], "client_secret": ["example+secret"],
+        })])
+
+    def test_token_requires_expected_issuer_client_and_manage_users_role(self):
+        from check_directory import DirectoryCheckError
+        for key, value in (("iss", "https://elsewhere.invalid"), ("azp", "another"),
+                           ("resource_access", {"realm-management": {"roles": ["view-users"]}}),
+                           ("resource_access", {"realm-management": {"roles": "manage-users"}})):
+            with self.subTest(key=key), patch.dict(self.claims, {key: value}), self.assertRaises(DirectoryCheckError):
+                self.check()
+
+    def test_unavailable_client_and_redirects_are_rejected_without_disclosing_secrets(self):
+        from check_directory import DirectoryCheckError
+        for status in (400, 401, 403, 302, 307):
+            self.status = status
+            with self.subTest(status=status), self.assertRaises(DirectoryCheckError) as failure:
+                self.check()
+            self.assertNotIn("example+secret", str(failure.exception))
+        self.assertEqual(len(self.requests), 5)
+        self.assertTrue(all(path.endswith("/token") for path, _ in self.requests))
+
+    def test_rejects_unsafe_base_before_sending_credentials(self):
+        from check_directory import DirectoryCheckError
+        for base in ("http://external.example", self.base + "?bounce=1", "https://user:pass@external.example"):
+            self.base = base
+            with self.subTest(base=base), self.assertRaises(DirectoryCheckError):
+                self.check()
+        self.assertEqual(self.requests, [])
 
 
 if __name__ == "__main__":

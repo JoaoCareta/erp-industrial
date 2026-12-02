@@ -1,10 +1,13 @@
 package erp.engineering.application
 
 import erp.engineering.api.MaterialReference
+import erp.engineering.api.StockItemReference
+import erp.engineering.api.StockMaterialUse
 import erp.engineering.domain.Draft
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.engineering.domain.PhotoContent
 import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
 import erp.shared.kernel.GroupId
@@ -23,7 +26,15 @@ interface CatalogRepository {
 
 data class StoredPublication(val product: UUID, val version: Int, val snapshot: PublicationSnapshot)
 
-data class PublicationRecord(val snapshot: PublicationSnapshot, val version: Int, val publishedAt: LocalDateTime, val actor: String)
+/** Autoria gravada: o assunto do token, o emissor (ausente em publicações antigas) e o nome da pessoa na publicação. */
+data class PublicationAuthor(val subject: String, val issuer: String?, val snapshot: String?)
+
+data class PublicationRecord(
+    val snapshot: PublicationSnapshot,
+    val version: Int,
+    val publishedAt: LocalDateTime,
+    val author: PublicationAuthor,
+)
 
 interface SheetRepository {
     fun insertDraft(draft: Draft, product: UUID)
@@ -39,7 +50,7 @@ interface SheetRepository {
 
     fun nextVersion(product: UUID): Int
 
-    fun publish(product: UUID, version: Int, draft: UUID, actor: String, snapshot: PublicationSnapshot)
+    fun publish(product: UUID, version: Int, draft: UUID, author: PublicationAuthor, snapshot: PublicationSnapshot)
 
     fun versions(group: GroupId, product: UUID): List<Int>
 
@@ -58,6 +69,24 @@ interface MaterialReferenceRepository {
     fun active(group: GroupId, id: UUID): MaterialReference?
 
     fun lockActive(group: GroupId, id: UUID): MaterialReference?
+
+    fun subproducts(group: GroupId): Set<UUID>
+
+    fun materialUses(group: GroupId, product: UUID?): List<StockMaterialUse>
+
+    /** Produtos do grupo (ou só [product]) e se ainda podem abrir estoque de kits: ativos e sem saída intermediária. */
+    fun finishedCandidates(group: GroupId, product: UUID?): List<Pair<StockItemReference, Boolean>>
+}
+
+/** Item de estoque encontrado, com a foto se houver. */
+data class StoredPhoto(val content: PhotoContent?)
+
+interface ItemPhotoRepository {
+    /** Grava ou, com [content] nulo, remove a foto. */
+    fun replace(item: UUID, content: PhotoContent?)
+
+    /** Material ou produto do grupo, restrito a [kind] quando informado; nulo para outros cadastros. */
+    fun find(group: GroupId, item: UUID, kind: Kind?): StoredPhoto?
 }
 
 /** Rascunho criado a partir de uma ficha já validada. */

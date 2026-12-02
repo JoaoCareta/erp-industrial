@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { usePermission } from "../../shared/session/PlantSession";
+import { itemPhotoPath } from "../api";
 import {
   blankValue,
   kindLabels,
@@ -9,12 +10,14 @@ import {
   type Item,
   type ItemValue,
   type Kind,
+  type PhotoChange,
 } from "../domain/catalog";
+import { ItemPhotoField } from "./ItemPhotoField";
 
 type Props = {
   all: Catalog;
   initialKind: Kind;
-  save: (kind: Kind, id: string, value: ItemValue, reset: () => void) => void;
+  save: (kind: Kind, id: string, value: ItemValue & { photo?: PhotoChange }, reset: () => void) => void;
   close: () => void;
 };
 
@@ -51,6 +54,25 @@ function ReferenceSelects({ all, value, set }: { all: Catalog; value: ItemValue;
   });
 }
 
+function SubproductField({ value, set }: { value: ItemValue; set: (value: ItemValue) => void }) {
+  return (
+    <>
+      <label>
+        Classificar como subproduto
+        <input
+          type="checkbox"
+          checked={value.isSubproduct ?? false}
+          aria-describedby="stock-classification-help"
+          onChange={(e) => set({ ...value, isSubproduct: e.target.checked })}
+        />
+      </label>
+      <small id="stock-classification-help">
+        Saídas intermediárias de fichas publicadas também aparecem na aba Subprodutos.
+      </small>
+    </>
+  );
+}
+
 /** Cadastros de categorias, unidades, matérias-primas, produtos e peças. */
 export function CatalogPanel({ all, initialKind, save, close }: Props) {
   const canEdit = usePermission("engineering.edit");
@@ -58,7 +80,15 @@ export function CatalogPanel({ all, initialKind, save, close }: Props) {
   const [value, setValue] = useState<ItemValue>(blankValue);
   const [id, setId] = useState("");
   const [query, filter] = useState("");
+  const [photo, setPhoto] = useState<PhotoChange>();
+  // A chave remonta o campo de foto, descartando leitura e erro do arquivo anterior.
+  const [photoEditor, setPhotoEditor] = useState(0);
+  const resetPhoto = () => {
+    setPhoto(undefined);
+    setPhotoEditor((previous) => previous + 1);
+  };
   const reset = () => {
+    resetPhoto();
     setValue(blankValue());
     setId("");
   };
@@ -69,7 +99,7 @@ export function CatalogPanel({ all, initialKind, save, close }: Props) {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          save(kind, id, value, reset);
+          save(kind, id, photo === undefined ? value : { ...value, photo }, reset);
         }}
       >
         <label>
@@ -100,6 +130,15 @@ export function CatalogPanel({ all, initialKind, save, close }: Props) {
               />
             )}
             {kind === "material" && <ReferenceSelects all={all} value={value} set={setValue} />}
+            {kind === "material" && <SubproductField value={value} set={setValue} />}
+            {(kind === "material" || kind === "product") && (
+              <ItemPhotoField
+                key={photoEditor}
+                path={id ? itemPhotoPath(kind, id) : null}
+                change={photo}
+                onChange={setPhoto}
+              />
+            )}
             <label>
               Ativo
               <input
@@ -130,6 +169,7 @@ export function CatalogPanel({ all, initialKind, save, close }: Props) {
               <button
                 aria-pressed={id === i.id}
                 onClick={() => {
+                  resetPhoto();
                   setId(i.id);
                   setValue(i.value);
                 }}

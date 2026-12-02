@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useApi } from "../../shared/session/PlantSession";
 import { loadCatalog, materialCatalogs, saveItem } from "../api";
-import { emptyCatalog, type Catalog, type ItemValue, type Kind } from "../domain/catalog";
+import { emptyCatalog, type Catalog, type ItemValue, type Kind, type PhotoChange } from "../domain/catalog";
 import { CatalogPanel } from "./CatalogPanel";
 import { MaterialPreview } from "./MaterialPreview";
 import { SheetPage } from "./SheetPage";
@@ -21,7 +21,7 @@ export function EngineeringPage() {
     // Recarrega só quando o cliente da unidade muda.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api]);
-  const save = (kind: Kind, id: string, value: ItemValue, reset: () => void) =>
+  const save = (kind: Kind, id: string, value: ItemValue & { photo?: PhotoChange }, reset: () => void) =>
     void run(async () => {
       const saved = await saveItem(api, kind, id, value);
       reset();

@@ -2,8 +2,20 @@ import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { AppShell as Workspace } from "../src/app/AppShell";
+import { StockPage } from "../src/stock";
+import { renderWithPlant } from "./support/renderWithPlant";
 
-const material = { id: "mdf", code: "MDF", name: "Placa MDF", unitId: "placa", unitCode: "PL", canReceive: true };
+const material = {
+  id: "mdf",
+  code: "MDF",
+  name: "Placa MDF",
+  unitId: "placa",
+  unitCode: "PL",
+  canReceive: true,
+  category: "raw",
+  parents: [],
+  subproducts: [],
+};
 const empty = { physical: "0", reserved: "0", available: "0", unitCode: "PL", movements: [] };
 const balance = {
   ...empty,
@@ -33,6 +45,115 @@ function click(name: string) {
   fireEvent.click(screen.getByRole("button", { name }));
 }
 
+const parents = [
+  { id: "quadro", code: "PA-021", name: "Quadro de rotina" },
+  { id: "prancha", code: "PA-037", name: "Prancha do alfabeto" },
+];
+const painted = {
+  ...material,
+  id: "branca",
+  code: "SP-014",
+  name: "Placa 2,5 mm branca UF",
+  category: "subproduct",
+  parents,
+};
+const photo = "data:image/png;base64,iVBORw0KGgo=";
+
+test("atalho para subproduto abre a aba correta, sua foto, um saldo e os produtos pai", async () => {
+  const api = vi.fn(async (path: string) => {
+    if (path === "stock/materials") return [{ ...material, subproducts: [painted] }, painted];
+    if (path === "stock/items/branca/photo") return { dataUrl: photo };
+    if (path === "stock/materials/branca") return { ...empty, physical: "48", reserved: "12", available: "36" };
+    if (path === "stock/products") return parents;
+    if (path === "stock/items/quadro/photo") return { dataUrl: null };
+    if (path === "stock/products/quadro")
+      return { physical: 18, reserved: 1, disputed: 2, available: 15, subproducts: [painted] };
+    if (path === "stock/materials/mdf") return empty;
+    if (path === "stock/items/mdf/photo") return { dataUrl: null };
+    throw Error(path);
+  });
+  renderWithPlant(<StockPage materialId="branca" />, { api, actions: ["stock.read", "stock.write"] });
+  await screen.findByRole("heading", { name: painted.name });
+  const subTab = screen.getByRole("tab", { name: "Subprodutos", selected: true });
+  expect((screen.getByLabelText("Subproduto") as HTMLSelectElement).value).toBe("branca");
+  expect(screen.queryByRole("option", { name: /Placa MDF/ })).toBeNull();
+  expect((await screen.findByRole("img", { name: "Foto de " + painted.name })).getAttribute("src")).toBe(photo);
+  const usage = screen.getByRole("region", { name: /Produtos pai/ });
+  expect(
+    within(usage)
+      .getAllByRole("listitem")
+      .map((li) => li.textContent),
+  ).toEqual(parents.map((p) => p.code + " · " + p.name));
+  expect(screen.getAllByText("36 PL")).toHaveLength(1);
+  expect(screen.queryByRole("option", { name: /Quadro/ })).toBeNull();
+  fireEvent.keyDown(subTab, { key: "ArrowRight" });
+  expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Produtos", selected: true }));
+  await screen.findByRole("option", { name: /Quadro de rotina/ });
+  enter("Produto", "quadro");
+  await screen.findByText("18 kits");
+  expect(screen.getByText("1 kit")).toBeTruthy();
+  expect(screen.getByText("15 kits")).toBeTruthy();
+  expect(screen.getByText(/2 kits em disputa/)).toBeTruthy();
+  expect(screen.queryByRole("img")).toBeNull();
+  expect(screen.queryByText("Registrar entrada")).toBeNull();
+  expect(screen.queryByRole("region", { name: /Produtos pai/ })).toBeNull();
+  const inputs = screen.getByRole("region", { name: "Subprodutos utilizados" });
+  expect(within(inputs).getByRole("listitem").textContent).toBe(painted.code + " · " + painted.name);
+  fireEvent.keyDown(document.activeElement!, { key: "Home" });
+  await screen.findByRole("option", { name: /Placa MDF/ });
+  expect(screen.queryByRole("option", { name: /branca UF/ })).toBeNull();
+  enter("Material", "mdf");
+  const outputs = await screen.findByRole("region", { name: "Utilizada nos subprodutos" });
+  expect(within(outputs).getByRole("listitem").textContent).toBe(painted.code + " · " + painted.name);
+});
+
+test("as três abas funcionam mesmo quando uma categoria está vazia ou indisponível", async () => {
+  let productCalls = 0;
+  const api = vi.fn(async (path: string) => {
+    if (path === "stock/materials") return [];
+    if (path === "stock/products" && ++productCalls === 1) throw Error("Falha");
+    return [];
+  });
+  renderWithPlant(<StockPage />, { api, actions: ["stock.read"] });
+  await screen.findByText(/Nenhum material disponível/);
+  const raw = screen.getByRole("tab", { name: "Matéria-prima" });
+  fireEvent.keyDown(raw, { key: "ArrowLeft" });
+  fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
+  await screen.findByText(/Nenhum produto disponível/);
+  fireEvent.click(screen.getByRole("tab", { name: "Subprodutos" }));
+  await screen.findByText(/Nenhum subproduto disponível/);
+});
+
+test("permite reler separadamente o saldo do produto e sua foto", async () => {
+  let balances = 0;
+  let photos = 0;
+  const api = vi.fn(async (path: string) => {
+    if (path === "stock/materials") return [];
+    if (path === "stock/products") return parents;
+    if (path === "stock/products/quadro") {
+      if (++balances === 1) throw Error("Saldo indisponível");
+      return { physical: 4, reserved: 0, available: 4, disputed: 0, subproducts: [] };
+    }
+    if (++photos === 1) throw Error("Foto indisponível");
+    return { dataUrl: photo };
+  });
+  renderWithPlant(<StockPage />, { api, actions: ["stock.read"] });
+  fireEvent.keyDown(screen.getByRole("tab", { name: "Matéria-prima" }), { key: "End" });
+  const products = screen.getByRole("tab", { name: "Produtos", selected: true });
+  fireEvent.keyDown(products, { key: "Tab" });
+  fireEvent.click(products);
+  await screen.findByRole("option", { name: /Quadro de rotina/ });
+  enter("Produto", "quadro");
+  fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Recarregar foto" }));
+  await screen.findByRole("img", { name: "Foto de Quadro de rotina" });
+  expect(screen.getAllByText("4 kits")).toHaveLength(2);
+  expect(screen.queryByText(/em disputa/)).toBeNull();
+  expect(screen.getByText("Nenhum subproduto vinculado a este produto nas fichas vigentes.")).toBeTruthy();
+  expect(balances).toBe(2);
+  expect(photos).toBe(2);
+});
+
 test("mostra a conferência, a OS e o responsável pela entrada de produção interna", async () => {
   portal((path) =>
     path === "stock/materials"
@@ -57,6 +178,7 @@ test("mostra a conferência, a OS e o responsável pela entrada de produção in
   );
   await openStock();
   const row = (await screen.findByText("Produção interna")).closest("tr")!;
+  expect(screen.getByText("Nenhuma ficha vigente usa esta matéria-prima para produzir um subproduto.")).toBeTruthy();
   expect(within(row).getByText("OS os-10 · Conferência lote-60 · Líder de corte")).toBeTruthy();
   expect(within(row).queryByRole("button")).toBeNull();
 });
@@ -344,7 +466,9 @@ function portal(handler: (path: string, init: RequestInit) => unknown, actions =
       const result =
         path === "/api/me/context"
           ? { accountId: "test", units }
-          : await handler(path.replace("/api/units/eduk/", ""), init);
+          : path.endsWith("/photo")
+            ? { dataUrl: null }
+            : await handler(path.replace("/api/units/eduk/", ""), init);
       return result instanceof Response ? result : new Response(JSON.stringify(result));
     }),
   );

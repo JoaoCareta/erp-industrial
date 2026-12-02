@@ -1,22 +1,25 @@
 import type { Page, Route } from "../shared/navigation/routes";
 import type { Action, Plant } from "../shared/session/PlantSession";
 
-/** Entrada do menu: rótulo da tela e a ação exigida para vê-la. A ordem é a do menu. */
-type Entry = { page: Page; label: string; action?: Action };
+/**
+ * Entrada do menu: rótulo da tela, a concessão operacional exigida (`action`) e, numa unidade com
+ * administração de usuários, a ação do perfil (`managed`). A ordem é a do menu.
+ */
+type Entry = { page: Page; label: string; action?: Action; managed?: string };
 
 export const menu: Entry[] = [
-  { page: "team", label: "Equipe" },
-  { page: "access", label: "Permissões", action: "access.operations" },
-  { page: "dashboard", label: "Painel do turno", action: "dashboard.read" },
-  { page: "costs", label: "Custos e preços", action: "costs.read" },
-  { page: "planning", label: "Planejamento", action: "planning.read" },
-  { page: "outsourcing", label: "Terceiros", action: "outsourcing.read" },
-  { page: "purchases", label: "Compras", action: "purchases.read" },
-  { page: "sales", label: "Vendas", action: "sales.read" },
-  { page: "engineering", label: "Engenharia", action: "engineering.read" },
-  { page: "stock", label: "Estoque", action: "stock.read" },
-  { page: "kanban", label: "Kanban", action: "production.read" },
-  { page: "orders", label: "Ordens de produção", action: "production.read" },
+  { page: "team", label: "Equipe", managed: "team.open" },
+  { page: "access", label: "Permissões", action: "access.operations", managed: "access.operations" },
+  { page: "dashboard", label: "Painel do turno", action: "dashboard.read", managed: "dashboard.read" },
+  { page: "costs", label: "Custos e preços", action: "costs.read", managed: "costs.unit" },
+  { page: "planning", label: "Planejamento", action: "planning.read", managed: "planning.unit" },
+  { page: "outsourcing", label: "Terceiros", action: "outsourcing.read", managed: "outsourcing.unit" },
+  { page: "purchases", label: "Compras", action: "purchases.read", managed: "purchases.unit" },
+  { page: "sales", label: "Vendas", action: "sales.read", managed: "sales.unit" },
+  { page: "engineering", label: "Engenharia", action: "engineering.read", managed: "engineering.unit" },
+  { page: "stock", label: "Estoque", action: "stock.read", managed: "stock.unit" },
+  { page: "kanban", label: "Kanban", action: "production.read", managed: "board.open" },
+  { page: "orders", label: "Ordens de produção", action: "production.read", managed: "orders.open" },
 ];
 
 /** As telas de uma OS pertencem ao item "Ordens de produção". */
@@ -24,12 +27,21 @@ export function menuPage(route: Route): Page {
   return route.page === "order" || route.page === "newOrder" ? "orders" : route.page;
 }
 
-export function visibleMenu(plant: Plant): Entry[] {
-  return menu.filter((entry) => !entry.action || plant.actions.includes(entry.action));
+function visible(entry: Entry, plant: Plant): boolean {
+  if (plant.managed) return !entry.managed || plant.actions.includes(entry.managed);
+  return !entry.action || plant.actions.includes(entry.action);
 }
 
-/** Uma rota sem permissão na unidade volta à Equipe, inclusive após revogação ou troca de unidade. */
-export function allowedRoute(route: Route, plant: Plant): Route {
-  const entry = menu.find((item) => item.page === menuPage(route));
-  return !entry?.action || plant.actions.includes(entry.action) ? route : { page: "team" };
+export function visibleMenu(plant: Plant): Entry[] {
+  return menu.filter((entry) => visible(entry, plant));
+}
+
+/**
+ * Uma rota sem permissão na unidade volta à primeira tela liberada, inclusive após revogação ou troca de
+ * unidade. `null` quando nenhum módulo está liberado.
+ */
+export function allowedRoute(route: Route, plant: Plant): Route | null {
+  const entries = visibleMenu(plant);
+  if (entries.some((entry) => entry.page === menuPage(route))) return route;
+  return entries.length ? ({ page: entries[0].page } as Route) : null;
 }

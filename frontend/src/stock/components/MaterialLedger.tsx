@@ -42,7 +42,8 @@ export function MaterialLedger({ movements, unitCode, originLabels, formatDate, 
                 )}
                 {m.kind === "internal" && (
                   <small>
-                    OS {m.orderId} · Conferência {m.receiptId} · {m.actorName}
+                    OS {m.orderId} · Conferência {m.receiptId}
+                    {m.actorName && <> · {m.actorName}</>}
                   </small>
                 )}
               </td>

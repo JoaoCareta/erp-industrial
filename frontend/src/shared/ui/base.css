@@ -78,12 +78,12 @@ p[role="status"]:empty {
   margin-inline: auto;
   padding-inline: var(--page-gutter);
 }
-.station-bar {
+.station-identity {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0 clamp(1rem, 2.4vw, 3rem);
-  min-height: 4.75rem;
+  justify-content: space-between;
+  gap: 0.875rem 1.5rem;
+  padding-block: 0.875rem;
 }
 .station-brand {
   display: flex;
@@ -101,7 +101,6 @@ p[role="status"]:empty {
   color: var(--muted);
   font-size: 0.87rem;
 }
-.station-controls,
 .station-nav,
 .row,
 .sheet-toolbar,
@@ -113,49 +112,62 @@ p[role="status"]:empty {
   gap: 0.65rem;
 }
 .station-controls {
-  margin-left: auto;
-  gap: clamp(0.65rem, 1.5vw, 1.5rem);
-  padding-block: 0.65rem;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: clamp(0.875rem, 2vw, 2rem);
 }
-.station-context {
-  display: grid;
-  text-align: right;
-  color: var(--muted);
-  font-size: 0.82rem;
-  overflow-wrap: anywhere;
+.station-controls > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 0.45rem;
+  margin-inline-start: auto;
 }
-.station-context:empty {
-  display: none;
-}
-.station-context span:last-child {
-  color: var(--text);
-}
-.station-controls .unit-picker {
+.station-context,
+.station-context dl {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+  gap: 0.5rem clamp(0.875rem, 1.75vw, 1.75rem);
   margin: 0;
-  font-size: 0.77rem;
 }
-.station-controls .unit-picker select {
-  min-height: 2.35rem;
+.station-context dl > div {
+  max-width: 100%;
+}
+.station-context dt,
+.station-context .unit-picker {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.station-context dd {
+  margin: 0;
+  overflow-x: auto;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.station-context .unit-picker {
+  min-width: 0;
+  margin: 0;
+  gap: 0.15rem;
+}
+.station-context select {
+  min-width: 0;
+  width: 100%;
 }
 .station-nav {
-  align-self: stretch;
-  gap: 1.35rem;
-}
-.nav-order-short {
-  display: none;
-}
-@media (max-width: 32rem) {
-  .nav-order-long {
-    display: none;
-  }
-  .nav-order-short {
-    display: inline;
-  }
+  gap: 0.25rem clamp(0.75rem, 1.45vw, 1.5rem);
+  border-top: 1px solid var(--edge);
+  padding-block: 0.375rem;
 }
 .station-nav button {
-  align-self: stretch;
   position: relative;
-  padding-inline: 0.1rem;
+  padding: 0.4rem 0.1rem;
+  white-space: nowrap;
+  font-size: 0.95rem;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -613,46 +625,32 @@ th {
   }
 }
 
-@media (max-width: 60rem) {
-  .station-bar {
-    column-gap: 1rem;
+@media (max-width: 42rem) {
+  .station-identity {
+    align-items: stretch;
+    flex-direction: column;
   }
-  .station-nav {
-    order: 3;
-    flex-basis: 100%;
+}
+@media (max-width: 26rem) {
+  .station-context,
+  .station-context dl {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.3rem;
   }
+  .station-context dl > div {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+  }
+}
+@media (pointer: coarse) {
+  .station-controls :is(button, select),
   .station-nav button {
-    min-height: 2.8rem;
+    min-height: 44px;
   }
 }
 @media (max-width: 38rem) {
-  .station-nav:has(> button:nth-child(4)) {
-    gap: 0 0.55rem;
-  }
-  .station-nav:has(> button:nth-child(4)) button {
-    font-size: 0.9rem;
-  }
-  .station-bar {
-    align-items: flex-start;
-    padding-top: 0.75rem;
-  }
-  .station-brand {
-    min-height: 2.5rem;
-  }
-  .station-controls {
-    align-items: center;
-    flex: 1 1 100%;
-    margin: 0;
-  }
-  .station-context {
-    text-align: left;
-  }
-  .station-controls button {
-    margin-left: auto;
-  }
-  .station-controls label {
-    max-width: 100%;
-  }
   .workspace-content {
     padding-block: 1.5rem;
   }

@@ -1,6 +1,7 @@
 package erp.purchasing.application
 
 import erp.access.api.PlantLock
+import erp.access.api.RecordScope
 import erp.purchasing.api.PriceMethod
 import erp.purchasing.api.PurchasePrices
 import erp.purchasing.domain.Purchase
@@ -47,13 +48,24 @@ class PurchaseService(
 
     fun materials(group: GroupId, plant: String): List<StockMaterial> = stock.list(group, plant)
 
-    fun summary(plant: String, material: UUID, from: LocalDate?, until: LocalDate?, supplier: String?): PurchaseSummary {
+    /** Mostra preços a quem vê o campo de preços de Compras; conta sem política gerenciada vê todos os campos. */
+    fun showsPrices(scope: RecordScope) = scope.legacy || scope.allowsField("purchases.data.prices")
+
+    fun summary(
+        plant: String,
+        material: UUID,
+        from: LocalDate?,
+        until: LocalDate?,
+        supplier: String?,
+        scope: RecordScope,
+    ): PurchaseSummary {
         ensure(from == null || until == null || from <= until) { "Confira o período" }
         return PurchaseMath.summary(
             effective(plant).filter {
                 it.materialId == material && (from == null || it.date >= from) && (until == null || it.date <= until) &&
                     (supplier == null || it.supplier.contains(supplier, true))
             },
+            showsPrices(scope),
         )
     }
 

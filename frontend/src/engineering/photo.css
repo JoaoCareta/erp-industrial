@@ -1,0 +1,22 @@
+.item-photo-field {
+  display: grid;
+  gap: 0.45rem;
+  justify-items: start;
+  max-width: 100%;
+}
+.item-photo-field label,
+.item-photo-field input {
+  max-width: 100%;
+}
+.item-photo-field small {
+  color: var(--muted);
+}
+.item-photo-field img {
+  display: block;
+  width: min(100%, 12rem);
+  height: 8rem;
+  object-fit: contain;
+  background: var(--panel-inset);
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+}

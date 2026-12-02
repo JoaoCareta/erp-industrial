@@ -1,5 +1,6 @@
 package erp.outsourcing.application
 
+import erp.access.api.RecordScope
 import erp.engineering.api.StockCatalog
 import erp.outsourcing.api.PendingLot
 import erp.outsourcing.api.PendingServices
@@ -77,7 +78,7 @@ data class Shipment(
     val partner: String,
     val date: LocalDate,
     val quantity: Int,
-    val unitPrice: String,
+    val unitPrice: String?,
     val deliveries: List<Delivery>,
     val contractUnit: String,
     val releasedOn: LocalDate?,
@@ -88,7 +89,7 @@ data class Shipment(
     val withPartner: Long,
     val pending: Long,
     val remaining: Long,
-    val serviceOnReturned: String,
+    val serviceOnReturned: String?,
 ) {
     companion object {
         fun of(lot: ExternalLot, order: OrderView) = with(lot) {
@@ -116,10 +117,15 @@ class OutsourcingService(
         DispatchOrder(order.id, order.number, order.productName, order.pieces.map { DispatchPiece(it.name) })
     }
 
+    /** O preço unitário e o serviço reconhecido revelam um ao outro pela quantidade: aparecem juntos ou nenhum aparece. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun list(plant: String): List<Shipment> {
+    fun list(plant: String, scope: RecordScope): List<Shipment> {
+        val money = scope.legacy || (scope.allowsField("outsourcing.data.costs") && scope.allowsField("outsourcing.data.prices"))
         val index = orders.list(plant).associateBy { it.id }
-        return lots.lots(plant).map { Shipment.of(it, index[it.orderId] ?: orders.get(plant, it.orderId)) }
+        return lots.lots(plant).map { lot ->
+            val shipment = Shipment.of(lot, index[lot.orderId] ?: orders.get(plant, lot.orderId))
+            if (money) shipment else shipment.copy(unitPrice = null, serviceOnReturned = null)
+        }
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

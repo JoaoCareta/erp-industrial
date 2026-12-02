@@ -1,0 +1,99 @@
+import React from "react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { AppShell as Workspace } from "../src/app/AppShell";
+import { OutsourcingPage } from "../src/outsourcing";
+import { PurchasesPage } from "../src/purchasing";
+import { renderWithPlant } from "./support/renderWithPlant";
+
+// Os casos de vendas e custos com campos ocultos estão em channel-visibility.test.tsx.
+afterEach(cleanup);
+
+test.each([
+  [
+    [
+      "stock.open",
+      "stock.read",
+      "purchases.open",
+      "purchases.read",
+      "costs.open",
+      "costs.read",
+      "sales.open",
+      "sales.read",
+      "outsourcing.open",
+      "outsourcing.read",
+    ],
+    "Nenhum módulo liberado",
+  ],
+  [["outsourcing.open", "outsourcing.read", "outsourcing.unit", "outsourcing.write"], "Terceiros"],
+])("a navegação usa as ações de leitura e escrita válidas para a unidade", async (actions, heading) => {
+  const paths: string[] = [];
+  const fetch = vi.fn(async (path: string) => {
+    paths.push(path);
+    if (path.endsWith("/me/context"))
+      return Response.json({
+        accountId: "p",
+        units: [{ id: "f", groupName: "Grupo", name: "Fábrica", actions, managed: true, sectors: [] }],
+      });
+    return Response.json([]);
+  });
+  vi.stubGlobal("fetch", fetch);
+  try {
+    render(<Workspace token={async () => "access"} logout={() => {}} />);
+    await screen.findByRole("heading", { name: heading });
+    if (heading === "Terceiros") await screen.findByText("Nenhum lote encontrado.");
+    expect(paths.filter((p) => p !== "/api/me/context")).toEqual(
+      heading === "Terceiros" ? ["/api/units/f/outsourcing"] : [],
+    );
+    expect(screen.queryByText("Nova remessa")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Permissões" })).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+function reading(values: Record<string, unknown>) {
+  return vi.fn(async (path: string) => values[path]);
+}
+
+test("compras exibe fornecedores, materiais e quantidades quando o gasto está oculto", async () => {
+  const api = reading({
+    "purchases/materials": [{ id: "m", name: "Chapa", unitId: "u", unitCode: "UN", canReceive: true }],
+    purchases: [{ id: "c", materialId: "m", date: "2026-12-01", supplier: "Metal", quantity: "12", reversed: false }],
+    "purchases/summary?materialId=m&supplier=": { quantity: "12", amount: null, average: null, last: null },
+  });
+  renderWithPlant(<PurchasesPage />, { api });
+  fireEvent.change(await screen.findByLabelText("Material do resumo"), { target: { value: "m" } });
+  await screen.findByText("Quantidade: 12");
+  expect(screen.getByText(/Metal · Chapa · 12/)).toBeTruthy();
+  expect(screen.queryByText(/R\$|Gasto|Último preço/)).toBeNull();
+});
+
+const hiddenLot = {
+  id: "l",
+  lotNumber: 4,
+  number: 1,
+  piece: "Kit",
+  partner: "Oficina",
+  date: "2026-12-01",
+  contractUnit: "kit",
+  releaseOnCompletion: true,
+  deliveries: [],
+  supplements: [],
+  unitPrice: null,
+  serviceOnReturned: null,
+};
+
+test("remessa sem valores conserva lotes e histórico físico", async () => {
+  const lot = { ...hiddenLot, quantity: 20, delivered: 5, pending: 15, withPartner: 15, releasedOn: null };
+  renderWithPlant(<OutsourcingPage lotId="l" />, { api: reading({ outsourcing: [lot] }) });
+  await screen.findByRole("heading", { name: "Entregas recebidas" });
+  expect(screen.queryByText(/R\$/)).toBeNull();
+});
+
+test("lote liberado mantém a data de liberação com preço oculto", async () => {
+  const lot = { ...hiddenLot, quantity: 2, delivered: 2, pending: 0, withPartner: 0, releasedOn: "2026-12-02" };
+  renderWithPlant(<OutsourcingPage lotId="l" />, { api: reading({ outsourcing: [lot] }) });
+  await screen.findByText("Serviço liberado em 2026-12-02");
+  expect(screen.queryByText(/R\$/)).toBeNull();
+});

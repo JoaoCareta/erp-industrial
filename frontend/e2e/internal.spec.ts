@@ -9,11 +9,24 @@ test("58 placas aprovadas abastecem outra OS e recebem custo final de cinco reai
   const plant = "/api/units/eduk";
   const prefix = "INT-" + randomUUID().slice(0, 8);
   const producerName = "Placas internas " + prefix;
-  const item = (kind: string, suffix: string, name: string, extra: Record<string, string> = {}) =>
+  const item = (kind: string, suffix: string, name: string, extra: Record<string, unknown> = {}) =>
     addCatalogItem(page.request, authorization, kind, { code: prefix + "-" + suffix, name, ...extra });
   const unitId = await countingUnit(page.request, authorization, "PL", "Placa");
   const categoryId = await item("category", "CAT", "Madeira");
-  const materialId = await item("material", "MAT", "Placa intermediária " + prefix, { unitId, categoryId });
+  const dataUrl = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 2;
+    canvas.height = 1;
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "white";
+    context.fillRect(0, 0, 2, 1);
+    return canvas.toDataURL("image/png");
+  });
+  const materialId = await item("material", "MAT", "Placa intermediária " + prefix, {
+    unitId,
+    categoryId,
+    photo: { dataUrl },
+  });
   const partId = await item("part", "PAR", "Peça " + prefix);
   const producer = await item("product", "PRO", producerName);
   const consumer = await item("product", "CON", "Kit consumidor " + prefix);
@@ -90,9 +103,22 @@ test("58 placas aprovadas abastecem outra OS e recebem custo final de cinco reai
   });
   expect(replay.ok()).toBe(true);
   await button("Estoque").click();
-  await page.getByRole("combobox", { name: "Material", exact: true }).selectOption(materialId);
+  await page.getByRole("tab", { name: "Subprodutos", exact: true }).click();
+  await page.getByRole("combobox", { name: "Subproduto", exact: true }).selectOption(materialId);
+  const photo = page.getByRole("img", { name: "Foto de Placa intermediária " + prefix });
+  await expect(photo).toHaveAttribute("src", dataUrl);
+  await expect.poll(() => photo.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBe(2);
+  await expect(page.getByRole("region", { name: /Produtos pai/ })).toContainText("Kit consumidor " + prefix);
   const rows = page.getByRole("row").filter({ hasText: "Produção interna" });
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText("Conferência");
   await expect(page.getByRole("row").filter({ hasText: "Consumo da produção" })).toContainText("-10 PL");
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.getByRole("tab", { name: "Produtos", exact: true }).click();
+  await page.getByRole("combobox", { name: "Produto", exact: true }).selectOption(consumer);
+  await expect(page.getByRole("heading", { name: "Kit consumidor " + prefix })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Subprodutos utilizados" })).toContainText(
+    "Placa intermediária " + prefix,
+  );
+  await expect(page.getByText("Registrar entrada", { exact: true })).toHaveCount(0);
 });

@@ -3,7 +3,7 @@ import { ApiError, refusalDetail } from "../../shared/api/http";
 import { formatDateTime } from "../../shared/format/dates";
 import { integerFormat } from "../../shared/format/quantity";
 import { routes } from "../../shared/navigation/routes";
-import { useApi, useNavigate, usePermission, useTimeZone } from "../../shared/session/PlantSession";
+import { useAllowed, useApi, useNavigate, usePermission, useTimeZone } from "../../shared/session/PlantSession";
 import { releaseOrder } from "../api";
 import { lotUnit, releaseHeading, releaseText, type Order } from "../domain/order";
 
@@ -59,7 +59,8 @@ export function OrderRelease({
 }) {
   const api = useApi();
   const navigate = useNavigate();
-  const canRelease = usePermission("production.release");
+  const canRelease = usePermission("production.release") && !order.partial;
+  const canOpenBoard = useAllowed("board.open", "production.read");
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
@@ -85,7 +86,7 @@ export function OrderRelease({
       <span className="order-label">{started ? "Execução da ordem" : "Liberação da ordem"}</span>
       <h2>{releaseHeading(order, started)}</h2>
       <p>{releaseText(order)}</p>
-      {order.status === "released" && (
+      {order.status === "released" && canOpenBoard && (
         <button type="button" className="order-action" onClick={() => navigate(routes.kanban({ orderId: order.id }))}>
           Acompanhar etapas
         </button>

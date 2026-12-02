@@ -23,6 +23,7 @@ class ErrorHandler {
         is DomainError.Invalid -> ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ErrorBody(error.message))
         is DomainError.NotFound -> ResponseEntity.status(HttpStatus.NOT_FOUND).body(ErrorBody(error.message))
         is DomainError.Conflict -> ResponseEntity.status(HttpStatus.CONFLICT).body(ErrorBody(error.message))
+        is DomainError.Unavailable -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(ErrorBody(error.message))
         // A negativa não revela se a unidade, o recurso ou a ação existem.
         is DomainError.Forbidden -> ResponseEntity.status(HttpStatus.FORBIDDEN).build()
     }

@@ -37,6 +37,11 @@ function WorkCard({
       <span className="order-number">{orderNumber(order.number)}</span>
       <strong>{piece.name}</strong>
       <span className="card-product">{order.productName}</span>
+      {step.fields?.map((field) => (
+        <span key={field.label}>
+          {field.label} · {field.value}
+        </span>
+      ))}
       <span className="card-quantity">
         {quantity} {finished ? "concluídas" : "disponíveis"}
       </span>

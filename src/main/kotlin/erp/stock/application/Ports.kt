@@ -101,6 +101,9 @@ interface InternalLots {
 interface FinishedAccounts {
     fun balance(plant: String, product: UUID): KitBalance?
 
+    /** Produtos com conta de acabados na fábrica, ou só [product] quando informado. */
+    fun products(plant: String, product: UUID?): Set<UUID>
+
     fun lock(plant: String, product: UUID)
 
     fun addProduced(plant: String, product: UUID, quantity: Int)
