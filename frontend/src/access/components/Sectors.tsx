@@ -19,10 +19,12 @@ export function SectorManager({ directory, admin }: { directory: Directory; admi
         Use o mesmo nome da etapa no roteiro (por exemplo, Pintura). Assim quem trabalha no setor vê e aponta essa
         etapa.
       </p>
-      <ul className="ua-checks">
+      <ul className="ua-sectors">
         {directory.sectors.map((s) => (
           <li key={s.id}>
-            {s.name} · {teams(s.id) === 1 ? "1 equipe" : `${teams(s.id)} equipes`}
+            <span>
+              {s.name} · {teams(s.id) === 1 ? "1 equipe" : `${teams(s.id)} equipes`}
+            </span>
             {writable && !teams(s.id) && (
               <button
                 type="button"
@@ -39,7 +41,7 @@ export function SectorManager({ directory, admin }: { directory: Directory; admi
       </ul>
       {!directory.sectors.length && <p>Nenhum setor cadastrado. Cadastre o setor antes de criar a equipe.</p>}
       {writable && (
-        <form className="ua-grid" onSubmit={create}>
+        <form className="ua-new-sector" onSubmit={create}>
           <label>
             Novo setor
             <input required pattern=".*\S.*" maxLength={128} value={name} onChange={(e) => setName(e.target.value)} />
