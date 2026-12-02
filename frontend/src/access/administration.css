@@ -88,8 +88,7 @@
   font-weight: 400;
 }
 .ua-effective > div,
-.ua-ticket dl > div,
-.ua-rule {
+.ua-ticket dl > div {
   display: grid;
   grid-template-columns: 1fr 1fr;
   align-items: center;
@@ -204,10 +203,13 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   gap: 0.6rem;
 }
-.ua-form label.ua-rule {
-  display: grid;
-  grid-template-columns: minmax(8rem, 1fr) minmax(8rem, 12rem);
-  align-items: center;
+.ua-form .ua-all {
+  margin: 0.25rem 0 0.5rem;
+  font-weight: 600;
+}
+.ua-hint {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
 }
 .ua-form summary {
   cursor: pointer;
@@ -243,10 +245,6 @@
   }
   .ua-person-list h3 {
     grid-column: 1/-1;
-  }
-  .ua-form label.ua-rule {
-    grid-template-columns: 1fr;
-    gap: 0.3rem;
   }
   .ua-form .ua-heading {
     align-items: stretch;

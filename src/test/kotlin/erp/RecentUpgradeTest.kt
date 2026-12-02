@@ -1,0 +1,71 @@
+package erp
+
+import erp.production.application.ExecutionService
+import erp.shared.kernel.GroupId
+import erp.stock.application.MaterialLedgerService
+import org.flywaydb.core.Flyway
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.jdbc.core.JdbcTemplate
+import java.io.File
+
+/**
+ * Ensaio de verify.ps1: `install` cria o banco com as migrações da versão em produção e anota quantos registros há
+ * em cada tabela; `check` sobe a versão atual sobre o mesmo banco e confere esquema, registros e leituras.
+ */
+@SpringBootTest
+@EnabledIfEnvironmentVariable(named = "ERP_RECENT_UPGRADE", matches = "install|check")
+class RecentUpgradeTest @Autowired constructor(
+    val db: JdbcTemplate,
+    val flyway: Flyway,
+    val execution: ExecutionService,
+    val ledger: MaterialLedgerService,
+) {
+    private val file = File(System.getenv("ERP_RECENT_COUNTS"))
+
+    private fun counts(): Map<String, Long> = db.queryForList(
+        "select table_name from information_schema.tables where table_schema = database() and table_type = 'BASE TABLE' " +
+            "and table_name <> 'flyway_schema_history'",
+        String::class.java,
+    ).filterNotNull().associateWith { db.queryForObject("select count(*) from `$it`", Long::class.java)!! }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "ERP_RECENT_UPGRADE", matches = "install")
+    fun recordsTheRecentInstallation() {
+        val counts = counts()
+        assertTrue(counts.values.sum() > 0, "A instalação recente precisa de registros para o ensaio")
+        file.writeText(counts.entries.joinToString("\n") { (table, rows) -> "$table=$rows" })
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "ERP_RECENT_UPGRADE", matches = "check")
+    fun migratesTheRecentInstallationToTheCurrentSchema() {
+        val info = flyway.info()
+        assertEquals(emptyList<String>(), info.pending().map { it.script })
+        assertEquals(info.all().mapNotNull { it.version }.max(), info.current().version)
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "ERP_RECENT_UPGRADE", matches = "check")
+    fun keepsEveryRecordOfTheRecentInstallation() {
+        val before = file.readLines().associate { line -> line.substringBefore('=') to line.substringAfter('=').toLong() }
+        val after = counts()
+        assertEquals(before, before.mapValues { (table, _) -> after[table] })
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "ERP_RECENT_UPGRADE", matches = "check")
+    fun readsEveryPlantAfterTheUpgrade() {
+        val plants = db.queryForList("select id, group_id from plant")
+        assertTrue(plants.isNotEmpty())
+        for (plant in plants) {
+            val id = plant["id"] as String
+            execution.board(id)
+            ledger.list(GroupId(plant["group_id"] as String), id)
+        }
+    }
+}

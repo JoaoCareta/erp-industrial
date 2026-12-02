@@ -78,11 +78,14 @@ test("o painel alinha as etiquetas por coluna, preserva as palavras e reserva um
         available: grid.clientWidth,
         gap: bounds.top - Math.max(...previous.map((child) => child.getBoundingClientRect().bottom)),
         pageWidth: document.documentElement.scrollWidth,
+        // A calha da barra de rolagem fica reservada: a página ocupa a largura útil, sem rolagem lateral.
+        viewport: document.documentElement.clientWidth,
       };
     });
     expect(layout.width).toBeCloseTo(layout.available, 0);
     expect(layout.gap).toBeGreaterThanOrEqual(24);
-    expect(layout.pageWidth).toBe(width);
+    expect(layout.pageWidth).toBe(layout.viewport);
+    expect(layout.viewport).toBeLessThanOrEqual(width);
   }
 
   await test.step("palavras maiores que a tela podem ser lidas ao rolar o nome e a etiqueta", async () => {

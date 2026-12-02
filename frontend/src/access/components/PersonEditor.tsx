@@ -121,7 +121,7 @@ export function PersonEditor({
           </label>
           <TeamChecks directory={directory} teamIds={teamIds} change={setTeamIds} />
         </section>
-        {!administrator && <Rules directory={directory} rules={rules} change={setRules} />}
+        {!administrator && <Rules directory={directory} rules={rules} teamIds={teamIds} change={setRules} />}
         <section className="ua-block">
           <h3>Permissões</h3>
           <label className="ua-check">

@@ -69,7 +69,7 @@ test("classifica um material já cadastrado como subproduto", async () => {
   fireEvent.click(button("Novo"));
   change("Tipo", "material");
   fireEvent.click(button("MDF · Madeira"));
-  fireEvent.click(screen.getByRole("checkbox", { name: "Classificar como subproduto" }));
+  change("Tipo", "subproduct");
   await act(async () => {
     fireEvent.submit(button("Salvar alterações").closest("form")!);
   });

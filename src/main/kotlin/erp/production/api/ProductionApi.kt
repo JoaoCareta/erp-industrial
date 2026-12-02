@@ -79,7 +79,6 @@ data class StageReportEntry(
     val occurredAt: Instant,
 )
 
-
 data class StageProgress(
     val stepIndex: Int,
     val name: String,

@@ -4,8 +4,21 @@
 .cost-ficha :where([hidden]) {
   display: none !important;
 }
-.cost-ficha .configure-channels {
-  margin: 0.35rem 0;
+/* Seletor de produto e botão de canais na mesma linha, alinhados pela base; o restante ocupa a largura toda. */
+.cost-ficha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0 0.65rem;
+}
+.cost-ficha > * {
+  flex: 1 1 100%;
+}
+.cost-ficha > label {
+  flex: 1 1 16rem;
+}
+.cost-ficha > .configure-channels {
+  flex: 0 0 auto;
 }
 .cost-tabs,
 .price-actions,

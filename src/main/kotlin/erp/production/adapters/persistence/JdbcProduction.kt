@@ -131,7 +131,7 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
     ).groupBy({ it.first }, { it.second })
 
     override fun recent(plant: String, limit: Int): List<Pair<UUID, StageReport>> = db.query(
-        "select * from production_stage_report where plant_id=? order by sequence_id desc limit ?",
+        "select * from stage_report_author where plant_id=? order by sequence_id desc limit ?",
         { row, _ -> row.getObject("order_id", UUID::class.java) to report(row) },
         plant,
         limit,

@@ -1,4 +1,6 @@
 .item-photo-field {
+  /* A foto não cabe na linha dos campos de texto: ocupa uma linha própria no formulário. */
+  flex-basis: 100%;
   display: grid;
   gap: 0.45rem;
   justify-items: start;

@@ -178,7 +178,7 @@ for (const kind of ["nova", "existente"] as const) {
         await expect(page.getByRole("heading", { name: "Bia da pintura", exact: true })).toBeVisible();
         await adminButton("Editar usuário").click();
         await page.getByLabel("Nome", { exact: true }).fill("Bia");
-        await page.getByLabel("Kanban · Consultar", { exact: true }).selectOption("deny");
+        await page.getByLabel("Kanban · Consultar", { exact: true }).uncheck();
         await adminButton("Salvar alterações").click();
       }
       await expect(adminButton("Editar usuário")).toBeVisible();

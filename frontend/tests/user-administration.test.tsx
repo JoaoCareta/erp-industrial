@@ -61,8 +61,11 @@ test("sincroniza o perfil e o controle Administrador, preserva as regras por set
   fireEvent.change(screen.getByLabelText("Perfil de acesso"), { target: { value: "custom" } });
   expect((screen.getByLabelText("Administrador", { selector: "input" }) as HTMLInputElement).checked).toBe(false);
   fireEvent.change(screen.getByLabelText("Aplicar aos registros de"), { target: { value: "s1" } });
-  fireEvent.change(screen.getByLabelText("Kanban · Custos"), { target: { value: "deny" } });
+  const view = screen.getByLabelText<HTMLInputElement>("Kanban · Consultar");
+  expect(view.checked).toBe(false);
   fireEvent.click(screen.getByLabelText("Pintura das placas"));
+  expect(view.checked).toBe(true);
+  fireEvent.click(screen.getByLabelText("Kanban · Custos"));
   fireEvent.click(screen.getByRole("button", { name: "Salvar usuário" }));
   await waitFor(() =>
     expect(
@@ -71,8 +74,8 @@ test("sincroniza o perfil e o controle Administrador, preserva as regras por set
           path === "user-administration/people" &&
           method === "POST" &&
           JSON.stringify(data).includes('"name":"Miguel"') &&
-          JSON.stringify(data).includes('"key":"board.data.costs"') &&
-          JSON.stringify(data).includes('"sectorId":"s1"'),
+          JSON.stringify((data as { rules: unknown }).rules) ===
+            JSON.stringify([{ key: "board.data.costs", sectorId: "s1", decision: "allow" }]),
       ),
     ).toBe(true),
   );
@@ -254,11 +257,11 @@ test("remove a exceção de todos os setores sem descartar a regra específica",
   const api = server(() => ({ ...directory, people: [{ ...directory.people[0], rules }] }));
   renderWithPlant(<UserAdministration />, { api: api });
   fireEvent.click(await screen.findByRole("button", { name: "Editar usuário" }));
-  const select = screen.getByLabelText("Kanban · Custos") as HTMLSelectElement;
-  expect(select.value).toBe("allow");
-  fireEvent.change(select, { target: { value: "" } });
+  const costs = screen.getByLabelText<HTMLInputElement>("Kanban · Custos");
+  expect(costs.checked).toBe(true);
+  fireEvent.click(costs);
   fireEvent.change(screen.getByLabelText("Aplicar aos registros de"), { target: { value: "s1" } });
-  expect(select.value).toBe("deny");
+  expect(costs.checked).toBe(false);
   fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
   await waitFor(() => expect(api.mock.calls.find(([, m]) => m === "PUT")?.[2]).toMatchObject({ rules: [rules[1]] }));
 });
@@ -359,4 +362,24 @@ test.each([
   await screen.findByText(message);
   fireEvent.click(screen.getByRole("button", { name: "Recarregar cadastros" }));
   await screen.findByRole("heading", { name: "Pintura das placas" });
+});
+
+test("vem marcado o que a equipe concede e Marcar todos alterna o módulo inteiro", async () => {
+  const api = server();
+  renderWithPlant(<UserAdministration />, { api: api });
+  fireEvent.click(await screen.findByRole("button", { name: "Editar usuário" }));
+  fireEvent.change(screen.getByLabelText("Aplicar aos registros de"), { target: { value: "s1" } });
+  const view = screen.getByLabelText<HTMLInputElement>("Kanban · Consultar");
+  const costs = screen.getByLabelText<HTMLInputElement>("Kanban · Custos");
+  expect([view.checked, costs.checked]).toEqual([true, false]);
+  fireEvent.click(screen.getByLabelText("Marcar todos · Kanban"));
+  expect([view.checked, costs.checked]).toEqual([true, true]);
+  fireEvent.click(screen.getByLabelText("Desmarcar todos · Kanban"));
+  expect([view.checked, costs.checked]).toEqual([false, false]);
+  fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+  await waitFor(() =>
+    expect(api.mock.calls.find(([, m]) => m === "PUT")?.[2]).toMatchObject({
+      rules: [{ key: "board.open", sectorId: "s1", decision: "deny" }],
+    }),
+  );
 });
