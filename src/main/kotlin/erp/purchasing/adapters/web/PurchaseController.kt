@@ -42,7 +42,7 @@ class PurchaseController(private val purchases: PurchaseService, private val aut
     @RequiresAction(Actions.PURCHASES_READ)
     fun history(access: PlantAccess): List<ObjectNode> {
         val prices = purchases.showsPrices(scope(access))
-        return purchases.history(access.plant.value).map { purchase ->
+        return purchases.history(access.plant).map { purchase ->
             json.valueToTree<ObjectNode>(purchase).apply { if (!prices) remove("amount") }
         }
     }
@@ -50,7 +50,7 @@ class PurchaseController(private val purchases: PurchaseService, private val aut
     @ScopedProjection
     @GetMapping("/materials")
     @RequiresAction(Actions.PURCHASES_READ)
-    fun materials(access: PlantAccess): List<StockMaterial> = purchases.materials(access.group, access.plant.value)
+    fun materials(access: PlantAccess): List<StockMaterial> = purchases.materials(access.group, access.plant)
 
     @ScopedProjection
     @GetMapping("/summary")
@@ -61,7 +61,7 @@ class PurchaseController(private val purchases: PurchaseService, private val aut
         @RequestParam(required = false) from: LocalDate?,
         @RequestParam(required = false) until: LocalDate?,
         @RequestParam(required = false) supplier: String?,
-    ): PurchaseSummary = purchases.summary(access.plant.value, materialId, from, until, supplier, scope(access))
+    ): PurchaseSummary = purchases.summary(access.plant, materialId, from, until, supplier, scope(access))
 
     @PutMapping("/{id}")
     @RequiresAction(Actions.PURCHASES_READ, Actions.PURCHASES_WRITE)
@@ -75,13 +75,12 @@ class PurchaseController(private val purchases: PurchaseService, private val aut
             input.date,
             input.supplier,
         )
-        return purchases.record(access.group, access.plant.value, order, access.actor)
+        return purchases.record(access.group, access.plant, order, access.actor)
     }
 
     @PutMapping("/{id}/reversal")
     @RequiresAction(Actions.PURCHASES_READ, Actions.PURCHASES_WRITE)
-    fun reverse(access: PlantAccess, @PathVariable id: UUID): Purchase =
-        purchases.reverse(access.group, access.plant.value, id, access.actor)
+    fun reverse(access: PlantAccess, @PathVariable id: UUID): Purchase = purchases.reverse(access.group, access.plant, id, access.actor)
 
     private fun scope(access: PlantAccess) = authorizer.unitScope(access.actor, Actions.PURCHASES_READ, access.plant)
 }

@@ -1,5 +1,6 @@
 package erp.outsourcing.api
 
+import erp.shared.kernel.PlantId
 import java.util.UUID
 
 /* Linguagem publicada da Terceirização, lida pelo Painel. */
@@ -20,5 +21,5 @@ data class ServiceGroup(val partner: String, val unit: String, val lots: List<Pe
 }
 
 fun interface PendingServices {
-    fun groups(plant: String): List<ServiceGroup>
+    fun groups(plant: PlantId): List<ServiceGroup>
 }

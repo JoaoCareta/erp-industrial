@@ -5,6 +5,7 @@ import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
 import erp.stock.api.ReservationLine
 import erp.stock.api.StockReservations
 import org.junit.jupiter.api.AfterEach
@@ -114,7 +115,7 @@ class StockTest @Autowired constructor(
         put("$path/opening/$opening", incoming(unit))
         for (quantity in listOf("12.000001", "17.9999990")) {
             releaseTransaction.executeWithoutResult {
-                reservations.reserve("eduk", UUID.randomUUID(), listOf(ReservationLine(plate, unit, quantity.toBigDecimal())))
+                reservations.reserve(PlantId("eduk"), UUID.randomUUID(), listOf(ReservationLine(plate, unit, quantity.toBigDecimal())))
             }
         }
         val balance = get(path)
@@ -137,13 +138,13 @@ class StockTest @Autowired constructor(
         val order = UUID.randomUUID()
         val otherOrder = UUID.randomUUID()
         releaseTransaction.executeWithoutResult {
-            reservations.reserve("eduk", order, listOf(ReservationLine(plate, unit, "30".toBigDecimal())))
-            reservations.reserve("eduk", otherOrder, listOf(ReservationLine(plate, unit, "10".toBigDecimal())))
+            reservations.reserve(PlantId("eduk"), order, listOf(ReservationLine(plate, unit, "30".toBigDecimal())))
+            reservations.reserve(PlantId("eduk"), otherOrder, listOf(ReservationLine(plate, unit, "10".toBigDecimal())))
         }
         fun consume(owner: UUID, amount: String, key: UUID = UUID.randomUUID(), plant: String = "eduk") {
             releaseTransaction.executeWithoutResult {
                 reservations.consume(
-                    plant,
+                    PlantId(plant),
                     owner,
                     key,
                     plate,
@@ -194,7 +195,7 @@ class StockTest @Autowired constructor(
         val order = UUID.randomUUID()
         put("${path(plate)}/opening/${UUID.randomUUID()}", incoming(unit))
         releaseTransaction.executeWithoutResult {
-            reservations.reserve("eduk", order, listOf(ReservationLine(plate, unit, "30".toBigDecimal())))
+            reservations.reserve(PlantId("eduk"), order, listOf(ReservationLine(plate, unit, "30".toBigDecimal())))
         }
         val barrier = CyclicBarrier(2)
         val outcomes = Executors.newFixedThreadPool(2).use { pool ->
@@ -205,7 +206,7 @@ class StockTest @Autowired constructor(
                         try {
                             releaseTransaction.executeWithoutResult {
                                 reservations.consume(
-                                    "eduk",
+                                    PlantId("eduk"),
                                     order,
                                     UUID.randomUUID(),
                                     plate,
@@ -239,7 +240,7 @@ class StockTest @Autowired constructor(
             val error = assertThrows(DomainError.Conflict::class.java) {
                 releaseTransaction.executeWithoutResult {
                     reservations.reserve(
-                        "eduk",
+                        PlantId("eduk"),
                         UUID.randomUUID(),
                         listOf(line, ReservationLine(first, firstUnit, "1".toBigDecimal())),
                     )
@@ -267,7 +268,7 @@ class StockTest @Autowired constructor(
                 try {
                     releaseTransaction.executeWithoutResult {
                         reservations.reserve(
-                            "eduk",
+                            PlantId("eduk"),
                             UUID.randomUUID(),
                             listOf(ReservationLine(plate, unit, "30".toBigDecimal())),
                         )

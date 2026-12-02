@@ -1,0 +1,126 @@
+package erp.stock.adapters.persistence
+
+import erp.engineering.api.MaterialReference
+import erp.shared.kernel.Actor
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.plain
+import erp.stock.api.InternalReceipt
+import erp.stock.api.InternalUse
+import erp.stock.api.Movement
+import erp.stock.api.MovementKind
+import erp.stock.api.ReservationRelease
+import erp.stock.application.InternalLots
+import erp.stock.application.LedgerTotals
+import erp.stock.application.MaterialAccounts
+import erp.stock.application.MaterialWindows
+import erp.stock.application.NewMovement
+import erp.stock.application.Reservations
+import erp.stock.domain.InternalLot
+import erp.stock.domain.StockAccount
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.core.RowMapper
+import org.springframework.stereotype.Repository
+import java.math.BigDecimal
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import java.util.UUID
+
+@Repository
+class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
+    private val account = RowMapper { row, _ ->
+        StockAccount(
+            row.getObject("material_id", UUID::class.java),
+            row.getString("material_code"),
+            row.getString("material_name"),
+            row.getObject("unit_id", UUID::class.java),
+            row.getString("unit_code"),
+        )
+    }
+
+    override fun find(plant: PlantId, material: UUID) =
+        db.query("select * from stock_account where plant_id=? and material_id=?", account, plant.value, material).singleOrNull()
+
+    override fun all(plant: PlantId): List<StockAccount> = db.query("select * from stock_account where plant_id=?", account, plant.value)
+
+    override fun open(plant: PlantId, reference: MaterialReference) {
+        db.update(
+            """insert into stock_account(plant_id,material_id,material_code,material_name,unit_id,unit_code)
+            values(?,?,?,?,?,?) on duplicate key update material_id=values(material_id)""",
+            plant.value,
+            reference.id,
+            reference.code,
+            reference.name,
+            reference.unitId,
+            reference.unitCode,
+        )
+    }
+
+    override fun lock(plant: PlantId, material: UUID) =
+        db.query("select * from stock_account where plant_id=? and material_id=? for update", account, plant.value, material).singleOrNull()
+
+    override fun movements(plant: PlantId, material: UUID): List<Movement> = db.query(
+        """select m.request_id,m.quantity,m.occurred_at,m.kind,m.source_id,
+            coalesce(r.order_id,m.order_id) as order_id,m.report_id,r.request_id as receipt_id,r.display_actor as actor_name
+            from stock_movement m left join internal_receipt_author r on r.plant_id=m.plant_id and r.movement_id=m.request_id
+            where m.plant_id=? and m.material_id=? order by m.sequence_id""",
+        { row, _ ->
+            Movement(
+                row.getObject("request_id", UUID::class.java), row.getBigDecimal("quantity").plain(),
+                row.getObject("occurred_at", LocalDateTime::class.java).utc(), MovementKind.valueOf(row.getString("kind")),
+                row.getObject("source_id", UUID::class.java), row.getObject("order_id", UUID::class.java),
+                row.getObject("report_id", UUID::class.java), row.getObject("receipt_id", UUID::class.java), row.getString("actor_name"),
+            )
+        },
+        plant.value,
+        material,
+    )
+
+    override fun releases(plant: PlantId, material: UUID): List<ReservationRelease> = db.query(
+        "select order_id,relinquished from stock_reservation where plant_id=? and material_id=? and relinquished>0 order by order_id",
+        { row, _ -> ReservationRelease(row.getObject("order_id", UUID::class.java), row.getBigDecimal("relinquished").plain()) },
+        plant.value,
+        material,
+    )
+
+    override fun reserved(plant: PlantId, material: UUID): BigDecimal = checkNotNull(
+        db.queryForObject(
+            "select coalesce(sum(quantity - consumed - relinquished),0) from stock_reservation where plant_id=? and material_id=?",
+            BigDecimal::class.java,
+            plant.value,
+            material,
+        ),
+    )
+
+    override fun physical(plant: PlantId, material: UUID): BigDecimal = checkNotNull(
+        db.queryForObject(
+            "select coalesce(sum(quantity),0) from stock_movement where plant_id=? and material_id=?",
+            BigDecimal::class.java,
+            plant.value,
+            material,
+        ),
+    )
+
+    override fun requestUsedByOtherMaterial(plant: PlantId, request: UUID, material: UUID) = db.queryForObject(
+        "select exists(select 1 from stock_movement where plant_id=? and request_id=? and material_id<>?)",
+        Boolean::class.java,
+        plant.value,
+        request,
+        material,
+    ) == true
+
+    override fun reversedSources(plant: PlantId): Set<UUID> = db.queryForList(
+        "select source_id from stock_movement where plant_id=? and source_id is not null",
+        UUID::class.java,
+        plant.value,
+    ).filterNotNull().toSet()
+
+    override fun append(movement: NewMovement) = with(movement) {
+        db.update(
+            """insert into stock_movement(plant_id,material_id,request_id,kind,quantity,source_id,order_id,report_id,
+            actor_issuer,actor_subject,occurred_at) values(?,?,?,?,?,?,?,?,?,?,coalesce(?,utc_timestamp(6)))""",
+            plant.value, material, request, kind.name, quantity, source, order, report, actor.issuer, actor.subject, occurredAt,
+        )
+        Unit
+    }
+}

@@ -38,21 +38,21 @@ class OrderService(
     private val external: ExternalKitBacklog,
     private val events: ApplicationEventPublisher,
 ) : ProductionOrders {
-    fun aggregate(plant: String, id: UUID, lock: Boolean = false): ProductionOrder =
+    fun aggregate(plant: PlantId, id: UUID, lock: Boolean = false): ProductionOrder =
         orders.find(plant, id, lock) ?: notFound("OS ausente nesta unidade")
 
-    override fun list(plant: String): List<OrderView> = orders.list(plant).map { it.view() }
+    override fun list(plant: PlantId): List<OrderView> = orders.list(plant).map { it.view() }
 
-    override fun get(plant: String, id: UUID): OrderView = aggregate(plant, id).view()
+    override fun get(plant: PlantId, id: UUID): OrderView = aggregate(plant, id).view()
 
     /** Comandos operacionais bloqueiam a OS antes dos materiais e do produto acabado. */
     @Transactional(propagation = Propagation.MANDATORY)
-    override fun lock(plant: String, id: UUID): OrderView = aggregate(plant, id, lock = true).view()
+    override fun lock(plant: PlantId, id: UUID): OrderView = aggregate(plant, id, lock = true).view()
 
-    override fun receivedKits(plant: String, order: UUID): Int = receipts.received(plant, order)
+    override fun receivedKits(plant: PlantId, order: UUID): Int = receipts.received(plant, order)
 
     /** Uma peça de montagem entra na última etapa. A OS de intermediário abastece exclusivamente o material na conferência. */
-    override fun completedParts(group: GroupId, plant: String): Map<UUID, Long> {
+    override fun completedParts(group: GroupId, plant: PlantId): Map<UUID, Long> {
         val progress = reports.assemblyProgress(plant).groupBy { it.order }
         val legacy by lazy { catalog.sheets(group).associateBy { it.product.productId to it.product.version } }
         val totals = mutableMapOf<UUID, Long>()
@@ -68,8 +68,8 @@ class OrderService(
 
     /** A chave de criação é o UUID escolhido pelo cliente. A OS fixa materiais e roteiro antes da liberação. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun create(group: GroupId, plant: String, id: UUID, productId: UUID, version: Int, quantity: Int, actor: Actor): OrderView {
-        events.publishEvent(PlantChanged(PlantId(plant)))
+    fun create(group: GroupId, plant: PlantId, id: UUID, productId: UUID, version: Int, quantity: Int, actor: Actor): OrderView {
+        events.publishEvent(PlantChanged(plant))
         val sheet = catalog.sheet(group, productId, version)
         val materials = ProductionOrder.materials(
             sheet.materials.map {
@@ -92,8 +92,8 @@ class OrderService(
 
     /** O bloqueio da OS precede os dos materiais. A reserva e a liberação confirmam ou revertem juntas. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun release(plant: String, id: UUID, actor: Actor): OrderView {
-        events.publishEvent(PlantChanged(PlantId(plant)))
+    fun release(plant: PlantId, id: UUID, actor: Actor): OrderView {
+        events.publishEvent(PlantChanged(plant))
         val order = aggregate(plant, id, lock = true)
         if (order.releasedAt != null) return order.view()
         reservations.reserve(plant, id, order.materials.map { ReservationLine(it.materialId, it.unitId, it.required.toBigDecimal()) })
@@ -103,8 +103,8 @@ class OrderService(
 
     /** Encerra a OS devolvendo a reserva restante e cancelando separações abertas. Intermediários registram o custo final. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun close(plant: String, id: UUID, actor: Actor, reason: Reason, totalCost: String?): OrderView {
-        events.publishEvent(PlantChanged(PlantId(plant)))
+    fun close(plant: PlantId, id: UUID, actor: Actor, reason: Reason, totalCost: String?): OrderView {
+        events.publishEvent(PlantChanged(plant))
         val order = aggregate(plant, id, lock = true)
         if (order.producesIntermediate) costs.finalize(plant, id, totalCost)
         if (!order.close(reason.text, totalCost, external.outstandingKits(plant, id))) return order.view()

@@ -33,24 +33,24 @@ class ExecutionService(
     private val events: ApplicationEventPublisher,
 ) : StageTotals {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun board(plant: String): List<Execution> {
+    fun board(plant: PlantId): List<Execution> {
         val byOrder = reports.forOpenOrders(plant)
         return repository.released(plant).map { RoutingProgress.of(it, byOrder[it.id].orEmpty()) }
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun detail(plant: String, id: UUID): Execution = RoutingProgress.of(orders.aggregate(plant, id), reports.forOrder(plant, id))
+    fun detail(plant: PlantId, id: UUID): Execution = RoutingProgress.of(orders.aggregate(plant, id), reports.forOrder(plant, id))
 
     /** Histórico consolidado para quem administra a fábrica: os últimos [HISTORY_LIMIT] apontamentos, do mais recente. */
     @Transactional(readOnly = true)
     fun history(plant: PlantId): List<StageReportEntry> = reports.recent(plant, HISTORY_LIMIT)
 
-    override fun rows(plant: String): List<StageTotal> = RoutingProgress.columns(board(plant))
+    override fun rows(plant: PlantId): List<StageTotal> = RoutingProgress.columns(board(plant))
 
     /** O mesmo bloqueio protege a liberação, o saldo por etapa e a deduplicação da OS até o commit do consumo. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun report(plant: String, id: UUID, request: UUID, command: StageCommand, actor: Actor, actorName: String): Execution {
-        events.publishEvent(PlantChanged(PlantId(plant)))
+    fun report(plant: PlantId, id: UUID, request: UUID, command: StageCommand, actor: Actor, actorName: String): Execution {
+        events.publishEvent(PlantChanged(plant))
         val order = orders.aggregate(plant, id, lock = true)
         val before = RoutingProgress.of(order, reports.forOrder(plant, id))
         if (!RoutingProgress.accepts(order, before, request, command)) return before

@@ -4,6 +4,7 @@ import erp.purchasing.application.PurchaseRepository
 import erp.purchasing.domain.Purchase
 import erp.purchasing.domain.PurchaseOrder
 import erp.shared.kernel.Actor
+import erp.shared.kernel.PlantId
 import erp.shared.kernel.plain
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
@@ -31,17 +32,17 @@ class JdbcPurchases(private val db: JdbcTemplate) : PurchaseRepository {
         )
     }
 
-    override fun all(plant: String): List<Purchase> =
-        db.query("select * from material_purchase where plant_id=? order by purchase_date desc,created_at desc,id", purchase, plant)
+    override fun all(plant: PlantId): List<Purchase> =
+        db.query("select * from material_purchase where plant_id=? order by purchase_date desc,created_at desc,id", purchase, plant.value)
 
-    override fun find(plant: String, id: UUID): Purchase? =
-        db.query("select * from material_purchase where plant_id=? and id=?", purchase, plant, id).singleOrNull()
+    override fun find(plant: PlantId, id: UUID): Purchase? =
+        db.query("select * from material_purchase where plant_id=? and id=?", purchase, plant.value, id).singleOrNull()
 
-    override fun insert(plant: String, order: PurchaseOrder, movement: UUID, reversal: UUID, actor: Actor) = with(order) {
+    override fun insert(plant: PlantId, order: PurchaseOrder, movement: UUID, reversal: UUID, actor: Actor) = with(order) {
         db.update(
             """insert into material_purchase(plant_id,id,material_id,unit_id,movement_id,reversal_id,purchase_date,supplier,
             quantity,amount,actor_subject,actor_issuer) values(?,?,?,?,?,?,?,?,?,?,?,?)""",
-            plant, id, materialId, unitId, movement, reversal,
+            plant.value, id, materialId, unitId, movement, reversal,
             date, supplier, quantity, amount, actor.subject, actor.issuer,
         )
         Unit

@@ -6,6 +6,7 @@ import erp.engineering.api.ItemPhoto
 import erp.engineering.api.StockCatalog
 import erp.engineering.api.StockItemReference
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
 import erp.shared.kernel.notFound
 import erp.stock.api.Balance
 import erp.stock.api.FinishedStock
@@ -42,7 +43,7 @@ class StockInventoryService(
     private val accounts: FinishedAccounts,
     private val catalog: StockCatalog,
 ) {
-    fun materials(group: GroupId, plant: String): List<InventoryMaterial> {
+    fun materials(group: GroupId, plant: PlantId): List<InventoryMaterial> {
         val intermediate = catalog.subproducts(group)
         val byInput = catalog.materialUses(group).groupBy { it.input.id }
         return stock.list(group, plant).map { material ->
@@ -64,7 +65,7 @@ class StockInventoryService(
     }
 
     /** Extrato do material; o autor de cada conferência só aparece para quem vê `stock.data.people`. */
-    fun balance(scope: RecordScope, plant: String, material: UUID): Balance {
+    fun balance(scope: RecordScope, plant: PlantId, material: UUID): Balance {
         val balance = stock.balance(scope.group, plant, material)
         return if (scope.legacy || scope.allowsField("stock.data.people")) {
             balance
@@ -73,10 +74,10 @@ class StockInventoryService(
         }
     }
 
-    fun products(group: GroupId, plant: String, product: UUID? = null): List<StockItemReference> =
+    fun products(group: GroupId, plant: PlantId, product: UUID? = null): List<StockItemReference> =
         catalog.finishedProducts(group, accounts.products(plant, product), product)
 
-    fun productBalance(group: GroupId, plant: String, product: UUID): InventoryProduct {
+    fun productBalance(group: GroupId, plant: PlantId, product: UUID): InventoryProduct {
         if (products(group, plant, product).isEmpty()) notFound("Produto ausente")
         val intermediate = catalog.subproducts(group)
         val used = catalog.materialUses(group, product).map { it.input }.filter { it.id in intermediate }

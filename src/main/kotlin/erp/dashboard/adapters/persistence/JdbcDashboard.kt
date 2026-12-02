@@ -6,6 +6,7 @@ import erp.dashboard.application.ShiftEventLog
 import erp.dashboard.application.ShiftEventRow
 import erp.dashboard.domain.ManagementMetric
 import erp.dashboard.domain.ShiftPeriod
+import erp.shared.kernel.PlantId
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.stereotype.Repository
@@ -18,15 +19,15 @@ import java.util.UUID
 class JdbcDashboard(private val db: JdbcTemplate, private val named: NamedParameterJdbcTemplate) :
     ShiftEventLog,
     ManagementLedger {
-    override fun events(plant: String, actions: Set<String>, period: ShiftPeriod) = query(plant, "grant_name", actions, period)
+    override fun events(plant: PlantId, actions: Set<String>, period: ShiftPeriod) = query(plant, "grant_name", actions, period)
 
-    override fun eventsOfKinds(plant: String, kinds: Set<String>, period: ShiftPeriod) = query(plant, "kind", kinds, period)
+    override fun eventsOfKinds(plant: PlantId, kinds: Set<String>, period: ShiftPeriod) = query(plant, "kind", kinds, period)
 
     /** [column] é um nome fixo deste adaptador, nunca um valor do pedido. */
-    private fun query(plant: String, column: String, values: Set<String>, period: ShiftPeriod): List<ShiftEventRow> {
+    private fun query(plant: PlantId, column: String, values: Set<String>, period: ShiftPeriod): List<ShiftEventRow> {
         if (values.isEmpty()) return emptyList()
         val params = mapOf(
-            "plant" to plant,
+            "plant" to plant.value,
             "values" to values,
             "from" to period.from,
             "until" to period.until,
@@ -51,7 +52,7 @@ class JdbcDashboard(private val db: JdbcTemplate, private val named: NamedParame
         }
     }
 
-    override fun postings(plant: String, metric: ManagementMetric, from: LocalDate, until: LocalDate): List<ManagementEntry> = db.query(
+    override fun postings(plant: PlantId, metric: ManagementMetric, from: LocalDate, until: LocalDate): List<ManagementEntry> = db.query(
         """select * from management_posting where plant_id=? and metric=? and event_date between ? and ?
             order by event_date desc,source_id,kind,id""",
         { row, _ ->
@@ -62,7 +63,7 @@ class JdbcDashboard(private val db: JdbcTemplate, private val named: NamedParame
                 row.getBigDecimal("amount").toPlainString(),
             )
         },
-        plant,
+        plant.value,
         metric.name,
         from,
         until,

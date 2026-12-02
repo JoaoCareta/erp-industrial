@@ -32,14 +32,14 @@ import java.math.BigDecimal
 import java.util.UUID
 
 interface InternalCostRepository {
-    fun find(plant: String, order: UUID): InternalCost?
+    fun find(plant: PlantId, order: UUID): InternalCost?
 
-    fun insert(plant: String, order: UUID, unitCost: BigDecimal, source: String, actor: Actor)
+    fun insert(plant: PlantId, order: UUID, unitCost: BigDecimal, source: String, actor: Actor)
 
-    fun finalize(plant: String, order: UUID, total: BigDecimal)
+    fun finalize(plant: PlantId, order: UUID, total: BigDecimal)
 
     /** Custo unitário estimado das OS que já o registraram. */
-    fun estimates(plant: String, orders: Collection<UUID>): Map<UUID, BigDecimal>
+    fun estimates(plant: PlantId, orders: Collection<UUID>): Map<UUID, BigDecimal>
 }
 
 /** Simulação de preço de um kit a partir da ficha publicada e das compras da fábrica. */
@@ -52,7 +52,7 @@ class CostingService(private val sheets: ProductionCatalog, private val prices: 
     }.distinct()
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun simulate(group: GroupId, plant: String, product: UUID, version: Int, input: Estimate, visible: CostFields): Quote {
+    fun simulate(group: GroupId, plant: PlantId, product: UUID, version: Int, input: Estimate, visible: CostFields): Quote {
         val sheet = sheets.sheet(group, product, version)
         val steps = sheet.pieces.flatMap { it.steps }.distinct()
         val materials = sheet.materials.map { RoutedMaterial(it.materialId, it.name, it.unitCode, it.perKit) }
@@ -69,12 +69,12 @@ class CostingService(private val sheets: ProductionCatalog, private val prices: 
  */
 @Service
 class InternalCostLedger(private val costs: InternalCostRepository) : InternalCostGate {
-    override fun requireEstimate(plant: String, order: UUID) {
+    override fun requireEstimate(plant: PlantId, order: UUID) {
         if (costs.find(plant, order) == null) conflict("Registre a estimativa de custo e sua origem antes da conferência")
     }
 
     /** O custo real integral vem da conferência de Custos; a unidade usa somente o volume aproveitável. */
-    override fun finalize(plant: String, order: UUID, total: String?) {
+    override fun finalize(plant: PlantId, order: UUID, total: String?) {
         val amount = InternalCost.total(total)
         val current = costs.find(plant, order) ?: conflict("Registre a estimativa antes de encerrar esta OS")
         if (current.finalizes(amount)) costs.finalize(plant, order, amount)
@@ -90,15 +90,15 @@ class InternalCostService(
     private val events: ApplicationEventPublisher,
 ) {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun read(plant: String, order: UUID): InternalValuation {
+    fun read(plant: PlantId, order: UUID): InternalValuation {
         requireInternal(orders.get(plant, order))
         return value(plant, order)
     }
 
     /** Fixa a origem e o custo unitário do ensaio sob o bloqueio da OS. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun estimate(plant: String, id: UUID, input: InternalEstimate, actor: Actor): InternalValuation {
-        events.publishEvent(PlantChanged(PlantId(plant)))
+    fun estimate(plant: PlantId, id: UUID, input: InternalEstimate, actor: Actor): InternalValuation {
+        events.publishEvent(PlantChanged(plant))
         val order = orders.lock(plant, id)
         requireInternal(order)
         val (unitCost, source) = InternalCost.estimate(input)
@@ -112,7 +112,7 @@ class InternalCostService(
         return value(plant, id)
     }
 
-    private fun value(plant: String, order: UUID): InternalValuation {
+    private fun value(plant: PlantId, order: UUID): InternalValuation {
         val receipts = stock.receipts(plant, order)
         val uses = stock.consumptions(plant, order).map { LotUse(it.orderId, it.reportId, it.movementId, it.quantity) }
         return InternalCost.value(costs.find(plant, order), receipts.sumOf { it.quantity }, receipts.sumOf { it.lost }, uses)

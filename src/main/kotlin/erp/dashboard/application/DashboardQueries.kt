@@ -74,14 +74,14 @@ data class CurrentRows<T>(val asOf: Instant, val rows: List<T>)
 
 interface ShiftEventLog {
     /** Eventos cuja leitura está entre as [actions] concedidas, do mais recente para o mais antigo. */
-    fun events(plant: String, actions: Set<String>, period: ShiftPeriod): List<ShiftEventRow>
+    fun events(plant: PlantId, actions: Set<String>, period: ShiftPeriod): List<ShiftEventRow>
 
     /** Eventos dos tipos [kinds], do mais recente para o mais antigo. */
-    fun eventsOfKinds(plant: String, kinds: Set<String>, period: ShiftPeriod): List<ShiftEventRow>
+    fun eventsOfKinds(plant: PlantId, kinds: Set<String>, period: ShiftPeriod): List<ShiftEventRow>
 }
 
 fun interface ManagementLedger {
-    fun postings(plant: String, metric: ManagementMetric, from: LocalDate, until: LocalDate): List<ManagementEntry>
+    fun postings(plant: PlantId, metric: ManagementMetric, from: LocalDate, until: LocalDate): List<ManagementEntry>
 }
 
 /** Avisa os clientes do Painel que a fábrica mudou. */
@@ -114,7 +114,7 @@ class ShiftQuery(
                 period,
             )
         } else {
-            log.events(plant.value, directory.plantActions(actor, plant), period)
+            log.events(plant, directory.plantActions(actor, plant), period)
         }
         return rows.map {
             ShiftEvent(
@@ -142,11 +142,11 @@ class ShiftQuery(
             if (dashboard.allowsField("dashboard.data.prices") && purchases.unrestricted) add("purchase")
         }
         if (kinds.isEmpty()) return emptyList()
-        val rows = log.eventsOfKinds(plant.value, kinds, period)
+        val rows = log.eventsOfKinds(plant, kinds, period)
         if (board.unrestricted && dashboard.unrestricted) return rows
         val reported = rows.filter { it.kind == "stage" && it.orderId != null }.map { it.orderId!! to it.sourceId }
-        val names = stages.reportStages(plant.value, reported)
-        val sectors = stages.sectors(plant.value)
+        val names = stages.reportStages(plant, reported)
+        val sectors = stages.sectors(plant)
         return rows.filter { row ->
             if (row.kind != "stage") return@filter true
             val sector = row.orderId?.let { names[it to row.sourceId] }?.let(sectors::resolve)
@@ -160,7 +160,7 @@ class ShiftQuery(
 class ManagementQuery(private val ledger: ManagementLedger) {
     /** O total e o extrato vêm das mesmas linhas, nas datas de negócio da fábrica. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun period(plant: String, metric: ManagementMetric, from: LocalDate, until: LocalDate): ManagementPeriod {
+    fun period(plant: PlantId, metric: ManagementMetric, from: LocalDate, until: LocalDate): ManagementPeriod {
         ensure(from <= until) { "Confira o período" }
         val rows = ledger.postings(plant, metric, from, until)
         return ManagementPeriod(rows.sumOf { it.amount.toBigDecimal() }.setScale(2).toPlainString(), rows)
@@ -178,7 +178,7 @@ class CurrentSituation(
     private val authorizer: Authorizer,
     private val locator: StageLocator,
 ) {
-    fun materials(group: GroupId, plant: String): PlanningWeek {
+    fun materials(group: GroupId, plant: PlantId): PlanningWeek {
         val week = planning.week(group, plant)
         return week.copy(rows = week.rows.filter { it.reorder })
     }
@@ -187,16 +187,17 @@ class CurrentSituation(
     fun stages(actor: Actor, plant: PlantId): CurrentRows<StageTotal> {
         val panel = authorizer.scope(actor, "dashboard.open", plant)
         val source = authorizer.scope(actor, "board.open", plant)
-        val rows = stages.rows(plant.value)
+        val rows = stages.rows(plant)
         if (panel.unrestricted && source.unrestricted) return CurrentRows(clock.instant(), rows)
-        val sectors = locator.sectors(plant.value)
+        val sectors = locator.sectors(plant)
         fun RecordScope.permits(stage: String) = unrestricted || sectors.resolve(stage)?.let(::allows) == true
         return CurrentRows(clock.instant(), rows.filter { row -> row.stage?.let { panel.permits(it) && source.permits(it) } == true })
     }
 
-    fun assembly(group: GroupId, plant: String): CurrentRows<AssemblyOption> = CurrentRows(clock.instant(), planning.assembly(group, plant))
+    fun assembly(group: GroupId, plant: PlantId): CurrentRows<AssemblyOption> =
+        CurrentRows(clock.instant(), planning.assembly(group, plant))
 
-    fun outsourcing(plant: String): CurrentRows<ServiceGroup> = CurrentRows(clock.instant(), outsourcing.groups(plant))
+    fun outsourcing(plant: PlantId): CurrentRows<ServiceGroup> = CurrentRows(clock.instant(), outsourcing.groups(plant))
 }
 
 /** Transforma os fatos dos outros módulos em avisos ao Painel, somente depois do commit. */

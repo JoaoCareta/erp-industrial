@@ -55,22 +55,22 @@ class SalesController(private val sales: SalesService, private val channels: Sal
     @GetMapping
     @RequiresAction(Actions.SALES_READ)
     fun history(access: PlantAccess): List<Sale> =
-        sales.history(access.plant.value, authorizer.unitScope(access.actor, Actions.SALES_READ, access.plant))
+        sales.history(access.plant, authorizer.unitScope(access.actor, Actions.SALES_READ, access.plant))
 
     @ScopedProjection
     @GetMapping("/channels")
     @RequiresAction(Actions.SALES_READ)
-    fun channels(access: PlantAccess): List<ActiveSalesChannel> = channels.active(access.plant.value)
+    fun channels(access: PlantAccess): List<ActiveSalesChannel> = channels.active(access.plant)
 
     @ScopedProjection
     @GetMapping("/products")
     @RequiresAction(Actions.SALES_READ)
-    fun products(access: PlantAccess): List<ProductBalance> = sales.products(access.group, access.plant.value)
+    fun products(access: PlantAccess): List<ProductBalance> = sales.products(access.group, access.plant)
 
     @PutMapping("/products/{product}/opening/{id}")
     @RequiresAction(Actions.SALES_READ, Actions.STOCK_WRITE)
     fun open(access: PlantAccess, @PathVariable product: UUID, @PathVariable id: UUID, @RequestBody input: OpeningInput): KitBalance =
-        sales.open(access.group, access.plant.value, product, id, input.quantity.kits(0), access.actor)
+        sales.open(access.group, access.plant, product, id, input.quantity.kits(0), access.actor)
 
     @PutMapping("/{id}")
     @RequiresAction(Actions.SALES_READ, Actions.SALES_WRITE)
@@ -85,23 +85,23 @@ class SalesController(private val sales: SalesService, private val channels: Sal
             input.channelId,
             input.referencePrice,
         )
-        return sales.sell(access.group, access.plant.value, sale, access.actor)
+        return sales.sell(access.group, access.plant, sale, access.actor)
     }
 
     @ScopedProjection
     @GetMapping("/{id}/dispatches")
     @RequiresAction(Actions.SALES_READ)
-    fun dispatches(access: PlantAccess, @PathVariable id: UUID): List<SaleDispatch> = sales.dispatches(access.plant.value, id)
+    fun dispatches(access: PlantAccess, @PathVariable id: UUID): List<SaleDispatch> = sales.dispatches(access.plant, id)
 
     @PutMapping("/{id}/dispatches/{event}")
     @RequiresAction(Actions.SALES_READ, Actions.SALES_WRITE)
     fun dispatch(access: PlantAccess, @PathVariable id: UUID, @PathVariable event: UUID, @RequestBody input: DispatchInput): Sale =
-        sales.dispatch(access.plant.value, id, event, input.date, input.quantity.kits(1), access.actor)
+        sales.dispatch(access.plant, id, event, input.date, input.quantity.kits(1), access.actor)
 
     @PutMapping("/{id}/cancellation")
     @RequiresAction(Actions.SALES_READ, Actions.SALES_WRITE)
     fun cancel(access: PlantAccess, @PathVariable id: UUID, @RequestBody input: CancellationInput): Sale =
-        sales.cancel(access.plant.value, id, input.date, access.actor)
+        sales.cancel(access.plant, id, input.date, access.actor)
 
     @PutMapping("/{id}/dispatches/{dispatch}/adjustments/{event}")
     @RequiresAction(Actions.SALES_READ, Actions.SALES_WRITE)
@@ -113,7 +113,7 @@ class SalesController(private val sales: SalesService, private val channels: Sal
         @RequestBody input: AdjustmentInput,
     ): Sale {
         val record = ReturnRecord(ReturnKind.adjustment, input.date, input.quantity.kits(1), 0, input.reason.trim())
-        return sales.recordReturn(access.plant.value, id, dispatch, event, record, access.actor)
+        return sales.recordReturn(access.plant, id, dispatch, event, record, access.actor)
     }
 
     /** A inspeção devolve kits ao estoque e por isso exige permissão de escrita no Estoque. */
@@ -131,6 +131,6 @@ class SalesController(private val sales: SalesService, private val channels: Sal
         val quantity = good.toLong() + damaged
         ensure(quantity in 1..Int.MAX_VALUE.toLong()) { "Quantidade devolvida inválida" }
         val record = ReturnRecord(ReturnKind.inspection, input.date, quantity.toInt(), damaged, input.reason.trim())
-        return sales.recordReturn(access.plant.value, id, dispatch, event, record, access.actor)
+        return sales.recordReturn(access.plant, id, dispatch, event, record, access.actor)
     }
 }

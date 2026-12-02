@@ -56,13 +56,13 @@ class PlanningController(
     @ScopedProjection
     @GetMapping("/movements")
     @RequiresAction(Actions.PLANNING_READ)
-    fun history(access: PlantAccess): List<PartEvent> = planning.history(access.plant.value)
+    fun history(access: PlantAccess): List<PartEvent> = planning.history(access.plant)
 
     @ScopedProjection
     @GetMapping("/products/{product}/versions/{version}/capacity")
     @RequiresAction(Actions.PLANNING_READ)
     fun capacity(access: PlantAccess, @PathVariable product: UUID, @PathVariable version: Int): Capacity =
-        planning.capacity(access.group, access.plant.value, product, version)
+        planning.capacity(access.group, access.plant, product, version)
 
     @ScopedProjection
     @PutMapping("/movements/{key}")
@@ -72,13 +72,13 @@ class PlanningController(
         val reason = input.reason.trim()
         ensure(reason.length in 1..500) { "Informe um motivo de até 500 caracteres" }
         val move = PartMove(key, input.partId, PartMoveKind.parse(input.kind), quantity, reason, input.origin)
-        return planning.move(access.group, access.plant.value, move, access.actor)
+        return planning.move(access.group, access.plant, move, access.actor)
     }
 
     @ScopedProjection
     @GetMapping("/weekly")
     @RequiresAction(Actions.PLANNING_READ, Actions.STOCK_READ)
-    fun weekly(access: PlantAccess): PlanningWeek = planning.week(access.group, access.plant.value)
+    fun weekly(access: PlantAccess): PlanningWeek = planning.week(access.group, access.plant)
 
     @ScopedProjection
     @GetMapping("/replenishment")
@@ -97,24 +97,24 @@ class PlanningController(
                 (offset == null || offset in -1080..1080),
         ) { "Confira o período, a base e o limite da reposição" }
         val zone = offset?.let { ZoneOffset.ofTotalSeconds(it * 60) } ?: FACTORY_ZONE
-        return replenishment.check(access.group, access.plant.value, material, from..until, zone, basis == "available", threshold)
+        return replenishment.check(access.group, access.plant, material, from..until, zone, basis == "available", threshold)
     }
 
     @ScopedProjection
     @GetMapping("/products/{product}/versions/{version}/orders")
     @RequiresAction(Actions.PLANNING_READ)
     fun choices(access: PlantAccess, @PathVariable product: UUID, @PathVariable version: Int): List<AssemblyOrder> =
-        separations.choices(access.plant.value, product, version)
+        separations.choices(access.plant, product, version)
 
     @ScopedProjection
     @PutMapping("/orders/{id}/separations/{key}")
     @RequiresAction(Actions.PLANNING_READ, Actions.PLANNING_WRITE)
     fun separate(access: PlantAccess, @PathVariable id: UUID, @PathVariable key: UUID, @RequestBody input: SeparateKits): Separation =
-        separations.separate(access.group, access.plant.value, id, key, input.quantity.integerAtLeast(1), access.actor)
+        separations.separate(access.group, access.plant, id, key, input.quantity.integerAtLeast(1), access.actor)
 
     @ScopedProjection
     @PutMapping("/orders/{id}/separations/{key}/cancellation")
     @RequiresAction(Actions.PLANNING_READ, Actions.PLANNING_WRITE)
     fun cancel(access: PlantAccess, @PathVariable id: UUID, @PathVariable key: UUID): Separation =
-        separations.cancel(access.plant.value, id, key, access.actor)
+        separations.cancel(access.plant, id, key, access.actor)
 }

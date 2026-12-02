@@ -41,12 +41,12 @@ class ProductionVisibility(
     private val orders: OrderService,
     private val execution: ExecutionService,
 ) : StageLocator {
-    override fun sectors(plant: String) = StageSectors(plantSectors.sectors(PlantId(plant)).map { it.id to it.name })
+    override fun sectors(plant: PlantId) = StageSectors(plantSectors.sectors(plant).map { it.id to it.name })
 
-    override fun reportStages(plant: String, reports: Collection<Pair<UUID, UUID>>) =
+    override fun reportStages(plant: PlantId, reports: Collection<Pair<UUID, UUID>>) =
         if (reports.isEmpty()) emptyMap() else stageReports.stageNames(plant, reports)
 
-    fun projection(plant: String, scope: RecordScope, module: String, write: RecordScope? = null) = StageProjection(
+    fun projection(plant: PlantId, scope: RecordScope, module: String, write: RecordScope? = null) = StageProjection(
         sectors(plant),
         scope.unrestricted,
         scope::allows,
@@ -55,36 +55,36 @@ class ProductionVisibility(
     )
 
     /** Projeção de uma OS depois que o chamador exigiu a fábrica inteira em [reading]. */
-    fun fullOrder(plant: String, reading: RecordScope, order: OrderView) = projection(plant, reading, ORDERS).fullOrder(order)
+    fun fullOrder(plant: PlantId, reading: RecordScope, order: OrderView) = projection(plant, reading, ORDERS).fullOrder(order)
 
-    fun orders(actor: Actor, plant: String): List<OrderView> {
-        val filter = projection(plant, authorizer.scope(actor, "$ORDERS.open", PlantId(plant)), ORDERS)
+    fun orders(actor: Actor, plant: PlantId): List<OrderView> {
+        val filter = projection(plant, authorizer.scope(actor, "$ORDERS.open", plant), ORDERS)
         return orders.list(plant).mapNotNull(filter::order)
     }
 
-    fun order(actor: Actor, plant: String, id: UUID): OrderView {
-        val filter = projection(plant, authorizer.scope(actor, "$ORDERS.open", PlantId(plant)), ORDERS)
+    fun order(actor: Actor, plant: PlantId, id: UUID): OrderView {
+        val filter = projection(plant, authorizer.scope(actor, "$ORDERS.open", plant), ORDERS)
         return filter.order(orders.get(plant, id)) ?: unavailableOrder()
     }
 
-    fun board(actor: Actor, plant: String): List<Execution> {
-        val filter = projection(plant, authorizer.scope(actor, "$BOARD.open", PlantId(plant)), BOARD)
+    fun board(actor: Actor, plant: PlantId): List<Execution> {
+        val filter = projection(plant, authorizer.scope(actor, "$BOARD.open", plant), BOARD)
         return board(plant, filter, execution.board(plant))
     }
 
-    fun execution(actor: Actor, plant: String, id: UUID, view: String): Execution {
+    fun execution(actor: Actor, plant: PlantId, id: UUID, view: String): Execution {
         ensure(view == BOARD || view == ORDERS) { "Tela de produção desconhecida" }
-        val reading = authorizer.scope(actor, "$view.open", PlantId(plant))
-        val filter = projection(plant, reading, view, authorizer.availableScope(actor, "$view.report", PlantId(plant)))
+        val reading = authorizer.scope(actor, "$view.open", plant)
+        val filter = projection(plant, reading, view, authorizer.availableScope(actor, "$view.report", plant))
         if (filter.order(orders.get(plant, id)) == null) unavailableOrder()
         return execution(plant, filter, view, execution.detail(plant, id)) ?: unavailableOrder()
     }
 
     /** Quem alcança só alguns setores aponta somente nas etapas desses setores, sem consumo de material da OS inteira. */
-    fun report(actor: Actor, plant: String, id: UUID, request: UUID, command: StageCommand, view: String): Execution {
+    fun report(actor: Actor, plant: PlantId, id: UUID, request: UUID, command: StageCommand, view: String): Execution {
         ensure(view == BOARD || view == ORDERS) { "Tela de produção desconhecida" }
-        val reading = authorizer.scope(actor, "$view.open", PlantId(plant))
-        val writing = authorizer.scope(actor, "$view.report", PlantId(plant))
+        val reading = authorizer.scope(actor, "$view.open", plant)
+        val writing = authorizer.scope(actor, "$view.report", plant)
         val filter = projection(plant, reading, view, writing)
         val order = orders.get(plant, id)
         if (filter.order(order) == null) unavailableOrder()
@@ -94,15 +94,15 @@ class ProductionVisibility(
         val sector = filter.sector(stage)
         if (!filter.permits(stage) || (!writing.unrestricted && (sector == null || !writing.allows(sector)))) forbidden()
         if (command.consumption != null && !whole) forbidden()
-        val actorName = authorizer.require(actor, "$view.report", PlantId(plant), sector).actorName
+        val actorName = authorizer.require(actor, "$view.report", plant, sector).actorName
         val result = execution.report(plant, id, request, command, actor, actorName)
         return execution(plant, filter, view, result) ?: unavailableOrder()
     }
 
     /** A prévia usa a concessão real da pessoa e o mesmo trabalho projetado do Kanban. */
-    fun preview(actor: Actor, plant: String, person: UUID): BoardPreview {
-        people.requireAdministrator(actor, PlantId(plant))
-        val scope = people.scopeOf(PlantId(plant), person, "$BOARD.open")
+    fun preview(actor: Actor, plant: PlantId, person: UUID): BoardPreview {
+        people.requireAdministrator(actor, plant)
+        val scope = people.scopeOf(plant, person, "$BOARD.open")
         if (!scope.granted) return BoardPreview(false, emptyList())
         val lanes = linkedMapOf<String, MutableList<PreviewCard>>()
         val finished = mutableListOf<PreviewCard>()
@@ -129,7 +129,7 @@ class ProductionVisibility(
     }
 
     /** Valores financeiros entram nos cartões das etapas cujo setor libera o campo correspondente. */
-    private fun board(plant: String, filter: StageProjection, work: List<Execution>): List<Execution> {
+    private fun board(plant: PlantId, filter: StageProjection, work: List<Execution>): List<Execution> {
         val visible = work.mapNotNull(filter::execution)
         val requested = visible.filter { order ->
             order.pieces.any { piece -> piece.steps.any { stage -> FINANCIAL_FIELDS.any { filter.allowsField(it, stage.name) } } }
@@ -158,7 +158,7 @@ class ProductionVisibility(
         }
     }
 
-    private fun execution(plant: String, filter: StageProjection, view: String, order: Execution): Execution? =
+    private fun execution(plant: PlantId, filter: StageProjection, view: String, order: Execution): Execution? =
         if (view == BOARD) board(plant, filter, listOf(order)).singleOrNull() else filter.execution(order)
 
     private fun unavailableOrder(): Nothing = notFound("OS ausente nesta unidade")

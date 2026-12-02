@@ -1,6 +1,7 @@
 package erp.planning.api
 
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
 import erp.stock.api.MaterialBalance
 import java.time.Instant
 import java.util.UUID
@@ -13,8 +14,8 @@ data class PlanningWeek(val asOf: Instant, val rows: List<MaterialBalance>, val 
 
 /** Consultas de planejamento publicadas para o Painel. */
 interface PlanningQueries {
-    fun week(group: GroupId, plant: String): PlanningWeek
+    fun week(group: GroupId, plant: PlantId): PlanningWeek
 
     /** Cada versão usa o mesmo saldo da fábrica; somar os máximos contaria o estoque compartilhado mais de uma vez. */
-    fun assembly(group: GroupId, plant: String): List<AssemblyOption>
+    fun assembly(group: GroupId, plant: PlantId): List<AssemblyOption>
 }

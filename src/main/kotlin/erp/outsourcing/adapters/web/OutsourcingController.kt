@@ -46,12 +46,12 @@ class OutsourcingController(private val outsourcing: OutsourcingService, private
     @ScopedProjection
     @GetMapping("/orders")
     @RequiresAction(Actions.OUTSOURCING_READ, Actions.OUTSOURCING_WRITE)
-    fun choices(access: PlantAccess): List<DispatchOrder> = outsourcing.choices(access.plant.value)
+    fun choices(access: PlantAccess): List<DispatchOrder> = outsourcing.choices(access.plant)
 
     @ScopedProjection
     @GetMapping
     fun list(@PathVariable plant: String): List<Shipment> =
-        outsourcing.list(plant, authorizer.unitScope(currentActor(), Actions.OUTSOURCING_READ, PlantId(plant)))
+        outsourcing.list(PlantId(plant), authorizer.unitScope(currentActor(), Actions.OUTSOURCING_READ, PlantId(plant)))
 
     @PutMapping("/{key}")
     @RequiresAction(Actions.OUTSOURCING_READ, Actions.OUTSOURCING_WRITE)
@@ -66,20 +66,20 @@ class OutsourcingController(private val outsourcing: OutsourcingService, private
             input.quantity.integerAtLeast(1),
             input.unitPrice,
         )
-        return outsourcing.dispatch(access.group, access.plant.value, key, dispatch, access.actor)
+        return outsourcing.dispatch(access.group, access.plant, key, dispatch, access.actor)
     }
 
     @PutMapping("/{key}/returns/{event}")
     @RequiresAction(Actions.OUTSOURCING_READ, Actions.OUTSOURCING_WRITE)
     fun receive(access: PlantAccess, @PathVariable key: UUID, @PathVariable event: UUID, @RequestBody input: ReturnInput): Shipment {
         val delivery = Delivery(event, input.date, input.returned.integerAtLeast(0), input.lost.integerAtLeast(0), input.note.trim())
-        return outsourcing.receive(access.group, access.plant.value, key, delivery, access.actor, access.actorName)
+        return outsourcing.receive(access.group, access.plant, key, delivery, access.actor, access.actorName)
     }
 
     @PutMapping("/{key}/supplements/{event}")
     @RequiresAction(Actions.OUTSOURCING_READ, Actions.OUTSOURCING_WRITE)
     fun supplement(access: PlantAccess, @PathVariable key: UUID, @PathVariable event: UUID, @RequestBody input: SupplementInput): Shipment {
         val supplement = Supplement(event, input.date, input.quantity.integerAtLeast(1), input.note.trim())
-        return outsourcing.supplement(access.plant.value, key, supplement, access.actor)
+        return outsourcing.supplement(access.plant, key, supplement, access.actor)
     }
 }

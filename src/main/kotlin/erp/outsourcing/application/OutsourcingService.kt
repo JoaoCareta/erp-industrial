@@ -45,23 +45,23 @@ data class PendingBalance(
 
 interface ExternalLotRepository {
     /** Lotes da fábrica, do envio mais recente para o mais antigo; com [id], somente aquele lote. */
-    fun lots(plant: String, id: UUID? = null): List<ExternalLot>
+    fun lots(plant: PlantId, id: UUID? = null): List<ExternalLot>
 
-    fun orderOf(plant: String, shipment: UUID): UUID?
+    fun orderOf(plant: PlantId, shipment: UUID): UUID?
 
-    fun pendingKits(plant: String, order: UUID): Long
+    fun pendingKits(plant: PlantId, order: UUID): Long
 
-    fun pendingPieces(plant: String, order: UUID, pieceIndex: Int): Long
+    fun pendingPieces(plant: PlantId, order: UUID, pieceIndex: Int): Long
 
-    fun pending(plant: String): List<PendingBalance>
+    fun pending(plant: PlantId): List<PendingBalance>
 
-    fun insert(plant: String, id: UUID, dispatch: Dispatch, target: ReturnTarget?, actor: Actor)
+    fun insert(plant: PlantId, id: UUID, dispatch: Dispatch, target: ReturnTarget?, actor: Actor)
 
-    fun insert(plant: String, shipment: UUID, delivery: Delivery, movement: UUID?, kitOrder: UUID?, actor: Actor)
+    fun insert(plant: PlantId, shipment: UUID, delivery: Delivery, movement: UUID?, kitOrder: UUID?, actor: Actor)
 
-    fun release(plant: String, shipment: UUID, on: LocalDate, event: UUID)
+    fun release(plant: PlantId, shipment: UUID, on: LocalDate, event: UUID)
 
-    fun insert(plant: String, shipment: UUID, supplement: Supplement, actor: Actor)
+    fun insert(plant: PlantId, shipment: UUID, supplement: Supplement, actor: Actor)
 }
 
 data class DispatchPiece(val name: String)
@@ -113,13 +113,13 @@ class OutsourcingService(
     private val receipts: KitReceiving,
     private val events: ApplicationEventPublisher,
 ) {
-    fun choices(plant: String): List<DispatchOrder> = orders.list(plant).filter { it.status == OrderStatus.released }.map { order ->
+    fun choices(plant: PlantId): List<DispatchOrder> = orders.list(plant).filter { it.status == OrderStatus.released }.map { order ->
         DispatchOrder(order.id, order.number, order.productName, order.pieces.map { DispatchPiece(it.name) })
     }
 
     /** O preço unitário e o serviço reconhecido revelam um ao outro pela quantidade: aparecem juntos ou nenhum aparece. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun list(plant: String, scope: RecordScope): List<Shipment> {
+    fun list(plant: PlantId, scope: RecordScope): List<Shipment> {
         val money = scope.legacy || (scope.allowsField("outsourcing.data.costs") && scope.allowsField("outsourcing.data.prices"))
         val index = orders.list(plant).associateBy { it.id }
         return lots.lots(plant).map { lot ->
@@ -129,8 +129,8 @@ class OutsourcingService(
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun dispatch(group: GroupId, plant: String, id: UUID, dispatch: Dispatch, actor: Actor): Shipment {
-        events.publishEvent(PlantChanged(PlantId(plant)))
+    fun dispatch(group: GroupId, plant: PlantId, id: UUID, dispatch: Dispatch, actor: Actor): Shipment {
+        events.publishEvent(PlantChanged(plant))
         val order = orders.lock(plant, dispatch.orderId)
         val piece = if (dispatch.unit ==
             ContractUnit.piece
@@ -159,8 +159,8 @@ class OutsourcingService(
 
     /** Peças devolvidas entram no estoque do material; kits devolvidos entram como kits prontos da OS. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun receive(group: GroupId, plant: String, shipment: UUID, delivery: Delivery, actor: Actor, actorName: String): Shipment {
-        events.publishEvent(PlantChanged(PlantId(plant)))
+    fun receive(group: GroupId, plant: PlantId, shipment: UUID, delivery: Delivery, actor: Actor, actorName: String): Shipment {
+        events.publishEvent(PlantChanged(plant))
         val (lot, order) = locked(plant, shipment)
         if (lot.hasRecorded(delivery)) return Shipment.of(lot, order)
         lot.requireAccepts(delivery)
@@ -184,8 +184,8 @@ class OutsourcingService(
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun supplement(plant: String, shipment: UUID, supplement: Supplement, actor: Actor): Shipment {
-        events.publishEvent(PlantChanged(PlantId(plant)))
+    fun supplement(plant: PlantId, shipment: UUID, supplement: Supplement, actor: Actor): Shipment {
+        events.publishEvent(PlantChanged(plant))
         val (lot, order) = locked(plant, shipment)
         if (lot.hasRecorded(supplement)) return Shipment.of(lot, order)
         lot.requireAccepts(supplement)
@@ -193,7 +193,7 @@ class OutsourcingService(
         return Shipment.of(lots.lots(plant, shipment).single(), order)
     }
 
-    private fun locked(plant: String, shipment: UUID): Pair<ExternalLot, OrderView> {
+    private fun locked(plant: PlantId, shipment: UUID): Pair<ExternalLot, OrderView> {
         val orderId = lots.orderOf(plant, shipment) ?: notFound("Remessa ausente nesta fábrica")
         val order = orders.lock(plant, orderId)
         return lots.lots(plant, shipment).single() to order
@@ -203,13 +203,13 @@ class OutsourcingService(
 /** Kits ainda com terceiros, que a Produção reserva antes de aceitar conferências internas. Não lê as OS, para não formar ciclo. */
 @Service
 class OutsourcedKits(private val lots: ExternalLotRepository) : ExternalKitBacklog {
-    override fun outstandingKits(plant: String, order: UUID): Long = lots.pendingKits(plant, order)
+    override fun outstandingKits(plant: PlantId, order: UUID): Long = lots.pendingKits(plant, order)
 }
 
 /** Lotes pendentes por terceiro, publicados para o Painel. */
 @Service
 class PendingServiceQuery(private val lots: ExternalLotRepository, private val orders: ProductionOrders) : PendingServices {
-    override fun groups(plant: String): List<ServiceGroup> {
+    override fun groups(plant: PlantId): List<ServiceGroup> {
         val numbers = orders.list(plant).associate { it.id to it.number }
         return lots.pending(plant)
             .sortedWith(compareBy({ it.partner }, { it.unit.name }, { numbers[it.orderId] }, { it.shipmentId }))

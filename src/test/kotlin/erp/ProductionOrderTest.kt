@@ -10,6 +10,7 @@ import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -1018,20 +1019,20 @@ class ProductionOrderTest @Autowired constructor(
                 key,
             )
         }
-        val snapshot = planning.week(GroupId(group), plant, end)
+        val snapshot = planning.week(GroupId(group), PlantId(plant), end)
         assertEquals(end.plusSeconds(1), snapshot.expiresAt)
-        assertNull(planning.week(GroupId(group), plant, end.plus(169, java.time.temporal.ChronoUnit.HOURS)).expiresAt)
+        assertNull(planning.week(GroupId(group), PlantId(plant), end.plus(169, java.time.temporal.ChronoUnit.HOURS)).expiresAt)
         val item = snapshot.rows.single()
         assertEquals("7", item.consumed)
         assertFalse(item.reorder)
         val extra = "$base/${UUID.randomUUID()}"
         put(extra, command(180))
         put("$extra/release")
-        val updated = planning.week(GroupId(group), plant, end).rows.single()
+        val updated = planning.week(GroupId(group), PlantId(plant), end).rows.single()
         assertEquals("5", updated.available)
         assertTrue(updated.reorder)
         put("$extra/closure", mapOf("reason" to "Liberação da reserva"))
-        assertFalse(planning.week(GroupId(group), plant, end).rows.single().reorder)
+        assertFalse(planning.week(GroupId(group), PlantId(plant), end).rows.single().reorder)
     }
 
     @Test fun stageTotalsPreserveEveryPieceBeyondJavascriptAndLongLimits() {

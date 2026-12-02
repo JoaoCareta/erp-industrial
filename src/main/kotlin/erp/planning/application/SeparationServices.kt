@@ -38,7 +38,7 @@ class SeparationService(
     private val events: ApplicationEventPublisher,
 ) {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun choices(plant: String, product: UUID, version: Int): List<AssemblyOrder> {
+    fun choices(plant: PlantId, product: UUID, version: Int): List<AssemblyOrder> {
         val open = orders.list(plant).filter {
             it.productId == product && it.version == version && it.status == OrderStatus.released && it.output == null
         }
@@ -51,8 +51,8 @@ class SeparationService(
 
     /** O bloqueio da OS precede o das peças; o saldo livre é conferido depois de bloquear todas as peças do kit. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun separate(group: GroupId, plant: String, id: UUID, key: UUID, kits: Int, actor: Actor): Separation {
-        events.publishEvent(PlantChanged(PlantId(plant)))
+    fun separate(group: GroupId, plant: PlantId, id: UUID, key: UUID, kits: Int, actor: Actor): Separation {
+        events.publishEvent(PlantChanged(plant))
         val order = orders.lock(plant, id)
         val selections = assembly.forOrder(plant, id)
         selections.firstOrNull { it.id == key }?.let {
@@ -78,8 +78,8 @@ class SeparationService(
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun cancel(plant: String, id: UUID, key: UUID, actor: Actor): Separation {
-        events.publishEvent(PlantChanged(PlantId(plant)))
+    fun cancel(plant: PlantId, id: UUID, key: UUID, actor: Actor): Separation {
+        events.publishEvent(PlantChanged(plant))
         orders.lock(plant, id)
         val row = assembly.forOrder(plant, id).find { it.id == key } ?: notFound("Separação ausente nesta OS")
         if (!row.cancelled) assembly.cancel(plant, id, key, actor)
@@ -103,7 +103,7 @@ class Replenishment(private val stock: MaterialStock) {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun check(
         group: GroupId,
-        plant: String,
+        plant: PlantId,
         material: UUID,
         period: ClosedRange<LocalDate>,
         zone: ZoneId,

@@ -1,0 +1,113 @@
+package erp.stock.adapters.persistence
+
+import erp.shared.kernel.Actor
+import erp.shared.kernel.PlantId
+import erp.stock.api.AssemblyEffect
+import erp.stock.api.KitBalance
+import erp.stock.api.Separation
+import erp.stock.application.FinishedAccounts
+import erp.stock.application.Separations
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.core.RowMapper
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
+import org.springframework.stereotype.Repository
+import java.util.UUID
+
+@Repository
+class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
+    override fun balance(plant: PlantId, product: UUID): KitBalance? = db.query(
+        "select opening,produced,sold+sale_returned,disputed,sale_reserved,sale_returned from finished_stock where plant_id=? and product_id=?",
+        { row, _ -> KitBalance(row.getLong(1), row.getLong(2), row.getLong(3), row.getLong(4), row.getLong(5), row.getLong(6)) },
+        plant.value,
+        product,
+    ).singleOrNull()
+
+    override fun products(plant: PlantId, product: UUID?): Set<UUID> = db.queryForList(
+        "select product_id from finished_stock where plant_id=? and (? is null or product_id=?)",
+        UUID::class.java,
+        plant.value,
+        product,
+        product,
+    ).filterNotNull().toSet()
+
+    override fun lock(plant: PlantId, product: UUID) {
+        db.update(
+            "insert into finished_stock(plant_id,product_id) values(?,?) on duplicate key update product_id=values(product_id)",
+            plant.value,
+            product,
+        )
+    }
+
+    override fun addProduced(plant: PlantId, product: UUID, quantity: Int) {
+        db.update("update finished_stock set produced=produced+? where plant_id=? and product_id=?", quantity, plant.value, product)
+    }
+
+    override fun adjust(plant: PlantId, product: UUID, delta: Int, disputedChange: Int) {
+        db.update(
+            "update finished_stock set produced=produced+?,disputed=disputed+? where plant_id=? and product_id=?",
+            delta,
+            disputedChange,
+            plant.value,
+            product,
+        )
+    }
+
+    override fun reserveSale(plant: PlantId, product: UUID, quantity: Int) = db.update(
+        """update finished_stock set sale_reserved=sale_reserved+? where plant_id=? and product_id=?
+            and opening+produced-sold-sale_reserved-disputed>=?""",
+        quantity,
+        plant.value,
+        product,
+        quantity,
+    ) == 1
+
+    override fun dispatchSale(plant: PlantId, product: UUID, quantity: Int) = db.update(
+        """update finished_stock set sale_reserved=sale_reserved-?,sold=sold+?
+            where plant_id=? and product_id=? and sale_reserved>=? and opening+produced-sold-disputed>=?""",
+        quantity,
+        quantity,
+        plant.value,
+        product,
+        quantity,
+        quantity,
+    ) == 1
+
+    override fun cancelSale(plant: PlantId, product: UUID, quantity: Int) {
+        db.update(
+            "update finished_stock set sale_reserved=sale_reserved-? where plant_id=? and product_id=?",
+            quantity,
+            plant.value,
+            product,
+        )
+    }
+
+    override fun inspectReturn(plant: PlantId, product: UUID, good: Int) {
+        db.update(
+            "update finished_stock set sold=sold-?,sale_returned=sale_returned+? where plant_id=? and product_id=?",
+            good,
+            good,
+            plant.value,
+            product,
+        )
+    }
+
+    override fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor) = db.update(
+        """update finished_stock set opening=?,opening_request=?,opening_actor=?,opening_issuer=?,
+            opened_at=utc_timestamp(6) where plant_id=? and product_id=? and opening_request is null""",
+        quantity,
+        request,
+        actor.subject,
+        actor.issuer,
+        plant.value,
+        product,
+    ) > 0
+
+    override fun openedWith(plant: PlantId, product: UUID, request: UUID, quantity: Int) = db.queryForObject(
+        "select count(*) from finished_stock where plant_id=? and product_id=? and opening_request=? and opening=?",
+        Int::class.java,
+        plant.value,
+        product,
+        request,
+        quantity,
+    ) == 1
+}

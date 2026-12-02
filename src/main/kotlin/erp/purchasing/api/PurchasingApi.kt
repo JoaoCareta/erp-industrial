@@ -1,5 +1,6 @@
 package erp.purchasing.api
 
+import erp.shared.kernel.PlantId
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -8,5 +9,5 @@ enum class PriceMethod { last, average }
 
 /** Preço das compras efetivas da fábrica, usado pela simulação de custos. */
 fun interface PurchasePrices {
-    fun unitCosts(plant: String, method: PriceMethod): Map<UUID, BigDecimal>
+    fun unitCosts(plant: PlantId, method: PriceMethod): Map<UUID, BigDecimal>
 }

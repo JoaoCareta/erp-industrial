@@ -29,17 +29,17 @@ data class ChannelTerms(val product: UUID, val channel: String, val referenceCen
 
 interface SalesChannelRepository {
     /** Canais gravados pela fábrica, por nome; com [product], traz a referência e a taxa fixa daquele produto. */
-    fun stored(plant: String, product: UUID?): List<ChannelSettings>
+    fun stored(plant: PlantId, product: UUID?): List<ChannelSettings>
 
     /** Nome e habilitação do canal gravado, bloqueando a linha até o fim da transação. */
-    fun lockState(plant: String, channelId: String): Pair<String, Boolean>?
+    fun lockState(plant: PlantId, channelId: String): Pair<String, Boolean>?
 
-    fun store(plant: String, channel: ChannelSettings)
+    fun store(plant: PlantId, channel: ChannelSettings)
 
-    fun storeListing(group: GroupId, plant: String, product: UUID, channel: ChannelSettings)
+    fun storeListing(group: GroupId, plant: PlantId, product: UUID, channel: ChannelSettings)
 
     /** Condições dos canais habilitados com valores gravados para os produtos, por nome do canal. */
-    fun activeTerms(plant: String, products: Collection<UUID>): List<ChannelTerms>
+    fun activeTerms(plant: PlantId, products: Collection<UUID>): List<ChannelTerms>
 }
 
 private fun missingChannel(): Nothing = notFound("Canal não encontrado")
@@ -52,20 +52,20 @@ class SalesChannelService(
     private val plants: PlantLock,
     private val events: ApplicationEventPublisher,
 ) : SalesChannelDirectory {
-    fun list(plant: String, product: UUID? = null): List<ChannelSettings> = SalesChannels.merge(channels.stored(plant, product))
+    fun list(plant: PlantId, product: UUID? = null): List<ChannelSettings> = SalesChannels.merge(channels.stored(plant, product))
 
     /** Canais projetados pelos campos de Custos visíveis no [scope]; com [product], confere que ele é um produto do grupo. */
-    fun read(scope: RecordScope, plant: String, product: UUID?): List<ChannelSettings> {
+    fun read(scope: RecordScope, plant: PlantId, product: UUID?): List<ChannelSettings> {
         if (product != null) catalog.product(scope.group, product)
         val fields = CostFields.of(scope)
         return list(plant, product).map { it.visibleTo(fields) }
     }
 
-    override fun active(plant: String): List<ActiveSalesChannel> = list(plant).filter {
+    override fun active(plant: PlantId): List<ActiveSalesChannel> = list(plant).filter {
         it.active
     }.map { ActiveSalesChannel(it.id, it.name) }
 
-    override fun activeName(plant: String, channelId: String): String {
+    override fun activeName(plant: PlantId, channelId: String): String {
         val (name, active) = channels.lockState(plant, channelId)
             ?: SalesChannels.DEFAULTS[channelId]?.let { it to false }
             ?: missingChannel()
@@ -75,18 +75,18 @@ class SalesChannelService(
 
     /** O bloqueio da fábrica serializa as alterações, inclusive o primeiro uso de um canal inicial ainda sem linha gravada. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun change(plant: String, id: String, change: ChannelChange): ChannelSettings {
+    fun change(plant: PlantId, id: String, change: ChannelChange): ChannelSettings {
         SalesChannels.requireValidId(id)
-        events.publishEvent(PlantChanged(PlantId(plant)))
-        plants.lock(PlantId(plant))
+        events.publishEvent(PlantChanged(plant))
+        plants.lock(plant)
         return SalesChannels.change(id, list(plant), change).also { channels.store(plant, it) }
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun listing(group: GroupId, plant: String, product: UUID, channelId: String, change: ListingChange): ChannelSettings {
+    fun listing(group: GroupId, plant: PlantId, product: UUID, channelId: String, change: ListingChange): ChannelSettings {
         catalog.product(group, product)
-        events.publishEvent(PlantChanged(PlantId(plant)))
-        plants.lock(PlantId(plant))
+        events.publishEvent(PlantChanged(plant))
+        plants.lock(plant)
         val channel = list(plant, product).find { it.id == channelId } ?: missingChannel()
         val updated = channel.withListing(change)
         channels.store(plant, channel)
@@ -98,7 +98,7 @@ class SalesChannelService(
 /** Valores financeiros dos cartões do quadro de produção. Depende só dos repositórios de Custos, sem ciclo de beans com Produção. */
 @Service
 class BoardFinanceQuery(private val costs: InternalCostRepository, private val channels: SalesChannelRepository) : BoardFinances {
-    override fun values(plant: String, orders: Map<UUID, UUID>): Map<UUID, List<BoardAmount>> {
+    override fun values(plant: PlantId, orders: Map<UUID, UUID>): Map<UUID, List<BoardAmount>> {
         val amounts = mutableMapOf<UUID, MutableList<BoardAmount>>()
         fun add(id: UUID, amount: BoardAmount) = amounts.getOrPut(id) { mutableListOf() }.add(amount)
         for ((id, value) in costs.estimates(plant, orders.keys)) {

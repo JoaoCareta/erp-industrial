@@ -111,7 +111,7 @@ class DashboardController(
         val chosen = ensureNotNull(ManagementMetric.parse(metric)) { "Métrica gerencial desconhecida" }
         authorizer.require(access.actor, chosen.readAction, access.plant)
         if (authorizer.managed(access.actor, access.plant)) authorizer.require(access.actor, chosen.dashboardField, access.plant)
-        return management.period(access.plant.value, chosen, from, until)
+        return management.period(access.plant, chosen, from, until)
     }
 }
 
@@ -121,7 +121,7 @@ class CurrentDashboardController(private val current: CurrentSituation) {
     @ScopedProjection
     @GetMapping("/materials")
     @RequiresAction(Actions.DASHBOARD_READ, Actions.PLANNING_READ, Actions.STOCK_READ)
-    fun materials(access: PlantAccess): PlanningWeek = current.materials(access.group, access.plant.value)
+    fun materials(access: PlantAccess): PlanningWeek = current.materials(access.group, access.plant)
 
     @ScopedProjection
     @GetMapping("/stages")
@@ -130,10 +130,10 @@ class CurrentDashboardController(private val current: CurrentSituation) {
     @ScopedProjection
     @GetMapping("/assembly")
     @RequiresAction(Actions.DASHBOARD_READ, Actions.PLANNING_READ)
-    fun assembly(access: PlantAccess): CurrentRows<AssemblyOption> = current.assembly(access.group, access.plant.value)
+    fun assembly(access: PlantAccess): CurrentRows<AssemblyOption> = current.assembly(access.group, access.plant)
 
     @ScopedProjection
     @GetMapping("/outsourcing")
     @RequiresAction(Actions.DASHBOARD_READ, Actions.OUTSOURCING_READ)
-    fun outsourcing(access: PlantAccess): CurrentRows<ServiceGroup> = current.outsourcing(access.plant.value)
+    fun outsourcing(access: PlantAccess): CurrentRows<ServiceGroup> = current.outsourcing(access.plant)
 }

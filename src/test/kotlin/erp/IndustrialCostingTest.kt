@@ -17,6 +17,7 @@ import erp.purchasing.domain.PurchaseOrder
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -84,13 +85,13 @@ class IndustrialCostingTest @Autowired constructor(
                 LocalDate.parse(date),
                 "Madeireira",
             )
-            return purchases.record(GroupId(group), plant, order, admin).id
+            return purchases.record(GroupId(group), PlantId(plant), order, admin).id
         }
         val newest = buy("2026-11-27", "6", "84.00")
         buy("2026-11-26", "2", "20.00")
         fun quote(version: Int, method: String = "average") = costing.simulate(
             GroupId(group),
-            plant,
+            PlantId(plant),
             product,
             version,
             Estimate(
@@ -112,7 +113,7 @@ class IndustrialCostingTest @Autowired constructor(
         assertEquals("10.50", original.direct)
         assertEquals("13.13", original.price)
         fun simulate(input: Estimate, fields: CostFields = CostFields.ALL) =
-            costing.simulate(GroupId(group), plant, product, v1, input, fields)
+            costing.simulate(GroupId(group), PlantId(plant), product, v1, input, fields)
         val base = Estimate("average", listOf(StageRate("Corte Laser", rate = "60"), StageRate("Pintura", rate = "50")), "0")
         val industrial = simulate(base)
         assertEquals(original.direct, industrial.direct)
@@ -135,8 +136,8 @@ class IndustrialCostingTest @Autowired constructor(
         assertEquals("14", quote(v1, "last").materials.single().unitCost)
         assertEquals("31.50", quote(v2).direct)
 
-        purchases.reverse(GroupId(group), plant, newest, admin)
-        purchases.reverse(GroupId(group), plant, newest, admin)
+        purchases.reverse(GroupId(group), PlantId(plant), newest, admin)
+        purchases.reverse(GroupId(group), PlantId(plant), newest, admin)
         for (method in listOf("average", "last")) {
             val corrected = quote(v1, method)
             assertEquals("10", corrected.materials.single().unitCost)

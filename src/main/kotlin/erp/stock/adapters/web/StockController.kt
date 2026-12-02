@@ -42,12 +42,12 @@ class StockController(
     @ScopedProjection
     @GetMapping
     @RequiresAction(Actions.STOCK_READ)
-    fun materials(access: PlantAccess): List<InventoryMaterial> = inventory.materials(access.group, access.plant.value)
+    fun materials(access: PlantAccess): List<InventoryMaterial> = inventory.materials(access.group, access.plant)
 
     @ScopedProjection
     @GetMapping("/{materialId}")
     fun balance(@PathVariable plant: String, @PathVariable materialId: UUID): Balance =
-        inventory.balance(authorizer.unitScope(currentActor(), Actions.STOCK_READ, PlantId(plant)), plant, materialId)
+        inventory.balance(authorizer.unitScope(currentActor(), Actions.STOCK_READ, PlantId(plant)), PlantId(plant), materialId)
 
     @PutMapping("/{materialId}/opening/{requestId}")
     @RequiresAction(Actions.STOCK_READ, Actions.STOCK_WRITE)
@@ -56,7 +56,7 @@ class StockController(
         @PathVariable materialId: UUID,
         @PathVariable requestId: UUID,
         @RequestBody input: IncomingStock,
-    ): Balance = stock.open(access.group, access.plant.value, materialId, requestId, access.actor, input.amount(), input.unitId)
+    ): Balance = stock.open(access.group, access.plant, materialId, requestId, access.actor, input.amount(), input.unitId)
 
     @PutMapping("/{materialId}/receipts/{requestId}")
     @RequiresAction(Actions.STOCK_READ, Actions.STOCK_WRITE)
@@ -65,7 +65,7 @@ class StockController(
         @PathVariable materialId: UUID,
         @PathVariable requestId: UUID,
         @RequestBody input: IncomingStock,
-    ): Balance = stock.receive(access.group, access.plant.value, materialId, requestId, access.actor, input.amount(), input.unitId)
+    ): Balance = stock.receive(access.group, access.plant, materialId, requestId, access.actor, input.amount(), input.unitId)
 
     @PutMapping("/{materialId}/reversals/{requestId}")
     @RequiresAction(Actions.STOCK_READ, Actions.STOCK_WRITE)
@@ -74,7 +74,7 @@ class StockController(
         @PathVariable materialId: UUID,
         @PathVariable requestId: UUID,
         @RequestBody input: ReverseStock,
-    ): Balance = stock.reverse(access.group, access.plant.value, materialId, requestId, access.actor, input.sourceId)
+    ): Balance = stock.reverse(access.group, access.plant, materialId, requestId, access.actor, input.sourceId)
 }
 
 @RestController
@@ -83,13 +83,13 @@ class ProductStockController(private val inventory: StockInventoryService) {
     @ScopedProjection
     @GetMapping("/products")
     @RequiresAction(Actions.STOCK_READ)
-    fun products(access: PlantAccess): List<StockItemReference> = inventory.products(access.group, access.plant.value)
+    fun products(access: PlantAccess): List<StockItemReference> = inventory.products(access.group, access.plant)
 
     @ScopedProjection
     @GetMapping("/products/{productId}")
     @RequiresAction(Actions.STOCK_READ)
     fun balance(access: PlantAccess, @PathVariable productId: UUID): InventoryProduct =
-        inventory.productBalance(access.group, access.plant.value, productId)
+        inventory.productBalance(access.group, access.plant, productId)
 
     /** Foto de material ou produto para quem lê o estoque, mesmo sem acesso à Engenharia. */
     @ScopedProjection
