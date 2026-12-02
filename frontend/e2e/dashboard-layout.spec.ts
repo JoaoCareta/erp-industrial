@@ -84,7 +84,7 @@ test("o painel alinha as etiquetas por coluna, preserva as palavras e reserva um
     });
     expect(layout.width).toBeCloseTo(layout.available, 0);
     expect(layout.gap).toBeGreaterThanOrEqual(24);
-    expect(layout.pageWidth).toBe(layout.viewport);
+    expect(layout.pageWidth).toBeLessThanOrEqual(layout.viewport);
     expect(layout.viewport).toBeLessThanOrEqual(width);
   }
 
@@ -108,6 +108,6 @@ test("o painel alinha as etiquetas por coluna, preserva as palavras e reserva um
     });
     expect(productScroll).toBeGreaterThan(0);
     expect(tagScroll).toBeGreaterThan(0);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   });
 });

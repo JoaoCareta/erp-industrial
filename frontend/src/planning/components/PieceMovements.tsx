@@ -41,11 +41,15 @@ export function PieceMovements(props: { revision: number; refresh: () => void; p
   if (moves.value === "error") return <ReadError retry={moves.reload} />;
   if (!moves.value) return null;
   const all = moves.value;
+  // Com uma ficha escolhida, o histórico mostra só as peças dela e pelo nome; sem ficha, todos os movimentos.
+  const name = (m: PieceMove) => parts?.find((p) => p.partId === m.partId)?.name;
+  const shown = parts?.length ? all.filter((m) => name(m)) : all;
   return (
     <ul>
-      {all.map((m) => (
+      {shown.map((m) => (
         <li key={m.id}>
-          {parts?.find((p) => p.partId === m.partId)?.name ?? "Peça"} · {moveLabels[m.kind]} · {m.quantity} · {m.reason}
+          {name(m) && name(m) + " · "}
+          {moveLabels[m.kind]} · {m.quantity} · {m.reason}
           {canWrite && canReverse(m, all) && (
             <details>
               <summary>Estornar movimento</summary>

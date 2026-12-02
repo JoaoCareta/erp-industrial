@@ -19,6 +19,8 @@
 }
 .cost-ficha > .configure-channels {
   flex: 0 0 auto;
+  /* Mesma margem inferior do rótulo vizinho: as bases do seletor e do botão coincidem. */
+  margin: 0 0 0.65rem;
 }
 .cost-tabs,
 .price-actions,

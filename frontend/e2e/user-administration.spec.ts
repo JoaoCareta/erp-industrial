@@ -209,8 +209,8 @@ for (const kind of ["nova", "existente"] as const) {
           await page.bringToFront();
           await adminButton("Editar usuário").click();
           await page.getByLabel("Aplicar aos registros de").selectOption("pintura");
-          await page.getByLabel("Kanban · Consultar", { exact: true }).selectOption(open);
-          await page.getByLabel("Kanban · Preços e valores comerciais", { exact: true }).selectOption(price);
+          await page.getByLabel("Kanban · Consultar", { exact: true }).setChecked(open === "allow");
+          await page.getByLabel("Kanban · Preços e valores comerciais", { exact: true }).setChecked(price === "allow");
           await adminButton("Salvar alterações").click();
           await expect(adminButton("Editar usuário")).toBeVisible();
           await operator.bringToFront();
