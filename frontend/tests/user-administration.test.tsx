@@ -440,3 +440,29 @@ test("cria e edita perfis com alcance, descrição e acessos", async () => {
   expect(screen.getByLabelText<HTMLInputElement>("Nome do perfil").value).toBe("Produção");
   expect(screen.getByLabelText<HTMLInputElement>("Kanban · Custos").checked).toBe(true);
 });
+
+test("edita um perfil em uso avisando quantos o usam e o exclui pela revisão", async () => {
+  const people = [{ ...directory.people[0], profileId: "pr1" }];
+  const api = server(() => ({ ...directory, people }));
+  renderWithPlant(<UserAdministration />, { api: api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar perfis" }));
+  expect(screen.getByText("Maria")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Editar perfil" }));
+  expect(screen.getByText("1 pessoa usa este perfil; as mudanças valem para todas.")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Salvar perfil" }));
+  await screen.findByText("Alterações confirmadas.");
+  expect(api.mock.calls.find(([, m]) => m === "PUT")?.slice(0, 3)).toEqual([
+    "user-administration/profiles/pr1",
+    "PUT",
+    expect.objectContaining({ name: "Produção", revision: 1 }),
+  ]);
+  fireEvent.click(screen.getByRole("button", { name: "Excluir perfil" }));
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar exclusão" }));
+  await waitFor(() =>
+    expect(api.mock.calls.find(([, m]) => m === "DELETE")?.slice(0, 3)).toEqual([
+      "user-administration/profiles/pr1",
+      "DELETE",
+      { revision: 1 },
+    ]),
+  );
+});
