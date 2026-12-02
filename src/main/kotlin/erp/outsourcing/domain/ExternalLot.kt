@@ -58,12 +58,35 @@ data class Dispatch(
             return Dispatch(orderId, index, name, date, quantity, unitPrice.toBigDecimal().setScale(2), unit)
         }
     }
+
+    /**
+     * Recusa o envio de OS não liberada, de kits de uma OS de intermediário (ela não produz kits) e acima de [capacity],
+     * o que a OS ainda pode mandar a terceiros descontado o que já está com eles.
+     */
+    fun requireFits(released: Boolean, producesIntermediate: Boolean, capacity: Long) {
+        val kitsOfIntermediate = unit == ContractUnit.kit && producesIntermediate
+        ensureNoConflict(released && quantity <= capacity && !kitsOfIntermediate) { LOT_CONFLICT }
+    }
 }
 
 /** Material e unidade que recebem as peças devolvidas. */
-data class ReturnTarget(val material: UUID, val unit: UUID)
+data class ReturnTarget(val material: UUID, val unit: UUID) {
+    companion object {
+        /**
+         * Destino das peças devolvidas: o material de mesmo nome da peça, sem distinguir maiúsculas. Fica fixado no envio,
+         * para que renomear o catálogo não troque o destino. Sem homônimo, as peças voltam sem entrar no estoque.
+         */
+        fun forPiece(piece: String, materials: List<Pair<String, ReturnTarget>>): ReturnTarget? {
+            val matches = materials.filter { (name, _) -> name.equals(piece, ignoreCase = true) }
+            if (matches.size > 1) conflict("Há materiais homônimos para esta peça")
+            return matches.singleOrNull()?.second
+        }
+    }
+}
 
-fun lotConflict(): Nothing = conflict("Confira a remessa, a data e a quantidade pendente")
+private const val LOT_CONFLICT = "Confira a remessa, a data e a quantidade pendente"
+
+fun lotConflict(): Nothing = conflict(LOT_CONFLICT)
 
 /**
  * Lote enviado a um terceiro. O saldo físico acompanha perdas e complementos; nos contratos que se encerram pela

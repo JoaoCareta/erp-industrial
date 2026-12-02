@@ -8,16 +8,16 @@ Comece pelo teste que demonstra o comportamento (regra do [AGENTS.md](../AGENTS.
 
 - Onde: `src/main/kotlin/erp/<contexto>/domain/`.
 - A regra fica em método do agregado ou do tipo, com `ensure`/`ensureNoConflict` do `shared/kernel`. Sem Spring, sem JDBC, sem Jackson.
-- Fábrica e grupo são `PlantId` e `GroupId` ([ADR 0005](adr/0005-identificadores-tipados.md)). Limites ganham nome (`NAME_MAX`), valores fechados viram enum (`ProfileScope`).
+- Fábrica e grupo são `PlantId` e `GroupId` ([ADR 0005](adr/0005-identificadores-tipados.md)). Valores em reais são `Money` e quantidades decimais são `Quantity`; no JSON eles saem como texto. Limites ganham nome (`NAME_MAX`), valores fechados viram enum (`ProfileScope`).
 - Exemplo: `ProfileInput.validate()` e `AdminProfile.replays()` em `access/domain/Administration.kt`; `Authority.unitWide` em `access/domain/Permissions.kt`.
-- Teste: classe com `@Tag("unit")` em `src/test/kotlin/erp/`, sem banco (`AuthorityTest`).
+- Teste: classe com `@Tag("unit")` em `src/test/kotlin/erp/`, sem banco (`AuthorityTest`, `CommercialRulesTest`). Sem a tag, `BoundariesTest` falha e a regra fica fora da mutação noturna (`mutation.yml`).
 
 ## 2. Serviço e porta em `application`
 
 - Onde: `src/main/kotlin/erp/<contexto>/application/`.
 - O serviço abre a transação (`@Transactional` só existe aqui), carrega o agregado, chama a regra e grava pela porta.
 - A porta é uma interface em `Ports.kt`. Leituras de lista devolvem direto o tipo de resposta ([ADR 0001](adr/0001-leitura-por-sql-direto.md)).
-- Se outro contexto precisa do dado, publique na `api`; se você precisa do dado de outro, declare a SPI na sua `api` ([ADR 0002](adr/0002-spi-na-api-do-consumidor.md)).
+- Se outro contexto precisa do dado, publique na `api`; se você precisa do dado de outro, declare a SPI na sua `api` ([ADR 0002](adr/0002-spi-na-api-do-consumidor.md)). Porta nova entra em `PortContractTest` com a resposta para dado ausente e o erro que o consumidor espera.
 - Exemplo: `ProfileAdministrationService.createProfile`/`updateProfile` e a porta `ProfileRepository` em `access/application/Ports.kt`.
 
 ## 3. Repositório JDBC e migração Flyway

@@ -17,17 +17,16 @@ import java.util.UUID
 class JdbcPurchases(private val db: JdbcTemplate) : PurchaseRepository {
     private val purchase = RowMapper { row, _ ->
         Purchase(
-            row.getObject(
-                "id",
-                UUID::class.java,
-            ),
-            row.getObject("material_id", UUID::class.java), row.getObject("unit_id", UUID::class.java),
-            Quantity.of(row.getBigDecimal("quantity")),
-            Money.of(row.getBigDecimal("amount")), row.getObject("purchase_date", LocalDate::class.java),
-            row.getString(
-                "supplier",
-            ),
-            row.getObject("movement_id", UUID::class.java), row.getObject("reversal_id", UUID::class.java), false,
+            id = row.getObject("id", UUID::class.java),
+            materialId = row.getObject("material_id", UUID::class.java),
+            unitId = row.getObject("unit_id", UUID::class.java),
+            quantity = Quantity.of(row.getBigDecimal("quantity")),
+            amount = Money.of(row.getBigDecimal("amount")),
+            date = row.getObject("purchase_date", LocalDate::class.java),
+            supplier = row.getString("supplier"),
+            movementId = row.getObject("movement_id", UUID::class.java),
+            reversalId = row.getObject("reversal_id", UUID::class.java),
+            reversed = false,
         )
     }
 

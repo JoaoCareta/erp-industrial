@@ -102,24 +102,7 @@ class BoardFinanceQuery(private val costs: InternalCostRepository, private val c
         val amounts = mutableMapOf<UUID, MutableList<BoardAmount>>()
         fun add(id: UUID, amount: BoardAmount) = amounts.getOrPut(id) { mutableListOf() }.add(amount)
         for ((id, value) in costs.estimates(plant, orders.keys)) {
-            add(
-                id,
-                BoardAmount(
-                    "costs",
-                    "Custo unitário estimado",
-                    currency(
-                        value.stripTrailingZeros().let {
-                            if (it.scale() <
-                                2
-                            ) {
-                                it.setScale(2)
-                            } else {
-                                it
-                            }
-                        },
-                    ),
-                ),
-            )
+            add(id, BoardAmount("costs", "Custo unitário estimado", currency(atLeastCents(value))))
         }
         val ordersByProduct = orders.entries.groupBy({ it.value }, { it.key })
         for (terms in channels.activeTerms(plant, ordersByProduct.keys)) {
@@ -137,4 +120,7 @@ class BoardFinanceQuery(private val costs: InternalCostRepository, private val c
     }
 
     private fun currency(value: BigDecimal) = "R$ " + value.toPlainString().replace('.', ',')
+
+    /** Mostra os centavos e conserva as casas além deles que a estimativa unitária tiver. */
+    private fun atLeastCents(value: BigDecimal) = value.stripTrailingZeros().let { if (it.scale() < 2) it.setScale(2) else it }
 }

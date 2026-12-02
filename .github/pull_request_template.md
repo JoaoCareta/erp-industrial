@@ -17,4 +17,5 @@ Marque o que se aplica; risque o que não se aplica. Receita completa em [docs/c
 - [ ] Decisão de arquitetura tem ADR em `docs/adr/`.
 - [ ] Migração nova: versão acrescentada a `TARGET_CORE_VERSIONS` em `scripts/migrate_database.py`.
 - [ ] Tabela ou visão nova: registrada no contexto dono em `src/test/kotlin/erp/TableOwnershipTest.kt`.
+- [ ] Porta nova em `*.api`: contrato em `src/test/kotlin/erp/PortContractTest.kt`.
 - [ ] `./scripts/verify.ps1 -Stage Fast` passou.

@@ -17,4 +17,5 @@ Uma ficha publicada é imutável: a OS copia a versão no momento da criação. 
 
 - Uma versão publicada sai igual antes e depois de qualquer atualização do ERP.
 - O contrato dessa rota é o que foi gravado, não o tipo Kotlin atual. Um campo novo em `PublicationSnapshot` precisa de valor padrão para ler publicações antigas e não aparece nas respostas delas.
-- O `RecentUpgradeTest` (ensaio do `verify.ps1`) confere esquema, contagem de registros e leituras depois de atualizar a instalação da master, mas **não compara o corpo byte a byte**. Falta um teste unitário em engineering que grave um corpo de release antiga e exija a mesma resposta; ele está previsto no harness do plano de arquitetura.
+- O `RecentUpgradeTest` (ensaio do `verify.ps1`) confere esquema, contagem de registros e leituras depois de atualizar a instalação da master.
+- `PublishedBodyTest` (unitário) grava um corpo de release antiga, sem `output`, com chave desconhecida e quantidades no limite do razão, e exige a resposta byte a byte. Ele pegou uma perda real: lido com `double`, `999999999999.999999` voltava como `1.0E12`; o corpo agora é lido com `USE_BIG_DECIMAL_FOR_FLOATS`.

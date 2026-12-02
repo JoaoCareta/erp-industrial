@@ -12,7 +12,6 @@ import erp.outsourcing.domain.Dispatch
 import erp.outsourcing.domain.ExternalLot
 import erp.outsourcing.domain.ReturnTarget
 import erp.outsourcing.domain.Supplement
-import erp.outsourcing.domain.lotConflict
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.KitReceiving
 import erp.production.api.OrderStatus
@@ -22,7 +21,6 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantChanged
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.conflict
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.notFound
 import erp.stock.api.MaterialStock
@@ -131,11 +129,8 @@ class OutsourcingService(
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun dispatch(group: GroupId, plant: PlantId, id: UUID, dispatch: Dispatch, actor: Actor): Shipment {
-        events.publishEvent(PlantChanged(plant))
         val order = orders.lock(plant, dispatch.orderId)
-        val piece = if (dispatch.unit ==
-            ContractUnit.piece
-        ) {
+        val piece = if (dispatch.unit == ContractUnit.piece) {
             ensureNotNull(order.pieces.getOrNull(dispatch.pieceIndex)) { "Peça ausente da OS" }
         } else {
             null
@@ -149,13 +144,18 @@ class OutsourcingService(
         } else {
             order.quantity.toLong() * piece.perKit - lots.pendingPieces(plant, order.id, dispatch.pieceIndex)
         }
-        val withoutPiece = piece == null && order.output != null
-        if (order.status != OrderStatus.released || dispatch.quantity > capacity || withoutPiece) lotConflict()
-        // O material fica fixado no envio, de modo que renomear o catálogo não troca o destino das devoluções.
-        val matches = piece?.let { catalog.list(group).filter { item -> item.name.equals(it.name, ignoreCase = true) } }.orEmpty()
-        if (matches.size > 1) conflict("Há materiais homônimos para esta peça")
-        val target = matches.singleOrNull()?.let { ReturnTarget(it.id, it.unitId) }
+        dispatch.requireFits(order.status == OrderStatus.released, order.output != null, capacity)
+        val target = piece?.let {
+            ReturnTarget.forPiece(
+                it.name,
+                catalog.list(group).map { item ->
+                    item.name to
+                        ReturnTarget(item.id, item.unitId)
+                },
+            )
+        }
         lots.insert(plant, id, dispatch, target, actor)
+        events.publishEvent(PlantChanged(plant))
         return Shipment.of(lots.lots(plant, id).single(), order)
     }
 
@@ -187,11 +187,11 @@ class OutsourcingService(
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun supplement(plant: PlantId, shipment: UUID, supplement: Supplement, actor: Actor): Shipment {
-        events.publishEvent(PlantChanged(plant))
         val (lot, order) = locked(plant, shipment)
         if (lot.hasRecorded(supplement)) return Shipment.of(lot, order)
         lot.requireAccepts(supplement)
         lots.insert(plant, shipment, supplement, actor)
+        events.publishEvent(PlantChanged(plant))
         return Shipment.of(lots.lots(plant, shipment).single(), order)
     }
 
