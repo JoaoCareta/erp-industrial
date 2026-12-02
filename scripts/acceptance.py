@@ -44,8 +44,6 @@ suites = {
         "o painel abre o extrato das 20 placas livres e o Kanban das quatro peças disponíveis",
         "a Gestão abre os lançamentos da expedição e do estorno que somam R$ 320",
         "painel abre a ficha de montagem, simula um kit e confirma a separação pela OS"]),
-    "historico-industrial": ("reports/upgrade-industrial.xml", [
-        "retainsLegacyPhysicalAndCommercialBalancesWithoutInventingRecognitionDates()"]),
     "regressao-estoque": ("build/test-results/test/TEST-*.xml", [
         "rollingReplenishmentUsesTheLast168HoursAtTheEvaluationInstant()",
         "generatedStockCommandsReconcileAfterEveryCommitAndReplay()",
@@ -64,8 +62,9 @@ suites = {
         "returnedIntermediateCreditsSixExactlyOnceAndLossCreditsNothing()",
         "materialPrecisionMatchesStock()", "routingTimesUseTwoPlatesAndKeepOtherStages()",
         "costsUsePublishedTimesAndRoundAfterSumming()"]),
-    "atualizacao-legada": ("reports/upgrade-legacy.xml", ["readsLegacyInstallation()", "preservesAuditAndContinuesSequence()"]),
-    "atualizacao-por-unidade": ("reports/upgrade-scoped.xml", ["readsLegacyInstallation()", "preservesAuditAndContinuesSequence()"]),
+    "atualizacao-recente": ("reports/upgrade-recent.xml", [
+        "migratesTheRecentInstallationToTheCurrentSchema()", "keepsEveryRecordOfTheRecentInstallation()",
+        "readsEveryPlantAfterTheUpgrade()"]),
     "integracao": ("build/test-results/test/TEST-*.xml", [
         "closingDuringConsumptionReleasesOnlyTheUnspentReservation()",
         "mixedKitLotsAndLocalReceiptsConsumeSeparatedPartsOnce()",

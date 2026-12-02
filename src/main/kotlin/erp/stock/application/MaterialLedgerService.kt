@@ -20,6 +20,7 @@ import erp.stock.domain.LedgerEntry
 import erp.stock.domain.MaterialLedger
 import erp.stock.domain.Posting
 import erp.stock.domain.StockAccount
+import erp.stock.domain.listedAccounts
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -42,7 +43,7 @@ class MaterialLedgerService(
     override fun list(group: GroupId, plant: String): List<StockMaterial> {
         val active = catalog.list(group).associate { it.id to it.account() }
         val historical = accounts.all(plant).associateBy { it.materialId }
-        return (active + historical).values.map { material ->
+        return listedAccounts(active, historical).map { material ->
             StockMaterial(
                 material.materialId,
                 material.code,

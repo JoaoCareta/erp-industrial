@@ -1,5 +1,5 @@
 import React from "react";
-import { teamNames, type Directory, type Person, type Screen } from "../domain/administration";
+import { profileName, teamNames, type Directory, type Person, type Screen } from "../domain/administration";
 
 type Props = { person: Person; directory: Directory; open: (screen: Screen) => void };
 
@@ -50,7 +50,9 @@ function PersonDetails({ person, directory, open }: Props) {
         <div>
           <h3>{person.name}</h3>
           <small>
-            {[person.login, person.administrator ? "Administrador" : "Personalizado"].filter(Boolean).join(" · ")}
+            {[person.login, person.administrator ? "Administrador" : (profileName(directory, person) ?? "Sem perfil")]
+              .filter(Boolean)
+              .join(" · ")}
           </small>
         </div>
         {can.includes("people.write") && <button onClick={() => open("editPerson")}>Editar usuário</button>}

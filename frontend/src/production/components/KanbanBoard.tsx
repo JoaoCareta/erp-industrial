@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { useIdempotentCommand } from "../../shared/commands/useIdempotentCommand";
-import { useAllowed, useCommandKey } from "../../shared/session/PlantSession";
+import { useAllowed, useCommandKey, usePermission } from "../../shared/session/PlantSession";
 import { parseReport, type ReportIntent } from "../domain/intents";
 import type { WorkTarget } from "../domain/kanban";
 import { Board } from "./Board";
+import { ReportHistory } from "./ReportHistory";
 import { StageWork } from "./StageWork";
 import "../kanban.css";
 
@@ -15,6 +16,7 @@ export type ReportCommand = ReturnType<typeof useIdempotentCommand<ReportIntent>
  */
 export function KanbanBoard({ orderId = "", stage = "" }: { orderId?: string; stage?: string }) {
   const canReport = useAllowed("board.report", "production.report");
+  const canAudit = usePermission("access.operations");
   const command = useIdempotentCommand(useCommandKey("production.report"), parseReport);
   const [target, select] = useState<WorkTarget | null>(null);
   const [order, filterOrder] = useState(orderId);
@@ -36,16 +38,19 @@ export function KanbanBoard({ orderId = "", stage = "" }: { orderId?: string; st
       />
     );
   return (
-    <Board
-      select={select}
-      orderId={order}
-      stage={lane}
-      filterStage={filterStage}
-      filterOrder={(id) => {
-        filterOrder(id);
-        filterStage("");
-      }}
-      resume={canReport && pending ? resume : undefined}
-    />
+    <>
+      <Board
+        select={select}
+        orderId={order}
+        stage={lane}
+        filterStage={filterStage}
+        filterOrder={(id) => {
+          filterOrder(id);
+          filterStage("");
+        }}
+        resume={canReport && pending ? resume : undefined}
+      />
+      {canAudit && <ReportHistory />}
+    </>
   );
 }

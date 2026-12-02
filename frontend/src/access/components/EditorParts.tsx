@@ -1,5 +1,5 @@
 import React, { useId, useState } from "react";
-import { applyRule, type Directory, type Rule } from "../domain/administration";
+import { inherited, isAllowed, selectedIds, setAllowed, type Directory, type Rule } from "../domain/administration";
 
 export type EditorProps<T> = {
   directory: Directory;
@@ -54,18 +54,83 @@ export function PersonField({
   );
 }
 
-/** Allow/deny exceptions per module permission, scoped to all sectors or to one sector. */
+/**
+ * Direitos de uma equipe ou de um perfil: checkboxes por módulo, com "Marcar todos" em cada um.
+ */
+export function RightsPicker({
+  directory,
+  rights,
+  change,
+}: {
+  directory: Directory;
+  rights: string[];
+  change: (rights: string[]) => void;
+}) {
+  return (
+    <>
+      {directory.modules
+        .filter((module) => module.id !== "admin")
+        .map((module) => {
+          const keys = [...module.actions, ...module.fields].map((option) => option.key);
+          const all = keys.every((key) => rights.includes(key));
+          return (
+            <details key={module.id}>
+              <summary>
+                {module.name} · {keys.filter((key) => rights.includes(key)).length}/{keys.length}
+              </summary>
+              <label className="ua-check ua-all">
+                <input
+                  type="checkbox"
+                  checked={all}
+                  onChange={() =>
+                    change(all ? rights.filter((key) => !keys.includes(key)) : [...new Set([...rights, ...keys])])
+                  }
+                />
+                {all ? "Desmarcar todos" : "Marcar todos"} · {module.name}
+              </label>
+              <div className="ua-checks">
+                {[...module.actions, ...module.fields].map((option) => (
+                  <label key={option.key}>
+                    <input
+                      type="checkbox"
+                      aria-label={module.name + " · " + option.label}
+                      checked={rights.includes(option.key)}
+                      onChange={(e) => change(selectedIds(rights, option.key, e.target.checked))}
+                    />
+                    {option.label}
+                  </label>
+                ))}
+              </div>
+            </details>
+          );
+        })}
+    </>
+  );
+}
+
+/**
+ * Permissões por módulo em checkboxes. Já vêm marcadas as que as equipes e o perfil da pessoa concedem; marcar ou
+ * desmarcar grava apenas a exceção em relação a eles, no escopo de todos os setores ou de um setor.
+ */
 export function Rules({
   directory,
   rules,
+  teamIds,
+  profileId,
   change,
 }: {
   directory: Directory;
   rules: Rule[];
+  teamIds: string[];
+  profileId: string | null;
   change: (rules: Rule[]) => void;
 }) {
   const [sector, setSector] = useState("");
   const sectorId = sector || null;
+  const base = (key: string) => inherited(directory, { teamIds, profileId }, key, sectorId);
+  const checked = (key: string) => isAllowed(rules, key, sectorId, base(key));
+  const setAll = (keys: string[], value: boolean) =>
+    change(keys.reduce((next, key) => setAllowed(next, { key, sectorId }, value, base(key)), rules));
   return (
     <section className="ua-block">
       <div className="ua-heading">
@@ -82,42 +147,55 @@ export function Rules({
           </select>
         </label>
       </div>
+      <p className="ua-hint">
+        Vêm marcadas as permissões concedidas pelo perfil e pelas equipes selecionadas. Marque ou desmarque para ajustar
+        só este usuário.
+      </p>
       {directory.modules
         .filter((module) => module.id !== "admin")
-        .map((module) => (
-          <details key={module.id} open={module.id === "board" || undefined}>
-            <summary>{module.name}</summary>
-            {(
-              [
-                ["Ações", module.actions],
-                ["Informações visíveis nesta tela", module.fields],
-              ] as const
-            ).map(
-              ([heading, options]) =>
-                options.length > 0 && (
-                  <fieldset key={heading}>
-                    <legend>{heading}</legend>
-                    {options.map((option) => (
-                      <label className="ua-rule" key={option.key}>
-                        <span>{option.label}</span>
-                        <select
-                          aria-label={module.name + " · " + option.label}
-                          value={
-                            rules.find((rule) => rule.key === option.key && rule.sectorId === sectorId)?.decision ?? ""
-                          }
-                          onChange={(e) => change(applyRule(rules, option.key, sectorId, e.target.value))}
-                        >
-                          <option value="">Herdar</option>
-                          <option value="allow">Permitir</option>
-                          <option value="deny">Bloquear</option>
-                        </select>
-                      </label>
-                    ))}
-                  </fieldset>
-                ),
-            )}
-          </details>
-        ))}
+        .map((module) => {
+          const keys = [...module.actions, ...module.fields].map((option) => option.key);
+          const all = keys.every(checked);
+          return (
+            <details key={module.id} open={module.id === "board" || undefined}>
+              <summary>{module.name}</summary>
+              <label className="ua-check ua-all">
+                <input type="checkbox" checked={all} onChange={() => setAll(keys, !all)} />
+                {all ? "Desmarcar todos" : "Marcar todos"} · {module.name}
+              </label>
+              {(
+                [
+                  ["Ações", module.actions],
+                  ["Informações visíveis nesta tela", module.fields],
+                ] as const
+              ).map(
+                ([heading, options]) =>
+                  options.length > 0 && (
+                    <fieldset key={heading}>
+                      <legend>{heading}</legend>
+                      <div className="ua-checks">
+                        {options.map((option) => (
+                          <label key={option.key}>
+                            <input
+                              type="checkbox"
+                              aria-label={module.name + " · " + option.label}
+                              checked={checked(option.key)}
+                              onChange={(e) =>
+                                change(
+                                  setAllowed(rules, { key: option.key, sectorId }, e.target.checked, base(option.key)),
+                                )
+                              }
+                            />
+                            {option.label}
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                  ),
+              )}
+            </details>
+          );
+        })}
     </section>
   );
 }

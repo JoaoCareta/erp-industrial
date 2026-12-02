@@ -346,7 +346,7 @@ class StockTest @Autowired constructor(
         val changed = get("/api/units/eduk/stock/materials").single { it["id"].stringValue() == id.toString() }
         assertFalse(changed["canReceive"].booleanValue())
         assertEquals(before["unitCode"], changed["unitCode"])
-        assertEquals(before["name"], changed["name"])
+        assertEquals("Renomeado", changed["name"].stringValue()) // o nome segue o cadastro; a unidade do saldo fica a histórica
         catalog.save(GroupId(group), Kind.material, original.value.copy(active = false), id)
         assertFalse(get("/api/units/eduk/stock/materials").single { it["id"].stringValue() == id.toString() }["canReceive"].booleanValue())
         put("$path/receipts/${UUID.randomUUID()}", incoming(unit), 409)

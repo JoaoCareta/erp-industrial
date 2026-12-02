@@ -245,7 +245,7 @@ test("o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza
   await card("Corte Laser").click();
   expect((await details).status()).toBe(200);
   await expect(page.locator(".work-detail")).not.toHaveCSS("animation-name", "none");
-  await page.getByLabel("Quantidade de peças", { exact: true }).fill("60");
+  await page.getByLabel("Peças concluídas", { exact: true }).fill("60");
   await page.getByRole("combobox", { name: "Material consumido", exact: true }).selectOption(stock[0].materialId);
   await page.getByLabel("Quantidade consumida", { exact: true }).fill("12");
 

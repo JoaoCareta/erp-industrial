@@ -16,7 +16,7 @@ test("a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque
   const editor = async () => {
     await button("Engenharia").click();
     await button("Novo").click();
-    await page.getByRole("combobox", { name: "Tipo", exact: true }).selectOption("material");
+    await page.getByRole("combobox", { name: "Tipo", exact: true }).selectOption("subproduct");
   };
   const photo = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
@@ -32,7 +32,6 @@ test("a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque
   await page.getByLabel("Descrição", { exact: true }).fill(name);
   await page.getByRole("combobox", { name: "Categoria de referência", exact: true }).selectOption(category);
   await page.getByRole("combobox", { name: "Unidade de referência", exact: true }).selectOption(unit);
-  await page.getByLabel("Classificar como subproduto").check();
   await page.getByLabel("Foto do item").setInputFiles({
     name: "placa-branca.png",
     mimeType: "image/png",
@@ -67,7 +66,7 @@ test("a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque
   const updated = page.waitForResponse(
     (response) => response.url().endsWith("/catalog/material/" + id) && response.request().method() === "PUT",
   );
-  await button("Salvar cadastro").click();
+  await button("Salvar alterações").click();
   expect((await updated).ok()).toBe(true);
   expect(await viewStock()).toEqual({ dataUrl: null });
   await expect(displayed).toHaveCount(0);

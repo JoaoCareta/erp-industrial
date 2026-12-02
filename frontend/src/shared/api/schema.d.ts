@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Listar usuários, equipes, setores e catálogo de permissões da unidade */
+        /** Listar usuários, equipes, perfis, setores e catálogo de permissões da unidade */
         get: {
             parameters: {
                 query?: never;
@@ -493,6 +493,214 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/user-administration/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cadastrar perfil de acesso na unidade */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateDirectoryProfile"];
+                };
+            };
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DirectoryProfile"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Exige administrador da unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Revisão desatualizada ou cadastro conflitante */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/user-administration/profiles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Editar perfil pela revisão; vale para todos que o usam */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateDirectoryProfile"];
+                };
+            };
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DirectoryProfile"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Exige administrador da unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Cadastro não encontrado na unidade */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Revisão desatualizada ou cadastro conflitante */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        /** Excluir o perfil; quem o usava fica sem perfil */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DirectoryRevision"];
+                };
+            };
+            responses: {
+                /** @description Exclusão confirmada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Exige administrador da unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Cadastro não encontrado na unidade */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Revisão desatualizada ou cadastro conflitante */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/user-administration/people/{id}/preview": {
         parameters: {
             query?: never;
@@ -604,6 +812,58 @@ export interface paths {
                     content?: never;
                 };
                 /** @description Painel indisponível nesta fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/production-orders/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Histórico de apontamentos do Kanban, do mais recente, com production.read e access.operations. Até 500 linhas. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Apontamentos com pessoa, instante, OS, peça e etapa */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StageReportEntry"][];
+                    };
+                };
+                /** @description Autenticação necessária */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem acesso ao histórico nesta fábrica */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -6428,7 +6688,7 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description A ausência da regra herda os acessos das equipes. O perfil Administrador concede todos os acessos da unidade. */
+        /** @description A ausência da regra herda os acessos das equipes e do perfil. O perfil Administrador concede todos os acessos da unidade. */
         DirectoryRule: {
             /** @description Chave publicada por modules.actions ou modules.fields. */
             key: string;
@@ -6458,6 +6718,11 @@ export interface components {
             revision: number;
             teamIds: string[];
             rules: components["schemas"]["DirectoryRule"][];
+            /**
+             * Format: uuid
+             * @description Perfil de acesso da pessoa. Nulo ou ausente deixa a pessoa sem perfil.
+             */
+            profileId?: string | null;
             effective: {
                 moduleId: string;
                 access: string;
@@ -6472,6 +6737,11 @@ export interface components {
             administrator?: boolean;
             teamIds?: string[];
             rules?: components["schemas"]["DirectoryRule"][];
+            /**
+             * Format: uuid
+             * @description Perfil de acesso da pessoa. Nulo ou ausente deixa a pessoa sem perfil.
+             */
+            profileId?: string | null;
             /**
              * Format: password
              * @description Senha temporária com troca no primeiro acesso.
@@ -6490,6 +6760,11 @@ export interface components {
             administrator?: boolean;
             teamIds?: string[];
             rules?: components["schemas"]["DirectoryRule"][];
+            /**
+             * Format: uuid
+             * @description Perfil de acesso da pessoa. Nulo ou ausente deixa a pessoa sem perfil.
+             */
+            profileId?: string | null;
             revision: number;
         };
         DirectoryTeam: {
@@ -6516,13 +6791,50 @@ export interface components {
             memberIds?: string[];
             revision: number;
         };
+        DirectoryProfile: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            /**
+             * @description unit vale na unidade inteira; sectors vale só nos setores das equipes da pessoa.
+             * @enum {string}
+             */
+            scope: "unit" | "sectors";
+            rights: string[];
+            revision: number;
+        };
+        CreateDirectoryProfile: {
+            /** Format: uuid */
+            id?: string;
+            name: string;
+            description?: string;
+            /**
+             * @description unit vale na unidade inteira; sectors vale só nos setores das equipes da pessoa.
+             * @enum {string}
+             */
+            scope: "unit" | "sectors";
+            rights?: string[];
+        };
+        UpdateDirectoryProfile: {
+            name: string;
+            description?: string;
+            /**
+             * @description unit vale na unidade inteira; sectors vale só nos setores das equipes da pessoa.
+             * @enum {string}
+             */
+            scope: "unit" | "sectors";
+            rights?: string[];
+            revision: number;
+        };
         DirectoryRevision: {
             revision: number;
         };
         DirectoryView: {
-            capabilities: ("people.write" | "people.delete" | "people.preview" | "people.delegate" | "teams.write" | "teams.delete")[];
+            capabilities: ("people.write" | "people.delete" | "people.preview" | "people.delegate" | "teams.write" | "teams.delete" | "profiles.write" | "profiles.delete")[];
             people: components["schemas"]["DirectoryPerson"][];
             teams: components["schemas"]["DirectoryTeam"][];
+            profiles: components["schemas"]["DirectoryProfile"][];
             sectors: {
                 id: string;
                 name: string;
@@ -6565,6 +6877,11 @@ export interface components {
             stepIndex: number;
             /** Format: int32 */
             quantity: number;
+            /**
+             * Format: int32
+             * @description Peças perdidas na etapa: saem do saldo e não seguem para a próxima. Concluídas mais perdidas precisam ser positivas.
+             */
+            lost?: number;
             consumption?: components["schemas"]["StageConsumption"];
         };
         OrderStage: {
@@ -6579,6 +6896,8 @@ export interface components {
             fields?: components["schemas"]["PreviewField"][];
             /** @description Falso quando a ação de apontar está bloqueada neste setor. */
             canReport?: boolean;
+            /** @description Peças perdidas na etapa, em inteiro decimal exato. */
+            lost: string;
         };
         ExecutionPiece: {
             /** Format: int32 */
@@ -6599,6 +6918,22 @@ export interface components {
             consumed: components["schemas"]["StockQuantity"];
             remaining: components["schemas"]["StockQuantity"];
         };
+        StageReportEntry: {
+            /** Format: uuid */
+            orderId: string;
+            /** Format: int64 */
+            number: number;
+            piece: string;
+            stage: string;
+            /** Format: int32 */
+            quantity: number;
+            /** Format: int32 */
+            lost: number;
+            consumption: components["schemas"]["StageConsumption"];
+            actor: string;
+            /** Format: date-time */
+            occurredAt: string;
+        };
         StageReport: {
             /** Format: uuid */
             requestId: string;
@@ -6608,6 +6943,8 @@ export interface components {
             stepIndex: number;
             /** Format: int32 */
             quantity: number;
+            /** Format: int32 */
+            lost: number;
             consumption: components["schemas"]["StageConsumption"];
             actor?: string;
             /** Format: date-time */

@@ -1,5 +1,7 @@
 :root {
   color-scheme: dark;
+  /* Reserva o espaço da barra de rolagem para o cabeçalho não mudar de posição entre telas. */
+  scrollbar-gutter: stable;
   --canvas: #0b1927;
   --bar: #102437;
   --panel: #132c40;
@@ -189,6 +191,7 @@ p[role="status"]:empty {
 }
 section,
 fieldset,
+.entry-form,
 .engineering-workspace > details {
   min-width: 0;
   margin: 0 0 1rem;
@@ -197,9 +200,36 @@ fieldset,
   border-radius: 0.4rem;
   background: var(--panel);
 }
+/* O legend flutua para dentro do cartão, alinhado aos campos, em vez de cortar a borda do fieldset. */
 legend {
-  padding-inline: 0.4rem;
+  float: left;
+  width: 100%;
+  margin-bottom: 0.75rem;
+  padding: 0;
   font-weight: 650;
+}
+legend + * {
+  clear: both;
+}
+/* O formulário de lançamento é o cartão: o botão e o retorno ficam dentro dele, abaixo dos campos. */
+.entry-form > fieldset {
+  margin: 0 0 0.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.entry-form > p[role="status"] {
+  margin: 0.75rem 0 0;
+}
+/* A explicação da operação fica numa linha própria, acima do botão, e não colada nele. */
+.entry-form > output {
+  display: block;
+  margin: 0 0 0.75rem;
+}
+/* Campo calculado: aparece como campo, mas só informa. */
+.entry-form input[readonly] {
+  background: var(--panel-inset);
+  color: var(--muted);
 }
 .engineering-workspace {
   padding: 0;
@@ -401,6 +431,18 @@ select {
 .pricing-fields label {
   margin: 0;
 }
+/* O aviso de edição ocupa uma linha própria para não espremer os campos. */
+.catalog-panel form > .catalog-editing {
+  flex-basis: 100%;
+  margin: 0;
+}
+/* O checkbox fica ao lado do rótulo, na altura dos campos, e não solto abaixo dele. */
+.catalog-panel form label:has(> input[type="checkbox"]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.65rem;
+}
 .sheet-toolbar select {
   min-width: min(16rem, 100%);
 }
@@ -415,6 +457,10 @@ select {
   display: flex;
   flex-wrap: wrap;
   gap: 0.7rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.4rem;
+  background: var(--panel);
 }
 .catalog-panel li + li {
   margin-top: 0.35rem;

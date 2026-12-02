@@ -35,6 +35,33 @@ export function outputMaterials(catalog: Catalog): { item: Item; unitCode: strin
   });
 }
 
+/** Tipos do formulário: matéria-prima e subproduto são o mesmo cadastro de material, separados pela classificação. */
+export const formLabels = {
+  category: "Categoria",
+  unit: "Unidade",
+  material: "Matéria-prima",
+  subproduct: "Subproduto",
+  product: "Produto",
+  part: "Peça",
+};
+export type FormKind = keyof typeof formLabels;
+export const formKinds = Object.keys(formLabels) as FormKind[];
+export const storedKind = (kind: FormKind): Kind => (kind === "subproduct" ? "material" : kind);
+
+/** Itens do tipo escolhido; um material sem classificação gravada conta como matéria-prima. */
+export function itemsOf(catalog: Catalog, kind: FormKind): Item[] {
+  const items = catalog[storedKind(kind)];
+  if (kind === "material") return items.filter((i) => !i.value.isSubproduct);
+  if (kind === "subproduct") return items.filter((i) => i.value.isSubproduct);
+  return items;
+}
+
+/** A classificação vem do tipo: só materiais a enviam. */
+export function withClassification(kind: FormKind, value: ItemValue): ItemValue {
+  if (storedKind(kind) === "material") return { ...value, isSubproduct: kind === "subproduct" };
+  return Object.fromEntries(Object.entries(value).filter(([key]) => key !== "isSubproduct")) as ItemValue;
+}
+
 export function matches(item: Item, query: string): boolean {
   return (item.value.code + " " + item.value.name).toLocaleLowerCase().includes(query.toLocaleLowerCase());
 }

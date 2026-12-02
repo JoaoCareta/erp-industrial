@@ -94,6 +94,6 @@ test("remessa sem valores conserva lotes e histórico físico", async () => {
 test("lote liberado mantém a data de liberação com preço oculto", async () => {
   const lot = { ...hiddenLot, quantity: 2, delivered: 2, pending: 0, withPartner: 0, releasedOn: "2026-12-02" };
   renderWithPlant(<OutsourcingPage lotId="l" />, { api: reading({ outsourcing: [lot] }) });
-  await screen.findByText("Serviço liberado em 2026-12-02");
+  await screen.findByText("Serviço liberado em 02/12/2026");
   expect(screen.queryByText(/R\$/)).toBeNull();
 });

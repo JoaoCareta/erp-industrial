@@ -1,11 +1,13 @@
 package erp.access.application
 
 import erp.access.domain.AdminPerson
+import erp.access.domain.AdminProfile
 import erp.access.domain.AdminTeam
 import erp.access.domain.DirectoryView
 import erp.access.domain.PermissionCatalog
 import erp.access.domain.PersonInput
 import erp.access.domain.PersonRule
+import erp.access.domain.ProfileInput
 import erp.access.domain.Sector
 import erp.access.domain.TeamInput
 import erp.access.domain.requireRevision
@@ -48,6 +50,8 @@ class UserAdministrationService(
 
     private fun team(plant: PlantId, id: UUID): AdminTeam = repository.team(plant, id) ?: notFound("Equipe não encontrada")
 
+    private fun profile(plant: PlantId, id: UUID): AdminProfile = repository.profile(plant, id) ?: notFound("Perfil não encontrado")
+
     /** Uma fábrica ainda legada compartilha a maior revisão conhecida da conta até a primeira política local ser gravada. */
     private fun person(plant: PlantId, id: UUID, sectors: List<Sector>? = null): AdminPerson {
         if (!policies.present(id, plant)) notFound("Pessoa não encontrada")
@@ -62,6 +66,7 @@ class UserAdministrationService(
             repository.personTeams(plant, id),
             policy.editableRules(),
             policy.summary(),
+            repository.personProfile(plant, id),
         )
     }
 
@@ -97,7 +102,7 @@ class UserAdministrationService(
         val sectors = policies.sectors(plant)
         val people = repository.people(group, plant).map { person(plant, it, sectors) }
         val teams = repository.teams(plant).map { team(plant, it) }
-        return DirectoryView(PermissionCatalog.capabilities, people, teams, sectors, PermissionCatalog.modules)
+        return DirectoryView(PermissionCatalog.capabilities, people, teams, sectors, PermissionCatalog.modules, repository.profiles(plant))
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -115,6 +120,7 @@ class UserAdministrationService(
         val login = input.trimmedLogin
         val password = input.temporaryPassword
         for (team in input.teamIds) team(plant, team)
+        input.profileId?.let { profile(plant, it) }
         val existing = if (policies.present(id, plant)) person(plant, id) else null
         var updateDirectory: (() -> Unit)? = null
         if (create) {
@@ -148,6 +154,11 @@ class UserAdministrationService(
         }
         setTeams(plant, id, existing?.teamIds.orEmpty(), input.teamIds)
         repository.replaceRules(plant, id, input.rules)
+        repository.setProfile(plant, id, input.profileId)
+        if (input.profileId != existing?.profileId) {
+            val change = "${existing?.profileId ?: "-"} → ${input.profileId ?: "-"}"
+            audit.record(actor.subject, "access.profile", "$plant/$id", "allowed", change)
+        }
         logRules(actor, plant, id, existing?.rules.orEmpty(), input.rules)
         log(actor, if (create) "account.create" else "account.update", plant, id)
         if (input.administrator != (existing?.administrator ?: false)) {
@@ -217,5 +228,40 @@ class UserAdministrationService(
         requireRevision(team(plant, id).revision, revision)
         repository.removeTeam(plant, id)
         log(actor, "team.remove", plant, id)
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun createProfile(actor: Actor, plant: PlantId, input: ProfileInput): AdminProfile =
+        saveProfile(actor, plant, input.id ?: UUID.randomUUID(), input, true)
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun updateProfile(actor: Actor, plant: PlantId, id: UUID, input: ProfileInput): AdminProfile =
+        saveProfile(actor, plant, id, input, false)
+
+    private fun saveProfile(actor: Actor, plant: PlantId, id: UUID, input: ProfileInput, create: Boolean): AdminProfile {
+        lockedGroup(actor, plant)
+        input.validate()
+        val existing = repository.profile(plant, id)
+        if (create && existing != null) {
+            if (existing.replays(input)) return existing
+            staleRecord()
+        }
+        if (!create) requireRevision(existing?.revision ?: notFound("Perfil não encontrado"), input.revision)
+        if (repository.profiles(plant).any { it.id != id && it.name.equals(input.trimmedName, ignoreCase = true) }) {
+            conflict("Já existe um perfil com esse nome")
+        }
+        if (create) repository.createProfile(plant, input, id) else repository.updateProfile(plant, input, id)
+        val rights = { keys: Set<String> -> keys.map { PersonRule(it, null, "allow") } }
+        logRules(actor, plant, id, rights(existing?.rights.orEmpty()), rights(input.rights))
+        log(actor, if (create) "profile.create" else "profile.update", plant, id)
+        return profile(plant, id)
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun deleteProfile(actor: Actor, plant: PlantId, id: UUID, revision: Int) {
+        lockedGroup(actor, plant)
+        requireRevision(profile(plant, id).revision, revision)
+        repository.removeProfile(plant, id)
+        log(actor, "profile.remove", plant, id)
     }
 }

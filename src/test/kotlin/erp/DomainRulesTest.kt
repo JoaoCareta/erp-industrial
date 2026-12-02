@@ -1,5 +1,7 @@
 package erp
 
+import erp.access.domain.AdminProfile
+import erp.access.domain.ProfileInput
 import erp.costs.domain.CostFields
 import erp.costs.domain.CostSimulation
 import erp.costs.domain.Estimate
@@ -14,11 +16,23 @@ import erp.outsourcing.domain.Delivery
 import erp.outsourcing.domain.Dispatch
 import erp.outsourcing.domain.ExternalLot
 import erp.outsourcing.domain.Supplement
+import erp.planning.domain.PartBalance
+import erp.planning.domain.PartEvent
+import erp.planning.domain.PartLedger
+import erp.planning.domain.PartMove
+import erp.planning.domain.PartMoveKind
+import erp.production.api.OrderPiece
+import erp.production.api.StageReport
+import erp.production.domain.ProductionOrder
+import erp.production.domain.RoutingProgress
+import erp.production.domain.StageCommand
 import erp.purchasing.api.PriceMethod
 import erp.purchasing.domain.Purchase
 import erp.purchasing.domain.PurchaseMath
 import erp.purchasing.domain.PurchaseOrder
 import erp.shared.kernel.DomainError
+import erp.stock.domain.StockAccount
+import erp.stock.domain.listedAccounts
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -27,6 +41,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -171,5 +186,83 @@ class DomainRulesTest {
         order.requireSameAs(rows[0])
         assertThrows<DomainError.Conflict> { order.copy(supplier = "Outra").requireSameAs(rows[0]) }
         assertThrows<DomainError.Invalid> { PurchaseOrder.of(id(), material, id(), BigDecimal.ONE, "1.234", day, "X") }
+    }
+
+    @Test fun pieceMovesExplainWhichBalanceIsMissing() {
+        val part = id()
+        val ledger = PartLedger(emptyList())
+        val free = assertThrows<DomainError.Conflict> {
+            ledger.move(PartMove(id(), part, PartMoveKind.reserve, 20, "Separar", null), PartBalance(physical = 12))
+        }
+        assertEquals("Saldo livre insuficiente: 12 livres, 20 pedidas", free.message)
+        val held = assertThrows<DomainError.Conflict> {
+            ledger.move(PartMove(id(), part, PartMoveKind.release, 1, "Devolver", null), PartBalance(physical = 12))
+        }
+        assertEquals("Reserva manual insuficiente: 0 reservadas, 1 pedida", held.message)
+        val opening = PartEvent(id(), part, "opening", 5, 5, 0, "Inventário", null)
+        val repeated = assertThrows<DomainError.Conflict> {
+            PartLedger(listOf(opening)).move(PartMove(id(), part, PartMoveKind.opening, 5, "De novo", null), PartBalance(5))
+        }
+        assertEquals("O inventário inicial desta peça já foi registrado", repeated.message)
+    }
+
+    @Test fun stockListKeepsTheBalanceUnitButShowsTheCurrentName() {
+        val material = id()
+        val (plate, box) = id() to id()
+        val renamed = StockAccount(material, "12345", "Subproduto", box, "CX")
+        val stored = StockAccount(material, "MP-001", "MDF Cru", plate, "PL")
+        val listed = listedAccounts(mapOf(material to renamed), mapOf(material to stored)).single()
+        assertEquals(StockAccount(material, "12345", "Subproduto", plate, "PL"), listed)
+        val removed = listedAccounts(emptyMap(), mapOf(material to stored)).single()
+        assertEquals(stored, removed)
+    }
+
+    @Test fun stageLossLeavesTheStepWithoutReachingTheNextOne() {
+        val now = Instant.parse("2026-12-02T12:00:00Z")
+        val order = ProductionOrder(
+            id(), 2, id(), "VN1", "Vila", 1, 150, now, now,
+            listOf(OrderPiece("Casinha Branca", 2, listOf("Corte Laser", "Limpeza"))), emptyList(),
+        )
+        val cut = StageReport(id(), 0, 0, 60, null, "Operador", now, lost = 4)
+        val execution = RoutingProgress.of(order, listOf(cut))
+        val (laser, cleaning) = execution.pieces.single().steps
+        assertEquals("236", laser.available)
+        assertEquals("4", laser.lost)
+        assertEquals("60", cleaning.available)
+        assertTrue(RoutingProgress.accepts(order, execution, id(), StageCommand(0, 1, 0, null, lost = 60)))
+        val over = assertThrows<DomainError.Conflict> {
+            RoutingProgress.accepts(order, execution, id(), StageCommand(0, 1, 50, null, lost = 11))
+        }
+        assertEquals("Peças concluídas e perdidas acima do saldo disponível nesta etapa (60)", over.message)
+        for (bad in listOf(StageCommand(0, 1, 0, null), StageCommand(0, 1, -1, null, lost = 2), StageCommand(0, 1, 2, null, lost = -1))) {
+            assertThrows<DomainError.Invalid> { RoutingProgress.accepts(order, execution, id(), bad) }
+        }
+        for (missing in listOf(StageCommand(1, 0, 1, null), StageCommand(0, 2, 1, null))) {
+            assertThrows<DomainError> { RoutingProgress.accepts(order, execution, id(), missing) }
+        }
+        assertThrows<DomainError.Conflict> {
+            RoutingProgress.accepts(order, execution, cut.requestId, StageCommand(0, 0, 60, null, lost = 0))
+        }
+    }
+
+    @Test fun profileNeedsNameScopeAndKnownKeysAndReplaysOnlyAnUntouchedCopy() {
+        val input = ProfileInput(" Vendas ", " Consulta ", "unit", setOf("orders.open"))
+        input.validate()
+        for (bad in listOf(
+            input.copy(name = " "),
+            input.copy(name = "x".repeat(129)),
+            input.copy(description = "x".repeat(256)),
+            input.copy(scope = "plant"),
+            input.copy(rights = setOf("admin.open")),
+        )) {
+            assertThrows<DomainError> { bad.validate() }
+        }
+        val stored = AdminProfile(id(), "Vendas", "Consulta", "unit", setOf("orders.open"), 1)
+        assertTrue(stored.replays(input))
+        assertFalse(stored.copy(revision = 2).replays(input))
+        assertFalse(stored.replays(input.copy(name = "Outro")))
+        assertFalse(stored.replays(input.copy(description = "Outra")))
+        assertFalse(stored.replays(input.copy(scope = "sectors")))
+        assertFalse(stored.replays(input.copy(rights = emptySet())))
     }
 }

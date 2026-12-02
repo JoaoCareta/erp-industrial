@@ -6,6 +6,7 @@ import {
   type DirectoryKind,
   type Person,
   type PersonInput,
+  type ProfileInput,
   type Screen,
   type TeamInput,
 } from "../domain/administration";
@@ -14,7 +15,7 @@ export type DirectoryCommand = {
   kind: DirectoryKind;
   mode: "create" | "edit" | "delete";
   item?: { id: string; revision: number };
-  data?: PersonInput | TeamInput;
+  data?: PersonInput | TeamInput | ProfileInput;
 };
 
 /** New entries use the client id; edits and deletions send the revision the screen showed. */
@@ -28,6 +29,7 @@ export function useAdministration(api: ApiClient, reload: () => void) {
   const [screen, setScreen] = useState<Screen>("people");
   const [personId, setPerson] = useState("");
   const [teamId, setTeam] = useState("");
+  const [profileId, setProfile] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [fault, setFault] = useState(false);
@@ -35,7 +37,7 @@ export function useAdministration(api: ApiClient, reload: () => void) {
   const pending = useRef(false);
   function open(next: Screen) {
     if (pending.current) return;
-    if (next === "newPerson" || next === "newTeam") createId.current = crypto.randomUUID();
+    if (next === "newPerson" || next === "newTeam" || next === "newProfile") createId.current = crypto.randomUUID();
     setFault(false);
     setMessage("");
     setScreen(next);
@@ -68,7 +70,7 @@ export function useAdministration(api: ApiClient, reload: () => void) {
       setBusy(false);
     }
   }
-  return { screen, personId, teamId, setTeam, busy, message, fault, open, select, submit };
+  return { screen, personId, teamId, setTeam, profileId, setProfile, busy, message, fault, open, select, submit };
 }
 
 export type Administration = ReturnType<typeof useAdministration>;

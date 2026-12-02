@@ -11,8 +11,10 @@ import erp.production.api.Consumption
 import erp.production.api.Execution
 import erp.production.api.FinishedBalance
 import erp.production.api.OrderView
+import erp.production.api.StageReportEntry
 import erp.production.application.BoardPreview
 import erp.production.application.Correction
+import erp.production.application.ExecutionService
 import erp.production.application.OrderService
 import erp.production.application.ProductionVisibility
 import erp.production.application.ReceiptLine
@@ -42,7 +44,13 @@ data class CloseOrder(val reason: String, val totalCost: String? = null)
 
 data class ActualMaterial(val materialId: UUID, val quantity: JsonNode)
 
-data class ReportInput(val pieceIndex: JsonNode, val stepIndex: JsonNode, val quantity: JsonNode, val consumption: ActualMaterial? = null)
+data class ReportInput(
+    val pieceIndex: JsonNode,
+    val stepIndex: JsonNode,
+    val quantity: JsonNode,
+    val consumption: ActualMaterial? = null,
+    val lost: JsonNode? = null,
+)
 
 data class CheckedKits(val quantity: JsonNode, val lost: JsonNode? = null)
 
@@ -114,10 +122,15 @@ class ProductionOrderController(
 
 @RestController
 @RequestMapping("/api/units/{plant}/production-orders")
-class ExecutionController(private val visibility: ProductionVisibility) {
+class ExecutionController(private val visibility: ProductionVisibility, private val execution: ExecutionService) {
     @ScopedProjection
     @GetMapping("/kanban")
     fun board(@PathVariable plant: String): List<Execution> = visibility.board(currentActor(), plant)
+
+    /** Quem apontou o quê no Kanban. Restrito a quem administra os acessos da fábrica. */
+    @GetMapping("/reports")
+    @RequiresAction(Actions.ACCESS_OPERATIONS)
+    fun history(access: PlantAccess): List<StageReportEntry> = execution.history(access.plant.value)
 
     @ScopedProjection
     @GetMapping("/{id}/execution")
@@ -137,8 +150,9 @@ class ExecutionController(private val visibility: ProductionVisibility) {
         val command = StageCommand(
             input.pieceIndex.integerAtLeast(0),
             input.stepIndex.integerAtLeast(0),
-            input.quantity.integerAtLeast(1),
+            input.quantity.integerAtLeast(0),
             consumption,
+            input.lost?.integerAtLeast(0) ?: 0,
         )
         return visibility.report(currentActor(), plant, id, requestId, command, view)
     }

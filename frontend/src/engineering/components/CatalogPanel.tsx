@@ -3,10 +3,15 @@ import { usePermission } from "../../shared/session/PlantSession";
 import { itemPhotoPath } from "../api";
 import {
   blankValue,
+  formKinds,
+  formLabels,
+  itemsOf,
   kindLabels,
-  kinds,
   matches,
+  storedKind,
+  withClassification,
   type Catalog,
+  type FormKind,
   type Item,
   type ItemValue,
   type Kind,
@@ -54,29 +59,10 @@ function ReferenceSelects({ all, value, set }: { all: Catalog; value: ItemValue;
   });
 }
 
-function SubproductField({ value, set }: { value: ItemValue; set: (value: ItemValue) => void }) {
-  return (
-    <>
-      <label>
-        Classificar como subproduto
-        <input
-          type="checkbox"
-          checked={value.isSubproduct ?? false}
-          aria-describedby="stock-classification-help"
-          onChange={(e) => set({ ...value, isSubproduct: e.target.checked })}
-        />
-      </label>
-      <small id="stock-classification-help">
-        Saídas intermediárias de fichas publicadas também aparecem na aba Subprodutos.
-      </small>
-    </>
-  );
-}
-
-/** Cadastros de categorias, unidades, matérias-primas, produtos e peças. */
+/** Cadastros de categorias, unidades, matérias-primas, subprodutos, produtos e peças. */
 export function CatalogPanel({ all, initialKind, save, close }: Props) {
   const canEdit = usePermission("engineering.edit");
-  const [kind, setKind] = useState(initialKind);
+  const [kind, setKind] = useState<FormKind>(initialKind);
   const [value, setValue] = useState<ItemValue>(blankValue);
   const [id, setId] = useState("");
   const [query, filter] = useState("");
@@ -91,7 +77,11 @@ export function CatalogPanel({ all, initialKind, save, close }: Props) {
     resetPhoto();
     setValue(blankValue());
     setId("");
+    filter("");
   };
+  const stored = storedKind(kind);
+  const items = itemsOf(all, kind);
+  const editing = all[stored].find((i) => i.id === id);
   return (
     <section className="catalog-panel">
       <h2>Cadastros</h2>
@@ -99,7 +89,8 @@ export function CatalogPanel({ all, initialKind, save, close }: Props) {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          save(kind, id, photo === undefined ? value : { ...value, photo }, reset);
+          const classified = withClassification(kind, value);
+          save(stored, id, photo === undefined ? classified : { ...classified, photo }, reset);
         }}
       >
         <label>
@@ -107,13 +98,15 @@ export function CatalogPanel({ all, initialKind, save, close }: Props) {
           <select
             value={kind}
             onChange={(e) => {
-              setKind(e.target.value as Kind);
-              reset();
+              const next = e.target.value as FormKind;
+              setKind(next);
+              // Entre matéria-prima e subproduto o cadastro em edição é o mesmo: trocar o tipo só reclassifica.
+              if (!(editing && storedKind(next) === "material" && stored === "material")) reset();
             }}
           >
-            {kinds.map((k) => (
+            {formKinds.map((k) => (
               <option key={k} value={k}>
-                {kindLabels[k]}
+                {formLabels[k]}
               </option>
             ))}
           </select>
@@ -129,12 +122,11 @@ export function CatalogPanel({ all, initialKind, save, close }: Props) {
                 set={(dimension) => setValue({ ...value, dimension })}
               />
             )}
-            {kind === "material" && <ReferenceSelects all={all} value={value} set={setValue} />}
-            {kind === "material" && <SubproductField value={value} set={setValue} />}
-            {(kind === "material" || kind === "product") && (
+            {stored === "material" && <ReferenceSelects all={all} value={value} set={setValue} />}
+            {(stored === "material" || stored === "product") && (
               <ItemPhotoField
                 key={photoEditor}
-                path={id ? itemPhotoPath(kind, id) : null}
+                path={id ? itemPhotoPath(stored, id) : null}
                 change={photo}
                 onChange={setPhoto}
               />
@@ -147,7 +139,12 @@ export function CatalogPanel({ all, initialKind, save, close }: Props) {
                 onChange={(e) => setValue({ ...value, active: e.target.checked })}
               />
             </label>
-            <button type="submit">Salvar cadastro</button>
+            {editing && (
+              <p role="status" className="catalog-editing">
+                Editando {editing.value.code} · {editing.value.name}. Para cadastrar um item novo, use Limpar campos.
+              </p>
+            )}
+            <button type="submit">{editing ? "Salvar alterações" : "Salvar cadastro"}</button>
             <button type="button" onClick={reset}>
               Limpar campos
             </button>
@@ -157,12 +154,14 @@ export function CatalogPanel({ all, initialKind, save, close }: Props) {
           </>
         )}
       </form>
+      <h3>Itens cadastrados · {formLabels[kind]}</h3>
+      <p>Clique em um item para editá-lo.</p>
       <label>
-        Pesquisar
-        <input value={query} onChange={(e) => filter(e.target.value)} />
+        Filtrar itens cadastrados
+        <input value={query} placeholder="Código ou descrição" onChange={(e) => filter(e.target.value)} />
       </label>
       <ul>
-        {all[kind]
+        {items
           .filter((i) => matches(i, query))
           .map((i) => (
             <li key={i.id}>

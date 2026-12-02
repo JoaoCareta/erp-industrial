@@ -44,7 +44,6 @@ O Gradle valida as dependências resolvidas contra o lock durante o build. O npm
 | Gradle | 9.1.0 | Ambiente | gradle/wrapper/gradle-wrapper.properties | [API](https://docs.gradle.org/9.1.0/userguide/userguide.html) | [Release](https://docs.gradle.org/9.1.0/release-notes.html) |
 | Kotlin | 2.3.20 | Ambiente | build.gradle.kts | [API](https://kotlinlang.org/docs/home.html) | [Release](https://github.com/JetBrains/kotlin/releases/tag/v2.3.20) |
 | MariaDB | 11.4.13 | Banco do ERP | compose.yaml | [API](https://mariadb.com/docs/server) | [Release](https://mariadb.com/docs/release-notes/community-server/11.4/11.4.13) |
-| PostgreSQL | 17.9 | Origem descartável no ensaio de migração | infra/compose.migration-source.yaml | [API](https://www.postgresql.org/docs/17/) | [Release](https://www.postgresql.org/docs/17/release-17-9.html) |
 | psycopg[binary] | 3.2.13 | Migração / leitura do PostgreSQL | scripts/migration-requirements.txt | [API](https://www.psycopg.org/psycopg3/docs/) | [Release](https://pypi.org/project/psycopg/3.2.13/) |
 | PyMySQL | 1.1.2 | Migração / escrita no MariaDB | scripts/migration-requirements.txt | [API](https://pymysql.readthedocs.io/en/latest/) | [Release](https://pypi.org/project/PyMySQL/1.1.2/) |
 | Keycloak | 26.6.1 | Ambiente | compose.yaml | [API](https://www.keycloak.org/documentation) | [Release](https://github.com/keycloak/keycloak/releases/tag/26.6.1) |

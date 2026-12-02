@@ -1,3 +1,4 @@
+import { formatDate } from "../../shared/format/dates";
 import { formatCents, minorUnits } from "../../shared/format/money";
 
 export type SourceOrder = { id: string; number: number; productName: string; pieces: { name: string }[] };
@@ -49,7 +50,13 @@ export function totals(lots: Shipment[]) {
     planned: lots.reduce((n, s) => n + s.quantity, 0),
     delivered: lots.reduce((n, s) => n + s.delivered, 0),
     pending: lots.reduce((n, s) => n + s.pending, 0),
+    lost: lots.reduce((n, s) => n + lost(s), 0),
   };
+}
+
+/** Peças perdidas pelo terceiro, somadas dos retornos registrados. */
+export function lost(lot: Shipment): number {
+  return lot.deliveries.reduce((n, d) => n + d.lost, 0);
 }
 
 export function completion(lot: Shipment): string {
@@ -61,7 +68,9 @@ export function paymentText(lot: Shipment): string | null {
   if (lot.releasedOn) {
     const amount = lot.unitPrice == null ? null : minorUnits(lot.unitPrice) * BigInt(lot.quantity);
     return (
-      (amount === null ? "Serviço liberado" : "R$ " + formatCents(amount) + " liberados") + " em " + lot.releasedOn
+      (amount === null ? "Serviço liberado" : "R$ " + formatCents(amount) + " liberados") +
+      " em " +
+      formatDate(lot.releasedOn)
     );
   }
   if (lot.releaseOnCompletion) return "A liberação aguarda a conclusão do lote.";

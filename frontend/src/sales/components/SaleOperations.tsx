@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { formatDate } from "../../shared/format/dates";
 import { useRead } from "../../shared/reads/useRead";
 import { useApi } from "../../shared/session/PlantSession";
 import { EntryForm, type EntryField } from "../../shared/ui/EntryForm";
@@ -116,7 +117,7 @@ export function SaleOperations({
             <select value={dispatch.id} onChange={(e) => select(e.target.value)}>
               {shipments.value.map((d) => (
                 <option value={d.id} key={d.id}>
-                  {d.date} · {d.quantity} kits · {d.id}
+                  {formatDate(d.date)} · {d.quantity} kits · {d.id}
                 </option>
               ))}
             </select>

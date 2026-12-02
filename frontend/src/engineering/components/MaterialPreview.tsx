@@ -10,6 +10,11 @@ export function MaterialPreview({ catalogs, run }: { catalogs: () => Promise<[Re
   return (
     <details>
       <summary>Prévia de materiais</summary>
+      <p>
+        Confere uma planilha de materiais contra o cadastro antes de lançar: cada linha aparece como material novo,
+        igual ao cadastro ou com diferença. Nada é gravado. O arquivo CSV precisa do cabeçalho código,descrição,unidade,
+        com o código da unidade de medida.
+      </p>
       <label>
         Arquivo CSV (código,descrição,unidade)
         <input

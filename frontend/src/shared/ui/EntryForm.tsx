@@ -71,6 +71,8 @@ type Props = {
   fields: EntryField[];
   /** Texto de apoio. Num envio pendente, `submitted` é a carga guardada (a de `capture`, quando houver). */
   preview?: (values: Raw, submitted?: Raw) => string;
+  /** Campo só de leitura, calculado dos valores, mostrado logo depois do campo `after`; não é enviado. */
+  shown?: { after: string; label: string; value: (values: Raw) => string };
   /**
    * Congela dados derivados no primeiro envio, como o nome do canal e o preço de referência. Os reenvios
    * repetem essa carga mesmo que as opções mudem. `null` recusa a entrada.
@@ -107,8 +109,11 @@ export function EntryForm(props: Props) {
   return <EntryCommand {...props} storageKey={"erp.entry." + JSON.stringify([accountId, plant.id, props.command])} />;
 }
 
+/** Só formulários com campos viram cartão; um comando de botão único fica solto na seção. */
+const formClass = (fields: unknown[]) => (fields.length > 0 ? "entry-form" : undefined);
+
 export function EntryCommand(props: Props & { storageKey: string }) {
-  const { storageKey, label, fields, preview, submit, done } = props;
+  const { storageKey, label, fields, preview, shown, submit, done } = props;
   const command = useIdempotentCommand<Intent>(storageKey, parser(fields));
   const { pending, busy } = command;
   const [message, setMessage] = useState("");
@@ -137,6 +142,7 @@ export function EntryCommand(props: Props & { storageKey: string }) {
   }
   return (
     <form
+      className={formClass(fields)}
       onChange={(e) => {
         clearDependents(e.currentTarget, fields, e.target);
         setValues(read(e.currentTarget, fields));
@@ -150,12 +156,15 @@ export function EntryCommand(props: Props & { storageKey: string }) {
         <fieldset disabled={!!pending || busy}>
           <legend>{label}</legend>
           {fields.map((f) => (
-            <EntryInput
-              key={f.name}
-              field={f}
-              stored={pending?.values[f.name]}
-              storedLabel={pending?.payload?.[f.name]}
-            />
+            <React.Fragment key={f.name}>
+              <EntryInput field={f} stored={pending?.values[f.name]} storedLabel={pending?.payload?.[f.name]} />
+              {shown?.after === f.name && (
+                <label>
+                  {shown.label}
+                  <input readOnly tabIndex={-1} value={shown.value(pending?.values ?? values) || "—"} />
+                </label>
+              )}
+            </React.Fragment>
           ))}
         </fieldset>
       )}

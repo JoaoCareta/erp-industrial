@@ -1,5 +1,6 @@
 package erp.access.application
 
+import erp.access.domain.AdminProfile
 import erp.access.domain.AdminTeam
 import erp.access.domain.Authority
 import erp.access.domain.GrantPage
@@ -7,6 +8,7 @@ import erp.access.domain.OperationalGrantDecision
 import erp.access.domain.PersonRecord
 import erp.access.domain.PersonRule
 import erp.access.domain.PlantUnit
+import erp.access.domain.ProfileInput
 import erp.access.domain.Sector
 import erp.access.domain.TeamMember
 import erp.shared.kernel.Actor
@@ -81,6 +83,22 @@ interface AdministrationRepository {
     fun teams(plant: PlantId): List<UUID>
 
     fun team(plant: PlantId, id: UUID): AdminTeam?
+
+    fun profiles(plant: PlantId): List<AdminProfile>
+
+    fun profile(plant: PlantId, id: UUID): AdminProfile?
+
+    fun personProfile(plant: PlantId, account: UUID): UUID?
+
+    fun setProfile(plant: PlantId, account: UUID, profile: UUID?)
+
+    fun createProfile(plant: PlantId, input: ProfileInput, id: UUID)
+
+    /** Grava nome, descrição, alcance e direitos e avança a revisão do perfil e de quem o usa. */
+    fun updateProfile(plant: PlantId, input: ProfileInput, id: UUID)
+
+    /** Tira o perfil de quem o usa, avançando a revisão dessas pessoas, e o exclui. */
+    fun removeProfile(plant: PlantId, id: UUID)
 
     fun hasPolicy(plant: PlantId, account: UUID): Boolean
 

@@ -46,7 +46,7 @@ test("um administrador cadastra outro administrador, que entra, e revoga seu per
   await saveChanges.click();
   await expect(page.getByText("Informe o nome do usuário.", { exact: true })).toBeInViewport();
   await editName.fill(renamed);
-  await page.getByLabel("Perfil de acesso").selectOption("custom");
+  await page.getByLabel("Tipo de acesso").selectOption("custom");
   await page.route("**/user-administration/people/*", (route) => route.fulfill({ status: 503 }), { times: 1 });
   await saveChanges.click();
   const error = page.getByRole("alert");
@@ -54,7 +54,7 @@ test("um administrador cadastra outro administrador, que entra, e revoga seu per
   await expect(error).toBeFocused();
   await expect(error).toBeInViewport();
   await expect(editName).toHaveValue(renamed);
-  await page.getByLabel("Perfil de acesso").selectOption("admin");
+  await page.getByLabel("Tipo de acesso").selectOption("admin");
   await saveChanges.click();
   await expect(page.getByText("Alterações confirmadas.", { exact: true })).toBeInViewport();
   await expect(detail.getByRole("heading", { name: renamed, exact: true })).toBeVisible();
@@ -83,7 +83,7 @@ test("um administrador cadastra outro administrador, que entra, e revoga seu per
     await expect(other.getByRole("button", { name: "Permissões", exact: true })).toHaveCount(0);
     expect(await other.evaluate(() => performance.timeOrigin)).toBe(operatorSession);
     await reopenRenamedPerson();
-    await expect(detail.getByText(login + " · Personalizado", { exact: true })).toBeVisible();
+    await expect(detail.getByText(login + " · Sem perfil", { exact: true })).toBeVisible();
 
     await other.getByRole("button", { name: "Sair", exact: true }).click();
     await expect(other.locator("#username")).toBeVisible();
@@ -178,7 +178,7 @@ for (const kind of ["nova", "existente"] as const) {
         await expect(page.getByRole("heading", { name: "Bia da pintura", exact: true })).toBeVisible();
         await adminButton("Editar usuário").click();
         await page.getByLabel("Nome", { exact: true }).fill("Bia");
-        await page.getByLabel("Kanban · Consultar", { exact: true }).selectOption("deny");
+        await page.getByLabel("Kanban · Consultar", { exact: true }).uncheck();
         await adminButton("Salvar alterações").click();
       }
       await expect(adminButton("Editar usuário")).toBeVisible();
@@ -209,8 +209,8 @@ for (const kind of ["nova", "existente"] as const) {
           await page.bringToFront();
           await adminButton("Editar usuário").click();
           await page.getByLabel("Aplicar aos registros de").selectOption("pintura");
-          await page.getByLabel("Kanban · Consultar", { exact: true }).selectOption(open);
-          await page.getByLabel("Kanban · Preços e valores comerciais", { exact: true }).selectOption(price);
+          await page.getByLabel("Kanban · Consultar", { exact: true }).setChecked(open === "allow");
+          await page.getByLabel("Kanban · Preços e valores comerciais", { exact: true }).setChecked(price === "allow");
           await adminButton("Salvar alterações").click();
           await expect(adminButton("Editar usuário")).toBeVisible();
           await operator.bringToFront();

@@ -34,3 +34,9 @@ export function isoWeek(date: string): string {
   const week = 1 + Math.floor((thursday.getTime() - firstDay.getTime()) / (7 * 86400000));
   return week + "/" + year;
 }
+
+/** Data civil `2026-12-01` como a interface mostra: `01/12/2026`. Outros textos passam sem mudança. */
+export function formatDate(civil: string): string {
+  const [year, month, day] = civil.split("-");
+  return day && /^\d{4}-\d{2}-\d{2}$/.test(civil) ? day + "/" + month + "/" + year : civil;
+}

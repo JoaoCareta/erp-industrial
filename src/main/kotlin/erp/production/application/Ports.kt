@@ -52,6 +52,9 @@ interface StageReports {
 
     fun forOpenOrders(plant: String): Map<UUID, List<StageReport>>
 
+    /** Apontamentos mais recentes da fábrica, com a OS de cada um. */
+    fun recent(plant: String, limit: Int): List<Pair<UUID, StageReport>>
+
     fun assemblyProgress(plant: String): List<StepTotal>
 
     /** Nome da etapa de cada apontamento, pela OS e pela chave do apontamento. */

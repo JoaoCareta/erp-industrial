@@ -304,6 +304,26 @@ class ProductionOrderTest @Autowired constructor(
         assertFalse(partial.toString().contains("Responsável"))
     }
 
+    @Test fun stageLossLeavesTheStepAndAppearsInTheReportHistory() {
+        publish()
+        val order = UUID.randomUUID()
+        val path = "$base/$order"
+        put(path, command(kits = 10))
+        put("$path/release")
+        put("$path/reports/${UUID.randomUUID()}", work(quantity = 30) + ("lost" to 5))
+        val cut = get("$path/execution")["pieces"][0]["steps"]
+        assertEquals(listOf("5", "30", "5"), listOf(cut[0]["available"], cut[0]["completed"], cut[0]["lost"]).map { it.stringValue() })
+        assertEquals("30", cut[1]["available"].stringValue())
+        put("$path/reports/${UUID.randomUUID()}", work(quantity = 0) + ("lost" to 6), 409)
+        put("$path/reports/${UUID.randomUUID()}", work(quantity = 0), 400)
+        put("$path/reports/${UUID.randomUUID()}", work(quantity = 0) + ("lost" to 5))
+        val history = get("$base/reports").values()
+        assertEquals(listOf(5, 5), history.map { it["lost"].intValue() })
+        assertEquals(listOf(0, 30), history.map { it["quantity"].intValue() })
+        assertTrue(history.all { it["actor"].stringValue() == "Direção de teste" && it["stage"].stringValue() == "Corte" })
+        assertEquals("Roda", history.first()["piece"].stringValue())
+    }
+
     @Test fun internalOrderValuationAndReceiptAuthorsHaveIndependentFieldGrants() {
         val producer = item(Kind.product, "Intermediário do ensaio")
         val draft = sheets.create(

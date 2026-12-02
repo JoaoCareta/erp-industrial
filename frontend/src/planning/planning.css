@@ -55,8 +55,11 @@
 }
 .piece-comparison {
   display: inline-grid;
-  width: min(100%, 9ch);
+  /* Largura para "1.930 → 1.488": abaixo disso os números quebravam dentro da célula. */
+  width: min(100%, 15ch);
   justify-self: end;
+  white-space: nowrap;
+  overflow-wrap: normal;
   grid-template-columns: minmax(0, 1fr) 1em minmax(0, 1fr);
   align-items: center;
   gap: 0.2rem;

@@ -11,6 +11,13 @@ import java.util.UUID
 /** Conta de um material na fábrica, com o código e a unidade gravados no primeiro lançamento. */
 data class StockAccount(val materialId: UUID, val code: String, val name: String, val unitId: UUID, val unitCode: String)
 
+/**
+ * Contas listadas no estoque. A conta histórica guarda a unidade em que o saldo existe, mas código e nome seguem o
+ * cadastro atual: renomear um material na Engenharia não pode deixar o nome antigo no estoque.
+ */
+fun listedAccounts(active: Map<UUID, StockAccount>, historical: Map<UUID, StockAccount>): Collection<StockAccount> =
+    (active + historical.mapValues { (id, account) -> active[id]?.let { account.copy(code = it.code, name = it.name) } ?: account }).values
+
 data class LedgerEntry(val requestId: UUID, val kind: MovementKind, val quantity: BigDecimal, val sourceId: UUID?)
 
 /** Lançamento pedido por uma pessoa. A chave da requisição torna a repetição idempotente. */

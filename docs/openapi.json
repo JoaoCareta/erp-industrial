@@ -12,7 +12,7 @@
   "paths": {
     "/api/units/{plant}/user-administration": {
       "get": {
-        "summary": "Listar usuários, equipes, setores e catálogo de permissões da unidade",
+        "summary": "Listar usuários, equipes, perfis, setores e catálogo de permissões da unidade",
         "parameters": [{"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}}],
         "responses": {
           "200": {
@@ -153,6 +153,69 @@
         }
       }
     },
+    "/api/units/{plant}/user-administration/profiles": {
+      "post": {
+        "summary": "Cadastrar perfil de acesso na unidade",
+        "parameters": [{"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryProfile"}}}
+          },
+          "400": {"description": "Dados inválidos"},
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Exige administrador da unidade"},
+          "409": {"description": "Revisão desatualizada ou cadastro conflitante"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CreateDirectoryProfile"}}}
+        }
+      }
+    },
+    "/api/units/{plant}/user-administration/profiles/{id}": {
+      "put": {
+        "summary": "Editar perfil pela revisão; vale para todos que o usam",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryProfile"}}}
+          },
+          "400": {"description": "Dados inválidos"},
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Exige administrador da unidade"},
+          "404": {"description": "Cadastro não encontrado na unidade"},
+          "409": {"description": "Revisão desatualizada ou cadastro conflitante"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/UpdateDirectoryProfile"}}}
+        }
+      },
+      "delete": {
+        "summary": "Excluir o perfil; quem o usava fica sem perfil",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "204": {"description": "Exclusão confirmada"},
+          "400": {"description": "Dados inválidos"},
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Exige administrador da unidade"},
+          "404": {"description": "Cadastro não encontrado na unidade"},
+          "409": {"description": "Revisão desatualizada ou cadastro conflitante"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryRevision"}}}
+        }
+      }
+    },
     "/api/units/{plant}/user-administration/people/{id}/preview": {
       "get": {
         "summary": "Consultar o Kanban visível ao usuário segundo suas permissões atuais",
@@ -184,6 +247,42 @@
           "400":{"description":"Cursor inválido"},
           "401":{"description":"Autenticação necessária"},
           "403":{"description":"Painel indisponível nesta fábrica"}
+        }
+      }
+    },
+    "/api/units/{plant}/production-orders/reports": {
+      "get": {
+        "summary": "Histórico de apontamentos do Kanban, do mais recente, com production.read e access.operations. Até 500 linhas.",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Apontamentos com pessoa, instante, OS, peça e etapa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StageReportEntry"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticação necessária"
+          },
+          "403": {
+            "description": "Sem acesso ao histórico nesta fábrica"
+          }
         }
       }
     },
@@ -4950,7 +5049,7 @@
           "decision": {"type": "string", "enum": ["allow", "deny"]}
         },
         "required": ["key", "decision"],
-        "description": "A ausência da regra herda os acessos das equipes. O perfil Administrador concede todos os acessos da unidade."
+        "description": "A ausência da regra herda os acessos das equipes e do perfil. O perfil Administrador concede todos os acessos da unidade."
       },
       "PermissionModule": {
         "type": "object",
@@ -4986,6 +5085,7 @@
           "revision": {"type": "integer", "minimum": 0},
           "teamIds": {"type": "array", "items": {"type": "string", "format": "uuid"}},
           "rules": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryRule"}},
+          "profileId": {"type": "string", "format": "uuid", "nullable": true, "description": "Perfil de acesso da pessoa. Nulo ou ausente deixa a pessoa sem perfil."},
           "effective": {
             "type": "array",
             "items": {
@@ -5006,6 +5106,7 @@
           "administrator": {"type": "boolean"},
           "teamIds": {"type": "array", "items": {"type": "string", "format": "uuid"}},
           "rules": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryRule"}},
+          "profileId": {"type": "string", "format": "uuid", "nullable": true, "description": "Perfil de acesso da pessoa. Nulo ou ausente deixa a pessoa sem perfil."},
           "temporaryPassword": {
             "type": "string",
             "format": "password",
@@ -5033,6 +5134,7 @@
           "administrator": {"type": "boolean"},
           "teamIds": {"type": "array", "items": {"type": "string", "format": "uuid"}},
           "rules": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryRule"}},
+          "profileId": {"type": "string", "format": "uuid", "nullable": true, "description": "Perfil de acesso da pessoa. Nulo ou ausente deixa a pessoa sem perfil."},
           "revision": {"type": "integer", "minimum": 0}
         },
         "required": ["name", "revision"]
@@ -5071,6 +5173,52 @@
         },
         "required": ["name", "sectorId", "revision"]
       },
+      "DirectoryProfile": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string", "minLength": 1, "maxLength": 128},
+          "description": {"type": "string", "maxLength": 255},
+          "scope": {
+            "type": "string",
+            "enum": ["unit", "sectors"],
+            "description": "unit vale na unidade inteira; sectors vale só nos setores das equipes da pessoa."
+          },
+          "rights": {"type": "array", "items": {"type": "string"}},
+          "revision": {"type": "integer", "minimum": 0}
+        },
+        "required": ["id", "name", "description", "scope", "rights", "revision"]
+      },
+      "CreateDirectoryProfile": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string", "minLength": 1, "maxLength": 128},
+          "description": {"type": "string", "maxLength": 255},
+          "scope": {
+            "type": "string",
+            "enum": ["unit", "sectors"],
+            "description": "unit vale na unidade inteira; sectors vale só nos setores das equipes da pessoa."
+          },
+          "rights": {"type": "array", "items": {"type": "string"}}
+        },
+        "required": ["name", "scope"]
+      },
+      "UpdateDirectoryProfile": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string", "minLength": 1, "maxLength": 128},
+          "description": {"type": "string", "maxLength": 255},
+          "scope": {
+            "type": "string",
+            "enum": ["unit", "sectors"],
+            "description": "unit vale na unidade inteira; sectors vale só nos setores das equipes da pessoa."
+          },
+          "rights": {"type": "array", "items": {"type": "string"}},
+          "revision": {"type": "integer", "minimum": 0}
+        },
+        "required": ["name", "scope", "revision"]
+      },
       "DirectoryRevision": {
         "type": "object",
         "properties": {"revision": {"type": "integer", "minimum": 0}},
@@ -5089,12 +5237,15 @@
                 "people.preview",
                 "people.delegate",
                 "teams.write",
-                "teams.delete"
+                "teams.delete",
+                "profiles.write",
+                "profiles.delete"
               ]
             }
           },
           "people": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryPerson"}},
           "teams": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryTeam"}},
+          "profiles": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryProfile"}},
           "sectors": {
             "type": "array",
             "items": {
@@ -5105,7 +5256,7 @@
           },
           "modules": {"type": "array", "items": {"$ref": "#/components/schemas/PermissionModule"}}
         },
-        "required": ["capabilities", "people", "teams", "sectors", "modules"]
+        "required": ["capabilities", "people", "teams", "profiles", "sectors", "modules"]
       },
       "PreviewField": {
         "type": "object",
@@ -5195,8 +5346,15 @@
           "quantity": {
             "type": "integer",
             "format": "int32",
-            "minimum": 1,
+            "minimum": 0,
             "maximum": 2147483647
+          },
+          "lost": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "Peças perdidas na etapa: saem do saldo e não seguem para a próxima. Concluídas mais perdidas precisam ser positivas."
           },
           "consumption": {
             "$ref": "#/components/schemas/StageConsumption"
@@ -5209,7 +5367,8 @@
           "stepIndex",
           "name",
           "available",
-          "completed"
+          "completed",
+          "lost"
         ],
         "properties": {
           "stepIndex": {
@@ -5240,6 +5399,11 @@
           "canReport": {
             "type": "boolean",
             "description": "Falso quando a ação de apontar está bloqueada neste setor."
+          },
+          "lost": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Peças perdidas na etapa, em inteiro decimal exato."
           }
         }
       },
@@ -5309,6 +5473,59 @@
           }
         }
       },
+      "StageReportEntry": {
+        "type": "object",
+        "required": [
+          "orderId",
+          "number",
+          "piece",
+          "stage",
+          "quantity",
+          "lost",
+          "consumption",
+          "actor",
+          "occurredAt"
+        ],
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "piece": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "lost": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "consumption": {
+            "$ref": "#/components/schemas/StageConsumption"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "StageReport": {
         "type": "object",
         "required": [
@@ -5317,7 +5534,8 @@
           "stepIndex",
           "quantity",
           "consumption",
-          "occurredAt"
+          "occurredAt",
+          "lost"
         ],
         "properties": {
           "requestId": {
@@ -5337,7 +5555,13 @@
           "quantity": {
             "type": "integer",
             "format": "int32",
-            "minimum": 1,
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "lost": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
             "maximum": 2147483647
           },
           "consumption": {

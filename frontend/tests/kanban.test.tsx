@@ -128,7 +128,7 @@ test("UI-KAN corte da Casinha Branca consome 12 placas e libera peças para limp
   });
   await click("Kanban");
   await click(cut);
-  await change("Quantidade de peças", "60");
+  await change("Peças concluídas", "60");
   await change("Material consumido", "branca");
   await change("Quantidade consumida", "12");
   await click("Registrar apontamento");
@@ -155,7 +155,7 @@ test("uma confirmação perdida pode ser recuperada após recarregar e reenviar 
   const first = portal(handler);
   await click("Kanban");
   await click(cut);
-  await change("Quantidade de peças", "60");
+  await change("Peças concluídas", "60");
   await click("Registrar apontamento");
   await screen.findByRole("button", { name: "Reenviar apontamento" });
   first.unmount();
@@ -224,10 +224,10 @@ test("valida quantidade e consumo, atualiza saldos recusados e registra uma etap
   await click(cut);
   await click("Tentar novamente");
   const form = (await screen.findByRole("button", { name: "Registrar apontamento" })).closest("form")!;
-  await change("Quantidade de peças", "301");
+  await change("Peças concluídas", "301");
   fireEvent.submit(form);
   expect((await screen.findByRole("alert")).textContent).toMatch(/inteira/);
-  await change("Quantidade de peças", "1");
+  await change("Peças concluídas", "1");
   await change("Material consumido", "branca");
   await change("Quantidade consumida", "0");
   fireEvent.submit(form);
@@ -241,7 +241,7 @@ test("valida quantidade e consumo, atualiza saldos recusados e registra uma etap
   expect(sessionStorage.length).toBe(0);
   await screen.findByText("Esta ficha não exige reserva de material.");
   expect(screen.queryByRole("combobox", { name: "Material consumido" })).toBeNull();
-  await change("Quantidade de peças", "1");
+  await change("Peças concluídas", "1");
   await click("Registrar apontamento");
   await screen.findByText("Apontamento registrado.");
 });
@@ -297,7 +297,7 @@ test("bloqueia clique duplo e conserva um apontamento posterior no armazenamento
   });
   await click("Kanban");
   await click(cut);
-  await change("Quantidade de peças", "2");
+  await change("Peças concluídas", "2");
   const form = screen.getByRole("button", { name: "Registrar apontamento" }).closest("form")!;
   await act(async () => {
     fireEvent.submit(form);
@@ -323,7 +323,7 @@ test("duas peças no mesmo corte compartilham a coluna e um envio pendente ident
   const col = await screen.findByRole("region", { name: "Corte Laser" });
   expect(within(col).getAllByRole("button")).toHaveLength(2);
   await click(cut);
-  await change("Quantidade de peças", "3");
+  await change("Peças concluídas", "3");
   await click("Registrar apontamento");
   await screen.findByRole("button", { name: "Reenviar apontamento" });
   await click("Voltar ao Kanban");
@@ -332,4 +332,65 @@ test("duas peças no mesmo corte compartilham a coluna e um envio pendente ident
   await click("Retomar apontamento");
   await screen.findByRole("heading", { name: "Casinha Branca" });
   expect(await screen.findByRole("button", { name: "Reenviar apontamento" })).toBeTruthy();
+});
+
+test("apontamento registra só a perda da etapa e mostra as perdas no histórico", async () => {
+  let saved = false;
+  const lostReport = { ...report, requestId: "loss", quantity: 0, lost: 4, consumption: null };
+  const afterLoss = {
+    ...initial,
+    reports: [lostReport],
+    pieces: [
+      {
+        ...initial.pieces[0],
+        steps: [{ ...initial.pieces[0].steps[0], available: "296", lost: "4" }, initial.pieces[0].steps[1]],
+      },
+    ],
+  };
+  portal((path, method, body) => {
+    if (path === board) return [saved ? afterLoss : initial];
+    if (path === execution) return saved ? afterLoss : initial;
+    expect(JSON.parse(body!)).toEqual({ pieceIndex: 0, stepIndex: 0, quantity: 0, consumption: null, lost: 4 });
+    saved = true;
+    return afterLoss;
+  });
+  await click("Kanban");
+  await click(cut);
+  const form = (await screen.findByRole("button", { name: "Registrar apontamento" })).closest("form")!;
+  fireEvent.submit(form);
+  expect((await screen.findByRole("alert")).textContent).toMatch(/concluídas ou perdidas/);
+  await change("Peças perdidas", "4");
+  await click("Registrar apontamento");
+  expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
+  expect(screen.getByText(/0 peças · 4 perdidas/)).toBeTruthy();
+});
+
+test("quem administra os acessos consulta o histórico de apontamentos com pessoa e perdas", async () => {
+  const entry = {
+    orderId: "vila",
+    number: 1,
+    piece: "Casinha Branca",
+    stage: "Corte Laser",
+    quantity: 58,
+    lost: 2,
+    consumption: null,
+    actor: "Ana",
+    occurredAt: "2026-11-27T13:00:00Z",
+  };
+  portal(
+    (path) => (path === "production-orders/reports" ? [entry] : [initial]),
+    ["production.read", "access.operations"],
+  );
+  await click("Kanban");
+  const history = await screen.findByText("Histórico de apontamentos");
+  fireEvent.click(history);
+  const row = await screen.findByRole("row", { name: /Ana OS-0001 Casinha Branca Corte Laser 58 2/ });
+  expect(row).toBeTruthy();
+});
+
+test("o histórico de apontamentos fica oculto para quem só aponta", async () => {
+  portal(() => [initial]);
+  await click("Kanban");
+  await screen.findByRole("region", { name: "Corte Laser" });
+  expect(screen.queryByText("Histórico de apontamentos")).toBeNull();
 });

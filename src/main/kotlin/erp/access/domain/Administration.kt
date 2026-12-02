@@ -14,6 +14,7 @@ class PersonInput(
     val revision: Int? = null,
     val id: UUID? = null,
     val temporaryPassword: String? = null,
+    val profileId: UUID? = null,
 ) {
     val trimmedName get() = name.trim()
     val trimmedLogin get() = login?.trim().orEmpty()
@@ -37,11 +38,44 @@ data class AdminPerson(
     val teamIds: Set<UUID>,
     val rules: List<PersonRule>,
     val effective: List<EffectiveModule>,
+    val profileId: UUID? = null,
 ) {
     /** Uma criação repetida com a mesma ficha devolve a pessoa já criada, desde que ela ainda não tenha sido editada. */
     fun replays(input: PersonInput, hasPolicy: Boolean) = revision == 1 && hasPolicy && name == input.trimmedName &&
         login == input.trimmedLogin && teamIds == input.teamIds && administrator == input.administrator &&
-        rules.toSet() == input.rules.toSet()
+        rules.toSet() == input.rules.toSet() && profileId == input.profileId
+}
+
+/** Perfil: permissões nomeadas e reaproveitáveis. `unit` vale na unidade inteira; `sectors`, nos setores das equipes. */
+data class ProfileInput(
+    val name: String,
+    val description: String = "",
+    val scope: String,
+    val rights: Set<String> = emptySet(),
+    val revision: Int? = null,
+    val id: UUID? = null,
+) {
+    val trimmedName get() = name.trim()
+    val trimmedDescription get() = description.trim()
+
+    fun validate() {
+        ensure(trimmedName.length in 1..128 && trimmedDescription.length <= 255 && scope in setOf("unit", "sectors")) {
+            "Nome, descrição ou alcance inválido"
+        }
+        rights.forEach(::validatePermissionKey)
+    }
+}
+
+data class AdminProfile(
+    val id: UUID,
+    val name: String,
+    val description: String,
+    val scope: String,
+    val rights: Set<String>,
+    val revision: Int,
+) {
+    fun replays(input: ProfileInput) = revision == 1 && name == input.trimmedName && description == input.trimmedDescription &&
+        scope == input.scope && rights == input.rights
 }
 
 data class TeamInput(
@@ -82,6 +116,7 @@ data class DirectoryView(
     val teams: List<AdminTeam>,
     val sectors: List<Sector>,
     val modules: List<PermissionModule>,
+    val profiles: List<AdminProfile> = emptyList(),
 )
 
 data class RevisionInput(val revision: Int)

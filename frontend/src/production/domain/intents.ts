@@ -23,13 +23,20 @@ function parseConsumption(raw: unknown): ReportData["consumption"] | undefined {
     : undefined;
 }
 
+/** Concluídas e perdidas inteiras, somando ao menos uma peça. */
+function parseCounts(quantity: unknown, lost: unknown = 0) {
+  return isInteger(quantity, 0) && isInteger(lost, 0) && quantity + lost >= 1 ? { quantity, lost } : null;
+}
+
 export function parseReport(raw: unknown): ReportIntent | null {
   if (!isRecord(raw) || !isKey(raw.orderId) || !isKey(raw.requestId) || !isRecord(raw.data)) return null;
-  const { pieceIndex, stepIndex, quantity } = raw.data;
+  const { pieceIndex, stepIndex } = raw.data;
   const consumption = parseConsumption(raw.data.consumption);
-  if (!isInteger(pieceIndex, 0) || !isInteger(stepIndex, 0) || !isInteger(quantity, 1) || consumption === undefined)
-    return null;
-  return { orderId: raw.orderId, requestId: raw.requestId, data: { pieceIndex, stepIndex, quantity, consumption } };
+  const counts = parseCounts(raw.data.quantity, raw.data.lost);
+  if (!isInteger(pieceIndex, 0) || !isInteger(stepIndex, 0) || !counts || consumption === undefined) return null;
+  const { quantity, lost } = counts;
+  const data = { pieceIndex, stepIndex, quantity, consumption };
+  return { orderId: raw.orderId, requestId: raw.requestId, data: lost ? { ...data, lost } : data };
 }
 
 export function parseReceipt(raw: unknown): ReceiptIntent | null {
