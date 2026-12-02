@@ -73,3 +73,46 @@ fun BigDecimal.plain(): String = stripTrailingZeros().toPlainString()
 
 /** Valor monetário em reais com centavos, arredondado meio para cima. */
 fun BigDecimal.money(): String = setScale(2, RoundingMode.HALF_UP).toPlainString()
+
+/** Quantidade decimal exata, sem arredondamento. Iguais pelo valor, não pela escala; no contrato, texto sem zeros à direita. */
+class Quantity private constructor(val value: BigDecimal) : Comparable<Quantity> {
+    operator fun plus(other: Quantity) = Quantity(value + other.value)
+
+    override fun compareTo(other: Quantity) = value.compareTo(other.value)
+
+    override fun equals(other: Any?) = other is Quantity && value.compareTo(other.value) == 0
+
+    override fun hashCode() = value.stripTrailingZeros().hashCode()
+
+    override fun toString() = value.plain()
+
+    companion object {
+        val ZERO = Quantity(BigDecimal.ZERO)
+
+        fun of(value: BigDecimal) = Quantity(value)
+    }
+}
+
+/** Valor em reais com centavos. Iguais pelo valor; no contrato, texto com duas casas. */
+class Money private constructor(val amount: BigDecimal) : Comparable<Money> {
+    operator fun plus(other: Money) = Money(amount + other.amount)
+
+    operator fun times(units: Int) = Money(amount * units.toBigDecimal())
+
+    /** Valor por unidade de [quantity], com [scale] casas, arredondado meio para cima. */
+    fun per(quantity: Quantity, scale: Int = 2): BigDecimal = amount.divide(quantity.value, scale, RoundingMode.HALF_UP)
+
+    override fun compareTo(other: Money) = amount.compareTo(other.amount)
+
+    override fun equals(other: Any?) = other is Money && amount.compareTo(other.amount) == 0
+
+    override fun hashCode() = amount.stripTrailingZeros().hashCode()
+
+    override fun toString(): String = amount.toPlainString()
+
+    companion object {
+        val ZERO = of(BigDecimal.ZERO)
+
+        fun of(value: BigDecimal) = Money(value.setScale(2, RoundingMode.HALF_UP))
+    }
+}

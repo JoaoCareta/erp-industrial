@@ -1,6 +1,7 @@
 package erp.sales.domain
 
 import erp.shared.kernel.Limits
+import erp.shared.kernel.Money
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import java.time.LocalDate
@@ -24,15 +25,15 @@ data class Sale(
     val date: LocalDate,
     val channel: String,
     val quantity: Int,
-    val unitPrice: String?,
+    val unitPrice: Money?,
     val status: SaleStatus = SaleStatus.confirmed,
     val shipped: Int = 0,
     val adjusted: Int = 0,
     val inspected: Int = 0,
     val channelId: String? = null,
-    val referencePrice: String? = null,
+    val referencePrice: Money? = null,
 ) {
-    val total get() = unitPrice?.toBigDecimal()?.multiply(quantity.toBigDecimal())?.toPlainString()
+    val total get() = unitPrice?.times(quantity)
 
     /** Sem o campo de preços, a venda segue sem preço unitário, preço de referência e total. */
     fun withoutPrices() = copy(unitPrice = null, referencePrice = null)
@@ -89,9 +90,9 @@ data class Sale(
             )
         }
 
-        private fun normalizedPrice(value: String): String {
+        private fun normalizedPrice(value: String): Money {
             ensure(PRICE.matches(value)) { "Informe um preço com até duas casas decimais" }
-            return value.toBigDecimal().setScale(2).toPlainString()
+            return Money.of(value.toBigDecimal())
         }
     }
 }

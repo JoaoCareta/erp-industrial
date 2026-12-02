@@ -1,0 +1,37 @@
+package erp
+
+import erp.engineering.adapters.web.publishedVersion
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import tools.jackson.databind.json.JsonMapper
+import java.time.LocalDateTime
+
+/** ADR 0004: a versão publicada sai com o corpo gravado pela release que publicou, sem reserializar pelo tipo atual. */
+@Tag("unit")
+class PublishedBodyTest {
+    private val json = JsonMapper.builder().build()
+
+    /**
+     * Corpo de uma release antiga: sem `output` (campo novo de `PublicationSnapshot`), com uma chave que o tipo atual
+     * não conhece, chaves fora da ordem das propriedades e quantidades no limite de precisão do razão.
+     */
+    private val oldRelease =
+        """{"sheet":{"pieces":[{"partId":"5b1f6c1e-0000-4000-8000-000000000001","quantity":2,"steps":["corte","pintura"]}],""" +
+            """"materials":[{"materialId":"5b1f6c1e-0000-4000-8000-000000000002","unitId":"5b1f6c1e-0000-4000-8000-000000000003",""" +
+            """"quantity":999999999999.999999},{"materialId":"5b1f6c1e-0000-4000-8000-000000000004",""" +
+            """"unitId":"5b1f6c1e-0000-4000-8000-000000000003","quantity":0.1234560}]},""" +
+            """"product":{"id":"5b1f6c1e-0000-4000-8000-000000000005","code":"KIT","name":"Kit Ação"},""" +
+            """"legacyNote":"campo de uma release anterior","parts":[],"materials":[]}"""
+
+    @Test fun publishedBodyIsReturnedAsRecorded() {
+        val published = json.publishedVersion(oldRelease, 3, LocalDateTime.of(2026, 11, 30, 14, 5, 9), "Ana")
+        val added = ""","version":3,"publishedAt":"2026-11-30T14:05:09+00:00","actor":"Ana"}"""
+        assertEquals(oldRelease.dropLast(1) + added, json.writeValueAsString(published))
+    }
+
+    @Test fun actorIsLeftOutWithoutPeopleAccess() {
+        val published = json.publishedVersion("""{"product":{"code":"KIT"}}""", 1, LocalDateTime.of(2026, 1, 2, 3, 4, 5), null)
+        assertEquals("""{"product":{"code":"KIT"},"version":1,"publishedAt":"2026-01-02T03:04:05+00:00"}""", json.writeValueAsString(published))
+    }
+}

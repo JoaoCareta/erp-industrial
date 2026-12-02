@@ -7,6 +7,7 @@ import erp.sales.domain.Sale
 import erp.sales.domain.SaleDispatch
 import erp.sales.domain.SaleStatus
 import erp.shared.kernel.Actor
+import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
@@ -27,8 +28,8 @@ class JdbcSales(private val db: JdbcTemplate) : SaleRepository {
         Sale(
             row.getObject("request_id", UUID::class.java), row.getObject("product_id", UUID::class.java),
             row.getObject("sale_date", LocalDate::class.java), row.getString("channel"), row.getInt("quantity"),
-            row.getBigDecimal("unit_price").toPlainString(), status, shipped, row.getInt("adjusted"), row.getInt("inspected"),
-            row.getString("channel_id"), row.getBigDecimal("reference_price")?.toPlainString(),
+            Money.of(row.getBigDecimal("unit_price")), status, shipped, row.getInt("adjusted"), row.getInt("inspected"),
+            row.getString("channel_id"), row.getBigDecimal("reference_price")?.let(Money::of),
         )
     }
 
@@ -49,7 +50,8 @@ class JdbcSales(private val db: JdbcTemplate) : SaleRepository {
         db.update(
             """insert into product_sale(plant_id,request_id,product_id,sale_date,channel,quantity,unit_price,actor_subject,actor_issuer,
             channel_id,reference_price) values(?,?,?,?,?,?,?,?,?,?,?)""",
-            plant.value, id, productId, date, channel, quantity, unitPrice, actor.subject, actor.issuer, channelId, referencePrice,
+            plant.value, id, productId, date, channel, quantity, unitPrice?.amount, actor.subject, actor.issuer,
+            channelId, referencePrice?.amount,
         )
         Unit
     }

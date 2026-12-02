@@ -32,6 +32,8 @@ import erp.purchasing.domain.Purchase
 import erp.purchasing.domain.PurchaseMath
 import erp.purchasing.domain.PurchaseOrder
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.Money
+import erp.shared.kernel.Quantity
 import erp.stock.domain.StockAccount
 import erp.stock.domain.listedAccounts
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -172,15 +174,20 @@ class DomainRulesTest {
 
     @Test fun purchasePricesUseTheNewestOrTheWeightedAverage() {
         val material = id()
-        fun purchase(quantity: String, amount: String, date: String) =
-            Purchase(id(), material, id(), quantity, amount, LocalDate.parse(date), "Madeireira", id(), id(), false)
+        fun purchase(quantity: String, amount: String, date: String) = Purchase(
+            id(), material, id(),
+            Quantity.of(
+                quantity.toBigDecimal(),
+            ),
+            Money.of(amount.toBigDecimal()), LocalDate.parse(date), "Madeireira", id(), id(), false,
+        )
         val rows = listOf(purchase("6", "84.00", "2026-11-27"), purchase("2", "20.00", "2026-11-26"))
         assertEquals(0, "14".toBigDecimal().compareTo(PurchaseMath.unitCosts(rows, PriceMethod.last).getValue(material)))
         assertEquals(0, "13".toBigDecimal().compareTo(PurchaseMath.unitCosts(rows, PriceMethod.average).getValue(material)))
         val summary = PurchaseMath.summary(rows)
-        assertEquals("104.00", summary.amount)
-        assertEquals("13.00", summary.average)
-        assertEquals("14.00", summary.last)
+        assertEquals("104.00", summary.amount.toString())
+        assertEquals("13.00", summary.average.toString())
+        assertEquals("14.00", summary.last.toString())
         assertNull(PurchaseMath.summary(emptyList()).average)
 
         val order = PurchaseOrder.of(rows[0].id, material, rows[0].unitId, "6".toBigDecimal(), "84", rows[0].date, " Madeireira ")

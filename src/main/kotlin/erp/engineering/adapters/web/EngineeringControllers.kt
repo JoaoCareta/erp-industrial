@@ -22,8 +22,10 @@ import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import tools.jackson.databind.DeserializationFeature
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME
 import java.util.UUID
 
@@ -81,11 +83,15 @@ data class EditRequest(val revision: Int, val sheet: Sheet)
  * para que versões publicadas por releases anteriores continuem idênticas. Sem acesso a
  * `engineering.data.people`, a chave `actor` não aparece.
  */
-private fun ObjectMapper.publishedVersion(published: PublishedVersion): ObjectNode = (readTree(published.record.body) as ObjectNode).apply {
-    put("version", published.record.version)
-    put("publishedAt", ISO_LOCAL_DATE_TIME.format(published.record.publishedAt) + "+00:00")
-    published.actor?.let { put("actor", it) }
-}
+private fun ObjectMapper.publishedVersion(published: PublishedVersion): ObjectNode =
+    publishedVersion(published.record.body, published.record.version, published.record.publishedAt, published.actor)
+
+internal fun ObjectMapper.publishedVersion(body: String, version: Int, publishedAt: LocalDateTime, actor: String?): ObjectNode =
+    (reader().with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).readTree(body) as ObjectNode).apply {
+        put("version", version)
+        put("publishedAt", ISO_LOCAL_DATE_TIME.format(publishedAt) + "+00:00")
+        actor?.let { put("actor", it) }
+    }
 
 @RestController
 @RequestMapping("/api/units/{plant}/products/{product}")

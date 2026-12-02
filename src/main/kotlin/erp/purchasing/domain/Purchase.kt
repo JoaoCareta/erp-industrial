@@ -2,11 +2,11 @@ package erp.purchasing.domain
 
 import erp.purchasing.api.PriceMethod
 import erp.shared.kernel.Limits
+import erp.shared.kernel.Money
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
-import erp.shared.kernel.plain
 import java.math.BigDecimal
-import java.math.RoundingMode
 import java.time.LocalDate
 import java.util.UUID
 
@@ -17,8 +17,8 @@ data class Purchase(
     val id: UUID,
     val materialId: UUID,
     val unitId: UUID,
-    val quantity: String,
-    val amount: String,
+    val quantity: Quantity,
+    val amount: Money,
     val date: LocalDate,
     val supplier: String,
     val movementId: UUID,
@@ -31,15 +31,15 @@ data class PurchaseOrder(
     val id: UUID,
     val materialId: UUID,
     val unitId: UUID,
-    val quantity: BigDecimal,
-    val amount: BigDecimal,
+    val quantity: Quantity,
+    val amount: Money,
     val date: LocalDate,
     val supplier: String,
 ) {
     /** A chave da compra só pode ser repetida com os mesmos dados. */
     fun requireSameAs(existing: Purchase) = ensureNoConflict(
-        existing.materialId == materialId && existing.unitId == unitId && existing.quantity.toBigDecimal().compareTo(quantity) == 0 &&
-            existing.supplier == supplier && existing.date == date && existing.amount == amount.toPlainString(),
+        existing.materialId == materialId && existing.unitId == unitId && existing.quantity == quantity &&
+            existing.supplier == supplier && existing.date == date && existing.amount == amount,
     ) { "Chave de compra já utilizada" }
 
     companion object {
@@ -54,27 +54,31 @@ data class PurchaseOrder(
         ): PurchaseOrder {
             val name = supplier.trim()
             ensure(name.length in 1..Limits.PARTY_NAME && AMOUNT.matches(amount)) { "Confira o fornecedor e o valor da compra" }
-            return PurchaseOrder(id, material, unit, quantity, amount.toBigDecimal().setScale(2), date, name)
+            return PurchaseOrder(id, material, unit, Quantity.of(quantity), Money.of(amount.toBigDecimal()), date, name)
         }
     }
 }
 
-data class PurchaseSummary(val quantity: String, val amount: String?, val average: String?, val last: String?)
+data class PurchaseSummary(val quantity: Quantity, val amount: Money?, val average: Money?, val last: Money?)
 
 /** Compras efetivas (sem estorno) em ordem da mais recente para a mais antiga. */
 object PurchaseMath {
-    private fun price(amount: BigDecimal, quantity: BigDecimal) = amount.divide(quantity, 2, RoundingMode.HALF_UP).toPlainString()
+    private fun price(amount: Money, quantity: Quantity) = Money.of(amount.per(quantity))
+
+    private fun List<Purchase>.quantity() = fold(Quantity.ZERO) { sum, row -> sum + row.quantity }
+
+    private fun List<Purchase>.amount() = fold(Money.ZERO) { sum, row -> sum + row.amount }
 
     /** Quantidade e valor totais, preço médio ponderado e preço da compra mais recente; sem [prices], só a quantidade. */
     fun summary(rows: List<Purchase>, prices: Boolean = true): PurchaseSummary {
-        val quantity = rows.sumOf { it.quantity.toBigDecimal() }
-        if (!prices) return PurchaseSummary(quantity.plain(), null, null, null)
-        val total = rows.sumOf { it.amount.toBigDecimal() }
+        val quantity = rows.quantity()
+        if (!prices) return PurchaseSummary(quantity, null, null, null)
+        val total = rows.amount()
         return PurchaseSummary(
-            quantity.plain(),
-            total.setScale(2).toPlainString(),
+            quantity,
+            total,
             if (rows.isEmpty()) null else price(total, quantity),
-            rows.firstOrNull()?.let { price(it.amount.toBigDecimal(), it.quantity.toBigDecimal()) },
+            rows.firstOrNull()?.let { price(it.amount, it.quantity) },
         )
     }
 
@@ -83,13 +87,8 @@ object PurchaseMath {
         rows.groupBy { it.materialId }.mapValues { (_, purchases) ->
             val first = purchases.first()
             when (method) {
-                PriceMethod.last -> first.amount.toBigDecimal().divide(
-                    first.quantity.toBigDecimal(),
-                    Limits.UNIT_COST_SCALE,
-                    RoundingMode.HALF_UP,
-                )
-                PriceMethod.average -> purchases.sumOf { it.amount.toBigDecimal() }
-                    .divide(purchases.sumOf { it.quantity.toBigDecimal() }, Limits.UNIT_COST_SCALE, RoundingMode.HALF_UP)
+                PriceMethod.last -> first.amount.per(first.quantity, Limits.UNIT_COST_SCALE)
+                PriceMethod.average -> purchases.amount().per(purchases.quantity(), Limits.UNIT_COST_SCALE)
             }
         }
 }

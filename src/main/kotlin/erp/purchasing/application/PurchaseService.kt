@@ -82,7 +82,7 @@ class PurchaseService(
             return it
         }
         val movement = UUID.randomUUID()
-        stock.receive(group, plant, order.materialId, movement, actor, order.quantity, order.unitId)
+        stock.receive(group, plant, order.materialId, movement, actor, order.quantity.value, order.unitId)
         purchases.insert(plant, order, movement, UUID.randomUUID(), actor)
         events.publishEvent(PurchaseRecorded(plant, order.id))
         return find(plant, order.id) ?: notFound("Compra ausente nesta fábrica")
