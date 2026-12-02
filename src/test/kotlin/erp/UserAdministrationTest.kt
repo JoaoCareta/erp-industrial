@@ -190,6 +190,38 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             content = """{"revision":2}"""
         }.andExpect { status { isNoContent() } }
         assertFalse(access.availableScope(maria, "board.report", eduk).granted)
+
+        val fiscal = UUID.randomUUID()
+        fun fiscal(name: String) = """{"id":"$fiscal","name":"$name","scope":"unit","rights":["orders.open"]}"""
+        repeat(2) {
+            mvc.post("$path/profiles") {
+                with(principal(admin))
+                contentType = APPLICATION_JSON
+                content = fiscal("Fiscal")
+            }.andExpect { status { isOk() } }
+        }
+        mvc.post("$path/profiles") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = fiscal("Contábil")
+        }.andExpect { status { isConflict() } }
+        mvc.put("$path/profiles/${UUID.randomUUID()}") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = """{"name":"Outro","scope":"unit","rights":[],"revision":1}"""
+        }.andExpect { status { isNotFound() } }
+        for ((revision, chosen, expected) in listOf(
+            Triple(1, "\"$fiscal\"", 200),
+            Triple(2, "null", 200),
+            Triple(3, "\"${UUID.randomUUID()}\"", 404),
+        )) {
+            mvc.put("$path/people/${seller.subject}") {
+                with(principal(admin))
+                contentType = APPLICATION_JSON
+                content = """{"login":"joana","name":"Joana","teamIds":[],"profileId":$chosen,"revision":$revision}"""
+            }.andExpect { status { isEqualTo(expected) } }
+        }
+        assertFalse(access.availableScope(seller, "orders.open", eduk).granted)
     }
 
     @Test fun anOperatorCannotGiveAdministrativePrivilegesOrClaimForeignTeams() {

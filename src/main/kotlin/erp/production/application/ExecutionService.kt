@@ -42,11 +42,12 @@ class ExecutionService(
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun history(plant: String, limit: Int = 500): List<StageReportEntry> {
         val byId = repository.list(plant).associateBy { it.id }
-        return reports.recent(plant, limit).mapNotNull { (orderId, r) ->
-            val order = byId[orderId] ?: return@mapNotNull null
-            val piece = order.pieces.getOrNull(r.pieceIndex)
+        // A chave estrangeira prende o apontamento à OS da unidade, e o roteiro da OS fica congelado na liberação.
+        return reports.recent(plant, limit).map { (orderId, r) ->
+            val order = byId.getValue(orderId)
+            val piece = order.pieces[r.pieceIndex]
             StageReportEntry(
-                orderId, order.number, piece?.name.orEmpty(), piece?.steps?.getOrNull(r.stepIndex).orEmpty(),
+                orderId, order.number, piece.name, piece.steps[r.stepIndex],
                 r.quantity, r.lost, r.consumption, r.actor.orEmpty(), r.occurredAt,
             )
         }
