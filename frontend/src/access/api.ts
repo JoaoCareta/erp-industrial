@@ -27,7 +27,12 @@ export const administrationPaths = {
 /** Creates (POST with the client id), updates (PUT) or deletes (DELETE) with the confirmed revision. */
 export function saveDirectoryEntry(
   api: ApiClient,
-  command: { kind: "people" | "teams" | "profiles"; mode: "create" | "edit" | "delete"; id: string; body: object },
+  command: {
+    kind: "people" | "teams" | "profiles" | "sectors";
+    mode: "create" | "edit" | "delete";
+    id: string;
+    body: object;
+  },
 ) {
   const { kind, mode, id, body } = command;
   if (mode === "create") return api(urlPath(administration, kind), "POST", { ...body, id });

@@ -701,6 +701,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/user-administration/sectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cadastrar setor; com o nome da etapa do roteiro ele reconhece os apontamentos dela */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DirectorySector"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Exige administrador da unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Revisão desatualizada ou cadastro conflitante */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/user-administration/sectors/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Excluir setor sem equipes nem regras pessoais */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Exclusão confirmada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Exige administrador da unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Cadastro não encontrado na unidade */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Setor em uso */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/user-administration/people/{id}/preview": {
         parameters: {
             query?: never;
@@ -6830,15 +6967,16 @@ export interface components {
         DirectoryRevision: {
             revision: number;
         };
+        DirectorySector: {
+            id: string;
+            name: string;
+        };
         DirectoryView: {
-            capabilities: ("people.write" | "people.delete" | "people.preview" | "people.delegate" | "teams.write" | "teams.delete" | "profiles.write" | "profiles.delete")[];
+            capabilities: ("people.write" | "people.delete" | "people.preview" | "people.delegate" | "teams.write" | "teams.delete" | "profiles.write" | "profiles.delete" | "sectors.write")[];
             people: components["schemas"]["DirectoryPerson"][];
             teams: components["schemas"]["DirectoryTeam"][];
             profiles: components["schemas"]["DirectoryProfile"][];
-            sectors: {
-                id: string;
-                name: string;
-            }[];
+            sectors: components["schemas"]["DirectorySector"][];
             modules: components["schemas"]["PermissionModule"][];
         };
         PreviewField: {

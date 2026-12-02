@@ -239,6 +239,23 @@ class JdbcAdministrationRepository(private val db: JdbcTemplate) : Administratio
         db.update("update account set active=false,removed_at=utc_timestamp(6) where id=?", account)
     }
 
+    override fun createSector(plant: PlantId, id: String, name: String) {
+        db.update("insert into sector(plant_id,id,name) values(?,?,?)", plant.value, id, name)
+    }
+
+    override fun sectorInUse(plant: PlantId, id: String) = db.queryForObject(
+        """select exists(select 1 from access_team where plant_id=? and sector_id=?)
+            or exists(select 1 from person_rule where plant_id=? and sector_id=?)
+            or exists(select 1 from team_member where plant_id=? and sector_id=?)
+            or exists(select 1 from assignment where plant_id=? and sector_id=?)""",
+        Boolean::class.java,
+        plant.value, id, plant.value, id, plant.value, id, plant.value, id,
+    ) == true
+
+    override fun removeSector(plant: PlantId, id: String) {
+        db.update("delete from sector where plant_id=? and id=?", plant.value, id)
+    }
+
     override fun createTeam(plant: PlantId, id: UUID, sector: String, name: String) {
         db.update("insert into access_team(id,plant_id,sector_id,name) values(?,?,?,?)", id, plant.value, sector, name)
     }

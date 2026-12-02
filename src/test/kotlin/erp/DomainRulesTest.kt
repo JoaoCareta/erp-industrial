@@ -2,6 +2,7 @@ package erp
 
 import erp.access.domain.AdminProfile
 import erp.access.domain.ProfileInput
+import erp.access.domain.SectorInput
 import erp.costs.domain.CostFields
 import erp.costs.domain.CostSimulation
 import erp.costs.domain.Estimate
@@ -264,5 +265,13 @@ class DomainRulesTest {
         assertFalse(stored.replays(input.copy(description = "Outra")))
         assertFalse(stored.replays(input.copy(scope = "sectors")))
         assertFalse(stored.replays(input.copy(rights = emptySet())))
+    }
+
+    @Test fun sectorCodeComesFromTheNameWithoutAccentsOrSpaces() {
+        assertEquals("corte-laser", SectorInput("  Corte Laser ").id)
+        assertEquals("producao-pintura", SectorInput("Produção / Pintura").id)
+        SectorInput("Pintura").validate()
+        assertThrows<DomainError> { SectorInput(" ").validate() }
+        assertThrows<DomainError> { SectorInput("***").validate() }
     }
 }

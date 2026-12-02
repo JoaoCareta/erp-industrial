@@ -8,6 +8,8 @@ import erp.access.domain.DirectoryView
 import erp.access.domain.PersonInput
 import erp.access.domain.ProfileInput
 import erp.access.domain.RevisionInput
+import erp.access.domain.Sector
+import erp.access.domain.SectorInput
 import erp.access.domain.TeamInput
 import erp.shared.kernel.PlantId
 import erp.shared.web.currentActor
@@ -67,4 +69,13 @@ class UserAdministrationController(private val administration: UserAdministratio
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun deleteProfile(@PathVariable plant: String, @PathVariable id: UUID, @RequestBody input: RevisionInput) =
         administration.deleteProfile(currentActor(), PlantId(plant), id, input.revision)
+
+    @PostMapping("/sectors")
+    fun createSector(@PathVariable plant: String, @RequestBody input: SectorInput): Sector =
+        administration.createSector(currentActor(), PlantId(plant), input)
+
+    @DeleteMapping("/sectors/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteSector(@PathVariable plant: String, @PathVariable id: String) =
+        administration.deleteSector(currentActor(), PlantId(plant), id)
 }

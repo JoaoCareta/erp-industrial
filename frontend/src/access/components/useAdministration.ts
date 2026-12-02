@@ -15,7 +15,7 @@ export type DirectoryCommand = {
   kind: DirectoryKind;
   mode: "create" | "edit" | "delete";
   item?: { id: string; revision: number };
-  data?: PersonInput | TeamInput | ProfileInput;
+  data?: PersonInput | TeamInput | ProfileInput | { name: string };
 };
 
 /** New entries use the client id; edits and deletions send the revision the screen showed. */
@@ -60,7 +60,8 @@ export function useAdministration(api: ApiClient, reload: () => void) {
       await saveDirectoryEntry(api, { kind, mode, id, body });
       if (kind === "people") setPerson(mode === "delete" ? "" : id);
       setMessage(mode === "delete" ? "Exclusão confirmada." : "Alterações confirmadas.");
-      setScreen(kind);
+      // O setor é cadastrado na tela de equipes e volta para ela.
+      setScreen(kind === "sectors" ? "teams" : kind);
       reload();
     } catch (error) {
       setFault(true);

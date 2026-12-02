@@ -1,0 +1,54 @@
+import React, { useState } from "react";
+import type { Directory } from "../domain/administration";
+import type { Administration } from "./useAdministration";
+
+/** Setores da unidade, cadastrados na própria tela de equipes; só sai o setor que nenhuma equipe usa. */
+export function SectorManager({ directory, admin }: { directory: Directory; admin: Administration }) {
+  const [name, setName] = useState("");
+  const writable = directory.capabilities.includes("sectors.write");
+  const teams = (sector: string) => directory.teams.filter((t) => t.sectorId === sector).length;
+  function create(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    void admin.submit({ kind: "sectors", mode: "create", data: { name: name.trim() } });
+    setName("");
+  }
+  return (
+    <section className="ua-block">
+      <h3>Setores</h3>
+      <p className="ua-hint">
+        Use o mesmo nome da etapa no roteiro (por exemplo, Pintura). Assim quem trabalha no setor vê e aponta essa
+        etapa.
+      </p>
+      <ul className="ua-checks">
+        {directory.sectors.map((s) => (
+          <li key={s.id}>
+            {s.name} · {teams(s.id) === 1 ? "1 equipe" : `${teams(s.id)} equipes`}
+            {writable && !teams(s.id) && (
+              <button
+                type="button"
+                className="ua-danger"
+                disabled={admin.busy}
+                aria-label={`Excluir setor ${s.name}`}
+                onClick={() => void admin.submit({ kind: "sectors", mode: "delete", item: { id: s.id, revision: 0 } })}
+              >
+                Excluir
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {!directory.sectors.length && <p>Nenhum setor cadastrado. Cadastre o setor antes de criar a equipe.</p>}
+      {writable && (
+        <form className="ua-grid" onSubmit={create}>
+          <label>
+            Novo setor
+            <input required pattern=".*\S.*" maxLength={128} value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <button className="ua-primary" disabled={admin.busy}>
+            Cadastrar setor
+          </button>
+        </form>
+      )}
+    </section>
+  );
+}

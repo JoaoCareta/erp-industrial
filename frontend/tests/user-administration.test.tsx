@@ -17,6 +17,7 @@ const directory = {
     "teams.delete",
     "profiles.write",
     "profiles.delete",
+    "sectors.write",
   ],
   people: [
     {
@@ -436,7 +437,7 @@ test("cria e edita perfis com alcance, descrição e acessos", async () => {
     expect(body).toMatchObject({ name: "Vendas", scope: "unit", description: "Sem custos", rights: ["board.open"] });
   });
   await screen.findByText("Alterações confirmadas.");
-  fireEvent.click(screen.getByRole("button", { name: "Editar perfil" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Editar perfil" }));
   expect(screen.getByLabelText<HTMLInputElement>("Nome do perfil").value).toBe("Produção");
   expect(screen.getByLabelText<HTMLInputElement>("Kanban · Custos").checked).toBe(true);
 });
@@ -456,7 +457,7 @@ test("edita um perfil em uso avisando quantos o usam e o exclui pela revisão", 
     "PUT",
     expect.objectContaining({ name: "Produção", revision: 1 }),
   ]);
-  fireEvent.click(screen.getByRole("button", { name: "Excluir perfil" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Excluir perfil" }));
   fireEvent.click(screen.getByRole("button", { name: "Confirmar exclusão" }));
   await waitFor(() =>
     expect(api.mock.calls.find(([, m]) => m === "DELETE")?.slice(0, 3)).toEqual([
@@ -465,4 +466,43 @@ test("edita um perfil em uso avisando quantos o usam e o exclui pela revisão", 
       { revision: 1 },
     ]),
   );
+});
+
+test("cadastra e exclui setores na tela de equipes e mostra o perfil de cada integrante", async () => {
+  const sectors = [
+    { id: "s1", name: "Pintura" },
+    { id: "s2", name: "Corte" },
+  ];
+  const api = server(() => ({ ...directory, sectors }));
+  renderWithPlant(<UserAdministration />, { api: api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  expect(screen.getByText("Pintura · 1 equipe")).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Excluir setor Pintura" })).toBeNull();
+  fireEvent.change(screen.getByLabelText("Novo setor"), { target: { value: " Montagem " } });
+  fireEvent.click(screen.getByRole("button", { name: "Cadastrar setor" }));
+  await screen.findByText("Alterações confirmadas.");
+  expect(api.mock.calls.find(([, m]) => m === "POST")?.slice(0, 3)).toEqual([
+    "user-administration/sectors",
+    "POST",
+    expect.objectContaining({ name: "Montagem" }),
+  ]);
+  await screen.findByRole("heading", { name: "Equipes da unidade" });
+  fireEvent.click(screen.getByRole("button", { name: "Excluir setor Corte" }));
+  await waitFor(() =>
+    expect(api.mock.calls.find(([, m]) => m === "DELETE")?.slice(0, 2)).toEqual([
+      "user-administration/sectors/s2",
+      "DELETE",
+    ]),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Editar equipe" }));
+  expect(screen.getByText("· Sem perfil")).toBeDefined();
+});
+
+test("sem setores, a tela de equipes orienta a cadastrar o setor primeiro", async () => {
+  const api = server(() => ({ ...directory, teams: [], sectors: [] }));
+  renderWithPlant(<UserAdministration />, { api: api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  expect(screen.getByText("Nenhum setor cadastrado. Cadastre o setor antes de criar a equipe.")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Criar equipe" }));
+  expect(screen.getByText("Cadastre o setor na tela de equipes, no bloco Setores.")).toBeDefined();
 });

@@ -90,6 +90,7 @@ object PermissionCatalog {
             "teams.delete",
             "profiles.write",
             "profiles.delete",
+            "sectors.write",
         )
 
     /** Chave do catálogo para uma ação antiga ou nova. */

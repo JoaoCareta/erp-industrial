@@ -6,7 +6,8 @@ export type Capability =
   | "teams.write"
   | "teams.delete"
   | "profiles.write"
-  | "profiles.delete";
+  | "profiles.delete"
+  | "sectors.write";
 export type Named = { id: string; name: string };
 export type Rule = { key: string; sectorId: string | null; decision: "allow" | "deny" };
 export type Permission = { key: string; label: string };
@@ -42,7 +43,7 @@ export type Preview = {
   available: boolean;
   lanes: { name: string; cards: { order: string; label: string; fields: { label: string; value: string }[] }[] }[];
 };
-export type DirectoryKind = "people" | "teams" | "profiles";
+export type DirectoryKind = "people" | "teams" | "profiles" | "sectors";
 export type Screen =
   | "people"
   | "newPerson"

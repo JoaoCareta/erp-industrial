@@ -1,5 +1,6 @@
 import React from "react";
 import { teamMembers, type Directory, type Team } from "../domain/administration";
+import { SectorManager } from "./Sectors";
 import type { Administration } from "./useAdministration";
 
 export function TeamDirectory({
@@ -58,6 +59,7 @@ export function TeamsOverview({ directory, admin }: { directory: Directory; admi
         </div>
       </div>
       <TeamDirectory directory={directory} edit={pick("editTeam")} remove={pick("deleteTeam")} />
+      <SectorManager directory={directory} admin={admin} />
     </>
   );
 }
