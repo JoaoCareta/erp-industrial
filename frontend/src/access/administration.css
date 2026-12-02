@@ -288,3 +288,13 @@
   gap: 0.3rem;
   flex: 1 1 14rem;
 }
+.ua-new-sector label {
+  margin: 0;
+}
+.ua-member {
+  display: grid;
+  line-height: 1.25;
+}
+.ua-member small {
+  color: var(--muted);
+}

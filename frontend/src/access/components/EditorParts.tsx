@@ -156,9 +156,12 @@ export function Rules({
         .map((module) => {
           const keys = [...module.actions, ...module.fields].map((option) => option.key);
           const all = keys.every(checked);
+          const marked = keys.filter(checked).length;
           return (
             <details key={module.id} open={module.id === "board" || undefined}>
-              <summary>{module.name}</summary>
+              <summary>
+                {module.name} · {marked} de {keys.length} marcadas
+              </summary>
               <label className="ua-check ua-all">
                 <input type="checkbox" checked={all} onChange={() => setAll(keys, !all)} />
                 {all ? "Desmarcar todos" : "Marcar todos"} · {module.name}

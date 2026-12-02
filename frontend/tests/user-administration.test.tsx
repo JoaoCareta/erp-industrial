@@ -413,6 +413,7 @@ test("o perfil escolhido já marca os acessos dele, e a ficha envia o perfil", a
   fireEvent.change(screen.getByLabelText("Perfil"), { target: { value: "pr1" } });
   expect(screen.getByText("Vê as OS do setor e aponta o que produziu.")).toBeDefined();
   expect(costs.checked).toBe(true);
+  expect(screen.getByText("Kanban · 2 de 2 marcadas")).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
   await waitFor(() =>
     expect(api.mock.calls.find(([, m]) => m === "PUT")?.[2]).toMatchObject({ profileId: "pr1", rules: [] }),
@@ -495,7 +496,7 @@ test("cadastra e exclui setores na tela de equipes e mostra o perfil de cada int
     ]),
   );
   fireEvent.click(await screen.findByRole("button", { name: "Editar equipe" }));
-  expect(screen.getByText("· Sem perfil")).toBeDefined();
+  expect(screen.getByText("Sem perfil", { selector: ".ua-member small" })).toBeDefined();
 });
 
 test("sem setores, a tela de equipes orienta a cadastrar o setor primeiro", async () => {

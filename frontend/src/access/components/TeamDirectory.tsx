@@ -40,7 +40,7 @@ export function TeamDirectory({
   );
 }
 
-export function TeamsOverview({ directory, admin }: { directory: Directory; admin: Administration }) {
+export function TeamsOverview({ directory, admin }: Readonly<{ directory: Directory; admin: Administration }>) {
   const pick = (next: "editTeam" | "deleteTeam") => (team: Team) => {
     admin.setTeam(team.id);
     admin.open(next);

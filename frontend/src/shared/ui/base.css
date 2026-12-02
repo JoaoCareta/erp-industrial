@@ -371,6 +371,13 @@ select {
   height: 42px;
   min-height: 0;
 }
+.team-sector {
+  margin-top: 1.4rem;
+}
+.team-sector h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
 .team-count {
   margin: 1.15rem 0 0.45rem;
   color: var(--muted);

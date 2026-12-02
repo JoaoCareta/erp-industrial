@@ -43,8 +43,10 @@ export function TeamEditor({ directory, team, busy, onSave, onCancel }: EditorPr
                   checked={members.includes(p.id)}
                   onChange={(e) => setMembers(selectedIds(members, p.id, e.target.checked))}
                 />
-                {p.name}
-                <small> · {p.administrator ? "Administrador" : (profileName(directory, p) ?? "Sem perfil")}</small>
+                <span className="ua-member">
+                  {p.name}
+                  <small>{p.administrator ? "Administrador" : (profileName(directory, p) ?? "Sem perfil")}</small>
+                </span>
               </label>
             ))}
           </div>

@@ -3,7 +3,7 @@ import type { Directory } from "../domain/administration";
 import type { Administration } from "./useAdministration";
 
 /** Setores da unidade, cadastrados na própria tela de equipes; só sai o setor que nenhuma equipe usa. */
-export function SectorManager({ directory, admin }: { directory: Directory; admin: Administration }) {
+export function SectorManager({ directory, admin }: Readonly<{ directory: Directory; admin: Administration }>) {
   const [name, setName] = useState("");
   const writable = directory.capabilities.includes("sectors.write");
   const teams = (sector: string) => directory.teams.filter((t) => t.sectorId === sector).length;
@@ -43,10 +43,10 @@ export function SectorManager({ directory, admin }: { directory: Directory; admi
       {writable && (
         <form className="ua-new-sector" onSubmit={create}>
           <label>
-            Novo setor
+            <span>Novo setor</span>
             <input required pattern=".*\S.*" maxLength={128} value={name} onChange={(e) => setName(e.target.value)} />
           </label>
-          <button className="ua-primary" disabled={admin.busy}>
+          <button type="submit" className="ua-primary" disabled={admin.busy}>
             Cadastrar setor
           </button>
         </form>
