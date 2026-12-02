@@ -35,8 +35,7 @@ function useAccountContext(token: () => Promise<string>) {
       pending = true;
       try {
         const next = await api<Context>("me/context", "GET", undefined, signal);
-        const last = rememberedPlant(next.accountId);
-        const current = next.units.length === 1 ? next.units[0] : next.units.find((p) => p.id === last);
+        const current = next.units.length === 1 ? next.units[0] : rememberedPlant(next.accountId, next.units);
         select(current?.id ?? "");
         if (!current) forgetPlant(next.accountId);
         setContext(next);
@@ -66,7 +65,7 @@ function useAccountContext(token: () => Promise<string>) {
   const choose = useCallback(
     (id: string) => {
       select(id);
-      if (context) rememberPlant(context.accountId, id);
+      if (context) rememberPlant(context.accountId, context.units, id);
     },
     [context],
   );

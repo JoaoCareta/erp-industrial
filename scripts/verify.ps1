@@ -35,7 +35,6 @@ try {
     if ($Stage -eq 'All') {
         & $Gradle ktlintCheck test --rerun jacocoTestReport installDist
         Frontend @('run','lint')
-        Frontend @('exec','--','tsc','--noEmit')
         Frontend @('run','typecheck')
         Frontend @('run','build')
         Frontend @('test')
