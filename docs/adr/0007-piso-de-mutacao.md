@@ -8,7 +8,7 @@ A cobertura de linhas diz que um teste passou pelo código, não que ele percebe
 
 ## Decisão
 
-- O workflow `mutation.yml` roda toda noite e falha abaixo de **90%** no backend (`./gradlew pitest -PmutationThreshold=90`) e no front (`npm run mutation -- --thresholds.break 90`).
+- O workflow `mutation.yml` roda toda noite e falha abaixo de **90%** no backend (`./gradlew pitest -PmutationThreshold=90`) e no front (`npm run mutation`, com `thresholds.break` 90 em `frontend/stryker.config.json`; o Stryker não aceita o piso pela linha de comando).
 - Só os testes sem Spring entram na conta: no backend, os marcados com `@Tag("unit")` (o `BoundariesTest` exige a marca); no front, o Vitest de `frontend/tests`.
 - Alvo: `erp.*.domain` e `erp.shared.kernel` no backend; `src/*/domain` no front.
 - Exclusão no Pitest: chamadas a `kotlin.jvm.internal` (`avoidCallsTo`). São as checagens de nulo que o compilador Kotlin insere em parâmetros e retornos; removê-las não muda o comportamento observável, então os mutantes são equivalentes. Eram 90 de 1.431.
@@ -16,8 +16,8 @@ A cobertura de linhas diz que um teste passou pelo código, não que ele percebe
 
 ## Números em 02/12/2026
 
-- Backend: 1.087 de 1.152 mutantes mortos (**94,4%**).
-- Front: 1.475 de 1.485 (**99,3%**).
+- Backend: 1.114 de 1.184 mutantes mortos (**94,1%**), depois do rebase sobre o cadastro de setores; força dos testes 97%.
+- Front: 1.477 de 1.488 (**99,3%**, contando 2 por tempo esgotado).
 
 ## Sobreviventes conhecidos
 

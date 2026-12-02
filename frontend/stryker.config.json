@@ -7,7 +7,7 @@
   "htmlReporter": { "fileName": "../reports/mutation/ui.html" },
   "jsonReporter": { "fileName": "../reports/mutation/ui.json" },
   "coverageAnalysis": "perTest",
-  "thresholds": { "high": 80, "low": 60, "break": null },
+  "thresholds": { "high": 95, "low": 90, "break": 90 },
   "inPlace": true,
   "disableTypeChecks": false
 }
