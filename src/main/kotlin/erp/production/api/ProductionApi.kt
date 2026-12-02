@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonInclude
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import java.math.BigDecimal
 import java.time.Instant
@@ -203,3 +204,19 @@ interface InternalCostGate {
 
     fun finalize(plant: PlantId, order: UUID, total: String?)
 }
+
+/** Peças concluídas ou perdidas numa etapa do roteiro. Uma repetição do mesmo apontamento não publica outro fato. */
+data class StageReported(
+    override val plant: PlantId,
+    val orderId: UUID,
+    val pieceIndex: Int,
+    val stepIndex: Int,
+    val quantity: Int,
+    val lost: Int,
+) : PlantEvent
+
+/** A OS foi liberada e reservou os materiais. */
+data class OrderReleased(override val plant: PlantId, val orderId: UUID) : PlantEvent
+
+/** A OS foi encerrada: a reserva restante voltou ao estoque e as separações abertas foram canceladas. */
+data class OrderClosed(override val plant: PlantId, val orderId: UUID) : PlantEvent

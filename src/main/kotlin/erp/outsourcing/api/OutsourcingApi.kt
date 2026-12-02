@@ -1,5 +1,6 @@
 package erp.outsourcing.api
 
+import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import java.util.UUID
 
@@ -23,3 +24,6 @@ data class ServiceGroup(val partner: String, val unit: String, val lots: List<Pe
 fun interface PendingServices {
     fun groups(plant: PlantId): List<ServiceGroup>
 }
+
+/** O terceiro devolveu ou perdeu peças de uma remessa. */
+data class LotReturned(override val plant: PlantId, val shipmentId: UUID, val returned: Int, val lost: Int) : PlantEvent

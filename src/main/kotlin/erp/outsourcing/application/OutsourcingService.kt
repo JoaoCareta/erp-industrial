@@ -2,6 +2,7 @@ package erp.outsourcing.application
 
 import erp.access.api.RecordScope
 import erp.engineering.api.StockCatalog
+import erp.outsourcing.api.LotReturned
 import erp.outsourcing.api.PendingLot
 import erp.outsourcing.api.PendingServices
 import erp.outsourcing.api.ServiceGroup
@@ -161,7 +162,6 @@ class OutsourcingService(
     /** Peças devolvidas entram no estoque do material; kits devolvidos entram como kits prontos da OS. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun receive(group: GroupId, plant: PlantId, shipment: UUID, delivery: Delivery, actor: Actor, actorName: String): Shipment {
-        events.publishEvent(PlantChanged(plant))
         val (lot, order) = locked(plant, shipment)
         if (lot.hasRecorded(delivery)) return Shipment.of(lot, order)
         lot.requireAccepts(delivery)
@@ -181,6 +181,7 @@ class OutsourcingService(
         }
         lots.insert(plant, shipment, delivery.copy(kitReceiptId = receipt), movement, receipt?.let { lot.orderId }, actor)
         lot.completionOn(delivery)?.let { lots.release(plant, shipment, it, delivery.id) }
+        events.publishEvent(LotReturned(plant, shipment, delivery.returned, delivery.lost))
         return Shipment.of(lots.lots(plant, shipment).single(), order)
     }
 

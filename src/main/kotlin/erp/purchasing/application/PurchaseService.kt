@@ -4,6 +4,8 @@ import erp.access.api.PlantLock
 import erp.access.api.RecordScope
 import erp.purchasing.api.PriceMethod
 import erp.purchasing.api.PurchasePrices
+import erp.purchasing.api.PurchaseRecorded
+import erp.purchasing.api.PurchaseReversed
 import erp.purchasing.domain.Purchase
 import erp.purchasing.domain.PurchaseMath
 import erp.purchasing.domain.PurchaseOrder
@@ -74,7 +76,6 @@ class PurchaseService(
     /** O bloqueio da fábrica reserva a chave antes de gerar a entrada no estoque; uma repetição concorrente lê a compra gravada. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun record(group: GroupId, plant: PlantId, order: PurchaseOrder, actor: Actor): Purchase {
-        events.publishEvent(PlantChanged(plant))
         plants.lock(plant)
         find(plant, order.id)?.let {
             order.requireSameAs(it)
@@ -83,14 +84,17 @@ class PurchaseService(
         val movement = UUID.randomUUID()
         stock.receive(group, plant, order.materialId, movement, actor, order.quantity, order.unitId)
         purchases.insert(plant, order, movement, UUID.randomUUID(), actor)
+        events.publishEvent(PurchaseRecorded(plant, order.id))
         return find(plant, order.id) ?: notFound("Compra ausente nesta fábrica")
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun reverse(group: GroupId, plant: PlantId, id: UUID, actor: Actor): Purchase {
-        events.publishEvent(PlantChanged(plant))
         val purchase = find(plant, id) ?: notFound("Compra ausente nesta fábrica")
-        if (!purchase.reversed) stock.reverse(group, plant, purchase.materialId, purchase.reversalId, actor, purchase.movementId)
+        if (!purchase.reversed) {
+            stock.reverse(group, plant, purchase.materialId, purchase.reversalId, actor, purchase.movementId)
+            events.publishEvent(PurchaseReversed(plant, id))
+        }
         return find(plant, id) ?: notFound("Compra ausente nesta fábrica")
     }
 

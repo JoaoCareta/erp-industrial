@@ -2,6 +2,7 @@ package erp.production.application
 
 import erp.production.api.Execution
 import erp.production.api.StageReportEntry
+import erp.production.api.StageReported
 import erp.production.api.StageTotal
 import erp.production.api.StageTotals
 import erp.production.domain.RoutingProgress
@@ -50,7 +51,6 @@ class ExecutionService(
     /** O mesmo bloqueio protege a liberação, o saldo por etapa e a deduplicação da OS até o commit do consumo. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun report(plant: PlantId, id: UUID, request: UUID, command: StageCommand, actor: Actor, actorName: String): Execution {
-        events.publishEvent(PlantChanged(plant))
         val order = orders.aggregate(plant, id, lock = true)
         val before = RoutingProgress.of(order, reports.forOrder(plant, id))
         if (!RoutingProgress.accepts(order, before, request, command)) return before
@@ -59,6 +59,7 @@ class ExecutionService(
             reservations.consume(plant, id, request, it.materialId, it.quantity.toBigDecimal(), actor, occurredAt)
         }
         reports.insert(plant, id, request, command, actor, actorName, occurredAt)
+        events.publishEvent(StageReported(plant, id, command.pieceIndex, command.stepIndex, command.quantity, command.lost))
         return RoutingProgress.of(order, reports.forOrder(plant, id))
     }
 }

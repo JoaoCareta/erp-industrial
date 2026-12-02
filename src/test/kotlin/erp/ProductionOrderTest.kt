@@ -8,6 +8,11 @@ import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
+import erp.production.api.OrderReleased
+import erp.production.api.StageReported
+import erp.purchasing.api.PurchaseRecorded
+import erp.purchasing.api.PurchaseReversed
+import erp.sales.api.SaleConfirmed
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -20,6 +25,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.context.event.ApplicationEvents
+import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.test.web.servlet.*
 import org.springframework.test.web.servlet.request.RequestPostProcessor
 import tools.jackson.databind.JsonNode
@@ -32,6 +39,7 @@ import java.util.concurrent.TimeUnit
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@RecordApplicationEvents
 class ProductionOrderTest @Autowired constructor(
     val mvc: MockMvc,
     val db: JdbcTemplate,
@@ -305,7 +313,7 @@ class ProductionOrderTest @Autowired constructor(
         assertFalse(partial.toString().contains("Responsável"))
     }
 
-    @Test fun stageLossLeavesTheStepAndAppearsInTheReportHistory() {
+    @Test fun stageLossLeavesTheStepAndAppearsInTheReportHistory(events: ApplicationEvents) {
         publish()
         val order = UUID.randomUUID()
         val path = "$base/$order"
@@ -323,6 +331,8 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(listOf(0, 30), history.map { it["quantity"].intValue() })
         assertTrue(history.all { it["actor"].stringValue() == "Direção de teste" && it["stage"].stringValue() == "Corte" })
         assertEquals("Roda", history.first()["piece"].stringValue())
+        assertEquals(1, events.stream(OrderReleased::class.java).count())
+        assertEquals(listOf(30 to 5, 0 to 5), events.stream(StageReported::class.java).map { it.quantity to it.lost }.toList())
     }
 
     @Test fun internalOrderValuationAndReceiptAuthorsHaveIndependentFieldGrants() {
@@ -793,7 +803,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(150, put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 120))["stock"].intValue())
     }
 
-    @Test fun saleReducesOnlyFinishedStockAndReplayIsSafe() {
+    @Test fun saleReducesOnlyFinishedStockAndReplayIsSafe(events: ApplicationEvents) {
         publish()
         val order = "$base/${UUID.randomUUID()}"
         put(order, command())
@@ -816,6 +826,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(30, get(receipts)["received"].intValue())
         assertEquals(90, put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 70))["stock"].intValue())
         assertEquals(1, get("/api/units/$plant/sales").size())
+        assertEquals(listOf(10), events.stream(SaleConfirmed::class.java).map { it.quantity }.toList())
     }
 
     @Test fun reconcilesShortageAndClosesUnusedReservation() {
@@ -858,7 +869,7 @@ class ProductionOrderTest @Autowired constructor(
         put("$order/reports/${UUID.randomUUID()}", work(), 409)
     }
 
-    @Test fun purchasesRemainLinkedToPhysicalReceiptsAndReversals() {
+    @Test fun purchasesRemainLinkedToPhysicalReceiptsAndReversals(events: ApplicationEvents) {
         val material = plate()
         val path = "/api/units/$plant/purchases"
         val row = mapOf(
@@ -882,6 +893,8 @@ class ProductionOrderTest @Autowired constructor(
         put("$second/reversal")
         balances(material, "10", "0", "10")
         assertEquals("10.00", get("$path/summary?materialId=$material")["average"].stringValue())
+        assertEquals(2, events.stream(PurchaseRecorded::class.java).count())
+        assertEquals(1, events.stream(PurchaseReversed::class.java).count())
     }
 
     @Test fun returnsToSupplierLedgerLeaveFortyPiecesOutstanding() {

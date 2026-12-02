@@ -3,6 +3,8 @@ package erp.sales.application
 import erp.access.api.RecordScope
 import erp.costs.api.SalesChannelDirectory
 import erp.engineering.api.CatalogLookup
+import erp.sales.api.SaleConfirmed
+import erp.sales.api.SaleDispatched
 import erp.sales.domain.ReturnKind
 import erp.sales.domain.ReturnRecord
 import erp.sales.domain.Sale
@@ -75,7 +77,6 @@ class SalesService(
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun sell(group: GroupId, plant: PlantId, request: Sale, actor: Actor): Sale {
-        events.publishEvent(PlantChanged(plant))
         catalog.product(group, request.productId)
         stock.lock(plant, request.productId)
         val previous = sales.find(plant, request.id)
@@ -86,6 +87,7 @@ class SalesService(
         }
         stock.reserveSale(plant, sale.productId, sale.quantity)
         sales.insert(plant, sale, actor)
+        events.publishEvent(SaleConfirmed(plant, sale.id, sale.productId, sale.quantity))
         return sale
     }
 
@@ -96,7 +98,6 @@ class SalesService(
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun dispatch(plant: PlantId, id: UUID, event: UUID, on: LocalDate, kits: Int, actor: Actor): Sale {
-        events.publishEvent(PlantChanged(plant))
         val sale = sale(plant, id, lock = true)
         sales.dispatches(plant, id).find { it.id == event }?.let {
             requireSameDispatch(it, on, kits)
@@ -106,6 +107,7 @@ class SalesService(
         stock.dispatchSale(plant, sale.productId, kits)
         sales.insertDispatch(plant, id, event, on, kits, actor)
         sales.addShipped(plant, id, kits)
+        events.publishEvent(SaleDispatched(plant, id, kits))
         return sale(plant, id)
     }
 

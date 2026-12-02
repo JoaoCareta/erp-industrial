@@ -17,6 +17,7 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantChanged
+import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.ensure
 import org.springframework.stereotype.Component
@@ -209,7 +210,7 @@ class CurrentSituation(
 @Component
 class PlantChangeRelay(private val notifier: ChangeNotifier, private val directory: PlantDirectory) {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    fun on(event: PlantChanged) = notifier.changed(event.plant)
+    fun on(event: PlantEvent) = notifier.changed(event.plant)
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun on(event: CatalogChanged) = directory.plants(event.group).forEach(notifier::changed)

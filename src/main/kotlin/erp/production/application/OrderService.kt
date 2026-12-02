@@ -3,8 +3,10 @@ package erp.production.application
 import erp.engineering.api.ProductionCatalog
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.InternalCostGate
+import erp.production.api.OrderClosed
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
+import erp.production.api.OrderReleased
 import erp.production.api.OrderView
 import erp.production.api.ProductionOrders
 import erp.production.domain.MaterialNeed
@@ -93,9 +95,9 @@ class OrderService(
     /** O bloqueio da OS precede os dos materiais. A reserva e a liberação confirmam ou revertem juntas. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun release(plant: PlantId, id: UUID, actor: Actor): OrderView {
-        events.publishEvent(PlantChanged(plant))
         val order = aggregate(plant, id, lock = true)
         if (order.releasedAt != null) return order.view()
+        events.publishEvent(OrderReleased(plant, id))
         reservations.reserve(plant, id, order.materials.map { ReservationLine(it.materialId, it.unitId, it.required.toBigDecimal()) })
         orders.markReleased(plant, id, actor)
         return get(plant, id)
@@ -108,6 +110,7 @@ class OrderService(
         val order = aggregate(plant, id, lock = true)
         if (order.producesIntermediate) costs.finalize(plant, id, totalCost)
         if (!order.close(reason.text, totalCost, external.outstandingKits(plant, id))) return order.view()
+        events.publishEvent(OrderClosed(plant, id))
         reservations.releaseRemaining(plant, id, order.materials.map { it.materialId })
         assembly.close(plant, id)
         orders.markClosed(plant, id, actor, reason.text)

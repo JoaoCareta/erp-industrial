@@ -24,6 +24,7 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Estimativa e custo final da OS de intermediário | `InternalCost` | Costs | |
 | Simulação de preço | `CostSimulation`, `Quote` | Costs | |
 | Eventos do turno | `ShiftEvent` (visão `shift_event`) | Dashboard | Reúne `production_shift_event`, `sales_shift_event` e `purchasing_shift_event`, publicadas pelos donos dos dados. |
+| Fato de negócio | `PlantEvent`: `StageReported`, `OrderReleased`, `OrderClosed`, `SaleConfirmed`, `SaleDispatched`, `LotReturned`, `PurchaseRecorded`, `PurchaseReversed` | Contexto que causa o fato (na sua `api`) | Publicado só quando o comando muda o estado; uma repetição idempotente não publica. O Painel escuta `PlantEvent` depois do commit. `PlantChanged` fica para comandos sem fato mais específico. |
 | Visão publicada | `account_display`, `item_label`, `order_label`, `stock_reversal`, `*_shift_event`, `*_management_posting` | Dono dos dados | O que um contexto oferece ao banco dos outros. Uma visão alheia lê só estas, nunca as tabelas do dono (`TableOwnershipTest`). |
 | Conta gerenciada (perfil, equipes e regras pessoais) | `Authority`, `managed` | Access | Conta com `user_policy` na fábrica; sem ela, vale a concessão legada (`effective_action`). |
 | Escopo da ação (unidade ou setores) e campos protegidos | `RecordScope`, `<módulo>.data.<campo>` | Access | Handlers marcados com `@ScopedProjection` projetam linhas e campos; os demais exigem a unidade inteira. |
