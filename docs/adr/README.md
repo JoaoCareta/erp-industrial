@@ -10,6 +10,7 @@ Cada arquivo registra uma decisão que não é óbvia lendo o código. Uma decis
 | [0004](0004-publicacao-com-corpo-gravado.md) | A versão publicada é devolvida com o corpo gravado, sem reserializar |
 | [0005](0005-identificadores-tipados.md) | `PlantId` e `GroupId` em todas as assinaturas; `String` só na borda |
 | [0006](0006-visoes-publicadas.md) | Uma visão do banco lê outro contexto só por visões publicadas |
+| [0007](0007-piso-de-mutacao.md) | Piso de 90% de mutação no domínio, com os mutantes equivalentes registrados |
 
 ## Formato
 

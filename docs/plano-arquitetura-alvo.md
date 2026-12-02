@@ -464,7 +464,7 @@ Todas as etapas da seção 8 foram executadas na branch `refactor/arquitetura-li
   - Produção publica `ExternalKitBacklog` e `InternalCostGate`; Terceirização e Custos os implementam.
   - Os implementadores (`OutsourcedKits`, `InternalCostLedger`) dependem só do próprio repositório, para não formar ciclo com `ProductionOrders`.
 - **Painel:**
-  - Os comandos publicam `PlantChanged` ou `CatalogChanged` (shared kernel). `PlantChangeRelay` avisa os clientes em `AFTER_COMMIT`; isso substitui o interceptor de URLs.
+  - Os comandos publicam um fato de negócio (`PlantEvent` na `api` do contexto) ou `CatalogChanged` (shared kernel). `PlantChangeRelay` avisa os clientes em `AFTER_COMMIT`; isso substitui o interceptor de URLs.
   - Os eventos do turno vêm só da visão `shift_event`. A V47 passou a incluir `record_id` nela.
   - As concessões e o fuso vêm de `access.api.PlantDirectory`.
 - A negativa de acesso é gravada por `DenialAudit` (`REQUIRES_NEW`, na aplicação). A prontidão lê o Flyway, sem SQL fora da persistência.
