@@ -1,5 +1,7 @@
 package erp
 
+import erp.access.domain.AdminProfile
+import erp.access.domain.ProfileInput
 import erp.costs.domain.CostFields
 import erp.costs.domain.CostSimulation
 import erp.costs.domain.Estimate
@@ -232,9 +234,35 @@ class DomainRulesTest {
             RoutingProgress.accepts(order, execution, id(), StageCommand(0, 1, 50, null, lost = 11))
         }
         assertEquals("Peças concluídas e perdidas acima do saldo disponível nesta etapa (60)", over.message)
-        assertThrows<DomainError.Invalid> { RoutingProgress.accepts(order, execution, id(), StageCommand(0, 1, 0, null)) }
+        for (bad in listOf(StageCommand(0, 1, 0, null), StageCommand(0, 1, -1, null, lost = 2), StageCommand(0, 1, 2, null, lost = -1))) {
+            assertThrows<DomainError.Invalid> { RoutingProgress.accepts(order, execution, id(), bad) }
+        }
+        for (missing in listOf(StageCommand(1, 0, 1, null), StageCommand(0, 2, 1, null))) {
+            assertThrows<DomainError> { RoutingProgress.accepts(order, execution, id(), missing) }
+        }
         assertThrows<DomainError.Conflict> {
             RoutingProgress.accepts(order, execution, cut.requestId, StageCommand(0, 0, 60, null, lost = 0))
         }
+    }
+
+    @Test fun profileNeedsNameScopeAndKnownKeysAndReplaysOnlyAnUntouchedCopy() {
+        val input = ProfileInput(" Vendas ", " Consulta ", "unit", setOf("orders.open"))
+        input.validate()
+        for (bad in listOf(
+            input.copy(name = " "),
+            input.copy(name = "x".repeat(129)),
+            input.copy(description = "x".repeat(256)),
+            input.copy(scope = "plant"),
+            input.copy(rights = setOf("admin.open")),
+        )) {
+            assertThrows<DomainError> { bad.validate() }
+        }
+        val stored = AdminProfile(id(), "Vendas", "Consulta", "unit", setOf("orders.open"), 1)
+        assertTrue(stored.replays(input))
+        assertFalse(stored.copy(revision = 2).replays(input))
+        assertFalse(stored.replays(input.copy(name = "Outro")))
+        assertFalse(stored.replays(input.copy(description = "Outra")))
+        assertFalse(stored.replays(input.copy(scope = "sectors")))
+        assertFalse(stored.replays(input.copy(rights = emptySet())))
     }
 }
