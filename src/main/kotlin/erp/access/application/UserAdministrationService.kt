@@ -15,11 +15,13 @@ import erp.access.domain.requireRevision
 import erp.access.domain.ruleChanges
 import erp.access.domain.staleRecord
 import erp.shared.kernel.Actor
+import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantChanged
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
+import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.notFound
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
@@ -272,8 +274,8 @@ class UserAdministrationService(
         input.validate()
         val sectors = policies.sectors(plant)
         sectors.find { it.id == input.id && it.name == input.trimmedName }?.let { return it }
-        if (sectors.any { it.id == input.id || it.name.equals(input.trimmedName, ignoreCase = true) }) {
-            conflict("Já existe um setor com esse nome")
+        ensureNoConflict(sectors.none { it.id == input.id || it.name.equals(input.trimmedName, ignoreCase = true) }) {
+            "Já existe um setor com esse nome"
         }
         repository.createSector(plant, input.id, input.trimmedName)
         audit.record(actor.subject, "sector.create", "$plant/${input.id}", "allowed", input.trimmedName)
@@ -283,8 +285,8 @@ class UserAdministrationService(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun deleteSector(actor: Actor, plant: PlantId, id: String) {
         lockedGroup(actor, plant)
-        if (id !in sectorIds(plant)) notFound("Setor não encontrado")
-        if (repository.sectorInUse(plant, id)) conflict("Setor em uso por equipes ou regras pessoais")
+        if (id !in sectorIds(plant)) throw DomainError.NotFound("Setor não encontrado")
+        ensureNoConflict(!repository.sectorInUse(plant, id)) { "Setor em uso por equipes ou regras pessoais" }
         repository.removeSector(plant, id)
         audit.record(actor.subject, "sector.remove", "$plant/$id", "allowed", "Administração do ERP")
     }

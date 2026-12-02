@@ -273,5 +273,6 @@ class DomainRulesTest {
         SectorInput("Pintura").validate()
         assertThrows<DomainError> { SectorInput(" ").validate() }
         assertThrows<DomainError> { SectorInput("***").validate() }
+        assertThrows<DomainError> { SectorInput("a".repeat(129)).validate() }
     }
 }
