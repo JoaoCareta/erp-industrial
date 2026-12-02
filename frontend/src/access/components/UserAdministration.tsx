@@ -144,8 +144,8 @@ function AdministrationScreen({ directory, admin }: ScreenProps) {
 /** Every displayed grant and preview field comes from the server for the selected plant and account. */
 export function UserAdministration() {
   const api = useApi();
-  const { value, reload } = useRead<Directory>(api, administrationPaths.directory);
-  const admin = useAdministration(api, reload);
+  const { value, reload, refresh } = useRead<Directory>(api, administrationPaths.directory);
+  const admin = useAdministration(api, refresh);
   const { message, fault, busy, screen, open } = admin;
   const feedback = message && (
     <div className="ua-feedback" role={fault ? "alert" : "status"} tabIndex={-1} ref={focusFeedback}>

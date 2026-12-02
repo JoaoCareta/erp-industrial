@@ -18,6 +18,7 @@ A autoridade de uma conta numa fábrica é `access.domain.Authority`, e a respos
   3. sem regra pessoal: vale se a chave está no perfil da unidade (`unitWide`) ou, para aquele setor, nas equipes ou no perfil setorial (`inherited`).
   Uma regra pessoal `deny` vence o perfil e as equipes. Qualquer chave do módulo exige também `<módulo>.open` no mesmo setor.
 - **Perfil de acesso** (`access_profile`, `ProfileScope`): `unit` alimenta `unitWide`; `sectors` alimenta `inherited` com os setores das equipes da pessoa.
+- **Porta publicada:** os outros contextos usam `access.api.Authorizer` com cinco operações: exigir a ação (`require`), ler o escopo (`scope`, `unitScope`, `availableScope`) e saber se a conta é gerenciada (`managed`). Ela não foi dividida em portas de decisão e de escopo: as cinco respondem à mesma pergunta sobre a mesma `Authority`, os consumidores que filtram por setor usam as duas metades, e duas interfaces só somariam um parâmetro a esses construtores.
 - **Projeção:** um handler marcado com `@ScopedProjection` recebe o `RecordScope` e projeta linhas e campos. Os demais handlers de `/api/units/{plant}/...` passam pelo `UnitProjectionGuard`, que para conta gerenciada exige a fábrica inteira e todos os campos do módulo, exige administrador em `user-administration` e `operational-access`, e nega um segmento de rota desconhecido.
 
 ## Consequências

@@ -25,7 +25,7 @@ function commandEntry({ mode, item, data }: DirectoryCommand, createId: string) 
 }
 
 /** Screen navigation and directory commands; each command waits for the server and rereads the directory. */
-export function useAdministration(api: ApiClient, reload: () => void) {
+export function useAdministration(api: ApiClient, refresh: () => void) {
   const [screen, setScreen] = useState<Screen>("people");
   const [personId, setPerson] = useState("");
   const [teamId, setTeam] = useState("");
@@ -62,7 +62,7 @@ export function useAdministration(api: ApiClient, reload: () => void) {
       setMessage(mode === "delete" ? "Exclusão confirmada." : "Alterações confirmadas.");
       // O setor é cadastrado na tela de equipes e volta para ela.
       setScreen(kind === "sectors" ? "teams" : kind);
-      reload();
+      refresh();
     } catch (error) {
       setFault(true);
       setMessage(administrationError(error instanceof ApiError ? error.status : undefined, kind));

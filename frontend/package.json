@@ -11,7 +11,8 @@
     "api:types": "openapi-typescript ../docs/openapi.json -o src/shared/api/schema.d.ts",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "typecheck": "tsc --noEmit -p tsconfig.test.json"
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "mutation": "stryker run"
   },
   "dependencies": {
     "keycloak-js": "26.2.0",
@@ -21,6 +22,8 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.60.0",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "@testing-library/react": "16.3.2",
     "@types/node": "24.19.4",
     "@types/react": "19.2.14",
