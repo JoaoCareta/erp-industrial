@@ -37,7 +37,7 @@ async function releaseKitOrder(request: APIRequestContext, authorization: string
 
 async function fillDelivery(page: Page, date: string, returned: number, lost: number, note: string) {
   if (!(await page.getByLabel("Data do retorno", { exact: true }).isVisible())) {
-    await page.getByText(/^Receber lote /).click();
+    await page.getByText(/^Registrar retorno ou perda · /).click();
   }
   await page.getByLabel("Data do retorno", { exact: true }).fill(date);
   await page.getByLabel("Devolvidas", { exact: true }).fill(String(returned));
@@ -142,7 +142,7 @@ test("lote de 100 kits mantém cinco a entregar e libera R$ 200 uma única vez",
   await expect(page.getByText(/Complemento final/)).toHaveCount(1);
   await expect(lot.getByText("100% concluído")).toBeVisible();
   await expect(lot.getByText("A entregar", { exact: true }).locator("..")).toContainText("0 kits");
-  await expect(lot.getByText("R$ 200,00 liberados em " + completionDate)).toBeVisible();
+  await expect(lot.getByText("R$ 200,00 liberados em 30/11/2026")).toBeVisible();
   expect(keys).toHaveLength(2);
   expect(keys[1]).toBe(keys[0]);
   expect(await period(partialDate)).toEqual(beforePartial);

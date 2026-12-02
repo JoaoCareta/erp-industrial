@@ -30,6 +30,9 @@ function SheetPicker({ selection, select }: { selection: string; select: (value:
   );
 }
 
+const partsOf = (value: Capacity | "error" | null | undefined) =>
+  value && value !== "error" ? value.parts : undefined;
+
 /** Planejamento da montagem: capacidade por ficha, movimentos de peças e reposição de material. */
 export function PlanningPage({ sheet }: Props) {
   const api = useApi();
@@ -62,11 +65,11 @@ export function PlanningPage({ sheet }: Props) {
           {canWrite && <PieceMovementForm parts={available.parts} done={reload} />}
         </>
       )}
-      <PieceMovements revision={movesRevision} refresh={reload} />
+      <PieceMovements revision={movesRevision} refresh={reload} parts={partsOf(capacity.value)} />
       {canStock && (
         <>
-          <WeeklyReplenishment />
           <ReplenishmentSimulator />
+          <WeeklyReplenishment />
         </>
       )}
     </>

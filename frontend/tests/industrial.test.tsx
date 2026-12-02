@@ -655,3 +655,63 @@ test("mostra módulos liberados no menu do posto", async () => {
     vi.unstubAllGlobals();
   }
 });
+test("planejamento exige OS para simular, explica o movimento e mostra a reposição antes do resumo", async () => {
+  const m = mock((p) =>
+    p === "planning/products"
+      ? [product]
+      : p === "stock/materials"
+        ? [material]
+        : p === "planning/movements"
+          ? [{ id: "m1", partId: "r", kind: "loss", quantity: 1, reason: "Quebra", origin: null }]
+          : p === "planning/weekly"
+            ? { asOf: "2026-11-28T12:00:00Z", rows: [] }
+            : p.endsWith("/orders")
+              ? [{ orderId: "os", orderNumber: 1, remaining: 3, separations: [] }]
+              : { kits: 5, parts: [{ partId: "r", name: "Roda", perKit: 2, ready: 12, reserved: 0, free: 12, kits: 5 }] },
+  );
+  show(<PlanningPage sheet={sheet} />, m.fn, ["planning.write", "stock.read"]);
+  const simulate = await screen.findByRole("button", { name: "Simular separação" });
+  expect(simulate).toHaveProperty("disabled", true);
+  expect(screen.getByText("Selecione uma OS para simular a separação.")).toBeTruthy();
+  await field("OS da montagem", "os");
+  expect(simulate).toHaveProperty("disabled", false);
+  expect(await screen.findByText(/Roda · Perda confirmada · 1/)).toBeTruthy();
+  await field("Peça", "r");
+  await field("Operação", "reserve");
+  await field("Quantidade de peças", "20");
+  fireEvent.change(screen.getByLabelText("Quantidade de peças", { exact: true }).closest("form")!);
+  expect(
+    await screen.findByText("De: Livre (12) → Para: Reservado. Saldo livre insuficiente: 12 livres, 20 pedidas."),
+  ).toBeTruthy();
+  const replenish = await screen.findByRole("button", { name: "Simular reposição" });
+  const weekly = await screen.findByText(/Resumo semanal/);
+  expect(replenish.compareDocumentPosition(weekly) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+test("terceiros somam as perdas do lote e mostram datas no formato brasileiro", async () => {
+  const lot = {
+    id: "lot",
+    lotNumber: 1,
+    number: 2,
+    piece: "Casinha",
+    partner: "Pintora",
+    date: "2026-12-02",
+    quantity: 150,
+    unitPrice: "1.00",
+    contractUnit: "piece",
+    delivered: 100,
+    pending: 50,
+    withPartner: 46,
+    releaseOnCompletion: true,
+    releasedOn: null,
+    serviceOnReturned: "0",
+    supplements: [],
+    deliveries: [{ id: "d", date: "2026-12-03", returned: 100, lost: 4, note: "Quebra" }],
+  };
+  const m = mock((p) => (p === "outsourcing/orders" ? [] : [lot]));
+  show(<OutsourcingPage />, m.fn, ["outsourcing.write"]);
+  expect(await screen.findByText(/Envio em 02\/12\/2026/)).toBeTruthy();
+  expect(screen.getByText("03/12/2026")).toBeTruthy();
+  const losses = screen.getAllByText("Perdas").map((dt) => dt.nextElementSibling?.textContent);
+  expect(losses).toContain("4 peças");
+  expect(screen.getByLabelText("Perda confirmada", { exact: true })).toBeTruthy();
+});

@@ -196,8 +196,9 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
   await click("Novo");
   field("Tipo", "category");
   await click("category · category");
+  expect(screen.getByText(/Editando category · category/)).toBeTruthy();
   field("Descrição", "Madeira");
-  await click("Salvar cadastro");
+  await click("Salvar alterações");
   await click("Limpar campos");
   field("Tipo", "unit");
   field("Código", "kg");
@@ -211,7 +212,7 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
   field("Categoria de referência", "category");
   field("Unidade de referência", "unit");
   await click("Salvar cadastro");
-  field("Pesquisar", "sem resultados");
+  field("Filtrar itens cadastrados", "sem resultados");
   expect(screen.queryByText("material · material")).toBeNull();
   await act(async () => {
     field("Produto pai", "product");

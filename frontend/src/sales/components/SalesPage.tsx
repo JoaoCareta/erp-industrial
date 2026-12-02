@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { formatDate } from "../../shared/format/dates";
 import { money } from "../../shared/format/money";
 import { useRead } from "../../shared/reads/useRead";
 import { useApi } from "../../shared/session/PlantSession";
@@ -98,7 +99,7 @@ function SaleDetail({ sale, name }: { sale: Sale; name?: string }) {
         {name} · {statuses[sale.status]}
       </h2>
       <p>
-        {sale.channel} · {sale.date} · {sale.quantity} kits{sale.total != null && " · " + money(sale.total)}
+        {sale.channel} · {formatDate(sale.date)} · {sale.quantity} kits{sale.total != null && " · " + money(sale.total)}
       </p>
       {sale.referencePrice != null && sale.unitPrice != null && (
         <p>
@@ -143,11 +144,11 @@ export function SalesPage({ saleId, dispatchId, initialDraft, onDraftConsumed }:
       </label>
       <ul>
         {sales.value
-          .filter((s) => [names.get(s.productId), s.date, s.channel].join(" ").toLocaleLowerCase().includes(needle))
+          .filter((s) => [names.get(s.productId), s.date, formatDate(s.date), s.channel].join(" ").toLocaleLowerCase().includes(needle))
           .map((s) => (
             <li key={s.id}>
               <button type="button" aria-pressed={s.id === selected} onClick={() => select(s.id)}>
-                {s.date} · {names.get(s.productId)} · {s.channel} · {s.quantity}
+                {formatDate(s.date)} · {names.get(s.productId)} · {s.channel} · {s.quantity}
                 {amount(s)}
               </button>
             </li>

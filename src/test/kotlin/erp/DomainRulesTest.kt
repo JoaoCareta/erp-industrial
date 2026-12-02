@@ -14,6 +14,11 @@ import erp.outsourcing.domain.Delivery
 import erp.outsourcing.domain.Dispatch
 import erp.outsourcing.domain.ExternalLot
 import erp.outsourcing.domain.Supplement
+import erp.planning.domain.PartBalance
+import erp.planning.domain.PartEvent
+import erp.planning.domain.PartLedger
+import erp.planning.domain.PartMove
+import erp.planning.domain.PartMoveKind
 import erp.purchasing.api.PriceMethod
 import erp.purchasing.domain.Purchase
 import erp.purchasing.domain.PurchaseMath
@@ -171,5 +176,23 @@ class DomainRulesTest {
         order.requireSameAs(rows[0])
         assertThrows<DomainError.Conflict> { order.copy(supplier = "Outra").requireSameAs(rows[0]) }
         assertThrows<DomainError.Invalid> { PurchaseOrder.of(id(), material, id(), BigDecimal.ONE, "1.234", day, "X") }
+    }
+
+    @Test fun pieceMovesExplainWhichBalanceIsMissing() {
+        val part = id()
+        val ledger = PartLedger(emptyList())
+        val free = assertThrows<DomainError.Conflict> {
+            ledger.move(PartMove(id(), part, PartMoveKind.reserve, 20, "Separar", null), PartBalance(physical = 12))
+        }
+        assertEquals("Saldo livre insuficiente: 12 livres, 20 pedidas", free.message)
+        val held = assertThrows<DomainError.Conflict> {
+            ledger.move(PartMove(id(), part, PartMoveKind.release, 1, "Devolver", null), PartBalance(physical = 12))
+        }
+        assertEquals("Reserva manual insuficiente: 0 reservadas, 1 pedida", held.message)
+        val opening = PartEvent(id(), part, "opening", 5, 5, 0, "Inventário", null)
+        val repeated = assertThrows<DomainError.Conflict> {
+            PartLedger(listOf(opening)).move(PartMove(id(), part, PartMoveKind.opening, 5, "De novo", null), PartBalance(5))
+        }
+        assertEquals("O inventário inicial desta peça já foi registrado", repeated.message)
     }
 }

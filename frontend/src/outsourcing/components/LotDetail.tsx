@@ -1,26 +1,29 @@
 import React from "react";
 import { orderNumber } from "../../production";
-import { isoWeek } from "../../shared/format/dates";
+import { formatDate, isoWeek } from "../../shared/format/dates";
 import { money } from "../../shared/format/money";
 import { useApi, useAllowed } from "../../shared/session/PlantSession";
 import { EntryForm } from "../../shared/ui/EntryForm";
 import { registerReturn, registerSupplement } from "../api";
-import { completion, paymentText, unitLabels, type Shipment } from "../domain/lots";
+import { completion, lost, paymentText, unitLabels, type Shipment } from "../domain/lots";
 
 export function LotQuantities({
   unit,
   planned,
   delivered,
   pending,
+  lost,
 }: {
   unit: string;
   planned: number;
   delivered: number;
   pending: number;
+  lost: number;
 }) {
   const rows: [string, number][] = [
     ["Planejado", planned],
     ["Entregue", delivered],
+    ["Perdas", lost],
     ["A entregar", pending],
   ];
   return rows.map(([label, value]) => (
@@ -42,7 +45,7 @@ function History({ lot, unit }: { lot: Shipment; unit: string }) {
           {lot.deliveries.map((r) => (
             <li key={r.id}>
               <span>
-                <time>{r.date}</time> · {r.note}
+                <time dateTime={r.date}>{formatDate(r.date)}</time> · {r.note}
               </span>
               <strong>
                 {r.returned} {unit} · {r.lost} perdas
@@ -60,7 +63,7 @@ function History({ lot, unit }: { lot: Shipment; unit: string }) {
             {lot.supplements.map((r) => (
               <li key={r.id}>
                 <span>
-                  {r.date} · {r.note}
+                  <time dateTime={r.date}>{formatDate(r.date)}</time> · {r.note}
                 </span>
                 <strong>
                   {r.quantity} {unit}
@@ -97,7 +100,7 @@ export function LotDetail({
           </p>
           <h3>{lot.piece}</h3>
           <p>
-            Envio em {lot.date}
+            Envio em {formatDate(lot.date)}
             {lot.unitPrice != null && (
               <>
                 {" "}
@@ -110,14 +113,20 @@ export function LotDetail({
         <strong>{completion(lot)}% concluído</strong>
       </header>
       <dl className="lot-numbers">
-        <LotQuantities unit={unit} planned={lot.quantity} delivered={lot.delivered} pending={lot.pending} />
+        <LotQuantities
+          unit={unit}
+          planned={lot.quantity}
+          delivered={lot.delivered}
+          pending={lot.pending}
+          lost={lost(lot)}
+        />
       </dl>
       <History lot={lot} unit={unit} />
       {paymentText(lot) !== null && <p className="lot-payment">{paymentText(lot)}</p>}
       {canWrite && lot.withPartner > 0 && (
-        <details>
+        <details open>
           <summary>
-            Receber lote {lot.lotNumber} · {lot.withPartner} {unit} com o terceiro
+            Registrar retorno ou perda · {lot.withPartner} {unit} com o terceiro
           </summary>
           <EntryForm
             command={"outsourcing.return:" + lot.id}

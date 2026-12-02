@@ -42,6 +42,8 @@ data class PartMove(val id: UUID, val partId: UUID, val kind: PartMoveKind, val 
 
 private const val MOVE_CONFLICT = "Confira o saldo, a origem e os dados do movimento"
 
+private fun pieces(count: Long) = if (count == 1L) "pedida" else "pedidas"
+
 /**
  * Movimentos manuais de peças. Abertura uma única vez por peça; estorno exige a origem, devolve exatamente o seu efeito
  * e não pode ser estornado. O reservado nunca fica negativo e o livre nunca fica abaixo de zero.
@@ -59,8 +61,14 @@ class PartLedger(private val events: List<PartEvent>) {
         val part = events.filter { it.partId == move.partId }
         ensure((move.kind == PartMoveKind.reversal) == (move.origin != null)) { "Informe a origem somente no estorno" }
         val (physical, reserved) = effect(move, part)
-        val held = part.sumOf { it.reserved.toLong() } + reserved
-        ensureNoConflict(held >= 0 && current.free + physical - reserved >= 0) { MOVE_CONFLICT }
+        val manual = part.sumOf { it.reserved.toLong() }
+        ensureNoConflict(manual + reserved >= 0) {
+            "Reserva manual insuficiente: $manual reservadas, ${-reserved} ${pieces(-reserved.toLong())}"
+        }
+        val taken = reserved - physical
+        ensureNoConflict(current.free - taken >= 0) {
+            "Saldo livre insuficiente: ${current.free} livres, $taken ${pieces(taken.toLong())}"
+        }
         return PartEvent(move.id, move.partId, move.kind.name, move.quantity, physical, reserved, move.reason, move.origin) to true
     }
 
@@ -74,7 +82,9 @@ class PartLedger(private val events: List<PartEvent>) {
             -source.physical to -source.reserved
         }
         PartMoveKind.opening -> {
-            ensureNoConflict(part.none { it.kind == PartMoveKind.opening.name }) { MOVE_CONFLICT }
+            ensureNoConflict(part.none { it.kind == PartMoveKind.opening.name }) {
+                "O inventário inicial desta peça já foi registrado"
+            }
             move.quantity to 0
         }
         else -> move.kind.physical * move.quantity to move.kind.reserved * move.quantity

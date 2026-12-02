@@ -91,7 +91,9 @@ export function CatalogPanel({ all, initialKind, save, close }: Props) {
     resetPhoto();
     setValue(blankValue());
     setId("");
+    filter("");
   };
+  const editing = all[kind].find((i) => i.id === id);
   return (
     <section className="catalog-panel">
       <h2>Cadastros</h2>
@@ -147,7 +149,12 @@ export function CatalogPanel({ all, initialKind, save, close }: Props) {
                 onChange={(e) => setValue({ ...value, active: e.target.checked })}
               />
             </label>
-            <button type="submit">Salvar cadastro</button>
+            {editing && (
+              <p role="status" className="catalog-editing">
+                Editando {editing.value.code} · {editing.value.name}. Para cadastrar um item novo, use Limpar campos.
+              </p>
+            )}
+            <button type="submit">{editing ? "Salvar alterações" : "Salvar cadastro"}</button>
             <button type="button" onClick={reset}>
               Limpar campos
             </button>
@@ -157,9 +164,15 @@ export function CatalogPanel({ all, initialKind, save, close }: Props) {
           </>
         )}
       </form>
+      <h3>Itens cadastrados · {kindLabels[kind]}</h3>
+      <p>Clique em um item para editá-lo.</p>
       <label>
-        Pesquisar
-        <input value={query} onChange={(e) => filter(e.target.value)} />
+        Filtrar itens cadastrados
+        <input
+          value={query}
+          placeholder="Código ou descrição"
+          onChange={(e) => filter(e.target.value)}
+        />
       </label>
       <ul>
         {all[kind]

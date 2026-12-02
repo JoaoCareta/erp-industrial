@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { formatDate } from "../../shared/format/dates";
 import { money } from "../../shared/format/money";
 import { useRead } from "../../shared/reads/useRead";
 import { useApi, useAllowed } from "../../shared/session/PlantSession";
@@ -83,7 +84,7 @@ function Row({ purchase: p, name, done }: { purchase: Purchase; name?: string; d
   const canWrite = useAllowed("purchases.write.unit", "purchases.write");
   return (
     <li>
-      {p.date} · {p.supplier} · {name} · {p.quantity}
+      {formatDate(p.date)} · {p.supplier} · {name} · {p.quantity}
       {p.amount != null && <> · {money(p.amount)}</>}
       {p.reversed
         ? " · Estornada"

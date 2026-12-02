@@ -137,6 +137,7 @@ export function EntryCommand(props: Props & { storageKey: string }) {
   }
   return (
     <form
+      className={fields.length > 0 ? "entry-form" : undefined}
       onChange={(e) => {
         clearDependents(e.currentTarget, fields, e.target);
         setValues(read(e.currentTarget, fields));

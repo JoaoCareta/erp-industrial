@@ -63,6 +63,8 @@ export function AssemblySeparation({ productId, version, capacity, refresh }: Pr
                   value={selected}
                   onChange={(e) => {
                     select(e.target.value);
+                    simulate(0);
+                    setCount("");
                     notify("");
                   }}
                 >
@@ -92,6 +94,7 @@ export function AssemblySeparation({ productId, version, capacity, refresh }: Pr
                 max="2147483647"
                 step="1"
                 required
+                disabled={!order}
                 value={count}
                 onChange={(e) => {
                   setCount(e.target.value);
@@ -99,7 +102,10 @@ export function AssemblySeparation({ productId, version, capacity, refresh }: Pr
                 }}
               />
             </label>
-            <button type="submit">Simular separação</button>
+            <button type="submit" disabled={!order}>
+              Simular separação
+            </button>
+            {!order && <small>Selecione uma OS para simular a separação.</small>}
           </form>
           {simulated > 0 && (
             <SimulationResult capacity={capacity} simulated={simulated} order={order} clear={() => clear()} />
