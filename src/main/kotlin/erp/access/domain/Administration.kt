@@ -188,5 +188,5 @@ data class SectorInput(val name: String) {
     val id get() = Normalizer.normalize(trimmedName, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
         .lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "-").trim('-')
 
-    fun validate() = ensure(trimmedName.length in 1..128 && id.isNotEmpty()) { "Informe o nome do setor" }
+    fun validate() = ensure(trimmedName.length in 1..NAME_MAX && id.isNotEmpty()) { "Informe o nome do setor" }
 }

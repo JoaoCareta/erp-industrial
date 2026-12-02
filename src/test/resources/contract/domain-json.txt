@@ -49,6 +49,9 @@ erp.access.domain.RevisionInput
 erp.access.domain.Sector
   {"id":"id-a","name":"name-a"}
   {"id":"id-b","name":"name-b"}
+erp.access.domain.SectorInput
+  {"name":"name-a","id":"name-a","trimmedName":"name-a"}
+  {"name":"name-b","id":"name-b","trimmedName":"name-b"}
 erp.access.domain.TeamInput
   {"name":"name-a","sectorId":"sectorId-a","rights":["rights-a"],"memberIds":["e65ef46d-2ec5-39ed-a3f7-804a81d1fe50"],"revision":7,"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","trimmedName":"name-a"}
   {"name":"name-b","sectorId":"sectorId-b","rights":["rights-b"],"memberIds":["0ab6fb8d-e14f-3e1a-b381-2a2d9fbe75c3"],"revision":3,"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","trimmedName":"name-b"}

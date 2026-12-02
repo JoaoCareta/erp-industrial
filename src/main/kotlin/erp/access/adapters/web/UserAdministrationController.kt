@@ -82,6 +82,5 @@ class UserAdministrationController(
 
     @DeleteMapping("/sectors/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun deleteSector(@PathVariable plant: String, @PathVariable id: String) =
-        teams.deleteSector(currentActor(), PlantId(plant), id)
+    fun deleteSector(@PathVariable plant: String, @PathVariable id: String) = teams.deleteSector(currentActor(), PlantId(plant), id)
 }

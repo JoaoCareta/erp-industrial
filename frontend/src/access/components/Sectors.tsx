@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import type { Directory } from "../domain/administration";
 import type { Administration } from "./useAdministration";
+import { counted } from "../../shared/domain/plural";
 
 /** Setores da unidade, cadastrados na própria tela de equipes; só sai o setor que nenhuma equipe usa. */
 export function SectorManager({ directory, admin }: Readonly<{ directory: Directory; admin: Administration }>) {
@@ -23,7 +24,7 @@ export function SectorManager({ directory, admin }: Readonly<{ directory: Direct
         {directory.sectors.map((s) => (
           <li key={s.id}>
             <span>
-              {s.name} · {teams(s.id) === 1 ? "1 equipe" : `${teams(s.id)} equipes`}
+              {s.name} · {counted(teams(s.id), "equipe", "equipes")}
             </span>
             {writable && !teams(s.id) && (
               <button
