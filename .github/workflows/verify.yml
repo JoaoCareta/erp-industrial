@@ -21,6 +21,12 @@ jobs:
       - &install
         run: npm ci --no-audit --ignore-scripts
         working-directory: frontend
+      - run: npm run lint
+        working-directory: frontend
+      - run: npx tsc --noEmit
+        working-directory: frontend
+      - run: npm run typecheck
+        working-directory: frontend
       - run: npm run build
         working-directory: frontend
       - uses: actions/upload-artifact@v4
@@ -76,7 +82,7 @@ jobs:
       - uses: actions/checkout@v4
       - *java
       - *maven-mirror
-      - run: ./gradlew distTar test -PtestSuite=architecture
+      - run: ./gradlew ktlintCheck distTar test -PtestSuite=architecture
       - uses: actions/upload-artifact@v4
         with: {name: api, path: build/distributions/*.tar, if-no-files-found: error}
       - uses: actions/upload-artifact@v4

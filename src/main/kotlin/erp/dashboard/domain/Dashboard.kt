@@ -1,0 +1,46 @@
+package erp.dashboard.domain
+
+import erp.shared.kernel.ensure
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+
+/**
+ * Período do turno em datas da fábrica. Lançamentos com data de negócio (vendas, compras) usam a data; os demais usam o
+ * instante, convertido do calendário da fábrica para UTC. Clientes anteriores ainda informam um deslocamento explícito em minutos.
+ */
+data class ShiftPeriod(val from: LocalDate, val until: LocalDate, val zone: ZoneId) {
+    init {
+        ensure(from <= until) { "Confira o período" }
+    }
+
+    val start: LocalDateTime get() = utc(from)
+    val end: LocalDateTime get() = utc(until.plusDays(1))
+
+    private fun utc(day: LocalDate) = day.atStartOfDay(zone).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime()
+
+    /** Instante gravado em UTC, apresentado no calendário do período. */
+    fun local(occurredAt: LocalDateTime): String = occurredAt.atOffset(ZoneOffset.UTC).atZoneSameInstant(zone).toOffsetDateTime().toString()
+
+    companion object {
+        private const val MAX_OFFSET_MINUTES = 1080
+
+        fun of(from: LocalDate, until: LocalDate, offset: Int?, calendar: () -> ZoneId): ShiftPeriod {
+            ensure(offset == null || offset in -MAX_OFFSET_MINUTES..MAX_OFFSET_MINUTES) { "Confira o deslocamento do fuso" }
+            return ShiftPeriod(from, until, offset?.let { ZoneOffset.ofTotalSeconds(it * 60) } ?: calendar())
+        }
+    }
+}
+
+/** Métricas gerenciais; cada uma exige também a leitura do seu módulo. */
+@Suppress("EnumEntryName")
+enum class ManagementMetric(val readAction: String) {
+    sales("sales.read"),
+    outsourcing("outsourcing.read"),
+    ;
+
+    companion object {
+        fun parse(text: String): ManagementMetric? = entries.find { it.name == text }
+    }
+}

@@ -10,7 +10,7 @@ O cliente confirmou as decisões abaixo, conforme retorno repassado pelo interlo
 
 | Tema | Decisão e exemplo de aplicação |
 |---|---|
-| Custo por etapa | O valor da hora varia por etapa. No custo de um produto que passa por corte e pintura, aplicar a taxa de cada etapa ao respectivo tempo e somar os custos. Os valores reais ainda precisam ser informados. |
+| Custo por etapa | O valor da hora varia por etapa. No custo de um produto que passa por corte e pintura, aplicar a taxa de cada etapa ao respectivo tempo e somar os custos. O cliente esclareceu em 30/11 que preencherá os tempos na ficha de cada produto. [Decisão do item 6](plano-paridade-industrial.md) |
 | Abrangência | O piloto abrange a fábrica toda. O corte a laser ilustrado na tela de acesso é um exemplo de posto. A seleção de setor deve respeitar as permissões individuais. |
 | Interface | O cliente escolheu a proposta [Estação de turno](ui/02-estacao-de-turno.pdf) como referência visual para acesso, Kanban, ordem de produção e dashboard do turno. Os nomes, números e papéis ilustrados são exemplos. |
 

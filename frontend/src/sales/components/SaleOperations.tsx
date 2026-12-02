@@ -1,0 +1,129 @@
+import React, { useState } from "react";
+import { useRead } from "../../shared/reads/useRead";
+import { useApi, usePermission } from "../../shared/session/PlantSession";
+import { EntryForm, type EntryField } from "../../shared/ui/EntryForm";
+import { ReadError } from "../../shared/ui/ReadError";
+import { adjust, cancelSale, inspect, salesPaths, ship, type Dispatch, type Sale } from "../api";
+
+const count = (name: string, label: string, min = "0", max?: number): EntryField => ({
+  name,
+  label,
+  kind: "integer",
+  min,
+  max: max?.toString(),
+});
+const date = (label: string): EntryField => ({ name: "date", label, kind: "date" });
+const reason = (label: string): EntryField => ({ name: "reason", label, maxLength: 500 });
+
+function DispatchOperations({ sale, dispatch, done }: { sale: Sale; dispatch: Dispatch; done: () => void }) {
+  const api = useApi();
+  const canSell = usePermission("sales.write");
+  const canInspect = usePermission("stock.write");
+  return (
+    <>
+      <p>
+        {dispatch.quantity} expedidos · {dispatch.adjusted} estornados · {dispatch.inspected} inspecionados
+      </p>
+      {canSell && dispatch.adjusted < dispatch.quantity && (
+        <details>
+          <summary>Estorno comercial</summary>
+          <EntryForm
+            key={dispatch.id}
+            command={"sales.adjust:" + sale.id + ":" + dispatch.id}
+            label="Reconhecer estorno"
+            fields={[
+              date("Data do estorno"),
+              count("quantity", "Kits estornados", "1", dispatch.quantity - dispatch.adjusted),
+              reason("Motivo do estorno"),
+            ]}
+            submit={(id, v) => adjust(api, { saleId: sale.id, dispatchId: dispatch.id }, id, v)}
+            done={done}
+          />
+        </details>
+      )}
+      {canInspect && dispatch.inspected < dispatch.quantity && (
+        <details>
+          <summary>Inspeção física da devolução</summary>
+          <EntryForm
+            key={dispatch.id}
+            command={"sales.inspect:" + sale.id + ":" + dispatch.id}
+            label="Registrar inspeção"
+            fields={[
+              date("Data da inspeção"),
+              count("good", "Aproveitáveis"),
+              count("damaged", "Avariados"),
+              reason("Motivo da inspeção"),
+            ]}
+            submit={(id, v) => inspect(api, { saleId: sale.id, dispatchId: dispatch.id }, id, v)}
+            done={done}
+          />
+        </details>
+      )}
+    </>
+  );
+}
+
+/** Expedição, cancelamento antes da saída, estorno comercial e inspeção física por expedição. */
+export function SaleOperations({
+  sale,
+  refresh,
+  dispatchId,
+}: {
+  sale: Sale;
+  refresh: () => void;
+  dispatchId?: string;
+}) {
+  const api = useApi();
+  const canSell = usePermission("sales.write");
+  const shipments = useRead<Dispatch[]>(api, salesPaths.dispatches(sale.id));
+  const [active, select] = useState(dispatchId ?? "");
+  if (shipments.value === "error") return <ReadError retry={shipments.reload} />;
+  if (!shipments.value) return <p>Consultando expedições…</p>;
+  const dispatch = shipments.value.find((d) => d.id === active) ?? shipments.value[0];
+  const done = () => {
+    shipments.refresh();
+    refresh();
+  };
+  return (
+    <>
+      {canSell && sale.status === "confirmed" && (
+        <>
+          <EntryForm
+            command={"sales.ship:" + sale.id}
+            label="Registrar expedição"
+            fields={[date("Data da expedição"), count("quantity", "Kits a expedir", "1", sale.quantity - sale.shipped)]}
+            submit={(id, v) => ship(api, sale.id, id, v)}
+            done={done}
+          />
+          {sale.shipped === 0 && (
+            <details>
+              <summary>Cancelar venda antes da expedição</summary>
+              <EntryForm
+                command={"sales.cancel:" + sale.id}
+                label="Confirmar cancelamento"
+                fields={[date("Data do cancelamento")]}
+                submit={(_, v) => cancelSale(api, sale.id, v)}
+                done={done}
+              />
+            </details>
+          )}
+        </>
+      )}
+      {dispatch && (
+        <>
+          <label>
+            Expedição
+            <select value={dispatch.id} onChange={(e) => select(e.target.value)}>
+              {shipments.value.map((d) => (
+                <option value={d.id} key={d.id}>
+                  {d.date} · {d.quantity} kits · {d.id}
+                </option>
+              ))}
+            </select>
+          </label>
+          <DispatchOperations sale={sale} dispatch={dispatch} done={done} />
+        </>
+      )}
+    </>
+  );
+}

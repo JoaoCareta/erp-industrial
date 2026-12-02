@@ -1,0 +1,131 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { describe, expect, test, vi } from "vitest";
+import { actionLabels } from "../src/access/domain/actionLabels";
+import { fromSearch, toSearch } from "../src/app/navigation";
+import { ApiError, createHttpClient } from "../src/shared/api/http";
+import { useIdempotentCommand } from "../src/shared/commands/useIdempotentCommand";
+import { parseDecimal, parsePositiveDecimal } from "../src/shared/domain/decimal";
+import { currentWeek, isoWeek, todayIn } from "../src/shared/format/dates";
+import { money } from "../src/shared/format/money";
+import { useRead } from "../src/shared/reads/useRead";
+import type { Route } from "../src/shared/navigation/routes";
+
+describe("decimal", () => {
+  test("aceita vírgula, devolve o texto canônico e respeita 12 inteiros e 6 casas", () => {
+    expect(parseDecimal(" 1,25 ")).toBe("1.25");
+    expect(parseDecimal("999999999999.999999")).toBe("999999999999.999999");
+    for (const bad of ["", "1.", ".5", "-1", "1e3", "1.0000001", "1000000000000"]) expect(parseDecimal(bad)).toBeNull();
+  });
+  test("positivo exige um dígito diferente de zero", () => {
+    expect(parsePositiveDecimal("0,000001")).toBe("0.000001");
+    expect(parsePositiveDecimal("0.000000")).toBeNull();
+  });
+});
+
+describe("datas no fuso da fábrica", () => {
+  const lateNight = new Date("2026-11-29T02:30:00Z");
+  test("o dia civil depende do fuso, não do navegador", () => {
+    expect(todayIn("America/Sao_Paulo", lateNight)).toBe("2026-11-28");
+    expect(todayIn("Asia/Tokyo", lateNight)).toBe("2026-11-29");
+  });
+  test("a semana vai do domingo até hoje no calendário da unidade", () => {
+    expect(currentWeek("America/Sao_Paulo", lateNight)).toEqual({ from: "2026-11-22", until: "2026-11-28" });
+    expect(currentWeek("Asia/Tokyo", lateNight)).toEqual({ from: "2026-11-29", until: "2026-11-29" });
+  });
+  test("semana ISO pertence ao ano da quinta-feira", () => {
+    expect(isoWeek("2021-01-03")).toBe("53/2020");
+    expect(isoWeek("2024-12-30")).toBe("1/2025");
+    expect(isoWeek("2026-11-27")).toBe("48/2026");
+  });
+});
+
+test("dinheiro preserva centavos além do inteiro seguro", () => {
+  expect(money("12.5")).toBe("R$ 12,50");
+  expect(money("-0.05")).toBe("R$ -0,05");
+  expect(money("90071992547409.99")).toBe("R$ 90.071.992.547.409,99");
+});
+
+describe("rotas na URL", () => {
+  const samples: Route[] = [
+    { page: "planning", productId: "vila", version: 2 },
+    { page: "sales", saleId: "s", dispatchId: "d" },
+    { page: "kanban", stage: "#finished" },
+    { page: "order", orderId: "os/1" },
+    { page: "stock", materialId: "mdf" },
+  ];
+  test.each(samples)("ida e volta de %o", (route) => {
+    expect(fromSearch(toSearch(route))).toMatchObject(route);
+  });
+  test("parâmetros inválidos caem na página-base", () => {
+    expect(fromSearch("?page=planning&productId=vila&version=0")).toEqual({ page: "planning" });
+    expect(fromSearch("?page=order")).toEqual({ page: "orders" });
+    expect(fromSearch("?page=toString")).toEqual({ page: "team" });
+    expect(fromSearch("")).toEqual({ page: "team" });
+  });
+});
+
+describe("comando idempotente", () => {
+  const parse = (raw: unknown) => (typeof raw === "string" ? raw : null);
+  test("resposta perdida mantém a intenção; recusa a descarta; clique duplo envia uma vez", async () => {
+    const { result, rerender } = renderHook(() => useIdempotentCommand("key", parse));
+    let outcome = await act(() => result.current.submit("a", () => Promise.reject(Error("rede"))));
+    expect(outcome.status).toBe("unconfirmed");
+    expect(result.current.pending).toBe("a");
+    rerender();
+    expect(renderHook(() => useIdempotentCommand("key", parse)).result.current.pending).toBe("a");
+    outcome = await act(() =>
+      result.current.submit("a", () => Promise.reject(new ApiError(409, "Saldo insuficiente."))),
+    );
+    expect(outcome).toMatchObject({ status: "refused", error: { serverMessage: "Saldo insuficiente." } });
+    expect(sessionStorage.getItem("key")).toBeNull();
+    let calls = 0;
+    const slow = () => new Promise((done) => setTimeout(() => done(++calls), 5));
+    const both = await act(() => Promise.all([result.current.submit("b", slow), result.current.submit("b", slow)]));
+    expect(both.map((o) => o.status)).toEqual(["confirmed", "busy"]);
+    expect(calls).toBe(1);
+    expect(result.current.pending).toBeNull();
+  });
+});
+
+test("toda ação operacional do catálogo do banco tem rótulo", () => {
+  const dir = resolve(__dirname, "../../src/main/resources/db/migration");
+  const catalog = readdirSync(dir)
+    .map((file) => readFileSync(resolve(dir, file), "utf8"))
+    .flatMap((sql) => [...sql.matchAll(/insert into operational_action\(action\) values([^;]*);/gi)])
+    .flatMap((match) => [...match[1].matchAll(/'([a-z]+\.[a-z]+)'/g)].map((m) => m[1]));
+  expect(catalog).toContain("dashboard.management");
+  expect(catalog.filter((action) => !actionLabels[action])).toEqual([]);
+});
+
+test("refresh mantém o valor na tela até a nova leitura; reload volta a consultar", async () => {
+  let answer = "v1";
+  let release = () => {};
+  const api = <T,>() =>
+    new Promise<T>((done) => {
+      const value = answer;
+      release = () => done(value as T);
+    });
+  const { result } = renderHook(() => useRead<string>(api, "path"));
+  act(() => release());
+  await waitFor(() => expect(result.current.value).toBe("v1"));
+  answer = "v2";
+  act(() => result.current.refresh());
+  expect(result.current.value).toBe("v1");
+  act(() => release());
+  await waitFor(() => expect(result.current.value).toBe("v2"));
+  act(() => result.current.reload());
+  expect(result.current.value).toBeNull();
+});
+
+test("a mensagem do domínio vem só do corpo do contrato; o corpo padrão do servidor usa o texto da tela", async () => {
+  const api = createHttpClient({ token: () => Promise.resolve("t"), onAccessLost: () => {} });
+  const reply = (status: number, body: unknown) =>
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(JSON.stringify(body), { status }));
+  reply(409, { error: "Saldo insuficiente." });
+  await expect(api("x")).rejects.toMatchObject({ status: 409, message: "Saldo insuficiente." });
+  reply(403, { timestamp: "2026-12-02T13:25:09Z", status: 403, error: "Forbidden", path: "/api/me/context" });
+  await expect(api("x")).rejects.toMatchObject({ status: 403, message: "Acesso negado", serverMessage: undefined });
+  vi.restoreAllMocks();
+});

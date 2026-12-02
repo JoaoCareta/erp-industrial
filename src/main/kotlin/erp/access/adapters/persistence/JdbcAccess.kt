@@ -1,0 +1,204 @@
+package erp.access.adapters.persistence
+
+import erp.access.api.Actions
+import erp.access.api.PlantAccess
+import erp.access.application.AccountReader
+import erp.access.application.AuditLog
+import erp.access.application.GrantRepository
+import erp.access.application.OperationalGrantRepository
+import erp.access.domain.AccountGrant
+import erp.access.domain.DEFAULT_TIME_ZONE
+import erp.access.domain.Grant
+import erp.access.domain.GrantPage
+import erp.access.domain.OperationalGrantDecision
+import erp.access.domain.Sector
+import erp.access.domain.TeamMember
+import erp.access.domain.WorkUnit
+import erp.shared.kernel.Actor
+import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.Reason
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.stereotype.Repository
+import java.util.UUID
+
+@Repository
+class JdbcAuditLog(private val db: JdbcTemplate) : AuditLog {
+    override fun record(actor: String, action: String, target: String, result: String, reason: String) {
+        db.update(
+            "insert into access_audit(actor,action,target,result,reason,correlation) values (?,?,?,?,?,?)",
+            actor,
+            action,
+            target,
+            result,
+            reason,
+            UUID.randomUUID(),
+        )
+    }
+}
+
+@Repository
+class JdbcGrantRepository(private val db: JdbcTemplate) : GrantRepository {
+    override fun find(actor: Actor, action: String, plant: PlantId, sector: String?): Grant? = db.query(
+        """select e.group_id,a.name from effective_action e join account a on a.id=e.account_id
+            where e.issuer=? and e.subject=? and e.plant_id=? and e.action=? and (e.sector_id is null or e.sector_id=?)
+            limit 1""",
+        { row, _ -> Grant(GroupId(row.getString("group_id")), row.getString("name")) },
+        actor.issuer,
+        actor.subject,
+        plant.value,
+        action,
+        sector,
+    ).firstOrNull()
+}
+
+@Repository
+class JdbcAccountReader(private val db: JdbcTemplate) : AccountReader {
+    override fun activeAccount(actor: Actor): UUID? = db.queryForList(
+        "select id from account where issuer=? and subject=? and active",
+        UUID::class.java,
+        actor.issuer,
+        actor.subject,
+    ).firstOrNull()
+
+    override fun units(account: UUID): List<WorkUnit> = db.query(
+        """select distinct p.id,p.name,g.name as group_name,coalesce(c.time_zone,?) as zone from effective_role r
+            join plant p on p.id=r.plant_id join business_group g on g.id=p.group_id
+            left join plant_calendar c on c.plant_id=p.id
+            where r.account_id=? order by p.name,p.id""",
+        { row, _ ->
+            val plant = row.getString("id")
+            WorkUnit(
+                plant,
+                row.getString("name"),
+                row.getString("group_name"),
+                actions(account, plant),
+                sectors(account, plant),
+                row.getString("zone"),
+            )
+        },
+        DEFAULT_TIME_ZONE,
+        account,
+    )
+
+    override fun timeZone(plant: PlantId): String? =
+        db.queryForList("select time_zone from plant_calendar where plant_id=?", String::class.java, plant.value).singleOrNull()
+
+    override fun plants(group: GroupId): List<PlantId> =
+        db.queryForList("select id from plant where group_id=?", String::class.java, group.value).filterNotNull().map(::PlantId)
+
+    override fun plantActions(actor: Actor, plant: PlantId): List<String> = db.queryForList(
+        "select distinct action from effective_action where issuer=? and subject=? and plant_id=? and sector_id is null",
+        String::class.java,
+        actor.issuer,
+        actor.subject,
+        plant.value,
+    ).filterNotNull()
+
+    private fun actions(account: UUID, plant: String) = db.queryForList(
+        """select distinct action from effective_action where account_id=? and plant_id=?
+            and (sector_id is null or action not in (select action from operational_action)) order by action""",
+        String::class.java,
+        account,
+        plant,
+    )
+
+    private fun sectors(account: UUID, plant: String) = db.query(
+        """select distinct s.id,s.name from sector s join effective_action a
+            on a.plant_id=s.plant_id and (a.sector_id is null or a.sector_id=s.id)
+            where a.account_id=? and s.plant_id=? and a.action=? order by s.name,s.id""",
+        { row, _ -> Sector(row.getString("id"), row.getString("name")) },
+        account,
+        plant,
+        Actions.TEAM_READ,
+    )
+
+    override fun team(plant: PlantId, sector: String): List<TeamMember> = db.query(
+        """select a.id, a.name, group_concat(r.name order by r.name separator ' · ') as role
+            from team_member m join account a on a.id=m.account_id
+            left join assignment b on b.account_id=m.account_id and b.plant_id=m.plant_id and b.sector_id=m.sector_id
+            left join job_role r on r.id=b.role_id
+            where m.plant_id=? and m.sector_id=? and a.active
+            group by a.id,a.name order by a.name,a.id""",
+        { row, _ -> TeamMember(row.getObject("id", UUID::class.java), row.getString("name"), row.getString("role")) },
+        plant.value,
+        sector,
+    )
+}
+
+@Repository
+class JdbcOperationalGrantRepository(private val db: JdbcTemplate) : OperationalGrantRepository {
+    private val eligibleAccounts = """select distinct a.id,a.name from effective_role r join account a on a.id=r.account_id
+        where r.plant_id=? and not exists(select 1 from effective_role admin where admin.plant_id=r.plant_id
+        and admin.account_id=r.account_id and admin.role_id='admin')"""
+
+    override fun catalog(): List<String> = db.queryForList(
+        "select action from operational_action where action<>? order by action",
+        String::class.java,
+        Actions.ACCESS_OPERATIONS,
+    ).filterNotNull()
+
+    override fun isEligibleTarget(plant: PlantId, account: UUID, requester: Actor) = db.queryForList(
+        "$eligibleAccounts and a.id=? and not(a.issuer=? and a.subject=?)",
+        plant.value,
+        account,
+        requester.issuer,
+        requester.subject,
+    ).isNotEmpty()
+
+    override fun lockPlant(plant: PlantId) {
+        db.queryForObject("select id from plant where id=? for update", String::class.java, plant.value)
+    }
+
+    override fun decision(plant: PlantId, requestId: UUID): OperationalGrantDecision? = db.query(
+        "select account_id,action,enabled,reason from operational_decision where plant_id=? and request_id=?",
+        { row, _ ->
+            OperationalGrantDecision(
+                requestId,
+                row.getObject("account_id", UUID::class.java),
+                row.getString("action"),
+                row.getBoolean("enabled"),
+                Reason.of(row.getString("reason")),
+            )
+        },
+        plant.value,
+        requestId,
+    ).firstOrNull()
+
+    override fun save(access: PlantAccess, decision: OperationalGrantDecision) {
+        db.update(
+            "insert into operational_decision(plant_id,request_id,account_id,action,enabled,reason) values(?,?,?,?,?,?)",
+            access.plant.value,
+            decision.requestId,
+            decision.account,
+            decision.action,
+            decision.enabled,
+            decision.reason.text,
+        )
+        db.update(
+            """insert into operational_grant(group_id,plant_id,account_id,action,enabled) values(?,?,?,?,?)
+                on duplicate key update enabled=values(enabled)""",
+            access.group.value,
+            access.plant.value,
+            decision.account,
+            decision.action,
+            decision.enabled,
+        )
+    }
+
+    override fun page(plant: PlantId): GrantPage {
+        val actions = catalog()
+        val accounts = db.query("$eligibleAccounts order by a.name,a.id", { row, _ ->
+            val id = row.getObject("id", UUID::class.java)
+            AccountGrant(id, row.getString("name"), grantedActions(plant, id).filter { it in actions })
+        }, plant.value)
+        return GrantPage(actions, accounts)
+    }
+
+    private fun grantedActions(plant: PlantId, account: UUID) = db.queryForList(
+        "select distinct action from effective_action where plant_id=? and account_id=? and sector_id is null order by action",
+        String::class.java,
+        plant.value,
+        account,
+    ).filterNotNull()
+}

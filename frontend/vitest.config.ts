@@ -5,6 +5,7 @@ export default defineConfig({
     outputFile: { junit: "../reports/ui.xml" },
     environment: "jsdom",
     include: ["tests/**/*.test.{ts,tsx}"],
+    setupFiles: ["tests/support/setup.ts"],
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],

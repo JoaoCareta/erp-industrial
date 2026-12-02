@@ -1,0 +1,101 @@
+import React from "react";
+import { useRead } from "../../shared/reads/useRead";
+import { useApi } from "../../shared/session/PlantSession";
+import { EntryForm } from "../../shared/ui/EntryForm";
+import {
+  productionPaths,
+  recount,
+  resolveCorrection,
+  type Adjustment,
+  type FinishedBalance,
+  type ReceiptLine,
+} from "../api";
+import { ProductionError } from "./common";
+
+/** Ajuste em kits e saldo projetado do produto depois da recontagem. */
+export function recountPreview(receipts: ReceiptLine[], available: number, receipt: string, counted: string): string {
+  const line = receipts.find((r) => receipt === r.id + "|" + r.revision);
+  if (!line || !counted) return "";
+  const delta = Number(counted) - line.effective;
+  const projected = available + delta;
+  return (
+    "Ajuste de " +
+    delta +
+    " kits. " +
+    (projected < 0 ? "Faltam " + -projected + " para conciliar." : "Saldo projetado: " + projected + ".")
+  );
+}
+
+/** Recontagem de uma conferência de kits. Saldo insuficiente abre divergência para conciliar. */
+export function KitRecount({ orderId, refresh }: { orderId: string; refresh: () => void }) {
+  const api = useApi();
+  const lines = useRead<ReceiptLine[]>(api, productionPaths.receiptLines(orderId));
+  const history = useRead<Adjustment[]>(api, productionPaths.corrections);
+  const balance = useRead<FinishedBalance>(api, productionPaths.finishedReceipts(orderId));
+  const reload = () => {
+    lines.refresh();
+    history.refresh();
+    balance.refresh();
+    refresh();
+  };
+  if (lines.value === "error" || history.value === "error" || balance.value === "error")
+    return <ProductionError retry={reload} />;
+  if (!lines.value || !history.value || !balance.value) return <p>Consultando conferências…</p>;
+  const receipts = lines.value;
+  const available = balance.value.stock;
+  return (
+    <details className="no-print">
+      <summary>Corrigir conferência</summary>
+      <EntryForm
+        command={"production.recount:" + orderId}
+        label="Confirmar correção"
+        fields={[
+          {
+            name: "receipt",
+            label: "Conferência original",
+            options: receipts.map((l) => ({
+              value: l.id + "|" + l.revision,
+              label: l.id + " · " + l.effective + " kits",
+            })),
+          },
+          { name: "counted", label: "Quantidade recontada", kind: "integer", min: "0" },
+          { name: "reason", label: "Motivo da correção", maxLength: 500 },
+        ]}
+        preview={(v) => recountPreview(receipts, available, v.receipt, v.counted)}
+        submit={(key, v) => {
+          const [receiptId, revision] = String(v.receipt).split("|");
+          return recount(api, orderId, key, {
+            receiptId,
+            revision: Number(revision),
+            counted: v.counted,
+            reason: v.reason,
+          });
+        }}
+        done={reload}
+      />
+      <ul>
+        {history.value
+          .filter((a) => a.orderId === orderId)
+          .map((a) => (
+            <li key={a.id}>
+              {a.prior} → {a.counted} · {a.reason} · {a.createdAt} · {a.actor}
+              {a.state === "pending" ? (
+                <>
+                  <strong> Divergência aberta</strong>
+                  <EntryForm
+                    command={"production.resolve:" + orderId + ":" + a.id}
+                    label="Conciliar divergência"
+                    fields={[{ name: "reason", label: "Movimento que regularizou o saldo", maxLength: 500 }]}
+                    submit={(_, body) => resolveCorrection(api, orderId, a.id, body)}
+                    done={reload}
+                  />
+                </>
+              ) : (
+                " · Aplicada"
+              )}
+            </li>
+          ))}
+      </ul>
+    </details>
+  );
+}

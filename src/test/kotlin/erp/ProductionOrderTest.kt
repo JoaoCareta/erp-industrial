@@ -1,7 +1,15 @@
 package erp
 
-import erp.engineering.*
-import erp.engineering.domain.*
+import erp.engineering.application.CatalogService
+import erp.engineering.application.SheetService
+import erp.engineering.domain.ItemInput
+import erp.engineering.domain.Kind
+import erp.engineering.domain.MaterialLine
+import erp.engineering.domain.PieceLine
+import erp.engineering.domain.Sheet
+import erp.engineering.domain.StockOutput
+import erp.shared.kernel.DomainError
+import erp.shared.kernel.GroupId
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -23,7 +31,13 @@ import java.util.concurrent.TimeUnit
 
 @SpringBootTest
 @AutoConfigureMockMvc
-class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcTemplate, val json: ObjectMapper, val catalog: Catalog, val sheets: Sheets) {
+class ProductionOrderTest @Autowired constructor(
+    val mvc: MockMvc,
+    val db: JdbcTemplate,
+    val json: ObjectMapper,
+    val catalog: CatalogService,
+    val sheets: SheetService,
+) {
     private val account = UUID.randomUUID()
     private val group = "os-group-$account"
     private val plant = "os-plant-$account"
@@ -32,286 +46,329 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
     private val admin = user(account)
 
     @BeforeEach fun factory() {
-        db.update("insert into business_group(id,name) values(?,?)",group,group)
-        db.update("insert into plant(id,group_id,name) values(?,?,?)",plant,group,plant)
-        db.update("insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
-            account,group,System.getenv("OIDC_ISSUER"),account.toString(),"Direção de teste")
-        db.update("insert into assignment(group_id,account_id,role_id) values(?,?,'admin')",group,account)
+        db.update("insert into business_group(id,name) values(?,?)", group, group)
+        db.update("insert into plant(id,group_id,name) values(?,?,?)", plant, group, plant)
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
+            account,
+            group,
+            System.getenv("OIDC_ISSUER"),
+            account.toString(),
+            "Direção de teste",
+        )
+        db.update("insert into assignment(group_id,account_id,role_id) values(?,?,'admin')", group, account)
     }
-    private fun item(kind: Kind, name: String, categoryId: UUID? = null, unitId: UUID? = null): UUID =
-        catalog.save(group,kind,ItemInput(UUID.randomUUID().toString(),name,"contagem",categoryId=categoryId,unitId=unitId),null).id
-    private val product by lazy { item(Kind.product,"Carrinho de madeira") }
-    private val wheel by lazy { item(Kind.part,"Roda") }
-    private val category by lazy { item(Kind.category,"Madeira") }
-    private val unit by lazy { item(Kind.unit,"Placa") }
-    private fun plate() = item(Kind.material,"Placa de MDF",category,unit)
-    private fun publish(vararg lines: Pair<UUID,String>, times:Map<String,java.math.BigDecimal> = emptyMap()): Int {
-        val sheet = Sheet(listOf(PieceLine(wheel,4,listOf("Corte","Montagem"),stageMinutes=times)),
-            lines.map { (id, perKit) -> MaterialLine(id,unit,perKit.toBigDecimal()) })
-        val draft = sheets.create(group,product,sheet)
-        return sheets.publish(group,product,draft.id,draft.revision,"Direção")
+    private fun item(kind: Kind, name: String, categoryId: UUID? = null, unitId: UUID? = null): UUID = catalog.save(
+        GroupId(group),
+        kind,
+        ItemInput(UUID.randomUUID().toString(), name, "contagem", categoryId = categoryId, unitId = unitId),
+        null,
+    ).id
+    private val product by lazy { item(Kind.product, "Carrinho de madeira") }
+    private val wheel by lazy { item(Kind.part, "Roda") }
+    private val category by lazy { item(Kind.category, "Madeira") }
+    private val unit by lazy { item(Kind.unit, "Placa") }
+    private fun plate() = item(Kind.material, "Placa de MDF", category, unit)
+    private fun publish(vararg lines: Pair<UUID, String>, times: Map<String, java.math.BigDecimal> = emptyMap()): Int {
+        val sheet = Sheet(
+            listOf(PieceLine(wheel, 4, listOf("Corte", "Montagem"), stageMinutes = times)),
+            lines.map { (id, perKit) -> MaterialLine(id, unit, perKit.toBigDecimal()) },
+        )
+        val draft = sheets.create(GroupId(group), product, sheet)
+        return sheets.publish(GroupId(group), product, draft.id, draft.revision, "Direção")
     }
     private fun stock(material: UUID) = "/api/units/$plant/stock/materials/$material"
     private fun put(path: String, body: Any? = null, status: Int = 200, actor: RequestPostProcessor = admin): JsonNode {
         val response = mvc.put(path) {
             with(actor)
-            if (body != null) { contentType = MediaType.APPLICATION_JSON; content = json.writeValueAsString(body) }
+            if (body != null) {
+                contentType = MediaType.APPLICATION_JSON
+                content = json.writeValueAsString(body)
+            }
         }.andReturn().response
-        assertEquals(status,response.status,response.contentAsString)
+        assertEquals(status, response.status, response.contentAsString)
         return json.readTree(response.contentAsString.ifEmpty { "null" })
     }
     private fun get(path: String, status: Int = 200, actor: RequestPostProcessor = admin): JsonNode {
         val response = mvc.get(path) { with(actor) }.andReturn().response
-        assertEquals(status,response.status,response.contentAsString)
+        assertEquals(status, response.status, response.contentAsString)
         return json.readTree(response.contentAsString.ifEmpty { "null" })
     }
     private fun open(material: UUID, quantity: String = "100") =
-        put("${stock(material)}/opening/${UUID.randomUUID()}",mapOf("unitId" to unit,"quantity" to quantity))
-    private fun command(kits: Int = 100, version: Int = 1) =
-        mapOf("productId" to product,"version" to version,"quantity" to kits)
+        put("${stock(material)}/opening/${UUID.randomUUID()}", mapOf("unitId" to unit, "quantity" to quantity))
+    private fun command(kits: Int = 100, version: Int = 1) = mapOf("productId" to product, "version" to version, "quantity" to kits)
+
     @Test fun factoryCalendarIncludesLocalMidnightAndPreservesExplicitLegacyOffset() {
-        db.update("insert into plant_calendar(plant_id,time_zone) values(?,?)",plant,"America/Manaus")
+        db.update("insert into plant_calendar(plant_id,time_zone) values(?,?)", plant, "America/Manaus")
         publish()
-        val id=UUID.randomUUID()
-        put("$base/$id",command())
-        db.update("update production_order set created_at='2026-11-25 03:30:00' where plant_id=? and id=?",plant,id)
-        val path="/api/units/$plant/dashboard?from=2026-11-24&until=2026-11-24"
-        assertEquals("America/Manaus",get("/api/me/context")["units"].single()["timeZone"].stringValue())
-        assertEquals(id.toString(),get(path).single()["recordId"].stringValue())
+        val id = UUID.randomUUID()
+        put("$base/$id", command())
+        db.update("update production_order set created_at='2026-11-25 03:30:00' where plant_id=? and id=?", plant, id)
+        val path = "/api/units/$plant/dashboard?from=2026-11-24&until=2026-11-24"
+        assertEquals("America/Manaus", get("/api/me/context")["units"].single()["timeZone"].stringValue())
+        assertEquals(id.toString(), get(path).single()["recordId"].stringValue())
         assertTrue(get("$path&offset=-180").isEmpty)
     }
     private fun balances(material: UUID, physical: String, reserved: String, available: String) {
         val current = get(stock(material))
-        assertEquals(listOf(physical,reserved,available),listOf("physical","reserved","available").map { current[it].stringValue() })
+        assertEquals(listOf(physical, reserved, available), listOf("physical", "reserved", "available").map { current[it].stringValue() })
     }
+
     @Test fun checksPartialInternalProductionAndReconcilesTheConsumedPlatesAtClosure() {
         val plates = plate()
-        val producer = item(Kind.product,"Placa interna")
-        val draft = sheets.create(group,producer,Sheet(listOf(PieceLine(wheel,1,listOf("Corte"))),emptyList(),StockOutput(plates,unit)))
-        sheets.publish(group,producer,draft.id,1,"Engenharia")
+        val producer = item(Kind.product, "Placa interna")
+        val draft = sheets.create(
+            GroupId(group),
+            producer,
+            Sheet(listOf(PieceLine(wheel, 1, listOf("Corte"))), emptyList(), StockOutput(plates, unit)),
+        )
+        sheets.publish(GroupId(group), producer, draft.id, 1, "Engenharia")
         val id = UUID.randomUUID()
         val path = "$base/$id"
         val costs = "/api/units/$plant/costs/internal-orders/$id"
-        val spreadsheetCompletion = workbookNumber("9!C9","intermediario_encerrado").intValueExact()
-        assertEquals(100,spreadsheetCompletion)
-        put(path,mapOf("productId" to producer,"version" to 1,"quantity" to spreadsheetCompletion))
+        val spreadsheetCompletion = workbookNumber("9!C9", "intermediario_encerrado").intValueExact()
+        assertEquals(100, spreadsheetCompletion)
+        put(path, mapOf("productId" to producer, "version" to 1, "quantity" to spreadsheetCompletion))
         put("$path/release")
-        val planning="/api/units/$plant/planning"
+        val planning = "/api/units/$plant/planning"
         assertTrue(get("/api/units/$plant/dashboard/current/assembly")["rows"].isEmpty)
         assertTrue(get("$planning/products/$producer/versions/1/orders").isEmpty)
-        put("$planning/orders/$id/separations/${UUID.randomUUID()}",mapOf("quantity" to 1),409)
+        put("$planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 1), 409)
         val receipt = UUID.randomUUID()
         val first = "$path/finished-receipts/$receipt"
-        val checked = mapOf("quantity" to 58,"lost" to 2)
-        put("$path/reports/${UUID.randomUUID()}",work(quantity=60))
-        assertEquals("60",get("/api/units/$plant/dashboard/current/stages")["rows"].single { it["stage"].isNull }["quantity"].stringValue())
-        put(first,checked,409)
-        val estimate = mapOf("unitCost" to "4.00","source" to "Ficha de custo do ensaio")
+        val checked = mapOf("quantity" to 58, "lost" to 2)
+        put("$path/reports/${UUID.randomUUID()}", work(quantity = 60))
+        assertEquals(
+            "60",
+            get("/api/units/$plant/dashboard/current/stages")["rows"].single {
+                it["stage"].isNull
+            }["quantity"].stringValue(),
+        )
+        put(first, checked, 409)
+        val estimate = mapOf("unitCost" to "4.00", "source" to "Ficha de custo do ensaio")
         assertTrue(get(costs)["estimateSource"].isNull)
-        put("$costs/estimate",estimate + ("unitCost" to "-1"),400)
-        put("$costs/estimate",estimate + ("source" to " "),400)
-        put("$costs/estimate",estimate)
-        put("$costs/estimate",estimate)
-        put("$costs/estimate",estimate + ("source" to "Outra referência"),409)
-        put("$costs/estimate",estimate + ("unitCost" to "3.50"),409)
-        put(first,mapOf("quantity" to 0,"lost" to 0),400)
-        put(first,mapOf("quantity" to 98,"lost" to 3),409)
-        assertEquals(40,put(first,checked)["remaining"].intValue())
-        put(first,checked)
-        put(first,checked + ("lost" to 1),409)
-        balances(plates,"58","0","58")
+        put("$costs/estimate", estimate + ("unitCost" to "-1"), 400)
+        put("$costs/estimate", estimate + ("source" to " "), 400)
+        put("$costs/estimate", estimate)
+        put("$costs/estimate", estimate)
+        put("$costs/estimate", estimate + ("source" to "Outra referência"), 409)
+        put("$costs/estimate", estimate + ("unitCost" to "3.50"), 409)
+        put(first, mapOf("quantity" to 0, "lost" to 0), 400)
+        put(first, mapOf("quantity" to 98, "lost" to 3), 409)
+        assertEquals(40, put(first, checked)["remaining"].intValue())
+        put(first, checked)
+        put(first, checked + ("lost" to 1), 409)
+        balances(plates, "58", "0", "58")
         // Excel waits for closure. The approved ERP rule credits the first 58 approved units immediately.
-        val spreadsheetPartial = workbookNumber("9!C9","intermediario_parcial").intValueExact()
-        assertEquals(0,spreadsheetPartial)
-        assertEquals(58,get("$path/finished-receipts")["received"].intValue()-spreadsheetPartial)
-        assertEquals(58,get(stock(plates))["physical"].stringValue().toInt()-workbookNumber("9!E9","intermediario_parcial").intValueExact())
+        val spreadsheetPartial = workbookNumber("9!C9", "intermediario_parcial").intValueExact()
+        assertEquals(0, spreadsheetPartial)
+        assertEquals(58, get("$path/finished-receipts")["received"].intValue() - spreadsheetPartial)
+        assertEquals(
+            58,
+            get(stock(plates))["physical"].stringValue().toInt() - workbookNumber("9!E9", "intermediario_parcial").intValueExact(),
+        )
         val movement = get(stock(plates))["movements"].single()
-        assertEquals("internal",movement["kind"].stringValue())
-        assertEquals(id.toString(),movement["orderId"].stringValue())
-        assertEquals(receipt.toString(),movement["receiptId"].stringValue())
-        assertEquals("Direção de teste",movement["actorName"].stringValue())
-        put("${stock(plates)}/reversals/${UUID.randomUUID()}",mapOf("sourceId" to movement["requestId"].stringValue()),409)
+        assertEquals("internal", movement["kind"].stringValue())
+        assertEquals(id.toString(), movement["orderId"].stringValue())
+        assertEquals(receipt.toString(), movement["receiptId"].stringValue())
+        assertEquals("Direção de teste", movement["actorName"].stringValue())
+        put("${stock(plates)}/reversals/${UUID.randomUUID()}", mapOf("sourceId" to movement["requestId"].stringValue()), 409)
         publish(plates to "1")
-        val mountable=get("/api/units/$plant/dashboard/current/assembly")["rows"].single()
-        assertEquals(product.toString(),mountable["productId"].stringValue())
-        assertEquals(0,mountable["kits"].intValue())
-        assertEquals(0,get("$planning/products/$product/versions/1/capacity")["parts"].single()["ready"].intValue())
+        val mountable = get("/api/units/$plant/dashboard/current/assembly")["rows"].single()
+        assertEquals(product.toString(), mountable["productId"].stringValue())
+        assertEquals(0, mountable["kits"].intValue())
+        assertEquals(0, get("$planning/products/$product/versions/1/capacity")["parts"].single()["ready"].intValue())
         val consumer = "$base/${UUID.randomUUID()}"
-        put(consumer,command(kits=20))
+        put(consumer, command(kits = 20))
         put("$consumer/release")
-        balances(plates,"58","20","38")
-        put("$planning/orders/${consumer.substringAfterLast('/')}/separations/${UUID.randomUUID()}",mapOf("quantity" to 1),409)
-        put("$consumer/reports/${UUID.randomUUID()}",work(quantity=1,material=plates,used="10"))
-        assertEquals("40.00",get(costs)["consumptions"].single()["value"].stringValue())
-        put("$path/finished-receipts/${UUID.randomUUID()}",mapOf("quantity" to 2))
+        balances(plates, "58", "20", "38")
+        put("$planning/orders/${consumer.substringAfterLast('/')}/separations/${UUID.randomUUID()}", mapOf("quantity" to 1), 409)
+        put("$consumer/reports/${UUID.randomUUID()}", work(quantity = 1, material = plates, used = "10"))
+        assertEquals("40.00", get(costs)["consumptions"].single()["value"].stringValue())
+        put("$path/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 2))
         val physical = get(stock(plates))
-        val closure = mapOf("reason" to "Lote encerrado","totalCost" to "300.00")
-        put("$path/closure",mapOf("reason" to "Sem custo final"),400)
-        put("$path/closure",closure)
-        put("$path/closure",closure)
-        put("$path/closure",closure + ("totalCost" to "299.00"),409)
-        assertEquals(physical,get(stock(plates)))
+        val closure = mapOf("reason" to "Lote encerrado", "totalCost" to "300.00")
+        put("$path/closure", mapOf("reason" to "Sem custo final"), 400)
+        put("$path/closure", closure)
+        put("$path/closure", closure)
+        put("$path/closure", closure + ("totalCost" to "299.00"), 409)
+        assertEquals(physical, get(stock(plates)))
         val valued = get(costs)
         // Excel credits all planned units. The early ERP closure keeps 60 accepted; 10 have already been issued.
-        assertEquals(40,spreadsheetCompletion-valued["received"].intValue())
-        assertEquals(50,workbookNumber("9!E9","intermediario_encerrado").intValueExact()-physical["physical"].stringValue().toInt())
-        assertEquals("5",valued["finalUnitCost"].stringValue())
-        assertEquals("60.00",valued["adjustment"].stringValue())
-        assertEquals("250.00",valued["remainingValue"].stringValue())
-        assertEquals("50.00",valued["consumptions"].single()["value"].stringValue())
-        assertEquals("10.00",valued["consumptions"].single()["adjustment"].stringValue())
-        assertEquals(2,get("$path/finished-receipts")["lost"].intValue())
+        assertEquals(40, spreadsheetCompletion - valued["received"].intValue())
+        assertEquals(50, workbookNumber("9!E9", "intermediario_encerrado").intValueExact() - physical["physical"].stringValue().toInt())
+        assertEquals("5", valued["finalUnitCost"].stringValue())
+        assertEquals("60.00", valued["adjustment"].stringValue())
+        assertEquals("250.00", valued["remainingValue"].stringValue())
+        assertEquals("50.00", valued["consumptions"].single()["value"].stringValue())
+        assertEquals("10.00", valued["consumptions"].single()["adjustment"].stringValue())
+        assertEquals(2, get("$path/finished-receipts")["lost"].intValue())
         assertFalse(get("$base/$id/receipt-lines").isEmpty)
     }
 
     @Test fun fullyDamagedInternalLotLeavesPhysicalStockAndLegacyKitReceiptsIntact() {
         val intermediate = plate()
-        val pieces = listOf(PieceLine(wheel,1,listOf("Montagem")))
+        val pieces = listOf(PieceLine(wheel, 1, listOf("Montagem")))
         publish()
         val legacyId = UUID.randomUUID()
         val legacy = "$base/$legacyId"
-        put(legacy,command(kits=4))
+        put(legacy, command(kits = 4))
         put("$legacy/release")
-        put("$legacy/finished-receipts/${UUID.randomUUID()}",mapOf("quantity" to 3))
+        put("$legacy/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 3))
         // The pre-migration payload carries no output material on the order or its publication.
         assertTrue(get(legacy)["output"].isNull)
-        get("/api/units/$plant/costs/internal-orders/$legacyId",404)
-        put("$legacy/finished-receipts/${UUID.randomUUID()}",mapOf("quantity" to 1,"lost" to 1),400)
-        val version = sheets.create(group,product,Sheet(pieces,emptyList(),StockOutput(intermediate,unit)))
-        sheets.publish(group,product,version.id,1,"Engenharia")
-        val invalid = Sheet(pieces,emptyList(),StockOutput(intermediate,item(Kind.unit,"Peso")))
-        assertThrows(IllegalArgumentException::class.java) { sheets.create(group,product,invalid) }
+        get("/api/units/$plant/costs/internal-orders/$legacyId", 404)
+        put("$legacy/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 1, "lost" to 1), 400)
+        val version = sheets.create(GroupId(group), product, Sheet(pieces, emptyList(), StockOutput(intermediate, unit)))
+        sheets.publish(GroupId(group), product, version.id, 1, "Engenharia")
+        val invalid = Sheet(pieces, emptyList(), StockOutput(intermediate, item(Kind.unit, "Peso")))
+        assertThrows(DomainError::class.java) { sheets.create(GroupId(group), product, invalid) }
         val id = UUID.randomUUID()
         val cost = "/api/units/$plant/costs/internal-orders/$id"
-        put("$base/$id",command(kits=3,version=2))
+        put("$base/$id", command(kits = 3, version = 2))
         val token = UUID.randomUUID()
         val role = "receber-$token"
-        db.update("insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
-            token,group,System.getenv("OIDC_ISSUER"),token.toString(),"Conferente")
-        db.update("insert into job_role values(?,?)",role,role)
-        db.update("insert into role_action values(?,'production.read'),(?,'production.receive'),(?,'production.close')",role,role,role)
-        db.update("insert into assignment(group_id,account_id,role_id,plant_id) values(?,?,?,?)",group,token,role,plant)
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
+            token,
+            group,
+            System.getenv("OIDC_ISSUER"),
+            token.toString(),
+            "Conferente",
+        )
+        db.update("insert into job_role values(?,?)", role, role)
+        db.update("insert into role_action values(?,'production.read'),(?,'production.receive'),(?,'production.close')", role, role, role)
+        db.update("insert into assignment(group_id,account_id,role_id,plant_id) values(?,?,?,?)", group, token, role, plant)
         val receiver = user(token)
-        get(cost,403,receiver)
-        put("$cost/estimate",mapOf("unitCost" to "2.50","source" to "Engenharia"),403,receiver)
-        put("$cost/estimate",mapOf("unitCost" to "2.50","source" to "Engenharia"))
+        get(cost, 403, receiver)
+        put("$cost/estimate", mapOf("unitCost" to "2.50", "source" to "Engenharia"), 403, receiver)
+        put("$cost/estimate", mapOf("unitCost" to "2.50", "source" to "Engenharia"))
         put("$base/$id/release")
         val receipt = "$base/$id/finished-receipts/${UUID.randomUUID()}"
-        val damage = mapOf("quantity" to 0,"lost" to 3)
-        assertEquals(3,put(receipt,damage,actor=receiver)["lost"].intValue())
-        put(receipt,damage,actor=receiver)
-        val closure = mapOf("reason" to "Avaria total","totalCost" to "30")
-        put("$base/$id/closure",closure,403,receiver)
-        put("$base/$id/closure",closure)
+        val damage = mapOf("quantity" to 0, "lost" to 3)
+        assertEquals(3, put(receipt, damage, actor = receiver)["lost"].intValue())
+        put(receipt, damage, actor = receiver)
+        val closure = mapOf("reason" to "Avaria total", "totalCost" to "30")
+        put("$base/$id/closure", closure, 403, receiver)
+        put("$base/$id/closure", closure)
         val valued = get(cost)
-        assertEquals("30.00",valued["lossValue"].stringValue())
+        assertEquals("30.00", valued["lossValue"].stringValue())
         assertTrue(valued["finalUnitCost"].isNull)
-        assertEquals("0.00",valued["remainingValue"].stringValue())
-        balances(intermediate,"0","0","0")
-        assertEquals(3,get("$legacy/finished-receipts")["received"].intValue())
+        assertEquals("0.00", valued["remainingValue"].stringValue())
+        balances(intermediate, "0", "0", "0")
+        assertEquals(3, get("$legacy/finished-receipts")["received"].intValue())
     }
 
     @Test fun internalLotsRetainTheirPhysicalOriginAcrossMixedMovementsAndUnitChanges() {
         val material = plate()
         val opening = UUID.randomUUID()
-        put("${stock(material)}/opening/$opening",mapOf("quantity" to "5","unitId" to unit))
+        put("${stock(material)}/opening/$opening", mapOf("quantity" to "5", "unitId" to unit))
         publish(material to "1")
-        fun consume(amount:Int) {
+        fun consume(amount: Int) {
             val consumer = "$base/${UUID.randomUUID()}"
-            put(consumer,command(kits=amount))
+            put(consumer, command(kits = amount))
             put("$consumer/release")
-            put("$consumer/reports/${UUID.randomUUID()}",work(quantity=1,material=material,used=amount.toString()))
+            put("$consumer/reports/${UUID.randomUUID()}", work(quantity = 1, material = material, used = amount.toString()))
         }
         consume(5)
-        val producer = item(Kind.product,"Placas intermediárias")
-        val pieces = listOf(PieceLine(wheel,1,listOf("Corte")))
-        fun version(stockUnit:UUID) = sheets.create(group,producer,Sheet(pieces,emptyList(),StockOutput(material,stockUnit))).let {
-            sheets.publish(group,producer,it.id,it.revision,"Engenharia")
-        }
-        fun order(revision:Int):String {
+        val producer = item(Kind.product, "Placas intermediárias")
+        val pieces = listOf(PieceLine(wheel, 1, listOf("Corte")))
+        fun version(stockUnit: UUID) =
+            sheets.create(GroupId(group), producer, Sheet(pieces, emptyList(), StockOutput(material, stockUnit))).let {
+                sheets.publish(GroupId(group), producer, it.id, it.revision, "Engenharia")
+            }
+        fun order(revision: Int): String {
             val id = UUID.randomUUID()
             val path = "$base/$id"
-            put(path,mapOf("productId" to producer,"quantity" to 10,"version" to revision))
+            put(path, mapOf("productId" to producer, "quantity" to 10, "version" to revision))
             val estimate = "/api/units/$plant/costs/internal-orders/$id/estimate"
-            val body = mapOf("unitCost" to "0.034","source" to "Ensaio")
-            put("$path/closure",mapOf("reason" to "Sem estimativa","totalCost" to "0"),409)
-            put(estimate,body)
+            val body = mapOf("unitCost" to "0.034", "source" to "Ensaio")
+            put("$path/closure", mapOf("reason" to "Sem estimativa", "totalCost" to "0"), 409)
+            put(estimate, body)
             put("$path/release")
             return path
         }
         val revision = version(unit)
         val first = order(revision)
         val second = order(revision)
-        fun receive(path:String,n:Int,status:Int=200) = put("$path/finished-receipts/${UUID.randomUUID()}",mapOf("quantity" to n),status)
-        receive(first,6)
-        receive(second,4)
-        put("${stock(material)}/reversals/${UUID.randomUUID()}",mapOf("sourceId" to opening),409)
+        fun receive(path: String, n: Int, status: Int = 200) =
+            put("$path/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to n), status)
+        receive(first, 6)
+        receive(second, 4)
+        put("${stock(material)}/reversals/${UUID.randomUUID()}", mapOf("sourceId" to opening), 409)
         consume(8)
-        put("$second/closure",mapOf("reason" to "Custo real","totalCost" to "3.33"))
-        val valuation = get("/api/units/$plant/costs/internal-orders/"+second.substringAfterLast('/'))
-        assertEquals("1.67",valuation["consumptions"].single()["value"].stringValue())
-        assertEquals("1.66",valuation["remainingValue"].stringValue())
-        balances(material,"2","0","2")
-        val otherUnit = item(Kind.unit,"Par")
-        val saved = catalog.get(group,material,Kind.material)
-        catalog.save(group,Kind.material,saved.value.copy(unitId=otherUnit),material)
+        put("$second/closure", mapOf("reason" to "Custo real", "totalCost" to "3.33"))
+        val valuation = get("/api/units/$plant/costs/internal-orders/" + second.substringAfterLast('/'))
+        assertEquals("1.67", valuation["consumptions"].single()["value"].stringValue())
+        assertEquals("1.66", valuation["remainingValue"].stringValue())
+        balances(material, "2", "0", "2")
+        val otherUnit = item(Kind.unit, "Par")
+        val saved = catalog.get(GroupId(group), material, Kind.material)
+        catalog.save(GroupId(group), Kind.material, saved.value.copy(unitId = otherUnit), material)
         val incompatible = order(version(otherUnit))
-        receive(incompatible,1,409)
-        assertEquals(0,get("$incompatible/finished-receipts")["received"].intValue())
-        assertEquals(2,get("$second/finished-receipts")["stock"].intValue())
+        receive(incompatible, 1, 409)
+        assertEquals(0, get("$incompatible/finished-receipts")["received"].intValue())
+        assertEquals(2, get("$second/finished-receipts")["stock"].intValue())
     }
+
     @Test fun cuttingTheVillageConsumesTwelveWhitePlatesOnce() {
-        val village = item(Kind.product,"Vila Natalina 1 - Vermelha (Montagem Interna)")
-        val house = item(Kind.part,"Casinha Branca")
-        val white = item(Kind.material,"Placa MDF 2,5mm UF Branca",category,unit)
-        val sheet = Sheet(listOf(PieceLine(house,2,listOf("Corte Laser","Limpeza","Emb. Parcial"))),
-            listOf(MaterialLine(white,unit,"0.20".toBigDecimal())))
-        val draft = sheets.create(group,village,sheet)
-        sheets.publish(group,village,draft.id,draft.revision,"Engenharia")
+        val village = item(Kind.product, "Vila Natalina 1 - Vermelha (Montagem Interna)")
+        val house = item(Kind.part, "Casinha Branca")
+        val white = item(Kind.material, "Placa MDF 2,5mm UF Branca", category, unit)
+        val sheet = Sheet(
+            listOf(PieceLine(house, 2, listOf("Corte Laser", "Limpeza", "Emb. Parcial"))),
+            listOf(MaterialLine(white, unit, "0.20".toBigDecimal())),
+        )
+        val draft = sheets.create(GroupId(group), village, sheet)
+        sheets.publish(GroupId(group), village, draft.id, draft.revision, "Engenharia")
         open(white)
         val path = "$base/${UUID.randomUUID()}"
-        put(path, mapOf("productId" to village,"version" to 1,"quantity" to 150))
+        put(path, mapOf("productId" to village, "version" to 1, "quantity" to 150))
         put("$path/release")
-        balances(white,"100","30","70")
+        balances(white, "100", "30", "70")
         val url = "$path/reports/${UUID.randomUUID()}"
-        val cut = mapOf("pieceIndex" to 0,"stepIndex" to 0,"quantity" to 60,
-            "consumption" to mapOf("materialId" to white,"quantity" to "12"))
-        val execution = put(url,cut)
-        balances(white,"88","18","70")
-        assertEquals(execution,put(url,cut))
-        balances(white,"88","18","70")
-        assertEquals(1,execution["reports"].size())
-        assertEquals("60",execution["pieces"][0]["steps"][1]["available"].stringValue())
-        assertEquals("18",execution["materials"][0]["remaining"].stringValue())
-        assertEquals(execution,get("$path/execution"))
-        assertEquals(execution,get("$base/kanban").single())
-        assertEquals("Direção de teste",execution["reports"][0]["actor"].stringValue())
-        val logged = db.queryForMap("select actor_subject,actor_issuer from production_stage_report where plant_id=?",plant)
-        assertEquals(account.toString(),logged["actor_subject"])
-        assertEquals(System.getenv("OIDC_ISSUER"),logged["actor_issuer"])
+        val cut = mapOf(
+            "pieceIndex" to 0,
+            "stepIndex" to 0,
+            "quantity" to 60,
+            "consumption" to mapOf("materialId" to white, "quantity" to "12"),
+        )
+        val execution = put(url, cut)
+        balances(white, "88", "18", "70")
+        assertEquals(execution, put(url, cut))
+        balances(white, "88", "18", "70")
+        assertEquals(1, execution["reports"].size())
+        assertEquals("60", execution["pieces"][0]["steps"][1]["available"].stringValue())
+        assertEquals("18", execution["materials"][0]["remaining"].stringValue())
+        assertEquals(execution, get("$path/execution"))
+        assertEquals(execution, get("$base/kanban").single())
+        assertEquals("Direção de teste", execution["reports"][0]["actor"].stringValue())
+        val logged = db.queryForMap("select actor_subject,actor_issuer from production_stage_report where plant_id=?", plant)
+        assertEquals(account.toString(), logged["actor_subject"])
+        assertEquals(System.getenv("OIDC_ISSUER"), logged["actor_issuer"])
     }
 
     @Test fun checkingThirtyVillageKitsReceivesThemOnceAndKeepsOrderOpen() {
-        val village = item(Kind.product,"Vila Natalina")
-        val draft = sheets.create(group,village,Sheet(listOf(PieceLine(wheel,1,listOf("Montagem"))),emptyList()))
-        sheets.publish(group,village,draft.id,draft.revision,"Engenharia")
+        val village = item(Kind.product, "Vila Natalina")
+        val draft = sheets.create(GroupId(group), village, Sheet(listOf(PieceLine(wheel, 1, listOf("Montagem"))), emptyList()))
+        sheets.publish(GroupId(group), village, draft.id, draft.revision, "Engenharia")
         val order = "$base/${UUID.randomUUID()}"
-        put(order, mapOf("productId" to village,"version" to 1,"quantity" to 150))
+        put(order, mapOf("productId" to village, "version" to 1, "quantity" to 150))
         val receipts = "$order/finished-receipts"
         val first = "$receipts/${UUID.randomUUID()}"
         val thirty = mapOf("quantity" to 30)
-        put(first,thirty,409)
+        put(first, thirty, 409)
         put("$order/release")
-        val result = put(first,thirty)
-        assertEquals(30,result["received"].intValue())
-        assertEquals(120,result["remaining"].intValue())
-        assertEquals(30,result["stock"].intValue())
-        assertEquals(result,put(first,thirty))
-        put(first,mapOf("quantity" to 31),409)
-        put("$receipts/${UUID.randomUUID()}",mapOf("quantity" to 121),409)
-        assertEquals(result,get(receipts))
-        assertEquals("released",get(order)["status"].stringValue())
-        assertEquals(150,put("$receipts/${UUID.randomUUID()}",mapOf("quantity" to 120))["stock"].intValue())
+        val result = put(first, thirty)
+        assertEquals(30, result["received"].intValue())
+        assertEquals(120, result["remaining"].intValue())
+        assertEquals(30, result["stock"].intValue())
+        assertEquals(result, put(first, thirty))
+        put(first, mapOf("quantity" to 31), 409)
+        put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 121), 409)
+        assertEquals(result, get(receipts))
+        assertEquals("released", get(order)["status"].stringValue())
+        assertEquals(150, put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 120))["stock"].intValue())
     }
 
     @Test fun saleReducesOnlyFinishedStockAndReplayIsSafe() {
@@ -322,16 +379,21 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
         val receipts = "$order/finished-receipts"
         put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 30))
         val url = "/api/units/$plant/sales/${UUID.randomUUID()}"
-        val sale = mapOf("productId" to product, "quantity" to 10, "unitPrice" to "12.50",
-            "channel" to "Loja física", "date" to "2026-11-27")
-        assertEquals("125.00", put(url,sale)["total"].stringValue())
-        put(url,sale)
-        put(url,sale + ("quantity" to 9),409)
-        put("/api/units/$plant/sales/${UUID.randomUUID()}",sale + ("quantity" to 21),409)
-        assertEquals(20,get(receipts)["stock"].intValue())
-        assertEquals(30,get(receipts)["received"].intValue())
-        assertEquals(90,put("$receipts/${UUID.randomUUID()}",mapOf("quantity" to 70))["stock"].intValue())
-        assertEquals(1,get("/api/units/$plant/sales").size())
+        val sale = mapOf(
+            "productId" to product,
+            "quantity" to 10,
+            "unitPrice" to "12.50",
+            "channel" to "Loja física",
+            "date" to "2026-11-27",
+        )
+        assertEquals("125.00", put(url, sale)["total"].stringValue())
+        put(url, sale)
+        put(url, sale + ("quantity" to 9), 409)
+        put("/api/units/$plant/sales/${UUID.randomUUID()}", sale + ("quantity" to 21), 409)
+        assertEquals(20, get(receipts)["stock"].intValue())
+        assertEquals(30, get(receipts)["received"].intValue())
+        assertEquals(90, put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 70))["stock"].intValue())
+        assertEquals(1, get("/api/units/$plant/sales").size())
     }
 
     @Test fun reconcilesShortageAndClosesUnusedReservation() {
@@ -339,574 +401,749 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
         publish(material to "0.30")
         open(material)
         val order = "$base/${UUID.randomUUID()}"
-        put(order,command())
+        put(order, command())
         put("$order/release")
-        put("$order/reports/${UUID.randomUUID()}", work(quantity=1,material=material,used="12"))
+        put("$order/reports/${UUID.randomUUID()}", work(quantity = 1, material = material, used = "12"))
         val receipts = "$order/finished-receipts"
         val original = UUID.randomUUID()
-        put("$receipts/$original",mapOf("quantity" to 30))
-        val committedSale="/api/units/$plant/sales/${UUID.randomUUID()}"
-        put(committedSale,mapOf("date" to "2026-11-27","productId" to product,
-            "quantity" to 29,"unitPrice" to "10","channel" to "Loja"))
+        put("$receipts/$original", mapOf("quantity" to 30))
+        val committedSale = "/api/units/$plant/sales/${UUID.randomUUID()}"
+        put(
+            committedSale,
+            mapOf(
+                "date" to "2026-11-27",
+                "productId" to product,
+                "quantity" to 29,
+                "unitPrice" to "10",
+                "channel" to "Loja",
+            ),
+        )
         val adjustment = "$order/corrections/${UUID.randomUUID()}"
-        val input = mapOf("receiptId" to original,"revision" to 0,"counted" to 28,"reason" to "Recontagem física")
-        assertEquals("pending",put(adjustment,input)["state"].stringValue())
-        assertEquals(0,get(receipts)["stock"].intValue())
-        put("$committedSale/dispatches/${UUID.randomUUID()}",mapOf("date" to "2026-11-27","quantity" to 29),409)
-        put("$adjustment/resolution",mapOf("reason" to "Conferência complementar"),409)
-        put("$receipts/${UUID.randomUUID()}",mapOf("quantity" to 1))
-        put("$adjustment/resolution",mapOf("reason" to "Conferência complementar"))
-        put("$adjustment/resolution",mapOf("reason" to "Conferência complementar"))
-        assertEquals(29,get(receipts)["received"].intValue())
-        put("$order/closure",mapOf("reason" to "Lote encerrado"))
-        put("$order/closure",mapOf("reason" to "Lote encerrado"))
-        balances(material,"88","0","88")
-        assertEquals("closed",get(order)["status"].stringValue())
-        put("$receipts/${UUID.randomUUID()}",mapOf("quantity" to 1),409)
-        put("$order/reports/${UUID.randomUUID()}",work(),409)
+        val input = mapOf("receiptId" to original, "revision" to 0, "counted" to 28, "reason" to "Recontagem física")
+        assertEquals("pending", put(adjustment, input)["state"].stringValue())
+        assertEquals(0, get(receipts)["stock"].intValue())
+        put("$committedSale/dispatches/${UUID.randomUUID()}", mapOf("date" to "2026-11-27", "quantity" to 29), 409)
+        put("$adjustment/resolution", mapOf("reason" to "Conferência complementar"), 409)
+        put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 1))
+        put("$adjustment/resolution", mapOf("reason" to "Conferência complementar"))
+        put("$adjustment/resolution", mapOf("reason" to "Conferência complementar"))
+        assertEquals(29, get(receipts)["received"].intValue())
+        put("$order/closure", mapOf("reason" to "Lote encerrado"))
+        put("$order/closure", mapOf("reason" to "Lote encerrado"))
+        balances(material, "88", "0", "88")
+        assertEquals("closed", get(order)["status"].stringValue())
+        put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 1), 409)
+        put("$order/reports/${UUID.randomUUID()}", work(), 409)
     }
 
     @Test fun purchasesRemainLinkedToPhysicalReceiptsAndReversals() {
-        val material=plate()
-        val path="/api/units/$plant/purchases"
-        val row=mapOf("materialId" to material,"unitId" to unit,"quantity" to "10","amount" to "100.00",
-            "date" to "2026-11-27","supplier" to "Madeireira")
-        val first="$path/${UUID.randomUUID()}"
-        put(first,row)
-        put(first,row)
-        val second="$path/${UUID.randomUUID()}"
-        put(second,row+("amount" to "140.00"))
-        balances(material,"20","0","20")
-        val summary=get("$path/summary?materialId=$material")
-        assertEquals("12.00",summary["average"].stringValue())
-        assertEquals("14.00",summary["last"].stringValue())
+        val material = plate()
+        val path = "/api/units/$plant/purchases"
+        val row = mapOf(
+            "materialId" to material,
+            "unitId" to unit,
+            "quantity" to "10",
+            "amount" to "100.00",
+            "date" to "2026-11-27",
+            "supplier" to "Madeireira",
+        )
+        val first = "$path/${UUID.randomUUID()}"
+        put(first, row)
+        put(first, row)
+        val second = "$path/${UUID.randomUUID()}"
+        put(second, row + ("amount" to "140.00"))
+        balances(material, "20", "0", "20")
+        val summary = get("$path/summary?materialId=$material")
+        assertEquals("12.00", summary["average"].stringValue())
+        assertEquals("14.00", summary["last"].stringValue())
         put("$second/reversal")
         put("$second/reversal")
-        balances(material,"10","0","10")
-        assertEquals("10.00",get("$path/summary?materialId=$material")["average"].stringValue())
+        balances(material, "10", "0", "10")
+        assertEquals("10.00", get("$path/summary?materialId=$material")["average"].stringValue())
     }
 
     @Test fun returnsToSupplierLedgerLeaveFortyPiecesOutstanding() {
-        val intermediate=item(Kind.material,"Roda",category,unit)
-        open(intermediate,"10")
+        val intermediate = item(Kind.material, "Roda", category, unit)
+        open(intermediate, "10")
         publish()
-        val id=UUID.randomUUID()
-        put("$base/$id",command())
+        val id = UUID.randomUUID()
+        put("$base/$id", command())
         put("$base/$id/release")
-        val path="/api/units/$plant/outsourcing/${UUID.randomUUID()}"
-        val dispatch=mapOf("orderId" to id,"pieceIndex" to 0,"quantity" to 100,"date" to "2026-11-27",
-            "partner" to "Pintura","unitPrice" to "2.00")
-        assertEquals(id.toString(),get("/api/units/$plant/outsourcing/orders").single()["id"].stringValue())
-        put(path,dispatch)
-        put(path,dispatch)
-        val first="$path/returns/${UUID.randomUUID()}"
-        val body=mapOf("date" to "2026-11-27","returned" to 60,"lost" to 0,"note" to "Entrega parcial")
-        assertEquals(40,put(first,body)["remaining"].intValue())
-        assertEquals(40,put(first,body)["remaining"].intValue())
-        val openService=get("/api/units/$plant/dashboard/current/outsourcing")["rows"].single()
-        assertEquals("peça",openService["unit"].stringValue())
-        assertEquals(40,openService["pending"].intValue())
-        assertTrue(openService["lots"].single()["lotNumber"].longValue()>0)
-        balances(intermediate,"70","0","70")
-        assertEquals(2,get(stock(intermediate))["movements"].size())
-        put("$path/returns/${UUID.randomUUID()}",body,409)
-        val partial=put("$path/returns/${UUID.randomUUID()}",body+mapOf("returned" to 35,"lost" to 5))
-        assertEquals(0,partial["remaining"].intValue())
-        assertEquals(5,partial["pending"].intValue())
-        balances(intermediate,"105","0","105")
-        val replacement="$path/supplements/${UUID.randomUUID()}"
-        val supply=mapOf("date" to "2026-11-28","quantity" to 5,"note" to "Complemento")
-        put(replacement,supply+("quantity" to 6),409)
-        put(replacement,supply+("date" to "2026-11-26"),409)
-        put(replacement,supply)
-        put(replacement,supply+("quantity" to 1),409)
-        val final=put("$path/returns/${UUID.randomUUID()}",body+mapOf("date" to "2026-11-28","returned" to 5))
-        assertEquals(0,final["pending"].intValue())
-        assertEquals("2026-11-28",final["releasedOn"].stringValue())
-        balances(intermediate,"110","0","110")
+        val path = "/api/units/$plant/outsourcing/${UUID.randomUUID()}"
+        val dispatch = mapOf(
+            "orderId" to id,
+            "pieceIndex" to 0,
+            "quantity" to 100,
+            "date" to "2026-11-27",
+            "partner" to "Pintura",
+            "unitPrice" to "2.00",
+        )
+        assertEquals(id.toString(), get("/api/units/$plant/outsourcing/orders").single()["id"].stringValue())
+        put(path, dispatch)
+        put(path, dispatch)
+        val first = "$path/returns/${UUID.randomUUID()}"
+        val body = mapOf("date" to "2026-11-27", "returned" to 60, "lost" to 0, "note" to "Entrega parcial")
+        assertEquals(40, put(first, body)["remaining"].intValue())
+        assertEquals(40, put(first, body)["remaining"].intValue())
+        val openService = get("/api/units/$plant/dashboard/current/outsourcing")["rows"].single()
+        assertEquals("peça", openService["unit"].stringValue())
+        assertEquals(40, openService["pending"].intValue())
+        assertTrue(openService["lots"].single()["lotNumber"].longValue() > 0)
+        balances(intermediate, "70", "0", "70")
+        assertEquals(2, get(stock(intermediate))["movements"].size())
+        put("$path/returns/${UUID.randomUUID()}", body, 409)
+        val partial = put("$path/returns/${UUID.randomUUID()}", body + mapOf("returned" to 35, "lost" to 5))
+        assertEquals(0, partial["remaining"].intValue())
+        assertEquals(5, partial["pending"].intValue())
+        balances(intermediate, "105", "0", "105")
+        val replacement = "$path/supplements/${UUID.randomUUID()}"
+        val supply = mapOf("date" to "2026-11-28", "quantity" to 5, "note" to "Complemento")
+        put(replacement, supply + ("quantity" to 6), 409)
+        put(replacement, supply + ("date" to "2026-11-26"), 409)
+        put(replacement, supply)
+        put(replacement, supply + ("quantity" to 1), 409)
+        val final = put("$path/returns/${UUID.randomUUID()}", body + mapOf("date" to "2026-11-28", "returned" to 5))
+        assertEquals(0, final["pending"].intValue())
+        assertEquals("2026-11-28", final["releasedOn"].stringValue())
+        balances(intermediate, "110", "0", "110")
     }
 
     @Test fun currentDashboardExplainsStagesAndRollingMaterialShortages() {
-        val material=plate()
-        val draft=sheets.create(group,product,Sheet(listOf(PieceLine(wheel,1,listOf("Corte","Pintura"))),
-            listOf(MaterialLine(material,unit,"5.5".toBigDecimal()))))
-        sheets.publish(group,product,draft.id,draft.revision,"Engenharia")
-        open(material,"75")
-        val order=UUID.randomUUID()
-        put("$base/$order",command(10))
+        val material = plate()
+        val draft = sheets.create(
+            GroupId(group),
+            product,
+            Sheet(
+                listOf(PieceLine(wheel, 1, listOf("Corte", "Pintura"))),
+                listOf(MaterialLine(material, unit, "5.5".toBigDecimal())),
+            ),
+        )
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, "Engenharia")
+        open(material, "75")
+        val order = UUID.randomUUID()
+        put("$base/$order", command(10))
         put("$base/$order/release")
-        put("$base/$order/reports/${UUID.randomUUID()}",work(quantity=6,material=material,used="25"))
-        put("$base/$order/reports/${UUID.randomUUID()}",work(step=1,quantity=2))
-        val current="/api/units/$plant/dashboard/current"
-        val materialRow=get("$current/materials")["rows"].single()
-        assertEquals(material.toString(),materialRow["materialId"].stringValue())
-        assertEquals(listOf("50","30","20","25"),listOf("physical","reserved","available","consumed").map { materialRow[it].stringValue() })
-        assertEquals(materialRow,get("/api/units/$plant/planning/weekly")["rows"].single())
-        val stages=get("$current/stages")["rows"].toList()
-        assertEquals(listOf("4","4","2"),stages.map { it["quantity"].stringValue() })
-        assertEquals(listOf("Corte","Pintura",null),stages.map { if(it["stage"].isNull) null else it["stage"].stringValue() })
-        assertTrue(stages.all { it["cardCount"].intValue()==1 && it["cards"].single()["orderId"].stringValue()==order.toString() })
-        db.update("update stock_movement set occurred_at=date_sub(utc_timestamp(6),interval 169 hour) where plant_id=? and kind='consumption'",plant)
+        put("$base/$order/reports/${UUID.randomUUID()}", work(quantity = 6, material = material, used = "25"))
+        put("$base/$order/reports/${UUID.randomUUID()}", work(step = 1, quantity = 2))
+        val current = "/api/units/$plant/dashboard/current"
+        val materialRow = get("$current/materials")["rows"].single()
+        assertEquals(material.toString(), materialRow["materialId"].stringValue())
+        assertEquals(
+            listOf("50", "30", "20", "25"),
+            listOf("physical", "reserved", "available", "consumed").map {
+                materialRow[it].stringValue()
+            },
+        )
+        assertEquals(materialRow, get("/api/units/$plant/planning/weekly")["rows"].single())
+        val stages = get("$current/stages")["rows"].toList()
+        assertEquals(listOf("4", "4", "2"), stages.map { it["quantity"].stringValue() })
+        assertEquals(listOf("Corte", "Pintura", null), stages.map { if (it["stage"].isNull) null else it["stage"].stringValue() })
+        assertTrue(stages.all { it["cardCount"].intValue() == 1 && it["cards"].single()["orderId"].stringValue() == order.toString() })
+        db.update(
+            "update stock_movement set occurred_at=date_sub(utc_timestamp(6),interval 169 hour) where plant_id=? and kind='consumption'",
+            plant,
+        )
         assertTrue(get("$current/materials")["rows"].isEmpty)
-        assertEquals("0",get("/api/units/$plant/planning/weekly")["rows"].single()["consumed"].stringValue())
-        val newMaterial=plate()
-        val weekly="/api/units/$plant/planning/weekly"
-        fun virgin()=get(weekly)["rows"].single { it["materialId"].stringValue()==newMaterial.toString() }
-        assertEquals("0",virgin()["physical"].stringValue())
+        assertEquals("0", get("/api/units/$plant/planning/weekly")["rows"].single()["consumed"].stringValue())
+        val newMaterial = plate()
+        val weekly = "/api/units/$plant/planning/weekly"
+        fun virgin() = get(weekly)["rows"].single { it["materialId"].stringValue() == newMaterial.toString() }
+        assertEquals("0", virgin()["physical"].stringValue())
         assertFalse(virgin()["reorder"].booleanValue())
-        open(newMaterial,"2")
-        assertEquals("0",virgin()["reserved"].stringValue())
+        open(newMaterial, "2")
+        assertEquals("0", virgin()["reserved"].stringValue())
         assertTrue(get(weekly)["expiresAt"].isNull)
 
-        val other="other-$plant"
-        db.update("insert into plant(id,group_id,name) values(?,?,?)",other,group,other)
-        assertTrue(get(current.replace(plant,other)+"/stages")["rows"].isEmpty)
-        val viewer=UUID.randomUUID()
-        val role="stage-$viewer"
-        db.update("insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",viewer,group,System.getenv("OIDC_ISSUER"),viewer.toString(),role)
-        db.update("insert into job_role values(?,?)",role,role)
-        db.update("insert into role_action values(?,'dashboard.read'),(?,'production.read')",role,role)
-        db.update("insert into assignment(group_id,account_id,role_id,plant_id) values(?,?,?,?)",group,viewer,role,plant)
-        val session=user(viewer)
-        get("$current/stages",actor=session)
-        for(section in listOf("materials","assembly","outsourcing")) get("$current/$section",403,session)
-        get(current.replace(plant,other)+"/stages",403,session)
-        db.update("delete from role_action where role_id=? and action='production.read'",role)
-        get("$current/stages",403,session)
+        val other = "other-$plant"
+        db.update("insert into plant(id,group_id,name) values(?,?,?)", other, group, other)
+        assertTrue(get(current.replace(plant, other) + "/stages")["rows"].isEmpty)
+        val viewer = UUID.randomUUID()
+        val role = "stage-$viewer"
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
+            viewer,
+            group,
+            System.getenv("OIDC_ISSUER"),
+            viewer.toString(),
+            role,
+        )
+        db.update("insert into job_role values(?,?)", role, role)
+        db.update("insert into role_action values(?,'dashboard.read'),(?,'production.read')", role, role)
+        db.update("insert into assignment(group_id,account_id,role_id,plant_id) values(?,?,?,?)", group, viewer, role, plant)
+        val session = user(viewer)
+        get("$current/stages", actor = session)
+        for (section in listOf("materials", "assembly", "outsourcing")) get("$current/$section", 403, session)
+        get(current.replace(plant, other) + "/stages", 403, session)
+        db.update("delete from role_action where role_id=? and action='production.read'", role)
+        get("$current/stages", 403, session)
     }
 
-    @Test fun rollingWeekUsesExactInstantsAndTheCurrentReservation(@Autowired planning:erp.planning.FactoryPlanning) {
-        val material=plate()
+    @Test fun rollingWeekUsesExactInstantsAndTheCurrentReservation(@Autowired planning: erp.planning.application.PartPlanning) {
+        val material = plate()
         publish(material to "0.25")
-        open(material,"75")
-        val order="$base/${UUID.randomUUID()}"
-        put(order,command());put("$order/release")
-        val end=java.time.Instant.parse("2026-11-10T17:00:00Z")
-        val limit=end.minus(168,java.time.temporal.ChronoUnit.HOURS)
-        for((index,at) in listOf(limit.minusSeconds(1),limit,limit.plusSeconds(1),end,end.plusSeconds(1)).withIndex()) {
-            val key=UUID.randomUUID()
-            put("$order/reports/$key",work(quantity=1,material=material,used=(index+1).toString()))
-            db.update("update stock_movement set occurred_at=? where plant_id=? and report_id=?",
-                java.time.LocalDateTime.ofInstant(at,java.time.ZoneOffset.UTC),plant,key)
+        open(material, "75")
+        val order = "$base/${UUID.randomUUID()}"
+        put(order, command())
+        put("$order/release")
+        val end = java.time.Instant.parse("2026-11-10T17:00:00Z")
+        val limit = end.minus(168, java.time.temporal.ChronoUnit.HOURS)
+        for ((index, at) in listOf(limit.minusSeconds(1), limit, limit.plusSeconds(1), end, end.plusSeconds(1)).withIndex()) {
+            val key = UUID.randomUUID()
+            put("$order/reports/$key", work(quantity = 1, material = material, used = (index + 1).toString()))
+            db.update(
+                "update stock_movement set occurred_at=? where plant_id=? and report_id=?",
+                java.time.LocalDateTime.ofInstant(at, java.time.ZoneOffset.UTC),
+                plant,
+                key,
+            )
         }
-        val snapshot=planning.week(group,plant,end)
-        assertEquals(end.plusSeconds(1),snapshot.expiresAt)
-        assertNull(planning.week(group,plant,end.plus(169,java.time.temporal.ChronoUnit.HOURS)).expiresAt)
-        val item=snapshot.rows.single()
-        assertEquals("7",item.consumed)
+        val snapshot = planning.week(GroupId(group), plant, end)
+        assertEquals(end.plusSeconds(1), snapshot.expiresAt)
+        assertNull(planning.week(GroupId(group), plant, end.plus(169, java.time.temporal.ChronoUnit.HOURS)).expiresAt)
+        val item = snapshot.rows.single()
+        assertEquals("7", item.consumed)
         assertFalse(item.reorder)
-        val extra="$base/${UUID.randomUUID()}"
-        put(extra,command(180));put("$extra/release")
-        val updated=planning.week(group,plant,end).rows.single()
-        assertEquals("5",updated.available)
+        val extra = "$base/${UUID.randomUUID()}"
+        put(extra, command(180))
+        put("$extra/release")
+        val updated = planning.week(GroupId(group), plant, end).rows.single()
+        assertEquals("5", updated.available)
         assertTrue(updated.reorder)
-        put("$extra/closure",mapOf("reason" to "Liberação da reserva"))
-        assertFalse(planning.week(group,plant,end).rows.single().reorder)
+        put("$extra/closure", mapOf("reason" to "Liberação da reserva"))
+        assertFalse(planning.week(GroupId(group), plant, end).rows.single().reorder)
     }
 
     @Test fun stageTotalsPreserveEveryPieceBeyondJavascriptAndLongLimits() {
-        val sheet=Sheet(listOf(PieceLine(wheel,Int.MAX_VALUE,listOf("Corte"))),emptyList())
-        val draft=sheets.create(group,product,sheet)
-        sheets.publish(group,product,draft.id,draft.revision,"Engenharia")
+        val sheet = Sheet(listOf(PieceLine(wheel, Int.MAX_VALUE, listOf("Corte"))), emptyList())
+        val draft = sheets.create(GroupId(group), product, sheet)
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, "Engenharia")
         repeat(3) {
-            val order="$base/${UUID.randomUUID()}"
-            put(order,command(Int.MAX_VALUE));put("$order/release")
+            val order = "$base/${UUID.randomUUID()}"
+            put(order, command(Int.MAX_VALUE))
+            put("$order/release")
         }
-        val stages=get("/api/units/$plant/dashboard/current/stages")["rows"]
-        val cutting=stages.single { it["stage"].isString }
-        assertEquals("13835058042397261827",cutting["quantity"].stringValue())
-        assertEquals(List(3) { "4611686014132420609" },cutting["cards"].toList().map { it["quantity"].stringValue() })
-        assertEquals("0",stages.single { it["stage"].isNull }["quantity"].stringValue())
+        val stages = get("/api/units/$plant/dashboard/current/stages")["rows"]
+        val cutting = stages.single { it["stage"].isString }
+        assertEquals("13835058042397261827", cutting["quantity"].stringValue())
+        assertEquals(List(3) { "4611686014132420609" }, cutting["cards"].toList().map { it["quantity"].stringValue() })
+        assertEquals("0", stages.single { it["stage"].isNull }["quantity"].stringValue())
     }
 
     @Test fun separationMovesSharedCapacityAndReceiptConsumesItOnce() {
-        val roof=item(Kind.part,"Telhado")
-        val other=item(Kind.product,"Outra casa")
-        val piece=PieceLine(wheel,2,listOf("Corte"))
-        for ((id,parts) in listOf(product to listOf(piece,PieceLine(roof,1,listOf("Corte"))),other to listOf(piece))) {
-            val draft=sheets.create(group,id,Sheet(parts,emptyList()))
-            sheets.publish(group,id,draft.id,draft.revision,"Engenharia")
+        val roof = item(Kind.part, "Telhado")
+        val other = item(Kind.product, "Outra casa")
+        val piece = PieceLine(wheel, 2, listOf("Corte"))
+        for ((id, parts) in listOf(product to listOf(piece, PieceLine(roof, 1, listOf("Corte"))), other to listOf(piece))) {
+            val draft = sheets.create(GroupId(group), id, Sheet(parts, emptyList()))
+            sheets.publish(GroupId(group), id, draft.id, draft.revision, "Engenharia")
         }
-        val planning="/api/units/$plant/planning"
-        fun opening(part:UUID,count:Int)=put("$planning/movements/${UUID.randomUUID()}",mapOf("partId" to part,"kind" to "opening","quantity" to count,"reason" to "Estoque conferido"))
-        opening(wheel,10)
-        val id=UUID.randomUUID()
-        put("$base/$id",command(10));put("$base/$id/release")
-        val selections="$planning/products/$product/versions/1/orders"
-        assertEquals(10,get(selections).single()["remaining"].intValue())
-        val path="$planning/orders/$id/separations/${UUID.randomUUID()}"
-        put(path,mapOf("quantity" to 1),409)
-        opening(roof,10)
-        val dashboard="/api/units/$plant/dashboard/current/assembly"
-        fun capacities()=get(dashboard)["rows"].toList().map { it["kits"].intValue() }
-        assertEquals(listOf(5,5),capacities())
-        val confirmed=put(path,mapOf("quantity" to 1))
-        assertEquals(confirmed,put(path,mapOf("quantity" to 1)))
-        put(path,mapOf("quantity" to 2),409)
-        assertEquals(listOf(4,4),capacities())
-        val receipt=UUID.randomUUID()
-        put("$base/$id/finished-receipts/$receipt",mapOf("quantity" to 1))
-        put("$base/$id/finished-receipts/$receipt",mapOf("quantity" to 1))
-        val capacity="$planning/products/$product/versions/1/capacity"
-        val part=get(capacity)["parts"].first()
-        assertEquals(listOf(8,0,8),listOf("ready","reserved","free").map { part[it].intValue() })
-        assertEquals(1,get(selections).single()["separations"].single()["consumed"].intValue())
-        val corrected=mapOf("receiptId" to receipt,"revision" to 0,"counted" to 0,"reason" to "Conferência")
-        put("$base/$id/corrections/${UUID.randomUUID()}",corrected)
-        assertEquals(2,get(capacity)["parts"].first()["reserved"].intValue())
-        put("$path/cancellation");put("$path/cancellation")
-        assertEquals(listOf(5,5),capacities())
+        val planning = "/api/units/$plant/planning"
+        fun opening(part: UUID, count: Int) = put(
+            "$planning/movements/${UUID.randomUUID()}",
+            mapOf(
+                "partId" to part,
+                "kind" to "opening",
+                "quantity" to count,
+                "reason" to "Estoque conferido",
+            ),
+        )
+        opening(wheel, 10)
+        val id = UUID.randomUUID()
+        put("$base/$id", command(10))
+        put("$base/$id/release")
+        val selections = "$planning/products/$product/versions/1/orders"
+        assertEquals(10, get(selections).single()["remaining"].intValue())
+        val path = "$planning/orders/$id/separations/${UUID.randomUUID()}"
+        put(path, mapOf("quantity" to 1), 409)
+        opening(roof, 10)
+        val dashboard = "/api/units/$plant/dashboard/current/assembly"
+        fun capacities() = get(dashboard)["rows"].toList().map { it["kits"].intValue() }
+        assertEquals(listOf(5, 5), capacities())
+        val confirmed = put(path, mapOf("quantity" to 1))
+        assertEquals(confirmed, put(path, mapOf("quantity" to 1)))
+        put(path, mapOf("quantity" to 2), 409)
+        assertEquals(listOf(4, 4), capacities())
+        val receipt = UUID.randomUUID()
+        put("$base/$id/finished-receipts/$receipt", mapOf("quantity" to 1))
+        put("$base/$id/finished-receipts/$receipt", mapOf("quantity" to 1))
+        val capacity = "$planning/products/$product/versions/1/capacity"
+        val part = get(capacity)["parts"].first()
+        assertEquals(listOf(8, 0, 8), listOf("ready", "reserved", "free").map { part[it].intValue() })
+        assertEquals(1, get(selections).single()["separations"].single()["consumed"].intValue())
+        val corrected = mapOf("receiptId" to receipt, "revision" to 0, "counted" to 0, "reason" to "Conferência")
+        put("$base/$id/corrections/${UUID.randomUUID()}", corrected)
+        assertEquals(2, get(capacity)["parts"].first()["reserved"].intValue())
+        put("$path/cancellation")
+        put("$path/cancellation")
+        assertEquals(listOf(5, 5), capacities())
     }
 
     @Test fun concurrentAssemblyOrdersCannotSeparateTheLastKitTwice() {
         publish()
-        val planning="/api/units/$plant/planning"
-        put("$planning/movements/${UUID.randomUUID()}",mapOf("partId" to wheel,"kind" to "opening","quantity" to 4,"reason" to "Inventário"))
-        val orders=List(2) { UUID.randomUUID() }
-        orders.forEach { put("$base/$it",command(1));put("$base/$it/release") }
-        val barrier=CyclicBarrier(2)
-        val results=Executors.newFixedThreadPool(2).use { pool ->
-            pool.invokeAll(orders.map { id -> Callable {
-                barrier.await(10,TimeUnit.SECONDS)
-                mvc.put("$planning/orders/$id/separations/${UUID.randomUUID()}") {
-                    with(admin);contentType=MediaType.APPLICATION_JSON;content="""{"quantity":1}"""
-                }.andReturn().response.status
-            }}).map { it.get(20,TimeUnit.SECONDS) }
+        val planning = "/api/units/$plant/planning"
+        put(
+            "$planning/movements/${UUID.randomUUID()}",
+            mapOf("partId" to wheel, "kind" to "opening", "quantity" to 4, "reason" to "Inventário"),
+        )
+        val orders = List(2) { UUID.randomUUID() }
+        orders.forEach {
+            put("$base/$it", command(1))
+            put("$base/$it/release")
         }
-        assertEquals(listOf(200,409),results.sorted())
-        val winner=orders[results.indexOf(200)]
-        put("$base/$winner/closure",mapOf("reason" to "Fim da montagem"))
-        val loser=orders[results.indexOf(409)]
-        val path="$planning/orders/$loser/separations/${UUID.randomUUID()}"
-        put(path,mapOf("quantity" to 2),409)
-        for(invalid in listOf(0,1.5,"1",2147483648L)) put(path,mapOf("quantity" to invalid),400)
-        put(path,mapOf("quantity" to 1))
-        put("$planning/orders/$loser/separations/${UUID.randomUUID()}/cancellation",status=404)
+        val barrier = CyclicBarrier(2)
+        val results = Executors.newFixedThreadPool(2).use { pool ->
+            pool.invokeAll(
+                orders.map { id ->
+                    Callable {
+                        barrier.await(10, TimeUnit.SECONDS)
+                        mvc.put("$planning/orders/$id/separations/${UUID.randomUUID()}") {
+                            with(admin)
+                            contentType = MediaType.APPLICATION_JSON
+                            content = """{"quantity":1}"""
+                        }.andReturn().response.status
+                    }
+                },
+            ).map { it.get(20, TimeUnit.SECONDS) }
+        }
+        assertEquals(listOf(200, 409), results.sorted())
+        val winner = orders[results.indexOf(200)]
+        put("$base/$winner/closure", mapOf("reason" to "Fim da montagem"))
+        val loser = orders[results.indexOf(409)]
+        val path = "$planning/orders/$loser/separations/${UUID.randomUUID()}"
+        put(path, mapOf("quantity" to 2), 409)
+        for (invalid in listOf(0, 1.5, "1", 2147483648L)) put(path, mapOf("quantity" to invalid), 400)
+        put(path, mapOf("quantity" to 1))
+        put("$planning/orders/$loser/separations/${UUID.randomUUID()}/cancellation", status = 404)
     }
 
     @Test fun recountPreservesQuantityReceivedBeforeTheFirstSeparation() {
         publish()
-        val id=UUID.randomUUID()
-        val receipt=UUID.randomUUID()
-        val order="$base/$id"
-        put(order,command(10));put("$order/release")
-        put("$order/finished-receipts/$receipt",mapOf("quantity" to 2))
-        val planning="/api/units/$plant/planning"
-        put("$planning/movements/${UUID.randomUUID()}",mapOf("partId" to wheel,"kind" to "opening","quantity" to 12,"reason" to "Inventário"))
-        put("$planning/orders/$id/separations/${UUID.randomUUID()}",mapOf("quantity" to 3))
-        val choices="$planning/products/$product/versions/1/orders"
-        val recount=mapOf("receiptId" to receipt,"revision" to 0,"counted" to 1,"reason" to "Contagem física")
-        put("$order/corrections/${UUID.randomUUID()}",recount)
-        assertEquals(0,get(choices).single()["separations"].single()["consumed"].intValue())
-        put("$order/corrections/${UUID.randomUUID()}",recount+mapOf("counted" to 2,"revision" to 1))
-        assertEquals(1,get(choices).single()["separations"].single()["consumed"].intValue())
-        put("$order/corrections/${UUID.randomUUID()}",recount+("revision" to 2))
-        assertEquals(0,get(choices).single()["separations"].single()["consumed"].intValue())
+        val id = UUID.randomUUID()
+        val receipt = UUID.randomUUID()
+        val order = "$base/$id"
+        put(order, command(10))
+        put("$order/release")
+        put("$order/finished-receipts/$receipt", mapOf("quantity" to 2))
+        val planning = "/api/units/$plant/planning"
+        put(
+            "$planning/movements/${UUID.randomUUID()}",
+            mapOf("partId" to wheel, "kind" to "opening", "quantity" to 12, "reason" to "Inventário"),
+        )
+        put("$planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 3))
+        val choices = "$planning/products/$product/versions/1/orders"
+        val recount = mapOf("receiptId" to receipt, "revision" to 0, "counted" to 1, "reason" to "Contagem física")
+        put("$order/corrections/${UUID.randomUUID()}", recount)
+        assertEquals(0, get(choices).single()["separations"].single()["consumed"].intValue())
+        put("$order/corrections/${UUID.randomUUID()}", recount + mapOf("counted" to 2, "revision" to 1))
+        assertEquals(1, get(choices).single()["separations"].single()["consumed"].intValue())
+        put("$order/corrections/${UUID.randomUUID()}", recount + ("revision" to 2))
+        assertEquals(0, get(choices).single()["separations"].single()["consumed"].intValue())
     }
 
     @Test fun cancellingAPartialSeparationPreservesUsedPiecesUntilRecount() {
         publish()
-        val id=UUID.randomUUID()
-        val order="$base/$id"
-        val prefix="/api/units/$plant/planning"
-        val first="$prefix/orders/$id/separations/${UUID.randomUUID()}"
-        val second="$prefix/orders/$id/separations/${UUID.randomUUID()}"
-        val capacity="$prefix/products/$product/versions/1/capacity"
-        fun totals()=get(capacity)["parts"].single().let { row -> listOf("ready","reserved","free").map { row[it].intValue() } }
-        put(order,command(10))
-        put(first,mapOf("quantity" to 1),409)
+        val id = UUID.randomUUID()
+        val order = "$base/$id"
+        val prefix = "/api/units/$plant/planning"
+        val first = "$prefix/orders/$id/separations/${UUID.randomUUID()}"
+        val second = "$prefix/orders/$id/separations/${UUID.randomUUID()}"
+        val capacity = "$prefix/products/$product/versions/1/capacity"
+        fun totals() = get(capacity)["parts"].single().let { row -> listOf("ready", "reserved", "free").map { row[it].intValue() } }
+        put(order, command(10))
+        put(first, mapOf("quantity" to 1), 409)
         put("$order/release")
-        put("$prefix/movements/${UUID.randomUUID()}",mapOf("partId" to wheel,"kind" to "opening","quantity" to 12,"reason" to "Inventário"))
-        put(first,mapOf("quantity" to 1))
-        put(second,mapOf("quantity" to 2))
-        val receipt=UUID.randomUUID()
-        put("$order/finished-receipts/$receipt",mapOf("quantity" to 2))
-        assertEquals(listOf(4,4,0),totals())
-        assertEquals(1,put("$second/cancellation")["consumed"].intValue())
-        assertEquals(listOf(4,0,4),totals())
-        put("$order/corrections/${UUID.randomUUID()}",mapOf("receiptId" to receipt,"revision" to 0,"counted" to 0,"reason" to "Recontagem"))
-        assertEquals(listOf(12,4,8),totals())
-        put("$prefix/orders/$id/separations/${UUID.randomUUID()}",mapOf("quantity" to 1))
-        put("$order/finished-receipts/${UUID.randomUUID()}",mapOf("quantity" to 2))
-        assertEquals(listOf(4,0,4),totals())
+        put(
+            "$prefix/movements/${UUID.randomUUID()}",
+            mapOf("partId" to wheel, "kind" to "opening", "quantity" to 12, "reason" to "Inventário"),
+        )
+        put(first, mapOf("quantity" to 1))
+        put(second, mapOf("quantity" to 2))
+        val receipt = UUID.randomUUID()
+        put("$order/finished-receipts/$receipt", mapOf("quantity" to 2))
+        assertEquals(listOf(4, 4, 0), totals())
+        assertEquals(1, put("$second/cancellation")["consumed"].intValue())
+        assertEquals(listOf(4, 0, 4), totals())
+        put(
+            "$order/corrections/${UUID.randomUUID()}",
+            mapOf("receiptId" to receipt, "revision" to 0, "counted" to 0, "reason" to "Recontagem"),
+        )
+        assertEquals(listOf(12, 4, 8), totals())
+        put("$prefix/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 1))
+        put("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 2))
+        assertEquals(listOf(4, 0, 4), totals())
     }
 
     @Test fun capacityUsesFreePartsAndIgnoresReplayedAssembly() {
         publish()
-        val order="$base/${UUID.randomUUID()}"
-        put(order,command(kits=10))
+        val order = "$base/${UUID.randomUUID()}"
+        put(order, command(kits = 10))
         put("$order/release")
-        put("$order/reports/${UUID.randomUUID()}",work(quantity=40))
-        put("$order/reports/${UUID.randomUUID()}",work(step=1,quantity=40))
-        val planning="/api/units/$plant/planning"
-        val capacity="$planning/products/$product/versions/1/capacity"
-        assertEquals(10,get(capacity)["kits"].intValue())
-        val command=mapOf("partId" to wheel,"kind" to "assembly","quantity" to 20,"reason" to "Cinco kits montados")
-        val consume="$planning/movements/${UUID.randomUUID()}"
-        put(consume,command)
-        put(consume,command)
-        assertEquals(5,get(capacity)["kits"].intValue())
-        put("$planning/movements/${UUID.randomUUID()}",command+("quantity" to 21),409)
+        put("$order/reports/${UUID.randomUUID()}", work(quantity = 40))
+        put("$order/reports/${UUID.randomUUID()}", work(step = 1, quantity = 40))
+        val planning = "/api/units/$plant/planning"
+        val capacity = "$planning/products/$product/versions/1/capacity"
+        assertEquals(10, get(capacity)["kits"].intValue())
+        val command = mapOf("partId" to wheel, "kind" to "assembly", "quantity" to 20, "reason" to "Cinco kits montados")
+        val consume = "$planning/movements/${UUID.randomUUID()}"
+        put(consume, command)
+        put(consume, command)
+        assertEquals(5, get(capacity)["kits"].intValue())
+        put("$planning/movements/${UUID.randomUUID()}", command + ("quantity" to 21), 409)
     }
 
     @Test fun costsApplyEachStageRateAndChannelPercentages() {
-        val material=plate()
-        publish(material to "1",times=mapOf("Corte" to 6.toBigDecimal(),"Montagem" to 3.toBigDecimal()))
-        put("/api/units/$plant/purchases/${UUID.randomUUID()}",mapOf("materialId" to material,"unitId" to unit,"quantity" to "10",
-            "amount" to "120","date" to "2026-11-27","supplier" to "Fornecedor"))
-        val path="/api/units/$plant/costs/products/$product/versions/1/simulation"
-        val body=mapOf("method" to "average","stages" to listOf(mapOf("name" to "Corte","minutes" to "6","rate" to "60"),
-            mapOf("name" to "Montagem","minutes" to "3","rate" to "40")),"external" to "0","channel" to "Loja","commission" to "10",
-            "tax" to "5","margin" to "25")
-        fun simulate(input:Any,status:Int):JsonNode {
-            val r=mvc.post(path) { with(admin);contentType=MediaType.APPLICATION_JSON;content=json.writeValueAsString(input) }.andReturn().response
-            assertEquals(status,r.status,r.contentAsString)
+        val material = plate()
+        publish(material to "1", times = mapOf("Corte" to 6.toBigDecimal(), "Montagem" to 3.toBigDecimal()))
+        put(
+            "/api/units/$plant/purchases/${UUID.randomUUID()}",
+            mapOf(
+                "materialId" to material,
+                "unitId" to unit,
+                "quantity" to "10",
+                "amount" to "120",
+                "date" to "2026-11-27",
+                "supplier" to "Fornecedor",
+            ),
+        )
+        val path = "/api/units/$plant/costs/products/$product/versions/1/simulation"
+        val body = mapOf(
+            "method" to "average",
+            "stages" to listOf(
+                mapOf("name" to "Corte", "minutes" to "6", "rate" to "60"),
+                mapOf("name" to "Montagem", "minutes" to "3", "rate" to "40"),
+            ),
+            "external" to "0",
+            "channel" to "Loja",
+            "commission" to "10",
+            "tax" to "5",
+            "margin" to "25",
+        )
+        fun simulate(input: Any, status: Int): JsonNode {
+            val r = mvc.post(path) {
+                with(admin)
+                contentType = MediaType.APPLICATION_JSON
+                content = json.writeValueAsString(input)
+            }.andReturn().response
+            assertEquals(status, r.status, r.contentAsString)
             return json.readTree(r.contentAsString.ifEmpty { "null" })
         }
-        val result=simulate(body,200)
-        assertEquals("20.00",result["direct"].stringValue())
-        assertEquals("33.33",result["price"].stringValue())
-        simulate(body+("margin" to "85"),400)
+        val result = simulate(body, 200)
+        assertEquals("20.00", result["direct"].stringValue())
+        assertEquals("33.33", result["price"].stringValue())
+        simulate(body + ("margin" to "85"), 400)
     }
 
     @Test fun costsUsePublishedTimesAndRoundAfterSumming() {
-        val piece=PieceLine(wheel,2,listOf("Corte","Pintura"),piecesPerPlate=10,minutesPerCut=3.toBigDecimal(),
-            stageMinutes=mapOf("Pintura" to "0.3".toBigDecimal()))
-        val draft=sheets.create(group,product,Sheet(listOf(piece),emptyList()))
-        sheets.publish(group,product,draft.id,draft.revision,"Engenharia")
-        val estimate=mapOf("method" to "average","stages" to piece.steps.map { mapOf("name" to it,"rate" to "1","minutes" to "999") },
-            "external" to "0","channel" to "Loja","tax" to "0","margin" to "0","commission" to "0")
-        val response=mvc.post("/api/units/$plant/costs/products/$product/versions/1/simulation") {
-            with(admin);contentType=MediaType.APPLICATION_JSON;content=json.writeValueAsString(estimate)
+        val piece = PieceLine(
+            wheel,
+            2,
+            listOf("Corte", "Pintura"),
+            piecesPerPlate = 10,
+            minutesPerCut = 3.toBigDecimal(),
+            stageMinutes = mapOf("Pintura" to "0.3".toBigDecimal()),
+        )
+        val draft = sheets.create(GroupId(group), product, Sheet(listOf(piece), emptyList()))
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, "Engenharia")
+        val estimate = mapOf(
+            "method" to "average",
+            "stages" to piece.steps.map { mapOf("name" to it, "rate" to "1", "minutes" to "999") },
+            "external" to "0",
+            "channel" to "Loja",
+            "tax" to "0",
+            "margin" to "0",
+            "commission" to "0",
+        )
+        val response = mvc.post("/api/units/$plant/costs/products/$product/versions/1/simulation") {
+            with(admin)
+            contentType = MediaType.APPLICATION_JSON
+            content = json.writeValueAsString(estimate)
         }.andReturn().response
-        assertEquals(200,response.status)
-        val quote=json.readTree(response.contentAsString)
-        assertEquals(listOf("0.3","0.3"),quote["stages"].toList().map { it["minutes"].stringValue() })
-        assertEquals("0.01",quote["labor"].stringValue())
-        assertEquals("0.01",quote["price"].stringValue())
+        assertEquals(200, response.status)
+        val quote = json.readTree(response.contentAsString)
+        assertEquals(listOf("0.3", "0.3"), quote["stages"].toList().map { it["minutes"].stringValue() })
+        assertEquals("0.01", quote["labor"].stringValue())
+        assertEquals("0.01", quote["price"].stringValue())
     }
 
     @Test fun shiftDashboardTracesReceivedKitsToTheirOrder() {
         publish()
-        val order="$base/${UUID.randomUUID()}"
-        put(order,command())
+        val order = "$base/${UUID.randomUUID()}"
+        put(order, command())
         put("$order/release")
-        put("$order/finished-receipts/${UUID.randomUUID()}",mapOf("quantity" to 30))
-        val today=java.time.LocalDate.now(java.time.ZoneOffset.UTC)
-        val result=get("/api/units/$plant/dashboard?from=${today.minusDays(1)}&until=${today.plusDays(1)}")
-        val received=result.single { it["kind"].stringValue()=="finished" }
-        assertEquals("30",received["quantity"].stringValue())
-        assertEquals(order.substringAfterLast("/"),received["orderId"].stringValue())
+        put("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 30))
+        val today = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
+        val result = get("/api/units/$plant/dashboard?from=${today.minusDays(1)}&until=${today.plusDays(1)}")
+        val received = result.single { it["kind"].stringValue() == "finished" }
+        assertEquals("30", received["quantity"].stringValue())
+        assertEquals(order.substringAfterLast("/"), received["orderId"].stringValue())
     }
 
     @Test fun plantGrantsCanBeChangedWithoutReplacingTheSession() {
-        val reader=UUID.randomUUID()
-        db.update("insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",reader,group,System.getenv("OIDC_ISSUER"),reader.toString(),"Líder local")
-        db.update("insert into assignment(group_id,account_id,role_id,plant_id) values(?,?,'leader',?)",group,reader,plant)
-        val leader=user(reader)
-        val grants="/api/units/$plant/operational-access"
-        assertTrue(get(grants)["accounts"].any { it["id"].stringValue()==reader.toString() })
-        get(base,403,leader)
-        val original=mapOf("requestId" to UUID.randomUUID(),"enabled" to true,"reason" to "Responsável pelo turno")
-        put("$grants/$reader/production.read",original)
-        get(base,actor=leader)
-        put("$grants/$reader/production.read",mapOf("requestId" to UUID.randomUUID(),"enabled" to false,"reason" to "Fim do turno"))
-        get(base,403,leader)
-        put("$grants/$reader/production.read",original)
-        get(base,403,leader)
-        put("$grants/$reader/production.read",original+("reason" to "Motivo diferente"),409)
-        put("$grants/$reader/access.operations",mapOf("requestId" to UUID.randomUUID(),"enabled" to true,"reason" to "Inválido"),400)
-        put("$grants/$account/production.read",mapOf("requestId" to UUID.randomUUID(),"enabled" to false,"reason" to "Inválido"),403)
+        val reader = UUID.randomUUID()
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
+            reader,
+            group,
+            System.getenv("OIDC_ISSUER"),
+            reader.toString(),
+            "Líder local",
+        )
+        db.update("insert into assignment(group_id,account_id,role_id,plant_id) values(?,?,'leader',?)", group, reader, plant)
+        val leader = user(reader)
+        val grants = "/api/units/$plant/operational-access"
+        assertTrue(get(grants)["accounts"].any { it["id"].stringValue() == reader.toString() })
+        get(base, 403, leader)
+        val original = mapOf("requestId" to UUID.randomUUID(), "enabled" to true, "reason" to "Responsável pelo turno")
+        put("$grants/$reader/production.read", original)
+        get(base, actor = leader)
+        put("$grants/$reader/production.read", mapOf("requestId" to UUID.randomUUID(), "enabled" to false, "reason" to "Fim do turno"))
+        get(base, 403, leader)
+        put("$grants/$reader/production.read", original)
+        get(base, 403, leader)
+        put("$grants/$reader/production.read", original + ("reason" to "Motivo diferente"), 409)
+        put("$grants/$reader/access.operations", mapOf("requestId" to UUID.randomUUID(), "enabled" to true, "reason" to "Inválido"), 400)
+        put("$grants/$account/production.read", mapOf("requestId" to UUID.randomUUID(), "enabled" to false, "reason" to "Inválido"), 403)
     }
 
     @Test fun managementRecognizesShipmentAndCommercialAdjustmentOnTheirOwnDates() {
-        val sales="/api/units/$plant/sales"
-        val sale="$sales/${UUID.randomUUID()}"
-        val dispatch="$sale/dispatches/${UUID.randomUUID()}"
-        val dashboard="/api/units/$plant/dashboard/management/sales"
-        val confirmation=mapOf("date" to "2026-11-23","productId" to product,"quantity" to 10,"channel" to "Loja","unitPrice" to "40")
-        fun totals(date:String,end:String=date)=get("$dashboard?from=$date&until=$end")
-        fun stock(expected:List<Int>) {
-            val b=get("$sales/products").single()["balance"]
-            assertEquals(expected,listOf("physical","reserved","available").map { b[it].intValue() })
+        val sales = "/api/units/$plant/sales"
+        val sale = "$sales/${UUID.randomUUID()}"
+        val dispatch = "$sale/dispatches/${UUID.randomUUID()}"
+        val dashboard = "/api/units/$plant/dashboard/management/sales"
+        val confirmation = mapOf("date" to "2026-11-23", "productId" to product, "quantity" to 10, "channel" to "Loja", "unitPrice" to "40")
+        fun totals(date: String, end: String = date) = get("$dashboard?from=$date&until=$end")
+        fun stock(expected: List<Int>) {
+            val b = get("$sales/products").single()["balance"]
+            assertEquals(expected, listOf("physical", "reserved", "available").map { b[it].intValue() })
         }
-        put("$sales/products/$product/opening/${UUID.randomUUID()}",mapOf("quantity" to 30))
-        put(sale,confirmation)
-        stock(listOf(30,10,20))
-        assertEquals("0.00",totals("2026-11-23")["total"].stringValue())
-        val shipped=mapOf("date" to "2026-11-24","quantity" to 10)
-        put(dispatch,shipped)
-        put(dispatch,shipped)
-        put(dispatch,shipped+("quantity" to 8),409)
-        assertEquals(10,get("$sale/dispatches").single()["quantity"].intValue())
-        stock(listOf(20,0,20))
-        assertEquals("400.00",totals("2026-11-24")["total"].stringValue())
-        val adjustment="$dispatch/adjustments/${UUID.randomUUID()}"
-        val credit=mapOf("date" to "2026-11-26","quantity" to 2,"reason" to "Estorno comercial")
-        put(adjustment,credit)
-        put(adjustment,credit)
-        put("$dispatch/adjustments/${UUID.randomUUID()}",credit+("quantity" to 9),409)
-        assertEquals("-80.00",totals("2026-11-26")["total"].stringValue())
-        assertEquals("320.00",totals("2026-11-24","2026-11-26")["total"].stringValue())
-        assertEquals(2,totals("2026-11-24","2026-11-26")["entries"].size())
-        stock(listOf(20,0,20))
-        val inspection="$dispatch/inspections/${UUID.randomUUID()}"
-        val returned=mapOf("date" to "2026-11-27","good" to 8,"damaged" to 2,"reason" to "Inspeção")
-        put(inspection,returned)
-        put(inspection,returned)
-        put("$dispatch/inspections/${UUID.randomUUID()}",returned,409)
-        stock(listOf(28,0,28))
-        assertEquals("0.00",totals("2026-11-27")["total"].stringValue())
-        put("$sale/cancellation",mapOf("date" to "2026-11-24"),409)
-        val cancelled="$sales/${UUID.randomUUID()}"
-        put(cancelled,confirmation)
-        val cancellation=mapOf("date" to "2026-11-23")
-        put("$cancelled/cancellation",cancellation)
-        put("$cancelled/cancellation",cancellation)
-        put("$cancelled/dispatches/${UUID.randomUUID()}",shipped,409)
-        stock(listOf(28,0,28))
-        assertEquals("0.00",totals("2026-11-23")["total"].stringValue())
-        get("$dashboard?from=2026-11-24&until=2026-11-23",400)
+        put("$sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 30))
+        put(sale, confirmation)
+        stock(listOf(30, 10, 20))
+        assertEquals("0.00", totals("2026-11-23")["total"].stringValue())
+        val shipped = mapOf("date" to "2026-11-24", "quantity" to 10)
+        put(dispatch, shipped)
+        put(dispatch, shipped)
+        put(dispatch, shipped + ("quantity" to 8), 409)
+        assertEquals(10, get("$sale/dispatches").single()["quantity"].intValue())
+        stock(listOf(20, 0, 20))
+        assertEquals("400.00", totals("2026-11-24")["total"].stringValue())
+        val adjustment = "$dispatch/adjustments/${UUID.randomUUID()}"
+        val credit = mapOf("date" to "2026-11-26", "quantity" to 2, "reason" to "Estorno comercial")
+        put(adjustment, credit)
+        put(adjustment, credit)
+        put("$dispatch/adjustments/${UUID.randomUUID()}", credit + ("quantity" to 9), 409)
+        assertEquals("-80.00", totals("2026-11-26")["total"].stringValue())
+        assertEquals("320.00", totals("2026-11-24", "2026-11-26")["total"].stringValue())
+        assertEquals(2, totals("2026-11-24", "2026-11-26")["entries"].size())
+        stock(listOf(20, 0, 20))
+        val inspection = "$dispatch/inspections/${UUID.randomUUID()}"
+        val returned = mapOf("date" to "2026-11-27", "good" to 8, "damaged" to 2, "reason" to "Inspeção")
+        put(inspection, returned)
+        put(inspection, returned)
+        put("$dispatch/inspections/${UUID.randomUUID()}", returned, 409)
+        stock(listOf(28, 0, 28))
+        assertEquals("0.00", totals("2026-11-27")["total"].stringValue())
+        put("$sale/cancellation", mapOf("date" to "2026-11-24"), 409)
+        val cancelled = "$sales/${UUID.randomUUID()}"
+        put(cancelled, confirmation)
+        val cancellation = mapOf("date" to "2026-11-23")
+        put("$cancelled/cancellation", cancellation)
+        put("$cancelled/cancellation", cancellation)
+        put("$cancelled/dispatches/${UUID.randomUUID()}", shipped, 409)
+        stock(listOf(28, 0, 28))
+        assertEquals("0.00", totals("2026-11-23")["total"].stringValue())
+        get("$dashboard?from=2026-11-24&until=2026-11-23", 400)
     }
 
     @Test fun kitServiceReleasesFullContractOnlyAfterTheLastDelivery() {
         publish()
-        val id=UUID.randomUUID()
-        put("$base/$id",command())
+        val id = UUID.randomUUID()
+        put("$base/$id", command())
         put("$base/$id/release")
-        val shipment="/api/units/$plant/outsourcing/${UUID.randomUUID()}"
-        put(shipment,mapOf("orderId" to id,"contractUnit" to "kit","quantity" to 100,
-            "date" to "2026-11-26","partner" to "Montagem externa","unitPrice" to "2"))
-        val body=mapOf("date" to "2026-11-27","returned" to 95,"lost" to 5,"note" to "Parcial")
-        assertEquals(5,put("$shipment/returns/${UUID.randomUUID()}",body)["pending"].intValue())
+        val shipment = "/api/units/$plant/outsourcing/${UUID.randomUUID()}"
+        put(
+            shipment,
+            mapOf(
+                "orderId" to id,
+                "contractUnit" to "kit",
+                "quantity" to 100,
+                "date" to "2026-11-26",
+                "partner" to "Montagem externa",
+                "unitPrice" to "2",
+            ),
+        )
+        val body = mapOf("date" to "2026-11-27", "returned" to 95, "lost" to 5, "note" to "Parcial")
+        assertEquals(5, put("$shipment/returns/${UUID.randomUUID()}", body)["pending"].intValue())
         val receivedLine = get("$base/$id/receipt-lines").single()
-        put("$base/$id/corrections/${UUID.randomUUID()}",mapOf("receiptId" to receivedLine["id"].stringValue(),
-            "revision" to 0,"counted" to 96,"reason" to "Recontagem acima da quantidade entregue"),409)
-        val current="/api/units/$plant/dashboard/current/outsourcing"
-        val pending=get(current)["rows"].single()
-        assertEquals("kit",pending["unit"].stringValue())
-        assertEquals(1,pending["openLots"].intValue())
-        assertEquals(5,pending["pending"].intValue())
-        assertEquals(shipment.substringAfterLast('/'),pending["lots"].single()["shipmentId"].stringValue())
-        put("$base/$id/finished-receipts/${UUID.randomUUID()}",mapOf("quantity" to 1),409)
-        put("$base/$id/closure",mapOf("reason" to "Lote em aberto"),409)
-        val dashboard="/api/units/$plant/dashboard/management/outsourcing"
-        assertEquals("0.00",get("$dashboard?from=2026-11-27&until=2026-11-27")["total"].stringValue())
-        val last="$shipment/returns/${UUID.randomUUID()}"
-        val final=body+mapOf("date" to "2026-11-30","returned" to 5,"lost" to 0)
-        put(last,final,409)
-        val supplement="$shipment/supplements/${UUID.randomUUID()}"
-        val replacement=mapOf("date" to "2026-11-30","quantity" to 5,"note" to "Reposição de componentes")
-        put(supplement,replacement)
-        put(supplement,replacement)
-        assertEquals(0,put(last,final)["pending"].intValue())
-        put(last,final)
+        put(
+            "$base/$id/corrections/${UUID.randomUUID()}",
+            mapOf(
+                "receiptId" to receivedLine["id"].stringValue(),
+                "revision" to 0,
+                "counted" to 96,
+                "reason" to "Recontagem acima da quantidade entregue",
+            ),
+            409,
+        )
+        val current = "/api/units/$plant/dashboard/current/outsourcing"
+        val pending = get(current)["rows"].single()
+        assertEquals("kit", pending["unit"].stringValue())
+        assertEquals(1, pending["openLots"].intValue())
+        assertEquals(5, pending["pending"].intValue())
+        assertEquals(shipment.substringAfterLast('/'), pending["lots"].single()["shipmentId"].stringValue())
+        put("$base/$id/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 1), 409)
+        put("$base/$id/closure", mapOf("reason" to "Lote em aberto"), 409)
+        val dashboard = "/api/units/$plant/dashboard/management/outsourcing"
+        assertEquals("0.00", get("$dashboard?from=2026-11-27&until=2026-11-27")["total"].stringValue())
+        val last = "$shipment/returns/${UUID.randomUUID()}"
+        val final = body + mapOf("date" to "2026-11-30", "returned" to 5, "lost" to 0)
+        put(last, final, 409)
+        val supplement = "$shipment/supplements/${UUID.randomUUID()}"
+        val replacement = mapOf("date" to "2026-11-30", "quantity" to 5, "note" to "Reposição de componentes")
+        put(supplement, replacement)
+        put(supplement, replacement)
+        assertEquals(0, put(last, final)["pending"].intValue())
+        put(last, final)
         assertTrue(get(current)["rows"].isEmpty)
-        put("$shipment/returns/${UUID.randomUUID()}",final,409)
-        val result=get("$dashboard?from=2026-11-30&until=2026-11-30")
-        assertEquals("200.00",result["total"].stringValue())
-        assertEquals(shipment.substringAfterLast('/'),result["entries"].single()["sourceId"].stringValue())
-        assertEquals(100,get("$base/$id/finished-receipts")["received"].intValue())
+        put("$shipment/returns/${UUID.randomUUID()}", final, 409)
+        val result = get("$dashboard?from=2026-11-30&until=2026-11-30")
+        assertEquals("200.00", result["total"].stringValue())
+        assertEquals(shipment.substringAfterLast('/'), result["entries"].single()["sourceId"].stringValue())
+        assertEquals(100, get("$base/$id/finished-receipts")["received"].intValue())
     }
 
     @Test fun backdatedKitDeliveryReconcilesDailySupplierStockBeforeRecognizingTheWholeLot() {
         publish()
-        val order=UUID.randomUUID()
-        put("$base/$order",command(kits=10))
+        val order = UUID.randomUUID()
+        put("$base/$order", command(kits = 10))
         put("$base/$order/release")
-        val shipment="/api/units/$plant/outsourcing/${UUID.randomUUID()}"
-        put(shipment,mapOf("orderId" to order,"contractUnit" to "kit","quantity" to 10,"unitPrice" to "2",
-            "partner" to "Oficina","date" to "2026-11-25"))
-        fun deliver(date:String,good:Int,lost:Int,status:Int=200) =
-            put("$shipment/returns/${UUID.randomUUID()}",mapOf("date" to date,"returned" to good,"lost" to lost,"note" to "Conferência"),status)
-        fun supply(date:String,note:String) = mapOf("date" to date,"quantity" to 1,"note" to note)
+        val shipment = "/api/units/$plant/outsourcing/${UUID.randomUUID()}"
+        put(
+            shipment,
+            mapOf(
+                "orderId" to order,
+                "contractUnit" to "kit",
+                "quantity" to 10,
+                "unitPrice" to "2",
+                "partner" to "Oficina",
+                "date" to "2026-11-25",
+            ),
+        )
+        fun deliver(date: String, good: Int, lost: Int, status: Int = 200) = put(
+            "$shipment/returns/${UUID.randomUUID()}",
+            mapOf("date" to date, "returned" to good, "lost" to lost, "note" to "Conferência"),
+            status,
+        )
+        fun supply(date: String, note: String) = mapOf("date" to date, "quantity" to 1, "note" to note)
 
-        val loss=deliver("2026-11-26",0,2)
-        assertEquals(10,loss["pending"].intValue())
-        assertEquals(8,loss["withPartner"].intValue())
-        assertEquals(0,get("$base/$order/finished-receipts")["received"].intValue())
+        val loss = deliver("2026-11-26", 0, 2)
+        assertEquals(10, loss["pending"].intValue())
+        assertEquals(8, loss["withPartner"].intValue())
+        assertEquals(0, get("$base/$order/finished-receipts")["received"].intValue())
 
-        val first="$shipment/supplements/${UUID.randomUUID()}"
-        put(first,supply("2026-11-27"," "),400)
-        put(first,supply("2026-11-27","a".repeat(501)),400)
-        put(first,supply("2026-11-27","Reposição de uma peça"))
-        val second="$shipment/supplements/${UUID.randomUUID()}"
-        put(second,supply("2026-11-30","Segunda reposição"))
+        val first = "$shipment/supplements/${UUID.randomUUID()}"
+        put(first, supply("2026-11-27", " "), 400)
+        put(first, supply("2026-11-27", "a".repeat(501)), 400)
+        put(first, supply("2026-11-27", "Reposição de uma peça"))
+        val second = "$shipment/supplements/${UUID.randomUUID()}"
+        put(second, supply("2026-11-30", "Segunda reposição"))
 
         // Only nine kits were physically possible on the 29th, before the second replacement.
-        deliver("2026-11-29",10,0,409)
-        assertEquals(0,get("$base/$order/finished-receipts")["received"].intValue())
-        assertEquals(1,deliver("2026-11-30",9,0)["pending"].intValue())
-        val closed=deliver("2026-11-29",1,0)
-        assertEquals(0,closed["pending"].intValue())
-        assertEquals("2026-11-30",closed["releasedOn"].stringValue())
-        val period="/api/units/$plant/dashboard/management/outsourcing"
-        assertEquals("0.00",get("$period?from=2026-11-29&until=2026-11-29")["total"].stringValue())
-        assertEquals("20.00",get("$period?from=2026-11-30&until=2026-11-30")["total"].stringValue())
-        assertEquals(10,get("$base/$order/finished-receipts")["received"].intValue())
+        deliver("2026-11-29", 10, 0, 409)
+        assertEquals(0, get("$base/$order/finished-receipts")["received"].intValue())
+        assertEquals(1, deliver("2026-11-30", 9, 0)["pending"].intValue())
+        val closed = deliver("2026-11-29", 1, 0)
+        assertEquals(0, closed["pending"].intValue())
+        assertEquals("2026-11-30", closed["releasedOn"].stringValue())
+        val period = "/api/units/$plant/dashboard/management/outsourcing"
+        assertEquals("0.00", get("$period?from=2026-11-29&until=2026-11-29")["total"].stringValue())
+        assertEquals("20.00", get("$period?from=2026-11-30&until=2026-11-30")["total"].stringValue())
+        assertEquals(10, get("$base/$order/finished-receipts")["received"].intValue())
     }
 
     @Test fun legacyPieceContractClosesPhysicalBalanceWithoutIssuingACompletionPayment() {
         publish()
-        val order=UUID.randomUUID()
-        put("$base/$order",command(kits=10))
+        val order = UUID.randomUUID()
+        put("$base/$order", command(kits = 10))
         put("$base/$order/release")
-        val shipment=UUID.randomUUID()
+        val shipment = UUID.randomUUID()
         // V43 marks existing piece contracts as paid per returned piece.
-        db.update("""insert into external_shipment(plant_id,id,order_id,piece_index,partner,shipped,quantity,unit_price,
+        db.update(
+            """insert into external_shipment(plant_id,id,order_id,piece_index,partner,shipped,quantity,unit_price,
             actor_subject,actor_issuer,contract_unit,release_on_completion)
             values(?,?,?,0,'Oficina anterior','2026-11-25',10,2,?,?,'piece',false)""",
-            plant,shipment,order,account.toString(),System.getenv("OIDC_ISSUER"))
-        val path="/api/units/$plant/outsourcing/$shipment"
-        val receipt=put("$path/returns/${UUID.randomUUID()}",
-            mapOf("date" to "2026-11-26","returned" to 8,"lost" to 2,"note" to "Entrega final"))
-        assertEquals(0,receipt["withPartner"].intValue())
-        assertEquals(0,receipt["pending"].intValue())
-        assertEquals("16.00",receipt["serviceOnReturned"].stringValue())
-        put("$path/supplements/${UUID.randomUUID()}",
-            mapOf("date" to "2026-11-27","quantity" to 2,"note" to "Reposição"),409)
-        val stored=get("/api/units/$plant/outsourcing").single()
+            plant,
+            shipment,
+            order,
+            account.toString(),
+            System.getenv("OIDC_ISSUER"),
+        )
+        val path = "/api/units/$plant/outsourcing/$shipment"
+        val receipt = put(
+            "$path/returns/${UUID.randomUUID()}",
+            mapOf("date" to "2026-11-26", "returned" to 8, "lost" to 2, "note" to "Entrega final"),
+        )
+        assertEquals(0, receipt["withPartner"].intValue())
+        assertEquals(0, receipt["pending"].intValue())
+        assertEquals("16.00", receipt["serviceOnReturned"].stringValue())
+        put(
+            "$path/supplements/${UUID.randomUUID()}",
+            mapOf("date" to "2026-11-27", "quantity" to 2, "note" to "Reposição"),
+            409,
+        )
+        val stored = get("/api/units/$plant/outsourcing").single()
         assertTrue(stored["releasedOn"].isNull)
         assertTrue(stored["supplements"].isEmpty)
         assertTrue(get("/api/units/$plant/dashboard/current/outsourcing")["rows"].isEmpty)
-        assertEquals("0.00",get("/api/units/$plant/dashboard/management/outsourcing?from=2026-11-25&until=2026-11-30")["total"].stringValue())
+        assertEquals(
+            "0.00",
+            get("/api/units/$plant/dashboard/management/outsourcing?from=2026-11-25&until=2026-11-30")["total"].stringValue(),
+        )
     }
 
     @Test fun managementTotalsAndRowsRequireBothCurrentPlantGrants() {
-        val viewerId=UUID.randomUUID()
-        val viewer=user(viewerId)
-        val role="management-$viewerId"
-        db.update("insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
-            viewerId,group,System.getenv("OIDC_ISSUER"),viewerId.toString(),"Gestão")
-        db.update("insert into job_role values(?,?)",role,role)
-        db.update("insert into assignment(group_id,account_id,role_id,plant_id) values(?,?,?,?)",group,viewerId,role,plant)
-        db.update("insert into role_action values(?,'dashboard.read'),(?,'production.read')",role,role)
-        val path="/api/units/$plant/dashboard/management"
-        val period="?from=2026-11-01&until=2026-11-30"
-        get("$path/sales$period",403,viewer)
-        db.update("insert into role_action values(?,'dashboard.management'),(?,'sales.read')",role,role)
-        assertEquals("0.00",get("$path/sales$period",actor=viewer)["total"].stringValue())
-        get("$path/outsourcing$period",403,viewer)
-        get("/api/units/birigui/dashboard/management/sales$period",403,viewer)
-        db.update("delete from role_action where role_id=? and action='sales.read'",role)
-        get("$path/sales$period",403,viewer)
-        db.update("insert into role_action values(?,'outsourcing.read')",role)
-        get("$path/outsourcing$period",actor=viewer)
-        db.update("delete from role_action where role_id=? and action='dashboard.management'",role)
-        get("$path/outsourcing$period",403,viewer)
+        val viewerId = UUID.randomUUID()
+        val viewer = user(viewerId)
+        val role = "management-$viewerId"
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
+            viewerId,
+            group,
+            System.getenv("OIDC_ISSUER"),
+            viewerId.toString(),
+            "Gestão",
+        )
+        db.update("insert into job_role values(?,?)", role, role)
+        db.update("insert into assignment(group_id,account_id,role_id,plant_id) values(?,?,?,?)", group, viewerId, role, plant)
+        db.update("insert into role_action values(?,'dashboard.read'),(?,'production.read')", role, role)
+        val path = "/api/units/$plant/dashboard/management"
+        val period = "?from=2026-11-01&until=2026-11-30"
+        get("$path/sales$period", 403, viewer)
+        db.update("insert into role_action values(?,'dashboard.management'),(?,'sales.read')", role, role)
+        assertEquals("0.00", get("$path/sales$period", actor = viewer)["total"].stringValue())
+        get("$path/outsourcing$period", 403, viewer)
+        get("/api/units/birigui/dashboard/management/sales$period", 403, viewer)
+        db.update("delete from role_action where role_id=? and action='sales.read'", role)
+        get("$path/sales$period", 403, viewer)
+        db.update("insert into role_action values(?,'outsourcing.read')", role)
+        get("$path/outsourcing$period", actor = viewer)
+        db.update("delete from role_action where role_id=? and action='dashboard.management'", role)
+        get("$path/outsourcing$period", 403, viewer)
     }
 
     private fun compete(commands: List<Pair<String, Any>>): List<Int> {
         val barrier = CyclicBarrier(commands.size)
         return Executors.newFixedThreadPool(commands.size).use { pool ->
-            val tasks = commands.map { (path, input) -> Callable {
-                barrier.await(10, TimeUnit.SECONDS)
-                mvc.put(path) {
-                    with(admin)
-                    contentType = MediaType.APPLICATION_JSON
-                    content = json.writeValueAsString(input)
-                }.andReturn().response.status
-            } }
+            val tasks = commands.map { (path, input) ->
+                Callable {
+                    barrier.await(10, TimeUnit.SECONDS)
+                    mvc.put(path) {
+                        with(admin)
+                        contentType = MediaType.APPLICATION_JSON
+                        content = json.writeValueAsString(input)
+                    }.andReturn().response.status
+                }
+            }
             pool.invokeAll(tasks, 20, TimeUnit.SECONDS).map { it.get() }
         }
     }
@@ -942,34 +1179,56 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
         assertEquals(id.toString(), release["orderId"].stringValue())
         assertEquals(released, release["quantity"].stringValue())
         val movements = statement["movements"].filter { it["reportId"]?.asString() == reportId.toString() }
-        if (consumedBeforeClosure) assertEquals("-5", movements.single()["quantity"].stringValue())
-        else assertTrue(movements.isEmpty())
+        if (consumedBeforeClosure) {
+            assertEquals("-5", movements.single()["quantity"].stringValue())
+        } else {
+            assertTrue(movements.isEmpty())
+        }
         assertEquals("closed", get(path)["status"].stringValue())
     }
 
     @Test fun simultaneousFinalDeliveriesAndDispatchCancellationUseEachBalanceOnce() {
         publish()
-        val order=UUID.randomUUID()
-        put("$base/$order",command(kits=5))
+        val order = UUID.randomUUID()
+        put("$base/$order", command(kits = 5))
         put("$base/$order/release")
-        val shipment="/api/units/$plant/outsourcing/${UUID.randomUUID()}"
-        put(shipment,mapOf("orderId" to order,"contractUnit" to "kit","quantity" to 5,
-            "date" to "2026-11-26","partner" to "Montagem","unitPrice" to "2"))
-        val final=mapOf("date" to "2026-11-27","returned" to 5,"lost" to 0,"note" to "Última entrega")
-        assertEquals(listOf(200,409),compete(List(2) { "$shipment/returns/${UUID.randomUUID()}" to final }).sorted())
-        val sales="/api/units/$plant/sales"
-        val sale="$sales/${UUID.randomUUID()}"
-        val confirm=mapOf("date" to "2026-11-27","productId" to product,"quantity" to 5,"channel" to "Loja","unitPrice" to "40")
-        put(sale,confirm)
-        val shipping=mapOf("date" to "2026-11-27","quantity" to 5)
-        assertEquals(listOf(200,409),compete(listOf("$sale/dispatches/${UUID.randomUUID()}" to shipping,
-            "$sale/cancellation" to mapOf("date" to "2026-11-27"))).sorted())
-        val status=put(sale,confirm)["status"].stringValue()
-        val b=get("$sales/products").single()["balance"]
-        assertEquals(0,b["reserved"].intValue())
-        assertEquals(if(status=="cancelled") 5 else 0,b["physical"].intValue())
-        assertEquals(b["physical"],b["available"])
-        assertEquals("10.00",get("/api/units/$plant/dashboard/management/outsourcing?from=2026-11-27&until=2026-11-27")["total"].stringValue())
+        val shipment = "/api/units/$plant/outsourcing/${UUID.randomUUID()}"
+        put(
+            shipment,
+            mapOf(
+                "orderId" to order,
+                "contractUnit" to "kit",
+                "quantity" to 5,
+                "date" to "2026-11-26",
+                "partner" to "Montagem",
+                "unitPrice" to "2",
+            ),
+        )
+        val final = mapOf("date" to "2026-11-27", "returned" to 5, "lost" to 0, "note" to "Última entrega")
+        assertEquals(listOf(200, 409), compete(List(2) { "$shipment/returns/${UUID.randomUUID()}" to final }).sorted())
+        val sales = "/api/units/$plant/sales"
+        val sale = "$sales/${UUID.randomUUID()}"
+        val confirm = mapOf("date" to "2026-11-27", "productId" to product, "quantity" to 5, "channel" to "Loja", "unitPrice" to "40")
+        put(sale, confirm)
+        val shipping = mapOf("date" to "2026-11-27", "quantity" to 5)
+        assertEquals(
+            listOf(200, 409),
+            compete(
+                listOf(
+                    "$sale/dispatches/${UUID.randomUUID()}" to shipping,
+                    "$sale/cancellation" to mapOf("date" to "2026-11-27"),
+                ),
+            ).sorted(),
+        )
+        val status = put(sale, confirm)["status"].stringValue()
+        val b = get("$sales/products").single()["balance"]
+        assertEquals(0, b["reserved"].intValue())
+        assertEquals(if (status == "cancelled") 5 else 0, b["physical"].intValue())
+        assertEquals(b["physical"], b["available"])
+        assertEquals(
+            "10.00",
+            get("/api/units/$plant/dashboard/management/outsourcing?from=2026-11-27&until=2026-11-27")["total"].stringValue(),
+        )
     }
 
     @Test fun mixedKitLotsAndLocalReceiptsConsumeSeparatedPartsOnce() {
@@ -981,14 +1240,30 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
         val day = "2026-11-27"
         put(order, command(kits = 6))
         put("$order/release")
-        put("$planning/movements/${UUID.randomUUID()}", mapOf("partId" to wheel, "kind" to "opening",
-            "quantity" to 24, "reason" to "Seis conjuntos de quatro rodas"))
+        put(
+            "$planning/movements/${UUID.randomUUID()}",
+            mapOf(
+                "partId" to wheel,
+                "kind" to "opening",
+                "quantity" to 24,
+                "reason" to "Seis conjuntos de quatro rodas",
+            ),
+        )
         put("$planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 6))
 
         fun contract(partner: String, kits: Int, price: String): String {
             val path = "/api/units/$plant/outsourcing/${UUID.randomUUID()}"
-            put(path, mapOf("orderId" to id, "contractUnit" to "kit", "date" to day, "quantity" to kits,
-                "partner" to partner, "unitPrice" to price))
+            put(
+                path,
+                mapOf(
+                    "orderId" to id,
+                    "contractUnit" to "kit",
+                    "date" to day,
+                    "quantity" to kits,
+                    "partner" to partner,
+                    "unitPrice" to price,
+                ),
+            )
             return path
         }
         fun delivery(good: Int, lost: Int) = mapOf("date" to day, "returned" to good, "lost" to lost, "note" to "Conferido")
@@ -1025,8 +1300,10 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
         assertEquals(4, get("$order/receipt-lines").size())
         val closed = get(management)
         assertEquals("22.50", closed["total"].stringValue())
-        assertEquals(mapOf(first.substringAfterLast('/') to "7.50", second.substringAfterLast('/') to "15.00"),
-            closed["entries"].associate { it["sourceId"].stringValue() to it["amount"].stringValue() })
+        assertEquals(
+            mapOf(first.substringAfterLast('/') to "7.50", second.substringAfterLast('/') to "15.00"),
+            closed["entries"].associate { it["sourceId"].stringValue() to it["amount"].stringValue() },
+        )
     }
 
     @Test fun returnsStayWithinEachDispatchAndOnlyGoodKitsCanBeSoldAgain() {
@@ -1063,13 +1340,21 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
 
     @Test fun inspectionAndCommercialAdjustmentEnforceIndependentPlantGrants() {
         val operator = UUID.randomUUID()
-        db.update("insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
-            operator, group, System.getenv("OIDC_ISSUER"), operator.toString(), "Conferente")
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
+            operator,
+            group,
+            System.getenv("OIDC_ISSUER"),
+            operator.toString(),
+            "Conferente",
+        )
         db.update("insert into assignment(group_id,account_id,role_id,plant_id) values(?,?,'leader',?)", group, operator, plant)
         val session = user(operator)
         fun grant(action: String, enabled: Boolean) {
-            put("/api/units/$plant/operational-access/$operator/$action",
-                mapOf("requestId" to UUID.randomUUID(), "enabled" to enabled, "reason" to "Distribuição das tarefas"))
+            put(
+                "/api/units/$plant/operational-access/$operator/$action",
+                mapOf("requestId" to UUID.randomUUID(), "enabled" to enabled, "reason" to "Distribuição das tarefas"),
+            )
         }
         val sales = "/api/units/$plant/sales"
         val sale = "$sales/${UUID.randomUUID()}"
@@ -1100,376 +1385,547 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
     }
 
     @Test fun validatesPartialShipmentsDatesQuantitiesAndConflictingRetries() {
-        val sales="/api/units/$plant/sales"
-        val sale="$sales/${UUID.randomUUID()}"
-        val ship="$sale/dispatches/${UUID.randomUUID()}"
-        val input=mapOf("date" to "2026-11-24","quantity" to 2)
-        val credit=input+("reason" to "Ajuste")
-        val inspect=mapOf("date" to "2026-11-25","good" to 1,"damaged" to 0,"reason" to "Inspeção")
-        get("$sale/dispatches",404)
-        put("$sales/products/$product/opening/${UUID.randomUUID()}",mapOf("quantity" to 10))
-        val confirm=mapOf("date" to "2026-11-23","productId" to product,"quantity" to 10,"channel" to "Loja","unitPrice" to "1")
-        put(sale,confirm)
-        put("$sale/cancellation",mapOf("date" to "2026-11-22"),409)
-        put(ship,input+("date" to "2026-11-22"),409)
-        put(ship,input+("quantity" to 11),409)
-        put(ship,input)
-        put(ship,input+("date" to "2026-11-25"),409)
-        put("$sale/dispatches/${UUID.randomUUID()}",input+("quantity" to 8))
-        val adjustment="$ship/adjustments/${UUID.randomUUID()}"
-        val inspection="$ship/inspections/${UUID.randomUUID()}"
-        put(adjustment,credit+("date" to "2026-11-23"),409)
-        put(adjustment,credit+("reason" to ""),400)
-        put(adjustment,credit)
-        put(adjustment,credit+("reason" to "Outro"),409)
-        put(inspection,inspect+mapOf("good" to 0),400)
-        put(inspection,inspect+mapOf("good" to Int.MAX_VALUE,"damaged" to 1),400)
-        put(inspection,inspect)
-        put(inspection,inspect+("good" to 2),409)
-        put("$sale/dispatches/${UUID.randomUUID()}/adjustments/${UUID.randomUUID()}",credit,404)
-        val other="$sales/${UUID.randomUUID()}"
-        put(other,confirm+("quantity" to 1))
-        put("$other/cancellation",mapOf("date" to "2026-11-25"))
-        put("$other/cancellation",mapOf("date" to "2026-11-26"),409)
-        get("/api/units/$plant/dashboard/management/unknown?from=2026-11-24&until=2026-11-24",400)
+        val sales = "/api/units/$plant/sales"
+        val sale = "$sales/${UUID.randomUUID()}"
+        val ship = "$sale/dispatches/${UUID.randomUUID()}"
+        val input = mapOf("date" to "2026-11-24", "quantity" to 2)
+        val credit = input + ("reason" to "Ajuste")
+        val inspect = mapOf("date" to "2026-11-25", "good" to 1, "damaged" to 0, "reason" to "Inspeção")
+        get("$sale/dispatches", 404)
+        put("$sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 10))
+        val confirm = mapOf("date" to "2026-11-23", "productId" to product, "quantity" to 10, "channel" to "Loja", "unitPrice" to "1")
+        put(sale, confirm)
+        put("$sale/cancellation", mapOf("date" to "2026-11-22"), 409)
+        put(ship, input + ("date" to "2026-11-22"), 409)
+        put(ship, input + ("quantity" to 11), 409)
+        put(ship, input)
+        put(ship, input + ("date" to "2026-11-25"), 409)
+        put("$sale/dispatches/${UUID.randomUUID()}", input + ("quantity" to 8))
+        val adjustment = "$ship/adjustments/${UUID.randomUUID()}"
+        val inspection = "$ship/inspections/${UUID.randomUUID()}"
+        put(adjustment, credit + ("date" to "2026-11-23"), 409)
+        put(adjustment, credit + ("reason" to ""), 400)
+        put(adjustment, credit)
+        put(adjustment, credit + ("reason" to "Outro"), 409)
+        put(inspection, inspect + mapOf("good" to 0), 400)
+        put(inspection, inspect + mapOf("good" to Int.MAX_VALUE, "damaged" to 1), 400)
+        put(inspection, inspect)
+        put(inspection, inspect + ("good" to 2), 409)
+        put("$sale/dispatches/${UUID.randomUUID()}/adjustments/${UUID.randomUUID()}", credit, 404)
+        val other = "$sales/${UUID.randomUUID()}"
+        put(other, confirm + ("quantity" to 1))
+        put("$other/cancellation", mapOf("date" to "2026-11-25"))
+        put("$other/cancellation", mapOf("date" to "2026-11-26"), 409)
+        get("/api/units/$plant/dashboard/management/unknown?from=2026-11-24&until=2026-11-24", 400)
     }
 
     @Test fun finishedInventoryAndCompetingSalesNeverOverdraw() {
         publish()
-        val sales="/api/units/$plant/sales"
-        val opening="$sales/products/$product/opening/${UUID.randomUUID()}"
-        put(opening,mapOf("quantity" to 1))
-        put(opening,mapOf("quantity" to 1))
-        put(opening,mapOf("quantity" to 2),409)
-        put(opening,mapOf("quantity" to "1"),400)
-        val sale=mapOf("productId" to product,"quantity" to 1,"date" to "2026-11-27","channel" to "Loja","unitPrice" to "2")
-        val barrier=CyclicBarrier(2)
-        val pool=Executors.newFixedThreadPool(2)
+        val sales = "/api/units/$plant/sales"
+        val opening = "$sales/products/$product/opening/${UUID.randomUUID()}"
+        put(opening, mapOf("quantity" to 1))
+        put(opening, mapOf("quantity" to 1))
+        put(opening, mapOf("quantity" to 2), 409)
+        put(opening, mapOf("quantity" to "1"), 400)
+        val sale = mapOf("productId" to product, "quantity" to 1, "date" to "2026-11-27", "channel" to "Loja", "unitPrice" to "2")
+        val barrier = CyclicBarrier(2)
+        val pool = Executors.newFixedThreadPool(2)
         try {
-            val results=(1..2).map { pool.submit(Callable {
-                barrier.await(10,TimeUnit.SECONDS)
-                mvc.put("$sales/${UUID.randomUUID()}") { with(admin);contentType=MediaType.APPLICATION_JSON;content=json.writeValueAsString(sale) }.andReturn().response.status
-            }) }.map { it.get(15,TimeUnit.SECONDS) }.sorted()
-            assertEquals(listOf(200,409),results)
-        } finally { pool.shutdownNow() }
-        val summary=get("$sales/products").single()["balance"]
-        assertEquals(0,summary["available"].intValue())
-        assertEquals(1,summary["opening"].intValue())
-        for(invalid in listOf(mapOf("channel" to ""),mapOf("channel" to "x".repeat(121)),mapOf("unitPrice" to "1.999"),
-                mapOf("quantity" to -1),mapOf("quantity" to 1.5),mapOf("quantity" to 2147483648L)))
-            put("$sales/${UUID.randomUUID()}",sale+invalid,400)
-        val row=get(sales).single()
-        for(different in listOf(mapOf("quantity" to 2),mapOf("date" to "2026-11-26"),mapOf("channel" to "Site"),mapOf("unitPrice" to "3")))
-            put("$sales/${row["id"].stringValue()}",sale+different,409)
+            val results = (1..2).map {
+                pool.submit(
+                    Callable {
+                        barrier.await(10, TimeUnit.SECONDS)
+                        mvc.put("$sales/${UUID.randomUUID()}") {
+                            with(admin)
+                            contentType = MediaType.APPLICATION_JSON
+                            content =
+                                json.writeValueAsString(sale)
+                        }.andReturn().response.status
+                    },
+                )
+            }.map { it.get(15, TimeUnit.SECONDS) }.sorted()
+            assertEquals(listOf(200, 409), results)
+        } finally {
+            pool.shutdownNow()
+        }
+        val summary = get("$sales/products").single()["balance"]
+        assertEquals(0, summary["available"].intValue())
+        assertEquals(1, summary["opening"].intValue())
+        for (invalid in listOf(
+            mapOf("channel" to ""),
+            mapOf("channel" to "x".repeat(121)),
+            mapOf("unitPrice" to "1.999"),
+            mapOf("quantity" to -1),
+            mapOf("quantity" to 1.5),
+            mapOf("quantity" to 2147483648L),
+        )) {
+            put("$sales/${UUID.randomUUID()}", sale + invalid, 400)
+        }
+        val row = get(sales).single()
+        for (different in listOf(
+            mapOf("quantity" to 2),
+            mapOf("date" to "2026-11-26"),
+            mapOf("channel" to "Site"),
+            mapOf("unitPrice" to "3"),
+        )) {
+            put("$sales/${row["id"].stringValue()}", sale + different, 409)
+        }
     }
 
     @Test fun repeatedRecountsUseTheEffectiveRevisionAndPreserveHistory() {
         publish()
-        val id=UUID.randomUUID()
-        val order="$base/$id"
-        put(order,command(kits=150))
-        put("$order/closure",mapOf("reason" to "Antes da liberação"),409)
+        val id = UUID.randomUUID()
+        val order = "$base/$id"
+        put(order, command(kits = 150))
+        put("$order/closure", mapOf("reason" to "Antes da liberação"), 409)
         put("$order/release")
-        val receipt=UUID.randomUUID()
-        put("$order/finished-receipts/$receipt",mapOf("quantity" to 30))
-        put("/api/units/$plant/sales/${UUID.randomUUID()}",mapOf("date" to "2026-11-27","productId" to product,
-            "quantity" to 10,"unitPrice" to "2.50","channel" to "Site"))
-        val body=mapOf("receiptId" to receipt,"revision" to 0,"counted" to 28,"reason" to "Recontagem")
-        val key="$order/corrections/${UUID.randomUUID()}"
-        val adjusted=put(key,body)
-        assertEquals("applied",adjusted["state"].stringValue())
-        assertEquals(adjusted,put(key,body))
-        for(change in listOf(mapOf("counted" to 29),mapOf("reason" to "Outro"),mapOf("revision" to 1),mapOf("receiptId" to UUID.randomUUID())))
-            put(key,body+change,409)
-        val totals=get("$order/finished-receipts")
-        assertEquals(18,totals["stock"].intValue())
-        assertEquals(122,totals["remaining"].intValue())
-        assertEquals(28,get("$order/receipt-lines").single()["effective"].intValue())
-        assertEquals(adjusted,get("$base/corrections").single())
-        val newKey="$order/corrections/${UUID.randomUUID()}"
-        put(newKey,body,409)
-        put(newKey,body+mapOf("revision" to 1,"counted" to 28),409)
-        put(newKey,body+mapOf("revision" to 1,"counted" to 151),409)
-        put(newKey,body+mapOf("receiptId" to UUID.randomUUID()),404)
-        put(newKey,body+mapOf("revision" to 1,"counted" to 10))
-        assertEquals(0,get("$order/finished-receipts")["stock"].intValue())
-        put("$key/resolution",mapOf("reason" to "Inexistente"),409)
-        put("$order/corrections/${UUID.randomUUID()}/resolution",mapOf("reason" to "Inexistente"),404)
-        put("$order/closure",mapOf("reason" to ""),400)
-        put("$order/closure",mapOf("reason" to "Fim do lote"))
-        put("$order/closure",mapOf("reason" to "Outro"),409)
+        val receipt = UUID.randomUUID()
+        put("$order/finished-receipts/$receipt", mapOf("quantity" to 30))
+        put(
+            "/api/units/$plant/sales/${UUID.randomUUID()}",
+            mapOf(
+                "date" to "2026-11-27",
+                "productId" to product,
+                "quantity" to 10,
+                "unitPrice" to "2.50",
+                "channel" to "Site",
+            ),
+        )
+        val body = mapOf("receiptId" to receipt, "revision" to 0, "counted" to 28, "reason" to "Recontagem")
+        val key = "$order/corrections/${UUID.randomUUID()}"
+        val adjusted = put(key, body)
+        assertEquals("applied", adjusted["state"].stringValue())
+        assertEquals(adjusted, put(key, body))
+        for (change in listOf(
+            mapOf("counted" to 29),
+            mapOf("reason" to "Outro"),
+            mapOf("revision" to 1),
+            mapOf("receiptId" to UUID.randomUUID()),
+        )) {
+            put(key, body + change, 409)
+        }
+        val totals = get("$order/finished-receipts")
+        assertEquals(18, totals["stock"].intValue())
+        assertEquals(122, totals["remaining"].intValue())
+        assertEquals(28, get("$order/receipt-lines").single()["effective"].intValue())
+        assertEquals(adjusted, get("$base/corrections").single())
+        val newKey = "$order/corrections/${UUID.randomUUID()}"
+        put(newKey, body, 409)
+        put(newKey, body + mapOf("revision" to 1, "counted" to 28), 409)
+        put(newKey, body + mapOf("revision" to 1, "counted" to 151), 409)
+        put(newKey, body + mapOf("receiptId" to UUID.randomUUID()), 404)
+        put(newKey, body + mapOf("revision" to 1, "counted" to 10))
+        assertEquals(0, get("$order/finished-receipts")["stock"].intValue())
+        put("$key/resolution", mapOf("reason" to "Inexistente"), 409)
+        put("$order/corrections/${UUID.randomUUID()}/resolution", mapOf("reason" to "Inexistente"), 404)
+        put("$order/closure", mapOf("reason" to ""), 400)
+        put("$order/closure", mapOf("reason" to "Fim do lote"))
+        put("$order/closure", mapOf("reason" to "Outro"), 409)
     }
 
     @Test fun filtersPurchasesAndCalculatesReplenishmentFromActualMovements() {
-        val material=plate()
-        val path="/api/units/$plant/purchases"
-        val key=UUID.randomUUID()
-        val body=mapOf("materialId" to material,"unitId" to unit,"quantity" to "10","amount" to "140","date" to "2026-11-27","supplier" to "Madeiras Sul")
-        assertTrue(get("$path/materials").any { it["id"].stringValue()==material.toString() })
-        put("$path/$key",body)
-        for(diff in listOf(mapOf("unitId" to UUID.randomUUID()), mapOf("materialId" to UUID.randomUUID()),mapOf("quantity" to "2"),
-                mapOf("date" to "2026-11-28"),mapOf("supplier" to "Outra"),mapOf("amount" to "2"))) put("$path/$key",body+diff,409)
-        for(diff in listOf(mapOf("supplier" to ""),mapOf("supplier" to "x".repeat(161)),mapOf("amount" to "1.111")))
-            put("$path/${UUID.randomUUID()}",body+diff,400)
-        val sum="$path/summary?materialId=$material"
-        assertEquals("140.00",get("$sum&from=2026-11-27&until=2026-11-27&supplier=Sul")["amount"].stringValue())
-        for(filter in listOf("from=2026-11-28","until=2026-11-26","supplier=Nenhum")) assertTrue(get("$sum&$filter")["average"].isNull)
-        get("$sum&from=2026-11-28&until=2026-11-27",400)
-        assertEquals(1,get(path).size())
-        put("$path/${UUID.randomUUID()}/reversal",status=404)
-        val planning="/api/units/$plant/planning/replenishment?material=$material&from=2026-01-01&until=2027-12-31"
+        val material = plate()
+        val path = "/api/units/$plant/purchases"
+        val key = UUID.randomUUID()
+        val body = mapOf(
+            "materialId" to material,
+            "unitId" to unit,
+            "quantity" to "10",
+            "amount" to "140",
+            "date" to "2026-11-27",
+            "supplier" to "Madeiras Sul",
+        )
+        assertTrue(get("$path/materials").any { it["id"].stringValue() == material.toString() })
+        put("$path/$key", body)
+        for (diff in listOf(
+            mapOf("unitId" to UUID.randomUUID()),
+            mapOf("materialId" to UUID.randomUUID()),
+            mapOf("quantity" to "2"),
+            mapOf("date" to "2026-11-28"),
+            mapOf("supplier" to "Outra"),
+            mapOf("amount" to "2"),
+        )) {
+            put("$path/$key", body + diff, 409)
+        }
+        for (diff in listOf(mapOf("supplier" to ""), mapOf("supplier" to "x".repeat(161)), mapOf("amount" to "1.111"))) {
+            put("$path/${UUID.randomUUID()}", body + diff, 400)
+        }
+        val sum = "$path/summary?materialId=$material"
+        assertEquals("140.00", get("$sum&from=2026-11-27&until=2026-11-27&supplier=Sul")["amount"].stringValue())
+        for (filter in listOf("from=2026-11-28", "until=2026-11-26", "supplier=Nenhum")) assertTrue(get("$sum&$filter")["average"].isNull)
+        get("$sum&from=2026-11-28&until=2026-11-27", 400)
+        assertEquals(1, get(path).size())
+        put("$path/${UUID.randomUUID()}/reversal", status = 404)
+        val planning = "/api/units/$plant/planning/replenishment?material=$material&from=2026-01-01&until=2027-12-31"
         assertTrue(get("$planning&basis=available&threshold=11")["reorder"].booleanValue())
         assertTrue(get("$planning&basis=physical&threshold=10")["reorder"].booleanValue())
-        assertTrue(get("/api/units/$plant/planning/replenishment?material=${plate()}&from=2026-11-01&until=2026-11-07")["reorder"].booleanValue())
+        assertTrue(
+            get("/api/units/$plant/planning/replenishment?material=${plate()}&from=2026-11-01&until=2026-11-07")["reorder"].booleanValue(),
+        )
         assertFalse(get("$planning&threshold=9")["reorder"].booleanValue())
-        for(offset in listOf(-1081,1081)) get("$planning&offset=$offset",400)
-        get("$planning&basis=other&threshold=1",400)
-        get("$planning&basis=physical&threshold=-1",400)
-        get(planning.replace(material.toString(),UUID.randomUUID().toString())+"&basis=physical&threshold=0",404)
+        for (offset in listOf(-1081, 1081)) get("$planning&offset=$offset", 400)
+        get("$planning&basis=other&threshold=1", 400)
+        get("$planning&basis=physical&threshold=-1", 400)
+        get(planning.replace(material.toString(), UUID.randomUUID().toString()) + "&basis=physical&threshold=0", 404)
     }
 
     @Test fun pieceMovementsProtectHeldStockAndTraceReversals() {
         publish()
-        val root="/api/units/$plant/planning"
-        assertEquals(product.toString(),get("$root/products").single()["productId"].stringValue())
-        val moves="$root/movements"
-        fun move(kind:String,n:Any,status:Int=200,origin:UUID?=null):UUID {
-            val key=UUID.randomUUID()
-            put("$moves/$key",mapOf("partId" to wheel,"kind" to kind,"quantity" to n,"reason" to "Conferência","origin" to origin),status)
+        val root = "/api/units/$plant/planning"
+        assertEquals(product.toString(), get("$root/products").single()["productId"].stringValue())
+        val moves = "$root/movements"
+        fun move(kind: String, n: Any, status: Int = 200, origin: UUID? = null): UUID {
+            val key = UUID.randomUUID()
+            put(
+                "$moves/$key",
+                mapOf("partId" to wheel, "kind" to kind, "quantity" to n, "reason" to "Conferência", "origin" to origin),
+                status,
+            )
             return key
         }
-        move("opening",40)
-        move("opening",1,409)
-        move("reserve",12)
-        move("assembly",29,409)
-        move("release",13,409)
-        move("assembleReserved",2)
-        move("release",10)
-        val loss=move("loss",1)
-        move("reversal",2,409,loss)
-        val rev=move("reversal",1,origin=loss)
-        move("reversal",1,409,rev)
-        move("reversal",1,409,loss)
-        move("reversal",1,409,UUID.randomUUID())
-        move("loss",1,400,loss)
-        move("other",1,400)
-        move("reserve",0,400)
-        move("reserve",1.5,400)
-        move("reserve",2147483648L,400)
-        val path="$moves/${UUID.randomUUID()}"
-        val command=mapOf("kind" to "assembly","partId" to wheel,"quantity" to 1,"reason" to "Motivo")
-        put(path,command)
-        val other=item(Kind.part,"Outra")
-        for(change in listOf(mapOf("kind" to "loss"),mapOf("quantity" to 2),mapOf("reason" to "Outro"),mapOf("origin" to loss),mapOf("partId" to other)))
-            put(path,command+change,409)
-        put("$moves/${UUID.randomUUID()}",command+("reason" to ""),400)
-        assertEquals(7,get(moves).size())
+        move("opening", 40)
+        move("opening", 1, 409)
+        move("reserve", 12)
+        move("assembly", 29, 409)
+        move("release", 13, 409)
+        move("assembleReserved", 2)
+        move("release", 10)
+        val loss = move("loss", 1)
+        move("reversal", 2, 409, loss)
+        val rev = move("reversal", 1, origin = loss)
+        move("reversal", 1, 409, rev)
+        move("reversal", 1, 409, loss)
+        move("reversal", 1, 409, UUID.randomUUID())
+        move("loss", 1, 400, loss)
+        move("other", 1, 400)
+        move("reserve", 0, 400)
+        move("reserve", 1.5, 400)
+        move("reserve", 2147483648L, 400)
+        val path = "$moves/${UUID.randomUUID()}"
+        val command = mapOf("kind" to "assembly", "partId" to wheel, "quantity" to 1, "reason" to "Motivo")
+        put(path, command)
+        val other = item(Kind.part, "Outra")
+        for (change in listOf(
+            mapOf("kind" to "loss"),
+            mapOf("quantity" to 2),
+            mapOf("reason" to "Outro"),
+            mapOf("origin" to loss),
+            mapOf("partId" to other),
+        )) {
+            put(path, command + change, 409)
+        }
+        put("$moves/${UUID.randomUUID()}", command + ("reason" to ""), 400)
+        assertEquals(7, get(moves).size())
     }
 
     @Test fun returnedIntermediateCreditsSixExactlyOnceAndLossCreditsNothing() {
-        val material=item(Kind.material,"RODA",category,unit)
-        open(material,"10")
+        val material = item(Kind.material, "RODA", category, unit)
+        open(material, "10")
         publish()
-        val order=UUID.randomUUID()
-        put("$base/$order",command());put("$base/$order/release")
-        val shipment="/api/units/$plant/outsourcing/${UUID.randomUUID()}"
-        put(shipment,mapOf("orderId" to order,"pieceIndex" to 0,"quantity" to 10,"date" to "2026-11-27","partner" to "Oficina","unitPrice" to "1"))
-        val receipt="$shipment/returns/${UUID.randomUUID()}"
-        val body=mapOf("date" to "2026-11-27","returned" to 6,"lost" to 0,"note" to "Parcial")
-        put(receipt,body);put(receipt,body)
-        put("$shipment/returns/${UUID.randomUUID()}",body+mapOf("returned" to 0,"lost" to 4))
-        balances(material,"16","0","16")
-        assertEquals(2,get(stock(material))["movements"].size())
+        val order = UUID.randomUUID()
+        put("$base/$order", command())
+        put("$base/$order/release")
+        val shipment = "/api/units/$plant/outsourcing/${UUID.randomUUID()}"
+        put(
+            shipment,
+            mapOf(
+                "orderId" to order,
+                "pieceIndex" to 0,
+                "quantity" to 10,
+                "date" to "2026-11-27",
+                "partner" to "Oficina",
+                "unitPrice" to "1",
+            ),
+        )
+        val receipt = "$shipment/returns/${UUID.randomUUID()}"
+        val body = mapOf("date" to "2026-11-27", "returned" to 6, "lost" to 0, "note" to "Parcial")
+        put(receipt, body)
+        put(receipt, body)
+        put("$shipment/returns/${UUID.randomUUID()}", body + mapOf("returned" to 0, "lost" to 4))
+        balances(material, "16", "0", "16")
+        assertEquals(2, get(stock(material))["movements"].size())
     }
 
     @Test fun externalShipmentRejectsExcessAndConflictingReplays() {
         publish()
-        val id=UUID.randomUUID()
-        put("$base/$id",command(kits=2))
-        val root="/api/units/$plant/outsourcing"
-        val first="$root/${UUID.randomUUID()}"
-        val input=mapOf("orderId" to id,"pieceIndex" to 0,"quantity" to 8,"date" to "2026-11-27","partner" to "Empresa","unitPrice" to "10")
-        put(first,input,409)
+        val id = UUID.randomUUID()
+        put("$base/$id", command(kits = 2))
+        val root = "/api/units/$plant/outsourcing"
+        val first = "$root/${UUID.randomUUID()}"
+        val input =
+            mapOf("orderId" to id, "pieceIndex" to 0, "quantity" to 8, "date" to "2026-11-27", "partner" to "Empresa", "unitPrice" to "10")
+        put(first, input, 409)
         put("$base/$id/release")
-        put(first,input- "pieceIndex",400)
-        put(first,input+("contractUnit" to "metre"),400)
-        for(edit in listOf(mapOf("quantity" to 0),mapOf("pieceIndex" to -1),mapOf("pieceIndex" to 1),mapOf("quantity" to 1.5),
-                mapOf("quantity" to 2147483648L),mapOf("partner" to ""),mapOf("partner" to "a".repeat(161)),mapOf("unitPrice" to "1.999")))
-            put(first,input+edit,400)
-        put(first,input)
-        for(edit in listOf(mapOf("quantity" to 7),mapOf("date" to "2026-11-28"),mapOf("partner" to "Diferente"),mapOf("unitPrice" to "9")))
-            put(first,input+edit,409)
-        put("$root/${UUID.randomUUID()}",input,409)
-        val receive="$first/returns/${UUID.randomUUID()}"
-        val body=mapOf("date" to "2026-11-27","returned" to 8,"lost" to 0,"note" to "Retorno")
-        put(receive,body+("note" to ""),400)
-        put(receive,body+("returned" to 0),400)
-        put(receive,body+("date" to "2026-11-26"),409)
-        put("$root/${UUID.randomUUID()}/returns/${UUID.randomUUID()}",body,404)
-        put(receive,body)
-        put(receive,body+("note" to "Outro"),409)
-        assertEquals("80.00",get(root).single()["serviceOnReturned"].stringValue())
-        item(Kind.material,"Roda",category,unit)
-        item(Kind.material,"RODA",category,unit)
-        put("$root/${UUID.randomUUID()}",input,409)
+        put(first, input - "pieceIndex", 400)
+        put(first, input + ("contractUnit" to "metre"), 400)
+        for (edit in listOf(
+            mapOf("quantity" to 0),
+            mapOf("pieceIndex" to -1),
+            mapOf("pieceIndex" to 1),
+            mapOf("quantity" to 1.5),
+            mapOf("quantity" to 2147483648L),
+            mapOf("partner" to ""),
+            mapOf("partner" to "a".repeat(161)),
+            mapOf("unitPrice" to "1.999"),
+        )) {
+            put(first, input + edit, 400)
+        }
+        put(first, input)
+        for (edit in listOf(
+            mapOf("quantity" to 7),
+            mapOf("date" to "2026-11-28"),
+            mapOf("partner" to "Diferente"),
+            mapOf("unitPrice" to "9"),
+        )) {
+            put(first, input + edit, 409)
+        }
+        put("$root/${UUID.randomUUID()}", input, 409)
+        val receive = "$first/returns/${UUID.randomUUID()}"
+        val body = mapOf("date" to "2026-11-27", "returned" to 8, "lost" to 0, "note" to "Retorno")
+        put(receive, body + ("note" to ""), 400)
+        put(receive, body + ("returned" to 0), 400)
+        put(receive, body + ("date" to "2026-11-26"), 409)
+        put("$root/${UUID.randomUUID()}/returns/${UUID.randomUUID()}", body, 404)
+        put(receive, body)
+        put(receive, body + ("note" to "Outro"), 409)
+        assertEquals("80.00", get(root).single()["serviceOnReturned"].stringValue())
+        item(Kind.material, "Roda", category, unit)
+        item(Kind.material, "RODA", category, unit)
+        put("$root/${UUID.randomUUID()}", input, 409)
     }
 
     @Test fun migratedPieceLotsRetainTheirOriginalLossAndSettlementMethod() {
         publish()
-        val order=UUID.randomUUID()
-        put("$base/$order",command(kits=2));put("$base/$order/release")
-        val key=UUID.randomUUID()
-        val lot="/api/units/$plant/outsourcing/$key"
-        val input=mapOf("orderId" to order,"pieceIndex" to 0,"quantity" to 2,"date" to "2026-11-26","partner" to "Oficina","unitPrice" to "2")
-        put(lot,input)
-        db.update("update external_shipment set release_on_completion=false where plant_id=? and id=?",plant,key)
-        val supply=mapOf("date" to "2026-11-27","quantity" to 1,"note" to "Reposição")
-        put("$lot/supplements/${UUID.randomUUID()}",supply+("note" to ""),400)
-        put("$lot/supplements/${UUID.randomUUID()}",supply,409)
-        val row=put("$lot/returns/${UUID.randomUUID()}",mapOf("date" to "2026-11-27","returned" to 1,"lost" to 1,"note" to "Parcial com avaria"))
-        assertEquals(0,row["pending"].intValue())
-        assertEquals("2.00",row["serviceOnReturned"].stringValue())
+        val order = UUID.randomUUID()
+        put("$base/$order", command(kits = 2))
+        put("$base/$order/release")
+        val key = UUID.randomUUID()
+        val lot = "/api/units/$plant/outsourcing/$key"
+        val input = mapOf(
+            "orderId" to order,
+            "pieceIndex" to 0,
+            "quantity" to 2,
+            "date" to "2026-11-26",
+            "partner" to "Oficina",
+            "unitPrice" to "2",
+        )
+        put(lot, input)
+        db.update("update external_shipment set release_on_completion=false where plant_id=? and id=?", plant, key)
+        val supply = mapOf("date" to "2026-11-27", "quantity" to 1, "note" to "Reposição")
+        put("$lot/supplements/${UUID.randomUUID()}", supply + ("note" to ""), 400)
+        put("$lot/supplements/${UUID.randomUUID()}", supply, 409)
+        val row = put(
+            "$lot/returns/${UUID.randomUUID()}",
+            mapOf(
+                "date" to "2026-11-27",
+                "returned" to 1,
+                "lost" to 1,
+                "note" to "Parcial com avaria",
+            ),
+        )
+        assertEquals(0, row["pending"].intValue())
+        assertEquals("2.00", row["serviceOnReturned"].stringValue())
         assertTrue(row["releasedOn"].isNull)
     }
 
     @Test fun costingDistinguishesMissingPurchasesFromZeroCosts() {
-        val material=plate()
-        publish(material to "0.5",times=mapOf("Corte" to 3.toBigDecimal()))
-        val root="/api/units/$plant/costs"
-        assertEquals(1,get("$root/products").size())
-        val path="$root/products/$product/versions/1"
-        assertEquals(2,get("$path/stages").size())
-        val stages=listOf(mapOf("name" to "Montagem","minutes" to "0","rate" to "0"),mapOf("name" to "Corte","minutes" to "3","rate" to "10"))
-        val body=mapOf("method" to "last","channel" to "Loja","commission" to "3","tax" to "0","margin" to "10","external" to "0","stages" to stages)
-        fun simulate(data:Any,status:Int):JsonNode {
-            val r=mvc.post("$path/simulation") { with(admin);contentType=MediaType.APPLICATION_JSON;content=json.writeValueAsString(data) }.andReturn().response
-            assertEquals(status,r.status,r.contentAsString)
+        val material = plate()
+        publish(material to "0.5", times = mapOf("Corte" to 3.toBigDecimal()))
+        val root = "/api/units/$plant/costs"
+        assertEquals(1, get("$root/products").size())
+        val path = "$root/products/$product/versions/1"
+        assertEquals(2, get("$path/stages").size())
+        val stages =
+            listOf(mapOf("name" to "Montagem", "minutes" to "0", "rate" to "0"), mapOf("name" to "Corte", "minutes" to "3", "rate" to "10"))
+        val body = mapOf(
+            "method" to "last",
+            "channel" to "Loja",
+            "commission" to "3",
+            "tax" to "0",
+            "margin" to "10",
+            "external" to "0",
+            "stages" to stages,
+        )
+        fun simulate(data: Any, status: Int): JsonNode {
+            val r = mvc.post("$path/simulation") {
+                with(admin)
+                contentType = MediaType.APPLICATION_JSON
+                content = json.writeValueAsString(data)
+            }.andReturn().response
+            assertEquals(status, r.status, r.contentAsString)
             return json.readTree(r.contentAsString.ifEmpty { "null" })
         }
-        assertTrue(simulate(body,200)["direct"].isNull)
-        for(change in listOf(mapOf("method" to "other"),mapOf("stages" to emptyList<Any>()),mapOf("channel" to ""),mapOf("channel" to "x".repeat(121)),
-                mapOf("commission" to "-1"))) simulate(body+change,400)
-        put("/api/units/$plant/purchases/${UUID.randomUUID()}",mapOf("materialId" to material,"unitId" to unit,"quantity" to "1","amount" to "0",
-            "date" to "2026-11-27","supplier" to "Fornecedor"))
-        assertEquals("0.50",simulate(body,200)["direct"].stringValue())
+        assertTrue(simulate(body, 200)["direct"].isNull)
+        for (change in listOf(
+            mapOf("method" to "other"),
+            mapOf("stages" to emptyList<Any>()),
+            mapOf("channel" to ""),
+            mapOf("channel" to "x".repeat(121)),
+            mapOf("commission" to "-1"),
+        )) {
+            simulate(body + change, 400)
+        }
+        put(
+            "/api/units/$plant/purchases/${UUID.randomUUID()}",
+            mapOf(
+                "materialId" to material,
+                "unitId" to unit,
+                "quantity" to "1",
+                "amount" to "0",
+                "date" to "2026-11-27",
+                "supplier" to "Fornecedor",
+            ),
+        )
+        assertEquals("0.50", simulate(body, 200)["direct"].stringValue())
     }
 
     @Test fun filtersShiftPeriodsAndRejectsInvalidPermissionDecisions() {
-        val sales="/api/units/$plant/sales"
-        put("$sales/products/$product/opening/${UUID.randomUUID()}",mapOf("quantity" to 30))
-        put("$sales/${UUID.randomUUID()}",mapOf("date" to "2026-11-27","quantity" to 10,"unitPrice" to "3.20","channel" to "Loja","productId" to product))
-        val dash="/api/units/$plant/dashboard"
-        assertEquals("2026-11-27",get("$dash?from=2026-11-27&until=2026-11-27&offset=-180").single()["date"].stringValue())
+        val sales = "/api/units/$plant/sales"
+        put("$sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 30))
+        put(
+            "$sales/${UUID.randomUUID()}",
+            mapOf(
+                "date" to "2026-11-27",
+                "quantity" to 10,
+                "unitPrice" to "3.20",
+                "channel" to "Loja",
+                "productId" to product,
+            ),
+        )
+        val dash = "/api/units/$plant/dashboard"
+        assertEquals("2026-11-27", get("$dash?from=2026-11-27&until=2026-11-27&offset=-180").single()["date"].stringValue())
         assertTrue(get("$dash?from=2026-11-28&until=2026-11-28").isEmpty)
-        get("$dash?from=2026-11-28&until=2026-11-27",400)
-        for(offset in listOf(-1081,1081)) get("$dash?from=2026-11-27&until=2026-11-27&offset=$offset",400)
-        val grants="/api/units/$plant/operational-access/$account/dashboard.read"
-        for(reason in listOf("","a".repeat(501))) put(grants,mapOf("requestId" to UUID.randomUUID(),"enabled" to false,"reason" to reason),400)
+        get("$dash?from=2026-11-28&until=2026-11-27", 400)
+        for (offset in listOf(-1081, 1081)) get("$dash?from=2026-11-27&until=2026-11-27&offset=$offset", 400)
+        val grants = "/api/units/$plant/operational-access/$account/dashboard.read"
+        for (reason in listOf(
+            "",
+            "a".repeat(501),
+        )) {
+            put(grants, mapOf("requestId" to UUID.randomUUID(), "enabled" to false, "reason" to reason), 400)
+        }
     }
 
     @Test fun legacyOrderRecoversPieceIdentityFromFrozenVersion() {
         publish()
-        val id=UUID.randomUUID()
-        val path="$base/$id"
-        put(path,command())
+        val id = UUID.randomUUID()
+        val path = "$base/$id"
+        put(path, command())
         put("$path/release")
-        db.update("update production_order set pieces=json_remove(pieces,'$[0].partId') where plant_id=? and id=?",plant,id)
-        put("$path/reports/${UUID.randomUUID()}",work(quantity=8))
-        put("$path/reports/${UUID.randomUUID()}",work(step=1,quantity=8))
-        assertEquals(2,get("/api/units/$plant/planning/products/$product/versions/1/capacity")["kits"].intValue())
-        val second="$base/${UUID.randomUUID()}"
-        put(second,command());put("$second/release")
-        put("$second/reports/${UUID.randomUUID()}",work(quantity=4))
-        put("$second/reports/${UUID.randomUUID()}",work(step=1,quantity=4))
-        assertEquals(3,get("/api/units/$plant/planning/products/$product/versions/1/capacity")["kits"].intValue())
-        put("/api/units/$plant/planning/orders/$id/separations/${UUID.randomUUID()}",mapOf("quantity" to 1))
-        assertEquals(2,get("/api/units/$plant/planning/products/$product/versions/1/capacity")["kits"].intValue())
+        db.update("update production_order set pieces=json_remove(pieces,'$[0].partId') where plant_id=? and id=?", plant, id)
+        put("$path/reports/${UUID.randomUUID()}", work(quantity = 8))
+        put("$path/reports/${UUID.randomUUID()}", work(step = 1, quantity = 8))
+        assertEquals(2, get("/api/units/$plant/planning/products/$product/versions/1/capacity")["kits"].intValue())
+        val second = "$base/${UUID.randomUUID()}"
+        put(second, command())
+        put("$second/release")
+        put("$second/reports/${UUID.randomUUID()}", work(quantity = 4))
+        put("$second/reports/${UUID.randomUUID()}", work(step = 1, quantity = 4))
+        assertEquals(3, get("/api/units/$plant/planning/products/$product/versions/1/capacity")["kits"].intValue())
+        put("/api/units/$plant/planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 1))
+        assertEquals(2, get("/api/units/$plant/planning/products/$product/versions/1/capacity")["kits"].intValue())
     }
 
     @Test fun replenishmentCountsActualConsumptionInTheSelectedInterval() {
-        val material=plate()
+        val material = plate()
         open(material)
         publish(material to "0.3")
-        val id=UUID.randomUUID()
-        val path="$base/$id"
-        put(path,command());put("$path/release")
-        put("$path/reports/${UUID.randomUUID()}",work(quantity=10,material=material,used="12"))
-        db.update("update stock_movement set occurred_at='2026-11-02 01:00:00' where plant_id=? and kind='consumption'",plant)
-        db.update("update production_stage_report set occurred_at='2026-11-02 01:00:00' where plant_id=?",plant)
-        val date=java.time.LocalDate.parse("2026-11-01")
-        val shift=get("/api/units/$plant/dashboard?from=$date&until=$date").single { it["kind"].stringValue()=="stage" }
-        assertEquals("2026-11-01T22:00-03:00",shift["date"].stringValue())
-        fun check(from:java.time.LocalDate,until:java.time.LocalDate,status:Int=200)=get(
-            "/api/units/$plant/planning/replenishment?from=$from&until=$until&basis=available&material=$material&offset=-180",status)
-        assertEquals("12",check(date,date)["consumed"].stringValue())
-        assertFalse(check(date,date)["reorder"].booleanValue())
-        val local="/api/units/$plant/planning/replenishment?from=$date&until=$date&material=$material"
-        assertEquals("12",get(local)["consumed"].stringValue())
-        assertEquals("0",get("$local&offset=0")["consumed"].stringValue())
-        assertEquals("0",check(date.plusDays(1),date.plusDays(2))["consumed"].stringValue())
-        assertEquals("0",check(date.minusDays(2),date.minusDays(1))["consumed"].stringValue())
-        check(date.plusDays(1),date,400)
+        val id = UUID.randomUUID()
+        val path = "$base/$id"
+        put(path, command())
+        put("$path/release")
+        put("$path/reports/${UUID.randomUUID()}", work(quantity = 10, material = material, used = "12"))
+        db.update("update stock_movement set occurred_at='2026-11-02 01:00:00' where plant_id=? and kind='consumption'", plant)
+        db.update("update production_stage_report set occurred_at='2026-11-02 01:00:00' where plant_id=?", plant)
+        val date = java.time.LocalDate.parse("2026-11-01")
+        val shift = get("/api/units/$plant/dashboard?from=$date&until=$date").single { it["kind"].stringValue() == "stage" }
+        assertEquals("2026-11-01T22:00-03:00", shift["date"].stringValue())
+        fun check(from: java.time.LocalDate, until: java.time.LocalDate, status: Int = 200) =
+            get("/api/units/$plant/planning/replenishment?from=$from&until=$until&basis=available&material=$material&offset=-180", status)
+        assertEquals("12", check(date, date)["consumed"].stringValue())
+        assertFalse(check(date, date)["reorder"].booleanValue())
+        val local = "/api/units/$plant/planning/replenishment?from=$date&until=$date&material=$material"
+        assertEquals("12", get(local)["consumed"].stringValue())
+        assertEquals("0", get("$local&offset=0")["consumed"].stringValue())
+        assertEquals("0", check(date.plusDays(1), date.plusDays(2))["consumed"].stringValue())
+        assertEquals("0", check(date.minusDays(2), date.minusDays(1))["consumed"].stringValue())
+        check(date.plusDays(1), date, 400)
     }
 
     @Test fun capacityUsesEveryMandatoryPartIncludingAnEmptyBin() {
-        val frame=item(Kind.part,"Base")
-        val cap=item(Kind.part,"Tampa")
-        val sheet=Sheet(listOf(PieceLine(wheel,2,listOf("Corte")),PieceLine(frame,1,listOf("Montagem")),PieceLine(cap,1,listOf("Limpeza"))),emptyList())
-        val draft=sheets.create(group,product,sheet)
-        sheets.publish(group,product,draft.id,draft.revision,"Engenharia")
-        val root="/api/units/$plant/planning"
-        val capacity="$root/products/$product/versions/1/capacity"
-        fun move(part:UUID,kind:String,n:Int,reason:String="Inventário",status:Int=200)=put("$root/movements/${UUID.randomUUID()}",
-            mapOf("partId" to part,"kind" to kind,"quantity" to n,"reason" to reason),status)
-        move(wheel,"opening",40)
-        move(wheel,"assembly",30)
-        move(frame,"opening",3)
-        assertEquals(0,get(capacity)["kits"].intValue())
-        move(cap,"opening",20)
-        assertEquals(3,get(capacity)["kits"].intValue())
-        move(cap,"reserve",1,"x".repeat(501),400)
-        move(frame,"reserve",1)
-        assertEquals(2,get(capacity)["kits"].intValue())
+        val frame = item(Kind.part, "Base")
+        val cap = item(Kind.part, "Tampa")
+        val sheet =
+            Sheet(
+                listOf(PieceLine(wheel, 2, listOf("Corte")), PieceLine(frame, 1, listOf("Montagem")), PieceLine(cap, 1, listOf("Limpeza"))),
+                emptyList(),
+            )
+        val draft = sheets.create(GroupId(group), product, sheet)
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, "Engenharia")
+        val root = "/api/units/$plant/planning"
+        val capacity = "$root/products/$product/versions/1/capacity"
+        fun move(part: UUID, kind: String, n: Int, reason: String = "Inventário", status: Int = 200) = put(
+            "$root/movements/${UUID.randomUUID()}",
+            mapOf("partId" to part, "kind" to kind, "quantity" to n, "reason" to reason),
+            status,
+        )
+        move(wheel, "opening", 40)
+        move(wheel, "assembly", 30)
+        move(frame, "opening", 3)
+        assertEquals(0, get(capacity)["kits"].intValue())
+        move(cap, "opening", 20)
+        assertEquals(3, get(capacity)["kits"].intValue())
+        move(cap, "reserve", 1, "x".repeat(501), 400)
+        move(frame, "reserve", 1)
+        assertEquals(2, get(capacity)["kits"].intValue())
     }
 
-    private fun work(piece: Int = 0, step: Int = 0, quantity: Int = 1, material: UUID? = null, used: String = "1") =
-        mapOf("pieceIndex" to piece,"stepIndex" to step,"quantity" to quantity,
-            "consumption" to material?.let { mapOf("materialId" to it,"quantity" to used) })
+    private fun work(piece: Int = 0, step: Int = 0, quantity: Int = 1, material: UUID? = null, used: String = "1") = mapOf(
+        "pieceIndex" to piece,
+        "stepIndex" to step,
+        "quantity" to quantity,
+        "consumption" to material?.let { mapOf("materialId" to it, "quantity" to used) },
+    )
 
     @Test fun reportsOnlyAvailablePiecesInTheirPublishedRoute() {
-        val secondPiece = item(Kind.part,"Eixo")
-        val sheet = Sheet(listOf(PieceLine(wheel,4,listOf("Corte","Montagem")),
-            PieceLine(secondPiece,1,listOf("Corte"))),emptyList())
-        val engineering = sheets.create(group,product,sheet)
-        sheets.publish(group,product,engineering.id,engineering.revision,"Engenharia")
+        val secondPiece = item(Kind.part, "Eixo")
+        val sheet = Sheet(
+            listOf(
+                PieceLine(wheel, 4, listOf("Corte", "Montagem")),
+                PieceLine(secondPiece, 1, listOf("Corte")),
+            ),
+            emptyList(),
+        )
+        val engineering = sheets.create(GroupId(group), product, sheet)
+        sheets.publish(GroupId(group), product, engineering.id, engineering.revision, "Engenharia")
         val order = "$base/${UUID.randomUUID()}"
-        fun post(body: Any, status: Int = 200) = put("$order/reports/${UUID.randomUUID()}",body,status)
-        put(order,command(kits=2))
+        fun post(body: Any, status: Int = 200) = put("$order/reports/${UUID.randomUUID()}", body, status)
+        put(order, command(kits = 2))
         assertTrue(get("$base/kanban").isEmpty)
-        get("$order/execution",409)
-        post(work(),409)
+        get("$order/execution", 409)
+        post(work(), 409)
         put("$order/release")
         val before = get("$order/execution")
         assertTrue(before["reports"].isEmpty)
-        assertEquals("8",before["pieces"][0]["total"].stringValue())
-        assertEquals("2",before["pieces"][1]["total"].stringValue())
-        assertEquals(before,get("$base/kanban").single())
-        post(work(step=1),409)
-        post(work(quantity=9),409)
-        val partial = post(work(quantity=3))
-        assertEquals("5",partial["pieces"][0]["steps"][0]["available"].stringValue())
-        assertEquals("3",partial["pieces"][0]["steps"][1]["available"].stringValue())
-        post(work(step=1,quantity=4),409)
-        post(work(step=1,quantity=2))
-        post(work(quantity=5))
-        post(work(step=1,quantity=6))
-        val complete = post(work(piece=1,quantity=2))
-        assertEquals(5,complete["reports"].size())
-        assertEquals("8",complete["pieces"][0]["steps"][1]["completed"].stringValue())
-        assertEquals("0",complete["pieces"][1]["steps"][0]["available"].stringValue())
-        assertEquals(1,complete["reports"][0]["pieceIndex"].intValue())
-        assertEquals(complete,get("$base/kanban").single())
-        assertEquals("released",get(order)["status"].stringValue())
+        assertEquals("8", before["pieces"][0]["total"].stringValue())
+        assertEquals("2", before["pieces"][1]["total"].stringValue())
+        assertEquals(before, get("$base/kanban").single())
+        post(work(step = 1), 409)
+        post(work(quantity = 9), 409)
+        val partial = post(work(quantity = 3))
+        assertEquals("5", partial["pieces"][0]["steps"][0]["available"].stringValue())
+        assertEquals("3", partial["pieces"][0]["steps"][1]["available"].stringValue())
+        post(work(step = 1, quantity = 4), 409)
+        post(work(step = 1, quantity = 2))
+        post(work(quantity = 5))
+        post(work(step = 1, quantity = 6))
+        val complete = post(work(piece = 1, quantity = 2))
+        assertEquals(5, complete["reports"].size())
+        assertEquals("8", complete["pieces"][0]["steps"][1]["completed"].stringValue())
+        assertEquals("0", complete["pieces"][1]["steps"][0]["available"].stringValue())
+        assertEquals(1, complete["reports"][0]["pieceIndex"].intValue())
+        assertEquals(complete, get("$base/kanban").single())
+        assertEquals("released", get(order)["status"].stringValue())
     }
 
     @Test fun rejectsInvalidConsumptionAndScopesStageReporting() {
@@ -1477,49 +1933,55 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
         open(plates)
         publish(plates to "0.30")
         val order = "$base/${UUID.randomUUID()}"
-        put(order,command())
+        put(order, command())
         put("$order/release")
         val report = "$order/reports/${UUID.randomUUID()}"
         val before = get("$order/execution")
-        for (bad in listOf(0, -1, "2", 0.5, 2147483648L)) put(report,work() + ("quantity" to bad),400)
-        for (bad in listOf(work(piece=-1),work(piece=1),work(step=-1),work(step=2))) put(report,bad,400)
-        for (bad in listOf(-12,"-12","0","12,1","1.1234567","1000000000000")) {
-            put(report,work() + ("consumption" to mapOf("materialId" to plates,"quantity" to bad)),400)
+        for (bad in listOf(0, -1, "2", 0.5, 2147483648L)) put(report, work() + ("quantity" to bad), 400)
+        for (bad in listOf(work(piece = -1), work(piece = 1), work(step = -1), work(step = 2))) put(report, bad, 400)
+        for (bad in listOf(-12, "-12", "0", "12,1", "1.1234567", "1000000000000")) {
+            put(report, work() + ("consumption" to mapOf("materialId" to plates, "quantity" to bad)), 400)
         }
-        put(report,work(material=UUID.randomUUID()),409)
-        put(report,work(material=plates,used="30.000001"),409)
+        put(report, work(material = UUID.randomUUID()), 409)
+        put(report, work(material = plates, used = "30.000001"), 409)
         val unknown = "$base/${UUID.randomUUID()}"
-        get("$unknown/execution",404)
-        put("$unknown/reports/${UUID.randomUUID()}",work(),404)
+        get("$unknown/execution", 404)
+        put("$unknown/reports/${UUID.randomUUID()}", work(), 404)
         val otherPlant = "other-$plant"
-        db.update("insert into plant(id,group_id,name) values(?,?,?)",otherPlant,group,otherPlant)
+        db.update("insert into plant(id,group_id,name) values(?,?,?)", otherPlant, group, otherPlant)
         assertTrue(get("/api/units/$otherPlant/production-orders/kanban").isEmpty)
-        get(order.replace(plant,otherPlant) + "/execution",404)
-        put(report.replace(plant,otherPlant),work(),404)
+        get(order.replace(plant, otherPlant) + "/execution", 404)
+        put(report.replace(plant, otherPlant), work(), 404)
         val reader = UUID.randomUUID()
         val role = "work-reader-$reader"
-        db.update("insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
-            reader,group,System.getenv("OIDC_ISSUER"),reader.toString(),"Consulta")
-        db.update("insert into job_role values(?,?)",role,role)
-        db.update("insert into role_action values(?,'production.read')",role)
-        db.update("insert into assignment(group_id,account_id,role_id,plant_id) values(?,?,?,?)",group,reader,role,plant)
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
+            reader,
+            group,
+            System.getenv("OIDC_ISSUER"),
+            reader.toString(),
+            "Consulta",
+        )
+        db.update("insert into job_role values(?,?)", role, role)
+        db.update("insert into role_action values(?,'production.read')", role)
+        db.update("insert into assignment(group_id,account_id,role_id,plant_id) values(?,?,?,?)", group, reader, role, plant)
         val viewer = user(reader)
-        assertEquals(before,get("$base/kanban",actor=viewer).single())
-        put(report,work(material=plates),403,viewer)
-        db.update("insert into role_action values(?,'production.report')",role)
-        db.update("delete from role_action where role_id=? and action='production.read'",role)
-        put(report,work(material=plates),403,viewer)
-        get("$order/execution",403,viewer)
-        get("$base/kanban",403,viewer)
-        assertEquals(before,get("$order/execution"))
-        balances(plates,"100","30","70")
-        val posted = put(report,work(material=plates,used="12.0"))
-        assertEquals(posted,put(report,work(material=plates,used="12.000000")))
-        put(report,work(material=plates,used="11"),409)
-        put(report,work(quantity=2,material=plates,used="12"),409)
-        put(report,work(),409)
-        assertEquals(posted,get("$order/execution"))
-        balances(plates,"88","18","70")
+        assertEquals(before, get("$base/kanban", actor = viewer).single())
+        put(report, work(material = plates), 403, viewer)
+        db.update("insert into role_action values(?,'production.report')", role)
+        db.update("delete from role_action where role_id=? and action='production.read'", role)
+        put(report, work(material = plates), 403, viewer)
+        get("$order/execution", 403, viewer)
+        get("$base/kanban", 403, viewer)
+        assertEquals(before, get("$order/execution"))
+        balances(plates, "100", "30", "70")
+        val posted = put(report, work(material = plates, used = "12.0"))
+        assertEquals(posted, put(report, work(material = plates, used = "12.000000")))
+        put(report, work(material = plates, used = "11"), 409)
+        put(report, work(quantity = 2, material = plates, used = "12"), 409)
+        put(report, work(), 409)
+        assertEquals(posted, get("$order/execution"))
+        balances(plates, "88", "18", "70")
     }
 
     @Test fun competingStageReportsCannotOverdrawOrDuplicate() {
@@ -1527,95 +1989,108 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
         open(plates)
         publish(plates to "0.30")
         val order = "$base/${UUID.randomUUID()}"
-        put(order,command())
+        put(order, command())
         put("$order/release")
         val reports = "$order/reports"
         val retry = "$reports/${UUID.randomUUID()}"
         fun race(paths: List<String>, body: Any): List<Int> {
             val barrier = CyclicBarrier(paths.size)
             return Executors.newFixedThreadPool(paths.size).use { pool ->
-                pool.invokeAll(paths.map { path -> Callable {
-                    barrier.await(10,TimeUnit.SECONDS)
-                    mvc.put(path) { with(admin); contentType = MediaType.APPLICATION_JSON; content = json.writeValueAsString(body) }
-                        .andReturn().response.status
-                } }).map { it.get(20,TimeUnit.SECONDS) }.sorted()
+                pool.invokeAll(
+                    paths.map { path ->
+                        Callable {
+                            barrier.await(10, TimeUnit.SECONDS)
+                            mvc.put(path) {
+                                with(admin)
+                                contentType = MediaType.APPLICATION_JSON
+                                content = json.writeValueAsString(body)
+                            }
+                                .andReturn().response.status
+                        }
+                    },
+                ).map { it.get(20, TimeUnit.SECONDS) }.sorted()
             }
         }
-        assertEquals(listOf(200,200),race(listOf(retry,retry),work(quantity=300,material=plates,used="12")))
-        balances(plates,"88","18","70")
+        assertEquals(listOf(200, 200), race(listOf(retry, retry), work(quantity = 300, material = plates, used = "12")))
+        balances(plates, "88", "18", "70")
         val paths = List(2) { "$reports/${UUID.randomUUID()}" }
-        assertEquals(listOf(200,409),race(paths,work(quantity=90)))
+        assertEquals(listOf(200, 409), race(paths, work(quantity = 90)))
         val result = get("$order/execution")
-        assertEquals("390",result["pieces"][0]["steps"][0]["completed"].stringValue())
-        assertEquals(2,result["reports"].size())
+        assertEquals("390", result["pieces"][0]["steps"][0]["completed"].stringValue())
+        assertEquals(2, result["reports"].size())
     }
+
     @Test fun releasesOneHundredKitsReservingThirtyOfOneHundredPlates() {
         val plates = plate()
         open(plates)
         publish(plates to "0.30")
         val path = "$base/${UUID.randomUUID()}"
-        assertEquals("draft",put(path,command())["status"].stringValue())
-        balances(plates,"100","0","100")
-        assertEquals("released",put("$path/release")["status"].stringValue())
-        balances(plates,"100","30","70")
+        assertEquals("draft", put(path, command())["status"].stringValue())
+        balances(plates, "100", "0", "100")
+        assertEquals("released", put("$path/release")["status"].stringValue())
+        balances(plates, "100", "30", "70")
     }
 
     @Test fun preservesSheetAndReplaysCreationAndRelease() {
         val plates = plate()
         open(plates)
-        publish(plates to "0.20",plates to "0.10")
+        publish(plates to "0.20", plates to "0.10")
         val path = "$base/${UUID.randomUUID()}"
-        val draft = put(path,command())
-        assertEquals(draft, put(path,command()))
+        val draft = put(path, command())
+        assertEquals(draft, put(path, command()))
         assertTrue(draft["number"].longValue() > 0)
-        assertEquals("Carrinho de madeira",draft["productName"].stringValue())
+        assertEquals("Carrinho de madeira", draft["productName"].stringValue())
         val piece = draft["pieces"].single()
-        assertEquals(listOf("Corte","Montagem"),piece["steps"].toList().map { it.stringValue() })
-        assertEquals(4,piece["perKit"].intValue())
-        assertEquals("0.3",draft["materials"].single()["perKit"].stringValue())
-        assertEquals("30",draft["materials"].single()["required"].stringValue())
+        assertEquals(listOf("Corte", "Montagem"), piece["steps"].toList().map { it.stringValue() })
+        assertEquals(4, piece["perKit"].intValue())
+        assertEquals("0.3", draft["materials"].single()["perKit"].stringValue())
+        assertEquals("30", draft["materials"].single()["required"].stringValue())
         publish(plates to "0.6")
         val options = get("$base/products")
-        assertEquals(listOf(2,1), options.toList().map { it["version"].intValue() })
-        put(path,command(version=2),409)
-        put(path,command(kits=101),409)
-        assertEquals(draft,get(path))
+        assertEquals(listOf(2, 1), options.toList().map { it["version"].intValue() })
+        put(path, command(version = 2), 409)
+        put(path, command(kits = 101), 409)
+        assertEquals(draft, get(path))
         val released = put("$path/release")
         assertFalse(released["releasedAt"].isNull)
-        assertEquals(1,released["version"].intValue())
-        assertEquals(released,put("$path/release"))
-        assertEquals(released,put(path,command()))
-        assertEquals(released,get(base).single())
-        balances(plates,"100","30","70")
-        val actor = db.queryForList("select created_by,released_by from production_order where plant_id=?",plant).single()
+        assertEquals(1, released["version"].intValue())
+        assertEquals(released, put("$path/release"))
+        assertEquals(released, put(path, command()))
+        assertEquals(released, get(base).single())
+        balances(plates, "100", "30", "70")
+        val actor = db.queryForList("select created_by,released_by from production_order where plant_id=?", plant).single()
         assertTrue(actor.values.all { it == account.toString() })
     }
 
     @Test fun insufficientSecondMaterialRollsBackReleaseAndAllReservations() {
         // The first material has stock. The second fails after the first reservation is written.
-        val (first,second) = listOf(plate(),plate()).sorted()
+        val (first, second) = listOf(plate(), plate()).sorted()
         open(first)
-        open(second,"29")
+        open(second, "29")
         publish(first to "0.30", second to "0.30")
         val path = "$base/${UUID.randomUUID()}"
-        val draft = put(path,command())
-        put("$path/release",status=409)
-        assertEquals(draft,get(path))
-        balances(first,"100","0","100")
-        balances(second,"29","0","29")
-        put("${stock(second)}/receipts/${UUID.randomUUID()}",mapOf("unitId" to unit,"quantity" to "1"))
+        val draft = put(path, command())
+        put("$path/release", status = 409)
+        assertEquals(draft, get(path))
+        balances(first, "100", "0", "100")
+        balances(second, "29", "0", "29")
+        put("${stock(second)}/receipts/${UUID.randomUUID()}", mapOf("unitId" to unit, "quantity" to "1"))
         put("$path/release")
-        balances(first,"100","30","70")
-        balances(second,"30","30","0")
+        balances(first, "100", "30", "70")
+        balances(second, "30", "30", "0")
     }
 
     private fun race(first: String, second: String): List<Int> {
         val barrier = CyclicBarrier(2)
         return Executors.newFixedThreadPool(2).use { pool ->
-            pool.invokeAll(listOf(first,second).map { path -> Callable {
-                barrier.await(10,TimeUnit.SECONDS)
-                mvc.put("$path/release") { with(admin) }.andReturn().response.status
-            } }).map { it.get(20, TimeUnit.SECONDS) }.sorted()
+            pool.invokeAll(
+                listOf(first, second).map { path ->
+                    Callable {
+                        barrier.await(10, TimeUnit.SECONDS)
+                        mvc.put("$path/release") { with(admin) }.andReturn().response.status
+                    }
+                },
+            ).map { it.get(20, TimeUnit.SECONDS) }.sorted()
         }
     }
 
@@ -1624,11 +2099,11 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
         open(plates)
         publish(plates to "0.60")
         val orders = List(2) { "$base/${UUID.randomUUID()}" }
-        orders.forEach { put(it,command()) }
-        assertEquals(listOf(200,409),race(orders.first(),orders.last()))
+        orders.forEach { put(it, command()) }
+        assertEquals(listOf(200, 409), race(orders.first(), orders.last()))
         val winner = orders.single { get(it)["status"].stringValue() == "released" }
-        assertEquals(listOf(200,200),race(winner,winner))
-        balances(plates,"100","60","40")
+        assertEquals(listOf(200, 200), race(winner, winner))
+        balances(plates, "100", "60", "40")
     }
 
     @Test fun limitsOrdersToFactoryAndRequiresSeparateGrants() {
@@ -1637,64 +2112,75 @@ class ProductionOrderTest @Autowired constructor(val mvc: MockMvc, val db: JdbcT
         publish(plates to "0.30")
         val id = UUID.randomUUID()
         val path = "$base/$id"
-        val draft = put(path,command())
+        val draft = put(path, command())
         val reader = UUID.randomUUID()
         val role = "reader-$reader"
-        db.update("insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
-            reader,group,System.getenv("OIDC_ISSUER"),reader.toString(),"Consulta")
-        db.update("insert into job_role values(?,?)",role,role)
-        db.update("insert into role_action values(?,'production.read')",role)
-        db.update("insert into assignment(group_id,account_id,role_id,plant_id) values(?,?,?,?)",group,reader,role,plant)
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
+            reader,
+            group,
+            System.getenv("OIDC_ISSUER"),
+            reader.toString(),
+            "Consulta",
+        )
+        db.update("insert into job_role values(?,?)", role, role)
+        db.update("insert into role_action values(?,'production.read')", role)
+        db.update("insert into assignment(group_id,account_id,role_id,plant_id) values(?,?,?,?)", group, reader, role, plant)
         val viewer = user(reader)
-        assertEquals(draft,get(path,actor=viewer))
-        put(path,command(),403,viewer)
-        put("$path/release",status=403,actor=viewer)
-        db.update("insert into role_action values(?,'production.create')",role)
-        put(path,command(),actor=viewer)
-        put("$path/release",status=403,actor=viewer)
-        db.update("insert into role_action values(?,'production.release')",role)
-        db.update("delete from role_action where role_id=? and action='production.read'",role)
-        get(path,403,viewer)
-        get("$base/products",403,viewer)
-        get(base,403,viewer)
-        put(path,command(),403,viewer)
-        put("$path/release",status=403,actor=viewer)
+        assertEquals(draft, get(path, actor = viewer))
+        put(path, command(), 403, viewer)
+        put("$path/release", status = 403, actor = viewer)
+        db.update("insert into role_action values(?,'production.create')", role)
+        put(path, command(), actor = viewer)
+        put("$path/release", status = 403, actor = viewer)
+        db.update("insert into role_action values(?,'production.release')", role)
+        db.update("delete from role_action where role_id=? and action='production.read'", role)
+        get(path, 403, viewer)
+        get("$base/products", 403, viewer)
+        get(base, 403, viewer)
+        put(path, command(), 403, viewer)
+        put("$path/release", status = 403, actor = viewer)
         val other = "second-$plant"
-        db.update("insert into plant(id,group_id,name) values(?,?,?)",other,group,other)
+        db.update("insert into plant(id,group_id,name) values(?,?,?)", other, group, other)
         val there = "/api/units/$other/production-orders"
         assertTrue(get(there).isEmpty)
-        get("$there/$id",404)
-        put("$there/$id/release",status=404)
-        put("$there/$id",command())
-        put("$there/$id/release",status=409)
-        balances(plates,"100","0","100")
+        get("$there/$id", 404)
+        put("$there/$id/release", status = 404)
+        put("$there/$id", command())
+        put("$there/$id/release", status = 409)
+        balances(plates, "100", "0", "100")
         val regional = user(UUID.fromString("00000000-0000-4000-8000-000000000006"))
-        get(path,403,regional)
-        assertTrue(get("/api/units/birigui/production-orders/products",actor=regional).none { it["productId"].stringValue() == product.toString() })
-        put("/api/units/birigui/production-orders/$id",command(),403,regional)
+        get(path, 403, regional)
+        assertTrue(
+            get("/api/units/birigui/production-orders/products", actor = regional).none {
+                it["productId"].stringValue() ==
+                    product.toString()
+            },
+        )
+        put("/api/units/birigui/production-orders/$id", command(), 403, regional)
     }
 
     @Test fun rejectsUnrepresentableLotBeforeCreatingOrder() {
         publish(plate() to "999999999999.999999")
-        put("$base/${UUID.randomUUID()}",command(kits=2),409)
+        put("$base/${UUID.randomUUID()}", command(kits = 2), 409)
         assertTrue(get(base).isEmpty)
     }
 
     @Test fun rejectsUnpublishedSheetsAndNonIntegralKitCounts() {
         val path = "$base/${UUID.randomUUID()}"
-        put(path,command(),404)
-        for (bad in listOf(-1,0,"100",1.5,2147483648L)) put(path,command() + ("quantity" to bad),400)
-        put(path,command(version=0),400)
+        put(path, command(), 404)
+        for (bad in listOf(-1, 0, "100", 1.5, 2147483648L)) put(path, command() + ("quantity" to bad), 400)
+        put(path, command(version = 0), 400)
         assertTrue(get(base).isEmpty)
         publish()
-        put(path,command())
+        put(path, command())
         val order = put("$path/release")
         assertTrue(order["materials"].isEmpty)
         // Reusing a valid UUID for another published product conflicts as well.
-        val other = item(Kind.product,"Pião")
-        val draft = sheets.create(group,other,Sheet(listOf(PieceLine(wheel,1,listOf("Corte"))),emptyList()))
-        sheets.publish(group,other,draft.id,draft.revision,"Direção")
-        put(path,command() + ("productId" to other),409)
-        assertEquals(order,get(path))
+        val other = item(Kind.product, "Pião")
+        val draft = sheets.create(GroupId(group), other, Sheet(listOf(PieceLine(wheel, 1, listOf("Corte"))), emptyList()))
+        sheets.publish(GroupId(group), other, draft.id, draft.revision, "Direção")
+        put(path, command() + ("productId" to other), 409)
+        assertEquals(order, get(path))
     }
 }

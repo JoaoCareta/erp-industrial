@@ -1,0 +1,86 @@
+import React from "react";
+import { displayQuantity as display } from "../../shared/format/quantity";
+import { DecimalForm } from "../../shared/ui/DecimalForm";
+import { movementTitles, type Movement, type Operation, type StockIntent } from "../domain/movements";
+
+type Props = {
+  pending: StockIntent | null;
+  source: Movement | null;
+  busy: boolean;
+  canReceive: boolean;
+  movementCount: number;
+  unitCode: string;
+  unitId: string;
+  originLabels: Map<string, string>;
+  formatDate: (instant: string) => string;
+  send: (operation: Operation) => void;
+  cancel: () => void;
+};
+
+function ReceiptForms({
+  movementCount,
+  unitCode,
+  unitId,
+  send,
+}: Pick<Props, "movementCount" | "unitCode" | "unitId" | "send">) {
+  const receive = (kind: "opening" | "receipt") => (quantity: string) => send({ kind, quantity, unitId });
+  const receipt = (
+    <DecimalForm label="Quantidade de entrada" unit={unitCode} action="Registrar entrada" submit={receive("receipt")} />
+  );
+  if (movementCount > 0)
+    return (
+      <>
+        <h2>Entrada de material</h2>
+        {receipt}
+      </>
+    );
+  return (
+    <>
+      <h2>Inventário inicial</h2>
+      <DecimalForm
+        label="Quantidade inicial"
+        unit={unitCode}
+        action="Registrar inventário"
+        submit={receive("opening")}
+      />
+      <details>
+        <summary>Começar por uma entrada</summary>
+        {receipt}
+      </details>
+    </>
+  );
+}
+
+/** Lançamento pendente para reenvio, confirmação de estorno ou novo inventário/entrada. */
+export function StockEntry(props: Props) {
+  const { pending, source, busy, unitCode, originLabels, formatDate, send, cancel } = props;
+  if (pending)
+    return (
+      <>
+        <h2>{movementTitles[pending.kind]}</h2>
+        <p>{pending.kind === "reversal" ? originLabels.get(pending.sourceId) : display(pending.quantity, unitCode)}</p>
+        <button type="button" disabled={busy} onClick={() => send(pending)}>
+          {busy ? "Enviando…" : "Reenviar lançamento"}
+        </button>
+      </>
+    );
+  if (source)
+    return (
+      <>
+        <h2>Estornar {display(source.quantity, unitCode)}?</h2>
+        <p>
+          {movementTitles[source.kind]} · {formatDate(source.occurredAt)}
+        </p>
+        <div className="row">
+          <button type="button" onClick={() => send({ kind: "reversal", sourceId: source.requestId })}>
+            Confirmar estorno
+          </button>
+          <button type="button" autoFocus onClick={cancel}>
+            Cancelar
+          </button>
+        </div>
+      </>
+    );
+  if (!props.canReceive) return <p>Novas entradas indisponíveis para este material.</p>;
+  return <ReceiptForms key={props.movementCount} {...props} />;
+}

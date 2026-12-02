@@ -1,34 +1,92 @@
 package erp
 
+import com.tngtech.archunit.core.domain.Dependency
+import com.tngtech.archunit.core.domain.JavaClass
 import com.tngtech.archunit.core.importer.ClassFileImporter
-import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices
+import com.tngtech.archunit.core.importer.ImportOption
+import com.tngtech.archunit.lang.ArchCondition
+import com.tngtech.archunit.lang.ConditionEvents
+import com.tngtech.archunit.lang.SimpleConditionEvent
+import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
+import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses
+import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.bind.annotation.RestController
 
+/**
+ * Regras da arquitetura: cada contexto tem `api` (linguagem publicada), `domain`, `application` (casos de uso e portas) e
+ * `adapters` (web e persistência). Outro contexto só enxerga a `api`; o domínio não conhece framework nem adaptadores.
+ */
 @Tag("architecture")
 class BoundariesTest {
-    @Test fun moduleBoundaries() {
-        val classes = ClassFileImporter().importPackages("erp.access","erp.engineering","erp.stock","erp.production","erp.sales","erp.purchasing","erp.outsourcing","erp.planning","erp.costs","erp.dashboard")
+    private val classes = ClassFileImporter().withImportOption(ImportOption.DoNotIncludeTests()).importPackages("erp")
+
+    private val contexts =
+        setOf("access", "costs", "dashboard", "engineering", "outsourcing", "planning", "production", "purchasing", "sales", "stock")
+
+    private fun JavaClass.context() = packageName.split('.').getOrNull(1)?.takeIf { it in contexts }
+
+    private fun JavaClass.layer() = packageName.split('.').getOrNull(2)
+
+    @Test fun contextsSeeEachOtherOnlyThroughTheirApi() {
+        classes().should(object : ArchCondition<JavaClass>("depender de outro contexto somente pela api") {
+            override fun check(item: JavaClass, events: ConditionEvents) {
+                val origin = item.context() ?: return
+                item.directDependenciesFromSelf.forEach { dependency: Dependency ->
+                    val target = dependency.targetClass
+                    val other = target.context()
+                    if (other != null && other != origin && target.layer() != "api") {
+                        events.add(SimpleConditionEvent.violated(dependency, dependency.description))
+                    }
+                }
+            }
+        }).check(classes)
+    }
+
+    @Test fun contextsHaveNoCycles() {
         slices().matching("erp.(*)..").should().beFreeOfCycles().check(classes)
-        val privateAccess = com.tngtech.archunit.base.DescribedPredicate.describe<com.tngtech.archunit.core.domain.JavaClass>("internos de acesso") {
-            it.packageName.startsWith("erp.access") && it.name != "erp.access.Access"
-        }
-        noClasses().that().resideOutsideOfPackage("erp.access..").should().dependOnClassesThat(privateAccess).check(classes)
-        val privateEngineering = com.tngtech.archunit.base.DescribedPredicate.describe<com.tngtech.archunit.core.domain.JavaClass>("internos de engenharia") {
-            it.packageName.startsWith("erp.engineering") &&
-                it.name !in setOf("erp.engineering.StockCatalog", "erp.engineering.MaterialReference")
-        }
-        noClasses().that().resideInAPackage("erp.stock..").should().dependOnClassesThat(privateEngineering).check(classes)
-        val productionContracts = setOf("erp.engineering.ProductionCatalog", "erp.engineering.ProductionSheet",
-            "erp.engineering.PublishedOutput", "erp.engineering.MaterialReference", "erp.stock.InternalProductionStock", "erp.stock.InternalReceipt",
-            "erp.engineering.PublishedProduct", "erp.engineering.PublishedPiece", "erp.engineering.PublishedRequirement",
-            "erp.stock.FinishedStock", "erp.stock.KitBalance", "erp.stock.StockReservations", "erp.stock.ReservationLine", "erp.stock.AssemblyStock")
-        val privateSuppliers = com.tngtech.archunit.base.DescribedPredicate.describe<com.tngtech.archunit.core.domain.JavaClass>("internos de Engenharia e Estoque") {
-            (it.packageName.startsWith("erp.engineering") || it.packageName.startsWith("erp.stock")) && it.name !in productionContracts
-        }
-        noClasses().that().resideInAPackage("erp.production..").should().dependOnClassesThat(privateSuppliers).check(classes)
-        noClasses().that().resideInAPackage("..domain..").should().dependOnClassesThat()
-            .resideInAnyPackage("org.springframework..","java.sql..","..infrastructure..").check(classes)
+    }
+
+    @Test fun layersPointInward() {
+        noClasses().that().resideInAPackage("erp.*.domain..").should().dependOnClassesThat()
+            .resideInAnyPackage(
+                "org.springframework..",
+                "java.sql..",
+                "erp.*.application..",
+                "erp.*.adapters..",
+                "tools.jackson..",
+                "jakarta..",
+            )
+            .check(classes)
+        noClasses().that().resideInAPackage("erp.*.application..").should().dependOnClassesThat()
+            .resideInAnyPackage("erp.*.adapters..", "org.springframework.jdbc..", "org.springframework.web..", "jakarta.servlet..")
+            .check(classes)
+        noClasses().that().resideInAPackage("erp.*.api..").should().dependOnClassesThat()
+            .resideInAnyPackage("erp.*.application..", "erp.*.adapters..", "org.springframework..")
+            .check(classes)
+    }
+
+    @Test fun transactionsBelongToUseCases() {
+        noClasses().that().resideOutsideOfPackage("erp.*.application..").should().beAnnotatedWith(Transactional::class.java).check(classes)
+        methods().that().areAnnotatedWith(Transactional::class.java).should().beDeclaredInClassesThat()
+            .resideInAPackage("erp.*.application..").check(classes)
+    }
+
+    @Test fun sqlStaysInPersistenceAdapters() {
+        noClasses().that().resideOutsideOfPackage("erp.*.adapters.persistence..").should().dependOnClassesThat()
+            .resideInAPackage("org.springframework.jdbc..").check(classes)
+    }
+
+    @Test fun httpStaysInWebAdapters() {
+        classes().that().areAnnotatedWith(RestController::class.java).should()
+            .resideInAnyPackage("erp.*.adapters.web..", "erp.shared.web..").check(classes)
+        noClasses().should().dependOnClassesThat().haveFullyQualifiedName(
+            "org.springframework.web.server.ResponseStatusException",
+        ).check(classes)
+        noClasses().that().resideOutsideOfPackages("erp.*.adapters.web..", "erp.shared.web..", "erp.access.adapters..")
+            .should().dependOnClassesThat().resideInAPackage("org.springframework.security..").check(classes)
     }
 }

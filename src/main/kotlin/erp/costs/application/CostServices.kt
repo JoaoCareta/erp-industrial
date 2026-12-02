@@ -1,0 +1,119 @@
+package erp.costs.application
+
+import erp.costs.domain.CostSimulation
+import erp.costs.domain.Estimate
+import erp.costs.domain.InternalCost
+import erp.costs.domain.InternalEstimate
+import erp.costs.domain.InternalValuation
+import erp.costs.domain.LotUse
+import erp.costs.domain.Quote
+import erp.costs.domain.RoutedMaterial
+import erp.engineering.api.ProductionCatalog
+import erp.engineering.api.PublishedProduct
+import erp.production.api.InternalCostGate
+import erp.production.api.OrderView
+import erp.production.api.ProductionOrders
+import erp.purchasing.api.PriceMethod
+import erp.purchasing.api.PurchasePrices
+import erp.shared.kernel.Actor
+import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantChanged
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.conflict
+import erp.shared.kernel.ensureNoConflict
+import erp.shared.kernel.notFound
+import erp.stock.api.InternalProductionStock
+import org.springframework.context.ApplicationEventPublisher
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Isolation
+import org.springframework.transaction.annotation.Transactional
+import java.math.BigDecimal
+import java.util.UUID
+
+interface InternalCostRepository {
+    fun find(plant: String, order: UUID): InternalCost?
+
+    fun insert(plant: String, order: UUID, unitCost: BigDecimal, source: String, actor: Actor)
+
+    fun finalize(plant: String, order: UUID, total: BigDecimal)
+}
+
+/** Simulação de preço de um kit a partir da ficha publicada e das compras da fábrica. */
+@Service
+class CostingService(private val sheets: ProductionCatalog, private val prices: PurchasePrices) {
+    fun products(group: GroupId): List<PublishedProduct> = sheets.products(group)
+
+    fun stages(group: GroupId, product: UUID, version: Int): List<String> = sheets.sheet(group, product, version).pieces.flatMap {
+        it.steps
+    }.distinct()
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun simulate(group: GroupId, plant: String, product: UUID, version: Int, input: Estimate): Quote {
+        val sheet = sheets.sheet(group, product, version)
+        val steps = sheet.pieces.flatMap { it.steps }.distinct()
+        val materials = sheet.materials.map { RoutedMaterial(it.materialId, it.name, it.unitCode, it.perKit) }
+        val method = PriceMethod.entries.find { it.name == input.method }
+        val unitCosts = method?.let { prices.unitCosts(plant, it) }.orEmpty()
+        return CostSimulation.quote(materials, steps, sheet.stageMinutes, input, unitCosts)
+    }
+}
+
+/**
+ * Regras de custo que a Produção consulta na conferência e no encerramento. Depende só do próprio repositório,
+ * de modo que Produção pode chamá-la sem formar ciclo com [InternalCostService], que lê as OS.
+ */
+@Service
+class InternalCostLedger(private val costs: InternalCostRepository) : InternalCostGate {
+    override fun requireEstimate(plant: String, order: UUID) {
+        if (costs.find(plant, order) == null) conflict("Registre a estimativa de custo e sua origem antes da conferência")
+    }
+
+    /** O custo real integral vem da conferência de Custos; a unidade usa somente o volume aproveitável. */
+    override fun finalize(plant: String, order: UUID, total: String?) {
+        val amount = InternalCost.total(total)
+        val current = costs.find(plant, order) ?: conflict("Registre a estimativa antes de encerrar esta OS")
+        if (current.finalizes(amount)) costs.finalize(plant, order, amount)
+    }
+}
+
+/** Custo das OS de intermediário: estimativa antes da conferência e valorização dos lotes recebidos. */
+@Service
+class InternalCostService(
+    private val costs: InternalCostRepository,
+    private val stock: InternalProductionStock,
+    private val orders: ProductionOrders,
+    private val events: ApplicationEventPublisher,
+) {
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun read(plant: String, order: UUID): InternalValuation {
+        requireInternal(orders.get(plant, order))
+        return value(plant, order)
+    }
+
+    /** Fixa a origem e o custo unitário do ensaio sob o bloqueio da OS. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun estimate(plant: String, id: UUID, input: InternalEstimate, actor: Actor): InternalValuation {
+        events.publishEvent(PlantChanged(PlantId(plant)))
+        val order = orders.lock(plant, id)
+        requireInternal(order)
+        val (unitCost, source) = InternalCost.estimate(input)
+        val existing = costs.find(plant, id)
+        if (existing != null) {
+            existing.requireSameEstimate(unitCost, source)
+        } else {
+            ensureNoConflict(order.closedAt == null) { "A OS está encerrada" }
+            costs.insert(plant, id, unitCost, source, actor)
+        }
+        return value(plant, id)
+    }
+
+    private fun value(plant: String, order: UUID): InternalValuation {
+        val receipts = stock.receipts(plant, order)
+        val uses = stock.consumptions(plant, order).map { LotUse(it.orderId, it.reportId, it.movementId, it.quantity) }
+        return InternalCost.value(costs.find(plant, order), receipts.sumOf { it.quantity }, receipts.sumOf { it.lost }, uses)
+    }
+
+    private fun requireInternal(order: OrderView) {
+        if (order.output == null) notFound("A OS não abastece um intermediário")
+    }
+}

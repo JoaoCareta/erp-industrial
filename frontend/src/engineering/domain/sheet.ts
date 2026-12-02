@@ -1,0 +1,78 @@
+import { decimalFromNumber, JsonDecimal, parsePositiveDecimal } from "../../shared/domain/decimal";
+import type { Item } from "./catalog";
+
+export type Piece = {
+  partId: string;
+  quantity: number;
+  steps: string[];
+  stageMinutes?: Record<string, number>;
+  thicknessMm?: number;
+  piecesPerPlate?: number;
+  piecesPerCut?: number;
+  minutesPerCut?: number;
+};
+export type Output = { materialId: string; unitId: string } | null;
+/** Linha de material como o contrato a publica: quantidade em número JSON. */
+export type PublishedMaterial = { materialId: string; quantity: number; unitId: string };
+export type PublishedSheet = { pieces: Piece[]; materials: PublishedMaterial[]; output?: Output };
+export type Snapshot = {
+  version: number;
+  sheet: PublishedSheet;
+  parts: Item[];
+  materials: { material: Item; unit: Item }[];
+  product: Item;
+  output?: { materialCode: string; materialName: string; unitCode: string } | null;
+};
+
+/** No editor a quantidade de material é texto decimal: `0.1` não passa por ponto flutuante até o servidor. */
+export type MaterialLine = { materialId: string; quantity: string; unitId: string };
+export type SheetLine = { key: number; item: Piece | MaterialLine };
+export type EditableSheet = { lines: SheetLine[]; output?: Output };
+type SheetRequest = {
+  pieces: Piece[];
+  materials: { materialId: string; quantity: JsonDecimal; unitId: string }[];
+  output?: Output;
+};
+
+export const standardSteps = ["corte", "lixamento", "pintura", "montagem"];
+export const blankPiece = (): Piece => ({ partId: "", quantity: 1, steps: [] });
+export const blankMaterial = (): MaterialLine => ({ materialId: "", quantity: "1", unitId: "" });
+export const firstSheet = (): EditableSheet => ({ lines: [{ key: 1, item: blankPiece() }] });
+export const isPiece = (item: Piece | MaterialLine): item is Piece => "partId" in item;
+
+/** O editor mantém a ordem de inclusão entre tipos de item. A API agrupa as linhas por tipo. */
+export function editPublishedSheet(sheet: PublishedSheet): EditableSheet {
+  const pieces = structuredClone(sheet.pieces).map((piece) => {
+    // Fichas antigas guardam peças por corte; o editor trabalha com peças por placa (duas placas por corte).
+    if (!piece.piecesPerPlate && piece.piecesPerCut && piece.piecesPerCut % 2 === 0)
+      piece.piecesPerPlate = piece.piecesPerCut / 2;
+    delete piece.piecesPerCut;
+    return piece;
+  });
+  const materials = sheet.materials.map((m) => ({ ...m, quantity: decimalFromNumber(m.quantity) }));
+  return {
+    output: sheet.output,
+    lines: [...pieces, ...materials].map((item, index) => ({ key: index + 1, item })),
+  };
+}
+
+export function toSheet(editor: EditableSheet): SheetRequest {
+  const sheet: SheetRequest = { pieces: [], materials: [], output: editor.output };
+  for (const { item } of editor.lines) {
+    if (isPiece(item)) {
+      sheet.pieces.push(item);
+      continue;
+    }
+    const quantity = parsePositiveDecimal(item.quantity);
+    if (quantity === null)
+      throw new Error("Informe a quantidade de material com até 12 dígitos inteiros e 6 casas decimais.");
+    sheet.materials.push({ ...item, quantity: new JsonDecimal(quantity) });
+  }
+  return sheet;
+}
+
+/** Troca a lista de etapas e descarta minutos de etapas que saíram do roteiro. */
+export function withSteps(piece: Piece, steps: string[]): Piece {
+  const retained = Object.entries(piece.stageMinutes ?? {}).filter(([name]) => steps.includes(name));
+  return { ...piece, steps, stageMinutes: Object.fromEntries(retained) };
+}

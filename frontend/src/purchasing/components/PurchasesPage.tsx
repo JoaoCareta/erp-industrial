@@ -1,0 +1,158 @@
+import React, { useState } from "react";
+import { money } from "../../shared/format/money";
+import { useRead } from "../../shared/reads/useRead";
+import { useApi, usePermission } from "../../shared/session/PlantSession";
+import { EntryForm } from "../../shared/ui/EntryForm";
+import { ReadError } from "../../shared/ui/ReadError";
+import {
+  filterPurchases,
+  purchasePaths,
+  registerPurchase,
+  reversePurchase,
+  type Purchase,
+  type PurchaseFilter,
+  type PurchaseMaterial,
+  type PurchaseSummary,
+} from "../api";
+
+function PurchaseForm({ materials, done }: { materials: PurchaseMaterial[]; done: () => void }) {
+  const api = useApi();
+  const options = materials
+    .filter((m) => m.canReceive)
+    .map((m) => ({ value: m.id + "|" + m.unitId, label: m.name + " (" + m.unitCode + ")" }));
+  return (
+    <EntryForm
+      command="purchases.register"
+      label="Registrar compra"
+      fields={[
+        { name: "material", label: "Matéria-prima", options },
+        { name: "supplier", label: "Fornecedor", maxLength: 160 },
+        { name: "date", label: "Data da compra", kind: "date" },
+        { name: "quantity", label: "Quantidade comprada", kind: "decimal", min: "0.000001" },
+        { name: "amount", label: "Valor total (R$)", kind: "decimal", min: "0" },
+      ]}
+      submit={(id, { material, ...values }) => {
+        const [materialId, unitId] = String(material).split("|");
+        return registerPurchase(api, id, { materialId, unitId, ...values });
+      }}
+      done={done}
+    />
+  );
+}
+
+function Filters({
+  filter,
+  set,
+  materials,
+}: {
+  filter: PurchaseFilter;
+  set: (f: PurchaseFilter) => void;
+  materials: PurchaseMaterial[];
+}) {
+  return (
+    <>
+      <label>
+        Material do resumo
+        <select value={filter.material} onChange={(e) => set({ ...filter, material: e.target.value })}>
+          <option value="">Todos</option>
+          {materials.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Pesquisar fornecedor
+        <input value={filter.supplier} onChange={(e) => set({ ...filter, supplier: e.target.value })} />
+      </label>
+      <label>
+        Data inicial
+        <input type="date" value={filter.from} onChange={(e) => set({ ...filter, from: e.target.value })} />
+      </label>
+      <label>
+        Data final
+        <input type="date" value={filter.until} onChange={(e) => set({ ...filter, until: e.target.value })} />
+      </label>
+    </>
+  );
+}
+
+function Row({ purchase: p, name, done }: { purchase: Purchase; name?: string; done: () => void }) {
+  const api = useApi();
+  const canWrite = usePermission("purchases.write");
+  return (
+    <li>
+      {p.date} · {p.supplier} · {name} · {p.quantity} · {money(p.amount)}
+      {p.reversed
+        ? " · Estornada"
+        : canWrite && (
+            <details>
+              <summary>Estornar compra</summary>
+              <EntryForm
+                label="Confirmar estorno"
+                command={"purchases.reverse:" + p.id}
+                fields={[]}
+                submit={() => reversePurchase(api, p.id)}
+                done={done}
+              />
+            </details>
+          )}
+    </li>
+  );
+}
+
+/** Resumo do material filtrado. Relido a cada mudança de filtro e a cada registro. */
+function Summary({ filter, revision }: { filter: PurchaseFilter; revision: number }) {
+  const api = useApi();
+  const summary = useRead<PurchaseSummary>(api, purchasePaths.summary(filter), revision);
+  const s = summary.value;
+  if (s === "error") return <ReadError retry={summary.reload} />;
+  if (!s) return null;
+  return (
+    <p>
+      Quantidade: {s.quantity} · Gasto: {money(s.amount)} · Último preço: {s.last ?? "—"} · Custo médio:{" "}
+      {s.average ?? "—"}
+    </p>
+  );
+}
+
+/** Compras de matéria-prima com resumo de preço por material e estorno único. */
+export function PurchasesPage({ purchaseId = "" }: { purchaseId?: string }) {
+  const api = useApi();
+  const canWrite = usePermission("purchases.write");
+  const [selected, selectPurchase] = useState(purchaseId);
+  const materials = useRead<PurchaseMaterial[]>(api, purchasePaths.materials);
+  const history = useRead<Purchase[]>(api, purchasePaths.purchases);
+  const [filter, setFilter] = useState<PurchaseFilter>({ material: "", supplier: "", from: "", until: "" });
+  const [revision, bump] = useState(0);
+  const reload = () => {
+    history.refresh();
+    bump((n) => n + 1);
+  };
+  if (materials.value === "error" || history.value === "error")
+    return (
+      <ReadError
+        retry={() => {
+          materials.reload();
+          reload();
+        }}
+      />
+    );
+  if (!materials.value || !history.value) return <p>Consultando compras…</p>;
+  const all = materials.value;
+  return (
+    <>
+      {canWrite && <PurchaseForm materials={all} done={reload} />}
+      <h2>Histórico de compras</h2>
+      {selected && <button onClick={() => selectPurchase("")}>Ver todas as compras</button>}
+      <Filters filter={filter} set={setFilter} materials={all} />
+      {filter.material && <Summary filter={filter} revision={revision} />}
+      <ul>
+        {filterPurchases(history.value, selected, filter).map((p) => (
+          <Row key={p.id} purchase={p} name={all.find((m) => m.id === p.materialId)?.name} done={reload} />
+        ))}
+      </ul>
+    </>
+  );
+}

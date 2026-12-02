@@ -1,0 +1,24 @@
+# Glossário
+
+Termos da fábrica (interface, em português) e o nome usado no código (em inglês). Um termo novo entra aqui no mesmo PR que o introduz.
+
+| Interface | Código | Contexto dono | Observação |
+|---|---|---|---|
+| Fábrica (unidade) | `plant`, `PlantId` | Access | O código usa `plant`. A rota pública mantém `/api/units/{plant}`, e o segmento `units` só muda em um PR de contrato. |
+| Grupo | `group`, `GroupId` | Access | O catálogo de engenharia é do grupo e vale para todas as suas fábricas. |
+| Ação concedida | `action` (`Actions`) | Access | Os nomes coincidem com a tabela `action`, por exemplo `stock.read`. |
+| Ficha técnica / versão publicada | `Sheet`, `publication` | Engineering | A OS copia a versão publicada no momento da criação. |
+| Ordem de serviço (OS) | `ProductionOrder`, `OrderView` | Production | Estados: `draft`, `released`, `closed`. |
+| Apontamento de etapa | `StageReport` | Production | |
+| Conferência de kits | `KitReceipt`, `KitRecount` | Production | |
+| Intermediário | `OrderOutput`, `InternalReceipt` | Production / Stock | Material fabricado internamente, usado por outra OS. |
+| Movimentação / estorno | `Movement`, `Posting.Reversal` | Stock | |
+| Reserva | `Reservation` | Stock | |
+| Separação para montagem | `Separation` | Stock / Planning | |
+| Remessa a terceiro / lote | `ExternalLot`, `Shipment` | Outsourcing | O contrato é por `piece` ou por `kit`. |
+| Devolução, perda, complemento | `Delivery`, `Supplement` | Outsourcing | |
+| Venda, expedição, devolução | `Sale`, `SaleDispatch`, `ReturnRecord` | Sales | |
+| Compra | `Purchase`, `PurchaseOrder` | Purchasing | |
+| Estimativa e custo final da OS de intermediário | `InternalCost` | Costs | |
+| Simulação de preço | `CostSimulation`, `Quote` | Costs | |
+| Eventos do turno | `ShiftEvent` (visão `shift_event`) | Dashboard | |

@@ -1,0 +1,128 @@
+package erp.planning.application
+
+import erp.engineering.api.ProductionCatalog
+import erp.production.api.OrderStatus
+import erp.production.api.ProductionOrders
+import erp.shared.kernel.Actor
+import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantChanged
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.ensureNoConflict
+import erp.shared.kernel.notFound
+import erp.stock.api.AssemblyStock
+import erp.stock.api.MaterialStock
+import erp.stock.api.MovementKind
+import erp.stock.api.Separation
+import org.springframework.context.ApplicationEventPublisher
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Isolation
+import org.springframework.transaction.annotation.Transactional
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.UUID
+
+data class AssemblyOrder(val orderId: UUID, val orderNumber: Long, val remaining: Int, val separations: List<Separation>)
+
+/** Kits da OS ainda sem conferência nem separação ativa. */
+private fun remaining(ordered: Int, received: Int, separations: List<Separation>) =
+    ordered - received - separations.filterNot { it.cancelled }.sumOf { it.quantity - it.consumed }
+
+/** Separação de peças livres para as OS de montagem liberadas. */
+@Service
+class SeparationService(
+    private val orders: ProductionOrders,
+    private val sheets: ProductionCatalog,
+    private val planning: PartPlanning,
+    private val assembly: AssemblyStock,
+    private val events: ApplicationEventPublisher,
+) {
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun choices(plant: String, product: UUID, version: Int): List<AssemblyOrder> {
+        val open = orders.list(plant).filter {
+            it.productId == product && it.version == version && it.status == OrderStatus.released && it.output == null
+        }
+        val selections = assembly.forOrders(plant, open.map { it.id })
+        return open.map { order ->
+            val rows = selections[order.id].orEmpty()
+            AssemblyOrder(order.id, order.number, remaining(order.quantity, orders.receivedKits(plant, order.id), rows), rows)
+        }
+    }
+
+    /** O bloqueio da OS precede o das peças; o saldo livre é conferido depois de bloquear todas as peças do kit. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun separate(group: GroupId, plant: String, id: UUID, key: UUID, kits: Int, actor: Actor): Separation {
+        events.publishEvent(PlantChanged(PlantId(plant)))
+        val order = orders.lock(plant, id)
+        val selections = assembly.forOrder(plant, id)
+        selections.firstOrNull { it.id == key }?.let {
+            ensureNoConflict(it.quantity == kits) { "Chave já utilizada para outra quantidade" }
+            return it
+        }
+        val received = orders.receivedKits(plant, id)
+        ensureNoConflict(
+            order.status == OrderStatus.released && order.output == null && kits <= remaining(order.quantity, received, selections),
+        ) {
+            "Confira o saldo a separar da OS"
+        }
+        val legacy by lazy { sheets.sheet(group, order.productId, order.version).pieces }
+        val parts = order.pieces.mapIndexed { index, piece -> (piece.partId ?: checkNotNull(legacy[index].partId)) to piece.perKit }.toMap()
+        assembly.lockParts(plant, parts.keys)
+        val balances = planning.balances(group, plant)
+        parts.entries.forEachIndexed { index, (part, perKit) ->
+            ensureNoConflict((balances[part]?.free ?: 0) >= kits.toLong() * perKit) {
+                "Saldo livre insuficiente para ${order.pieces[index].name}"
+            }
+        }
+        return assembly.create(plant, id, key, kits, parts, actor)
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun cancel(plant: String, id: UUID, key: UUID, actor: Actor): Separation {
+        events.publishEvent(PlantChanged(PlantId(plant)))
+        orders.lock(plant, id)
+        val row = assembly.forOrder(plant, id).find { it.id == key } ?: notFound("Separação ausente nesta OS")
+        if (!row.cancelled) assembly.cancel(plant, id, key, actor)
+        return row.copy(cancelled = true)
+    }
+}
+
+data class Restock(
+    val id: UUID,
+    val name: String,
+    val unit: String,
+    val physical: String,
+    val available: String,
+    val consumed: String,
+    val reorder: Boolean,
+)
+
+/** Reposição de um material: compara o saldo físico ou disponível com o consumo do período ou com um limite informado. */
+@Service
+class Replenishment(private val stock: MaterialStock) {
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun check(
+        group: GroupId,
+        plant: String,
+        material: UUID,
+        period: ClosedRange<LocalDate>,
+        zone: ZoneId,
+        useAvailable: Boolean,
+        threshold: BigDecimal?,
+    ): Restock {
+        val item = stock.list(group, plant).singleOrNull { it.id == material } ?: notFound("Material ausente nesta fábrica")
+        val balance = stock.balance(group, plant, material)
+        val used = balance.movements.filter { it.kind == MovementKind.consumption && it.occurredAt.atZone(zone).toLocalDate() in period }
+            .sumOf { -it.quantity.toBigDecimal() }
+        val compared = if (useAvailable) balance.available else balance.physical
+        return Restock(
+            material,
+            item.name,
+            item.unitCode,
+            balance.physical,
+            balance.available,
+            used.toPlainString(),
+            compared.toBigDecimal() <= (threshold ?: used),
+        )
+    }
+}

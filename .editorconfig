@@ -1,0 +1,15 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+
+[*.{kt,kts}]
+indent_size = 4
+max_line_length = 140
+ktlint_code_style = intellij_idea
+# Enums keep lowercase entries: they are the JSON contract of the OpenAPI document.
+ktlint_standard_enum-entry-name-case = disabled
+# Test DSLs read better with on-demand imports; production code imports each symbol.
+ij_kotlin_packages_to_use_import_on_demand = org.junit.jupiter.api.Assertions.*,org.springframework.test.web.servlet.*

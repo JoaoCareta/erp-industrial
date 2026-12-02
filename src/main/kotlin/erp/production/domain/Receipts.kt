@@ -1,0 +1,105 @@
+package erp.production.domain
+
+import erp.production.api.OrderStatus
+import erp.shared.kernel.conflict
+import erp.shared.kernel.ensure
+import erp.shared.kernel.ensureNoConflict
+import java.util.UUID
+
+private const val RECEIPT_CONFLICT = "Confira a liberação, o saldo da OS e o lote informado"
+
+/** Conferência física do que a OS produziu: kits acabados ou unidades de intermediário. */
+object ReceiptPolicy {
+    /**
+     * Kits acabados. Devolve falso quando a mesma chave já conferiu a mesma quantidade. Entradas internas não ocupam
+     * o saldo reservado para os kits que ainda estão com terceiros.
+     */
+    fun acceptsKits(
+        order: ProductionOrder,
+        quantity: Int,
+        previous: Int?,
+        remaining: Int,
+        withPartners: () -> Long,
+        external: Boolean,
+    ): Boolean {
+        ensureNoConflict(!order.producesIntermediate && quantity >= 1) { RECEIPT_CONFLICT }
+        if (previous == quantity) return false
+        ensureNoConflict(previous == null && order.status == OrderStatus.released && quantity <= remaining) { RECEIPT_CONFLICT }
+        if (!external) ensureNoConflict(quantity <= remaining - withPartners()) { RECEIPT_CONFLICT }
+        return true
+    }
+
+    /** Intermediário: aprovadas e perdidas somadas não passam do lote. Devolve falso numa repetição idêntica. */
+    fun acceptsIntermediate(order: ProductionOrder, request: UUID, quantity: Int, lost: Int, entries: List<IntermediateCheck>): Boolean {
+        val checked = quantity.toLong() + lost
+        ensure(checked > 0) { "Informe a quantidade aprovada ou a perda da conferência" }
+        entries.find { it.id == request }?.let {
+            ensureNoConflict(it.quantity == quantity && it.lost == lost) { RECEIPT_CONFLICT }
+            return false
+        }
+        val previous = entries.sumOf { it.quantity.toLong() + it.lost }
+        ensureNoConflict(order.status == OrderStatus.released && checked + previous <= order.quantity) { RECEIPT_CONFLICT }
+        return true
+    }
+}
+
+@Suppress("EnumEntryName")
+enum class RecountState { pending, applied }
+
+private const val RECOUNT_CONFLICT = "Confira a revisão, a pendência e o saldo"
+
+/**
+ * Recontagem de uma conferência de kits. Quando o disponível não absorve uma redução, a diferença fica retida (`pending`)
+ * até a resolução; caso contrário, aplica-se de imediato.
+ */
+data class KitRecount(
+    val receiptId: UUID,
+    val revision: Int,
+    val prior: Int,
+    val counted: Int,
+    val reason: String,
+    val state: RecountState,
+    val resolution: String?,
+) {
+    val delta get() = counted - prior
+
+    fun requireSameRequest(receiptId: UUID, revision: Int, counted: Int, reason: String) = ensureNoConflict(
+        this.receiptId == receiptId && this.revision == revision && this.counted == counted && this.reason == reason,
+    ) { RECOUNT_CONFLICT }
+
+    /** Devolve falso quando a recontagem já foi aplicada com a mesma resolução. */
+    fun resolves(reason: String, unreserved: Long): Boolean {
+        if (state == RecountState.applied) {
+            ensureNoConflict(reason == resolution) { RECOUNT_CONFLICT }
+            return false
+        }
+        ensureNoConflict(unreserved >= -delta.toLong()) { RECOUNT_CONFLICT }
+        return true
+    }
+
+    companion object {
+        /** Abre a recontagem da conferência na revisão informada, sem ultrapassar o lote menos os kits com terceiros. */
+        fun open(
+            line: ReceiptRevision,
+            revision: Int,
+            counted: Int,
+            reason: String,
+            receivedTotal: Long,
+            capacity: Long,
+            available: Long,
+        ): KitRecount {
+            val delta = counted - line.effective
+            ensureNoConflict(line.revision == revision && delta != 0 && receivedTotal + delta <= capacity) { RECOUNT_CONFLICT }
+            val state = if (available + delta < 0) RecountState.pending else RecountState.applied
+            return KitRecount(line.id, revision, line.effective, counted, reason, state, null)
+        }
+    }
+}
+
+/** Conferência de intermediário já registrada: aprovadas e perdidas. */
+data class IntermediateCheck(val id: UUID, val quantity: Int, val lost: Int)
+
+/** Conferência de kits com a quantidade vigente após as recontagens. */
+data class ReceiptRevision(val id: UUID, val quantity: Int, val effective: Int, val revision: Int)
+
+fun recountConflict(): Nothing = conflict(RECOUNT_CONFLICT)

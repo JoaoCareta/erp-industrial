@@ -55,7 +55,9 @@ Na revisão dos protótipos, o solicitante escolheu **Detalhe (layout 3)** tanto
 | Produção externa | Cliente, áudio das 13h48 sobre a entrega integral. Solicitante, item 4 sobre o pagamento. | O retorno parcial atualiza a quantidade pendente. Com 95 de 100 kits devolvidos, faltam cinco e o pagamento aguarda. A fábrica repõe a peça faltante para o terceiro completar a montagem. Ao entregar os 100 a R$ 2 cada, o lote é concluído e o valor integral do serviço fica liberado para pagamento no Financeiro. |
 | Produção / Estoque | Cliente, áudio das 13h49 sobre a destinação. Solicitante, item 5 sobre a separação. | A casinha entra no saldo de montagem quando é destinada à montagem. A separação para um kit retira duas casinhas do saldo livre e as vincula àquela ordem. De dez livres, sobram oito para até quatro outros kits, se os demais componentes bastarem. A conferência do kit preserva esse saldo. |
 
-**Dados para homologação de custos e preços.** Gestão fornecerá os tempos e as taxas de cada etapa de um produto real. Comercial fornecerá um canal, o custo do produto, a comissão, o imposto, a margem desejada e o preço final esperado. A taxa por etapa já foi definida em 27/11. Na pergunta 6, o cliente confirmou que enviaria os tempos.
+**Cadastro dos tempos por produto.** Na resposta ao item 6, repassada em 30/11/2026, o cliente confirmou que vai preencher os tempos diretamente no ERP, um produto por vez. Em Engenharia, seleciona o produto e informa os minutos por kit em cada etapa da peça. Por exemplo, pode registrar 6 minutos de corte e 3 de pintura, publicar a ficha e passar ao próximo produto. Quando a peça tem rendimento e minutos por corte, a ficha calcula o tempo de corte por kit.
+
+**Homologação de custos e preços.** Gestão usa os tempos da ficha publicada e informa a taxa de cada etapa em **Custos e preços**. Para conferir o preço de venda, continua pendente o exemplo de um canal com custo do produto, comissão, imposto, margem desejada e preço final esperado pelo Comercial.
 
 **Complemento aprovado pelo solicitante em 28/11/2026.** Produção e Estoque dão entrada parcial do intermediário na conferência física das unidades aproveitáveis. O custo é provisório até o encerramento da OS. Na rodada do painel geral, a Gestão verá o valor das vendas na expedição e o valor liberado a terceiros na conclusão do lote. A consulta desses dois valores é restrita à Gestão na fábrica autorizada. O solicitante adiou o cadastro e a comparação de canais de venda. [Exemplos e critérios da rodada](plano-painel-geral-fabrica.md)
 
@@ -80,6 +82,8 @@ Em PowerShell 7, executar `./scripts/setup.ps1` e `./scripts/verify.ps1 -Base <S
 A [matriz de aceite](../scripts/acceptance.py) exige resultados JUnit aprovados para essas regressões na verificação final de cada PR.
 
 Em 28/11/2026, `./scripts/verify.ps1 -Base 583b11d` passou em banco descartável com os 127 cenários de aceite, 91 testes de interface, 16 jornadas em Chromium e os dois ensaios de carga e restauração. Nos 21 módulos, a menor cobertura de linhas foi 93,75% e a menor cobertura de branches foi 91,67%.
+
+Em 30/11/2026, `./scripts/setup.ps1` passou. Em `./scripts/verify.ps1`, o teste de interface publicou duas fichas e recuperou os tempos de cada produto ao reabri-las. Os testes de custos e as 16 jornadas no Chromium também passaram. A verificação geral parou no ensaio de restauração, e `./scripts/verify.ps1 -Stage Operations` reproduziu a falha na validação do certificado HTTPS da API restaurada. Para retomar, conferir o emissor apresentado na conexão local e repetir esse ensaio. [Teste do cadastro por produto](../frontend/tests/ui.test.tsx)
 
 ## Entrega local do piloto
 

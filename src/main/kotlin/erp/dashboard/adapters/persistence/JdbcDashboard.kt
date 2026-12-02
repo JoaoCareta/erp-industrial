@@ -1,0 +1,65 @@
+package erp.dashboard.adapters.persistence
+
+import erp.dashboard.application.ManagementEntry
+import erp.dashboard.application.ManagementLedger
+import erp.dashboard.application.ShiftEventLog
+import erp.dashboard.application.ShiftEventRow
+import erp.dashboard.domain.ManagementMetric
+import erp.dashboard.domain.ShiftPeriod
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
+import org.springframework.stereotype.Repository
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.util.UUID
+
+/** Lê as visões `shift_event` e `management_posting`, que são o modelo de leitura do Painel. */
+@Repository
+class JdbcDashboard(private val db: JdbcTemplate, private val named: NamedParameterJdbcTemplate) :
+    ShiftEventLog,
+    ManagementLedger {
+    override fun events(plant: String, actions: Set<String>, period: ShiftPeriod): List<ShiftEventRow> {
+        if (actions.isEmpty()) return emptyList()
+        val params = mapOf(
+            "plant" to plant,
+            "actions" to actions,
+            "from" to period.from,
+            "until" to period.until,
+            "start" to period.start,
+            "end" to period.end,
+        )
+        return named.query(
+            """select * from shift_event where plant_id=:plant and grant_name in (:actions)
+            and ((commercial_date is not null and commercial_date between :from and :until) or
+            (commercial_date is null and occurred_at>=:start and occurred_at<:end)) order by occurred_at desc,source_id""",
+            params,
+        ) {
+                row,
+                _,
+            ->
+            ShiftEventRow(
+                row.getString("kind"), row.getObject("source_id", UUID::class.java), row.getObject("order_id", UUID::class.java),
+                row.getString("label"), row.getObject("commercial_date", LocalDate::class.java),
+                row.getObject("occurred_at", LocalDateTime::class.java), row.getBigDecimal("quantity"), row.getString("unit"),
+                row.getObject("record_id", UUID::class.java),
+            )
+        }
+    }
+
+    override fun postings(plant: String, metric: ManagementMetric, from: LocalDate, until: LocalDate): List<ManagementEntry> = db.query(
+        """select * from management_posting where plant_id=? and metric=? and event_date between ? and ?
+            order by event_date desc,source_id,kind,id""",
+        { row, _ ->
+            ManagementEntry(
+                row.getObject("id", UUID::class.java), row.getObject("source_id", UUID::class.java),
+                row.getObject("dispatch_id", UUID::class.java), row.getString("kind"), row.getObject("event_date", LocalDate::class.java),
+                row.getString("label"), row.getInt("quantity"), row.getBigDecimal("unit_price").toPlainString(),
+                row.getBigDecimal("amount").toPlainString(),
+            )
+        },
+        plant,
+        metric.name,
+        from,
+        until,
+    )
+}

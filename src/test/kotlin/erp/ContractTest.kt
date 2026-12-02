@@ -1,6 +1,5 @@
 package erp
 
-import tools.jackson.databind.ObjectMapper
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
@@ -8,10 +7,14 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
+import tools.jackson.databind.ObjectMapper
 import java.io.File
 
 @SpringBootTest
-class ContractTest @Autowired constructor(@Qualifier("requestMappingHandlerMapping") val mappings: RequestMappingHandlerMapping, val json: ObjectMapper) {
+class ContractTest @Autowired constructor(
+    @Qualifier("requestMappingHandlerMapping") val mappings: RequestMappingHandlerMapping,
+    val json: ObjectMapper,
+) {
     @Test fun openApiMatchesHandlers() {
         val contract = json.readTree(File("docs/openapi.json"))
         for (ref in contract.findValues("\$ref")) {
@@ -27,6 +30,6 @@ class ContractTest @Autowired constructor(@Qualifier("requestMappingHandlerMappi
                 info.methodsCondition.methods.map { "${it.name.lowercase()} $path" }
             }
         }.toSet()
-        assertEquals(expected,actual)
+        assertEquals(expected, actual)
     }
 }

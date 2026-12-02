@@ -1,0 +1,89 @@
+package erp.purchasing.application
+
+import erp.access.api.PlantLock
+import erp.purchasing.api.PriceMethod
+import erp.purchasing.api.PurchasePrices
+import erp.purchasing.domain.Purchase
+import erp.purchasing.domain.PurchaseMath
+import erp.purchasing.domain.PurchaseOrder
+import erp.purchasing.domain.PurchaseSummary
+import erp.shared.kernel.Actor
+import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantChanged
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.ensure
+import erp.shared.kernel.notFound
+import erp.stock.api.MaterialStock
+import erp.stock.api.StockMaterial
+import org.springframework.context.ApplicationEventPublisher
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Isolation
+import org.springframework.transaction.annotation.Transactional
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.util.UUID
+
+interface PurchaseRepository {
+    /** Compras da fábrica da mais recente para a mais antiga, ainda sem a marca de estorno. */
+    fun all(plant: String): List<Purchase>
+
+    fun find(plant: String, id: UUID): Purchase?
+
+    fun insert(plant: String, order: PurchaseOrder, movement: UUID, reversal: UUID, actor: Actor)
+}
+
+/** Compras de matéria-prima: cada compra gera uma entrada no estoque e pode ser estornada uma única vez. */
+@Service
+class PurchaseService(
+    private val purchases: PurchaseRepository,
+    private val stock: MaterialStock,
+    private val plants: PlantLock,
+    private val events: ApplicationEventPublisher,
+) : PurchasePrices {
+    fun history(plant: String): List<Purchase> {
+        val reversed = stock.reversedMovements(plant)
+        return purchases.all(plant).map { it.copy(reversed = it.movementId in reversed) }
+    }
+
+    fun materials(group: GroupId, plant: String): List<StockMaterial> = stock.list(group, plant)
+
+    fun summary(plant: String, material: UUID, from: LocalDate?, until: LocalDate?, supplier: String?): PurchaseSummary {
+        ensure(from == null || until == null || from <= until) { "Confira o período" }
+        return PurchaseMath.summary(
+            effective(plant).filter {
+                it.materialId == material && (from == null || it.date >= from) && (until == null || it.date <= until) &&
+                    (supplier == null || it.supplier.contains(supplier, true))
+            },
+        )
+    }
+
+    override fun unitCosts(plant: String, method: PriceMethod): Map<UUID, BigDecimal> = PurchaseMath.unitCosts(effective(plant), method)
+
+    /** O bloqueio da fábrica reserva a chave antes de gerar a entrada no estoque; uma repetição concorrente lê a compra gravada. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun record(group: GroupId, plant: String, order: PurchaseOrder, actor: Actor): Purchase {
+        events.publishEvent(PlantChanged(PlantId(plant)))
+        plants.lock(PlantId(plant))
+        find(plant, order.id)?.let {
+            order.requireSameAs(it)
+            return it
+        }
+        val movement = UUID.randomUUID()
+        stock.receive(group, plant, order.materialId, movement, actor, order.quantity, order.unitId)
+        purchases.insert(plant, order, movement, UUID.randomUUID(), actor)
+        return find(plant, order.id) ?: notFound("Compra ausente nesta fábrica")
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun reverse(group: GroupId, plant: String, id: UUID, actor: Actor): Purchase {
+        events.publishEvent(PlantChanged(PlantId(plant)))
+        val purchase = find(plant, id) ?: notFound("Compra ausente nesta fábrica")
+        if (!purchase.reversed) stock.reverse(group, plant, purchase.materialId, purchase.reversalId, actor, purchase.movementId)
+        return find(plant, id) ?: notFound("Compra ausente nesta fábrica")
+    }
+
+    private fun effective(plant: String) = history(plant).filterNot { it.reversed }
+
+    private fun find(plant: String, id: UUID) =
+        purchases.find(plant, id)?.let { it.copy(reversed = it.movementId in stock.reversedMovements(plant)) }
+}

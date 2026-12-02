@@ -2,10 +2,12 @@ import { expect, test } from "@playwright/test";
 import { loginToFactory } from "./catalog";
 
 test("alinha Calcular preço aos campos e permite a quebra de linha no celular", async ({ page }) => {
-  await page.route("**/costs/products", route => route.fulfill({
-    json: [{ productId: "kit", name: "Kit", version: 1 }],
-  }));
-  await page.route("**/costs/products/kit/versions/1/stages", route => route.fulfill({ json: ["Etiquetagem"] }));
+  await page.route("**/costs/products", (route) =>
+    route.fulfill({
+      json: [{ productId: "kit", name: "Kit", version: 1 }],
+    }),
+  );
+  await page.route("**/costs/products/kit/versions/1/stages", (route) => route.fulfill({ json: ["Etiquetagem"] }));
   await loginToFactory(page);
   await page.getByRole("button", { name: "Custos e preços" }).click();
   await page.getByLabel("Produto e versão").selectOption("kit|1");

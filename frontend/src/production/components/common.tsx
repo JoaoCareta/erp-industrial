@@ -1,0 +1,59 @@
+import React from "react";
+import { displayQuantity } from "../../shared/format/quantity";
+import { useNavigate } from "../../shared/session/PlantSession";
+import { ReadError } from "../../shared/ui/ReadError";
+import type { MaterialUse } from "../domain/execution";
+import "../production.css";
+
+export function ProductionError({ retry, message }: { retry: () => void; message?: string }) {
+  return <ReadError retry={retry} message={message ?? "Não foi possível carregar os dados da produção."} />;
+}
+
+export function BackToOrders({ disabled = false }: { disabled?: boolean }) {
+  const navigate = useNavigate();
+  return (
+    <button
+      type="button"
+      className="order-back"
+      onClick={() => navigate({ page: "orders" })}
+      disabled={disabled}
+      aria-label="Voltar para ordens"
+    >
+      <span aria-hidden="true">‹</span> Ordens de produção
+    </button>
+  );
+}
+
+/** Reserva inicial, consumo apontado e reserva restante de um material da OS. */
+export function MaterialTotals({ material, perKit }: { material: MaterialUse; perKit?: string }) {
+  const { name, unitCode, initial, consumed, remaining } = material;
+  return (
+    <div className="order-material">
+      <h3>{name}</h3>
+      <dl>
+        {perKit && (
+          <div>
+            <dt>Por kit</dt>
+            <dd>{displayQuantity(perKit, unitCode)}</dd>
+          </div>
+        )}
+        {(consumed !== "0" || !perKit) && (
+          <>
+            <div>
+              <dt>Reserva inicial</dt>
+              <dd>{displayQuantity(initial, unitCode)}</dd>
+            </div>
+            <div>
+              <dt>Consumo apontado</dt>
+              <dd>{displayQuantity(consumed, unitCode)}</dd>
+            </div>
+          </>
+        )}
+        <div>
+          <dt>Reserva restante</dt>
+          <dd>{displayQuantity(remaining, unitCode)}</dd>
+        </div>
+      </dl>
+    </div>
+  );
+}

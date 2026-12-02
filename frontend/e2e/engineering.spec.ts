@@ -1,20 +1,12 @@
 import { test, expect } from "@playwright/test";
-test("publica V1 e V2 e preserva a composição e o roteiro", async ({
-  page,
-}) => {
+test("publica V1 e V2 e preserva a composição e o roteiro", async ({ page }) => {
   await page.goto("/");
   await page.locator("#username").fill("admin");
   await page.locator("#password").fill("demo-industrial");
   await page.locator("#kc-login").click();
-  const click = (name: string) =>
-    page.getByRole("button", { name, exact: true }).click();
+  const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
   const field = (label: string) =>
-    [
-      "Tipo",
-      "Produto pai",
-      "Categoria de referência",
-      "Unidade de referência",
-    ].includes(label)
+    ["Tipo", "Produto pai", "Categoria de referência", "Unidade de referência"].includes(label)
       ? page.getByRole("combobox", { name: label, exact: true })
       : page.getByLabel(label, { exact: true });
   for (const reducedMotion of ["reduce", "no-preference"] as const) {
@@ -54,9 +46,7 @@ test("publica V1 e V2 e preserva a composição e o roteiro", async ({
       await field("Unidade de referência").selectOption({ label: "Placa" });
     }
     await click("Salvar cadastro");
-    if(kind !== "product") await expect(
-      page.getByRole("button", { name: code + " · " + name }),
-    ).toBeVisible();
+    if (kind !== "product") await expect(page.getByRole("button", { name: code + " · " + name })).toBeVisible();
   }
   await field("Produto pai").selectOption({ label: "Kit" });
   for (const [name, qty, steps] of [
@@ -67,7 +57,11 @@ test("publica V1 e V2 e preserva a composição e o roteiro", async ({
     await field("Peça do kit").last().fill(name);
     await click(name === "Roda" ? "RO · Roda" : "BA · Base");
     await field("Quantidade por kit").last().fill(qty);
-    for (const step of steps.split(",")) await page.getByRole("checkbox", {name: new RegExp("^"+step+"$","i")}).last().check();
+    for (const step of steps.split(","))
+      await page
+        .getByRole("checkbox", { name: new RegExp("^" + step + "$", "i") })
+        .last()
+        .check();
   }
   await click("Adicionar item");
   await page.getByLabel("Tipo de item").last().selectOption("material");
@@ -76,9 +70,7 @@ test("publica V1 e V2 e preserva a composição e o roteiro", async ({
   await field("Quantidade por produto").fill("0.5");
   await click("Publicar ficha");
   await click("Consultar V1");
-  await expect(
-    page.getByText("Roda · 2 por kit · corte → pintura"),
-  ).toBeVisible();
+  await expect(page.getByText("Roda · 2 por kit · corte → pintura")).toBeVisible();
   await click("Editar composição");
   await click("Adicionar item");
   const addedType = page.getByRole("combobox", { name: "Tipo de item" }).last();
@@ -94,32 +86,36 @@ test("publica V1 e V2 e preserva a composição e o roteiro", async ({
   await click("Editar composição");
   await expect(page.getByRole("combobox", { name: "Tipo de item" })).toHaveCount(3);
   await field("Quantidade por kit").first().fill("4");
-  await page.getByRole("checkbox", {name:/^lixamento$/i}).first().check();
-  const route = page.getByRole("list",{name:"Prévia do roteiro"}).first();
-  const chip = (name:string) => route.getByRole("button",{name,exact:true});
+  await page
+    .getByRole("checkbox", { name: /^lixamento$/i })
+    .first()
+    .check();
+  const route = page.getByRole("list", { name: "Prévia do roteiro" }).first();
+  const chip = (name: string) => route.getByRole("button", { name, exact: true });
   await chip("pintura").dragTo(chip("lixamento"));
-  await expect(route.getByRole("button")).toHaveText(["corte","pintura","lixamento"]);
+  await expect(route.getByRole("button")).toHaveText(["corte", "pintura", "lixamento"]);
   await chip("lixamento").dragTo(chip("pintura"));
-  await expect(route.getByRole("button")).toHaveText(["corte","lixamento","pintura"]);
+  await expect(route.getByRole("button")).toHaveText(["corte", "lixamento", "pintura"]);
   await field("Quantidade por produto").fill("0.75");
   await click("Publicar ficha");
   await click("Consultar V2");
-  await expect(
-    page.getByText("Roda · 4 por kit · corte → lixamento → pintura"),
-  ).toBeVisible();
+  await expect(page.getByText("Roda · 4 por kit · corte → lixamento → pintura")).toBeVisible();
   await expect(page.getByText("Painel · 0.75 PL")).toBeVisible();
   await click("Consultar V1");
   await expect(page.getByText("Painel · 0.5 PL")).toBeVisible();
   await expect(page.getByText("Base · 1 por kit · montagem")).toBeVisible();
   await page.getByText("Prévia de materiais", { exact: true }).click();
-  const csv = { name: "materiais.csv", mimeType: "text/csv",
-    buffer: Buffer.from("código,descrição,unidade\nMDF,Painel,PL\nNOVA,Nova,PL") };
+  const csv = {
+    name: "materiais.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("código,descrição,unidade\nMDF,Painel,PL\nNOVA,Nova,PL"),
+  };
   const writes: string[] = [];
-  page.on("request", req => {
+  page.on("request", (req) => {
     if (req.url().includes("/api/") && req.method() !== "GET") writes.push(req.method());
   });
   for (let attempt = 0; attempt < 2; attempt++) {
-    const reads = page.waitForResponse(res => res.url().endsWith("/catalog/material") && res.ok());
+    const reads = page.waitForResponse((res) => res.url().endsWith("/catalog/material") && res.ok());
     await page.getByLabel(/Arquivo CSV/).setInputFiles(csv);
     await reads;
     await expect(page.getByRole("row", { name: "2 MDF Painel PL Confere" })).toBeVisible();

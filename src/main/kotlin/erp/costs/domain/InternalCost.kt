@@ -1,0 +1,107 @@
+package erp.costs.domain
+
+import erp.shared.kernel.DecimalText
+import erp.shared.kernel.ensure
+import erp.shared.kernel.ensureNoConflict
+import erp.shared.kernel.ensureNotNull
+import erp.shared.kernel.plain
+import java.math.BigDecimal
+import java.math.RoundingMode.HALF_UP
+import java.util.UUID
+
+data class InternalEstimate(val unitCost: String, val source: String)
+
+data class ValuedUse(
+    val orderId: UUID,
+    val reportId: UUID,
+    val movementId: UUID,
+    val quantity: String,
+    val value: String,
+    val adjustment: String,
+)
+
+data class InternalValuation(
+    val estimatedUnitCost: String?,
+    val estimateSource: String?,
+    val finalTotal: String?,
+    val finalUnitCost: String?,
+    val received: Int,
+    val lost: Int,
+    val provisionalValue: String,
+    val adjustment: String,
+    val remainingQuantity: String,
+    val remainingValue: String,
+    val consumptions: List<ValuedUse>,
+    val lossValue: String,
+)
+
+/** Uso de um lote interno por um apontamento de outra OS. */
+data class LotUse(val orderId: UUID, val reportId: UUID, val movementId: UUID, val quantity: BigDecimal)
+
+private val TOTAL = Regex("""\d{1,16}(\.\d{1,2})?""")
+
+private fun BigDecimal.cents() = setScale(2, HALF_UP)
+
+/**
+ * Custo de uma OS de intermediário: estimativa unitária provisória até o encerramento, quando entra o custo total apurado.
+ * O custo final se distribui somente pelas unidades aprovadas; perdas sem nenhuma unidade aprovada viram valor de perda.
+ */
+data class InternalCost(val estimate: BigDecimal, val source: String, val total: BigDecimal?) {
+    /** Uma estimativa já registrada só aceita a repetição idêntica. */
+    fun requireSameEstimate(unitCost: BigDecimal, source: String) =
+        ensureNoConflict(unitCost.compareTo(estimate) == 0 && source == this.source) { "A OS já tem outra estimativa registrada" }
+
+    /** Devolve falso quando o mesmo total já foi registrado. */
+    fun finalizes(amount: BigDecimal): Boolean {
+        if (total == null) return true
+        ensureNoConflict(amount.compareTo(total) == 0) { "O encerramento já registrou outro custo total" }
+        return false
+    }
+
+    companion object {
+        /** Custo total apurado em reais, com centavos. */
+        fun total(text: String?): BigDecimal {
+            val valid = ensureNotNull(text?.takeIf(TOTAL::matches)) { "Informe o custo total apurado da OS em reais" }
+            return valid.toBigDecimal()
+        }
+
+        fun estimate(input: InternalEstimate): Pair<BigDecimal, String> {
+            val source = input.source.trim()
+            ensure(source.length in 1..500 && DecimalText.matches(input.unitCost)) {
+                "Informe a origem e um custo provisório com até seis casas decimais"
+            }
+            return input.unitCost.toBigDecimal() to source
+        }
+
+        /** Arredonda o valor acumulado de cada consumo a centavos e destina o restante ao saldo físico. */
+        fun value(basis: InternalCost?, received: Int, lost: Int, uses: List<LotUse>): InternalValuation {
+            val quantity = received.toBigDecimal()
+            val unit = basis?.estimate ?: BigDecimal.ZERO
+            fun provisional(units: BigDecimal) = (units * unit).cents()
+            val final = basis?.total
+            fun cost(units: BigDecimal) = if (final == null ||
+                received == 0
+            ) {
+                provisional(units)
+            } else {
+                (final * units).divide(quantity, 2, HALF_UP)
+            }
+            var issued = BigDecimal.ZERO
+            val valued = uses.map { use ->
+                val previous = issued
+                issued += use.quantity
+                val value = cost(issued) - cost(previous)
+                val delta = value - (provisional(issued) - provisional(previous))
+                ValuedUse(use.orderId, use.reportId, use.movementId, use.quantity.plain(), value.toPlainString(), delta.toPlainString())
+            }
+            val provisionalValue = provisional(quantity)
+            return InternalValuation(
+                basis?.estimate?.plain(), basis?.source, final?.toPlainString(),
+                final?.takeIf { received > 0 }?.divide(quantity, 6, HALF_UP)?.plain(), received, lost, provisionalValue.toPlainString(),
+                ((final ?: provisionalValue) - provisionalValue).toPlainString(), (quantity - issued).plain(),
+                (cost(quantity) - cost(issued)).toPlainString(), valued,
+                (if (received == 0) final ?: BigDecimal.ZERO else BigDecimal.ZERO).cents().toPlainString(),
+            )
+        }
+    }
+}

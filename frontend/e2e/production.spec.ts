@@ -29,7 +29,8 @@ async function prepareVillage(request: APIRequestContext, authorization: string)
     const materialId = await item("material", code, name, { categoryId, unitId });
     const path = plant + "/stock/materials/" + materialId;
     const response = await request.put(path + "/opening/" + randomUUID(), {
-      headers, data: { unitId, quantity: opening },
+      headers,
+      data: { unitId, quantity: opening },
     });
     expect(response.ok()).toBe(true);
     materials.push({ materialId, unitId, quantity: perKit });
@@ -38,15 +39,28 @@ async function prepareVillage(request: APIRequestContext, authorization: string)
   const pieces = [];
   const cutting = ["Corte Laser", "Limpeza", "Emb. Parcial"];
   for (const [name, quantity, piecesPerPlate, minutesPerCut] of [
-    ["Casinha Branca", 2, 49, 57], ["Casinha Vermelha", 2, 68, 57],
-    ["Moinho Branco", 1, 16, 93], ["Moinho Vermelho", 1, 30, 95],
-    ["Igreja Branca", 1, 15, 57], ["Igreja Vermelha", 1, 56, 94],
-    ["Chalé A Branca", 1, 33, 60], ["Chalé A Vermelha", 1, 49, 93],
-    ["Chalé B Branca", 1, 52, 74], ["Chalé B Vermelha", 1, 70, 80],
+    ["Casinha Branca", 2, 49, 57],
+    ["Casinha Vermelha", 2, 68, 57],
+    ["Moinho Branco", 1, 16, 93],
+    ["Moinho Vermelho", 1, 30, 95],
+    ["Igreja Branca", 1, 15, 57],
+    ["Igreja Vermelha", 1, 56, 94],
+    ["Chalé A Branca", 1, 33, 60],
+    ["Chalé A Vermelha", 1, 49, 93],
+    ["Chalé B Branca", 1, 52, 74],
+    ["Chalé B Vermelha", 1, 70, 80],
     ["Arvore Verde", 2, 61, 54],
   ] as const) {
     const partId = await item("part", String(pieces.length + 1), name);
-    pieces.push({ partId, quantity, steps: cutting, thicknessMm: 2.5, piecesPerPlate, piecesPerCut: piecesPerPlate * 2, minutesPerCut });
+    pieces.push({
+      partId,
+      quantity,
+      steps: cutting,
+      thicknessMm: 2.5,
+      piecesPerPlate,
+      piecesPerCut: piecesPerPlate * 2,
+      minutesPerCut,
+    });
   }
   const finalAssembly = await item("part", "FINAL", "[MONTAGEM FINAL]");
   pieces.push({ partId: finalAssembly, quantity: 1, steps: ["Checklist", "Embalagem Final", "Etiquetagem"] });
@@ -54,7 +68,8 @@ async function prepareVillage(request: APIRequestContext, authorization: string)
   const draft = await request.post(drafts, { headers, data: { pieces, materials } });
   expect(draft.ok()).toBe(true);
   const publication = await request.post(drafts + "/" + (await draft.json()).id + "/publication", {
-    headers, data: { revision: 1 },
+    headers,
+    data: { revision: 1 },
   });
   expect(await publication.json()).toBe(1);
   return { productId, stock };
@@ -68,23 +83,31 @@ test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disp
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await button("Engenharia").click();
-  await page.getByRole("combobox",{name:"Produto pai",exact:true}).selectOption(productId);
-  await page.getByText("Planejamento laser",{exact:true}).click();
+  await page.getByRole("combobox", { name: "Produto pai", exact: true }).selectOption(productId);
+  await page.getByText("Planejamento laser", { exact: true }).click();
   await page.getByLabel("Quantidade de kits").fill("150");
   const laser = page.getByRole("table", { name: "Carga por peça da ficha publicada" });
   // Names follow the selected red variant in Estrutura Roteiros. The expected numbers
   // come from Planejamento Laser PCP C7:C17, E7:E17 and I7:I17 for the 150-kit lot.
   const expectedLoads = [
-    ["Casinha Branca", 300, 4, 228], ["Casinha Vermelha", 300, 3, 171],
-    ["Moinho Branco", 150, 5, 465], ["Moinho Vermelho", 150, 3, 285],
-    ["Igreja Branca", 150, 5, 285], ["Igreja Vermelha", 150, 2, 188],
-    ["Chalé A Branca", 150, 3, 180], ["Chalé A Vermelha", 150, 2, 186],
-    ["Chalé B Branca", 150, 2, 148], ["Chalé B Vermelha", 150, 2, 160],
+    ["Casinha Branca", 300, 4, 228],
+    ["Casinha Vermelha", 300, 3, 171],
+    ["Moinho Branco", 150, 5, 465],
+    ["Moinho Vermelho", 150, 3, 285],
+    ["Igreja Branca", 150, 5, 285],
+    ["Igreja Vermelha", 150, 2, 188],
+    ["Chalé A Branca", 150, 3, 180],
+    ["Chalé A Vermelha", 150, 2, 186],
+    ["Chalé B Branca", 150, 2, 148],
+    ["Chalé B Vermelha", 150, 2, 160],
     ["Arvore Verde", 300, 3, 162],
   ] as const;
   await expect(laser.locator("tbody tr")).toHaveCount(expectedLoads.length);
   for (const [name, required, cuts, minutes] of expectedLoads) {
-    const cells = laser.getByRole("row").filter({ has: page.getByText(name, { exact: true }) }).getByRole("cell");
+    const cells = laser
+      .getByRole("row")
+      .filter({ has: page.getByText(name, { exact: true }) })
+      .getByRole("cell");
     await expect(cells.nth(4)).toHaveText(String(required));
     await expect(cells.nth(5)).toHaveText(String(cuts));
     await expect(cells.nth(7)).toHaveText(String(minutes));
@@ -95,7 +118,9 @@ test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disp
   await page.getByRole("combobox", { name: "Produto", exact: true }).selectOption(productId);
   await page.getByRole("combobox", { name: "Versão da ficha", exact: true }).selectOption("1");
   await page.getByLabel("Quantidade de kits").fill("150");
-  const create = page.waitForResponse(res => res.request().method() === "PUT" && res.url().includes("/production-orders/"));
+  const create = page.waitForResponse(
+    (res) => res.request().method() === "PUT" && res.url().includes("/production-orders/"),
+  );
   await button("Criar OS").click();
   const creation = await create;
   expect(creation.ok()).toBe(true);
@@ -106,28 +131,44 @@ test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disp
   // Publish an unmistakably different recipe, then print the already created order.
   const productPath = plant + "/products/" + productId;
   const first = await (await page.request.get(productPath + "/versions/1", { headers })).json();
-  const v2 = await page.request.post(productPath + "/drafts", { headers, data: {
-    ...first.sheet, pieces: [{ ...first.sheet.pieces[0], quantity: 7, steps: ["Roteiro exclusivo V2"] }],
-    materials: [{ ...first.sheet.materials[0], quantity: "0.7" }],
-  } });
+  const v2 = await page.request.post(productPath + "/drafts", {
+    headers,
+    data: {
+      ...first.sheet,
+      pieces: [{ ...first.sheet.pieces[0], quantity: 7, steps: ["Roteiro exclusivo V2"] }],
+      materials: [{ ...first.sheet.materials[0], quantity: "0.7" }],
+    },
+  });
   expect(v2.ok()).toBe(true);
   const secondDraft = await v2.json();
-  const published = await page.request.post(productPath + "/drafts/" + secondDraft.id + "/publication",
-    { headers, data: { revision: secondDraft.revision } });
+  const published = await page.request.post(productPath + "/drafts/" + secondDraft.id + "/publication", {
+    headers,
+    data: { revision: secondDraft.revision },
+  });
   expect(await published.json()).toBe(2);
   const orderNumber = "OS-" + String(draft.number).padStart(4, "0");
   await button("Voltar para ordens").click();
   await page.getByRole("button", { name: new RegExp(orderNumber + "\\b") }).click();
-  await page.emulateMedia({media:"print"});
-  await expect(page.getByText("Ficha técnica v1",{exact:true})).toBeVisible();
-  await expect(page.locator(".print-routing tbody tr").first().getByText(/Corte Laser/)).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByText("Ficha técnica v1", { exact: true })).toBeVisible();
+  await expect(
+    page
+      .locator(".print-routing tbody tr")
+      .first()
+      .getByText(/Corte Laser/),
+  ).toBeVisible();
   await expect(page.getByText("Roteiro exclusivo V2")).toHaveCount(0);
   await expect(page.locator(".print-materials")).toContainText("30 PL");
   await expect(button("Imprimir OS")).toBeHidden();
   const pdfPath = resolve("../reports/os-v1.pdf");
   await page.pdf({ format: "A4", scale: 1.15, path: pdfPath });
-  execFileSync(process.env.ERP_PDF_PYTHON || "python", ["-I", resolve("../scripts/check_order_pdf.py"), pdfPath, orderNumber]);
-  await page.emulateMedia({media:"screen"});
+  execFileSync(process.env.ERP_PDF_PYTHON || "python", [
+    "-I",
+    resolve("../scripts/check_order_pdf.py"),
+    pdfPath,
+    orderNumber,
+  ]);
+  await page.emulateMedia({ media: "screen" });
   const whiteBefore = await page.request.get(stock[0].path, { headers });
   expect(await whiteBefore.json()).toMatchObject({ physical: "100", reserved: "0", available: "100" });
   await button("Liberar OS").click();
@@ -150,11 +191,24 @@ test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disp
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator(".order-detail")).toHaveCSS("animation-name", "none");
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  await page.screenshot({ path: resolve("../reports/os-vila-natalina-mobile.png"), fullPage: true, animations: "disabled" });
+  await page.screenshot({
+    path: resolve("../reports/os-vila-natalina-mobile.png"),
+    fullPage: true,
+    animations: "disabled",
+  });
   await button("Estoque").click();
   await page.getByRole("combobox", { name: "Material", exact: true }).selectOption(stock[0].materialId);
-  for (const [label, quantity] of [["Físico", "100 PL"], ["Reservado", "30 PL"], ["Disponível", "70 PL"]]) {
-    await expect(page.locator("dl > div").filter({ has: page.getByText(label, { exact: true }) }).locator("dd")).toHaveText(quantity);
+  for (const [label, quantity] of [
+    ["Físico", "100 PL"],
+    ["Reservado", "30 PL"],
+    ["Disponível", "70 PL"],
+  ]) {
+    await expect(
+      page
+        .locator("dl > div")
+        .filter({ has: page.getByText(label, { exact: true }) })
+        .locator("dd"),
+    ).toHaveText(quantity);
   }
 });
 
@@ -171,8 +225,10 @@ test("o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza
   expect(release.ok()).toBe(true);
   const number = "OS-" + String((await release.json()).number).padStart(4, "0");
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  const card = (step: string) => page.getByRole("region", { name: step, exact: true })
-    .getByRole("button", { name: number + " · Casinha Branca · " + step, exact: true });
+  const card = (step: string) =>
+    page
+      .getByRole("region", { name: step, exact: true })
+      .getByRole("button", { name: number + " · Casinha Branca · " + step, exact: true });
   const balance = async () => {
     const response = await page.request.get(stock[0].path, { headers });
     expect(response.ok()).toBe(true);
@@ -182,8 +238,10 @@ test("o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await button("Kanban").click();
   await expect(page.getByRole("heading", { level: 1, name: "Kanban de produção" })).toBeVisible();
-  const details = page.waitForResponse(response =>
-    response.request().method() === "GET" && new URL(response.url()).pathname === orderPath + "/execution");
+  const details = page.waitForResponse(
+    (response) =>
+      response.request().method() === "GET" && new URL(response.url()).pathname === orderPath + "/execution",
+  );
   await card("Corte Laser").click();
   expect((await details).status()).toBe(200);
   await expect(page.locator(".work-detail")).not.toHaveCSS("animation-name", "none");
@@ -194,15 +252,19 @@ test("o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza
   // Commit the report, then lose its first response. A retry must reuse the same request ID.
   const puts: string[] = [];
   const reportsPath = orderPath + "/reports/";
-  page.on("request", req => {
+  page.on("request", (req) => {
     const path = new URL(req.url()).pathname;
     if (req.method() === "PUT" && path.startsWith(reportsPath)) puts.push(path);
   });
-  await page.route("**" + reportsPath + "*", async route => {
-    const committed = await route.fetch();
-    expect(committed.ok()).toBe(true);
-    await route.abort("failed");
-  }, { times: 1 });
+  await page.route(
+    "**" + reportsPath + "*",
+    async (route) => {
+      const committed = await route.fetch();
+      expect(committed.ok()).toBe(true);
+      await route.abort("failed");
+    },
+    { times: 1 },
+  );
   await button("Registrar apontamento").click();
   await button("Reenviar apontamento").click();
   await expect(page.getByText("Apontamento registrado.", { exact: true })).toBeVisible();
@@ -241,56 +303,74 @@ test("o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza
   await expect(card("Limpeza")).toBeVisible();
   await button("Estoque").click();
   await page.getByRole("combobox", { name: "Material", exact: true }).selectOption(stock[0].materialId);
-  for (const [label, quantity] of [["Físico", "88 PL"], ["Reservado", "18 PL"], ["Disponível", "70 PL"]]) {
-    await expect(page.locator("dl > div").filter({ has: page.getByText(label, { exact: true }) }).locator("dd")).toHaveText(quantity);
+  for (const [label, quantity] of [
+    ["Físico", "88 PL"],
+    ["Reservado", "18 PL"],
+    ["Disponível", "70 PL"],
+  ]) {
+    await expect(
+      page
+        .locator("dl > div")
+        .filter({ has: page.getByText(label, { exact: true }) })
+        .locator("dd"),
+    ).toHaveText(quantity);
   }
 });
 
-test("conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta", async ({page}) => {
-  const headers = {authorization: await loginToFactory(page)};
-  const {productId} = await prepareVillage(page.request,headers.authorization);
+test("conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta", async ({ page }) => {
+  const headers = { authorization: await loginToFactory(page) };
+  const { productId } = await prepareVillage(page.request, headers.authorization);
   const path = plant + "/production-orders/" + randomUUID();
-  expect((await page.request.put(path,{headers,data:{productId,quantity:150,version:1}})).ok()).toBe(true);
-  const order = await (await page.request.put(path + "/release",{headers})).json();
-  await page.getByRole("button",{name:"Ordens de produção",exact:true}).click();
-  await page.getByRole("button",{name:new RegExp("OS-" + String(order.number).padStart(4,"0"))}).click();
-  await page.getByRole("button",{name:"Conferir kits"}).click();
-  await expect(page.locator("form.order-confirm")).not.toHaveCSS("animation-name","none");
-  await page.getByRole("spinbutton",{name:"Kits conferidos",exact:true}).fill("30");
-  await page.getByRole("button",{name:"Confirmar entrada"}).click();
+  expect((await page.request.put(path, { headers, data: { productId, quantity: 150, version: 1 } })).ok()).toBe(true);
+  const order = await (await page.request.put(path + "/release", { headers })).json();
+  await page.getByRole("button", { name: "Ordens de produção", exact: true }).click();
+  await page.getByRole("button", { name: new RegExp("OS-" + String(order.number).padStart(4, "0")) }).click();
+  await page.getByRole("button", { name: "Conferir kits" }).click();
+  await expect(page.locator("form.order-confirm")).not.toHaveCSS("animation-name", "none");
+  await page.getByRole("spinbutton", { name: "Kits conferidos", exact: true }).fill("30");
+  await page.getByRole("button", { name: "Confirmar entrada" }).click();
   await expect(page.getByRole("status")).toContainText("Entrada confirmada de 30 kits");
-  await expect(page.getByText("Liberada",{exact:true})).toBeVisible();
-  expect(await (await page.request.get(path + "/finished-receipts",{headers})).json()).toEqual({received:30,lost:0,remaining:120,stock:30});
-  const button=(name:string)=>page.getByRole("button",{name,exact:true});
+  await expect(page.getByText("Liberada", { exact: true })).toBeVisible();
+  expect(await (await page.request.get(path + "/finished-receipts", { headers })).json()).toEqual({
+    received: 30,
+    lost: 0,
+    remaining: 120,
+    stock: 30,
+  });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
   await button("Vendas").click();
-  await page.getByRole("combobox",{name:"Produto",exact:true}).selectOption(productId);
-  await page.getByLabel("Data",{exact:true}).fill("2026-11-27");
+  await page.getByRole("combobox", { name: "Produto", exact: true }).selectOption(productId);
+  await page.getByLabel("Data", { exact: true }).fill("2026-11-27");
   const channel = "Loja " + order.id;
-  await page.getByLabel("Canal",{exact:true}).fill(channel);
-  await page.getByLabel("Quantidade",{exact:true}).fill("10");
-  await page.getByLabel("Preço unitário (R$)",{exact:true}).fill("12.50");
+  await page.getByLabel("Canal", { exact: true }).fill(channel);
+  await page.getByLabel("Quantidade", { exact: true }).fill("10");
+  await page.getByLabel("Preço unitário (R$)", { exact: true }).fill("12.50");
   await button("Registrar venda").click();
-  const sale = page.getByRole("listitem").filter({hasText:channel});
+  const sale = page.getByRole("listitem").filter({ hasText: channel });
   await expect(sale).toContainText("125,00");
   await sale.getByRole("button").click();
-  const details = page.getByRole("region",{name:"Venda selecionada"});
+  const details = page.getByRole("region", { name: "Venda selecionada" });
   await details.getByLabel("Data da expedição").fill("2026-11-27");
   await details.getByLabel("Kits a expedir").fill("10");
-  await details.getByRole("button",{name:"Registrar expedição"}).click();
+  await details.getByRole("button", { name: "Registrar expedição" }).click();
   await expect(details.getByRole("heading")).toContainText("Expedida");
   await button("Ordens de produção").click();
-  await page.getByRole("button",{name:new RegExp("OS-" + String(order.number).padStart(4,"0"))}).click();
-  await page.getByText("Corrigir conferência",{exact:true}).click();
-  await page.getByRole("combobox",{name:"Conferência original",exact:true}).selectOption({index:1});
+  await page.getByRole("button", { name: new RegExp("OS-" + String(order.number).padStart(4, "0")) }).click();
+  await page.getByText("Corrigir conferência", { exact: true }).click();
+  await page.getByRole("combobox", { name: "Conferência original", exact: true }).selectOption({ index: 1 });
   await page.getByLabel("Quantidade recontada").fill("28");
   await page.getByLabel("Motivo da correção").fill("Conferência física");
   await expect(page.getByText(/Saldo projetado: 18/)).toBeVisible();
   await button("Confirmar correção").click();
-  await expect(page.getByText("18 kits",{exact:true})).toBeVisible();
-  await page.getByText("Encerrar OS",{exact:true}).click();
+  await expect(page.getByText("18 kits", { exact: true })).toBeVisible();
+  await page.getByText("Encerrar OS", { exact: true }).click();
   await page.getByLabel("Motivo do encerramento").fill("Fim do lote");
   await button("Confirmar encerramento").click();
-  await expect(page.getByText("Encerrada",{exact:true}).first()).toBeVisible();
-  expect(await (await page.request.get(path+"/finished-receipts",{headers})).json()).toEqual({received:28,lost:0,remaining:122,stock:18});
-
+  await expect(page.getByText("Encerrada", { exact: true }).first()).toBeVisible();
+  expect(await (await page.request.get(path + "/finished-receipts", { headers })).json()).toEqual({
+    received: 28,
+    lost: 0,
+    remaining: 122,
+    stock: 18,
+  });
 });

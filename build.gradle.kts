@@ -3,6 +3,7 @@ plugins {
     kotlin("plugin.spring") version "2.3.20"
     application
     jacoco
+    id("org.jlleitschuh.gradle.ktlint") version "13.1.0"
 }
 
 repositories { mavenCentral() }
@@ -38,10 +39,14 @@ tasks.test {
     }
 }
 jacoco { toolVersion = "0.8.14" }
+ktlint { version.set("1.7.1") }
 tasks.jacocoTestReport {
     dependsOn(tasks.test)
     if (testSuite == "integration") {
         executionData(files("reports/unit.exec", "reports/architecture.exec"))
     }
-    reports { xml.required.set(true); html.required.set(true) }
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+    }
 }

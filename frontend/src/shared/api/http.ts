@@ -1,0 +1,104 @@
+import { JsonDecimal } from "../domain/decimal";
+
+/** Porta de saída única para o backend. Os caminhos são relativos a `/api/` ou ao prefixo da unidade. */
+export type ApiClient = <T = unknown>(
+  path: string,
+  method?: string,
+  body?: unknown,
+  signal?: AbortSignal,
+) => Promise<T>;
+
+const defaultMessages: Record<number, string> = { 401: "Entre novamente", 403: "Acesso negado" };
+
+/**
+ * Falha HTTP com o status e, quando o servidor envia `{"error": ...}`, a mensagem do domínio.
+ * O 403 chega sem corpo: o servidor não revela se a unidade, o recurso ou a ação existem.
+ */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly serverMessage?: string,
+  ) {
+    super(serverMessage ?? defaultMessages[status] ?? "Operação indisponível");
+  }
+
+  /** O servidor avaliou o comando e não vai aceitá-lo com os mesmos dados. Reenviar não adianta. */
+  get refused(): boolean {
+    return [400, 403, 404, 409, 422].includes(this.status);
+  }
+}
+
+/** Texto de recusa: a mensagem do domínio quando existe, senão a orientação da tela. */
+export function refusalDetail(error: ApiError, fallback: string): string {
+  return error.serverMessage ?? fallback;
+}
+
+const decimalMarker = "\u0000decimal:";
+
+/** Serializa decimais como números JSON sem passar por ponto flutuante. O texto já foi validado pela regex única. */
+export function toJson(body: unknown): string {
+  const text = JSON.stringify(body, (_, value: unknown) =>
+    value instanceof JsonDecimal ? decimalMarker + value.text : value,
+  );
+  return text.replace(/"\\u0000decimal:([0-9.]+)"/g, "$1");
+}
+
+/**
+ * Só o corpo do contrato (`{"error": "..."}`) traz mensagem do domínio. O corpo padrão do servidor
+ * (`{"status":403,"error":"Forbidden","path":...}`) traz apenas a frase do status e é ignorado.
+ */
+async function serverMessage(response: Response): Promise<string | undefined> {
+  try {
+    const body = (await response.json()) as Record<string, unknown> | null;
+    const contract = body !== null && typeof body === "object" && Object.keys(body).join() === "error";
+    return contract && typeof body.error === "string" ? body.error : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+type Session = {
+  token: () => Promise<string>;
+  /** Chamado em 401 e 403: a sessão ou as permissões mudaram e o contexto deve ser relido. */
+  onAccessLost: (path: string) => void;
+};
+
+export function createHttpClient({ token, onAccessLost }: Session): ApiClient {
+  return async <T>(path: string, method = "GET", body?: unknown, signal?: AbortSignal): Promise<T> => {
+    let credential: string;
+    try {
+      credential = await token();
+    } catch {
+      signal?.throwIfAborted();
+      onAccessLost(path);
+      throw new ApiError(401);
+    }
+    signal?.throwIfAborted();
+    const response = await fetch("/api/" + path, {
+      signal,
+      method,
+      cache: "no-store",
+      headers: { Authorization: "Bearer " + credential, "Content-Type": "application/json" },
+      body: body === undefined ? undefined : toJson(body),
+    });
+    // A resposta de uma tela já desmontada não altera a sessão nem o estado.
+    signal?.throwIfAborted();
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) onAccessLost(path);
+      throw new ApiError(response.status, await serverMessage(response));
+    }
+    const text = await response.text();
+    return (text ? JSON.parse(text) : undefined) as T;
+  };
+}
+
+/** Prefixa os caminhos com a unidade. */
+export function plantClient(api: ApiClient, plantId: string): ApiClient {
+  const prefix = "units/" + encodeURIComponent(plantId) + "/";
+  return (path, method, body, signal) => api(prefix + path, method, body, signal);
+}
+
+/** Monta um caminho com segmentos codificados: `urlPath("production-orders", id, "release")`. */
+export function urlPath(...segments: (string | number)[]): string {
+  return segments.map((segment) => encodeURIComponent(String(segment))).join("/");
+}
