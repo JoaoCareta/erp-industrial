@@ -8,6 +8,7 @@ import erp.outsourcing.domain.ReturnTarget
 import erp.outsourcing.domain.Supplement
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Limits
+import erp.shared.kernel.Money
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -42,7 +43,7 @@ class OutsourcingRulesTest {
     }
 
     private fun lot(vararg deliveries: Delivery, supplements: List<Supplement> = emptyList(), completion: Boolean = true) = ExternalLot(
-        UUID.randomUUID(), pieces.orderId, 0, "Pintura Silva", day, 10, BigDecimal("1.50"), ContractUnit.piece, null,
+        UUID.randomUUID(), pieces.orderId, 0, "Pintura Silva", day, 10, Money.of(BigDecimal("1.50")), ContractUnit.piece, null,
         deliveries.toList(), supplements, 1, completion,
     )
 
@@ -67,7 +68,7 @@ class OutsourcingRulesTest {
         assertEquals(longest, Dispatch.of(pieces.orderId, ContractUnit.kit, null, " $longest ", day, 1, "1").partner)
         assertThrows<DomainError.Invalid> { Dispatch.of(pieces.orderId, ContractUnit.kit, null, longest + "P", day, 1, "1") }
         assertThrows<DomainError.Invalid> { Dispatch.of(pieces.orderId, ContractUnit.piece, -1, "Silva", day, 1, "1") }
-        assertEquals(BigDecimal("1.00"), Dispatch.of(pieces.orderId, ContractUnit.kit, null, "Silva", day, 1, "1").unitPrice)
+        assertEquals("1.00", Dispatch.of(pieces.orderId, ContractUnit.kit, null, "Silva", day, 1, "1").unitPrice.toString())
     }
 
     @Test fun balancesFollowReturnsLossesAndSupplements() {
@@ -76,12 +77,12 @@ class OutsourcingRulesTest {
         assertEquals(8L, open.withPartner)
         assertEquals(7L, open.pending)
         assertEquals(8L, open.copy(releaseOnCompletion = false).pending)
-        assertEquals(BigDecimal("4.50"), open.serviceOnReturned)
+        assertEquals("4.50", open.serviceOnReturned.toString())
     }
 
     @Test fun aRepeatedDispatchMustCarryTheSameData() {
         val sent = lot()
-        sent.requireSameAs(pieces.copy(unitPrice = BigDecimal("1.5"), quantity = 10))
+        sent.requireSameAs(pieces.copy(unitPrice = Money.of(BigDecimal("1.5")), quantity = 10))
         val same = pieces.copy(quantity = 10)
         for (other in listOf(
             same.copy(orderId = UUID.randomUUID()),
@@ -89,7 +90,7 @@ class OutsourcingRulesTest {
             same.copy(quantity = 9),
             same.copy(date = day.plusDays(1)),
             same.copy(partner = "Outro"),
-            same.copy(unitPrice = BigDecimal("1.51")),
+            same.copy(unitPrice = Money.of(BigDecimal("1.51"))),
             same.copy(unit = ContractUnit.kit),
         )) {
             conflict { sent.requireSameAs(other) }

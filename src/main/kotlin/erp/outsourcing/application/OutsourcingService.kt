@@ -94,9 +94,9 @@ data class Shipment(
         fun of(lot: ExternalLot, order: OrderView) = with(lot) {
             val name = if (unit == ContractUnit.kit) order.productName else order.pieces[pieceIndex].name
             Shipment(
-                id, orderId, pieceIndex, name, order.number, partner, date, quantity, unitPrice.toPlainString(), deliveries, unit.name,
+                id, orderId, pieceIndex, name, order.number, partner, date, quantity, unitPrice.toString(), deliveries, unit.name,
                 releasedOn, supplements, lotNumber, releaseOnCompletion, delivered, withPartner, pending, withPartner,
-                serviceOnReturned.toPlainString(),
+                serviceOnReturned.toString(),
             )
         }
     }

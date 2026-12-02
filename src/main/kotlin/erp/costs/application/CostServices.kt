@@ -20,6 +20,7 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantChanged
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.notFound
@@ -55,7 +56,7 @@ class CostingService(private val sheets: ProductionCatalog, private val prices: 
     fun simulate(group: GroupId, plant: PlantId, product: UUID, version: Int, input: Estimate, visible: CostFields): Quote {
         val sheet = sheets.sheet(group, product, version)
         val steps = sheet.pieces.flatMap { it.steps }.distinct()
-        val materials = sheet.materials.map { RoutedMaterial(it.materialId, it.name, it.unitCode, it.perKit) }
+        val materials = sheet.materials.map { RoutedMaterial(it.materialId, it.name, it.unitCode, Quantity.of(it.perKit)) }
         val method = PriceMethod.entries.find { it.name == input.method }
         // Sem custos visíveis a simulação não lê as compras: nenhum valor derivado delas chega à resposta.
         val unitCosts = method?.takeIf { visible.costs }?.let { prices.unitCosts(plant, it) }.orEmpty()
@@ -77,7 +78,7 @@ class InternalCostLedger(private val costs: InternalCostRepository) : InternalCo
     override fun finalize(plant: PlantId, order: UUID, total: String?) {
         val amount = InternalCost.total(total)
         val current = costs.find(plant, order) ?: conflict("Registre a estimativa antes de encerrar esta OS")
-        if (current.finalizes(amount)) costs.finalize(plant, order, amount)
+        if (current.finalizes(amount)) costs.finalize(plant, order, amount.amount)
     }
 }
 
@@ -114,7 +115,7 @@ class InternalCostService(
 
     private fun value(plant: PlantId, order: UUID): InternalValuation {
         val receipts = stock.receipts(plant, order)
-        val uses = stock.consumptions(plant, order).map { LotUse(it.orderId, it.reportId, it.movementId, it.quantity) }
+        val uses = stock.consumptions(plant, order).map { LotUse(it.orderId, it.reportId, it.movementId, Quantity.of(it.quantity)) }
         return InternalCost.value(costs.find(plant, order), receipts.sumOf { it.quantity }, receipts.sumOf { it.lost }, uses)
     }
 

@@ -3,6 +3,7 @@ package erp.costs.adapters.persistence
 import erp.costs.application.InternalCostRepository
 import erp.costs.domain.InternalCost
 import erp.shared.kernel.Actor
+import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
@@ -13,7 +14,7 @@ import java.util.UUID
 class JdbcInternalCosts(private val db: JdbcTemplate) : InternalCostRepository {
     override fun find(plant: PlantId, order: UUID): InternalCost? = db.query(
         "select estimated_unit_cost,estimate_source,final_total from internal_order_cost where plant_id=? and order_id=?",
-        { row, _ -> InternalCost(row.getBigDecimal(1), row.getString(2), row.getBigDecimal(3)) },
+        { row, _ -> InternalCost(row.getBigDecimal(1), row.getString(2), row.getBigDecimal(3)?.let(Money::of)) },
         plant.value,
         order,
     ).singleOrNull()

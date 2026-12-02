@@ -1,11 +1,11 @@
 package erp.outsourcing.domain
 
 import erp.shared.kernel.Limits
+import erp.shared.kernel.Money
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
-import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
 
@@ -36,7 +36,7 @@ data class Dispatch(
     val partner: String,
     val date: LocalDate,
     val quantity: Int,
-    val unitPrice: BigDecimal,
+    val unitPrice: Money,
     val unit: ContractUnit,
 ) {
     companion object {
@@ -55,7 +55,7 @@ data class Dispatch(
                 ContractUnit.kit -> -1
                 ContractUnit.piece -> ensureNotNull(pieceIndex?.takeIf { it >= 0 }) { "Selecione a peça" }
             }
-            return Dispatch(orderId, index, name, date, quantity, unitPrice.toBigDecimal().setScale(2), unit)
+            return Dispatch(orderId, index, name, date, quantity, Money.of(unitPrice.toBigDecimal()), unit)
         }
     }
 
@@ -99,7 +99,7 @@ data class ExternalLot(
     val partner: String,
     val date: LocalDate,
     val quantity: Int,
-    val unitPrice: BigDecimal,
+    val unitPrice: Money,
     val unit: ContractUnit,
     val releasedOn: LocalDate?,
     val deliveries: List<Delivery>,
@@ -113,12 +113,12 @@ data class ExternalLot(
     val withPartner get() = quantity.toLong() - delivered - deliveries.sumOf { it.lost.toLong() } +
         supplements.sumOf { it.quantity.toLong() }
     val pending get() = if (releaseOnCompletion) quantity.toLong() - delivered else withPartner
-    val serviceOnReturned: BigDecimal get() = unitPrice * delivered.toBigDecimal()
+    val serviceOnReturned: Money get() = unitPrice * delivered
 
     /** Uma repetição do envio só é aceita com os mesmos dados. */
     fun requireSameAs(dispatch: Dispatch) = ensureNoConflict(
         orderId == dispatch.orderId && pieceIndex == dispatch.pieceIndex && quantity == dispatch.quantity && date == dispatch.date &&
-            partner == dispatch.partner && unitPrice.compareTo(dispatch.unitPrice) == 0 && unit == dispatch.unit,
+            partner == dispatch.partner && unitPrice == dispatch.unitPrice && unit == dispatch.unit,
     ) { "Confira a remessa, a data e a quantidade pendente" }
 
     /** Devolve verdadeiro quando a devolução já foi registrada com os mesmos dados. */

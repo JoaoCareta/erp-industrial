@@ -3,6 +3,7 @@ package erp.stock.adapters.persistence
 import erp.engineering.api.MaterialReference
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.plain
 import erp.stock.api.InternalReceipt
 import erp.stock.api.InternalUse
@@ -80,7 +81,7 @@ class JdbcInternalLots(private val db: JdbcTemplate) : InternalLots {
                 where c.plant_id=r.plant_id and c.receipt_movement=r.movement_id),0) as remainder
             from internal_receipt r join stock_movement m on m.plant_id=r.plant_id and m.request_id=r.movement_id
             where r.plant_id=? and r.material_id=? having remainder>0 order by m.sequence_id""",
-        { row, _ -> InternalLot(row.getObject(1, UUID::class.java), row.getBigDecimal(2)) },
+        { row, _ -> InternalLot(row.getObject(1, UUID::class.java), Quantity.of(row.getBigDecimal(2))) },
         plant.value,
         material,
     )

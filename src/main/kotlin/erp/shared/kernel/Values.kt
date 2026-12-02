@@ -78,6 +78,12 @@ fun BigDecimal.money(): String = setScale(2, RoundingMode.HALF_UP).toPlainString
 class Quantity private constructor(val value: BigDecimal) : Comparable<Quantity> {
     operator fun plus(other: Quantity) = Quantity(value + other.value)
 
+    operator fun minus(other: Quantity) = Quantity(value - other.value)
+
+    operator fun unaryMinus() = Quantity(value.negate())
+
+    val isZero get() = value.signum() == 0
+
     override fun compareTo(other: Quantity) = value.compareTo(other.value)
 
     override fun equals(other: Any?) = other is Quantity && value.compareTo(other.value) == 0

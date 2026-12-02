@@ -12,6 +12,7 @@ import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
 import erp.production.domain.recountConflict
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.Quantity
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -65,12 +66,12 @@ class ProductionRulesTest {
         val material = UUID.randomUUID()
         val unit = UUID.randomUUID()
         val needs = listOf(
-            MaterialNeed(material, "MDF", unit, "PL", "0.25".toBigDecimal()),
-            MaterialNeed(material, "MDF", unit, "PL", "0.5".toBigDecimal()),
+            MaterialNeed(material, "MDF", unit, "PL", Quantity.of("0.25".toBigDecimal())),
+            MaterialNeed(material, "MDF", unit, "PL", Quantity.of("0.5".toBigDecimal())),
         )
         val line = ProductionOrder.materials(needs, 4).single()
         assertEquals("0.75" to "3", line.perKit to line.required)
-        val tooPrecise = listOf(MaterialNeed(material, "MDF", unit, "PL", "0.0000001".toBigDecimal()))
+        val tooPrecise = listOf(MaterialNeed(material, "MDF", unit, "PL", Quantity.of("0.0000001".toBigDecimal())))
         conflict { ProductionOrder.materials(tooPrecise, 1) }
         assertEquals(output.materialId, intermediate.partOf(0) { listOf(output.materialId) }.let { output.materialId })
         val part = UUID.randomUUID()

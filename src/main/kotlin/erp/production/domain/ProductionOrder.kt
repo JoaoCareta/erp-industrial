@@ -5,6 +5,7 @@ import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
 import erp.production.api.OrderView
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.fitsMaterialLedger
@@ -14,7 +15,7 @@ import java.time.Instant
 import java.util.UUID
 
 /** Linha de material da ficha publicada, antes de multiplicar pelo lote. */
-data class MaterialNeed(val materialId: UUID, val name: String, val unitId: UUID, val unitCode: String, val perKit: BigDecimal)
+data class MaterialNeed(val materialId: UUID, val name: String, val unitId: UUID, val unitCode: String, val perKit: Quantity)
 
 /**
  * Ordem de produção. Fixa o roteiro e os materiais da ficha publicada; a liberação reserva os materiais e o encerramento
@@ -74,7 +75,7 @@ data class ProductionOrder(
         /** Soma as linhas repetidas de um material e calcula a necessidade do lote dentro da precisão do estoque. */
         fun materials(needs: List<MaterialNeed>, quantity: Int): List<OrderMaterial> = needs.groupBy { it.materialId }.map { (_, lines) ->
             val first = lines.first()
-            val perKit = lines.sumOf { it.perKit }
+            val perKit = lines.fold(Quantity.ZERO) { sum, line -> sum + line.perKit }.value
             val required = perKit * quantity.toBigDecimal()
             ensureNoConflict(required.fitsMaterialLedger()) {
                 "A necessidade de ${first.name} excede a precisão do estoque. Revise a ficha ou o lote."

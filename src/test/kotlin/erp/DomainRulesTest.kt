@@ -62,7 +62,7 @@ class DomainRulesTest {
         supplements: List<Supplement> = emptyList(),
     ) = ExternalLot(
         id = id(), orderId = id(), pieceIndex = 0, partner = "Pintora", date = day, quantity = quantity,
-        unitPrice = "1.50".toBigDecimal(), unit = ContractUnit.piece, releasedOn = null, deliveries = deliveries,
+        unitPrice = Money.of("1.50".toBigDecimal()), unit = ContractUnit.piece, releasedOn = null, deliveries = deliveries,
         supplements = supplements, lotNumber = 1, releaseOnCompletion = completion,
     )
 
@@ -72,7 +72,7 @@ class DomainRulesTest {
         assertEquals(6, open.delivered)
         assertEquals(4L, open.pending)
         assertEquals(2L, open.withPartner)
-        assertEquals("9.00", open.serviceOnReturned.toPlainString())
+        assertEquals("9.00", open.serviceOnReturned.toString())
         assertThrows<DomainError.Conflict> { open.requireAccepts(Delivery(id(), day.plusDays(3), 3, 0, "Excesso")) }
         assertThrows<DomainError.Conflict> { open.requireAccepts(Delivery(id(), day.minusDays(1), 1, 0, "Antes do envio")) }
 
@@ -103,7 +103,7 @@ class DomainRulesTest {
         val kit = Dispatch.of(order, ContractUnit.kit, 3, " Montadora ", day, 5, "2.5")
         assertEquals(-1, kit.pieceIndex)
         assertEquals("Montadora", kit.partner)
-        assertEquals("2.50", kit.unitPrice.toPlainString())
+        assertEquals("2.50", kit.unitPrice.toString())
         assertThrows<DomainError.Invalid> { Dispatch.of(order, ContractUnit.piece, null, "Pintora", day, 5, "1") }
         assertThrows<DomainError.Invalid> { Dispatch.of(order, ContractUnit.piece, 0, "Pintora", day, 5, "1.001") }
         val piece = Dispatch.of(order, ContractUnit.piece, 0, "Pintora", day, 5, "1.5")
@@ -126,29 +126,29 @@ class DomainRulesTest {
 
     @Test fun internalCostSpreadsTheFinalTotalOverApprovedUnits() {
         val basis = InternalCost("1.25".toBigDecimal(), "Ensaio", null)
-        val uses = listOf(LotUse(id(), id(), id(), "3".toBigDecimal()))
+        val uses = listOf(LotUse(id(), id(), id(), Quantity.of("3".toBigDecimal())))
         val provisional = InternalCost.value(basis, 10, 2, uses)
         assertEquals("12.50", provisional.provisionalValue)
         assertEquals("3.75", provisional.consumptions.single().value)
         assertEquals("8.75", provisional.remainingValue)
 
-        val closed = InternalCost.value(basis.copy(total = "20.00".toBigDecimal()), 10, 2, uses)
+        val closed = InternalCost.value(basis.copy(total = Money.of("20".toBigDecimal())), 10, 2, uses)
         assertEquals("2", closed.finalUnitCost)
         assertEquals("6.00", closed.consumptions.single().value)
         assertEquals("2.25", closed.consumptions.single().adjustment)
         assertEquals("0.00", closed.lossValue)
-        assertEquals("20.00", InternalCost.value(basis.copy(total = "20.00".toBigDecimal()), 0, 4, emptyList()).lossValue)
+        assertEquals("20.00", InternalCost.value(basis.copy(total = Money.of("20".toBigDecimal())), 0, 4, emptyList()).lossValue)
 
-        assertTrue(basis.finalizes(BigDecimal.TEN))
-        assertFalse(basis.copy(total = BigDecimal.TEN).finalizes("10.00".toBigDecimal()))
-        assertThrows<DomainError.Conflict> { basis.copy(total = BigDecimal.TEN).finalizes(BigDecimal.ONE) }
+        assertTrue(basis.finalizes(Money.of(BigDecimal.TEN)))
+        assertFalse(basis.copy(total = Money.of(BigDecimal.TEN)).finalizes(Money.of("10.0".toBigDecimal())))
+        assertThrows<DomainError.Conflict> { basis.copy(total = Money.of(BigDecimal.TEN)).finalizes(Money.of(BigDecimal.ONE)) }
         assertThrows<DomainError.Invalid> { InternalCost.total("1.234") }
         assertThrows<DomainError.Invalid> { InternalCost.total(null) }
         assertThrows<DomainError.Conflict> { basis.requireSameEstimate("1.26".toBigDecimal(), "Ensaio") }
     }
 
     @Test fun quoteLeavesThePriceOpenWithoutPurchasesAndRejectsFullDeductions() {
-        val material = RoutedMaterial(id(), "MDF", "PL", "0.5".toBigDecimal())
+        val material = RoutedMaterial(id(), "MDF", "PL", Quantity.of("0.5".toBigDecimal()))
         val estimate = Estimate("average", listOf(StageRate("Corte", rate = "60")), "1", "Loja", "10", "5", "5")
         val minutes = mapOf("Corte" to "3".toBigDecimal())
         val open = CostSimulation.quote(listOf(material), listOf("Corte"), minutes, estimate, emptyMap(), CostFields.ALL)

@@ -3,6 +3,7 @@ package erp.stock.application
 import erp.engineering.api.MaterialReference
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensureNoConflict
 import erp.stock.api.AssemblyEffect
@@ -65,7 +66,9 @@ class ReservationService(private val accounts: MaterialAccounts, private val res
                 order = orderId, report = reportId, occurredAt = occurredAt,
             ),
         )
-        for ((receipt, used) in allocateLots(lots.remaining(plant, materialId), quantity)) lots.link(plant, receipt, movement, used)
+        for ((receipt, used) in allocateLots(lots.remaining(plant, materialId), Quantity.of(quantity))) {
+            lots.link(plant, receipt, movement, used.value)
+        }
     }
 
     @Transactional(propagation = MANDATORY)

@@ -6,6 +6,7 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantChanged
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.notFound
 import erp.shared.kernel.plain
@@ -63,11 +64,11 @@ class MaterialLedgerService(
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun open(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: BigDecimal, unit: UUID) =
-        post(group, plant, material, Posting.Incoming(request, MovementKind.opening, quantity, unit), actor)
+        post(group, plant, material, Posting.Incoming(request, MovementKind.opening, Quantity.of(quantity), unit), actor)
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     override fun receive(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: BigDecimal, unit: UUID) =
-        post(group, plant, material, Posting.Incoming(request, MovementKind.receipt, quantity, unit), actor)
+        post(group, plant, material, Posting.Incoming(request, MovementKind.receipt, Quantity.of(quantity), unit), actor)
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     override fun reverse(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, source: UUID) =
@@ -89,7 +90,7 @@ class MaterialLedgerService(
         }
         val delta = ledger(plant, account).post(posting, active?.unitId) ?: return statement(plant, account)
         accounts.append(
-            NewMovement(plant, material, posting.request, kindOf(posting), delta, actor, (posting as? Posting.Reversal)?.source),
+            NewMovement(plant, material, posting.request, kindOf(posting), delta.value, actor, (posting as? Posting.Reversal)?.source),
         )
         return statement(plant, account)
     }
@@ -101,9 +102,11 @@ class MaterialLedgerService(
 
     private fun ledger(plant: PlantId, account: StockAccount) = MaterialLedger(
         account,
-        accounts.movements(plant, account.materialId).map { LedgerEntry(it.requestId, it.kind, it.quantity.toBigDecimal(), it.sourceId) },
-        accounts.reserved(plant, account.materialId),
-    ) { lots.remaining(plant, account.materialId).sumOf { it.remainder } }
+        accounts.movements(plant, account.materialId).map {
+            LedgerEntry(it.requestId, it.kind, Quantity.of(it.quantity.toBigDecimal()), it.sourceId)
+        },
+        Quantity.of(accounts.reserved(plant, account.materialId)),
+    ) { lots.remaining(plant, account.materialId).fold(Quantity.ZERO) { sum, lot -> sum + lot.remainder } }
 
     private fun statement(plant: PlantId, account: StockAccount): Balance {
         val movements = accounts.movements(plant, account.materialId)

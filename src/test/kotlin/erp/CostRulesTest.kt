@@ -12,6 +12,8 @@ import erp.costs.domain.StageCost
 import erp.costs.domain.StageRate
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Limits
+import erp.shared.kernel.Money
+import erp.shared.kernel.Quantity
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -22,8 +24,8 @@ import java.util.UUID
 /** Simulação de preço do kit e estimativa do custo interno, sem banco. */
 @Tag("unit")
 class CostRulesTest {
-    private val mdf = RoutedMaterial(UUID.randomUUID(), "MDF", "PL", BigDecimal("0.5"))
-    private val glue = RoutedMaterial(UUID.randomUUID(), "Cola", "g", BigDecimal("0.25"))
+    private val mdf = RoutedMaterial(UUID.randomUUID(), "MDF", "PL", Quantity.of(BigDecimal("0.5")))
+    private val glue = RoutedMaterial(UUID.randomUUID(), "Cola", "g", Quantity.of(BigDecimal("0.25")))
     private val prices = mapOf(mdf.materialId to BigDecimal("10"), glue.materialId to BigDecimal("4"))
     private val minutes = mapOf("Corte" to BigDecimal("3"), "Pintura" to BigDecimal("1.5"))
     private val shop = Estimate(
@@ -100,13 +102,14 @@ class CostRulesTest {
         val basis = InternalCost(BigDecimal("1.50"), "Ficha", null)
         basis.requireSameEstimate(BigDecimal("1.5"), "Ficha")
         assertThrows<DomainError.Conflict> { basis.requireSameEstimate(BigDecimal("1.5"), "Outra") }
-        assertEquals(BigDecimal("12.34"), InternalCost.total("12.34"))
+        assertEquals(Money.of(BigDecimal("12.34")), InternalCost.total("12.34"))
+        assertEquals("12.30", InternalCost.total("12.3").toString())
     }
 
     @Test fun valuationReportsEstimateFinalCostAndRemainder() {
-        val valuation = InternalCost.value(InternalCost(BigDecimal("2.50"), "Ficha", BigDecimal("100")), 4, 1, emptyList())
+        val valuation = InternalCost.value(InternalCost(BigDecimal("2.50"), "Ficha", Money.of(BigDecimal("100"))), 4, 1, emptyList())
         with(valuation) {
-            assertEquals(listOf("2.5", "Ficha", "100", "25"), listOf(estimatedUnitCost, estimateSource, finalTotal, finalUnitCost))
+            assertEquals(listOf("2.5", "Ficha", "100.00", "25"), listOf(estimatedUnitCost, estimateSource, finalTotal, finalUnitCost))
             assertEquals(listOf("10.00", "90.00", "4", "100.00"), listOf(provisionalValue, adjustment, remainingQuantity, remainingValue))
         }
         assertEquals(4 to 1, valuation.received to valuation.lost)

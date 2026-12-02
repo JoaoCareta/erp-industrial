@@ -9,6 +9,7 @@ import erp.outsourcing.domain.ExternalLot
 import erp.outsourcing.domain.ReturnTarget
 import erp.outsourcing.domain.Supplement
 import erp.shared.kernel.Actor
+import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
@@ -45,7 +46,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
             val unit = row.getObject("material_unit", UUID::class.java)
             ExternalLot(
                 key, row.getObject("order_id", UUID::class.java), row.getInt("piece_index"), row.getString("partner"),
-                row.getObject("shipped", LocalDate::class.java), row.getInt("quantity"), row.getBigDecimal("unit_price"),
+                row.getObject("shipped", LocalDate::class.java), row.getInt("quantity"), Money.of(row.getBigDecimal("unit_price")),
                 ContractUnit.valueOf(row.getString("contract_unit")), row.getObject("release_date", LocalDate::class.java),
                 deliveries[key].orEmpty(), supplements[key].orEmpty(), row.getLong("lot_number"), row.getBoolean("release_on_completion"),
                 if (material != null && unit != null) ReturnTarget(material, unit) else null,
@@ -100,8 +101,8 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
         db.update(
             """insert into external_shipment(plant_id,id,order_id,piece_index,partner,shipped,quantity,unit_price,actor_subject,
             actor_issuer,material_id,material_unit,contract_unit) values(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-            plant.value, id, dispatch.orderId, dispatch.pieceIndex, dispatch.partner, dispatch.date, dispatch.quantity, dispatch.unitPrice,
-            actor.subject, actor.issuer, target?.material, target?.unit, dispatch.unit.name,
+            plant.value, id, dispatch.orderId, dispatch.pieceIndex, dispatch.partner, dispatch.date, dispatch.quantity,
+            dispatch.unitPrice.amount, actor.subject, actor.issuer, target?.material, target?.unit, dispatch.unit.name,
         )
     }
 
