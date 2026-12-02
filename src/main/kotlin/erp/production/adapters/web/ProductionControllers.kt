@@ -130,7 +130,7 @@ class ExecutionController(private val visibility: ProductionVisibility, private 
     /** Quem apontou o quê no Kanban. Restrito a quem administra os acessos da fábrica. */
     @GetMapping("/reports")
     @RequiresAction(Actions.ACCESS_OPERATIONS)
-    fun history(access: PlantAccess): List<StageReportEntry> = execution.history(access.plant.value)
+    fun history(access: PlantAccess): List<StageReportEntry> = execution.history(access.plant)
 
     @ScopedProjection
     @GetMapping("/{id}/execution")

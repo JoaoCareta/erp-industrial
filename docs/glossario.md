@@ -10,6 +10,8 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Ficha técnica / versão publicada | `Sheet`, `publication` | Engineering | A OS copia a versão publicada no momento da criação. |
 | Ordem de serviço (OS) | `ProductionOrder`, `OrderView` | Production | Estados: `draft`, `released`, `closed`. |
 | Apontamento de etapa | `StageReport` | Production | |
+| Perda na etapa | `StageCommand.lost`, `StageReport.lost` | Production | Sai do saldo da etapa e não segue para a próxima. Um apontamento pode ter só perda. |
+| Histórico de apontamentos | `StageReportEntry`, `HISTORY_LIMIT` | Production | Os últimos 500 apontamentos da fábrica, com OS, peça, etapa e quem apontou. |
 | Conferência de kits | `KitReceipt`, `KitRecount` | Production | |
 | Intermediário | `OrderOutput`, `InternalReceipt` | Production / Stock | Material fabricado internamente, usado por outra OS. |
 | Movimentação / estorno | `Movement`, `Posting.Reversal` | Stock | |
@@ -22,8 +24,10 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Estimativa e custo final da OS de intermediário | `InternalCost` | Costs | |
 | Simulação de preço | `CostSimulation`, `Quote` | Costs | |
 | Eventos do turno | `ShiftEvent` (visão `shift_event`) | Dashboard | |
-| Perfil gerenciado (equipes e regras pessoais) | `Authority`, `managed` | Access | Conta com `user_policy` na fábrica; sem ela, vale a concessão legada (`effective_action`). |
+| Conta gerenciada (perfil, equipes e regras pessoais) | `Authority`, `managed` | Access | Conta com `user_policy` na fábrica; sem ela, vale a concessão legada (`effective_action`). |
 | Escopo da ação (unidade ou setores) e campos protegidos | `RecordScope`, `<módulo>.data.<campo>` | Access | Handlers marcados com `@ScopedProjection` projetam linhas e campos; os demais exigem a unidade inteira. |
+| Perfil de acesso | `AdminProfile`, `ProfileInput`, `access_profile` | Access | Conjunto nomeado de permissões. O alcance (`ProfileScope`) é a unidade inteira ou os setores das equipes da pessoa. |
+| Tipo de acesso (Personalizado ou Administrador) | `administrator` | Access | Antes chamado "Perfil de acesso" na tela. |
 | Administração de usuários e equipes | `UserAdministrationService` | Access | |
 | Canal de venda e preço de referência | `SalesChannel`, `ChannelSettings` | Costs | A venda congela o canal e o preço de referência na confirmação. |
 | Foto do item | `PhotoContent`, `item_photo` | Engineering | PNG ou JPEG, até 512 KiB. |

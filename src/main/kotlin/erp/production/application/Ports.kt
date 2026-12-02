@@ -4,11 +4,13 @@ import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.StageReport
+import erp.production.api.StageReportEntry
 import erp.production.domain.KitRecount
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptRevision
 import erp.production.domain.StageCommand
 import erp.shared.kernel.Actor
+import erp.shared.kernel.PlantId
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -52,8 +54,8 @@ interface StageReports {
 
     fun forOpenOrders(plant: String): Map<UUID, List<StageReport>>
 
-    /** Apontamentos mais recentes da fábrica, com a OS de cada um. */
-    fun recent(plant: String, limit: Int): List<Pair<UUID, StageReport>>
+    /** Apontamentos mais recentes da fábrica, já com o número da OS, a peça e a etapa. */
+    fun recent(plant: PlantId, limit: Int): List<StageReportEntry>
 
     fun assemblyProgress(plant: String): List<StepTotal>
 

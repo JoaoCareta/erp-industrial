@@ -5,6 +5,7 @@ import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.StageReport
+import erp.production.api.StageReportEntry
 import erp.production.application.KitReceiptRepository
 import erp.production.application.NewOrder
 import erp.production.application.OrderRepository
@@ -18,6 +19,7 @@ import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
 import erp.production.domain.StageCommand
 import erp.shared.kernel.Actor
+import erp.shared.kernel.PlantId
 import erp.shared.kernel.plain
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
@@ -130,10 +132,20 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
         plant,
     ).groupBy({ it.first }, { it.second })
 
-    override fun recent(plant: String, limit: Int): List<Pair<UUID, StageReport>> = db.query(
-        "select * from stage_report_author where plant_id=? order by sequence_id desc limit ?",
-        { row, _ -> row.getObject("order_id", UUID::class.java) to report(row) },
-        plant,
+    override fun recent(plant: PlantId, limit: Int): List<StageReportEntry> = db.query(
+        """select r.*,o.number,
+            coalesce(json_unquote(json_extract(o.pieces,concat('${'$'}[',r.piece_index,'].name'))),'') as piece_name,
+            coalesce(json_unquote(json_extract(o.pieces,concat('${'$'}[',r.piece_index,'].steps[',r.step_index,']'))),'') as stage
+            from stage_report_author r join production_order o on o.plant_id=r.plant_id and o.id=r.order_id
+            where r.plant_id=? order by r.sequence_id desc limit ?""",
+        { row, _ ->
+            val r = report(row)
+            StageReportEntry(
+                row.getObject("order_id", UUID::class.java), row.getLong("number"), row.getString("piece_name"),
+                row.getString("stage"), r.quantity, r.lost, r.consumption, r.actor.orEmpty(), r.occurredAt,
+            )
+        },
+        plant.value,
         limit,
     )
 

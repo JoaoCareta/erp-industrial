@@ -19,6 +19,9 @@ import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
+/** Quantos apontamentos o histórico da fábrica devolve, do mais recente. */
+const val HISTORY_LIMIT = 500
+
 /** Apontamentos de etapa e consumo real de material, com o Kanban derivado deles. */
 @Service
 class ExecutionService(
@@ -38,20 +41,9 @@ class ExecutionService(
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun detail(plant: String, id: UUID): Execution = RoutingProgress.of(orders.aggregate(plant, id), reports.forOrder(plant, id))
 
-    /** Histórico consolidado para quem administra a fábrica: os últimos [limit] apontamentos, do mais recente. */
-    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun history(plant: String, limit: Int = 500): List<StageReportEntry> {
-        val byId = repository.list(plant).associateBy { it.id }
-        // A chave estrangeira prende o apontamento à OS da unidade, e o roteiro da OS fica congelado na liberação.
-        return reports.recent(plant, limit).map { (orderId, r) ->
-            val order = byId.getValue(orderId)
-            val piece = order.pieces[r.pieceIndex]
-            StageReportEntry(
-                orderId, order.number, piece.name, piece.steps[r.stepIndex],
-                r.quantity, r.lost, r.consumption, r.actor.orEmpty(), r.occurredAt,
-            )
-        }
-    }
+    /** Histórico consolidado para quem administra a fábrica: os últimos [HISTORY_LIMIT] apontamentos, do mais recente. */
+    @Transactional(readOnly = true)
+    fun history(plant: PlantId): List<StageReportEntry> = reports.recent(plant, HISTORY_LIMIT)
 
     override fun rows(plant: String): List<StageTotal> = RoutingProgress.columns(board(plant))
 
