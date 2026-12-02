@@ -1,6 +1,18 @@
-param([string]$Base, [ValidateSet('All','Integration','E2E','Operations')][string]$Stage = 'All',
+param([string]$Base, [ValidateSet('All','Fast','Integration','E2E','Operations')][string]$Stage = 'All',
     [ValidateRange(1,65535)][int]$DatabasePort = 55433, [ValidateRange(1,65535)][int]$WebPort = 18081)
 . "$PSScriptRoot/common.ps1"
+# Estágio rápido, sem Docker: estilo, arquitetura, regras de domínio, scripts e front. Roda antes de cada push.
+if ($Stage -eq 'Fast') {
+    Get-ChildItem scripts/test_*.py | ForEach-Object { python $_.FullName }
+    & $Gradle ktlintCheck detekt test '-PtestSuite=architecture'
+    & $Gradle test '-PtestSuite=unit'
+    Frontend @('run','lint')
+    Frontend @('run','typecheck')
+    Frontend @('test')
+    Frontend @('run','api:types')
+    git diff --exit-code -- frontend/src/shared/api/schema.d.ts
+    return
+}
 $project = 'erp-check-' + [guid]::NewGuid().ToString('N')
 $env:COMPOSE_FILE = 'compose.yaml' + [IO.Path]::PathSeparator + 'infra/compose.verify.yaml'
 $env:ERP_VERIFY_PROJECT = $project

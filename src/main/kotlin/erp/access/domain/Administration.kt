@@ -23,7 +23,9 @@ class PersonInput(
 
     /** Valida senha, nome, login e regras pessoais contra os setores da fábrica. */
     fun validate(sectors: Set<String>) {
-        ensure(temporaryPassword == null || temporaryPassword.length in 12..128) { "Use de 12 a 128 caracteres na senha temporária" }
+        ensure(temporaryPassword == null || temporaryPassword.length in PASSWORD_MIN..PASSWORD_MAX) {
+            "Use de $PASSWORD_MIN a $PASSWORD_MAX caracteres na senha temporária"
+        }
         ensure(
             trimmedName.length in 1..NAME_MAX && trimmedLogin.length <= NAME_MAX &&
                 trimmedLogin.none { it.isWhitespace() || it.isISOControl() },
@@ -52,6 +54,8 @@ data class AdminPerson(
 }
 
 private const val NAME_MAX = 128
+private const val PASSWORD_MIN = 12
+private const val PASSWORD_MAX = 128
 private const val DESCRIPTION_MAX = 255
 
 /** Alcance do perfil: a unidade inteira ou só os setores das equipes da pessoa. A chave é a gravada em `access_profile.scope`. */

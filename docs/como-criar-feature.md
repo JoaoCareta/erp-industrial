@@ -1,0 +1,64 @@
+# Como criar uma feature
+
+Receita em sete passos, na ordem em que as dependências apontam: do domínio para fora. O exemplo é a feature de **perfis de acesso** (V57, commit `558dbd3`), no contexto Access. Troque `access` pelo contexto da sua feature.
+
+Comece pelo teste que demonstra o comportamento (regra do [AGENTS.md](../AGENTS.md)).
+
+## 1. Regra e tipos em `domain`, com teste unitário
+
+- Onde: `src/main/kotlin/erp/<contexto>/domain/`.
+- A regra fica em método do agregado ou do tipo, com `ensure`/`ensureNoConflict` do `shared/kernel`. Sem Spring, sem JDBC, sem Jackson.
+- Fábrica e grupo são `PlantId` e `GroupId` ([ADR 0005](adr/0005-identificadores-tipados.md)). Limites ganham nome (`NAME_MAX`), valores fechados viram enum (`ProfileScope`).
+- Exemplo: `ProfileInput.validate()` e `AdminProfile.replays()` em `access/domain/Administration.kt`; `Authority.unitWide` em `access/domain/Permissions.kt`.
+- Teste: classe com `@Tag("unit")` em `src/test/kotlin/erp/`, sem banco (`AuthorityTest`).
+
+## 2. Serviço e porta em `application`
+
+- Onde: `src/main/kotlin/erp/<contexto>/application/`.
+- O serviço abre a transação (`@Transactional` só existe aqui), carrega o agregado, chama a regra e grava pela porta.
+- A porta é uma interface em `Ports.kt`. Leituras de lista devolvem direto o tipo de resposta ([ADR 0001](adr/0001-leitura-por-sql-direto.md)).
+- Se outro contexto precisa do dado, publique na `api`; se você precisa do dado de outro, declare a SPI na sua `api` ([ADR 0002](adr/0002-spi-na-api-do-consumidor.md)).
+- Exemplo: `ProfileAdministrationService.createProfile`/`updateProfile` e a porta `ProfileRepository` em `access/application/Ports.kt`.
+
+## 3. Repositório JDBC e migração Flyway
+
+- Repositório: `src/main/kotlin/erp/<contexto>/adapters/persistence/`. O argumento SQL da fábrica é `plant.value`.
+- Migração: `src/main/resources/db/migration/V<n>__<nome>.sql`, na sintaxe do MariaDB.
+- **Tabela nova entra em `owners` no `src/test/kotlin/erp/TableOwnershipTest.kt`**, no contexto dono. Sem isso, `everyTableHasExactlyOneOwner` e `onlyTheOwnerQueriesItsTables` falham.
+- **Versão nova entra em `TARGET_CORE_VERSIONS`** em `scripts/migrate_database.py` (e rode `python scripts/test_migrate_database.py`).
+- Exemplo: `V57__access_profiles.sql`, `JdbcProfiles`, `JdbcPolicies`.
+
+## 4. Controller
+
+- Onde: `src/main/kotlin/erp/<contexto>/adapters/web/`.
+- Toda rota declara a ação com `@RequiresAction` ou chama o `Authorizer`. Rota que filtra linhas ou campos por setor leva `@ScopedProjection`; sem a marca, o `UnitProjectionGuard` exige a fábrica inteira ([ADR 0003](adr/0003-modelo-de-autorizacao.md)).
+- Um primeiro segmento de rota novo (`/api/units/{plant}/<segmento>`) entra no `when` do `UnitProjectionGuard`.
+- Exemplo: `UserAdministrationController.createProfile`.
+- Teste de fluxo HTTP com MariaDB: `UserAdministrationTest`.
+
+## 5. Contrato
+
+- Rota e esquemas em `docs/openapi.json`.
+- Regenerar os tipos do front: em `frontend/`, `npm run api:types` (grava `src/shared/api/schema.d.ts`). Os dois arquivos vão no mesmo commit.
+
+## 6. Front
+
+- `frontend/src/<contexto>/domain/` (regras e tipos de tela), `api.ts` (chamadas), `components/` (telas), e o que outros contextos usam sai pelo `index.ts`. O ESLint proíbe importar outro contexto fora do `index.ts` e limita arquivo a 200 linhas.
+- Exemplo: `access/domain/administration.ts`, `access/api.ts`, `access/components/Profiles.tsx`.
+- Testes: `frontend/tests/user-administration.test.tsx` e a jornada `frontend/e2e/user-administration.spec.ts`.
+
+## 7. Documentação
+
+- **Termo novo em `docs/glossario.md`**, com o nome da tela, o nome do código e o contexto dono.
+- Dependência nova em `docs/versoes.md`.
+- KDoc/TSDoc nas regras não óbvias.
+- ADR em `docs/adr/` se a feature tomou uma decisão de arquitetura.
+
+## O que os perfis de acesso esqueceram
+
+A feature foi entregue com dois itens desta receita faltando, e os dois só apareceram depois:
+
+1. **Glossário (passo 7):** "Perfil de acesso" e a troca de nome para "Tipo de acesso" não entraram no glossário, que ainda chamava a conta com política de "Perfil gerenciado".
+2. **`TableOwnershipTest` (passo 3):** `access_profile` e `access_profile_right` não foram registradas, e as duas regras de arquitetura ficaram vermelhas na branch.
+
+Antes de abrir o PR, rode `./scripts/verify.ps1 -Stage Fast` (sem Docker) e depois `./scripts/verify.ps1`, e confira o checklist do [template de PR](../.github/pull_request_template.md).

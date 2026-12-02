@@ -148,7 +148,8 @@ class OutsourcingService(
         } else {
             order.quantity.toLong() * piece.perKit - lots.pendingPieces(plant, order.id, dispatch.pieceIndex)
         }
-        if (order.status != OrderStatus.released || dispatch.quantity > capacity || (piece == null && order.output != null)) lotConflict()
+        val withoutPiece = piece == null && order.output != null
+        if (order.status != OrderStatus.released || dispatch.quantity > capacity || withoutPiece) lotConflict()
         // O material fica fixado no envio, de modo que renomear o catálogo não troca o destino das devoluções.
         val matches = piece?.let { catalog.list(group).filter { item -> item.name.equals(it.name, ignoreCase = true) } }.orEmpty()
         if (matches.size > 1) conflict("Há materiais homônimos para esta peça")

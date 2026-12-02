@@ -1,6 +1,7 @@
 package erp.costs.domain
 
 import erp.shared.kernel.DecimalText
+import erp.shared.kernel.Limits
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
@@ -67,7 +68,7 @@ data class InternalCost(val estimate: BigDecimal, val source: String, val total:
 
         fun estimate(input: InternalEstimate): Pair<BigDecimal, String> {
             val source = input.source.trim()
-            ensure(source.length in 1..500 && DecimalText.matches(input.unitCost)) {
+            ensure(source.length in 1..Limits.NOTE && DecimalText.matches(input.unitCost)) {
                 "Informe a origem e um custo provisório com até seis casas decimais"
             }
             return input.unitCost.toBigDecimal() to source
@@ -97,7 +98,10 @@ data class InternalCost(val estimate: BigDecimal, val source: String, val total:
             val provisionalValue = provisional(quantity)
             return InternalValuation(
                 basis?.estimate?.plain(), basis?.source, final?.toPlainString(),
-                final?.takeIf { received > 0 }?.divide(quantity, 6, HALF_UP)?.plain(), received, lost, provisionalValue.toPlainString(),
+                final?.takeIf {
+                    received > 0
+                }?.divide(quantity, Limits.LEDGER_SCALE, HALF_UP)?.plain(),
+                received, lost, provisionalValue.toPlainString(),
                 ((final ?: provisionalValue) - provisionalValue).toPlainString(), (quantity - issued).plain(),
                 (cost(quantity) - cost(issued)).toPlainString(), valued,
                 (if (received == 0) final ?: BigDecimal.ZERO else BigDecimal.ZERO).cents().toPlainString(),

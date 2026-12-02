@@ -23,12 +23,13 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Compra | `Purchase`, `PurchaseOrder` | Purchasing | |
 | Estimativa e custo final da OS de intermediário | `InternalCost` | Costs | |
 | Simulação de preço | `CostSimulation`, `Quote` | Costs | |
-| Eventos do turno | `ShiftEvent` (visão `shift_event`) | Dashboard | |
+| Eventos do turno | `ShiftEvent` (visão `shift_event`) | Dashboard | Reúne `production_shift_event`, `sales_shift_event` e `purchasing_shift_event`, publicadas pelos donos dos dados. |
+| Visão publicada | `account_display`, `item_label`, `order_label`, `stock_reversal`, `*_shift_event`, `*_management_posting` | Dono dos dados | O que um contexto oferece ao banco dos outros. Uma visão alheia lê só estas, nunca as tabelas do dono (`TableOwnershipTest`). |
 | Conta gerenciada (perfil, equipes e regras pessoais) | `Authority`, `managed` | Access | Conta com `user_policy` na fábrica; sem ela, vale a concessão legada (`effective_action`). |
 | Escopo da ação (unidade ou setores) e campos protegidos | `RecordScope`, `<módulo>.data.<campo>` | Access | Handlers marcados com `@ScopedProjection` projetam linhas e campos; os demais exigem a unidade inteira. |
 | Perfil de acesso | `AdminProfile`, `ProfileInput`, `access_profile` | Access | Conjunto nomeado de permissões. O alcance (`ProfileScope`) é a unidade inteira ou os setores das equipes da pessoa. |
 | Tipo de acesso (Personalizado ou Administrador) | `administrator` | Access | Antes chamado "Perfil de acesso" na tela. |
-| Administração de usuários e equipes | `UserAdministrationService` | Access | |
+| Administração de usuários, equipes e perfis | `PersonAdministrationService`, `TeamAdministrationService`, `ProfileAdministrationService` | Access | Toda escrita passa pelo `AdministrationGate`: bloqueia o grupo, exige administrador e audita. |
 | Canal de venda e preço de referência | `SalesChannel`, `ChannelSettings` | Costs | A venda congela o canal e o preço de referência na confirmação. |
 | Foto do item | `PhotoContent`, `item_photo` | Engineering | PNG ou JPEG, até 512 KiB. |
 | Subproduto | `isSubproduct` | Engineering | Só materiais. |

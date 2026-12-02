@@ -1,9 +1,12 @@
 package erp.sales.domain
 
+import erp.shared.kernel.Limits
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import java.time.LocalDate
 import java.util.UUID
+
+private const val CHANNEL_NAME_MAX = 120
 
 @Suppress("EnumEntryName")
 enum class SaleStatus { confirmed, shipped, cancelled, legacy }
@@ -73,7 +76,7 @@ data class Sale(
             referencePrice: String? = null,
         ): Sale {
             val name = channel.trim()
-            ensure(name.length in 1..120) { "Confira o canal" }
+            ensure(name.length in 1..CHANNEL_NAME_MAX) { "Confira o canal" }
             return Sale(
                 id,
                 productId,
@@ -101,7 +104,7 @@ enum class ReturnKind { adjustment, inspection }
 /** Ajuste comercial ou inspeção física sobre uma remessa; somente a inspeção devolve kits bons ao estoque. */
 data class ReturnRecord(val kind: ReturnKind, val date: LocalDate, val quantity: Int, val damaged: Int, val reason: String) {
     init {
-        ensure(reason.length in 1..500) { "Informe o motivo" }
+        ensure(reason.length in 1..Limits.NOTE) { "Informe o motivo" }
     }
 
     val good get() = quantity - damaged

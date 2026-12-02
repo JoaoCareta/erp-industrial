@@ -4,6 +4,7 @@ plugins {
     application
     jacoco
     id("org.jlleitschuh.gradle.ktlint") version "13.1.0"
+    id("dev.detekt") version "2.0.0-alpha.7"
 }
 
 repositories { mavenCentral() }
@@ -40,6 +41,11 @@ tasks.test {
 }
 jacoco { toolVersion = "0.8.14" }
 ktlint { version.set("1.7.1") }
+detekt {
+    buildUponDefaultConfig = true
+    config.setFrom("detekt.yml")
+    source.setFrom("src/main/kotlin")
+}
 tasks.jacocoTestReport {
     dependsOn(tasks.test)
     if (testSuite == "integration") {
@@ -50,3 +56,4 @@ tasks.jacocoTestReport {
         html.required.set(true)
     }
 }
+tasks.withType<dev.detekt.gradle.Detekt>().configureEach { jvmTarget = "21" }

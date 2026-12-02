@@ -69,38 +69,14 @@ interface OperationalGrantRepository {
     fun page(plant: PlantId): GrantPage
 }
 
-/** Fichas de pessoas e equipes editadas pela administração de usuários. */
-interface AdministrationRepository {
+/** Contas do grupo: cadastro, login e o bloqueio que serializa as escritas da administração. */
+interface AccountRepository {
     /** Bloqueia o grupo dono da fábrica; todo escritor do grupo passa por aqui. Nulo quando a fábrica não existe. */
     fun lockGroup(plant: PlantId): GroupId?
 
     fun people(group: GroupId, plant: PlantId): List<UUID>
 
     fun person(plant: PlantId, account: UUID): PersonRecord?
-
-    fun personTeams(plant: PlantId, account: UUID): Set<UUID>
-
-    fun teams(plant: PlantId): List<UUID>
-
-    fun team(plant: PlantId, id: UUID): AdminTeam?
-
-    fun profiles(plant: PlantId): List<AdminProfile>
-
-    fun profile(plant: PlantId, id: UUID): AdminProfile?
-
-    fun personProfile(plant: PlantId, account: UUID): UUID?
-
-    fun setProfile(plant: PlantId, account: UUID, profile: UUID?)
-
-    fun createProfile(plant: PlantId, input: ProfileInput, id: UUID)
-
-    /** Grava nome, descrição, alcance e direitos e avança a revisão do perfil e de quem o usa. */
-    fun updateProfile(plant: PlantId, input: ProfileInput, id: UUID)
-
-    /** Tira o perfil de quem o usa, avançando a revisão dessas pessoas, e o exclui. */
-    fun removeProfile(plant: PlantId, id: UUID)
-
-    fun hasPolicy(plant: PlantId, account: UUID): Boolean
 
     fun accountExists(account: UUID): Boolean
 
@@ -112,6 +88,20 @@ interface AdministrationRepository {
 
     fun renameAccount(account: UUID, name: String, login: String?)
 
+    /** Desativa a conta em todas as fábricas, avançando a revisão das equipes de que participava. */
+    fun removeAccount(account: UUID)
+}
+
+/** Política gerenciada da pessoa na fábrica: administrador, revisão, regras pessoais, equipes e perfil. */
+interface PersonPolicyRepository {
+    fun personTeams(plant: PlantId, account: UUID): Set<UUID>
+
+    fun personProfile(plant: PlantId, account: UUID): UUID?
+
+    fun setProfile(plant: PlantId, account: UUID, profile: UUID?)
+
+    fun hasPolicy(plant: PlantId, account: UUID): Boolean
+
     /** Cria a política; sem [revision], começa na revisão inicial. */
     fun createPolicy(plant: PlantId, account: UUID, administrator: Boolean, revision: Int? = null)
 
@@ -122,15 +112,19 @@ interface AdministrationRepository {
     fun advanceOtherPolicies(account: UUID, plant: PlantId)
 
     fun replaceRules(plant: PlantId, account: UUID, rules: List<PersonRule>)
+}
+
+/** Equipes da fábrica, seus direitos e integrantes. */
+interface TeamRepository {
+    fun teams(plant: PlantId): List<UUID>
+
+    fun team(plant: PlantId, id: UUID): AdminTeam?
 
     fun addMember(plant: PlantId, team: UUID, account: UUID)
 
     fun removeMember(plant: PlantId, team: UUID, account: UUID)
 
     fun advanceTeam(plant: PlantId, team: UUID)
-
-    /** Desativa a conta em todas as fábricas, avançando a revisão das equipes de que participava. */
-    fun removeAccount(account: UUID)
 
     fun createTeam(plant: PlantId, id: UUID, sector: String, name: String)
 
@@ -147,6 +141,21 @@ interface AdministrationRepository {
     fun sectorInUse(plant: PlantId, id: String): Boolean
 
     fun removeSector(plant: PlantId, id: String)
+}
+
+/** Perfis de acesso da fábrica e seus direitos. */
+interface ProfileRepository {
+    fun profiles(plant: PlantId): List<AdminProfile>
+
+    fun profile(plant: PlantId, id: UUID): AdminProfile?
+
+    fun createProfile(plant: PlantId, input: ProfileInput, id: UUID)
+
+    /** Grava nome, descrição, alcance e direitos e avança a revisão do perfil e de quem o usa. */
+    fun updateProfile(plant: PlantId, input: ProfileInput, id: UUID)
+
+    /** Tira o perfil de quem o usa, avançando a revisão dessas pessoas, e o exclui. */
+    fun removeProfile(plant: PlantId, id: UUID)
 }
 
 /**

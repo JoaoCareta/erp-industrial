@@ -11,10 +11,12 @@ import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses
 import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.RestController
+import java.io.File
 
 /**
  * Regras da arquitetura: cada contexto tem `api` (linguagem publicada), `domain`, `application` (casos de uso e portas) e
@@ -88,5 +90,14 @@ class BoundariesTest {
         ).check(classes)
         noClasses().that().resideOutsideOfPackages("erp.*.adapters.web..", "erp.shared.web..", "erp.access.adapters..")
             .should().dependOnClassesThat().resideInAPackage("org.springframework.security..").check(classes)
+    }
+
+    /** A fábrica trafega como `PlantId`. O texto só existe no `@PathVariable` do adaptador web e no parâmetro do SQL. */
+    @Test fun plantTravelsAsPlantId() {
+        val loose = Regex("""(?<!@PathVariable )\bplant: String\b""")
+        val violations = File("src/main/kotlin/erp").walk().filter { it.isFile && it.extension == "kt" }.flatMap { file ->
+            file.readLines().withIndex().filter { loose.containsMatchIn(it.value) }.map { "${file.name}:${it.index + 1}" }
+        }.toList()
+        assertEquals(emptyList<String>(), violations)
     }
 }

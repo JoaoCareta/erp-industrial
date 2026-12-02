@@ -6,6 +6,8 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 
+private const val SECONDS_PER_MINUTE = 60
+
 /**
  * Período do turno em datas da fábrica. Lançamentos com data de negócio (vendas, compras) usam a data; os demais usam o
  * instante, convertido do calendário da fábrica para UTC. Clientes anteriores ainda informam um deslocamento explícito em minutos.
@@ -28,7 +30,7 @@ data class ShiftPeriod(val from: LocalDate, val until: LocalDate, val zone: Zone
 
         fun of(from: LocalDate, until: LocalDate, offset: Int?, calendar: () -> ZoneId): ShiftPeriod {
             ensure(offset == null || offset in -MAX_OFFSET_MINUTES..MAX_OFFSET_MINUTES) { "Confira o deslocamento do fuso" }
-            return ShiftPeriod(from, until, offset?.let { ZoneOffset.ofTotalSeconds(it * 60) } ?: calendar())
+            return ShiftPeriod(from, until, offset?.let { ZoneOffset.ofTotalSeconds(it * SECONDS_PER_MINUTE) } ?: calendar())
         }
     }
 }

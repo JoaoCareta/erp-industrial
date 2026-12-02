@@ -132,15 +132,7 @@ class ShiftQuery(
 
     private fun managedEvents(actor: Actor, plant: PlantId, dashboard: RecordScope, period: ShiftPeriod): List<ShiftEventRow> {
         val board = authorizer.availableScope(actor, "board.open", plant)
-        val orders = authorizer.availableScope(actor, "orders.open", plant)
-        val sales = authorizer.availableScope(actor, "sales.open", plant)
-        val purchases = authorizer.availableScope(actor, "purchases.open", plant)
-        val kinds = buildSet {
-            if (dashboard.unrestricted && orders.unrestricted) addAll(listOf("order", "finished"))
-            if (board.granted) add("stage")
-            if (dashboard.unrestricted && sales.unrestricted) add("sale")
-            if (dashboard.allowsField("dashboard.data.prices") && purchases.unrestricted) add("purchase")
-        }
+        val kinds = visibleKinds(actor, plant, dashboard, board)
         if (kinds.isEmpty()) return emptyList()
         val rows = log.eventsOfKinds(plant, kinds, period)
         if (board.unrestricted && dashboard.unrestricted) return rows
@@ -148,12 +140,25 @@ class ShiftQuery(
         val names = stages.reportStages(plant, reported)
         val sectors = stages.sectors(plant)
         return rows.filter { row ->
-            if (row.kind != "stage") return@filter true
             val sector = row.orderId?.let { names[it to row.sourceId] }?.let(sectors::resolve)
-            (board.unrestricted || sector != null && board.allows(sector)) &&
-                (dashboard.unrestricted || sector != null && dashboard.allows(sector))
+            row.kind != "stage" || (board.reaches(sector) && dashboard.reaches(sector))
         }
     }
+
+    /** Tipos de evento que a conta gerenciada enxerga, pelos escopos do Painel e dos módulos de origem. */
+    private fun visibleKinds(actor: Actor, plant: PlantId, dashboard: RecordScope, board: RecordScope): Set<String> {
+        val orders = authorizer.availableScope(actor, "orders.open", plant)
+        val sales = authorizer.availableScope(actor, "sales.open", plant)
+        val purchases = authorizer.availableScope(actor, "purchases.open", plant)
+        return buildSet {
+            if (dashboard.unrestricted && orders.unrestricted) addAll(listOf("order", "finished"))
+            if (board.granted) add("stage")
+            if (dashboard.unrestricted && sales.unrestricted) add("sale")
+            if (dashboard.allowsField("dashboard.data.prices") && purchases.unrestricted) add("purchase")
+        }
+    }
+
+    private fun RecordScope.reaches(sector: String?) = unrestricted || (sector != null && allows(sector))
 }
 
 @Service

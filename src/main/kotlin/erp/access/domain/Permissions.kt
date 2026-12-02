@@ -120,6 +120,9 @@ object PermissionCatalog {
     }
 }
 
+/** Módulos cujos comandos devolvem registros completos e por isso exigem todos os campos do módulo. */
+private val FULL_RECORD_MODULES = setOf("sales", "purchases", "stock", "outsourcing", "costs")
+
 /**
  * Autoridade de uma conta numa fábrica.
  * - Administrador alcança tudo, inclusive `admin.*`; ninguém mais alcança `admin.*` por regra.
@@ -187,26 +190,29 @@ data class Authority(
         val result = visible.toMutableSet()
         for (key in visible) result.add(PermissionCatalog.legacy(key))
         if (scope("dashboard.data.management").granted) result.add("dashboard.management")
-        for (module in PermissionCatalog.modules) {
-            val reading = scope(module.id + ".open")
-            if (!reading.unrestricted) continue
-            result.add(module.id + ".unit")
-            if (module.id in setOf("sales", "purchases", "stock", "outsourcing", "costs") &&
-                module.fields.all { reading.allowsField(it.key) }
-            ) {
-                if (scope(module.id + ".write").unrestricted) result.add(module.id + ".write.unit")
-                if (module.id == "sales" && scope("stock.write").unrestricted) result.add("sales.stock.unit")
-            }
-            if (module.id == "costs" && scope("costs.simulate").unrestricted) result.add("costs.simulate.unit")
-        }
-        val dashboard = scope("dashboard.open")
-        if (dashboard.unrestricted) {
-            for (field in listOf("dashboard.data.prices", "dashboard.data.costs", "dashboard.data.management")) {
-                if (dashboard.allowsField(field)) result.add(field)
-            }
-        }
+        for (module in PermissionCatalog.modules) result.addAll(unitWideActions(module))
+        result.addAll(dashboardFields())
         if (scope("orders.data.costs").granted) result.add("orders.data.costs")
         return result.sorted()
+    }
+
+    /** Sufixos `.unit` do módulo, anunciados só a quem o abre na fábrica inteira. */
+    private fun unitWideActions(module: PermissionModule): List<String> {
+        val reading = scope(module.id + ".open")
+        if (!reading.unrestricted) return emptyList()
+        val result = mutableListOf(module.id + ".unit")
+        if (module.id in FULL_RECORD_MODULES && module.fields.all { reading.allowsField(it.key) }) {
+            if (scope(module.id + ".write").unrestricted) result.add(module.id + ".write.unit")
+            if (module.id == "sales" && scope("stock.write").unrestricted) result.add("sales.stock.unit")
+        }
+        if (module.id == "costs" && scope("costs.simulate").unrestricted) result.add("costs.simulate.unit")
+        return result
+    }
+
+    private fun dashboardFields(): List<String> {
+        val dashboard = scope("dashboard.open")
+        if (!dashboard.unrestricted) return emptyList()
+        return listOf("dashboard.data.prices", "dashboard.data.costs", "dashboard.data.management").filter { dashboard.allowsField(it) }
     }
 
     fun summary(): List<EffectiveModule> = PermissionCatalog.modules.map { module ->

@@ -16,6 +16,7 @@ import erp.planning.domain.Capacity
 import erp.planning.domain.PartEvent
 import erp.planning.domain.PartMove
 import erp.planning.domain.PartMoveKind
+import erp.shared.kernel.Limits
 import erp.shared.kernel.ensure
 import erp.shared.web.integerAtLeast
 import erp.stock.api.Separation
@@ -32,6 +33,9 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.UUID
+
+/** Maior deslocamento de fuso aceito, em minutos (18 horas). */
+private const val MAX_OFFSET_MINUTES = 1080
 
 data class PieceMove(val partId: UUID, val kind: String, val quantity: JsonNode, val reason: String, val origin: UUID? = null)
 
@@ -70,7 +74,7 @@ class PlanningController(
     fun move(access: PlantAccess, @PathVariable key: UUID, @RequestBody input: PieceMove): PartEvent {
         val quantity = input.quantity.integerAtLeast(1)
         val reason = input.reason.trim()
-        ensure(reason.length in 1..500) { "Informe um motivo de até 500 caracteres" }
+        ensure(reason.length in 1..Limits.NOTE) { "Informe um motivo de até ${Limits.NOTE} caracteres" }
         val move = PartMove(key, input.partId, PartMoveKind.parse(input.kind), quantity, reason, input.origin)
         return planning.move(access.group, access.plant, move, access.actor)
     }
@@ -94,7 +98,7 @@ class PlanningController(
     ): Restock {
         ensure(
             from <= until && basis in setOf("physical", "available") && (threshold == null || threshold.signum() >= 0) &&
-                (offset == null || offset in -1080..1080),
+                (offset == null || offset in -MAX_OFFSET_MINUTES..MAX_OFFSET_MINUTES),
         ) { "Confira o período, a base e o limite da reposição" }
         val zone = offset?.let { ZoneOffset.ofTotalSeconds(it * 60) } ?: FACTORY_ZONE
         return replenishment.check(access.group, access.plant, material, from..until, zone, basis == "available", threshold)

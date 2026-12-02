@@ -21,6 +21,8 @@ import erp.shared.kernel.notFound
 import org.springframework.stereotype.Service
 import java.util.UUID
 
+private const val ORDER_NUMBER_DIGITS = 4
+
 data class BoardPreview(val available: Boolean, val lanes: List<PreviewLane>)
 
 data class PreviewLane(val name: String, val cards: List<PreviewCard>)
@@ -92,7 +94,8 @@ class ProductionVisibility(
         val stage = order.pieces.getOrNull(command.pieceIndex)?.steps?.getOrNull(command.stepIndex)
             ?: if (whole) throw DomainError.Invalid("Etapa ausente no roteiro da peça") else forbidden()
         val sector = filter.sector(stage)
-        if (!filter.permits(stage) || (!writing.unrestricted && (sector == null || !writing.allows(sector)))) forbidden()
+        val outsideSector = !writing.unrestricted && (sector == null || !writing.allows(sector))
+        if (!filter.permits(stage) || outsideSector) forbidden()
         if (command.consumption != null && !whole) forbidden()
         val actorName = authorizer.require(actor, "$view.report", plant, sector).actorName
         val result = execution.report(plant, id, request, command, actor, actorName)
@@ -114,7 +117,7 @@ class ProductionVisibility(
                         fields.addAll(step.fields)
                         order.reports.firstOrNull { it.pieceIndex == piece.pieceIndex && it.stepIndex == step.stepIndex }
                             ?.actor?.let { fields.add(PreviewField("Responsável", it)) }
-                        return PreviewCard("OS-" + order.number.toString().padStart(4, '0'), piece.name, fields)
+                        return PreviewCard("OS-" + order.number.toString().padStart(ORDER_NUMBER_DIGITS, '0'), piece.name, fields)
                     }
                     val cards = lanes.getOrPut(step.name) { mutableListOf() }
                     if (step.available != "0") cards.add(card(step.available))

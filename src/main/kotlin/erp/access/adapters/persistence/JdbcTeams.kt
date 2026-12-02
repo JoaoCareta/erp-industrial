@@ -1,0 +1,94 @@
+package erp.access.adapters.persistence
+
+import erp.access.application.TeamRepository
+import erp.access.domain.AdminProfile
+import erp.access.domain.AdminTeam
+import erp.access.domain.PersonRecord
+import erp.access.domain.PersonRule
+import erp.access.domain.ProfileInput
+import erp.shared.kernel.Actor
+import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.stereotype.Repository
+import java.util.UUID
+
+@Repository
+class JdbcTeams(private val db: JdbcTemplate) : TeamRepository {
+    override fun teams(plant: PlantId): List<UUID> =
+        db.queryForList("select id from access_team where plant_id=? order by name,id", UUID::class.java, plant.value).filterNotNull()
+
+    override fun team(plant: PlantId, id: UUID): AdminTeam? {
+        val rights = db.queryForList(
+            """select r.permission_key from access_team_right r join access_team t on t.id=r.team_id
+                where t.plant_id=? and t.id=? order by r.permission_key""",
+            String::class.java,
+            plant.value,
+            id,
+        ).filterNotNull().toSet()
+        val members = db.queryForList(
+            "select account_id from access_team_member where plant_id=? and team_id=? order by account_id",
+            UUID::class.java,
+            plant.value,
+            id,
+        ).filterNotNull().toSet()
+        return db.query(
+            "select name,sector_id,revision from access_team where plant_id=? and id=?",
+            { row, _ -> AdminTeam(id, row.getString(1), row.getString(2), rights, members, row.getInt(3)) },
+            plant.value,
+            id,
+        ).firstOrNull()
+    }
+
+    override fun addMember(plant: PlantId, team: UUID, account: UUID) {
+        db.update("insert into access_team_member(plant_id,team_id,account_id) values(?,?,?)", plant.value, team, account)
+    }
+
+    override fun removeMember(plant: PlantId, team: UUID, account: UUID) {
+        db.update("delete from access_team_member where plant_id=? and team_id=? and account_id=?", plant.value, team, account)
+    }
+
+    override fun advanceTeam(plant: PlantId, team: UUID) {
+        db.update("update access_team set revision=revision+1 where plant_id=? and id=?", plant.value, team)
+    }
+
+    override fun createTeam(plant: PlantId, id: UUID, sector: String, name: String) {
+        db.update("insert into access_team(id,plant_id,sector_id,name) values(?,?,?,?)", id, plant.value, sector, name)
+    }
+
+    override fun updateTeam(plant: PlantId, id: UUID, sector: String, name: String) {
+        db.update("update access_team set name=?,sector_id=?,revision=revision+1 where plant_id=? and id=?", name, sector, plant.value, id)
+    }
+
+    override fun replaceRights(team: UUID, rights: Set<String>) {
+        db.update("delete from access_team_right where team_id=?", team)
+        for (key in rights) db.update("insert into access_team_right(team_id,permission_key) values(?,?)", team, key)
+    }
+
+    override fun removeTeam(plant: PlantId, id: UUID) {
+        db.update(
+            """update user_policy p set revision=revision+1 where p.plant_id=? and exists(
+                select 1 from access_team_member m where m.account_id=p.account_id and m.team_id=?)""",
+            plant.value,
+            id,
+        )
+        db.update("delete from access_team where plant_id=? and id=?", plant.value, id)
+    }
+
+    override fun createSector(plant: PlantId, id: String, name: String) {
+        db.update("insert into sector(plant_id,id,name) values(?,?,?)", plant.value, id, name)
+    }
+
+    override fun sectorInUse(plant: PlantId, id: String) = db.queryForObject(
+        """select exists(select 1 from access_team where plant_id=? and sector_id=?)
+            or exists(select 1 from person_rule where plant_id=? and sector_id=?)
+            or exists(select 1 from team_member where plant_id=? and sector_id=?)
+            or exists(select 1 from assignment where plant_id=? and sector_id=?)""",
+        Boolean::class.java,
+        plant.value, id, plant.value, id, plant.value, id, plant.value, id,
+    ) == true
+
+    override fun removeSector(plant: PlantId, id: String) {
+        db.update("delete from sector where plant_id=? and id=?", plant.value, id)
+    }
+}

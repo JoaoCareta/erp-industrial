@@ -4,6 +4,7 @@
 - [Plano mestre, glossário dos contextos e decisões arquiteturais](plano-mestre.md)
 - [Plano de conformidade arquitetural: DDD, Clean Architecture e Clean Code](plano-arquitetura-alvo.md)
 - [Glossário (interface em português, código em inglês)](glossario.md)
+- [Decisões de arquitetura (ADR)](adr/README.md) e [como criar uma feature, passo a passo](como-criar-feature.md)
 - [Requisitos industriais e vínculos às fórmulas do Excel](aderencia-requisitos-industriais.md)
 - [Escopo das três entregas, matriz de aceite e decisões em aberto](plano-fundacao-acesso-engenharia.md)
 - [Próximas entregas do piloto na fábrica toda](plano-piloto-fabrica.md)

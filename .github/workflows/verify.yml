@@ -32,6 +32,25 @@ jobs:
       - run: npm audit --audit-level=critical
         working-directory: frontend
 
+  harness:
+    name: Scripts e contrato
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - *node
+      - *install
+      - name: Testes dos scripts de operação
+        run: for test in scripts/test_*.py; do python "$test"; done
+      - name: schema.d.ts acompanha o openapi.json
+        run: |
+          npm run api:types
+          git diff --exit-code -- src/shared/api/schema.d.ts
+        working-directory: frontend
+      - name: Workflows sem npx nem versões soltas
+        run: |
+          ! grep -nE '\bnpx\b' .github/workflows/*.yml
+          ! grep -nE 'uses: [^@]+@(main|master|latest)\b' .github/workflows/*.yml
+
   frontend-unit:
     name: Front-end unit tests
     runs-on: ubuntu-24.04
@@ -227,7 +246,7 @@ jobs:
   verify:
     name: Verificação final
     if: always()
-    needs: [frontend-quality, frontend-unit, backend-quality, backend-unit, integration, coverage, e2e, sonar]
+    needs: [harness, frontend-quality, frontend-unit, backend-quality, backend-unit, integration, coverage, e2e, sonar]
     runs-on: ubuntu-24.04
     steps:
       - name: Exigir sucesso de todos os jobs

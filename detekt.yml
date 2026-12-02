@@ -1,0 +1,24 @@
+# Só o que difere do padrão do detekt. O estilo de linha é do ktlint (.editorconfig, 140 colunas).
+complexity:
+  LargeClass:
+    allowedLines: 300
+  LongParameterList:
+    allowedFunctionParameters: 7
+    allowedConstructorParameters: 8
+    ignoreDataClasses: true
+  TooManyFunctions:
+    allowedFunctionsPerFile: 15
+    allowedFunctionsPerClass: 15
+    allowedFunctionsPerInterface: 15
+    allowedFunctionsPerObject: 15
+style:
+  MaxLineLength:
+    active: false
+  MagicNumber:
+    # Índices de coluna do JDBC são posicionais por natureza.
+    excludes: ['**/adapters/persistence/**']
+  ReturnCount:
+    max: 3
+    excludeGuardClauses: true
+  ThrowsCount:
+    max: 3

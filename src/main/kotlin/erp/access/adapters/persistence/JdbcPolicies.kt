@@ -60,74 +60,69 @@ class JdbcPolicyRepository(private val db: JdbcTemplate) : PolicyRepository {
             plant.value,
             account,
         ).firstOrNull()
-        val administrator = managed ?: (
-            db.queryForObject(
-                "select count(*) from effective_role where account_id=? and plant_id=? and role_id='admin' and sector_id is null",
-                Int::class.java,
-                account,
-                plant.value,
-            )!! > 0
-            )
-        val rules = if (managed == null) {
-            emptyList()
-        } else {
-            db.query(
-                "select permission_key,sector_id,decision from person_rule where plant_id=? and account_id=? order by permission_key,sector_scope",
-                { row, _ -> PersonRule(row.getString(1), row.getString(2), row.getString(3)) },
-                plant.value,
-                account,
-            )
-        }
-        val inherited = if (managed == null) {
-            emptySet()
-        } else {
-            db.query(
-                """select rt.permission_key,t.sector_id from access_team_member m
-                    join access_team t on t.id=m.team_id and t.plant_id=m.plant_id join access_team_right rt on rt.team_id=t.id
-                    where m.plant_id=? and m.account_id=?
-                    union select r.permission_key,t.sector_id from user_policy u
-                    join access_profile f on f.plant_id=u.plant_id and f.id=u.profile_id and f.scope='sectors'
-                    join access_profile_right r on r.profile_id=f.id
-                    join access_team_member m on m.plant_id=u.plant_id and m.account_id=u.account_id
-                    join access_team t on t.id=m.team_id and t.plant_id=m.plant_id
-                    where u.plant_id=? and u.account_id=?""",
-                { row, _ -> row.getString(1) to row.getString(2) },
-                plant.value,
-                account,
-                plant.value,
-                account,
-            ).toSet()
-        }
-        val unitWide = if (managed == null) {
-            emptySet()
-        } else {
-            db.queryForList(
-                """select r.permission_key from user_policy u
-                    join access_profile f on f.plant_id=u.plant_id and f.id=u.profile_id and f.scope='unit'
-                    join access_profile_right r on r.profile_id=f.id where u.plant_id=? and u.account_id=?""",
-                String::class.java,
-                plant.value,
-                account,
-            ).filterNotNull().toSet()
-        }
-        val old = if (managed != null) {
-            emptySet()
-        } else {
-            db.query(
-                "select distinct action,sector_id from effective_action where plant_id=? and account_id=?",
-                { row, _ -> row.getString(1) to row.getString(2) },
-                plant.value,
-                account,
-            ).toSet()
-        }
+        val administrator = managed ?: legacyAdministrator(account, plant)
+        val isManaged = managed != null
         return Authority(
             account,
-            GroupId(
-                group,
-            ),
-            managed != null, administrator, knownSectors ?: sectors(plant), rules, inherited, old, unitWide,
+            GroupId(group),
+            isManaged,
+            administrator,
+            knownSectors ?: sectors(plant),
+            if (isManaged) personalRules(account, plant) else emptyList(),
+            if (isManaged) inheritedRights(account, plant) else emptySet(),
+            if (isManaged) emptySet() else legacyActions(account, plant),
+            if (isManaged) unitWideRights(account, plant) else emptySet(),
         )
     }
+
+    private fun legacyAdministrator(account: UUID, plant: PlantId): Boolean = db.queryForObject(
+        "select count(*) from effective_role where account_id=? and plant_id=? and role_id='admin' and sector_id is null",
+        Int::class.java,
+        account,
+        plant.value,
+    )!! > 0
+
+    private fun personalRules(account: UUID, plant: PlantId): List<PersonRule> = db.query(
+        "select permission_key,sector_id,decision from person_rule where plant_id=? and account_id=? order by permission_key,sector_scope",
+        { row, _ -> PersonRule(row.getString(1), row.getString(2), row.getString(3)) },
+        plant.value,
+        account,
+    )
+
+    /** Direitos herdados das equipes e do perfil setorial, cada um com o setor da equipe. */
+    private fun inheritedRights(account: UUID, plant: PlantId): Set<Pair<String, String>> = db.query(
+        """select rt.permission_key,t.sector_id from access_team_member m
+            join access_team t on t.id=m.team_id and t.plant_id=m.plant_id join access_team_right rt on rt.team_id=t.id
+            where m.plant_id=? and m.account_id=?
+            union select r.permission_key,t.sector_id from user_policy u
+            join access_profile f on f.plant_id=u.plant_id and f.id=u.profile_id and f.scope='sectors'
+            join access_profile_right r on r.profile_id=f.id
+            join access_team_member m on m.plant_id=u.plant_id and m.account_id=u.account_id
+            join access_team t on t.id=m.team_id and t.plant_id=m.plant_id
+            where u.plant_id=? and u.account_id=?""",
+        { row, _ -> row.getString(1) to row.getString(2) },
+        plant.value,
+        account,
+        plant.value,
+        account,
+    ).toSet()
+
+    /** Direitos do perfil que vale na unidade inteira. */
+    private fun unitWideRights(account: UUID, plant: PlantId): Set<String> = db.queryForList(
+        """select r.permission_key from user_policy u
+            join access_profile f on f.plant_id=u.plant_id and f.id=u.profile_id and f.scope='unit'
+            join access_profile_right r on r.profile_id=f.id where u.plant_id=? and u.account_id=?""",
+        String::class.java,
+        plant.value,
+        account,
+    ).filterNotNull().toSet()
+
+    private fun legacyActions(account: UUID, plant: PlantId): Set<Pair<String, String?>> = db.query(
+        "select distinct action,sector_id from effective_action where plant_id=? and account_id=?",
+        { row, _ -> row.getString(1) to row.getString(2) },
+        plant.value,
+        account,
+    ).toSet()
 
     override fun memberships(plant: PlantId, authority: Authority): List<Any?> = if (authority.managed) {
         db.query(

@@ -48,10 +48,25 @@ object DecimalText {
     fun parsePositive(text: String, message: () -> String): BigDecimal = parse(text, message).also { ensure(it.signum() > 0, message) }
 }
 
+/** Limites de texto e de escala decimal comuns aos contratos e às colunas do banco. */
+object Limits {
+    /** Observação, motivo ou origem digitados por uma pessoa. */
+    const val NOTE = 500
+
+    /** Nome de terceiro ou de fornecedor. */
+    const val PARTY_NAME = 160
+
+    /** Casas decimais do razão de estoque, DECIMAL(18,6). */
+    const val LEDGER_SCALE = 6
+
+    /** Casas do custo unitário antes do arredondamento final. */
+    const val UNIT_COST_SCALE = 12
+}
+
 private val ledgerLimit = BigDecimal("1000000000000")
 
 /** Quantidade positiva representável no razão de estoque, DECIMAL(18,6), sem arredondamento. */
-fun BigDecimal.fitsMaterialLedger(): Boolean = signum() > 0 && this < ledgerLimit && stripTrailingZeros().scale() <= 6
+fun BigDecimal.fitsMaterialLedger(): Boolean = signum() > 0 && this < ledgerLimit && stripTrailingZeros().scale() <= Limits.LEDGER_SCALE
 
 /** Representação decimal canônica usada nos contratos: sem zeros à direita e sem notação científica. */
 fun BigDecimal.plain(): String = stripTrailingZeros().toPlainString()

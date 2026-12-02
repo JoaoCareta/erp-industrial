@@ -1,5 +1,6 @@
 package erp.outsourcing.domain
 
+import erp.shared.kernel.Limits
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
@@ -14,7 +15,7 @@ enum class ContractUnit { piece, kit }
 
 data class Delivery(val id: UUID, val date: LocalDate, val returned: Int, val lost: Int, val note: String, val kitReceiptId: UUID? = null) {
     init {
-        ensure(note.length in 1..500 && returned >= 0 && lost >= 0 && returned.toLong() + lost > 0) {
+        ensure(note.length in 1..Limits.NOTE && returned >= 0 && lost >= 0 && returned.toLong() + lost > 0) {
             "Informe a observação e a quantidade devolvida ou perdida"
         }
     }
@@ -22,7 +23,7 @@ data class Delivery(val id: UUID, val date: LocalDate, val returned: Int, val lo
 
 data class Supplement(val id: UUID, val date: LocalDate, val quantity: Int, val note: String) {
     init {
-        ensure(note.length in 1..500 && quantity >= 1) { "Informe a observação e a quantidade complementada" }
+        ensure(note.length in 1..Limits.NOTE && quantity >= 1) { "Informe a observação e a quantidade complementada" }
     }
 }
 
@@ -49,7 +50,7 @@ data class Dispatch(
             unitPrice: String,
         ): Dispatch {
             val name = partner.trim()
-            ensure(name.length in 1..160 && PRICE.matches(unitPrice)) { "Confira o terceiro e o preço unitário" }
+            ensure(name.length in 1..Limits.PARTY_NAME && PRICE.matches(unitPrice)) { "Confira o terceiro e o preço unitário" }
             val index = when (unit) {
                 ContractUnit.kit -> -1
                 ContractUnit.piece -> ensureNotNull(pieceIndex?.takeIf { it >= 0 }) { "Selecione a peça" }

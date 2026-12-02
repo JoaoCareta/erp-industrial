@@ -1,6 +1,7 @@
 package erp.purchasing.domain
 
 import erp.purchasing.api.PriceMethod
+import erp.shared.kernel.Limits
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.plain
@@ -52,7 +53,7 @@ data class PurchaseOrder(
             supplier: String,
         ): PurchaseOrder {
             val name = supplier.trim()
-            ensure(name.length in 1..160 && AMOUNT.matches(amount)) { "Confira o fornecedor e o valor da compra" }
+            ensure(name.length in 1..Limits.PARTY_NAME && AMOUNT.matches(amount)) { "Confira o fornecedor e o valor da compra" }
             return PurchaseOrder(id, material, unit, quantity, amount.toBigDecimal().setScale(2), date, name)
         }
     }
@@ -82,9 +83,13 @@ object PurchaseMath {
         rows.groupBy { it.materialId }.mapValues { (_, purchases) ->
             val first = purchases.first()
             when (method) {
-                PriceMethod.last -> first.amount.toBigDecimal().divide(first.quantity.toBigDecimal(), 12, RoundingMode.HALF_UP)
+                PriceMethod.last -> first.amount.toBigDecimal().divide(
+                    first.quantity.toBigDecimal(),
+                    Limits.UNIT_COST_SCALE,
+                    RoundingMode.HALF_UP,
+                )
                 PriceMethod.average -> purchases.sumOf { it.amount.toBigDecimal() }
-                    .divide(purchases.sumOf { it.quantity.toBigDecimal() }, 12, RoundingMode.HALF_UP)
+                    .divide(purchases.sumOf { it.quantity.toBigDecimal() }, Limits.UNIT_COST_SCALE, RoundingMode.HALF_UP)
             }
         }
 }

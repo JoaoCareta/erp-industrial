@@ -16,28 +16,45 @@ class TableOwnershipTest {
             "access_audit", "account", "assignment", "business_group", "effective_action", "effective_role", "job_role",
             "operational_action", "operational_decision", "operational_grant", "plant", "plant_calendar", "role_action", "sector",
             "team_member", "user_policy", "person_rule", "access_team", "access_team_member", "access_team_right",
-            "access_profile", "access_profile_right",
+            "access_profile", "access_profile_right", "account_display",
         ),
         "costs" to setOf("internal_order_cost", "sales_channel", "product_channel_price"),
         "dashboard" to setOf("management_posting", "shift_event"),
-        "engineering" to setOf("draft", "item", "item_photo", "publication"),
-        "outsourcing" to setOf("external_lot_balance", "external_return", "external_shipment", "external_supplement"),
+        "engineering" to setOf("draft", "item", "item_label", "item_photo", "publication"),
+        "outsourcing" to setOf(
+            "external_lot_balance",
+            "external_return",
+            "external_shipment",
+            "external_supplement",
+            "outsourcing_management_posting",
+        ),
         "planning" to setOf("piece_movement"),
         "production" to setOf(
             "finished_kit_receipt",
             "kit_correction",
             "kit_correction_author",
+            "order_label",
             "production_order",
+            "production_shift_event",
             "production_stage_report",
             "stage_report_author",
         ),
-        "purchasing" to setOf("material_purchase"),
-        "sales" to setOf("product_sale", "sale_dispatch", "sale_return_event"),
+        "purchasing" to setOf("material_purchase", "purchasing_shift_event"),
+        "sales" to setOf("product_sale", "sale_dispatch", "sale_return_event", "sales_management_posting", "sales_shift_event"),
         "stock" to setOf(
             "assembly_component", "assembly_receipt", "assembly_separation", "assembly_separation_balance", "finished_stock",
             "internal_consumption", "internal_receipt", "internal_receipt_author", "piece_account", "stock_account", "stock_movement",
-            "stock_reservation",
+            "stock_reservation", "stock_reversal",
         ),
+    )
+
+    /**
+     * Visões publicadas: a linguagem que um contexto oferece ao banco dos outros, como a `api` faz no código.
+     * Uma visão de outro contexto pode ler estas, e nunca as tabelas do dono.
+     */
+    private val published = setOf(
+        "account_display", "item_label", "order_label", "stock_reversal", "production_shift_event", "sales_shift_event",
+        "purchasing_shift_event", "sales_management_posting", "outsourcing_management_posting",
     )
 
     private val schema = File("src/main/resources/db").walk().filter { it.extension == "sql" }
@@ -65,6 +82,22 @@ class TableOwnershipTest {
             }
                 .map { "${file.name} cita $it" }
         }.toList()
+        assertEquals(emptyList<String>(), violations)
+    }
+
+    /** Vale a definição mais recente de cada visão: migrações posteriores a substituem com `create or replace`. */
+    @Test fun viewsReadOtherContextsOnlyThroughPublishedViews() {
+        val definition = Regex("""create\s+(?:or\s+replace\s+)?view\s+(\w+)\s+as([\s\S]*?);""", RegexOption.IGNORE_CASE)
+        val views = File("src/main/resources/db/migration").listFiles().orEmpty()
+            .sortedBy { it.name.substringAfter('V').substringBefore("__").toInt() }
+            .flatMap { file -> definition.findAll(file.readText()).map { it.groupValues[1].lowercase() to it.groupValues[2] } }
+            .toMap()
+        val ownerOf = owners.flatMap { (context, tables) -> tables.map { it to context } }.toMap()
+        val violations = views.flatMap { (view, body) ->
+            Regex("""(?i)\b(?:from|join)\s+(\w+)""").findAll(body).map { it.groupValues[1].lowercase() }
+                .filter { it in schema && ownerOf[it] != ownerOf[view] && it !in published }
+                .map { "$view lê $it" }.toSet()
+        }
         assertEquals(emptyList<String>(), violations)
     }
 }
