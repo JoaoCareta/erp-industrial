@@ -144,7 +144,12 @@ export function SalesPage({ saleId, dispatchId, initialDraft, onDraftConsumed }:
       </label>
       <ul>
         {sales.value
-          .filter((s) => [names.get(s.productId), s.date, formatDate(s.date), s.channel].join(" ").toLocaleLowerCase().includes(needle))
+          .filter((s) =>
+            [names.get(s.productId), s.date, formatDate(s.date), s.channel]
+              .join(" ")
+              .toLocaleLowerCase()
+              .includes(needle),
+          )
           .map((s) => (
             <li key={s.id}>
               <button type="button" aria-pressed={s.id === selected} onClick={() => select(s.id)}>

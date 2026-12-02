@@ -19,7 +19,13 @@ export function PieceMovementForm({ parts, done }: { parts: Part[]; done: () => 
         { name: "quantity", label: "Quantidade de peças", kind: "integer", min: "1" },
         { name: "reason", label: "Motivo", maxLength: 500 },
       ]}
-      preview={(v) => describeMove(v.kind, parts.find((p) => p.partId === v.partId), Number(v.quantity))}
+      preview={(v) =>
+        describeMove(
+          v.kind,
+          parts.find((p) => p.partId === v.partId),
+          Number(v.quantity),
+        )
+      }
       submit={(id, v) => movePieces(api, id, v)}
       done={done}
     />
@@ -39,8 +45,7 @@ export function PieceMovements(props: { revision: number; refresh: () => void; p
     <ul>
       {all.map((m) => (
         <li key={m.id}>
-          {parts?.find((p) => p.partId === m.partId)?.name ?? "Peça"} · {moveLabels[m.kind]} · {m.quantity} ·{" "}
-          {m.reason}
+          {parts?.find((p) => p.partId === m.partId)?.name ?? "Peça"} · {moveLabels[m.kind]} · {m.quantity} · {m.reason}
           {canWrite && canReverse(m, all) && (
             <details>
               <summary>Estornar movimento</summary>

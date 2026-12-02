@@ -22,7 +22,9 @@ export function ReportForm({ materials, available, save }: Props) {
     const quantity = Number(pieces || 0);
     const lost = Number(losses || 0);
     if (![quantity, lost].every((n) => Number.isInteger(n) && n >= 0) || quantity + lost < 1 || quantity + lost > max)
-      return warn("Informe peças concluídas ou perdidas como quantidade inteira, somando até " + max + " (saldo da etapa).");
+      return warn(
+        "Informe peças concluídas ou perdidas como quantidade inteira, somando até " + max + " (saldo da etapa).",
+      );
     if (!material) return save(quantity, null, lost);
     const decimal = parsePositiveDecimal(amount);
     if (decimal === null) return warn("Informe um consumo positivo com até seis casas decimais.");
@@ -32,25 +34,11 @@ export function ReportForm({ materials, available, save }: Props) {
     <form className="report-form" onSubmit={submit}>
       <label>
         Peças concluídas
-        <input
-          type="number"
-          min="0"
-          step="1"
-          max={max}
-          value={pieces}
-          onChange={(e) => setPieces(e.target.value)}
-        />
+        <input type="number" min="0" step="1" max={max} value={pieces} onChange={(e) => setPieces(e.target.value)} />
       </label>
       <label>
         Peças perdidas
-        <input
-          type="number"
-          min="0"
-          step="1"
-          max={max}
-          value={losses}
-          onChange={(e) => setLosses(e.target.value)}
-        />
+        <input type="number" min="0" step="1" max={max} value={losses} onChange={(e) => setLosses(e.target.value)} />
       </label>
       {materials.length > 0 && (
         <label>

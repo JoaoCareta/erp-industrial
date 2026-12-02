@@ -26,7 +26,11 @@ export type MaterialUse = {
   remaining: string;
 };
 export type Consumption = { materialId: string; quantity: string };
-export type ReportData = { pieceIndex: number; stepIndex: number; quantity: number; consumption: Consumption | null;
+export type ReportData = {
+  pieceIndex: number;
+  stepIndex: number;
+  quantity: number;
+  consumption: Consumption | null;
   /** Só vai ao servidor quando há perda: peças perdidas saem da etapa e não seguem no roteiro. */
   lost?: number;
 };

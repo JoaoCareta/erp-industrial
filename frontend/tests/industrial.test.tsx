@@ -667,7 +667,10 @@ test("planejamento exige OS para simular, explica o movimento e mostra a reposi�
             ? { asOf: "2026-11-28T12:00:00Z", rows: [] }
             : p.endsWith("/orders")
               ? [{ orderId: "os", orderNumber: 1, remaining: 3, separations: [] }]
-              : { kits: 5, parts: [{ partId: "r", name: "Roda", perKit: 2, ready: 12, reserved: 0, free: 12, kits: 5 }] },
+              : {
+                  kits: 5,
+                  parts: [{ partId: "r", name: "Roda", perKit: 2, ready: 12, reserved: 0, free: 12, kits: 5 }],
+                },
   );
   show(<PlanningPage sheet={sheet} />, m.fn, ["planning.write", "stock.read"]);
   const simulate = await screen.findByRole("button", { name: "Simular separação" });

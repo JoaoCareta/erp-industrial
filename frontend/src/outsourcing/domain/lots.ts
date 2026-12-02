@@ -68,7 +68,9 @@ export function paymentText(lot: Shipment): string | null {
   if (lot.releasedOn) {
     const amount = lot.unitPrice == null ? null : minorUnits(lot.unitPrice) * BigInt(lot.quantity);
     return (
-      (amount === null ? "Serviço liberado" : "R$ " + formatCents(amount) + " liberados") + " em " + formatDate(lot.releasedOn)
+      (amount === null ? "Serviço liberado" : "R$ " + formatCents(amount) + " liberados") +
+      " em " +
+      formatDate(lot.releasedOn)
     );
   }
   if (lot.releaseOnCompletion) return "A liberação aguarda a conclusão do lote.";
