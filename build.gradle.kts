@@ -5,6 +5,7 @@ plugins {
     jacoco
     id("org.jlleitschuh.gradle.ktlint") version "13.1.0"
     id("dev.detekt") version "2.0.0-alpha.7"
+    id("info.solidsoft.pitest") version "1.19.0"
 }
 
 repositories { mavenCentral() }
@@ -41,6 +42,18 @@ tasks.test {
 }
 jacoco { toolVersion = "0.8.14" }
 ktlint { version.set("1.7.1") }
+// Mutação noturna sobre o domínio, com os testes unitários (workflow mutation.yml).
+pitest {
+    pitestVersion.set("1.30.2")
+    junit5PluginVersion.set("1.2.3")
+    targetClasses.set(listOf("erp.*.domain.*", "erp.shared.kernel.*"))
+    targetTests.set(listOf("erp.*"))
+    includedGroups.set(listOf("unit"))
+    threads.set(Runtime.getRuntime().availableProcessors())
+    outputFormats.set(listOf("HTML", "XML"))
+    timestampedReports.set(false)
+    mutationThreshold.set(providers.gradleProperty("mutationThreshold").map(String::toInt).orElse(0))
+}
 detekt {
     buildUponDefaultConfig = true
     config.setFrom("detekt.yml")

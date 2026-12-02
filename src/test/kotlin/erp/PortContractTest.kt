@@ -1,0 +1,93 @@
+package erp
+
+import erp.access.api.AccountNames
+import erp.access.api.PlantSectors
+import erp.costs.api.SalesChannelDirectory
+import erp.outsourcing.api.PendingServices
+import erp.production.api.BoardFinances
+import erp.production.api.ExternalKitBacklog
+import erp.production.api.InternalCostGate
+import erp.production.api.StageLocator
+import erp.production.api.StageTotals
+import erp.purchasing.api.PriceMethod
+import erp.purchasing.api.PurchasePrices
+import erp.shared.kernel.DomainError
+import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
+
+/**
+ * Contrato das portas publicadas em `*.api`, exercido contra o provedor real. O consumidor conta com estas respostas
+ * para dado ausente (vazio, zero ou nulo) e com estes tipos de erro; mudar qualquer uma delas exige mudar o consumidor.
+ * Cada caso usa uma fábrica nova, sem registros.
+ */
+@SpringBootTest
+@Transactional
+class PortContractTest @Autowired constructor(
+    private val backlog: ExternalKitBacklog,
+    private val finances: BoardFinances,
+    private val costGate: InternalCostGate,
+    private val stages: StageLocator,
+    private val totals: StageTotals,
+    private val prices: PurchasePrices,
+    private val services: PendingServices,
+    private val sectors: PlantSectors,
+    private val accounts: AccountNames,
+    private val channels: SalesChannelDirectory,
+) {
+    private val plant = PlantId("contrato-" + UUID.randomUUID())
+    private val order = UUID.randomUUID()
+
+    /** Produção encerra a OS quando a Terceirização responde zero; OS sem remessa não tem kit com terceiro. */
+    @Test fun externalBacklogIsZeroWithoutShipments() = assertEquals(0L, backlog.outstandingKits(plant, order))
+
+    /** O Kanban mostra só as OS presentes no mapa; sem estimativa nem preço publicado, a OS fica de fora. */
+    @Test fun boardFinancesOmitOrdersWithoutValues() {
+        assertEquals(emptyMap<UUID, Any>(), finances.values(plant, emptyMap()))
+        assertEquals(emptyMap<UUID, Any>(), finances.values(plant, mapOf(order to UUID.randomUUID())))
+    }
+
+    /** A conferência e o encerramento de OS de intermediário param com conflito sem estimativa, e com 400 num total malformado. */
+    @Test fun internalCostGateRefusesOrdersWithoutEstimate() {
+        assertThrows<DomainError.Conflict> { costGate.requireEstimate(plant, order) }
+        assertThrows<DomainError.Conflict> { costGate.finalize(plant, order, "10.00") }
+        assertThrows<DomainError.Invalid> { costGate.finalize(plant, order, "1.234") }
+    }
+
+    /** O Painel recorta apontamentos por setor; etapa sem setor cadastrado não casa com nenhum. */
+    @Test fun stageLocatorAnswersEmptyForUnknownReports() {
+        assertEquals(emptyMap<Any, String>(), stages.reportStages(plant, emptyList()))
+        assertEquals(emptyMap<Any, String>(), stages.reportStages(plant, listOf(order to UUID.randomUUID())))
+        assertNull(stages.sectors(plant).resolve("Corte"))
+        assertTrue(totals.rows(plant).isEmpty())
+    }
+
+    /** A simulação de custos trata material sem compra como sem preço, nunca como zero. */
+    @Test fun purchasePricesListOnlyBoughtMaterials() {
+        for (method in PriceMethod.entries) assertEquals(emptyMap<UUID, Any>(), prices.unitCosts(plant, method))
+    }
+
+    @Test fun pendingServicesAreEmptyWithoutLots() = assertTrue(services.groups(plant).isEmpty())
+
+    @Test fun plantSectorsAreEmptyForANewPlant() = assertTrue(sectors.sectors(plant).isEmpty())
+
+    /** O histórico mostra o assunto gravado quando a conta não é encontrada. */
+    @Test fun accountNamesAnswerNullForUnknownAccounts() {
+        assertNull(accounts.find(GroupId("mundo-eduk"), null, "sem-conta-" + UUID.randomUUID()))
+        assertNull(accounts.find(GroupId("mundo-eduk"), "https://emissor.invalido", "sem-conta"))
+    }
+
+    /** Vendas recusa canal desconhecido com 404 e só oferece canais habilitados na fábrica. */
+    @Test fun salesChannelsRefuseUnknownChannels() {
+        assertThrows<DomainError.NotFound> { channels.activeName(plant, "canal-" + UUID.randomUUID()) }
+        assertTrue(channels.active(plant).none { it.id.isBlank() || it.name.isBlank() })
+    }
+}

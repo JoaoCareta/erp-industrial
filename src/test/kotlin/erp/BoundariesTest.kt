@@ -100,4 +100,13 @@ class BoundariesTest {
         }.toList()
         assertEquals(emptyList<String>(), violations)
     }
+
+    /** Teste sem contexto Spring roda na suíte unitária e entra na mutação; esquecer a tag o esconde de ambas. */
+    @Test fun springFreeTestsAreTagged() {
+        val untagged = File("src/test/kotlin/erp").walk().filter { it.isFile && it.extension == "kt" }.filter { file ->
+            val text = file.readText()
+            "@Test" in text && "@SpringBootTest" !in text && "@Tag(" !in text
+        }.map { it.name }.toList()
+        assertEquals(emptyList<String>(), untagged)
+    }
 }

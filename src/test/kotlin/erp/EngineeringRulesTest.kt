@@ -1,0 +1,100 @@
+package erp
+
+import erp.engineering.domain.CatalogRules
+import erp.engineering.domain.Draft
+import erp.engineering.domain.Item
+import erp.engineering.domain.ItemInput
+import erp.engineering.domain.Kind
+import erp.engineering.domain.MaterialLine
+import erp.engineering.domain.OutputMaterial
+import erp.engineering.domain.PieceLine
+import erp.engineering.domain.PublicationSnapshot
+import erp.engineering.domain.Sheet
+import erp.engineering.domain.StockOutput
+import erp.shared.kernel.DomainError
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import java.util.UUID
+
+/** Cadastro, rascunho e cópia publicada da ficha, sem banco. */
+@Tag("unit")
+class EngineeringRulesTest {
+    private val category = Item(UUID.randomUUID(), Kind.category, ItemInput("MAD", "Madeira"))
+    private val unit = Item(UUID.randomUUID(), Kind.unit, ItemInput("PL", "Placa", dimension = "1x1"))
+    private val material = Item(UUID.randomUUID(), Kind.material, ItemInput("MDF", "MDF 3mm", categoryId = category.id, unitId = unit.id))
+    private val part = Item(UUID.randomUUID(), Kind.part, ItemInput("CAS", "Casinha"))
+    private val product = Item(UUID.randomUUID(), Kind.product, ItemInput("VN1", "Vila"))
+    private val items = listOf(category, unit, material, part, product).associateBy { it.id }
+
+    private fun lookup(id: UUID, kind: Kind) = items.getValue(id).also { assertEquals(kind, it.kind) }
+
+    private fun invalid(block: () -> Unit) = assertThrows<DomainError.Invalid>(block)
+
+    @Test fun catalogRulesDependOnTheKind() {
+        CatalogRules.validate(Kind.material, material.value, ::lookup)
+        CatalogRules.validate(Kind.unit, unit.value, ::lookup)
+        CatalogRules.validate(Kind.product, product.value, ::lookup)
+        CatalogRules.validate(Kind.material, material.value.copy(isSubproduct = true), ::lookup)
+        invalid { CatalogRules.validate(Kind.part, ItemInput(" ", "Peça"), ::lookup) }
+        invalid { CatalogRules.validate(Kind.part, ItemInput("P", " "), ::lookup) }
+        invalid { CatalogRules.validate(Kind.part, ItemInput("P", "Peça", isSubproduct = true), ::lookup) }
+        invalid { CatalogRules.validate(Kind.unit, ItemInput("UN", "Unidade"), ::lookup) }
+        invalid { CatalogRules.validate(Kind.material, material.value.copy(categoryId = null), ::lookup) }
+        invalid { CatalogRules.validate(Kind.material, material.value.copy(unitId = null), ::lookup) }
+        invalid { CatalogRules.validate(Kind.part, ItemInput("P", "Peça", unitId = unit.id), ::lookup) }
+        invalid { CatalogRules.validate(Kind.part, ItemInput("P", "Peça", categoryId = category.id), ::lookup) }
+        val inactiveCategory = category.copy(value = category.value.copy(active = false))
+        invalid { CatalogRules.validate(Kind.material, material.value) { _, _ -> inactiveCategory } }
+        assertEquals(ItemInput("P", "Peça"), CatalogRules.normalized(ItemInput(" P ", " Peça ")))
+        CatalogRules.requirePhotoAllowed(Kind.material)
+        CatalogRules.requirePhotoAllowed(Kind.product)
+        invalid { CatalogRules.requirePhotoAllowed(Kind.part) }
+    }
+
+    @Test fun draftEditsAdvanceTheRevisionUntilPublished() {
+        val sheet = Sheet(listOf(PieceLine(part.id, 2, listOf("Corte"))), emptyList())
+        val draft = Draft(UUID.randomUUID(), 3, sheet)
+        val next = sheet.copy(pieces = listOf(PieceLine(part.id, 3, listOf("Corte"))))
+        assertEquals(Draft(draft.id, 4, next), draft.edit(3, published = false, next))
+        assertThrows<DomainError.Conflict> { draft.edit(2, false, next) }
+        assertThrows<DomainError.Conflict> { draft.edit(3, true, next) }
+        draft.requireRevision(3)
+        assertThrows<DomainError.Conflict> { draft.requireRevision(4) }
+    }
+
+    @Test fun snapshotCopiesActiveRegistrationsAndSumsStageMinutes() {
+        val pieces = listOf(
+            PieceLine(
+                part.id,
+                2,
+                listOf("Corte", "Pintura"),
+                stageMinutes = mapOf(
+                    "Corte" to "1.5".toBigDecimal(),
+                    "Pintura" to "2".toBigDecimal(),
+                ),
+            ),
+        )
+        val sheet = Sheet(pieces, listOf(MaterialLine(material.id, unit.id, "0.5".toBigDecimal())), StockOutput(material.id, unit.id))
+        val snapshot = PublicationSnapshot.of(product, sheet, ::lookup)
+        assertSame(product, snapshot.product)
+        assertEquals(listOf(part), snapshot.parts)
+        assertEquals(Triple(material, unit, category), snapshot.materials.single().let { Triple(it.material, it.unit, it.category) })
+        assertEquals(OutputMaterial(material.id, "MDF", "MDF 3mm", unit.id, "PL"), snapshot.output)
+        assertEquals(0, "1.5".toBigDecimal().compareTo(snapshot.stageMinutes().getValue("Corte")))
+        assertEquals(0, "2".toBigDecimal().compareTo(snapshot.stageMinutes().getValue("Pintura")))
+        assertEquals(null, PublicationSnapshot.of(product, sheet.copy(output = null), ::lookup).output)
+
+        val otherUnit = Item(UUID.randomUUID(), Kind.unit, ItemInput("KG", "Quilo", dimension = "kg"))
+        val withOther = items + (otherUnit.id to otherUnit)
+        val wrongUnit = sheet.copy(materials = listOf(MaterialLine(material.id, otherUnit.id, "0.5".toBigDecimal())))
+        invalid { PublicationSnapshot.of(product, wrongUnit) { id, _ -> withOther.getValue(id) } }
+        invalid {
+            PublicationSnapshot.of(product, sheet.copy(output = StockOutput(material.id, otherUnit.id))) { id, _ -> withOther.getValue(id) }
+        }
+        invalid { PublicationSnapshot.of(product.copy(value = product.value.copy(active = false)), sheet, ::lookup) }
+        invalid { PublicationSnapshot.of(product, sheet.copy(pieces = emptyList()), ::lookup) }
+    }
+}

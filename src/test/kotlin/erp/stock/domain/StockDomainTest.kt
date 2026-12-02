@@ -5,11 +5,13 @@ import erp.stock.api.MovementKind
 import erp.stock.api.Separation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.math.BigDecimal
 import java.util.UUID
 
+@Tag("unit")
 class StockDomainTest {
     private val unit = UUID.randomUUID()
     private val account = StockAccount(UUID.randomUUID(), "MAD", "Madeira", unit, "PL")

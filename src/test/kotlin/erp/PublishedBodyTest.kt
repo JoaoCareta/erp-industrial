@@ -32,6 +32,9 @@ class PublishedBodyTest {
 
     @Test fun actorIsLeftOutWithoutPeopleAccess() {
         val published = json.publishedVersion("""{"product":{"code":"KIT"}}""", 1, LocalDateTime.of(2026, 1, 2, 3, 4, 5), null)
-        assertEquals("""{"product":{"code":"KIT"},"version":1,"publishedAt":"2026-01-02T03:04:05+00:00"}""", json.writeValueAsString(published))
+        assertEquals(
+            """{"product":{"code":"KIT"},"version":1,"publishedAt":"2026-01-02T03:04:05+00:00"}""",
+            json.writeValueAsString(published),
+        )
     }
 }
