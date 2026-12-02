@@ -1,0 +1,5 @@
+dist
+coverage
+test-results
+src/shared/api/schema.d.ts
+package-lock.json

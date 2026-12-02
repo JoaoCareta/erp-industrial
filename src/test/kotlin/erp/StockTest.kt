@@ -1,10 +1,12 @@
 package erp
 
-import erp.engineering.Catalog
-import erp.engineering.ItemInput
-import erp.engineering.Kind
-import erp.stock.ReservationLine
-import erp.stock.StockReservations
+import erp.engineering.application.CatalogService
+import erp.engineering.domain.ItemInput
+import erp.engineering.domain.Kind
+import erp.shared.kernel.DomainError
+import erp.shared.kernel.GroupId
+import erp.stock.api.ReservationLine
+import erp.stock.api.StockReservations
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -19,7 +21,6 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.support.TransactionTemplate
-import org.springframework.web.server.ResponseStatusException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import java.util.UUID
@@ -30,8 +31,14 @@ import java.util.concurrent.TimeUnit
 
 @SpringBootTest
 @AutoConfigureMockMvc
-class StockTest @Autowired constructor(val mvc: MockMvc, val catalog: Catalog, val db: JdbcTemplate, val json: ObjectMapper,
-        val reservations: StockReservations, transactions: PlatformTransactionManager) {
+class StockTest @Autowired constructor(
+    val mvc: MockMvc,
+    val catalog: CatalogService,
+    val db: JdbcTemplate,
+    val json: ObjectMapper,
+    val reservations: StockReservations,
+    transactions: PlatformTransactionManager,
+) {
     private val releaseTransaction = TransactionTemplate(transactions).apply {
         isolationLevel = TransactionDefinition.ISOLATION_READ_COMMITTED
     }
@@ -41,7 +48,11 @@ class StockTest @Autowired constructor(val mvc: MockMvc, val catalog: Catalog, v
     private val secondPlant = "stock-test-" + UUID.randomUUID()
     private fun path(material: UUID, plant: String = "eduk") = "/api/units/$plant/stock/materials/$material"
     private fun put(path: String, input: Any, status: Int = 200, actor: RequestPostProcessor = admin): JsonNode {
-        val response = mvc.put(path) { with(actor); contentType = MediaType.APPLICATION_JSON; content = json.writeValueAsString(input) }
+        val response = mvc.put(path) {
+            with(actor)
+            contentType = MediaType.APPLICATION_JSON
+            content = json.writeValueAsString(input)
+        }
             .andReturn().response
         assertEquals(status, response.status, response.contentAsString)
         return json.readTree(response.contentAsString.ifEmpty { "null" })
@@ -56,9 +67,9 @@ class StockTest @Autowired constructor(val mvc: MockMvc, val catalog: Catalog, v
 
     private fun material(group: String = "mundo-eduk"): Pair<UUID, UUID> {
         val code = UUID.randomUUID().toString()
-        val category = catalog.save(group, Kind.category, ItemInput(code,"Madeira"),null)
-        val unit = catalog.save(group, Kind.unit, ItemInput(code,"Placa","contagem"), null)
-        val item = catalog.save(group, Kind.material, ItemInput(code,"Painel",categoryId=category.id,unitId=unit.id),null)
+        val category = catalog.save(GroupId(group), Kind.category, ItemInput(code, "Madeira"), null)
+        val unit = catalog.save(GroupId(group), Kind.unit, ItemInput(code, "Placa", "contagem"), null)
+        val item = catalog.save(GroupId(group), Kind.material, ItemInput(code, "Painel", categoryId = category.id, unitId = unit.id), null)
         createdItems.addAll(listOf(category.id, unit.id, item.id))
         return item.id to unit.id
     }
@@ -80,7 +91,11 @@ class StockTest @Autowired constructor(val mvc: MockMvc, val catalog: Catalog, v
         val request = UUID.randomUUID()
         val command = """{"quantity":"100","unitId":"$unit"}"""
         repeat(2) {
-            mvc.put("$path/opening/$request") { with(admin); contentType = MediaType.APPLICATION_JSON; content = command }
+            mvc.put("$path/opening/$request") {
+                with(admin)
+                contentType = MediaType.APPLICATION_JSON
+                content = command
+            }
                 .andExpect { status { isOk() } }
         }
         mvc.get(path) { with(admin) }.andExpect {
@@ -127,38 +142,51 @@ class StockTest @Autowired constructor(val mvc: MockMvc, val catalog: Catalog, v
         }
         fun consume(owner: UUID, amount: String, key: UUID = UUID.randomUUID(), plant: String = "eduk") {
             releaseTransaction.executeWithoutResult {
-                reservations.consume(plant, owner, key, plate, amount.toBigDecimal(), "local", "operator",java.time.LocalDateTime.now(java.time.ZoneOffset.UTC))
+                reservations.consume(
+                    plant,
+                    owner,
+                    key,
+                    plate,
+                    amount.toBigDecimal(),
+                    erp.shared.kernel.Actor("local", "operator"),
+                    java.time.LocalDateTime.now(java.time.ZoneOffset.UTC),
+                )
             }
         }
         fun balances(physical: String, reserved: String, available: String) {
             val balance = get(materialPath)
-            assertEquals(listOf(physical,reserved,available),
-                listOf("physical","reserved","available").map { balance[it].stringValue() })
+            assertEquals(
+                listOf(physical, reserved, available),
+                listOf("physical", "reserved", "available").map { balance[it].stringValue() },
+            )
         }
-        consume(order,"12",stockKey) // Report IDs and stock request IDs have separate namespaces.
-        balances("88","28","60")
+        consume(order, "12", stockKey) // Report IDs and stock request IDs have separate namespaces.
+        balances("88", "28", "60")
         val balance = get(materialPath)
         val movement = balance["movements"].last()
-        assertEquals("consumption",movement["kind"].stringValue())
-        assertEquals("-12",movement["quantity"].stringValue())
-        assertEquals(order.toString(),movement["orderId"].stringValue())
-        assertEquals(stockKey.toString(),movement["reportId"].stringValue())
+        assertEquals("consumption", movement["kind"].stringValue())
+        assertEquals("-12", movement["quantity"].stringValue())
+        assertEquals(order.toString(), movement["orderId"].stringValue())
+        assertEquals(stockKey.toString(), movement["reportId"].stringValue())
         assertTrue(movement["sourceId"].isNull)
         val movementId = UUID.fromString(movement["requestId"].stringValue())
-        assertNotEquals(stockKey,movementId)
-        assertEquals("operator",db.queryForObject("select actor_subject from stock_movement where request_id=?",String::class.java,movementId))
-        put("$materialPath/reversals/${UUID.randomUUID()}", reverse(movementId),409)
+        assertNotEquals(stockKey, movementId)
+        assertEquals(
+            "operator",
+            db.queryForObject("select actor_subject from stock_movement where request_id=?", String::class.java, movementId),
+        )
+        put("$materialPath/reversals/${UUID.randomUUID()}", reverse(movementId), 409)
         assertThrows(org.springframework.dao.DuplicateKeyException::class.java) { consume(order, "12", stockKey) }
-        for (amount in listOf("19","0","-1","0.0000001","1000000000000")) {
-            assertThrows(ResponseStatusException::class.java) { consume(order, amount) }
+        for (amount in listOf("19", "0", "-1", "0.0000001", "1000000000000")) {
+            assertThrows(DomainError.Conflict::class.java) { consume(order, amount) }
         }
-        assertThrows(ResponseStatusException::class.java) { consume(UUID.randomUUID(), "1") }
-        assertThrows(ResponseStatusException::class.java) { consume(order, "1", plant=secondPlant) }
-        assertEquals(balance,get(materialPath))
-        consume(order,"18")
-        consume(otherOrder,"10")
-        balances("60","0","60")
-        assertThrows(ResponseStatusException::class.java) { consume(order,"0.000001") }
+        assertThrows(DomainError.Conflict::class.java) { consume(UUID.randomUUID(), "1") }
+        assertThrows(DomainError.Conflict::class.java) { consume(order, "1", plant = secondPlant) }
+        assertEquals(balance, get(materialPath))
+        consume(order, "18")
+        consume(otherOrder, "10")
+        balances("60", "0", "60")
+        assertThrows(DomainError.Conflict::class.java) { consume(order, "0.000001") }
     }
 
     @Test fun competingConsumptionCannotOverdrawTheOrderReservation() {
@@ -166,24 +194,38 @@ class StockTest @Autowired constructor(val mvc: MockMvc, val catalog: Catalog, v
         val order = UUID.randomUUID()
         put("${path(plate)}/opening/${UUID.randomUUID()}", incoming(unit))
         releaseTransaction.executeWithoutResult {
-            reservations.reserve("eduk",order,listOf(ReservationLine(plate,unit,"30".toBigDecimal())))
+            reservations.reserve("eduk", order, listOf(ReservationLine(plate, unit, "30".toBigDecimal())))
         }
         val barrier = CyclicBarrier(2)
         val outcomes = Executors.newFixedThreadPool(2).use { pool ->
-            pool.invokeAll(List(2) { Callable {
-                barrier.await(10,TimeUnit.SECONDS)
-                try {
-                    releaseTransaction.executeWithoutResult {
-                        reservations.consume("eduk",order,UUID.randomUUID(),plate,"20".toBigDecimal(),"local","operator",java.time.LocalDateTime.now(java.time.ZoneOffset.UTC))
+            pool.invokeAll(
+                List(2) {
+                    Callable {
+                        barrier.await(10, TimeUnit.SECONDS)
+                        try {
+                            releaseTransaction.executeWithoutResult {
+                                reservations.consume(
+                                    "eduk",
+                                    order,
+                                    UUID.randomUUID(),
+                                    plate,
+                                    "20".toBigDecimal(),
+                                    erp.shared.kernel.Actor("local", "operator"),
+                                    java.time.LocalDateTime.now(java.time.ZoneOffset.UTC),
+                                )
+                            }
+                            200
+                        } catch (_: DomainError.Conflict) {
+                            409
+                        }
                     }
-                    200
-                } catch (failure: ResponseStatusException) { failure.statusCode.value() }
-            } }).map { it.get(15,TimeUnit.SECONDS) }.sorted()
+                },
+            ).map { it.get(15, TimeUnit.SECONDS) }.sorted()
         }
-        assertEquals(listOf(200,409),outcomes)
+        assertEquals(listOf(200, 409), outcomes)
         val balance = get(path(plate))
-        assertEquals(listOf("80","10","70"),listOf("physical","reserved","available").map { balance[it].stringValue() })
-        assertEquals(2,balance["movements"].size())
+        assertEquals(listOf("80", "10", "70"), listOf("physical", "reserved", "available").map { balance[it].stringValue() })
+        assertEquals(2, balance["movements"].size())
     }
 
     @Test fun rejectsIncompatibleReservationsWithoutHoldingMaterial() {
@@ -194,13 +236,16 @@ class StockTest @Autowired constructor(val mvc: MockMvc, val catalog: Catalog, v
             put("${path(materialId)}/opening/${UUID.randomUUID()}", incoming(unitId))
         }
         fun rejects(line: ReservationLine) {
-            val error = assertThrows(ResponseStatusException::class.java) {
+            val error = assertThrows(DomainError.Conflict::class.java) {
                 releaseTransaction.executeWithoutResult {
-                    reservations.reserve("eduk", UUID.randomUUID(),
-                        listOf(line, ReservationLine(first, firstUnit, "1".toBigDecimal())))
+                    reservations.reserve(
+                        "eduk",
+                        UUID.randomUUID(),
+                        listOf(line, ReservationLine(first, firstUnit, "1".toBigDecimal())),
+                    )
                 }
             }
-            assertEquals(409, error.statusCode.value())
+            assertEquals(DomainError.Conflict::class, error::class)
             assertEquals("0", get(path(first))["reserved"].stringValue())
             assertEquals("0", get(path(second))["reserved"].stringValue())
         }
@@ -221,12 +266,15 @@ class StockTest @Autowired constructor(val mvc: MockMvc, val catalog: Catalog, v
                 start.await(10, TimeUnit.SECONDS)
                 try {
                     releaseTransaction.executeWithoutResult {
-                        reservations.reserve("eduk", UUID.randomUUID(),
-                            listOf(ReservationLine(plate, unit, "30".toBigDecimal())))
+                        reservations.reserve(
+                            "eduk",
+                            UUID.randomUUID(),
+                            listOf(ReservationLine(plate, unit, "30".toBigDecimal())),
+                        )
                     }
                     200
-                } catch (e: ResponseStatusException) {
-                    e.statusCode.value()
+                } catch (_: DomainError.Conflict) {
+                    409
                 }
             }
             val reversal = pool.submit<Int> {
@@ -246,31 +294,31 @@ class StockTest @Autowired constructor(val mvc: MockMvc, val catalog: Catalog, v
     }
 
     @Test fun reconcilesReceiptsAndLinkedReversals() {
-        val (id,unit) = material()
+        val (id, unit) = material()
         val path = path(id)
         val opening = UUID.randomUUID()
         val receipt = UUID.randomUUID()
         val reversal = UUID.randomUUID()
         assertEquals("0", get(path)["physical"].stringValue())
         put("$path/opening/$opening", incoming(unit))
-        put("$path/receipts/$receipt", incoming(unit,"1.250000"))
+        put("$path/receipts/$receipt", incoming(unit, "1.250000"))
         val after = put("$path/reversals/$reversal", reverse(opening))
         assertEquals("1.25", after["available"].stringValue())
         val movements = after["movements"].toList()
-        assertEquals(listOf("100","1.25","-100"), movements.map { it["quantity"].stringValue() })
-        assertEquals(listOf("opening","receipt","reversal"), movements.map { it["kind"].stringValue() })
+        assertEquals(listOf("100", "1.25", "-100"), movements.map { it["quantity"].stringValue() })
+        assertEquals(listOf("opening", "receipt", "reversal"), movements.map { it["kind"].stringValue() })
         assertEquals(opening.toString(), movements.last()["sourceId"].stringValue())
         assertEquals(after, put("$path/reversals/$reversal", reverse(opening)))
-        assertEquals(after, put("$path/receipts/$receipt", incoming(unit,"1.25")))
+        assertEquals(after, put("$path/receipts/$receipt", incoming(unit, "1.25")))
         assertEquals(after, get(path))
-        put("$path/reversals/$reversal", reverse(receipt),409)
-        put("$path/reversals/${UUID.randomUUID()}", reverse(opening),409)
-        put("$path/reversals/${UUID.randomUUID()}", reverse(reversal),409)
-        put("$path/reversals/${UUID.randomUUID()}", reverse(UUID.randomUUID()),404)
-        put("$path/opening/${UUID.randomUUID()}", incoming(unit),409)
-        put("$path/receipts/$opening", incoming(unit),409)
-        put("$path/receipts/$receipt", incoming(unit,"1.2"),409)
-        put("$path/receipts/$receipt", incoming(UUID.randomUUID(),"1.25"),409)
+        put("$path/reversals/$reversal", reverse(receipt), 409)
+        put("$path/reversals/${UUID.randomUUID()}", reverse(opening), 409)
+        put("$path/reversals/${UUID.randomUUID()}", reverse(reversal), 409)
+        put("$path/reversals/${UUID.randomUUID()}", reverse(UUID.randomUUID()), 404)
+        put("$path/opening/${UUID.randomUUID()}", incoming(unit), 409)
+        put("$path/receipts/$opening", incoming(unit), 409)
+        put("$path/receipts/$receipt", incoming(unit, "1.2"), 409)
+        put("$path/receipts/$receipt", incoming(UUID.randomUUID(), "1.25"), 409)
         assertEquals(after, get(path))
     }
 
@@ -278,97 +326,104 @@ class StockTest @Autowired constructor(val mvc: MockMvc, val catalog: Catalog, v
         val (id, unit) = material()
         val path = path(id)
         val entry = UUID.randomUUID()
-        for (bad in listOf("0","-1","1.1234567","1000000000000","1e2",100)) {
-            put("$path/receipts/$entry", incoming(unit,bad),400)
+        for (bad in listOf("0", "-1", "1.1234567", "1000000000000", "1e2", 100)) {
+            put("$path/receipts/$entry", incoming(unit, bad), 400)
         }
-        put("$path/receipts/$entry", incoming(UUID.randomUUID()),400)
+        put("$path/receipts/$entry", incoming(UUID.randomUUID()), 400)
         val before = get("/api/units/eduk/stock/materials").single { it["id"].stringValue() == id.toString() }
         assertTrue(before["canReceive"].booleanValue())
-        val history = put("$path/receipts/$entry", incoming(unit,"999999999999.999999"))
+        val history = put("$path/receipts/$entry", incoming(unit, "999999999999.999999"))
         assertEquals("999999999999.999999", history["physical"].stringValue())
-        put("$path/opening/${UUID.randomUUID()}", incoming(unit),409)
+        put("$path/opening/${UUID.randomUUID()}", incoming(unit), 409)
 
         val group = "mundo-eduk"
-        val original = catalog.get(group,id,Kind.material)
-        val newUnit = catalog.save(group,Kind.unit,ItemInput("g-$id","Grama","massa"),null)
+        val original = catalog.get(GroupId(group), id, Kind.material)
+        val newUnit = catalog.save(GroupId(group), Kind.unit, ItemInput("g-$id", "Grama", "massa"), null)
         // Remove the referencing material first during cleanup.
-        createdItems.add(0,newUnit.id)
-        catalog.save(group,Kind.material,original.value.copy(name="Renomeado",unitId=newUnit.id),id)
-        put("$path/receipts/${UUID.randomUUID()}", incoming(newUnit.id),409)
+        createdItems.add(0, newUnit.id)
+        catalog.save(GroupId(group), Kind.material, original.value.copy(name = "Renomeado", unitId = newUnit.id), id)
+        put("$path/receipts/${UUID.randomUUID()}", incoming(newUnit.id), 409)
         val changed = get("/api/units/eduk/stock/materials").single { it["id"].stringValue() == id.toString() }
         assertFalse(changed["canReceive"].booleanValue())
         assertEquals(before["unitCode"], changed["unitCode"])
         assertEquals(before["name"], changed["name"])
-        catalog.save(group,Kind.material,original.value.copy(active=false),id)
+        catalog.save(GroupId(group), Kind.material, original.value.copy(active = false), id)
         assertFalse(get("/api/units/eduk/stock/materials").single { it["id"].stringValue() == id.toString() }["canReceive"].booleanValue())
-        put("$path/receipts/${UUID.randomUUID()}", incoming(unit),409)
-        assertEquals(history, put("$path/receipts/$entry", incoming(unit,"999999999999.999999")))
+        put("$path/receipts/${UUID.randomUUID()}", incoming(unit), 409)
+        assertEquals(history, put("$path/receipts/$entry", incoming(unit, "999999999999.999999")))
         assertEquals(history, get(path))
         assertEquals("0", put("$path/reversals/${UUID.randomUUID()}", reverse(entry))["physical"].stringValue())
         val (unused, unavailableUnit) = material()
-        val stale = catalog.get(group, unavailableUnit, Kind.unit)
-        catalog.save(group,Kind.unit,stale.value.copy(active=false),unavailableUnit)
+        val stale = catalog.get(GroupId(group), unavailableUnit, Kind.unit)
+        catalog.save(GroupId(group), Kind.unit, stale.value.copy(active = false), unavailableUnit)
         assertTrue(get("/api/units/eduk/stock/materials").none { it["id"].stringValue() == unused.toString() })
-        get(path(unused),404)
-        put("${path(unused)}/receipts/${UUID.randomUUID()}", incoming(unavailableUnit),404)
+        get(path(unused), 404)
+        put("${path(unused)}/receipts/${UUID.randomUUID()}", incoming(unavailableUnit), 404)
     }
 
     @Test fun isolatesPlantsAndLimitsStockGrants() {
-        val (id,unit) = material()
+        val (id, unit) = material()
         val key = UUID.randomUUID()
         val path = path(id)
-        db.update("insert into plant(id,group_id,name) values (?,'mundo-eduk',?)", secondPlant,secondPlant)
+        db.update("insert into plant(id,group_id,name) values (?,'mundo-eduk',?)", secondPlant, secondPlant)
         put("$path/opening/$key", incoming(unit))
-        assertEquals("0", get(path(id,secondPlant))["available"].stringValue())
-        assertEquals("25", put("${path(id,secondPlant)}/opening/$key", incoming(unit,"25"))["physical"].stringValue())
-        val (other,otherUnit) = material()
-        put("${path(other)}/receipts/$key", incoming(otherUnit),409)
-        put("${path(other)}/reversals/$key", reverse(key),409)
-        get(path,403,regional)
-        get(path(id,"birigui"),404,regional)
-        get("/api/units/birigui/stock/materials",200,regional)
-        put("${path(id,"birigui")}/receipts/$key", incoming(unit),403,regional)
+        assertEquals("0", get(path(id, secondPlant))["available"].stringValue())
+        assertEquals("25", put("${path(id,secondPlant)}/opening/$key", incoming(unit, "25"))["physical"].stringValue())
+        val (other, otherUnit) = material()
+        put("${path(other)}/receipts/$key", incoming(otherUnit), 409)
+        put("${path(other)}/reversals/$key", reverse(key), 409)
+        get(path, 403, regional)
+        get(path(id, "birigui"), 404, regional)
+        get("/api/units/birigui/stock/materials", 200, regional)
+        put("${path(id,"birigui")}/receipts/$key", incoming(unit), 403, regional)
         val writeOnly = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000003").issuer(System.getenv("OIDC_ISSUER")) }
         val role = "stock-write-only-" + UUID.randomUUID()
-        db.update("insert into job_role(id,name) values (?,?)",role,role)
+        db.update("insert into job_role(id,name) values (?,?)", role, role)
         try {
-            db.update("insert into role_action(role_id,action) values (?,'stock.write')",role)
-            db.update("""insert into assignment(group_id,account_id,role_id,plant_id)
-                values ('mundo-eduk','00000000-0000-4000-8000-000000000003',?,'eduk')""",role)
-            get(path,403,writeOnly)
-            put("$path/receipts/${UUID.randomUUID()}", incoming(unit),403,writeOnly)
+            db.update("insert into role_action(role_id,action) values (?,'stock.write')", role)
+            db.update(
+                """insert into assignment(group_id,account_id,role_id,plant_id)
+                values ('mundo-eduk','00000000-0000-4000-8000-000000000003',?,'eduk')""",
+                role,
+            )
+            get(path, 403, writeOnly)
+            put("$path/receipts/${UUID.randomUUID()}", incoming(unit), 403, writeOnly)
         } finally {
-            db.update("delete from assignment where role_id=?",role)
-            db.update("delete from role_action where role_id=?",role)
-            db.update("delete from job_role where id=?",role)
+            db.update("delete from assignment where role_id=?", role)
+            db.update("delete from role_action where role_id=?", role)
+            db.update("delete from job_role where id=?", role)
         }
-        get(path(UUID.randomUUID()),404)
-        put("${path(UUID.randomUUID())}/receipts/$key", incoming(unit),404)
+        get(path(UUID.randomUUID()), 404)
+        put("${path(UUID.randomUUID())}/receipts/$key", incoming(unit), 404)
     }
 
     @Test fun serializesCompetingFirstMovements() {
         fun compete(id: UUID, unit: UUID, keys: List<UUID>): List<Int> {
             val start = CyclicBarrier(2)
             return Executors.newFixedThreadPool(2).use { pool ->
-                pool.invokeAll(keys.map { key -> Callable {
-                    start.await(10,TimeUnit.SECONDS)
-                    mvc.put("${path(id)}/opening/$key") {
-                        with(admin)
-                        contentType=MediaType.APPLICATION_JSON
-                        content=json.writeValueAsString(incoming(unit))
-                    }.andReturn().response.status
-                } }).map { it.get(15, TimeUnit.SECONDS) }.sorted()
+                pool.invokeAll(
+                    keys.map { key ->
+                        Callable {
+                            start.await(10, TimeUnit.SECONDS)
+                            mvc.put("${path(id)}/opening/$key") {
+                                with(admin)
+                                contentType = MediaType.APPLICATION_JSON
+                                content = json.writeValueAsString(incoming(unit))
+                            }.andReturn().response.status
+                        }
+                    },
+                ).map { it.get(15, TimeUnit.SECONDS) }.sorted()
             }
         }
-        val (first,unit) = material()
+        val (first, unit) = material()
         val key = UUID.randomUUID()
-        assertEquals(listOf(200,200),compete(first,unit,listOf(key,key)))
-        val (second,secondUnit) = material()
-        assertEquals(listOf(200,409),compete(second,secondUnit,List(2){UUID.randomUUID()}))
-        for (material in listOf(first,second)) {
+        assertEquals(listOf(200, 200), compete(first, unit, listOf(key, key)))
+        val (second, secondUnit) = material()
+        assertEquals(listOf(200, 409), compete(second, secondUnit, List(2) { UUID.randomUUID() }))
+        for (material in listOf(first, second)) {
             val balance = get(path(material))
             assertEquals(1, balance["movements"].size())
-            assertEquals("100",balance["available"].stringValue())
+            assertEquals("100", balance["available"].stringValue())
         }
     }
 }

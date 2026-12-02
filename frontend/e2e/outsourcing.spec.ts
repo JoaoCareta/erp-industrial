@@ -10,18 +10,22 @@ async function releaseKitOrder(request: APIRequestContext, authorization: string
   const headers = { authorization };
   const suffix = randomUUID().slice(0, 8);
   const productId = await addCatalogItem(request, authorization, "product", {
-    code: "KIT-" + suffix, name: "Kit de montagem " + suffix,
+    code: "KIT-" + suffix,
+    name: "Kit de montagem " + suffix,
   });
   const partId = await addCatalogItem(request, authorization, "part", {
-    code: "BASE-" + suffix, name: "Base do kit " + suffix,
+    code: "BASE-" + suffix,
+    name: "Base do kit " + suffix,
   });
   const drafts = unit + "/products/" + productId + "/drafts";
   const draft = await request.post(drafts, {
-    headers, data: { pieces: [{ partId, quantity: 1, steps: ["Montagem"] }], materials: [] },
+    headers,
+    data: { pieces: [{ partId, quantity: 1, steps: ["Montagem"] }], materials: [] },
   });
   expect(draft.status(), "create the kit draft").toBe(200);
   const publish = await request.post(drafts + "/" + (await draft.json()).id + "/publication", {
-    headers, data: { revision: 1 },
+    headers,
+    data: { revision: 1 },
   });
   expect(publish.status(), "publish the kit sheet").toBe(200);
   const orderId = randomUUID();
@@ -32,7 +36,7 @@ async function releaseKitOrder(request: APIRequestContext, authorization: string
 }
 
 async function fillDelivery(page: Page, date: string, returned: number, lost: number, note: string) {
-  if (!await page.getByLabel("Data do retorno", { exact: true }).isVisible()) {
+  if (!(await page.getByLabel("Data do retorno", { exact: true }).isVisible())) {
     await page.getByText(/^Receber lote /).click();
   }
   await page.getByLabel("Data do retorno", { exact: true }).fill(date);
@@ -54,7 +58,9 @@ test("lote de 100 kits mantém cinco a entregar e libera R$ 200 uma única vez",
   await page.getByLabel("Data de envio").fill("2026-11-26");
   await page.getByLabel("Quantidade enviada").fill("100");
   await page.getByLabel("Valor unitário do serviço").fill("2.00");
-  const created = page.waitForResponse(r => r.request().method() === "PUT" && new URL(r.url()).pathname.startsWith(unit + "/outsourcing/"));
+  const created = page.waitForResponse(
+    (r) => r.request().method() === "PUT" && new URL(r.url()).pathname.startsWith(unit + "/outsourcing/"),
+  );
   await page.getByRole("button", { name: "Registrar remessa", exact: true }).click();
   const response = await created;
   expect(response.status()).toBe(200);
@@ -62,11 +68,13 @@ test("lote de 100 kits mantém cinco a entregar e libera R$ 200 uma única vez",
   const shipment = unit + "/outsourcing/" + shipmentId;
   const period = async (date: string) => {
     const response = await page.request.get(unit + "/dashboard/management/outsourcing", {
-      headers, params: { from: date, until: date },
+      headers,
+      params: { from: date, until: date },
     });
     expect(response.status(), "read management entries for " + date).toBe(200);
-    const report: { total: string; entries: { sourceId: string; amount: string; date: string }[] } = await response.json();
-    return { total: Number(report.total), entries: report.entries.filter(row => row.sourceId === shipmentId) };
+    const report: { total: string; entries: { sourceId: string; amount: string; date: string }[] } =
+      await response.json();
+    return { total: Number(report.total), entries: report.entries.filter((row) => row.sourceId === shipmentId) };
   };
   const beforePartial = await period(partialDate);
   const beforeCompletion = await period(completionDate);
@@ -77,9 +85,14 @@ test("lote de 100 kits mantém cinco a entregar e libera R$ 200 uma única vez",
   await expect(lot.getByText("0% concluído")).toBeVisible();
   const entries = shipment + "/returns/";
   const submit = page.getByRole("button", { name: "Registrar retorno ou perda", exact: true });
-  for (const [returned, lost, note] of [[60, 0, "Primeira entrega"], [35, 5, "Segunda entrega e avarias"]] as const) {
+  for (const [returned, lost, note] of [
+    [60, 0, "Primeira entrega"],
+    [35, 5, "Segunda entrega e avarias"],
+  ] as const) {
     await fillDelivery(page, partialDate, returned, lost, note);
-    const saved = page.waitForResponse(r => r.request().method() === "PUT" && new URL(r.url()).pathname.startsWith(entries));
+    const saved = page.waitForResponse(
+      (r) => r.request().method() === "PUT" && new URL(r.url()).pathname.startsWith(entries),
+    );
     await submit.click();
     expect((await saved).status()).toBe(200);
     await expect(page.getByText(new RegExp(note))).toBeVisible();
@@ -111,14 +124,18 @@ test("lote de 100 kits mantém cinco a entregar e libera R$ 200 uma única vez",
 
   // The database commits the final delivery before the client loses the reply.
   const keys: string[] = [];
-  page.on("request", request => {
+  page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
     if (request.method() === "PUT" && path.startsWith(entries)) keys.push(path);
   });
-  await page.route("**" + entries + "*", async route => {
-    expect((await route.fetch()).status(), "commit final delivery").toBe(200);
-    await route.abort("failed");
-  }, { times: 1 });
+  await page.route(
+    "**" + entries + "*",
+    async (route) => {
+      expect((await route.fetch()).status(), "commit final delivery").toBe(200);
+      await route.abort("failed");
+    },
+    { times: 1 },
+  );
   await fillDelivery(page, completionDate, 5, 0, "Complemento final");
   await submit.click();
   await page.getByRole("button", { name: "Reenviar registrar retorno ou perda", exact: true }).click();
@@ -131,9 +148,13 @@ test("lote de 100 kits mantém cinco a entregar e libera R$ 200 uma única vez",
   expect(await period(partialDate)).toEqual(beforePartial);
   const final = await period(completionDate);
   expect(final.total).toBe(beforeCompletion.total + 200);
-  expect(final.entries).toEqual([expect.objectContaining({
-    sourceId: shipmentId, date: completionDate, amount: "200.00",
-  })]);
+  expect(final.entries).toEqual([
+    expect.objectContaining({
+      sourceId: shipmentId,
+      date: completionDate,
+      amount: "200.00",
+    }),
+  ]);
   const kits = await page.request.get(unit + "/production-orders/" + orderId + "/finished-receipts", { headers });
   expect(kits.status(), "read finished stock").toBe(200);
   expect(await kits.json()).toMatchObject({ received: 100, remaining: 0, stock: 100 });

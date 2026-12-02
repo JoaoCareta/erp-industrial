@@ -1,22 +1,13 @@
 import React from "react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
-import { Workspace } from "../src/Workspace";
+import { afterEach, expect, test, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { AppShell as Workspace } from "../src/app/AppShell";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.resetModules();
 });
-const button = (name: string) =>
-  screen.getByRole("button", { name, exact: true });
+const button = (name: string) => screen.getByRole("button", { name });
 const click = async (name: string) => {
   await act(async () => {
     fireEvent.click(button(name));
@@ -30,12 +21,7 @@ const plant = {
   id: "eduk",
   name: "Fábrica",
   groupName: "Mundo Eduk",
-  actions: [
-    "engineering.edit",
-    "engineering.read",
-    "engineering.publish",
-    "account.suspend",
-  ],
+  actions: ["engineering.edit", "engineering.read", "engineering.publish", "account.suspend"],
   sectors: [{ id: "corte", name: "Corte" }],
 };
 const defaultContext = { accountId: "teste", units: [plant] };
@@ -51,9 +37,7 @@ const useFetch = (handler: (p: string, m: string, v: any) => unknown) =>
               init.method!,
               init.body ? JSON.parse(String(init.body)) : undefined,
             );
-      return result instanceof Response
-        ? result
-        : new Response(JSON.stringify(result));
+      return result instanceof Response ? result : new Response(JSON.stringify(result));
     }),
   );
 test("estação de turno identifica o portal e o módulo em uso", async () => {
@@ -72,26 +56,34 @@ test("UI-A1 carregamento, equipe, lista vazia, erro e saída", async () => {
   const logout = vi.fn(),
     token = vi.fn(async () => "jwt");
   let finish!: (rows: unknown[]) => void;
-  const pendingTeam = new Promise<unknown[]>(resolve => { finish = resolve });
+  const pendingTeam = new Promise<unknown[]>((resolve) => {
+    finish = resolve;
+  });
   useFetch(() => pendingTeam);
   render(<Workspace token={token} logout={logout} />);
   await screen.findByText("Carregando equipe…");
   expect(screen.queryByRole("alert")).toBeNull();
-  expect(screen.queryByRole("button",{name:"Acessos"})).toBeNull();
-  await act(async () => finish([
-    { id: "1", name: "Ana", role: "Líder de equipe" },
-    { id: "2", name: "João Otávio Silva", role: null },
-    { id: "3", name: "Antonio da Silva", role: "Operador" },
-  ]));
+  expect(screen.queryByRole("button", { name: "Acessos" })).toBeNull();
+  await act(async () =>
+    finish([
+      { id: "1", name: "Ana", role: "Líder de equipe" },
+      { id: "2", name: "João Otávio Silva", role: null },
+      { id: "3", name: "Antonio da Silva", role: "Operador" },
+    ]),
+  );
   await screen.findByText("Ana");
   for (const label of ["A", "JO", "AS", "Líder de equipe", "Função não informada", "3 pessoas"])
     expect(screen.getByText(label)).toBeTruthy();
   expect(screen.queryByLabelText("Trocar unidade")).toBeNull();
   useFetch(() => []);
-  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  await act(async () => {
+    window.dispatchEvent(new Event("focus"));
+  });
   expect(screen.getByText("Equipe vazia")).toBeTruthy();
   useFetch(() => new Response("{}", { status: 500 }));
-  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  await act(async () => {
+    window.dispatchEvent(new Event("focus"));
+  });
   expect(screen.getByRole("alert").textContent).toContain("Não foi possível carregar a equipe.");
   useFetch(() => []);
   await click("Tentar novamente");
@@ -131,7 +123,9 @@ test("seleção de unidade, setores e revogação", async () => {
   field("Setor", "corte");
   await screen.findByText("Ana");
   units = [];
-  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  await act(async () => {
+    window.dispatchEvent(new Event("focus"));
+  });
   await screen.findByText("Nenhuma unidade liberada");
   expect(screen.queryByText("Ana")).toBeNull();
 });
@@ -168,32 +162,39 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
       ],
     ]),
   );
-  let sheet: any;
-  let versions: number[] = [];
+  rows.product.push({
+    ...rows.product[0],
+    id: "second-product",
+    value: { ...rows.product[0].value, code: "KIT2", name: "Segundo kit" },
+  });
+  const drafts = new Map<string, unknown>();
+  const published = new Map<string, unknown>();
   useFetch((path, method, body) => {
     const bits = path.split("/");
-    if (bits[0] === "catalog") return method === "GET" ? rows[bits[1]] : {id:bits[1],kind:bits[1],value:body};
+    if (bits[0] === "catalog") return method === "GET" ? rows[bits[1]] : { id: bits[1], kind: bits[1], value: body };
+    if (bits[0] !== "products") return [];
+    const productId = bits[1];
     if (path.endsWith("publication")) {
-      versions = [1];
+      published.set(productId, drafts.get(productId));
       return 1;
     }
-    if (path.endsWith("versions")) return versions;
+    if (path.endsWith("versions")) return published.has(productId) ? [1] : [];
     if (path.endsWith("versions/1"))
       return {
-        product: rows.product[0],
+        product: rows.product.find((p: { id: string }) => p.id === productId),
         version: 1,
-        sheet,
+        sheet: published.get(productId),
         parts: rows.part,
         materials: [{ material: rows.material[0], unit: rows.unit[0] }],
       };
-    sheet = body.sheet || body;
+    drafts.set(productId, body.sheet || body);
     return { id: "draft", revision: 1 };
   });
   render(<Workspace token={async () => "jwt"} logout={() => {}} />);
   await screen.findByRole("button", { name: "Engenharia" });
   await click("Engenharia");
   await click("Novo");
-  field("Tipo","category");
+  field("Tipo", "category");
   await click("category · category");
   field("Descrição", "Madeira");
   await click("Salvar cadastro");
@@ -223,29 +224,29 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
   await click("Cadastrar peça");
   await click("Fechar cadastros");
   field("Quantidade por kit", "2");
-  const toggle = (step:string) => fireEvent.click(screen.getByRole("checkbox",{name:step}));
-  toggle("pintura");toggle("corte");toggle("montagem");toggle("montagem");
-  const paint=button("pintura"),cut=button("corte");
-  fireEvent.dragStart(paint,{dataTransfer:{setData:vi.fn()}});
-  fireEvent.dragOver(cut);fireEvent.drop(cut);fireEvent.dragEnd(paint);
-  fireEvent.keyDown(paint,{key:"ArrowRight"});
-  fireEvent.keyDown(cut,{key:"ArrowLeft"});
+  const toggle = (step: string) => fireEvent.click(screen.getByRole("checkbox", { name: step }));
+  toggle("pintura");
+  toggle("corte");
+  toggle("montagem");
+  toggle("montagem");
+  const paint = button("pintura"),
+    cut = button("corte");
+  fireEvent.dragStart(paint, { dataTransfer: { setData: vi.fn() } });
+  fireEvent.dragOver(cut);
+  fireEvent.drop(cut);
+  fireEvent.dragEnd(paint);
+  fireEvent.keyDown(paint, { key: "ArrowRight" });
+  fireEvent.keyDown(cut, { key: "ArrowLeft" });
   expect(document.querySelector(".route-preview")?.textContent).toBe("cortepintura");
-  for (const k of [
-    "Espessura (mm)",
-    "Peças por placa",
-
-    "Minutos por corte",
-  ])
-    field(k, "2");
+  for (const k of ["Espessura (mm)", "Peças por placa", "Minutos por corte"]) field(k, "2");
   expect((screen.getByLabelText("Minutos por kit em corte") as HTMLInputElement).readOnly).toBe(true);
-  field("Minutos por kit em pintura","3");
+  field("Minutos por kit em pintura", "3");
   field("Espessura (mm)", "");
   await click("Adicionar item");
-  fireEvent.change(screen.getAllByLabelText("Tipo de item").at(-1)!,{target:{value:"material"}});
+  fireEvent.change(screen.getAllByLabelText("Tipo de item").at(-1)!, { target: { value: "material" } });
   await click("Remover material");
   await click("Adicionar item");
-  fireEvent.change(screen.getAllByLabelText("Tipo de item").at(-1)!,{target:{value:"material"}});
+  fireEvent.change(screen.getAllByLabelText("Tipo de item").at(-1)!, { target: { value: "material" } });
   field("Matéria-prima do produto", "ausente");
   expect(screen.getByText("Nenhum item encontrado")).toBeTruthy();
   field("Matéria-prima do produto", "material");
@@ -261,18 +262,41 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
   await click("Consultar V1");
   expect(screen.getByText("product · V1")).toBeTruthy();
   await click("Editar composição");
-  expect(
-    (screen.getByLabelText("Quantidade por kit") as HTMLInputElement).value,
-  ).toBe("2");
+  expect((screen.getByLabelText("Quantidade por kit") as HTMLInputElement).value).toBe("2");
+  const stepMinutes = (step: string) => (screen.getByLabelText("Minutos por kit em " + step) as HTMLInputElement).value;
+  expect(stepMinutes("pintura")).toBe("3");
   field("Matéria-prima do produto", "");
+  await act(async () => {
+    field("Produto pai", "second-product");
+  });
+  field("Peça do kit", "part");
+  await click("part · part");
+  toggle("corte");
+  toggle("pintura");
+  expect(stepMinutes("corte")).toBe("");
+  expect(stepMinutes("pintura")).toBe("");
+  field("Minutos por kit em corte", "6");
+  field("Minutos por kit em pintura", "1.5");
+  await click("Publicar ficha");
+  expect(screen.getByText("Segundo kit · V1")).toBeTruthy();
+  await act(async () => {
+    field("Produto pai", "product");
+  });
+  expect(screen.getByText("product · V1")).toBeTruthy();
+  await click("Editar composição");
+  expect(stepMinutes("pintura")).toBe("3");
+  await act(async () => {
+    field("Produto pai", "second-product");
+  });
+  await click("Editar composição");
+  expect(stepMinutes("corte")).toBe("6");
+  expect(stepMinutes("pintura")).toBe("1.5");
   await act(async () => {
     field("Produto pai", "");
   });
-  await act(async () => {field("Produto pai","product")});
-  expect(screen.getByText("product · V1")).toBeTruthy();
   await click("Novo");
-  field("Código","P2");
-  field("Descrição","Kit novo");
+  field("Código", "P2");
+  field("Descrição", "Kit novo");
   await click("Salvar cadastro");
   expect(screen.getByLabelText("Peça do kit")).toBeTruthy();
 });
@@ -291,7 +315,7 @@ test("inicialização OIDC, renovação e saída", async () => {
   document.body.innerHTML = '<div id="root"></div>';
   useFetch(() => []);
   await act(async () => {
-    await import("../src/main");
+    await import("../src/app/main");
   });
   await screen.findByText("Equipe vazia");
   await click("Sair");
@@ -308,9 +332,7 @@ test("login indisponível", async () => {
   }));
   document.body.innerHTML = '<div id="root"></div>';
   await act(async () => {
-    await import("../src/main");
+    await import("../src/app/main");
   });
-  await waitFor(() =>
-    expect(screen.getByText(/Login indisponível/)).toBeTruthy(),
-  );
+  await waitFor(() => expect(screen.getByText(/Login indisponível/)).toBeTruthy());
 });

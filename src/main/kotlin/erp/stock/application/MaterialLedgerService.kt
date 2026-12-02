@@ -1,0 +1,149 @@
+package erp.stock.application
+
+import erp.engineering.api.MaterialReference
+import erp.engineering.api.StockCatalog
+import erp.shared.kernel.Actor
+import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantChanged
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.ensureNoConflict
+import erp.shared.kernel.notFound
+import erp.shared.kernel.plain
+import erp.stock.api.Balance
+import erp.stock.api.MaterialBalance
+import erp.stock.api.MaterialBalances
+import erp.stock.api.MaterialStock
+import erp.stock.api.MaterialWindow
+import erp.stock.api.MovementKind
+import erp.stock.api.StockMaterial
+import erp.stock.domain.LedgerEntry
+import erp.stock.domain.MaterialLedger
+import erp.stock.domain.Posting
+import erp.stock.domain.StockAccount
+import org.springframework.context.ApplicationEventPublisher
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Isolation
+import org.springframework.transaction.annotation.Transactional
+import java.math.BigDecimal
+import java.time.Instant
+import java.util.UUID
+
+private fun MaterialReference.account() = StockAccount(id, code, name, unitId, unitCode)
+
+/** Abertura, entradas e estornos de matéria-prima, com o extrato devolvido após cada lançamento. */
+@Service
+class MaterialLedgerService(
+    private val catalog: StockCatalog,
+    private val accounts: MaterialAccounts,
+    private val lots: InternalLots,
+    private val events: ApplicationEventPublisher,
+) : MaterialStock {
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    override fun list(group: GroupId, plant: String): List<StockMaterial> {
+        val active = catalog.list(group).associate { it.id to it.account() }
+        val historical = accounts.all(plant).associateBy { it.materialId }
+        return (active + historical).values.map { material ->
+            StockMaterial(
+                material.materialId,
+                material.code,
+                material.name,
+                material.unitId,
+                material.unitCode,
+                active[material.materialId]?.unitId == material.unitId,
+            )
+        }.sortedWith(compareBy({ it.code }, { it.id }))
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    override fun balance(group: GroupId, plant: String, material: UUID): Balance {
+        val account = accounts.find(plant, material) ?: catalog.find(group, material)?.account() ?: missing()
+        return statement(plant, account)
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun open(group: GroupId, plant: String, material: UUID, request: UUID, actor: Actor, quantity: BigDecimal, unit: UUID) =
+        post(group, plant, material, Posting.Incoming(request, MovementKind.opening, quantity, unit), actor)
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    override fun receive(group: GroupId, plant: String, material: UUID, request: UUID, actor: Actor, quantity: BigDecimal, unit: UUID) =
+        post(group, plant, material, Posting.Incoming(request, MovementKind.receipt, quantity, unit), actor)
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    override fun reverse(group: GroupId, plant: String, material: UUID, request: UUID, actor: Actor, source: UUID) =
+        post(group, plant, material, Posting.Reversal(request, source), actor)
+
+    override fun reversedMovements(plant: String): Set<UUID> = accounts.reversedSources(plant)
+
+    /**
+     * O bloqueio da conta serializa os lançamentos do material. A chave da requisição tem escopo de fábrica e a comparação
+     * da repetição acontece sob o mesmo bloqueio. Outra transação pode ter aberto a conta com outro cadastro: vale o gravado.
+     */
+    private fun post(group: GroupId, plant: String, material: UUID, posting: Posting, actor: Actor): Balance {
+        events.publishEvent(PlantChanged(PlantId(plant)))
+        val active = catalog.lockForReceipt(group, material)
+        accounts.open(plant, active ?: accounts.find(plant, material)?.reference() ?: missing())
+        val account = accounts.lock(plant, material) ?: missing()
+        ensureNoConflict(!accounts.requestUsedByOtherMaterial(plant, posting.request, material)) {
+            "Chave já utilizada para outro material"
+        }
+        val delta = ledger(plant, account).post(posting, active?.unitId) ?: return statement(plant, account)
+        accounts.append(
+            NewMovement(plant, material, posting.request, kindOf(posting), delta, actor, (posting as? Posting.Reversal)?.source),
+        )
+        return statement(plant, account)
+    }
+
+    private fun kindOf(posting: Posting) = when (posting) {
+        is Posting.Incoming -> posting.kind
+        is Posting.Reversal -> MovementKind.reversal
+    }
+
+    private fun ledger(plant: String, account: StockAccount) = MaterialLedger(
+        account,
+        accounts.movements(plant, account.materialId).map { LedgerEntry(it.requestId, it.kind, it.quantity.toBigDecimal(), it.sourceId) },
+        accounts.reserved(plant, account.materialId),
+    ) { lots.remaining(plant, account.materialId).sumOf { it.remainder } }
+
+    private fun statement(plant: String, account: StockAccount): Balance {
+        val movements = accounts.movements(plant, account.materialId)
+        val physical = movements.sumOf { it.quantity.toBigDecimal() }
+        val reserved = accounts.reserved(plant, account.materialId)
+        return Balance(
+            physical.plain(),
+            reserved.plain(),
+            (physical - reserved).plain(),
+            account.unitCode,
+            movements,
+            accounts.releases(plant, account.materialId),
+        )
+    }
+
+    private fun StockAccount.reference() = MaterialReference(materialId, code, name, unitId, unitCode)
+
+    private fun missing(): Nothing = notFound("Material ou movimento ausente")
+}
+
+@Service
+class MaterialWindowQuery(private val stock: MaterialStock, private val windows: MaterialWindows) : MaterialBalances {
+    /** O físico inclui todo o extrato. Somente as baixas reais no intervalo (início, fim] compõem o consumo. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    override fun between(group: GroupId, plant: String, start: Instant, end: Instant): MaterialWindow {
+        val ledger = windows.totals(plant, start, end)
+        val held = windows.reservedByMaterial(plant)
+        val rows = stock.list(group, plant).map { item ->
+            val physical = ledger[item.id]?.physical ?: BigDecimal.ZERO
+            val consumed = ledger[item.id]?.consumed ?: BigDecimal.ZERO
+            val reserved = held[item.id] ?: BigDecimal.ZERO
+            MaterialBalance(
+                item.id,
+                item.name,
+                item.unitCode,
+                physical.plain(),
+                reserved.plain(),
+                (physical - reserved).plain(),
+                consumed.plain(),
+            )
+        }
+        return MaterialWindow(rows, ledger.values.mapNotNull { it.firstConsumptionAt }.minOrNull())
+    }
+}

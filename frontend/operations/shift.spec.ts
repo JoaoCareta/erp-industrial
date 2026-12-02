@@ -28,13 +28,24 @@ async function releaseOrder(request: APIRequestContext, authorization: string) {
   const materialId = await item("material", "Placa do turno " + prefix, { categoryId, unitId });
   const stock = "/api/units/eduk/stock/materials/" + materialId;
   const openingId = randomUUID();
-  await json(await request.put(stock + "/opening/" + openingId, { headers, data: { unitId, quantity: String(initialStock) } }));
+  await json(
+    await request.put(stock + "/opening/" + openingId, { headers, data: { unitId, quantity: String(initialStock) } }),
+  );
   const drafts = "/api/units/eduk/products/" + productId + "/drafts";
-  const draft = await json(await request.post(drafts, { headers, data: {
-    pieces: [{ partId, quantity: 1, steps: ["Corte", "Pintura"] }],
-    materials: [{ materialId, unitId, quantity: "1" }],
-  } }));
-  expect(await json(await request.post(drafts + "/" + draft.id + "/publication", { headers, data: { revision: draft.revision } }))).toBe(1);
+  const draft = await json(
+    await request.post(drafts, {
+      headers,
+      data: {
+        pieces: [{ partId, quantity: 1, steps: ["Corte", "Pintura"] }],
+        materials: [{ materialId, unitId, quantity: "1" }],
+      },
+    }),
+  );
+  expect(
+    await json(
+      await request.post(drafts + "/" + draft.id + "/publication", { headers, data: { revision: draft.revision } }),
+    ),
+  ).toBe(1);
   const orderId = randomUUID();
   const order = orders + "/" + orderId;
   await json(await request.put(order, { headers, data: { productId, version: 1, quantity: orderQuantity } }));
@@ -47,27 +58,49 @@ type Movement = { requestId: string; kind: string; quantity: string; orderId: st
 type Report = { requestId: string };
 
 function postCut(request: APIRequestContext, authorization: string, order: Order, reportId: string, origin = "") {
-  return request.put(origin + order.order + "/reports/" + reportId, { headers: { authorization }, data: {
-    pieceIndex: 0, stepIndex: 0, quantity: 1, consumption: { materialId: order.materialId, quantity: "1" },
-  } });
+  return request.put(origin + order.order + "/reports/" + reportId, {
+    headers: { authorization },
+    data: {
+      pieceIndex: 0,
+      stepIndex: 0,
+      quantity: 1,
+      consumption: { materialId: order.materialId, quantity: "1" },
+    },
+  });
 }
 
-async function reconcile(request: APIRequestContext, authorization: string, order: Order, reportIds: string[], origin = "") {
+async function reconcile(
+  request: APIRequestContext,
+  authorization: string,
+  order: Order,
+  reportIds: string[],
+  origin = "",
+) {
   const headers = { authorization };
   const balance = await json(await request.get(origin + order.stock, { headers }));
   const expected = reportIds.length;
-  expect(balance).toMatchObject({ physical: String(initialStock - expected), reserved: String(orderQuantity - expected),
-    available: String(initialStock - orderQuantity) });
+  expect(balance).toMatchObject({
+    physical: String(initialStock - expected),
+    reserved: String(orderQuantity - expected),
+    available: String(initialStock - orderQuantity),
+  });
   const movements: Movement[] = balance.movements;
   expect(movements).toHaveLength(expected + 1);
-  expect(movements).toContainEqual(expect.objectContaining({ requestId: order.openingId, kind: "opening", quantity: String(initialStock) }));
-  const consumed = movements.filter(movement => movement.kind === "consumption");
-  expect(consumed.map(movement => movement.reportId).sort()).toEqual([...reportIds].sort());
+  expect(movements).toContainEqual(
+    expect.objectContaining({ requestId: order.openingId, kind: "opening", quantity: String(initialStock) }),
+  );
+  const consumed = movements.filter((movement) => movement.kind === "consumption");
+  expect(consumed.map((movement) => movement.reportId).sort()).toEqual([...reportIds].sort());
   for (const movement of consumed) expect(movement).toMatchObject({ orderId: order.orderId, quantity: "-1" });
   const execution = await json(await request.get(origin + order.order + "/execution", { headers }));
   expect(execution.reports.map((report: Report) => report.requestId).sort()).toEqual([...reportIds].sort());
-  expect(execution.materials).toMatchObject([{ materialId: order.materialId, consumed: String(expected), remaining: String(orderQuantity - expected) }]);
-  expect(execution.pieces[0].steps[0]).toMatchObject({ completed: String(expected), available: String(orderQuantity - expected) });
+  expect(execution.materials).toMatchObject([
+    { materialId: order.materialId, consumed: String(expected), remaining: String(orderQuantity - expected) },
+  ]);
+  expect(execution.pieces[0].steps[0]).toMatchObject({
+    completed: String(expected),
+    available: String(orderQuantity - expected),
+  });
   return { balance, execution };
 }
 
@@ -101,7 +134,7 @@ test("turno simultâneo reconcilia apontamentos e leituras do Kanban", async ({ 
     }
   }
 
-  let metrics: { operation: string; count: number; errors: number; p95Ms: number | null }[] = [];
+  let metrics: { operation: string; count: number; errors: number; p95Ms: number | null }[];
   try {
     for (let round = 0; round < rounds; round++) {
       const writes = Array.from({ length: writers }, () => {
@@ -110,18 +143,28 @@ test("turno simultâneo reconcilia apontamentos e leituras do Kanban", async ({ 
         return measure("cut", () => postCut(request, authorization, order, id));
       });
       const reads = Array.from({ length: readers }, () =>
-        measure("kanban", () => request.get(orders + "/kanban", { headers: { authorization } })));
+        measure("kanban", () => request.get(orders + "/kanban", { headers: { authorization } })),
+      );
       const results = await Promise.allSettled([...writes, ...reads]);
       for (const result of results) if (result.status === "rejected") throw result.reason;
     }
     await reconcile(request, authorization, order, reportIds);
   } finally {
-    metrics = (["kanban", "cut"] as const).map(operation => {
-      const times = samples.filter(sample => sample.operation === operation).sort((a, b) => a.durationMs - b.durationMs);
-      return { operation, count: times.length, errors: times.filter(sample => !sample.ok).length,
-        p95Ms: times[Math.ceil(times.length * 0.95) - 1]?.durationMs ?? null };
+    metrics = (["kanban", "cut"] as const).map((operation) => {
+      const times = samples
+        .filter((sample) => sample.operation === operation)
+        .sort((a, b) => a.durationMs - b.durationMs);
+      return {
+        operation,
+        count: times.length,
+        errors: times.filter((sample) => !sample.ok).length,
+        p95Ms: times[Math.ceil(times.length * 0.95) - 1]?.durationMs ?? null,
+      };
     });
-    await writeFile(resolve(root, "reports/shift-load.json"), JSON.stringify({ rounds, writers, readers, latencyBudgetMs, metrics }, null, 2));
+    await writeFile(
+      resolve(root, "reports/shift-load.json"),
+      JSON.stringify({ rounds, writers, readers, latencyBudgetMs, metrics }, null, 2),
+    );
   }
   for (const metric of metrics) {
     expect(metric.count).toBe(rounds * (metric.operation === "cut" ? writers : readers));
@@ -137,7 +180,10 @@ test("restaura a OS parcial em MariaDB vazio e retoma o consumo sem duplicação
   const firstReport = randomUUID();
   await json(await postCut(request, authorization, order, firstReport));
   const before = await reconcile(request, authorization, order, [firstReport]);
-  const { stdout } = await promisify(execFile)("python", ["scripts/restore_test_database.py"], { cwd: root, timeout: 180_000 });
+  const { stdout } = await promisify(execFile)("python", ["scripts/restore_test_database.py"], {
+    cwd: root,
+    timeout: 180_000,
+  });
   const copy = stdout.trim().split(/\r?\n/).at(-1)!;
   expect(copy).toMatch(/^https:\/\/127\.0\.0\.1:\d+$/);
   expect(await reconcile(request, authorization, order, [firstReport], copy)).toEqual(before);

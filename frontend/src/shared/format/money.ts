@@ -1,0 +1,18 @@
+/** Valores comerciais chegam como texto decimal. Preserva cada centavo, inclusive além do inteiro seguro. */
+export function minorUnits(value: string): bigint {
+  const [whole, fraction = ""] = value.replace(/^-/, "").split(".");
+  const units = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0").slice(0, 2));
+  return value.startsWith("-") ? -units : units;
+}
+
+export function formatCents(units: bigint): string {
+  const absolute = units < 0n ? -units : units;
+  return (
+    (units < 0n ? "-" : "") + (absolute / 100n).toLocaleString("pt-BR") + "," + String(absolute % 100n).padStart(2, "0")
+  );
+}
+
+/** `R$ 1.234,50`. */
+export function money(value: string): string {
+  return "R$ " + formatCents(minorUnits(value));
+}

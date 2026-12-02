@@ -1,0 +1,80 @@
+import { useCallback, useRef, useState } from "react";
+import { ApiError } from "../api/http";
+
+/** Valida o que foi lido do armazenamento. Dados de outra versão ou adulterados viram `null`. */
+export type IntentParser<I> = (raw: unknown) => I | null;
+
+export type Outcome<R> =
+  | { status: "confirmed"; result: R }
+  | { status: "refused"; error: ApiError }
+  | { status: "unconfirmed"; error: unknown }
+  | { status: "busy" };
+
+function read<I>(key: string, parse: IntentParser<I>): I | null {
+  try {
+    return parse(JSON.parse(sessionStorage.getItem(key) ?? "null"));
+  } catch {
+    return null;
+  }
+}
+
+/** Remove a intenção somente se ainda for a mesma: uma resposta atrasada não apaga um comando mais novo. */
+function release(key: string, stored: string) {
+  if (sessionStorage.getItem(key) === stored) sessionStorage.removeItem(key);
+}
+
+/** Há um comando guardado nesta aba para a chave? */
+export function hasPendingCommand(key: string): boolean {
+  return sessionStorage.getItem(key) !== null;
+}
+
+/**
+ * A única implementação de comando idempotente: a chave e a carga ficam no `sessionStorage` antes do
+ * envio e sobrevivem a recarga até o servidor confirmar ou recusar. Uma resposta perdida mantém a
+ * intenção para reenvio com a mesma chave; uma recusa definitiva (4xx de domínio, inclusive 403) a descarta.
+ * Dois acionamentos antes da resposta enviam um só pedido.
+ */
+export function useIdempotentCommand<I>(key: string, parse: IntentParser<I>) {
+  const [pending, setPending] = useState<I | null>(() => read(key, parse));
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+
+  const forget = useCallback(
+    (stored: string) => {
+      release(key, stored);
+      setPending((current) => (current !== null && JSON.stringify(current) === stored ? null : current));
+    },
+    [key],
+  );
+
+  const submit = useCallback(
+    async <R>(intent: I, send: (intent: I) => Promise<R>): Promise<Outcome<R>> => {
+      if (lock.current) return { status: "busy" };
+      lock.current = true;
+      setBusy(true);
+      const stored = JSON.stringify(intent);
+      sessionStorage.setItem(key, stored);
+      setPending(intent);
+      try {
+        const result = await send(intent);
+        forget(stored);
+        return { status: "confirmed", result };
+      } catch (error) {
+        if (error instanceof ApiError && error.refused) {
+          forget(stored);
+          return { status: "refused", error };
+        }
+        return { status: "unconfirmed", error };
+      } finally {
+        lock.current = false;
+        setBusy(false);
+      }
+    },
+    [key, forget],
+  );
+
+  /** Descarta a intenção, por exemplo quando o extrato do servidor já mostra o lançamento. */
+  const discard = useCallback((intent: I) => forget(JSON.stringify(intent)), [forget]);
+
+  return { pending, busy, submit, discard };
+}

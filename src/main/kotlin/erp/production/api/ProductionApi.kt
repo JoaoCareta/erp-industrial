@@ -1,0 +1,189 @@
+package erp.production.api
+
+import com.fasterxml.jackson.annotation.JsonIgnore
+import com.fasterxml.jackson.annotation.JsonInclude
+import erp.shared.kernel.Actor
+import erp.shared.kernel.GroupId
+import java.math.BigDecimal
+import java.time.Instant
+import java.util.Locale
+import java.util.UUID
+
+/* Linguagem publicada da Produção: modelos de leitura da OS e as interfaces usadas por Planejamento, Terceirização e Painel. */
+
+@Suppress("EnumEntryName")
+enum class OrderStatus { draft, released, closed }
+
+/** Peça do roteiro copiada da ficha publicada no momento da criação da OS. */
+data class OrderPiece(val name: String, val perKit: Int, val steps: List<String>, val partId: UUID? = null)
+
+/** Intermediário que a OS abastece no estoque, copiado da ficha publicada. */
+data class OrderOutput(val materialId: UUID, val materialCode: String, val materialName: String, val unitId: UUID, val unitCode: String)
+
+data class OrderMaterial(
+    val materialId: UUID,
+    val name: String,
+    val unitId: UUID,
+    val unitCode: String,
+    val perKit: String,
+    val required: String,
+)
+
+data class OrderView(
+    val id: UUID,
+    val number: Long,
+    val productId: UUID,
+    val productCode: String,
+    val productName: String,
+    val version: Int,
+    val quantity: Int,
+    val createdAt: Instant,
+    val releasedAt: Instant?,
+    val pieces: List<OrderPiece>,
+    val materials: List<OrderMaterial>,
+    val closedAt: Instant? = null,
+    val closureReason: String? = null,
+    val output: OrderOutput? = null,
+    val status: OrderStatus,
+    /** A OS aparece recortada pelos setores da pessoa: sem materiais, encerramento e intermediário. */
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val partial: Boolean = false,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val canSeeInternalCosts: Boolean? = null,
+)
+
+data class Consumption(val materialId: UUID, val quantity: String)
+
+data class StageReport(
+    val requestId: UUID,
+    val pieceIndex: Int,
+    val stepIndex: Int,
+    val quantity: Int,
+    val consumption: Consumption?,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val actor: String?,
+    val occurredAt: Instant,
+)
+
+/** Campo rotulado de um cartão do Kanban ou da prévia do administrador. */
+data class PreviewField(val label: String, val value: String)
+
+data class StageProgress(
+    val stepIndex: Int,
+    val name: String,
+    val available: String,
+    val completed: String,
+    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val fields: List<PreviewField> = emptyList(),
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val canReport: Boolean? = null,
+)
+
+data class PieceProgress(
+    val pieceIndex: Int,
+    val name: String,
+    val total: String,
+    val steps: List<StageProgress>,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val includesLastStep: Boolean? = null,
+)
+
+data class MaterialProgress(
+    val materialId: UUID,
+    val name: String,
+    val unitCode: String,
+    val initial: String,
+    val consumed: String,
+    val remaining: String,
+)
+
+data class Execution(
+    val orderId: UUID,
+    val number: Long,
+    val productName: String,
+    val quantity: Int,
+    val version: Int,
+    val pieces: List<PieceProgress>,
+    val materials: List<MaterialProgress>,
+    val reports: List<StageReport>,
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val partial: Boolean = false,
+    @get:JsonIgnore val productId: UUID,
+)
+
+data class StageCard(
+    val orderId: UUID,
+    val orderNumber: Long,
+    val pieceIndex: Int,
+    val pieceName: String,
+    val stepIndex: Int?,
+    val quantity: String,
+)
+
+data class StageTotal(val stage: String?, val cards: List<StageCard>) {
+    val cardCount get() = cards.size
+
+    /** O total de várias OS pode exceder 64 bits. O contrato transmite o inteiro em decimal, como no Kanban. */
+    val quantity get() = cards.sumOf { it.quantity.toBigInteger() }.toString()
+}
+
+data class FinishedBalance(val received: Int, val remaining: Int, val stock: BigDecimal, val lost: Int = 0)
+
+/** Consultas e bloqueio das OS da fábrica. `lock` roda na transação do chamador e precede os bloqueios de estoque. */
+interface ProductionOrders {
+    fun list(plant: String): List<OrderView>
+
+    fun get(plant: String, id: UUID): OrderView
+
+    fun lock(plant: String, id: UUID): OrderView
+
+    /** Peças de montagem que passaram pela última etapa do roteiro, por peça cadastrada. */
+    fun completedParts(group: GroupId, plant: String): Map<UUID, Long>
+
+    /** Kits já conferidos da OS, depois das recontagens aplicadas. */
+    fun receivedKits(plant: String, order: UUID): Int
+}
+
+/** Conferência de kits acabados, compartilhada com as entregas de terceiros. */
+interface KitReceiving {
+    fun balance(plant: String, order: OrderView): FinishedBalance
+
+    /** Na transação do chamador. Recebe kits entregues por terceiros dentro do saldo da OS. */
+    fun receiveExternal(plant: String, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String): FinishedBalance
+}
+
+/** Etapas livres do roteiro casam somente com o identificador ou o nome único de um setor da mesma fábrica. */
+class StageSectors(sectors: List<Pair<String, String>>) {
+    private val matches = sectors.flatMap { (id, name) -> listOf(id to id, name to id) }
+        .groupBy({ it.first.trim().lowercase(Locale.ROOT) }, { it.second })
+        .mapValues { (_, ids) -> ids.distinct().singleOrNull() }
+
+    fun resolve(stage: String): String? = matches[stage.trim().lowercase(Locale.ROOT)]
+}
+
+/** Situa etapas e apontamentos nos setores da fábrica, para leituras recortadas por setor. */
+interface StageLocator {
+    fun sectors(plant: String): StageSectors
+
+    /** Nome da etapa de cada apontamento, pela OS e pela chave do apontamento. */
+    fun reportStages(plant: String, reports: Collection<Pair<UUID, UUID>>): Map<Pair<UUID, UUID>, String>
+}
+
+/** Colunas do Kanban por etapa. */
+fun interface StageTotals {
+    fun rows(plant: String): List<StageTotal>
+}
+
+/** Implementado pela Terceirização: kits da OS ainda com terceiros. */
+fun interface ExternalKitBacklog {
+    fun outstandingKits(plant: String, order: UUID): Long
+}
+
+/** Valor financeiro de um cartão do Kanban. [permission] é o campo protegido (`costs`, `prices` ou `margin`). */
+data class BoardAmount(val permission: String, val label: String, val value: String)
+
+/** Implementado por Custos: estimativas unitárias registradas e preços publicados por canal, sem presumir um canal de venda. */
+fun interface BoardFinances {
+    /** [orders] associa cada OS ao seu produto; devolve os valores por OS. */
+    fun values(plant: String, orders: Map<UUID, UUID>): Map<UUID, List<BoardAmount>>
+}
+
+/** Implementado por Custos: a estimativa e o custo final das OS de intermediário. */
+interface InternalCostGate {
+    fun requireEstimate(plant: String, order: UUID)
+
+    fun finalize(plant: String, order: UUID, total: String?)
+}

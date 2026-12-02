@@ -9,11 +9,15 @@ test("inventário inicial preserva 100 placas após perder a resposta e reenviar
   const suffix = randomUUID().slice(0, 8);
   const unitCode = "PL";
   const categoryId = await addCatalogItem(page.request, authorization, "category", {
-    code: "MAD-" + suffix, name: "Madeira",
+    code: "MAD-" + suffix,
+    name: "Madeira",
   });
   const unitId = await countingUnit(page.request, authorization, unitCode, "Placa");
   const materialId = await addCatalogItem(page.request, authorization, "material", {
-    code: "MDF-" + suffix, name: "Placa de MDF", categoryId, unitId,
+    code: "MDF-" + suffix,
+    name: "Placa de MDF",
+    categoryId,
+    unitId,
   });
 
   const stock = page.getByRole("button", { name: "Estoque", exact: true });
@@ -22,11 +26,16 @@ test("inventário inicial preserva 100 placas após perder a resposta e reenviar
   const history = page.getByRole("table", { name: "Extrato de movimentos" });
   async function expectBalances(physical: number) {
     for (const [label, expected] of [
-      ["Físico", physical], ["Reservado", 0], ["Disponível", physical],
+      ["Físico", physical],
+      ["Reservado", 0],
+      ["Disponível", physical],
     ] as const) {
-      await expect(page.locator("dl > div")
-        .filter({ has: page.getByText(label, { exact: true }) })
-        .locator("dd")).toHaveText(expected + " " + unitCode);
+      await expect(
+        page
+          .locator("dl > div")
+          .filter({ has: page.getByText(label, { exact: true }) })
+          .locator("dd"),
+      ).toHaveText(expected + " " + unitCode);
     }
   }
   const materialPath = "/api/units/eduk/stock/materials/" + materialId;
@@ -38,15 +47,19 @@ test("inventário inicial preserva 100 placas após perder a resposta e reenviar
 
   // Commit the first PUT to the real database, then drop its response before it reaches the app.
   const putPaths: string[] = [];
-  page.on("request", request => {
+  page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
     if (request.method() === "PUT" && path.startsWith(materialPath + "/opening/")) putPaths.push(path);
   });
-  await page.route("**" + materialPath + "/opening/*", async route => {
-    const response = await route.fetch();
-    expect(response.ok()).toBe(true);
-    await route.abort("failed");
-  }, { times: 1 });
+  await page.route(
+    "**" + materialPath + "/opening/*",
+    async (route) => {
+      const response = await route.fetch();
+      expect(response.ok()).toBe(true);
+      await route.abort("failed");
+    },
+    { times: 1 },
+  );
   await page.getByRole("button", { name: "Registrar inventário" }).click();
   await page.getByRole("button", { name: "Reenviar lançamento" }).click();
   await expect(history.getByRole("cell", { name: "100 " + unitCode, exact: true })).toHaveCount(1);
@@ -65,12 +78,17 @@ test("inventário inicial preserva 100 placas após perder a resposta e reenviar
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator(".stock-detail")).not.toHaveCSS("animation-name", "none");
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  await page.screenshot({ path: resolve("../reports/estoque-inventario-mobile.png"), fullPage: true, animations: "disabled" });
+  await page.screenshot({
+    path: resolve("../reports/estoque-inventario-mobile.png"),
+    fullPage: true,
+    animations: "disabled",
+  });
   await page.setViewportSize({ width: 1280, height: 800 });
   const screenshot = resolve("../reports/estoque-inventario-100.png");
   await page.screenshot({ fullPage: true, path: screenshot, animations: "disabled" });
   await testInfo.attach("Inventário após reabrir o estoque", {
-    path: screenshot, contentType: "image/png",
+    path: screenshot,
+    contentType: "image/png",
   });
 
   await page.getByLabel("Quantidade de entrada", { exact: true }).fill("12");
@@ -89,9 +107,9 @@ test("inventário inicial preserva 100 placas após perder a resposta e reenviar
   type Movement = { requestId: string; kind: string; quantity: string; sourceId: string | null };
   const movements: Movement[] = result.movements;
   expect(movements).toHaveLength(3);
-  const opening = movements.find(movement => movement.kind === "opening");
-  const receipt = movements.find(movement => movement.kind === "receipt");
-  const reversal = movements.find(movement => movement.kind === "reversal");
+  const opening = movements.find((movement) => movement.kind === "opening");
+  const receipt = movements.find((movement) => movement.kind === "receipt");
+  const reversal = movements.find((movement) => movement.kind === "reversal");
   expect(putPaths[0]).toBe(materialPath + "/opening/" + opening?.requestId);
   expect(receipt?.quantity).toBe("12");
   expect(reversal).toMatchObject({ quantity: "-12", sourceId: receipt?.requestId });

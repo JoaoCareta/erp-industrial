@@ -1,7 +1,9 @@
 """Provas de bloqueio independentes da cobertura efetiva do ERP."""
 import unittest
 from collections import defaultdict
-from coverage import MODULES, evaluate
+import subprocess
+from unittest import mock
+from coverage import MODULES, changes, evaluate
 
 
 class CoverageGateTest(unittest.TestCase):
@@ -26,6 +28,12 @@ class CoverageGateTest(unittest.TestCase):
         self.assertIn("backend/acesso/total branches: 80/101",evaluate(data,selected)[1])
         del data[target]
         self.assertIn("Relatório ausente: backend/acesso",evaluate(data,selected)[1])
+
+    def test_deleted_files_add_no_changed_lines(self):
+        diff = "\n".join(["diff --git a/old.kt b/old.kt", "--- a/old.kt", "+++ /dev/null", "@@ -1,2 +0,0 @@",
+                          "--- a/new.kt", "+++ b/new.kt", "@@ -0,0 +1,2 @@"])
+        with mock.patch.object(subprocess, "check_output", side_effect=[diff, ""]):
+            self.assertEqual(dict(changes("base")), {"new.kt": {1, 2}})
 
 
 if __name__ == "__main__":

@@ -1,0 +1,80 @@
+import React, { useState } from "react";
+import { useRead } from "../../shared/reads/useRead";
+import { useApi } from "../../shared/session/PlantSession";
+import { ReadError } from "../../shared/ui/ReadError";
+import { stockPaths } from "../api";
+import { categoryList, categoryLabels, itemLabels } from "../domain/categories";
+import { STOCK_READ_ERROR, type StockCategory, type StockItem, type StockMaterial } from "../domain/movements";
+import "../stock.css";
+import { MaterialStock } from "./MaterialStock";
+import { ProductStock } from "./ProductStock";
+import { StockTabs } from "./StockTabs";
+
+type Picker = {
+  tab: StockCategory;
+  list: StockItem[] | "error" | null;
+  retry: () => void;
+  selected: string;
+  select: (id: string) => void;
+};
+
+function ItemPicker({ tab, list, retry, selected, select }: Picker) {
+  const label = itemLabels[tab];
+  const lower = label.toLocaleLowerCase("pt-BR");
+  if (!list) return <p role="status">Carregando {categoryLabels[tab].toLocaleLowerCase("pt-BR")}…</p>;
+  if (list === "error") return <ReadError retry={retry} message={STOCK_READ_ERROR} />;
+  if (!list.length) return <p>Nenhum {lower} disponível para esta unidade.</p>;
+  return (
+    <label className="stock-picker">
+      {label}
+      <select value={selected} onChange={(e) => select(e.target.value)}>
+        <option value="">Escolha um {lower}</option>
+        {list.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.code} · {item.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function ItemDetail({
+  tab,
+  list,
+  selected,
+  material,
+}: Pick<Picker, "tab" | "list" | "selected"> & { material?: StockMaterial }) {
+  if (tab !== "product") return material ? <MaterialStock key={material.id} material={material} /> : null;
+  const product = Array.isArray(list) ? list.find((item) => item.id === selected) : undefined;
+  return product ? <ProductStock key={product.id} item={product} /> : null;
+}
+
+/** Estoque por categoria: matéria-prima, subprodutos e produtos acabados. */
+export function StockPage({ materialId = "" }: { materialId?: string }) {
+  const api = useApi();
+  const materials = useRead<StockMaterial[]>(api, stockPaths.materials);
+  const [selected, select] = useState(materialId);
+  const [chosenTab, setTab] = useState<StockCategory | null>(null);
+  const loaded = Array.isArray(materials.value) ? materials.value : null;
+  const material = loaded?.find((item) => item.id === selected);
+  // Um material aberto pelo painel do turno pertence à categoria devolvida pela Engenharia.
+  const tab = chosenTab ?? material?.category ?? "raw";
+  const products = useRead<StockItem[]>(api, tab === "product" ? stockPaths.products : null);
+  const catalog = tab === "product" ? products : materials;
+  const list = categoryList(tab, loaded, catalog.value);
+  function choose(next: StockCategory) {
+    if (next === tab) return;
+    select("");
+    setTab(next);
+  }
+  return (
+    <>
+      <StockTabs tab={tab} choose={choose} />
+      <div id="stock-category-panel" role="tabpanel" aria-labelledby={"stock-tab-" + tab}>
+        <ItemPicker tab={tab} list={list} retry={catalog.reload} selected={selected} select={select} />
+        <ItemDetail tab={tab} list={list} selected={selected} material={material} />
+      </div>
+    </>
+  );
+}

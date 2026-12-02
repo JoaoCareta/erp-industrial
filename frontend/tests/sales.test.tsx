@@ -1,182 +1,304 @@
 import React from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
-import { Sales } from "../src/sales/Sales";
-import type { RequestApi } from "../src/Workspace";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { expect, test, vi } from "vitest";
+import { SalesPage } from "../src/sales";
+import { renderWithPlant } from "./support/renderWithPlant";
 
-afterEach(() => { cleanup(); sessionStorage.clear(); });
+const seller = ["sales.read", "sales.write"];
+const shipper = ["sales.read", "sales.write", "stock.write"];
+const saleKey = "erp.entry." + JSON.stringify(["account", "plant", "sales.sale"]);
 
-test("abre a expedição apontada pela Gestão quando uma venda tem duas saídas",async()=>{
-  const sale={id:"sale",date:"2026-11-23",productId:"p",channel:"Loja",quantity:10,total:"400",unitPrice:"40",shipped:10,status:"shipped"};
-  const dispatches=[{id:"first",date:"2026-11-24",quantity:4,adjusted:0,inspected:0},
-    {id:"second",date:"2026-11-25",quantity:6,adjusted:2,inspected:0}];
-  const api=vi.fn(async(path:string)=>{
-    if(path==="sales") return [sale];
-    if(path==="sales/products") return [{productId:"p",name:"Vila",balance:{physical:0,reserved:0,available:0}}];
+test("abre a expedição apontada pela Gestão quando uma venda tem duas saídas", async () => {
+  const sale = {
+    id: "sale",
+    date: "2026-11-23",
+    productId: "p",
+    channel: "Loja",
+    quantity: 10,
+    total: "400",
+    unitPrice: "40",
+    shipped: 10,
+    status: "shipped",
+  };
+  const dispatches = [
+    { id: "first", date: "2026-11-24", quantity: 4, adjusted: 0, inspected: 0 },
+    { id: "second", date: "2026-11-25", quantity: 6, adjusted: 2, inspected: 0 },
+  ];
+  const api = vi.fn(async (path: string) => {
+    if (path === "sales") return [sale];
+    if (path === "sales/products")
+      return [{ productId: "p", name: "Vila", balance: { physical: 0, reserved: 0, available: 0 } }];
     return dispatches;
   });
-  render(<Sales api={api as RequestApi} scope="teste" initialId="sale" initialDispatch="second" canSell={false} canOpen={false}/>);
-  expect((await screen.findByRole("combobox",{name:"Expedição"})) as HTMLSelectElement).toHaveProperty("value","second");
+  renderWithPlant(<SalesPage saleId="sale" dispatchId="second" />, { api });
+  expect((await screen.findByRole("combobox", { name: "Expedição" })) as HTMLSelectElement).toHaveProperty(
+    "value",
+    "second",
+  );
   expect(screen.getByText("6 expedidos · 2 estornados · 0 inspecionados")).toBeTruthy();
 });
 
-test("registra uma venda e consulta o total no histórico",async () => {
-  const balance = {opening:0,produced:30,sold:0,available:30};
+test("registra uma venda e consulta o total no histórico", async () => {
+  const balance = { opening: 0, produced: 30, sold: 0, available: 30 };
   const productId = crypto.randomUUID();
   let rows: object[] = [];
-  const api = vi.fn(async (path:string,method?:string,data?:unknown) => {
-    if (path === "sales/products") return [{productId,name:"Vila",balance}];
-    if (path === "sales/channels") return [{id:"store",name:"Loja"}];
-    if (method === "PUT") { rows=[{...(data as object),id:"v1",total:"125.00"}]; return rows[0]; }
+  const api = vi.fn(async (path: string, method?: string, data?: unknown) => {
+    if (path === "sales/products") return [{ productId, name: "Vila", balance }];
+    if (path === "sales/channels") return [{ id: "store", name: "Loja" }];
+    if (method === "PUT") {
+      rows = [{ ...(data as object), id: "v1", total: "125.00" }];
+      return rows[0];
+    }
     return rows;
   });
-  render(<Sales api={api as any} scope="teste" canSell canOpen={false}/>);
-  await screen.findByRole("option",{name:"Vila"});
-  for(const [label,value] of [["Produto",productId],["Canal","store"],["Quantidade","10"],["Preço unitário (R$)","12.50"],["Data","2026-11-27"]]){
-    fireEvent.change(screen.getByLabelText(label,{exact:true}),{target:{value}});
+  renderWithPlant(<SalesPage />, { api, actions: seller });
+  await screen.findByRole("option", { name: "Vila" });
+  for (const [label, value] of [
+    ["Produto", productId],
+    ["Canal", "store"],
+    ["Quantidade", "10"],
+    ["Preço unitário (R$)", "12.50"],
+    ["Data", "2026-11-27"],
+  ]) {
+    fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
   }
-  fireEvent.click(screen.getByRole("button",{name:"Registrar venda"}));
-  await waitFor(()=>expect(rows).toHaveLength(1));
-  expect(rows[0]).toMatchObject({channel:"Loja",channelId:"store"});
-  expect(await screen.findByText("125,00",{exact:false})).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Registrar venda" }));
+  await waitFor(() => expect(rows).toHaveLength(1));
+  expect(rows[0]).toMatchObject({ channel: "Loja", channelId: "store" });
+  expect(await screen.findByText("125,00", { exact: false })).toBeTruthy();
 });
 
-test("leva a negociação a Vendas e reenvia a mesma intenção após perder a resposta e desabilitar o canal",async()=>{
-  const draft={productId:"p",channelId:"site",channel:"Site próprio",unitPrice:"18.00",referencePrice:"20.00"};
-  const calls:{path:string;body:unknown}[]=[];
-  let active=true;
-  const api=vi.fn(async(path:string,method?:string,body?:unknown)=>{
-    if(path==="sales/channels")return active?[{id:"site",name:"Site próprio"}]:[];
-    if(path==="sales/products")return [{productId:"p",name:"Kit",balance:{available:3}}];
-    if(method==="PUT"){
-      calls.push({path,body});if(calls.length===1)throw Error("Sem resposta");
+test("leva a negociação a Vendas e reenvia a mesma intenção após perder a resposta e desabilitar o canal", async () => {
+  const draft = {
+    productId: "p",
+    channelId: "site",
+    channel: "Site próprio",
+    unitPrice: "18.00",
+    referencePrice: "20.00",
+  };
+  const calls: { path: string; body: unknown }[] = [];
+  let active = true;
+  const api = vi.fn(async (path: string, method?: string, body?: unknown) => {
+    if (path === "sales/channels") return active ? [{ id: "site", name: "Site próprio" }] : [];
+    if (path === "sales/products") return [{ productId: "p", name: "Kit", balance: { available: 3 } }];
+    if (method === "PUT") {
+      calls.push({ path, body });
+      if (calls.length === 1) throw Error("Sem resposta");
       return {};
     }
     return [];
   });
-  const mount=(initialDraft?:typeof draft)=>render(<Sales api={api as RequestApi} scope="neg" canSell canOpen={false} initialDraft={initialDraft}/>);
-  const page=mount(draft);
-  expect((await screen.findByLabelText("Produto",{exact:true}) as HTMLSelectElement).value).toBe("p");
-  expect((screen.getByLabelText("Canal",{exact:true}) as HTMLSelectElement).selectedOptions[0].textContent).toBe("Site próprio");
+  const mount = (initialDraft?: typeof draft) =>
+    renderWithPlant(<SalesPage initialDraft={initialDraft} />, { api, actions: seller });
+  const page = mount(draft);
+  expect(((await screen.findByLabelText("Produto", { exact: true })) as HTMLSelectElement).value).toBe("p");
+  expect((screen.getByLabelText("Canal", { exact: true }) as HTMLSelectElement).selectedOptions[0].textContent).toBe(
+    "Site próprio",
+  );
   expect((screen.getByLabelText("Preço unitário (R$)") as HTMLInputElement).value).toBe("18.00");
   expect(screen.getByText("Preço de referência por unidade R$ 20,00")).toBeTruthy();
   expect(calls).toHaveLength(0);
-  fireEvent.change(screen.getByLabelText("Data",{exact:true}),{target:{value:"2026-11-27"}});
-  fireEvent.change(screen.getByLabelText("Quantidade",{exact:true}),{target:{value:"1"}});
-  fireEvent.click(screen.getByRole("button",{name:"Registrar venda"}));
+  fireEvent.change(screen.getByLabelText("Data", { exact: true }), { target: { value: "2026-11-27" } });
+  fireEvent.change(screen.getByLabelText("Quantidade", { exact: true }), { target: { value: "1" } });
+  fireEvent.click(screen.getByRole("button", { name: "Registrar venda" }));
   await screen.findByText(/Resultado pendente/);
-  expect(calls[0].body).toMatchObject({...draft,quantity:1});
-  page.unmount();active=false;mount();
+  expect(calls[0].body).toMatchObject({ ...draft, quantity: 1 });
+  page.unmount();
+  active = false;
+  mount();
   expect(await screen.findByText("Preço de referência por unidade R$ 20,00")).toBeTruthy();
-  fireEvent.click(await screen.findByRole("button",{name:"Reenviar registrar venda"}));
-  await waitFor(()=>expect(calls).toHaveLength(2));
+  fireEvent.click(await screen.findByRole("button", { name: "Reenviar registrar venda" }));
+  await waitFor(() => expect(calls).toHaveLength(2));
   expect(calls[1]).toEqual(calls[0]);
-  await waitFor(()=>expect(sessionStorage.getItem("erp.entry.neg.sale")).toBeNull());
+  await waitFor(() => expect(sessionStorage.getItem(saleKey)).toBeNull());
 });
 
-test("reenvia venda textual legada mesmo quando o canal já não aparece e há outro rascunho",async()=>{
-  const id=crypto.randomUUID();
-  const values={productId:"p",channel:"Loja antiga",quantity:"2",unitPrice:"8.00",date:"2026-11-27"};
-  sessionStorage.setItem("erp.entry.leg.sale",JSON.stringify({id,values}));
-  const consumed=vi.fn();
-  const api=vi.fn(async(path:string)=>{
-    if(path==="sales/products")return [{productId:"p",name:"Kit",balance:{available:3}}];
-    if(path==="sales/channels")return [{id:"site",name:"Site"}];
+test("reenvia venda textual legada mesmo quando o canal já não aparece e há outro rascunho", async () => {
+  const id = crypto.randomUUID();
+  const values = { productId: "p", channel: "Loja antiga", quantity: "2", unitPrice: "8.00", date: "2026-11-27" };
+  sessionStorage.setItem(saleKey, JSON.stringify({ id, values }));
+  const consumed = vi.fn();
+  const api = vi.fn(async (path: string) => {
+    if (path === "sales/products") return [{ productId: "p", name: "Kit", balance: { available: 3 } }];
+    if (path === "sales/channels") return [{ id: "site", name: "Site" }];
     return [];
   });
-  render(<Sales api={api as RequestApi} scope="leg" canSell canOpen={false}
-    initialDraft={{productId:"p",channelId:"site",channel:"Site",unitPrice:"15",referencePrice:"20"}} onDraftConsumed={consumed}/>);
-  fireEvent.click(await screen.findByRole("button",{name:"Reenviar registrar venda"}));
-  await waitFor(()=>expect(api).toHaveBeenCalledWith("sales/"+id,"PUT",{...values,quantity:2}));
+  renderWithPlant(
+    <SalesPage
+      initialDraft={{ productId: "p", channelId: "site", channel: "Site", unitPrice: "15", referencePrice: "20" }}
+      onDraftConsumed={consumed}
+    />,
+    { api, actions: seller },
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Reenviar registrar venda" }));
+  await waitFor(() => expect(api).toHaveBeenCalledWith("sales/" + id, "PUT", { ...values, quantity: 2 }));
   expect(consumed).not.toHaveBeenCalled();
 });
 
-test.each(["Produto","Canal"])("trocar %s remove o preço negociado e a referência da venda",async(field)=>{
-  const consumed=vi.fn();
-  const api=vi.fn(async(path:string)=>{
-    if(path==="sales/products")return ["p","b"].map(productId=>({productId,name:productId,balance:{available:3}}));
-    if(path==="sales/channels")return [{id:"site",name:"Site"},{id:"ml",name:"Mercado Livre"}];
+test.each(["Produto", "Canal"])("trocar %s remove o preço negociado e a referência da venda", async (field) => {
+  const consumed = vi.fn();
+  const api = vi.fn(async (path: string) => {
+    if (path === "sales/products")
+      return ["p", "b"].map((productId) => ({ productId, name: productId, balance: { available: 3 } }));
+    if (path === "sales/channels")
+      return [
+        { id: "site", name: "Site" },
+        { id: "ml", name: "Mercado Livre" },
+      ];
     return [];
   });
-  render(<Sales api={api as RequestApi} scope="alter" canSell canOpen={false}
-    initialDraft={{productId:"p",channelId:"site",channel:"Site",unitPrice:"15.00",referencePrice:"20.00"}} onDraftConsumed={consumed}/>);
-  const input=await screen.findByLabelText(field,{exact:true}) as HTMLSelectElement;
-  fireEvent.change(input,{target:{value:input.options[2].value}});
+  renderWithPlant(
+    <SalesPage
+      initialDraft={{ productId: "p", channelId: "site", channel: "Site", unitPrice: "15.00", referencePrice: "20.00" }}
+      onDraftConsumed={consumed}
+    />,
+    { api, actions: seller },
+  );
+  const input = (await screen.findByLabelText(field, { exact: true })) as HTMLSelectElement;
+  fireEvent.change(input, { target: { value: input.options[2].value } });
   expect((screen.getByLabelText("Preço unitário (R$)") as HTMLInputElement).value).toBe("");
   expect(screen.queryByText("Preço de referência por unidade R$ 20,00")).toBeNull();
-  fireEvent.change(screen.getByLabelText("Preço unitário (R$)"),{target:{value:"17"}});
-  fireEvent.change(screen.getByLabelText("Data",{exact:true}),{target:{value:"2026-11-27"}});
-  fireEvent.change(screen.getByLabelText("Quantidade",{exact:true}),{target:{value:"1"}});
-  fireEvent.click(screen.getByRole("button",{name:"Registrar venda"}));
-  await waitFor(()=>expect(api).toHaveBeenCalledWith(expect.stringMatching(/^sales\//),"PUT",
-    expect.objectContaining({unitPrice:"17",channelId:field==="Canal"?"ml":"site"})));
-  expect((api.mock.calls as unknown[][]).find(call=>call[1]==="PUT")?.[2]).not.toHaveProperty("referencePrice");
+  fireEvent.change(screen.getByLabelText("Preço unitário (R$)"), { target: { value: "17" } });
+  fireEvent.change(screen.getByLabelText("Data", { exact: true }), { target: { value: "2026-11-27" } });
+  fireEvent.change(screen.getByLabelText("Quantidade", { exact: true }), { target: { value: "1" } });
+  fireEvent.click(screen.getByRole("button", { name: "Registrar venda" }));
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith(
+      expect.stringMatching(/^sales\//),
+      "PUT",
+      expect.objectContaining({ unitPrice: "17", channelId: field === "Canal" ? "ml" : "site" }),
+    ),
+  );
+  expect((api.mock.calls as unknown[][]).find((call) => call[1] === "PUT")?.[2]).not.toHaveProperty("referencePrice");
   expect(consumed).toHaveBeenCalledOnce();
 });
 
-test("histórico segue acessível quando falha a consulta de canais e canal desativado não preenche venda nova",async()=>{
-  let failed=false;
-  const api=vi.fn(async(path:string)=>{
-    if(path==="sales/products")return [{productId:"p",name:"Kit",balance:{available:3}}];
-    if(path==="sales/channels" && !failed){failed=true;throw Error("Conexão");}
+test("histórico segue acessível quando falha a consulta de canais e canal desativado não preenche venda nova", async () => {
+  let failed = false;
+  const api = vi.fn(async (path: string) => {
+    if (path === "sales/products") return [{ productId: "p", name: "Kit", balance: { available: 3 } }];
+    if (path === "sales/channels" && !failed) {
+      failed = true;
+      throw Error("Conexão");
+    }
     return [];
   });
-  render(<Sales api={api as RequestApi} scope="sem-canal" canSell canOpen={false}
-    initialDraft={{productId:"p",channelId:"site",channel:"Site",unitPrice:"18.00",referencePrice:"20.00"}}/>);
-  expect(await screen.findByRole("heading",{name:"Histórico de vendas"})).toBeTruthy();
-  fireEvent.click(await screen.findByRole("button",{name:"Tentar novamente"}));
+  renderWithPlant(
+    <SalesPage
+      initialDraft={{ productId: "p", channelId: "site", channel: "Site", unitPrice: "18.00", referencePrice: "20.00" }}
+    />,
+    { api, actions: seller },
+  );
+  expect(await screen.findByRole("heading", { name: "Histórico de vendas" })).toBeTruthy();
+  fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
   expect(await screen.findByText(/Habilite um canal/)).toBeTruthy();
   expect((screen.getByLabelText("Preço unitário (R$)") as HTMLInputElement).value).toBe("");
   expect(screen.queryByText(/Preço de referência por unidade/)).toBeNull();
-  fireEvent.click(screen.getByRole("button",{name:"Registrar venda"}));
-  expect(api.mock.calls.some(call=>call[0].startsWith("sales/") && !["sales/products","sales/channels"].includes(call[0]))).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Registrar venda" }));
+  expect(
+    api.mock.calls.some(
+      (call) => call[0].startsWith("sales/") && !["sales/products", "sales/channels"].includes(call[0]),
+    ),
+  ).toBe(false);
 });
 
-test("seleciona a venda, expede e registra estorno e inspeção independentes",async()=>{
-  const row={id:"sale",productId:"p",date:"2026-11-23",quantity:10,unitPrice:"40.00",total:"400.00",channel:"Loja",status:"confirmed",shipped:0,adjusted:0,inspected:0};
-  const shipping={id:"ship",date:"2026-11-24",quantity:10,adjusted:0,inspected:0};
-  const api=vi.fn(async(path:string,method?:string)=>{
-    if(method==="PUT"){
-      if(path.includes("adjustments")) shipping.adjusted=2;
-      else if(path.includes("inspections")) shipping.inspected=10;
-      else {row.shipped=10;row.status="shipped";}
+test("seleciona a venda, expede e registra estorno e inspeção independentes", async () => {
+  const row = {
+    id: "sale",
+    productId: "p",
+    date: "2026-11-23",
+    quantity: 10,
+    unitPrice: "40.00",
+    total: "400.00",
+    channel: "Loja",
+    status: "confirmed",
+    shipped: 0,
+    adjusted: 0,
+    inspected: 0,
+  };
+  const shipping = { id: "ship", date: "2026-11-24", quantity: 10, adjusted: 0, inspected: 0 };
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "PUT") {
+      if (path.includes("adjustments")) shipping.adjusted = 2;
+      else if (path.includes("inspections")) shipping.inspected = 10;
+      else {
+        row.shipped = 10;
+        row.status = "shipped";
+      }
       return row;
     }
-    if(path==="sales/products")return [{productId:"p",name:"Kit",balance:{physical:30,reserved:10,available:20}}];
-    if(path==="sales")return [row];
+    if (path === "sales/products")
+      return [{ productId: "p", name: "Kit", balance: { physical: 30, reserved: 10, available: 20 } }];
+    if (path === "sales") return [row];
     return row.shipped ? [shipping] : [];
   });
-  render(<Sales api={api as RequestApi} scope="demo" initialId="sale" canSell canOpen/>);
-  async function enter(values:Record<string,string>,button:string){
-    for(const [label,value] of Object.entries(values)) fireEvent.change(await screen.findByLabelText(label,{exact:true}),{target:{value}});
-    fireEvent.submit((await screen.findByRole("button",{name:button,hidden:true})).closest("form")!);
+  renderWithPlant(<SalesPage saleId="sale" />, { api, actions: shipper });
+  async function enter(values: Record<string, string>, button: string) {
+    for (const [label, value] of Object.entries(values))
+      fireEvent.change(await screen.findByLabelText(label, { exact: true }), { target: { value } });
+    fireEvent.submit((await screen.findByRole("button", { name: button, hidden: true })).closest("form")!);
   }
-  await enter({"Data da expedição":"2026-11-24","Kits a expedir":"10"},"Registrar expedição");
-  await enter({"Data do estorno":"2026-11-26","Kits estornados":"2","Motivo do estorno":"Ajuste"},"Reconhecer estorno");
+  await enter({ "Data da expedição": "2026-11-24", "Kits a expedir": "10" }, "Registrar expedição");
+  await enter(
+    { "Data do estorno": "2026-11-26", "Kits estornados": "2", "Motivo do estorno": "Ajuste" },
+    "Reconhecer estorno",
+  );
   await screen.findByText(/2 estornados/);
-  await enter({"Data da inspeção":"2026-11-27","Aproveitáveis":"8","Avariados":"2","Motivo da inspeção":"Devolução"},"Registrar inspeção");
-  await waitFor(()=>expect(api).toHaveBeenCalledWith(expect.stringContaining("sales/sale/dispatches/ship/inspections/"),"PUT",
-    {date:"2026-11-27",good:8,damaged:2,reason:"Devolução"}));
+  await enter(
+    { "Data da inspeção": "2026-11-27", Aproveitáveis: "8", Avariados: "2", "Motivo da inspeção": "Devolução" },
+    "Registrar inspeção",
+  );
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith(expect.stringContaining("sales/sale/dispatches/ship/inspections/"), "PUT", {
+      date: "2026-11-27",
+      good: 8,
+      damaged: 2,
+      reason: "Devolução",
+    }),
+  );
 });
 
-test("cancela uma reserva, recupera a leitura de expedições e explica o histórico legado",async()=>{
-  const row={id:"c",date:"2026-11-23",productId:"p",channel:"Loja",channelId:"site",referencePrice:"12.00",quantity:2,total:"20",unitPrice:"10",shipped:0,status:"confirmed"};
-  let fail=true;
-  const api=vi.fn(async(path:string,method?:string)=>{
-    if(path==="sales/products")return [{productId:"p",name:"Kit",balance:{opening:5,physical:5,reserved:2,available:3}}];
-    if(path==="sales/channels")return [{id:"site",name:"Loja"}];
-    if(path==="sales")return [row,{...row,id:"old",channel:"Balcão antigo",status:"legacy"}];
-    if(method==="PUT"){row.status="cancelled";return row;}
-    if(fail){fail=false;throw Error("Offline");}
+test("cancela uma reserva, recupera a leitura de expedições e explica o histórico legado", async () => {
+  const row = {
+    id: "c",
+    date: "2026-11-23",
+    productId: "p",
+    channel: "Loja",
+    channelId: "site",
+    referencePrice: "12.00",
+    quantity: 2,
+    total: "20",
+    unitPrice: "10",
+    shipped: 0,
+    status: "confirmed",
+  };
+  let fail = true;
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (path === "sales/products")
+      return [{ productId: "p", name: "Kit", balance: { opening: 5, physical: 5, reserved: 2, available: 3 } }];
+    if (path === "sales/channels") return [{ id: "site", name: "Loja" }];
+    if (path === "sales") return [row, { ...row, id: "old", channel: "Balcão antigo", status: "legacy" }];
+    if (method === "PUT") {
+      row.status = "cancelled";
+      return row;
+    }
+    if (fail) {
+      fail = false;
+      throw Error("Offline");
+    }
     return [];
   });
-  render(<Sales api={api as RequestApi} scope="demo" canSell canOpen={false}/>);
-  fireEvent.click(await screen.findByRole("button",{name:/· Loja ·/}));
-  expect(screen.getByText(/Preço de referência por unidade R\$ 12,00 · Preço final por unidade R\$ 10,00/)).toBeTruthy();
-  fireEvent.click(await screen.findByRole("button",{name:"Tentar novamente"}));
-  fireEvent.change(await screen.findByLabelText("Data do cancelamento"),{target:{value:"2026-11-24"}});
-  fireEvent.submit((await screen.findByRole("button",{name:"Confirmar cancelamento",hidden:true})).closest("form")!);
-  expect(await screen.findByRole("heading",{name:/Cancelada/})).toBeTruthy();
-  fireEvent.click(await screen.findByRole("button",{name:/Balcão antigo/}));
+  renderWithPlant(<SalesPage />, { api, actions: seller });
+  fireEvent.click(await screen.findByRole("button", { name: /· Loja ·/ }));
+  expect(
+    screen.getByText(/Preço de referência por unidade R\$ 12,00 · Preço final por unidade R\$ 10,00/),
+  ).toBeTruthy();
+  fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
+  fireEvent.change(await screen.findByLabelText("Data do cancelamento"), { target: { value: "2026-11-24" } });
+  fireEvent.submit(
+    (await screen.findByRole("button", { name: "Confirmar cancelamento", hidden: true })).closest("form")!,
+  );
+  expect(await screen.findByRole("heading", { name: /Cancelada/ })).toBeTruthy();
+  fireEvent.click(await screen.findByRole("button", { name: /Balcão antigo/ }));
   expect(await screen.findByText(/data de expedição não foi informada/)).toBeTruthy();
 });

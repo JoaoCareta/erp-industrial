@@ -1,0 +1,98 @@
+import React, { useEffect, useId, useRef, useState } from "react";
+import { useRead } from "../../shared/reads/useRead";
+import { useApi } from "../../shared/session/PlantSession";
+import type { PhotoChange } from "../domain/catalog";
+import "../photo.css";
+
+const photoTypes = ["image/png", "image/jpeg"];
+
+function photoError(file: File): string {
+  if (!photoTypes.includes(file.type)) return "Escolha uma foto PNG ou JPEG.";
+  return file.size > 512 * 1024 ? "A foto deve ter até 512 KiB." : "";
+}
+
+type Props = { path: string | null; change?: PhotoChange; onChange: (photo?: PhotoChange) => void };
+
+/** Um campo intocado omite a foto do salvamento, inclusive enquanto a imagem salva carrega. */
+export function ItemPhotoField({ path, change, onChange }: Props) {
+  const saved = useRead<PhotoChange>(useApi(), path);
+  const help = useId();
+  const upload = useRef<HTMLInputElement>(null);
+  const activeRead = useRef<FileReader | null>(null);
+  const [error, setError] = useState("");
+  useEffect(
+    () => () => {
+      activeRead.current?.abort();
+    },
+    [],
+  );
+  const url = change ? change.dataUrl : saved.value && saved.value !== "error" ? saved.value.dataUrl : null;
+  function report(message: string) {
+    upload.current?.setCustomValidity(message);
+    setError(message);
+  }
+  function choose(input: HTMLInputElement) {
+    const selected = input.files?.[0];
+    if (!selected) return;
+    activeRead.current?.abort();
+    onChange(undefined);
+    const message = photoError(selected);
+    report(message);
+    input.value = "";
+    if (message) return;
+    input.setCustomValidity("Aguarde a leitura da foto.");
+    const reader = new FileReader();
+    activeRead.current = reader;
+    reader.onload = () => {
+      report("");
+      onChange({ dataUrl: String(reader.result) });
+    };
+    reader.onerror = () => report("Não foi possível ler o arquivo da foto.");
+    reader.readAsDataURL(selected);
+  }
+
+  return (
+    <div className="item-photo-field">
+      <label>
+        Foto do item
+        <input
+          ref={upload}
+          type="file"
+          accept="image/png,image/jpeg"
+          aria-describedby={help}
+          onChange={(event) => choose(event.currentTarget)}
+        />
+      </label>
+      <small id={help}>Opcional. PNG ou JPEG, até 512 KiB e 16 megapixels.</small>
+      {error && (
+        <p role="alert">
+          {error}{" "}
+          <button type="button" onClick={() => report("")}>
+            Descartar arquivo
+          </button>
+        </p>
+      )}
+      {!change && saved.value === "error" && (
+        <p role="alert">
+          Não foi possível consultar a foto.{" "}
+          <button type="button" onClick={saved.reload}>
+            Tentar novamente
+          </button>
+        </p>
+      )}
+      {url && <img alt="Foto do item" src={url} />}
+      {url && (
+        <button
+          type="button"
+          onClick={() => {
+            activeRead.current?.abort();
+            report("");
+            onChange({ dataUrl: null });
+          }}
+        >
+          Remover foto
+        </button>
+      )}
+    </div>
+  );
+}

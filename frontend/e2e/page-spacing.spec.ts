@@ -1,7 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { loginToFactory } from "./catalog";
 
-test.use({ reducedMotion: "reduce" });
+test.use({ contextOptions: { reducedMotion: "reduce" } });
 
 async function verticalGap(above: Locator, below: Locator) {
   await expect(above).toBeVisible();

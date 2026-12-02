@@ -1,0 +1,143 @@
+import React, { useState } from "react";
+import { selectedIds, type Directory, type Person, type PersonInput } from "../domain/administration";
+import { EditorActions, PersonField, Rules, type EditorProps } from "./EditorParts";
+
+function Credentials({ person }: { person?: Person }) {
+  const preserveLogin = person?.login === "";
+  return (
+    <div className="ua-grid">
+      <PersonField
+        label="Nome"
+        name="name"
+        required
+        pattern=".*\S.*"
+        maxLength={64}
+        defaultValue={person?.name}
+        error="Informe o nome do usuário."
+      />
+      <PersonField
+        label="Login"
+        name="login"
+        required={!preserveLogin}
+        pattern="\s*\S+\s*"
+        maxLength={64}
+        autoCapitalize="none"
+        spellCheck={false}
+        autoComplete="off"
+        defaultValue={person?.login}
+        help={preserveLogin ? "Deixe em branco para manter o login atual." : undefined}
+        error="Informe um login sem espaços entre os caracteres."
+      />
+      <PersonField
+        label="Senha temporária"
+        name="password"
+        type="password"
+        autoComplete="new-password"
+        required={!person}
+        minLength={12}
+        maxLength={128}
+        help={
+          (person ? "Deixe em branco para manter a senha atual. " : "") +
+          "Use de 12 a 128 caracteres. O usuário deverá trocar a senha temporária no próximo acesso."
+        }
+        error="Informe uma senha temporária de 12 a 128 caracteres."
+      />
+    </div>
+  );
+}
+
+function TeamChecks({
+  directory,
+  teamIds,
+  change,
+}: {
+  directory: Directory;
+  teamIds: string[];
+  change: (ids: string[]) => void;
+}) {
+  return (
+    <fieldset>
+      <legend>Equipes</legend>
+      {directory.teams.length ? (
+        <div className="ua-checks">
+          {directory.teams.map((t) => (
+            <label key={t.id}>
+              <input
+                type="checkbox"
+                checked={teamIds.includes(t.id)}
+                onChange={(e) => change(selectedIds(teamIds, t.id, e.target.checked))}
+              />
+              {t.name}
+            </label>
+          ))}
+        </div>
+      ) : (
+        <p>Nenhuma equipe cadastrada.</p>
+      )}
+    </fieldset>
+  );
+}
+
+export function PersonEditor({
+  directory,
+  person,
+  busy,
+  onSave,
+  onCancel,
+}: EditorProps<PersonInput> & { person?: Person }) {
+  const [administrator, setAdministrator] = useState(person?.administrator ?? false);
+  const [teamIds, setTeamIds] = useState(person?.teamIds ?? []);
+  const [rules, setRules] = useState(person?.rules ?? []);
+  const canDelegate = directory.capabilities.includes("people.delegate");
+  function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    const temporaryPassword = String(data.get("password") ?? "");
+    onSave({
+      name: String(data.get("name")).trim(),
+      login: String(data.get("login")).trim(),
+      administrator,
+      teamIds,
+      rules,
+      ...(temporaryPassword && { temporaryPassword }),
+    });
+  }
+  return (
+    <form className="ua-form" onSubmit={submit}>
+      <fieldset disabled={busy}>
+        <legend>{person ? "Editar usuário" : "Cadastrar usuário"}</legend>
+        <Credentials person={person} />
+        <section className="ua-block">
+          <label>
+            Perfil de acesso
+            <select
+              disabled={!canDelegate}
+              value={administrator ? "admin" : "custom"}
+              onChange={(e) => setAdministrator(e.target.value === "admin")}
+            >
+              <option value="custom">Personalizado</option>
+              <option value="admin">Administrador</option>
+            </select>
+          </label>
+          <TeamChecks directory={directory} teamIds={teamIds} change={setTeamIds} />
+        </section>
+        {!administrator && <Rules directory={directory} rules={rules} change={setRules} />}
+        <section className="ua-block">
+          <h3>Permissões</h3>
+          <label className="ua-check">
+            <input
+              type="checkbox"
+              checked={administrator}
+              disabled={!canDelegate}
+              onChange={(e) => setAdministrator(e.target.checked)}
+              aria-describedby="ua-admin-help"
+            />
+            Administrador
+          </label>
+          <small id="ua-admin-help">Concede acesso total ao ERP e permite nomear outros administradores.</small>
+        </section>
+      </fieldset>
+      <EditorActions busy={busy} onCancel={onCancel} label={person ? "Salvar alterações" : "Salvar usuário"} />
+    </form>
+  );
+}

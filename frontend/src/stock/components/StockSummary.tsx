@@ -1,0 +1,95 @@
+import React from "react";
+import { useRead } from "../../shared/reads/useRead";
+import { useApi } from "../../shared/session/PlantSession";
+import { stockPaths } from "../api";
+import { relationLabels } from "../domain/categories";
+import type { StockCategory, StockItem } from "../domain/movements";
+
+const iconPaths: Record<StockCategory, string> = {
+  raw: "M2 8l10-5 10 5-10 5z M2 12l10 5 10-5 M2 16l10 5 10-5",
+  subproduct: "M2 11l9-5 11 6-9 5z M2 11v3l11 6 9-5v-3 M13 17v3",
+  product: "M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5",
+};
+
+/** Foto cadastrada na Engenharia ou o ícone da categoria quando o item não tem foto. */
+function ItemPhoto({ item, category }: { item: StockItem; category: StockCategory }) {
+  const photo = useRead<{ dataUrl: string | null }>(useApi(), stockPaths.photo(item.id));
+  if (photo.value === "error")
+    return (
+      <div className="stock-photo">
+        <span>Foto indisponível</span>
+        <button type="button" onClick={photo.reload}>
+          Recarregar foto
+        </button>
+      </div>
+    );
+  return (
+    <div className="stock-photo">
+      {photo.value?.dataUrl ? (
+        <img src={photo.value.dataUrl} alt={"Foto de " + item.name} />
+      ) : (
+        <svg
+          viewBox="0 0 24 24"
+          width="40"
+          height="40"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.25"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <path d={iconPaths[category]} />
+        </svg>
+      )}
+    </div>
+  );
+}
+
+type Summary = { item: StockItem; category: StockCategory; physical: string; reserved: string; available: string };
+
+export function StockSummary({ item, category, physical, reserved, available }: Summary) {
+  return (
+    <div className="stock-summary">
+      <ItemPhoto item={item} category={category} />
+      <div className="stock-identity">
+        <small>{item.code}</small>
+        <h2>{item.name}</h2>
+        <dl className="stock-summary-balances" aria-label="Saldos do item">
+          <div>
+            <dt>Físico</dt>
+            <dd>{physical}</dd>
+          </div>
+          <div>
+            <dt>Reservado</dt>
+            <dd>{reserved}</dd>
+          </div>
+          <div>
+            <dt>Disponível</dt>
+            <dd>{available}</dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+  );
+}
+
+export function RelatedItems({ category, items }: { category: StockCategory; items: StockItem[] }) {
+  const [title, emptyMessage] = relationLabels[category];
+  return (
+    <section className="stock-relations" aria-labelledby="stock-relations-title">
+      <h3 id="stock-relations-title">{title}</h3>
+      {items.length ? (
+        <ul>
+          {items.map((item) => (
+            <li key={item.id}>
+              {item.code} · {item.name}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>{emptyMessage}</p>
+      )}
+    </section>
+  );
+}

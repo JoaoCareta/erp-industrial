@@ -33,12 +33,16 @@ try {
         return
     }
     if ($Stage -eq 'All') {
-        & $Gradle test --rerun jacocoTestReport installDist
+        & $Gradle ktlintCheck test --rerun jacocoTestReport installDist
+        Frontend @('run','lint')
+        Frontend @('run','typecheck')
         Frontend @('run','build')
         Frontend @('test')
         Frontend @('audit','--audit-level=critical')
         python scripts/advisories.py
     }
+    # The containers mount build/install and frontend/dist: rebuild them so a stage never tests a stale build.
+    if ($Stage -in 'E2E','Operations') { Build-Erp }
     Start-Erp $project $WebPort
     Frontend @('exec','--','playwright','install','chromium')
     if ($Stage -ne 'Operations') {

@@ -1,0 +1,24 @@
+package erp.outsourcing.api
+
+import java.util.UUID
+
+/* Linguagem publicada da Terceirização, lida pelo Painel. */
+
+data class PendingLot(
+    val shipmentId: UUID,
+    val lotNumber: Long,
+    val orderId: UUID,
+    val orderNumber: Long,
+    val quantity: Int,
+    val pending: Int,
+)
+
+/** Lotes ainda com um mesmo terceiro, agrupados pela unidade do contrato ("kit" ou "peça"). */
+data class ServiceGroup(val partner: String, val unit: String, val lots: List<PendingLot>) {
+    val openLots get() = lots.size
+    val pending get() = lots.sumOf { it.pending.toLong() }
+}
+
+fun interface PendingServices {
+    fun groups(plant: String): List<ServiceGroup>
+}

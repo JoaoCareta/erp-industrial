@@ -1,0 +1,119 @@
+package erp.access.domain
+
+import erp.shared.kernel.conflict
+import erp.shared.kernel.ensure
+import java.util.UUID
+
+/** Ficha de pessoa enviada pela administração. `login` nulo numa edição mantém o login atual. */
+class PersonInput(
+    val name: String,
+    val login: String? = null,
+    val administrator: Boolean = false,
+    val teamIds: Set<UUID> = emptySet(),
+    val rules: List<PersonRule> = emptyList(),
+    val revision: Int? = null,
+    val id: UUID? = null,
+    val temporaryPassword: String? = null,
+) {
+    val trimmedName get() = name.trim()
+    val trimmedLogin get() = login?.trim().orEmpty()
+
+    /** Valida senha, nome, login e regras pessoais contra os setores da fábrica. */
+    fun validate(sectors: Set<String>) {
+        ensure(temporaryPassword == null || temporaryPassword.length in 12..128) { "Use de 12 a 128 caracteres na senha temporária" }
+        ensure(trimmedName.length in 1..128 && trimmedLogin.length <= 128 && trimmedLogin.none { it.isWhitespace() || it.isISOControl() }) {
+            "Nome ou login inválido"
+        }
+        validateRules(rules, sectors)
+    }
+}
+
+data class AdminPerson(
+    val id: UUID,
+    val name: String,
+    val login: String,
+    val administrator: Boolean,
+    val revision: Int,
+    val teamIds: Set<UUID>,
+    val rules: List<PersonRule>,
+    val effective: List<EffectiveModule>,
+) {
+    /** Uma criação repetida com a mesma ficha devolve a pessoa já criada, desde que ela ainda não tenha sido editada. */
+    fun replays(input: PersonInput, hasPolicy: Boolean) = revision == 1 && hasPolicy && name == input.trimmedName &&
+        login == input.trimmedLogin && teamIds == input.teamIds && administrator == input.administrator &&
+        rules.toSet() == input.rules.toSet()
+}
+
+data class TeamInput(
+    val name: String,
+    val sectorId: String,
+    val rights: Set<String> = emptySet(),
+    val memberIds: Set<UUID> = emptySet(),
+    val revision: Int? = null,
+    val id: UUID? = null,
+) {
+    val trimmedName get() = name.trim()
+
+    fun validate(sectors: Set<String>) {
+        ensure(trimmedName.length in 1..128 && sectorId in sectors) { "Nome ou setor inválido" }
+        rights.forEach(::validatePermissionKey)
+    }
+}
+
+data class AdminTeam(
+    val id: UUID,
+    val name: String,
+    val sectorId: String,
+    val rights: Set<String>,
+    val memberIds: Set<UUID>,
+    val revision: Int,
+) {
+    /** Uma criação repetida com a mesma ficha devolve a equipe já criada, desde que ela ainda não tenha sido editada. */
+    fun replays(input: TeamInput) = revision == 1 && name == input.trimmedName && sectorId == input.sectorId &&
+        rights == input.rights && memberIds == input.memberIds
+
+    /** Direitos da equipe expressos como regras do setor, para a trilha de auditoria. */
+    fun asRules() = rights.map { PersonRule(it, sectorId, "allow") }
+}
+
+data class DirectoryView(
+    val capabilities: List<String>,
+    val people: List<AdminPerson>,
+    val teams: List<AdminTeam>,
+    val sectors: List<Sector>,
+    val modules: List<PermissionModule>,
+)
+
+data class RevisionInput(val revision: Int)
+
+/** Nome, login e revisão de uma conta na fábrica. */
+data class PersonRecord(val name: String, val login: String, val revision: Int)
+
+/** Toda edição informa a revisão que a pessoa leu; uma revisão diferente indica edição concorrente. */
+fun requireRevision(actual: Int, expected: Int?) {
+    if (actual != expected) conflict("O cadastro foi alterado. Atualize a ficha.")
+}
+
+fun staleRecord(): Nothing = conflict("O cadastro foi alterado. Atualize a ficha.")
+
+/** As permissões `admin.*` só vêm do perfil Administrador, nunca de regra ou equipe. */
+fun validatePermissionKey(key: String) = ensure(key in PermissionCatalog.keys && !key.startsWith("admin.")) { "Permissão inválida" }
+
+fun validateRules(rules: List<PersonRule>, sectors: Set<String>) {
+    ensure(rules.map { it.key to it.sectorId }.distinct().size == rules.size) { "Regra repetida" }
+    for (rule in rules) {
+        validatePermissionKey(rule.key)
+        ensure(rule.decision in setOf("allow", "deny") && (rule.sectorId == null || rule.sectorId in sectors)) {
+            "Decisão ou setor inválido"
+        }
+    }
+}
+
+/** Mudanças de regra para auditoria: cada escopo alterado com a decisão anterior e a nova (`inherit` quando ausente). */
+fun ruleChanges(before: List<PersonRule>, after: List<PersonRule>): List<Pair<String, String>> {
+    val previous = before.associate { (it.key to it.sectorId) to it.decision }
+    val next = after.associate { (it.key to it.sectorId) to it.decision }
+    return (previous.keys + next.keys).filter { previous[it] != next[it] }.map { scope ->
+        "${scope.first}/${scope.second ?: "*"}" to "${previous[scope] ?: "inherit"} → ${next[scope] ?: "inherit"}"
+    }
+}

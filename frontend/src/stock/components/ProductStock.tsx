@@ -1,0 +1,31 @@
+import React from "react";
+import { displayQuantity as display } from "../../shared/format/quantity";
+import { useRead } from "../../shared/reads/useRead";
+import { useApi } from "../../shared/session/PlantSession";
+import { ReadError } from "../../shared/ui/ReadError";
+import { stockPaths } from "../api";
+import { STOCK_READ_ERROR, type ProductBalance, type StockItem } from "../domain/movements";
+import { RelatedItems, StockSummary } from "./StockSummary";
+
+const kits = (amount: number) => display(String(amount), amount === 1 ? "kit" : "kits");
+
+/** Saldo do produto acabado em kits; produtos não recebem lançamentos nesta tela. */
+export function ProductStock({ item }: { item: StockItem }) {
+  const stock = useRead<ProductBalance>(useApi(), stockPaths.product(item.id));
+  if (!stock.value) return <p role="status">Consultando saldo…</p>;
+  if (stock.value === "error") return <ReadError retry={stock.reload} message={STOCK_READ_ERROR} />;
+  const { physical, reserved, available, disputed, subproducts } = stock.value;
+  return (
+    <div className="stock-detail">
+      <StockSummary
+        item={item}
+        category="product"
+        physical={kits(physical)}
+        reserved={kits(reserved)}
+        available={kits(available)}
+      />
+      {disputed > 0 && <p>{kits(disputed)} em disputa por recontagem.</p>}
+      <RelatedItems category="product" items={subproducts} />
+    </div>
+  );
+}

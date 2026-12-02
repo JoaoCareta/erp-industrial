@@ -1,0 +1,74 @@
+import { useRef, useState } from "react";
+import { ApiError, type ApiClient } from "../../shared/api/http";
+import { saveDirectoryEntry } from "../api";
+import {
+  administrationError,
+  type DirectoryKind,
+  type Person,
+  type PersonInput,
+  type Screen,
+  type TeamInput,
+} from "../domain/administration";
+
+export type DirectoryCommand = {
+  kind: DirectoryKind;
+  mode: "create" | "edit" | "delete";
+  item?: { id: string; revision: number };
+  data?: PersonInput | TeamInput;
+};
+
+/** New entries use the client id; edits and deletions send the revision the screen showed. */
+function commandEntry({ mode, item, data }: DirectoryCommand, createId: string) {
+  if (mode === "create") return { id: createId, body: { ...data } };
+  return item && { id: item.id, body: { ...data, revision: item.revision } };
+}
+
+/** Screen navigation and directory commands; each command waits for the server and rereads the directory. */
+export function useAdministration(api: ApiClient, reload: () => void) {
+  const [screen, setScreen] = useState<Screen>("people");
+  const [personId, setPerson] = useState("");
+  const [teamId, setTeam] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [fault, setFault] = useState(false);
+  const createId = useRef("");
+  const pending = useRef(false);
+  function open(next: Screen) {
+    if (pending.current) return;
+    if (next === "newPerson" || next === "newTeam") createId.current = crypto.randomUUID();
+    setFault(false);
+    setMessage("");
+    setScreen(next);
+  }
+  function select(person: Person) {
+    setPerson(person.id);
+    setMessage("");
+    setFault(false);
+  }
+  async function submit({ kind, mode, item, data }: DirectoryCommand) {
+    if (pending.current) return;
+    const entry = commandEntry({ kind, mode, item, data }, createId.current);
+    if (!entry) return;
+    const { id, body } = entry;
+    pending.current = true;
+    setBusy(true);
+    setFault(false);
+    setMessage("");
+    try {
+      await saveDirectoryEntry(api, { kind, mode, id, body });
+      if (kind === "people") setPerson(mode === "delete" ? "" : id);
+      setMessage(mode === "delete" ? "Exclusão confirmada." : "Alterações confirmadas.");
+      setScreen(kind);
+      reload();
+    } catch (error) {
+      setFault(true);
+      setMessage(administrationError(error instanceof ApiError ? error.status : undefined, kind));
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+  return { screen, personId, teamId, setTeam, busy, message, fault, open, select, submit };
+}
+
+export type Administration = ReturnType<typeof useAdministration>;

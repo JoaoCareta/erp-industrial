@@ -1,11 +1,18 @@
 package erp
 
-import erp.access.Access
-import erp.access.DirectoryIdentity
-import java.util.UUID
+import erp.access.application.AuthorizationService
+import erp.access.application.DirectoryIdentity
+import erp.shared.kernel.Actor
+import erp.shared.kernel.DomainError
+import erp.shared.kernel.PlantId
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
-import org.mockito.Mockito.*
+import org.mockito.Mockito.doThrow
+import org.mockito.Mockito.times
+import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
+import org.mockito.Mockito.verifyNoMoreInteractions
+import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
@@ -16,18 +23,20 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.*
 import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: JdbcTemplate, val access: Access) {
+class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: JdbcTemplate, val access: AuthorizationService) {
     @MockitoBean lateinit var identity: DirectoryIdentity
     val issuer = System.getenv("OIDC_ISSUER")
     val admin = "00000000-0000-4000-8000-000000000002"
     val leader = "00000000-0000-4000-8000-000000000001"
     val path = "/api/units/eduk/user-administration"
-    fun token(id: String) = Jwt.withTokenValue("test").header("alg","none").issuer(issuer).subject(id).build()
+    fun token(id: String) = Jwt.withTokenValue("test").header("alg", "none").issuer(issuer).subject(id).build()
     fun principal(id: String) = jwt().jwt(token(id))
+    fun actor(token: Jwt) = Actor(token.issuer.toString(), token.subject)
 
     @Test fun managementRequiresAnAdministratorInTheSelectedPlant() {
         mvc.get(path) { with(principal(leader)) }.andExpect { status { isForbidden() } }
@@ -44,76 +53,142 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         val id = UUID.randomUUID()
         val password = "temporaria-local-1234"
         val login = "maria.teste"
-        `when`(identity.provision(issuer,id,login,"Maria",password)).thenReturn(id.toString())
+        `when`(identity.provision(issuer, id, login, "Maria", password)).thenReturn(id.toString())
         mvc.post("$path/teams") {
-            with(principal(admin)); contentType=APPLICATION_JSON
-            content="""{"id":"$team","name":"Pintura de placas","sectorId":"pintura","rights":["board.open","board.data.people","board.data.costs"],"memberIds":[]}"""
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content =
+                """{"id":"$team","name":"Pintura de placas","sectorId":"pintura","rights":["board.open","board.data.people","board.data.costs"],"memberIds":[]}"""
         }.andExpect { status { is2xxSuccessful() } }
         val deny = """[{"key":"board.data.costs","decision":"deny","sectorId":"pintura"}]"""
         fun person(isAdmin: Boolean, revision: Int, rules: String = deny) =
             """{"id":"$id","login":"$login","name":"Maria","administrator":$isAdmin,"revision":$revision,"teamIds":["$team"],"rules":$rules}"""
         mvc.post("$path/people") {
-            with(principal(admin)); contentType=APPLICATION_JSON
-            content=person(false,0).dropLast(1)+""","temporaryPassword":"$password"}"""
-        }.andExpect { status { is2xxSuccessful() }; jsonPath("$.revision") { value(1) }; jsonPath("$.temporaryPassword") { doesNotExist() } }
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = person(false, 0).dropLast(1) + ""","temporaryPassword":"$password"}"""
+        }.andExpect {
+            status { is2xxSuccessful() }
+            jsonPath("$.revision") { value(1) }
+            jsonPath("$.temporaryPassword") { doesNotExist() }
+        }
         val maria = token(id.toString())
-        val scope = access.scope(maria,"board.open","eduk")
-        assertTrue(scope.allows("pintura")); assertFalse(scope.allows("corte")); assertFalse(scope.unrestricted)
-        assertTrue(scope.allowsField("board.data.people","pintura")); assertFalse(scope.allowsField("board.data.costs","pintura"))
-        mvc.put("$path/people/$id") { with(principal(admin)); contentType=APPLICATION_JSON; content=person(true,1) }
+        val scope = access.scope(actor(maria), "board.open", PlantId("eduk"))
+        assertTrue(scope.allows("pintura"))
+        assertFalse(scope.allows("corte"))
+        assertFalse(scope.unrestricted)
+        assertTrue(scope.allowsField("board.data.people", "pintura"))
+        assertFalse(scope.allowsField("board.data.costs", "pintura"))
+        mvc.put("$path/people/$id") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = person(true, 1)
+        }
             .andExpect { status { isOk() } }
         mvc.get(path) { with(principal(id.toString())) }.andExpect { status { isOk() } }
-        mvc.put("$path/people/$id") { with(principal(admin)); contentType=APPLICATION_JSON; content=person(false,1) }
+        mvc.put("$path/people/$id") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = person(false, 1)
+        }
             .andExpect { status { isConflict() } }
-        mvc.put("$path/people/$id") { with(principal(admin)); contentType=APPLICATION_JSON; content=person(false,2) }
+        mvc.put("$path/people/$id") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = person(false, 2)
+        }
             .andExpect { status { isOk() } }
         mvc.get(path) { with(principal(id.toString())) }.andExpect { status { isForbidden() } }
-        mvc.delete("$path/teams/$team") { with(principal(admin)); contentType=APPLICATION_JSON; content="""{"revision":2}""" }
+        mvc.delete("$path/teams/$team") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = """{"revision":2}"""
+        }
             .andExpect { status { isNoContent() } }
-        mvc.delete("$path/people/$id") { with(principal(admin)); contentType=APPLICATION_JSON; content="""{"revision":4}""" }
+        mvc.delete("$path/people/$id") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = """{"revision":4}"""
+        }
             .andExpect { status { isNoContent() } }
         mvc.get("/api/me/context") { with(principal(id.toString())) }.andExpect { status { isForbidden() } }
-        assertEquals(1,db.queryForObject("select count(*) from account where id=? and removed_at is not null",Int::class.java,id))
-        verify(identity).disable(issuer,id.toString())
+        assertEquals(1, db.queryForObject("select count(*) from account where id=? and removed_at is not null", Int::class.java, id))
+        verify(identity).disable(issuer, id.toString())
     }
 
     @Test fun anOperatorCannotGiveAdministrativePrivilegesOrClaimForeignTeams() {
-        val id=UUID.randomUUID()
-        fun attempt(actor:String,person:String,expected:Int) {
-            mvc.post("$path/people") { with(principal(actor)); contentType=APPLICATION_JSON; content=person }
+        val id = UUID.randomUUID()
+        fun attempt(actor: String, person: String, expected: Int) {
+            mvc.post("$path/people") {
+                with(principal(actor))
+                contentType = APPLICATION_JSON
+                content = person
+            }
                 .andExpect { status { isEqualTo(expected) } }
         }
-        val base="""{"id":"$id","login":"a.test","name":"A","temporaryPassword":"long-password-local","teamIds":[],"rules":[]}"""
-        attempt(leader,base,403)
-        attempt(admin,base.replace("long-password-local","curta"),400)
-        attempt(admin,base.replace("\"rules\":[]",""" "rules":[{"key":"admin.delegate","decision":"allow"}]"""),400)
-        attempt(admin,base.replace("\"rules\":[]",""" "rules":[{"key":"board.open","sectorId":"inexistente","decision":"allow"}]"""),400)
-        attempt(admin,base.replace("\"teamIds\":[]",""" "teamIds":["${UUID.randomUUID()}"]"""),404)
+        val base = """{"id":"$id","login":"a.test","name":"A","temporaryPassword":"long-password-local","teamIds":[],"rules":[]}"""
+        attempt(leader, base, 403)
+        attempt(admin, base.replace("long-password-local", "curta"), 400)
+        attempt(admin, base.replace("\"rules\":[]", """ "rules":[{"key":"admin.delegate","decision":"allow"}]"""), 400)
+        attempt(admin, base.replace("\"rules\":[]", """ "rules":[{"key":"board.open","sectorId":"inexistente","decision":"allow"}]"""), 400)
+        attempt(admin, base.replace("\"teamIds\":[]", """ "teamIds":["${UUID.randomUUID()}"]"""), 404)
         verifyNoInteractions(identity)
     }
 
     @Test fun changingTeamsAndPersonalOverridesTakesEffectOnTheSameToken() {
-        val team=UUID.randomUUID()
-        val id=UUID.fromString(leader)
-        val jwt=token(leader)
-        val base="""{"id":"$team","name":"Corte a laser","sectorId":"corte","rights":["board.open","board.data.prices"],"memberIds":["$id"]}"""
-        mvc.post("$path/teams") { with(principal(admin)); contentType=APPLICATION_JSON; content=base }
-            .andExpect { status { isOk() }; jsonPath("$.memberIds[0]") { value(leader) } }
-        mvc.post("$path/teams") { with(principal(admin)); contentType=APPLICATION_JSON; content=base }
-            .andExpect { status { isOk() }; jsonPath("$.revision") { value(1) } }
-        assertTrue(access.scope(jwt,"board.open","eduk").allowsField("board.data.prices","corte"))
-        val rules="""[{"key":"board.open","decision":"allow"},{"key":"board.open","sectorId":"pintura","decision":"deny"},
+        val team = UUID.randomUUID()
+        val id = UUID.fromString(leader)
+        val jwt = token(leader)
+        val base =
+            """{"id":"$team","name":"Corte a laser","sectorId":"corte","rights":["board.open","board.data.prices"],"memberIds":["$id"]}"""
+        mvc.post("$path/teams") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = base
+        }
+            .andExpect {
+                status { isOk() }
+                jsonPath("$.memberIds[0]") { value(leader) }
+            }
+        mvc.post("$path/teams") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = base
+        }
+            .andExpect {
+                status { isOk() }
+                jsonPath("$.revision") { value(1) }
+            }
+        assertTrue(access.scope(actor(jwt), "board.open", PlantId("eduk")).allowsField("board.data.prices", "corte"))
+        val rules = """[{"key":"board.open","decision":"allow"},{"key":"board.open","sectorId":"pintura","decision":"deny"},
             {"key":"board.data.prices","decision":"deny"},{"key":"board.data.prices","sectorId":"corte","decision":"allow"}]"""
-        val update="""{"name":"Ana","login":"","teamIds":["$team"],"rules":$rules,"revision":1}"""
-        mvc.put("$path/people/$id") { with(principal(admin)); contentType=APPLICATION_JSON; content=update }
-            .andExpect { status { isOk() }; jsonPath("$.revision") { value(2) } }
-        val scope=access.scope(jwt,"board.open","eduk")
-        assertTrue(scope.allows("corte")); assertTrue(scope.allowsField("board.data.prices","corte"))
-        assertFalse(scope.allows("pintura")); assertFalse(scope.allowsField("board.data.prices","pintura"))
-        val changed=base.replace("\"sectorId\":\"corte\"","\"sectorId\":\"pintura\"")
-            .replace("""["$id"]""","[]").dropLast(1)+""","revision":1}"""
-        mvc.put("$path/teams/$team") { with(principal(admin)); contentType=APPLICATION_JSON; content=changed }
-            .andExpect { status { isOk() }; jsonPath("$.memberIds") { isEmpty() }; jsonPath("$.revision") { value(2) } }
+        val update = """{"name":"Ana","login":"","teamIds":["$team"],"rules":$rules,"revision":1}"""
+        mvc.put("$path/people/$id") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = update
+        }
+            .andExpect {
+                status { isOk() }
+                jsonPath("$.revision") { value(2) }
+            }
+        val scope = access.scope(actor(jwt), "board.open", PlantId("eduk"))
+        assertTrue(scope.allows("corte"))
+        assertTrue(scope.allowsField("board.data.prices", "corte"))
+        assertFalse(scope.allows("pintura"))
+        assertFalse(scope.allowsField("board.data.prices", "pintura"))
+        val changed = base.replace("\"sectorId\":\"corte\"", "\"sectorId\":\"pintura\"")
+            .replace("""["$id"]""", "[]").dropLast(1) + ""","revision":1}"""
+        mvc.put("$path/teams/$team") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = changed
+        }
+            .andExpect {
+                status { isOk() }
+                jsonPath("$.memberIds") { isEmpty() }
+                jsonPath("$.revision") { value(2) }
+            }
         mvc.get(path) { with(principal(admin)) }.andExpect {
             jsonPath("$.people[?(@.id == '$id' && @.revision == 3)]") { isNotEmpty() }
         }
@@ -121,22 +196,37 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
     }
 
     @Test fun anAdministratorCanCreateATeamlessAccountAndUpdateItsLoginAndName() {
-        val id=UUID.randomUUID()
-        val password="temporaria-mudar-123"
-        val create="""{"id":"$id","name":"Nova pessoa","login":"nova","temporaryPassword":"$password"}"""
-        `when`(identity.provision(issuer,id,"nova","Nova pessoa",password)).thenReturn(id.toString())
+        val id = UUID.randomUUID()
+        val password = "temporaria-mudar-123"
+        val create = """{"id":"$id","name":"Nova pessoa","login":"nova","temporaryPassword":"$password"}"""
+        `when`(identity.provision(issuer, id, "nova", "Nova pessoa", password)).thenReturn(id.toString())
         repeat(2) {
-            mvc.post("$path/people") { with(principal(admin)); contentType=APPLICATION_JSON; content=create }
-                .andExpect { status { isOk() }; jsonPath("$.revision") { value(1) } }
+            mvc.post("$path/people") {
+                with(principal(admin))
+                contentType = APPLICATION_JSON
+                content = create
+            }
+                .andExpect {
+                    status { isOk() }
+                    jsonPath("$.revision") { value(1) }
+                }
         }
-        verify(identity,times(1)).provision(issuer,id,"nova","Nova pessoa",password)
+        verify(identity, times(1)).provision(issuer, id, "nova", "Nova pessoa", password)
         mvc.get("/api/me/context") { with(principal(id.toString())) }.andExpect {
-            jsonPath("$.units[0].managed") { value(true) }; jsonPath("$.units[0].actions") { isEmpty() }
+            jsonPath("$.units[0].managed") { value(true) }
+            jsonPath("$.units[0].actions") { isEmpty() }
         }
-        mvc.put("$path/people/$id") { with(principal(admin)); contentType=APPLICATION_JSON
-            content="""{"name":"Pessoa editada","login":"pessoa.editada","revision":1}""" }
-            .andExpect { status { isOk() }; jsonPath("$.login") { value("pessoa.editada") }; jsonPath("$.name") { value("Pessoa editada") } }
-        verify(identity).update(issuer,id.toString(),"pessoa.editada","Pessoa editada")
+        mvc.put("$path/people/$id") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = """{"name":"Pessoa editada","login":"pessoa.editada","revision":1}"""
+        }
+            .andExpect {
+                status { isOk() }
+                jsonPath("$.login") { value("pessoa.editada") }
+                jsonPath("$.name") { value("Pessoa editada") }
+            }
+        verify(identity).update(issuer, id.toString(), "pessoa.editada", "Pessoa editada")
         mvc.put("$path/people/$id") {
             with(principal(admin))
             contentType = APPLICATION_JSON
@@ -145,127 +235,173 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             status { isOk() }
             jsonPath("$.login") { value("pessoa.editada") }
         }
-        verify(identity).update(issuer,id.toString(),null,null,password)
+        verify(identity).update(issuer, id.toString(), null, null, password)
     }
 
     @Test fun legacyAccountCanBeRenamedAndItsPasswordResetWithoutEnteringItsLogin() {
         val target = "$path/people/$leader"
-        fun edit(revision: Int, name: String, password: String? = null) =
-            mvc.put(target) {
-                with(principal(admin))
-                contentType = APPLICATION_JSON
-                val credential = password?.let { ""","temporaryPassword":"$it"""" }.orEmpty()
-                content = """{"name":"$name","login":"","revision":$revision$credential}"""
-            }
-        edit(0,"Ana Silva").andExpect {
+        fun edit(revision: Int, name: String, password: String? = null) = mvc.put(target) {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            val credential = password?.let { ""","temporaryPassword":"$it"""" }.orEmpty()
+            content = """{"name":"$name","login":"","revision":$revision$credential}"""
+        }
+        edit(0, "Ana Silva").andExpect {
             status { isOk() }
             jsonPath("$.name") { value("Ana Silva") }
             jsonPath("$.login") { value("") }
             jsonPath("$.revision") { value(1) }
         }
-        assertNull(db.queryForObject("select directory_login from account where id=?",String::class.java,leader))
+        assertNull(db.queryForObject("select directory_login from account where id=?", String::class.java, leader))
         for (invalid in listOf("", "x".repeat(11), "x".repeat(129))) {
-            edit(1,"Ana Silva",invalid).andExpect { status { isBadRequest() } }
+            edit(1, "Ana Silva", invalid).andExpect { status { isBadRequest() } }
         }
-        verify(identity).update(issuer,leader,null,"Ana Silva")
+        verify(identity).update(issuer, leader, null, "Ana Silva")
         val password = "a".repeat(12)
-        edit(1,"Ana Silva",password).andExpect {
+        edit(1, "Ana Silva", password).andExpect {
             status { isOk() }
             jsonPath("$.revision") { value(2) }
             jsonPath("$.temporaryPassword") { doesNotExist() }
         }
-        edit(1,"Ana Silva",password).andExpect { status { isConflict() } }
+        edit(1, "Ana Silva", password).andExpect { status { isConflict() } }
         val longPassword = "z".repeat(128)
-        edit(2,"Ana Santos",longPassword).andExpect {
+        edit(2, "Ana Santos", longPassword).andExpect {
             status { isOk() }
             jsonPath("$.name") { value("Ana Santos") }
             jsonPath("$.revision") { value(3) }
         }
-        verify(identity).update(issuer,leader,null,null,password)
-        verify(identity).update(issuer,leader,null,"Ana Santos",longPassword)
+        verify(identity).update(issuer, leader, null, null, password)
+        verify(identity).update(issuer, leader, null, "Ana Santos", longPassword)
         verifyNoMoreInteractions(identity)
-        val audit = db.queryForList("select reason from access_audit where actor=? and target=? and action='account.password.reset'",
-            String::class.java,admin,"eduk/$leader").filterNotNull()
-        assertEquals(2,audit.size)
+        val audit = db.queryForList(
+            "select reason from access_audit where actor=? and target=? and action='account.password.reset'",
+            String::class.java,
+            admin,
+            "eduk/$leader",
+        ).filterNotNull()
+        assertEquals(2, audit.size)
         assertTrue(audit.none { it.contains(password) || it.contains(longPassword) })
     }
 
     @Test fun staleDirectoryRequestsCannotOverwriteOrRecreateRecords() {
-        val id=UUID.randomUUID()
-        val team=UUID.randomUUID()
-        val other=UUID.randomUUID()
-        val pass="temporaria-segura-local"
-        `when`(identity.provision(issuer,id,"novo","Novo",pass)).thenReturn(id.toString())
-        fun make(body:String,status:Int) {
-            mvc.post("$path/people") { with(principal(admin)); contentType=APPLICATION_JSON; content=body }
+        val id = UUID.randomUUID()
+        val team = UUID.randomUUID()
+        val other = UUID.randomUUID()
+        val pass = "temporaria-segura-local"
+        `when`(identity.provision(issuer, id, "novo", "Novo", pass)).thenReturn(id.toString())
+        fun make(body: String, status: Int) {
+            mvc.post("$path/people") {
+                with(principal(admin))
+                contentType = APPLICATION_JSON
+                content = body
+            }
                 .andExpect { this.status { isEqualTo(status) } }
         }
-        fun makeTeam(body:String,status:Int) {
-            mvc.post("$path/teams") { with(principal(admin)); contentType=APPLICATION_JSON; content=body }
+        fun makeTeam(body: String, status: Int) {
+            mvc.post("$path/teams") {
+                with(principal(admin))
+                contentType = APPLICATION_JSON
+                content = body
+            }
                 .andExpect { this.status { isEqualTo(status) } }
         }
-        val teamBody="""{"id":"$team","sectorId":"corte","name":"Equipe","rights":[]}"""
-        makeTeam(teamBody,200)
-        val person="""{"id":"$id","name":"Novo","login":"novo","temporaryPassword":"$pass"}"""
-        make(person,200)
-        for(suffix in listOf(""","teamIds":["$team"]""",""","administrator":true""",""","rules":[{"key":"board.open","decision":"allow"}]""")) {
-            make(person.dropLast(1)+suffix+"}",409)
+        val teamBody = """{"id":"$team","sectorId":"corte","name":"Equipe","rights":[]}"""
+        makeTeam(teamBody, 200)
+        val person = """{"id":"$id","name":"Novo","login":"novo","temporaryPassword":"$pass"}"""
+        make(person, 200)
+        for (suffix in listOf(
+            ""","teamIds":["$team"]""",
+            ""","administrator":true""",
+            ""","rules":[{"key":"board.open","decision":"allow"}]""",
+        )) {
+            make(person.dropLast(1) + suffix + "}", 409)
         }
-        make(person.replace("Novo","Outro"),409)
-        make(person.replace("\"novo\"","\"outro\""),409)
-        make(person.replace(id.toString(),other.toString()),409)
-        make(person.replace(id.toString(),"00000000-0000-4000-8000-000000000005"),409)
-        for(login in listOf("","a b","x".repeat(129))) make(person.replace("\"novo\"","\"$login\""),400)
-        make(person.replace("Novo",""),400)
-        make(person.replace("Novo","a".repeat(129)),400)
-        make(person.replace(""","temporaryPassword":"$pass"""",""),400)
-        val allow="""{"key":"board.open","decision":"allow"}"""
-        make(person.dropLast(1)+""","rules":[$allow,$allow]}""",400)
-        make(person.dropLast(1)+""","rules":[{"key":"missing.open","decision":"allow"}]}""",400)
-        make(person.dropLast(1)+""","rules":[{"key":"board.open","decision":"typo"}]}""",400)
-        for(suffix in listOf(""","rights":["board.open"]""",""","memberIds":["$id"]"""))
-            makeTeam(teamBody.dropLast(1)+suffix+"}",409)
-        makeTeam(teamBody.replace("Equipe","Outro"),409)
-        makeTeam(teamBody.replace("corte","pintura"),409)
-        makeTeam(teamBody.replace("corte","unknown"),400)
-        makeTeam(teamBody.replace("Equipe",""),400)
-        makeTeam(teamBody.replace("Equipe","a".repeat(129)),400)
-        mvc.put("$path/teams/$other") { with(principal(admin)); contentType=APPLICATION_JSON; content=teamBody }
+        make(person.replace("Novo", "Outro"), 409)
+        make(person.replace("\"novo\"", "\"outro\""), 409)
+        make(person.replace(id.toString(), other.toString()), 409)
+        make(person.replace(id.toString(), "00000000-0000-4000-8000-000000000005"), 409)
+        for (login in listOf("", "a b", "x".repeat(129))) make(person.replace("\"novo\"", "\"$login\""), 400)
+        make(person.replace("Novo", ""), 400)
+        make(person.replace("Novo", "a".repeat(129)), 400)
+        make(person.replace(""","temporaryPassword":"$pass"""", ""), 400)
+        val allow = """{"key":"board.open","decision":"allow"}"""
+        make(person.dropLast(1) + ""","rules":[$allow,$allow]}""", 400)
+        make(person.dropLast(1) + ""","rules":[{"key":"missing.open","decision":"allow"}]}""", 400)
+        make(person.dropLast(1) + ""","rules":[{"key":"board.open","decision":"typo"}]}""", 400)
+        for (suffix in listOf(""","rights":["board.open"]""", ""","memberIds":["$id"]""")) {
+            makeTeam(teamBody.dropLast(1) + suffix + "}", 409)
+        }
+        makeTeam(teamBody.replace("Equipe", "Outro"), 409)
+        makeTeam(teamBody.replace("corte", "pintura"), 409)
+        makeTeam(teamBody.replace("corte", "unknown"), 400)
+        makeTeam(teamBody.replace("Equipe", ""), 400)
+        makeTeam(teamBody.replace("Equipe", "a".repeat(129)), 400)
+        mvc.put("$path/teams/$other") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = teamBody
+        }
             .andExpect { status { isNotFound() } }
-        mvc.put("$path/people/$other") { with(principal(admin)); contentType=APPLICATION_JSON; content=person }
+        mvc.put("$path/people/$other") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = person
+        }
             .andExpect { status { isNotFound() } }
-        val noPassword=person.replace(""","temporaryPassword":"$pass"""","").dropLast(1)
-        mvc.put("$path/people/$id") { with(principal(admin)); contentType=APPLICATION_JSON; content="""{"name":"Novo","login":"","revision":1}""" }
+        val noPassword = person.replace(""","temporaryPassword":"$pass"""", "").dropLast(1)
+        mvc.put("$path/people/$id") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content =
+                """{"name":"Novo","login":"","revision":1}"""
+        }
             .andExpect { status { isBadRequest() } }
-        mvc.put("$path/people/$id") { with(principal(admin)); contentType=APPLICATION_JSON; content=noPassword+""","teamIds":["$team"],"revision":1}""" }
+        mvc.put("$path/people/$id") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content =
+                noPassword + ""","teamIds":["$team"],"revision":1}"""
+        }
             .andExpect { status { isOk() } }
-        mvc.put("$path/people/$id") { with(principal(admin)); contentType=APPLICATION_JSON; content=noPassword+""","revision":2}""" }
-            .andExpect { status { isOk() }; jsonPath("$.teamIds") { isEmpty() } }
-        make(person,409)
-        makeTeam(teamBody,409)
-        verify(identity,times(1)).provision(issuer,id,"novo","Novo",pass)
+        mvc.put("$path/people/$id") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = noPassword + ""","revision":2}"""
+        }
+            .andExpect {
+                status { isOk() }
+                jsonPath("$.teamIds") { isEmpty() }
+            }
+        make(person, 409)
+        makeTeam(teamBody, 409)
+        verify(identity, times(1)).provision(issuer, id, "novo", "Novo", pass)
     }
 
     @Test fun stalePasswordResetFromAnotherLegacyPlantRequiresReloadingThePerson() {
         val actor = "00000000-0000-4000-8000-000000000007"
         val regional = "00000000-0000-4000-8000-000000000006"
-        for (unit in listOf("birigui","aracatuba")) {
-            db.update("insert into user_policy(plant_id,account_id,administrator) values(?,?,true)",unit,actor)
+        for (unit in listOf("birigui", "aracatuba")) {
+            db.update("insert into user_policy(plant_id,account_id,administrator) values(?,?,true)", unit, actor)
         }
-        fun reset(plant: String, revision: Int, password: String) =
-            mvc.put("/api/units/$plant/user-administration/people/$regional") {
-                with(principal(actor))
-                contentType = APPLICATION_JSON
-                content = """{"name":"Gerência regional","revision":$revision,"temporaryPassword":"$password"}"""
-            }
+        fun reset(plant: String, revision: Int, password: String) = mvc.put("/api/units/$plant/user-administration/people/$regional") {
+            with(principal(actor))
+            contentType = APPLICATION_JSON
+            content = """{"name":"Gerência regional","revision":$revision,"temporaryPassword":"$password"}"""
+        }
         val first = "primeira-temporaria"
         val next = "segunda-temporaria"
-        reset("birigui",0,first).andExpect { status { isOk() }; jsonPath("$.revision") { value(1) } }
-        reset("aracatuba",0,next).andExpect { status { isConflict() } }
-        reset("aracatuba",1,next).andExpect { status { isOk() }; jsonPath("$.revision") { value(2) } }
-        reset("birigui",1,first).andExpect { status { isConflict() } }
-        verify(identity).update(issuer,regional,null,null,first)
-        verify(identity).update(issuer,regional,null,null,next)
+        reset("birigui", 0, first).andExpect {
+            status { isOk() }
+            jsonPath("$.revision") { value(1) }
+        }
+        reset("aracatuba", 0, next).andExpect { status { isConflict() } }
+        reset("aracatuba", 1, next).andExpect {
+            status { isOk() }
+            jsonPath("$.revision") { value(2) }
+        }
+        reset("birigui", 1, first).andExpect { status { isConflict() } }
+        verify(identity).update(issuer, regional, null, null, first)
+        verify(identity).update(issuer, regional, null, null, next)
         verifyNoMoreInteractions(identity)
     }
 
@@ -273,14 +409,15 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         val actor = "00000000-0000-4000-8000-000000000007"
         val regional = "00000000-0000-4000-8000-000000000006"
         val administration = "/api/units/aracatuba/user-administration"
-        db.update("insert into user_policy(plant_id,account_id,administrator) values('aracatuba',?,true)",actor)
-        db.update("insert into user_policy(plant_id,account_id) values('birigui',?)",regional)
-        db.update("insert into assignment(group_id,account_id,role_id,plant_id) values('grupo-demo',?,'admin','aracatuba')",regional)
-        db.update("update account set directory_login='regional' where id=?",regional)
+        db.update("insert into user_policy(plant_id,account_id,administrator) values('aracatuba',?,true)", actor)
+        db.update("insert into user_policy(plant_id,account_id) values('birigui',?)", regional)
+        db.update("insert into assignment(group_id,account_id,role_id,plant_id) values('grupo-demo',?,'admin','aracatuba')", regional)
+        db.update("update account set directory_login='regional' where id=?", regional)
         mvc.post("$administration/people") {
             with(principal(actor))
             contentType = APPLICATION_JSON
-            content = """{"id":"$regional","login":"regional","name":"Gerência regional","administrator":true,"temporaryPassword":"senha-de-entrada"}"""
+            content =
+                """{"id":"$regional","login":"regional","name":"Gerência regional","administrator":true,"temporaryPassword":"senha-de-entrada"}"""
         }.andExpect { status { isConflict() } }
         mvc.post("$administration/teams") {
             with(principal(actor))
@@ -293,68 +430,88 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         verifyNoInteractions(identity)
     }
 
-    @Test @Transactional(propagation=org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    @Test
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     fun directoryRejectionRollsBackTheIdentityPolicyAndPasswordAudit() {
         val password = "recusada-pelo-diretorio"
         val name = "Nome recusado"
-        val rejection = org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST)
-        doThrow(rejection).`when`(identity).update(issuer,leader,null,name,password)
-        fun auditCount() = db.queryForObject("select count(*) from access_audit where target=? and result='allowed'",
-            Int::class.java,"eduk/$leader")
+        val rejection = DomainError.Invalid("Cadastro recusado pelo diretório")
+        doThrow(rejection).`when`(identity).update(issuer, leader, null, name, password)
+        fun auditCount() = db.queryForObject(
+            "select count(*) from access_audit where target=? and result='allowed'",
+            Int::class.java,
+            "eduk/$leader",
+        )
         val initialAuditCount = auditCount()
         mvc.put("$path/people/$leader") {
             with(principal(admin))
             contentType = APPLICATION_JSON
             content = """{"name":"$name","administrator":true,"revision":0,"temporaryPassword":"$password"}"""
         }.andExpect { status { isBadRequest() } }
-        assertEquals("Ana",db.queryForObject("select name from account where id=?",String::class.java,leader))
-        assertEquals(0,db.queryForObject("select count(*) from user_policy where account_id=?",Int::class.java,leader))
-        assertEquals(initialAuditCount,auditCount())
+        assertEquals("Ana", db.queryForObject("select name from account where id=?", String::class.java, leader))
+        assertEquals(0, db.queryForObject("select count(*) from user_policy where account_id=?", Int::class.java, leader))
+        assertEquals(initialAuditCount, auditCount())
     }
 
     @Test fun changingOrRemovingASharedLoginRequiresAuthorityInAllItsPlants() {
-        val actor="00000000-0000-4000-8000-000000000007"
-        val regional="00000000-0000-4000-8000-000000000006"
-        db.update("insert into user_policy(plant_id,account_id,administrator) values('birigui',?,true)",actor)
-        val target="/api/units/birigui/user-administration/people/$regional"
-        fun edit(login:String,name:String,expected:Int,password:String?=null) {
-            mvc.put(target) { with(principal(actor));contentType=APPLICATION_JSON
+        val actor = "00000000-0000-4000-8000-000000000007"
+        val regional = "00000000-0000-4000-8000-000000000006"
+        db.update("insert into user_policy(plant_id,account_id,administrator) values('birigui',?,true)", actor)
+        val target = "/api/units/birigui/user-administration/people/$regional"
+        fun edit(login: String, name: String, expected: Int, password: String? = null) {
+            mvc.put(target) {
+                with(principal(actor))
+                contentType = APPLICATION_JSON
                 val credential = password?.let { ""","temporaryPassword":"$it"""" }.orEmpty()
-                content="""{"login":"$login","name":"$name","revision":0$credential}""" }
+                content = """{"login":"$login","name":"$name","revision":0$credential}"""
+            }
                 .andExpect { status { isEqualTo(expected) } }
         }
-        edit("","Nome novo",403)
-        edit("","Gerência regional",403,"temporaria-local-1234")
-        edit("login.novo","Nome novo",403)
-        mvc.delete(target) { with(principal(actor));contentType=APPLICATION_JSON;content="""{"revision":0}""" }
+        edit("", "Nome novo", 403)
+        edit("", "Gerência regional", 403, "temporaria-local-1234")
+        edit("login.novo", "Nome novo", 403)
+        mvc.delete(target) {
+            with(principal(actor))
+            contentType = APPLICATION_JSON
+            content = """{"revision":0}"""
+        }
             .andExpect { status { isForbidden() } }
-        edit("","Gerência regional",200)
+        edit("", "Gerência regional", 200)
         verifyNoInteractions(identity)
     }
 
-    @Test @Transactional(propagation=org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    @Test
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     fun competingSavesOfATeamHaveOneWinnerAndOneStaleRevision() {
-        val team=UUID.randomUUID()
-        val target="$path/teams/$team"
-        val start=java.util.concurrent.CountDownLatch(1)
-        val pool=java.util.concurrent.Executors.newFixedThreadPool(2)
-        fun form(name:String)="""{"id":"$team","name":"$name","sectorId":"corte","rights":[],"revision":1}"""
+        val team = UUID.randomUUID()
+        val target = "$path/teams/$team"
+        val start = java.util.concurrent.CountDownLatch(1)
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
+        fun form(name: String) = """{"id":"$team","name":"$name","sectorId":"corte","rights":[],"revision":1}"""
         try {
-            mvc.post("$path/teams") { with(principal(admin)); contentType=APPLICATION_JSON;content=form("Concorrência $team") }
+            mvc.post("$path/teams") {
+                with(principal(admin))
+                contentType = APPLICATION_JSON
+                content = form("Concorrência $team")
+            }
                 .andExpect { status { isOk() } }
-            val saves=listOf("A","B").map { suffix ->
+            val saves = listOf("A", "B").map { suffix ->
                 pool.submit<Int> {
                     start.await()
-                    mvc.put(target) { with(principal(admin));contentType=APPLICATION_JSON;content=form("$team-$suffix") }
+                    mvc.put(target) {
+                        with(principal(admin))
+                        contentType = APPLICATION_JSON
+                        content = form("$team-$suffix")
+                    }
                         .andReturn().response.status
                 }
             }
             start.countDown()
-            assertEquals(listOf(200,409),saves.map { it.get(12,java.util.concurrent.TimeUnit.SECONDS) }.sorted())
-            assertEquals(2,db.queryForObject("select revision from access_team where id=?",Int::class.java,team))
+            assertEquals(listOf(200, 409), saves.map { it.get(12, java.util.concurrent.TimeUnit.SECONDS) }.sorted())
+            assertEquals(2, db.queryForObject("select revision from access_team where id=?", Int::class.java, team))
         } finally {
             pool.shutdownNow()
-            db.update("delete from access_team where id=?",team)
+            db.update("delete from access_team where id=?", team)
             db.update("delete from access_audit where target=?", "eduk/$team")
         }
     }

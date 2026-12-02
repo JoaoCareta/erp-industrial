@@ -10,8 +10,20 @@ async function login(page: Page, user: string) {
 }
 
 async function checkModuleHeader(page: Page) {
-  const labels = ["Equipe", "Permissões", "Painel do turno", "Custos e preços", "Planejamento", "Terceiros",
-    "Compras", "Vendas", "Engenharia", "Estoque", "Kanban", "Ordens de produção"];
+  const labels = [
+    "Equipe",
+    "Permissões",
+    "Painel do turno",
+    "Custos e preços",
+    "Planejamento",
+    "Terceiros",
+    "Compras",
+    "Vendas",
+    "Engenharia",
+    "Estoque",
+    "Kanban",
+    "Ordens de produção",
+  ];
   const menu = page.getByRole("navigation", { name: "Menu principal" });
   const buttons = menu.getByRole("button");
   const banner = page.getByRole("banner");
@@ -21,30 +33,33 @@ async function checkModuleHeader(page: Page) {
     const [context, logout, navigation, content] = await Promise.all([
       banner.locator(".station-context").boundingBox(),
       banner.getByRole("button", { name: "Sair" }).boundingBox(),
-      menu.boundingBox(), page.getByRole("main").boundingBox(),
+      menu.boundingBox(),
+      page.getByRole("main").boundingBox(),
     ]);
     expect(Math.abs(context!.y + context!.height / 2 - logout!.y - logout!.height / 2)).toBeLessThanOrEqual(1);
     expect(logout!.x).toBeGreaterThan(context!.x + context!.width);
-    expect(logout!.x + logout!.width).toBeGreaterThan(width * .9);
+    expect(logout!.x + logout!.width).toBeGreaterThan(width * 0.9);
     expect(navigation!.y).toBeGreaterThanOrEqual(Math.max(context!.y + context!.height, logout!.y + logout!.height));
     expect(navigation!.y + navigation!.height).toBeLessThanOrEqual(content!.y);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 
-    const modules = await buttons.evaluateAll(nodes => nodes.map(button => {
-      const range = document.createRange();
-      range.selectNodeContents(button);
-      const textBoxes = Array.from(range.getClientRects()).filter(box => box.width > 0 && box.height > 0);
-      const { top, left, right } = button.getBoundingClientRect();
-      const lines = new Set(textBoxes.map(box => Math.round(box.y))).size;
-      return { label: (button as HTMLButtonElement).innerText, top, left, right, lines };
-    }));
-    expect(modules.map(module => module.label)).toEqual(labels);
+    const modules = await buttons.evaluateAll((nodes) =>
+      nodes.map((button) => {
+        const range = document.createRange();
+        range.selectNodeContents(button);
+        const textBoxes = Array.from(range.getClientRects()).filter((box) => box.width > 0 && box.height > 0);
+        const { top, left, right } = button.getBoundingClientRect();
+        const lines = new Set(textBoxes.map((box) => Math.round(box.y))).size;
+        return { label: (button as HTMLButtonElement).innerText, top, left, right, lines };
+      }),
+    );
+    expect(modules.map((module) => module.label)).toEqual(labels);
     for (const module of modules) {
       expect(module.lines, module.label).toBe(1);
       expect(module.left, module.label).toBeGreaterThanOrEqual(0);
       expect(module.right, module.label).toBeLessThanOrEqual(width);
     }
-    const rows = new Set(modules.map(module => module.top));
+    const rows = new Set(modules.map((module) => module.top));
     if (width === 1572) expect(rows.size).toBe(1);
     else expect(rows.size).toBeGreaterThan(1);
   }
@@ -52,9 +67,7 @@ async function checkModuleHeader(page: Page) {
 
 test("setor e suspensão com o mesmo token", async ({ page, browser }) => {
   test.slow(); // Two interactive sign-ins and an external database update share this test's budget.
-  const req = page.waitForRequest((r) =>
-    r.url().endsWith("/api/units/eduk/sectors/corte/team"),
-  );
+  const req = page.waitForRequest((r) => r.url().endsWith("/api/units/eduk/sectors/corte/team"));
   await login(page, "lider");
 
   const headers = await (await req).allHeaders();
@@ -65,12 +78,9 @@ test("setor e suspensão com o mesmo token", async ({ page, browser }) => {
   const member = page.getByRole("listitem").filter({ hasText: "Ana" });
   await expect(member.getByText("A", { exact: true })).toBeVisible();
   await expect(member.getByText("Líder", { exact: true })).toBeVisible();
-  const foreign = await page.request.get(
-    "/api/units/eduk/sectors/pintura/team",
-    {
-      headers: { authorization: headers.authorization },
-    },
-  );
+  const foreign = await page.request.get("/api/units/eduk/sectors/pintura/team", {
+    headers: { authorization: headers.authorization },
+  });
   expect(foreign.status()).toBe(403);
   const admin = await browser.newPage({
     baseURL: process.env.WEB_ORIGIN || "http://localhost:18081",
@@ -81,20 +91,31 @@ test("setor e suspensão com o mesmo token", async ({ page, browser }) => {
   await expect(sector).toHaveCSS("height", "42px");
   await sector.selectOption("corte");
   await expect(admin.getByText("Ana", { exact: true })).toBeVisible();
-  await expect(admin.getByRole("navigation", {name:"Menu principal"})).toBeVisible();
-  await expect(admin.getByRole("button", {name:"Acessos"})).toHaveCount(0);
+  await expect(admin.getByRole("navigation", { name: "Menu principal" })).toBeVisible();
+  await expect(admin.getByRole("button", { name: "Acessos" })).toHaveCount(0);
   await expect(admin.locator("html")).toHaveCSS("color-scheme", "dark");
   await checkModuleHeader(admin);
   // Simulate an external account suspension in the disposable verification database.
   const project = process.env.ERP_VERIFY_PROJECT;
   if (!project || !/^erp-check-[a-f0-9]{32}$/.test(project)) throw Error("Use scripts/verify.ps1");
-  execFileSync("docker", [
-    "compose", "-p", project, "exec", "-T", "db", "sh", "-c",
-    'MYSQL_PWD="$MARIADB_PASSWORD" exec mariadb --user="$MARIADB_USER" "$MARIADB_DATABASE"',
-  ], {
-    cwd: resolve(".."),
-    input: "UPDATE account SET active = FALSE WHERE subject = '00000000-0000-4000-8000-000000000001';",
-  });
+  execFileSync(
+    "docker",
+    [
+      "compose",
+      "-p",
+      project,
+      "exec",
+      "-T",
+      "db",
+      "sh",
+      "-c",
+      'MYSQL_PWD="$MARIADB_PASSWORD" exec mariadb --user="$MARIADB_USER" "$MARIADB_DATABASE"',
+    ],
+    {
+      cwd: resolve(".."),
+      input: "UPDATE account SET active = FALSE WHERE subject = '00000000-0000-4000-8000-000000000001';",
+    },
+  );
   expect(
     (
       await page.request.get("/api/units/eduk/sectors/corte/team", {
@@ -109,9 +130,7 @@ test("setor e suspensão com o mesmo token", async ({ page, browser }) => {
 });
 test("funcionário sem concessão", async ({ page }) => {
   await login(page, "operador");
-  await expect(
-    page.getByRole("heading", { name: "Nenhuma unidade liberada" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nenhuma unidade liberada" })).toBeVisible();
 });
 
 test("regional escolhe e retoma a unidade", async ({ page }) => {
@@ -120,15 +139,11 @@ test("regional escolhe e retoma a unidade", async ({ page }) => {
   await select.selectOption("birigui");
   await expect(page.getByText("Líder Birigui", { exact: true })).toBeVisible();
   await select.selectOption("aracatuba");
-  await expect(
-    page.getByText("Líder Araçatuba", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("Líder Araçatuba", { exact: true })).toBeVisible();
   await expect(page.getByText("Líder Birigui", { exact: true })).toHaveCount(0);
   await page.reload();
   await expect(select).toHaveValue("aracatuba");
-  await expect(
-    page.getByText("Líder Araçatuba", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("Líder Araçatuba", { exact: true })).toBeVisible();
 });
 
 test("troca de operador no mesmo posto", async ({ page }) => {
@@ -138,7 +153,7 @@ test("troca de operador no mesmo posto", async ({ page }) => {
   await expect(previousMember).toBeVisible();
   await page.getByRole("button", { name: "Sair" }).click();
   await expect(page.locator("#username")).toBeVisible();
-  const contextRequest = page.waitForRequest(r => r.url().endsWith("/api/me/context"));
+  const contextRequest = page.waitForRequest((r) => r.url().endsWith("/api/me/context"));
   await page.locator("#username").fill("operador");
   await page.locator("#password").fill("demo-industrial");
   await page.locator("#kc-login").click();

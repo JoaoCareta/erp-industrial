@@ -1,0 +1,69 @@
+import { useCallback, useEffect, useState } from "react";
+import type { Page, Route } from "../shared/navigation/routes";
+
+/**
+ * Rotas na query string (`?page=order&orderId=...`). O caminho continua `/`, então recarregar a tela
+ * não depende de reescrita no servidor, e o fragmento fica livre para o retorno do login OIDC.
+ */
+type Read = (key: string) => string | undefined;
+
+function planning(text: Read): Route {
+  const version = Number(text("version"));
+  const productId = text("productId");
+  return productId && Number.isSafeInteger(version) && version > 0
+    ? { page: "planning", productId, version }
+    : { page: "planning" };
+}
+
+function order(text: Read): Route {
+  const orderId = text("orderId");
+  return orderId ? { page: "order", orderId } : { page: "orders" };
+}
+
+/** Cada página lê só os seus parâmetros; os demais são ignorados. */
+const parsers: Record<Page, (text: Read) => Route> = {
+  team: () => ({ page: "team" }),
+  access: () => ({ page: "access" }),
+  dashboard: () => ({ page: "dashboard" }),
+  costs: () => ({ page: "costs" }),
+  planning,
+  outsourcing: (text) => ({ page: "outsourcing", lotId: text("lotId") }),
+  purchases: (text) => ({ page: "purchases", purchaseId: text("purchaseId") }),
+  sales: (text) => ({ page: "sales", saleId: text("saleId"), dispatchId: text("dispatchId") }),
+  engineering: () => ({ page: "engineering" }),
+  stock: (text) => ({ page: "stock", materialId: text("materialId") }),
+  kanban: (text) => ({ page: "kanban", orderId: text("orderId"), stage: text("stage") }),
+  orders: () => ({ page: "orders" }),
+  newOrder: () => ({ page: "newOrder" }),
+  order,
+};
+
+export function toSearch(route: Route): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(route)) if (value !== undefined) params.set(key, String(value));
+  return "?" + params.toString();
+}
+
+/** Lê a rota da URL. Uma página desconhecida volta à Equipe. */
+export function fromSearch(search: string): Route {
+  const params = new URLSearchParams(search);
+  const page = params.get("page") ?? "";
+  const parse = Object.hasOwn(parsers, page) ? parsers[page as Page] : parsers.team;
+  return parse((key) => params.get(key) || undefined);
+}
+
+/** Estado da rota sincronizado com o histórico do navegador, inclusive o botão Voltar. */
+export function useRoute() {
+  const [route, setRoute] = useState<Route>(() => fromSearch(window.location.search));
+  useEffect(() => {
+    const restore = () => setRoute(fromSearch(window.location.search));
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, []);
+  const navigate = useCallback((next: Route) => {
+    const search = toSearch(next);
+    if (search !== window.location.search) window.history.pushState(null, "", search);
+    setRoute(next);
+  }, []);
+  return { route, navigate };
+}

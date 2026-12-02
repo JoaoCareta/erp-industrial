@@ -1,0 +1,20 @@
+package erp.planning.api
+
+import erp.shared.kernel.GroupId
+import erp.stock.api.MaterialBalance
+import java.time.Instant
+import java.util.UUID
+
+/** Versão de produto que pode ser montada com o saldo livre de peças da fábrica. */
+data class AssemblyOption(val productId: UUID, val productName: String, val version: Int, val kits: Long, val limitingParts: List<String>)
+
+/** Consumo de materiais nas últimas 168 horas. `expiresAt` indica quando a baixa mais antiga sai da janela. */
+data class PlanningWeek(val asOf: Instant, val rows: List<MaterialBalance>, val expiresAt: Instant?)
+
+/** Consultas de planejamento publicadas para o Painel. */
+interface PlanningQueries {
+    fun week(group: GroupId, plant: String): PlanningWeek
+
+    /** Cada versão usa o mesmo saldo da fábrica; somar os máximos contaria o estoque compartilhado mais de uma vez. */
+    fun assembly(group: GroupId, plant: String): List<AssemblyOption>
+}

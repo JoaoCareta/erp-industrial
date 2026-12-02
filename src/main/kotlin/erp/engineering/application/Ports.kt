@@ -1,0 +1,95 @@
+package erp.engineering.application
+
+import erp.engineering.api.MaterialReference
+import erp.engineering.api.StockItemReference
+import erp.engineering.api.StockMaterialUse
+import erp.engineering.domain.Draft
+import erp.engineering.domain.Item
+import erp.engineering.domain.ItemInput
+import erp.engineering.domain.Kind
+import erp.engineering.domain.PhotoContent
+import erp.engineering.domain.PublicationSnapshot
+import erp.engineering.domain.Sheet
+import erp.shared.kernel.GroupId
+import java.time.LocalDateTime
+import java.util.UUID
+
+interface CatalogRepository {
+    fun list(group: GroupId, kind: Kind): List<Item>
+
+    fun find(group: GroupId, id: UUID, kind: Kind): Item?
+
+    fun insert(group: GroupId, id: UUID, kind: Kind, input: ItemInput)
+
+    fun update(group: GroupId, id: UUID, kind: Kind, input: ItemInput)
+}
+
+data class StoredPublication(val product: UUID, val version: Int, val snapshot: PublicationSnapshot)
+
+/** Autoria gravada: o assunto do token, o emissor (ausente em publicações antigas) e o nome da pessoa na publicação. */
+data class PublicationAuthor(val subject: String, val issuer: String?, val snapshot: String?)
+
+/** [body] é o JSON gravado na publicação, exatamente como a release que publicou o escreveu. */
+data class PublicationRecord(
+    val snapshot: PublicationSnapshot,
+    val body: String,
+    val version: Int,
+    val publishedAt: LocalDateTime,
+    val author: PublicationAuthor,
+)
+
+interface SheetRepository {
+    fun insertDraft(draft: Draft, product: UUID)
+
+    fun lockDraft(product: UUID, id: UUID): Draft?
+
+    fun updateDraft(draft: Draft)
+
+    fun publishedVersion(draft: UUID): Int?
+
+    /** Serializa a numeração de versões do produto. */
+    fun lockProduct(product: UUID)
+
+    fun nextVersion(product: UUID): Int
+
+    fun publish(product: UUID, version: Int, draft: UUID, author: PublicationAuthor, snapshot: PublicationSnapshot)
+
+    fun versions(group: GroupId, product: UUID): List<Int>
+
+    fun publication(group: GroupId, product: UUID, version: Int): PublicationRecord?
+
+    fun publications(group: GroupId): List<StoredPublication>
+
+    fun publishedProducts(group: GroupId): List<PublishedProductRow>
+}
+
+data class PublishedProductRow(val productId: UUID, val version: Int, val code: String, val name: String, val outputUnit: String?)
+
+interface MaterialReferenceRepository {
+    fun active(group: GroupId): List<MaterialReference>
+
+    fun active(group: GroupId, id: UUID): MaterialReference?
+
+    fun lockActive(group: GroupId, id: UUID): MaterialReference?
+
+    fun subproducts(group: GroupId): Set<UUID>
+
+    fun materialUses(group: GroupId, product: UUID?): List<StockMaterialUse>
+
+    /** Produtos do grupo (ou só [product]) e se ainda podem abrir estoque de kits: ativos e sem saída intermediária. */
+    fun finishedCandidates(group: GroupId, product: UUID?): List<Pair<StockItemReference, Boolean>>
+}
+
+/** Item de estoque encontrado, com a foto se houver. */
+data class StoredPhoto(val content: PhotoContent?)
+
+interface ItemPhotoRepository {
+    /** Grava ou, com [content] nulo, remove a foto. */
+    fun replace(item: UUID, content: PhotoContent?)
+
+    /** Material ou produto do grupo, restrito a [kind] quando informado; nulo para outros cadastros. */
+    fun find(group: GroupId, item: UUID, kind: Kind?): StoredPhoto?
+}
+
+/** Rascunho criado a partir de uma ficha já validada. */
+fun newDraft(sheet: Sheet) = Draft(UUID.randomUUID(), 1, sheet)

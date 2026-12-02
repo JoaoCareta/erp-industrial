@@ -1,0 +1,78 @@
+package erp.costs.adapters.persistence
+
+import erp.costs.application.ChannelTerms
+import erp.costs.application.SalesChannelRepository
+import erp.costs.domain.ChannelRates
+import erp.costs.domain.ChannelSettings
+import erp.costs.domain.SalesChannels
+import erp.shared.kernel.GroupId
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.stereotype.Repository
+import java.sql.ResultSet
+import java.util.UUID
+
+private fun ResultSet.amount(column: String) = getLong(column).takeUnless { wasNull() }
+
+@Repository
+class JdbcSalesChannels(private val db: JdbcTemplate) : SalesChannelRepository {
+    override fun stored(plant: String, product: UUID?): List<ChannelSettings> = db.query(
+        """select c.*,p.reference_cents,p.fixed_override_cents from sales_channel c
+        left join product_channel_price p on p.plant_id=c.plant_id and p.channel_id=c.channel_id and p.product_id=?
+        where c.plant_id=? order by c.name_key,c.channel_id""",
+        { row, _ ->
+            ChannelSettings(
+                row.getString("channel_id"),
+                row.getString("name"),
+                row.getBoolean("active"),
+                ChannelRates(row.amount("commission_bp"), row.amount("fixed_cents"), row.amount("payment_bp"), row.amount("tax_bp")),
+                row.amount("reference_cents"),
+                row.amount("fixed_override_cents"),
+            )
+        },
+        product,
+        plant,
+    )
+
+    override fun lockState(plant: String, channelId: String): Pair<String, Boolean>? = db.query(
+        "select name,active from sales_channel where plant_id=? and channel_id=? for update",
+        { row, _ -> row.getString("name") to row.getBoolean("active") },
+        plant,
+        channelId,
+    ).singleOrNull()
+
+    override fun store(plant: String, channel: ChannelSettings) {
+        val rates = channel.rates
+        db.update(
+            """insert into sales_channel(plant_id,channel_id,name,name_key,active,commission_bp,fixed_cents,payment_bp,tax_bp)
+            values(?,?,?,?,?,?,?,?,?) on duplicate key update name=values(name),name_key=values(name_key),active=values(active),
+            commission_bp=values(commission_bp),fixed_cents=values(fixed_cents),payment_bp=values(payment_bp),tax_bp=values(tax_bp)""",
+            plant, channel.id, channel.name, SalesChannels.nameKey(channel.name), channel.active,
+            rates.commission, rates.fixed, rates.payment, rates.tax,
+        )
+    }
+
+    override fun storeListing(group: GroupId, plant: String, product: UUID, channel: ChannelSettings) {
+        db.update(
+            """insert into product_channel_price(group_id,plant_id,product_id,channel_id,reference_cents,fixed_override_cents)
+            values(?,?,?,?,?,?) on duplicate key update reference_cents=values(reference_cents),
+            fixed_override_cents=values(fixed_override_cents)""",
+            group.value,
+            plant,
+            product,
+            channel.id,
+            channel.ref,
+            channel.fixedOverride,
+        )
+    }
+
+    override fun activeTerms(plant: String, products: Collection<UUID>): List<ChannelTerms> = products.chunked(250).flatMap { ids ->
+        db.query(
+            """select p.product_id,c.name,p.reference_cents,c.commission_bp from product_channel_price p
+            join sales_channel c on c.plant_id=p.plant_id and c.channel_id=p.channel_id
+            where p.plant_id=? and p.product_id in (${ids.joinToString(",") { "?" }}) and c.active order by c.name,c.channel_id""",
+            { row, _ -> ChannelTerms(row.getObject(1, UUID::class.java), row.getString(2), row.getBigDecimal(3), row.getBigDecimal(4)) },
+            plant,
+            *ids.toTypedArray(),
+        )
+    }
+}

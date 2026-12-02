@@ -1,0 +1,106 @@
+package erp.costs.domain
+
+import erp.shared.kernel.DecimalText
+import erp.shared.kernel.ensure
+import erp.shared.kernel.ensureNotNull
+import erp.shared.kernel.money
+import erp.shared.kernel.plain
+import java.math.BigDecimal
+import java.math.MathContext
+import java.math.RoundingMode
+import java.util.UUID
+
+data class StageRate(val name: String, val minutes: String? = null, val rate: String)
+
+data class Estimate(
+    val method: String,
+    val stages: List<StageRate>,
+    val external: String,
+    val channel: String? = null,
+    val commission: String? = null,
+    val tax: String? = null,
+    val margin: String? = null,
+    val fixedFee: String = "0",
+)
+
+data class CostLine(val name: String, val quantity: String, val unit: String, val unitCost: String?, val amount: String?)
+
+data class StageCost(val name: String, val minutes: String, val rate: String?, val amount: String?)
+
+data class Quote(
+    val materials: List<CostLine>,
+    val stages: List<StageCost>,
+    val method: String,
+    val external: String?,
+    val channel: String,
+    val materialTotal: String?,
+    val labor: String?,
+    val direct: String?,
+    val price: String?,
+)
+
+/** Material da ficha publicada, por kit, na unidade de referência. */
+data class RoutedMaterial(val materialId: UUID, val name: String, val unitCode: String, val perKit: BigDecimal)
+
+private val HOUR = 60.toBigDecimal()
+private val FEE = Regex("""\d{1,13}(\.\d{1,2})?""")
+
+private fun String.amount() = DecimalText.parse(this) { "Informe valores com até seis casas decimais" }
+
+/**
+ * Preço de um kit: materiais pelo custo de compra, mão de obra pelos minutos publicados do roteiro e serviço externo.
+ * Sem canal, a simulação é só industrial e não tem preço. Com canal, o preço divide o custo direto mais a taxa fixa pela fração
+ * que resta depois de comissão, impostos e margem. Arredonda-se só na apresentação; uma compra ausente deixa o preço indeterminado.
+ * Quem não vê custos recebe a simulação sem valores (as compras chegam vazias), e o preço só aparece com custos, preços e margem
+ * visíveis, pois um preço sobre custos ocultos revelaria o custo com margem zero.
+ */
+object CostSimulation {
+    fun quote(
+        materials: List<RoutedMaterial>,
+        steps: List<String>,
+        stageMinutes: Map<String, BigDecimal>,
+        input: Estimate,
+        prices: Map<UUID, BigDecimal>,
+        visible: CostFields,
+    ): Quote {
+        ensure(input.stages.map { it.name }.sorted() == steps.sorted()) { "Informe a taxa de cada etapa do roteiro" }
+        ensure(input.method in setOf("last", "average")) { "Confira o método de preço" }
+        ensure(FEE.matches(input.fixedFee)) { "Taxa fixa inválida" }
+        val fixedFee = input.fixedFee.toBigDecimal()
+        val fraction = input.channel?.let { channel ->
+            ensure(channel.trim().length in 1..120) { "Informe o canal de venda" }
+            val deductions = listOf(input.commission, input.tax, input.margin).map {
+                ensureNotNull(it) { "Informe o canal e suas condições comerciais" }.amount()
+            }.fold(BigDecimal.ZERO, BigDecimal::add)
+            (BigDecimal.ONE - deductions.movePointLeft(2)).also {
+                ensure(it.signum() > 0) { "As deduções do canal devem ficar abaixo de 100%" }
+            }
+        }
+        ensure(fraction != null || (input.commission == null && input.tax == null && input.margin == null && fixedFee.signum() == 0)) {
+            "Informe o canal e suas condições comerciais"
+        }
+        val external = input.external.amount()
+        val raw = materials.map { prices[it.materialId]?.multiply(it.perKit) }
+        val lines = materials.mapIndexed { index, line ->
+            CostLine(line.name, line.perKit.toPlainString(), line.unitCode, prices[line.materialId]?.plain(), raw[index]?.money())
+        }
+        val weighted = input.stages.map { stageMinutes.getValue(it.name) * it.rate.amount() }
+        val stages = input.stages.mapIndexed { index, stage ->
+            StageCost(
+                stage.name,
+                stageMinutes.getValue(stage.name).plain(),
+                stage.rate.takeIf { visible.costs },
+                weighted[index].divide(HOUR, 2, RoundingMode.HALF_UP).money().takeIf { visible.costs },
+            )
+        }
+        val labor = weighted.fold(BigDecimal.ZERO, BigDecimal::add).divide(HOUR, MathContext.DECIMAL128)
+        val materialTotal = if (raw.any { it == null }) null else raw.filterNotNull().fold(BigDecimal.ZERO, BigDecimal::add)
+        val direct = materialTotal?.plus(labor)?.plus(external)
+        val price = fraction?.let { direct?.plus(fixedFee)?.divide(it, 2, RoundingMode.HALF_UP)?.money() }
+        return Quote(
+            lines, stages, input.method, external.money().takeIf { visible.costs }, input.channel.orEmpty(),
+            materialTotal?.money()?.takeIf { visible.costs }, labor.money().takeIf { visible.costs },
+            direct?.money()?.takeIf { visible.costs }, price?.takeIf { visible.costs && visible.prices && visible.margin },
+        )
+    }
+}

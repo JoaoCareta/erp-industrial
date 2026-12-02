@@ -1,16 +1,16 @@
-import {randomUUID} from "node:crypto";
-import {resolve} from "node:path";
-import {expect,test} from "@playwright/test";
-import {addCatalogItem,loginToFactory} from "./catalog";
+import { randomUUID } from "node:crypto";
+import { resolve } from "node:path";
+import { expect, test } from "@playwright/test";
+import { addCatalogItem, loginToFactory } from "./catalog";
 
-test("simulação de reposição mantém a ação à direita do formulário", async ({page}) => {
+test("simulação de reposição mantém a ação à direita do formulário", async ({ page }) => {
   await loginToFactory(page);
-  await page.getByRole("button", {name:"Planejamento", exact:true}).click();
-  const submit = page.getByRole("button", {name:"Simular reposição"});
-  const form = page.locator("form").filter({has:submit});
+  await page.getByRole("button", { name: "Planejamento", exact: true }).click();
+  const submit = page.getByRole("button", { name: "Simular reposição" });
+  const form = page.locator("form").filter({ has: submit });
   const limit = page.getByLabel("Limite na unidade do material");
   for (const width of [1600, 360]) {
-    await page.setViewportSize({width, height:900});
+    await page.setViewportSize({ width, height: 900 });
     await submit.scrollIntoViewIfNeeded();
     const bounds = (await form.boundingBox())!;
     const button = (await submit.boundingBox())!;
@@ -25,61 +25,85 @@ test("simulação de reposição mantém a ação à direita do formulário", as
   }
 });
 
-test("painel abre a ficha de montagem, simula um kit e confirma a separação pela OS",async({page})=>{
+test("painel abre a ficha de montagem, simula um kit e confirma a separação pela OS", async ({ page }) => {
   test.slow();
-  const authorization=await loginToFactory(page);
-  const headers={authorization};
-  const unit="/api/units/eduk";
-  const suffix=randomUUID().slice(0,8);
-  const productName="Casinha de madeira "+suffix;
-  const productId=await addCatalogItem(page.request,authorization,"product",{code:"CASA-"+suffix,name:productName});
-  const pieces=[];
-  for(const [name,quantity,physical,reserved] of [
-    ["Casinha branca com janelas de madeira",2,14,4],["Telhado vermelho",2,18,4],["Base de madeira",1,12,2]
+  const authorization = await loginToFactory(page);
+  const headers = { authorization };
+  const unit = "/api/units/eduk";
+  const suffix = randomUUID().slice(0, 8);
+  const productName = "Casinha de madeira " + suffix;
+  const productId = await addCatalogItem(page.request, authorization, "product", {
+    code: "CASA-" + suffix,
+    name: productName,
+  });
+  const pieces = [];
+  for (const [name, quantity, physical, reserved] of [
+    ["Casinha branca com janelas de madeira", 2, 14, 4],
+    ["Telhado vermelho", 2, 18, 4],
+    ["Base de madeira", 1, 12, 2],
   ] as const) {
-    const partId=await addCatalogItem(page.request,authorization,"part",{code:"PECA-"+pieces.length+"-"+suffix,name});
-    pieces.push({partId,quantity,steps:["Corte","Pintura"]});
-    for(const [kind,total] of [["opening",physical],["reserve",reserved]]) {
-      await expect(await page.request.put(unit+"/planning/movements/"+randomUUID(),{
-        headers,data:{partId,kind,quantity:total,reason:"Estoque de montagem do ensaio"}
-      })).toBeOK();
+    const partId = await addCatalogItem(page.request, authorization, "part", {
+      code: "PECA-" + pieces.length + "-" + suffix,
+      name,
+    });
+    pieces.push({ partId, quantity, steps: ["Corte", "Pintura"] });
+    for (const [kind, total] of [
+      ["opening", physical],
+      ["reserve", reserved],
+    ]) {
+      await expect(
+        await page.request.put(unit + "/planning/movements/" + randomUUID(), {
+          headers,
+          data: { partId, kind, quantity: total, reason: "Estoque de montagem do ensaio" },
+        }),
+      ).toBeOK();
     }
   }
-  const drafts=unit+"/products/"+productId+"/drafts";
-  const draft=await page.request.post(drafts,{headers,data:{pieces,materials:[]}});
+  const drafts = unit + "/products/" + productId + "/drafts";
+  const draft = await page.request.post(drafts, { headers, data: { pieces, materials: [] } });
   await expect(draft).toBeOK();
-  await expect(await page.request.post(drafts+"/"+(await draft.json()).id+"/publication",{headers,data:{revision:1}})).toBeOK();
-  const orderId=randomUUID();
-  const order=unit+"/production-orders/"+orderId;
-  await expect(await page.request.put(order,{headers,data:{productId,version:1,quantity:10}})).toBeOK();
-  await expect(await page.request.put(order+"/release",{headers})).toBeOK();
+  await expect(
+    await page.request.post(drafts + "/" + (await draft.json()).id + "/publication", {
+      headers,
+      data: { revision: 1 },
+    }),
+  ).toBeOK();
+  const orderId = randomUUID();
+  const order = unit + "/production-orders/" + orderId;
+  await expect(await page.request.put(order, { headers, data: { productId, version: 1, quantity: 10 } })).toBeOK();
+  await expect(await page.request.put(order + "/release", { headers })).toBeOK();
 
-  const button=(name:string)=>page.getByRole("button",{name,exact:true});
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
   await button("Painel do turno").click();
-  await button(productName+" · V1").click();
-  await expect(page.getByLabel("Ficha publicada")).toHaveValue(productId+"|1");
+  await button(productName + " · V1").click();
+  await expect(page.getByLabel("Ficha publicada")).toHaveValue(productId + "|1");
   await page.getByLabel("OS da montagem").selectOption(orderId);
   await page.getByLabel("Kits para simular").fill("1");
   await button("Simular separação").click();
-  const detail=page.getByRole("region",{name:"Detalhe de montagem"});
+  const detail = page.getByRole("region", { name: "Detalhe de montagem" });
   await expect(detail.getByText("4 kits após separar")).toBeVisible();
-  for(const width of [320,768,1024]) {
-    await page.setViewportSize({width,height:820});
-    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  for (const width of [320, 768, 1024]) {
+    await page.setViewportSize({ width, height: 820 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await expect(page.getByLabel("OS da montagem")).toHaveValue(orderId);
-    const table=detail.getByRole("table");
-    for(const cell of ["Reservadas","Livres"]) {
-      const columns=await table.locator('td[data-label="'+cell+'"] .piece-comparison > :nth-child(2)').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().x));
+    const table = detail.getByRole("table");
+    for (const cell of ["Reservadas", "Livres"]) {
+      const columns = await table
+        .locator('td[data-label="' + cell + '"] .piece-comparison > :nth-child(2)')
+        .evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().x));
       expect(columns).toHaveLength(3);
-      expect(Math.max(...columns)-Math.min(...columns)).toBeLessThanOrEqual(1);
+      expect(Math.max(...columns) - Math.min(...columns)).toBeLessThanOrEqual(1);
     }
-    await detail.screenshot({path:resolve("../reports/montagem-simulacao-"+width+".png"),animations:"disabled"});
+    await detail.screenshot({
+      path: resolve("../reports/montagem-simulacao-" + width + ".png"),
+      animations: "disabled",
+    });
   }
   await button("Confirmar separação").click();
-  await expect(detail.getByRole("heading",{name:"Capacidade de montagem: 4 kits"})).toBeVisible();
+  await expect(detail.getByRole("heading", { name: "Capacidade de montagem: 4 kits" })).toBeVisible();
   await expect(page.getByLabel("OS da montagem")).toHaveValue(orderId);
   await button("Cancelar separação").click();
-  await expect(detail.getByRole("heading",{name:"Capacidade de montagem: 5 kits"})).toBeVisible();
+  await expect(detail.getByRole("heading", { name: "Capacidade de montagem: 5 kits" })).toBeVisible();
   await button("Abrir conferências da OS").click();
-  await expect(page.getByRole("heading",{name:productName,exact:true})).toBeVisible();
+  await expect(page.getByRole("heading", { name: productName, exact: true })).toBeVisible();
 });

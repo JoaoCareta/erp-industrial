@@ -1,8 +1,9 @@
 package erp
 
-import erp.engineering.Catalog
-import erp.engineering.ItemInput
-import erp.engineering.Kind
+import erp.engineering.application.CatalogService
+import erp.engineering.domain.ItemInput
+import erp.engineering.domain.Kind
+import erp.shared.kernel.GroupId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -26,7 +27,10 @@ import java.util.UUID
 @AutoConfigureMockMvc
 @Transactional
 class ResponseContractTest @Autowired constructor(
-    private val mvc: MockMvc, private val db: JdbcTemplate, private val json: ObjectMapper, private val catalog: Catalog
+    private val mvc: MockMvc,
+    private val db: JdbcTemplate,
+    private val json: ObjectMapper,
+    private val catalog: CatalogService,
 ) {
     private val contract = json.readTree(File("docs/openapi.json"))
     private val stockPath = "/api/units/{plant}/stock/materials/{materialId}"
@@ -79,15 +83,24 @@ class ResponseContractTest @Autowired constructor(
 
     @Test fun inventoryTabsAndItemPhotosMatchTheirResponseSchemas() {
         val code = UUID.randomUUID().toString()
-        val group = "mundo-eduk"
+        val group = GroupId("mundo-eduk")
         val category = catalog.save(group, Kind.category, ItemInput(code, "Madeira"), null)
         val unit = catalog.save(group, Kind.unit, ItemInput(code, "Placa", "contagem"), null)
-        val material = catalog.save(group, Kind.material,
-            ItemInput(code, "Placa branca", categoryId = category.id, unitId = unit.id, isSubproduct = true), null)
+        val material = catalog.save(
+            group,
+            Kind.material,
+            ItemInput(code, "Placa branca", categoryId = category.id, unitId = unit.id, isSubproduct = true),
+            null,
+        )
         val product = catalog.save(group, Kind.product, ItemInput(code, "Quadro"), null)
         val actor = principal(UUID.fromString("00000000-0000-4000-8000-000000000002"))
-        for (route in listOf("stock/materials", "stock/products", "stock/products/{productId}",
-            "stock/items/{id}/photo", "catalog/{kind}/{id}/photo")) {
+        for (route in listOf(
+            "stock/materials",
+            "stock/products",
+            "stock/products/{productId}",
+            "stock/items/{id}/photo",
+            "catalog/{kind}/{id}/photo",
+        )) {
             val template = "/api/units/{plant}/$route"
             val url = template.replace("{plant}", "eduk").replace("{kind}", "material")
                 .replace("{productId}", product.id.toString()).replace("{id}", material.id.toString())
@@ -97,10 +110,14 @@ class ResponseContractTest @Autowired constructor(
 
     @Test fun stockSuccessAndValidationErrorMatchResponseSchemas() {
         val code = UUID.randomUUID().toString()
-        val category = catalog.save("mundo-eduk", Kind.category, ItemInput(code, "Madeira"), null).id
-        val unit = catalog.save("mundo-eduk", Kind.unit, ItemInput(code, "Placa", "contagem"), null).id
-        val material = catalog.save("mundo-eduk", Kind.material,
-            ItemInput(code, "Placa de teste", categoryId = category, unitId = unit), null).id
+        val category = catalog.save(GroupId("mundo-eduk"), Kind.category, ItemInput(code, "Madeira"), null).id
+        val unit = catalog.save(GroupId("mundo-eduk"), Kind.unit, ItemInput(code, "Placa", "contagem"), null).id
+        val material = catalog.save(
+            GroupId("mundo-eduk"),
+            Kind.material,
+            ItemInput(code, "Placa de teste", categoryId = category, unitId = unit),
+            null,
+        ).id
         val actor = principal(UUID.fromString("00000000-0000-4000-8000-000000000002"))
         val balance = "/api/units/eduk/stock/materials/$material"
         val opening = "$balance/opening/${UUID.randomUUID()}"
@@ -125,11 +142,17 @@ class ResponseContractTest @Autowired constructor(
         val plants = List(2) { "contract-${UUID.randomUUID()}" }
         val operator = UUID.randomUUID()
         val manager = UUID.randomUUID()
-        val product = catalog.save(group, Kind.product, ItemInput(UUID.randomUUID().toString(), "Kit teste"), null).id
+        val product = catalog.save(GroupId(group), Kind.product, ItemInput(UUID.randomUUID().toString(), "Kit teste"), null).id
         for (plant in plants) db.update("insert into plant(id,group_id,name) values(?,?,?)", plant, group, plant)
         for ((person, role) in listOf(operator to "operator", manager to "manager")) {
-            db.update("insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
-                person, group, System.getenv("OIDC_ISSUER"), person.toString(), role)
+            db.update(
+                "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
+                person,
+                group,
+                System.getenv("OIDC_ISSUER"),
+                person.toString(),
+                role,
+            )
             for (plant in plants) {
                 db.update("insert into assignment(group_id,account_id,role_id,plant_id) values(?,?,?,?)", group, person, role, plant)
                 for (action in listOf("dashboard.read", "sales.read")) {
@@ -142,10 +165,27 @@ class ResponseContractTest @Autowired constructor(
         fun shipped(plant: String, quantity: Int): UUID {
             val sale = UUID.randomUUID()
             db.update("insert into finished_stock(plant_id,product_id,opening,sold) values(?,?,?,?)", plant, product, quantity, quantity)
-            db.update("""insert into product_sale(plant_id,request_id,product_id,sale_date,channel,quantity,unit_price,actor_subject,actor_issuer,shipped)
-                values(?,?,?,'2026-11-28','Loja',?,40,?,?,?)""", plant, sale, product, quantity, operator.toString(), System.getenv("OIDC_ISSUER"), quantity)
-            db.update("""insert into sale_dispatch(plant_id,sale_id,id,event_date,quantity,actor_subject,actor_issuer)
-                values(?,?,?,'2026-11-28',?,?,?)""", plant, sale, UUID.randomUUID(), quantity, operator.toString(), System.getenv("OIDC_ISSUER"))
+            db.update(
+                """insert into product_sale(plant_id,request_id,product_id,sale_date,channel,quantity,unit_price,actor_subject,actor_issuer,shipped)
+                values(?,?,?,'2026-11-28','Loja',?,40,?,?,?)""",
+                plant,
+                sale,
+                product,
+                quantity,
+                operator.toString(),
+                System.getenv("OIDC_ISSUER"),
+                quantity,
+            )
+            db.update(
+                """insert into sale_dispatch(plant_id,sale_id,id,event_date,quantity,actor_subject,actor_issuer)
+                values(?,?,?,'2026-11-28',?,?,?)""",
+                plant,
+                sale,
+                UUID.randomUUID(),
+                quantity,
+                operator.toString(),
+                System.getenv("OIDC_ISSUER"),
+            )
             return sale
         }
         val homeSale = shipped(home, 10)
@@ -162,8 +202,12 @@ class ResponseContractTest @Autowired constructor(
         for ((plant, sale) in plants.zip(listOf(homeSale, otherSale))) {
             val event = read(plant, operator, dashboardPath, 200).single()
             assertEquals(sale.toString(), event["sourceId"].stringValue())
-            assertTrue(event.propertyNames().all { it in setOf("kind","sourceId","recordId","orderId","label","date","quantity","unit") },
-                "Operational event exposes additional information: $event")
+            assertTrue(
+                event.propertyNames().all {
+                    it in setOf("kind", "sourceId", "recordId", "orderId", "label", "date", "quantity", "unit")
+                },
+                "Operational event exposes additional information: $event",
+            )
             read(plant, operator, managementPath, 403)
         }
         val period = read(home, manager, managementPath, 200)

@@ -1,15 +1,36 @@
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { Workspace } from "../src/Workspace";
-import { Stock } from "../src/stock/Stock";
-import type { RequestApi } from "../src/Workspace";
+import { AppShell as Workspace } from "../src/app/AppShell";
+import { StockPage } from "../src/stock";
+import { renderWithPlant } from "./support/renderWithPlant";
 
-const material = { id: "mdf", code: "MDF", name: "Placa MDF", unitId: "placa", unitCode: "PL", canReceive: true, category: "raw", parents: [], subproducts: [] };
+const material = {
+  id: "mdf",
+  code: "MDF",
+  name: "Placa MDF",
+  unitId: "placa",
+  unitCode: "PL",
+  canReceive: true,
+  category: "raw",
+  parents: [],
+  subproducts: [],
+};
 const empty = { physical: "0", reserved: "0", available: "0", unitCode: "PL", movements: [] };
-const balance = { ...empty, physical: "100.000000", available: "100.000000", movements: [
-  { requestId: "request", kind: "opening", sourceId: null, quantity: "100.000000", occurredAt: "2026-11-27T14:00:00Z" },
-] };
+const balance = {
+  ...empty,
+  physical: "100.000000",
+  available: "100.000000",
+  movements: [
+    {
+      requestId: "request",
+      kind: "opening",
+      sourceId: null,
+      quantity: "100.000000",
+      occurredAt: "2026-11-27T14:00:00Z",
+    },
+  ],
+};
 
 afterEach(() => {
   cleanup();
@@ -21,14 +42,21 @@ function enter(label: string, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
 function click(name: string) {
-  fireEvent.click(screen.getByRole("button", { name, exact: true }));
+  fireEvent.click(screen.getByRole("button", { name }));
 }
 
 const parents = [
   { id: "quadro", code: "PA-021", name: "Quadro de rotina" },
   { id: "prancha", code: "PA-037", name: "Prancha do alfabeto" },
 ];
-const painted = { ...material, id: "branca", code: "SP-014", name: "Placa 2,5 mm branca UF", category: "subproduct", parents };
+const painted = {
+  ...material,
+  id: "branca",
+  code: "SP-014",
+  name: "Placa 2,5 mm branca UF",
+  category: "subproduct",
+  parents,
+};
 const photo = "data:image/png;base64,iVBORw0KGgo=";
 
 test("atalho para subproduto abre a aba correta, sua foto, um saldo e os produtos pai", async () => {
@@ -38,19 +66,24 @@ test("atalho para subproduto abre a aba correta, sua foto, um saldo e os produto
     if (path === "stock/materials/branca") return { ...empty, physical: "48", reserved: "12", available: "36" };
     if (path === "stock/products") return parents;
     if (path === "stock/items/quadro/photo") return { dataUrl: null };
-    if (path === "stock/products/quadro") return { physical: 18, reserved: 1, disputed: 2, available: 15, subproducts: [painted] };
+    if (path === "stock/products/quadro")
+      return { physical: 18, reserved: 1, disputed: 2, available: 15, subproducts: [painted] };
     if (path === "stock/materials/mdf") return empty;
     if (path === "stock/items/mdf/photo") return { dataUrl: null };
     throw Error(path);
   });
-  render(<Stock api={api as RequestApi} canWrite accountId="test" plantId="eduk" initialMaterial="branca" />);
+  renderWithPlant(<StockPage materialId="branca" />, { api, actions: ["stock.read", "stock.write"] });
   await screen.findByRole("heading", { name: painted.name });
   const subTab = screen.getByRole("tab", { name: "Subprodutos", selected: true });
   expect((screen.getByLabelText("Subproduto") as HTMLSelectElement).value).toBe("branca");
   expect(screen.queryByRole("option", { name: /Placa MDF/ })).toBeNull();
   expect((await screen.findByRole("img", { name: "Foto de " + painted.name })).getAttribute("src")).toBe(photo);
   const usage = screen.getByRole("region", { name: /Produtos pai/ });
-  expect(within(usage).getAllByRole("listitem").map(li => li.textContent)).toEqual(parents.map(p => p.code + " · " + p.name));
+  expect(
+    within(usage)
+      .getAllByRole("listitem")
+      .map((li) => li.textContent),
+  ).toEqual(parents.map((p) => p.code + " · " + p.name));
   expect(screen.getAllByText("36 PL")).toHaveLength(1);
   expect(screen.queryByRole("option", { name: /Quadro/ })).toBeNull();
   fireEvent.keyDown(subTab, { key: "ArrowRight" });
@@ -81,7 +114,7 @@ test("as três abas funcionam mesmo quando uma categoria está vazia ou indispon
     if (path === "stock/products" && ++productCalls === 1) throw Error("Falha");
     return [];
   });
-  render(<Stock api={api as RequestApi} canWrite={false} accountId="test" plantId="eduk" />);
+  renderWithPlant(<StockPage />, { api, actions: ["stock.read"] });
   await screen.findByText(/Nenhum material disponível/);
   const raw = screen.getByRole("tab", { name: "Matéria-prima" });
   fireEvent.keyDown(raw, { key: "ArrowLeft" });
@@ -104,7 +137,7 @@ test("permite reler separadamente o saldo do produto e sua foto", async () => {
     if (++photos === 1) throw Error("Foto indisponível");
     return { dataUrl: photo };
   });
-  render(<Stock api={api as RequestApi} canWrite={false} accountId="test" plantId="eduk" />);
+  renderWithPlant(<StockPage />, { api, actions: ["stock.read"] });
   fireEvent.keyDown(screen.getByRole("tab", { name: "Matéria-prima" }), { key: "End" });
   const products = screen.getByRole("tab", { name: "Produtos", selected: true });
   fireEvent.keyDown(products, { key: "Tab" });
@@ -121,24 +154,56 @@ test("permite reler separadamente o saldo do produto e sua foto", async () => {
   expect(photos).toBe(2);
 });
 
-test("mostra a conferência, a OS e o responsável pela entrada de produção interna",async()=>{
-  portal(path=>path === "stock/materials" ? [material] : {...empty,physical:"58",available:"58",movements:[{
-    requestId:"movimento",kind:"internal",orderId:"os-10",receiptId:"lote-60",actorName:"Líder de corte",
-    occurredAt:"2026-11-28T12:00:00Z",quantity:"58",sourceId:null
-  }]});
+test("mostra a conferência, a OS e o responsável pela entrada de produção interna", async () => {
+  portal((path) =>
+    path === "stock/materials"
+      ? [material]
+      : {
+          ...empty,
+          physical: "58",
+          available: "58",
+          movements: [
+            {
+              requestId: "movimento",
+              kind: "internal",
+              orderId: "os-10",
+              receiptId: "lote-60",
+              actorName: "Líder de corte",
+              occurredAt: "2026-11-28T12:00:00Z",
+              quantity: "58",
+              sourceId: null,
+            },
+          ],
+        },
+  );
   await openStock();
-  const row=(await screen.findByText("Produção interna")).closest("tr")!;
+  const row = (await screen.findByText("Produção interna")).closest("tr")!;
   expect(screen.getByText("Nenhuma ficha vigente usa esta matéria-prima para produzir um subproduto.")).toBeTruthy();
   expect(within(row).getByText("OS os-10 · Conferência lote-60 · Líder de corte")).toBeTruthy();
   expect(within(row).queryByRole("button")).toBeNull();
 });
 
 test("consumo no corte mostra a baixa e protege o vínculo com a OS", async () => {
-  const consumption = { requestId: "consumption-id", kind: "consumption", sourceId: null,
-    orderId: "order-id", reportId: "report-id", quantity: "-12", occurredAt: "2026-11-27T14:05:00Z" };
-  portal(path => path === "stock/materials" ? [material] : {
-    ...balance, physical: "88", reserved: "18", available: "70", movements: [...balance.movements, consumption],
-  });
+  const consumption = {
+    requestId: "consumption-id",
+    kind: "consumption",
+    sourceId: null,
+    orderId: "order-id",
+    reportId: "report-id",
+    quantity: "-12",
+    occurredAt: "2026-11-27T14:05:00Z",
+  };
+  portal((path) =>
+    path === "stock/materials"
+      ? [material]
+      : {
+          ...balance,
+          physical: "88",
+          reserved: "18",
+          available: "70",
+          movements: [...balance.movements, consumption],
+        },
+  );
   await openStock();
   const row = (await screen.findByRole("cell", { name: "-12 PL" })).closest("tr")!;
   expect(within(row).getByText("Consumo da produção")).toBeTruthy();
@@ -148,15 +213,28 @@ test("consumo no corte mostra a baixa e protege o vínculo com a OS", async () =
   expect(screen.getByText("70 PL")).toBeTruthy();
 });
 
-test("encerramento identifica a OS e a quantidade liberada no extrato",async()=>{
-  portal(path=>path==="stock/materials" ? [material] : {...balance,releases:[{orderId:"os-vila",quantity:"18"}]});
+test("encerramento identifica a OS e a quantidade liberada no extrato", async () => {
+  portal((path) =>
+    path === "stock/materials" ? [material] : { ...balance, releases: [{ orderId: "os-vila", quantity: "18" }] },
+  );
   await openStock();
   await screen.findByText("OS os-vila · 18 PL liberadas");
 });
 
 test("entrada decimal e estorno confirmado conservam valor e origem", async () => {
-  const addition = { requestId: "addition", kind: "receipt", sourceId: null, quantity: "0.123456", occurredAt: "2026-11-27T14:01:00Z" };
-  const after = { ...balance, physical: "100.123456", available: "100.123456", movements: [...balance.movements, addition] };
+  const addition = {
+    requestId: "addition",
+    kind: "receipt",
+    sourceId: null,
+    quantity: "0.123456",
+    occurredAt: "2026-11-27T14:01:00Z",
+  };
+  const after = {
+    ...balance,
+    physical: "100.123456",
+    available: "100.123456",
+    movements: [...balance.movements, addition],
+  };
   portal((path, init) => {
     if (path === "stock/materials") return [material];
     if (init.method !== "PUT") return balance;
@@ -167,8 +245,13 @@ test("entrada decimal e estorno confirmado conservam valor e origem", async () =
     }
     expect(path).toContain("/reversals/");
     expect(data).toEqual({ sourceId: "addition" });
-    return { ...balance, movements: [...after.movements, { ...addition, requestId: "reversed",
-      quantity: "-0.123456", kind: "reversal", sourceId: "addition" }] };
+    return {
+      ...balance,
+      movements: [
+        ...after.movements,
+        { ...addition, requestId: "reversed", quantity: "-0.123456", kind: "reversal", sourceId: "addition" },
+      ],
+    };
   });
   await openStock();
   await screen.findByLabelText("Quantidade de entrada");
@@ -179,7 +262,7 @@ test("entrada decimal e estorno confirmado conservam valor e origem", async () =
   }
   enter("Quantidade de entrada", "0,123456");
   click("Registrar entrada");
-  const entry = (await screen.findByRole("cell", { name: "Entrada", exact: true })).closest("tr")!;
+  const entry = (await screen.findByRole("cell", { name: "Entrada" })).closest("tr")!;
   fireEvent.click(within(entry).getByRole("button", { name: "Estornar" }));
   click("Cancelar");
   fireEvent.click(within(entry).getByRole("button", { name: "Estornar" }));
@@ -197,8 +280,19 @@ test("uma resposta perdida conserva a intenção após recarregar, incluindo o e
     if (init.method !== "PUT") return balance;
     attempts.push(path);
     if (++count === 1) throw new Error("rede");
-    return { ...empty, movements: [...balance.movements, { ...balance.movements[0],
-      kind: "reversal", quantity: "-100", sourceId: "request", requestId: path.split("/").pop() }] };
+    return {
+      ...empty,
+      movements: [
+        ...balance.movements,
+        {
+          ...balance.movements[0],
+          kind: "reversal",
+          quantity: "-100",
+          sourceId: "request",
+          requestId: path.split("/").pop(),
+        },
+      ],
+    };
   }
   const app = portal(handler);
   await openStock();
@@ -219,8 +313,13 @@ test("recuperação por extrato reconhece entrada já registrada pelo servidor",
   let applied = "";
   function handler(path: string, init: RequestInit) {
     if (path === "stock/materials") return [material];
-    if (init.method === "PUT") { applied = path.split("/").pop()!; throw new Error("rede"); }
-    return applied ? { ...balance, movements: [{ ...balance.movements[0], requestId: applied, kind: "receipt" }] } : empty;
+    if (init.method === "PUT") {
+      applied = path.split("/").pop()!;
+      throw new Error("rede");
+    }
+    return applied
+      ? { ...balance, movements: [{ ...balance.movements[0], requestId: applied, kind: "receipt" }] }
+      : empty;
   }
   const app = portal(handler);
   await openStock();
@@ -251,17 +350,22 @@ test("conflito descarta a tentativa recusada e consulta o saldo atualizado", asy
   click("Registrar inventário");
   await screen.findByText(/estoque mudou/);
   expect(reads).toBe(2);
-  expect(screen.getAllByText("100 PL")).toHaveLength(3);
+  await waitFor(() => expect(screen.getAllByText("100 PL")).toHaveLength(3));
 });
 
 test("consulta sem concessão de escrita preserva casas decimais e ignora leitura atrasada", async () => {
   let release!: (value: unknown) => void;
-  const previous = new Promise(resolve => { release = resolve; });
-  portal(path => {
-    if (path === "stock/materials") return [material, { ...material, id: "outro", code: "ABC", name: "Outro" }];
-    if (path.endsWith("mdf")) return previous;
-    return { ...balance, physical: "999999999999.999999", available: "1000000000000.000001" };
-  }, ["stock.read"]);
+  const previous = new Promise((resolve) => {
+    release = resolve;
+  });
+  portal(
+    (path) => {
+      if (path === "stock/materials") return [material, { ...material, id: "outro", code: "ABC", name: "Outro" }];
+      if (path.endsWith("mdf")) return previous;
+      return { ...balance, physical: "999999999999.999999", available: "1000000000000.000001" };
+    },
+    ["stock.read"],
+  );
   await openStock();
   enter("Material", "outro");
   await screen.findByText("999.999.999.999,999999 PL");
@@ -276,8 +380,12 @@ test("uma resposta antiga de abertura preserva o reenvio pendente de uma entrada
   let finish!: (result: unknown) => void;
   let failRead!: () => void;
   let applied = "";
-  const opening = new Promise(resolve => { finish = resolve; });
-  const lateRead = new Promise((_, reject) => { failRead = () => reject(Error("rede")); });
+  const opening = new Promise((resolve) => {
+    finish = resolve;
+  });
+  const lateRead = new Promise((_, reject) => {
+    failRead = () => reject(Error("rede"));
+  });
   const readOtherMaterial = vi.fn(() => lateRead);
   const receiptKeys: string[] = [];
   let openingCalls = 0;
@@ -293,15 +401,24 @@ test("uma resposta antiga de abertura preserva o reenvio pendente de uma entrada
     }
     receiptKeys.push(path);
     if (receiptKeys.length === 1) throw Error("rede");
-    return { ...saved, physical: "112", available: "112", movements: [
-      ...saved.movements, { ...saved.movements[0], kind: "receipt", quantity: "12", requestId: path.split("/").pop()! },
-    ] };
+    return {
+      ...saved,
+      physical: "112",
+      available: "112",
+      movements: [
+        ...saved.movements,
+        { ...saved.movements[0], kind: "receipt", quantity: "12", requestId: path.split("/").pop()! },
+      ],
+    };
   });
   await openStock();
   const field = await screen.findByLabelText("Quantidade inicial");
   enter("Quantidade inicial", "100");
   const form = field.closest("form")!;
-  await act(async () => { fireEvent.submit(form); fireEvent.submit(form); });
+  await act(async () => {
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+  });
   expect(openingCalls).toBe(1);
   enter("Material", "outro");
   await waitFor(() => expect(readOtherMaterial).toHaveBeenCalledOnce());
@@ -323,8 +440,9 @@ test("uma resposta antiga de abertura preserva o reenvio pendente de uma entrada
 test("erro de consulta permite nova tentativa e trata lista vazia ou material inativo", async () => {
   let catalogReads = 0;
   let balanceReads = 0;
-  const app = portal(path => {
-    if (path === "stock/materials") return ++catalogReads === 1 ? new Response("", { status: 500 }) : [{ ...material, canReceive: false }];
+  const app = portal((path) => {
+    if (path === "stock/materials")
+      return ++catalogReads === 1 ? new Response("", { status: 500 }) : [{ ...material, canReceive: false }];
     return ++balanceReads === 1 ? new Response("", { status: 500 }) : balance;
   });
   fireEvent.click(await screen.findByRole("button", { name: "Estoque" }));
@@ -342,12 +460,18 @@ test("erro de consulta permite nova tentativa e trata lista vazia ou material in
 
 function portal(handler: (path: string, init: RequestInit) => unknown, actions = ["stock.read", "stock.write"]) {
   const units = [{ id: "eduk", groupName: "Grupo", name: "Fábrica", sectors: [], actions }];
-  vi.stubGlobal("fetch", vi.fn(async (path: string, init: RequestInit) => {
-    const result = path === "/api/me/context" ? { accountId: "test", units }
-      : path.endsWith("/photo") ? { dataUrl: null }
-      : await handler(path.replace("/api/units/eduk/", ""), init);
-    return result instanceof Response ? result : new Response(JSON.stringify(result));
-  }));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string, init: RequestInit) => {
+      const result =
+        path === "/api/me/context"
+          ? { accountId: "test", units }
+          : path.endsWith("/photo")
+            ? { dataUrl: null }
+            : await handler(path.replace("/api/units/eduk/", ""), init);
+      return result instanceof Response ? result : new Response(JSON.stringify(result));
+    }),
+  );
   return render(<Workspace token={async () => "jwt"} logout={() => {}} />);
 }
 

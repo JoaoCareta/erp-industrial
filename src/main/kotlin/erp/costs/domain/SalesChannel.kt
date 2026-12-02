@@ -1,0 +1,99 @@
+package erp.costs.domain
+
+import erp.shared.kernel.conflict
+import erp.shared.kernel.ensure
+import erp.shared.kernel.ensureNotNull
+import java.text.Normalizer
+import java.util.Locale
+
+/** Percentuais em pontos-base; valores monetários em centavos. Nulo indica que o vendedor não informou a taxa. */
+data class ChannelRates(val commission: Long? = null, val fixed: Long? = null, val payment: Long? = null, val tax: Long? = null)
+
+/** Canal de venda da fábrica, com a referência de preço e a taxa fixa própria do produto consultado ([ref], [fixedOverride]). */
+data class ChannelSettings(
+    val id: String,
+    val name: String,
+    val active: Boolean = false,
+    val rates: ChannelRates = ChannelRates(),
+    val ref: Long? = null,
+    val fixedOverride: Long? = null,
+) {
+    fun withListing(change: ListingChange) = copy(
+        ref = change.ref.applyTo(ref, "ref", MAX_CENTS, min = 1),
+        fixedOverride = change.fixedOverride.applyTo(fixedOverride, "fixedOverride", MAX_CENTS),
+    )
+
+    /** Sem preços, oculta a referência; sem margem, oculta as taxas do canal e a taxa fixa do produto. */
+    fun visibleTo(fields: CostFields) = copy(
+        ref = ref.takeIf { fields.prices },
+        rates = if (fields.margin) rates else ChannelRates(),
+        fixedOverride = fixedOverride.takeIf { fields.margin },
+    )
+}
+
+/** Novo valor de um campo opcional: ausente no pedido (nulo aqui) conserva o atual; presente, mesmo nulo, substitui só aquele campo. */
+data class Replacement<out T>(val value: T)
+
+data class RatesChange(
+    val commission: Replacement<Long?>? = null,
+    val fixed: Replacement<Long?>? = null,
+    val payment: Replacement<Long?>? = null,
+    val tax: Replacement<Long?>? = null,
+)
+
+data class ChannelChange(val name: String? = null, val active: Boolean? = null, val rates: RatesChange? = null)
+
+data class ListingChange(val ref: Replacement<Long?>? = null, val fixedOverride: Replacement<Long?>? = null)
+
+const val MAX_CENTS = 999_999_999_999_999L
+private const val WHOLE = 10_000L
+
+private fun Replacement<Long?>?.applyTo(previous: Long?, key: String, max: Long, min: Long = 0): Long? {
+    if (this == null) return previous
+    value?.let { ensure(it in min..max) { "Valor inválido para $key" } }
+    return value
+}
+
+object SalesChannels {
+    /** Opções iniciais, iguais em todas as fábricas. Um canal fica desabilitado até a própria fábrica habilitá-lo. */
+    val DEFAULTS = linkedMapOf(
+        "shopee" to "Shopee",
+        "ml" to "Mercado Livre",
+        "tiktok" to "TikTok Shop",
+        "shein" to "SHEIN",
+        "site" to "Site próprio",
+        "whatsapp" to "WhatsApp",
+    )
+    private val CUSTOM_ID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+    /** Chave de unicidade do nome: sem acentos e sem distinguir maiúsculas. */
+    fun nameKey(name: String) = Normalizer.normalize(name, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase(Locale.ROOT)
+
+    /** Canais iniciais seguidos dos personalizados; um canal gravado substitui o inicial de mesma chave, na mesma posição. */
+    fun merge(stored: List<ChannelSettings>): List<ChannelSettings> {
+        val result = DEFAULTS.mapValuesTo(linkedMapOf()) { (id, name) -> ChannelSettings(id, name) }
+        stored.forEach { result[it.id] = it }
+        return result.values.toList()
+    }
+
+    fun requireValidId(id: String) = ensure(id in DEFAULTS || CUSTOM_ID.matches(id)) { "Identificador de canal inválido" }
+
+    /** Aplica a alteração ao canal [id] (ou cria o canal personalizado), validando tudo antes de qualquer gravação. */
+    fun change(id: String, channels: List<ChannelSettings>, change: ChannelChange): ChannelSettings {
+        val previous = channels.find { it.id == id }
+        val name = change.name?.trim() ?: ensureNotNull(previous?.name) { "Informe o nome do novo canal" }
+        val key = nameKey(name)
+        ensure(name.length in 1..70 && key.isNotBlank()) { "Informe um nome de até 70 caracteres" }
+        if (channels.any { it.id != id && nameKey(it.name) == key }) conflict("Nome de canal já cadastrado")
+        val old = previous?.rates ?: ChannelRates()
+        val rates = change.rates?.let {
+            ChannelRates(
+                it.commission.applyTo(old.commission, "commission", WHOLE),
+                it.fixed.applyTo(old.fixed, "fixed", MAX_CENTS),
+                it.payment.applyTo(old.payment, "payment", WHOLE),
+                it.tax.applyTo(old.tax, "tax", WHOLE),
+            )
+        } ?: old
+        return ChannelSettings(id, name, change.active ?: previous?.active ?: false, rates)
+    }
+}

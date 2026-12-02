@@ -1,13 +1,21 @@
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { Workspace } from "../src/Workspace";
+import { AppShell as Workspace } from "../src/app/AppShell";
 
 const grants = ["production.read", "production.create", "production.release"];
 const product = { productId: "toy", code: "CAR", name: "Carrinho de madeira", version: 1 };
 const draft = {
-  id: "order-one", number: 19, productId: "toy", productCode: "CAR", productName: product.name,
-  quantity: 100, version: 1, status: "draft", createdAt: "2026-11-27T12:30:00Z", releasedAt: null,
+  id: "order-one",
+  number: 19,
+  productId: "toy",
+  productCode: "CAR",
+  productName: product.name,
+  quantity: 100,
+  version: 1,
+  status: "draft",
+  createdAt: "2026-11-27T12:30:00Z",
+  releasedAt: null,
   materials: [{ materialId: "mdf", name: "Placa de MDF", unitCode: "PL", perKit: "0.30", required: "30" }],
   pieces: [{ name: "Roda", perKit: 4, steps: ["Corte", "Pintura"] }],
 };
@@ -16,32 +24,55 @@ const base = "production-orders";
 const catalog = base + "/products";
 type Handler = (path: string, init: RequestInit) => unknown;
 
-afterEach(() => { cleanup(); sessionStorage.clear(); vi.unstubAllGlobals(); });
+afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
+  vi.unstubAllGlobals();
+});
 
 function portal(handler: Handler, actions = grants) {
   const units = [{ id: "eduk", groupName: "Grupo", name: "Fábrica", sectors: [], actions }];
-  vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
-    if (!actions.includes("production.receive") && url.endsWith("/finished-receipts")) return new Response(JSON.stringify({received:0, remaining:100, stock:0}));
-    if (url.endsWith("/execution")) return new Response(JSON.stringify({ reports: [], materials: [{
-      materialId: "mdf", name: "Placa de MDF", unitCode: "PL", initial: "30", consumed: "0", remaining: "30",
-    }] }));
-    const result = url === "/api/me/context" ? { accountId: "operator", units }
-      : await handler(url.replace("/api/units/eduk/", ""), init);
-    return result instanceof Response ? result : new Response(JSON.stringify(result));
-  }));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init: RequestInit) => {
+      if (!actions.includes("production.receive") && url.endsWith("/finished-receipts"))
+        return new Response(JSON.stringify({ received: 0, remaining: 100, stock: 0 }));
+      if (url.endsWith("/execution"))
+        return new Response(
+          JSON.stringify({
+            reports: [],
+            materials: [
+              {
+                materialId: "mdf",
+                name: "Placa de MDF",
+                unitCode: "PL",
+                initial: "30",
+                consumed: "0",
+                remaining: "30",
+              },
+            ],
+          }),
+        );
+      const result =
+        url === "/api/me/context"
+          ? { accountId: "operator", units }
+          : await handler(url.replace("/api/units/eduk/", ""), init);
+      return result instanceof Response ? result : new Response(JSON.stringify(result));
+    }),
+  );
   return render(<Workspace token={async () => "token"} logout={() => {}} />);
 }
 async function click(label: string | RegExp) {
-  fireEvent.click(await screen.findByRole("button", { name: label, exact: true }));
+  fireEvent.click(await screen.findByRole("button", { name: label }));
 }
 async function enter(label: string, value: string) {
   fireEvent.change(await screen.findByLabelText(label), { target: { value } });
 }
 test("a impressão de uma OS setorial usa apenas seu roteiro e omite os totais de materiais da unidade", async () => {
-  const partial = {...released, partial:true, materials:[], pieces:[{...draft.pieces[0],steps:["Pintura"]}]};
+  const partial = { ...released, partial: true, materials: [], pieces: [{ ...draft.pieces[0], steps: ["Pintura"] }] };
   const print = vi.fn();
-  vi.stubGlobal("print",print);
-  portal(path=>path===base ? [partial] : partial,["production.read"]);
+  vi.stubGlobal("print", print);
+  portal((path) => (path === base ? [partial] : partial), ["production.read"]);
   await click("Ordens de produção");
   await click(/OS-0019/);
   await click("Imprimir OS");
@@ -51,7 +82,9 @@ test("a impressão de uma OS setorial usa apenas seu roteiro e omite os totais d
   expect(document.querySelector(".print-materials")).toBeNull();
   expect(screen.queryByText("Recebimento de kits")).toBeNull();
 });
-async function open() { await click("Ordens de produção"); }
+async function open() {
+  await click("Ordens de produção");
+}
 async function newOrder() {
   await open();
   await click("Nova OS");
@@ -62,57 +95,98 @@ async function newOrder() {
 }
 
 test("confere 58 placas, registra a avaria e consulta a diferença do custeio no encerramento", async () => {
-  const order = {...released,output:{materialId:"mdf",materialCode:"MDF",materialName:"Placa intermediária",unitId:"unit",unitCode:"PL"}};
+  const order = {
+    ...released,
+    output: {
+      materialId: "mdf",
+      materialCode: "MDF",
+      materialName: "Placa intermediária",
+      unitId: "unit",
+      unitCode: "PL",
+    },
+  };
   let checked = false;
   let estimated = false;
   let closed = false;
-  const view = () => ({estimateSource:estimated ? "Ensaio de corte" : null, estimatedUnitCost:estimated ? "4" : null,
-    provisionalValue:checked ? "232.00" : "0.00", received:checked ? 58 : 0,lost:checked ? 2 : 0,
-    finalTotal:closed ? "290.00" : null,finalUnitCost:closed ? "5" : null,adjustment:closed ? "58.00" : "0.00",
-    remainingQuantity:checked ? "48" : "0",remainingValue:closed ? "240.00" : "0.00",lossValue:"0.00",consumptions:[]});
-  portal((path,init) => {
-    const body = init.body && JSON.parse(String(init.body));
-    if (path === base) return [order];
-    if (path.endsWith("/estimate")) {
-      expect(body).toEqual({unitCost:"4",source:"Ensaio de corte"});
-      estimated=true; return view();
-    }
-    if (path.startsWith("costs/internal-orders/")) return view();
-    if (path.includes("/finished-receipts")) {
-      if (init.method === "PUT") { expect(body).toEqual({quantity:58,lost:2}); checked=true; }
-      return {received:checked ? 58 : 0,lost:checked ? 2 : 0,stock:checked ? 58 : 0,remaining:checked ? 40 : 100};
-    }
-    if (path.endsWith("/receipt-lines")) return [];
-    if (path.endsWith("/closure")) { expect(body).toEqual({reason:"Fim do lote",totalCost:"290"}); closed=true; }
-    return {...order,status:closed ? "closed" : "released"};
-  },[...grants,"production.receive","production.close","costs.read"]);
+  const view = () => ({
+    estimateSource: estimated ? "Ensaio de corte" : null,
+    estimatedUnitCost: estimated ? "4" : null,
+    provisionalValue: checked ? "232.00" : "0.00",
+    received: checked ? 58 : 0,
+    lost: checked ? 2 : 0,
+    finalTotal: closed ? "290.00" : null,
+    finalUnitCost: closed ? "5" : null,
+    adjustment: closed ? "58.00" : "0.00",
+    remainingQuantity: checked ? "48" : "0",
+    remainingValue: closed ? "240.00" : "0.00",
+    lossValue: "0.00",
+    consumptions: [],
+  });
+  portal(
+    (path, init) => {
+      const body = init.body && JSON.parse(String(init.body));
+      if (path === base) return [order];
+      if (path.endsWith("/estimate")) {
+        expect(body).toEqual({ unitCost: "4", source: "Ensaio de corte" });
+        estimated = true;
+        return view();
+      }
+      if (path.startsWith("costs/internal-orders/")) return view();
+      if (path.includes("/finished-receipts")) {
+        if (init.method === "PUT") {
+          expect(body).toEqual({ quantity: 58, lost: 2 });
+          checked = true;
+        }
+        return {
+          received: checked ? 58 : 0,
+          lost: checked ? 2 : 0,
+          stock: checked ? 58 : 0,
+          remaining: checked ? 40 : 100,
+        };
+      }
+      if (path.endsWith("/receipt-lines")) return [];
+      if (path.endsWith("/closure")) {
+        expect(body).toEqual({ reason: "Fim do lote", totalCost: "290" });
+        closed = true;
+      }
+      return { ...order, status: closed ? "closed" : "released" };
+    },
+    [...grants, "production.receive", "production.close", "costs.read"],
+  );
   await open();
   await click(/Carrinho de madeira/);
-  await enter("Custo provisório por unidade (R$)","4");
-  await enter("Origem da estimativa","Ensaio de corte");
+  await enter("Custo provisório por unidade (R$)", "4");
+  await enter("Origem da estimativa", "Ensaio de corte");
   await click("Registrar estimativa");
   await screen.findByText("Ensaio de corte");
-  await enter("Unidades aprovadas","58");
-  await enter("Unidades com avaria","2");
+  await enter("Unidades aprovadas", "58");
+  await enter("Unidades com avaria", "2");
   await click("Confirmar conferência");
   await waitFor(() => {
     expect(screen.getByText("Aprovadas", { selector: "dt" }).nextElementSibling?.textContent).toBe("58 PL");
     expect(screen.getByText("Perdas", { selector: "dt" }).nextElementSibling?.textContent).toBe("2 PL");
   });
-  await enter("Motivo do encerramento","Fim do lote");
-  await enter("Custo total apurado (R$)","290");
+  await enter("Motivo do encerramento", "Fim do lote");
+  await enter("Custo total apurado (R$)", "290");
   await click("Confirmar encerramento");
-  await screen.findByRole("heading",{name:"OS encerrada"});
+  await screen.findByRole("heading", { name: "OS encerrada" });
   expect(await screen.findByText(/290,00/)).toBeTruthy();
 });
 
 test("a fila de divergências abre a OS correspondente", async () => {
-  portal(path => path === base + "/corrections" ? [{id:"question",orderId:draft.id,state:"pending",reason:"Conferir expedição"}] :
-    path === base ? [draft] : draft, [...grants,"production.correct"]);
+  portal(
+    (path) =>
+      path === base + "/corrections"
+        ? [{ id: "question", orderId: draft.id, state: "pending", reason: "Conferir expedição" }]
+        : path === base
+          ? [draft]
+          : draft,
+    [...grants, "production.correct"],
+  );
   await open();
   await screen.findByText("Conferir expedição");
   await click("Conferir divergência");
-  await screen.findByRole("heading",{name:product.name});
+  await screen.findByRole("heading", { name: product.name });
 });
 
 test("UI-OS criar e liberar a ordem de 100 kits confirma a reserva de 30 placas", async () => {
@@ -136,7 +210,7 @@ test("UI-OS criar e liberar a ordem de 100 kits confirma a reserva de 30 placas"
   await click("Criar OS");
   expect(await screen.findByRole("heading", { name: product.name, level: 1 })).toBeTruthy();
   expect(screen.getByText("Rascunho", { exact: true })).toBeTruthy();
-  const print = vi.spyOn(window,"print").mockImplementation(() => {});
+  const print = vi.spyOn(window, "print").mockImplementation(() => {});
   await click("Imprimir OS");
   expect(print).toHaveBeenCalledOnce();
   print.mockRestore();
@@ -182,7 +256,7 @@ test("recupera a criação após perda de resposta usando a mesma chave e os mes
 });
 
 test("ordem consultada usa a ficha da criação e separa consulta, criação e liberação", async () => {
-  const app = portal(path => path === base ? [released] : released, ["production.read"]);
+  const app = portal((path) => (path === base ? [released] : released), ["production.read"]);
   await open();
   await click(/OS-0019/);
   expect(await screen.findByRole("heading", { name: product.name, level: 1 })).toBeTruthy();
@@ -192,7 +266,7 @@ test("ordem consultada usa a ficha da criação e separa consulta, criação e l
   expect(await screen.findByRole("button", { name: /OS-0019/ })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Nova OS" })).toBeNull();
   app.unmount();
-  portal(path => path === base ? [draft] : draft, ["production.read", "production.create"]);
+  portal((path) => (path === base ? [draft] : draft), ["production.read", "production.create"]);
   await open();
   expect(await screen.findByRole("button", { name: "Nova OS" })).toBeTruthy();
   await click(/OS-0019/);
@@ -202,14 +276,17 @@ test("ordem consultada usa a ficha da criação e separa consulta, criação e l
 
 test("liberação recusada preserva o rascunho e a mesma OS pode ser reenviada após falha de rede", async () => {
   const releases: string[] = [];
-  portal((path, init) => {
-    if (path === base) return [draft];
-    if (init.method !== "PUT") return draft;
-    releases.push(path);
-    if (releases.length === 1) return new Response("", { status: 409 });
-    if (releases.length === 2) throw Error("rede");
-    return released;
-  }, ["production.read", "production.release"]);
+  portal(
+    (path, init) => {
+      if (path === base) return [draft];
+      if (init.method !== "PUT") return draft;
+      releases.push(path);
+      if (releases.length === 1) return new Response("", { status: 409 });
+      if (releases.length === 2) throw Error("rede");
+      return released;
+    },
+    ["production.read", "production.release"],
+  );
   await open();
   await click(/OS-0019/);
   await click("Liberar OS");
@@ -225,7 +302,7 @@ test("liberação recusada preserva o rascunho e a mesma OS pode ser reenviada a
 
 test("listas e detalhe permitem tentar novamente, incluindo uma unidade sem fichas", async () => {
   const reads = new Map<string, number>();
-  portal(path => {
+  portal((path) => {
     const count = (reads.get(path) ?? 0) + 1;
     reads.set(path, count);
     if (count === 1) return new Response("", { status: 503 });
@@ -293,12 +370,20 @@ test("dois acionamentos antes da resposta enviam uma só criação e liberação
     if (path === catalog) return [product];
     if (init.method !== "PUT") return draft;
     puts.push(path);
-    if (path.endsWith("/release")) return new Promise(resolve => { finishRelease = resolve; });
-    return new Promise(resolve => { finishCreate = resolve; });
+    if (path.endsWith("/release"))
+      return new Promise((resolve) => {
+        finishRelease = resolve;
+      });
+    return new Promise((resolve) => {
+      finishCreate = resolve;
+    });
   });
   await newOrder();
   const form = screen.getByRole("button", { name: "Criar OS" }).closest("form")!;
-  await act(async () => { fireEvent.submit(form); fireEvent.submit(form); });
+  await act(async () => {
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+  });
   expect(puts).toHaveLength(1);
   // A delayed reply must leave a newer intent belonging to this same tab intact.
   const key = sessionStorage.key(0)!;
@@ -307,7 +392,10 @@ test("dois acionamentos antes da resposta enviam uma só criação e liberação
   expect(sessionStorage.getItem(key)).toContain("subsequent");
   await click("Liberar OS");
   const submit = screen.getByRole("button", { name: "Confirmar liberação" });
-  await act(async () => { fireEvent.click(submit); fireEvent.click(submit); });
+  await act(async () => {
+    fireEvent.click(submit);
+    fireEvent.click(submit);
+  });
   expect(puts).toHaveLength(2);
   await act(async () => finishRelease(released));
   await screen.findByText("Liberada", { exact: true });
@@ -317,16 +405,23 @@ test("UI-OS conferir 30 kits e retomar a entrada após perder a resposta", async
   let saves = 0;
   let key = "";
   let received = 0;
-  portal((path, init) => {
-    if (path === base) return [released];
-    if (path === base + "/" + released.id) return released;
-    if (init.method === "PUT") {
-      expect(JSON.parse(String(init.body))).toEqual({quantity: 30});
-      if (++saves === 1) { key = path; received = 30; throw new Error("offline"); }
-      expect(path).toBe(key);
-    }
-    return {received, remaining: 100 - received, stock: received};
-  }, [...grants, "production.receive"]);
+  portal(
+    (path, init) => {
+      if (path === base) return [released];
+      if (path === base + "/" + released.id) return released;
+      if (init.method === "PUT") {
+        expect(JSON.parse(String(init.body))).toEqual({ quantity: 30 });
+        if (++saves === 1) {
+          key = path;
+          received = 30;
+          throw new Error("offline");
+        }
+        expect(path).toBe(key);
+      }
+      return { received, remaining: 100 - received, stock: received };
+    },
+    [...grants, "production.receive"],
+  );
   await open();
   await click(/OS-0019/);
   await click("Conferir kits");
@@ -343,36 +438,47 @@ test("UI-OS conferir 30 kits e retomar a entrada após perder a resposta", async
 
 test("UI-OS recupera a consulta e atualiza o saldo após recusar um lote", async () => {
   let reads = 0;
-  portal((path, init) => {
-    if (path === base) return [released];
-    if (path === base + "/" + released.id) return released;
-    if (init.method === "PUT") return new Response("", {status:409});
-    if (++reads === 1) return new Response("", {status:500});
-    return {received:0, remaining:100, stock:0};
-  }, [...grants, "production.receive"]);
+  portal(
+    (path, init) => {
+      if (path === base) return [released];
+      if (path === base + "/" + released.id) return released;
+      if (init.method === "PUT") return new Response("", { status: 409 });
+      if (++reads === 1) return new Response("", { status: 500 });
+      return { received: 0, remaining: 100, stock: 0 };
+    },
+    [...grants, "production.receive"],
+  );
   await open();
   await click(/OS-0019/);
-  const panel = await screen.findByRole("region",{name:"Conferência de acabados"});
+  const panel = await screen.findByRole("region", { name: "Conferência de acabados" });
   fireEvent.click(await within(panel).findByRole("button"));
   await click("Conferir kits");
-  await enter("Kits conferidos","30");
+  await enter("Kits conferidos", "30");
   await click("Confirmar entrada");
   await screen.findByText(/Entrada recusada/);
   expect(sessionStorage.length).toBeLessThan(3);
 });
 
 test("encerramento preserva recebimentos e permite consultar o motivo", async () => {
-  let closed=false;
-  portal((path,init)=>{
-    if(path===base)return [released];
-    if(path.endsWith("/closure")){closed=true;return {...released,status:"closed",closureReason:"Fim do turno"};}
-    if(path.endsWith("/receipt-lines") || path.endsWith("/corrections"))return [];
-    return {...released,...(closed ? {status:"closed",closureReason:"Fim do turno"} : {})};
-  },[...grants,"production.close","production.correct"]);
-  await open();await click(/OS-0019/);
+  let closed = false;
+  portal(
+    (path) => {
+      if (path === base) return [released];
+      if (path.endsWith("/closure")) {
+        closed = true;
+        return { ...released, status: "closed", closureReason: "Fim do turno" };
+      }
+      if (path.endsWith("/receipt-lines") || path.endsWith("/corrections")) return [];
+      return { ...released, ...(closed ? { status: "closed", closureReason: "Fim do turno" } : {}) };
+    },
+    [...grants, "production.close", "production.correct"],
+  );
+  await open();
+  await click(/OS-0019/);
   fireEvent.click(await screen.findByText("Encerrar OS"));
-  await enter("Motivo do encerramento","Fim do turno");await click("Confirmar encerramento");
-  expect(await screen.findByText("Encerrada",{exact:true})).toBeTruthy();
+  await enter("Motivo do encerramento", "Fim do turno");
+  await click("Confirmar encerramento");
+  expect(await screen.findByText("Encerrada", { exact: true })).toBeTruthy();
   expect(await screen.findByText("Fim do turno")).toBeTruthy();
-  expect(screen.queryByRole("button",{name:"Confirmar encerramento"})).toBeNull();
+  expect(screen.queryByRole("button", { name: "Confirmar encerramento" })).toBeNull();
 });

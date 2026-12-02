@@ -1,0 +1,123 @@
+package erp.access.adapters.directory
+
+import erp.access.application.DirectoryIdentity
+import erp.shared.kernel.DomainError
+import erp.shared.web.DirectoryStatus
+import org.springframework.beans.factory.annotation.Value
+import org.springframework.stereotype.Component
+import tools.jackson.databind.ObjectMapper
+import java.io.IOException
+import java.net.URI
+import java.net.URLEncoder
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.time.Duration
+import java.util.UUID
+
+/** Configuração do cliente de serviço do diretório. Só o emissor confiável dos tokens pode ser administrado. */
+@Component
+class DirectorySettings(
+    @param:Value("\${spring.security.oauth2.resourceserver.jwt.issuer-uri}") val trustedIssuer: String,
+    @param:Value("\${ERP_DIRECTORY_BASE:}") val base: String,
+    @param:Value("\${ERP_DIRECTORY_CLIENT:erp-directory}") val clientId: String,
+    @param:Value("\${ERP_DIRECTORY_SECRET:}") val secret: String,
+) : DirectoryStatus {
+    /** Indica se o processo recebeu a configuração do serviço; não contata o diretório. */
+    override val configured: Boolean get() = base.isNotBlank() && clientId.isNotBlank() && secret.isNotBlank()
+}
+
+/** Provisiona logins no realm do emissor. Só o atributo de correlação, mantido pelo administrador, retoma uma criação. */
+@Component
+class KeycloakDirectory(private val json: ObjectMapper, private val settings: DirectorySettings) : DirectoryIdentity {
+    private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).build()
+    private val base get() = settings.base.trimEnd('/')
+    private val realm get() = segment(settings.trustedIssuer.substringAfterLast("/"))
+    private val users get() = "$base/admin/realms/$realm/users"
+
+    private fun segment(value: String) = URLEncoder.encode(value, Charsets.UTF_8).replace("+", "%20")
+
+    private fun unavailable(): Nothing = throw DomainError.Unavailable("Diretório de identidades indisponível")
+
+    private fun exchange(request: HttpRequest.Builder): HttpResponse<String> = try {
+        http.send(request.timeout(Duration.ofSeconds(8)).build(), HttpResponse.BodyHandlers.ofString())
+    } catch (_: IOException) {
+        unavailable()
+    } catch (_: InterruptedException) {
+        Thread.currentThread().interrupt()
+        unavailable()
+    }
+
+    private fun send(request: HttpRequest.Builder, accepted: Set<Int>): HttpResponse<String> {
+        val response = exchange(request)
+        if (response.statusCode() !in accepted) {
+            when (response.statusCode()) {
+                400 -> throw DomainError.Invalid("Cadastro recusado pelo diretório")
+                409 -> throw DomainError.Conflict("Login em uso")
+                else -> unavailable()
+            }
+        }
+        return response
+    }
+
+    private fun token(issuer: String): String {
+        if (issuer != settings.trustedIssuer || !settings.configured) unavailable()
+        val body = "grant_type=client_credentials&client_id=" + segment(settings.clientId) + "&client_secret=" + segment(settings.secret)
+        val request = HttpRequest.newBuilder(URI.create("$base/realms/$realm/protocol/openid-connect/token"))
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .POST(HttpRequest.BodyPublishers.ofString(body))
+        val response = exchange(request)
+        if (response.statusCode() != 200) unavailable()
+        return json.readTree(response.body()).path("access_token").asString("").ifBlank { unavailable() }
+    }
+
+    private fun request(url: String, bearer: String) = HttpRequest.newBuilder(URI.create(url))
+        .header("Authorization", "Bearer $bearer")
+        .header("Content-Type", "application/json")
+
+    override fun provision(issuer: String, accountId: UUID, login: String, name: String, temporaryPassword: String): String {
+        val bearer = token(issuer)
+        val user = mapOf(
+            "username" to login,
+            "firstName" to name,
+            "enabled" to true,
+            "attributes" to mapOf("erpAccountId" to listOf(accountId.toString())),
+            "requiredActions" to listOf("UPDATE_PASSWORD"),
+            "credentials" to temporaryCredentials(temporaryPassword),
+        )
+        val result = send(request(users, bearer).POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(user))), setOf(201, 409))
+        if (result.statusCode() == 201) {
+            return result.headers().firstValue("Location").orElse("").substringAfterLast("/").ifBlank { unavailable() }
+        }
+        val existing = send(request("$users?exact=true&briefRepresentation=false&username=" + segment(login), bearer).GET(), setOf(200))
+        val match = json.readTree(existing.body()).singleOrNull()
+        if (match != null && match.path("username").asString("").equals(login, ignoreCase = true) &&
+            match.path("attributes").path("erpAccountId").singleOrNull()?.asString("") == accountId.toString()
+        ) {
+            return match.path("id").asString("").ifBlank { unavailable() }
+        }
+        throw DomainError.Conflict("Login em uso")
+    }
+
+    private fun temporaryCredentials(password: String) = listOf(mapOf("type" to "password", "value" to password, "temporary" to true))
+
+    /** O diretório aplica as mudanças juntas. Uma credencial temporária acrescenta UPDATE_PASSWORD às ações exigidas. */
+    override fun update(issuer: String, subject: String, login: String?, name: String?, temporaryPassword: String?) {
+        val changes = buildMap<String, Any> {
+            if (login != null) put("username", login)
+            if (name != null) put("firstName", name)
+            if (temporaryPassword != null) put("credentials", temporaryCredentials(temporaryPassword))
+        }
+        put(issuer, subject, changes, setOf(204))
+    }
+
+    override fun disable(issuer: String, subject: String) = put(issuer, subject, mapOf("enabled" to false), setOf(204, 404))
+
+    private fun put(issuer: String, subject: String, changes: Map<String, Any>, statuses: Set<Int>) {
+        val bearer = token(issuer)
+        send(
+            request("$users/" + segment(subject), bearer).PUT(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(changes))),
+            statuses,
+        )
+    }
+}

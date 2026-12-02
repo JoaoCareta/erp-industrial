@@ -1,108 +1,164 @@
 package erp
 
-import erp.access.Access
-import java.util.UUID
+import erp.access.application.AuthorizationService
+import erp.access.application.WorkContextQuery
+import erp.shared.kernel.Actor
+import erp.shared.kernel.DomainError
+import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.jdbc.core.JdbcTemplate
-import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.transaction.annotation.Transactional
-import org.springframework.web.server.ResponseStatusException
+import java.util.UUID
 
 @SpringBootTest
 @Transactional
-class AccessDecisionsTest @Autowired constructor(private val access:Access,private val db:JdbcTemplate) {
-    private val plant="eduk"
-    private val member=UUID.fromString("00000000-0000-4000-8000-000000000001")
-    private val admin=UUID.fromString("00000000-0000-4000-8000-000000000002")
-    private fun token(id:UUID)=Jwt.withTokenValue("demo").header("alg","none").issuer(System.getenv("OIDC_ISSUER")).subject(id.toString()).build()
-    private fun denied(status:Int=403,call:()->Unit) {
-        assertEquals(status,assertThrows<ResponseStatusException>{ call() }.statusCode.value())
+class AccessDecisionsTest @Autowired constructor(
+    private val access: AuthorizationService,
+    private val contexts: WorkContextQuery,
+    private val db: JdbcTemplate,
+) {
+    private val plant = "eduk"
+    private val unit = PlantId(plant)
+    private val member = UUID.fromString("00000000-0000-4000-8000-000000000001")
+    private val admin = UUID.fromString("00000000-0000-4000-8000-000000000002")
+    private fun token(id: UUID) = Actor(System.getenv("OIDC_ISSUER"), id.toString())
+    private fun denied(status: Int = 403, call: () -> Unit) {
+        val error = assertThrows<DomainError> { call() }
+        assertEquals(
+            status,
+            if (error is DomainError.NotFound) {
+                404
+            } else if (error is DomainError.Forbidden) {
+                403
+            } else {
+                0
+            },
+        )
     }
-    private fun grant(key:String,sector:String?=null) {
-        db.update("insert into person_rule(plant_id,account_id,permission_key,sector_id,decision) values(?,?,?,?,'allow')",
-            plant,member,key,sector)
+    private fun grant(key: String, sector: String? = null) {
+        db.update(
+            "insert into person_rule(plant_id,account_id,permission_key,sector_id,decision) values(?,?,?,?,'allow')",
+            plant,
+            member,
+            key,
+            sector,
+        )
     }
 
     @Test fun aggregateAndRecordReadsRequireDifferentScopeAndSensitiveFields() {
-        val actor=token(member)
-        db.update("insert into user_policy(plant_id,account_id) values(?,?)",plant,member)
-        grant("stock.open","corte"); grant("board.open","corte")
-        denied { access.unitScope(actor,"stock.read",plant) }
-        denied { access.check(actor,"stock.open",plant,"pintura") }
-        denied { access.check(actor,"stock.read",plant) }
-        assertEquals("mundo-eduk",access.check(actor,"stock.open",plant,"corte"))
-        assertEquals("Ana",access.actorName(actor,"board.open",plant,"corte"))
-        assertEquals(setOf("corte"),access.scopeForPerson(plant,member,"board.open").sectors)
-        assertTrue(access.availableScope(actor,"board.report",plant).sectors.isEmpty())
-        denied { access.requireUnprojected(actor,plant,"stock") }
-        denied { access.requireUnprojected(actor,plant,"inexistente") }
-        grant("stock.open"); grant("stock.data.costs")
-        assertTrue(access.unitScope(actor,"stock.read",plant).unrestricted)
-        denied { access.requireUnprojected(actor,plant,"stock") }
-        grant("stock.data.people"); access.requireUnprojected(actor,plant,"stock")
-        db.update("update user_policy set administrator=true where account_id=? and plant_id=?",member,plant)
-        access.requireUnprojected(actor,plant,"stock")
-        assertEquals("mundo-eduk",access.requireAdmin(actor,plant))
+        val actor = token(member)
+        db.update("insert into user_policy(plant_id,account_id) values(?,?)", plant, member)
+        grant("stock.open", "corte")
+        grant("board.open", "corte")
+        denied { access.unitScope(actor, "stock.read", unit) }
+        denied { access.require(actor, "stock.open", unit, "pintura") }
+        denied { access.require(actor, "stock.read", unit) }
+        assertEquals(GroupId("mundo-eduk"), access.require(actor, "stock.open", unit, "corte").group)
+        assertEquals("Ana", access.require(actor, "board.open", unit, "corte").actorName)
+        assertEquals(setOf("corte"), access.scopeForPerson(unit, member, "board.open").sectors)
+        assertTrue(access.availableScope(actor, "board.report", unit).sectors.isEmpty())
+        denied { access.requireUnprojected(actor, unit, "stock") }
+        denied { access.requireUnprojected(actor, unit, "inexistente") }
+        grant("stock.open")
+        grant("stock.data.costs")
+        assertTrue(access.unitScope(actor, "stock.read", unit).unrestricted)
+        denied { access.requireUnprojected(actor, unit, "stock") }
+        grant("stock.data.people")
+        access.requireUnprojected(actor, unit, "stock")
+        db.update("update user_policy set administrator=true where account_id=? and plant_id=?", member, plant)
+        access.requireUnprojected(actor, unit, "stock")
+        assertEquals(GroupId("mundo-eduk"), access.requireAdmin(actor, unit))
     }
 
     @Test fun anOrphanOrForeignIdentityCannotProbeTheDirectory() {
-        val id=UUID.randomUUID()
-        val token=token(id)
-        denied { access.scope(token,"board.open",plant) }
-        denied(404) { access.scopeForPerson(plant,id,"board.open") }
-        db.update("insert into account(id,group_id,issuer,subject,name) values(?,'mundo-eduk',?,?,'Sem unidade')",id,System.getenv("OIDC_ISSUER"),id.toString())
-        denied { access.availableScope(token,"team.open",plant) }
-        denied { access.availableScope(token,"team.open","birigui") }
-        assertTrue(access.availableScope(token(admin),"board.open",plant).unrestricted)
-        denied { access.scope(token(member),"costs.open",plant) }
-        access.requireUnprojected(token(member),plant,"team")
+        val id = UUID.randomUUID()
+        val token = token(id)
+        denied { access.scope(token, "board.open", unit) }
+        denied(404) { access.scopeForPerson(unit, id, "board.open") }
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values(?,'mundo-eduk',?,?,'Sem unidade')",
+            id,
+            System.getenv("OIDC_ISSUER"),
+            id.toString(),
+        )
+        denied { access.availableScope(token, "team.open", unit) }
+        denied { access.availableScope(token, "team.open", PlantId("birigui")) }
+        assertTrue(access.availableScope(token(admin), "board.open", unit).unrestricted)
+        denied { access.scope(token(member), "costs.open", unit) }
+        access.requireUnprojected(token(member), unit, "team")
     }
 
     @Test fun unitWriteFlagsFollowTheSameActionsAndFieldsAsTheServer() {
-        db.update("insert into user_policy(plant_id,account_id) values(?,?)",plant,member)
-        fun actions()=access.context(token(member)).units.single().actions.toSet()
-        for(key in listOf("sales.open","sales.write","sales.data.prices","sales.data.margin","sales.data.people",
-            "costs.open","costs.data.costs","costs.data.prices","costs.data.margin","dashboard.open","orders.open","orders.data.costs")) grant(key)
-        grant("dashboard.data.management","corte")
-        assertTrue("sales.write.unit" in actions());assertFalse("sales.stock.unit" in actions());assertFalse("costs.write.unit" in actions())
-        assertFalse("costs.simulate.unit" in actions());assertTrue("orders.data.costs" in actions())
-        assertTrue("dashboard.management" in actions());assertFalse("dashboard.data.management" in actions())
-        grant("stock.open");grant("stock.write");grant("costs.simulate")
-        assertTrue("sales.stock.unit" in actions());assertTrue("costs.simulate.unit" in actions())
+        db.update("insert into user_policy(plant_id,account_id) values(?,?)", plant, member)
+        fun actions() = contexts.context(token(member)).units.single().actions.toSet()
+        for (key in listOf(
+            "sales.open", "sales.write", "sales.data.prices", "sales.data.margin", "sales.data.people",
+            "costs.open", "costs.data.costs", "costs.data.prices", "costs.data.margin",
+            "dashboard.open", "orders.open", "orders.data.costs",
+        )) {
+            grant(key)
+        }
+        grant("dashboard.data.management", "corte")
+        assertTrue("sales.write.unit" in actions())
+        assertFalse("sales.stock.unit" in actions())
+        assertFalse("costs.write.unit" in actions())
+        assertFalse("costs.simulate.unit" in actions())
+        assertTrue("orders.data.costs" in actions())
+        assertTrue("dashboard.management" in actions())
+        assertFalse("dashboard.data.management" in actions())
+        grant("stock.open")
+        grant("stock.write")
+        grant("costs.simulate")
+        assertTrue("sales.stock.unit" in actions())
+        assertTrue("costs.simulate.unit" in actions())
         assertFalse("stock.write.unit" in actions())
-        db.update("update user_policy set administrator=true where plant_id=? and account_id=?",plant,member)
-        assertTrue(actions().containsAll(listOf("admin.open","sales.stock.unit","stock.write.unit","costs.write.unit","costs.simulate.unit","dashboard.data.management")))
+        db.update("update user_policy set administrator=true where plant_id=? and account_id=?", plant, member)
+        assertTrue(
+            actions().containsAll(
+                listOf(
+                    "admin.open",
+                    "sales.stock.unit",
+                    "stock.write.unit",
+                    "costs.write.unit",
+                    "costs.simulate.unit",
+                    "dashboard.data.management",
+                ),
+            ),
+        )
     }
 
     @Test fun contextRevisionTracksSectorFieldsAndInheritedChangesWithTheSameToken() {
-        val jwt=token(member)
-        fun revision()=access.context(jwt).units.single().accessRevision
-        val legacy=revision()
+        val jwt = token(member)
+        fun revision() = contexts.context(jwt).units.single().accessRevision
+        val legacy = revision()
         assertTrue(legacy.matches(Regex("[0-9a-f]{64}")))
-        db.update("insert into user_policy(plant_id,account_id) values(?,?)",plant,member)
-        val managed=revision()
-        assertNotEquals(legacy,managed)
-        grant("board.open","corte");val initial=revision()
-        assertEquals(initial,revision())
-        grant("board.data.costs","corte");val financial=revision()
-        assertNotEquals(initial,financial)
-        db.update("delete from person_rule where account_id=? and permission_key='board.data.costs'",member)
-        assertNotEquals(financial,revision())
-        val team=UUID.randomUUID()
-        db.update("insert into access_team(id,plant_id,sector_id,name) values(?,?,'corte','Equipe de ensaio')",team,plant)
-        db.update("insert into access_team_member(plant_id,team_id,account_id) values(?,?,?)",plant,team,member)
-        val joined=revision()
-        assertNotEquals(initial,joined)
-        db.update("insert into access_team_right(team_id,permission_key) values(?,'board.data.people')",team)
-        val inherited=revision()
-        assertNotEquals(joined,inherited)
-        db.update("update access_team set sector_id='pintura' where id=?",team)
-        val moved=revision()
-        assertNotEquals(inherited,moved)
-        assertEquals(moved,revision())
+        db.update("insert into user_policy(plant_id,account_id) values(?,?)", plant, member)
+        val managed = revision()
+        assertNotEquals(legacy, managed)
+        grant("board.open", "corte")
+        val initial = revision()
+        assertEquals(initial, revision())
+        grant("board.data.costs", "corte")
+        val financial = revision()
+        assertNotEquals(initial, financial)
+        db.update("delete from person_rule where account_id=? and permission_key='board.data.costs'", member)
+        assertNotEquals(financial, revision())
+        val team = UUID.randomUUID()
+        db.update("insert into access_team(id,plant_id,sector_id,name) values(?,?,'corte','Equipe de ensaio')", team, plant)
+        db.update("insert into access_team_member(plant_id,team_id,account_id) values(?,?,?)", plant, team, member)
+        val joined = revision()
+        assertNotEquals(initial, joined)
+        db.update("insert into access_team_right(team_id,permission_key) values(?,'board.data.people')", team)
+        val inherited = revision()
+        assertNotEquals(joined, inherited)
+        db.update("update access_team set sector_id='pintura' where id=?", team)
+        val moved = revision()
+        assertNotEquals(inherited, moved)
+        assertEquals(moved, revision())
     }
 }

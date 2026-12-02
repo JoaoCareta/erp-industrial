@@ -62,10 +62,12 @@ def changes(base):
     diff = subprocess.check_output(["git", "diff", "--no-ext-diff", "--no-renames", "-U0",
                                     "--merge-base", base, "--", *MODULES.values()], text=True, encoding="utf8")
     selected = defaultdict(set)
+    path = None
     for line in diff.splitlines():
-        if line.startswith("+++ b/"):
-            path = line[6:]
-        elif line.startswith("@@"):
+        if line.startswith("+++ "):
+            # A deleted file ends at "+++ /dev/null" and contributes no new lines.
+            path = line[6:] if line.startswith("+++ b/") else None
+        elif line.startswith("@@") and path:
             start, count = re.search(r"\+(\d+)(?:,(\d+))? @@", line).groups()
             selected[path].update(range(int(start), int(start) + int(count or 1)))
     untracked = subprocess.check_output(["git", "ls-files", "--others", "--exclude-standard", "--", *MODULES.values()],
@@ -74,6 +76,14 @@ def changes(base):
         if path.endswith((".kt", ".ts", ".tsx")):
             selected[path].update(range(1, len(Path(path).read_text(encoding="utf8").splitlines()) + 1))
     return selected
+
+
+def executable(path):
+    """Declarations (`.d.ts`) and barrels that only re-export produce no coverage records."""
+    if path.endswith(".d.ts"):
+        return False
+    lines = [l.strip() for l in Path(path).read_text(encoding="utf8").splitlines() if l.strip()]
+    return not all(l.startswith("export ") and " from " in l for l in lines)
 
 
 def evaluate(data, selected):
@@ -109,7 +119,7 @@ if __name__ == "__main__":
     sources = {p.as_posix() for root, ext in [("src/main/kotlin", "*.kt"), ("frontend/src", "*.ts*")]
                for p in Path(root).rglob(ext)}
     result, errors = evaluate(data, changes(base))
-    errors += ["Arquivo sem relatório: " + p for p in sources.difference(data)]
+    errors += ["Arquivo sem relatório: " + p for p in sources.difference(data) if executable(p)]
     Path("reports").mkdir(exist_ok=True)
     Path("reports/coverage.json").write_text(json.dumps(dict(base=base,modules=result), indent=2))
     for key, summary in result.items():

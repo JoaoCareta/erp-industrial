@@ -19,6 +19,8 @@ O Gradle valida as dependências resolvidas contra o lock durante o build. O npm
 | com.tngtech.archunit:archunit | 1.4.1 | Backend / archunit | gradle.lockfile | [API](https://www.archunit.org/userguide/html/000_Index.html) | [Release](https://github.com/TNG/ArchUnit/tree/v1.4.1) |
 | org.junit.platform:junit-platform-launcher | 6.0.3 | Backend / junit-platform-launcher | gradle.lockfile | [API](https://docs.junit.org/6.0.3/user-guide/) | [Release](https://github.com/junit-team/junit-framework/tree/r6.0.3) |
 | org.jacoco:org.jacoco.agent | 0.8.14 | Backend / org.jacoco.agent | gradle.lockfile | [API](https://www.jacoco.org/jacoco/trunk/doc/) | [Release](https://github.com/jacoco/jacoco/tree/v0.8.14) |
+| org.jlleitschuh.gradle.ktlint (plugin Gradle) | 13.1.0 | Backend / estilo Kotlin | build.gradle.kts | [API](https://github.com/JLLeitschuh/ktlint-gradle#readme) | [Release](https://github.com/JLLeitschuh/ktlint-gradle/releases/tag/v13.1.0) |
+| com.pinterest.ktlint:ktlint-cli | 1.7.1 | Backend / estilo Kotlin (`.editorconfig`) | gradle.lockfile | [API](https://pinterest.github.io/ktlint/1.7.1/) | [Release](https://github.com/pinterest/ktlint/releases/tag/1.7.1) |
 | keycloak-js | 26.2.0 | Frontend / keycloak-js | frontend/package-lock.json | [API](https://www.keycloak.org/securing-apps/javascript-adapter) | [Release](https://www.npmjs.com/package/keycloak-js/v/26.2.0) |
 | react | 19.2.4 | Frontend / react | frontend/package-lock.json | [API](https://react.dev/reference/react) | [Release](https://www.npmjs.com/package/react/v/19.2.4) |
 | react-dom | 19.2.4 | Frontend / react-dom | frontend/package-lock.json | [API](https://react.dev/reference/react-dom) | [Release](https://www.npmjs.com/package/react-dom/v/19.2.4) |
@@ -26,11 +28,19 @@ O Gradle valida as dependências resolvidas contra o lock durante o build. O npm
 | @testing-library/react | 16.3.2 | Frontend / @testing-library/react | frontend/package-lock.json | [API](https://testing-library.com/docs/react-testing-library/intro/) | [Release](https://www.npmjs.com/package/@testing-library/react/v/16.3.2) |
 | @types/react | 19.2.14 | Frontend / @types/react | frontend/package-lock.json | [API](https://github.com/DefinitelyTyped/DefinitelyTyped) | [Release](https://www.npmjs.com/package/@types/react/v/19.2.14) |
 | @types/react-dom | 19.2.3 | Frontend / @types/react-dom | frontend/package-lock.json | [API](https://github.com/DefinitelyTyped/DefinitelyTyped) | [Release](https://www.npmjs.com/package/@types/react-dom/v/19.2.3) |
+| @types/node | 24.19.4 | Frontend / tipos do Node nos testes e e2e | frontend/package-lock.json | [API](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node) | [Release](https://www.npmjs.com/package/@types/node/v/24.19.4) |
 | @vitest/coverage-v8 | 5.1.2 | Frontend / @vitest/coverage-v8 | frontend/package-lock.json | [API](https://vitest.dev/guide/coverage) | [Release](https://www.npmjs.com/package/@vitest/coverage-v8/v/5.1.2) |
 | jsdom | 26.1.0 | Frontend / jsdom | frontend/package-lock.json | [API](https://github.com/jsdom/jsdom) | [Release](https://www.npmjs.com/package/jsdom/v/26.1.0) |
 | typescript | 5.9.3 | Frontend / typescript | frontend/package-lock.json | [API](https://www.typescriptlang.org/docs/) | [Release](https://www.npmjs.com/package/typescript/v/5.9.3) |
 | vite | 8.3.8 | Frontend / vite | frontend/package-lock.json | [API](https://vite.dev/guide/) | [Release](https://www.npmjs.com/package/vite/v/8.3.8) |
 | vitest | 5.1.2 | Frontend / vitest | frontend/package-lock.json | [API](https://vitest.dev/guide/) | [Release](https://www.npmjs.com/package/vitest/v/5.1.2) |
+| @eslint/js | 10.0.1 | Frontend / @eslint/js | frontend/package-lock.json | [API](https://eslint.org/docs/latest/use/configure/) | [Release](https://www.npmjs.com/package/@eslint/js/v/10.0.1) |
+| eslint | 10.15.0 | Frontend / eslint | frontend/package-lock.json | [API](https://eslint.org/docs/latest/) | [Release](https://www.npmjs.com/package/eslint/v/10.15.0) |
+| eslint-plugin-react-hooks | 7.1.1 | Frontend / eslint-plugin-react-hooks | frontend/package-lock.json | [API](https://react.dev/reference/eslint-plugin-react-hooks) | [Release](https://www.npmjs.com/package/eslint-plugin-react-hooks/v/7.1.1) |
+| globals | 17.14.0 | Frontend / globals | frontend/package-lock.json | [API](https://github.com/sindresorhus/globals) | [Release](https://www.npmjs.com/package/globals/v/17.14.0) |
+| openapi-typescript | 7.13.0 | Frontend / openapi-typescript | frontend/package-lock.json | [API](https://openapi-ts.dev/introduction) | [Release](https://www.npmjs.com/package/openapi-typescript/v/7.13.0) |
+| prettier | 3.10.1 | Frontend / prettier | frontend/package-lock.json | [API](https://prettier.io/docs/) | [Release](https://www.npmjs.com/package/prettier/v/3.10.1) |
+| typescript-eslint | 8.72.2 | Frontend / typescript-eslint | frontend/package-lock.json | [API](https://typescript-eslint.io/getting-started) | [Release](https://www.npmjs.com/package/typescript-eslint/v/8.72.2) |
 | Gradle | 9.1.0 | Ambiente | gradle/wrapper/gradle-wrapper.properties | [API](https://docs.gradle.org/9.1.0/userguide/userguide.html) | [Release](https://docs.gradle.org/9.1.0/release-notes.html) |
 | Kotlin | 2.3.20 | Ambiente | build.gradle.kts | [API](https://kotlinlang.org/docs/home.html) | [Release](https://github.com/JetBrains/kotlin/releases/tag/v2.3.20) |
 | MariaDB | 11.4.13 | Banco do ERP | compose.yaml | [API](https://mariadb.com/docs/server) | [Release](https://mariadb.com/docs/release-notes/community-server/11.4/11.4.13) |

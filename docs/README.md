@@ -2,6 +2,8 @@
 
 - [Preparar, subir e verificar o projeto](../README.md)
 - [Plano mestre, glossário dos contextos e decisões arquiteturais](plano-mestre.md)
+- [Plano de conformidade arquitetural: DDD, Clean Architecture e Clean Code](plano-arquitetura-alvo.md)
+- [Glossário (interface em português, código em inglês)](glossario.md)
 - [Requisitos industriais e vínculos às fórmulas do Excel](aderencia-requisitos-industriais.md)
 - [Escopo das três entregas, matriz de aceite e decisões em aberto](plano-fundacao-acesso-engenharia.md)
 - [Próximas entregas do piloto na fábrica toda](plano-piloto-fabrica.md)

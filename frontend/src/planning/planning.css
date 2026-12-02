@@ -1,19 +1,90 @@
-.assembly-work { display:grid;grid-template-columns:minmax(11rem,1fr) minmax(0,2fr);align-items:start;gap:1.5rem }
-.assembly-work:has(>table:only-child) { grid-template-columns:1fr }
-.assembly-work > div,.assembly-work [role=status] {display:grid;justify-items:start;align-content:start;gap:.65rem;min-width:0}
-.assembly-detail,.planning-week { min-width:0;font-variant-numeric:tabular-nums }
-.assembly-detail select {max-width:100%}
-.assembly-simulation {display:grid;justify-items:start}
-.component-table,.weekly-table { width:100%;border-collapse:collapse;table-layout:fixed }
-.component-table th,.component-table td,.weekly-table th,.weekly-table td { padding:.6rem .4rem;border-bottom:1px solid var(--edge);overflow-wrap:anywhere;text-align:right }
-.component-table th:first-child,.weekly-table th:first-child {width:40%;text-align:left}
-.component-table small,.weekly-table small {display:block;color:var(--muted);font-weight:400}
-.piece-comparison {display:inline-grid;width:min(100%,9ch);justify-self:end;grid-template-columns:minmax(0,1fr) 1em minmax(0,1fr);align-items:center;gap:.2rem;text-align:right}
-.piece-comparison > :nth-child(2) {text-align:center}
-.piece-comparison:has(>span:only-child) {display:inline}
-.piece-comparison .sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.weekly-table th:first-child {width:32%}
-.planning-week header {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem}
+.assembly-work {
+  display: grid;
+  grid-template-columns: minmax(11rem, 1fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 1.5rem;
+}
+.assembly-work:has(> table:only-child) {
+  grid-template-columns: 1fr;
+}
+.assembly-work > div,
+.assembly-work [role="status"] {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 0.65rem;
+  min-width: 0;
+}
+.assembly-detail,
+.planning-week {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.assembly-detail select {
+  max-width: 100%;
+}
+.assembly-simulation {
+  display: grid;
+  justify-items: start;
+}
+.component-table,
+.weekly-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.component-table th,
+.component-table td,
+.weekly-table th,
+.weekly-table td {
+  padding: 0.6rem 0.4rem;
+  border-bottom: 1px solid var(--edge);
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.component-table th:first-child,
+.weekly-table th:first-child {
+  width: 40%;
+  text-align: left;
+}
+.component-table small,
+.weekly-table small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+.piece-comparison {
+  display: inline-grid;
+  width: min(100%, 9ch);
+  justify-self: end;
+  grid-template-columns: minmax(0, 1fr) 1em minmax(0, 1fr);
+  align-items: center;
+  gap: 0.2rem;
+  text-align: right;
+}
+.piece-comparison > :nth-child(2) {
+  text-align: center;
+}
+.piece-comparison:has(> span:only-child) {
+  display: inline;
+}
+.piece-comparison .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.weekly-table th:first-child {
+  width: 32%;
+}
+.planning-week header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
 .replenishment-form {
   display: flex;
   flex-wrap: wrap;
@@ -21,18 +92,68 @@
   gap: 1rem;
   margin-block-start: 1rem;
 }
-.replenishment-form > label { margin: 0; }
-.replenishment-form > label:first-child { width: min(17rem, 100%); }
-.replenishment-form input[type=number] { width: 100%; }
-.replenishment-form > button { margin-inline-start: auto; }
-@media(max-width:800px){.assembly-work{grid-template-columns:1fr}}
-@media(max-width:600px){
-  .replenishment-form > label { flex-basis: 100%; }
-  .component-table,.weekly-table,.component-table tbody,.weekly-table tbody {display:block}
-  .component-table thead,.weekly-table thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  .component-table tr,.weekly-table tr {display:block;padding:.55rem 0;border-bottom:1px solid var(--edge)}
-  .component-table tbody th:first-child,.weekly-table tbody th:first-child {display:block;width:auto}
-  .component-table td,.weekly-table td {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.4rem}
-  .component-table tbody td::before,.weekly-table tbody td::before {content:attr(data-label);text-align:left;color:var(--muted)}
-  .component-table th,.component-table td,.weekly-table th,.weekly-table td {border:0}
+.replenishment-form > label {
+  margin: 0;
+}
+.replenishment-form > label:first-child {
+  width: min(17rem, 100%);
+}
+.replenishment-form input[type="number"] {
+  width: 100%;
+}
+.replenishment-form > button {
+  margin-inline-start: auto;
+}
+@media (max-width: 800px) {
+  .assembly-work {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .replenishment-form > label {
+    flex-basis: 100%;
+  }
+  .component-table,
+  .weekly-table,
+  .component-table tbody,
+  .weekly-table tbody {
+    display: block;
+  }
+  .component-table thead,
+  .weekly-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .component-table tr,
+  .weekly-table tr {
+    display: block;
+    padding: 0.55rem 0;
+    border-bottom: 1px solid var(--edge);
+  }
+  .component-table tbody th:first-child,
+  .weekly-table tbody th:first-child {
+    display: block;
+    width: auto;
+  }
+  .component-table td,
+  .weekly-table td {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.4rem;
+  }
+  .component-table tbody td::before,
+  .weekly-table tbody td::before {
+    content: attr(data-label);
+    text-align: left;
+    color: var(--muted);
+  }
+  .component-table th,
+  .component-table td,
+  .weekly-table th,
+  .weekly-table td {
+    border: 0;
+  }
 }
