@@ -49,6 +49,8 @@ pitest {
     targetClasses.set(listOf("erp.*.domain.*", "erp.shared.kernel.*"))
     targetTests.set(listOf("erp.*"))
     includedGroups.set(listOf("unit"))
+    // ADR 0007: as checagens de nulo que o compilador Kotlin insere geram mutantes equivalentes.
+    avoidCallsTo.set(listOf("java.util.logging", "org.slf4j", "kotlin.jvm.internal"))
     threads.set(Runtime.getRuntime().availableProcessors())
     outputFormats.set(listOf("HTML", "XML"))
     timestampedReports.set(false)

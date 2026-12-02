@@ -1,7 +1,13 @@
 package erp
 
+import erp.production.api.Consumption
 import erp.production.api.Execution
 import erp.production.api.MaterialProgress
+import erp.production.api.OrderMaterial
+import erp.production.api.OrderOutput
+import erp.production.api.OrderPiece
+import erp.production.api.OrderStatus
+import erp.production.api.OrderView
 import erp.production.api.PieceProgress
 import erp.production.api.StageProgress
 import erp.production.api.StageReport
@@ -51,6 +57,43 @@ class StageProjectionTest {
         val visible = requireNotNull(scoped.execution(work))
         assertEquals(false, visible.pieces.single().steps.single().canReport)
         assertEquals("Pessoa de teste", visible.reports.single().actor)
+    }
+
+    private val output = OrderOutput(UUID.randomUUID(), "INT", "Intermediário", UUID.randomUUID(), "un")
+    private val order = OrderView(
+        UUID.randomUUID(), 7, UUID.randomUUID(), "KIT", "Carrinho", 1, 6, Instant.EPOCH, Instant.EPOCH,
+        listOf(OrderPiece("Roda", 4, listOf("Corte", "Pintura")), OrderPiece("Eixo", 1, listOf("Corte"))),
+        listOf(OrderMaterial(UUID.randomUUID(), "MDF", UUID.randomUUID(), "pl", "1", "6")),
+        closureReason = "Concluída", output = output, status = OrderStatus.closed,
+    )
+
+    @Test fun sectorialOrdersKeepOnlyPermittedStepsAndLeaveOrderWideDataOut() {
+        val costs = { key: String, sector: String? -> key == "costs" && sector == null }
+        val painter = StageProjection(labels, false, { it == "paint" }, costs)
+        assertEquals(
+            order.copy(
+                pieces = listOf(OrderPiece("Roda", 4, listOf("Pintura"))),
+                materials = emptyList(),
+                closureReason = null,
+                output = null,
+                partial = true,
+            ),
+            painter.order(order),
+        )
+        assertNull(StageProjection(labels, false, { it == "assm" }, costs).order(order))
+        val all = StageProjection(labels, true, { false }, costs)
+        assertEquals(order.copy(canSeeInternalCosts = true), all.order(order))
+        assertEquals(order.copy(output = null), all.fullOrder(order.copy(output = null)))
+        assertEquals(false, StageProjection(labels, true, { false }, { _, _ -> false }).fullOrder(order).canSeeInternalCosts)
+        assertTrue(painter.allowsField("costs", "Etapa sem setor"))
+        assertFalse(painter.allowsField("costs", "Pintura"))
+    }
+
+    @Test fun onlyTheWholeUnitSeesMaterialConsumption() {
+        val used = report(1).copy(consumption = Consumption(UUID.randomUUID(), "2"))
+        val withUse = work.copy(reports = listOf(used))
+        assertNull(StageProjection(labels, false, { it == "paint" }, { _, _ -> true }).execution(withUse)?.reports?.single()?.consumption)
+        assertEquals(used, StageProjection(labels, true, { true }, { _, _ -> true }).execution(withUse)?.reports?.single())
     }
 
     @Test fun matchesOnlyOneKnownSectorAndKeepsUnmappedLegacyRoutesForUnrestrictedUsers() {

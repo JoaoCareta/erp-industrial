@@ -1,14 +1,21 @@
 package erp
 
 import erp.outsourcing.domain.ContractUnit
+import erp.outsourcing.domain.Delivery
 import erp.outsourcing.domain.Dispatch
+import erp.outsourcing.domain.ExternalLot
 import erp.outsourcing.domain.ReturnTarget
+import erp.outsourcing.domain.Supplement
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.Limits
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
 
@@ -32,6 +39,99 @@ class OutsourcingRulesTest {
         assertThrows<DomainError.Invalid> { Dispatch.of(UUID.randomUUID(), ContractUnit.piece, null, "Silva", day, 1, "1") }
         assertThrows<DomainError.Invalid> { Dispatch.of(UUID.randomUUID(), ContractUnit.kit, null, " ", day, 1, "1") }
         assertThrows<DomainError.Invalid> { Dispatch.of(UUID.randomUUID(), ContractUnit.kit, null, "Silva", day, 1, "1.234") }
+    }
+
+    private fun lot(vararg deliveries: Delivery, supplements: List<Supplement> = emptyList(), completion: Boolean = true) = ExternalLot(
+        UUID.randomUUID(), pieces.orderId, 0, "Pintura Silva", day, 10, BigDecimal("1.50"), ContractUnit.piece, null,
+        deliveries.toList(), supplements, 1, completion,
+    )
+
+    private fun delivery(on: Long, returned: Int, lost: Int = 0) = Delivery(UUID.randomUUID(), day.plusDays(on), returned, lost, "ok")
+
+    private fun supplement(on: Long, quantity: Int) = Supplement(UUID.randomUUID(), day.plusDays(on), quantity, "ok")
+
+    @Test fun deliveriesAndSupplementsNeedANoteAndAQuantity() {
+        val note = "x".repeat(Limits.NOTE)
+        Delivery(UUID.randomUUID(), day, 0, 1, note)
+        Delivery(UUID.randomUUID(), day, 1, 0, "x")
+        Supplement(UUID.randomUUID(), day, 1, note)
+        for (wrong in listOf({ delivery(0, 0) }, { delivery(0, -1, 2) }, { delivery(0, 2, -1) })) {
+            assertThrows<DomainError.Invalid> { wrong() }
+        }
+        assertThrows<DomainError.Invalid> { Delivery(UUID.randomUUID(), day, 1, 0, "") }
+        assertThrows<DomainError.Invalid> { Delivery(UUID.randomUUID(), day, 1, 0, note + "x") }
+        assertThrows<DomainError.Invalid> { supplement(0, 0) }
+        assertThrows<DomainError.Invalid> { Supplement(UUID.randomUUID(), day, 1, "") }
+        assertThrows<DomainError.Invalid> { Supplement(UUID.randomUUID(), day, 1, note + "x") }
+        val longest = "P".repeat(Limits.PARTY_NAME)
+        assertEquals(longest, Dispatch.of(pieces.orderId, ContractUnit.kit, null, " $longest ", day, 1, "1").partner)
+        assertThrows<DomainError.Invalid> { Dispatch.of(pieces.orderId, ContractUnit.kit, null, longest + "P", day, 1, "1") }
+        assertThrows<DomainError.Invalid> { Dispatch.of(pieces.orderId, ContractUnit.piece, -1, "Silva", day, 1, "1") }
+        assertEquals(BigDecimal("1.00"), Dispatch.of(pieces.orderId, ContractUnit.kit, null, "Silva", day, 1, "1").unitPrice)
+    }
+
+    @Test fun balancesFollowReturnsLossesAndSupplements() {
+        val open = lot(delivery(1, 3, 1), supplements = listOf(supplement(2, 2)))
+        assertEquals(3, open.delivered)
+        assertEquals(8L, open.withPartner)
+        assertEquals(7L, open.pending)
+        assertEquals(8L, open.copy(releaseOnCompletion = false).pending)
+        assertEquals(BigDecimal("4.50"), open.serviceOnReturned)
+    }
+
+    @Test fun aRepeatedDispatchMustCarryTheSameData() {
+        val sent = lot()
+        sent.requireSameAs(pieces.copy(unitPrice = BigDecimal("1.5"), quantity = 10))
+        val same = pieces.copy(quantity = 10)
+        for (other in listOf(
+            same.copy(orderId = UUID.randomUUID()),
+            same.copy(pieceIndex = 1),
+            same.copy(quantity = 9),
+            same.copy(date = day.plusDays(1)),
+            same.copy(partner = "Outro"),
+            same.copy(unitPrice = BigDecimal("1.51")),
+            same.copy(unit = ContractUnit.kit),
+        )) {
+            conflict { sent.requireSameAs(other) }
+        }
+    }
+
+    @Test fun returnsAreReplayedOrAcceptedWithinThePhysicalBalanceOfEachDay() {
+        val first = delivery(2, 9, 1).copy(kitReceiptId = UUID.randomUUID())
+        val lot = lot(first, supplements = listOf(supplement(3, 1)))
+        assertTrue(lot.hasRecorded(first.copy(kitReceiptId = null)))
+        assertFalse(lot.hasRecorded(delivery(2, 9, 1)))
+        conflict { lot.hasRecorded(first.copy(kitReceiptId = null, returned = 8)) }
+
+        lot.requireAccepts(delivery(3, 1))
+        conflict { lot.requireAccepts(delivery(3, 2)) }
+        conflict { lot.requireAccepts(delivery(1, 1)) }
+        conflict { lot().requireAccepts(delivery(-1, 1)) }
+        lot().requireAccepts(delivery(0, 10))
+        conflict { lot().requireAccepts(delivery(0, 10, 1)) }
+    }
+
+    @Test fun theLastReturnCompletesTheContractOnTheLatestReturnDate() {
+        val lot = lot(delivery(5, 6), delivery(7, 0, 1))
+        assertEquals(day.plusDays(5), lot.completionOn(delivery(3, 4)))
+        assertEquals(day.plusDays(6), lot.completionOn(delivery(6, 4)))
+        assertNull(lot.completionOn(delivery(6, 3)))
+        assertNull(lot.copy(releaseOnCompletion = false).completionOn(delivery(6, 4)))
+        assertEquals(day.plusDays(1), lot().completionOn(delivery(1, 10)))
+    }
+
+    @Test fun supplementsOnlyReplaceLossesOfCompletionContracts() {
+        val known = supplement(2, 1)
+        val lot = lot(delivery(1, 2, 2), supplements = listOf(known))
+        assertTrue(lot.hasRecorded(known))
+        assertFalse(lot.hasRecorded(supplement(2, 1)))
+        conflict { lot.hasRecorded(known.copy(quantity = 2)) }
+
+        lot.requireAccepts(supplement(2, 1))
+        conflict { lot.requireAccepts(supplement(2, 2)) }
+        lot(delivery(0, 0, 2)).requireAccepts(supplement(0, 1))
+        conflict { lot.requireAccepts(supplement(-1, 1)) }
+        conflict { lot.copy(releaseOnCompletion = false).requireAccepts(supplement(2, 1)) }
     }
 
     @Test fun returnedPiecesGoToTheSingleHomonymMaterial() {

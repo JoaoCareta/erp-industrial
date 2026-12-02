@@ -80,6 +80,11 @@ class PlanningAndGrantRulesTest {
         assertThrows<DomainError.Invalid> { ledger.move(move(PartMoveKind.reversal, 10), PartBalance(10, 0)) }
         assertThrows<DomainError.Invalid> { ledger.move(move(PartMoveKind.loss, 1, origin = opening.id), PartBalance(10, 0)) }
 
+        val reserve = move(PartMoveKind.reserve, 4)
+        val reserved = PartLedger(listOf(event(opening, 10, 0), event(reserve, 0, 4)))
+        val unreserved = reserved.move(move(PartMoveKind.reversal, 4, origin = reserve.id), PartBalance(10, 4)).first
+        assertEquals(0 to -4, unreserved.physical to unreserved.reserved)
+
         val undone = PartLedger(listOf(event(opening, 10, 0), reversal))
         conflict { undone.move(move(PartMoveKind.reversal, 10, origin = opening.id), PartBalance(0, 0)) }
         val reversalMove = move(PartMoveKind.reversal, 10, origin = opening.id, id = reversal.id)

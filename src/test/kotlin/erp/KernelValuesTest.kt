@@ -2,7 +2,9 @@ package erp
 
 import erp.shared.kernel.DecimalText
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
+import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
 import erp.shared.kernel.fitsMaterialLedger
@@ -28,6 +30,7 @@ class KernelValuesTest {
         assertEquals("10.00", Money.of(d("10")).toString())
         assertEquals(Money.of(d("10")), Money.of(d("10.000")))
         assertEquals(Money.of(d("10")).hashCode(), Money.of(d("10.00")).hashCode())
+        assertEquals(d("1E+1").hashCode(), Money.of(d("10")).hashCode())
         assertNotEquals(Money.of(d("10")), Money.of(d("10.01")))
         assertFalse(Money.of(d("10")).equals(Quantity.of(d("10"))))
         assertEquals("30.00", (Money.of(d("12.50")) + Money.of(d("17.5"))).toString())
@@ -44,6 +47,7 @@ class KernelValuesTest {
         assertEquals("1000", Quantity.of(d("1E+3")).toString())
         assertEquals(Quantity.of(d("2")), Quantity.of(d("2.0")))
         assertEquals(Quantity.of(d("2")).hashCode(), Quantity.of(d("2.000")).hashCode())
+        assertEquals(d("2").hashCode(), Quantity.of(d("2.000")).hashCode())
         assertNotEquals(Quantity.of(d("2")), Quantity.of(d("2.000001")))
         assertEquals(Quantity.of(d("3.25")), Quantity.of(d("1.25")) + Quantity.of(d("2")))
         assertEquals("0", Quantity.ZERO.toString())
@@ -80,5 +84,7 @@ class KernelValuesTest {
         assertEquals(500, Reason.of("r".repeat(500)).text.length)
         assertThrows<DomainError.Invalid> { Reason.of("   ") }
         assertThrows<DomainError.Invalid> { Reason.of("r".repeat(501)) }
+        assertEquals("fábrica" to "grupo", PlantId("fábrica").toString() to GroupId("grupo").toString())
+        assertEquals("fábrica" to "grupo", (PlantId("fábrica") as Any).toString() to (GroupId("grupo") as Any).toString())
     }
 }
