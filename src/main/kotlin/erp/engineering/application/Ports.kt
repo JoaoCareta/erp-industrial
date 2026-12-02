@@ -29,8 +29,10 @@ data class StoredPublication(val product: UUID, val version: Int, val snapshot: 
 /** Autoria gravada: o assunto do token, o emissor (ausente em publicações antigas) e o nome da pessoa na publicação. */
 data class PublicationAuthor(val subject: String, val issuer: String?, val snapshot: String?)
 
+/** [body] é o JSON gravado na publicação, exatamente como a release que publicou o escreveu. */
 data class PublicationRecord(
     val snapshot: PublicationSnapshot,
+    val body: String,
     val version: Int,
     val publishedAt: LocalDateTime,
     val author: PublicationAuthor,

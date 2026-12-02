@@ -1,6 +1,5 @@
 package erp.engineering.adapters.web
 
-import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.annotation.JsonProperty
 import erp.access.api.Actions
 import erp.access.api.Authorizer
@@ -15,8 +14,6 @@ import erp.engineering.domain.Draft
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
-import erp.engineering.domain.MaterialNames
-import erp.engineering.domain.OutputMaterial
 import erp.engineering.domain.Sheet
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -25,6 +22,8 @@ import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.node.ObjectNode
 import java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME
 import java.util.UUID
 
@@ -78,38 +77,19 @@ data class RevisionRequest(val revision: Int)
 data class EditRequest(val revision: Int, val sheet: Sheet)
 
 /**
- * Versão publicada com autoria e instante. Sem destino de estoque, a chave `output` não aparece;
- * sem acesso a `engineering.data.people`, a chave `actor` também não.
+ * Versão publicada com autoria e instante. O corpo sai como foi gravado na publicação, sem reserializar,
+ * para que versões publicadas por releases anteriores continuem idênticas. Sem acesso a
+ * `engineering.data.people`, a chave `actor` não aparece.
  */
-data class PublishedVersionResponse(
-    val product: Item,
-    val sheet: Sheet,
-    val parts: List<Item>,
-    val materials: List<MaterialNames>,
-    @field:JsonInclude(JsonInclude.Include.NON_NULL) val output: OutputMaterial?,
-    val version: Int,
-    val publishedAt: String,
-    @field:JsonInclude(JsonInclude.Include.NON_NULL) val actor: String?,
-) {
-    companion object {
-        fun of(published: PublishedVersion) = with(published.record.snapshot) {
-            PublishedVersionResponse(
-                product,
-                sheet,
-                parts,
-                materials,
-                output,
-                published.record.version,
-                ISO_LOCAL_DATE_TIME.format(published.record.publishedAt) + "+00:00",
-                published.actor,
-            )
-        }
-    }
+private fun ObjectMapper.publishedVersion(published: PublishedVersion): ObjectNode = (readTree(published.record.body) as ObjectNode).apply {
+    put("version", published.record.version)
+    put("publishedAt", ISO_LOCAL_DATE_TIME.format(published.record.publishedAt) + "+00:00")
+    published.actor?.let { put("actor", it) }
 }
 
 @RestController
 @RequestMapping("/api/units/{plant}/products/{product}")
-class SheetController(private val sheets: SheetService, private val authorizer: Authorizer) {
+class SheetController(private val sheets: SheetService, private val authorizer: Authorizer, private val json: ObjectMapper) {
     @ScopedProjection
     @PostMapping("/drafts")
     @RequiresAction(Actions.ENGINEERING_EDIT)
@@ -136,8 +116,8 @@ class SheetController(private val sheets: SheetService, private val authorizer: 
     @ScopedProjection
     @GetMapping("/versions/{version}")
     @RequiresAction(Actions.ENGINEERING_READ)
-    fun version(access: PlantAccess, @PathVariable product: UUID, @PathVariable version: Int): PublishedVersionResponse {
+    fun version(access: PlantAccess, @PathVariable product: UUID, @PathVariable version: Int): ObjectNode {
         val scope = authorizer.unitScope(access.actor, Actions.ENGINEERING_READ, access.plant)
-        return PublishedVersionResponse.of(sheets.publishedVersion(scope, product, version))
+        return json.publishedVersion(sheets.publishedVersion(scope, product, version))
     }
 }

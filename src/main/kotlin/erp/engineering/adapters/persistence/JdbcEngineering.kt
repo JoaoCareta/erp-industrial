@@ -150,6 +150,7 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
         { row, _ ->
             PublicationRecord(
                 json.readValue<PublicationSnapshot>(row.getString("body")),
+                row.getString("body"),
                 row.getInt("version"),
                 row.getObject("published_at", LocalDateTime::class.java),
                 PublicationAuthor(row.getString("actor"), row.getString("actor_issuer"), row.getString("actor_snapshot")),
