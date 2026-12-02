@@ -64,7 +64,7 @@ class JdbcDashboard(private val db: JdbcTemplate, private val named: NamedParame
             )
         },
         plant.value,
-        metric.name,
+        metric.key,
         from,
         until,
     )

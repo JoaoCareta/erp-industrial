@@ -50,8 +50,8 @@ class UnitFieldProjectionTest @Autowired constructor(
             db.update("insert into person_rule(plant_id,account_id,permission_key,decision) values ('eduk',?,?,'allow')", id, key)
         }
         val user = jwt().jwt { it.issuer(issuer).subject(id.toString()) }
-        val product = catalog.save(GroupId(group), Kind.product, ItemInput("PR-$id", "Kit do ensaio"), null).id
-        val part = catalog.save(GroupId(group), Kind.part, ItemInput("PE-$id", "Peça do ensaio"), null).id
+        val product = catalog.save(GroupId(group), Kind.PRODUCT, ItemInput("PR-$id", "Kit do ensaio"), null).id
+        val part = catalog.save(GroupId(group), Kind.PART, ItemInput("PE-$id", "Peça do ensaio"), null).id
         val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(part, 1, listOf("Corte"))), emptyList()))
         val version = sheets.publish(GroupId(group), product, draft.id, draft.revision, "Engenharia de teste")
         val sale = UUID.randomUUID()
@@ -167,11 +167,11 @@ class UnitFieldProjectionTest @Autowired constructor(
         fun read(path: String) =
             json.readTree(mvc.get(prefix + path) { with(user) }.andExpect { status { isOk() } }.andReturn().response.contentAsByteArray)
         fun row(path: String, uuid: UUID) = read(path).first { it["id"].stringValue() == uuid.toString() }
-        val unit = catalog.save(GroupId(group), Kind.unit, ItemInput("U-$id", "Unidade de teste", "quantidade"), null).id
-        val cat = catalog.save(GroupId(group), Kind.category, ItemInput("C-$id", "Categoria de teste"), null).id
+        val unit = catalog.save(GroupId(group), Kind.UNIT, ItemInput("U-$id", "Unidade de teste", "quantidade"), null).id
+        val cat = catalog.save(GroupId(group), Kind.CATEGORY, ItemInput("C-$id", "Categoria de teste"), null).id
         val material = catalog.save(
             GroupId(group),
-            Kind.material,
+            Kind.MATERIAL,
             ItemInput("M-$id", "Chapa de teste", categoryId = cat, unitId = unit),
             null,
         ).id
@@ -200,8 +200,8 @@ class UnitFieldProjectionTest @Autowired constructor(
         allow("stock.data.people")
         assertEquals("5", read("stock/materials/$material")["physical"].stringValue())
 
-        val product = catalog.save(GroupId(group), Kind.product, ItemInput("P-$id", "Kit do lote"), null).id
-        val part = catalog.save(GroupId(group), Kind.part, ItemInput("T-$id", "Peça do lote"), null).id
+        val product = catalog.save(GroupId(group), Kind.PRODUCT, ItemInput("P-$id", "Kit do lote"), null).id
+        val part = catalog.save(GroupId(group), Kind.PART, ItemInput("T-$id", "Peça do lote"), null).id
         val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(part, 1, listOf("Montagem"))), emptyList()))
         sheets.publish(GroupId(group), product, draft.id, draft.revision, "Engenharia de teste")
         val order = UUID.randomUUID()

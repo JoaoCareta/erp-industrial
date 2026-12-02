@@ -47,12 +47,12 @@ class IndustrialCostingTest @Autowired constructor(
     ).id
 
     @Test fun quotesFrozenVersionsUsingEffectiveWeightedPurchases() {
-        val product = item(Kind.product, "Kit com duas peças")
-        val unit = item(Kind.unit, "Placa")
-        val material = item(Kind.material, "Placa de MDF", item(Kind.category, "Madeira"), unit)
+        val product = item(Kind.PRODUCT, "Kit com duas peças")
+        val unit = item(Kind.UNIT, "Placa")
+        val material = item(Kind.MATERIAL, "Placa de MDF", item(Kind.CATEGORY, "Madeira"), unit)
         val steps = listOf("Corte Laser", "Pintura")
         val house = PieceLine(
-            item(Kind.part, "Casa"),
+            item(Kind.PART, "Casa"),
             2,
             steps,
             piecesPerPlate = 4,
@@ -60,7 +60,7 @@ class IndustrialCostingTest @Autowired constructor(
             stageMinutes = mapOf("Pintura" to "0.2".toBigDecimal()),
         )
         val roof = PieceLine(
-            item(Kind.part, "Telhado"),
+            item(Kind.PART, "Telhado"),
             3,
             steps,
             piecesPerPlate = 6,

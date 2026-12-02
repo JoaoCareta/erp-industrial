@@ -23,6 +23,7 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensureNoConflict
+import erp.shared.kernel.keyed
 import erp.shared.kernel.notFound
 import erp.stock.api.InternalProductionStock
 import org.springframework.context.ApplicationEventPublisher
@@ -57,7 +58,7 @@ class CostingService(private val sheets: ProductionCatalog, private val prices: 
         val sheet = sheets.sheet(group, product, version)
         val steps = sheet.pieces.flatMap { it.steps }.distinct()
         val materials = sheet.materials.map { RoutedMaterial(it.materialId, it.name, it.unitCode, Quantity.of(it.perKit)) }
-        val method = PriceMethod.entries.find { it.name == input.method }
+        val method = keyed<PriceMethod>(input.method)
         // Sem custos visíveis a simulação não lê as compras: nenhum valor derivado delas chega à resposta.
         val unitCosts = method?.takeIf { visible.costs }?.let { prices.unitCosts(plant, it) }.orEmpty()
         return CostSimulation.quote(materials, steps, sheet.stageMinutes, input, unitCosts, visible)

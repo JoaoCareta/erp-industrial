@@ -1,5 +1,6 @@
 import { formatCents, minorUnits } from "../../shared/format/money";
 import type { Action } from "../../shared/session/PlantSession";
+import { counted } from "../../shared/domain/plural";
 
 export type ShiftEvent = {
   kind: string;
@@ -48,4 +49,4 @@ export function partColor(name: string): string | undefined {
 export const isFinalAssembly = (name: string) => /^\s*\[\s*montagem\s+final\s*\]\s*$/iu.test(name);
 
 /** `3 peças`, `1 peça`: unidades de serviço com plural simples. */
-export const plural = (count: number, unit: string) => count + " " + unit + (count === 1 ? "" : "s");
+export const plural = (count: number, unit: string) => counted(count, unit, unit + "s");

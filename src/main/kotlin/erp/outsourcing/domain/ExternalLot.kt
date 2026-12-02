@@ -1,5 +1,6 @@
 package erp.outsourcing.domain
 
+import erp.shared.kernel.Keyed
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.conflict
@@ -10,8 +11,13 @@ import java.time.LocalDate
 import java.util.UUID
 
 /** Unidade em que o serviço foi contratado. Kits voltam como kits prontos; peças voltam ao estoque de material. */
-@Suppress("EnumEntryName")
-enum class ContractUnit { piece, kit }
+enum class ContractUnit(override val key: String) : Keyed {
+    PIECE("piece"),
+    KIT("kit"),
+    ;
+
+    override fun toString() = key
+}
 
 data class Delivery(val id: UUID, val date: LocalDate, val returned: Int, val lost: Int, val note: String, val kitReceiptId: UUID? = null) {
     init {
@@ -52,8 +58,8 @@ data class Dispatch(
             val name = partner.trim()
             ensure(name.length in 1..Limits.PARTY_NAME && PRICE.matches(unitPrice)) { "Confira o terceiro e o preço unitário" }
             val index = when (unit) {
-                ContractUnit.kit -> -1
-                ContractUnit.piece -> ensureNotNull(pieceIndex?.takeIf { it >= 0 }) { "Selecione a peça" }
+                ContractUnit.KIT -> -1
+                ContractUnit.PIECE -> ensureNotNull(pieceIndex?.takeIf { it >= 0 }) { "Selecione a peça" }
             }
             return Dispatch(orderId, index, name, date, quantity, Money.of(unitPrice.toBigDecimal()), unit)
         }
@@ -64,7 +70,7 @@ data class Dispatch(
      * o que a OS ainda pode mandar a terceiros descontado o que já está com eles.
      */
     fun requireFits(released: Boolean, producesIntermediate: Boolean, capacity: Long) {
-        val kitsOfIntermediate = unit == ContractUnit.kit && producesIntermediate
+        val kitsOfIntermediate = unit == ContractUnit.KIT && producesIntermediate
         ensureNoConflict(released && quantity <= capacity && !kitsOfIntermediate) { LOT_CONFLICT }
     }
 }

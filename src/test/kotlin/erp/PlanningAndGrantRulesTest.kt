@@ -29,43 +29,50 @@ class PlanningAndGrantRulesTest {
         PartMove(id, part, kind, quantity, "Inventário", origin)
 
     private fun event(move: PartMove, physical: Int, reserved: Int) =
-        PartEvent(move.id, part, move.kind.name, move.quantity, physical, reserved, move.reason, move.origin)
+        PartEvent(move.id, part, move.kind.key, move.quantity, physical, reserved, move.reason, move.origin)
 
     @Test fun movesApplyTheirEffectWithinFreeAndManualReserve() {
         val empty = PartLedger(emptyList())
-        val (opening, created) = empty.move(move(PartMoveKind.opening, 10), PartBalance())
+        val (opening, created) = empty.move(move(PartMoveKind.OPENING, 10), PartBalance())
         assertTrue(created)
         assertEquals(10 to 0, opening.physical to opening.reserved)
-        assertEquals(PartMoveKind.opening, PartMoveKind.parse("opening"))
+        assertEquals(PartMoveKind.OPENING, PartMoveKind.parse("opening"))
         assertThrows<DomainError.Invalid> { PartMoveKind.parse("Opening") }
 
         val ledger = PartLedger(listOf(opening))
         val balance = PartBalance(10, 0)
         assertEquals(10L, balance.free)
-        assertEquals(0 to 4, ledger.move(move(PartMoveKind.reserve, 4), balance).first.let { it.physical to it.reserved })
-        assertEquals(-3 to 0, ledger.move(move(PartMoveKind.loss, 3), balance).first.let { it.physical to it.reserved })
-        conflict { ledger.move(move(PartMoveKind.reserve, 11), balance) }
-        conflict { ledger.move(move(PartMoveKind.loss, 11), balance) }
-        val lack = conflict { ledger.move(move(PartMoveKind.release, 1), balance) }
+        assertEquals(0 to 4, ledger.move(move(PartMoveKind.RESERVE, 4), balance).first.let { it.physical to it.reserved })
+        assertEquals(-3 to 0, ledger.move(move(PartMoveKind.LOSS, 3), balance).first.let { it.physical to it.reserved })
+        conflict { ledger.move(move(PartMoveKind.RESERVE, 11), balance) }
+        conflict { ledger.move(move(PartMoveKind.LOSS, 11), balance) }
+        val lack = conflict { ledger.move(move(PartMoveKind.RELEASE, 1), balance) }
         assertEquals("Reserva manual insuficiente: 0 reservadas, 1 pedida", lack.message)
-        val short = conflict { ledger.move(move(PartMoveKind.assembly, 12), PartBalance(10, 0)) }
+        val short = conflict { ledger.move(move(PartMoveKind.ASSEMBLY, 12), PartBalance(10, 0)) }
         assertEquals("Saldo livre insuficiente: 10 livres, 12 pedidas", short.message)
-        conflict { ledger.move(move(PartMoveKind.opening, 1), balance) }
+        val single = conflict { ledger.move(move(PartMoveKind.ASSEMBLY, 2), PartBalance(1, 0)) }
+        assertEquals("Saldo livre insuficiente: 1 livre, 2 pedidas", single.message)
+        val one =
+            conflict {
+                PartLedger(listOf(opening, event(move(PartMoveKind.RESERVE, 1), 0, 1))).move(move(PartMoveKind.RELEASE, 2), balance)
+            }
+        assertEquals("Reserva manual insuficiente: 1 reservada, 2 pedidas", one.message)
+        conflict { ledger.move(move(PartMoveKind.OPENING, 1), balance) }
 
-        val reserve = move(PartMoveKind.reserve, 4)
+        val reserve = move(PartMoveKind.RESERVE, 4)
         val reserved = PartLedger(listOf(opening, event(reserve, 0, 4)))
         assertEquals(
             -4 to -4,
-            reserved.move(move(PartMoveKind.assembleReserved, 4), PartBalance(10, 4)).first.let {
+            reserved.move(move(PartMoveKind.ASSEMBLE_RESERVED, 4), PartBalance(10, 4)).first.let {
                 it.physical to
                     it.reserved
             },
         )
-        assertEquals(0 to -4, reserved.move(move(PartMoveKind.release, 4), PartBalance(10, 4)).first.let { it.physical to it.reserved })
+        assertEquals(0 to -4, reserved.move(move(PartMoveKind.RELEASE, 4), PartBalance(10, 4)).first.let { it.physical to it.reserved })
     }
 
     @Test fun replaysAndReversalsAreExact() {
-        val opening = move(PartMoveKind.opening, 10)
+        val opening = move(PartMoveKind.OPENING, 10)
         val ledger = PartLedger(listOf(event(opening, 10, 0)))
         val (same, created) = ledger.move(opening, PartBalance(10, 0))
         assertFalse(created)
@@ -73,22 +80,22 @@ class PlanningAndGrantRulesTest {
         conflict { ledger.move(opening.copy(quantity = 9), PartBalance(10, 0)) }
         conflict { ledger.move(opening.copy(reason = "Outro"), PartBalance(10, 0)) }
 
-        val reversal = ledger.move(move(PartMoveKind.reversal, 10, origin = opening.id), PartBalance(10, 0)).first
+        val reversal = ledger.move(move(PartMoveKind.REVERSAL, 10, origin = opening.id), PartBalance(10, 0)).first
         assertEquals(-10 to 0, reversal.physical to reversal.reserved)
-        conflict { ledger.move(move(PartMoveKind.reversal, 9, origin = opening.id), PartBalance(10, 0)) }
-        conflict { ledger.move(move(PartMoveKind.reversal, 10, origin = UUID.randomUUID()), PartBalance(10, 0)) }
-        assertThrows<DomainError.Invalid> { ledger.move(move(PartMoveKind.reversal, 10), PartBalance(10, 0)) }
-        assertThrows<DomainError.Invalid> { ledger.move(move(PartMoveKind.loss, 1, origin = opening.id), PartBalance(10, 0)) }
+        conflict { ledger.move(move(PartMoveKind.REVERSAL, 9, origin = opening.id), PartBalance(10, 0)) }
+        conflict { ledger.move(move(PartMoveKind.REVERSAL, 10, origin = UUID.randomUUID()), PartBalance(10, 0)) }
+        assertThrows<DomainError.Invalid> { ledger.move(move(PartMoveKind.REVERSAL, 10), PartBalance(10, 0)) }
+        assertThrows<DomainError.Invalid> { ledger.move(move(PartMoveKind.LOSS, 1, origin = opening.id), PartBalance(10, 0)) }
 
-        val reserve = move(PartMoveKind.reserve, 4)
+        val reserve = move(PartMoveKind.RESERVE, 4)
         val reserved = PartLedger(listOf(event(opening, 10, 0), event(reserve, 0, 4)))
-        val unreserved = reserved.move(move(PartMoveKind.reversal, 4, origin = reserve.id), PartBalance(10, 4)).first
+        val unreserved = reserved.move(move(PartMoveKind.REVERSAL, 4, origin = reserve.id), PartBalance(10, 4)).first
         assertEquals(0 to -4, unreserved.physical to unreserved.reserved)
 
         val undone = PartLedger(listOf(event(opening, 10, 0), reversal))
-        conflict { undone.move(move(PartMoveKind.reversal, 10, origin = opening.id), PartBalance(0, 0)) }
-        val reversalMove = move(PartMoveKind.reversal, 10, origin = opening.id, id = reversal.id)
-        conflict { undone.move(move(PartMoveKind.reversal, 10, origin = reversalMove.id), PartBalance(0, 0)) }
+        conflict { undone.move(move(PartMoveKind.REVERSAL, 10, origin = opening.id), PartBalance(0, 0)) }
+        val reversalMove = move(PartMoveKind.REVERSAL, 10, origin = opening.id, id = reversal.id)
+        conflict { undone.move(move(PartMoveKind.REVERSAL, 10, origin = reversalMove.id), PartBalance(0, 0)) }
     }
 
     @Test fun capacityIsLimitedByTheScarcestPart() {

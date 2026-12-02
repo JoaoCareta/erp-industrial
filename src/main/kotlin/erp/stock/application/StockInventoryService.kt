@@ -6,6 +6,7 @@ import erp.engineering.api.ItemPhoto
 import erp.engineering.api.StockCatalog
 import erp.engineering.api.StockItemReference
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Keyed
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.notFound
 import erp.stock.api.Balance
@@ -18,8 +19,13 @@ import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
-@Suppress("EnumEntryName")
-enum class StockCategory { raw, subproduct }
+enum class StockCategory(override val key: String) : Keyed {
+    RAW("raw"),
+    SUBPRODUCT("subproduct"),
+    ;
+
+    override fun toString() = key
+}
 
 /**
  * Material com a classificação do estoque. Um subproduto lista as fichas que o usam ([parents]);
@@ -50,11 +56,11 @@ class StockInventoryService(
             val uses = byInput[material.id].orEmpty()
             val parents = uses.map { it.parent }
             if (material.id in intermediate) {
-                InventoryMaterial(material, StockCategory.subproduct, parents, emptyList())
+                InventoryMaterial(material, StockCategory.SUBPRODUCT, parents, emptyList())
             } else {
                 InventoryMaterial(
                     material,
-                    StockCategory.raw,
+                    StockCategory.RAW,
                     parents,
                     uses.mapNotNull {
                         it.output

@@ -5,6 +5,7 @@ import com.tngtech.archunit.core.importer.ImportOption
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.web.ValueJson
+import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.Tag
@@ -32,7 +33,8 @@ import kotlin.reflect.jvm.isAccessible
  */
 @Tag("unit")
 class DomainJsonContractTest {
-    private val json = JsonMapper.builder().addModule(KotlinModule.Builder().build()).addModule(ValueJson().kernelValues()).build()
+    private val json = JsonMapper.builder().addModule(KotlinModule.Builder().build()).addModule(ValueJson().kernelValues())
+        .keyedEnums().build()
 
     private val classes = ClassFileImporter().withImportOption(ImportOption.DoNotIncludeTests()).importPackages("erp")
         .filter { it.packageName.endsWith(".domain") || it.packageName == "erp.shared.kernel" }

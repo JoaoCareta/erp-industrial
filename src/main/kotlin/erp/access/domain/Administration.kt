@@ -1,7 +1,9 @@
 package erp.access.domain
 
+import erp.shared.kernel.Keyed
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
+import erp.shared.kernel.keyed
 import java.text.Normalizer
 import java.util.Locale
 import java.util.UUID
@@ -59,13 +61,15 @@ private const val PASSWORD_MAX = 128
 private const val DESCRIPTION_MAX = 255
 
 /** Alcance do perfil: a unidade inteira ou só os setores das equipes da pessoa. A chave é a gravada em `access_profile.scope`. */
-enum class ProfileScope(val key: String) {
+enum class ProfileScope(override val key: String) : Keyed {
     UNIT("unit"),
     SECTORS("sectors"),
     ;
 
+    override fun toString() = key
+
     companion object {
-        fun accepts(key: String) = entries.any { it.key == key }
+        fun accepts(key: String) = keyed<ProfileScope>(key) != null
     }
 }
 

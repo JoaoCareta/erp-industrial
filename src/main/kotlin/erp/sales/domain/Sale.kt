@@ -1,5 +1,6 @@
 package erp.sales.domain
 
+import erp.shared.kernel.Keyed
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.ensure
@@ -9,8 +10,15 @@ import java.util.UUID
 
 private const val CHANNEL_NAME_MAX = 120
 
-@Suppress("EnumEntryName")
-enum class SaleStatus { confirmed, shipped, cancelled, legacy }
+enum class SaleStatus(override val key: String) : Keyed {
+    CONFIRMED("confirmed"),
+    SHIPPED("shipped"),
+    CANCELLED("cancelled"),
+    LEGACY("legacy"),
+    ;
+
+    override fun toString() = key
+}
 
 private const val SALE_CONFLICT = "Confira a data, a quantidade e a situação da venda"
 private val PRICE = Regex("""\d{1,13}(\.\d{1,2})?""")
@@ -26,7 +34,7 @@ data class Sale(
     val channel: String,
     val quantity: Int,
     val unitPrice: Money?,
-    val status: SaleStatus = SaleStatus.confirmed,
+    val status: SaleStatus = SaleStatus.CONFIRMED,
     val shipped: Int = 0,
     val adjusted: Int = 0,
     val inspected: Int = 0,
@@ -40,16 +48,16 @@ data class Sale(
 
     /** A chave da venda só pode ser repetida com os mesmos dados da confirmação. */
     fun requireSameAs(request: Sale) =
-        ensureNoConflict(copy(status = SaleStatus.confirmed, shipped = 0, adjusted = 0, inspected = 0) == request) {
+        ensureNoConflict(copy(status = SaleStatus.CONFIRMED, shipped = 0, adjusted = 0, inspected = 0) == request) {
             "Chave já utilizada em outra venda"
         }
 
     fun requireDispatchable(on: LocalDate, kits: Int) =
-        ensureNoConflict(status == SaleStatus.confirmed && on >= date && kits <= quantity - shipped) { SALE_CONFLICT }
+        ensureNoConflict(status == SaleStatus.CONFIRMED && on >= date && kits <= quantity - shipped) { SALE_CONFLICT }
 
     /** Devolve falso quando a venda já foi cancelada na mesma data. */
     fun cancels(on: LocalDate, cancelledOn: LocalDate?): Boolean {
-        if (status == SaleStatus.cancelled) {
+        if (status == SaleStatus.CANCELLED) {
             ensureNoConflict(cancelledOn == on) { SALE_CONFLICT }
             return false
         }
@@ -99,8 +107,13 @@ data class Sale(
 
 data class SaleDispatch(val id: UUID, val date: LocalDate, val quantity: Int, val adjusted: Int, val inspected: Int)
 
-@Suppress("EnumEntryName")
-enum class ReturnKind { adjustment, inspection }
+enum class ReturnKind(override val key: String) : Keyed {
+    ADJUSTMENT("adjustment"),
+    INSPECTION("inspection"),
+    ;
+
+    override fun toString() = key
+}
 
 /** Ajuste comercial ou inspeção física sobre uma remessa; somente a inspeção devolve kits bons ao estoque. */
 data class ReturnRecord(val kind: ReturnKind, val date: LocalDate, val quantity: Int, val damaged: Int, val reason: String) {
@@ -116,7 +129,7 @@ data class ReturnRecord(val kind: ReturnKind, val date: LocalDate, val quantity:
             ensureNoConflict(previous == this) { SALE_CONFLICT }
             return false
         }
-        val already = if (kind == ReturnKind.inspection) shipment.inspected else shipment.adjusted
+        val already = if (kind == ReturnKind.INSPECTION) shipment.inspected else shipment.adjusted
         ensureNoConflict(date >= shipment.date && quantity <= shipment.quantity - already) { SALE_CONFLICT }
         return true
     }

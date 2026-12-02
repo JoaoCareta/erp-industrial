@@ -112,7 +112,7 @@ class SalesController(private val sales: SalesService, private val channels: Sal
         @PathVariable event: UUID,
         @RequestBody input: AdjustmentInput,
     ): Sale {
-        val record = ReturnRecord(ReturnKind.adjustment, input.date, input.quantity.kits(1), 0, input.reason.trim())
+        val record = ReturnRecord(ReturnKind.ADJUSTMENT, input.date, input.quantity.kits(1), 0, input.reason.trim())
         return sales.recordReturn(access.plant, id, dispatch, event, record, access.actor)
     }
 
@@ -130,7 +130,7 @@ class SalesController(private val sales: SalesService, private val channels: Sal
         val damaged = input.damaged.kits(0)
         val quantity = good.toLong() + damaged
         ensure(quantity in 1..Int.MAX_VALUE.toLong()) { "Quantidade devolvida inválida" }
-        val record = ReturnRecord(ReturnKind.inspection, input.date, quantity.toInt(), damaged, input.reason.trim())
+        val record = ReturnRecord(ReturnKind.INSPECTION, input.date, quantity.toInt(), damaged, input.reason.trim())
         return sales.recordReturn(access.plant, id, dispatch, event, record, access.actor)
     }
 }

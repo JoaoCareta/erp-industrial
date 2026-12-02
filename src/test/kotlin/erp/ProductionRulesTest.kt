@@ -37,12 +37,12 @@ class ProductionRulesTest {
     private fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block)
 
     @Test fun statusFollowsReleaseAndClosure() {
-        assertEquals(OrderStatus.draft, draft.status)
-        assertEquals(OrderStatus.released, released.status)
-        assertEquals(OrderStatus.closed, released.copy(closedAt = now).status)
+        assertEquals(OrderStatus.DRAFT, draft.status)
+        assertEquals(OrderStatus.RELEASED, released.status)
+        assertEquals(OrderStatus.CLOSED, released.copy(closedAt = now).status)
         assertFalse(released.producesIntermediate)
         assertTrue(intermediate.producesIntermediate)
-        assertEquals(OrderStatus.released, released.view().status)
+        assertEquals(OrderStatus.RELEASED, released.view().status)
     }
 
     @Test fun creationKeyRepeatsOnlyWithTheSameProductVersionAndBatch() {
@@ -115,11 +115,11 @@ class ProductionRulesTest {
     @Test fun recountIsAppliedOrHeldByTheAvailableBalance() {
         val line = ReceiptRevision(UUID.randomUUID(), 10, 8, 2)
         val raised = KitRecount.open(line, 2, 9, "Achados", receivedTotal = 8, capacity = 10, available = 0)
-        assertEquals(KitRecount(line.id, 2, 8, 9, "Achados", RecountState.applied, null), raised)
+        assertEquals(KitRecount(line.id, 2, 8, 9, "Achados", RecountState.APPLIED, null), raised)
         assertEquals(1, raised.delta)
         val held = KitRecount.open(line, 2, 5, "Quebra", receivedTotal = 8, capacity = 10, available = 2)
-        assertEquals(RecountState.pending, held.state)
-        assertEquals(RecountState.applied, KitRecount.open(line, 2, 6, "Quebra", 8, 10, available = 2).state)
+        assertEquals(RecountState.PENDING, held.state)
+        assertEquals(RecountState.APPLIED, KitRecount.open(line, 2, 6, "Quebra", 8, 10, available = 2).state)
         conflict { KitRecount.open(line, 1, 9, "Achados", 8, 10, 0) }
         conflict { KitRecount.open(line, 2, 8, "Igual", 8, 10, 0) }
         conflict { KitRecount.open(line, 2, 11, "Acima", 8, 10, 0) }
@@ -132,7 +132,7 @@ class ProductionRulesTest {
 
         assertTrue(held.resolves("Baixa", unreserved = 3))
         conflict { held.resolves("Baixa", unreserved = 2) }
-        val applied = held.copy(state = RecountState.applied, resolution = "Baixa")
+        val applied = held.copy(state = RecountState.APPLIED, resolution = "Baixa")
         assertFalse(applied.resolves("Baixa", 0))
         conflict { applied.resolves("Outra", 0) }
         conflict { recountConflict() }

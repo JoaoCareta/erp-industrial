@@ -11,6 +11,7 @@ import erp.outsourcing.domain.Supplement
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.keyed
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
 import java.time.LocalDate
@@ -47,7 +48,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
             ExternalLot(
                 key, row.getObject("order_id", UUID::class.java), row.getInt("piece_index"), row.getString("partner"),
                 row.getObject("shipped", LocalDate::class.java), row.getInt("quantity"), Money.of(row.getBigDecimal("unit_price")),
-                ContractUnit.valueOf(row.getString("contract_unit")), row.getObject("release_date", LocalDate::class.java),
+                checkNotNull(keyed<ContractUnit>(row.getString("contract_unit"))), row.getObject("release_date", LocalDate::class.java),
                 deliveries[key].orEmpty(), supplements[key].orEmpty(), row.getLong("lot_number"), row.getBoolean("release_on_completion"),
                 if (material != null && unit != null) ReturnTarget(material, unit) else null,
             )
@@ -91,7 +92,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
                 row.getLong("lot_number"),
                 row.getObject("order_id", UUID::class.java),
                 row.getString("partner"),
-                ContractUnit.valueOf(row.getString("contract_unit")),
+                checkNotNull(keyed<ContractUnit>(row.getString("contract_unit"))),
                 row.getInt("quantity"),
                 row.getInt("pending"),
             )
@@ -102,7 +103,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
             """insert into external_shipment(plant_id,id,order_id,piece_index,partner,shipped,quantity,unit_price,actor_subject,
             actor_issuer,material_id,material_unit,contract_unit) values(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             plant.value, id, dispatch.orderId, dispatch.pieceIndex, dispatch.partner, dispatch.date, dispatch.quantity,
-            dispatch.unitPrice.amount, actor.subject, actor.issuer, target?.material, target?.unit, dispatch.unit.name,
+            dispatch.unitPrice.amount, actor.subject, actor.issuer, target?.material, target?.unit, dispatch.unit.key,
         )
     }
 

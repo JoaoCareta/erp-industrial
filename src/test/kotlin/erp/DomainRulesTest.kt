@@ -62,7 +62,7 @@ class DomainRulesTest {
         supplements: List<Supplement> = emptyList(),
     ) = ExternalLot(
         id = id(), orderId = id(), pieceIndex = 0, partner = "Pintora", date = day, quantity = quantity,
-        unitPrice = Money.of("1.50".toBigDecimal()), unit = ContractUnit.piece, releasedOn = null, deliveries = deliveries,
+        unitPrice = Money.of("1.50".toBigDecimal()), unit = ContractUnit.PIECE, releasedOn = null, deliveries = deliveries,
         supplements = supplements, lotNumber = 1, releaseOnCompletion = completion,
     )
 
@@ -100,13 +100,13 @@ class DomainRulesTest {
 
     @Test fun dispatchValidatesPartnerPriceAndPiece() {
         val order = id()
-        val kit = Dispatch.of(order, ContractUnit.kit, 3, " Montadora ", day, 5, "2.5")
+        val kit = Dispatch.of(order, ContractUnit.KIT, 3, " Montadora ", day, 5, "2.5")
         assertEquals(-1, kit.pieceIndex)
         assertEquals("Montadora", kit.partner)
         assertEquals("2.50", kit.unitPrice.toString())
-        assertThrows<DomainError.Invalid> { Dispatch.of(order, ContractUnit.piece, null, "Pintora", day, 5, "1") }
-        assertThrows<DomainError.Invalid> { Dispatch.of(order, ContractUnit.piece, 0, "Pintora", day, 5, "1.001") }
-        val piece = Dispatch.of(order, ContractUnit.piece, 0, "Pintora", day, 5, "1.5")
+        assertThrows<DomainError.Invalid> { Dispatch.of(order, ContractUnit.PIECE, null, "Pintora", day, 5, "1") }
+        assertThrows<DomainError.Invalid> { Dispatch.of(order, ContractUnit.PIECE, 0, "Pintora", day, 5, "1.001") }
+        val piece = Dispatch.of(order, ContractUnit.PIECE, 0, "Pintora", day, 5, "1.5")
         val stored = lot(5, completion = true).copy(orderId = order)
         stored.requireSameAs(piece)
         assertThrows<DomainError.Conflict> { stored.requireSameAs(piece.copy(quantity = 6)) }
@@ -182,8 +182,8 @@ class DomainRulesTest {
             Money.of(amount.toBigDecimal()), LocalDate.parse(date), "Madeireira", id(), id(), false,
         )
         val rows = listOf(purchase("6", "84.00", "2026-11-27"), purchase("2", "20.00", "2026-11-26"))
-        assertEquals(0, "14".toBigDecimal().compareTo(PurchaseMath.unitCosts(rows, PriceMethod.last).getValue(material)))
-        assertEquals(0, "13".toBigDecimal().compareTo(PurchaseMath.unitCosts(rows, PriceMethod.average).getValue(material)))
+        assertEquals(0, "14".toBigDecimal().compareTo(PurchaseMath.unitCosts(rows, PriceMethod.LAST).getValue(material)))
+        assertEquals(0, "13".toBigDecimal().compareTo(PurchaseMath.unitCosts(rows, PriceMethod.AVERAGE).getValue(material)))
         val summary = PurchaseMath.summary(rows)
         assertEquals("104.00", summary.amount.toString())
         assertEquals("13.00", summary.average.toString())
@@ -200,16 +200,16 @@ class DomainRulesTest {
         val part = id()
         val ledger = PartLedger(emptyList())
         val free = assertThrows<DomainError.Conflict> {
-            ledger.move(PartMove(id(), part, PartMoveKind.reserve, 20, "Separar", null), PartBalance(physical = 12))
+            ledger.move(PartMove(id(), part, PartMoveKind.RESERVE, 20, "Separar", null), PartBalance(physical = 12))
         }
         assertEquals("Saldo livre insuficiente: 12 livres, 20 pedidas", free.message)
         val held = assertThrows<DomainError.Conflict> {
-            ledger.move(PartMove(id(), part, PartMoveKind.release, 1, "Devolver", null), PartBalance(physical = 12))
+            ledger.move(PartMove(id(), part, PartMoveKind.RELEASE, 1, "Devolver", null), PartBalance(physical = 12))
         }
         assertEquals("Reserva manual insuficiente: 0 reservadas, 1 pedida", held.message)
         val opening = PartEvent(id(), part, "opening", 5, 5, 0, "Inventário", null)
         val repeated = assertThrows<DomainError.Conflict> {
-            PartLedger(listOf(opening)).move(PartMove(id(), part, PartMoveKind.opening, 5, "De novo", null), PartBalance(5))
+            PartLedger(listOf(opening)).move(PartMove(id(), part, PartMoveKind.OPENING, 5, "De novo", null), PartBalance(5))
         }
         assertEquals("O inventário inicial desta peça já foi registrado", repeated.message)
     }

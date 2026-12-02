@@ -1,6 +1,8 @@
 package erp.dashboard.domain
 
+import erp.shared.kernel.Keyed
 import erp.shared.kernel.ensure
+import erp.shared.kernel.keyed
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -36,13 +38,14 @@ data class ShiftPeriod(val from: LocalDate, val until: LocalDate, val zone: Zone
 }
 
 /** Métricas gerenciais; cada uma exige também a leitura do seu módulo e, em política gerenciada, o campo financeiro do Painel. */
-@Suppress("EnumEntryName")
-enum class ManagementMetric(val readAction: String, val dashboardField: String) {
-    sales("sales.read", "dashboard.data.prices"),
-    outsourcing("outsourcing.read", "dashboard.data.costs"),
+enum class ManagementMetric(override val key: String, val readAction: String, val dashboardField: String) : Keyed {
+    SALES("sales", "sales.read", "dashboard.data.prices"),
+    OUTSOURCING("outsourcing", "outsourcing.read", "dashboard.data.costs"),
     ;
 
+    override fun toString() = key
+
     companion object {
-        fun parse(text: String): ManagementMetric? = entries.find { it.name == text }
+        fun parse(text: String): ManagementMetric? = keyed(text)
     }
 }

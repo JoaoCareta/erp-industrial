@@ -48,11 +48,11 @@ class EngineeringTest @Autowired constructor(
         contentType = MediaType.APPLICATION_JSON
         content = json.writeValueAsString(body)
     }.andExpect { status { isOk() } }
-    fun item(kind: Kind, value: ItemInput = ItemInput(kind.name, kind.name)): Item = json.readValue(post("catalog/$kind", value))
+    fun item(kind: Kind, value: ItemInput = ItemInput(kind.key, kind.key)): Item = json.readValue(post("catalog/$kind", value))
 
     @Test fun materialCanBeClassifiedBeforeItHasAProductionSheet() {
-        val category = item(Kind.category)
-        val unit = item(Kind.unit, ItemInput("PL", "Placa", "contagem"))
+        val category = item(Kind.CATEGORY)
+        val unit = item(Kind.UNIT, ItemInput("PL", "Placa", "contagem"))
         val input = mapOf("code" to "UF", "name" to "Placa 2,5 mm branca UF", "categoryId" to category.id, "unitId" to unit.id)
         val material = json.readTree(post("catalog/material", input))
         assertFalse(material["value"]["isSubproduct"].booleanValue())
@@ -69,11 +69,11 @@ class EngineeringTest @Autowired constructor(
     }
 
     @Test fun preservesPublishedVersions() {
-        val category = item(Kind.category)
-        val unit = item(Kind.unit, ItemInput("pl", "Placa", "contagem"))
-        val material = item(Kind.material, ItemInput("md", "Madeira", categoryId = category.id, unitId = unit.id))
-        val product = item(Kind.product)
-        val part = item(Kind.part)
+        val category = item(Kind.CATEGORY)
+        val unit = item(Kind.UNIT, ItemInput("pl", "Placa", "contagem"))
+        val material = item(Kind.MATERIAL, ItemInput("md", "Madeira", categoryId = category.id, unitId = unit.id))
+        val product = item(Kind.PRODUCT)
+        val part = item(Kind.PART)
         val path = "products/${product.id}"
         val first =
             Sheet(
@@ -109,11 +109,11 @@ class EngineeringTest @Autowired constructor(
     }
 
     @Test fun stockReadsRequestedVersion() {
-        val category = item(Kind.category)
-        val unit = item(Kind.unit, ItemInput("PL", "Placa", "contagem"))
-        val material = item(Kind.material, ItemInput("MAD", "Madeira", categoryId = category.id, unitId = unit.id))
-        val part = item(Kind.part)
-        val product = item(Kind.product)
+        val category = item(Kind.CATEGORY)
+        val unit = item(Kind.UNIT, ItemInput("PL", "Placa", "contagem"))
+        val material = item(Kind.MATERIAL, ItemInput("MAD", "Madeira", categoryId = category.id, unitId = unit.id))
+        val part = item(Kind.PART)
+        val product = item(Kind.PRODUCT)
         val path = "products/${product.id}"
         val quantities = listOf("0.50", "0.75")
         for (quantity in quantities) {
@@ -153,8 +153,8 @@ class EngineeringTest @Autowired constructor(
     }
 
     @Test fun rejectsInvalidCatalogsAndDrafts() {
-        val product = item(Kind.product)
-        val part = item(Kind.part)
+        val product = item(Kind.PRODUCT)
+        val part = item(Kind.PART)
         val id = UUID.randomUUID()
         val line = PieceLine(part.id, 1, listOf("corte"))
         val sheet = Sheet(listOf(line), emptyList())
@@ -174,20 +174,20 @@ class EngineeringTest @Autowired constructor(
             ItemInput("c", "n", unitId = id),
             ItemInput("c", "n", categoryId = id),
         )) {
-            assertThrows<DomainError> { catalog.save(GroupId("mundo-eduk"), Kind.part, bad, null) }
+            assertThrows<DomainError> { catalog.save(GroupId("mundo-eduk"), Kind.PART, bad, null) }
         }
-        assertThrows<DomainError> { catalog.save(GroupId("mundo-eduk"), Kind.unit, ItemInput("u", "u"), null) }
-        assertThrows<DomainError> { catalog.save(GroupId("mundo-eduk"), Kind.material, ItemInput("m", "m"), null) }
-        val cat = item(Kind.category)
-        assertThrows<DomainError> { catalog.save(GroupId("mundo-eduk"), Kind.material, ItemInput("m", "m", categoryId = cat.id), null) }
-        val unit = item(Kind.unit, ItemInput("kg", "Quilo", "massa"))
-        val m = item(Kind.material, ItemInput("m", "m", unitId = unit.id, categoryId = cat.id))
+        assertThrows<DomainError> { catalog.save(GroupId("mundo-eduk"), Kind.UNIT, ItemInput("u", "u"), null) }
+        assertThrows<DomainError> { catalog.save(GroupId("mundo-eduk"), Kind.MATERIAL, ItemInput("m", "m"), null) }
+        val cat = item(Kind.CATEGORY)
+        assertThrows<DomainError> { catalog.save(GroupId("mundo-eduk"), Kind.MATERIAL, ItemInput("m", "m", categoryId = cat.id), null) }
+        val unit = item(Kind.UNIT, ItemInput("kg", "Quilo", "massa"))
+        val m = item(Kind.MATERIAL, ItemInput("m", "m", unitId = unit.id, categoryId = cat.id))
         for (bad in listOf(MaterialLine(m.id, id, 1.toBigDecimal()), MaterialLine(m.id, unit.id, 0.toBigDecimal()))) {
             assertThrows<DomainError> { sheets.create(GroupId("mundo-eduk"), product.id, sheet.copy(materials = listOf(bad))) }
         }
-        catalog.save(GroupId("mundo-eduk"), Kind.part, part.value.copy(active = false), part.id)
+        catalog.save(GroupId("mundo-eduk"), Kind.PART, part.value.copy(active = false), part.id)
         assertThrows<DomainError> { sheets.create(GroupId("mundo-eduk"), product.id, sheet) }
-        assertThrows<DomainError> { catalog.get(GroupId("mundo-eduk"), id, Kind.product) }
+        assertThrows<DomainError> { catalog.get(GroupId("mundo-eduk"), id, Kind.PRODUCT) }
         assertThrows<DomainError> { sheets.version(GroupId("mundo-eduk"), product.id, 1) }
         assertThrows<DomainError> { sheets.edit(GroupId("mundo-eduk"), product.id, id, 1, sheet) }
     }
@@ -205,13 +205,13 @@ class EngineeringTest @Autowired constructor(
             content =
                 """{"code":"","name":"teste"}"""
         }.andExpect { status { isBadRequest() } }
-        val original = item(Kind.part)
+        val original = item(Kind.PART)
         mvc.post("/api/units/eduk/catalog/part") {
             with(actor)
             contentType = MediaType.APPLICATION_JSON
             content =
                 """{"code":"part","name":"outra"}"""
         }.andExpect { status { isConflict() } }
-        assertEquals(original, catalog.get(GroupId("mundo-eduk"), original.id, Kind.part))
+        assertEquals(original, catalog.get(GroupId("mundo-eduk"), original.id, Kind.PART))
     }
 }

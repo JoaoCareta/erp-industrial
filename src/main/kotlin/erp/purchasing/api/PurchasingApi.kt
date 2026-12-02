@@ -1,12 +1,18 @@
 package erp.purchasing.api
 
+import erp.shared.kernel.Keyed
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import java.math.BigDecimal
 import java.util.UUID
 
-@Suppress("EnumEntryName")
-enum class PriceMethod { last, average }
+enum class PriceMethod(override val key: String) : Keyed {
+    LAST("last"),
+    AVERAGE("average"),
+    ;
+
+    override fun toString() = key
+}
 
 /** Preço das compras efetivas da fábrica, usado pela simulação de custos. */
 fun interface PurchasePrices {

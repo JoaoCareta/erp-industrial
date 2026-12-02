@@ -72,9 +72,9 @@ class StockTest @Autowired constructor(
 
     private fun material(group: String = "mundo-eduk"): Pair<UUID, UUID> {
         val code = UUID.randomUUID().toString()
-        val category = catalog.save(GroupId(group), Kind.category, ItemInput(code, "Madeira"), null)
-        val unit = catalog.save(GroupId(group), Kind.unit, ItemInput(code, "Placa", "contagem"), null)
-        val item = catalog.save(GroupId(group), Kind.material, ItemInput(code, "Painel", categoryId = category.id, unitId = unit.id), null)
+        val category = catalog.save(GroupId(group), Kind.CATEGORY, ItemInput(code, "Madeira"), null)
+        val unit = catalog.save(GroupId(group), Kind.UNIT, ItemInput(code, "Placa", "contagem"), null)
+        val item = catalog.save(GroupId(group), Kind.MATERIAL, ItemInput(code, "Painel", categoryId = category.id, unitId = unit.id), null)
         createdItems.addAll(listOf(category.id, unit.id, item.id))
         return item.id to unit.id
     }
@@ -355,25 +355,25 @@ class StockTest @Autowired constructor(
         put("$path/opening/${UUID.randomUUID()}", incoming(unit), 409)
 
         val group = "mundo-eduk"
-        val original = catalog.get(GroupId(group), id, Kind.material)
-        val newUnit = catalog.save(GroupId(group), Kind.unit, ItemInput("g-$id", "Grama", "massa"), null)
+        val original = catalog.get(GroupId(group), id, Kind.MATERIAL)
+        val newUnit = catalog.save(GroupId(group), Kind.UNIT, ItemInput("g-$id", "Grama", "massa"), null)
         // Remove the referencing material first during cleanup.
         createdItems.add(0, newUnit.id)
-        catalog.save(GroupId(group), Kind.material, original.value.copy(name = "Renomeado", unitId = newUnit.id), id)
+        catalog.save(GroupId(group), Kind.MATERIAL, original.value.copy(name = "Renomeado", unitId = newUnit.id), id)
         put("$path/receipts/${UUID.randomUUID()}", incoming(newUnit.id), 409)
         val changed = get("/api/units/eduk/stock/materials").single { it["id"].stringValue() == id.toString() }
         assertFalse(changed["canReceive"].booleanValue())
         assertEquals(before["unitCode"], changed["unitCode"])
         assertEquals("Renomeado", changed["name"].stringValue()) // o nome segue o cadastro; a unidade do saldo fica a histórica
-        catalog.save(GroupId(group), Kind.material, original.value.copy(active = false), id)
+        catalog.save(GroupId(group), Kind.MATERIAL, original.value.copy(active = false), id)
         assertFalse(get("/api/units/eduk/stock/materials").single { it["id"].stringValue() == id.toString() }["canReceive"].booleanValue())
         put("$path/receipts/${UUID.randomUUID()}", incoming(unit), 409)
         assertEquals(history, put("$path/receipts/$entry", incoming(unit, "999999999999.999999")))
         assertEquals(history, get(path))
         assertEquals("0", put("$path/reversals/${UUID.randomUUID()}", reverse(entry))["physical"].stringValue())
         val (unused, unavailableUnit) = material()
-        val stale = catalog.get(GroupId(group), unavailableUnit, Kind.unit)
-        catalog.save(GroupId(group), Kind.unit, stale.value.copy(active = false), unavailableUnit)
+        val stale = catalog.get(GroupId(group), unavailableUnit, Kind.UNIT)
+        catalog.save(GroupId(group), Kind.UNIT, stale.value.copy(active = false), unavailableUnit)
         assertTrue(get("/api/units/eduk/stock/materials").none { it["id"].stringValue() == unused.toString() })
         get(path(unused), 404)
         put("${path(unused)}/receipts/${UUID.randomUUID()}", incoming(unavailableUnit), 404)

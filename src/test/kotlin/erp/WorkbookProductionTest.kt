@@ -45,21 +45,21 @@ class WorkbookProductionTest @Autowired constructor(
             ItemInput(name, name, "contagem", categoryId = category, unitId = unit),
             null,
         ).id
-        val category = item(Kind.category, "Categoria")
-        val unit = item(Kind.unit, "un")
-        val product = item(Kind.product, "Produto")
+        val category = item(Kind.CATEGORY, "Categoria")
+        val unit = item(Kind.UNIT, "un")
+        val product = item(Kind.PRODUCT, "Produto")
         val materials = listOf("C", "E", "G", "T").map { column ->
-            MaterialLine(item(Kind.material, "Material $column", category, unit), unit, workbookNumber("3!${column}9"))
+            MaterialLine(item(Kind.MATERIAL, "Material $column", category, unit), unit, workbookNumber("3!${column}9"))
         }
         val pieces = (7..17).map { row ->
             PieceLine(
-                item(Kind.part, "Peça $row"),
+                item(Kind.PART, "Peça $row"),
                 workbookNumber("14!D$row").intValueExact(),
                 listOf("Corte", "Limpeza", "Embalagem"),
                 piecesPerPlate = workbookNumber("14!F$row").intValueExact(),
                 minutesPerCut = workbookNumber("14!H$row"),
             )
-        } + PieceLine(item(Kind.part, "Finalização"), 1, listOf("Conferir", "Embalar", "Etiquetar"))
+        } + PieceLine(item(Kind.PART, "Finalização"), 1, listOf("Conferir", "Embalar", "Etiquetar"))
         val draft = sheets.create(GroupId(group), product, Sheet(pieces, materials))
         val version = sheets.publish(GroupId(group), product, draft.id, draft.revision, "Responsável de ensaio")
         val order = orders.create(

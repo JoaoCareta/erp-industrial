@@ -20,6 +20,7 @@ import erp.production.domain.RecountState
 import erp.production.domain.StageCommand
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.keyed
 import erp.shared.kernel.plain
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
@@ -43,7 +44,7 @@ class JdbcRecounts(private val db: JdbcTemplate) : RecountRepository {
                 row.getInt("prior"),
                 row.getInt("counted"),
                 row.getString("reason"),
-                RecountState.valueOf(row.getString("state")),
+                checkNotNull(keyed<RecountState>(row.getString("state"))),
                 row.getString("resolution"),
             ),
             row.getString("display_actor"),
@@ -67,7 +68,7 @@ class JdbcRecounts(private val db: JdbcTemplate) : RecountRepository {
             """insert into kit_correction(plant_id,order_id,id,receipt_id,revision,prior,counted,reason,actor_subject,actor_issuer,state)
             values(?,?,?,?,?,?,?,?,?,?,?)""",
             plant.value, order, id, recount.receiptId, recount.revision, recount.prior, recount.counted,
-            recount.reason, actor.subject, actor.issuer, recount.state.name,
+            recount.reason, actor.subject, actor.issuer, recount.state.key,
         )
     }
 

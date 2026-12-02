@@ -130,7 +130,7 @@ class SalesService(
         if (!record.accepts(shipment, sales.returnEvent(plant, id, dispatch, record.kind, event))) return sale
         sales.insertReturn(plant, id, dispatch, event, record, actor)
         events.publishEvent(SaleReturned(plant, id, record.quantity))
-        if (record.kind == ReturnKind.inspection) stock.inspectReturn(plant, sale.productId, record.good)
+        if (record.kind == ReturnKind.INSPECTION) stock.inspectReturn(plant, sale.productId, record.good)
         return sale(plant, id)
     }
 

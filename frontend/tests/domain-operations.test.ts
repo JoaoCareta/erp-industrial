@@ -1,3 +1,4 @@
+import { counted } from "../src/shared/domain/plural";
 import { describe, expect, test } from "vitest";
 import {
   completion,
@@ -130,7 +131,7 @@ describe("movimentos de peças", () => {
     expect(describeMove("release", { free: 3 }, 10)).toBe("De: Reservado → Para: Livre (3)");
     expect(describeMove("opening", { free: 0 }, 5)).toBe("De: Inventário inicial → Para: Livre (0)");
     expect(describeMove("assembly", { free: 1 }, 2)).toBe(
-      "De: Livre (1) → Para: Consumo na montagem. Saldo livre insuficiente: 1 livres, 2 pedidas.",
+      "De: Livre (1) → Para: Consumo na montagem. Saldo livre insuficiente: 1 livre, 2 pedidas.",
     );
     expect(describeMove("assembleReserved", { free: 0 }, 2)).toBe("De: Reservado → Para: Consumo na montagem");
     expect(describeMove("loss", { free: 5 }, 2)).toBe("De: Livre (5) → Para: Baixa por perda");
@@ -280,5 +281,13 @@ describe("decimal", () => {
   test("JsonDecimal guarda o texto válido e recusa o inválido", () => {
     expect(new JsonDecimal("0.1").text).toBe("0.1");
     expect(() => new JsonDecimal("1,5")).toThrow(new Error("Decimal inválido: 1,5"));
+  });
+});
+
+describe("plural", () => {
+  test("singular só para um", () => {
+    expect(counted(1, "pessoa", "pessoas")).toBe("1 pessoa");
+    expect(counted(0, "pessoa", "pessoas")).toBe("0 pessoas");
+    expect(counted(2, "livre", "livres")).toBe("2 livres");
   });
 });

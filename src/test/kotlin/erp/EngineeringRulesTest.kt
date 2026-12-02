@@ -22,11 +22,11 @@ import java.util.UUID
 /** Cadastro, rascunho e cópia publicada da ficha, sem banco. */
 @Tag("unit")
 class EngineeringRulesTest {
-    private val category = Item(UUID.randomUUID(), Kind.category, ItemInput("MAD", "Madeira"))
-    private val unit = Item(UUID.randomUUID(), Kind.unit, ItemInput("PL", "Placa", dimension = "1x1"))
-    private val material = Item(UUID.randomUUID(), Kind.material, ItemInput("MDF", "MDF 3mm", categoryId = category.id, unitId = unit.id))
-    private val part = Item(UUID.randomUUID(), Kind.part, ItemInput("CAS", "Casinha"))
-    private val product = Item(UUID.randomUUID(), Kind.product, ItemInput("VN1", "Vila"))
+    private val category = Item(UUID.randomUUID(), Kind.CATEGORY, ItemInput("MAD", "Madeira"))
+    private val unit = Item(UUID.randomUUID(), Kind.UNIT, ItemInput("PL", "Placa", dimension = "1x1"))
+    private val material = Item(UUID.randomUUID(), Kind.MATERIAL, ItemInput("MDF", "MDF 3mm", categoryId = category.id, unitId = unit.id))
+    private val part = Item(UUID.randomUUID(), Kind.PART, ItemInput("CAS", "Casinha"))
+    private val product = Item(UUID.randomUUID(), Kind.PRODUCT, ItemInput("VN1", "Vila"))
     private val items = listOf(category, unit, material, part, product).associateBy { it.id }
 
     private fun lookup(id: UUID, kind: Kind) = items.getValue(id).also { assertEquals(kind, it.kind) }
@@ -34,24 +34,24 @@ class EngineeringRulesTest {
     private fun invalid(block: () -> Unit) = assertThrows<DomainError.Invalid>(block)
 
     @Test fun catalogRulesDependOnTheKind() {
-        CatalogRules.validate(Kind.material, material.value, ::lookup)
-        CatalogRules.validate(Kind.unit, unit.value, ::lookup)
-        CatalogRules.validate(Kind.product, product.value, ::lookup)
-        CatalogRules.validate(Kind.material, material.value.copy(isSubproduct = true), ::lookup)
-        invalid { CatalogRules.validate(Kind.part, ItemInput(" ", "Peça"), ::lookup) }
-        invalid { CatalogRules.validate(Kind.part, ItemInput("P", " "), ::lookup) }
-        invalid { CatalogRules.validate(Kind.part, ItemInput("P", "Peça", isSubproduct = true), ::lookup) }
-        invalid { CatalogRules.validate(Kind.unit, ItemInput("UN", "Unidade"), ::lookup) }
-        invalid { CatalogRules.validate(Kind.material, material.value.copy(categoryId = null), ::lookup) }
-        invalid { CatalogRules.validate(Kind.material, material.value.copy(unitId = null), ::lookup) }
-        invalid { CatalogRules.validate(Kind.part, ItemInput("P", "Peça", unitId = unit.id), ::lookup) }
-        invalid { CatalogRules.validate(Kind.part, ItemInput("P", "Peça", categoryId = category.id), ::lookup) }
+        CatalogRules.validate(Kind.MATERIAL, material.value, ::lookup)
+        CatalogRules.validate(Kind.UNIT, unit.value, ::lookup)
+        CatalogRules.validate(Kind.PRODUCT, product.value, ::lookup)
+        CatalogRules.validate(Kind.MATERIAL, material.value.copy(isSubproduct = true), ::lookup)
+        invalid { CatalogRules.validate(Kind.PART, ItemInput(" ", "Peça"), ::lookup) }
+        invalid { CatalogRules.validate(Kind.PART, ItemInput("P", " "), ::lookup) }
+        invalid { CatalogRules.validate(Kind.PART, ItemInput("P", "Peça", isSubproduct = true), ::lookup) }
+        invalid { CatalogRules.validate(Kind.UNIT, ItemInput("UN", "Unidade"), ::lookup) }
+        invalid { CatalogRules.validate(Kind.MATERIAL, material.value.copy(categoryId = null), ::lookup) }
+        invalid { CatalogRules.validate(Kind.MATERIAL, material.value.copy(unitId = null), ::lookup) }
+        invalid { CatalogRules.validate(Kind.PART, ItemInput("P", "Peça", unitId = unit.id), ::lookup) }
+        invalid { CatalogRules.validate(Kind.PART, ItemInput("P", "Peça", categoryId = category.id), ::lookup) }
         val inactiveCategory = category.copy(value = category.value.copy(active = false))
-        invalid { CatalogRules.validate(Kind.material, material.value) { _, _ -> inactiveCategory } }
+        invalid { CatalogRules.validate(Kind.MATERIAL, material.value) { _, _ -> inactiveCategory } }
         assertEquals(ItemInput("P", "Peça"), CatalogRules.normalized(ItemInput(" P ", " Peça ")))
-        CatalogRules.requirePhotoAllowed(Kind.material)
-        CatalogRules.requirePhotoAllowed(Kind.product)
-        invalid { CatalogRules.requirePhotoAllowed(Kind.part) }
+        CatalogRules.requirePhotoAllowed(Kind.MATERIAL)
+        CatalogRules.requirePhotoAllowed(Kind.PRODUCT)
+        invalid { CatalogRules.requirePhotoAllowed(Kind.PART) }
     }
 
     @Test fun draftEditsAdvanceTheRevisionUntilPublished() {
@@ -87,7 +87,7 @@ class EngineeringRulesTest {
         assertEquals(0, "2".toBigDecimal().compareTo(snapshot.stageMinutes().getValue("Pintura")))
         assertEquals(null, PublicationSnapshot.of(product, sheet.copy(output = null), ::lookup).output)
 
-        val otherUnit = Item(UUID.randomUUID(), Kind.unit, ItemInput("KG", "Quilo", dimension = "kg"))
+        val otherUnit = Item(UUID.randomUUID(), Kind.UNIT, ItemInput("KG", "Quilo", dimension = "kg"))
         val withOther = items + (otherUnit.id to otherUnit)
         val wrongUnit = sheet.copy(materials = listOf(MaterialLine(material.id, otherUnit.id, "0.5".toBigDecimal())))
         invalid { PublicationSnapshot.of(product, wrongUnit) { id, _ -> withOther.getValue(id) } }

@@ -26,8 +26,8 @@ import java.util.concurrent.TimeUnit
 class PublicationTest @Autowired constructor(val catalog: CatalogService, val sheets: SheetService, val db: JdbcTemplate) {
     @Test fun concurrentRetryAndImmutableHistory() {
         val code = "zz-" + UUID.randomUUID()
-        val product = catalog.save(GroupId("mundo-eduk"), Kind.product, ItemInput(code, "Kit"), null)
-        val part = catalog.save(GroupId("mundo-eduk"), Kind.part, ItemInput(code, "Peça"), null)
+        val product = catalog.save(GroupId("mundo-eduk"), Kind.PRODUCT, ItemInput(code, "Kit"), null)
+        val part = catalog.save(GroupId("mundo-eduk"), Kind.PART, ItemInput(code, "Peça"), null)
         val sheet = Sheet(listOf(PieceLine(part.id, 2, listOf("corte"))), emptyList())
         val draft = sheets.create(GroupId("mundo-eduk"), product.id, sheet)
         fun publishTogether(first: Draft, second: Draft): List<Int> {
@@ -55,7 +55,7 @@ class PublicationTest @Autowired constructor(val catalog: CatalogService, val sh
         val third = sheets.create(GroupId("mundo-eduk"), product.id, sheet)
         assertEquals(listOf(2, 3), publishTogether(second, third))
         val invalidated = sheets.create(GroupId("mundo-eduk"), product.id, sheet)
-        catalog.save(GroupId("mundo-eduk"), Kind.part, part.value.copy(active = false), part.id)
+        catalog.save(GroupId("mundo-eduk"), Kind.PART, part.value.copy(active = false), part.id)
         assertThrows<DomainError> { sheets.publish(GroupId("mundo-eduk"), product.id, invalidated.id, 1, "teste") }
         assertEquals(listOf(1, 2, 3), sheets.versions(GroupId("mundo-eduk"), product.id))
     }

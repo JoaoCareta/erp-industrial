@@ -1,6 +1,7 @@
 package erp.production.domain
 
 import erp.production.api.OrderStatus
+import erp.shared.kernel.Keyed
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
@@ -24,7 +25,7 @@ object ReceiptPolicy {
     ): Boolean {
         ensureNoConflict(!order.producesIntermediate && quantity >= 1) { RECEIPT_CONFLICT }
         if (previous == quantity) return false
-        ensureNoConflict(previous == null && order.status == OrderStatus.released && quantity <= remaining) { RECEIPT_CONFLICT }
+        ensureNoConflict(previous == null && order.status == OrderStatus.RELEASED && quantity <= remaining) { RECEIPT_CONFLICT }
         if (!external) ensureNoConflict(quantity <= remaining - withPartners()) { RECEIPT_CONFLICT }
         return true
     }
@@ -38,13 +39,18 @@ object ReceiptPolicy {
             return false
         }
         val previous = entries.sumOf { it.quantity.toLong() + it.lost }
-        ensureNoConflict(order.status == OrderStatus.released && checked + previous <= order.quantity) { RECEIPT_CONFLICT }
+        ensureNoConflict(order.status == OrderStatus.RELEASED && checked + previous <= order.quantity) { RECEIPT_CONFLICT }
         return true
     }
 }
 
-@Suppress("EnumEntryName")
-enum class RecountState { pending, applied }
+enum class RecountState(override val key: String) : Keyed {
+    PENDING("pending"),
+    APPLIED("applied"),
+    ;
+
+    override fun toString() = key
+}
 
 private const val RECOUNT_CONFLICT = "Confira a revisão, a pendência e o saldo"
 
@@ -69,7 +75,7 @@ data class KitRecount(
 
     /** Devolve falso quando a recontagem já foi aplicada com a mesma resolução. */
     fun resolves(reason: String, unreserved: Long): Boolean {
-        if (state == RecountState.applied) {
+        if (state == RecountState.APPLIED) {
             ensureNoConflict(reason == resolution) { RECOUNT_CONFLICT }
             return false
         }
@@ -90,7 +96,7 @@ data class KitRecount(
         ): KitRecount {
             val delta = counted - line.effective
             ensureNoConflict(line.revision == revision && delta != 0 && receivedTotal + delta <= capacity) { RECOUNT_CONFLICT }
-            val state = if (available + delta < 0) RecountState.pending else RecountState.applied
+            val state = if (available + delta < 0) RecountState.PENDING else RecountState.APPLIED
             return KitRecount(line.id, revision, line.effective, counted, reason, state, null)
         }
     }

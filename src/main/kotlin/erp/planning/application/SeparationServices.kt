@@ -41,7 +41,7 @@ class SeparationService(
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun choices(plant: PlantId, product: UUID, version: Int): List<AssemblyOrder> {
         val open = orders.list(plant).filter {
-            it.productId == product && it.version == version && it.status == OrderStatus.released && it.output == null
+            it.productId == product && it.version == version && it.status == OrderStatus.RELEASED && it.output == null
         }
         val selections = assembly.forOrders(plant, open.map { it.id })
         return open.map { order ->
@@ -61,7 +61,7 @@ class SeparationService(
         }
         val received = orders.receivedKits(plant, id)
         ensureNoConflict(
-            order.status == OrderStatus.released && order.output == null && kits <= remaining(order.quantity, received, selections),
+            order.status == OrderStatus.RELEASED && order.output == null && kits <= remaining(order.quantity, received, selections),
         ) {
             "Confira o saldo a separar da OS"
         }
@@ -114,7 +114,7 @@ class Replenishment(private val stock: MaterialStock) {
     ): Restock {
         val item = stock.list(group, plant).singleOrNull { it.id == material } ?: notFound("Material ausente nesta fábrica")
         val balance = stock.balance(group, plant, material)
-        val used = balance.movements.filter { it.kind == MovementKind.consumption && it.occurredAt.atZone(zone).toLocalDate() in period }
+        val used = balance.movements.filter { it.kind == MovementKind.CONSUMPTION && it.occurredAt.atZone(zone).toLocalDate() in period }
             .sumOf { -it.quantity.toBigDecimal() }
         val compared = if (useAvailable) balance.available else balance.physical
         return Restock(

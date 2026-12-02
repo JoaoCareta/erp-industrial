@@ -18,7 +18,4 @@ style:
     # Índices de coluna do JDBC são posicionais por natureza.
     excludes: ['**/adapters/persistence/**']
   ReturnCount:
-    max: 3
     excludeGuardClauses: true
-  ThrowsCount:
-    max: 3

@@ -14,6 +14,7 @@ import erp.outsourcing.domain.Dispatch
 import erp.outsourcing.domain.Supplement
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.ensureNotNull
+import erp.shared.kernel.keyed
 import erp.shared.web.currentActor
 import erp.shared.web.integerAtLeast
 import org.springframework.web.bind.annotation.GetMapping
@@ -56,7 +57,7 @@ class OutsourcingController(private val outsourcing: OutsourcingService, private
     @PutMapping("/{key}")
     @RequiresAction(Actions.OUTSOURCING_READ, Actions.OUTSOURCING_WRITE)
     fun dispatch(access: PlantAccess, @PathVariable key: UUID, @RequestBody input: ShipmentInput): Shipment {
-        val unit = ensureNotNull(ContractUnit.entries.find { it.name == input.contractUnit }) { "Unidade de contrato inválida" }
+        val unit = ensureNotNull(keyed<ContractUnit>(input.contractUnit)) { "Unidade de contrato inválida" }
         val dispatch = Dispatch.of(
             input.orderId,
             unit,

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonInclude
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Keyed
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import java.math.BigDecimal
@@ -13,8 +14,14 @@ import java.util.UUID
 
 /* Linguagem publicada da Produção: modelos de leitura da OS e as interfaces usadas por Planejamento, Terceirização e Painel. */
 
-@Suppress("EnumEntryName")
-enum class OrderStatus { draft, released, closed }
+enum class OrderStatus(override val key: String) : Keyed {
+    DRAFT("draft"),
+    RELEASED("released"),
+    CLOSED("closed"),
+    ;
+
+    override fun toString() = key
+}
 
 /** Peça do roteiro copiada da ficha publicada no momento da criação da OS. */
 data class OrderPiece(val name: String, val perKit: Int, val steps: List<String>, val partId: UUID? = null)

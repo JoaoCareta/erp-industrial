@@ -27,7 +27,7 @@ sealed interface Posting {
 
     data class Incoming(override val request: UUID, val kind: MovementKind, val quantity: Quantity, val unit: UUID) : Posting {
         init {
-            require(kind == MovementKind.opening || kind == MovementKind.receipt)
+            require(kind == MovementKind.OPENING || kind == MovementKind.RECEIPT)
         }
     }
 
@@ -67,7 +67,7 @@ class MaterialLedger(
     }
 
     private fun matches(replay: LedgerEntry, posting: Posting) = when (posting) {
-        is Posting.Reversal -> replay.kind == MovementKind.reversal && replay.sourceId == posting.source
+        is Posting.Reversal -> replay.kind == MovementKind.REVERSAL && replay.sourceId == posting.source
         is Posting.Incoming ->
             replay.kind == posting.kind && replay.sourceId == null && account.unitId == posting.unit &&
                 replay.quantity == posting.quantity
@@ -84,12 +84,12 @@ class MaterialLedger(
     private fun incoming(posting: Posting.Incoming, activeUnit: UUID?): Quantity {
         ensureNoConflict(activeUnit == account.unitId) { "Cadastro indisponível para novas entradas nesta unidade de medida" }
         ensure(posting.unit == account.unitId) { "Unidade de medida incompatível" }
-        ensureNoConflict(posting.kind != MovementKind.opening || entries.isEmpty()) { "O extrato já possui movimentação" }
+        ensureNoConflict(posting.kind != MovementKind.OPENING || entries.isEmpty()) { "O extrato já possui movimentação" }
         return posting.quantity
     }
 
     private companion object {
-        val reversible = setOf(MovementKind.opening, MovementKind.receipt)
+        val reversible = setOf(MovementKind.OPENING, MovementKind.RECEIPT)
     }
 }
 

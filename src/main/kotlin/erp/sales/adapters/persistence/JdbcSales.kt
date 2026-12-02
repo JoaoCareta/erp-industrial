@@ -9,6 +9,7 @@ import erp.sales.domain.SaleStatus
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.keyed
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.stereotype.Repository
@@ -20,10 +21,10 @@ class JdbcSales(private val db: JdbcTemplate) : SaleRepository {
     private val sale = RowMapper { row, _ ->
         val shipped = row.getInt("shipped")
         val status = when {
-            row.getBoolean("legacy") -> SaleStatus.legacy
-            row.getDate("cancelled_on") != null -> SaleStatus.cancelled
-            shipped == row.getInt("quantity") -> SaleStatus.shipped
-            else -> SaleStatus.confirmed
+            row.getBoolean("legacy") -> SaleStatus.LEGACY
+            row.getDate("cancelled_on") != null -> SaleStatus.CANCELLED
+            shipped == row.getInt("quantity") -> SaleStatus.SHIPPED
+            else -> SaleStatus.CONFIRMED
         }
         Sale(
             row.getObject("request_id", UUID::class.java), row.getObject("product_id", UUID::class.java),
@@ -107,7 +108,7 @@ class JdbcSales(private val db: JdbcTemplate) : SaleRepository {
         "select * from sale_return_event where plant_id=? and sale_id=? and dispatch_id=? and kind=? and id=?",
         { row, _ ->
             ReturnRecord(
-                ReturnKind.valueOf(row.getString("kind")),
+                checkNotNull(keyed<ReturnKind>(row.getString("kind"))),
                 row.getObject("event_date", LocalDate::class.java),
                 row.getInt("quantity"),
                 row.getInt("damaged"),
@@ -117,7 +118,7 @@ class JdbcSales(private val db: JdbcTemplate) : SaleRepository {
         plant.value,
         sale,
         dispatch,
-        kind.name,
+        kind.key,
         id,
     ).singleOrNull()
 
@@ -126,12 +127,12 @@ class JdbcSales(private val db: JdbcTemplate) : SaleRepository {
         db.update(
             """insert into sale_return_event(plant_id,sale_id,dispatch_id,id,kind,event_date,quantity,damaged,
             reason,actor_subject,actor_issuer) values(?,?,?,?,?,?,?,?,?,?,?)""",
-            plant.value, sale, dispatch, id, record.kind.name,
+            plant.value, sale, dispatch, id, record.kind.key,
             record.date, record.quantity, record.damaged, record.reason, actor.subject, actor.issuer,
         )
         val column = when (record.kind) {
-            ReturnKind.inspection -> "inspected"
-            ReturnKind.adjustment -> "adjusted"
+            ReturnKind.INSPECTION -> "inspected"
+            ReturnKind.ADJUSTMENT -> "adjusted"
         }
         db.update("update product_sale set $column=$column+? where plant_id=? and request_id=?", record.quantity, plant.value, sale)
     }

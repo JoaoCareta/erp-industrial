@@ -64,7 +64,7 @@ class StageProjectionTest {
         UUID.randomUUID(), 7, UUID.randomUUID(), "KIT", "Carrinho", 1, 6, Instant.EPOCH, Instant.EPOCH,
         listOf(OrderPiece("Roda", 4, listOf("Corte", "Pintura")), OrderPiece("Eixo", 1, listOf("Corte"))),
         listOf(OrderMaterial(UUID.randomUUID(), "MDF", UUID.randomUUID(), "pl", "1", "6")),
-        closureReason = "Concluída", output = output, status = OrderStatus.closed,
+        closureReason = "Concluída", output = output, status = OrderStatus.CLOSED,
     )
 
     @Test fun sectorialOrdersKeepOnlyPermittedStepsAndLeaveOrderWideDataOut() {

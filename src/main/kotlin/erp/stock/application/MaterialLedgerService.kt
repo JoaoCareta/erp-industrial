@@ -64,11 +64,11 @@ class MaterialLedgerService(
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun open(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: BigDecimal, unit: UUID) =
-        post(group, plant, material, Posting.Incoming(request, MovementKind.opening, Quantity.of(quantity), unit), actor)
+        post(group, plant, material, Posting.Incoming(request, MovementKind.OPENING, Quantity.of(quantity), unit), actor)
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     override fun receive(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: BigDecimal, unit: UUID) =
-        post(group, plant, material, Posting.Incoming(request, MovementKind.receipt, Quantity.of(quantity), unit), actor)
+        post(group, plant, material, Posting.Incoming(request, MovementKind.RECEIPT, Quantity.of(quantity), unit), actor)
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     override fun reverse(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, source: UUID) =
@@ -97,7 +97,7 @@ class MaterialLedgerService(
 
     private fun kindOf(posting: Posting) = when (posting) {
         is Posting.Incoming -> posting.kind
-        is Posting.Reversal -> MovementKind.reversal
+        is Posting.Reversal -> MovementKind.REVERSAL
     }
 
     private fun ledger(plant: PlantId, account: StockAccount) = MaterialLedger(

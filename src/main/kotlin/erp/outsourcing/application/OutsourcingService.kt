@@ -93,9 +93,9 @@ data class Shipment(
 ) {
     companion object {
         fun of(lot: ExternalLot, order: OrderView) = with(lot) {
-            val name = if (unit == ContractUnit.kit) order.productName else order.pieces[pieceIndex].name
+            val name = if (unit == ContractUnit.KIT) order.productName else order.pieces[pieceIndex].name
             Shipment(
-                id, orderId, pieceIndex, name, order.number, partner, date, quantity, unitPrice.toString(), deliveries, unit.name,
+                id, orderId, pieceIndex, name, order.number, partner, date, quantity, unitPrice.toString(), deliveries, unit.key,
                 releasedOn, supplements, lotNumber, releaseOnCompletion, delivered, withPartner, pending, withPartner,
                 serviceOnReturned.toString(),
             )
@@ -113,7 +113,7 @@ class OutsourcingService(
     private val receipts: KitReceiving,
     private val events: ApplicationEventPublisher,
 ) {
-    fun choices(plant: PlantId): List<DispatchOrder> = orders.list(plant).filter { it.status == OrderStatus.released }.map { order ->
+    fun choices(plant: PlantId): List<DispatchOrder> = orders.list(plant).filter { it.status == OrderStatus.RELEASED }.map { order ->
         DispatchOrder(order.id, order.number, order.productName, order.pieces.map { DispatchPiece(it.name) })
     }
 
@@ -131,7 +131,7 @@ class OutsourcingService(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun dispatch(group: GroupId, plant: PlantId, id: UUID, dispatch: Dispatch, actor: Actor): Shipment {
         val order = orders.lock(plant, dispatch.orderId)
-        val piece = if (dispatch.unit == ContractUnit.piece) {
+        val piece = if (dispatch.unit == ContractUnit.PIECE) {
             ensureNotNull(order.pieces.getOrNull(dispatch.pieceIndex)) { "Peça ausente da OS" }
         } else {
             null
@@ -145,7 +145,7 @@ class OutsourcingService(
         } else {
             order.quantity.toLong() * piece.perKit - lots.pendingPieces(plant, order.id, dispatch.pieceIndex)
         }
-        dispatch.requireFits(order.status == OrderStatus.released, order.output != null, capacity)
+        dispatch.requireFits(order.status == OrderStatus.RELEASED, order.output != null, capacity)
         val target = piece?.let {
             ReturnTarget.forPiece(
                 it.name,
@@ -166,7 +166,7 @@ class OutsourcingService(
         val (lot, order) = locked(plant, shipment)
         if (lot.hasRecorded(delivery)) return Shipment.of(lot, order)
         lot.requireAccepts(delivery)
-        val kit = lot.unit == ContractUnit.kit
+        val kit = lot.unit == ContractUnit.KIT
         val target = lot.target
         val movement = if (delivery.returned > 0 && !kit && target != null) {
             UUID.randomUUID().also {
@@ -215,8 +215,8 @@ class PendingServiceQuery(private val lots: ExternalLotRepository, private val o
     override fun groups(plant: PlantId): List<ServiceGroup> {
         val numbers = orders.list(plant).associate { it.id to it.number }
         return lots.pending(plant)
-            .sortedWith(compareBy({ it.partner }, { it.unit.name }, { numbers[it.orderId] }, { it.shipmentId }))
-            .groupBy({ it.partner to if (it.unit == ContractUnit.kit) "kit" else "peça" }) {
+            .sortedWith(compareBy({ it.partner }, { it.unit.key }, { numbers[it.orderId] }, { it.shipmentId }))
+            .groupBy({ it.partner to if (it.unit == ContractUnit.KIT) "kit" else "peça" }) {
                 PendingLot(it.shipmentId, it.lotNumber, it.orderId, numbers.getValue(it.orderId), it.quantity, it.pending)
             }
             .map { (key, rows) -> ServiceGroup(key.first, key.second, rows) }

@@ -53,6 +53,6 @@ class JdbcItemPhotoRepository(private val db: JdbcTemplate) : ItemPhotoRepositor
         { row, _ -> StoredPhoto(row.getBytes("image_data")?.let { PhotoContent.stored(row.getString("media_type"), it) }) },
         group.value,
         item,
-        kind?.name,
+        kind?.key,
     ).singleOrNull()
 }

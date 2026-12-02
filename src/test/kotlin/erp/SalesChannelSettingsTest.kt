@@ -87,7 +87,7 @@ class SalesChannelSettingsTest @Autowired constructor(
     private fun JsonNode.cents(key: String) = get(key)?.takeUnless { it.isNull }?.longValue()
 
     private fun product(group: String = "mundo-eduk") =
-        catalog.save(GroupId(group), Kind.product, ItemInput(UUID.randomUUID().toString(), "Relógio"), null).id
+        catalog.save(GroupId(group), Kind.PRODUCT, ItemInput(UUID.randomUUID().toString(), "Relógio"), null).id
 
     @Test fun storesDefaultsAndPartialRatesInThePlantAndListingValuesPerProduct() {
         val p = product()

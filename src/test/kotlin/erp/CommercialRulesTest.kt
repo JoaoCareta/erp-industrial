@@ -113,7 +113,7 @@ class CommercialRulesTest {
 
     @Test fun saleKeyRepeatsOnlyWithTheSameConfirmation() {
         val sale = Sale.confirm(UUID.randomUUID(), UUID.randomUUID(), day, "Loja", 10, "12.50")
-        sale.copy(status = SaleStatus.shipped, shipped = 10, adjusted = 1, inspected = 1).requireSameAs(sale)
+        sale.copy(status = SaleStatus.SHIPPED, shipped = 10, adjusted = 1, inspected = 1).requireSameAs(sale)
         sale.requireSameAs(Sale.confirm(sale.id, sale.productId, day, "Loja", 10, "12.5"))
         conflict { sale.requireSameAs(sale.copy(quantity = 9)) }
         conflict { sale.requireSameAs(sale.copy(unitPrice = Money.of("12.51".toBigDecimal()))) }
@@ -124,13 +124,13 @@ class CommercialRulesTest {
         sale.requireDispatchable(day, 6)
         conflict { sale.requireDispatchable(day, 7) }
         conflict { sale.requireDispatchable(day.minusDays(1), 1) }
-        conflict { sale.copy(status = SaleStatus.cancelled).requireDispatchable(day, 1) }
+        conflict { sale.copy(status = SaleStatus.CANCELLED).requireDispatchable(day, 1) }
 
         val open = sale.copy(shipped = 0)
         assertTrue(open.cancels(day, null))
         conflict { open.cancels(day.minusDays(1), null) }
         conflict { sale.cancels(day, null) }
-        val cancelled = open.copy(status = SaleStatus.cancelled)
+        val cancelled = open.copy(status = SaleStatus.CANCELLED)
         assertFalse(cancelled.cancels(day.plusDays(1), day.plusDays(1)))
         conflict { cancelled.cancels(day.plusDays(2), day.plusDays(1)) }
 
@@ -142,19 +142,19 @@ class CommercialRulesTest {
 
     @Test fun returnsStayWithinWhatEachShipmentDelivered() {
         val shipment = SaleDispatch(UUID.randomUUID(), day, 5, adjusted = 2, inspected = 4)
-        val adjustment = ReturnRecord(ReturnKind.adjustment, day, 3, 0, "Desconto")
+        val adjustment = ReturnRecord(ReturnKind.ADJUSTMENT, day, 3, 0, "Desconto")
         assertTrue(adjustment.accepts(shipment, null))
         conflict { adjustment.copy(quantity = 4).accepts(shipment, null) }
         conflict { adjustment.copy(date = day.minusDays(1)).accepts(shipment, null) }
         assertFalse(adjustment.accepts(shipment, adjustment))
         conflict { adjustment.accepts(shipment, adjustment.copy(reason = "Outro")) }
 
-        val inspection = ReturnRecord(ReturnKind.inspection, day, 1, 1, "Quebrado")
+        val inspection = ReturnRecord(ReturnKind.INSPECTION, day, 1, 1, "Quebrado")
         assertTrue(inspection.accepts(shipment, null))
         conflict { inspection.copy(quantity = 2, damaged = 0).accepts(shipment, null) }
         assertEquals(0, inspection.good)
-        assertEquals(2, ReturnRecord(ReturnKind.inspection, day, 3, 1, "Ok").good)
-        invalid { ReturnRecord(ReturnKind.adjustment, day, 1, 0, "") }
-        invalid { ReturnRecord(ReturnKind.adjustment, day, 1, 0, "m".repeat(501)) }
+        assertEquals(2, ReturnRecord(ReturnKind.INSPECTION, day, 3, 1, "Ok").good)
+        invalid { ReturnRecord(ReturnKind.ADJUSTMENT, day, 1, 0, "") }
+        invalid { ReturnRecord(ReturnKind.ADJUSTMENT, day, 1, 0, "m".repeat(501)) }
     }
 }

@@ -25,17 +25,13 @@ class PhotoContent private constructor(val mediaType: String, val bytes: ByteArr
         fun stored(mediaType: String, bytes: ByteArray) = PhotoContent(mediaType, bytes)
 
         fun decode(url: String): PhotoContent {
-            val format = when {
-                url.startsWith("data:image/jpeg;base64,") -> "jpeg"
-                url.startsWith("data:image/png;base64,") -> "png"
-                else -> throw DomainError.Invalid("Escolha uma foto PNG ou JPEG")
+            val format = ensureNotNull(listOf("jpeg", "png").find { url.startsWith("data:image/$it;base64,") }) {
+                "Escolha uma foto PNG ou JPEG"
             }
             val start = url.indexOf(',') + 1
             ensure(url.length - start <= BASE64_LIMIT) { "A foto deve ter até 512 KiB" }
-            val bytes = try {
-                Base64.getDecoder().decode(url.substring(start))
-            } catch (_: IllegalArgumentException) {
-                throw DomainError.Invalid("O arquivo da foto é inválido")
+            val bytes = ensureNotNull(runCatching { Base64.getDecoder().decode(url.substring(start)) }.getOrNull()) {
+                "O arquivo da foto é inválido"
             }
             ensure(bytes.size <= MAX_BYTES) { "A foto deve ter até 512 KiB" }
             try {

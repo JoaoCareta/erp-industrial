@@ -3,6 +3,7 @@ package erp.stock.adapters.persistence
 import erp.engineering.api.MaterialReference
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.keyed
 import erp.shared.kernel.plain
 import erp.stock.api.InternalReceipt
 import erp.stock.api.InternalUse
@@ -67,7 +68,7 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
         { row, _ ->
             Movement(
                 row.getObject("request_id", UUID::class.java), row.getBigDecimal("quantity").plain(),
-                row.getObject("occurred_at", LocalDateTime::class.java).utc(), MovementKind.valueOf(row.getString("kind")),
+                row.getObject("occurred_at", LocalDateTime::class.java).utc(), checkNotNull(keyed<MovementKind>(row.getString("kind"))),
                 row.getObject("source_id", UUID::class.java), row.getObject("order_id", UUID::class.java),
                 row.getObject("report_id", UUID::class.java), row.getObject("receipt_id", UUID::class.java), row.getString("actor_name"),
             )
@@ -119,7 +120,7 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
         db.update(
             """insert into stock_movement(plant_id,material_id,request_id,kind,quantity,source_id,order_id,report_id,
             actor_issuer,actor_subject,occurred_at) values(?,?,?,?,?,?,?,?,?,?,coalesce(?,utc_timestamp(6)))""",
-            plant.value, material, request, kind.name, quantity, source, order, report, actor.issuer, actor.subject, occurredAt,
+            plant.value, material, request, kind.key, quantity, source, order, report, actor.issuer, actor.subject, occurredAt,
         )
         Unit
     }

@@ -24,8 +24,8 @@ import java.util.UUID
 @Tag("unit")
 class OutsourcingRulesTest {
     private val day = LocalDate.parse("2026-11-20")
-    private val pieces = Dispatch.of(UUID.randomUUID(), ContractUnit.piece, 0, "Pintura Silva", day, 5, "1.50")
-    private val kits = Dispatch.of(UUID.randomUUID(), ContractUnit.kit, null, "Montagem Lima", day, 5, "3")
+    private val pieces = Dispatch.of(UUID.randomUUID(), ContractUnit.PIECE, 0, "Pintura Silva", day, 5, "1.50")
+    private val kits = Dispatch.of(UUID.randomUUID(), ContractUnit.KIT, null, "Montagem Lima", day, 5, "3")
 
     private fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block)
 
@@ -37,13 +37,13 @@ class OutsourcingRulesTest {
         conflict { pieces.requireFits(released = true, producesIntermediate = false, capacity = 4) }
         conflict { kits.requireFits(released = true, producesIntermediate = true, capacity = 5) }
         assertEquals(-1, kits.pieceIndex)
-        assertThrows<DomainError.Invalid> { Dispatch.of(UUID.randomUUID(), ContractUnit.piece, null, "Silva", day, 1, "1") }
-        assertThrows<DomainError.Invalid> { Dispatch.of(UUID.randomUUID(), ContractUnit.kit, null, " ", day, 1, "1") }
-        assertThrows<DomainError.Invalid> { Dispatch.of(UUID.randomUUID(), ContractUnit.kit, null, "Silva", day, 1, "1.234") }
+        assertThrows<DomainError.Invalid> { Dispatch.of(UUID.randomUUID(), ContractUnit.PIECE, null, "Silva", day, 1, "1") }
+        assertThrows<DomainError.Invalid> { Dispatch.of(UUID.randomUUID(), ContractUnit.KIT, null, " ", day, 1, "1") }
+        assertThrows<DomainError.Invalid> { Dispatch.of(UUID.randomUUID(), ContractUnit.KIT, null, "Silva", day, 1, "1.234") }
     }
 
     private fun lot(vararg deliveries: Delivery, supplements: List<Supplement> = emptyList(), completion: Boolean = true) = ExternalLot(
-        UUID.randomUUID(), pieces.orderId, 0, "Pintura Silva", day, 10, Money.of(BigDecimal("1.50")), ContractUnit.piece, null,
+        UUID.randomUUID(), pieces.orderId, 0, "Pintura Silva", day, 10, Money.of(BigDecimal("1.50")), ContractUnit.PIECE, null,
         deliveries.toList(), supplements, 1, completion,
     )
 
@@ -65,10 +65,10 @@ class OutsourcingRulesTest {
         assertThrows<DomainError.Invalid> { Supplement(UUID.randomUUID(), day, 1, "") }
         assertThrows<DomainError.Invalid> { Supplement(UUID.randomUUID(), day, 1, note + "x") }
         val longest = "P".repeat(Limits.PARTY_NAME)
-        assertEquals(longest, Dispatch.of(pieces.orderId, ContractUnit.kit, null, " $longest ", day, 1, "1").partner)
-        assertThrows<DomainError.Invalid> { Dispatch.of(pieces.orderId, ContractUnit.kit, null, longest + "P", day, 1, "1") }
-        assertThrows<DomainError.Invalid> { Dispatch.of(pieces.orderId, ContractUnit.piece, -1, "Silva", day, 1, "1") }
-        assertEquals("1.00", Dispatch.of(pieces.orderId, ContractUnit.kit, null, "Silva", day, 1, "1").unitPrice.toString())
+        assertEquals(longest, Dispatch.of(pieces.orderId, ContractUnit.KIT, null, " $longest ", day, 1, "1").partner)
+        assertThrows<DomainError.Invalid> { Dispatch.of(pieces.orderId, ContractUnit.KIT, null, longest + "P", day, 1, "1") }
+        assertThrows<DomainError.Invalid> { Dispatch.of(pieces.orderId, ContractUnit.PIECE, -1, "Silva", day, 1, "1") }
+        assertEquals("1.00", Dispatch.of(pieces.orderId, ContractUnit.KIT, null, "Silva", day, 1, "1").unitPrice.toString())
     }
 
     @Test fun balancesFollowReturnsLossesAndSupplements() {
@@ -91,7 +91,7 @@ class OutsourcingRulesTest {
             same.copy(date = day.plusDays(1)),
             same.copy(partner = "Outro"),
             same.copy(unitPrice = Money.of(BigDecimal("1.51"))),
-            same.copy(unit = ContractUnit.kit),
+            same.copy(unit = ContractUnit.KIT),
         )) {
             conflict { sent.requireSameAs(other) }
         }

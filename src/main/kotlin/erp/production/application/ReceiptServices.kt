@@ -181,7 +181,7 @@ class RecountService(
         )
         recounts.insert(plant, id, key, recount, actor)
         events.publishEvent(ReceiptRecounted(plant, id, receipt, counted))
-        if (recount.state == RecountState.pending) {
+        if (recount.state == RecountState.PENDING) {
             finished.adjust(plant, order.productId, 0, -recount.delta)
         } else {
             apply(plant, order, recount, holdChange = 0)
@@ -193,7 +193,7 @@ class RecountService(
     fun resolve(plant: PlantId, id: UUID, key: UUID, reason: Reason, actor: Actor): Correction {
         val order = orders.aggregate(plant, id, lock = true)
         val stored = recounts.find(plant, id, key) ?: missing()
-        if (stored.recount.state == RecountState.pending) finished.lock(plant, order.productId)
+        if (stored.recount.state == RecountState.PENDING) finished.lock(plant, order.productId)
         val stock = finished.balance(plant, order.productId)
         if (!stored.recount.resolves(reason.text, stock.physical - stock.reserved)) return stored.view()
         apply(plant, order, stored.recount, holdChange = stored.recount.delta)

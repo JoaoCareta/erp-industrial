@@ -41,11 +41,11 @@ class CatalogService(
 ) : CatalogLookup {
     fun list(group: GroupId, kind: Kind) = items.list(group, kind)
 
-    override fun products(group: GroupId) = list(group, Kind.product).map { it.entry() }
+    override fun products(group: GroupId) = list(group, Kind.PRODUCT).map { it.entry() }
 
-    override fun product(group: GroupId, id: UUID) = get(group, id, Kind.product).entry()
+    override fun product(group: GroupId, id: UUID) = get(group, id, Kind.PRODUCT).entry()
 
-    override fun part(group: GroupId, id: UUID) = get(group, id, Kind.part).entry()
+    override fun part(group: GroupId, id: UUID) = get(group, id, Kind.PART).entry()
 
     private fun Item.entry() = CatalogEntry(id, value.code, value.name)
 
@@ -80,7 +80,7 @@ class SheetService(
     private val events: ApplicationEventPublisher,
 ) {
     private fun snapshot(group: GroupId, product: UUID, sheet: Sheet) =
-        PublicationSnapshot.of(catalog.get(group, product, Kind.product), sheet) { id, kind -> catalog.get(group, id, kind) }
+        PublicationSnapshot.of(catalog.get(group, product, Kind.PRODUCT), sheet) { id, kind -> catalog.get(group, id, kind) }
 
     private fun lockDraft(product: UUID, id: UUID) = sheets.lockDraft(product, id) ?: notFound("Rascunho ausente")
 
@@ -92,7 +92,7 @@ class SheetService(
 
     @Transactional
     fun edit(group: GroupId, product: UUID, id: UUID, revision: Int, sheet: Sheet): Draft {
-        catalog.get(group, product, Kind.product)
+        catalog.get(group, product, Kind.PRODUCT)
         val current = lockDraft(product, id)
         val next = current.edit(revision, sheets.publishedVersion(id) != null, sheet)
         snapshot(group, product, sheet)
@@ -112,7 +112,7 @@ class SheetService(
         authorName: String? = null,
     ): Int {
         events.publishEvent(CatalogChanged(group))
-        catalog.get(group, product, Kind.product)
+        catalog.get(group, product, Kind.PRODUCT)
         val draft = lockDraft(product, id)
         draft.requireRevision(revision)
         sheets.publishedVersion(id)?.let { return it }

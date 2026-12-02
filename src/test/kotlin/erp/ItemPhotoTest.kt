@@ -38,8 +38,8 @@ class ItemPhotoTest @Autowired constructor(val mvc: MockMvc, val json: ObjectMap
     @Test fun storesReplacesAndRemovesPhotosWithoutChangingPublishedOrListResponses() {
         val png = photo("png")
         val jpeg = photo("jpeg")
-        val category = catalog.save(GroupId("mundo-eduk"), Kind.category, ItemInput("F", "Madeiras"), null)
-        val unit = catalog.save(GroupId("mundo-eduk"), Kind.unit, ItemInput("PL", "Placa", "contagem"), null)
+        val category = catalog.save(GroupId("mundo-eduk"), Kind.CATEGORY, ItemInput("F", "Madeiras"), null)
+        val unit = catalog.save(GroupId("mundo-eduk"), Kind.UNIT, ItemInput("PL", "Placa", "contagem"), null)
         for (kind in listOf("material", "product")) {
             val base = "/api/units/eduk/catalog/$kind"
             val fields = mutableMapOf<String, Any>("code" to "UF", "name" to "Placa 2,5 mm branca UF")
@@ -107,7 +107,7 @@ class ItemPhotoTest @Autowired constructor(val mvc: MockMvc, val json: ObjectMap
             }.andExpect { status { isBadRequest() } }
         }
         assertEquals(0, db.queryForObject("select count(*) from item where code='FAIL'", Int::class.java))
-        val category = catalog.save(GroupId("mundo-eduk"), Kind.category, ItemInput("C", "Categoria"), null)
+        val category = catalog.save(GroupId("mundo-eduk"), Kind.CATEGORY, ItemInput("C", "Categoria"), null)
         mvc.get("/api/units/eduk/stock/items/${category.id}/photo") { with(actor(2)) }.andExpect { status { isNotFound() } }
         mvc.get("/api/units/eduk/catalog/product/${category.id}/photo") { with(actor(2)) }.andExpect { status { isNotFound() } }
         mvc.put("/api/units/eduk/catalog/category/${category.id}") {
@@ -118,7 +118,7 @@ class ItemPhotoTest @Autowired constructor(val mvc: MockMvc, val json: ObjectMap
     }
 
     @Test fun stockReadersCanViewThePhotoWithoutEngineeringAccess() {
-        val item = catalog.save(GroupId("mundo-eduk"), Kind.product, ItemInput("X", "Produto"), null)
+        val item = catalog.save(GroupId("mundo-eduk"), Kind.PRODUCT, ItemInput("X", "Produto"), null)
         db.update(
             """insert into operational_grant(group_id,plant_id,account_id,action,enabled)
             values('mundo-eduk','eduk','00000000-0000-4000-8000-000000000001','stock.read',true)""",

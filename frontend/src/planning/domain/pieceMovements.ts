@@ -1,3 +1,5 @@
+import { counted } from "../../shared/domain/plural";
+
 export type PieceMove = {
   id: string;
   partId: string;
@@ -64,6 +66,13 @@ export function describeMove(kind: string, part: { free: number } | undefined, q
   if (!flow) return "Escolha a peça e a operação para ver de onde as peças saem e para onde vão.";
   const text = "De: " + place(kind, flow[0], part) + " → Para: " + place(kind, flow[1], part);
   if (flow[0] === "free" && part && quantity > part.free)
-    return text + ". Saldo livre insuficiente: " + part.free + " livres, " + quantity + " pedidas.";
+    return (
+      text +
+      ". Saldo livre insuficiente: " +
+      counted(part.free, "livre", "livres") +
+      ", " +
+      counted(quantity, "pedida", "pedidas") +
+      "."
+    );
   return text;
 }

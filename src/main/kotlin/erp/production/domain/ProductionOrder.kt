@@ -39,9 +39,9 @@ data class ProductionOrder(
 ) {
     val status: OrderStatus
         get() = when {
-            closedAt != null -> OrderStatus.closed
-            releasedAt == null -> OrderStatus.draft
-            else -> OrderStatus.released
+            closedAt != null -> OrderStatus.CLOSED
+            releasedAt == null -> OrderStatus.DRAFT
+            else -> OrderStatus.RELEASED
         }
 
     val producesIntermediate get() = output != null
@@ -63,7 +63,7 @@ data class ProductionOrder(
     fun close(reason: String, totalCost: String?, externalKits: Long): Boolean {
         if (!producesIntermediate) ensure(totalCost == null) { "O custo final informado exige uma OS de intermediário" }
         if (closureReason == reason) return false
-        ensureNoConflict(status == OrderStatus.released) { "A OS deve estar liberada" }
+        ensureNoConflict(status == OrderStatus.RELEASED) { "A OS deve estar liberada" }
         ensureNoConflict(externalKits <= 0) { "Há kits desta OS aguardando entrega de terceiros" }
         return true
     }

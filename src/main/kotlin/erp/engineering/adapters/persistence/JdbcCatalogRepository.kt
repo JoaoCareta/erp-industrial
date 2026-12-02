@@ -21,6 +21,7 @@ import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.conflict
+import erp.shared.kernel.keyed
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
@@ -36,7 +37,7 @@ class JdbcCatalogRepository(private val db: JdbcTemplate) : CatalogRepository {
     private val mapper = RowMapper { row, _ ->
         Item(
             row.getObject("id", UUID::class.java),
-            Kind.valueOf(row.getString("kind")),
+            checkNotNull(keyed<Kind>(row.getString("kind"))),
             ItemInput(
                 row.getString("code"),
                 row.getString("name"),
@@ -44,22 +45,22 @@ class JdbcCatalogRepository(private val db: JdbcTemplate) : CatalogRepository {
                 row.getBoolean("active"),
                 row.getObject("category_id", UUID::class.java),
                 row.getObject("unit_id", UUID::class.java),
-                if (row.getString("kind") == Kind.material.name) row.getBoolean("is_subproduct") else null,
+                if (row.getString("kind") == Kind.MATERIAL.key) row.getBoolean("is_subproduct") else null,
             ),
         )
     }
 
     override fun list(group: GroupId, kind: Kind): List<Item> =
-        db.query("select * from item where group_id=? and kind=? order by code", mapper, group.value, kind.name)
+        db.query("select * from item where group_id=? and kind=? order by code", mapper, group.value, kind.key)
 
     override fun find(group: GroupId, id: UUID, kind: Kind): Item? =
-        db.query("select * from item where group_id=? and id=? and kind=?", mapper, group.value, id, kind.name).firstOrNull()
+        db.query("select * from item where group_id=? and id=? and kind=?", mapper, group.value, id, kind.key).firstOrNull()
 
     override fun insert(group: GroupId, id: UUID, kind: Kind, input: ItemInput) = uniqueCode {
         db.update(
             """insert into item(group_id,id,kind,code,name,dimension,active,category_id,unit_id,is_subproduct)
             values(?,?,?,?,?,?,?,?,?,?)""",
-            group.value, id, kind.name, input.code, input.name, input.dimension, input.active, input.categoryId, input.unitId,
+            group.value, id, kind.key, input.code, input.name, input.dimension, input.active, input.categoryId, input.unitId,
             input.isSubproduct ?: false,
         )
     }
@@ -69,7 +70,7 @@ class JdbcCatalogRepository(private val db: JdbcTemplate) : CatalogRepository {
             """update item set code=?,name=?,dimension=?,active=?,category_id=?,unit_id=?,is_subproduct=coalesce(?,is_subproduct)
             where group_id=? and id=? and kind=?""",
             input.code, input.name, input.dimension, input.active, input.categoryId, input.unitId, input.isSubproduct,
-            group.value, id, kind.name,
+            group.value, id, kind.key,
         )
     }
 

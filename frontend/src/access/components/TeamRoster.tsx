@@ -4,6 +4,7 @@ import { useLiveRefresh } from "../../shared/reads/useLiveRefresh";
 import { usePlantSession } from "../../shared/session/PlantSession";
 import { accessPaths, type TeamMember } from "../api";
 import { initials } from "../domain/initials";
+import { counted } from "../../shared/domain/plural";
 
 type Sector = { id: string; name: string };
 
@@ -70,9 +71,7 @@ function Members({ members }: Readonly<{ members: TeamMember[] }>) {
   if (!members.length) return <p role="status">Equipe vazia</p>;
   return (
     <>
-      <p className="team-count">
-        {members.length} {members.length === 1 ? "pessoa" : "pessoas"}
-      </p>
+      <p className="team-count">{counted(members.length, "pessoa", "pessoas")}</p>
       <ul className="team-roster" aria-label="Pessoas da equipe">
         {members.map((member) => (
           <li key={member.id}>

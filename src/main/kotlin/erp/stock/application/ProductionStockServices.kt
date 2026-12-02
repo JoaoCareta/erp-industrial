@@ -62,7 +62,7 @@ class ReservationService(private val accounts: MaterialAccounts, private val res
         val movement = UUID.randomUUID()
         accounts.append(
             NewMovement(
-                plant, materialId, movement, MovementKind.consumption, quantity.negate(), actor,
+                plant, materialId, movement, MovementKind.CONSUMPTION, quantity.negate(), actor,
                 order = orderId, report = reportId, occurredAt = occurredAt,
             ),
         )
@@ -186,7 +186,7 @@ class InternalStockService(private val accounts: MaterialAccounts, private val l
             }
             UUID.randomUUID().also {
                 accounts.append(
-                    NewMovement(plant, material.id, it, MovementKind.internal, quantity.toBigDecimal(), actor, occurredAt = now),
+                    NewMovement(plant, material.id, it, MovementKind.INTERNAL, quantity.toBigDecimal(), actor, occurredAt = now),
                 )
             }
         } else {

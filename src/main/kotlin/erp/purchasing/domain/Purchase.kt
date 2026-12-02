@@ -87,8 +87,8 @@ object PurchaseMath {
         rows.groupBy { it.materialId }.mapValues { (_, purchases) ->
             val first = purchases.first()
             when (method) {
-                PriceMethod.last -> first.amount.per(first.quantity, Limits.UNIT_COST_SCALE)
-                PriceMethod.average -> purchases.amount().per(purchases.quantity(), Limits.UNIT_COST_SCALE)
+                PriceMethod.LAST -> first.amount.per(first.quantity, Limits.UNIT_COST_SCALE)
+                PriceMethod.AVERAGE -> purchases.amount().per(purchases.quantity(), Limits.UNIT_COST_SCALE)
             }
         }
 }

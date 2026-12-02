@@ -3,6 +3,7 @@ package erp.stock.api
 import erp.engineering.api.MaterialReference
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Keyed
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import java.math.BigDecimal
@@ -15,8 +16,16 @@ import java.util.UUID
  * Os métodos marcados como "na transação do chamador" exigem uma transação aberta e o bloqueio da OS de origem.
  */
 
-@Suppress("EnumEntryName")
-enum class MovementKind { opening, receipt, reversal, consumption, `internal` }
+enum class MovementKind(override val key: String) : Keyed {
+    OPENING("opening"),
+    RECEIPT("receipt"),
+    REVERSAL("reversal"),
+    CONSUMPTION("consumption"),
+    INTERNAL("internal"),
+    ;
+
+    override fun toString() = key
+}
 
 data class StockMaterial(val id: UUID, val code: String, val name: String, val unitId: UUID, val unitCode: String, val canReceive: Boolean)
 
