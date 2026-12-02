@@ -140,6 +140,13 @@ interface AdministrationRepository {
 
     /** Remove a equipe, avançando a revisão da política dos seus integrantes. */
     fun removeTeam(plant: PlantId, id: UUID)
+
+    fun createSector(plant: PlantId, id: String, name: String)
+
+    /** Equipes, regras pessoais e vínculos antigos que ainda apontam para o setor. */
+    fun sectorInUse(plant: PlantId, id: String): Boolean
+
+    fun removeSector(plant: PlantId, id: String)
 }
 
 /**

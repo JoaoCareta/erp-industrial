@@ -116,6 +116,41 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         verify(identity).disable(issuer, id.toString())
     }
 
+    @Test fun sectorsAreCreatedAndRemovedOnlyWhileNoTeamUsesThem() {
+        fun create(name: String) = mvc.post("$path/sectors") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = """{"name":"$name"}"""
+        }
+        repeat(2) {
+            create(" Acabamento Fino ").andExpect {
+                status { isOk() }
+                jsonPath("$.id") { value("acabamento-fino") }
+                jsonPath("$.name") { value("Acabamento Fino") }
+            }
+        }
+        create("acabamento fino").andExpect { status { isConflict() } }
+        create("PINTURA").andExpect { status { isConflict() } }
+        create("   ").andExpect { status { isBadRequest() } }
+        mvc.post("$path/sectors") {
+            with(principal(leader))
+            contentType = APPLICATION_JSON
+            content = """{"name":"Outro"}"""
+        }.andExpect { status { isForbidden() } }
+        mvc.post("$path/teams") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = """{"name":"Acabamento","sectorId":"acabamento-fino","rights":[],"memberIds":[]}"""
+        }.andExpect { status { is2xxSuccessful() } }
+        mvc.delete("$path/sectors/acabamento-fino") { with(principal(admin)) }.andExpect { status { isConflict() } }
+        db.update("delete from access_team where plant_id='eduk' and sector_id='acabamento-fino'")
+        mvc.delete("$path/sectors/acabamento-fino") { with(principal(admin)) }.andExpect { status { isNoContent() } }
+        mvc.delete("$path/sectors/acabamento-fino") { with(principal(admin)) }.andExpect { status { isNotFound() } }
+        mvc.get(path) { with(principal(admin)) }.andExpect {
+            jsonPath("$.capabilities") { value(org.hamcrest.Matchers.hasItem("sectors.write")) }
+        }
+    }
+
     @Test fun readyProfilesGrantWorkBySectorOrTheWholeUnitAndFollowEveryEdit() {
         fun profile(name: String) =
             db.queryForObject("select id from access_profile where plant_id='eduk' and name=?", UUID::class.java, name)!!

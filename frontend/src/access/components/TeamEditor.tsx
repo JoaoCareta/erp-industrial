@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { selectedIds, teamMembers, type Team, type TeamInput } from "../domain/administration";
+import { profileName, selectedIds, teamMembers, type Team, type TeamInput } from "../domain/administration";
 import { EditorActions, RightsPicker, type EditorProps } from "./EditorParts";
 
 export function TeamEditor({ directory, team, busy, onSave, onCancel }: EditorProps<TeamInput> & { team?: Team }) {
@@ -29,6 +29,7 @@ export function TeamEditor({ directory, team, busy, onSave, onCancel }: EditorPr
                 </option>
               ))}
             </select>
+            {!directory.sectors.length && <small>Cadastre o setor na tela de equipes, no bloco Setores.</small>}
           </label>
         </div>
         <fieldset className="ua-block">
@@ -38,10 +39,14 @@ export function TeamEditor({ directory, team, busy, onSave, onCancel }: EditorPr
               <label key={p.id}>
                 <input
                   type="checkbox"
+                  aria-label={p.name}
                   checked={members.includes(p.id)}
                   onChange={(e) => setMembers(selectedIds(members, p.id, e.target.checked))}
                 />
-                {p.name}
+                <span className="ua-member">
+                  {p.name}
+                  <small>{p.administrator ? "Administrador" : (profileName(directory, p) ?? "Sem perfil")}</small>
+                </span>
               </label>
             ))}
           </div>

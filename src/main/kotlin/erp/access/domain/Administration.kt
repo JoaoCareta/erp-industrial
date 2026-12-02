@@ -2,6 +2,8 @@ package erp.access.domain
 
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
+import java.text.Normalizer
+import java.util.Locale
 import java.util.UUID
 
 /** Ficha de pessoa enviada pela administração. `login` nulo numa edição mantém o login atual. */
@@ -151,4 +153,15 @@ fun ruleChanges(before: List<PersonRule>, after: List<PersonRule>): List<Pair<St
     return (previous.keys + next.keys).filter { previous[it] != next[it] }.map { scope ->
         "${scope.first}/${scope.second ?: "*"}" to "${previous[scope] ?: "inherit"} → ${next[scope] ?: "inherit"}"
     }
+}
+
+/** Setor da unidade. Com o mesmo nome da etapa do roteiro, ele reconhece os apontamentos dessa etapa. */
+data class SectorInput(val name: String) {
+    val trimmedName get() = name.trim()
+
+    /** Código estável: o nome sem acentos, em minúsculas e com hífens. */
+    val id get() = Normalizer.normalize(trimmedName, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+        .lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "-").trim('-')
+
+    fun validate() = ensure(trimmedName.length in 1..128 && id.isNotEmpty()) { "Informe o nome do setor" }
 }

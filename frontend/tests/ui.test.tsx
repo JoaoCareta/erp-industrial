@@ -109,7 +109,11 @@ test("seleção de unidade, setores e revogação", async () => {
       p.endsWith("context")
         ? new Response(JSON.stringify({ accountId: "duas", units }))
         : units.length
-          ? new Response('[{"id":"1","name":"Ana","role":null}]')
+          ? new Response(
+              p.includes("pintura")
+                ? '[{"id":"2","name":"Bruno","role":null}]'
+                : '[{"id":"1","name":"Ana","role":null}]',
+            )
           : new Response("", { status: 403 }),
     ),
   );
@@ -120,8 +124,13 @@ test("seleção de unidade, setores e revogação", async () => {
   expect(groupAtSignOut()).toBe(u.groupName);
   field("Trocar unidade", otherUnit.id);
   expect(groupAtSignOut()).toBe(otherUnit.groupName);
+  await screen.findByText("Bruno");
+  expect(screen.getByText("Ana")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Equipe de Corte" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Equipe de Pintura" })).toBeTruthy();
   field("Setor", "corte");
   await screen.findByText("Ana");
+  expect(screen.queryByText("Bruno")).toBeNull();
   units = [];
   await act(async () => {
     window.dispatchEvent(new Event("focus"));

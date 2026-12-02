@@ -216,6 +216,50 @@
         }
       }
     },
+    "/api/units/{plant}/user-administration/sectors": {
+      "post": {
+        "summary": "Cadastrar setor; com o nome da etapa do roteiro ele reconhece os apontamentos dela",
+        "parameters": [{"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectorySector"}}}
+          },
+          "400": {"description": "Dados inválidos"},
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Exige administrador da unidade"},
+          "409": {"description": "Revisão desatualizada ou cadastro conflitante"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 128}},
+                "required": ["name"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/user-administration/sectors/{id}": {
+      "delete": {
+        "summary": "Excluir setor sem equipes nem regras pessoais",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "204": {"description": "Exclusão confirmada"},
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Exige administrador da unidade"},
+          "404": {"description": "Cadastro não encontrado na unidade"},
+          "409": {"description": "Setor em uso"}
+        }
+      }
+    },
     "/api/units/{plant}/user-administration/people/{id}/preview": {
       "get": {
         "summary": "Consultar o Kanban visível ao usuário segundo suas permissões atuais",
@@ -5224,6 +5268,11 @@
         "properties": {"revision": {"type": "integer", "minimum": 0}},
         "required": ["revision"]
       },
+      "DirectorySector": {
+        "type": "object",
+        "properties": {"id": {"type": "string"}, "name": {"type": "string"}},
+        "required": ["id", "name"]
+      },
       "DirectoryView": {
         "type": "object",
         "properties": {
@@ -5239,21 +5288,15 @@
                 "teams.write",
                 "teams.delete",
                 "profiles.write",
-                "profiles.delete"
+                "profiles.delete",
+                "sectors.write"
               ]
             }
           },
           "people": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryPerson"}},
           "teams": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryTeam"}},
           "profiles": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryProfile"}},
-          "sectors": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {"id": {"type": "string"}, "name": {"type": "string"}},
-              "required": ["id", "name"]
-            }
-          },
+          "sectors": {"type": "array", "items": {"$ref": "#/components/schemas/DirectorySector"}},
           "modules": {"type": "array", "items": {"$ref": "#/components/schemas/PermissionModule"}}
         },
         "required": ["capabilities", "people", "teams", "profiles", "sectors", "modules"]

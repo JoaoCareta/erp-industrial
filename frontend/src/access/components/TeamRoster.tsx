@@ -5,24 +5,27 @@ import { usePlantSession } from "../../shared/session/PlantSession";
 import { accessPaths, type TeamMember } from "../api";
 import { initials } from "../domain/initials";
 
-/** Equipe de um setor liberado para a pessoa. Relida ao voltar para a aba do posto. */
+type Sector = { id: string; name: string };
+
+/** Pessoas de todos os setores liberados para quem consulta; o setor é só um filtro. Relida ao voltar para a aba. */
 export function TeamRoster() {
-  const { api, plant } = usePlantSession();
-  const { sectors } = plant;
-  const [id, select] = useState(sectors.length === 1 ? sectors[0].id : "");
-  const { revision } = useLiveRefresh();
-  const team = useRead<TeamMember[]>(api, id ? accessPaths.team(id) : null, revision);
-  const members = team.value;
+  const { sectors } = usePlantSession().plant;
+  const [id, select] = useState("");
+  if (!sectors.length)
+    return (
+      <div className="team-query">
+        <h2>Nenhum setor liberado para consulta</h2>
+      </div>
+    );
+  const shown = id ? sectors.filter((s) => s.id === id) : sectors;
   return (
     <>
-      <div className="team-query">
-        {sectors.length > 1 ? (
+      {sectors.length > 1 && (
+        <div className="team-query">
           <label>
             Setor
             <select value={id} onChange={(e) => select(e.target.value)}>
-              <option value="" disabled>
-                Escolha um setor
-              </option>
+              <option value="">Todos os setores</option>
               {sectors.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -30,11 +33,24 @@ export function TeamRoster() {
               ))}
             </select>
           </label>
-        ) : (
-          <h2>{sectors.length ? "Equipe de " + sectors[0].name : "Nenhum setor liberado para consulta"}</h2>
-        )}
-      </div>
-      {id && members === null && (
+        </div>
+      )}
+      {shown.map((sector) => (
+        <SectorTeam key={sector.id} sector={sector} />
+      ))}
+    </>
+  );
+}
+
+function SectorTeam({ sector }: Readonly<{ sector: Sector }>) {
+  const { api } = usePlantSession();
+  const { revision } = useLiveRefresh();
+  const team = useRead<TeamMember[]>(api, accessPaths.team(sector.id), revision);
+  const members = team.value;
+  return (
+    <section className="team-sector" aria-label={"Equipe de " + sector.name}>
+      <h2>Equipe de {sector.name}</h2>
+      {members === null && (
         <p role="status" className="team-loading">
           Carregando equipe…
         </p>
@@ -46,11 +62,11 @@ export function TeamRoster() {
         </div>
       )}
       {Array.isArray(members) && <Members members={members} />}
-    </>
+    </section>
   );
 }
 
-function Members({ members }: { members: TeamMember[] }) {
+function Members({ members }: Readonly<{ members: TeamMember[] }>) {
   if (!members.length) return <p role="status">Equipe vazia</p>;
   return (
     <>
