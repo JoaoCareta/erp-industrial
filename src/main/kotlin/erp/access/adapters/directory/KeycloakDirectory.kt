@@ -93,11 +93,12 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
             "requiredActions" to listOf("UPDATE_PASSWORD"),
             "credentials" to temporaryCredentials(temporaryPassword),
         )
-        val result = send(request(users, bearer).POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(user))), setOf(201, 409))
+        val body = HttpRequest.BodyPublishers.ofString(json.writeValueAsString(user))
+        val result = send(request(users, bearer).POST(body), setOf(HTTP_CREATED, HTTP_CONFLICT))
         if (result.statusCode() == HTTP_CREATED) {
             return result.headers().firstValue("Location").orElse("").substringAfterLast("/").ifBlank { unavailable() }
         }
-        val existing = send(request("$users?exact=true&briefRepresentation=false&username=" + segment(login), bearer).GET(), setOf(200))
+        val existing = send(request("$users?exact=true&briefRepresentation=false&username=" + segment(login), bearer).GET(), setOf(HTTP_OK))
         val match = json.readTree(existing.body()).singleOrNull()
         if (match != null && match.path("username").asString("").equals(login, ignoreCase = true) &&
             match.path("attributes").path("erpAccountId").singleOrNull()?.asString("") == accountId.toString()

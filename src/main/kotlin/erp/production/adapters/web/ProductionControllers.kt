@@ -15,6 +15,7 @@ import erp.production.api.StageReportEntry
 import erp.production.application.BoardPreview
 import erp.production.application.Correction
 import erp.production.application.ExecutionService
+import erp.production.application.OrderLifecycle
 import erp.production.application.OrderService
 import erp.production.application.ProductionVisibility
 import erp.production.application.ReceiptLine
@@ -64,6 +65,7 @@ private const val ORDERS_OPEN = "orders.open"
 @RequestMapping("/api/units/{plant}/production-orders")
 class ProductionOrderController(
     private val orders: OrderService,
+    private val lifecycle: OrderLifecycle,
     private val catalog: ProductionCatalog,
     private val authorizer: Authorizer,
     private val visibility: ProductionVisibility,
@@ -87,7 +89,7 @@ class ProductionOrderController(
         val actor = currentActor()
         val reading = authorizer.unitScope(actor, ORDERS_OPEN, PlantId(plant))
         val access = authorizer.require(actor, Actions.PRODUCTION_CREATE, PlantId(plant))
-        val order = orders.create(
+        val order = lifecycle.create(
             access.group,
             PlantId(plant),
             id,
@@ -110,7 +112,7 @@ class ProductionOrderController(
         return visibility.fullOrder(
             PlantId(plant),
             reading,
-            orders.close(PlantId(plant), id, actor, Reason.of(input.reason), input.totalCost),
+            lifecycle.close(PlantId(plant), id, actor, Reason.of(input.reason), input.totalCost),
         )
     }
 
@@ -120,7 +122,7 @@ class ProductionOrderController(
         val actor = currentActor()
         val reading = authorizer.unitScope(actor, ORDERS_OPEN, PlantId(plant))
         authorizer.require(actor, Actions.PRODUCTION_RELEASE, PlantId(plant))
-        return visibility.fullOrder(PlantId(plant), reading, orders.release(PlantId(plant), id, actor))
+        return visibility.fullOrder(PlantId(plant), reading, lifecycle.release(PlantId(plant), id, actor))
     }
 }
 

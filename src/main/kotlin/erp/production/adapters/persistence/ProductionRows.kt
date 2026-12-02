@@ -27,6 +27,7 @@ import org.springframework.stereotype.Repository
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.module.kotlin.readValue
 import java.sql.ResultSet
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.UUID
@@ -34,3 +35,6 @@ import java.util.UUID
 internal const val CHUNK = 500
 
 internal fun ResultSet.instant(column: String) = getObject(column, LocalDateTime::class.java)?.toInstant(ZoneOffset.UTC)
+
+/** Coluna de data e hora obrigatória. */
+internal fun ResultSet.moment(column: String): Instant = getObject(column, LocalDateTime::class.java).toInstant(ZoneOffset.UTC)

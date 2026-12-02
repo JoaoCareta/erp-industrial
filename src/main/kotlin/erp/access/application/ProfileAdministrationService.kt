@@ -1,6 +1,7 @@
 package erp.access.application
 
 import erp.access.domain.AdminProfile
+import erp.access.domain.Decision
 import erp.access.domain.PersonRule
 import erp.access.domain.ProfileInput
 import erp.access.domain.requireRevision
@@ -49,6 +50,7 @@ class ProfileAdministrationService(private val gate: AdministrationGate, private
         requireRevision((profiles.profile(plant, id) ?: notFound("Perfil não encontrado")).revision, revision)
         profiles.removeProfile(plant, id)
         gate.log(actor, "profile.remove", plant, id)
+        gate.changed(plant)
     }
 
     private fun requireUniqueName(plant: PlantId, id: UUID, input: ProfileInput) {
@@ -58,9 +60,10 @@ class ProfileAdministrationService(private val gate: AdministrationGate, private
     }
 
     private fun saved(actor: Actor, plant: PlantId, id: UUID, input: ProfileInput, existing: AdminProfile?): AdminProfile {
-        val rights = { keys: Set<String> -> keys.map { PersonRule(it, null, "allow") } }
+        val rights = { keys: Set<String> -> keys.map { PersonRule(it, null, Decision.ALLOW) } }
         gate.logRules(actor, plant, id, rights(existing?.rights.orEmpty()), rights(input.rights))
         gate.log(actor, if (existing == null) "profile.create" else "profile.update", plant, id)
+        gate.changed(plant)
         return profiles.profile(plant, id) ?: notFound("Perfil não encontrado")
     }
 }

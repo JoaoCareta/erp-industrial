@@ -20,8 +20,8 @@ import erp.production.domain.RecountState
 import erp.production.domain.StageCommand
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.keyed
 import erp.shared.kernel.plain
+import erp.shared.kernel.stored
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.stereotype.Repository
@@ -44,7 +44,7 @@ class JdbcRecounts(private val db: JdbcTemplate) : RecountRepository {
                 row.getInt("prior"),
                 row.getInt("counted"),
                 row.getString("reason"),
-                checkNotNull(keyed<RecountState>(row.getString("state"))),
+                stored<RecountState>(row.getString("state")),
                 row.getString("resolution"),
             ),
             row.getString("display_actor"),

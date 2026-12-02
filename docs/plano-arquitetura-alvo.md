@@ -458,13 +458,16 @@ Todas as etapas da seção 8 foram executadas na branch `refactor/arquitetura-li
   - `@Transactional` só aparece em `application`;
   - JDBC só aparece em `adapters.persistence`;
   - `@RestController` só aparece em `adapters.web`;
-  - Spring Security só aparece no web.
+  - Spring Security só aparece no web;
+  - todo enum implementa `Keyed` e nenhuma rota recebe enum como parâmetro (o controlador recebe o texto e chama o `parse`);
+  - a fábrica trafega como `PlantId`;
+  - todo teste sem Spring leva `@Tag`.
 - `TableOwnershipTest` fixa o dono de cada tabela e visão. Só o adaptador desse contexto pode citá-la em SQL.
 - **Dependências entre contextos (SPI):**
   - Produção publica `ExternalKitBacklog` e `InternalCostGate`; Terceirização e Custos os implementam.
   - Os implementadores (`OutsourcedKits`, `InternalCostLedger`) dependem só do próprio repositório, para não formar ciclo com `ProductionOrders`.
 - **Painel:**
-  - Os comandos publicam um fato de negócio (`PlantEvent` na `api` do contexto) ou `CatalogChanged` (shared kernel). `PlantChangeRelay` avisa os clientes em `AFTER_COMMIT`; isso substitui o interceptor de URLs.
+  - Os comandos publicam um fato de negócio (`PlantEvent` na `api` do contexto) ou `CatalogChanged` (shared kernel). `PlantChangeRelay` avisa os clientes em `AFTER_COMMIT`; isso substitui o interceptor de URLs. O fato sai depois da gravação e nunca numa repetição idempotente; o `FactDiscipline` cerca todo método `@Transactional` nos testes de integração e falha se a ordem for outra.
   - Os eventos do turno vêm só da visão `shift_event`. A V47 passou a incluir `record_id` nela.
   - As concessões e o fuso vêm de `access.api.PlantDirectory`.
 - A negativa de acesso é gravada por `DenialAudit` (`REQUIRES_NEW`, na aplicação). A prontidão lê o Flyway, sem SQL fora da persistência.
@@ -474,7 +477,8 @@ Todas as etapas da seção 8 foram executadas na branch `refactor/arquitetura-li
 **Decisões que mudaram em relação à seção 2.4**
 - **Linguagem:** o código usa `plant`. A rota continua `/api/units/{plant}`. Os termos estão no [glossário](glossario.md).
 - **Mensagens:** o domínio lança `DomainError` já com o texto em português, na linguagem da fábrica, em vez de código + `MessageSource`. A interface mostra a mensagem do servidor sem tradução. Só haverá códigos quando surgir uma segunda língua.
-- **Detekt:** não foi adotado. A versão estável ainda não suporta Kotlin 2.3; o ktlint e as regras ArchUnit cobrem o que era exigido.
+- **Detekt:** ficou de fora desta branch porque a versão estável não suportava Kotlin 2.3. Entrou na rodada seguinte (`refactor/arquitetura-10-de-10`) com a 2.0.0-alpha.7 e o `detekt.yml`, no estágio Fast e no job de qualidade do CI.
+- **Mutação:** também da rodada seguinte. Pitest no domínio e no núcleo do backend e Stryker no domínio do front, com piso de 90% no workflow noturno ([ADR 0007](adr/0007-piso-de-mutacao.md)).
 
 **Frontend**
 - Os contextos em `frontend/src/<contexto>/{domain,components,api.ts,index.ts}`.

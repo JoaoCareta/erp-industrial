@@ -11,7 +11,7 @@ import erp.engineering.domain.StockOutput
 import erp.planning.application.PartPlanning
 import erp.production.api.Consumption
 import erp.production.application.ExecutionService
-import erp.production.application.OrderService
+import erp.production.application.OrderLifecycle
 import erp.production.domain.StageCommand
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
@@ -44,7 +44,7 @@ import kotlin.random.Random
 class StockLedgerRegressionTest @Autowired constructor(
     private val stock: MaterialLedgerService,
     private val planning: PartPlanning,
-    private val orders: OrderService,
+    private val orders: OrderLifecycle,
     private val execution: ExecutionService,
     private val catalog: CatalogService,
     private val sheets: SheetService,

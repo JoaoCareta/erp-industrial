@@ -18,4 +18,7 @@ Marque o que se aplica; risque o que não se aplica. Receita completa em [docs/c
 - [ ] Migração nova: versão acrescentada a `TARGET_CORE_VERSIONS` em `scripts/migrate_database.py`.
 - [ ] Tabela ou visão nova: registrada no contexto dono em `src/test/kotlin/erp/TableOwnershipTest.kt`.
 - [ ] Porta nova em `*.api`: contrato em `src/test/kotlin/erp/PortContractTest.kt`.
+- [ ] Comando novo publica o seu fato depois de gravar e não publica na repetição; há teste de integração que o exercita (`FactDiscipline` confere a ordem).
+- [ ] Regra nova do domínio tem teste `@Tag("unit")` que falha se ela mudar (piso de mutação, ADR 0007).
+- [ ] Classe de dados do domínio nova ou alterada: `src/test/resources/contract/domain-json.txt` regenerado e a diferença revisada.
 - [ ] `./scripts/verify.ps1 -Stage Fast` passou.

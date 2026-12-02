@@ -25,7 +25,6 @@ const val HISTORY_LIMIT = 500
 /** Apontamentos de etapa e consumo real de material, com o Kanban derivado deles. */
 @Service
 class ExecutionService(
-    private val orders: OrderService,
     private val repository: OrderRepository,
     private val reports: StageReports,
     private val reservations: StockReservations,
@@ -39,7 +38,7 @@ class ExecutionService(
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun detail(plant: PlantId, id: UUID): Execution = RoutingProgress.of(orders.aggregate(plant, id), reports.forOrder(plant, id))
+    fun detail(plant: PlantId, id: UUID): Execution = RoutingProgress.of(repository.required(plant, id), reports.forOrder(plant, id))
 
     /** Histórico consolidado para quem administra a fábrica: os últimos [HISTORY_LIMIT] apontamentos, do mais recente. */
     @Transactional(readOnly = true)
@@ -50,7 +49,7 @@ class ExecutionService(
     /** O mesmo bloqueio protege a liberação, o saldo por etapa e a deduplicação da OS até o commit do consumo. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun report(plant: PlantId, id: UUID, request: UUID, command: StageCommand, actor: Actor, actorName: String): Execution {
-        val order = orders.aggregate(plant, id, lock = true)
+        val order = repository.required(plant, id, lock = true)
         val before = RoutingProgress.of(order, reports.forOrder(plant, id))
         if (!RoutingProgress.accepts(order, before, request, command)) return before
         val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)

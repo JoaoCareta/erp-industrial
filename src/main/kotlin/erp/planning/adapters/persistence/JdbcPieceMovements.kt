@@ -3,8 +3,10 @@ package erp.planning.adapters.persistence
 import erp.planning.application.PieceMovements
 import erp.planning.domain.PartBalance
 import erp.planning.domain.PartEvent
+import erp.planning.domain.PartMoveKind
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.stored
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
 import java.util.UUID
@@ -16,7 +18,7 @@ class JdbcPieceMovements(private val db: JdbcTemplate) : PieceMovements {
             PartEvent(
                 row.getObject("id", UUID::class.java),
                 row.getObject("part_id", UUID::class.java),
-                row.getString("kind"),
+                stored<PartMoveKind>(row.getString("kind")),
                 row.getInt("quantity"),
                 row.getInt("physical_delta"),
                 row.getInt("reserved_delta"),
@@ -35,7 +37,7 @@ class JdbcPieceMovements(private val db: JdbcTemplate) : PieceMovements {
         db.update(
             """insert into piece_movement(plant_id,part_id,id,kind,quantity,physical_delta,reserved_delta,reason,origin,actor_subject,actor_issuer)
             values(?,?,?,?,?,?,?,?,?,?,?)""",
-            plant.value, partId, id, kind, quantity, physical, reserved, reason, origin, actor.subject, actor.issuer,
+            plant.value, partId, id, kind.key, quantity, physical, reserved, reason, origin, actor.subject, actor.issuer,
         )
         Unit
     }

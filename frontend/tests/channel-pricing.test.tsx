@@ -132,7 +132,7 @@ test("configura taxas por unidade, habilita canais e inclui um novo com um ident
   unavailable.clear();
   await saveForm("Taxas e imposto");
   expect(rows[0].rates).toEqual({ commission: 1600, fixed: 400, payment: 0, tax: 1100 });
-  expect(document.activeElement).toBe(button("Taxas de Mercado Livre"));
+  await waitFor(() => expect(document.activeElement).toBe(button("Taxas de Mercado Livre")));
   click("Taxas de Mercado Livre");
   click("Taxas de Mercado Livre");
   unavailable.add("costs/channels/ml");
@@ -152,7 +152,7 @@ test("configura taxas por unidade, habilita canais e inclui um novo com um ident
   change("Nome do canal", "Loja física");
   fireEvent.submit(screen.getByRole("form", { name: "Adicionar canal" }));
   await screen.findByText("Loja física");
-  expect(document.activeElement).toBe(button("Taxas de Loja física"));
+  await waitFor(() => expect(document.activeElement).toBe(button("Taxas de Loja física")));
   click("Voltar à ficha");
   await openProduct();
   await chooseChannel(rows[2].id);

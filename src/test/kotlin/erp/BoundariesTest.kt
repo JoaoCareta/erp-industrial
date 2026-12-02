@@ -98,6 +98,13 @@ class BoundariesTest {
         classes().that().areEnums().should().implement(Keyed::class.java).check(classes)
     }
 
+    /** A conversão do Spring aceita também o nome da constante (`PART`): a rota recebe o texto e chama o `parse` do enum. */
+    @Test fun routesReceiveEnumKeysAsText() {
+        val typed = classes.filter { it.isAnnotatedWith(RestController::class.java) }.flatMap { it.methods }
+            .filter { method -> method.rawParameterTypes.any { it.isEnum } }.map { it.fullName }
+        assertEquals(emptyList<String>(), typed)
+    }
+
     /** A fábrica trafega como `PlantId`. O texto só existe no `@PathVariable` do adaptador web e no parâmetro do SQL. */
     @Test fun plantTravelsAsPlantId() {
         val loose = Regex("""(?<!@PathVariable )\bplant: String\b""")

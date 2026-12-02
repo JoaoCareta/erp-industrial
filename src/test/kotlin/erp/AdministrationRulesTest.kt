@@ -3,6 +3,7 @@ package erp
 import erp.access.domain.AdminPerson
 import erp.access.domain.AdminProfile
 import erp.access.domain.AdminTeam
+import erp.access.domain.Decision
 import erp.access.domain.PermissionCatalog
 import erp.access.domain.PersonInput
 import erp.access.domain.PersonRule
@@ -38,6 +39,7 @@ class AdministrationRulesTest {
         PersonInput(" Ana ", " ana ").validate(sectors)
         PersonInput("A".repeat(128), "l".repeat(128), temporaryPassword = "x".repeat(12)).validate(sectors)
         PersonInput("Ana", temporaryPassword = "x".repeat(128)).validate(sectors)
+        PersonInput("A", "l").validate(sectors)
         invalid { PersonInput("   ").validate(sectors) }
         invalid { PersonInput("A".repeat(129)).validate(sectors) }
         invalid { PersonInput("Ana", "l".repeat(129)).validate(sectors) }
@@ -45,21 +47,20 @@ class AdministrationRulesTest {
         invalid { PersonInput("Ana", "ana\u0007").validate(sectors) }
         invalid { PersonInput("Ana", temporaryPassword = "x".repeat(11)).validate(sectors) }
         invalid { PersonInput("Ana", temporaryPassword = "x".repeat(129)).validate(sectors) }
-        invalid { PersonInput("Ana", rules = listOf(PersonRule(key, "solda", "allow"))).validate(sectors) }
+        invalid { PersonInput("Ana", rules = listOf(PersonRule(key, "solda", Decision.ALLOW))).validate(sectors) }
         assertEquals("", PersonInput("Ana").trimmedLogin)
     }
 
     @Test fun rulesAreUniqueKnownAndDecided() {
-        validateRules(listOf(PersonRule(key, null, "allow"), PersonRule(key, "corte", "deny")), sectors)
-        invalid { validateRules(listOf(PersonRule(key, "corte", "allow"), PersonRule(key, "corte", "deny")), sectors) }
-        invalid { validateRules(listOf(PersonRule(key, null, "maybe")), sectors) }
-        invalid { validateRules(listOf(PersonRule("inexistente.open", null, "allow")), sectors) }
+        validateRules(listOf(PersonRule(key, null, Decision.ALLOW), PersonRule(key, "corte", Decision.DENY)), sectors)
+        invalid { validateRules(listOf(PersonRule(key, "corte", Decision.ALLOW), PersonRule(key, "corte", Decision.DENY)), sectors) }
+        invalid { validateRules(listOf(PersonRule("inexistente.open", null, Decision.ALLOW)), sectors) }
         invalid { validatePermissionKey("admin.users") }
         assertDoesNotThrow { validatePermissionKey(key) }
     }
 
     @Test fun personCreationReplaysOnlyTheSameUntouchedRecord() {
-        val rules = listOf(PersonRule(key, "corte", "allow"), PersonRule(other, null, "deny"))
+        val rules = listOf(PersonRule(key, "corte", Decision.ALLOW), PersonRule(other, null, Decision.DENY))
         val person = AdminPerson(UUID.randomUUID(), "Ana", "ana", false, 1, setOf(team), rules, emptyList())
         val input = PersonInput(" Ana ", " ana ", false, setOf(team), rules.reversed())
         assertTrue(person.replays(input, hasPolicy = true))
@@ -94,6 +95,8 @@ class AdministrationRulesTest {
 
     @Test fun teamsBelongToASectorOfThePlant() {
         TeamInput(" Corte A ", "corte", setOf(key)).validate(sectors)
+        TeamInput("T", "corte").validate(sectors)
+        TeamInput("T".repeat(128), "corte").validate(sectors)
         invalid { TeamInput(" ", "corte").validate(sectors) }
         invalid { TeamInput("T".repeat(129), "corte").validate(sectors) }
         invalid { TeamInput("Corte A", "solda").validate(sectors) }
@@ -107,7 +110,7 @@ class AdministrationRulesTest {
         assertFalse(saved.replays(TeamInput("Corte A", "pintura", setOf(key), setOf(member))))
         assertFalse(saved.replays(TeamInput("Corte A", "corte", setOf(other), setOf(member))))
         assertFalse(saved.replays(TeamInput("Corte A", "corte", setOf(key), emptySet())))
-        assertEquals(listOf(PersonRule(key, "corte", "allow")), saved.asRules())
+        assertEquals(listOf(PersonRule(key, "corte", Decision.ALLOW)), saved.asRules())
     }
 
     @Test fun staleRevisionsAreConflicts() {
@@ -118,8 +121,14 @@ class AdministrationRulesTest {
     }
 
     @Test fun ruleChangesListEachScopeThatChanged() {
-        val before = listOf(PersonRule(key, null, "allow"), PersonRule(key, "corte", "deny"), PersonRule(other, null, "allow"))
-        val after = listOf(PersonRule(key, null, "deny"), PersonRule(other, null, "allow"), PersonRule(other, "pintura", "allow"))
+        val before =
+            listOf(PersonRule(key, null, Decision.ALLOW), PersonRule(key, "corte", Decision.DENY), PersonRule(other, null, Decision.ALLOW))
+        val after =
+            listOf(
+                PersonRule(key, null, Decision.DENY),
+                PersonRule(other, null, Decision.ALLOW),
+                PersonRule(other, "pintura", Decision.ALLOW),
+            )
         assertEquals(
             listOf("$key/*" to "allow → deny", "$key/corte" to "deny → inherit", "$other/pintura" to "inherit → allow"),
             ruleChanges(before, after),

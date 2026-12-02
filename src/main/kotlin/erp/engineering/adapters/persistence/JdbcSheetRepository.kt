@@ -71,7 +71,7 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
     }
 
     override fun nextVersion(product: UUID): Int =
-        checkNotNull(db.queryForObject("select coalesce(max(version),0)+1 from publication where product_id=?", Int::class.java, product))
+        db.queryForObject("select coalesce(max(version),0)+1 from publication where product_id=?", Int::class.java, product)!!
 
     override fun publish(product: UUID, version: Int, draft: UUID, author: PublicationAuthor, snapshot: PublicationSnapshot) {
         db.update(

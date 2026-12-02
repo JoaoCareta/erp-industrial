@@ -129,8 +129,8 @@ class SalesService(
         val shipment = sales.dispatches(plant, id).find { it.id == dispatch } ?: notFound("Expedição ausente nesta venda")
         if (!record.accepts(shipment, sales.returnEvent(plant, id, dispatch, record.kind, event))) return sale
         sales.insertReturn(plant, id, dispatch, event, record, actor)
-        events.publishEvent(SaleReturned(plant, id, record.quantity))
         if (record.kind == ReturnKind.INSPECTION) stock.inspectReturn(plant, sale.productId, record.good)
+        events.publishEvent(SaleReturned(plant, id, record.quantity))
         return sale(plant, id)
     }
 

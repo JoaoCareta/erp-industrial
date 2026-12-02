@@ -1,9 +1,11 @@
 package erp.costs.domain
 
+import erp.purchasing.api.PriceMethod
 import erp.shared.kernel.DecimalText
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNotNull
+import erp.shared.kernel.keyed
 import erp.shared.kernel.money
 import erp.shared.kernel.plain
 import java.math.BigDecimal
@@ -65,7 +67,7 @@ object CostSimulation {
         visible: CostFields,
     ): Quote {
         ensure(input.stages.map { it.name }.sorted() == steps.sorted()) { "Informe a taxa de cada etapa do roteiro" }
-        ensure(input.method in setOf("last", "average")) { "Confira o método de preço" }
+        ensureNotNull(keyed<PriceMethod>(input.method)) { "Confira o método de preço" }
         ensure(FEE.matches(input.fixedFee)) { "Taxa fixa inválida" }
         val fixedFee = input.fixedFee.toBigDecimal()
         val fraction = input.channel?.let { channel ->

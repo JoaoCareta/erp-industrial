@@ -134,7 +134,7 @@ data class AdminTeam(
         rights == input.rights && memberIds == input.memberIds
 
     /** Direitos da equipe expressos como regras do setor, para a trilha de auditoria. */
-    fun asRules() = rights.map { PersonRule(it, sectorId, "allow") }
+    fun asRules() = rights.map { PersonRule(it, sectorId, Decision.ALLOW) }
 }
 
 data class DirectoryView(
@@ -165,9 +165,7 @@ fun validateRules(rules: List<PersonRule>, sectors: Set<String>) {
     ensure(rules.map { it.key to it.sectorId }.distinct().size == rules.size) { "Regra repetida" }
     for (rule in rules) {
         validatePermissionKey(rule.key)
-        ensure(rule.decision in setOf("allow", "deny") && (rule.sectorId == null || rule.sectorId in sectors)) {
-            "Decisão ou setor inválido"
-        }
+        ensure(rule.sectorId == null || rule.sectorId in sectors) { "Setor inválido" }
     }
 }
 

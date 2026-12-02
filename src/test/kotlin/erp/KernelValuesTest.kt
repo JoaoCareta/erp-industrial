@@ -1,5 +1,6 @@
 package erp
 
+import erp.access.domain.Decision
 import erp.shared.kernel.DecimalText
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
@@ -8,8 +9,10 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
 import erp.shared.kernel.fitsMaterialLedger
+import erp.shared.kernel.keyed
 import erp.shared.kernel.money
 import erp.shared.kernel.plain
+import erp.shared.kernel.stored
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -51,6 +54,9 @@ class KernelValuesTest {
         assertNotEquals(Quantity.of(d("2")), Quantity.of(d("2.000001")))
         assertEquals(Quantity.of(d("3.25")), Quantity.of(d("1.25")) + Quantity.of(d("2")))
         assertEquals("0", Quantity.ZERO.toString())
+        assertTrue(Quantity.of(d("0.000")).isZero)
+        assertFalse(Quantity.of(d("0.001")).isZero)
+        assertFalse(Quantity.of(d("10")).equals(Money.of(d("10"))))
         assertTrue(Quantity.of(d("0.1")) < Quantity.of(d("0.2")))
     }
 
@@ -86,5 +92,12 @@ class KernelValuesTest {
         assertThrows<DomainError.Invalid> { Reason.of("r".repeat(501)) }
         assertEquals("fábrica" to "grupo", PlantId("fábrica").toString() to GroupId("grupo").toString())
         assertEquals("fábrica" to "grupo", (PlantId("fábrica") as Any).toString() to (GroupId("grupo") as Any).toString())
+    }
+
+    @Test fun storedKeysResolveAndAnUnknownOneIsCorruptData() {
+        assertEquals(Decision.DENY, stored<Decision>("deny"))
+        assertEquals(null, keyed<Decision>("DENY"))
+        assertEquals("Chave desconhecida: DENY", assertThrows<IllegalStateException> { stored<Decision>("DENY") }.message)
+        assertEquals("Chave desconhecida: null", assertThrows<IllegalStateException> { stored<Decision>(null) }.message)
     }
 }

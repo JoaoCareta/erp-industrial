@@ -5,6 +5,7 @@ import erp.shared.kernel.Keyed
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNotNull
+import erp.shared.kernel.keyed
 import java.util.UUID
 
 /** Tipos de cadastro. Os nomes em minúsculas são o valor gravado e o segmento da rota. */
@@ -17,6 +18,10 @@ enum class Kind(override val key: String) : Keyed {
     ;
 
     override fun toString() = key
+
+    companion object {
+        fun parse(text: String) = ensureNotNull(keyed<Kind>(text)) { "Tipo de cadastro desconhecido" }
+    }
 }
 
 data class ItemInput(

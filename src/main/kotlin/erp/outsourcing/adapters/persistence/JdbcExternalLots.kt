@@ -11,7 +11,7 @@ import erp.outsourcing.domain.Supplement
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.keyed
+import erp.shared.kernel.stored
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
 import java.time.LocalDate
@@ -48,7 +48,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
             ExternalLot(
                 key, row.getObject("order_id", UUID::class.java), row.getInt("piece_index"), row.getString("partner"),
                 row.getObject("shipped", LocalDate::class.java), row.getInt("quantity"), Money.of(row.getBigDecimal("unit_price")),
-                checkNotNull(keyed<ContractUnit>(row.getString("contract_unit"))), row.getObject("release_date", LocalDate::class.java),
+                stored<ContractUnit>(row.getString("contract_unit")), row.getObject("release_date", LocalDate::class.java),
                 deliveries[key].orEmpty(), supplements[key].orEmpty(), row.getLong("lot_number"), row.getBoolean("release_on_completion"),
                 if (material != null && unit != null) ReturnTarget(material, unit) else null,
             )
@@ -62,25 +62,21 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
         shipment,
     ).singleOrNull()
 
-    override fun pendingKits(plant: PlantId, order: UUID): Long = checkNotNull(
-        db.queryForObject(
-            "select coalesce(sum(pending),0) from external_lot_balance where plant_id=? and order_id=? and contract_unit='kit'",
-            Long::class.java,
-            plant.value,
-            order,
-        ),
-    )
+    override fun pendingKits(plant: PlantId, order: UUID): Long = db.queryForObject(
+        "select coalesce(sum(pending),0) from external_lot_balance where plant_id=? and order_id=? and contract_unit='kit'",
+        Long::class.java,
+        plant.value,
+        order,
+    )!!
 
-    override fun pendingPieces(plant: PlantId, order: UUID, pieceIndex: Int): Long = checkNotNull(
-        db.queryForObject(
-            """select coalesce(sum(b.pending),0) from external_lot_balance b join external_shipment s
-            on s.plant_id=b.plant_id and s.id=b.id where s.plant_id=? and s.order_id=? and s.piece_index=?""",
-            Long::class.java,
-            plant.value,
-            order,
-            pieceIndex,
-        ),
-    )
+    override fun pendingPieces(plant: PlantId, order: UUID, pieceIndex: Int): Long = db.queryForObject(
+        """select coalesce(sum(b.pending),0) from external_lot_balance b join external_shipment s
+        on s.plant_id=b.plant_id and s.id=b.id where s.plant_id=? and s.order_id=? and s.piece_index=?""",
+        Long::class.java,
+        plant.value,
+        order,
+        pieceIndex,
+    )!!
 
     override fun pending(plant: PlantId): List<PendingBalance> =
         db.query("select * from external_lot_balance where plant_id=? and pending>0", {
@@ -92,7 +88,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
                 row.getLong("lot_number"),
                 row.getObject("order_id", UUID::class.java),
                 row.getString("partner"),
-                checkNotNull(keyed<ContractUnit>(row.getString("contract_unit"))),
+                stored<ContractUnit>(row.getString("contract_unit")),
                 row.getInt("quantity"),
                 row.getInt("pending"),
             )

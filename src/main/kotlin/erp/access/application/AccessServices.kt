@@ -205,9 +205,9 @@ class OperationalGrants(
             if (!previous.sameAs(decision)) conflict("Chave utilizada com outra decisão")
             return repository.page(plant)
         }
-        events.publishEvent(OperationalAccessDecided(plant, account, action, enabled))
         repository.save(group, plant, decision)
         audit.record(actor.subject, decision.auditAction(), "$plant/$account/$action", "allowed", decision.reason.text)
+        events.publishEvent(OperationalAccessDecided(plant, account, action, enabled))
         return repository.page(plant)
     }
 }

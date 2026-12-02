@@ -86,7 +86,7 @@ class JdbcTeams(private val db: JdbcTemplate) : TeamRepository {
             or exists(select 1 from assignment where plant_id=? and sector_id=?)""",
         Boolean::class.java,
         plant.value, id, plant.value, id, plant.value, id, plant.value, id,
-    ) == true
+    )!!
 
     override fun removeSector(plant: PlantId, id: String) {
         db.update("delete from sector where plant_id=? and id=?", plant.value, id)

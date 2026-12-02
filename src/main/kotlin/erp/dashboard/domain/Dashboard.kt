@@ -49,3 +49,15 @@ enum class ManagementMetric(override val key: String, val readAction: String, va
         fun parse(text: String): ManagementMetric? = keyed(text)
     }
 }
+
+/** Tipo de evento do turno, gravado na visão `shift_event` pelo módulo que originou o lançamento. */
+enum class ShiftEventKind(override val key: String) : Keyed {
+    ORDER("order"),
+    STAGE("stage"),
+    FINISHED("finished"),
+    SALE("sale"),
+    PURCHASE("purchase"),
+    ;
+
+    override fun toString() = key
+}

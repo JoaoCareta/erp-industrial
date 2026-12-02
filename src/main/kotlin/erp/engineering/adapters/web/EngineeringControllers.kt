@@ -54,24 +54,25 @@ class CatalogController(private val catalog: CatalogService) {
     @ScopedProjection
     @GetMapping
     @RequiresAction(Actions.ENGINEERING_READ)
-    fun list(access: PlantAccess, @PathVariable kind: Kind): List<Item> = catalog.list(access.group, kind)
+    fun list(access: PlantAccess, @PathVariable kind: String): List<Item> = catalog.list(access.group, Kind.parse(kind))
 
     @ScopedProjection
     @PostMapping
     @RequiresAction(Actions.ENGINEERING_EDIT)
-    fun create(access: PlantAccess, @PathVariable kind: Kind, @RequestBody input: ItemRequest): Item =
-        catalog.save(access.group, kind, input.input(), null, input.photo())
+    fun create(access: PlantAccess, @PathVariable kind: String, @RequestBody input: ItemRequest): Item =
+        catalog.save(access.group, Kind.parse(kind), input.input(), null, input.photo())
 
     @ScopedProjection
     @PutMapping("/{id}")
     @RequiresAction(Actions.ENGINEERING_EDIT)
-    fun update(access: PlantAccess, @PathVariable kind: Kind, @PathVariable id: UUID, @RequestBody input: ItemRequest): Item =
-        catalog.save(access.group, kind, input.input(), id, input.photo())
+    fun update(access: PlantAccess, @PathVariable kind: String, @PathVariable id: UUID, @RequestBody input: ItemRequest): Item =
+        catalog.save(access.group, Kind.parse(kind), input.input(), id, input.photo())
 
     @ScopedProjection
     @GetMapping("/{id}/photo")
     @RequiresAction(Actions.ENGINEERING_READ)
-    fun photo(access: PlantAccess, @PathVariable kind: Kind, @PathVariable id: UUID): ItemPhoto = catalog.photo(access.group, id, kind)
+    fun photo(access: PlantAccess, @PathVariable kind: String, @PathVariable id: UUID): ItemPhoto =
+        catalog.photo(access.group, id, Kind.parse(kind))
 }
 
 data class RevisionRequest(val revision: Int)

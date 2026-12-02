@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component
 import java.util.UUID
 
 /**
- * O que toda escrita da administração de usuários faz: bloquear o grupo, exigir administrador, avisar o Painel e auditar.
+ * O que toda escrita da administração de usuários faz: bloquear o grupo, exigir administrador, auditar e publicar o fato.
  * Também monta a ficha da pessoa, lida por pessoas e equipes.
  */
 @Component
@@ -29,9 +29,11 @@ class AdministrationGate(
     fun lockedGroup(actor: Actor, plant: PlantId): GroupId {
         val group = accounts.lockGroup(plant) ?: notFound("Unidade não encontrada")
         authorization.requireAdmin(actor, plant)
-        events.publishEvent(AdministrationChanged(plant))
         return group
     }
+
+    /** Chamado depois da gravação; uma repetição idempotente não chega aqui. */
+    fun changed(plant: PlantId) = events.publishEvent(AdministrationChanged(plant))
 
     /** Uma fábrica ainda legada compartilha a maior revisão conhecida da conta até a primeira política local ser gravada. */
     fun person(plant: PlantId, id: UUID, sectors: List<Sector>? = null): AdminPerson {

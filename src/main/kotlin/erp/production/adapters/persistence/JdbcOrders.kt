@@ -37,7 +37,7 @@ class JdbcOrders(private val db: JdbcTemplate, private val json: ObjectMapper) :
         ProductionOrder(
             row.getObject("id", UUID::class.java), row.getLong("number"), row.getObject("product_id", UUID::class.java),
             row.getString("product_code"), row.getString("product_name"), row.getInt("version"), row.getInt("quantity"),
-            checkNotNull(row.instant("created_at")), row.instant("released_at"),
+            row.moment("created_at"), row.instant("released_at"),
             json.readValue<List<OrderPiece>>(row.getString("pieces")), json.readValue<List<OrderMaterial>>(row.getString("materials")),
             row.instant("closed_at"), row.getString("closure_reason"),
             row.getString("stock_output")?.let {

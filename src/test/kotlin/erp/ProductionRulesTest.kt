@@ -89,6 +89,7 @@ class ProductionRulesTest {
         ) = ReceiptPolicy.acceptsKits(order, quantity, previous, remaining = 10, withPartners = { partners }, external = external)
         assertTrue(accepts())
         assertTrue(accepts(quantity = 10))
+        assertTrue(accepts(quantity = 1))
         assertFalse(accepts(previous = 3))
         conflict { accepts(previous = 2) }
         conflict { accepts(quantity = 0) }
@@ -123,6 +124,7 @@ class ProductionRulesTest {
         conflict { KitRecount.open(line, 1, 9, "Achados", 8, 10, 0) }
         conflict { KitRecount.open(line, 2, 8, "Igual", 8, 10, 0) }
         conflict { KitRecount.open(line, 2, 11, "Acima", 8, 10, 0) }
+        assertEquals(2, KitRecount.open(line, 2, 10, "No limite", 8, 10, 0).delta)
 
         held.requireSameRequest(line.id, 2, 5, "Quebra")
         conflict { held.requireSameRequest(UUID.randomUUID(), 2, 5, "Quebra") }

@@ -34,6 +34,8 @@ class EngineeringRulesTest {
     private fun invalid(block: () -> Unit) = assertThrows<DomainError.Invalid>(block)
 
     @Test fun catalogRulesDependOnTheKind() {
+        assertEquals(Kind.PART, Kind.parse("part"))
+        invalid { Kind.parse("PART") }
         CatalogRules.validate(Kind.MATERIAL, material.value, ::lookup)
         CatalogRules.validate(Kind.UNIT, unit.value, ::lookup)
         CatalogRules.validate(Kind.PRODUCT, product.value, ::lookup)
@@ -91,6 +93,8 @@ class EngineeringRulesTest {
         val withOther = items + (otherUnit.id to otherUnit)
         val wrongUnit = sheet.copy(materials = listOf(MaterialLine(material.id, otherUnit.id, "0.5".toBigDecimal())))
         invalid { PublicationSnapshot.of(product, wrongUnit) { id, _ -> withOther.getValue(id) } }
+        val nothing = sheet.copy(materials = listOf(MaterialLine(material.id, unit.id, "0".toBigDecimal())))
+        invalid { PublicationSnapshot.of(product, nothing, ::lookup) }
         invalid {
             PublicationSnapshot.of(product, sheet.copy(output = StockOutput(material.id, otherUnit.id))) { id, _ -> withOther.getValue(id) }
         }

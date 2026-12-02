@@ -12,7 +12,11 @@ repositories { mavenCentral() }
 application { mainClass.set("erp.ApplicationKt") }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21) } }
 java { targetCompatibility = JavaVersion.VERSION_21 }
+// O filtro do Pitest é Java: sem isto, um JDK mais novo que o alvo recusa compilar (fonte 25, alvo 21).
+tasks.withType<JavaCompile>().configureEach { options.release.set(21) }
 dependencyLocking { lockAllConfigurations() }
+// ADR 0007: filtro do Pitest para a checagem de nulo que o compilador Kotlin insere em retornos de código Java.
+val mutationFilter by sourceSets.creating
 dependencies {
     implementation(platform("org.springframework.boot:spring-boot-dependencies:4.0.10"))
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
@@ -27,6 +31,8 @@ dependencies {
     testImplementation("org.springframework.security:spring-security-test")
     testImplementation("com.tngtech.archunit:archunit:1.4.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    "mutationFilterCompileOnly"("org.pitest:pitest-entry:1.30.2")
+    "pitest"(mutationFilter.output)
 }
 val testSuite = providers.gradleProperty("testSuite").getOrElse("all")
 tasks.test {
@@ -49,8 +55,6 @@ pitest {
     targetClasses.set(listOf("erp.*.domain.*", "erp.shared.kernel.*"))
     targetTests.set(listOf("erp.*"))
     includedGroups.set(listOf("unit"))
-    // ADR 0007: as checagens de nulo que o compilador Kotlin insere geram mutantes equivalentes.
-    avoidCallsTo.set(listOf("java.util.logging", "org.slf4j", "kotlin.jvm.internal"))
     threads.set(Runtime.getRuntime().availableProcessors())
     outputFormats.set(listOf("HTML", "XML"))
     timestampedReports.set(false)

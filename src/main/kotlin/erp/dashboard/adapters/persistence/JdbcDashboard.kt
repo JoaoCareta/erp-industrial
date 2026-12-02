@@ -5,8 +5,10 @@ import erp.dashboard.application.ManagementLedger
 import erp.dashboard.application.ShiftEventLog
 import erp.dashboard.application.ShiftEventRow
 import erp.dashboard.domain.ManagementMetric
+import erp.dashboard.domain.ShiftEventKind
 import erp.dashboard.domain.ShiftPeriod
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.stored
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.stereotype.Repository
@@ -21,7 +23,8 @@ class JdbcDashboard(private val db: JdbcTemplate, private val named: NamedParame
     ManagementLedger {
     override fun events(plant: PlantId, actions: Set<String>, period: ShiftPeriod) = query(plant, "grant_name", actions, period)
 
-    override fun eventsOfKinds(plant: PlantId, kinds: Set<String>, period: ShiftPeriod) = query(plant, "kind", kinds, period)
+    override fun eventsOfKinds(plant: PlantId, kinds: Set<ShiftEventKind>, period: ShiftPeriod) =
+        query(plant, "kind", kinds.map { it.key }.toSet(), period)
 
     /** [column] é um nome fixo deste adaptador, nunca um valor do pedido. */
     private fun query(plant: PlantId, column: String, values: Set<String>, period: ShiftPeriod): List<ShiftEventRow> {
@@ -44,8 +47,9 @@ class JdbcDashboard(private val db: JdbcTemplate, private val named: NamedParame
                 _,
             ->
             ShiftEventRow(
-                row.getString("kind"), row.getObject("source_id", UUID::class.java), row.getObject("order_id", UUID::class.java),
-                row.getString("label"), row.getObject("commercial_date", LocalDate::class.java),
+                stored<ShiftEventKind>(row.getString("kind")), row.getObject("source_id", UUID::class.java),
+                row.getObject("order_id", UUID::class.java), row.getString("label"),
+                row.getObject("commercial_date", LocalDate::class.java),
                 row.getObject("occurred_at", LocalDateTime::class.java), row.getBigDecimal("quantity"), row.getString("unit"),
                 row.getObject("record_id", UUID::class.java),
             )

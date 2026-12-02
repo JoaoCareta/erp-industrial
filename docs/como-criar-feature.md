@@ -16,13 +16,14 @@ Comece pelo teste que demonstra o comportamento (regra do [AGENTS.md](../AGENTS.
 
 - Onde: `src/main/kotlin/erp/<contexto>/application/`.
 - O serviço abre a transação (`@Transactional` só existe aqui), carrega o agregado, chama a regra e grava pela porta.
+- Comando que muda a fábrica publica o seu fato (um `PlantEvent` na `api` do contexto) **depois** de gravar; uma repetição idempotente não grava e não publica. O `FactDiscipline` (`src/test/kotlin/erp/`) cerca todo método `@Transactional` nos testes de integração e falha se o fato sair antes da gravação ou sem gravação.
 - A porta é uma interface em `Ports.kt`. Leituras de lista devolvem direto o tipo de resposta ([ADR 0001](adr/0001-leitura-por-sql-direto.md)).
 - Se outro contexto precisa do dado, publique na `api`; se você precisa do dado de outro, declare a SPI na sua `api` ([ADR 0002](adr/0002-spi-na-api-do-consumidor.md)). Porta nova entra em `PortContractTest` com a resposta para dado ausente e o erro que o consumidor espera.
 - Exemplo: `ProfileAdministrationService.createProfile`/`updateProfile` e a porta `ProfileRepository` em `access/application/Ports.kt`.
 
 ## 3. Repositório JDBC e migração Flyway
 
-- Repositório: `src/main/kotlin/erp/<contexto>/adapters/persistence/`. O argumento SQL da fábrica é `plant.value`.
+- Repositório: `src/main/kotlin/erp/<contexto>/adapters/persistence/`. O argumento SQL da fábrica é `plant.value`. Enum grava a `.key` e é lido com `stored<E>(texto)`, que falha numa chave desconhecida (dado corrompido, não entrada inválida). Leitura que sempre devolve um valor (`count`, `coalesce`) usa `queryForObject(...)!!`, sem ramo de nulo para cobrir.
 - Migração: `src/main/resources/db/migration/V<n>__<nome>.sql`, na sintaxe do MariaDB.
 - **Tabela nova entra em `owners` no `src/test/kotlin/erp/TableOwnershipTest.kt`**, no contexto dono. Sem isso, `everyTableHasExactlyOneOwner` e `onlyTheOwnerQueriesItsTables` falham.
 - **Versão nova entra em `TARGET_CORE_VERSIONS`** em `scripts/migrate_database.py` (e rode `python scripts/test_migrate_database.py`).
@@ -32,6 +33,7 @@ Comece pelo teste que demonstra o comportamento (regra do [AGENTS.md](../AGENTS.
 
 - Onde: `src/main/kotlin/erp/<contexto>/adapters/web/`.
 - Toda rota declara a ação com `@RequiresAction` ou chama o `Authorizer`. Rota que filtra linhas ou campos por setor leva `@ScopedProjection`; sem a marca, o `UnitProjectionGuard` exige a fábrica inteira ([ADR 0003](adr/0003-modelo-de-autorizacao.md)).
+- Enum na rota ou na query chega como texto e passa pelo `parse` do enum (`Kind.parse(kind)`): a conversão do Spring aceitaria também o nome da constante. `BoundariesTest.routesReceiveEnumKeysAsText` barra o parâmetro tipado.
 - Um primeiro segmento de rota novo (`/api/units/{plant}/<segmento>`) entra no `when` do `UnitProjectionGuard`.
 - Exemplo: `UserAdministrationController.createProfile`.
 - Teste de fluxo HTTP com MariaDB: `UserAdministrationTest`.

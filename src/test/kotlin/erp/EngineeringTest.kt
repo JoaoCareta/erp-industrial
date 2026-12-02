@@ -96,6 +96,10 @@ class EngineeringTest @Autowired constructor(
         put("catalog/part/${part.id}", part.value.copy(name = "renomeada"))
         put("catalog/material/${material.id}", material.value.copy(active = false))
         mvc.get("/api/units/eduk/catalog/part") { with(actor) }.andExpect { jsonPath("$[0].value.name") { value("renomeada") } }
+        // A rota aceita só a chave do contrato: nem o nome da constante Kotlin nem um tipo desconhecido.
+        for (kind in listOf("PART", "peca")) {
+            mvc.get("/api/units/eduk/catalog/$kind") { with(actor) }.andExpect { status { isBadRequest() } }
+        }
         mvc.get("/api/units/eduk/$path/versions") { with(actor) }.andExpect { content { json("[1,2]") } }
         for ((version, expected) in listOf(first, second).withIndex()) {
             val result = mvc.get("/api/units/eduk/$path/versions/${version + 1}") { with(actor) }.andExpect {

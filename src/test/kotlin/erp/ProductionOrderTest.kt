@@ -164,6 +164,11 @@ class ProductionOrderTest @Autowired constructor(
             worker,
         )
         assertOnlyCut()
+        // Eventos que não são de etapa não dependem do setor: a OS aparece ao lado do único apontamento visível.
+        db.update("insert into person_rule(plant_id,account_id,permission_key,decision) values(?,?,'orders.open','allow')", plant, worker)
+        val kinds = get("$dashboard?from=2020-01-01&until=2099-01-01", actor = user(worker)).values().map { it["kind"].asString() }
+        assertEquals(1, kinds.count { it == "stage" })
+        assertTrue("order" in kinds)
     }
 
     @Test fun managedUnitDashboardAndPublishedAuthorRespondToChangesInTheSameSession() {
@@ -377,6 +382,12 @@ class ProductionOrderTest @Autowired constructor(
         put("$cost/estimate", estimate, 200, actor)
         allow("orders.data.people")
         assertEquals("Direção de teste", get(receipts, actor = actor).single()["actor"].stringValue())
+        // Encerrar um intermediário registra o custo final: sem o campo de custos, nem quem pode encerrar a OS o faz.
+        db.update("delete from person_rule where account_id=? and permission_key='orders.data.costs'", reader)
+        val closure = mapOf("reason" to "Lote encerrado", "totalCost" to "6.00")
+        put("$path/closure", closure, 403, actor)
+        allow("orders.data.costs")
+        assertEquals("closed", put("$path/closure", closure, 200, actor)["status"].stringValue())
     }
 
     @Test fun factoryCalendarIncludesLocalMidnightAndPreservesExplicitLegacyOffset() {

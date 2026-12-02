@@ -9,7 +9,7 @@ import erp.sales.domain.SaleStatus
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.keyed
+import erp.shared.kernel.stored
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.stereotype.Repository
@@ -108,7 +108,7 @@ class JdbcSales(private val db: JdbcTemplate) : SaleRepository {
         "select * from sale_return_event where plant_id=? and sale_id=? and dispatch_id=? and kind=? and id=?",
         { row, _ ->
             ReturnRecord(
-                checkNotNull(keyed<ReturnKind>(row.getString("kind"))),
+                stored<ReturnKind>(row.getString("kind")),
                 row.getObject("event_date", LocalDate::class.java),
                 row.getInt("quantity"),
                 row.getInt("damaged"),

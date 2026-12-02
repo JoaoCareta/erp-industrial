@@ -54,7 +54,6 @@ class CatalogService(
     /** Sem [photo], a foto gravada não muda; com `dataUrl` nulo, ela é removida. */
     @Transactional
     fun save(group: GroupId, kind: Kind, input: ItemInput, existing: UUID?, photo: ItemPhoto? = null): Item {
-        events.publishEvent(CatalogChanged(group))
         if (photo != null) CatalogRules.requirePhotoAllowed(kind)
         val content = photo?.dataUrl?.let(PhotoContent::decode)
         CatalogRules.validate(kind, input) { id, type -> get(group, id, type) }
@@ -63,6 +62,7 @@ class CatalogService(
         if (existing == null) items.insert(group, id, kind, normalized) else items.update(group, id, kind, normalized)
         val saved = get(group, id, kind)
         if (photo != null) photos.replace(saved.id, content)
+        events.publishEvent(CatalogChanged(group))
         return saved
     }
 
@@ -111,7 +111,6 @@ class SheetService(
         issuer: String? = null,
         authorName: String? = null,
     ): Int {
-        events.publishEvent(CatalogChanged(group))
         catalog.get(group, product, Kind.PRODUCT)
         val draft = lockDraft(product, id)
         draft.requireRevision(revision)
@@ -120,6 +119,7 @@ class SheetService(
         val snapshot = snapshot(group, product, draft.sheet)
         val version = sheets.nextVersion(product)
         sheets.publish(product, version, id, PublicationAuthor(actor, issuer, authorName), snapshot)
+        events.publishEvent(CatalogChanged(group))
         return version
     }
 

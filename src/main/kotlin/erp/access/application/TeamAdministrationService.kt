@@ -2,6 +2,7 @@ package erp.access.application
 
 import erp.access.domain.AdminPerson
 import erp.access.domain.AdminTeam
+import erp.access.domain.Decision
 import erp.access.domain.PersonRule
 import erp.access.domain.Sector
 import erp.access.domain.SectorInput
@@ -59,6 +60,7 @@ class TeamAdministrationService(
         requireRevision((teams.team(plant, id) ?: notFound("Equipe não encontrada")).revision, revision)
         teams.removeTeam(plant, id)
         gate.log(actor, "team.remove", plant, id)
+        gate.changed(plant)
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -72,6 +74,7 @@ class TeamAdministrationService(
         }
         teams.createSector(plant, input.id, input.trimmedName)
         audit.record(actor.subject, "sector.create", "$plant/${input.id}", "allowed", input.trimmedName)
+        gate.changed(plant)
         return Sector(input.id, input.trimmedName)
     }
 
@@ -82,6 +85,7 @@ class TeamAdministrationService(
         ensureNoConflict(!teams.sectorInUse(plant, id)) { "Setor em uso por equipes ou regras pessoais" }
         teams.removeSector(plant, id)
         audit.record(actor.subject, "sector.remove", "$plant/$id", "allowed", "Administração do ERP")
+        gate.changed(plant)
     }
 
     private fun saved(
@@ -105,8 +109,9 @@ class TeamAdministrationService(
             teams.addMember(plant, id, account)
         }
         for (account in (before - input.memberIds) + (input.memberIds - before)) personPolicies.advancePolicy(plant, account)
-        gate.logRules(actor, plant, id, existing?.asRules().orEmpty(), input.rights.map { PersonRule(it, input.sectorId, "allow") })
+        gate.logRules(actor, plant, id, existing?.asRules().orEmpty(), input.rights.map { PersonRule(it, input.sectorId, Decision.ALLOW) })
         gate.log(actor, if (existing == null) "team.create" else "team.update", plant, id)
+        gate.changed(plant)
         return teams.team(plant, id) ?: notFound("Equipe não encontrada")
     }
 }

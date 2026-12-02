@@ -3,8 +3,8 @@ package erp.stock.adapters.persistence
 import erp.engineering.api.MaterialReference
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.keyed
 import erp.shared.kernel.plain
+import erp.shared.kernel.stored
 import erp.stock.api.InternalReceipt
 import erp.stock.api.InternalUse
 import erp.stock.api.Movement
@@ -68,7 +68,7 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
         { row, _ ->
             Movement(
                 row.getObject("request_id", UUID::class.java), row.getBigDecimal("quantity").plain(),
-                row.getObject("occurred_at", LocalDateTime::class.java).utc(), checkNotNull(keyed<MovementKind>(row.getString("kind"))),
+                row.getObject("occurred_at", LocalDateTime::class.java).utc(), stored<MovementKind>(row.getString("kind")),
                 row.getObject("source_id", UUID::class.java), row.getObject("order_id", UUID::class.java),
                 row.getObject("report_id", UUID::class.java), row.getObject("receipt_id", UUID::class.java), row.getString("actor_name"),
             )
@@ -84,23 +84,19 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
         material,
     )
 
-    override fun reserved(plant: PlantId, material: UUID): BigDecimal = checkNotNull(
-        db.queryForObject(
-            "select coalesce(sum(quantity - consumed - relinquished),0) from stock_reservation where plant_id=? and material_id=?",
-            BigDecimal::class.java,
-            plant.value,
-            material,
-        ),
-    )
+    override fun reserved(plant: PlantId, material: UUID): BigDecimal = db.queryForObject(
+        "select coalesce(sum(quantity - consumed - relinquished),0) from stock_reservation where plant_id=? and material_id=?",
+        BigDecimal::class.java,
+        plant.value,
+        material,
+    )!!
 
-    override fun physical(plant: PlantId, material: UUID): BigDecimal = checkNotNull(
-        db.queryForObject(
-            "select coalesce(sum(quantity),0) from stock_movement where plant_id=? and material_id=?",
-            BigDecimal::class.java,
-            plant.value,
-            material,
-        ),
-    )
+    override fun physical(plant: PlantId, material: UUID): BigDecimal = db.queryForObject(
+        "select coalesce(sum(quantity),0) from stock_movement where plant_id=? and material_id=?",
+        BigDecimal::class.java,
+        plant.value,
+        material,
+    )!!
 
     override fun requestUsedByOtherMaterial(plant: PlantId, request: UUID, material: UUID) = db.queryForObject(
         "select exists(select 1 from stock_movement where plant_id=? and request_id=? and material_id<>?)",
@@ -108,7 +104,7 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
         plant.value,
         request,
         material,
-    ) == true
+    )!!
 
     override fun reversedSources(plant: PlantId): Set<UUID> = db.queryForList(
         "select source_id from stock_movement where plant_id=? and source_id is not null",

@@ -11,6 +11,7 @@ import erp.production.domain.ReceiptRevision
 import erp.production.domain.StageCommand
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.notFound
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -40,6 +41,10 @@ interface OrderRepository {
     fun assemblyOrders(plant: PlantId): List<ProductionOrder>
 
     fun find(plant: PlantId, id: UUID, lock: Boolean): ProductionOrder?
+
+    /** A OS desta fábrica; a ausência é erro de recurso não encontrado. */
+    fun required(plant: PlantId, id: UUID, lock: Boolean = false): ProductionOrder =
+        find(plant, id, lock) ?: notFound("OS ausente nesta unidade")
 
     /** Insere a OS ou mantém a existente com a mesma chave. */
     fun insertIfAbsent(order: NewOrder)

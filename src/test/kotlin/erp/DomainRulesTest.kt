@@ -11,6 +11,7 @@ import erp.costs.domain.LotUse
 import erp.costs.domain.RoutedMaterial
 import erp.costs.domain.StageRate
 import erp.dashboard.domain.ManagementMetric
+import erp.dashboard.domain.ShiftEventKind
 import erp.dashboard.domain.ShiftPeriod
 import erp.outsourcing.domain.ContractUnit
 import erp.outsourcing.domain.Delivery
@@ -34,6 +35,7 @@ import erp.purchasing.domain.PurchaseOrder
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.stored
 import erp.stock.domain.StockAccount
 import erp.stock.domain.listedAccounts
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -105,6 +107,9 @@ class DomainRulesTest {
         assertEquals("Montadora", kit.partner)
         assertEquals("2.50", kit.unitPrice.toString())
         assertThrows<DomainError.Invalid> { Dispatch.of(order, ContractUnit.PIECE, null, "Pintora", day, 5, "1") }
+        fun partner(size: Int) = Dispatch.of(order, ContractUnit.KIT, 3, "M".repeat(size), day, 5, "1").partner.length
+        for (size in listOf(1, 160)) assertEquals(size, partner(size))
+        assertThrows<DomainError.Invalid> { partner(161) }
         assertThrows<DomainError.Invalid> { Dispatch.of(order, ContractUnit.PIECE, 0, "Pintora", day, 5, "1.001") }
         val piece = Dispatch.of(order, ContractUnit.PIECE, 0, "Pintora", day, 5, "1.5")
         val stored = lot(5, completion = true).copy(orderId = order)
@@ -119,9 +124,14 @@ class DomainRulesTest {
         assertEquals("2026-11-02T00:30-03:00", saoPaulo.local(LocalDateTime.parse("2026-11-02T03:30")))
         assertEquals(LocalDateTime.parse("2026-11-02T01:00"), ShiftPeriod.of(day, day, -60) { error("calendário não usado") }.start)
         assertThrows<DomainError.Invalid> { ShiftPeriod.of(day, day, 1081) { ZoneId.of("UTC") } }
+        assertThrows<DomainError.Invalid> { ShiftPeriod.of(day, day, -1081) { ZoneId.of("UTC") } }
+        for (limit in listOf(1080, -1080)) assertEquals(day, ShiftPeriod.of(day, day, limit) { error("calendário não usado") }.from)
         assertThrows<DomainError.Invalid> { ShiftPeriod.of(day, day.minusDays(1), null) { ZoneId.of("UTC") } }
         assertEquals("sales.read", ManagementMetric.parse("sales")?.readAction)
         assertNull(ManagementMetric.parse("stock"))
+        assertEquals(listOf("sales", "outsourcing"), ManagementMetric.entries.map { it.toString() })
+        assertEquals(listOf("order", "stage", "finished", "sale", "purchase"), ShiftEventKind.entries.map { it.toString() })
+        assertEquals(ShiftEventKind.STAGE, stored<ShiftEventKind>(ShiftEventKind.STAGE.key))
     }
 
     @Test fun internalCostSpreadsTheFinalTotalOverApprovedUnits() {
@@ -194,6 +204,10 @@ class DomainRulesTest {
         order.requireSameAs(rows[0])
         assertThrows<DomainError.Conflict> { order.copy(supplier = "Outra").requireSameAs(rows[0]) }
         assertThrows<DomainError.Invalid> { PurchaseOrder.of(id(), material, id(), BigDecimal.ONE, "1.234", day, "X") }
+        for (size in listOf(1, 160)) {
+            assertEquals(size, PurchaseOrder.of(id(), material, id(), BigDecimal.ONE, "1", day, "X".repeat(size)).supplier.length)
+        }
+        assertThrows<DomainError.Invalid> { PurchaseOrder.of(id(), material, id(), BigDecimal.ONE, "1", day, "X".repeat(161)) }
     }
 
     @Test fun pieceMovesExplainWhichBalanceIsMissing() {
@@ -207,7 +221,7 @@ class DomainRulesTest {
             ledger.move(PartMove(id(), part, PartMoveKind.RELEASE, 1, "Devolver", null), PartBalance(physical = 12))
         }
         assertEquals("Reserva manual insuficiente: 0 reservadas, 1 pedida", held.message)
-        val opening = PartEvent(id(), part, "opening", 5, 5, 0, "Inventário", null)
+        val opening = PartEvent(id(), part, PartMoveKind.OPENING, 5, 5, 0, "Inventário", null)
         val repeated = assertThrows<DomainError.Conflict> {
             PartLedger(listOf(opening)).move(PartMove(id(), part, PartMoveKind.OPENING, 5, "De novo", null), PartBalance(5))
         }
@@ -278,6 +292,9 @@ class DomainRulesTest {
         assertEquals("corte-laser", SectorInput("  Corte Laser ").id)
         assertEquals("producao-pintura", SectorInput("Produção / Pintura").id)
         SectorInput("Pintura").validate()
+        SectorInput("P").validate()
+        SectorInput("p".repeat(128)).validate()
+        assertThrows<DomainError> { SectorInput("p".repeat(129)).validate() }
         assertThrows<DomainError> { SectorInput(" ").validate() }
         assertThrows<DomainError> { SectorInput("***").validate() }
         assertThrows<DomainError> { SectorInput("a".repeat(129)).validate() }

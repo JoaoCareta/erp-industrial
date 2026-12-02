@@ -97,6 +97,7 @@ class CostRulesTest {
         assertEquals(BigDecimal("1.250000") to source, InternalCost.estimate(InternalEstimate("1.250000", " $source ")))
         invalid { InternalCost.estimate(InternalEstimate("1.25", source + "F")) }
         invalid { InternalCost.estimate(InternalEstimate("1.25", "  ")) }
+        assertEquals("F", InternalCost.estimate(InternalEstimate("1.25", "F")).second)
         invalid { InternalCost.estimate(InternalEstimate("1.2345678", "Ficha")) }
 
         val basis = InternalCost(BigDecimal("1.50"), "Ficha", null)

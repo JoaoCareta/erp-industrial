@@ -40,7 +40,7 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
         row.getInt("quantity"),
         row.getObject("material_id", UUID::class.java)?.let { Consumption(it, row.getBigDecimal("consumed").plain()) },
         row.getString("display_actor"),
-        checkNotNull(row.instant("occurred_at")),
+        row.moment("occurred_at"),
         row.getInt("lost"),
     )
 

@@ -8,7 +8,7 @@ import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.production.application.ExecutionService
-import erp.production.application.OrderService
+import erp.production.application.OrderLifecycle
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -29,7 +29,7 @@ class WorkbookProductionTest @Autowired constructor(
     private val catalog: CatalogService,
     private val sheets: SheetService,
     private val stock: MaterialLedgerService,
-    private val orders: OrderService,
+    private val orders: OrderLifecycle,
     private val execution: ExecutionService,
 ) {
     /** Uses the published BOM of the variant selected for printing; each fixture item receives a synthetic identity. */

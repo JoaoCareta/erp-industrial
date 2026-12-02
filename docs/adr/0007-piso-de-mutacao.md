@@ -11,21 +11,25 @@ A cobertura de linhas diz que um teste passou pelo código, não que ele percebe
 - O workflow `mutation.yml` roda toda noite e falha abaixo de **90%** no backend (`./gradlew pitest -PmutationThreshold=90`) e no front (`npm run mutation`, com `thresholds.break` 90 em `frontend/stryker.config.json`; o Stryker não aceita o piso pela linha de comando).
 - Só os testes sem Spring entram na conta: no backend, os marcados com `@Tag("unit")` (o `BoundariesTest` exige a marca); no front, o Vitest de `frontend/tests`.
 - Alvo: `erp.*.domain` e `erp.shared.kernel` no backend; `src/*/domain` no front.
-- Exclusão no Pitest: chamadas a `kotlin.jvm.internal` (`avoidCallsTo`). São as checagens de nulo que o compilador Kotlin insere em parâmetros e retornos; removê-las não muda o comportamento observável, então os mutantes são equivalentes. Eram 90 de 1.431.
+- Exclusão no Pitest: só o mutante "removed call to `Intrinsics.checkNotNullExpressionValue`", descartado pelo `PlatformNullCheckFilter` (`src/mutationFilter`, ligado ao Pitest pela configuração `pitest` do Gradle). É a checagem que o compilador Kotlin insere quando um valor vindo de código Java entra num tipo não nulo; removê-la não muda o resultado de nenhuma regra, então o mutante é equivalente. Eram 72 de 1.456 na medição sem filtro.
+- A primeira versão usava `avoidCallsTo("kotlin.jvm.internal")`. Ela vale por linha: escondia todo mutante de qualquer linha que tivesse uma dessas chamadas, 247 ao todo, inclusive limites e condições de regra. O `!!` (`Intrinsics.checkNotNull`) continua na conta, porque ali a checagem é uma decisão de quem escreveu.
 - Os modelos de leitura do domínio são cobertos pelo `DomainJsonContractTest`: ele monta cada classe de dados com valores de exemplo e compara o JSON com `src/test/resources/contract/domain-json.txt`. Renomear, remover ou recalcular uma propriedade muda o retrato, e a mudança precisa ser aceita de propósito (apagar o arquivo e rodar o teste de novo).
 
 ## Números em 02/12/2026
 
-- Backend: 1.114 de 1.184 mutantes mortos (**94,1%**), depois do rebase sobre o cadastro de setores; força dos testes 97%.
+- Backend: 1.335 de 1.401 mutantes mortos (**95,3%**), com o filtro preciso; força dos testes 97%, linhas dos alvos 99%. Dos mortos, 35 são por tempo esgotado (laço que não termina depois da mutação); sem eles seriam 92,8%.
 - Front: 1.477 de 1.488 (**99,3%**, contando 2 por tempo esgotado).
+- O número anterior do backend, 94,1% (1.114 de 1.184), foi medido com o `avoidCallsTo` e escondia 247 mutantes; não é comparável com o atual.
+- As duas medições rodam sozinhas na máquina. Outra suíte em paralelo transforma lentidão em mutante morto por tempo esgotado (46 numa rodada feita junto com o Vitest).
 
 ## Sobreviventes conhecidos
 
-Backend (65), por tipo:
-- Código de funções `inline` do Kotlin (`forEachIndexed`, `any`, `firstOrNull`, `ensure*` de `DomainError.kt`): o compilador copia o corpo para quem chama, e o Pitest marca a cópia original como sem cobertura.
-- Getters de `value class` (`PlantId.value`, `GroupId.value`, `Reason.text`): o valor circula desembrulhado e o getter não é chamado.
-- `PersonInput`, `ProfileInput`, `TeamInput`: chegam só pela desserialização da API e são cobertos pelos testes de integração, fora da conta.
-- Alguns limites de regra restantes em `Permissions.kt`, `Parts.kt`, `Ledger.kt` e `Publication.kt`. Cada novo teste de regra deve tentar matá-los.
+Backend (66: 37 vivos e 29 sem cobertura), por tipo:
+- Condições (28): código de funções `inline` do Kotlin (`forEachIndexed`, `any`, `firstOrNull`, `ensure*` de `DomainError.kt`), que o compilador copia para quem chama, deixando a cópia original sem cobertura, e limites de regra de verdade em `Permissions.kt`, `Administration.kt`, `Publication.kt`, `Parts.kt` e `Ledger.kt`; os dois grupos não foram separados um a um, e cada novo teste de regra deve tentar matar os do segundo.
+- Retornos (18): getters de `value class` (`PlantId.value`, `GroupId.value`, `Reason.text`), em que o valor circula desembrulhado e o getter não é chamado; getters de `PersonInput`, que chegam só pela desserialização da API e são cobertos na integração, fora da conta; e listas vazias equivalentes em `Permissions.kt`.
+- `!!` (8): `Intrinsics.checkNotNull` em valores que os testes nunca entregam nulos.
+- `throwIndexOverflow` (8): proteção do `forEachIndexed` contra mais de 2³¹ itens.
+- Outros (4): liberação de recurso em `PhotoContent.kt` (`dispose`, `closeFinally`) e dois incrementos.
 
 Front (10), todos equivalentes:
 - `pricing.ts:50` e `:52`: `amount < 0n` virando `<= 0n` só muda com zero, e `-0n` é igual a `0n`.

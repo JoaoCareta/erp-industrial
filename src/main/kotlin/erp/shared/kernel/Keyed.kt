@@ -10,3 +10,12 @@ interface Keyed {
 
 /** Entrada cuja chave é [text], ou nula. */
 inline fun <reified E> keyed(text: String?): E? where E : Enum<E>, E : Keyed = enumValues<E>().find { it.key == text }
+
+/**
+ * Entrada de chave [text] lida de onde o próprio sistema gravou (uma coluna do banco). Ali uma chave desconhecida é dado
+ * corrompido, não entrada inválida: falha em vez de virar erro de validação.
+ */
+inline fun <reified E> stored(text: String?): E where E : Enum<E>, E : Keyed = storedIn(enumValues<E>(), text)
+
+fun <E> storedIn(entries: Array<E>, text: String?): E where E : Enum<E>, E : Keyed =
+    entries.find { it.key == text } ?: error("Chave desconhecida: $text")

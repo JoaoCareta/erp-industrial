@@ -1,6 +1,7 @@
 package erp
 
 import erp.access.domain.Authority
+import erp.access.domain.Decision
 import erp.access.domain.PersonRule
 import erp.access.domain.Sector
 import erp.shared.kernel.GroupId
@@ -22,8 +23,8 @@ class AuthorityTest {
             emptySet(),
             emptySet(),
         )
-    private fun on(key: String, sector: String? = null) = PersonRule(key, sector, "allow")
-    private fun off(key: String, sector: String? = null) = PersonRule(key, sector, "deny")
+    private fun on(key: String, sector: String? = null) = PersonRule(key, sector, Decision.ALLOW)
+    private fun off(key: String, sector: String? = null) = PersonRule(key, sector, Decision.DENY)
 
     @Test fun openingAModuleAndGrantingFieldsAreIndependentAndScopedToTheSameRecord() {
         val actor = base.copy(

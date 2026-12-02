@@ -4,6 +4,7 @@ import erp.access.api.Authorizer
 import erp.access.api.PlantDirectory
 import erp.access.api.RecordScope
 import erp.dashboard.domain.ManagementMetric
+import erp.dashboard.domain.ShiftEventKind
 import erp.dashboard.domain.ShiftPeriod
 import erp.outsourcing.api.PendingServices
 import erp.outsourcing.api.ServiceGroup
@@ -33,7 +34,7 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 data class ShiftEvent(
-    val kind: String,
+    val kind: ShiftEventKind,
     val sourceId: UUID,
     val orderId: UUID?,
     val label: String,
@@ -45,7 +46,7 @@ data class ShiftEvent(
 
 /** Linha do modelo de leitura `shift_event`, mantido pelo Painel sobre os lançamentos dos outros módulos. */
 data class ShiftEventRow(
-    val kind: String,
+    val kind: ShiftEventKind,
     val sourceId: UUID,
     val orderId: UUID?,
     val label: String,
@@ -77,7 +78,7 @@ interface ShiftEventLog {
     fun events(plant: PlantId, actions: Set<String>, period: ShiftPeriod): List<ShiftEventRow>
 
     /** Eventos dos tipos [kinds], do mais recente para o mais antigo. */
-    fun eventsOfKinds(plant: PlantId, kinds: Set<String>, period: ShiftPeriod): List<ShiftEventRow>
+    fun eventsOfKinds(plant: PlantId, kinds: Set<ShiftEventKind>, period: ShiftPeriod): List<ShiftEventRow>
 }
 
 fun interface ManagementLedger {
@@ -136,25 +137,25 @@ class ShiftQuery(
         if (kinds.isEmpty()) return emptyList()
         val rows = log.eventsOfKinds(plant, kinds, period)
         if (board.unrestricted && dashboard.unrestricted) return rows
-        val reported = rows.filter { it.kind == "stage" && it.orderId != null }.map { it.orderId!! to it.sourceId }
+        val reported = rows.filter { it.kind == ShiftEventKind.STAGE }.mapNotNull { row -> row.orderId?.let { it to row.sourceId } }
         val names = stages.reportStages(plant, reported)
         val sectors = stages.sectors(plant)
         return rows.filter { row ->
             val sector = row.orderId?.let { names[it to row.sourceId] }?.let(sectors::resolve)
-            row.kind != "stage" || (board.reaches(sector) && dashboard.reaches(sector))
+            row.kind != ShiftEventKind.STAGE || (board.reaches(sector) && dashboard.reaches(sector))
         }
     }
 
     /** Tipos de evento que a conta gerenciada enxerga, pelos escopos do Painel e dos módulos de origem. */
-    private fun visibleKinds(actor: Actor, plant: PlantId, dashboard: RecordScope, board: RecordScope): Set<String> {
+    private fun visibleKinds(actor: Actor, plant: PlantId, dashboard: RecordScope, board: RecordScope): Set<ShiftEventKind> {
         val orders = authorizer.availableScope(actor, "orders.open", plant)
         val sales = authorizer.availableScope(actor, "sales.open", plant)
         val purchases = authorizer.availableScope(actor, "purchases.open", plant)
         return buildSet {
-            if (dashboard.unrestricted && orders.unrestricted) addAll(listOf("order", "finished"))
-            if (board.granted) add("stage")
-            if (dashboard.unrestricted && sales.unrestricted) add("sale")
-            if (dashboard.allowsField("dashboard.data.prices") && purchases.unrestricted) add("purchase")
+            if (dashboard.unrestricted && orders.unrestricted) addAll(listOf(ShiftEventKind.ORDER, ShiftEventKind.FINISHED))
+            if (board.granted) add(ShiftEventKind.STAGE)
+            if (dashboard.unrestricted && sales.unrestricted) add(ShiftEventKind.SALE)
+            if (dashboard.allowsField("dashboard.data.prices") && purchases.unrestricted) add(ShiftEventKind.PURCHASE)
         }
     }
 

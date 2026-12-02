@@ -21,7 +21,7 @@ import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.conflict
-import erp.shared.kernel.keyed
+import erp.shared.kernel.stored
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
@@ -37,7 +37,7 @@ class JdbcCatalogRepository(private val db: JdbcTemplate) : CatalogRepository {
     private val mapper = RowMapper { row, _ ->
         Item(
             row.getObject("id", UUID::class.java),
-            checkNotNull(keyed<Kind>(row.getString("kind"))),
+            stored<Kind>(row.getString("kind")),
             ItemInput(
                 row.getString("code"),
                 row.getString("name"),

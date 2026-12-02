@@ -2,6 +2,7 @@ package erp.access.domain
 
 import erp.access.api.RecordScope
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Keyed
 import erp.shared.kernel.PlantId
 import java.security.MessageDigest
 import java.util.HexFormat
@@ -12,7 +13,15 @@ data class PermissionOption(val key: String, val label: String)
 data class PermissionModule(val id: String, val name: String, val actions: List<PermissionOption>, val fields: List<PermissionOption>)
 
 /** Regra pessoal: permite ou nega uma permissão na fábrica inteira (`sectorId` nulo) ou num setor. */
-data class PersonRule(val key: String, val sectorId: String? = null, val decision: String)
+data class PersonRule(val key: String, val sectorId: String? = null, val decision: Decision)
+
+enum class Decision(override val key: String) : Keyed {
+    ALLOW("allow"),
+    DENY("deny"),
+    ;
+
+    override fun toString() = key
+}
 
 /** Resumo de um módulo para a ficha da pessoa: ações liberadas e onde valem. */
 data class EffectiveModule(val moduleId: String, val access: String, val scope: String)
@@ -151,7 +160,7 @@ data class Authority(
         }
         val local = personal.find { it.key == key && it.sectorId == sector }
         val all = personal.find { it.key == key && it.sectorId == null }
-        return (local ?: all)?.let { it.decision == "allow" } ?: (key in unitWide || sector != null && key to sector in inherited)
+        return (local ?: all)?.let { it.decision == Decision.ALLOW } ?: (key in unitWide || sector != null && key to sector in inherited)
     }
 
     private fun permitted(key: String, sector: String?): Boolean {
@@ -177,7 +186,7 @@ data class Authority(
         if (managed) return personal
         if (administrator) return emptyList()
         return PermissionCatalog.keys.filterNot { it.startsWith("admin.") }.flatMap { key ->
-            old.filter { it.first == PermissionCatalog.legacy(key) }.map { PersonRule(key, it.second, "allow") }
+            old.filter { it.first == PermissionCatalog.legacy(key) }.map { PersonRule(key, it.second, Decision.ALLOW) }
         }
     }
 
@@ -234,7 +243,7 @@ data class Authority(
             managed,
             administrator,
             sectors.map { listOf(it.id, it.name) },
-            personal.map { listOf(it.key, it.sectorId, it.decision) },
+            personal.map { listOf(it.key, it.sectorId, it.decision.key) },
             memberships,
             legacy,
         )

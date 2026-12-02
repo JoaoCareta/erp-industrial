@@ -1,5 +1,6 @@
 package erp
 
+import erp.access.api.AdministrationChanged
 import erp.access.application.AuthorizationService
 import erp.access.application.DirectoryIdentity
 import erp.shared.kernel.Actor
@@ -21,6 +22,8 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
 import org.springframework.test.context.bean.override.mockito.MockitoBean
+import org.springframework.test.context.event.ApplicationEvents
+import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.test.web.servlet.*
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
@@ -28,6 +31,7 @@ import java.util.UUID
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@RecordApplicationEvents
 class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: JdbcTemplate, val access: AuthorizationService) {
     @MockitoBean lateinit var identity: DirectoryIdentity
     val issuer = System.getenv("OIDC_ISSUER")
@@ -116,7 +120,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         verify(identity).disable(issuer, id.toString())
     }
 
-    @Test fun sectorsAreCreatedAndRemovedOnlyWhileNoTeamUsesThem() {
+    @Test fun sectorsAreCreatedAndRemovedOnlyWhileNoTeamUsesThem(events: ApplicationEvents) {
         fun create(name: String) = mvc.post("$path/sectors") {
             with(principal(admin))
             contentType = APPLICATION_JSON
@@ -146,6 +150,8 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         db.update("delete from access_team where plant_id='eduk' and sector_id='acabamento-fino'")
         mvc.delete("$path/sectors/acabamento-fino") { with(principal(admin)) }.andExpect { status { isNoContent() } }
         mvc.delete("$path/sectors/acabamento-fino") { with(principal(admin)) }.andExpect { status { isNotFound() } }
+        // Um fato por gravação (setor criado, equipe criada, setor removido); repetições e recusas não publicam.
+        assertEquals(3, events.stream(AdministrationChanged::class.java).count())
         mvc.get(path) { with(principal(admin)) }.andExpect {
             jsonPath("$.capabilities") { value(org.hamcrest.Matchers.hasItem("sectors.write")) }
         }
@@ -274,6 +280,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         attempt(admin, base.replace("long-password-local", "curta"), 400)
         attempt(admin, base.replace("\"rules\":[]", """ "rules":[{"key":"admin.delegate","decision":"allow"}]"""), 400)
         attempt(admin, base.replace("\"rules\":[]", """ "rules":[{"key":"board.open","sectorId":"inexistente","decision":"allow"}]"""), 400)
+        attempt(admin, base.replace("\"rules\":[]", """ "rules":[{"key":"board.open","decision":"maybe"}]"""), 400)
         attempt(admin, base.replace("\"teamIds\":[]", """ "teamIds":["${UUID.randomUUID()}"]"""), 404)
         verifyNoInteractions(identity)
     }

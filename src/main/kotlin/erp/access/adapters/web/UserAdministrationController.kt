@@ -1,5 +1,6 @@
 package erp.access.adapters.web
 
+import erp.access.application.AdministrationQuery
 import erp.access.application.PersonAdministrationService
 import erp.access.application.ProfileAdministrationService
 import erp.access.application.TeamAdministrationService
@@ -30,12 +31,13 @@ import java.util.UUID
 @RestController
 @RequestMapping("/api/units/{plant}/user-administration")
 class UserAdministrationController(
+    private val directory: AdministrationQuery,
     private val people: PersonAdministrationService,
     private val teams: TeamAdministrationService,
     private val profiles: ProfileAdministrationService,
 ) {
     @GetMapping
-    fun view(@PathVariable plant: String): DirectoryView = people.view(currentActor(), PlantId(plant))
+    fun view(@PathVariable plant: String): DirectoryView = directory.view(currentActor(), PlantId(plant))
 
     @PostMapping("/people")
     fun createPerson(@PathVariable plant: String, @RequestBody input: PersonInput): AdminPerson =

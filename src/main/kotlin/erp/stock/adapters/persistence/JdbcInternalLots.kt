@@ -45,17 +45,15 @@ class JdbcInternalLots(private val db: JdbcTemplate) : InternalLots {
         order,
     )
 
-    override fun available(plant: PlantId, material: UUID): BigDecimal = checkNotNull(
-        db.queryForObject(
-            """select (select coalesce(sum(quantity),0) from stock_movement where plant_id=? and material_id=?)
-            - (select coalesce(sum(quantity-consumed-relinquished),0) from stock_reservation where plant_id=? and material_id=?)""",
-            BigDecimal::class.java,
-            plant.value,
-            material,
-            plant.value,
-            material,
-        ),
-    )
+    override fun available(plant: PlantId, material: UUID): BigDecimal = db.queryForObject(
+        """select (select coalesce(sum(quantity),0) from stock_movement where plant_id=? and material_id=?)
+        - (select coalesce(sum(quantity-consumed-relinquished),0) from stock_reservation where plant_id=? and material_id=?)""",
+        BigDecimal::class.java,
+        plant.value,
+        material,
+        plant.value,
+        material,
+    )!!
 
     override fun record(
         plant: PlantId,

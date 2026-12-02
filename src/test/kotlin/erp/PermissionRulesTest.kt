@@ -1,6 +1,7 @@
 package erp
 
 import erp.access.domain.Authority
+import erp.access.domain.Decision
 import erp.access.domain.EffectiveModule
 import erp.access.domain.PermissionCatalog
 import erp.access.domain.PersonRule
@@ -29,7 +30,7 @@ class PermissionRulesTest {
         emptySet(),
     )
 
-    private fun on(key: String, sector: String? = null) = PersonRule(key, sector, "allow")
+    private fun on(key: String, sector: String? = null) = PersonRule(key, sector, Decision.ALLOW)
 
     @Test fun oldActionsTranslateToTheCatalogAndBack() {
         val canonical = mapOf(
@@ -74,7 +75,9 @@ class PermissionRulesTest {
         assertFalse("sales.write.unit" in partial || "sales.stock.unit" in partial || "costs.simulate.unit" in partial)
         assertFalse("sales.stock.unit" in seller.copy(unitWide = seller.unitWide - "stock.write").advertised())
 
-        val local = seller.copy(personal = listOf(PersonRule("sales.open", "b", "deny"), PersonRule("dashboard.open", "b", "deny")))
+        val local = seller.copy(
+            personal = listOf(PersonRule("sales.open", "b", Decision.DENY), PersonRule("dashboard.open", "b", Decision.DENY)),
+        )
         assertFalse("sales.unit" in local.advertised() || "dashboard.data.prices" in local.advertised())
         assertEquals(setOf("a"), local.scope("sales.open").sectors)
     }
@@ -105,7 +108,7 @@ class PermissionRulesTest {
     @Test fun revisionHashesACanonicalTextOfEverythingThatDefinesTheAuthority() {
         val actor = managed.copy(
             sectors = listOf(Sector("a", "A\"q")),
-            personal = listOf(PersonRule("k", null, "allow")),
+            personal = listOf(PersonRule("k", null, Decision.ALLOW)),
             old = setOf("b" to "s", "a" to "z", "a" to null),
         )
         val memberships = listOf("t\\1", null, 3)

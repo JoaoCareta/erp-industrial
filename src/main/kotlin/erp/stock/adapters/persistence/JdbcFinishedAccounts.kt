@@ -109,5 +109,5 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
         product,
         request,
         quantity,
-    ) == 1
+    )!! == 1
 }

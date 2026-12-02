@@ -82,7 +82,7 @@ class JdbcPersonPolicies(private val db: JdbcTemplate) : PersonPolicyRepository 
                 account,
                 rule.key,
                 rule.sectorId,
-                rule.decision,
+                rule.decision.key,
             )
         }
     }

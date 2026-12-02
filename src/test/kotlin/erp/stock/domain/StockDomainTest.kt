@@ -33,6 +33,8 @@ class StockDomainTest {
         }
         assertThrows<DomainError.Conflict> { ledger().post(Posting.Incoming(id(), MovementKind.RECEIPT, q("1"), unit), null) }
         assertThrows<DomainError.Invalid> { ledger().post(Posting.Incoming(id(), MovementKind.RECEIPT, q("1"), id()), unit) }
+        // Só abertura e entrada são lançamentos de entrada.
+        assertThrows<IllegalArgumentException> { Posting.Incoming(id(), MovementKind.REVERSAL, q("1"), unit) }
     }
 
     @Test fun reversalIsUniqueAndKeepsAvailableAndInternalUnits() {
@@ -43,6 +45,9 @@ class StockDomainTest {
         assertThrows<DomainError.Conflict> { ledger(receipt, unspent = "1").post(reversal, unit) }
         val done = LedgerEntry(reversal.request, MovementKind.REVERSAL, -q("10"), receipt.requestId)
         assertNull(ledger(receipt, done).post(reversal, unit))
+        // A chave repetida só é repetição se for o mesmo estorno, da mesma origem.
+        assertThrows<DomainError.Conflict> { ledger(receipt, done).post(Posting.Reversal(reversal.request, id()), unit) }
+        assertThrows<DomainError.Conflict> { ledger(receipt).post(Posting.Reversal(receipt.requestId, receipt.requestId), unit) }
         assertThrows<DomainError.Conflict> { ledger(receipt, done).post(Posting.Reversal(id(), receipt.requestId), unit) }
         assertThrows<DomainError.NotFound> { ledger().post(Posting.Reversal(id(), id()), unit) }
         assertThrows<DomainError.Conflict> { ledger(done).post(Posting.Reversal(id(), done.requestId), unit) }
@@ -64,5 +69,8 @@ class StockDomainTest {
             listOf(first.movement to q("2"), second.movement to q("1.5")),
             allocateLots(listOf(first, second), q("3.5")),
         )
+        // Consumo atendido: as entradas seguintes ficam intactas.
+        assertEquals(listOf(first.movement to q("2")), allocateLots(listOf(first, second), q("2")))
+        assertEquals(emptyList<Pair<UUID, Quantity>>(), allocateLots(listOf(first), Quantity.ZERO))
     }
 }

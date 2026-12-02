@@ -180,12 +180,12 @@ class RecountService(
             finished.balance(plant, order.productId).available,
         )
         recounts.insert(plant, id, key, recount, actor)
-        events.publishEvent(ReceiptRecounted(plant, id, receipt, counted))
         if (recount.state == RecountState.PENDING) {
             finished.adjust(plant, order.productId, 0, -recount.delta)
         } else {
             apply(plant, order, recount, holdChange = 0)
         }
+        events.publishEvent(ReceiptRecounted(plant, id, receipt, counted))
         return recounts.find(plant, id, key)?.view() ?: recountConflict()
     }
 

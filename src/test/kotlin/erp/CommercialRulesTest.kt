@@ -64,6 +64,9 @@ class CommercialRulesTest {
         assertEquals(ChannelSettings(custom, "Feira"), created)
         invalid { SalesChannels.change(custom, stored, ChannelChange()) }
         invalid { SalesChannels.change(custom, stored, ChannelChange(name = "  ")) }
+        fun named(size: Int) = SalesChannels.change(custom, stored, ChannelChange(name = "F".repeat(size))).name.length
+        for (size in listOf(1, 70)) assertEquals(size, named(size))
+        invalid { named(71) }
         invalid { SalesChannels.change(custom, stored, ChannelChange(name = "N".repeat(71))) }
         SalesChannels.change(custom, stored, ChannelChange(name = "N".repeat(70)))
         conflict { SalesChannels.change(custom, stored, ChannelChange(name = "shopée")) }
@@ -143,6 +146,8 @@ class CommercialRulesTest {
     @Test fun returnsStayWithinWhatEachShipmentDelivered() {
         val shipment = SaleDispatch(UUID.randomUUID(), day, 5, adjusted = 2, inspected = 4)
         val adjustment = ReturnRecord(ReturnKind.ADJUSTMENT, day, 3, 0, "Desconto")
+        for (size in listOf(1, 500)) assertEquals(size, adjustment.copy(reason = "m".repeat(size)).reason.length)
+        for (size in listOf(0, 501)) invalid { adjustment.copy(reason = "m".repeat(size)) }
         assertTrue(adjustment.accepts(shipment, null))
         conflict { adjustment.copy(quantity = 4).accepts(shipment, null) }
         conflict { adjustment.copy(date = day.minusDays(1)).accepts(shipment, null) }

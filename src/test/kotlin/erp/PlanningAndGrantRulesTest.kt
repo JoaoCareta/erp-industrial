@@ -29,7 +29,7 @@ class PlanningAndGrantRulesTest {
         PartMove(id, part, kind, quantity, "Inventário", origin)
 
     private fun event(move: PartMove, physical: Int, reserved: Int) =
-        PartEvent(move.id, part, move.kind.key, move.quantity, physical, reserved, move.reason, move.origin)
+        PartEvent(move.id, part, move.kind, move.quantity, physical, reserved, move.reason, move.origin)
 
     @Test fun movesApplyTheirEffectWithinFreeAndManualReserve() {
         val empty = PartLedger(emptyList())
