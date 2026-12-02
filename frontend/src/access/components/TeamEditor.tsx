@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { selectedIds, teamMembers, type Team, type TeamInput } from "../domain/administration";
-import { EditorActions, type EditorProps } from "./EditorParts";
+import { EditorActions, RightsPicker, type EditorProps } from "./EditorParts";
 
 export function TeamEditor({ directory, team, busy, onSave, onCancel }: EditorProps<TeamInput> & { team?: Team }) {
   const [rights, setRights] = useState(team?.rights ?? []);
@@ -49,25 +49,11 @@ export function TeamEditor({ directory, team, busy, onSave, onCancel }: EditorPr
         </fieldset>
         <section className="ua-block">
           <h3>Acessos da equipe</h3>
-          {directory.modules
-            .filter((module) => module.id !== "admin")
-            .map((module) => (
-              <details key={module.id}>
-                <summary>{module.name}</summary>
-                <div className="ua-checks">
-                  {[...module.actions, ...module.fields].map((option) => (
-                    <label key={option.key}>
-                      <input
-                        type="checkbox"
-                        checked={rights.includes(option.key)}
-                        onChange={(e) => setRights(selectedIds(rights, option.key, e.target.checked))}
-                      />
-                      {option.label}
-                    </label>
-                  ))}
-                </div>
-              </details>
-            ))}
+          <p className="ua-hint">
+            Para o que cada pessoa pode fazer, prefira os perfis; a equipe indica principalmente o setor em que ela
+            trabalha.
+          </p>
+          <RightsPicker directory={directory} rights={rights} change={setRights} />
         </section>
       </fieldset>
       <EditorActions busy={busy} onCancel={onCancel} label="Salvar equipe" />

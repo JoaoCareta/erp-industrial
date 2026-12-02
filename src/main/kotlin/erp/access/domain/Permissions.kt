@@ -80,7 +80,17 @@ object PermissionCatalog {
     val keys = modules.flatMap { it.actions + it.fields }.map { it.key }.toSet()
 
     /** Operações que a tela de administração oferece a quem a abre (todas exigem administrador na fábrica). */
-    val capabilities = listOf("people.write", "people.delete", "people.preview", "people.delegate", "teams.write", "teams.delete")
+    val capabilities =
+        listOf(
+            "people.write",
+            "people.delete",
+            "people.preview",
+            "people.delegate",
+            "teams.write",
+            "teams.delete",
+            "profiles.write",
+            "profiles.delete",
+        )
 
     /** Chave do catálogo para uma ação antiga ou nova. */
     fun canonical(key: String): String = when {
@@ -113,7 +123,8 @@ object PermissionCatalog {
  * Autoridade de uma conta numa fábrica.
  * - Administrador alcança tudo, inclusive `admin.*`; ninguém mais alcança `admin.*` por regra.
  * - Conta gerenciada (com política): a regra pessoal do setor vence a da fábrica inteira, que vence os direitos herdados
- *   das equipes do setor. Qualquer chave do módulo também exige `<módulo>.open` no mesmo setor.
+ *   das equipes e do perfil. [inherited] traz os pares (chave, setor) das equipes e do perfil setorial; [unitWide], as
+ *   chaves do perfil que vale na unidade inteira. Qualquer chave do módulo também exige `<módulo>.open` no mesmo setor.
  * - Conta legada: segue as ações antigas, na fábrica inteira ou no setor.
  */
 data class Authority(
@@ -125,6 +136,7 @@ data class Authority(
     val personal: List<PersonRule>,
     val inherited: Set<Pair<String, String>>,
     val old: Set<Pair<String, String?>>,
+    val unitWide: Set<String> = emptySet(),
 ) {
     private fun base(key: String, sector: String?): Boolean {
         if (administrator) return true
@@ -135,7 +147,7 @@ data class Authority(
         }
         val local = personal.find { it.key == key && it.sectorId == sector }
         val all = personal.find { it.key == key && it.sectorId == null }
-        return (local ?: all)?.let { it.decision == "allow" } ?: (sector != null && key to sector in inherited)
+        return (local ?: all)?.let { it.decision == "allow" } ?: (key in unitWide || sector != null && key to sector in inherited)
     }
 
     private fun permitted(key: String, sector: String?): Boolean {

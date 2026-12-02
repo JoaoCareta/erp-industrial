@@ -78,6 +78,37 @@ function TeamChecks({
   );
 }
 
+const profileOf = (person?: Person) => person?.profileId ?? null;
+
+/** O perfil marca de uma vez o que a pessoa pode ver e fazer; a descrição ajuda a escolher. */
+function ProfileSelect({
+  directory,
+  profileId,
+  change,
+}: {
+  directory: Directory;
+  profileId: string | null;
+  change: (id: string | null) => void;
+}) {
+  const profile = directory.profiles.find((p) => p.id === profileId);
+  return (
+    <div>
+      <label>
+        Perfil
+        <select value={profileId ?? ""} onChange={(e) => change(e.target.value || null)}>
+          <option value="">Sem perfil</option>
+          {directory.profiles.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {profile && <small className="ua-hint">{profile.description}</small>}
+    </div>
+  );
+}
+
 export function PersonEditor({
   directory,
   person,
@@ -88,6 +119,7 @@ export function PersonEditor({
   const [administrator, setAdministrator] = useState(person?.administrator ?? false);
   const [teamIds, setTeamIds] = useState(person?.teamIds ?? []);
   const [rules, setRules] = useState(person?.rules ?? []);
+  const [profileId, setProfileId] = useState(profileOf(person));
   const canDelegate = directory.capabilities.includes("people.delegate");
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -99,6 +131,7 @@ export function PersonEditor({
       administrator,
       teamIds,
       rules,
+      profileId: administrator ? null : profileId,
       ...(temporaryPassword && { temporaryPassword }),
     });
   }
@@ -109,7 +142,7 @@ export function PersonEditor({
         <Credentials person={person} />
         <section className="ua-block">
           <label>
-            Perfil de acesso
+            Tipo de acesso
             <select
               disabled={!canDelegate}
               value={administrator ? "admin" : "custom"}
@@ -119,9 +152,12 @@ export function PersonEditor({
               <option value="admin">Administrador</option>
             </select>
           </label>
+          {!administrator && <ProfileSelect directory={directory} profileId={profileId} change={setProfileId} />}
           <TeamChecks directory={directory} teamIds={teamIds} change={setTeamIds} />
         </section>
-        {!administrator && <Rules directory={directory} rules={rules} teamIds={teamIds} change={setRules} />}
+        {!administrator && (
+          <Rules directory={directory} rules={rules} teamIds={teamIds} profileId={profileId} change={setRules} />
+        )}
         <section className="ua-block">
           <h3>Permissões</h3>
           <label className="ua-check">

@@ -2,9 +2,11 @@ package erp.access.adapters.web
 
 import erp.access.application.UserAdministrationService
 import erp.access.domain.AdminPerson
+import erp.access.domain.AdminProfile
 import erp.access.domain.AdminTeam
 import erp.access.domain.DirectoryView
 import erp.access.domain.PersonInput
+import erp.access.domain.ProfileInput
 import erp.access.domain.RevisionInput
 import erp.access.domain.TeamInput
 import erp.shared.kernel.PlantId
@@ -52,4 +54,17 @@ class UserAdministrationController(private val administration: UserAdministratio
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun deleteTeam(@PathVariable plant: String, @PathVariable id: UUID, @RequestBody input: RevisionInput) =
         administration.deleteTeam(currentActor(), PlantId(plant), id, input.revision)
+
+    @PostMapping("/profiles")
+    fun createProfile(@PathVariable plant: String, @RequestBody input: ProfileInput): AdminProfile =
+        administration.createProfile(currentActor(), PlantId(plant), input)
+
+    @PutMapping("/profiles/{id}")
+    fun updateProfile(@PathVariable plant: String, @PathVariable id: UUID, @RequestBody input: ProfileInput): AdminProfile =
+        administration.updateProfile(currentActor(), PlantId(plant), id, input)
+
+    @DeleteMapping("/profiles/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteProfile(@PathVariable plant: String, @PathVariable id: UUID, @RequestBody input: RevisionInput) =
+        administration.deleteProfile(currentActor(), PlantId(plant), id, input.revision)
 }

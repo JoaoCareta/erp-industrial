@@ -1,5 +1,12 @@
 export type Capability =
-  "people.write" | "people.delete" | "people.preview" | "people.delegate" | "teams.write" | "teams.delete";
+  | "people.write"
+  | "people.delete"
+  | "people.preview"
+  | "people.delegate"
+  | "teams.write"
+  | "teams.delete"
+  | "profiles.write"
+  | "profiles.delete";
 export type Named = { id: string; name: string };
 export type Rule = { key: string; sectorId: string | null; decision: "allow" | "deny" };
 export type Permission = { key: string; label: string };
@@ -10,27 +17,60 @@ export type Person = Named & {
   revision: number;
   teamIds: string[];
   rules: Rule[];
+  profileId?: string | null;
   effective?: { moduleId: string; access: string; scope: string }[];
 };
 export type Team = Named & { sectorId: string; rights: string[]; revision: number };
+/** `unit`: vale na unidade inteira; `sectors`: só nos setores das equipes da pessoa. */
+export type ProfileScope = "unit" | "sectors";
+export type Profile = Named & { description: string; scope: ProfileScope; rights: string[]; revision: number };
 export type Directory = {
   capabilities: Capability[];
   people: Person[];
   teams: Team[];
+  profiles: Profile[];
   sectors: Named[];
   modules: AccessModule[];
 };
 export type PersonInput = Pick<Person, "name" | "login" | "administrator" | "teamIds" | "rules"> & {
   temporaryPassword?: string;
+  profileId: string | null;
 };
+export type ProfileInput = Pick<Profile, "name" | "description" | "scope" | "rights">;
 export type TeamInput = Pick<Team, "name" | "sectorId" | "rights"> & { memberIds: string[] };
 export type Preview = {
   available: boolean;
   lanes: { name: string; cards: { order: string; label: string; fields: { label: string; value: string }[] }[] }[];
 };
-export type DirectoryKind = "people" | "teams";
+export type DirectoryKind = "people" | "teams" | "profiles";
 export type Screen =
-  "people" | "newPerson" | "editPerson" | "deletePerson" | "preview" | "teams" | "newTeam" | "editTeam" | "deleteTeam";
+  | "people"
+  | "newPerson"
+  | "editPerson"
+  | "deletePerson"
+  | "preview"
+  | "teams"
+  | "newTeam"
+  | "editTeam"
+  | "deleteTeam"
+  | "profiles"
+  | "newProfile"
+  | "editProfile"
+  | "deleteProfile";
+
+export const scopeLabels: Record<ProfileScope, string> = {
+  sectors: "Só nos setores das equipes da pessoa",
+  unit: "Unidade inteira",
+};
+
+export function profileName(directory: Directory, person: Person): string | undefined {
+  return directory.profiles.find((p) => p.id === person.profileId)?.name;
+}
+
+/** Quem usa o perfil, pelo cadastro confirmado pelo servidor. */
+export function profileMembers(directory: Directory, profileId: string): Person[] {
+  return directory.people.filter((person) => person.profileId === profileId);
+}
 
 /** Memberships come from the directory snapshot confirmed by the server. */
 export function teamMembers(directory: Directory, teamId: string): Person[] {
@@ -55,11 +95,22 @@ export function applyRule(rules: Rule[], key: string, sectorId: string | null, v
   return remaining;
 }
 
-/** Acesso vindo das equipes (perfis) marcadas: no escopo de todos os setores, basta uma equipe conceder. */
-export function inherited(directory: Directory, teamIds: string[], key: string, sectorId: string | null): boolean {
-  return directory.teams.some(
-    (t) => teamIds.includes(t.id) && (sectorId === null || t.sectorId === sectorId) && t.rights.includes(key),
+/**
+ * Acesso vindo das equipes e do perfil marcados. No escopo de todos os setores basta uma equipe conceder; um perfil
+ * setorial vale nos setores das equipes da pessoa, e um perfil da unidade vale em todos.
+ */
+export function inherited(
+  directory: Directory,
+  access: { teamIds: string[]; profileId?: string | null },
+  key: string,
+  sectorId: string | null,
+): boolean {
+  const teams = directory.teams.filter(
+    (t) => access.teamIds.includes(t.id) && (sectorId === null || t.sectorId === sectorId),
   );
+  const profile = directory.profiles.find((p) => p.id === access.profileId);
+  const fromProfile = !!profile?.rights.includes(key) && (profile.scope === "unit" || teams.length > 0);
+  return fromProfile || teams.some((t) => t.rights.includes(key));
 }
 
 /** Marcado quando a exceção da pessoa permite ou, sem exceção, quando a equipe concede. */

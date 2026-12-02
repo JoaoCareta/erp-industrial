@@ -82,13 +82,33 @@ class JdbcPolicyRepository(private val db: JdbcTemplate) : PolicyRepository {
             emptySet()
         } else {
             db.query(
-                """select distinct rt.permission_key,t.sector_id from access_team_member m
+                """select rt.permission_key,t.sector_id from access_team_member m
                     join access_team t on t.id=m.team_id and t.plant_id=m.plant_id join access_team_right rt on rt.team_id=t.id
-                    where m.plant_id=? and m.account_id=?""",
+                    where m.plant_id=? and m.account_id=?
+                    union select r.permission_key,t.sector_id from user_policy u
+                    join access_profile f on f.plant_id=u.plant_id and f.id=u.profile_id and f.scope='sectors'
+                    join access_profile_right r on r.profile_id=f.id
+                    join access_team_member m on m.plant_id=u.plant_id and m.account_id=u.account_id
+                    join access_team t on t.id=m.team_id and t.plant_id=m.plant_id
+                    where u.plant_id=? and u.account_id=?""",
                 { row, _ -> row.getString(1) to row.getString(2) },
                 plant.value,
                 account,
+                plant.value,
+                account,
             ).toSet()
+        }
+        val unitWide = if (managed == null) {
+            emptySet()
+        } else {
+            db.queryForList(
+                """select r.permission_key from user_policy u
+                    join access_profile f on f.plant_id=u.plant_id and f.id=u.profile_id and f.scope='unit'
+                    join access_profile_right r on r.profile_id=f.id where u.plant_id=? and u.account_id=?""",
+                String::class.java,
+                plant.value,
+                account,
+            ).filterNotNull().toSet()
         }
         val old = if (managed != null) {
             emptySet()
@@ -100,7 +120,13 @@ class JdbcPolicyRepository(private val db: JdbcTemplate) : PolicyRepository {
                 account,
             ).toSet()
         }
-        return Authority(account, GroupId(group), managed != null, administrator, knownSectors ?: sectors(plant), rules, inherited, old)
+        return Authority(
+            account,
+            GroupId(
+                group,
+            ),
+            managed != null, administrator, knownSectors ?: sectors(plant), rules, inherited, old, unitWide,
+        )
     }
 
     override fun memberships(plant: PlantId, authority: Authority): List<Any?> = if (authority.managed) {
@@ -110,6 +136,13 @@ class JdbcPolicyRepository(private val db: JdbcTemplate) : PolicyRepository {
                 left join access_team_right r on r.team_id=t.id where m.plant_id=? and m.account_id=?
                 order by t.id,r.permission_key""",
             { row, _ -> listOf(row.getString(1), row.getString(2), row.getInt(3), row.getString(4)) },
+            plant.value,
+            authority.accountId,
+        ) + db.query(
+            """select f.id,f.scope,f.revision,r.permission_key from user_policy u
+                join access_profile f on f.plant_id=u.plant_id and f.id=u.profile_id
+                left join access_profile_right r on r.profile_id=f.id where u.plant_id=? and u.account_id=? order by r.permission_key""",
+            { row, _ -> listOf("profile", row.getString(1), row.getString(2), row.getInt(3), row.getString(4)) },
             plant.value,
             authority.accountId,
         )

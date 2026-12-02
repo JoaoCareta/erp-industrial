@@ -7,7 +7,8 @@ import { DeleteConfirmation } from "./DeleteConfirmation";
 import { OperatorPreview } from "./OperatorPreview";
 import { PeopleDirectory } from "./PeopleDirectory";
 import { PersonEditor } from "./PersonEditor";
-import { TeamDirectory } from "./TeamDirectory";
+import { profileScreen, ProfilesOverview } from "./Profiles";
+import { TeamsOverview } from "./TeamDirectory";
 import { TeamEditor } from "./TeamEditor";
 import { useAdministration, type Administration } from "./useAdministration";
 import "../administration.css";
@@ -95,29 +96,6 @@ function teamScreen({ directory, admin, team }: ScreenProps & { team?: Team }) {
   return null;
 }
 
-function TeamsOverview({ directory, admin }: ScreenProps) {
-  const pick = (next: "editTeam" | "deleteTeam") => (team: Team) => {
-    admin.setTeam(team.id);
-    admin.open(next);
-  };
-  return (
-    <>
-      <div className="ua-heading">
-        <h2>Equipes da unidade</h2>
-        <div className="ua-tools">
-          <button onClick={() => admin.open("people")}>Voltar às pessoas</button>
-          {directory.capabilities.includes("teams.write") && (
-            <button className="ua-primary" onClick={() => admin.open("newTeam")}>
-              Criar equipe
-            </button>
-          )}
-        </div>
-      </div>
-      <TeamDirectory directory={directory} edit={pick("editTeam")} remove={pick("deleteTeam")} />
-    </>
-  );
-}
-
 function PeopleOverview({ directory, admin, person }: ScreenProps & { person?: Person }) {
   return (
     <>
@@ -127,6 +105,7 @@ function PeopleOverview({ directory, admin, person }: ScreenProps & { person?: P
           <p>Consulte o que cada pessoa pode ver e fazer.</p>
         </div>
         <div className="ua-tools">
+          <button onClick={() => admin.open("profiles")}>Gerenciar perfis</button>
           <button onClick={() => admin.open("teams")}>Gerenciar equipes</button>
           {directory.capabilities.includes("people.write") && (
             <button className="ua-primary" onClick={() => admin.open("newPerson")}>
@@ -147,11 +126,15 @@ function PeopleOverview({ directory, admin, person }: ScreenProps & { person?: P
 function AdministrationScreen({ directory, admin }: ScreenProps) {
   const person = directory.people.find((p) => p.id === admin.personId) ?? directory.people.at(0);
   const team = directory.teams.find((t) => t.id === admin.teamId);
+  const profile = directory.profiles.find((p) => p.id === admin.profileId);
   return (
     personScreen({ directory, admin, person }) ??
     teamScreen({ directory, admin, team }) ??
+    profileScreen({ directory, admin, profile }) ??
     (admin.screen === "teams" ? (
       <TeamsOverview directory={directory} admin={admin} />
+    ) : admin.screen === "profiles" ? (
+      <ProfilesOverview directory={directory} admin={admin} />
     ) : (
       <PeopleOverview directory={directory} admin={admin} person={person} />
     ))
@@ -171,7 +154,8 @@ export function UserAdministration() {
         <button
           disabled={busy}
           onClick={() => {
-            open(screen.toLowerCase().includes("team") ? "teams" : "people");
+            const s = screen.toLowerCase();
+            open(s.includes("team") ? "teams" : s.includes("profile") ? "profiles" : "people");
             reload();
           }}
         >

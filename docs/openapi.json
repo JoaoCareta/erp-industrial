@@ -12,7 +12,7 @@
   "paths": {
     "/api/units/{plant}/user-administration": {
       "get": {
-        "summary": "Listar usuários, equipes, setores e catálogo de permissões da unidade",
+        "summary": "Listar usuários, equipes, perfis, setores e catálogo de permissões da unidade",
         "parameters": [{"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}}],
         "responses": {
           "200": {
@@ -135,6 +135,69 @@
       },
       "delete": {
         "summary": "Excluir a equipe e suas concessões",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "204": {"description": "Exclusão confirmada"},
+          "400": {"description": "Dados inválidos"},
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Exige administrador da unidade"},
+          "404": {"description": "Cadastro não encontrado na unidade"},
+          "409": {"description": "Revisão desatualizada ou cadastro conflitante"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryRevision"}}}
+        }
+      }
+    },
+    "/api/units/{plant}/user-administration/profiles": {
+      "post": {
+        "summary": "Cadastrar perfil de acesso na unidade",
+        "parameters": [{"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryProfile"}}}
+          },
+          "400": {"description": "Dados inválidos"},
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Exige administrador da unidade"},
+          "409": {"description": "Revisão desatualizada ou cadastro conflitante"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CreateDirectoryProfile"}}}
+        }
+      }
+    },
+    "/api/units/{plant}/user-administration/profiles/{id}": {
+      "put": {
+        "summary": "Editar perfil pela revisão; vale para todos que o usam",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryProfile"}}}
+          },
+          "400": {"description": "Dados inválidos"},
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Exige administrador da unidade"},
+          "404": {"description": "Cadastro não encontrado na unidade"},
+          "409": {"description": "Revisão desatualizada ou cadastro conflitante"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/UpdateDirectoryProfile"}}}
+        }
+      },
+      "delete": {
+        "summary": "Excluir o perfil; quem o usava fica sem perfil",
         "parameters": [
           {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
           {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
@@ -4986,7 +5049,7 @@
           "decision": {"type": "string", "enum": ["allow", "deny"]}
         },
         "required": ["key", "decision"],
-        "description": "A ausência da regra herda os acessos das equipes. O perfil Administrador concede todos os acessos da unidade."
+        "description": "A ausência da regra herda os acessos das equipes e do perfil. O perfil Administrador concede todos os acessos da unidade."
       },
       "PermissionModule": {
         "type": "object",
@@ -5022,6 +5085,7 @@
           "revision": {"type": "integer", "minimum": 0},
           "teamIds": {"type": "array", "items": {"type": "string", "format": "uuid"}},
           "rules": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryRule"}},
+          "profileId": {"type": "string", "format": "uuid", "nullable": true, "description": "Perfil de acesso da pessoa. Nulo ou ausente deixa a pessoa sem perfil."},
           "effective": {
             "type": "array",
             "items": {
@@ -5042,6 +5106,7 @@
           "administrator": {"type": "boolean"},
           "teamIds": {"type": "array", "items": {"type": "string", "format": "uuid"}},
           "rules": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryRule"}},
+          "profileId": {"type": "string", "format": "uuid", "nullable": true, "description": "Perfil de acesso da pessoa. Nulo ou ausente deixa a pessoa sem perfil."},
           "temporaryPassword": {
             "type": "string",
             "format": "password",
@@ -5069,6 +5134,7 @@
           "administrator": {"type": "boolean"},
           "teamIds": {"type": "array", "items": {"type": "string", "format": "uuid"}},
           "rules": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryRule"}},
+          "profileId": {"type": "string", "format": "uuid", "nullable": true, "description": "Perfil de acesso da pessoa. Nulo ou ausente deixa a pessoa sem perfil."},
           "revision": {"type": "integer", "minimum": 0}
         },
         "required": ["name", "revision"]
@@ -5107,6 +5173,52 @@
         },
         "required": ["name", "sectorId", "revision"]
       },
+      "DirectoryProfile": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string", "minLength": 1, "maxLength": 128},
+          "description": {"type": "string", "maxLength": 255},
+          "scope": {
+            "type": "string",
+            "enum": ["unit", "sectors"],
+            "description": "unit vale na unidade inteira; sectors vale só nos setores das equipes da pessoa."
+          },
+          "rights": {"type": "array", "items": {"type": "string"}},
+          "revision": {"type": "integer", "minimum": 0}
+        },
+        "required": ["id", "name", "description", "scope", "rights", "revision"]
+      },
+      "CreateDirectoryProfile": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string", "minLength": 1, "maxLength": 128},
+          "description": {"type": "string", "maxLength": 255},
+          "scope": {
+            "type": "string",
+            "enum": ["unit", "sectors"],
+            "description": "unit vale na unidade inteira; sectors vale só nos setores das equipes da pessoa."
+          },
+          "rights": {"type": "array", "items": {"type": "string"}}
+        },
+        "required": ["name", "scope"]
+      },
+      "UpdateDirectoryProfile": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string", "minLength": 1, "maxLength": 128},
+          "description": {"type": "string", "maxLength": 255},
+          "scope": {
+            "type": "string",
+            "enum": ["unit", "sectors"],
+            "description": "unit vale na unidade inteira; sectors vale só nos setores das equipes da pessoa."
+          },
+          "rights": {"type": "array", "items": {"type": "string"}},
+          "revision": {"type": "integer", "minimum": 0}
+        },
+        "required": ["name", "scope", "revision"]
+      },
       "DirectoryRevision": {
         "type": "object",
         "properties": {"revision": {"type": "integer", "minimum": 0}},
@@ -5125,12 +5237,15 @@
                 "people.preview",
                 "people.delegate",
                 "teams.write",
-                "teams.delete"
+                "teams.delete",
+                "profiles.write",
+                "profiles.delete"
               ]
             }
           },
           "people": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryPerson"}},
           "teams": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryTeam"}},
+          "profiles": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryProfile"}},
           "sectors": {
             "type": "array",
             "items": {
@@ -5141,7 +5256,7 @@
           },
           "modules": {"type": "array", "items": {"$ref": "#/components/schemas/PermissionModule"}}
         },
-        "required": ["capabilities", "people", "teams", "sectors", "modules"]
+        "required": ["capabilities", "people", "teams", "profiles", "sectors", "modules"]
       },
       "PreviewField": {
         "type": "object",

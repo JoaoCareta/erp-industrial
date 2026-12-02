@@ -116,6 +116,82 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         verify(identity).disable(issuer, id.toString())
     }
 
+    @Test fun readyProfilesGrantWorkBySectorOrTheWholeUnitAndFollowEveryEdit() {
+        fun profile(name: String) =
+            db.queryForObject("select id from access_profile where plant_id='eduk' and name=?", UUID::class.java, name)!!
+        mvc.get(path) { with(principal(admin)) }.andExpect {
+            jsonPath("$.profiles[*].name") {
+                value(org.hamcrest.Matchers.containsInAnyOrder("Administrativo", "Encarregado de produção", "Produção", "Vendas"))
+            }
+        }
+        val team = UUID.randomUUID()
+        mvc.post("$path/teams") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = """{"id":"$team","name":"Pintura","sectorId":"pintura","rights":[],"memberIds":[]}"""
+        }.andExpect { status { is2xxSuccessful() } }
+        fun create(name: String, profile: UUID, teams: String): UUID {
+            val id = UUID.randomUUID()
+            val login = name.lowercase()
+            `when`(identity.provision(issuer, id, login, name, "temporaria-local-1234")).thenReturn(id.toString())
+            mvc.post("$path/people") {
+                with(principal(admin))
+                contentType = APPLICATION_JSON
+                content =
+                    """{"id":"$id","login":"$login","name":"$name","teamIds":$teams,"profileId":"$profile","temporaryPassword":"temporaria-local-1234"}"""
+            }.andExpect {
+                status { is2xxSuccessful() }
+                jsonPath("$.profileId") { value(profile.toString()) }
+            }
+            return id
+        }
+        val production = profile("Produção")
+        val maria = actor(token(create("Maria", production, """["$team"]""").toString()))
+        val eduk = PlantId("eduk")
+        val report = access.scope(maria, "board.report", eduk)
+        assertTrue(report.allows("pintura"))
+        assertFalse(report.allows("corte"))
+        assertFalse(access.scope(maria, "orders.open", eduk).allowsField("orders.data.costs", "pintura"))
+        assertFalse(access.availableScope(maria, "orders.create", eduk).granted)
+        assertFalse(access.availableScope(maria, "costs.open", eduk).granted)
+
+        val seller = actor(token(create("Joana", profile("Vendas"), "[]").toString()))
+        assertTrue(access.scope(seller, "orders.open", eduk).unrestricted)
+        assertTrue(access.scope(seller, "sales.write", eduk).unrestricted)
+        assertFalse(access.scope(seller, "orders.open", eduk).allowsField("orders.data.costs"))
+        assertFalse(access.availableScope(seller, "orders.create", eduk).granted)
+        assertFalse(access.availableScope(seller, "costs.open", eduk).granted)
+
+        val clerk = actor(token(create("Carla", profile("Administrativo"), "[]").toString()))
+        assertTrue(access.scope(clerk, "orders.create", eduk).unrestricted)
+        assertTrue(access.scope(clerk, "costs.write", eduk).allowsField("costs.data.margin"))
+        mvc.get(path) { with(principal(clerk.subject)) }.andExpect { status { isForbidden() } }
+
+        mvc.put("$path/profiles/$production") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content =
+                """{"name":"Produção","scope":"sectors","rights":["orders.open","board.open","board.report","board.data.costs"],"revision":1}"""
+        }.andExpect { status { isOk() } }
+        assertTrue(access.scope(maria, "board.open", eduk).allowsField("board.data.costs", "pintura"))
+        mvc.post("$path/profiles") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = """{"name":"vendas","scope":"unit","rights":[]}"""
+        }.andExpect { status { isConflict() } }
+        mvc.post("$path/profiles") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = """{"name":"Fiscal","scope":"unit","rights":["admin.open"]}"""
+        }.andExpect { status { isBadRequest() } }
+        mvc.delete("$path/profiles/$production") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = """{"revision":2}"""
+        }.andExpect { status { isNoContent() } }
+        assertFalse(access.availableScope(maria, "board.report", eduk).granted)
+    }
+
     @Test fun anOperatorCannotGiveAdministrativePrivilegesOrClaimForeignTeams() {
         val id = UUID.randomUUID()
         fun attempt(actor: String, person: String, expected: Int) {

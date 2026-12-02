@@ -1,5 +1,6 @@
 import React from "react";
 import { teamMembers, type Directory, type Team } from "../domain/administration";
+import type { Administration } from "./useAdministration";
 
 export function TeamDirectory({
   directory,
@@ -35,5 +36,28 @@ export function TeamDirectory({
       ))}
       {!directory.teams.length && <p>Nenhuma equipe cadastrada.</p>}
     </div>
+  );
+}
+
+export function TeamsOverview({ directory, admin }: { directory: Directory; admin: Administration }) {
+  const pick = (next: "editTeam" | "deleteTeam") => (team: Team) => {
+    admin.setTeam(team.id);
+    admin.open(next);
+  };
+  return (
+    <>
+      <div className="ua-heading">
+        <h2>Equipes da unidade</h2>
+        <div className="ua-tools">
+          <button onClick={() => admin.open("people")}>Voltar às pessoas</button>
+          {directory.capabilities.includes("teams.write") && (
+            <button className="ua-primary" onClick={() => admin.open("newTeam")}>
+              Criar equipe
+            </button>
+          )}
+        </div>
+      </div>
+      <TeamDirectory directory={directory} edit={pick("editTeam")} remove={pick("deleteTeam")} />
+    </>
   );
 }
