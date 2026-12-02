@@ -4,6 +4,7 @@ import erp.engineering.api.ProductionCatalog
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.InternalCostGate
 import erp.production.api.OrderClosed
+import erp.production.api.OrderCreated
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderReleased
@@ -13,7 +14,6 @@ import erp.production.domain.MaterialNeed
 import erp.production.domain.ProductionOrder
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
-import erp.shared.kernel.PlantChanged
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
@@ -72,7 +72,6 @@ class OrderService(
     /** A chave de criação é o UUID escolhido pelo cliente. A OS fixa materiais e roteiro antes da liberação. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun create(group: GroupId, plant: PlantId, id: UUID, productId: UUID, version: Int, quantity: Int, actor: Actor): OrderView {
-        events.publishEvent(PlantChanged(plant))
         val sheet = catalog.sheet(group, productId, version)
         val materials = ProductionOrder.materials(
             sheet.materials.map {
@@ -82,6 +81,7 @@ class OrderService(
         )
         val pieces = sheet.pieces.map { OrderPiece(it.name, it.perKit, it.steps, it.partId) }
         val output = sheet.output?.let { OrderOutput(it.materialId, it.materialCode, it.materialName, it.unitId, it.unitCode) }
+        val created = orders.find(plant, id, lock = false) == null
         orders.insertIfAbsent(
             NewOrder(
                 plant, id, productId, version, quantity, sheet.product.code, sheet.product.name, materials, pieces,
@@ -90,6 +90,7 @@ class OrderService(
         )
         val order = aggregate(plant, id)
         order.requireCreatedWith(productId, version, quantity)
+        if (created) events.publishEvent(OrderCreated(plant, id))
         return order.view()
     }
 
@@ -107,7 +108,6 @@ class OrderService(
     /** Encerra a OS devolvendo a reserva restante e cancelando separações abertas. Intermediários registram o custo final. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun close(plant: PlantId, id: UUID, actor: Actor, reason: Reason, totalCost: String?): OrderView {
-        events.publishEvent(PlantChanged(plant))
         val order = aggregate(plant, id, lock = true)
         if (order.producesIntermediate) costs.finalize(plant, id, totalCost)
         if (!order.close(reason.text, totalCost, external.outstandingKits(plant, id))) return order.view()

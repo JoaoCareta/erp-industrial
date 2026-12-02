@@ -2,8 +2,10 @@ package erp.access.api
 
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import java.time.ZoneId
+import java.util.UUID
 
 /**
  * Exige as ações informadas na fábrica da rota `{plant}` antes de executar o handler.
@@ -109,3 +111,9 @@ interface PlantDirectory {
 
     fun plants(group: GroupId): List<PlantId>
 }
+
+/** Um administrador alterou pessoas, equipes ou perfis da fábrica. */
+data class AdministrationChanged(override val plant: PlantId) : PlantEvent
+
+/** Um administrador concedeu ou revogou uma ação operacional para uma conta. */
+data class OperationalAccessDecided(override val plant: PlantId, val account: UUID, val action: String, val enabled: Boolean) : PlantEvent

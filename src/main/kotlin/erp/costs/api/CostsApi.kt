@@ -1,6 +1,8 @@
 package erp.costs.api
 
+import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
+import java.util.UUID
 
 /** Canal habilitado na fábrica, oferecido no registro de vendas. */
 data class ActiveSalesChannel(val id: String, val name: String)
@@ -15,3 +17,12 @@ interface SalesChannelDirectory {
      */
     fun activeName(plant: PlantId, channelId: String): String
 }
+
+/** As taxas ou a situação de um canal de venda mudaram. */
+data class ChannelChanged(override val plant: PlantId, val channelId: String) : PlantEvent
+
+/** O anúncio de um produto num canal mudou. */
+data class ListingChanged(override val plant: PlantId, val productId: UUID, val channelId: String) : PlantEvent
+
+/** A OS de intermediário recebeu a estimativa de custo unitário. */
+data class InternalCostEstimated(override val plant: PlantId, val orderId: UUID) : PlantEvent

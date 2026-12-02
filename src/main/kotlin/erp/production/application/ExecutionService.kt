@@ -8,7 +8,6 @@ import erp.production.api.StageTotals
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
 import erp.shared.kernel.Actor
-import erp.shared.kernel.PlantChanged
 import erp.shared.kernel.PlantId
 import erp.stock.api.StockReservations
 import org.springframework.context.ApplicationEventPublisher

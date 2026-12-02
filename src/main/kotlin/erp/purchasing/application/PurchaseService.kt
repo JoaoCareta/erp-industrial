@@ -12,7 +12,6 @@ import erp.purchasing.domain.PurchaseOrder
 import erp.purchasing.domain.PurchaseSummary
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
-import erp.shared.kernel.PlantChanged
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.ensure
 import erp.shared.kernel.notFound

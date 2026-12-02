@@ -1,5 +1,6 @@
 package erp.costs.application
 
+import erp.costs.api.InternalCostEstimated
 import erp.costs.domain.CostFields
 import erp.costs.domain.CostSimulation
 import erp.costs.domain.Estimate
@@ -18,7 +19,6 @@ import erp.purchasing.api.PriceMethod
 import erp.purchasing.api.PurchasePrices
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
-import erp.shared.kernel.PlantChanged
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.conflict
@@ -99,7 +99,6 @@ class InternalCostService(
     /** Fixa a origem e o custo unitário do ensaio sob o bloqueio da OS. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun estimate(plant: PlantId, id: UUID, input: InternalEstimate, actor: Actor): InternalValuation {
-        events.publishEvent(PlantChanged(plant))
         val order = orders.lock(plant, id)
         requireInternal(order)
         val (unitCost, source) = InternalCost.estimate(input)
@@ -109,6 +108,7 @@ class InternalCostService(
         } else {
             ensureNoConflict(order.closedAt == null) { "A OS está encerrada" }
             costs.insert(plant, id, unitCost, source, actor)
+            events.publishEvent(InternalCostEstimated(plant, id))
         }
         return value(plant, id)
     }

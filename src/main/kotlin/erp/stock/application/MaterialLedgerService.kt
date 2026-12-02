@@ -4,7 +4,6 @@ import erp.engineering.api.MaterialReference
 import erp.engineering.api.StockCatalog
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
-import erp.shared.kernel.PlantChanged
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.ensureNoConflict
@@ -13,6 +12,7 @@ import erp.shared.kernel.plain
 import erp.stock.api.Balance
 import erp.stock.api.MaterialBalance
 import erp.stock.api.MaterialBalances
+import erp.stock.api.MaterialPosted
 import erp.stock.api.MaterialStock
 import erp.stock.api.MaterialWindow
 import erp.stock.api.MovementKind
@@ -81,7 +81,6 @@ class MaterialLedgerService(
      * da repetição acontece sob o mesmo bloqueio. Outra transação pode ter aberto a conta com outro cadastro: vale o gravado.
      */
     private fun post(group: GroupId, plant: PlantId, material: UUID, posting: Posting, actor: Actor): Balance {
-        events.publishEvent(PlantChanged(plant))
         val active = catalog.lockForReceipt(group, material)
         accounts.open(plant, active ?: accounts.find(plant, material)?.reference() ?: missing())
         val account = accounts.lock(plant, material) ?: missing()
@@ -92,6 +91,7 @@ class MaterialLedgerService(
         accounts.append(
             NewMovement(plant, material, posting.request, kindOf(posting), delta.value, actor, (posting as? Posting.Reversal)?.source),
         )
+        events.publishEvent(MaterialPosted(plant, material))
         return statement(plant, account)
     }
 

@@ -1,11 +1,12 @@
 package erp.planning.application
 
 import erp.engineering.api.ProductionCatalog
+import erp.planning.api.KitsSeparated
+import erp.planning.api.SeparationCancelled
 import erp.production.api.OrderStatus
 import erp.production.api.ProductionOrders
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
-import erp.shared.kernel.PlantChanged
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.notFound
@@ -52,7 +53,6 @@ class SeparationService(
     /** O bloqueio da OS precede o das peças; o saldo livre é conferido depois de bloquear todas as peças do kit. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun separate(group: GroupId, plant: PlantId, id: UUID, key: UUID, kits: Int, actor: Actor): Separation {
-        events.publishEvent(PlantChanged(plant))
         val order = orders.lock(plant, id)
         val selections = assembly.forOrder(plant, id)
         selections.firstOrNull { it.id == key }?.let {
@@ -74,15 +74,17 @@ class SeparationService(
                 "Saldo livre insuficiente para ${order.pieces[index].name}"
             }
         }
-        return assembly.create(plant, id, key, kits, parts, actor)
+        return assembly.create(plant, id, key, kits, parts, actor).also { events.publishEvent(KitsSeparated(plant, id, kits)) }
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun cancel(plant: PlantId, id: UUID, key: UUID, actor: Actor): Separation {
-        events.publishEvent(PlantChanged(plant))
         orders.lock(plant, id)
         val row = assembly.forOrder(plant, id).find { it.id == key } ?: notFound("Separação ausente nesta OS")
-        if (!row.cancelled) assembly.cancel(plant, id, key, actor)
+        if (!row.cancelled) {
+            assembly.cancel(plant, id, key, actor)
+            events.publishEvent(SeparationCancelled(plant, id))
+        }
         return row.copy(cancelled = true)
     }
 }

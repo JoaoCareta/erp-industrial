@@ -16,7 +16,6 @@ import erp.production.api.StageTotals
 import erp.shared.kernel.Actor
 import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.GroupId
-import erp.shared.kernel.PlantChanged
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.ensure

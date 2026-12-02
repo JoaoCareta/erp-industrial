@@ -1,6 +1,7 @@
 package erp.access.application
 
 import erp.access.api.Authorizer
+import erp.access.api.OperationalAccessDecided
 import erp.access.api.PersonScopes
 import erp.access.api.PlantAccess
 import erp.access.api.PlantDirectory
@@ -16,7 +17,6 @@ import erp.access.domain.WorkContext
 import erp.access.domain.WorkUnit
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
-import erp.shared.kernel.PlantChanged
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.conflict
 import erp.shared.kernel.forbidden
@@ -205,7 +205,7 @@ class OperationalGrants(
             if (!previous.sameAs(decision)) conflict("Chave utilizada com outra decisão")
             return repository.page(plant)
         }
-        events.publishEvent(PlantChanged(plant))
+        events.publishEvent(OperationalAccessDecided(plant, account, action, enabled))
         repository.save(group, plant, decision)
         audit.record(actor.subject, decision.auditAction(), "$plant/$account/$action", "allowed", decision.reason.text)
         return repository.page(plant)

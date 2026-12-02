@@ -223,9 +223,6 @@ erp.shared.kernel.Actor
 erp.shared.kernel.CatalogChanged
   {"group":"value-a"}
   {"group":"value-b"}
-erp.shared.kernel.PlantChanged
-  {"plant":"value-a"}
-  {"plant":"value-b"}
 erp.stock.domain.InternalLot
   {"movement":"d0d39376-6825-39df-a67a-14cb7aa3b356","remainder":"7.25"}
   {"movement":"68ca2fa9-c94f-3d44-a917-99a0dae99fd4","remainder":"3.5"}

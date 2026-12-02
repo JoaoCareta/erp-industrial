@@ -2,7 +2,9 @@ package erp.outsourcing.application
 
 import erp.access.api.RecordScope
 import erp.engineering.api.StockCatalog
+import erp.outsourcing.api.LotDispatched
 import erp.outsourcing.api.LotReturned
+import erp.outsourcing.api.LotSupplemented
 import erp.outsourcing.api.PendingLot
 import erp.outsourcing.api.PendingServices
 import erp.outsourcing.api.ServiceGroup
@@ -19,7 +21,6 @@ import erp.production.api.OrderView
 import erp.production.api.ProductionOrders
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
-import erp.shared.kernel.PlantChanged
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.notFound
@@ -155,7 +156,7 @@ class OutsourcingService(
             )
         }
         lots.insert(plant, id, dispatch, target, actor)
-        events.publishEvent(PlantChanged(plant))
+        events.publishEvent(LotDispatched(plant, id, dispatch.orderId, dispatch.quantity))
         return Shipment.of(lots.lots(plant, id).single(), order)
     }
 
@@ -191,7 +192,7 @@ class OutsourcingService(
         if (lot.hasRecorded(supplement)) return Shipment.of(lot, order)
         lot.requireAccepts(supplement)
         lots.insert(plant, shipment, supplement, actor)
-        events.publishEvent(PlantChanged(plant))
+        events.publishEvent(LotSupplemented(plant, shipment, supplement.quantity))
         return Shipment.of(lots.lots(plant, shipment).single(), order)
     }
 

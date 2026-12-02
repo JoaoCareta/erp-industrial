@@ -9,3 +9,12 @@ data class SaleConfirmed(override val plant: PlantId, val saleId: UUID, val prod
 
 /** Kits de uma venda foram expedidos. */
 data class SaleDispatched(override val plant: PlantId, val saleId: UUID, val quantity: Int) : PlantEvent
+
+/** O estoque inicial de kits prontos de um produto foi lançado. */
+data class KitStockOpened(override val plant: PlantId, val productId: UUID, val kits: Int) : PlantEvent
+
+/** Uma venda foi cancelada. */
+data class SaleCancelled(override val plant: PlantId, val saleId: UUID) : PlantEvent
+
+/** Kits de uma venda despachada voltaram. */
+data class SaleReturned(override val plant: PlantId, val saleId: UUID, val quantity: Int) : PlantEvent

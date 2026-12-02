@@ -4,6 +4,7 @@ import erp.engineering.api.CatalogLookup
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.ProductionSheet
 import erp.planning.api.AssemblyOption
+import erp.planning.api.PartMoved
 import erp.planning.api.PlanningQueries
 import erp.planning.api.PlanningWeek
 import erp.planning.domain.Capacity
@@ -16,7 +17,6 @@ import erp.planning.domain.capacity
 import erp.production.api.ProductionOrders
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
-import erp.shared.kernel.PlantChanged
 import erp.shared.kernel.PlantId
 import erp.stock.api.AssemblyStock
 import erp.stock.api.MaterialBalances
@@ -99,12 +99,14 @@ class PartPlanning(
     /** A conta da peça serializa os movimentos manuais e as separações da mesma peça. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun move(group: GroupId, plant: PlantId, move: PartMove, actor: Actor): PartEvent {
-        events.publishEvent(PlantChanged(plant))
         catalog.part(group, move.partId)
         assembly.lockParts(plant, listOf(move.partId))
         val current = balances(group, plant)[move.partId] ?: PartBalance()
         val (event, isNew) = PartLedger(movements.all(plant)).move(move, current)
-        if (isNew) movements.insert(plant, event, actor)
+        if (isNew) {
+            movements.insert(plant, event, actor)
+            events.publishEvent(PartMoved(plant, move.partId))
+        }
         return event
     }
 

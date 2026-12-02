@@ -8,8 +8,5 @@ interface PlantEvent {
     val plant: PlantId
 }
 
-/** Um comando alterou a situação da fábrica sem um fato de negócio mais específico. */
-data class PlantChanged(override val plant: PlantId) : PlantEvent
-
 /** O catálogo do grupo mudou, o que pode alterar as leituras de todas as suas fábricas. */
 data class CatalogChanged(val group: GroupId)

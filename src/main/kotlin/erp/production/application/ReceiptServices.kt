@@ -6,7 +6,10 @@ import erp.production.api.ExternalKitBacklog
 import erp.production.api.FinishedBalance
 import erp.production.api.InternalCostGate
 import erp.production.api.KitReceiving
+import erp.production.api.KitsReceived
 import erp.production.api.OrderView
+import erp.production.api.ReceiptRecounted
+import erp.production.api.RecountResolved
 import erp.production.domain.IntermediateCheck
 import erp.production.domain.KitRecount
 import erp.production.domain.ProductionOrder
@@ -14,7 +17,6 @@ import erp.production.domain.ReceiptPolicy
 import erp.production.domain.RecountState
 import erp.production.domain.recountConflict
 import erp.shared.kernel.Actor
-import erp.shared.kernel.PlantChanged
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
 import erp.shared.kernel.ensure
@@ -63,7 +65,6 @@ class ReceiptService(
     /** A ficha fixada na OS define o destino da conferência. Apenas unidades aprovadas entram no estoque. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun receive(plant: PlantId, id: UUID, request: UUID, quantity: Int, lost: Int, actor: Actor, actorName: String): FinishedBalance {
-        events.publishEvent(PlantChanged(plant))
         val order = orders.aggregate(plant, id, lock = true)
         val output = order.output
         if (output == null) {
@@ -76,6 +77,7 @@ class ReceiptService(
         costs.requireEstimate(plant, id)
         val material = MaterialReference(output.materialId, output.materialCode, output.materialName, output.unitId, output.unitCode)
         internal.receive(plant, id, request, material, quantity, lost, actor, actorName)
+        events.publishEvent(KitsReceived(plant, id, quantity, lost))
         return balance(plant, order)
     }
 
@@ -103,6 +105,7 @@ class ReceiptService(
         receipts.insert(plant, order.id, request, quantity, actor, actorName)
         assembly.receive(plant, order.id, request, quantity)
         finished.receive(plant, order.productId, quantity)
+        if (!external) events.publishEvent(KitsReceived(plant, order.id, quantity, 0))
         return balance(plant, order.view())
     }
 }
@@ -158,7 +161,6 @@ class RecountService(
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun recount(plant: PlantId, id: UUID, key: UUID, receipt: UUID, revision: Int, counted: Int, reason: Reason, actor: Actor): Correction {
-        events.publishEvent(PlantChanged(plant))
         val order = orders.aggregate(plant, id, lock = true)
         recounts.find(plant, id, key)?.let {
             it.recount.requireSameRequest(receipt, revision, counted, reason.text)
@@ -178,6 +180,7 @@ class RecountService(
             finished.balance(plant, order.productId).available,
         )
         recounts.insert(plant, id, key, recount, actor)
+        events.publishEvent(ReceiptRecounted(plant, id, receipt, counted))
         if (recount.state == RecountState.pending) {
             finished.adjust(plant, order.productId, 0, -recount.delta)
         } else {
@@ -188,7 +191,6 @@ class RecountService(
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun resolve(plant: PlantId, id: UUID, key: UUID, reason: Reason, actor: Actor): Correction {
-        events.publishEvent(PlantChanged(plant))
         val order = orders.aggregate(plant, id, lock = true)
         val stored = recounts.find(plant, id, key) ?: missing()
         if (stored.recount.state == RecountState.pending) finished.lock(plant, order.productId)
@@ -196,6 +198,7 @@ class RecountService(
         if (!stored.recount.resolves(reason.text, stock.physical - stock.reserved)) return stored.view()
         apply(plant, order, stored.recount, holdChange = stored.recount.delta)
         recounts.resolve(plant, id, key, reason.text, actor)
+        events.publishEvent(RecountResolved(plant, id))
         return recounts.find(plant, id, key)?.view() ?: missing()
     }
 

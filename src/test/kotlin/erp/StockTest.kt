@@ -6,6 +6,7 @@ import erp.engineering.domain.Kind
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.stock.api.MaterialPosted
 import erp.stock.api.ReservationLine
 import erp.stock.api.StockReservations
 import org.junit.jupiter.api.AfterEach
@@ -17,6 +18,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.context.event.ApplicationEvents
+import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.test.web.servlet.*
 import org.springframework.test.web.servlet.request.RequestPostProcessor
 import org.springframework.transaction.PlatformTransactionManager
@@ -32,6 +35,7 @@ import java.util.concurrent.TimeUnit
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@RecordApplicationEvents
 class StockTest @Autowired constructor(
     val mvc: MockMvc,
     val catalog: CatalogService,
@@ -84,6 +88,19 @@ class StockTest @Autowired constructor(
             db.update("delete from item where id=?", id)
         }
         db.update("delete from plant where id=?", secondPlant)
+    }
+
+    @Test fun postingsPublishOneFactAndReplaysPublishNone(events: ApplicationEvents) {
+        val (id, unit) = material()
+        val opening = UUID.randomUUID()
+        put("${path(id)}/opening/$opening", incoming(unit))
+        put("${path(id)}/opening/$opening", incoming(unit))
+        put("${path(id)}/opening/${UUID.randomUUID()}", incoming(unit), 409)
+        assertEquals(listOf(id), events.stream(MaterialPosted::class.java).map { it.materialId }.toList())
+        val reversal = UUID.randomUUID()
+        put("${path(id)}/reversals/$reversal", reverse(opening))
+        put("${path(id)}/reversals/$reversal", reverse(opening))
+        assertEquals(2, events.stream(MaterialPosted::class.java).count())
     }
 
     @Test fun opensOneHundredPlatesOnce() {

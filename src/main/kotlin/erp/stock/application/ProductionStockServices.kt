@@ -116,13 +116,11 @@ class FinishedStockService(private val accounts: FinishedAccounts) : FinishedSto
 
     /** O inventário inicial é registrado uma única vez; repetir a mesma requisição é aceito. */
     @Transactional(propagation = MANDATORY)
-    override fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor) {
+    override fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor): Boolean {
         accounts.lock(plant, product)
-        ensureNoConflict(
-            accounts.open(plant, product, request, quantity, actor) || accounts.openedWith(plant, product, request, quantity),
-        ) {
-            "Inventário inicial já registrado"
-        }
+        val opened = accounts.open(plant, product, request, quantity, actor)
+        ensureNoConflict(opened || accounts.openedWith(plant, product, request, quantity)) { "Inventário inicial já registrado" }
+        return opened
     }
 }
 

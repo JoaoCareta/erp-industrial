@@ -3,6 +3,8 @@ package erp.costs.application
 import erp.access.api.PlantLock
 import erp.access.api.RecordScope
 import erp.costs.api.ActiveSalesChannel
+import erp.costs.api.ChannelChanged
+import erp.costs.api.ListingChanged
 import erp.costs.api.SalesChannelDirectory
 import erp.costs.domain.ChannelChange
 import erp.costs.domain.ChannelSettings
@@ -13,7 +15,6 @@ import erp.engineering.api.CatalogLookup
 import erp.production.api.BoardAmount
 import erp.production.api.BoardFinances
 import erp.shared.kernel.GroupId
-import erp.shared.kernel.PlantChanged
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.ensure
 import erp.shared.kernel.notFound
@@ -77,20 +78,22 @@ class SalesChannelService(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun change(plant: PlantId, id: String, change: ChannelChange): ChannelSettings {
         SalesChannels.requireValidId(id)
-        events.publishEvent(PlantChanged(plant))
         plants.lock(plant)
-        return SalesChannels.change(id, list(plant), change).also { channels.store(plant, it) }
+        return SalesChannels.change(id, list(plant), change).also {
+            channels.store(plant, it)
+            events.publishEvent(ChannelChanged(plant, id))
+        }
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun listing(group: GroupId, plant: PlantId, product: UUID, channelId: String, change: ListingChange): ChannelSettings {
         catalog.product(group, product)
-        events.publishEvent(PlantChanged(plant))
         plants.lock(plant)
         val channel = list(plant, product).find { it.id == channelId } ?: missingChannel()
         val updated = channel.withListing(change)
         channels.store(plant, channel)
         channels.storeListing(group, plant, product, updated)
+        events.publishEvent(ListingChanged(plant, product, channelId))
         return updated
     }
 }

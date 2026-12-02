@@ -1,12 +1,12 @@
 package erp.access.application
 
+import erp.access.api.AdministrationChanged
 import erp.access.domain.AdminPerson
 import erp.access.domain.PersonRule
 import erp.access.domain.Sector
 import erp.access.domain.ruleChanges
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
-import erp.shared.kernel.PlantChanged
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.notFound
 import org.springframework.context.ApplicationEventPublisher
@@ -29,7 +29,7 @@ class AdministrationGate(
     fun lockedGroup(actor: Actor, plant: PlantId): GroupId {
         val group = accounts.lockGroup(plant) ?: notFound("Unidade não encontrada")
         authorization.requireAdmin(actor, plant)
-        events.publishEvent(PlantChanged(plant))
+        events.publishEvent(AdministrationChanged(plant))
         return group
     }
 

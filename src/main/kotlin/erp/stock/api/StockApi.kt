@@ -3,6 +3,7 @@ package erp.stock.api
 import erp.engineering.api.MaterialReference
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import java.math.BigDecimal
 import java.time.Instant
@@ -127,7 +128,8 @@ interface FinishedStock {
 
     fun inspectReturn(plant: PlantId, product: UUID, good: Int)
 
-    fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor)
+    /** Devolve falso quando a mesma requisição já tinha aberto o estoque com a mesma quantidade. */
+    fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor): Boolean
 }
 
 data class Separation(val id: UUID, val quantity: Int, val consumed: Int, val cancelled: Boolean) {
@@ -181,3 +183,6 @@ interface InternalProductionStock {
 
     fun consumptions(plant: PlantId, order: UUID): List<InternalUse>
 }
+
+/** Uma abertura, entrada ou estorno foi lançado no razão de um material. */
+data class MaterialPosted(override val plant: PlantId, val materialId: UUID) : PlantEvent

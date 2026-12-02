@@ -3,8 +3,11 @@ package erp.sales.application
 import erp.access.api.RecordScope
 import erp.costs.api.SalesChannelDirectory
 import erp.engineering.api.CatalogLookup
+import erp.sales.api.KitStockOpened
+import erp.sales.api.SaleCancelled
 import erp.sales.api.SaleConfirmed
 import erp.sales.api.SaleDispatched
+import erp.sales.api.SaleReturned
 import erp.sales.domain.ReturnKind
 import erp.sales.domain.ReturnRecord
 import erp.sales.domain.Sale
@@ -12,7 +15,6 @@ import erp.sales.domain.SaleDispatch
 import erp.sales.domain.requireSameDispatch
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
-import erp.shared.kernel.PlantChanged
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.notFound
 import erp.stock.api.FinishedStock
@@ -69,9 +71,8 @@ class SalesService(
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun open(group: GroupId, plant: PlantId, product: UUID, request: UUID, kits: Int, actor: Actor): KitBalance {
-        events.publishEvent(PlantChanged(plant))
         catalog.product(group, product)
-        stock.open(plant, product, request, kits, actor)
+        if (stock.open(plant, product, request, kits, actor)) events.publishEvent(KitStockOpened(plant, product, kits))
         return stock.balance(plant, product)
     }
 
@@ -113,22 +114,22 @@ class SalesService(
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun cancel(plant: PlantId, id: UUID, on: LocalDate, actor: Actor): Sale {
-        events.publishEvent(PlantChanged(plant))
         val sale = sale(plant, id, lock = true)
         if (!sale.cancels(on, sales.cancelledOn(plant, id))) return sale
         stock.cancelSale(plant, sale.productId, sale.quantity)
         sales.cancel(plant, id, on, actor)
+        events.publishEvent(SaleCancelled(plant, id))
         return sale(plant, id)
     }
 
     /** Ajustes não movimentam estoque; inspeções devolvem ao estoque somente os kits bons. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun recordReturn(plant: PlantId, id: UUID, dispatch: UUID, event: UUID, record: ReturnRecord, actor: Actor): Sale {
-        events.publishEvent(PlantChanged(plant))
         val sale = sale(plant, id, lock = true)
         val shipment = sales.dispatches(plant, id).find { it.id == dispatch } ?: notFound("Expedição ausente nesta venda")
         if (!record.accepts(shipment, sales.returnEvent(plant, id, dispatch, record.kind, event))) return sale
         sales.insertReturn(plant, id, dispatch, event, record, actor)
+        events.publishEvent(SaleReturned(plant, id, record.quantity))
         if (record.kind == ReturnKind.inspection) stock.inspectReturn(plant, sale.productId, record.good)
         return sale(plant, id)
     }
