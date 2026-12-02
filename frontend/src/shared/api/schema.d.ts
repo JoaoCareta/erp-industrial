@@ -620,6 +620,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/production-orders/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Histórico de apontamentos do Kanban, do mais recente, com production.read e access.operations. Até 500 linhas. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Apontamentos com pessoa, instante, OS, peça e etapa */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StageReportEntry"][];
+                    };
+                };
+                /** @description Autenticação necessária */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem acesso ao histórico nesta fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/production-orders/kanban": {
         parameters: {
             query?: never;
@@ -6565,6 +6617,11 @@ export interface components {
             stepIndex: number;
             /** Format: int32 */
             quantity: number;
+            /**
+             * Format: int32
+             * @description Peças perdidas na etapa: saem do saldo e não seguem para a próxima. Concluídas mais perdidas precisam ser positivas.
+             */
+            lost?: number;
             consumption?: components["schemas"]["StageConsumption"];
         };
         OrderStage: {
@@ -6579,6 +6636,8 @@ export interface components {
             fields?: components["schemas"]["PreviewField"][];
             /** @description Falso quando a ação de apontar está bloqueada neste setor. */
             canReport?: boolean;
+            /** @description Peças perdidas na etapa, em inteiro decimal exato. */
+            lost: string;
         };
         ExecutionPiece: {
             /** Format: int32 */
@@ -6599,6 +6658,22 @@ export interface components {
             consumed: components["schemas"]["StockQuantity"];
             remaining: components["schemas"]["StockQuantity"];
         };
+        StageReportEntry: {
+            /** Format: uuid */
+            orderId: string;
+            /** Format: int64 */
+            number: number;
+            piece: string;
+            stage: string;
+            /** Format: int32 */
+            quantity: number;
+            /** Format: int32 */
+            lost: number;
+            consumption: components["schemas"]["StageConsumption"];
+            actor: string;
+            /** Format: date-time */
+            occurredAt: string;
+        };
         StageReport: {
             /** Format: uuid */
             requestId: string;
@@ -6608,6 +6683,8 @@ export interface components {
             stepIndex: number;
             /** Format: int32 */
             quantity: number;
+            /** Format: int32 */
+            lost: number;
             consumption: components["schemas"]["StageConsumption"];
             actor?: string;
             /** Format: date-time */

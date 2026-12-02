@@ -1,6 +1,7 @@
 package erp.production.application
 
 import erp.production.api.Execution
+import erp.production.api.StageReportEntry
 import erp.production.api.StageTotal
 import erp.production.api.StageTotals
 import erp.production.domain.RoutingProgress
@@ -36,6 +37,20 @@ class ExecutionService(
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun detail(plant: String, id: UUID): Execution = RoutingProgress.of(orders.aggregate(plant, id), reports.forOrder(plant, id))
+
+    /** Histórico consolidado para quem administra a fábrica: os últimos [limit] apontamentos, do mais recente. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun history(plant: String, limit: Int = 500): List<StageReportEntry> {
+        val byId = repository.list(plant).associateBy { it.id }
+        return reports.recent(plant, limit).mapNotNull { (orderId, r) ->
+            val order = byId[orderId] ?: return@mapNotNull null
+            val piece = order.pieces.getOrNull(r.pieceIndex)
+            StageReportEntry(
+                orderId, order.number, piece?.name.orEmpty(), piece?.steps?.getOrNull(r.stepIndex).orEmpty(),
+                r.quantity, r.lost, r.consumption, r.actor.orEmpty(), r.occurredAt,
+            )
+        }
+    }
 
     override fun rows(plant: String): List<StageTotal> = RoutingProgress.columns(board(plant))
 

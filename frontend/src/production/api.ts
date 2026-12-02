@@ -30,6 +30,7 @@ export const productionPaths = {
   products: orders + "/products",
   corrections: orders + "/corrections",
   kanban: orders + "/kanban",
+  reports: orders + "/reports",
   order,
   execution: (id: string) => order(id) + "/execution",
   finishedReceipts: (id: string) => order(id) + "/finished-receipts",

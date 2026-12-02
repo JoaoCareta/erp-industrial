@@ -23,7 +23,14 @@ import erp.purchasing.api.PriceMethod
 import erp.purchasing.domain.Purchase
 import erp.purchasing.domain.PurchaseMath
 import erp.purchasing.domain.PurchaseOrder
+import erp.production.api.OrderPiece
+import erp.production.api.StageReport
+import erp.production.domain.ProductionOrder
+import erp.production.domain.RoutingProgress
+import erp.production.domain.StageCommand
 import erp.shared.kernel.DomainError
+import erp.stock.domain.StockAccount
+import erp.stock.domain.listedAccounts
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -32,6 +39,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -194,5 +202,39 @@ class DomainRulesTest {
             PartLedger(listOf(opening)).move(PartMove(id(), part, PartMoveKind.opening, 5, "De novo", null), PartBalance(5))
         }
         assertEquals("O inventário inicial desta peça já foi registrado", repeated.message)
+    }
+
+    @Test fun stockListKeepsTheBalanceUnitButShowsTheCurrentName() {
+        val material = id()
+        val (plate, box) = id() to id()
+        val renamed = StockAccount(material, "12345", "Subproduto", box, "CX")
+        val stored = StockAccount(material, "MP-001", "MDF Cru", plate, "PL")
+        val listed = listedAccounts(mapOf(material to renamed), mapOf(material to stored)).single()
+        assertEquals(StockAccount(material, "12345", "Subproduto", plate, "PL"), listed)
+        val removed = listedAccounts(emptyMap(), mapOf(material to stored)).single()
+        assertEquals(stored, removed)
+    }
+
+    @Test fun stageLossLeavesTheStepWithoutReachingTheNextOne() {
+        val now = Instant.parse("2026-12-02T12:00:00Z")
+        val order = ProductionOrder(
+            id(), 2, id(), "VN1", "Vila", 1, 150, now, now,
+            listOf(OrderPiece("Casinha Branca", 2, listOf("Corte Laser", "Limpeza"))), emptyList(),
+        )
+        val cut = StageReport(id(), 0, 0, 60, null, "Operador", now, lost = 4)
+        val execution = RoutingProgress.of(order, listOf(cut))
+        val (laser, cleaning) = execution.pieces.single().steps
+        assertEquals("236", laser.available)
+        assertEquals("4", laser.lost)
+        assertEquals("60", cleaning.available)
+        assertTrue(RoutingProgress.accepts(order, execution, id(), StageCommand(0, 1, 0, null, lost = 60)))
+        val over = assertThrows<DomainError.Conflict> {
+            RoutingProgress.accepts(order, execution, id(), StageCommand(0, 1, 50, null, lost = 11))
+        }
+        assertEquals("Peças concluídas e perdidas acima do saldo disponível nesta etapa (60)", over.message)
+        assertThrows<DomainError.Invalid> { RoutingProgress.accepts(order, execution, id(), StageCommand(0, 1, 0, null)) }
+        assertThrows<DomainError.Conflict> {
+            RoutingProgress.accepts(order, execution, cut.requestId, StageCommand(0, 0, 60, null, lost = 0))
+        }
     }
 }

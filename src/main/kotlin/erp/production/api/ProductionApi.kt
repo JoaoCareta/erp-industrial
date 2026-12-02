@@ -60,10 +60,25 @@ data class StageReport(
     val consumption: Consumption?,
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val actor: String?,
     val occurredAt: Instant,
+    val lost: Int = 0,
 )
 
 /** Campo rotulado de um cartão do Kanban ou da prévia do administrador. */
 data class PreviewField(val label: String, val value: String)
+
+/** Linha do histórico de apontamentos da fábrica: quem apontou, quando, em qual OS, peça e etapa. */
+data class StageReportEntry(
+    val orderId: UUID,
+    val number: Long,
+    val piece: String,
+    val stage: String,
+    val quantity: Int,
+    val lost: Int,
+    val consumption: Consumption?,
+    val actor: String,
+    val occurredAt: Instant,
+)
+
 
 data class StageProgress(
     val stepIndex: Int,
@@ -72,6 +87,7 @@ data class StageProgress(
     val completed: String,
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val fields: List<PreviewField> = emptyList(),
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val canReport: Boolean? = null,
+    val lost: String = "0",
 )
 
 data class PieceProgress(

@@ -112,6 +112,7 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
         row.getObject("material_id", UUID::class.java)?.let { Consumption(it, row.getBigDecimal("consumed").plain()) },
         row.getString("display_actor"),
         checkNotNull(row.instant("occurred_at")),
+        row.getInt("lost"),
     )
 
     override fun forOrder(plant: String, order: UUID): List<StageReport> = db.query(
@@ -128,6 +129,13 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
         { row, _ -> row.getObject("order_id", UUID::class.java) to report(row) },
         plant,
     ).groupBy({ it.first }, { it.second })
+
+    override fun recent(plant: String, limit: Int): List<Pair<UUID, StageReport>> = db.query(
+        "select * from production_stage_report where plant_id=? order by sequence_id desc limit ?",
+        { row, _ -> row.getObject("order_id", UUID::class.java) to report(row) },
+        plant,
+        limit,
+    )
 
     override fun assemblyProgress(plant: String): List<StepTotal> = db.query(
         """select r.order_id,r.piece_index,r.step_index,sum(r.quantity) as amount from production_stage_report r
@@ -172,9 +180,10 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
     ) {
         db.update(
             """insert into production_stage_report(plant_id, order_id, request_id, piece_index, step_index,
-            quantity, material_id, consumed, actor_name, actor_issuer, actor_subject, occurred_at) values(?,?,?,?,?,?,?,?,?,?,?,?)""",
-            plant, order, request, command.pieceIndex, command.stepIndex, command.quantity, command.consumption?.materialId,
-            command.consumption?.quantity?.toBigDecimal(), actorName, actor.issuer, actor.subject, at,
+            quantity, lost, material_id, consumed, actor_name, actor_issuer, actor_subject, occurred_at) values(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            plant, order, request, command.pieceIndex, command.stepIndex, command.quantity, command.lost,
+            command.consumption?.materialId, command.consumption?.quantity?.toBigDecimal(), actorName, actor.issuer,
+            actor.subject, at,
         )
     }
 }

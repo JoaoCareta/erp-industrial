@@ -187,6 +187,42 @@
         }
       }
     },
+    "/api/units/{plant}/production-orders/reports": {
+      "get": {
+        "summary": "Histórico de apontamentos do Kanban, do mais recente, com production.read e access.operations. Até 500 linhas.",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Apontamentos com pessoa, instante, OS, peça e etapa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StageReportEntry"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticação necessária"
+          },
+          "403": {
+            "description": "Sem acesso ao histórico nesta fábrica"
+          }
+        }
+      }
+    },
     "/api/units/{plant}/production-orders/kanban": {
       "get": {
         "summary": "Consultar as OS liberadas e o andamento das peças por etapa, com production.read",
@@ -5195,8 +5231,15 @@
           "quantity": {
             "type": "integer",
             "format": "int32",
-            "minimum": 1,
+            "minimum": 0,
             "maximum": 2147483647
+          },
+          "lost": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "Peças perdidas na etapa: saem do saldo e não seguem para a próxima. Concluídas mais perdidas precisam ser positivas."
           },
           "consumption": {
             "$ref": "#/components/schemas/StageConsumption"
@@ -5209,7 +5252,8 @@
           "stepIndex",
           "name",
           "available",
-          "completed"
+          "completed",
+          "lost"
         ],
         "properties": {
           "stepIndex": {
@@ -5240,6 +5284,11 @@
           "canReport": {
             "type": "boolean",
             "description": "Falso quando a ação de apontar está bloqueada neste setor."
+          },
+          "lost": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Peças perdidas na etapa, em inteiro decimal exato."
           }
         }
       },
@@ -5309,6 +5358,59 @@
           }
         }
       },
+      "StageReportEntry": {
+        "type": "object",
+        "required": [
+          "orderId",
+          "number",
+          "piece",
+          "stage",
+          "quantity",
+          "lost",
+          "consumption",
+          "actor",
+          "occurredAt"
+        ],
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "piece": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "lost": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "consumption": {
+            "$ref": "#/components/schemas/StageConsumption"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "StageReport": {
         "type": "object",
         "required": [
@@ -5317,7 +5419,8 @@
           "stepIndex",
           "quantity",
           "consumption",
-          "occurredAt"
+          "occurredAt",
+          "lost"
         ],
         "properties": {
           "requestId": {
@@ -5337,7 +5440,13 @@
           "quantity": {
             "type": "integer",
             "format": "int32",
-            "minimum": 1,
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "lost": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
             "maximum": 2147483647
           },
           "consumption": {

@@ -5,12 +5,13 @@ import type { MaterialUse, ReportData } from "../domain/execution";
 type Props = {
   materials: MaterialUse[];
   available: string;
-  save: (quantity: number, consumption: ReportData["consumption"]) => void;
+  save: (quantity: number, consumption: ReportData["consumption"], lost: number) => void;
 };
 
-/** Peças concluídas na etapa e, opcionalmente, o material consumido da reserva da OS. */
+/** Peças concluídas e perdidas na etapa e, opcionalmente, o material consumido da reserva da OS. */
 export function ReportForm({ materials, available, save }: Props) {
   const [pieces, setPieces] = useState("");
+  const [losses, setLosses] = useState("");
   const [materialId, setMaterial] = useState("");
   const [amount, setAmount] = useState("");
   const [error, warn] = useState("");
@@ -18,26 +19,37 @@ export function ReportForm({ materials, available, save }: Props) {
   const max = Math.min(Number(available), 2147483647);
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    const quantity = Number(pieces);
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > max)
-      return warn("Informe uma quantidade inteira dentro do saldo da etapa.");
-    if (!material) return save(quantity, null);
+    const quantity = Number(pieces || 0);
+    const lost = Number(losses || 0);
+    if (![quantity, lost].every((n) => Number.isInteger(n) && n >= 0) || quantity + lost < 1 || quantity + lost > max)
+      return warn("Informe peças concluídas ou perdidas como quantidade inteira, somando até " + max + " (saldo da etapa).");
+    if (!material) return save(quantity, null, lost);
     const decimal = parsePositiveDecimal(amount);
     if (decimal === null) return warn("Informe um consumo positivo com até seis casas decimais.");
-    save(quantity, { materialId, quantity: decimal });
+    save(quantity, { materialId, quantity: decimal }, lost);
   }
   return (
     <form className="report-form" onSubmit={submit}>
       <label>
-        Quantidade de peças
+        Peças concluídas
         <input
           type="number"
-          required
-          min="1"
+          min="0"
           step="1"
           max={max}
           value={pieces}
           onChange={(e) => setPieces(e.target.value)}
+        />
+      </label>
+      <label>
+        Peças perdidas
+        <input
+          type="number"
+          min="0"
+          step="1"
+          max={max}
+          value={losses}
+          onChange={(e) => setLosses(e.target.value)}
         />
       </label>
       {materials.length > 0 && (

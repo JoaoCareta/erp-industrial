@@ -29,7 +29,10 @@ export function ReportArea({ work, target, available, command, send, resume }: P
   if (pending && sameStep(pending, target))
     return (
       <div className="work-pending">
-        <strong>{integerFormat.format(pending.data.quantity)} peças</strong>
+        <strong>
+          {integerFormat.format(pending.data.quantity)} peças
+          {pending.data.lost ? " · " + integerFormat.format(pending.data.lost) + " perdidas" : ""}
+        </strong>
         {pending.data.consumption && <span>{consumptionLabel(work.materials, pending.data.consumption)}</span>}
         <button className="order-action" disabled={busy} onClick={() => send(pending)}>
           {busy ? "Enviando…" : "Reenviar apontamento"}
@@ -42,13 +45,10 @@ export function ReportArea({ work, target, available, command, send, resume }: P
     <ReportForm
       materials={work.materials}
       available={available}
-      save={(quantity, consumption) =>
-        send({
-          orderId: work.orderId,
-          requestId: crypto.randomUUID(),
-          data: { pieceIndex: target.pieceIndex, stepIndex: target.stepIndex, quantity, consumption },
-        })
-      }
+      save={(quantity, consumption, lost) => {
+        const data = { pieceIndex: target.pieceIndex, stepIndex: target.stepIndex, quantity, consumption };
+        send({ orderId: work.orderId, requestId: crypto.randomUUID(), data: lost ? { ...data, lost } : data });
+      }}
     />
   );
 }

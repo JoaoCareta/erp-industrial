@@ -9,13 +9,15 @@ import erp.production.api.StageProgress
 import erp.production.api.StageReport
 import erp.production.api.StageTotal
 import erp.shared.kernel.conflict
+import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.plain
 import java.math.BigDecimal
 import java.util.UUID
 
-data class StageCommand(val pieceIndex: Int, val stepIndex: Int, val quantity: Int, val consumption: Consumption?)
+/** Apontamento de etapa: peças concluídas seguem para a próxima etapa; peças perdidas saem do roteiro. */
+data class StageCommand(val pieceIndex: Int, val stepIndex: Int, val quantity: Int, val consumption: Consumption?, val lost: Int = 0)
 
 /**
  * Saldo de cada etapa do roteiro. A etapa pode receber o volume concluído na anterior, descontadas as peças já apontadas nela;
@@ -24,15 +26,18 @@ data class StageCommand(val pieceIndex: Int, val stepIndex: Int, val quantity: I
 object RoutingProgress {
     fun of(order: ProductionOrder, reports: List<StageReport>): Execution {
         ensureNoConflict(order.releasedAt != null) { "Libere a OS antes de iniciar o roteiro" }
-        val completed = reports.groupBy { it.pieceIndex to it.stepIndex }.mapValues { (_, work) -> work.sumOf { it.quantity.toLong() } }
+        val byStep = reports.groupBy { it.pieceIndex to it.stepIndex }
+        val completed = byStep.mapValues { (_, work) -> work.sumOf { it.quantity.toLong() } }
+        val lost = byStep.mapValues { (_, work) -> work.sumOf { it.lost.toLong() } }
         val pieces = order.pieces.mapIndexed { pieceIndex, piece ->
             val total = order.quantity.toLong() * piece.perKit
             var received = total
             val steps = piece.steps.mapIndexed { stepIndex, name ->
                 val done = completed.getOrDefault(pieceIndex to stepIndex, 0L)
-                val available = received - done
+                val discarded = lost.getOrDefault(pieceIndex to stepIndex, 0L)
+                val available = received - done - discarded
                 received = done
-                StageProgress(stepIndex, name, available.toString(), done.toString())
+                StageProgress(stepIndex, name, available.toString(), done.toString(), lost = discarded.toString())
             }
             PieceProgress(pieceIndex, piece.name, total.toString(), steps)
         }
@@ -55,7 +60,8 @@ object RoutingProgress {
      */
     fun accepts(order: ProductionOrder, before: Execution, request: UUID, command: StageCommand): Boolean {
         before.reports.find { it.requestId == request }?.let { replay ->
-            ensureNoConflict(StageCommand(replay.pieceIndex, replay.stepIndex, replay.quantity, replay.consumption) == command) {
+            val recorded = StageCommand(replay.pieceIndex, replay.stepIndex, replay.quantity, replay.consumption, replay.lost)
+            ensureNoConflict(recorded == command) {
                 "Chave de apontamento reutilizada com outros dados"
             }
             return false
@@ -64,7 +70,12 @@ object RoutingProgress {
         val step = ensureNotNull(before.pieces.getOrNull(command.pieceIndex)?.steps?.getOrNull(command.stepIndex)) {
             "Etapa ausente no roteiro da peça"
         }
-        ensureNoConflict(command.quantity.toLong() <= step.available.toLong()) { "Quantidade acima do saldo disponível nesta etapa" }
+        ensure(command.quantity >= 0 && command.lost >= 0 && command.quantity + command.lost > 0) {
+            "Informe as peças concluídas ou a perda"
+        }
+        ensureNoConflict(command.quantity.toLong() + command.lost <= step.available.toLong()) {
+            "Peças concluídas e perdidas acima do saldo disponível nesta etapa (${step.available})"
+        }
         command.consumption?.let { used ->
             if (before.materials.none { it.materialId == used.materialId }) conflict("Material ausente na ficha da OS")
         }

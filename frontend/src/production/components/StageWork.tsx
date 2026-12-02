@@ -25,7 +25,9 @@ function History({ work, target }: { work: Execution; target: WorkTarget }) {
       {reports.map((r) => (
         <div className="work-event" key={r.requestId}>
           <time dateTime={r.occurredAt}>{formatDateTime(r.occurredAt, timeZone)}</time>
-          <strong>{integerFormat.format(r.quantity)} peças</strong>
+          <strong>{integerFormat.format(r.quantity)} peças
+            {r.lost ? " · " + integerFormat.format(r.lost) + " perdidas" : ""}
+          </strong>
           {r.actor && <span>{r.actor}</span>}
           {r.consumption && <small>{consumptionLabel(work.materials, r.consumption)}</small>}
         </div>
