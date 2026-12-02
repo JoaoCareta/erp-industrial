@@ -31,7 +31,7 @@ test("mostra a foto, preserva ao salvar dados e remove somente por ação explí
   const select = () => fireEvent.click(screen.getByRole("button", { name: "KIT · Kit" }));
   const submit = () =>
     act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Salvar cadastro" }));
+      fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
     });
   select();
   expect((await screen.findByRole<HTMLImageElement>("img", { name: "Foto do item" })).src).toBe(png);
@@ -82,7 +82,7 @@ test("descarta a leitura com erro sem reenviar a seleção anterior", async () =
   expect(input.checkValidity()).toBe(true);
   expect(screen.getByRole("img", { name: "Foto do item" }).getAttribute("src")).toBe(png);
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Salvar cadastro" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
   });
   expect(save.mock.lastCall?.[1]).not.toHaveProperty("photo");
   vi.restoreAllMocks();

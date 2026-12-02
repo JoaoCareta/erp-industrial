@@ -107,6 +107,9 @@ export function EntryForm(props: Props) {
   return <EntryCommand {...props} storageKey={"erp.entry." + JSON.stringify([accountId, plant.id, props.command])} />;
 }
 
+/** Só formulários com campos viram cartão; um comando de botão único fica solto na seção. */
+const formClass = (fields: unknown[]) => (fields.length > 0 ? "entry-form" : undefined);
+
 export function EntryCommand(props: Props & { storageKey: string }) {
   const { storageKey, label, fields, preview, submit, done } = props;
   const command = useIdempotentCommand<Intent>(storageKey, parser(fields));
@@ -137,7 +140,7 @@ export function EntryCommand(props: Props & { storageKey: string }) {
   }
   return (
     <form
-      className={fields.length > 0 ? "entry-form" : undefined}
+      className={formClass(fields)}
       onChange={(e) => {
         clearDependents(e.currentTarget, fields, e.target);
         setValues(read(e.currentTarget, fields));
