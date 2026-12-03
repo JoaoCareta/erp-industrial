@@ -119,6 +119,9 @@ class DirectoryIdentityTest {
             )
             assertEquals(expected.map { json.valueToTree<JsonNode>(it) }, updates.map { json.readTree(it) })
             directory.disable(issuer, subject)
+            // Remover libera login e e-mail: um novo cadastro pode reusá-los sem conflito no diretório.
+            val released = mapOf("enabled" to false, "username" to "removido.$subject", "email" to "")
+            assertEquals(json.valueToTree<JsonNode>(released), json.readTree(updates.last()))
             val count = calls.size
             assertThrows<DomainError> { directory.disable("https://elsewhere.example", subject) }
             assertEquals(count, calls.size)
