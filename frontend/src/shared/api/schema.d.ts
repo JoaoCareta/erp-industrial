@@ -6622,6 +6622,7 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        /** @description Reais com até duas casas decimais */
                         unitCost: string;
                         source: string;
                         reason: string;
@@ -6704,6 +6705,7 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        /** @description Reais com até duas casas decimais */
                         unitCost: string;
                         source: string;
                     };
@@ -8820,6 +8822,7 @@ export interface components {
              * @description Compatibilidade. A simulação usa o tempo da versão publicada.
              */
             minutes?: string;
+            /** @description Reais com até duas casas decimais */
             rate: string;
         };
         /** @description Para calcular somente o custo industrial, omita canal, comissão, imposto e margem. Para simular o preço pela margem desejada, informe o conjunto completo. */
@@ -8828,6 +8831,7 @@ export interface components {
             fixedFee?: string;
             method: string;
             stages: components["schemas"]["StageRate"][];
+            /** @description Reais com até duas casas decimais */
             external: string;
             channel?: string;
             commission?: string;

@@ -732,7 +732,7 @@ class ProductionOrderTest @Autowired constructor(
             val path = "$base/$id"
             put(path, mapOf("productId" to producer, "quantity" to 10, "version" to revision))
             val estimate = "/api/units/$plant/costs/internal-orders/$id/estimate"
-            val body = mapOf("unitCost" to "0.034", "source" to "Ensaio")
+            val body = mapOf("unitCost" to "0.03", "source" to "Ensaio")
             put("$path/closure", mapOf("reason" to "Sem estimativa", "totalCost" to "0"), 409)
             put(estimate, body)
             put("$path/release")
@@ -745,7 +745,7 @@ class ProductionOrderTest @Autowired constructor(
 
         // Correção auditada da estimativa (auditoria 2.6): com motivo, só com a OS aberta e depois de estimada.
         fun correction(path: String) = "/api/units/$plant/costs/internal-orders/${path.substringAfterLast('/')}/estimate/correction"
-        val fixed = mapOf("unitCost" to "0.05", "source" to "Ensaio refeito", "reason" to "Digitei 0,034")
+        val fixed = mapOf("unitCost" to "0.05", "source" to "Ensaio refeito", "reason" to "Digitei 0,03")
         put(correction(first), fixed + ("reason" to " "), 400)
         put(correction(first), fixed + ("unitCost" to "2000000000"), 400)
         put(correction(first), fixed)
@@ -754,7 +754,7 @@ class ProductionOrderTest @Autowired constructor(
             "%/${first.substringAfterLast('/')}/%",
         )
         assertEquals(
-            listOf("0.034->0.05" to "Digitei 0,034"),
+            listOf("0.03->0.05" to "Digitei 0,03"),
             audited.map {
                 it["target"].toString().substringAfterLast('/') to it["reason"]
             },

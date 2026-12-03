@@ -98,19 +98,22 @@ class CostRulesTest {
         invalid { quote(shop.copy(method = "median")) }
         invalid { quote(shop.copy(fixedFee = "1.234")) }
         invalid { quote(shop.copy(stages = shop.stages.take(1))) }
-        assertEquals("Informe valores com até seis casas decimais", invalid { quote(shop.copy(external = "x")) }.message)
+        val reais = "Informe valores em reais com até duas casas decimais"
+        assertEquals(reais, invalid { quote(shop.copy(external = "x")) }.message)
+        assertEquals(reais, invalid { quote(shop.copy(external = "1.234")) }.message)
+        assertEquals(reais, invalid { quote(shop.copy(stages = shop.stages.map { it.copy(rate = "10.555") })) }.message)
     }
 
     @Test fun internalEstimateKeepsTheTrimmedSourceAndOnlyAcceptsTheSameRepetition() {
         val source = "F".repeat(Limits.NOTE)
-        assertEquals(BigDecimal("1.250000") to source, InternalCost.estimate(InternalEstimate("1.250000", " $source ")))
+        assertEquals(BigDecimal("1.25") to source, InternalCost.estimate(InternalEstimate("1.25", " $source ")))
         invalid { InternalCost.estimate(InternalEstimate("1.25", source + "F")) }
         invalid { InternalCost.estimate(InternalEstimate("1.25", "  ")) }
         assertEquals("F", InternalCost.estimate(InternalEstimate("1.25", "F")).second)
-        invalid { InternalCost.estimate(InternalEstimate("1.2345678", "Ficha")) }
+        invalid { InternalCost.estimate(InternalEstimate("1.234", "Ficha")) }
         // Auditoria N6: tetos de negócio na estimativa e no custo total; zero só sem consumo.
         InternalCost.estimate(InternalEstimate("1000000000", "Ficha"))
-        invalid { InternalCost.estimate(InternalEstimate("1000000000.000001", "Ficha")) }
+        invalid { InternalCost.estimate(InternalEstimate("1000000000.01", "Ficha")) }
         assertEquals("100000000000.00", InternalCost.total("100000000000").toString())
         invalid { InternalCost.total("100000000000.01") }
         val open = InternalCost(BigDecimal.ONE, "Ficha", null)

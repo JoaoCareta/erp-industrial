@@ -4613,7 +4613,9 @@
                 ],
                 "properties": {
                   "unitCost": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "^\\d{1,13}(\\.\\d{1,2})?$",
+                    "description": "Reais com até duas casas decimais"
                   },
                   "source": {
                     "type": "string"
@@ -4690,7 +4692,9 @@
                 ],
                 "properties": {
                   "unitCost": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "^\\d{1,13}(\\.\\d{1,2})?$",
+                    "description": "Reais com até duas casas decimais"
                   },
                   "source": {
                     "type": "string"
@@ -8502,7 +8506,9 @@
             "description": "Compatibilidade. A simulação usa o tempo da versão publicada."
           },
           "rate": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\d{1,13}(\\.\\d{1,2})?$",
+            "description": "Reais com até duas casas decimais"
           }
         },
         "required": [
@@ -8528,7 +8534,9 @@
             }
           },
           "external": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\d{1,13}(\\.\\d{1,2})?$",
+            "description": "Reais com até duas casas decimais"
           },
           "channel": {
             "type": "string"
