@@ -8,11 +8,13 @@ import erp.planning.api.PlanningWeek
 import erp.planning.domain.Capacity
 import erp.planning.domain.KitPart
 import erp.planning.domain.PartBalance
+import erp.planning.domain.PartEntry
 import erp.planning.domain.PartEvent
 import erp.planning.domain.capacity
 import erp.production.api.ProductionOrders
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.stock.api.AssemblyStock
 import erp.stock.api.MaterialBalances
@@ -25,7 +27,11 @@ import java.time.Instant
 import java.util.UUID
 
 interface PieceMovements {
-    fun all(plant: PlantId): List<PartEvent>
+    /** O movimento com [id] (repetição) e todos os da peça [part]: o que o [erp.planning.domain.PartLedger] confere. */
+    fun forMove(plant: PlantId, id: UUID, part: UUID): List<PartEvent>
+
+    /** Histórico do mais novo para o mais antigo, só das peças em [parts] quando informadas. */
+    fun page(plant: PlantId, parts: Set<UUID>?, cursor: String?): Page<PartEntry>
 
     fun totals(plant: PlantId): Map<UUID, PartBalance>
 

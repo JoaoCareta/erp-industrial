@@ -3890,7 +3890,13 @@ export interface paths {
         /** Histórico de divergências */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Só as correções desta OS */
+                    order?: string;
+                    state?: "pending" | "applied";
+                    /** @description Valor de next da página anterior */
+                    after?: string;
+                };
                 header?: never;
                 path: {
                     plant: string;
@@ -3905,7 +3911,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Correction"][];
+                        "application/json": components["schemas"]["CorrectionPage"];
                     };
                 };
                 /** @description Dados inválidos */
@@ -4510,7 +4516,12 @@ export interface paths {
         /** Remessas e retornos */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Busca por OS, lote, peça ou terceiro, até 100 caracteres */
+                    q?: string;
+                    /** @description Valor de next da página anterior */
+                    after?: string;
+                };
                 header?: never;
                 path: {
                     plant: string;
@@ -4525,7 +4536,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Shipment"][];
+                        "application/json": components["schemas"]["ShipmentPage"];
                     };
                 };
                 /** @description Dados inválidos */
@@ -4580,7 +4591,65 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Lote de terceiros */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    key: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Shipment"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Registro ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflito de saldo, chave ou revisão */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         /** Registrar envio */
         put: {
             parameters: {
@@ -4813,7 +4882,12 @@ export interface paths {
         /** Histórico de peças */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Ids das peças separados por vírgula, até 200 */
+                    parts?: string;
+                    /** @description Valor de next da página anterior */
+                    after?: string;
+                };
                 header?: never;
                 path: {
                     plant: string;
@@ -4828,7 +4902,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["PartEvent"][];
+                        "application/json": components["schemas"]["PartEntryPage"];
                     };
                 };
                 /** @description Dados inválidos */
@@ -5904,6 +5978,79 @@ export interface paths {
                 };
             };
         };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/outsourcing/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resumo dos lotes de terceiros */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LotSummary"][];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Registro ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflito de saldo, chave ou revisão */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -7655,6 +7802,54 @@ export interface components {
         DirectorySector: {
             id: string;
             name: string;
+        };
+        PartEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            partId: string;
+            kind: string;
+            /** Format: int32 */
+            quantity: number;
+            /** Format: int32 */
+            physical: number;
+            /** Format: int32 */
+            reserved: number;
+            reason: string;
+            /** Format: uuid */
+            origin?: string | null;
+            /** @description Já existe estorno deste movimento */
+            reversed: boolean;
+        };
+        /** @description Até 100 itens; next pede a página seguinte e é nulo na última */
+        PartEntryPage: {
+            items: components["schemas"]["PartEntry"][];
+            next: string | null;
+        };
+        /** @description Até 100 itens; next pede a página seguinte e é nulo na última */
+        CorrectionPage: {
+            items: components["schemas"]["Correction"][];
+            next: string | null;
+        };
+        /** @description Até 100 itens; next pede a página seguinte e é nulo na última */
+        ShipmentPage: {
+            items: components["schemas"]["Shipment"][];
+            next: string | null;
+        };
+        /** @description Totais de todos os lotes de uma unidade de contrato */
+        LotSummary: {
+            /** @enum {string} */
+            contractUnit: "kit" | "piece";
+            /** Format: int64 */
+            lots: number;
+            /** Format: int64 */
+            planned: number;
+            /** Format: int64 */
+            delivered: number;
+            /** Format: int64 */
+            pending: number;
+            /** Format: int64 */
+            lost: number;
         };
         /** @description Até 100 itens; next pede a página seguinte e é nulo na última */
         ProductionOrderPage: {

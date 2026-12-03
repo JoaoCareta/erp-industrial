@@ -7,6 +7,7 @@ import erp.access.api.PlantDirectory
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
 import erp.outsourcing.application.DispatchOrder
+import erp.outsourcing.application.LotSummary
 import erp.outsourcing.application.OutsourcingService
 import erp.outsourcing.application.Shipment
 import erp.outsourcing.domain.ContractUnit
@@ -14,6 +15,7 @@ import erp.outsourcing.domain.Delivery
 import erp.outsourcing.domain.Dispatch
 import erp.outsourcing.domain.Supplement
 import erp.shared.kernel.BusinessDate
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Text
 import erp.shared.kernel.ensureNotNull
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import tools.jackson.databind.JsonNode
 import java.time.LocalDate
@@ -60,8 +63,23 @@ class OutsourcingController(
 
     @ScopedProjection
     @GetMapping
-    fun list(@PathVariable plant: String): List<Shipment> =
-        outsourcing.list(PlantId(plant), authorizer.unitScope(currentActor(), Permission.OUTSOURCING_OPEN, PlantId(plant)))
+    fun list(
+        @PathVariable plant: String,
+        @RequestParam(required = false) q: String?,
+        @RequestParam(required = false) after: String?,
+    ): Page<Shipment> =
+        outsourcing.list(PlantId(plant), authorizer.unitScope(currentActor(), Permission.OUTSOURCING_OPEN, PlantId(plant)), q, after)
+
+    @ScopedProjection
+    @GetMapping("/{key}")
+    fun shipment(@PathVariable plant: String, @PathVariable key: UUID): Shipment =
+        outsourcing.shipment(PlantId(plant), authorizer.unitScope(currentActor(), Permission.OUTSOURCING_OPEN, PlantId(plant)), key)
+
+    /** Só contagens, sem valores: quem abre a lista com campos restritos também vê o resumo. */
+    @ScopedProjection
+    @GetMapping("/summary")
+    @RequiresAction(Permission.OUTSOURCING_OPEN)
+    fun summary(access: PlantAccess): List<LotSummary> = outsourcing.summary(access.plant)
 
     @PutMapping("/{key}")
     @RequiresAction(Permission.OUTSOURCING_OPEN, Permission.OUTSOURCING_WRITE)

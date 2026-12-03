@@ -6,7 +6,6 @@ import {
   paymentText,
   serviceOf,
   serviceOptions,
-  totals,
   unitLabels,
   type Shipment,
 } from "../src/outsourcing/domain/lots";
@@ -99,20 +98,19 @@ describe("movimentos de peças", () => {
   });
 
   test("estorno uma única vez e nunca de estorno", () => {
-    const move = (id: string, kind: string, origin: string | null): PieceMove => ({
+    const move = (id: string, kind: string, reversed: boolean): PieceMove => ({
       id,
       partId: "p",
       kind,
       quantity: 1,
       reason: "",
-      origin,
+      origin: null,
+      reversed,
     });
-    const reserve = move("m1", "reserve", null);
-    const loss = move("m2", "loss", null);
-    const reversal = move("r1", "reversal", "m1");
-    const all = [reserve, loss, reversal];
-    expect(all.map((m) => canReverse(m, all))).toEqual([false, true, false]);
-    expect(canReverse(reserve, [reserve, loss])).toBe(true);
+    // O servidor marca o movimento já estornado; um estorno nunca é estornado.
+    expect(
+      [move("m1", "reserve", true), move("m2", "loss", false), move("r1", "reversal", false)].map(canReverse),
+    ).toEqual([false, true, false]);
   });
 
   test("lugar atual das peças", () => {
@@ -188,8 +186,6 @@ describe("remessas", () => {
       lot({ quantity: 10, delivered: 4, pending: 5, deliveries: [delivery(4, 1)] }),
       lot({ quantity: 3, delivered: 1, pending: 2, deliveries: [delivery(1, 0), delivery(0, 2)] }),
     ];
-    expect(totals(lots)).toStrictEqual({ planned: 13, delivered: 5, pending: 7, lost: 3 });
-    expect(totals([])).toStrictEqual({ planned: 0, delivered: 0, pending: 0, lost: 0 });
     expect(lost(lots[1])).toBe(2);
     expect(completion(lot({ quantity: 3, delivered: 1 }))).toBe("33,3");
     expect(completion(lot({ quantity: 10, delivered: 10 }))).toBe("100");

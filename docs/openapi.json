@@ -2540,19 +2540,17 @@
             "schema": {
               "type": "string"
             }
-          }
+          },
+          {"name": "order", "in": "query", "required": false, "schema": {"type": "string", "format": "uuid"}, "description": "Só as correções desta OS"},
+          {"name": "state", "in": "query", "required": false, "schema": {"type": "string", "enum": ["pending", "applied"]}},
+          {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Valor de next da página anterior"}
         ],
         "responses": {
           "200": {
             "description": "Operação confirmada",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Correction"
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/CorrectionPage"}
               }
             }
           },
@@ -3005,19 +3003,16 @@
             "schema": {
               "type": "string"
             }
-          }
+          },
+          {"name": "q", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Busca por OS, lote, peça ou terceiro, até 100 caracteres"},
+          {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Valor de next da página anterior"}
         ],
         "responses": {
           "200": {
             "description": "Operação confirmada",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Shipment"
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/ShipmentPage"}
               }
             }
           },
@@ -3040,6 +3035,38 @@
       }
     },
     "/api/units/{plant}/outsourcing/{key}": {
+      "get": {
+        "summary": "Lote de terceiros",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "key", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/Shipment"}
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Identidade inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          },
+          "404": {
+            "description": "Registro ausente"
+          },
+          "409": {
+            "description": "Conflito de saldo, chave ou revisão"
+          }
+        }
+      },
       "put": {
         "summary": "Registrar envio",
         "parameters": [
@@ -3226,19 +3253,16 @@
             "schema": {
               "type": "string"
             }
-          }
+          },
+          {"name": "parts", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Ids das peças separados por vírgula, até 200"},
+          {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Valor de next da página anterior"}
         ],
         "responses": {
           "200": {
             "description": "Operação confirmada",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PartEvent"
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/PartEntryPage"}
               }
             }
           },
@@ -4096,6 +4120,39 @@
                 "$ref": "#/components/schemas/GrantDecision"
               }
             }
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/outsourcing/summary": {
+      "get": {
+        "summary": "Resumo dos lotes de terceiros",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {"type": "array", "items": {"$ref": "#/components/schemas/LotSummary"}}
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Identidade inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          },
+          "404": {
+            "description": "Registro ausente"
+          },
+          "409": {
+            "description": "Conflito de saldo, chave ou revisão"
           }
         }
       }
@@ -5972,6 +6029,157 @@
         "type": "object",
         "properties": {"id": {"type": "string"}, "name": {"type": "string"}},
         "required": ["id", "name"]
+      },
+      "PartEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "partId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "physical": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reserved": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "reversed": {
+            "type": "boolean",
+            "description": "Já existe estorno deste movimento"
+          }
+        },
+        "required": [
+          "id",
+          "partId",
+          "kind",
+          "quantity",
+          "physical",
+          "reserved",
+          "reason",
+          "reversed"
+        ]
+      },
+      "PartEntryPage": {
+        "type": "object",
+        "description": "Até 100 itens; next pede a página seguinte e é nulo na última",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartEntry"
+            }
+          },
+          "next": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ]
+      },
+      "CorrectionPage": {
+        "type": "object",
+        "description": "Até 100 itens; next pede a página seguinte e é nulo na última",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Correction"
+            }
+          },
+          "next": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ]
+      },
+      "ShipmentPage": {
+        "type": "object",
+        "description": "Até 100 itens; next pede a página seguinte e é nulo na última",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Shipment"
+            }
+          },
+          "next": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ]
+      },
+      "LotSummary": {
+        "type": "object",
+        "description": "Totais de todos os lotes de uma unidade de contrato",
+        "properties": {
+          "contractUnit": {
+            "type": "string",
+            "enum": [
+              "kit",
+              "piece"
+            ]
+          },
+          "lots": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "planned": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "delivered": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lost": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "contractUnit",
+          "lots",
+          "planned",
+          "delivered",
+          "pending",
+          "lost"
+        ]
       },
       "ProductionOrderPage": {
         "type": "object",

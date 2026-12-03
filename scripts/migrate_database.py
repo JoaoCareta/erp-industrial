@@ -41,7 +41,7 @@ BATCH_SIZE = 500
 
 # Each prefix through V5 or later is a supported core-only MariaDB installation.
 # Review new migrations before admitting them: any independent operational data must protect a retry.
-TARGET_CORE_VERSIONS = "1 2 5 7 9 10 12 13 15 17 19 21 23 25 27 29 31 42 43 44 45 47 48 49 50 51 53 55 56 57 58 59 60 61 62 63 64".split()
+TARGET_CORE_VERSIONS = "1 2 5 7 9 10 12 13 15 17 19 21 23 25 27 29 31 42 43 44 45 47 48 49 50 51 53 55 56 57 58 59 60 61 62 63 64 65".split()
 
 
 def column_value(value):

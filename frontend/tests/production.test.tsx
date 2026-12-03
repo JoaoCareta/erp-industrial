@@ -177,8 +177,8 @@ test("confere 58 placas, registra a avaria e consulta a diferença do custeio no
 test("a fila de divergências abre a OS correspondente", async () => {
   portal(
     (path) =>
-      path === base + "/corrections"
-        ? [{ id: "question", orderId: draft.id, state: "pending", reason: "Conferir expedição" }]
+      path === base + "/corrections?state=pending"
+        ? page([{ id: "question", orderId: draft.id, state: "pending", reason: "Conferir expedição" }])
         : path === base
           ? page([draft])
           : draft,
@@ -469,7 +469,8 @@ test("encerramento preserva recebimentos e permite consultar o motivo", async ()
         closed = true;
         return { ...released, status: "closed", closureReason: "Fim do turno" };
       }
-      if (path.endsWith("/receipt-lines") || path.endsWith("/corrections")) return [];
+      if (path.endsWith("/receipt-lines")) return [];
+      if (path.includes("/corrections?")) return page([]);
       return { ...released, ...(closed ? { status: "closed", closureReason: "Fim do turno" } : {}) };
     },
     [...grants, "production.close", "production.correct"],

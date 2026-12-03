@@ -45,14 +45,15 @@ export function serviceOf(choice: string): { orderId: string; contractUnit?: "ki
   return index === "kit" ? { orderId, contractUnit: "kit" } : { orderId, pieceIndex: Number(index) };
 }
 
-export function totals(lots: Shipment[]) {
-  return {
-    planned: lots.reduce((n, s) => n + s.quantity, 0),
-    delivered: lots.reduce((n, s) => n + s.delivered, 0),
-    pending: lots.reduce((n, s) => n + s.pending, 0),
-    lost: lots.reduce((n, s) => n + lost(s), 0),
-  };
-}
+/** Totais de uma unidade de contrato somando todos os lotes da fábrica (servidor). */
+export type LotSummary = {
+  contractUnit: string;
+  lots: number;
+  planned: number;
+  delivered: number;
+  pending: number;
+  lost: number;
+};
 
 /** Peças perdidas pelo terceiro, somadas dos retornos registrados. */
 export function lost(lot: Shipment): number {

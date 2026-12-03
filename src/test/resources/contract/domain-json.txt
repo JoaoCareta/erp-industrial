@@ -184,6 +184,9 @@ erp.planning.domain.PartBalance
 erp.planning.domain.PartCapacity
   {"partId":"ca68d453-0f8d-3401-b731-8d01a1819751","name":"name-a","perKit":7,"ready":7,"reserved":7,"free":7,"kits":7}
   {"partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","name":"name-b","perKit":3,"ready":3,"reserved":3,"free":3,"kits":3}
+erp.planning.domain.PartEntry
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","partId":"ca68d453-0f8d-3401-b731-8d01a1819751","kind":"opening","quantity":7,"physical":7,"reserved":7,"reason":"reason-a","origin":"8e0a77c6-54e3-3bcd-a543-36b8a6bb41ee","reversed":true}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","kind":"reversal","quantity":3,"physical":3,"reserved":3,"reason":"reason-b","origin":"2e60ee3c-ab26-395b-841a-648e2c7b6eb2","reversed":false}
 erp.planning.domain.PartEvent
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","partId":"ca68d453-0f8d-3401-b731-8d01a1819751","kind":"opening","quantity":7,"physical":7,"reserved":7,"reason":"reason-a","origin":"8e0a77c6-54e3-3bcd-a543-36b8a6bb41ee"}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","kind":"reversal","quantity":3,"physical":3,"reserved":3,"reason":"reason-b","origin":"2e60ee3c-ab26-395b-841a-648e2c7b6eb2"}

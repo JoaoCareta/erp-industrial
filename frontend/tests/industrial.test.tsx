@@ -24,6 +24,8 @@ function mock(read: (path: string) => unknown) {
   return { fn };
 }
 type Api = Parameters<typeof renderWithPlant>[1]["api"];
+/** Página única de uma lista paginada pelo servidor. */
+const page = (items: unknown[]) => ({ items, next: null });
 const show = (ui: React.ReactElement, api: Api, actions: Action[] = []) => renderWithPlant(ui, { api, actions });
 const sheet = { productId: "toy", version: 1 };
 async function field(label: string, value: string) {
@@ -134,7 +136,13 @@ test("terceiros exibem remessa parcial e lançam o retorno", async () => {
   const m = mock((p) =>
     p === "outsourcing/orders"
       ? [{ id: "os", number: 7, productName: "Kit", status: "released", pieces: [{ name: "Roda" }] }]
-      : [s, { ...s, id: "done", remaining: 0 }],
+      : p === "outsourcing/summary"
+        ? [{ contractUnit: "piece", lots: 2, planned: 200, delivered: 120, pending: 40, lost: 0 }]
+        : p.startsWith("outsourcing?q=")
+          ? page([])
+          : p === "outsourcing"
+            ? page([s, { ...s, id: "done", remaining: 0 }])
+            : s,
   );
   show(<OutsourcingPage />, m.fn, ["outsourcing.write"]);
   await field("OS e serviço", "os|0");
@@ -182,19 +190,21 @@ test("abre o lote indicado no painel, discrimina a unidade e repõe perdas antes
   const m = mock((p) =>
     p === "outsourcing/orders"
       ? [{ id: "os", number: 7, productName: "Vila", pieces: [] }]
-      : [
-          {
-            ...lot,
-            id: "done",
-            lotNumber: 103,
-            date: "2024-12-30",
-            delivered: 100,
-            pending: 0,
-            releasedOn: "2026-11-30",
-            supplements: [{ id: "s", date: "2026-11-30", quantity: 5, note: "Substituição de avarias" }],
-          },
-          lot,
-        ],
+      : p === "outsourcing/summary"
+        ? []
+        : page([
+            {
+              ...lot,
+              id: "done",
+              lotNumber: 103,
+              date: "2024-12-30",
+              delivered: 100,
+              pending: 0,
+              releasedOn: "2026-11-30",
+              supplements: [{ id: "s", date: "2026-11-30", quantity: 5, note: "Substituição de avarias" }],
+            },
+            lot,
+          ]),
   );
   show(<OutsourcingPage lotId="kit" />, m.fn, ["outsourcing.write"]);
   expect(await screen.findByText("95% concluído")).toBeTruthy();
@@ -232,11 +242,27 @@ test("planejamento mostra o gargalo, movimenta peças, estorna e simula reposiç
       ? [material]
       : p === "planning/products"
         ? [product]
-        : p === "planning/movements"
-          ? [
-              { id: "m1", partId: "r", kind: "assembly", quantity: 2, reason: "Montagem", origin: null },
-              { id: "m2", partId: "r", kind: "reversal", quantity: 2, reason: "Ajuste", origin: "else" },
-            ]
+        : p.startsWith("planning/movements")
+          ? page([
+              {
+                id: "m1",
+                partId: "r",
+                kind: "assembly",
+                quantity: 2,
+                reason: "Montagem",
+                origin: null,
+                reversed: false,
+              },
+              {
+                id: "m2",
+                partId: "r",
+                kind: "reversal",
+                quantity: 2,
+                reason: "Ajuste",
+                origin: "else",
+                reversed: false,
+              },
+            ])
           : p === "planning/weekly"
             ? { asOf: "2026-11-28T12:00:00Z", rows: [] }
             : p.endsWith("/orders")
@@ -301,7 +327,7 @@ test("ficha aberta pelo painel simula, separa componentes pela OS e libera o res
   const fn = vi.fn(async (path: string, method?: string) => {
     if (path === "planning/products") return [product];
     if (path === "stock/materials") return [material];
-    if (path === "planning/movements") return [];
+    if (path.startsWith("planning/movements")) return page([]);
     if (path.endsWith("/capacity"))
       return {
         kits: separated ? 4 : 5,
@@ -369,7 +395,7 @@ test("consulta de montagem recupera as OS e permite conferir uma separação can
   let fail = true;
   const m = mock((path) => {
     if (path === "planning/products") return [product];
-    if (path === "planning/movements") return [];
+    if (path.startsWith("planning/movements")) return page([]);
     if (path.endsWith("/orders")) {
       if (fail) {
         fail = false;
@@ -522,7 +548,7 @@ test("correção informa saldo projetado e envia revisão e justificativa", asyn
       ? [{ id: "rec", quantity: 30, effective: 30, revision: 0 }]
       : p.endsWith("finished-receipts")
         ? { stock: 1 }
-        : [
+        : page([
             {
               id: "a",
               orderId: "os",
@@ -543,7 +569,7 @@ test("correção informa saldo projetado e envia revisão e justificativa", asyn
               createdAt: "hoje",
               actor: "Líder",
             },
-          ],
+          ]),
   );
   show(<KitRecount orderId="os" refresh={() => {}} />, m.fn);
   await field("Conferência original", "rec|0");
@@ -696,8 +722,10 @@ test("planejamento exige OS para simular, explica o movimento e mostra a reposi�
       ? [product]
       : p === "stock/materials"
         ? [material]
-        : p === "planning/movements"
-          ? [{ id: "m1", partId: "r", kind: "loss", quantity: 1, reason: "Quebra", origin: null }]
+        : p.startsWith("planning/movements")
+          ? page([
+              { id: "m1", partId: "r", kind: "loss", quantity: 1, reason: "Quebra", origin: null, reversed: false },
+            ])
           : p === "planning/weekly"
             ? { asOf: "2026-11-28T12:00:00Z", rows: [] }
             : p.endsWith("/orders")
@@ -746,7 +774,13 @@ test("terceiros somam as perdas do lote e mostram datas no formato brasileiro", 
     supplements: [],
     deliveries: [{ id: "d", date: "2026-12-03", returned: 100, lost: 4, note: "Quebra" }],
   };
-  const m = mock((p) => (p === "outsourcing/orders" ? [] : [lot]));
+  const m = mock((p) =>
+    p === "outsourcing/orders"
+      ? []
+      : p === "outsourcing/summary"
+        ? [{ contractUnit: "piece", lots: 1, planned: 150, delivered: 100, pending: 50, lost: 4 }]
+        : page([lot]),
+  );
   show(<OutsourcingPage />, m.fn, ["outsourcing.write"]);
   expect(await screen.findByText(/Envio em 02\/12\/2026/)).toBeTruthy();
   expect(screen.getByText("03/12/2026")).toBeTruthy();

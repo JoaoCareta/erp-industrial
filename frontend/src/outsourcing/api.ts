@@ -1,8 +1,13 @@
 import { urlPath, type ApiClient } from "../shared/api/http";
 
-export const outsourcingPaths = { orders: "outsourcing/orders", shipments: "outsourcing" };
-
 const lot = (id: string) => urlPath("outsourcing", id);
+
+export const outsourcingPaths = {
+  orders: "outsourcing/orders",
+  summary: "outsourcing/summary",
+  shipments: (q: string) => (q ? "outsourcing?q=" + encodeURIComponent(q) : "outsourcing"),
+  shipment: lot,
+};
 
 export const dispatchLot = (api: ApiClient, id: string, body: unknown) => api(lot(id), "PUT", body);
 

@@ -3,7 +3,6 @@ import { hasPendingCommand } from "../../shared/commands/useIdempotentCommand";
 import { integerFormat } from "../../shared/format/quantity";
 import { routes } from "../../shared/navigation/routes";
 import { usePagedRead } from "../../shared/reads/usePagedRead";
-import { useRead } from "../../shared/reads/useRead";
 import { useApi, useCommandKey, useNavigate, usePermission } from "../../shared/session/PlantSession";
 import { productionPaths } from "../api";
 import { orderNumber } from "../domain/execution";
@@ -13,9 +12,9 @@ import { ProductionError } from "./common";
 function OpenCorrections() {
   const api = useApi();
   const navigate = useNavigate();
-  const corrections = useRead<Correction[]>(api, productionPaths.corrections);
-  if (corrections.value === "error") return <ProductionError retry={corrections.reload} />;
-  const open = corrections.value?.filter((c) => c.state === "pending") ?? [];
+  const corrections = usePagedRead<Correction>(api, productionPaths.corrections + "?state=pending");
+  if (corrections.items === "error") return <ProductionError retry={corrections.reload} />;
+  const open = corrections.items ?? [];
   if (!open.length) return null;
   return (
     <section>
@@ -28,6 +27,7 @@ function OpenCorrections() {
           </li>
         ))}
       </ul>
+      {corrections.nav}
     </section>
   );
 }
