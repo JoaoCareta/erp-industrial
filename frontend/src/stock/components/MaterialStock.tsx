@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { formatDateTime } from "../../shared/format/dates";
 import { displayQuantity as display } from "../../shared/format/quantity";
+import { PageNav, withCursor } from "../../shared/reads/usePagedRead";
 import { useRead } from "../../shared/reads/useRead";
 import { useAllowed, useApi, useTimeZone } from "../../shared/session/PlantSession";
 import { ReadError } from "../../shared/ui/ReadError";
@@ -35,10 +36,7 @@ export function MaterialStock({ material }: { material: StockMaterial }) {
   // Pilha de cursores do extrato: vazia na página mais recente.
   const [cursors, setCursors] = useState<string[]>([]);
   const after = cursors.at(-1);
-  const stock = useRead<Balance>(
-    api,
-    stockPaths.material(material.id) + (after ? "?after=" + encodeURIComponent(after) : ""),
-  );
+  const stock = useRead<Balance>(api, withCursor(stockPaths.material(material.id), after));
   const balance = stock.value && stock.value !== "error" ? stock.value : null;
   // Um lançamento devolve a página mais recente: quem estava numa página antiga volta para ela.
   const current = { setValue: (b: Balance) => (after ? setCursors([]) : stock.setValue(b)), refresh: stock.refresh };
@@ -87,18 +85,7 @@ export function MaterialStock({ material }: { material: StockMaterial }) {
         formatDate={formatDate}
         reverse={canWrite ? { disabled: !!pending, choose: confirm } : undefined}
       />
-      <div className="page-nav">
-        {cursors.length > 0 && (
-          <button type="button" onClick={() => setCursors(cursors.slice(0, -1))}>
-            Mais recentes
-          </button>
-        )}
-        {balance.next !== null && (
-          <button type="button" onClick={() => setCursors([...cursors, balance.next as string])}>
-            Mais antigos
-          </button>
-        )}
-      </div>
+      <PageNav cursors={cursors} next={balance.next} go={setCursors} />
     </div>
   );
 }
