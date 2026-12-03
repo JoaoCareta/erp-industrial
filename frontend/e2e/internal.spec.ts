@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { addCatalogItem, countingUnit, loginToFactory } from "./catalog";
+import { addCatalogItem, countingUnit, finishRouting, loginToFactory } from "./catalog";
 
 test("58 placas aprovadas abastecem outra OS e recebem custo final de cinco reais", async ({ page }) => {
   test.slow();
@@ -59,6 +59,7 @@ test("58 placas aprovadas abastecem outra OS e recebem custo final de cinco reai
     return path;
   }
   const path = await release(producer, 2, 100);
+  await finishRouting(page.request, authorization, path);
   await page.setViewportSize({ width: 768, height: 1024 });
   await button("Ordens de produção").click();
   await page.getByRole("button", { name: new RegExp(producerName) }).click();
@@ -106,7 +107,8 @@ test("58 placas aprovadas abastecem outra OS e recebem custo final de cinco reai
   await page.getByRole("tab", { name: "Subprodutos", exact: true }).click();
   await page.getByRole("combobox", { name: "Subproduto", exact: true }).selectOption(materialId);
   const photo = page.getByRole("img", { name: "Foto de Placa intermediária " + prefix });
-  await expect(photo).toHaveAttribute("src", dataUrl);
+  // O servidor grava a foto codificada de novo; o formato e o tamanho se mantêm.
+  await expect(photo).toHaveAttribute("src", /^data:image\/png;base64,/);
   await expect.poll(() => photo.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBe(2);
   await expect(page.getByRole("region", { name: /Produtos pai/ })).toContainText("Kit consumidor " + prefix);
   const rows = page.getByRole("row").filter({ hasText: "Produção interna" });

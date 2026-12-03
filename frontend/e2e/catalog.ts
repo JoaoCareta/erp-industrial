@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
 export async function loginToFactory(page: Page, user = "admin"): Promise<string> {
@@ -35,4 +36,17 @@ export async function countingUnit(request: APIRequestContext, authorization: st
     return unit.id;
   }
   return addCatalogItem(request, authorization, "unit", { code, name, dimension: "contagem" });
+}
+
+/** Aponta todas as etapas da OS liberada: a conferência só aceita o que a última etapa concluiu. */
+export async function finishRouting(request: APIRequestContext, authorization: string, path: string) {
+  const headers = { authorization };
+  const order = await (await request.get(path, { headers })).json();
+  for (const [pieceIndex, piece] of order.pieces.entries()) {
+    for (const stepIndex of piece.steps.keys()) {
+      const data = { pieceIndex, stepIndex, quantity: order.quantity * piece.perKit, consumption: null };
+      const report = await request.put(path + "/reports/" + randomUUID(), { headers, data });
+      expect(report.ok(), await report.text()).toBe(true);
+    }
+  }
 }

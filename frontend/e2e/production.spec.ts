@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { addCatalogItem, countingUnit, loginToFactory } from "./catalog";
+import { addCatalogItem, countingUnit, finishRouting, loginToFactory } from "./catalog";
 
 const productName = "Vila Natalina 1 -Vermelha (Montagem Interna)";
 const plant = "/api/units/eduk";
@@ -323,6 +323,7 @@ test("conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta", async
   const path = plant + "/production-orders/" + randomUUID();
   expect((await page.request.put(path, { headers, data: { productId, quantity: 150, version: 1 } })).ok()).toBe(true);
   const order = await (await page.request.put(path + "/release", { headers })).json();
+  await finishRouting(page.request, headers.authorization, path);
   await page.getByRole("button", { name: "Ordens de produção", exact: true }).click();
   await page.getByRole("button", { name: new RegExp("OS-" + String(order.number).padStart(4, "0")) }).click();
   await page.getByRole("button", { name: "Conferir kits" }).click();
