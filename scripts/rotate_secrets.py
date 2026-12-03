@@ -95,11 +95,11 @@ def ready(target, wait=120, sleep=time.sleep, now=time.monotonic, opener=urllib.
     # O serviço responde só no loopback do próprio servidor: HTTP sem TLS não sai da máquina.
     if target["service"] == "erp-api":
         api = read_env(API_ENV)
-        url = "http://%s:%s/api/ready" %  # NOSONAR loopback (api.get("SERVER_ADDRESS", "127.0.0.1"), api["SERVER_PORT"])
+        url = "http://%s:%s/api/ready" % (api.get("SERVER_ADDRESS", "127.0.0.1"), api["SERVER_PORT"])  # NOSONAR loopback
     else:
         kc = read_env(KC_ENV)
-        url = "http://%s:%s%s/realms/industrial" %  # NOSONAR loopback (kc.get("KC_HTTP_HOST", "127.0.0.1"), kc["KC_HTTP_PORT"],
-                                                    kc.get("KC_HTTP_RELATIVE_PATH", "").rstrip("/"))
+        url = "http://%s:%s%s/realms/industrial" % (  # NOSONAR loopback
+            kc.get("KC_HTTP_HOST", "127.0.0.1"), kc["KC_HTTP_PORT"], kc.get("KC_HTTP_RELATIVE_PATH", "").rstrip("/"))
     deadline = now() + wait
     while now() < deadline:
         try:
