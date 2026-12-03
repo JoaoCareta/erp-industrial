@@ -51,7 +51,7 @@ class DenialAudit(private val audit: AuditLog) {
  * A conta precisa estar ativa e pertencer ao grupo dono da fábrica.
  */
 @Service
-class AuthorizationService(private val policies: PolicyRepository, private val denials: DenialAudit) :
+class AuthorizationService(private val policies: PolicyRepository, private val denials: DenialAudit, private val accounts: AccountReader) :
     Authorizer,
     PersonScopes {
     private fun deny(actor: Actor, action: String, target: String): Nothing {
@@ -136,6 +136,14 @@ class AuthorizationService(private val policies: PolicyRepository, private val d
         if (if (sector == null) !grant.unrestricted else !grant.allows(sector)) deny(actor, action, "$plant/${sector.orEmpty()}")
         return PlantAccess(plant, grant.group, actor, policies.accountName(person.accountId))
     }
+
+    /** A ação vale na unidade inteira de cada unidade do grupo; a concessão devolvida é a da unidade da rota. */
+    @Transactional(readOnly = true)
+    fun requireGroup(actor: Actor, action: Permission, plant: PlantId): PlantAccess {
+        val access = require(actor, action, plant, null)
+        for (other in accounts.plants(access.group)) if (other != plant) require(actor, action, other, null)
+        return access
+    }
 }
 
 /** Unidades, ações e setores da conta autenticada, usados para montar a estação de trabalho. */
@@ -158,7 +166,7 @@ class WorkContextQuery(private val policies: PolicyRepository, private val accou
                     if (person.administrator) listOf(OPERATIONS_ADMINISTRATION, Permission.ADMIN_OPEN.key) else emptyList()
             }
             val team = person.scope(Permission.TEAM_OPEN)
-            WorkUnit(
+            person.group to WorkUnit(
                 unit.id,
                 unit.name,
                 unit.groupName,
@@ -169,9 +177,25 @@ class WorkContextQuery(private val policies: PolicyRepository, private val accou
                 person.revision(plant, policies.memberships(plant, person)),
             )
         }
-        return WorkContext(account, units)
+        return WorkContext(account, groupWideOnlyEverywhere(units))
+    }
+
+    /** Catálogo e fichas valem para o grupo: a tela só oferece editar e publicar a quem pode em todas as unidades dele. */
+    private fun groupWideOnlyEverywhere(units: List<Pair<GroupId, WorkUnit>>): List<WorkUnit> {
+        val byGroup = units.groupBy({ it.first }, { it.second })
+        return units.map { (group, unit) ->
+            val peers = byGroup.getValue(group).associateBy { it.id }
+            val plants = accounts.plants(group).map { it.value }
+            unit.copy(
+                actions = unit.actions.filter { action ->
+                    action !in GROUP_WIDE_ACTIONS || plants.all { peers[it]?.actions?.contains(action) == true }
+                },
+            )
+        }
     }
 }
+
+private val GROUP_WIDE_ACTIONS = setOf(Permission.ENGINEERING_EDIT.key, Permission.ENGINEERING_PUBLISH.key)
 
 /** Integrantes do setor. Os nomes são um campo protegido (`team.data.people`) do mesmo setor. */
 @Service

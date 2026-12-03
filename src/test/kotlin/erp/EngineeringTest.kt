@@ -20,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
 import org.springframework.test.web.servlet.*
 import org.springframework.transaction.annotation.Transactional
@@ -36,6 +37,7 @@ class EngineeringTest @Autowired constructor(
     val json: ObjectMapper,
     val catalog: CatalogService,
     val sheets: SheetService,
+    val db: JdbcTemplate,
 ) {
     val actor = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000002").issuer(System.getenv("OIDC_ISSUER")) }
     fun post(path: String, body: Any): String = mvc.post("/api/units/eduk/$path") {
@@ -194,6 +196,29 @@ class EngineeringTest @Autowired constructor(
         assertThrows<DomainError> { catalog.get(GroupId("mundo-eduk"), id, Kind.PRODUCT) }
         assertThrows<DomainError> { sheets.version(GroupId("mundo-eduk"), product.id, 1) }
         assertThrows<DomainError> { sheets.edit(GroupId("mundo-eduk"), product.id, id, 1, sheet) }
+    }
+
+    @Test fun theGroupCatalogNeedsAuthorityInEveryPlantOfTheGroup() {
+        // P7.1: administrador só de Araçatuba não muda o catálogo que Birigui também usa.
+        val manager = "00000000-0000-4000-8000-000000000007"
+        db.update("insert into user_policy(plant_id,account_id,administrator) values('aracatuba',?,true)", manager)
+        val token = jwt().jwt { it.subject(manager).issuer(System.getenv("OIDC_ISSUER")) }
+        fun edits(expected: Boolean) = mvc.get("/api/me/context") { with(token) }.andExpect {
+            jsonPath("$.units[?(@.id == 'aracatuba')].actions[?(@ == 'engineering.edit')]") {
+                if (expected) isNotEmpty() else isEmpty()
+            }
+        }
+        fun create(code: String) = mvc.post("/api/units/aracatuba/catalog/part") {
+            with(token)
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"code":"$code","name":"Peça do grupo"}"""
+        }
+        create("grupo-1").andExpect { status { isForbidden() } }
+        edits(false)
+        // Administrador em todas as unidades do grupo: é o administrador do grupo.
+        db.update("insert into user_policy(plant_id,account_id,administrator) values('birigui',?,true)", manager)
+        create("grupo-2").andExpect { status { isOk() } }
+        edits(true)
     }
 
     @Test fun httpErrorsAndReadiness() {

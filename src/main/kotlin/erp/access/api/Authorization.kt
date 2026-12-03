@@ -13,11 +13,13 @@ import java.util.UUID
 /**
  * Exige as ações informadas na fábrica da rota `{plant}` antes de executar o handler.
  * Com [sector], a concessão também precisa valer para o setor da rota `{sector}`.
+ * Com [group], o dado vale para o grupo inteiro (catálogo e fichas técnicas): a ação precisa valer, na unidade inteira,
+ * em todas as unidades do grupo. Quem é administrador em todas elas é o administrador do grupo.
  * O handler recebe a concessão por um parâmetro do tipo [PlantAccess].
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.RUNTIME)
-annotation class RequiresAction(vararg val actions: Permission, val sector: Boolean = false)
+annotation class RequiresAction(vararg val actions: Permission, val sector: Boolean = false, val group: Boolean = false)
 
 /** Concessão vigente da conta na fábrica, com o nome da pessoa para o histórico da operação. */
 data class PlantAccess(val plant: PlantId, val group: GroupId, val actor: Actor, val actorName: String)
