@@ -30,9 +30,9 @@ class JdbcAccounts(private val db: JdbcTemplate) : AccountRepository {
     ).filterNotNull()
 
     override fun person(plant: PlantId, account: UUID): PersonRecord? = db.query(
-        """select a.name,a.directory_login,coalesce(p.revision,(select max(u.revision) from user_policy u where u.account_id=a.id),0)
+        """select a.name,a.directory_login,a.email,coalesce(p.revision,(select max(u.revision) from user_policy u where u.account_id=a.id),0)
             from account a left join user_policy p on p.account_id=a.id and p.plant_id=? where a.id=? and a.active""",
-        { row, _ -> PersonRecord(row.getString(1), row.getString(2).orEmpty(), row.getInt(3)) },
+        { row, _ -> PersonRecord(row.getString(1), row.getString(2).orEmpty(), row.getInt(4), row.getString(3).orEmpty()) },
         plant.value,
         account,
     ).firstOrNull()
@@ -50,9 +50,9 @@ class JdbcAccounts(private val db: JdbcTemplate) : AccountRepository {
     override fun identity(account: UUID): Actor =
         db.query("select issuer,subject from account where id=?", { row, _ -> Actor(row.getString(1), row.getString(2)) }, account).single()
 
-    override fun createAccount(account: UUID, group: GroupId, identity: Actor, name: String, login: String) {
+    override fun createAccount(account: UUID, group: GroupId, identity: Actor, name: String, login: String, email: String?) {
         db.update(
-            "insert into account(id,group_id,issuer,subject,name,directory_login) values(?,?,?,?,?,?)",
+            "insert into account(id,group_id,issuer,subject,name,directory_login,email) values(?,?,?,?,?,?,?)",
             account,
             group.value,
             identity.issuer,
@@ -62,8 +62,8 @@ class JdbcAccounts(private val db: JdbcTemplate) : AccountRepository {
         )
     }
 
-    override fun renameAccount(account: UUID, name: String, login: String?) {
-        db.update("update account set name=?,directory_login=? where id=?", name, login, account)
+    override fun renameAccount(account: UUID, name: String, login: String?, email: String?) {
+        db.update("update account set name=?,directory_login=?,email=? where id=?", name, login, email, account)
     }
 
     override fun removeAccount(account: UUID) {

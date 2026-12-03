@@ -48,6 +48,7 @@ class AdministrationGate(
             policy.editableRules(),
             policy.summary(),
             personPolicies.personProfile(plant, id),
+            record.email,
         )
     }
 

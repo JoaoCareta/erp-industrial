@@ -29,6 +29,18 @@ function Credentials({ person }: { person?: Person }) {
         error="Informe um login sem espaços entre os caracteres."
       />
       <PersonField
+        label="E-mail"
+        name="email"
+        type="email"
+        maxLength={254}
+        autoCapitalize="none"
+        spellCheck={false}
+        autoComplete="off"
+        defaultValue={person?.email}
+        help="Opcional. É para ele que vai o link de “Esqueceu sua senha?”; sem e-mail, só um administrador redefine a senha."
+        error="Informe um e-mail válido ou deixe em branco."
+      />
+      <PersonField
         label="Senha temporária"
         name="password"
         type="password"
@@ -38,7 +50,8 @@ function Credentials({ person }: { person?: Person }) {
         maxLength={128}
         help={
           (person ? "Deixe em branco para manter a senha atual. " : "") +
-          "Use de 12 a 128 caracteres. O usuário deverá trocar a senha temporária no próximo acesso."
+          "Use de 12 a 128 caracteres. O usuário deverá trocar a senha temporária no próximo acesso." +
+          (person?.administrator ? " A senha de um administrador só pode ser trocada por ele mesmo." : "")
         }
         error="Informe uma senha temporária de 12 a 128 caracteres."
       />
@@ -128,6 +141,7 @@ export function PersonEditor({
     onSave({
       name: String(data.get("name")).trim(),
       login: String(data.get("login")).trim(),
+      email: String(data.get("email") ?? "").trim(),
       administrator,
       teamIds,
       rules,

@@ -80,6 +80,19 @@ Em 01/12/2026, a página de autorização de produção respondeu `Client not fo
 EnvironmentFile=%h/.config/erp-industrial/directory.env
 ```
 
+**"Esqueceu sua senha?" na tela de login.** O link só aparece depois que o realm consegue enviar e-mail. O dono da hospedagem cria uma caixa de envio (por exemplo `nao-responda@` no provedor do domínio) e grava, ele mesmo, um arquivo privado (`chmod 600`) na conta da API, uma chave por linha:
+
+```ini
+host=smtp.hostinger.com
+port=465
+from=nao-responda@lufan.com.br
+user=nao-responda@lufan.com.br
+password=SENHA-DA-CAIXA
+name=ERP Mundo Eduk
+```
+
+Depois, rode o configurador com `--smtp-file CAMINHO/DO/ARQUIVO`. Ele grava a caixa no realm e liga o "Esqueceu sua senha?". As mensagens de erro nunca citam o arquivo. O link vai para o e-mail da ficha da pessoa (Administração > Pessoas); quem não tem e-mail continua dependendo de um administrador. A senha de um administrador só pode ser trocada por ele mesmo.
+
 ### Conferência antes de ativar uma distribuição
 
 O workflow entrega o pacote `production-directory-v1-<tentativa>`. O publicador anterior busca o nome exato `production-<tentativa>` e ignora o novo pacote. Se o merge ocorrer antes da atualização do publicador, a hospedagem continua com a versão anterior e o job **Deploy ERP** aguarda o recibo por até dez minutos.

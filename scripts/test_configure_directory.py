@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from configure_directory import CLIENT, HARDENING, SETTINGS, SetupError, configure, endpoints, Kcadm
+from configure_directory import CLIENT, HARDENING, SETTINGS, SetupError, configure, endpoints, Kcadm, smtp_settings
 
 
 class Realm:
@@ -186,6 +186,24 @@ class DirectorySetupTest(unittest.TestCase):
         self.run_setup()
         self.assertEqual(secret, self.realm.clients[CLIENT]["secret"])
         self.assertEqual(["manage-users"], [role["name"] for role in self.realm.roles])
+
+    def test_mailbox_file_turns_on_password_recovery_without_quoting_the_password(self):
+        text = "# caixa\nhost=smtp.hostinger.com\nport=465\nfrom=nao-responda@example.test\nuser=nao-responda@example.test\npassword=s3gredo=com=igual\n"
+        smtp = smtp_settings(text)
+        self.assertEqual(("true", "false", "s3gredo=com=igual", "ERP Industrial"),
+                         (smtp["ssl"], smtp["starttls"], smtp["password"], smtp["fromDisplayName"]))
+        starttls = smtp_settings(text.replace("port=465", "port=587"))
+        self.assertEqual(("false", "true"), (starttls["ssl"], starttls["starttls"]))
+        self.run_setup()
+        self.assertNotIn("resetPasswordAllowed", self.realm.settings)
+        self.run_setup(smtp=smtp)
+        self.assertTrue(self.realm.settings["resetPasswordAllowed"])
+        self.assertEqual("smtp.hostinger.com", self.realm.settings["smtpServer"]["host"])
+        for bad in (text.replace("port=465", "port=x"), text.replace("host=smtp.hostinger.com\n", ""), "s3gredo", text + "extra=1\n",
+                    text.replace("from=nao-responda@example.test", "from=sem-arroba")):
+            with self.assertRaises(SetupError) as failure:
+                smtp_settings(bad)
+            self.assertNotIn("s3gredo", str(failure.exception))
 
     def test_endpoint_mapping_and_commands_never_put_secret_in_argv(self):
         self.assertEqual("https://mundoeduk.lufan.com.br/auth/realms/industrial",

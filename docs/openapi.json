@@ -5283,6 +5283,7 @@
           "login": {"type": "string", "maxLength": 128},
           "administrator": {"type": "boolean"},
           "revision": {"type": "integer", "minimum": 0},
+          "email": {"type": "string", "maxLength": 254, "description": "E-mail que recebe o link de \"Esqueceu sua senha?\". Vazio quando não cadastrado."},
           "teamIds": {"type": "array", "items": {"type": "string", "format": "uuid"}},
           "rules": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryRule"}},
           "profileId": {"type": "string", "format": "uuid", "nullable": true, "description": "Perfil de acesso da pessoa. Nulo ou ausente deixa a pessoa sem perfil."},
@@ -5295,7 +5296,7 @@
             }
           }
         },
-        "required": ["id", "name", "login", "administrator", "revision", "teamIds", "rules", "effective"]
+        "required": ["id", "name", "login", "administrator", "revision", "email", "teamIds", "rules", "effective"]
       },
       "CreateDirectoryPerson": {
         "type": "object",
@@ -5303,6 +5304,7 @@
           "id": {"type": "string", "format": "uuid"},
           "name": {"type": "string", "minLength": 1, "maxLength": 128},
           "login": {"type": "string", "maxLength": 128, "minLength": 1},
+          "email": {"type": "string", "maxLength": 254, "description": "Opcional. Recebe o link de \"Esqueceu sua senha?\"."},
           "administrator": {"type": "boolean"},
           "teamIds": {"type": "array", "items": {"type": "string", "format": "uuid"}},
           "rules": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryRule"}},
@@ -5326,6 +5328,7 @@
             "type": "string", "maxLength": 128,
             "description": "Omita para preservar o login atual. Contas antigas sem login registrado no ERP também aceitam o campo vazio."
           },
+          "email": {"type": "string", "maxLength": 254, "description": "Omita para manter o e-mail atual; vazio o apaga."},
           "temporaryPassword": {
             "type": "string", "format": "password", "writeOnly": true,
             "minLength": 12, "maxLength": 128,

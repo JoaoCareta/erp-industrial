@@ -61,7 +61,7 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
         if (response.statusCode() !in accepted) {
             when (response.statusCode()) {
                 HTTP_BAD_REQUEST -> throw DomainError.Invalid("Cadastro recusado pelo diretório")
-                HTTP_CONFLICT -> throw DomainError.Conflict("Login em uso")
+                HTTP_CONFLICT -> throw DomainError.Conflict(IN_USE)
                 else -> unavailable()
             }
         }
@@ -83,9 +83,16 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
         .header("Authorization", "Bearer $bearer")
         .header("Content-Type", "application/json")
 
-    override fun provision(issuer: String, accountId: UUID, login: String, name: String, temporaryPassword: String): String {
+    override fun provision(
+        issuer: String,
+        accountId: UUID,
+        login: String,
+        name: String,
+        temporaryPassword: String,
+        email: String?,
+    ): String {
         val bearer = token(issuer)
-        val user = mapOf(
+        val user = emailChange(email) + mapOf(
             "username" to login,
             "firstName" to name,
             "enabled" to true,
@@ -105,19 +112,27 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
         ) {
             return match.path("id").asString("").ifBlank { unavailable() }
         }
-        throw DomainError.Conflict("Login em uso")
+        throw DomainError.Conflict(IN_USE)
     }
 
     private fun temporaryCredentials(password: String) = listOf(mapOf("type" to "password", "value" to password, "temporary" to true))
 
     /** O diretório aplica as mudanças juntas. Uma credencial temporária acrescenta UPDATE_PASSWORD às ações exigidas. */
-    override fun update(issuer: String, subject: String, login: String?, name: String?, temporaryPassword: String?) {
+    override fun update(issuer: String, subject: String, login: String?, name: String?, temporaryPassword: String?, email: String?) {
         val changes = buildMap<String, Any> {
+            putAll(emailChange(email))
             if (login != null) put("username", login)
             if (name != null) put("firstName", name)
             if (temporaryPassword != null) put("credentials", temporaryCredentials(temporaryPassword))
         }
         put(issuer, subject, changes, setOf(HTTP_NO_CONTENT))
+    }
+
+    /** O administrador digitou o e-mail, então ele vale como confirmado: é para ele que vai o link de "Esqueceu sua senha?". */
+    private fun emailChange(email: String?): Map<String, Any> = when {
+        email == null -> emptyMap()
+        email.isEmpty() -> mapOf("email" to "")
+        else -> mapOf("email" to email, "emailVerified" to true)
     }
 
     override fun disable(issuer: String, subject: String) =
@@ -131,3 +146,5 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
         )
     }
 }
+
+private const val IN_USE = "Login ou e-mail em uso"

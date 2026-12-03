@@ -6867,6 +6867,8 @@ export interface components {
             login: string;
             administrator: boolean;
             revision: number;
+            /** @description E-mail que recebe o link de "Esqueceu sua senha?". Vazio quando não cadastrado. */
+            email: string;
             teamIds: string[];
             rules: components["schemas"]["DirectoryRule"][];
             /**
@@ -6885,6 +6887,8 @@ export interface components {
             id?: string;
             name: string;
             login: string;
+            /** @description Opcional. Recebe o link de "Esqueceu sua senha?". */
+            email?: string;
             administrator?: boolean;
             teamIds?: string[];
             rules?: components["schemas"]["DirectoryRule"][];
@@ -6903,6 +6907,8 @@ export interface components {
             name: string;
             /** @description Omita para preservar o login atual. Contas antigas sem login registrado no ERP também aceitam o campo vazio. */
             login?: string;
+            /** @description Omita para manter o e-mail atual; vazio o apaga. */
+            email?: string;
             /**
              * Format: password
              * @description Define uma senha temporária com troca obrigatória no próximo acesso. Omita para manter a senha atual.
