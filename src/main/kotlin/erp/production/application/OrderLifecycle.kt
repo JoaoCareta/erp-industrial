@@ -1,5 +1,7 @@
 package erp.production.application
 
+import erp.access.api.AuditedOperation
+import erp.access.api.OperationAudit
 import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.engineering.api.ProductionCatalog
@@ -37,6 +39,7 @@ class OrderLifecycle(
     private val assembly: AssemblyStock,
     private val costs: InternalCostGate,
     private val external: ExternalKitBacklog,
+    private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
 ) {
     /** A chave de criação é o UUID escolhido pelo cliente. A OS fixa materiais e roteiro antes da liberação. */
@@ -71,6 +74,7 @@ class OrderLifecycle(
         if (order.releasedAt != null) return order.view()
         reservations.reserve(plant, id, order.materials.map { ReservationLine(it.materialId, it.unitId, it.required.toBigDecimal()) })
         orders.markReleased(plant, id, actor)
+        audit.record(actor, AuditedOperation.ORDER_RELEASE, "$plant/$id", "OS ${order.number}")
         events.publishEvent(OrderReleased(plant, id))
         return orders.required(plant, id).view()
     }
@@ -87,6 +91,7 @@ class OrderLifecycle(
         reservations.releaseRemaining(plant, id, order.materials.map { it.materialId })
         assembly.close(plant, id)
         orders.markClosed(plant, id, actor, reason.text)
+        audit.record(actor, AuditedOperation.ORDER_CLOSE, "$plant/$id", "OS ${order.number}: ${reason.text}")
         events.publishEvent(OrderClosed(plant, id))
         return orders.required(plant, id).view()
     }

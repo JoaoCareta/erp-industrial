@@ -3,6 +3,7 @@ import type { components } from "../shared/api/schema";
 
 export type TeamMember = { id: string; name: string; role: string | null };
 export type GrantPage = components["schemas"]["GrantPage"];
+export type AuditPage = components["schemas"]["AuditPage"];
 
 export const accessPaths = {
   team: (sector: string) => urlPath("sectors", sector, "team"),
@@ -22,6 +23,7 @@ const administration = "user-administration";
 export const administrationPaths = {
   directory: administration,
   preview: (person: string) => urlPath(administration, "people", person, "preview"),
+  history: (before?: number) => urlPath(administration, "history") + (before === undefined ? "" : `?before=${before}`),
 };
 
 /** Creates (POST with the client id), updates (PUT) or deletes (DELETE) with the confirmed revision. */

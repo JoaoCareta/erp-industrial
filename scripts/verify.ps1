@@ -23,6 +23,7 @@ $env:DB_URL = "jdbc:mariadb://localhost:$($env:DB_PORT)/erp"
 $env:DB_USER = 'erp'
 $env:DB_PASSWORD = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 $env:ERP_VERIFY_ROOT_PASSWORD = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+$env:ERP_APP_PASSWORD = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 $env:OIDC_ISSUER = "$env:WEB_ORIGIN/auth/realms/industrial"
 $env:OIDC_JWKS = "$env:OIDC_ISSUER/protocol/openid-connect/certs"
 $env:SPRING_FLYWAY_LOCATIONS = 'classpath:db/migration,classpath:db/demo'
@@ -41,6 +42,11 @@ try {
     docker compose -p $project up -d --wait db
     if ($Stage -in 'All','Integration') { & "$PSScriptRoot/upgrade.ps1" -Project $project }
     if ($Stage -eq 'Integration') {
+        # The tests run as the data-only account; migrations and the ledger test helper use the schema owner.
+        $env:DB_MIGRATE_USER = $env:DB_USER
+        $env:DB_MIGRATE_PASSWORD = $env:DB_PASSWORD
+        $env:DB_USER = 'erp_app'
+        $env:DB_PASSWORD = $env:ERP_APP_PASSWORD
         & $Gradle test --rerun jacocoTestReport '-PtestSuite=integration'
         return
     }

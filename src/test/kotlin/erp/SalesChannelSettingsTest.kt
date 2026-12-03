@@ -8,6 +8,7 @@ import erp.costs.domain.Replacement
 import erp.engineering.application.CatalogService
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -168,7 +169,7 @@ class SalesChannelSettingsTest @Autowired constructor(
                 ).map { change ->
                     pool.submit {
                         start.await()
-                        channels.change(PlantId(isolated), "site", change)
+                        channels.change(PlantId(isolated), "site", change, Actor("https://fixture.example/realms/test", "fixture"))
                     }
                 }
                 start.countDown()

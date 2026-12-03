@@ -1,5 +1,7 @@
 package erp.planning.application
 
+import erp.access.api.AuditedOperation
+import erp.access.api.OperationAudit
 import erp.engineering.api.ProductionCatalog
 import erp.planning.api.KitsSeparated
 import erp.planning.api.SeparationCancelled
@@ -36,6 +38,7 @@ class SeparationService(
     private val sheets: ProductionCatalog,
     private val planning: PartPlanning,
     private val assembly: AssemblyStock,
+    private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
 ) {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -83,6 +86,7 @@ class SeparationService(
         val row = assembly.forOrder(plant, id).find { it.id == key } ?: notFound("Separação ausente nesta OS")
         if (!row.cancelled) {
             assembly.cancel(plant, id, key, actor)
+            audit.record(actor, AuditedOperation.SEPARATION_CANCEL, "$plant/$id/$key", "${row.quantity} kits")
             events.publishEvent(SeparationCancelled(plant, id))
         }
         return row.copy(cancelled = true)

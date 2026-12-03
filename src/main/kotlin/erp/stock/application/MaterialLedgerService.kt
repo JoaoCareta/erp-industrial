@@ -1,5 +1,7 @@
 package erp.stock.application
 
+import erp.access.api.AuditedOperation
+import erp.access.api.OperationAudit
 import erp.engineering.api.MaterialReference
 import erp.engineering.api.StockCatalog
 import erp.engineering.api.StockedMaterials
@@ -45,6 +47,7 @@ class MaterialLedgerService(
     private val catalog: StockCatalog,
     private val accounts: MaterialAccounts,
     private val lots: InternalLots,
+    private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
 ) : MaterialStock {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -78,7 +81,7 @@ class MaterialLedgerService(
         post(group, plant, material, Posting.Incoming(request, MovementKind.RECEIPT, Quantity.of(quantity), unit), actor)
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    override fun reverse(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, source: UUID) =
+    override fun reverse(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, source: UUID): Balance =
         post(group, plant, material, Posting.Reversal(request, source), actor)
 
     override fun reversedMovements(plant: PlantId): Set<UUID> = accounts.reversedSources(plant)
@@ -98,6 +101,15 @@ class MaterialLedgerService(
         accounts.append(
             NewMovement(plant, material, posting.request, kindOf(posting), delta.value, actor, (posting as? Posting.Reversal)?.source),
         )
+        // Só o estorno que de fato gravou entra na auditoria, sob o bloqueio da conta e antes de publicar o fato.
+        if (posting is Posting.Reversal) {
+            audit.record(
+                actor,
+                AuditedOperation.STOCK_REVERSAL,
+                "$plant/$material/${posting.source}",
+                "Estorno do movimento ${posting.source}",
+            )
+        }
         events.publishEvent(MaterialPosted(plant, material))
         return statement(plant, account)
     }

@@ -60,7 +60,8 @@ export type Screen =
   | "profiles"
   | "newProfile"
   | "editProfile"
-  | "deleteProfile";
+  | "deleteProfile"
+  | "history";
 
 export const scopeLabels: Record<ProfileScope, string> = {
   sectors: "Só nos setores das equipes da pessoa",

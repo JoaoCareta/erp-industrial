@@ -33,6 +33,16 @@ O servidor confere o SHA-256 do arquivo baixado, ativa a distribuição e public
 
 Se alguma verificação pública falhar, o instalador restaura a API e o índice anterior da interface. As migrações SQL já aplicadas continuam no MariaDB. Antes de integrar uma alteração de esquema, verifique no ensaio que a versão anterior da API ainda consegue usar o esquema atualizado.
 
+### Contas do banco e trilha de auditoria
+
+A API usa duas contas do MariaDB. As consultas e gravações do dia a dia usam `DB_USER`, que só lê e escreve dados. O Flyway usa `DB_MIGRATE_USER` na inicialização para alterar o esquema e os gatilhos. Sem `DB_MIGRATE_USER`, o Flyway usa a conta da API, como antes. No painel do CWP, o dono da hospedagem cria a conta de dados e libera só `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `CREATE TEMPORARY TABLES`, `LOCK TABLES` e `EXECUTE` no banco do ERP. Depois, grava no `api.env` `DB_USER` e `DB_PASSWORD` da conta nova, e `DB_MIGRATE_USER` e `DB_MIGRATE_PASSWORD` da conta atual. As senhas nunca passam pelo chat nem pelo repositório. A API e o deploy rodam na mesma conta Unix, então quem executar código dentro da API ainda lê o `api.env`. A separação impede que uma injeção de SQL apague a auditoria ou derrube os gatilhos.
+
+A partir da V62, os lançamentos de estoque, os apontamentos, as conferências, as remessas e as vendas só aceitam inclusão. Um gatilho recusa `DELETE` e as alterações fora das colunas de estado previstas (expedição, cancelamento, resolução). A correção é sempre por estorno. `access_audit` também só aceita inclusão; a única mudança permitida é somar uma negativa repetida na mesma linha, dentro de 1 minuto. Ao excluir uma conta, uma equipe ou um perfil, a API grava antes uma cópia da ficha em `removed_record`, que também só aceita inclusão. Uma correção feita à mão no banco precisa remover e recriar o gatilho com a conta de migrações, e fica fora do histórico da aplicação.
+
+Cada registro da auditoria também sai no log `erp.audit` da API, uma linha por evento. O envio desse log para fora do servidor usa o armazenamento externo do backup (P6) e entra junto com ele.
+
+O administrador vê o histórico em **Pessoas e acessos → Histórico de acessos**: quem fez, o quê, quando, de qual IP e o resultado, só da fábrica dele e dos acessos sem fábrica do próprio grupo, 50 por página. Atrás do Cloudflare, o IP registrado é o da borda até o Apache repassar o IP do visitante (`mod_remoteip`), junto com os ajustes do Cloudflare.
+
 ### Instalações que já executaram V19 ou V43 durante o piloto
 
 A V19 inicializa `effective_quantity` nas conferências que ainda têm esse campo nulo. A V43 inicializa `shipped` nas vendas legadas com expedição zero. Logo após a criação das colunas, os registros preexistentes atendem a esses critérios. A quantidade inicial gravada é a mesma dos scripts publicados no commit `7367749`. O novo texto altera dois checksums validados pelo Flyway.

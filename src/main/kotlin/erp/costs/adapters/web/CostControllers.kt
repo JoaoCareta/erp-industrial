@@ -108,7 +108,7 @@ class ChannelController(private val channels: SalesChannelService, private val a
             it.allow("commission", "fixed", "payment", "tax")
             RatesChange(it.amount("commission"), it.amount("fixed"), it.amount("payment"), it.amount("tax"))
         }
-        return channels.change(access.plant, channelId, ChannelChange(name, active, rates))
+        return channels.change(access.plant, channelId, ChannelChange(name, active, rates), access.actor)
     }
 
     @PatchMapping("/products/{productId}/channels/{channelId}")
@@ -121,7 +121,7 @@ class ChannelController(private val channels: SalesChannelService, private val a
     ): ChannelSettings {
         patch.allow("ref", "fixedOverride")
         val change = ListingChange(patch.amount("ref"), patch.amount("fixedOverride"))
-        return channels.listing(access.group, access.plant, productId, channelId, change)
+        return channels.listing(access.group, access.plant, productId, channelId, change, access.actor)
     }
 
     private fun JsonNode.allow(vararg fields: String) =

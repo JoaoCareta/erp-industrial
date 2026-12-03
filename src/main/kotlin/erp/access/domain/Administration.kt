@@ -157,6 +157,23 @@ data class DirectoryView(
 
 data class RevisionInput(val revision: Int)
 
+/** Linha do histórico de acessos. Negativas repetidas no mesmo minuto somam em [occurrences] até [lastAt]. */
+data class AuditEntry(
+    val id: Long,
+    val at: java.time.Instant,
+    val actorName: String?,
+    val action: String,
+    val target: String,
+    val result: String,
+    val reason: String,
+    val ip: String?,
+    val occurrences: Int,
+    val lastAt: java.time.Instant?,
+)
+
+/** Página do histórico, da mais recente para a mais antiga; [next] pede a seguinte. */
+data class AuditPage(val entries: List<AuditEntry>, val next: Long?)
+
 /** Nome, login e revisão de uma conta na fábrica. */
 data class PersonRecord(val name: String, val login: String, val revision: Int, val email: String = "")
 

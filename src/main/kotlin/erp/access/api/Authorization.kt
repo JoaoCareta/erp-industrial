@@ -82,6 +82,23 @@ fun interface CorrectionAudit {
     fun record(actor: Actor, correction: Correction, target: String, reason: Reason)
 }
 
+/** Operação de negócio sensível, gravada na auditoria do Acesso com quem fez, onde e o quê (auditoria P4.4). */
+enum class AuditedOperation(override val key: String) : Keyed {
+    ORDER_RELEASE("production.release"),
+    ORDER_CLOSE("production.close"),
+    SEPARATION_CANCEL("planning.separation.cancel"),
+    STOCK_REVERSAL("stock.reverse"),
+    PURCHASE_REVERSAL("purchasing.reverse"),
+    SALE_CANCEL("sales.cancel"),
+    CHANNEL_CHANGE("costs.channel.change"),
+    LISTING_CHANGE("costs.listing.change"),
+}
+
+/** Grava a operação na auditoria do Acesso, na mesma transação do comando. */
+fun interface OperationAudit {
+    fun record(actor: Actor, operation: AuditedOperation, target: String, detail: String)
+}
+
 /** Bloqueio da linha da fábrica, que serializa comandos sem outra linha natural para bloquear (como a chave de uma compra). */
 fun interface PlantLock {
     fun lock(plant: PlantId)

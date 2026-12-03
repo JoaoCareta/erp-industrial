@@ -72,6 +72,15 @@ class JdbcTeams(private val db: JdbcTemplate) : TeamRepository {
             plant.value,
             id,
         )
+        db.update(
+            """insert into removed_record(kind,plant_id,record_id,snapshot)
+            select 'team',t.plant_id,t.id,json_object('name',t.name,'sector',t.sector_id,'revision',t.revision,
+                'members',(select json_arrayagg(m.account_id) from access_team_member m where m.team_id=t.id),
+                'rights',(select json_arrayagg(r.permission_key) from access_team_right r where r.team_id=t.id))
+            from access_team t where t.plant_id=? and t.id=?""",
+            plant.value,
+            id,
+        )
         db.update("delete from access_team where plant_id=? and id=?", plant.value, id)
     }
 
