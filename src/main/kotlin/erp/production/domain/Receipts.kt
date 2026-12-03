@@ -8,12 +8,14 @@ import erp.shared.kernel.ensureNoConflict
 import java.util.UUID
 
 private const val RECEIPT_CONFLICT = "Confira a liberação, o saldo da OS e o lote informado"
+private const val NOT_FINISHED = "A conferência passa do que a última etapa do roteiro concluiu"
 
 /** Conferência física do que a OS produziu: kits acabados ou unidades de intermediário. */
 object ReceiptPolicy {
     /**
      * Kits acabados. Devolve falso quando a mesma chave já conferiu a mesma quantidade. Entradas internas não ocupam
-     * o saldo reservado para os kits que ainda estão com terceiros.
+     * o saldo reservado para os kits que ainda estão com terceiros e não passam de [unchecked], os kits que o roteiro
+     * interno terminou ou que a separação montou com peças do estoque e ainda não foram conferidos (auditoria N1).
      */
     fun acceptsKits(
         order: ProductionOrder,
@@ -22,16 +24,30 @@ object ReceiptPolicy {
         remaining: Int,
         withPartners: () -> Long,
         external: Boolean,
+        unchecked: () -> Long = { Long.MAX_VALUE },
     ): Boolean {
         ensureNoConflict(!order.producesIntermediate && quantity >= 1) { RECEIPT_CONFLICT }
         if (previous == quantity) return false
         ensureNoConflict(previous == null && order.status == OrderStatus.RELEASED && quantity <= remaining) { RECEIPT_CONFLICT }
-        if (!external) ensureNoConflict(quantity <= remaining - withPartners()) { RECEIPT_CONFLICT }
+        if (!external) {
+            ensureNoConflict(quantity <= remaining - withPartners()) { RECEIPT_CONFLICT }
+            ensureNoConflict(quantity <= unchecked()) { NOT_FINISHED }
+        }
         return true
     }
 
-    /** Intermediário: aprovadas e perdidas somadas não passam do lote. Devolve falso numa repetição idêntica. */
-    fun acceptsIntermediate(order: ProductionOrder, request: UUID, quantity: Int, lost: Int, entries: List<IntermediateCheck>): Boolean {
+    /**
+     * Intermediário: aprovadas e perdidas somadas não passam do lote nem de [finished], o que o roteiro terminou.
+     * Devolve falso numa repetição idêntica.
+     */
+    fun acceptsIntermediate(
+        order: ProductionOrder,
+        request: UUID,
+        quantity: Int,
+        lost: Int,
+        entries: List<IntermediateCheck>,
+        finished: Long = Long.MAX_VALUE,
+    ): Boolean {
         val checked = quantity.toLong() + lost
         ensure(checked > 0) { "Informe a quantidade aprovada ou a perda da conferência" }
         entries.find { it.id == request }?.let {
@@ -40,6 +56,7 @@ object ReceiptPolicy {
         }
         val previous = entries.sumOf { it.quantity.toLong() + it.lost }
         ensureNoConflict(order.status == OrderStatus.RELEASED && checked + previous <= order.quantity) { RECEIPT_CONFLICT }
+        ensureNoConflict(checked + previous <= finished) { NOT_FINISHED }
         return true
     }
 }

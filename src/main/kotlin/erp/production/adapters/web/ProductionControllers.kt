@@ -22,6 +22,7 @@ import erp.production.application.ReceiptLine
 import erp.production.application.ReceiptService
 import erp.production.application.RecountService
 import erp.production.domain.StageCommand
+import erp.shared.kernel.Caps
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
 import erp.shared.kernel.forbidden
@@ -93,7 +94,7 @@ class ProductionOrderController(
             id,
             input.productId,
             input.version.integerAtLeast(1),
-            input.quantity.integerAtLeast(1),
+            input.quantity.integerAtLeast(1, "Informe de 1 a ${Caps.KITS} unidades na OS", Caps.KITS),
             actor,
         )
         return visibility.fullOrder(PlantId(plant), reading, order)

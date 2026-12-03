@@ -73,13 +73,13 @@ class StockCategoriesTest @Autowired constructor(
         }
         fun material(id: UUID) = read("materials").single { it["id"].stringValue() == id.toString() }
         val rawLine = MaterialLine(raw, unit, 1.toBigDecimal())
-        val coatingSheet = blankSheet.copy(materials = listOf(rawLine, rawLine), output = StockOutput(plate, unit))
+        val coatingSheet = blankSheet.copy(materials = listOf(rawLine), output = StockOutput(plate, unit))
         sheets.create(group, coating, coatingSheet)
         assertEquals("subproduct", material(prepainted)["category"].stringValue())
         assertTrue(material(prepainted)["parents"].isEmpty)
         assertEquals("raw", material(plate)["category"].stringValue())
         publish(coating, coatingSheet)
-        publish(board.id, blankSheet.copy(materials = listOf(plateLine, plateLine)))
+        publish(board.id, blankSheet.copy(materials = listOf(plateLine)))
         publish(alphabet.id, blankSheet.copy(materials = listOf(plateLine)))
         val subproduct = material(plate)
         assertEquals("subproduct", subproduct["category"].stringValue())

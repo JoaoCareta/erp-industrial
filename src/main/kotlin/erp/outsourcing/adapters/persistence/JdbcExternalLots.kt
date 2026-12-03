@@ -69,6 +69,13 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
         order,
     )!!
 
+    override fun returnedKits(plant: PlantId, order: UUID): Long = db.queryForObject(
+        "select coalesce(sum(returned),0) from external_return where plant_id=? and kit_order_id=? and kit_receipt_id is not null",
+        Long::class.java,
+        plant.value,
+        order,
+    )!!
+
     override fun pendingPieces(plant: PlantId, order: UUID, pieceIndex: Int): Long = db.queryForObject(
         """select coalesce(sum(b.pending),0) from external_lot_balance b join external_shipment s
         on s.plant_id=b.plant_id and s.id=b.id where s.plant_id=? and s.order_id=? and s.piece_index=?""",

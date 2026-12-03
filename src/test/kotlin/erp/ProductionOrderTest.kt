@@ -628,6 +628,7 @@ class ProductionOrderTest @Autowired constructor(
         put("$planning/orders/${consumer.substringAfterLast('/')}/separations/${UUID.randomUUID()}", mapOf("quantity" to 1), 409)
         put("$consumer/reports/${UUID.randomUUID()}", work(quantity = 1, material = plates, used = "10"))
         assertEquals("40.00", get(costs)["consumptions"].single()["value"].stringValue())
+        put("$path/reports/${UUID.randomUUID()}", work(quantity = 2))
         put("$path/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 2))
         val physical = get(stock(plates))
         val closure = mapOf("reason" to "Lote encerrado", "totalCost" to "300.00")
@@ -657,6 +658,7 @@ class ProductionOrderTest @Autowired constructor(
         val legacy = "$base/$legacyId"
         put(legacy, command(kits = 4))
         put("$legacy/release")
+        finishRouting("$legacy")
         put("$legacy/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 3))
         // The pre-migration payload carries no output material on the order or its publication.
         assertTrue(get(legacy)["output"].isNull)
@@ -687,6 +689,7 @@ class ProductionOrderTest @Autowired constructor(
         put("$cost/estimate", mapOf("unitCost" to "2.50", "source" to "Engenharia"), 403, receiver)
         put("$cost/estimate", mapOf("unitCost" to "2.50", "source" to "Engenharia"))
         put("$base/$id/release")
+        finishRouting("$base/$id")
         val receipt = "$base/$id/finished-receipts/${UUID.randomUUID()}"
         val damage = mapOf("quantity" to 0, "lost" to 3)
         assertEquals(3, put(receipt, damage, actor = receiver)["lost"].intValue())
@@ -729,6 +732,7 @@ class ProductionOrderTest @Autowired constructor(
             put("$path/closure", mapOf("reason" to "Sem estimativa", "totalCost" to "0"), 409)
             put(estimate, body)
             put("$path/release")
+            finishRouting(path)
             return path
         }
         val revision = version(unit)
@@ -802,6 +806,7 @@ class ProductionOrderTest @Autowired constructor(
         val thirty = mapOf("quantity" to 30)
         put(first, thirty, 409)
         put("$order/release")
+        finishRouting("$order")
         val result = put(first, thirty)
         assertEquals(30, result["received"].intValue())
         assertEquals(120, result["remaining"].intValue())
@@ -819,6 +824,7 @@ class ProductionOrderTest @Autowired constructor(
         val order = "$base/${UUID.randomUUID()}"
         put(order, command())
         put("$order/release")
+        finishRouting("$order")
         val receipts = "$order/finished-receipts"
         put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 30))
         val url = "/api/units/$plant/sales/${UUID.randomUUID()}"
@@ -848,6 +854,7 @@ class ProductionOrderTest @Autowired constructor(
         put(order, command())
         put("$order/release")
         put("$order/reports/${UUID.randomUUID()}", work(quantity = 1, material = material, used = "12"))
+        finishRouting("$order", reported = 1)
         val receipts = "$order/finished-receipts"
         val original = UUID.randomUUID()
         put("$receipts/$original", mapOf("quantity" to 30))
@@ -1059,19 +1066,20 @@ class ProductionOrderTest @Autowired constructor(
         assertFalse(planning.week(GroupId(group), PlantId(plant), end).rows.single().reorder)
     }
 
-    @Test fun stageTotalsPreserveEveryPieceBeyondJavascriptAndLongLimits() {
-        val sheet = Sheet(listOf(PieceLine(wheel, Int.MAX_VALUE, listOf("Corte"))), emptyList())
-        val draft = sheets.create(GroupId(group), product, sheet)
+    /** Os tetos (peças por kit e kits por OS) mantêm os totais longe do limite do JavaScript e do `Long` (auditoria N6). */
+    @Test fun stageTotalsPreserveEveryPieceAtTheCeilings() {
+        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 100_000, listOf("Corte"))), emptyList()))
         sheets.publish(GroupId(group), product, draft.id, draft.revision, "Engenharia")
+        put("$base/${UUID.randomUUID()}", command(1_000_001), 400)
         repeat(3) {
             val order = "$base/${UUID.randomUUID()}"
-            put(order, command(Int.MAX_VALUE))
+            put(order, command(1_000_000))
             put("$order/release")
         }
         val stages = get("/api/units/$plant/dashboard/current/stages")["rows"]
         val cutting = stages.single { it["stage"].isString }
-        assertEquals("13835058042397261827", cutting["quantity"].stringValue())
-        assertEquals(List(3) { "4611686014132420609" }, cutting["cards"].toList().map { it["quantity"].stringValue() })
+        assertEquals("300000000000", cutting["quantity"].stringValue())
+        assertEquals(List(3) { "100000000000" }, cutting["cards"].toList().map { it["quantity"].stringValue() })
         assertEquals("0", stages.single { it["stage"].isNull }["quantity"].stringValue())
     }
 
@@ -1169,6 +1177,7 @@ class ProductionOrderTest @Autowired constructor(
         val order = "$base/$id"
         put(order, command(10))
         put("$order/release")
+        finishRouting("$order")
         put("$order/finished-receipts/$receipt", mapOf("quantity" to 2))
         val planning = "/api/units/$plant/planning"
         put(
@@ -1316,6 +1325,7 @@ class ProductionOrderTest @Autowired constructor(
         val order = "$base/${UUID.randomUUID()}"
         put(order, command())
         put("$order/release")
+        finishRouting("$order")
         put("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 30))
         val today = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
         val result = get("/api/units/$plant/dashboard?from=${today.minusDays(1)}&until=${today.plusDays(1)}")
@@ -1867,8 +1877,7 @@ class ProductionOrderTest @Autowired constructor(
 
     @Test fun channelNegotiationReservesOnceAndKeepsHistoricalTermsOnRetry() {
         val sales = "/api/units/$plant/sales"
-        val endpoint = "/api/units/$plant/costs/channels/ml"
-        fun configure(body: Map<String, Any>) {
+        fun configure(body: Map<String, Any>, endpoint: String = "/api/units/$plant/costs/channels/ml") {
             mvc.patch(endpoint) {
                 with(admin)
                 contentType = MediaType.APPLICATION_JSON
@@ -1885,17 +1894,17 @@ class ProductionOrderTest @Autowired constructor(
             "channel" to "Mercado Livre",
             "channelId" to "ml",
             "unitPrice" to "18",
-            "referencePrice" to "20",
         )
+        val listing = "/api/units/$plant/costs/products/$product/channels/ml"
         put(path, data, 400)
         configure(mapOf("active" to true))
-        put(path, data + ("referencePrice" to "1.123"), 400)
-        val saved = put(path, data)
+        configure(mapOf("ref" to 2000), listing)
+        val saved = put(path, data + ("referencePrice" to "1.00"))
         assertEquals("ml", saved["channelId"].stringValue())
         assertEquals("20.00", saved["referencePrice"].stringValue())
+        configure(mapOf("ref" to 2100), listing)
         configure(mapOf("name" to "Outro nome", "active" to false))
         assertEquals(saved, put(path, data))
-        put(path, data + ("referencePrice" to "21"), 409)
         put(path, data + ("channelId" to "shopee"), 409)
         put("$sales/${UUID.randomUUID()}", data, 400)
         assertEquals(saved, get(sales).single())
@@ -1963,6 +1972,7 @@ class ProductionOrderTest @Autowired constructor(
         put(order, command(kits = 150))
         put("$order/closure", mapOf("reason" to "Antes da liberação"), 409)
         put("$order/release")
+        finishRouting("$order")
         val receipt = UUID.randomUUID()
         put("$order/finished-receipts/$receipt", mapOf("quantity" to 30))
         put(
@@ -2364,6 +2374,18 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(2, get(capacity)["kits"].intValue())
     }
 
+    /** Conclui todas as etapas da OS liberada: a conferência só aceita o que a última etapa terminou (auditoria N1). */
+    private fun finishRouting(order: String, reported: Int = 0) {
+        val detail = get(order)
+        val units = detail["quantity"].intValue()
+        detail["pieces"].forEachIndexed { piece, line ->
+            for (step in 0 until line["steps"].size()) {
+                val first = if (piece == 0 && step == 0) reported else 0
+                put("$order/reports/${UUID.randomUUID()}", work(piece, step, units * line["perKit"].intValue() - first))
+            }
+        }
+    }
+
     private fun work(piece: Int = 0, step: Int = 0, quantity: Int = 1, material: UUID? = null, used: String = "1") = mapOf(
         "pieceIndex" to piece,
         "stepIndex" to step,
@@ -2518,7 +2540,7 @@ class ProductionOrderTest @Autowired constructor(
     @Test fun preservesSheetAndReplaysCreationAndRelease() {
         val plates = plate()
         open(plates)
-        publish(plates to "0.20", plates to "0.10")
+        publish(plates to "0.30")
         val path = "$base/${UUID.randomUUID()}"
         val draft = put(path, command())
         assertEquals(draft, put(path, command()))

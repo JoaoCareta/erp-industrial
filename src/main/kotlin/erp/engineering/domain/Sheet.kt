@@ -1,5 +1,7 @@
 package erp.engineering.domain
 
+import erp.shared.kernel.Text
+import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.fitsMaterialLedger
 import java.math.BigDecimal
@@ -44,13 +46,27 @@ data class PieceLine(
     }
 
     fun validate(position: Int) {
-        ensure(quantity > 0 && steps.isNotEmpty() && steps.all { it.isNotBlank() }) { "Peça $position: confira quantidade e etapas" }
-        ensure(stageMinutes.all { (step, time) -> step in steps && time.signum() >= 0 }) { "Tempo de etapa inválido" }
+        ensure(quantity in 1..SheetLimits.PIECES_PER_KIT && steps.size in 1..SheetLimits.STEPS) {
+            "Peça $position: confira a quantidade e use de 1 a ${SheetLimits.STEPS} etapas"
+        }
+        ensure(steps.all { it.isNotEmpty() && it.length <= SheetLimits.STEP_NAME && Text.clean(it) == it }) {
+            "Peça $position: use nomes de etapa com até ${SheetLimits.STEP_NAME} caracteres"
+        }
+        ensure(steps.toSet().size == steps.size) { "Peça $position: etapa repetida no roteiro" }
+        ensure(stageMinutes.all { (step, time) -> step in steps && time.signum() >= 0 && time.fits(SheetLimits.MINUTES) }) {
+            "Tempo de etapa inválido: até ${SheetLimits.MINUTES} minutos com seis casas"
+        }
         ensure(piecesPerCut == null || piecesPerCut.toLong() == piecesPerPlate?.toLong()?.times(PLATES_PER_CUT)) {
             "O corte utiliza duas placas"
         }
         val cut = listOfNotNull(thicknessMm, minutesPerCut, piecesPerPlate?.toBigDecimal(), piecesPerCut?.toBigDecimal())
         ensure(cut.all { it.signum() > 0 }) { "Peça $position: parâmetros de corte devem ser positivos" }
+        ensure(
+            thicknessMm?.fits(SheetLimits.THICKNESS_MM) != false && minutesPerCut?.fits(SheetLimits.MINUTES) != false &&
+                (piecesPerPlate ?: 0) <= SheetLimits.PIECES_PER_PLATE,
+        ) {
+            "Peça $position: confira espessura, minutos por corte e peças por placa"
+        }
     }
 }
 
@@ -60,16 +76,53 @@ data class MaterialLine(val materialId: UUID, val unitId: UUID, val quantity: Bi
 /** Material intermediário que recebe a produção da ficha no estoque, no lugar de kits acabados. */
 data class StockOutput(val materialId: UUID, val unitId: UUID)
 
+/** Tetos da ficha (auditoria N4 e N9): acima deles o valor é erro de digitação ou abuso. */
+object SheetLimits {
+    const val LINES = 200
+    const val STEPS = 50
+    const val STEP_NAME = 80
+    const val PIECES_PER_KIT = 100_000
+    const val PIECES_PER_PLATE = 100_000
+    val MINUTES = BigDecimal("100000")
+    val THICKNESS_MM = BigDecimal("1000")
+}
+
+private fun BigDecimal.fits(max: BigDecimal) = this <= max && stripTrailingZeros().scale() <= 6
+
 /** Composição do produto: peças com roteiro, materiais e o destino opcional da produção. */
 data class Sheet(val pieces: List<PieceLine>, val materials: List<MaterialLine>, val output: StockOutput? = null) {
     fun validate() {
         ensure(pieces.isNotEmpty()) { "Inclua uma peça" }
+        ensure(pieces.size + materials.size <= SheetLimits.LINES) { "Use no máximo ${SheetLimits.LINES} linhas na ficha" }
         ensure(pieces.distinctBy { it.partId }.size == pieces.size) { "Peça repetida" }
+        ensure(materials.distinctBy { it.materialId }.size == materials.size) { "Material repetido" }
+        ensure(output == null || materials.none { it.materialId == output.materialId }) {
+            "A ficha não pode consumir o material que ela mesma produz"
+        }
         materials.forEachIndexed { index, material ->
             ensure(material.quantity.fitsMaterialLedger()) {
                 "Material ${index + 1}: informe uma quantidade positiva com até 12 inteiros e seis casas decimais"
             }
         }
         pieces.forEachIndexed { index, line -> line.validate(index + 1) }
+    }
+}
+
+/**
+ * Composição entre fichas publicadas: cada material consumido aponta para o material que a ficha produz. Publicar
+ * uma ficha que fecha um ciclo faria uma OS gerar material do nada (auditoria N2).
+ */
+object Composition {
+    /** [uses] liga cada material consumido às saídas das fichas que o consomem, sem a ficha sendo publicada. */
+    fun requireAcyclic(sheet: Sheet, uses: Map<UUID, Set<UUID>>) {
+        val output = sheet.output?.materialId ?: return
+        val inputs = sheet.materials.map { it.materialId }.toSet()
+        val seen = mutableSetOf<UUID>()
+        val pending = ArrayDeque(listOf(output))
+        while (pending.isNotEmpty()) {
+            val material = pending.removeFirst()
+            if (material in inputs) conflict("A ficha forma um ciclo com outra ficha publicada")
+            if (seen.add(material)) pending.addAll(uses[material].orEmpty())
+        }
     }
 }

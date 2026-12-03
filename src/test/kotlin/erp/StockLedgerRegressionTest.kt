@@ -103,6 +103,8 @@ class StockLedgerRegressionTest @Autowired constructor(
         sheets.publish(GroupId(group), productId, draft.id, draft.revision, "Engenharia")
         val order = createOrder(productId, 20)
         orders.release(PlantId(plant), order, operator)
+        // A conferência só aceita o que a última etapa concluiu (auditoria N1).
+        execution.report(PlantId(plant), order, UUID.randomUUID(), StageCommand(0, 0, 20, null), operator, "Operador")
         put("costs/internal-orders/$order/estimate", mapOf("unitCost" to "2", "source" to "Ficha de ensaio"))
         return order
     }

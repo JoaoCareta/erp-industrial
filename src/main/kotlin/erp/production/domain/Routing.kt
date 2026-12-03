@@ -42,6 +42,14 @@ object RoutingProgress {
         }
     }
 
+    /**
+     * Unidades (kits, ou unidades do intermediário) que o roteiro já terminou: em cada peça, o concluído na última etapa
+     * dividido pela quantidade por unidade; vale a peça mais atrasada. Sem nenhuma etapa no roteiro, o lote inteiro.
+     */
+    fun finished(order: ProductionOrder, reports: List<StageReport>): Long =
+        order.pieces.zip(balances(order, reports)).filter { (piece, _) -> piece.steps.isNotEmpty() && piece.perKit > 0 }
+            .minOfOrNull { (piece, steps) -> steps.last().done / piece.perKit } ?: order.quantity.toLong()
+
     fun of(order: ProductionOrder, reports: List<StageReport>): Execution {
         ensureNoConflict(order.releasedAt != null) { "Libere a OS antes de iniciar o roteiro" }
         val pieces = order.pieces.zip(balances(order, reports)).mapIndexed { pieceIndex, (piece, steps) ->

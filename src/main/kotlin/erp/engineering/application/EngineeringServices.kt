@@ -18,6 +18,7 @@ import erp.engineering.api.StockCatalog
 import erp.engineering.api.StockItemReference
 import erp.engineering.api.StockMaterialUse
 import erp.engineering.domain.CatalogRules
+import erp.engineering.domain.Composition
 import erp.engineering.domain.Draft
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
@@ -78,6 +79,7 @@ class SheetService(
     private val sheets: SheetRepository,
     private val catalog: CatalogService,
     private val accounts: AccountNames,
+    private val materials: MaterialReferenceRepository,
     private val events: ApplicationEventPublisher,
 ) {
     private fun snapshot(group: GroupId, product: UUID, sheet: Sheet) =
@@ -118,6 +120,10 @@ class SheetService(
         sheets.publishedVersion(id)?.let { return it }
         sheets.lockProduct(product)
         val snapshot = snapshot(group, product, draft.sheet)
+        // ponytail: duas publicações simultâneas de produtos diferentes ainda podem fechar um ciclo; bloquear o grupo se acontecer.
+        val uses = materials.materialUses(group, null).filter { it.parent.id != product && it.output != null }
+            .groupBy({ it.input.id }) { it.output!!.id }.mapValues { it.value.toSet() }
+        Composition.requireAcyclic(draft.sheet, uses)
         val version = sheets.nextVersion(product)
         sheets.publish(product, version, id, PublicationAuthor(actor, issuer, authorName), snapshot)
         events.publishEvent(CatalogChanged(group))

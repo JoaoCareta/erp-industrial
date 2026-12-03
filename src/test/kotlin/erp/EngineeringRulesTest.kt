@@ -25,9 +25,11 @@ class EngineeringRulesTest {
     private val category = Item(UUID.randomUUID(), Kind.CATEGORY, ItemInput("MAD", "Madeira"))
     private val unit = Item(UUID.randomUUID(), Kind.UNIT, ItemInput("PL", "Placa", dimension = "1x1"))
     private val material = Item(UUID.randomUUID(), Kind.MATERIAL, ItemInput("MDF", "MDF 3mm", categoryId = category.id, unitId = unit.id))
+    private val cut = Item(UUID.randomUUID(), Kind.MATERIAL, ItemInput("MDF-C", "MDF cortado", categoryId = category.id, unitId = unit.id))
+    private val glue = Item(UUID.randomUUID(), Kind.MATERIAL, ItemInput("COLA", "Cola", categoryId = category.id, unitId = unit.id))
     private val part = Item(UUID.randomUUID(), Kind.PART, ItemInput("CAS", "Casinha"))
     private val product = Item(UUID.randomUUID(), Kind.PRODUCT, ItemInput("VN1", "Vila"))
-    private val items = listOf(category, unit, material, part, product).associateBy { it.id }
+    private val items = listOf(category, unit, material, cut, glue, part, product).associateBy { it.id }
 
     private fun lookup(id: UUID, kind: Kind) = items.getValue(id).also { assertEquals(kind, it.kind) }
 
@@ -79,12 +81,12 @@ class EngineeringRulesTest {
                 ),
             ),
         )
-        val sheet = Sheet(pieces, listOf(MaterialLine(material.id, unit.id, "0.5".toBigDecimal())), StockOutput(material.id, unit.id))
+        val sheet = Sheet(pieces, listOf(MaterialLine(material.id, unit.id, "0.5".toBigDecimal())), StockOutput(cut.id, unit.id))
         val snapshot = PublicationSnapshot.of(product, sheet, ::lookup)
         assertSame(product, snapshot.product)
         assertEquals(listOf(part), snapshot.parts)
         assertEquals(Triple(material, unit, category), snapshot.materials.single().let { Triple(it.material, it.unit, it.category) })
-        assertEquals(OutputMaterial(material.id, "MDF", "MDF 3mm", unit.id, "PL"), snapshot.output)
+        assertEquals(OutputMaterial(cut.id, "MDF-C", "MDF cortado", unit.id, "PL"), snapshot.output)
         assertEquals(0, "1.5".toBigDecimal().compareTo(snapshot.stageMinutes().getValue("Corte")))
         assertEquals(0, "2".toBigDecimal().compareTo(snapshot.stageMinutes().getValue("Pintura")))
         assertEquals(null, PublicationSnapshot.of(product, sheet.copy(output = null), ::lookup).output)
@@ -93,7 +95,7 @@ class EngineeringRulesTest {
         val withOther = items + (otherUnit.id to otherUnit)
         val wrongUnit = sheet.copy(materials = listOf(MaterialLine(material.id, otherUnit.id, "0.5".toBigDecimal())))
         invalid { PublicationSnapshot.of(product, wrongUnit) { id, _ -> withOther.getValue(id) } }
-        val secondWrong = sheet.copy(materials = sheet.materials + MaterialLine(material.id, otherUnit.id, "1".toBigDecimal()))
+        val secondWrong = sheet.copy(materials = sheet.materials + MaterialLine(glue.id, otherUnit.id, "1".toBigDecimal()))
         val second = invalid { PublicationSnapshot.of(product, secondWrong) { id, _ -> withOther.getValue(id) } }
         assertEquals("Material 2: confira a unidade", second.message)
 
@@ -109,7 +111,7 @@ class EngineeringRulesTest {
         val nothing = sheet.copy(materials = listOf(MaterialLine(material.id, unit.id, "0".toBigDecimal())))
         invalid { PublicationSnapshot.of(product, nothing, ::lookup) }
         invalid {
-            PublicationSnapshot.of(product, sheet.copy(output = StockOutput(material.id, otherUnit.id))) { id, _ -> withOther.getValue(id) }
+            PublicationSnapshot.of(product, sheet.copy(output = StockOutput(cut.id, otherUnit.id))) { id, _ -> withOther.getValue(id) }
         }
         invalid { PublicationSnapshot.of(product.copy(value = product.value.copy(active = false)), sheet, ::lookup) }
         invalid { PublicationSnapshot.of(product, sheet.copy(pieces = emptyList()), ::lookup) }
