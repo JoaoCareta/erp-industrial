@@ -66,6 +66,28 @@ class JdbcSalesChannels(private val db: JdbcTemplate) : SalesChannelRepository {
         )
     }
 
+    override fun basePrice(plant: PlantId, product: UUID): Long? = db.query(
+        "select price_cents from product_base_price where plant_id=? and product_id=?",
+        { row, _ -> row.getLong(1) },
+        plant.value,
+        product,
+    ).singleOrNull()
+
+    override fun storeBasePrice(group: GroupId, plant: PlantId, product: UUID, cents: Long?) {
+        if (cents == null) {
+            db.update("delete from product_base_price where plant_id=? and product_id=?", plant.value, product)
+        } else {
+            db.update(
+                """insert into product_base_price(group_id,plant_id,product_id,price_cents) values(?,?,?,?)
+                on duplicate key update price_cents=values(price_cents)""",
+                group.value,
+                plant.value,
+                product,
+                cents,
+            )
+        }
+    }
+
     override fun activeTerms(plant: PlantId, products: Collection<UUID>): List<ChannelTerms> = products.chunked(250).flatMap { ids ->
         db.query(
             """select p.product_id,c.name,p.reference_cents,c.commission_bp from product_channel_price p

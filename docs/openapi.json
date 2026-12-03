@@ -3648,6 +3648,42 @@
         }
       }
     },
+    "/api/units/{plant}/sales/channel-terms": {
+      "get": {
+        "summary": "Cada produto com os canais habilitados, o preço sugerido (referência do canal ou preço base) e as taxas; preço oculto sem sales.data.prices e taxas ocultas sem sales.data.margin",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProductChannelTerms"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          }
+        }
+      }
+    },
     "/api/units/{plant}/sales/channels": {
       "get": {
         "summary": "Listar os canais habilitados para registrar uma venda",
@@ -4167,6 +4203,185 @@
           },
           "403": {
             "description": "Sem concessão gerencial ou acesso à origem nesta fábrica"
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/costs/stage-rates": {
+      "get": {
+        "summary": "R$/hora gravado de cada etapa do roteiro; vazio para quem não vê custos",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "R$/hora por nome de etapa, com até duas casas decimais",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          }
+        }
+      },
+      "put": {
+        "summary": "Gravar o R$/hora das etapas informadas; as demais continuam como estão",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                  "type": "object",
+                  "description": "R$/hora por nome de etapa, com até duas casas decimais",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação confirmada"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica ou sem acesso aos custos"
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/costs/products/{productId}/base-price": {
+      "get": {
+        "summary": "Preço base de venda do produto, em centavos; nulo sem preço base ou para quem não vê preços",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BasePrice"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          },
+          "404": {
+            "description": "Produto ausente"
+          }
+        }
+      },
+      "put": {
+        "summary": "Gravar o preço base de venda do produto em centavos; null apaga. Vendas o sugere nos canais sem referência própria",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BasePrice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BasePrice"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          },
+          "404": {
+            "description": "Produto ausente"
           }
         }
       }
@@ -5311,6 +5526,91 @@
       }
     },
     "schemas": {
+      "BasePrice": {
+        "type": "object",
+        "required": [
+          "price"
+        ],
+        "properties": {
+          "price": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 999999999999999
+          }
+        }
+      },
+      "SaleChannelRates": {
+        "type": "object",
+        "required": [
+          "commission",
+          "fixed",
+          "payment",
+          "tax"
+        ],
+        "description": "Percentuais em pontos-base e taxa fixa em centavos; nulo é taxa não configurada",
+        "properties": {
+          "commission": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "fixed": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "payment": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "tax": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          }
+        }
+      },
+      "ProductChannelTerms": {
+        "type": "object",
+        "required": ["productId", "channels"],
+        "properties": {
+          "productId": { "type": "string", "format": "uuid" },
+          "channels": { "type": "array", "items": { "$ref": "#/components/schemas/SaleChannelTerms" } }
+        }
+      },
+      "SaleChannelTerms": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "price",
+          "rates"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "price": {
+            "type": "string",
+            "nullable": true,
+            "description": "Preço sugerido por unidade, em reais"
+          },
+          "rates": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SaleChannelRates"
+              }
+            ],
+            "nullable": true
+          }
+        }
+      },
       "WorkAction": {
         "type": "string",
         "description": "Ação anunciada pela unidade: chave do catálogo, nome antigo da concessão operacional ou sufixo `.unit` (vale na fábrica inteira).",

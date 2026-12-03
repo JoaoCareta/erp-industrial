@@ -48,6 +48,8 @@ data class CostProduct(
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val visibleFields: CostFields?,
 )
 
+data class BasePrice(val price: Long?)
+
 data class ChannelView(
     @get:JsonUnwrapped val channel: ChannelSettings,
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val visibleFields: CostFields?,
@@ -77,6 +79,24 @@ class CostingController(private val costing: CostingService, private val authori
         val scope = authorizer.unitScope(access.actor, Permission.COSTS_OPEN, access.plant)
         return costing.simulate(access.group, access.plant, product, version, input, CostFields.of(scope))
     }
+
+    /** Taxas gravadas da fábrica; quem não vê custos recebe a lista vazia. */
+    @ScopedProjection
+    @GetMapping("/stage-rates")
+    @RequiresAction(Permission.COSTS_OPEN, Permission.COSTS_SIMULATE)
+    fun rates(access: PlantAccess): Map<String, String> = if (seesCosts(access)) costing.rates(access.plant) else emptyMap()
+
+    /** Quem simula com custos visíveis grava as taxas que digitou, por nome da etapa. */
+    @ScopedProjection
+    @PutMapping("/stage-rates")
+    @RequiresAction(Permission.COSTS_OPEN, Permission.COSTS_SIMULATE)
+    fun saveRates(access: PlantAccess, @RequestBody rates: Map<String, String>) {
+        if (!seesCosts(access)) forbidden()
+        costing.saveRates(access.plant, rates, access.actor)
+    }
+
+    private fun seesCosts(access: PlantAccess) =
+        CostFields.of(authorizer.unitScope(access.actor, Permission.COSTS_OPEN, access.plant)).costs
 }
 
 /** Configuração dos canais de venda: taxas da fábrica e preço de referência por produto. */
@@ -122,6 +142,24 @@ class ChannelController(private val channels: SalesChannelService, private val a
         patch.allow("ref", "fixedOverride")
         val change = ListingChange(patch.amount("ref"), patch.amount("fixedOverride"))
         return channels.listing(access.group, access.plant, productId, channelId, change, access.actor)
+    }
+
+    /** Preço base de venda do produto, em centavos; nulo sem preço base ou para quem não vê preços. */
+    @ScopedProjection
+    @GetMapping("/products/{productId}/base-price")
+    @RequiresAction(Permission.COSTS_OPEN)
+    fun basePrice(access: PlantAccess, @PathVariable productId: UUID): BasePrice {
+        val fields = CostFields.of(authorizer.unitScope(access.actor, Permission.COSTS_OPEN, access.plant))
+        return BasePrice(channels.basePrice(access.group, access.plant, productId).takeIf { fields.prices })
+    }
+
+    /** Grava o preço base; `null` apaga. Vendas o sugere em todo canal sem referência própria. */
+    @PutMapping("/products/{productId}/base-price")
+    @RequiresAction(Permission.COSTS_OPEN, Permission.COSTS_WRITE)
+    fun changeBasePrice(access: PlantAccess, @PathVariable productId: UUID, @RequestBody body: JsonNode): BasePrice {
+        body.allow("price")
+        val price = body.amount("price")?.value
+        return BasePrice(channels.changeBasePrice(access.group, access.plant, productId, price, access.actor))
     }
 
     private fun JsonNode.allow(vararg fields: String) =

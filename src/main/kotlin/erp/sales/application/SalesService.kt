@@ -6,6 +6,7 @@ import erp.access.api.CorrectionAudit
 import erp.access.api.OperationAudit
 import erp.access.api.Permission
 import erp.access.api.RecordScope
+import erp.costs.api.SaleTerms
 import erp.costs.api.SalesChannelDirectory
 import erp.engineering.api.CatalogLookup
 import erp.sales.api.KitStockOpened
@@ -72,6 +73,14 @@ class SalesService(
         val prices = scope.legacy || scope.allowsField(Permission.SALES_PRICES)
         return sales.all(plant).map { if (prices) it else it.withoutPrices() }
     }
+
+    /**
+     * Condições de venda de cada produto nos canais habilitados, para o registro já sugerir preço e taxas.
+     * ponytail: uma leitura por produto; uma consulta única se o catálogo passar de algumas centenas de produtos.
+     */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun terms(group: GroupId, plant: PlantId): Map<UUID, List<SaleTerms>> =
+        catalog.products(group).associate { it.id to channels.terms(plant, it.id) }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun products(group: GroupId, plant: PlantId): List<ProductBalance> =

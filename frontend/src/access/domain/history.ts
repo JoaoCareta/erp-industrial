@@ -27,6 +27,8 @@ const historyLabels: Record<string, string> = {
   "sales.cancel": "Cancelou venda",
   "costs.channel.change": "Alterou canal de venda",
   "costs.listing.change": "Alterou preço de referência",
+  "costs.stage-rate.change": "Alterou R$/hora das etapas",
+  "costs.base-price.change": "Alterou preço base de venda",
   "stock.opening.correct": "Corrigiu saldo inicial",
   "costs.estimate.correct": "Corrigiu estimativa de custo",
 };
