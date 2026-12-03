@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { todayIn } from "../../shared/format/dates";
+import { todayIn, withinYear } from "../../shared/format/dates";
 import { useLiveRefresh } from "../../shared/reads/useLiveRefresh";
 import { useRead } from "../../shared/reads/useRead";
 import { useApi, usePlantSession, useTimeZone } from "../../shared/session/PlantSession";
@@ -25,7 +25,8 @@ export function ShiftDashboard() {
   const { revision: refresh, refresh: update } = useLiveRefresh(30_000);
   const { whole, metrics: visible } = dashboardAccess(plant);
   useDashboardChanges(api, update, whole);
-  const valid = Boolean(from && until && from <= until);
+  const ordered = Boolean(from && until && from <= until);
+  const valid = ordered && withinYear(from, until);
   const query = new URLSearchParams({ from, until }).toString();
   const result = useRead<ShiftEvent[]>(api, valid ? "dashboard?" + query : null, refresh);
   return (
@@ -58,7 +59,7 @@ export function ShiftDashboard() {
         <span>Calendário da fábrica · {timeZone}</span>
       </div>
       {!valid ? (
-        <p>Confira as datas do período.</p>
+        <p>{ordered ? "O período máximo é de 1 ano." : "Confira as datas do período."}</p>
       ) : (
         <>
           {result.value === "error" ? (

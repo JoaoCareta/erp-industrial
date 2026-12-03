@@ -38,6 +38,9 @@ import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
+/** Um ano em volta de hoje: o maior período que a API aceita (P5.2). */
+private val ANY_YEAR = java.time.LocalDate.now(java.time.ZoneOffset.UTC).let { "from=${it.minusMonths(6)}&until=${it.plusMonths(6)}" }
+
 @SpringBootTest
 @AutoConfigureMockMvc
 @RecordApplicationEvents
@@ -136,7 +139,7 @@ class ProductionOrderTest @Autowired constructor(
         put("$base/$order/reports/${UUID.randomUUID()}", report, actor = user(worker))
         put("$base/$order/reports/${UUID.randomUUID()}", report + ("stepIndex" to 1))
         val dashboard = "/api/units/$plant/dashboard"
-        val movements = get("$dashboard?from=2020-01-01&until=2099-01-01", actor = user(worker))
+        val movements = get("$dashboard?$ANY_YEAR", actor = user(worker))
         assertEquals(1, movements.size())
         assertTrue(movements.single()["label"].asString().endsWith("Corte"))
         assertEquals(
@@ -145,10 +148,10 @@ class ProductionOrderTest @Autowired constructor(
                 it["stage"].asString()
             },
         )
-        get("$dashboard/management/sales?from=2020-01-01&until=2099-01-01", 403, user(worker))
+        get("$dashboard/management/sales?$ANY_YEAR", 403, user(worker))
 
         fun assertOnlyCut() {
-            val events = get("$dashboard?from=2020-01-01&until=2099-01-01", actor = user(worker))
+            val events = get("$dashboard?$ANY_YEAR", actor = user(worker))
             assertEquals(listOf("Corte"), events.values().map { it["label"].asString().substringAfterLast(" · ") })
             val stages = get("$dashboard/current/stages", actor = user(worker))["rows"]
             assertEquals(listOf("Corte"), stages.values().map { it["stage"].asString() })
@@ -167,7 +170,7 @@ class ProductionOrderTest @Autowired constructor(
         assertOnlyCut()
         // Eventos que não são de etapa não dependem do setor: a OS aparece ao lado do único apontamento visível.
         db.update("insert into person_rule(plant_id,account_id,permission_key,decision) values(?,?,'orders.open','allow')", plant, worker)
-        val kinds = get("$dashboard?from=2020-01-01&until=2099-01-01", actor = user(worker)).values().map { it["kind"].asString() }
+        val kinds = get("$dashboard?$ANY_YEAR", actor = user(worker)).values().map { it["kind"].asString() }
         assertEquals(1, kinds.count { it == "stage" })
         assertTrue("order" in kinds)
     }
@@ -197,7 +200,7 @@ class ProductionOrderTest @Autowired constructor(
             }
         }
         val dashboard = "/api/units/$plant/dashboard"
-        val period = "?from=2020-01-01&until=2099-01-01"
+        val period = "?$ANY_YEAR"
         grant("dashboard.open")
         assertTrue(get(dashboard + period, actor = actor).isEmpty)
         grant("orders.open", "dashboard.data.management", "sales.open", "purchases.open", "outsourcing.open")
@@ -2077,7 +2080,7 @@ class ProductionOrderTest @Autowired constructor(
         get("$sum&from=2026-11-28&until=2026-11-27", 400)
         assertEquals(1, get(path).size())
         put("$path/${UUID.randomUUID()}/reversal", status = 404)
-        val planning = "/api/units/$plant/planning/replenishment?material=$material&from=2026-01-01&until=2027-12-31"
+        val planning = "/api/units/$plant/planning/replenishment?material=$material&from=2026-06-01&until=2027-05-31"
         assertTrue(get("$planning&basis=available&threshold=11")["reorder"].booleanValue())
         assertTrue(get("$planning&basis=physical&threshold=10")["reorder"].booleanValue())
         assertTrue(

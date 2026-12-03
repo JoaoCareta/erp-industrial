@@ -34,6 +34,9 @@ interface PurchaseRepository {
 
     fun find(plant: PlantId, id: UUID): Purchase?
 
+    /** Compras de um material no período, na mesma ordem de [all]. */
+    fun ofMaterial(plant: PlantId, material: UUID, from: LocalDate, until: LocalDate): List<Purchase>
+
     fun insert(plant: PlantId, order: PurchaseOrder, movement: UUID, reversal: UUID, actor: Actor)
 }
 
@@ -59,16 +62,16 @@ class PurchaseService(
     fun summary(
         plant: PlantId,
         material: UUID,
-        from: LocalDate?,
-        until: LocalDate?,
+        from: LocalDate,
+        until: LocalDate,
         supplier: String?,
         scope: RecordScope,
     ): PurchaseSummary {
-        ensure(from == null || until == null || from <= until) { "Confira o período" }
+        ensure(from <= until) { "Confira o período" }
+        val reversed = stock.reversedMovements(plant)
         return PurchaseMath.summary(
-            effective(plant).filter {
-                it.materialId == material && (from == null || it.date >= from) && (until == null || it.date <= until) &&
-                    (supplier == null || it.supplier.contains(supplier, true))
+            purchases.ofMaterial(plant, material, from, until).filter {
+                it.movementId !in reversed && (supplier == null || it.supplier.contains(supplier, true))
             },
             showsPrices(scope),
         )

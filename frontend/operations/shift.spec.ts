@@ -56,6 +56,7 @@ async function releaseOrder(request: APIRequestContext, authorization: string) {
 type Order = Awaited<ReturnType<typeof releaseOrder>>;
 type Movement = { requestId: string; kind: string; quantity: string; orderId: string | null; reportId: string | null };
 type Report = { requestId: string };
+type Operation = "kanban" | "cut" | "report";
 
 function postCut(request: APIRequestContext, authorization: string, order: Order, reportId: string, origin = "") {
   return request.put(origin + order.order + "/reports/" + reportId, {
@@ -108,14 +109,24 @@ test("turno simultâneo reconcilia apontamentos e leituras do Kanban", async ({ 
   test.setTimeout(120_000);
   const authorization = await loginToFactory(page);
   const order = await releaseOrder(request, authorization);
-  const samples: { operation: "kanban" | "cut"; durationMs: number; ok: boolean }[] = [];
+  const samples: { operation: Operation; durationMs: number; ok: boolean }[] = [];
   const reportIds: string[] = [];
   const rounds = 10;
   const writers = 4;
   const readers = 2;
+  // P5.6: mais leituras de 1 ano do Painel que vagas de relatório (3), para a fila do portão entrar na medição.
+  const reporters = 4;
+  const end = new Date(Date.now() + 86_400_000);
+  const until = end.toISOString().slice(0, 10);
+  end.setUTCFullYear(end.getUTCFullYear() - 1);
+  const from = end.toISOString().slice(0, 10);
+  const reports = [
+    "/api/units/eduk/dashboard?from=" + from + "&until=" + until,
+    "/api/units/eduk/dashboard/management/sales?from=" + from + "&until=" + until,
+  ];
   const latencyBudgetMs = 5000;
 
-  async function measure(operation: "kanban" | "cut", send: () => Promise<APIResponse>) {
+  async function measure(operation: Operation, send: () => Promise<APIResponse>) {
     const start = performance.now();
     const sample = { operation, durationMs: 0, ok: false };
     try {
@@ -134,7 +145,7 @@ test("turno simultâneo reconcilia apontamentos e leituras do Kanban", async ({ 
     }
   }
 
-  let metrics: { operation: string; count: number; errors: number; p95Ms: number | null }[];
+  let metrics: { operation: Operation; count: number; errors: number; p95Ms: number | null }[];
   try {
     for (let round = 0; round < rounds; round++) {
       const writes = Array.from({ length: writers }, () => {
@@ -145,12 +156,15 @@ test("turno simultâneo reconcilia apontamentos e leituras do Kanban", async ({ 
       const reads = Array.from({ length: readers }, () =>
         measure("kanban", () => request.get(orders + "/kanban", { headers: { authorization } })),
       );
-      const results = await Promise.allSettled([...writes, ...reads]);
+      const heavy = Array.from({ length: reporters }, (_, index) =>
+        measure("report", () => request.get(reports[index % reports.length], { headers: { authorization } })),
+      );
+      const results = await Promise.allSettled([...writes, ...reads, ...heavy]);
       for (const result of results) if (result.status === "rejected") throw result.reason;
     }
     await reconcile(request, authorization, order, reportIds);
   } finally {
-    metrics = (["kanban", "cut"] as const).map((operation) => {
+    metrics = (["kanban", "cut", "report"] as const).map((operation) => {
       const times = samples
         .filter((sample) => sample.operation === operation)
         .sort((a, b) => a.durationMs - b.durationMs);
@@ -163,11 +177,11 @@ test("turno simultâneo reconcilia apontamentos e leituras do Kanban", async ({ 
     });
     await writeFile(
       resolve(root, "reports/shift-load.json"),
-      JSON.stringify({ rounds, writers, readers, latencyBudgetMs, metrics }, null, 2),
+      JSON.stringify({ rounds, writers, readers, reporters, latencyBudgetMs, metrics }, null, 2),
     );
   }
   for (const metric of metrics) {
-    expect(metric.count).toBe(rounds * (metric.operation === "cut" ? writers : readers));
+    expect(metric.count).toBe(rounds * { cut: writers, kanban: readers, report: reporters }[metric.operation]);
     expect(metric.errors).toBe(0);
     expect(metric.p95Ms, "p95 " + metric.operation).toBeLessThanOrEqual(latencyBudgetMs);
   }

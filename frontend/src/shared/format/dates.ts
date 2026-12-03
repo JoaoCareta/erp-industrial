@@ -24,6 +24,13 @@ export function currentWeek(timeZone: string, now = new Date()): { from: string;
   return { from: civil(start), until: civil(end) };
 }
 
+/** O servidor aceita no máximo 1 ano entre o início e o fim de um período (29/02 conta até 28/02 do ano seguinte). */
+export function withinYear(from: string, until: string): boolean {
+  const [year, month, day] = from.split("-");
+  const limit = `${Number(year) + 1}-${month}-${month === "02" && day === "29" ? "28" : day}`;
+  return until <= limit;
+}
+
 /** Semana ISO `semana/ano`. A semana pertence ao ano da sua quinta-feira. */
 export function isoWeek(date: string): string {
   const thursday = new Date(date + "T00:00:00Z");
