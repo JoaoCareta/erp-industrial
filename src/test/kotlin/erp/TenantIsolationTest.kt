@@ -127,4 +127,24 @@ class TenantIsolationTest @Autowired constructor(private val mvc: MockMvc, priva
         mvc.get("/api/me/context") { with(jwt().jwt { it.subject(subject).issuer(foreign) }) }
             .andExpect { status { isForbidden() } }
     }
+
+    @Test fun theLoginPageFindsTheClientByItsAddressAndRevealsNoOther() {
+        // Login por cliente, fase 3: o endereço escolhe a empresa e o realm, sem login.
+        mvc.get("/api/tenant") { header("Host", "localhost") }.andExpect {
+            status { isOk() }
+            jsonPath("$.name") { value("Mundo Eduk") }
+            jsonPath("$.realm") { value("industrial") }
+            jsonPath("$.clientId") { value("erp-web") }
+        }
+        mvc.get("/api/tenant") { header("X-Forwarded-Host", "LOCALHOST:18080, proxy.interno") }.andExpect { status { isOk() } }
+        mvc.get("/api/tenant") { header("Host", "outra-empresa.example") }.andExpect {
+            status { isNotFound() }
+            jsonPath("$.error") { value("Empresa não encontrada") }
+        }
+        // Com um cliente só, qualquer endereço leva a ele: não há outro a revelar.
+        db.update("delete from tenant where group_id<>'mundo-eduk'")
+        mvc.get("/api/tenant") { header("Host", "outra-empresa.example") }.andExpect { status { isOk() } }
+        db.update("update tenant set active=false, suspended_at=utc_timestamp(6) where group_id='mundo-eduk'")
+        mvc.get("/api/tenant") { header("Host", "localhost") }.andExpect { status { isNotFound() } }
+    }
 }

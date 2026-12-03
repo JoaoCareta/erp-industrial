@@ -29,8 +29,14 @@ class DirectoryIdentityTest {
         is DomainError.Forbidden -> 403
     }
 
+    private fun tenants(realm: (String) -> TenantRealm?) = object : TenantRepository {
+        override fun realm(issuer: String) = realm(issuer)
+
+        override fun login(host: String) = null
+    }
+
     /** Um cliente só: o do emissor informado, com o realm do fim do endereço. */
-    private fun realmOf(issuer: String) = TenantRepository {
+    private fun realmOf(issuer: String) = tenants {
         if (it == issuer) TenantRealm(GroupId("mundo-eduk"), it.substringAfterLast("/"), "erp-directory") else null
     }
 
@@ -51,7 +57,7 @@ class DirectoryIdentityTest {
             val original = "https://erp.example/realms/industrial"
             val clientB = "https://b.example/auth/realms/cliente-b"
             Files.writeString(secrets.resolve("grupo-b.secret"), "segredo-b")
-            val tenants = TenantRepository {
+            val tenants = tenants {
                 when (it) {
                     clientB -> TenantRealm(GroupId("grupo-b"), "cliente-b", "erp-directory-b")
                     original -> TenantRealm(GroupId("mundo-eduk"), "industrial", "erp-directory")

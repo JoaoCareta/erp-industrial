@@ -1147,6 +1147,28 @@
         }
       }
     },
+    "/api/tenant": {
+      "get": {
+        "summary": "Informar a empresa e o login do endereço aberto, sem login",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Empresa do endereço",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantLogin"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Empresa não encontrada"
+          }
+        },
+        "security": []
+      }
+    },
     "/api/ready": {
       "get": {
         "summary": "Informar se a API está pronta, sem detalhar o estado interno",
@@ -5709,6 +5731,25 @@
               }
             ],
             "nullable": true
+          }
+        }
+      },
+      "TenantLogin": {
+        "type": "object",
+        "required": [
+          "name",
+          "realm",
+          "clientId"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "realm": {
+            "type": "string"
+          },
+          "clientId": {
+            "type": "string"
           }
         }
       },
