@@ -96,9 +96,26 @@ class UnitFieldProjectionTest @Autowired constructor(
         val hidden = row("sales", sale.toString())
         assertEquals(2, hidden["quantity"].intValue())
         assertTrue(hidden["unitPrice"].isNull && hidden["total"].isNull)
+        fun terms() = json.readTree(
+            mvc.get("/api/units/eduk/sales/channel-terms") {
+                with(user)
+            }.andExpect { status { isOk() } }.andReturn().response.contentAsByteArray,
+        ).first { it["productId"].stringValue() == product.toString() }["channels"].first { it["id"].stringValue() == channel }
+        assertTrue(terms()["price"].isNull && terms()["rates"].isNull)
         allow("sales.data.prices")
         assertEquals("183.00", row("sales", sale.toString())["total"].stringValue())
+        assertEquals("119.00", terms()["price"].stringValue())
+        assertTrue(terms()["rates"].isNull)
+        allow("sales.data.margin")
+        assertEquals(725, terms()["rates"]["commission"].intValue())
+        val basePrice = "/api/units/eduk/costs/products/$product/base-price"
+        db.update("insert into product_base_price(group_id,plant_id,product_id,price_cents) values (?,'eduk',?,4500)", group, product)
+        fun base() = json.readTree(
+            mvc.get(basePrice) { with(user) }.andExpect { status { isOk() } }.andReturn().response.contentAsByteArray,
+        ).path("price")
+        assertTrue(base().run { isNull || isMissingNode })
         allow("costs.data.prices")
+        assertEquals(4500, base().intValue())
         val prices = row(channels, channel)
         assertEquals(11900, prices["ref"].intValue())
         assertTrue(prices["rates"]["commission"].isNull)
@@ -106,6 +123,12 @@ class UnitFieldProjectionTest @Autowired constructor(
         assertEquals(725, row(channels, channel)["rates"]["commission"].intValue())
         simulate().andExpect { status { isForbidden() } }
         allow("costs.simulate")
+        mvc.get("/api/units/eduk/costs/stage-rates") { with(user) }.andExpect { content { json("{}") } }
+        mvc.put("/api/units/eduk/costs/stage-rates") {
+            with(user)
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"Corte":"1"}"""
+        }.andExpect { status { isForbidden() } }
         simulate().andExpect {
             status { isOk() }
             jsonPath("$.direct") { doesNotExist() }

@@ -5268,6 +5268,58 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/units/{plant}/sales/channel-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cada produto com os canais habilitados, o preço sugerido (referência do canal ou preço base) e as taxas; preço oculto sem sales.data.prices e taxas ocultas sem sales.data.margin */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProductChannelTerms"][];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/sales/channels": {
         parameters: {
             query?: never;
@@ -5922,6 +5974,222 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/costs/stage-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** R$/hora gravado de cada etapa do roteiro; vazio para quem não vê custos */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            [key: string]: string;
+                        };
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Gravar o R$/hora das etapas informadas; as demais continuam como estão */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica ou sem acesso aos custos */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/costs/products/{productId}/base-price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preço base de venda do produto, em centavos; nulo sem preço base ou para quem não vê preços */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    productId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BasePrice"];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Produto ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Gravar o preço base de venda do produto em centavos; null apaga. Vendas o sugere nos canais sem referência própria */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    productId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BasePrice"];
+                };
+            };
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BasePrice"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Produto ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -7127,6 +7395,33 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        BasePrice: {
+            /** Format: int64 */
+            price: number | null;
+        };
+        /** @description Percentuais em pontos-base e taxa fixa em centavos; nulo é taxa não configurada */
+        SaleChannelRates: {
+            /** Format: int64 */
+            commission: number | null;
+            /** Format: int64 */
+            fixed: number | null;
+            /** Format: int64 */
+            payment: number | null;
+            /** Format: int64 */
+            tax: number | null;
+        };
+        ProductChannelTerms: {
+            /** Format: uuid */
+            productId: string;
+            channels: components["schemas"]["SaleChannelTerms"][];
+        };
+        SaleChannelTerms: {
+            id: string;
+            name: string;
+            /** @description Preço sugerido por unidade, em reais */
+            price: string | null;
+            rates: components["schemas"]["SaleChannelRates"] | null;
+        };
         /**
          * @description Ação anunciada pela unidade: chave do catálogo, nome antigo da concessão operacional ou sufixo `.unit` (vale na fábrica inteira).
          * @enum {string}

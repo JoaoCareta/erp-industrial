@@ -1,7 +1,9 @@
 package erp.costs.application
 
+import erp.access.api.AuditedOperation
 import erp.access.api.Correction
 import erp.access.api.CorrectionAudit
+import erp.access.api.OperationAudit
 import erp.costs.api.InternalCostEstimated
 import erp.costs.domain.CostFields
 import erp.costs.domain.CostSimulation
@@ -12,6 +14,7 @@ import erp.costs.domain.InternalValuation
 import erp.costs.domain.LotUse
 import erp.costs.domain.Quote
 import erp.costs.domain.RoutedMaterial
+import erp.costs.domain.StageRates
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.PublishedProduct
 import erp.production.api.InternalCostGate
@@ -50,9 +53,22 @@ interface InternalCostRepository {
     fun estimates(plant: PlantId, orders: Collection<UUID>): Map<UUID, BigDecimal>
 }
 
+/** R$/hora gravado por etapa do roteiro, por fábrica. */
+interface StageRateRepository {
+    fun stored(plant: PlantId): Map<String, BigDecimal>
+
+    /** Grava ou substitui a taxa de cada etapa informada; as demais continuam como estão. */
+    fun store(plant: PlantId, rates: Map<String, BigDecimal>)
+}
+
 /** Simulação de preço de um kit a partir da ficha publicada e das compras da fábrica. */
 @Service
-class CostingService(private val sheets: ProductionCatalog, private val prices: PurchasePrices) {
+class CostingService(
+    private val sheets: ProductionCatalog,
+    private val prices: PurchasePrices,
+    private val rates: StageRateRepository,
+    private val audit: OperationAudit,
+) {
     fun products(group: GroupId): List<PublishedProduct> = sheets.products(group)
 
     fun stages(group: GroupId, product: UUID, version: Int): List<String> = sheets.sheet(group, product, version).pieces.flatMap {
@@ -68,6 +84,18 @@ class CostingService(private val sheets: ProductionCatalog, private val prices: 
         // Sem custos visíveis a simulação não lê as compras: nenhum valor derivado delas chega à resposta.
         val unitCosts = method?.takeIf { visible.costs }?.let { prices.unitCosts(plant, it) }.orEmpty()
         return CostSimulation.quote(materials, steps, sheet.stageMinutes, input, unitCosts, visible)
+    }
+
+    fun rates(plant: PlantId): Map<String, String> = rates.stored(plant).mapValues { it.value.toPlainString() }
+
+    /** Só grava e audita as taxas que mudaram: calcular de novo com os mesmos valores não deixa rastro. */
+    @Transactional
+    fun saveRates(plant: PlantId, input: Map<String, String>, actor: Actor) {
+        val stored = rates.stored(plant)
+        val changed = StageRates.validate(input).filter { (stage, rate) -> stored[stage] != rate }
+        if (changed.isEmpty()) return
+        rates.store(plant, changed)
+        audit.record(actor, AuditedOperation.STAGE_RATE_CHANGE, plant.value, changed.toString())
     }
 }
 

@@ -8,6 +8,20 @@ import java.util.UUID
 /** Canal habilitado na fábrica, oferecido no registro de vendas. */
 data class ActiveSalesChannel(val id: String, val name: String)
 
+/**
+ * Condições para vender um produto num canal habilitado: preço sugerido em reais (referência do canal ou, sem ela,
+ * preço base do produto) e taxas vigentes, com percentuais em pontos-base e a taxa fixa em centavos.
+ */
+data class SaleTerms(
+    val id: String,
+    val name: String,
+    val price: BigDecimal?,
+    val commission: Long?,
+    val fixed: Long?,
+    val payment: Long?,
+    val tax: Long?,
+)
+
 /** Canais de venda configurados em Custos, para o registro de vendas. */
 interface SalesChannelDirectory {
     fun active(plant: PlantId): List<ActiveSalesChannel>
@@ -18,8 +32,14 @@ interface SalesChannelDirectory {
      */
     fun activeName(plant: PlantId, channelId: String): String
 
-    /** Preço de referência gravado em Custos para o produto no canal, em reais; nulo sem referência (auditoria 1.7). */
+    /**
+     * Preço de referência do produto no canal, em reais: a referência gravada no canal ou, sem ela, o preço base do produto;
+     * nulo sem nenhum dos dois (auditoria 1.7).
+     */
     fun referencePrice(plant: PlantId, product: UUID, channelId: String): BigDecimal?
+
+    /** Canais habilitados com as condições de venda do produto; vazio sem canal habilitado. */
+    fun terms(plant: PlantId, product: UUID): List<SaleTerms>
 }
 
 /** As taxas ou a situação de um canal de venda mudaram. */

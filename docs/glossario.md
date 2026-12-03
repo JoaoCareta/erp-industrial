@@ -38,5 +38,8 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Tipo de acesso (Personalizado ou Administrador) | `administrator` | Access | Antes chamado "Perfil de acesso" na tela. |
 | Administração de usuários, equipes e perfis | `PersonAdministrationService` (com a conta e o login em `PersonIdentity`), `TeamAdministrationService`, `ProfileAdministrationService`; a tela lê por `AdministrationQuery` | Access | Toda escrita passa pelo `AdministrationGate`: bloqueia o grupo e exige administrador. O comando termina em `gate.done`, que audita a ação e publica `AdministrationChanged` juntos, depois de gravar; `BoundariesTest.administrationCommandsCloseThroughTheGate` falha se um comando não chegar nele. |
 | Canal de venda e preço de referência | `SalesChannel`, `ChannelSettings` | Costs | A venda congela o canal e o preço de referência na confirmação. |
+| Preço de venda base | `BasePrice`, `product_base_price` | Costs | Um por produto na fábrica. Vale como preço de referência nos canais sem referência própria e preenche o preço unitário em Vendas. |
+| Condições de venda do canal | `SaleTerms`, `SaleChannelTerms` | Costs / Sales | Preço sugerido e taxas de cada canal habilitado, mostrados no registro da venda com o líquido por unidade. |
+| R$/hora da etapa | `StageRates`, `cost_stage_rate` | Costs | Gravado pela fábrica por nome da etapa ao calcular o custo; volta preenchido em qualquer produto com a mesma etapa. |
 | Foto do item | `PhotoContent`, `item_photo` | Engineering | PNG ou JPEG, até 512 KiB. |
 | Subproduto | `isSubproduct` | Engineering | Só materiais. |

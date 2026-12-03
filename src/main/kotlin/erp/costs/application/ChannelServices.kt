@@ -7,11 +7,13 @@ import erp.access.api.RecordScope
 import erp.costs.api.ActiveSalesChannel
 import erp.costs.api.ChannelChanged
 import erp.costs.api.ListingChanged
+import erp.costs.api.SaleTerms
 import erp.costs.api.SalesChannelDirectory
 import erp.costs.domain.ChannelChange
 import erp.costs.domain.ChannelSettings
 import erp.costs.domain.CostFields
 import erp.costs.domain.ListingChange
+import erp.costs.domain.MAX_CENTS
 import erp.costs.domain.SalesChannels
 import erp.engineering.api.CatalogLookup
 import erp.production.api.BoardAmount
@@ -42,6 +44,12 @@ interface SalesChannelRepository {
     fun store(plant: PlantId, channel: ChannelSettings)
 
     fun storeListing(group: GroupId, plant: PlantId, product: UUID, channel: ChannelSettings)
+
+    /** Preço base de venda do produto na fábrica, em centavos; nulo sem preço base. */
+    fun basePrice(plant: PlantId, product: UUID): Long?
+
+    /** Grava o preço base; nulo apaga. */
+    fun storeBasePrice(group: GroupId, plant: PlantId, product: UUID, cents: Long?)
 
     /** Condições dos canais habilitados com valores gravados para os produtos, por nome do canal. */
     fun activeTerms(plant: PlantId, products: Collection<UUID>): List<ChannelTerms>
@@ -79,8 +87,41 @@ class SalesChannelService(
         return name
     }
 
+    /** A referência do canal prevalece; sem ela, vale o preço base do produto. */
     override fun referencePrice(plant: PlantId, product: UUID, channelId: String): BigDecimal? =
-        channels.stored(plant, product).find { it.id == channelId }?.ref?.let { BigDecimal.valueOf(it, 2) }
+        (channels.stored(plant, product).find { it.id == channelId }?.ref ?: channels.basePrice(plant, product))
+            ?.let { BigDecimal.valueOf(it, 2) }
+
+    /** Canais habilitados com o preço sugerido (referência do canal ou preço base) e as taxas que valem para o produto. */
+    override fun terms(plant: PlantId, product: UUID): List<SaleTerms> {
+        val base = channels.basePrice(plant, product)
+        return list(plant, product).filter { it.active }.map {
+            SaleTerms(
+                it.id,
+                it.name,
+                (it.ref ?: base)?.let { cents -> BigDecimal.valueOf(cents, 2) },
+                it.rates.commission,
+                it.fixedOverride ?: it.rates.fixed,
+                it.rates.payment,
+                it.rates.tax,
+            )
+        }
+    }
+
+    fun basePrice(group: GroupId, plant: PlantId, product: UUID): Long? {
+        catalog.product(group, product)
+        return channels.basePrice(plant, product)
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun changeBasePrice(group: GroupId, plant: PlantId, product: UUID, cents: Long?, actor: Actor): Long? {
+        catalog.product(group, product)
+        ensure(cents == null || cents in 1..MAX_CENTS) { "Informe um preço base positivo com até duas casas decimais" }
+        if (channels.basePrice(plant, product) == cents) return cents
+        channels.storeBasePrice(group, plant, product, cents)
+        audit.record(actor, AuditedOperation.BASE_PRICE_CHANGE, "$plant/$product", cents.toString())
+        return cents
+    }
 
     /** O bloqueio da fábrica serializa as alterações, inclusive o primeiro uso de um canal inicial ainda sem linha gravada. */
     @Transactional(isolation = Isolation.READ_COMMITTED)

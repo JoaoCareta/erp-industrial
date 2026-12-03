@@ -96,7 +96,7 @@ test("leva a negociação a Vendas e reenvia a mesma intenção após perder a r
   expect((screen.getByLabelText("Canal", { exact: true }) as HTMLSelectElement).selectedOptions[0].textContent).toBe(
     "Site próprio",
   );
-  expect((screen.getByLabelText("Preço unitário (R$)") as HTMLInputElement).value).toBe("18.00");
+  expect((screen.getByLabelText("Preço unitário (R$)") as HTMLInputElement).value).toBe("18,00");
   expect(screen.getByText("Preço de referência por unidade R$ 20,00")).toBeTruthy();
   expect(calls).toHaveLength(0);
   fireEvent.change(screen.getByLabelText("Data", { exact: true }), { target: { value: "2026-11-27" } });
@@ -201,7 +201,8 @@ test("histórico segue acessível quando falha a consulta de canais e canal desa
   fireEvent.click(screen.getByRole("button", { name: "Registrar venda" }));
   expect(
     api.mock.calls.some(
-      (call) => call[0].startsWith("sales/") && !["sales/products", "sales/channels"].includes(call[0]),
+      (call) =>
+        call[0].startsWith("sales/") && !["sales/products", "sales/channels", "sales/channel-terms"].includes(call[0]),
     ),
   ).toBe(false);
 });
@@ -282,6 +283,7 @@ test("cancela uma reserva, recupera a leitura de expedições e explica o histó
       return [{ productId: "p", name: "Kit", balance: { opening: 5, physical: 5, reserved: 2, available: 3 } }];
     if (path === "sales/channels") return [{ id: "site", name: "Loja" }];
     if (path === "sales") return [row, { ...row, id: "old", channel: "Balcão antigo", status: "legacy" }];
+    if (path === "sales/channel-terms") return [];
     if (method === "PUT") {
       row.status = "cancelled";
       return row;
@@ -305,4 +307,57 @@ test("cancela uma reserva, recupera a leitura de expedições e explica o histó
   expect(await screen.findByRole("heading", { name: /Cancelada/ })).toBeTruthy();
   fireEvent.click(await screen.findByRole("button", { name: /Balcão antigo/ }));
   expect(await screen.findByText(/data de expedição não foi informada/)).toBeTruthy();
+});
+
+test("escolher produto e canal já traz o preço sugerido e calcula as taxas, e o preço continua editável", async () => {
+  const productId = crypto.randomUUID();
+  const sent: unknown[] = [];
+  const api = vi.fn(async (path: string, method?: string, data?: unknown) => {
+    if (path === "sales/products") return [{ productId, name: "Vila", balance: { available: 30 } }];
+    if (path === "sales/channels")
+      return [
+        { id: "shopee", name: "Shopee" },
+        { id: "site", name: "Site" },
+      ];
+    if (path === "sales/channel-terms")
+      return [
+        {
+          productId,
+          channels: [
+            {
+              id: "shopee",
+              name: "Shopee",
+              price: "28.00",
+              rates: { commission: 2000, fixed: 400, payment: null, tax: 1100 },
+            },
+            { id: "site", name: "Site", price: null, rates: null },
+          ],
+        },
+      ];
+    if (method === "PUT") return void sent.push(data);
+    return [];
+  });
+  renderWithPlant(<SalesPage />, { api, actions: seller });
+  await screen.findByRole("option", { name: "Vila" });
+  const price = screen.getByLabelText("Preço unitário (R$)") as HTMLInputElement;
+  fireEvent.change(screen.getByLabelText("Produto", { exact: true }), { target: { value: productId } });
+  fireEvent.change(screen.getByLabelText("Canal", { exact: true }), { target: { value: "shopee" } });
+  expect(price.value).toBe("28,00");
+  expect(
+    await screen.findByText(
+      "Comissão 20,00%: R$ 5,60 · Imposto 11,00%: R$ 3,08 · Taxa fixa: R$ 4,00 · Líquido por unidade: R$ 15,32",
+    ),
+  ).toBeTruthy();
+  fireEvent.change(price, { target: { value: "30.5" } });
+  expect(price.value).toBe("30,5");
+  expect(await screen.findByText(/Líquido por unidade: R\$ 17,04/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Canal", { exact: true }), { target: { value: "site" } });
+  expect(price.value).toBe("");
+  expect(screen.queryByText(/Líquido por unidade/)).toBeNull();
+  fireEvent.change(screen.getByLabelText("Canal", { exact: true }), { target: { value: "shopee" } });
+  fireEvent.change(screen.getByLabelText("Quantidade", { exact: true }), { target: { value: "2" } });
+  fireEvent.change(screen.getByLabelText("Data", { exact: true }), { target: { value: "2026-11-27" } });
+  fireEvent.click(screen.getByRole("button", { name: "Registrar venda" }));
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toMatchObject({ unitPrice: "28.00", channelId: "shopee" });
 });

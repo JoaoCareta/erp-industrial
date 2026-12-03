@@ -1,4 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from "react";
+import { moneyText, moneyValue } from "../../shared/format/money";
+import { AmountInput } from "../../shared/ui/AmountInput";
 import {
   decimal,
   isPercent,
@@ -45,14 +47,10 @@ function Field({
   return (
     <label>
       {labels[field]} ({percentage ? "%" : "R$"})
-      <input
+      <AmountInput
         autoFocus={first}
-        type="number"
         name={field}
-        min={field === "ref" ? "0.01" : "0"}
-        max={percentage ? "100" : "9999999999999.99"}
-        step="0.01"
-        defaultValue={value === null ? "" : decimal(value)}
+        defaultValue={value === null ? "" : moneyText(decimal(value))}
         disabled={busy}
       />
     </label>
@@ -67,7 +65,7 @@ export function ChannelEditor({ id, channel, setting, write, close }: EditorProp
   const [busy, setBusy] = useState(false);
   async function save(form: HTMLFormElement) {
     const values = new FormData(form);
-    const fields = settingChanges(channel, keys, (key) => String(values.get(key)));
+    const fields = settingChanges(channel, keys, (key) => moneyValue(String(values.get(key))));
     if (fields === null) return setError("Confira o valor e use até duas casas decimais.");
     if (Object.keys(fields).length === 0) return close();
     setBusy(true);

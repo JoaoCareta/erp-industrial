@@ -1,0 +1,23 @@
+package erp.costs.domain
+
+import erp.shared.kernel.ensure
+import java.math.BigDecimal
+
+/**
+ * R$/hora de cada etapa do roteiro, gravado pela fábrica e sugerido na próxima simulação de qualquer produto que use a etapa.
+ * A chave é o nome da etapa, como na ficha publicada. A tela aceita só centavos, então o valor gravado tem duas casas.
+ */
+object StageRates {
+    const val NAME_MAX = 80
+    const val MAX = 50
+    private val RATE = Regex("""\d{1,13}(\.\d{1,2})?""")
+
+    fun validate(rates: Map<String, String>): Map<String, BigDecimal> {
+        ensure(rates.size in 1..MAX) { "Informe de 1 a $MAX etapas" }
+        return rates.entries.associate { (stage, rate) ->
+            ensure(stage.isNotBlank() && stage.length <= NAME_MAX) { "Confira o nome da etapa" }
+            ensure(RATE.matches(rate)) { "Informe o R$/hora de $stage com até duas casas decimais" }
+            stage to rate.toBigDecimal().setScale(2)
+        }
+    }
+}

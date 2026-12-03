@@ -27,6 +27,7 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.patch
+import org.springframework.test.web.servlet.put
 import org.springframework.test.web.servlet.request.RequestPostProcessor
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
@@ -199,5 +200,44 @@ class SalesChannelSettingsTest @Autowired constructor(
         assertEquals(6, list(null, "birigui", actor = manager).size)
         update("ml", """{"active":true}""", 403, "birigui", manager)
         list(null, plant, 403, manager)
+    }
+
+    private fun basePrice(product: UUID, body: String, status: Int = 200) = read(
+        mvc.put("/api/units/$plant/costs/products/$product/base-price") {
+            with(admin)
+            contentType = MediaType.APPLICATION_JSON
+            content = body
+        }.andReturn().response,
+        status,
+    )
+
+    private fun saleTerms(product: UUID) =
+        get("$plant/sales/channel-terms").toList().single { it["productId"].stringValue() == product.toString() }["channels"].toList()
+
+    @Test fun basePriceFillsChannelsWithoutTheirOwnReferenceAndReachesSales() {
+        val p = product()
+        assertTrue(get("$plant/costs/products/$p/base-price")["price"].isNull)
+        update("ml", """{"active":true,"rates":{"commission":1500,"fixed":400}}""")
+        update("site", """{"active":true}""")
+        listing(p, "ml", """{"ref":5300,"fixedOverride":250}""")
+        assertTrue(saleTerms(p).single { it["id"].stringValue() == "site" }["price"].isNull)
+        assertEquals(3590L, basePrice(p, """{"price":3590}""")["price"].longValue())
+        assertEquals(3590L, basePrice(p, """{"price":3590}""")["price"].longValue())
+        assertEquals(3590L, get("$plant/costs/products/$p/base-price")["price"].longValue())
+        val terms = saleTerms(p).associateBy { it["id"].stringValue() }
+        assertEquals(setOf("ml", "site"), terms.keys)
+        assertEquals("53.00", terms.getValue("ml")["price"].stringValue())
+        assertEquals(1500L, terms.getValue("ml")["rates"]["commission"].longValue())
+        assertEquals(250L, terms.getValue("ml")["rates"]["fixed"].longValue())
+        assertEquals("35.90", terms.getValue("site")["price"].stringValue())
+        assertEquals("35.90", channels.referencePrice(PlantId(plant), p, "site")?.toPlainString())
+        assertEquals("53.00", channels.referencePrice(PlantId(plant), p, "ml")?.toPlainString())
+        for (body in listOf("{}", """{"price":0}""", """{"price":"10"}""", """{"price":1.5}""", """{"other":1}""")) {
+            basePrice(p, body, 400)
+        }
+        basePrice(UUID.randomUUID(), """{"price":100}""", 404)
+        assertTrue(basePrice(p, """{"price":null}""")["price"].isNull)
+        assertTrue(saleTerms(p).single { it["id"].stringValue() == "site" }["price"].isNull)
+        assertNull(channels.referencePrice(PlantId(plant), p, "site"))
     }
 }

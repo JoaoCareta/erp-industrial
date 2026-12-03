@@ -2,6 +2,7 @@ import React from "react";
 import { ItemSearch } from "../../shared/ui/ItemSearch";
 import type { Catalog, Kind } from "../domain/catalog";
 import { blankMaterial, blankPiece, isPiece, type MaterialLine, type Piece } from "../domain/sheet";
+import "../engineering.css";
 import { PieceRouteFields } from "./PieceRouteFields";
 
 type Props = {
@@ -82,9 +83,9 @@ export function SheetLineFields({ item, legend, all, focus, replace, remove, onC
       {piece ? (
         <PieceRouteFields piece={item} update={replace} />
       ) : (
-        <span>{all.unit.find((u) => u.id === item.unitId)?.value.code}</span>
+        <span className="sheet-line-unit">{all.unit.find((u) => u.id === item.unitId)?.value.code}</span>
       )}
-      <button type="button" onClick={remove}>
+      <button type="button" className="sheet-line-remove" onClick={remove}>
         {piece ? "Remover peça" : "Remover material"}
       </button>
     </fieldset>

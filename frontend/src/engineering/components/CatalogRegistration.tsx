@@ -1,0 +1,41 @@
+import React, { useEffect, useState } from "react";
+import { useApi } from "../../shared/session/PlantSession";
+import { ReadError } from "../../shared/ui/ReadError";
+import { loadCatalog, saveItem } from "../api";
+import type { Catalog, FormKind, Item, ItemValue, Kind, PhotoChange } from "../domain/catalog";
+import { CatalogPanel } from "./CatalogPanel";
+
+type Props = {
+  initialKind: FormKind;
+  /** Chamado depois de cada gravação aceita, para a tela que abriu o cadastro reler o que mostra. */
+  onSaved: (item: Item) => void;
+  close: () => void;
+};
+
+/** O formulário de cadastros da Engenharia, aberto fora dela (no Estoque, por exemplo). */
+export function CatalogRegistration({ initialKind, onSaved, close }: Props) {
+  const api = useApi();
+  const [all, setAll] = useState<Catalog | "error" | null>(null);
+  const [attempt, retry] = useState(0);
+  useEffect(() => {
+    let current = true;
+    loadCatalog(api).then(
+      (catalog) => current && setAll(catalog),
+      () => current && setAll("error"),
+    );
+    return () => {
+      current = false;
+    };
+  }, [api, attempt]);
+  if (all === null) return <p role="status">Carregando cadastros…</p>;
+  if (all === "error")
+    return <ReadError retry={() => retry((n) => n + 1)} message="Não foi possível carregar os cadastros." />;
+  const save = async (kind: Kind, id: string, value: ItemValue & { photo?: PhotoChange }) => {
+    const saved = await saveItem(api, kind, id, value);
+    onSaved(saved);
+    // A lista de itens do painel é atualizada sem derrubar a mensagem de confirmação.
+    loadCatalog(api).then(setAll, () => undefined);
+    return saved;
+  };
+  return <CatalogPanel all={all} initialKind={initialKind} save={save} close={close} />;
+}

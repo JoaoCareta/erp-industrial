@@ -1,11 +1,13 @@
 import React from "react";
 import type { PreparedSale } from "../../costs";
-import { money } from "../../shared/format/money";
+import { parseDecimal } from "../../shared/domain/decimal";
+import { money, moneyText } from "../../shared/format/money";
 import { useRead } from "../../shared/reads/useRead";
 import { useApi } from "../../shared/session/PlantSession";
 import { EntryForm } from "../../shared/ui/EntryForm";
 import { ReadError } from "../../shared/ui/ReadError";
-import { registerSale, salesPaths, type SalesChannel } from "../api";
+import { registerSale, salesPaths, type ProductChannelTerms, type SalesChannel } from "../api";
+import { feeSummary, termsOf } from "../domain/terms";
 
 type Option = { value: string; label: string };
 type Values = Record<string, string>;
@@ -38,6 +40,9 @@ const draftKeyOf = (draft?: PreparedSale) =>
 export function RegisterSale({ products, initialDraft, onDraftConsumed, refresh }: Props) {
   const api = useApi();
   const channels = useRead<SalesChannel[]>(api, salesPaths.channels);
+  // Sem as condições (falha de leitura) a venda segue como antes: preço digitado e sem resumo de taxas.
+  const read = useRead<ProductChannelTerms[]>(api, salesPaths.terms);
+  const terms = Array.isArray(read.value) ? read.value : [];
   if (channels.value === "error")
     return <ReadError message="Não foi possível carregar os canais de venda." retry={channels.reload} />;
   if (!channels.value) return <p>Consultando canais de venda…</p>;
@@ -62,10 +67,10 @@ export function RegisterSale({ products, initialDraft, onDraftConsumed, refresh 
           {
             name: "unitPrice",
             label: "Preço unitário (R$)",
-            kind: "decimal",
-            min: "0",
+            kind: "money",
             defaultValue: draft?.unitPrice,
             clearWhen: ["productId", "channel"],
+            fill: (values) => moneyText(termsOf(terms, values.productId, values.channel)?.price ?? ""),
           },
         ]}
         capture={(values) => {
@@ -76,7 +81,13 @@ export function RegisterSale({ products, initialDraft, onDraftConsumed, refresh 
         }}
         preview={(values) => {
           const reference = referenceFor(draft, values);
-          return reference == null ? "" : "Preço de referência por unidade " + money(reference);
+          const fees = feeSummary(
+            termsOf(terms, values.productId, values.channel),
+            parseDecimal(values.unitPrice ?? ""),
+          );
+          return [reference == null ? null : "Preço de referência por unidade " + money(reference), fees]
+            .filter(Boolean)
+            .join(" · ");
         }}
         submit={(id, v) => registerSale(api, id, v)}
         draftKey={draftKeyOf(initialDraft)}

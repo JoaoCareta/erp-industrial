@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { moneyText, moneyValue } from "../../shared/format/money";
+import { AmountInput } from "../../shared/ui/AmountInput";
 import { useApi } from "../../shared/session/PlantSession";
 import { simulate } from "../api";
 import {
@@ -50,14 +52,7 @@ function OfferFields({ offer, deal, reference, canTarget, calculating, change, c
       </label>
       <label>
         {inputLabels[mode]}
-        <input
-          type="number"
-          min="0"
-          step="0.01"
-          max={mode === "price" ? undefined : "100"}
-          value={deal.input}
-          onChange={(e) => change({ mode, input: e.target.value })}
-        />
+        <AmountInput value={moneyText(deal.input)} onValue={(text) => change({ mode, input: moneyValue(text) })} />
       </label>
       {mode === "margin" && (
         <button type="button" disabled={calculating || !canTarget} onClick={calculate}>

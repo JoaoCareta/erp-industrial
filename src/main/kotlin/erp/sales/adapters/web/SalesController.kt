@@ -40,6 +40,14 @@ data class SaleInput(
     val channelId: String? = null,
 )
 
+/** Taxas do canal para o produto: percentuais em pontos-base e taxa fixa em centavos; nulo é taxa não configurada. */
+data class SaleChannelRates(val commission: Long?, val fixed: Long?, val payment: Long?, val tax: Long?)
+
+/** Canal habilitado com o preço sugerido (referência do canal ou preço base) e as taxas, nulos quando ocultos. */
+data class SaleChannelTerms(val id: String, val name: String, val price: String?, val rates: SaleChannelRates?)
+
+data class ProductChannelTerms(val productId: UUID, val channels: List<SaleChannelTerms>)
+
 data class OpeningInput(val quantity: JsonNode)
 
 data class OpeningCorrectionInput(val quantity: JsonNode, val reason: String)
@@ -74,6 +82,29 @@ class SalesController(
     @GetMapping("/channels")
     @RequiresAction(Permission.SALES_OPEN)
     fun channels(access: PlantAccess): List<ActiveSalesChannel> = channels.active(access.plant)
+
+    /** Preço sugerido e taxas de cada produto por canal habilitado; sem preços de Vendas não há preço, sem margem não há taxas. */
+    @ScopedProjection
+    @GetMapping("/channel-terms")
+    @RequiresAction(Permission.SALES_OPEN)
+    fun terms(access: PlantAccess): List<ProductChannelTerms> {
+        val scope = authorizer.unitScope(access.actor, Permission.SALES_OPEN, access.plant)
+        val prices = scope.legacy || scope.allowsField(Permission.SALES_PRICES)
+        val margin = scope.legacy || scope.allowsField(Permission.SALES_MARGIN)
+        return sales.terms(access.group, access.plant).map { (product, channels) ->
+            ProductChannelTerms(
+                product,
+                channels.map {
+                    SaleChannelTerms(
+                        it.id,
+                        it.name,
+                        it.price?.toPlainString()?.takeIf { prices },
+                        SaleChannelRates(it.commission, it.fixed, it.payment, it.tax).takeIf { margin },
+                    )
+                },
+            )
+        }
+    }
 
     @ScopedProjection
     @GetMapping("/products")

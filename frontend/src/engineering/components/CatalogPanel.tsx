@@ -1,12 +1,12 @@
 import React, { useState } from "react";
 import { usePermission } from "../../shared/session/PlantSession";
 import { itemPhotoPath } from "../api";
+import "../engineering.css";
 import {
   blankValue,
   formKinds,
   formLabels,
   itemsOf,
-  kindLabels,
   matches,
   storedKind,
   withClassification,
@@ -17,50 +17,23 @@ import {
   type Kind,
   type PhotoChange,
 } from "../domain/catalog";
+import {
+  ActiveCheckbox,
+  CatalogEntry,
+  ReferenceSelects,
+  SaveFeedback,
+  TextInput,
+  useSaveFeedback,
+} from "./CatalogFields";
 import { ItemPhotoField } from "./ItemPhotoField";
 
 type Props = {
   all: Catalog;
-  initialKind: Kind;
-  save: (kind: Kind, id: string, value: ItemValue & { photo?: PhotoChange }, reset: () => void) => void;
+  initialKind: FormKind;
+  /** Grava o item; a promessa rejeitada traz a mensagem do servidor, mostrada no próprio painel. */
+  save: (kind: Kind, id: string, value: ItemValue & { photo?: PhotoChange }) => Promise<Item>;
   close: () => void;
 };
-
-const activeOptions = (items: Item[]) =>
-  items
-    .filter((i) => i.value.active)
-    .map((i) => (
-      <option key={i.id} value={i.id}>
-        {i.value.name}
-      </option>
-    ));
-
-type TextInputProps = { label: string; value: string; max: number; set: (text: string) => void };
-
-/** Os tetos repetem os do servidor (`CatalogRules`). */
-function TextInput({ label, value, max, set }: TextInputProps) {
-  return (
-    <label>
-      {label}
-      <input required pattern=".*\S.*" maxLength={max} value={value} onChange={(e) => set(e.target.value)} />
-    </label>
-  );
-}
-
-function ReferenceSelects({ all, value, set }: { all: Catalog; value: ItemValue; set: (value: ItemValue) => void }) {
-  return (["category", "unit"] as const).map((k) => {
-    const field = k === "unit" ? "unitId" : "categoryId";
-    return (
-      <label key={k}>
-        {kindLabels[k]} de referência
-        <select required value={value[field] || ""} onChange={(e) => set({ ...value, [field]: e.target.value })}>
-          <option value="">Selecione</option>
-          {activeOptions(all[k])}
-        </select>
-      </label>
-    );
-  });
-}
 
 /** Cadastros de categorias, unidades, matérias-primas, subprodutos, produtos e peças. */
 export function CatalogPanel({ all, initialKind, save, close }: Props) {
@@ -72,6 +45,7 @@ export function CatalogPanel({ all, initialKind, save, close }: Props) {
   const [photo, setPhoto] = useState<PhotoChange>();
   // A chave remonta o campo de foto, descartando leitura e erro do arquivo anterior.
   const [photoEditor, setPhotoEditor] = useState(0);
+  const { feedback, saving, send } = useSaveFeedback();
   const resetPhoto = () => {
     setPhoto(undefined);
     setPhotoEditor((previous) => previous + 1);
@@ -93,7 +67,8 @@ export function CatalogPanel({ all, initialKind, save, close }: Props) {
         onSubmit={(e) => {
           e.preventDefault();
           const classified = withClassification(kind, value);
-          save(stored, id, photo === undefined ? classified : { ...classified, photo }, reset);
+          const done = (editing ? "Alterações salvas: " : "Cadastro salvo: ") + value.code + " · " + value.name;
+          send(save(stored, id, photo === undefined ? classified : { ...classified, photo }), done, reset);
         }}
       >
         <label>
@@ -135,26 +110,22 @@ export function CatalogPanel({ all, initialKind, save, close }: Props) {
                 onChange={setPhoto}
               />
             )}
-            <label>
-              Ativo
-              <input
-                type="checkbox"
-                checked={value.active}
-                onChange={(e) => setValue({ ...value, active: e.target.checked })}
-              />
-            </label>
+            <ActiveCheckbox value={value} set={setValue} />
             {editing && (
               <p role="status" className="catalog-editing">
                 Editando {editing.value.code} · {editing.value.name}. Para cadastrar um item novo, use Limpar campos.
               </p>
             )}
-            <button type="submit">{editing ? "Salvar alterações" : "Salvar cadastro"}</button>
+            <button type="submit" disabled={saving}>
+              {editing ? "Salvar alterações" : "Salvar cadastro"}
+            </button>
             <button type="button" onClick={reset}>
               Limpar campos
             </button>
             <button type="button" onClick={close}>
               Cancelar cadastro
             </button>
+            <SaveFeedback feedback={feedback} />
           </>
         )}
       </form>
@@ -168,18 +139,16 @@ export function CatalogPanel({ all, initialKind, save, close }: Props) {
         {items
           .filter((i) => matches(i, query))
           .map((i) => (
-            <li key={i.id}>
-              <button
-                aria-pressed={id === i.id}
-                onClick={() => {
-                  resetPhoto();
-                  setId(i.id);
-                  setValue(i.value);
-                }}
-              >
-                {i.value.code} · {i.value.name}
-              </button>
-            </li>
+            <CatalogEntry
+              key={i.id}
+              item={i}
+              selected={id === i.id}
+              open={() => {
+                resetPhoto();
+                setId(i.id);
+                setValue(i.value);
+              }}
+            />
           ))}
       </ul>
     </section>

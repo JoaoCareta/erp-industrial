@@ -10,7 +10,7 @@ import { LOADING, useRun } from "./useRun";
 /** Engenharia do produto: cadastros, prévia de materiais e ficha técnica com roteiro. */
 export function EngineeringPage() {
   const api = useApi();
-  const { notice, run } = useRun();
+  const { notice, run, notify } = useRun();
   const [all, setAll] = useState<Catalog>(emptyCatalog);
   // A chave remonta o painel a cada abertura, com o tipo pedido e campos limpos.
   const [catalog, setCatalog] = useState<{ kind: Kind; key: number } | null>(null);
@@ -21,16 +21,17 @@ export function EngineeringPage() {
     // Recarrega só quando o cliente da unidade muda.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api]);
-  const save = (kind: Kind, id: string, value: ItemValue & { photo?: PhotoChange }, reset: () => void) =>
-    void run(async () => {
-      const saved = await saveItem(api, kind, id, value);
-      reset();
-      await reload();
-      if (kind === "product" && !id) {
-        setCreatedProduct(saved.id);
-        setCatalog(null);
-      }
-    });
+  // O erro da gravação volta ao painel; a releitura do catálogo segue o aviso da página.
+  const save = async (kind: Kind, id: string, value: ItemValue & { photo?: PhotoChange }) => {
+    const saved = await saveItem(api, kind, id, value);
+    await run(reload);
+    if (kind === "product" && !id) {
+      setCreatedProduct(saved.id);
+      setCatalog(null);
+      notify("Produto cadastrado: " + value.code + " · " + value.name + ". Monte a ficha abaixo.");
+    }
+    return saved;
+  };
   const panel = catalog && (
     <CatalogPanel key={catalog.key} all={all} initialKind={catalog.kind} save={save} close={() => setCatalog(null)} />
   );

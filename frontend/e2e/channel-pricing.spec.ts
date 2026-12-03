@@ -79,5 +79,5 @@ test("salva a comissão na própria linha e leva o preço negociado ao rascunho 
   const sale = page.getByRole("group", { name: "Registrar venda" });
   await expect(sale.getByLabel("Produto", { exact: true })).toHaveValue(productId);
   await expect(sale.getByLabel("Canal", { exact: true })).toHaveValue(channelId);
-  await expect(sale.getByLabel("Preço unitário (R$)")).toHaveValue("53.00");
+  await expect(sale.getByLabel("Preço unitário (R$)")).toHaveValue("53,00");
 });
