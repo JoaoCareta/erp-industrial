@@ -2661,7 +2661,8 @@ class ProductionOrderTest @Autowired constructor(
         val path = "$base/${UUID.randomUUID()}"
         val draft = put(path, command())
         assertEquals(draft, put(path, command()))
-        assertTrue(draft["number"].longValue() > 0)
+        // P7.2: a numeração é da unidade (esta começa vazia), não a sequência global que revelaria o volume de outra.
+        assertEquals(1, draft["number"].longValue())
         assertEquals("Carrinho de madeira", draft["productName"].stringValue())
         val piece = draft["pieces"].single()
         assertEquals(listOf("Corte", "Montagem"), piece["steps"].toList().map { it.stringValue() })
@@ -2683,6 +2684,7 @@ class ProductionOrderTest @Autowired constructor(
         // P5.1: o cursor é o número da última OS lida; a página seguinte começa abaixo dele.
         val second = put("$base/${UUID.randomUUID()}", command())
         val first = get(base)
+        assertEquals(2, second["number"].longValue())
         assertEquals(listOf(second["number"], released["number"]), first["items"].values().map { it["number"] }.toList())
         assertTrue(first["next"].isNull)
         assertEquals(released, get("$base?after=${second["number"].longValue()}")["items"].single())
@@ -2690,7 +2692,7 @@ class ProductionOrderTest @Autowired constructor(
         for (bad in listOf("x", "1~2")) get("$base?after=$bad", 400)
         balances(plates, "100", "30", "70")
         val actor = db.queryForList(
-            "select created_by,released_by from production_order where plant_id=? and number=?",
+            "select created_by,released_by from production_order where plant_id=? and plant_number=?",
             plant,
             released["number"].longValue(),
         ).single()

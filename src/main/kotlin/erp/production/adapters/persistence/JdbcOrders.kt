@@ -35,7 +35,7 @@ import java.util.UUID
 class JdbcOrders(private val db: JdbcTemplate, private val json: ObjectMapper) : OrderRepository {
     private val order = RowMapper { row, _ ->
         ProductionOrder(
-            row.getObject("id", UUID::class.java), row.getLong("number"), row.getObject("product_id", UUID::class.java),
+            row.getObject("id", UUID::class.java), row.getLong("plant_number"), row.getObject("product_id", UUID::class.java),
             row.getString("product_code"), row.getString("product_name"), row.getInt("version"), row.getInt("quantity"),
             row.moment("created_at"), row.instant("released_at"),
             json.readValue<List<OrderPiece>>(row.getString("pieces")), json.readValue<List<OrderMaterial>>(row.getString("materials")),
@@ -50,7 +50,7 @@ class JdbcOrders(private val db: JdbcTemplate, private val json: ObjectMapper) :
         db.query("select * from production_order where plant_id=? order by number desc", order, plant.value)
 
     override fun page(plant: PlantId, before: Long?, limit: Int): List<ProductionOrder> = db.query(
-        "select * from production_order where plant_id=? and number<? order by number desc limit ?",
+        "select * from production_order where plant_id=? and plant_number<? order by plant_number desc limit ?",
         order,
         plant.value,
         before ?: Long.MAX_VALUE,

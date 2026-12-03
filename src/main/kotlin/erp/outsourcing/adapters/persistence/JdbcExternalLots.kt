@@ -36,12 +36,12 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
             // Mesma busca da tela: OS (como OS-0007), lote, terceiro e peça ou produto do kit, gravados no envio.
             where.append(
                 """ and lower(concat_ws(' ',concat('OS-',if(s.order_number<1000,lpad(s.order_number,4,'0'),s.order_number)),
-                s.lot_number,s.partner,s.lot_name)) like ?""",
+                s.plant_lot_number,s.partner,s.lot_name)) like ?""",
             )
             args.add(Search.contains(search.lowercase()))
         }
         if (after != null) {
-            where.append(" and (s.shipped,s.lot_number)<(?,?)")
+            where.append(" and (s.shipped,s.plant_lot_number)<(?,?)")
             args.addAll(after)
         }
         return Page.of(shipments(plant, where.toString(), args, Page.SIZE + 1)) { listOf(it.date, it.lotNumber) }
@@ -70,7 +70,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
     /** Lotes filtrados por [where] (sobre `s`), com os retornos e complementos só desses lotes. */
     private fun shipments(plant: PlantId, where: String, args: List<Any>, limit: Int? = null): List<ExternalLot> {
         val heads = db.query(
-            "select s.* from external_shipment s where s.plant_id=?$where order by s.shipped desc,s.lot_number desc" +
+            "select s.* from external_shipment s where s.plant_id=?$where order by s.shipped desc,s.plant_lot_number desc" +
                 (if (limit == null) "" else " limit $limit"),
             { row, _ -> head(row) },
             plant.value,
@@ -107,7 +107,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
             row.getObject("id", UUID::class.java), row.getObject("order_id", UUID::class.java), row.getInt("piece_index"),
             row.getString("partner"), row.getObject("shipped", LocalDate::class.java), row.getInt("quantity"),
             Money.of(row.getBigDecimal("unit_price")), stored<ContractUnit>(row.getString("contract_unit")),
-            row.getObject("release_date", LocalDate::class.java), emptyList(), emptyList(), row.getLong("lot_number"),
+            row.getObject("release_date", LocalDate::class.java), emptyList(), emptyList(), row.getLong("plant_lot_number"),
             row.getBoolean("release_on_completion"), if (material != null && unit != null) ReturnTarget(material, unit) else null,
         )
     }
