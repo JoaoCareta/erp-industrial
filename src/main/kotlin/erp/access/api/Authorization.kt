@@ -92,9 +92,6 @@ enum class AuditedOperation(override val key: String) : Keyed {
     SALE_CANCEL("sales.cancel"),
     CHANNEL_CHANGE("costs.channel.change"),
     LISTING_CHANGE("costs.listing.change"),
-    ;
-
-    override fun toString() = key
 }
 
 /** Grava a operação na auditoria do Acesso, na mesma transação do comando. */

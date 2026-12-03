@@ -43,6 +43,43 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
     fun principal(id: String) = jwt().jwt(token(id))
     fun actor(token: Jwt) = Actor(token.issuer.toString(), token.subject)
 
+    /** P4.7: o administrador lê o histórico da própria fábrica e dos acessos sem fábrica do grupo, do mais novo ao mais antigo. */
+    @Test fun historyShowsOnlyThisPlantAndTheGroupNewestFirstInPages() {
+        val mark = UUID.randomUUID().toString()
+        fun audit(group: String, plant: String?, target: String) = db.update(
+            """insert into access_audit(actor,issuer,actor_name,group_id,plant_id,action,target,result,reason,ip,correlation)
+            values(?,?,'Administrador',?,?,'test.history',?,'allowed',?,'203.0.113.7',?)""",
+            admin,
+            issuer,
+            group,
+            plant,
+            target,
+            mark,
+            UUID.randomUUID(),
+        )
+        repeat(51) { audit("mundo-eduk", "eduk", "eduk/$mark/$it") }
+        audit("mundo-eduk", null, "login-$mark")
+        audit("grupo-demo", "birigui", "birigui/$mark")
+        audit("grupo-demo", null, "login-other-$mark")
+
+        mvc.get("$path/history") { with(principal(leader)) }.andExpect { status { isForbidden() } }
+        val first = mvc.get("$path/history") { with(principal(admin)) }.andExpect {
+            status { isOk() }
+            jsonPath("$.entries.length()") { value(50) }
+            jsonPath("$.entries[0].target") { value("login-$mark") }
+            jsonPath("$.entries[0].actorName") { value("Administrador") }
+            jsonPath("$.entries[0].ip") { value("203.0.113.7") }
+            jsonPath("$.entries[1].target") { value("eduk/$mark/50") }
+        }.andReturn().response.contentAsString
+        assertFalse("birigui/$mark" in first || "login-other-$mark" in first)
+        val next = com.jayway.jsonpath.JsonPath.read<Number>(first, "$.next").toLong()
+        mvc.get("$path/history?before=$next") { with(principal(admin)) }.andExpect {
+            status { isOk() }
+            jsonPath("$.entries[0].target") { value("eduk/$mark/1") }
+            jsonPath("$.entries[1].target") { value("eduk/$mark/0") }
+        }
+    }
+
     @Test fun managementRequiresAnAdministratorInTheSelectedPlant() {
         mvc.get(path) { with(principal(leader)) }.andExpect { status { isForbidden() } }
         mvc.get("/api/units/birigui/user-administration") { with(principal(admin)) }.andExpect { status { isForbidden() } }
