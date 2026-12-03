@@ -56,8 +56,9 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
     setFault(false);
     setMessage("");
     try {
-      await saveDirectoryEntry(api, { kind, mode, id, body });
-      if (kind === "people") setPerson(mode === "delete" ? "" : id);
+      const saved = await saveDirectoryEntry(api, { kind, mode, id, body });
+      // Pessoa nova: o servidor escolhe o id; o enviado é só a chave de reenvio.
+      if (kind === "people") setPerson(mode === "delete" ? "" : ((saved as { id?: string } | undefined)?.id ?? id));
       setMessage(mode === "delete" ? "Exclusão confirmada." : "Alterações confirmadas.");
       // O setor é cadastrado na tela de equipes e volta para ela.
       setScreen(kind === "sectors" ? "teams" : kind);

@@ -1,5 +1,6 @@
 package erp.access.domain
 
+import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Login
 import erp.shared.kernel.Text
@@ -9,6 +10,12 @@ import erp.shared.kernel.keyed
 import java.text.Normalizer
 import java.util.Locale
 import java.util.UUID
+
+/**
+ * Id de uma pessoa nova, gerado no servidor. A chave enviada pela tela só serve para reconhecer o reenvio dentro do mesmo
+ * grupo: em outro grupo ela gera outro id, então não revela se a pessoa existe lá.
+ */
+fun personId(group: GroupId, requestKey: UUID): UUID = UUID.nameUUIDFromBytes("person:${group.value}:$requestKey".toByteArray())
 
 /** Ficha de pessoa enviada pela administração. `login` nulo numa edição mantém o login atual. */
 class PersonInput(

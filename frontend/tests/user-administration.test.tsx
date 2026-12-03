@@ -83,7 +83,9 @@ test("não apresenta cadastros, prévias ou operações quando a leitura falha",
 });
 
 test("sincroniza o perfil e o controle Administrador, preserva as regras por setor e espera confirmação", async () => {
-  const api = server();
+  const api = server((path, method) =>
+    path === "user-administration/people" && method === "POST" ? { id: "id-do-servidor" } : directory,
+  );
   renderWithPlant(<UserAdministration />, { api: api });
   fireEvent.click(await screen.findByRole("button", { name: "Cadastrar usuário" }));
   fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "  Miguel  " } });
@@ -117,10 +119,9 @@ test("sincroniza o perfil e o controle Administrador, preserva as regras por set
   expect(api.mock.calls.find(([, method]) => method === "POST")?.[2]).toMatchObject({
     temporaryPassword: "Senha-de-teste-01",
   });
-  // A ficha nova vem do servidor, pelo id enviado, e não do formulário.
-  const created = (api.mock.calls.find(([, method]) => method === "POST")?.[2] as { id: string }).id;
+  // A ficha nova vem do servidor, pelo id que ele escolheu, e não do formulário nem da chave enviada.
   await waitFor(() =>
-    expect(api).toHaveBeenCalledWith(`user-administration/people/${created}`, "GET", undefined, expect.anything()),
+    expect(api).toHaveBeenCalledWith("user-administration/people/id-do-servidor", "GET", undefined, expect.anything()),
   );
   expect(screen.queryByRole("heading", { name: "Miguel" })).toBeNull();
 });

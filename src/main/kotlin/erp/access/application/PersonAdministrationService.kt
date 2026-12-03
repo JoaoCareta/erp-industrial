@@ -3,6 +3,7 @@ package erp.access.application
 import erp.access.domain.AdminPerson
 import erp.access.domain.AuditAction
 import erp.access.domain.PersonInput
+import erp.access.domain.personId
 import erp.access.domain.requireRevision
 import erp.access.domain.staleRecord
 import erp.shared.kernel.Actor
@@ -30,8 +31,8 @@ class PersonAdministrationService(
 ) {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun createPerson(actor: Actor, plant: PlantId, input: PersonInput): AdminPerson {
-        val id = input.id ?: UUID.randomUUID()
         val group = gate.lockedGroup(actor, plant)
+        val id = personId(group, input.id ?: UUID.randomUUID())
         val existing = validated(plant, id, input)
         ensure(input.trimmedLogin.isNotEmpty() && input.temporaryPassword != null) {
             "Informe um login e uma senha temporária entre 12 e 128 caracteres"

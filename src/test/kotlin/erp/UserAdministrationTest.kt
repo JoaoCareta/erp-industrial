@@ -4,8 +4,10 @@ import erp.access.api.AdministrationChanged
 import erp.access.api.Permission
 import erp.access.application.AuthorizationService
 import erp.access.application.DirectoryIdentity
+import erp.access.domain.personId
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -135,7 +137,8 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
 
     @Test fun teamInheritanceIndividualDenialPromotionRevocationAndDeletionUseCurrentRules() {
         val team = UUID.randomUUID()
-        val id = UUID.randomUUID()
+        val key = UUID.randomUUID()
+        val id = personId(GroupId("mundo-eduk"), key)
         val password = "temporaria-local-1234"
         val login = "maria.teste"
         `when`(identity.provision(issuer, id, login, "Maria", password)).thenReturn(id.toString())
@@ -147,7 +150,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         }.andExpect { status { is2xxSuccessful() } }
         val deny = """[{"key":"board.data.costs","decision":"deny","sectorId":"pintura"}]"""
         fun person(isAdmin: Boolean, revision: Int, rules: String = deny) =
-            """{"id":"$id","login":"$login","name":"Maria","administrator":$isAdmin,"revision":$revision,"teamIds":["$team"],"rules":$rules}"""
+            """{"id":"$key","login":"$login","name":"Maria","administrator":$isAdmin,"revision":$revision,"teamIds":["$team"],"rules":$rules}"""
         mvc.post("$path/people") {
             with(principal(admin))
             contentType = APPLICATION_JSON
@@ -264,14 +267,15 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             content = """{"id":"$team","name":"Pintura","sectorId":"pintura","rights":[],"memberIds":[]}"""
         }.andExpect { status { is2xxSuccessful() } }
         fun create(name: String, profile: UUID, teams: String): UUID {
-            val id = UUID.randomUUID()
+            val key = UUID.randomUUID()
+            val id = personId(GroupId("mundo-eduk"), key)
             val login = name.lowercase()
             `when`(identity.provision(issuer, id, login, name, "temporaria-local-1234")).thenReturn(id.toString())
             mvc.post("$path/people") {
                 with(principal(admin))
                 contentType = APPLICATION_JSON
                 content =
-                    """{"id":"$id","login":"$login","name":"$name","teamIds":$teams,"profileId":"$profile","temporaryPassword":"temporaria-local-1234"}"""
+                    """{"id":"$key","login":"$login","name":"$name","teamIds":$teams,"profileId":"$profile","temporaryPassword":"temporaria-local-1234"}"""
             }.andExpect {
                 status { is2xxSuccessful() }
                 jsonPath("$.profileId") { value(profile.toString()) }
@@ -362,7 +366,8 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
     }
 
     @Test fun anOperatorCannotGiveAdministrativePrivilegesOrClaimForeignTeams() {
-        val id = UUID.randomUUID()
+        val key = UUID.randomUUID()
+        val id = personId(GroupId("mundo-eduk"), key)
         fun attempt(actor: String, person: String, expected: Int) {
             mvc.post("$path/people") {
                 with(principal(actor))
@@ -371,7 +376,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             }
                 .andExpect { status { isEqualTo(expected) } }
         }
-        val base = """{"id":"$id","login":"a.test","name":"A","temporaryPassword":"long-password-local","teamIds":[],"rules":[]}"""
+        val base = """{"id":"$key","login":"a.test","name":"A","temporaryPassword":"long-password-local","teamIds":[],"rules":[]}"""
         attempt(leader, base, 403)
         attempt(admin, base.replace("long-password-local", "curta"), 400)
         attempt(admin, base.replace("\"rules\":[]", """ "rules":[{"key":"admin.delegate","decision":"allow"}]"""), 400)
@@ -440,9 +445,10 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
     }
 
     @Test fun anAdministratorCanCreateATeamlessAccountAndUpdateItsLoginAndName() {
-        val id = UUID.randomUUID()
+        val key = UUID.randomUUID()
+        val id = personId(GroupId("mundo-eduk"), key)
         val password = "temporaria-mudar-123"
-        val create = """{"id":"$id","name":"Nova pessoa","login":"nova","temporaryPassword":"$password"}"""
+        val create = """{"id":"$key","name":"Nova pessoa","login":"nova","temporaryPassword":"$password"}"""
         `when`(identity.provision(issuer, id, "nova", "Nova pessoa", password)).thenReturn(id.toString())
         repeat(2) {
             mvc.post("$path/people") {
@@ -490,15 +496,45 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         }
     }
 
+    @Test fun theServerChoosesTheIdSoAKeyFromAnotherGroupRevealsNothing() {
+        val key = UUID.randomUUID()
+        val password = "temporaria-grupo-1234"
+        val eduk = personId(GroupId("mundo-eduk"), key)
+        val demo = personId(GroupId("grupo-demo"), key)
+        assertNotEquals(eduk, demo)
+        `when`(identity.provision(issuer, eduk, "chave.eduk", "Chave", password)).thenReturn(eduk.toString())
+        `when`(identity.provision(issuer, demo, "chave.demo", "Chave", password)).thenReturn(demo.toString())
+        mvc.post("$path/people") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = """{"id":"$key","name":"Chave","login":"chave.eduk","temporaryPassword":"$password"}"""
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.id") { value(eduk.toString()) }
+        }
+        // O mesmo id da tela em outro grupo não esbarra na pessoa da Mundo Eduk: vira outra pessoa, com outro id.
+        val actor = "00000000-0000-4000-8000-000000000007"
+        db.update("insert into user_policy(plant_id,account_id,administrator) values('aracatuba',?,true)", actor)
+        mvc.post("/api/units/aracatuba/user-administration/people") {
+            with(principal(actor))
+            contentType = APPLICATION_JSON
+            content = """{"id":"$key","name":"Chave","login":"chave.demo","temporaryPassword":"$password"}"""
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.id") { value(demo.toString()) }
+        }
+    }
+
     @Test fun theEmailForPasswordRecoveryIsSavedChangedAndCleared() {
-        val id = UUID.randomUUID()
+        val key = UUID.randomUUID()
+        val id = personId(GroupId("mundo-eduk"), key)
         val password = "temporaria-email-123"
         `when`(identity.provision(issuer, id, "com.email", "Com e-mail", password, "pessoa@fabrica.example")).thenReturn(id.toString())
         mvc.post("$path/people") {
             with(principal(admin))
             contentType = APPLICATION_JSON
             content =
-                """{"id":"$id","name":"Com e-mail","login":"com.email","email":" pessoa@fabrica.example ","temporaryPassword":"$password"}"""
+                """{"id":"$key","name":"Com e-mail","login":"com.email","email":" pessoa@fabrica.example ","temporaryPassword":"$password"}"""
         }.andExpect {
             status { isOk() }
             jsonPath("$.email") { value("pessoa@fabrica.example") }
@@ -518,13 +554,14 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
     }
 
     @Test fun anAdministratorCannotResetAnotherAdministratorsPassword() {
-        val id = UUID.randomUUID()
+        val key = UUID.randomUUID()
+        val id = personId(GroupId("mundo-eduk"), key)
         val password = "temporaria-admin-1234"
         `when`(identity.provision(issuer, id, "outra.admin", "Outra", password)).thenReturn(id.toString())
         mvc.post("$path/people") {
             with(principal(admin))
             contentType = APPLICATION_JSON
-            content = """{"id":"$id","name":"Outra","login":"outra.admin","administrator":true,"temporaryPassword":"$password"}"""
+            content = """{"id":"$key","name":"Outra","login":"outra.admin","administrator":true,"temporaryPassword":"$password"}"""
         }.andExpect { status { isOk() } }
         for (administrator in listOf(true, false)) {
             mvc.put("$path/people/$id") {
@@ -590,7 +627,8 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
     }
 
     @Test fun staleDirectoryRequestsCannotOverwriteOrRecreateRecords() {
-        val id = UUID.randomUUID()
+        val key = UUID.randomUUID()
+        val id = personId(GroupId("mundo-eduk"), key)
         val team = UUID.randomUUID()
         val other = UUID.randomUUID()
         val pass = "temporaria-segura-local"
@@ -613,7 +651,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         }
         val teamBody = """{"id":"$team","sectorId":"corte","name":"Equipe","rights":[]}"""
         makeTeam(teamBody, 200)
-        val person = """{"id":"$id","name":"Novo","login":"novo","temporaryPassword":"$pass"}"""
+        val person = """{"id":"$key","name":"Novo","login":"novo","temporaryPassword":"$pass"}"""
         make(person, 200)
         for (suffix in listOf(
             ""","teamIds":["$team"]""",
@@ -624,8 +662,8 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         }
         make(person.replace("Novo", "Outro"), 409)
         make(person.replace("\"novo\"", "\"outro\""), 409)
-        make(person.replace(id.toString(), other.toString()), 409)
-        make(person.replace(id.toString(), "00000000-0000-4000-8000-000000000005"), 409)
+        make(person.replace(key.toString(), other.toString()), 409)
+        make(person.replace(key.toString(), "00000000-0000-4000-8000-000000000005"), 409)
         for (login in listOf("", "a b", "x".repeat(129))) make(person.replace("\"novo\"", "\"$login\""), 400)
         make(person.replace("Novo", ""), 400)
         make(person.replace("Novo", "a".repeat(129)), 400)
