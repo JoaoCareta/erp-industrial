@@ -52,6 +52,9 @@ interface MaterialAccounts {
 
     fun requestUsedByOtherMaterial(plant: PlantId, request: UUID, material: UUID): Boolean
 
+    /** O material já tem conta em alguma fábrica. */
+    fun opened(material: UUID): Boolean
+
     fun reversedSources(plant: PlantId): Set<UUID>
 
     fun append(movement: NewMovement)
@@ -125,6 +128,9 @@ interface FinishedAccounts {
     fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor): Boolean
 
     fun openedWith(plant: PlantId, product: UUID, request: UUID, quantity: Int): Boolean
+
+    /** Falso quando o inventário inicial ainda não foi registrado. */
+    fun correctOpening(plant: PlantId, product: UUID, quantity: Int): Boolean
 }
 
 interface Separations {

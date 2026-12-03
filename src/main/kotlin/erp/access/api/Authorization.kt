@@ -2,8 +2,11 @@ package erp.access.api
 
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Keyed
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Reason
+import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
@@ -65,6 +68,20 @@ interface Authorizer {
     fun managed(actor: Actor, plant: PlantId): Boolean
 }
 
+/** Correção de um valor que não teria como ser desfeito: só administrador, com motivo, gravada na auditoria. */
+enum class Correction(override val key: String) : Keyed {
+    KIT_OPENING("stock.opening.correct"),
+    INTERNAL_ESTIMATE("costs.estimate.correct"),
+    ;
+
+    override fun toString() = key
+}
+
+/** Grava a correção na auditoria do Acesso, na mesma transação do comando. */
+fun interface CorrectionAudit {
+    fun record(actor: Actor, correction: Correction, target: String, reason: Reason)
+}
+
 /** Bloqueio da linha da fábrica, que serializa comandos sem outra linha natural para bloquear (como a chave de uma compra). */
 fun interface PlantLock {
     fun lock(plant: PlantId)
@@ -73,6 +90,9 @@ fun interface PlantLock {
 /** Calendário da fábrica e concessões de fábrica inteira da conta, para leituras que filtram linhas por ação. */
 interface PlantDirectory {
     fun timeZone(plant: PlantId): ZoneId
+
+    /** Dia corrente no fuso da fábrica, limite das datas de negócio. */
+    fun today(plant: PlantId): LocalDate
 
     /** Ações concedidas à conta na fábrica inteira, sem as que valem só para um setor. */
     fun plantActions(actor: Actor, plant: PlantId): Set<String>

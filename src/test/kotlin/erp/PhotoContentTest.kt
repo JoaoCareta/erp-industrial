@@ -28,8 +28,10 @@ class PhotoContentTest {
         val png = image(2, 3, "png")
         val photo = PhotoContent.decode(url("png", png))
         assertEquals("image/png", photo.mediaType)
-        assertArrayEquals(png, photo.bytes)
-        assertEquals(url("png", png), photo.dataUrl())
+        assertEquals(url("png", photo.bytes), photo.dataUrl())
+        val stored = ImageIO.read(photo.bytes.inputStream())
+        assertEquals(listOf(2, 3), listOf(stored.width, stored.height))
+        assertArrayEquals(photo.bytes, PhotoContent.decode(photo.dataUrl()).bytes)
         assertEquals("image/jpeg", PhotoContent.decode(url("jpeg", image(2, 2, "jpeg"))).mediaType)
         assertEquals("O formato da foto está incorreto", problem(url("png", image(2, 2, "jpeg"))))
         assertEquals("Escolha uma foto PNG ou JPEG", problem(url("gif", image(2, 2, "gif"))))
@@ -38,16 +40,17 @@ class PhotoContentTest {
     @Test fun sizeIsLimitedTo512KiBIncludingTheLastByte() {
         val png = image(1, 1, "png")
         val full = png + ByteArray(limit - png.size)
-        assertEquals(limit, PhotoContent.decode(url("png", full)).bytes.size)
+        // Os bytes que sobram depois da imagem não chegam ao banco: o servidor grava a imagem codificada de novo.
+        assertEquals(PhotoContent.decode(url("png", png)).bytes.size, PhotoContent.decode(url("png", full)).bytes.size)
         assertEquals("A foto deve ter até 512 KiB", problem(url("png", full + 0.toByte())))
         assertEquals("A foto deve ter até 512 KiB", problem(url("png", full + ByteArray(3))))
     }
 
-    @Test fun pixelsAreLimitedTo16Megapixels() {
+    @Test fun pixelsAreLimitedTo4Megapixels() {
         val binary = BufferedImage.TYPE_BYTE_BINARY
-        assertEquals("image/png", PhotoContent.decode(url("png", image(4000, 4000, "png", binary))).mediaType)
-        assertEquals("A foto deve ter até 16 megapixels", problem(url("png", image(4000, 4001, "png", binary))))
-        assertEquals("A foto deve ter até 16 megapixels", problem(url("png", image(16_000_001, 1, "png", binary))))
+        assertEquals("image/png", PhotoContent.decode(url("png", image(2048, 2048, "png", binary))).mediaType)
+        assertEquals("A foto deve ter até 4 megapixels", problem(url("png", image(2048, 2049, "png", binary))))
+        assertEquals("A foto deve ter até 4 megapixels", problem(url("png", image(4_194_305, 1, "png", binary))))
     }
 
     @Test fun unreadableContentIsRejected() {

@@ -3,6 +3,7 @@ package erp
 import erp.engineering.application.CatalogService
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.engineering.domain.PhotoContent
 import erp.shared.kernel.GroupId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -71,11 +72,13 @@ class ItemPhotoTest @Autowired constructor(val mvc: MockMvc, val json: ObjectMap
                 contentType = MediaType.APPLICATION_JSON
                 content = json.writeValueAsString(fields + extra)
             }
-            read(png)
+            // O servidor grava a imagem codificada de novo, não os bytes enviados.
+            val storedPng = PhotoContent.decode(png).dataUrl()
+            read(storedPng)
             update(mapOf("name" to "Placa renomeada")).andExpect { status { isOk() } }
-            read(png)
+            read(storedPng)
             update(mapOf("photo" to mapOf("dataUrl" to jpeg))).andExpect { status { isOk() } }
-            read(jpeg)
+            read(PhotoContent.decode(jpeg).dataUrl())
             val listed = mvc.get(base) { with(actor(2)) }.andReturn().response.contentAsString
             assertFalse(listed.contains("data:image"))
             mvc.get(stockPhoto) { with(actor(1)) }.andExpect { status { isForbidden() } }

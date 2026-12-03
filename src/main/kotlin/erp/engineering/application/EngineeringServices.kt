@@ -17,7 +17,9 @@ import erp.engineering.api.PublishedRequirement
 import erp.engineering.api.StockCatalog
 import erp.engineering.api.StockItemReference
 import erp.engineering.api.StockMaterialUse
+import erp.engineering.api.StockedMaterials
 import erp.engineering.domain.CatalogRules
+import erp.engineering.domain.Composition
 import erp.engineering.domain.Draft
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
@@ -27,6 +29,7 @@ import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
 import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.notFound
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
@@ -38,6 +41,7 @@ import java.util.UUID
 class CatalogService(
     private val items: CatalogRepository,
     private val photos: ItemPhotoRepository,
+    private val stocked: StockedMaterials,
     private val events: ApplicationEventPublisher,
 ) : CatalogLookup {
     fun list(group: GroupId, kind: Kind) = items.list(group, kind)
@@ -58,6 +62,11 @@ class CatalogService(
         if (photo != null) CatalogRules.requirePhotoAllowed(kind)
         val content = photo?.dataUrl?.let(PhotoContent::decode)
         CatalogRules.validate(kind, input) { id, type -> get(group, id, type) }
+        if (existing != null && kind == Kind.MATERIAL) {
+            ensureNoConflict(get(group, existing, kind).value.unitId == input.unitId || !stocked.stocked(existing)) {
+                "Este material já tem estoque lançado nesta unidade. Para usar outra unidade, cadastre um material novo"
+            }
+        }
         val normalized = CatalogRules.normalized(input)
         val id = existing ?: UUID.randomUUID()
         if (existing == null) items.insert(group, id, kind, normalized) else items.update(group, id, kind, normalized)
@@ -78,6 +87,7 @@ class SheetService(
     private val sheets: SheetRepository,
     private val catalog: CatalogService,
     private val accounts: AccountNames,
+    private val materials: MaterialReferenceRepository,
     private val events: ApplicationEventPublisher,
 ) {
     private fun snapshot(group: GroupId, product: UUID, sheet: Sheet) =
@@ -118,6 +128,10 @@ class SheetService(
         sheets.publishedVersion(id)?.let { return it }
         sheets.lockProduct(product)
         val snapshot = snapshot(group, product, draft.sheet)
+        // ponytail: duas publicações simultâneas de produtos diferentes ainda podem fechar um ciclo; bloquear o grupo se acontecer.
+        val uses = materials.materialUses(group, null).filter { it.parent.id != product && it.output != null }
+            .groupBy({ it.input.id }) { it.output!!.id }.mapValues { it.value.toSet() }
+        Composition.requireAcyclic(draft.sheet, uses)
         val version = sheets.nextVersion(product)
         sheets.publish(product, version, id, PublicationAuthor(actor, issuer, authorName), snapshot)
         events.publishEvent(CatalogChanged(group))

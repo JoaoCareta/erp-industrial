@@ -1,8 +1,10 @@
 package erp
 
+import erp.engineering.domain.Composition
 import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
+import erp.engineering.domain.StockOutput
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Tag
@@ -63,13 +65,19 @@ class SheetTest {
         fun problem(sheet: Sheet) = assertThrows(erp.shared.kernel.DomainError::class.java) { sheet.validate() }.message
         val other = wheel.copy(partId = UUID.randomUUID())
         Sheet(listOf(wheel.copy(quantity = 1, stageMinutes = mapOf("pintura" to 0.toBigDecimal()))), emptyList()).validate()
-        assertEquals("Peça 2: confira quantidade e etapas", problem(Sheet(listOf(wheel, other.copy(quantity = 0)), emptyList())))
+        assertEquals(
+            "Peça 2: confira a quantidade e use de 1 a 50 etapas",
+            problem(Sheet(listOf(wheel, other.copy(quantity = 0)), emptyList())),
+        )
         assertEquals(
             "Peça 2: parâmetros de corte devem ser positivos",
             problem(Sheet(listOf(wheel, other.copy(thicknessMm = 0.toBigDecimal())), emptyList())),
         )
         val times = mapOf("corte" to 1.toBigDecimal(), "pintura" to (-1).toBigDecimal())
-        assertEquals("Tempo de etapa inválido", problem(Sheet(listOf(wheel.copy(stageMinutes = times)), emptyList())))
+        assertEquals(
+            "Tempo de etapa inválido: até 100000 minutos com seis casas",
+            problem(Sheet(listOf(wheel.copy(stageMinutes = times)), emptyList())),
+        )
         val cut = wheel.copy(thicknessMm = 3.toBigDecimal(), minutesPerCut = 0.toBigDecimal())
         assertEquals("Peça 1: parâmetros de corte devem ser positivos", problem(Sheet(listOf(cut), emptyList())))
         val materials = listOf("1", "0").map { MaterialLine(UUID.randomUUID(), UUID.randomUUID(), it.toBigDecimal()) }
@@ -84,5 +92,53 @@ class SheetTest {
         assertThrows(erp.shared.kernel.DomainError::class.java) {
             Sheet(listOf(wheel.copy(steps = listOf("corte", " "))), emptyList()).validate()
         }
+    }
+
+    /** Auditoria N2, N4 e N9: tetos de tempo, de roteiro e de linhas; sem repetição e sem consumir a própria saída. */
+    @Test fun sheetsHaveCeilingsAndNoRepeatedOrSelfConsumedLines() {
+        fun problem(sheet: Sheet) = assertThrows(erp.shared.kernel.DomainError::class.java) { sheet.validate() }.message
+        fun one(line: PieceLine, materials: List<MaterialLine> = emptyList(), output: StockOutput? = null) =
+            Sheet(listOf(line), materials, output)
+        one(wheel.copy(steps = (1..50).map { "e$it" }, stageMinutes = mapOf("e1" to "100000".toBigDecimal()))).validate()
+        one(
+            wheel.copy(steps = listOf("x".repeat(80)), thicknessMm = "1000".toBigDecimal(), minutesPerCut = "0.000001".toBigDecimal()),
+        ).validate()
+        assertEquals("Peça 1: confira a quantidade e use de 1 a 50 etapas", problem(one(wheel.copy(steps = (1..51).map { "e$it" }))))
+        assertEquals("Peça 1: use nomes de etapa com até 80 caracteres", problem(one(wheel.copy(steps = listOf("x".repeat(81))))))
+        assertEquals("Peça 1: use nomes de etapa com até 80 caracteres", problem(one(wheel.copy(steps = listOf("cor\u200Bte")))))
+        assertEquals("Peça 1: etapa repetida no roteiro", problem(one(wheel.copy(steps = listOf("corte", "corte")))))
+        for (time in listOf("100000.000001", "1E+18", "0.0000001")) {
+            val message = problem(one(wheel.copy(stageMinutes = mapOf("corte" to time.toBigDecimal()))))
+            assertEquals("Tempo de etapa inválido: até 100000 minutos com seis casas", message, time)
+        }
+        for (line in listOf(
+            wheel.copy(thicknessMm = "1000.1".toBigDecimal()),
+            wheel.copy(minutesPerCut = "100001".toBigDecimal()),
+            wheel.copy(piecesPerPlate = 100_001),
+        )) {
+            assertEquals("Peça 1: confira espessura, minutos por corte e peças por placa", problem(one(line)))
+        }
+        assertEquals("Peça 1: confira a quantidade e use de 1 a 50 etapas", problem(one(wheel.copy(quantity = 100_001))))
+        val material = MaterialLine(UUID.randomUUID(), UUID.randomUUID(), "1".toBigDecimal())
+        assertEquals("Material repetido", problem(one(wheel, listOf(material, material.copy(quantity = "2".toBigDecimal())))))
+        assertEquals(
+            "A ficha não pode consumir o material que ela mesma produz",
+            problem(one(wheel, listOf(material), StockOutput(material.materialId, material.unitId))),
+        )
+        val many = (1..200).map { MaterialLine(UUID.randomUUID(), UUID.randomUUID(), "1".toBigDecimal()) }
+        assertEquals("Use no máximo 200 linhas na ficha", problem(one(wheel, many)))
+        one(wheel, many.drop(1)).validate()
+    }
+
+    @Test fun publishingRefusesACycleBetweenSheets() {
+        val (a, b, c, d) = List(4) { UUID.randomUUID() }
+        fun sheet(input: UUID, output: UUID) =
+            Sheet(listOf(wheel), listOf(MaterialLine(input, UUID.randomUUID(), "1".toBigDecimal())), StockOutput(output, UUID.randomUUID()))
+        val uses = mapOf(b to setOf(c), c to setOf(d))
+        Composition.requireAcyclic(sheet(a, b), uses)
+        Composition.requireAcyclic(Sheet(listOf(wheel), emptyList()), uses)
+        val error = assertThrows(erp.shared.kernel.DomainError.Conflict::class.java) { Composition.requireAcyclic(sheet(d, b), uses) }
+        assertEquals("A ficha forma um ciclo com outra ficha publicada", error.message)
+        Composition.requireAcyclic(sheet(d, a), mapOf(a to setOf(b), b to setOf(a)))
     }
 }

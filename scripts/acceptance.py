@@ -25,7 +25,7 @@ suites = {
     "painel-geral": ("build/test-results/test/TEST-*.xml", [
         "factoryCalendarIncludesLocalMidnightAndPreservesExplicitLegacyOffset()",
         "currentDashboardExplainsStagesAndRollingMaterialShortages()",
-        "stageTotalsPreserveEveryPieceBeyondJavascriptAndLongLimits()",
+        "stageTotalsPreserveEveryPieceAtTheCeilings()",
         "separationMovesSharedCapacityAndReceiptConsumesItOnce()",
         "managementRecognizesShipmentAndCommercialAdjustmentOnTheirOwnDates()",
         "kitServiceReleasesFullContractOnlyAfterTheLastDelivery()",

@@ -28,11 +28,36 @@ HARDENING = {
     "minimumQuickLoginWaitSeconds": 60, "maxFailureWaitSeconds": 900,
     "passwordPolicy": "length(12) and notUsername and passwordHistory(3)",
 }
+SMTP_KEYS = ("host", "port", "from", "user", "password")
 ATTRIBUTE = {"name": "erpAccountId", "multivalued": False, "permissions": {"view": ["admin"], "edit": ["admin"]}}
 
 
 class SetupError(Exception):
     pass
+
+
+def smtp_settings(text):
+    """Read the mailbox the operator wrote by hand (KEY=VALUE per line) into Keycloak's SMTP settings.
+
+    Errors never quote the file: it holds the mailbox password.
+    """
+    values = {}
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        key, separator, value = line.partition("=")
+        if not separator:
+            raise SetupError("Linha sem '=' no arquivo de e-mail.")
+        values[key.strip()] = value.strip()
+    if set(values) - {*SMTP_KEYS, "name"} or not all(values.get(key) for key in SMTP_KEYS):
+        raise SetupError("O arquivo de e-mail precisa de host, port, from, user e password (e, opcional, name).")
+    port = values["port"]
+    if not port.isdigit() or "@" not in values["from"]:
+        raise SetupError("Porta ou remetente inválido no arquivo de e-mail.")
+    return {"host": values["host"], "port": port, "from": values["from"], "fromDisplayName": values.get("name", "ERP Industrial"),
+            "auth": "true", "user": values["user"], "password": values["password"],
+            "ssl": "true" if port == "465" else "false", "starttls": "true" if port == "587" else "false"}
 
 
 def endpoints(server, realm):
@@ -158,7 +183,8 @@ def plan_settings(admin, issuer, enable_login_edit):
     return realm_path, enable, profile if changed else None
 
 
-def configure(admin, folder, server, issuer, check_directory, enable_login_edit=False):
+def configure(admin, folder, server, issuer, check_directory, enable_login_edit=False, smtp=None):
+    """With `smtp`, the realm sends e-mail and the login page offers "Esqueceu sua senha?"."""
     output, pending = folder / "directory.env", folder / "directory.pending"
     prefix = HEADER + f"# Realm: {issuer}\nERP_DIRECTORY_BASE={server}\nERP_DIRECTORY_CLIENT={CLIENT}\nERP_DIRECTORY_SECRET="
     existing = private_file(output)
@@ -221,6 +247,8 @@ def configure(admin, folder, server, issuer, check_directory, enable_login_edit=
     missing = {key: value for key, value in HARDENING.items() if realm.get(key) != value}
     if missing:
         admin.call("update", realm_path, data=missing)
+    if smtp is not None:
+        admin.call("update", realm_path, data={"smtpServer": smtp, "resetPasswordAllowed": True})
     if not roles:
         admin.call("create", mappings, data=[role])
     check_directory(issuer, server, CLIENT, secret)
@@ -239,6 +267,7 @@ def main():
     parser.add_argument("--config", type=Path, help="Configuração de uma sessão kcadm já autenticada")
     parser.add_argument("--server", default=PRODUCTION_BASE, help="Base de loopback do Keycloak vista pela API e pelo kcadm")
     parser.add_argument("--realm", default="industrial")
+    parser.add_argument("--smtp-file", type=Path, help="Arquivo privado com a caixa que envia o link de \"Esqueceu sua senha?\"")
     parser.add_argument("--enable-admin-login-edit", action="store_true", help="Habilitar a edição administrativa no realm preservando a restrição do titular")
     args = parser.parse_args()
     try:
@@ -249,10 +278,16 @@ def main():
         mode = folder.lstat()
         if not stat.S_ISDIR(mode.st_mode) or mode.st_uid != os.geteuid() or mode.st_mode & 0o022:
             raise SetupError("Diretório de configuração público para escrita ou de outro usuário.")
+        smtp = None
+        if args.smtp_file:
+            text = private_file(args.smtp_file)
+            if text is None:
+                raise SetupError("Arquivo de e-mail não encontrado.")
+            smtp = smtp_settings(text)
         with (folder / "directory.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             configure(Kcadm(args.kcadm, args.config, server, args.realm), folder, server, issuer, check_directory,
-                      enable_login_edit=args.enable_admin_login_edit)
+                      enable_login_edit=args.enable_admin_login_edit, smtp=smtp)
         print(f"Cliente de diretório verificado. Ambiente da API em {folder / 'directory.env'}.")
     except (SetupError, DirectoryCheckError) as error:
         parser.exit(1, f"{error}\n")

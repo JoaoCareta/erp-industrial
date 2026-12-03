@@ -72,6 +72,12 @@ class CommercialRulesTest {
         conflict { SalesChannels.change(custom, stored, ChannelChange(name = "shopée")) }
         invalid { SalesChannels.change("shopee", stored, ChannelChange(rates = RatesChange(commission = Replacement(10_001)))) }
         invalid { SalesChannels.change("shopee", stored, ChannelChange(rates = RatesChange(tax = Replacement(-1)))) }
+        // Auditoria N7: comissão, pagamento e imposto somados não passam de 100%.
+        val full = RatesChange(commission = Replacement(5_000), payment = Replacement(3_000), tax = Replacement(2_000))
+        SalesChannels.change("shopee", stored, ChannelChange(rates = full))
+        val over = invalid { SalesChannels.change("shopee", stored, ChannelChange(rates = full.copy(tax = Replacement(2_001)))) }
+        assertEquals("Comissão, pagamento e imposto somam no máximo 100%", over.message)
+        conflict { SalesChannels.change(custom, stored, ChannelChange(name = "Sho\u200Bpee")) }
         invalid { SalesChannels.change("shopee", stored, ChannelChange(rates = RatesChange(fixed = Replacement(MAX_CENTS + 1)))) }
     }
 
@@ -95,10 +101,10 @@ class CommercialRulesTest {
 
     @Test fun saleNormalizesPricesAndKeepsTheChannelSnapshot() {
         val product = UUID.randomUUID()
-        val sale = Sale.confirm(UUID.randomUUID(), product, day, " Loja ", 10, "12.5", referencePrice = "15")
+        val sale = Sale.confirm(UUID.randomUUID(), product, day, " Loja ", 10, "12.5")
         assertEquals("Loja", sale.channel)
         assertEquals("12.50", sale.unitPrice.toString())
-        assertEquals("15.00", sale.referencePrice.toString())
+        assertNull(sale.referencePrice)
         assertEquals(Money.of("125".toBigDecimal()), sale.total)
         assertNull(sale.withoutPrices().total)
         assertNull(sale.withoutPrices().referencePrice)
@@ -106,12 +112,19 @@ class CommercialRulesTest {
         invalid { Sale.confirm(sale.id, product, day, "C".repeat(121), 1, "1") }
         invalid { Sale.confirm(sale.id, product, day, "Loja", 1, "1.234") }
         invalid { Sale.confirm(sale.id, product, day, "Loja", 1, "-1") }
-        invalid { Sale.confirm(sale.id, product, day, "Loja", 1, "1", referencePrice = "abc") }
+        invalid { Sale.confirm(sale.id, product, day, "Loja", 1, "1000000000.01") }
+        Sale.confirm(sale.id, product, day, "Loja", 1, "1000000000")
 
+        // Auditoria 1.7: a referência vem de Custos pelo canal; a repetição conserva a referência gravada.
         val viaChannel = Sale.confirm(sale.id, product, day, "-", 1, "1", channelId = "ml")
-        assertEquals("Mercado Livre", viaChannel.ofChannel(null) { SalesChannels.DEFAULTS.getValue(it) }.channel)
-        assertEquals("ML antigo", viaChannel.ofChannel(viaChannel.copy(channel = "ML antigo")) { error("não consulta") }.channel)
-        assertEquals(sale, sale.ofChannel(null) { error("sem canal") })
+        val fresh = viaChannel.ofChannel(null, { SalesChannels.DEFAULTS.getValue(it) }) { "15".toBigDecimal() }
+        assertEquals("Mercado Livre", fresh.channel)
+        assertEquals("15.00", fresh.referencePrice.toString())
+        assertNull(viaChannel.ofChannel(null, { "ML" }) { null }.referencePrice)
+        val replay = viaChannel.ofChannel(viaChannel.copy(channel = "ML antigo"), { error("não consulta") }) { error("não consulta") }
+        assertEquals("ML antigo", replay.channel)
+        assertNull(replay.referencePrice)
+        assertEquals(sale, sale.ofChannel(null, { error("sem canal") }) { error("sem canal") })
     }
 
     @Test fun saleKeyRepeatsOnlyWithTheSameConfirmation() {

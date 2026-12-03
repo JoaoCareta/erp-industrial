@@ -12,6 +12,7 @@ import erp.production.domain.KitRecount
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
 import erp.production.domain.RecountState
+import erp.production.domain.RoutingProgress
 import erp.production.domain.recountConflict
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
@@ -35,6 +36,7 @@ class ReceiptService(
     private val assembly: AssemblyStock,
     private val external: ExternalKitBacklog,
     private val intermediates: IntermediateReceipts,
+    private val reports: StageReports,
     private val events: ApplicationEventPublisher,
 ) : KitReceiving {
     override fun balance(plant: PlantId, order: OrderView): FinishedBalance {
@@ -64,7 +66,8 @@ class ReceiptService(
             ensure(quantity >= 1) { "Informe um número inteiro a partir de 1" }
             return receiveKits(plant, order, request, quantity, actor, actorName, external = false)
         }
-        intermediates.receive(plant, order, output, IntermediateEntry(request, quantity, lost), actor, actorName)
+        val finished = RoutingProgress.finished(order, reports.forOrder(plant, order.id))
+        intermediates.receive(plant, order, output, IntermediateEntry(request, quantity, lost), finished, actor, actorName)
         return balance(plant, order)
     }
 
@@ -93,7 +96,11 @@ class ReceiptService(
             current.remaining,
             { this.external.outstandingKits(plant, order.id) },
             external,
-        )
+        ) {
+            val internallyChecked = current.received - this.external.returnedKits(plant, order.id)
+            val separated = assembly.forOrder(plant, order.id).sumOf { (if (it.cancelled) it.consumed else it.quantity).toLong() }
+            RoutingProgress.finished(order, reports.forOrder(plant, order.id)) + separated - internallyChecked
+        }
         if (!accepted) return current
         receipts.insert(plant, order.id, request, quantity, actor, actorName)
         assembly.receive(plant, order.id, request, quantity)

@@ -106,12 +106,16 @@ class DirectoryIdentityTest {
             val password = "Temporaria-7890"
             directory.update(issuer, subject, "maria.r", "Maria R.", password)
             directory.update(issuer, subject, null, null, password)
+            directory.update(issuer, subject, null, null, email = "maria@fabrica.example")
+            directory.update(issuer, subject, null, null, email = "")
             val credential = listOf(mapOf("type" to "password", "value" to password, "temporary" to true))
             val expected = listOf(
                 mapOf("firstName" to "Maria P.", "username" to "maria.p"),
                 mapOf("firstName" to "Maria P."),
                 mapOf("firstName" to "Maria R.", "username" to "maria.r", "credentials" to credential),
                 mapOf("credentials" to credential),
+                mapOf("email" to "maria@fabrica.example", "emailVerified" to true),
+                mapOf("email" to ""),
             )
             assertEquals(expected.map { json.valueToTree<JsonNode>(it) }, updates.map { json.readTree(it) })
             directory.disable(issuer, subject)

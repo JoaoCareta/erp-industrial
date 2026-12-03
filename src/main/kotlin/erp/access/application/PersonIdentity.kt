@@ -34,12 +34,13 @@ class PersonIdentity(
         if (accounts.accountExists(id)) staleRecord()
         checkLogin(actor.issuer, input.trimmedLogin, id)
         val password = checkNotNull(input.temporaryPassword)
-        val subject = identity.provision(actor.issuer, id, input.trimmedLogin, input.trimmedName, password)
-        accounts.createAccount(id, group, Actor(actor.issuer, subject), input.trimmedName, input.trimmedLogin)
+        val email = input.trimmedEmail?.ifEmpty { null }
+        val subject = identity.provision(actor.issuer, id, input.trimmedLogin, input.trimmedName, password, email)
+        accounts.createAccount(id, group, Actor(actor.issuer, subject), input.trimmedName, input.trimmedLogin, email)
         personPolicies.createPolicy(plant, id, input.administrator)
     }
 
-    /** A mudança de nome, login ou senha avança a revisão da pessoa nas outras fábricas. */
+    /** A mudança de nome, login, e-mail ou senha avança a revisão da pessoa nas outras fábricas. */
     fun change(actor: Actor, plant: PlantId, prior: AdminPerson, input: PersonInput): DirectoryChange {
         val id = prior.id
         val password = input.temporaryPassword
@@ -47,15 +48,17 @@ class PersonIdentity(
         ensure(editedLogin.isNotEmpty() || prior.login.isEmpty()) { "Informe o login do usuário" }
         val newLogin = editedLogin.takeIf { it != prior.login }
         val newName = input.trimmedName.takeIf { it != prior.name }
-        val renamed = newLogin != null || newName != null
+        val newEmail = input.trimmedEmail?.takeIf { it != prior.email }
+        val renamed = newLogin != null || newName != null || newEmail != null
         if (!renamed && password == null) return noDirectoryChange
         ensureAdminEverywhere(actor, id)
+        if (password != null) ensureNotAnotherAdministrator(actor, id)
         val bound = accounts.identity(id)
         if (newLogin != null) checkLogin(bound.issuer, newLogin, id)
-        if (renamed) accounts.renameAccount(id, input.trimmedName, editedLogin.ifEmpty { null })
+        if (renamed) accounts.renameAccount(id, input.trimmedName, editedLogin.ifEmpty { null }, (newEmail ?: prior.email).ifEmpty { null })
         personPolicies.advanceOtherPolicies(id, plant)
         if (password != null) gate.log(actor, AuditAction.ACCOUNT_PASSWORD_RESET, plant, id)
-        return { identity.update(bound.issuer, bound.subject, newLogin, newName, password) }
+        return { identity.update(bound.issuer, bound.subject, newLogin, newName, password, newEmail) }
     }
 
     /** Remove a conta de todas as fábricas; a mudança devolvida desativa o login. */
@@ -64,6 +67,17 @@ class PersonIdentity(
         val bound = accounts.identity(id)
         accounts.removeAccount(id)
         return { identity.disable(bound.issuer, bound.subject) }
+    }
+
+    /**
+     * Quem define a senha temporária entra como o dono da conta. Entre administradores isso seria tomar a conta do outro,
+     * então só o próprio titular troca a senha de um administrador. Vale para quem é administrador em qualquer fábrica,
+     * mesmo que a ficha enviada tire o papel: a ficha gravada ainda o tem.
+     */
+    private fun ensureNotAnotherAdministrator(actor: Actor, id: UUID) {
+        if (policies.account(actor) != id && policies.plantsOf(id).any { policies.load(id, it)?.administrator == true }) {
+            conflict("Um administrador não redefine a senha de outro administrador")
+        }
     }
 
     private fun ensureAdminEverywhere(actor: Actor, id: UUID) = policies.plantsOf(id).forEach { authorization.requireAdmin(actor, it) }

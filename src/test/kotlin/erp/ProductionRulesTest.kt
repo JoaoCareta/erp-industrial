@@ -3,6 +3,7 @@ package erp
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
+import erp.production.api.StageReport
 import erp.production.domain.IntermediateCheck
 import erp.production.domain.KitRecount
 import erp.production.domain.MaterialNeed
@@ -10,6 +11,7 @@ import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
 import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
+import erp.production.domain.RoutingProgress
 import erp.production.domain.recountConflict
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Quantity
@@ -99,6 +101,44 @@ class ProductionRulesTest {
         conflict { accepts(quantity = 8, partners = 3) }
         assertTrue(accepts(quantity = 7, partners = 3))
         assertTrue(accepts(quantity = 8, partners = 3, external = true))
+    }
+
+    /** Auditoria N1: a conferência interna não passa do que a última etapa de cada peça concluiu. */
+    @Test fun kitReceiptsStopAtWhatTheLastStepFinished() {
+        val twoSteps = released.copy(
+            pieces = listOf(OrderPiece("Casinha", 2, listOf("Corte", "Montagem")), OrderPiece("Teto", 1, listOf("Corte"))),
+        )
+        fun report(piece: Int, step: Int, quantity: Int) = StageReport(UUID.randomUUID(), piece, step, quantity, null, null, now)
+        assertEquals(0L, RoutingProgress.finished(twoSteps, emptyList()))
+        val cutOnly = listOf(report(0, 0, 20), report(1, 0, 10))
+        assertEquals(0L, RoutingProgress.finished(twoSteps, cutOnly))
+        val assembled = cutOnly + report(0, 1, 7) + report(0, 1, 2)
+        assertEquals(4L, RoutingProgress.finished(twoSteps, assembled))
+        assertEquals(3L, RoutingProgress.finished(twoSteps, assembled.filterNot { it.pieceIndex == 1 } + report(1, 0, 3)))
+        // Peça sem etapa ou sem quantidade por kit não limita; sem nenhuma etapa no roteiro, vale o lote inteiro.
+        val loose = twoSteps.copy(
+            pieces =
+            twoSteps.pieces + OrderPiece("Adesivo", 1, emptyList()) + OrderPiece("Brinde", 0, listOf("Corte")),
+        )
+        assertEquals(4L, RoutingProgress.finished(loose, assembled))
+        val noRouting = released.copy(pieces = listOf(OrderPiece("Adesivo", 1, emptyList())))
+        assertEquals(noRouting.quantity.toLong(), RoutingProgress.finished(noRouting, emptyList()))
+        fun accepts(quantity: Int, unchecked: Long, external: Boolean = false) = ReceiptPolicy.acceptsKits(
+            released,
+            quantity,
+            null,
+            remaining = 10,
+            withPartners = { 0 },
+            external = external,
+            unchecked = { unchecked },
+        )
+        assertTrue(accepts(4, unchecked = 4))
+        assertEquals("A conferência passa do que a última etapa do roteiro concluiu", conflict { accepts(5, unchecked = 4) }.message)
+        conflict { accepts(1, unchecked = 0) }
+        assertTrue(accepts(5, unchecked = 0, external = true))
+        val checks = listOf(IntermediateCheck(UUID.randomUUID(), 2, 1))
+        assertTrue(ReceiptPolicy.acceptsIntermediate(intermediate, UUID.randomUUID(), 1, 1, checks, finished = 5))
+        conflict { ReceiptPolicy.acceptsIntermediate(intermediate, UUID.randomUUID(), 2, 1, checks, finished = 5) }
     }
 
     @Test fun intermediateChecksAddUpToTheBatch() {

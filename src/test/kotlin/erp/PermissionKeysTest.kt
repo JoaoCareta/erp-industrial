@@ -1,5 +1,6 @@
 package erp
 
+import erp.access.api.Correction
 import erp.access.domain.AuditAction
 import erp.access.domain.Authority
 import erp.access.domain.PermissionCatalog
@@ -51,6 +52,7 @@ class PermissionKeysTest {
         PermissionCatalog.canonical(key) in PermissionCatalog.keys ||
         PermissionCatalog.capabilities.any { it.key == key } ||
         AuditAction.entries.any { it.key == key } ||
+        Correction.entries.any { it.key == key } || // ação gravada na auditoria, não permissão
         key in NOT_PERMISSIONS ||
         UNIT.matches(key) && key.substringBefore('.') in MODULES
 

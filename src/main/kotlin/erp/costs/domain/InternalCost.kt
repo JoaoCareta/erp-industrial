@@ -1,5 +1,6 @@
 package erp.costs.domain
 
+import erp.shared.kernel.Caps
 import erp.shared.kernel.DecimalText
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
@@ -55,7 +56,8 @@ data class InternalCost(val estimate: BigDecimal, val source: String, val total:
         ensureNoConflict(unitCost.compareTo(estimate) == 0 && source == this.source) { "A OS já tem outra estimativa registrada" }
 
     /** Devolve falso quando o mesmo total já foi registrado. */
-    fun finalizes(amount: Money): Boolean {
+    fun finalizes(amount: Money, consumed: Boolean = false): Boolean {
+        ensure(amount.amount.signum() > 0 || !consumed) { "O intermediário já foi consumido: informe o custo total apurado" }
         if (total == null) return true
         ensureNoConflict(amount == total) { "O encerramento já registrou outro custo total" }
         return false
@@ -64,14 +66,18 @@ data class InternalCost(val estimate: BigDecimal, val source: String, val total:
     companion object {
         /** Custo total apurado em reais, com centavos. */
         fun total(text: String?): Money {
-            val valid = ensureNotNull(text?.takeIf(TOTAL::matches)) { "Informe o custo total apurado da OS em reais" }
+            val valid = ensureNotNull(text?.takeIf { TOTAL.matches(it) && it.toBigDecimal() <= Caps.DOCUMENT }) {
+                "Informe o custo total apurado da OS em reais, até R$ 100 bilhões"
+            }
             return Money.of(valid.toBigDecimal())
         }
 
         fun estimate(input: InternalEstimate): Pair<BigDecimal, String> {
             val source = input.source.trim()
-            ensure(source.length in 1..Limits.NOTE && DecimalText.matches(input.unitCost)) {
-                "Informe a origem e um custo provisório com até seis casas decimais"
+            ensure(
+                source.length in 1..Limits.NOTE && DecimalText.matches(input.unitCost) && input.unitCost.toBigDecimal() <= Caps.UNIT_PRICE,
+            ) {
+                "Informe a origem e um custo provisório com até seis casas decimais, até R$ 1 bilhão"
             }
             return input.unitCost.toBigDecimal() to source
         }

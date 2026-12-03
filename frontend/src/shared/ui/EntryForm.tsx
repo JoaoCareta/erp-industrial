@@ -3,7 +3,8 @@ import { refusalDetail } from "../api/http";
 import { isRecord } from "../commands/intent";
 import { useIdempotentCommand } from "../commands/useIdempotentCommand";
 import { parseDecimal } from "../domain/decimal";
-import { usePlantSession } from "../session/PlantSession";
+import { todayIn } from "../format/dates";
+import { usePlantSession, useTimeZone } from "../session/PlantSession";
 
 /**
  * Campo de formulário com a conversão central: `integer` vira número, `decimal` vira texto canônico
@@ -100,6 +101,7 @@ function clearDependents(form: HTMLFormElement, fields: EntryField[], changed: E
   }
 }
 
+const FIRST_DAY = "2000-01-01";
 const refused = "Operação recusada. ";
 const refusedHint = "Confira os dados, o saldo e a permissão.";
 
@@ -203,7 +205,15 @@ function EntrySelect({
   );
 }
 
+/** Datas de lançamento seguem a faixa do servidor: de 2000 até hoje no fuso da fábrica. */
+function useBounds(field: EntryField): { min?: string; max?: string } {
+  const today = todayIn(useTimeZone());
+  if (field.kind !== "date") return { min: field.min, max: field.max };
+  return { min: field.min ?? FIRST_DAY, max: field.max ?? today };
+}
+
 function EntryInput({ field, stored, storedLabel }: InputProps) {
+  const bounds = useBounds(field);
   if (field.options)
     return <EntrySelect field={field} stored={stored} storedLabel={storedLabel} options={field.options} />;
   const type = field.kind === "integer" ? "number" : field.kind === "decimal" ? "text" : (field.kind ?? "text");
@@ -216,8 +226,8 @@ function EntryInput({ field, stored, storedLabel }: InputProps) {
         type={type}
         inputMode={field.kind === "decimal" ? "decimal" : undefined}
         step={field.kind === "integer" ? "1" : undefined}
-        min={field.min}
-        max={field.max}
+        min={bounds.min}
+        max={bounds.max}
         maxLength={field.maxLength}
         defaultValue={stored ?? field.defaultValue ?? ""}
       />

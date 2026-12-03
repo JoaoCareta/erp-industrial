@@ -191,9 +191,12 @@ fun interface StageTotals {
     fun rows(plant: PlantId): List<StageTotal>
 }
 
-/** Implementado pela Terceirização: kits da OS ainda com terceiros. */
-fun interface ExternalKitBacklog {
+/** Implementado pela Terceirização: kits da OS ainda com terceiros e kits que eles já devolveram prontos. */
+interface ExternalKitBacklog {
     fun outstandingKits(plant: PlantId, order: UUID): Long
+
+    /** Kits devolvidos prontos por terceiros, que entram na conferência sem passar pelo roteiro interno. */
+    fun returnedKits(plant: PlantId, order: UUID): Long
 }
 
 /** Campo protegido de uma tela de produção; a permissão de cada um depende da tela (`orders.data.*` ou `board.data.*`). */

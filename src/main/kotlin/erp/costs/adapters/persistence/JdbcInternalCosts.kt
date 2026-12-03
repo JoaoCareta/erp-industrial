@@ -32,6 +32,16 @@ class JdbcInternalCosts(private val db: JdbcTemplate) : InternalCostRepository {
         )
     }
 
+    override fun correctEstimate(plant: PlantId, order: UUID, unitCost: BigDecimal, source: String) {
+        db.update(
+            "update internal_order_cost set estimated_unit_cost=?,estimate_source=? where plant_id=? and order_id=?",
+            unitCost,
+            source,
+            plant.value,
+            order,
+        )
+    }
+
     override fun finalize(plant: PlantId, order: UUID, total: BigDecimal) {
         db.update("update internal_order_cost set final_total=? where plant_id=? and order_id=?", total, plant.value, order)
     }

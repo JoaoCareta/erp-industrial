@@ -1,5 +1,7 @@
 package erp.sales.application
 
+import erp.access.api.Correction
+import erp.access.api.CorrectionAudit
 import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.costs.api.SalesChannelDirectory
@@ -17,6 +19,7 @@ import erp.sales.domain.requireSameDispatch
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Reason
 import erp.shared.kernel.notFound
 import erp.stock.api.FinishedStock
 import erp.stock.api.KitBalance
@@ -58,6 +61,7 @@ class SalesService(
     private val catalog: CatalogLookup,
     private val stock: FinishedStock,
     private val channels: SalesChannelDirectory,
+    private val audit: CorrectionAudit,
     private val events: ApplicationEventPublisher,
 ) {
     /** Sem o campo de preços de Vendas, o histórico segue sem os preços. */
@@ -77,12 +81,24 @@ class SalesService(
         return stock.balance(plant, product)
     }
 
+    /** Corrige um inventário inicial digitado errado; a auditoria guarda o valor anterior e o motivo. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun correctOpening(group: GroupId, plant: PlantId, product: UUID, kits: Int, reason: Reason, actor: Actor): KitBalance {
+        catalog.product(group, product)
+        val before = stock.correctOpening(plant, product, kits)
+        audit.record(actor, Correction.KIT_OPENING, "$plant/$product/$before->$kits", reason)
+        events.publishEvent(KitStockOpened(plant, product, kits))
+        return stock.balance(plant, product)
+    }
+
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun sell(group: GroupId, plant: PlantId, request: Sale, actor: Actor): Sale {
         catalog.product(group, request.productId)
         stock.lock(plant, request.productId)
         val previous = sales.find(plant, request.id)
-        val sale = request.ofChannel(previous) { channels.activeName(plant, it) }
+        val sale = request.ofChannel(previous, { channels.activeName(plant, it) }) {
+            channels.referencePrice(plant, request.productId, it)
+        }
         previous?.let {
             it.requireSameAs(sale)
             return it

@@ -3,6 +3,7 @@ package erp
 import erp.access.api.AccountNames
 import erp.access.api.PlantSectors
 import erp.costs.api.SalesChannelDirectory
+import erp.engineering.api.StockedMaterials
 import erp.outsourcing.api.PendingServices
 import erp.production.api.BoardFinances
 import erp.production.api.ExternalKitBacklog
@@ -42,12 +43,19 @@ class PortContractTest @Autowired constructor(
     private val sectors: PlantSectors,
     private val accounts: AccountNames,
     private val channels: SalesChannelDirectory,
+    private val stocked: StockedMaterials,
 ) {
     private val plant = PlantId("contrato-" + UUID.randomUUID())
     private val order = UUID.randomUUID()
 
     /** Produção encerra a OS quando a Terceirização responde zero; OS sem remessa não tem kit com terceiro. */
-    @Test fun externalBacklogIsZeroWithoutShipments() = assertEquals(0L, backlog.outstandingKits(plant, order))
+    @Test fun externalBacklogIsZeroWithoutShipments() {
+        assertEquals(0L, backlog.outstandingKits(plant, order))
+        assertEquals(0L, backlog.returnedKits(plant, order))
+    }
+
+    /** O Cadastro só aceita trocar a unidade de um material que nunca abriu conta de estoque. */
+    @Test fun aMaterialWithoutAccountIsNotStocked() = assertEquals(false, stocked.stocked(UUID.randomUUID()))
 
     /** O Kanban mostra só as OS presentes no mapa; sem estimativa nem preço publicado, a OS fica de fora. */
     @Test fun boardFinancesOmitOrdersWithoutValues() {
@@ -88,6 +96,7 @@ class PortContractTest @Autowired constructor(
     /** Vendas recusa canal desconhecido com 404 e só oferece canais habilitados na fábrica. */
     @Test fun salesChannelsRefuseUnknownChannels() {
         assertThrows<DomainError.NotFound> { channels.activeName(plant, "canal-" + UUID.randomUUID()) }
+        assertNull(channels.referencePrice(plant, order, "site"))
         assertTrue(channels.active(plant).none { it.id.isBlank() || it.name.isBlank() })
     }
 }

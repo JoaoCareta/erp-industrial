@@ -15,6 +15,7 @@ import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -107,6 +108,15 @@ class CostRulesTest {
         invalid { InternalCost.estimate(InternalEstimate("1.25", "  ")) }
         assertEquals("F", InternalCost.estimate(InternalEstimate("1.25", "F")).second)
         invalid { InternalCost.estimate(InternalEstimate("1.2345678", "Ficha")) }
+        // Auditoria N6: tetos de negócio na estimativa e no custo total; zero só sem consumo.
+        InternalCost.estimate(InternalEstimate("1000000000", "Ficha"))
+        invalid { InternalCost.estimate(InternalEstimate("1000000000.000001", "Ficha")) }
+        assertEquals("100000000000.00", InternalCost.total("100000000000").toString())
+        invalid { InternalCost.total("100000000000.01") }
+        val open = InternalCost(BigDecimal.ONE, "Ficha", null)
+        assertTrue(open.finalizes(Money.ZERO))
+        invalid { open.finalizes(Money.ZERO, consumed = true) }
+        assertTrue(open.finalizes(Money.of(BigDecimal.ONE), consumed = true))
 
         val basis = InternalCost(BigDecimal("1.50"), "Ficha", null)
         basis.requireSameEstimate(BigDecimal("1.5"), "Ficha")

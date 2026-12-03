@@ -71,12 +71,11 @@ export function RegisterSale({ products, initialDraft, onDraftConsumed, refresh 
         capture={(values) => {
           const channel = active.find((c) => c.id === values.channel);
           if (!channel) return null;
-          const referencePrice = referenceFor(draft, values);
-          const payload = { ...values, channel: channel.name, channelId: channel.id };
-          return referencePrice === null ? payload : { ...payload, referencePrice };
+          // O servidor grava a referência do canal; a tela só a mostra.
+          return { ...values, channel: channel.name, channelId: channel.id };
         }}
-        preview={(values, submitted) => {
-          const reference = submitted ? submitted.referencePrice : referenceFor(draft, values);
+        preview={(values) => {
+          const reference = referenceFor(draft, values);
           return reference == null ? "" : "Preço de referência por unidade " + money(reference);
         }}
         submit={(id, v) => registerSale(api, id, v)}

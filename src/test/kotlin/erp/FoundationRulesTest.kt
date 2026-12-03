@@ -76,12 +76,12 @@ class FoundationRulesTest {
         assertThrows<DomainError.Conflict> { draft.requireRevision(1) }
     }
 
-    @Test fun photosAbove16MegapixelsAreRefused() {
-        val image = BufferedImage(4001, 4001, BufferedImage.TYPE_BYTE_BINARY)
+    @Test fun photosAbove4MegapixelsAreRefused() {
+        val image = BufferedImage(2048, 2049, BufferedImage.TYPE_BYTE_BINARY)
         val png = ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
         val error = assertThrows<DomainError.Invalid> {
             PhotoContent.decode("data:image/png;base64," + Base64.getEncoder().encodeToString(png))
         }
-        assertEquals("A foto deve ter até 16 megapixels", error.message)
+        assertEquals("A foto deve ter até 4 megapixels", error.message)
     }
 }

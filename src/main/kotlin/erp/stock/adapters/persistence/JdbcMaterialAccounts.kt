@@ -42,6 +42,9 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
     override fun find(plant: PlantId, material: UUID) =
         db.query("select * from stock_account where plant_id=? and material_id=?", account, plant.value, material).singleOrNull()
 
+    override fun opened(material: UUID): Boolean =
+        db.queryForObject("select exists(select 1 from stock_account where material_id=?)", Boolean::class.java, material) == true
+
     override fun all(plant: PlantId): List<StockAccount> = db.query("select * from stock_account where plant_id=?", account, plant.value)
 
     override fun open(plant: PlantId, reference: MaterialReference) {

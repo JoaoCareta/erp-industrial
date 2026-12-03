@@ -2,6 +2,7 @@ package erp.stock.application
 
 import erp.engineering.api.MaterialReference
 import erp.engineering.api.StockCatalog
+import erp.engineering.api.StockedMaterials
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -31,6 +32,12 @@ import java.time.Instant
 import java.util.UUID
 
 private fun MaterialReference.account() = StockAccount(id, code, name, unitId, unitCode)
+
+/** A unidade de uma conta aberta fica fixa; o Cadastro recusa trocá-la (auditoria 2.15). */
+@Service
+class OpenedMaterialAccounts(private val accounts: MaterialAccounts) : StockedMaterials {
+    override fun stocked(material: UUID) = accounts.opened(material)
+}
 
 /** Abertura, entradas e estornos de matéria-prima, com o extrato devolvido após cada lançamento. */
 @Service

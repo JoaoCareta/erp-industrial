@@ -84,9 +84,9 @@ interface AccountRepository {
 
     fun identity(account: UUID): Actor
 
-    fun createAccount(account: UUID, group: GroupId, identity: Actor, name: String, login: String)
+    fun createAccount(account: UUID, group: GroupId, identity: Actor, name: String, login: String, email: String?)
 
-    fun renameAccount(account: UUID, name: String, login: String?)
+    fun renameAccount(account: UUID, name: String, login: String?, email: String?)
 
     /** Desativa a conta em todas as fábricas, avançando a revisão das equipes de que participava. */
     fun removeAccount(account: UUID)
@@ -164,9 +164,10 @@ interface ProfileRepository {
  */
 interface DirectoryIdentity {
     /** Cria o login com senha temporária e devolve o assunto do token. Uma criação repetida só retoma o usuário correlacionado à conta. */
-    fun provision(issuer: String, accountId: UUID, login: String, name: String, temporaryPassword: String): String
+    fun provision(issuer: String, accountId: UUID, login: String, name: String, temporaryPassword: String, email: String? = null): String
 
-    fun update(issuer: String, subject: String, login: String?, name: String?, temporaryPassword: String? = null)
+    /** Campos nulos ficam como estão; `email` vazio apaga o e-mail. */
+    fun update(issuer: String, subject: String, login: String?, name: String?, temporaryPassword: String? = null, email: String? = null)
 
     fun disable(issuer: String, subject: String)
 }

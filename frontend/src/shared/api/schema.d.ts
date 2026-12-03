@@ -3370,6 +3370,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/sales/products/{product}/opening/correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Corrigir o inventário inicial (só administrador, com motivo gravado na auditoria) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    product: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        quantity: number;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["KitBalance"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Registro ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflito de saldo, chave ou revisão */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/sales/products/{product}/opening/{id}": {
         parameters: {
             query?: never;
@@ -5762,6 +5843,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/costs/internal-orders/{id}/estimate/correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Corrigir o custo provisório com a OS aberta (só administrador, com motivo gravado na auditoria) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        unitCost: string;
+                        source: string;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InternalValuation"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Origem ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Saldo, estado ou chave incompatível */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/costs/internal-orders/{id}/estimate": {
         parameters: {
             query?: never;
@@ -6867,6 +7030,8 @@ export interface components {
             login: string;
             administrator: boolean;
             revision: number;
+            /** @description E-mail que recebe o link de "Esqueceu sua senha?". Vazio quando não cadastrado. */
+            email: string;
             teamIds: string[];
             rules: components["schemas"]["DirectoryRule"][];
             /**
@@ -6885,6 +7050,8 @@ export interface components {
             id?: string;
             name: string;
             login: string;
+            /** @description Opcional. Recebe o link de "Esqueceu sua senha?". */
+            email?: string;
             administrator?: boolean;
             teamIds?: string[];
             rules?: components["schemas"]["DirectoryRule"][];
@@ -6903,6 +7070,8 @@ export interface components {
             name: string;
             /** @description Omita para preservar o login atual. Contas antigas sem login registrado no ERP também aceitam o campo vazio. */
             login?: string;
+            /** @description Omita para manter o e-mail atual; vazio o apaga. */
+            email?: string;
             /**
              * Format: password
              * @description Define uma senha temporária com troca obrigatória no próximo acesso. Omita para manter a senha atual.
@@ -7287,7 +7456,7 @@ export interface components {
             releases?: components["schemas"]["ReservationRelease"][];
         };
         ItemPhoto: {
-            /** @description PNG ou JPEG em data URL base64 com até 512 KiB e 16 megapixels. O valor nulo indica ausência de foto. */
+            /** @description PNG ou JPEG em data URL base64 com até 512 KiB e 4 megapixels. O valor nulo indica ausência de foto. */
             dataUrl: string | null;
         };
         /** @description Omitir photo preserva a foto em uma atualização. Enviar photo com dataUrl nula remove a foto. */
@@ -7480,7 +7649,7 @@ export interface components {
         Sale: {
             /** @description Identificador do canal registrado. Vendas anteriores podem ter apenas o nome. */
             channelId?: string | null;
-            /** @description Preço de referência da unidade no momento da negociação, em reais. */
+            /** @description Preço de referência gravado em Custos para o produto no canal, preenchido pelo servidor na confirmação, em reais. */
             referencePrice?: string | null;
             /** Format: uuid */
             id: string;
@@ -7505,7 +7674,6 @@ export interface components {
         SaleInput: {
             /** @description O canal precisa estar habilitado para uma nova venda pelo cadastro. Reenvios preservam a venda original. */
             channelId?: string | null;
-            referencePrice?: string | null;
             /** Format: uuid */
             productId: string;
             /** Format: date */

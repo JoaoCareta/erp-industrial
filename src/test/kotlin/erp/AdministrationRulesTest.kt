@@ -45,18 +45,40 @@ class AdministrationRulesTest {
 
     @Test fun personNameLoginAndPasswordHaveBounds() {
         PersonInput(" Ana ", " ana ").validate(sectors)
-        PersonInput("A".repeat(128), "l".repeat(128), temporaryPassword = "x".repeat(12)).validate(sectors)
+        PersonInput("A".repeat(128), "l".repeat(64), temporaryPassword = "x".repeat(12)).validate(sectors)
         PersonInput("Ana", temporaryPassword = "x".repeat(128)).validate(sectors)
-        PersonInput("A", "l").validate(sectors)
+        PersonInput("A", "a.b_c-1").validate(sectors)
+        assertEquals("Ana", PersonInput("A\u200Bna").trimmedName)
         invalid { PersonInput("   ").validate(sectors) }
+        invalid { PersonInput("\u200B").validate(sectors) }
         invalid { PersonInput("A".repeat(129)).validate(sectors) }
-        invalid { PersonInput("Ana", "l".repeat(129)).validate(sectors) }
+        invalid { PersonInput("Ana", "l".repeat(65)).validate(sectors) }
+        invalid { PersonInput("Ana", "ab").validate(sectors) }
+        invalid { PersonInput("Ana", "Ana").validate(sectors) }
+        invalid { PersonInput("Ana", "a\u200Bdmin").validate(sectors) }
         invalid { PersonInput("Ana", "ana silva").validate(sectors) }
         invalid { PersonInput("Ana", "ana\u0007").validate(sectors) }
         invalid { PersonInput("Ana", temporaryPassword = "x".repeat(11)).validate(sectors) }
         invalid { PersonInput("Ana", temporaryPassword = "x".repeat(129)).validate(sectors) }
         invalid { PersonInput("Ana", rules = listOf(PersonRule(key, "solda", Decision.ALLOW))).validate(sectors) }
         assertEquals("", PersonInput("Ana").trimmedLogin)
+    }
+
+    @Test fun emailIsOptionalButMustLookLikeAnAddress() {
+        for (email in listOf(null, "", "  ", " ana@fabrica.example ", "a@b.co", "a".repeat(243) + "@fabrica.br")) {
+            PersonInput("Ana", email = email).validate(sectors)
+        }
+        for (email in listOf(
+            "ana",
+            "ana@",
+            "@fabrica.example",
+            "ana@fabrica",
+            "ana silva@fabrica.example",
+            "a".repeat(244) + "@fabrica.br",
+        )) {
+            invalid { PersonInput("Ana", email = email).validate(sectors) }
+        }
+        assertEquals("ana@fabrica.example", PersonInput("Ana", email = " ana@fabrica.example ").trimmedEmail)
     }
 
     @Test fun rulesAreUniqueKnownAndDecided() {
@@ -80,6 +102,12 @@ class AdministrationRulesTest {
         assertFalse(person.replays(PersonInput("Ana", "ana", false, emptySet(), rules), true))
         assertFalse(person.replays(PersonInput("Ana", "ana", false, setOf(team), rules.take(1)), true))
         assertFalse(person.replays(PersonInput("Ana", "ana", false, setOf(team), rules, profileId = UUID.randomUUID()), true))
+        assertFalse(person.replays(PersonInput("Ana", "ana", false, setOf(team), rules, email = "ana@fabrica.example"), true))
+        assertTrue(
+            person.copy(
+                email = "ana@fabrica.example",
+            ).replays(PersonInput("Ana", "ana", false, setOf(team), rules, email = " ana@fabrica.example"), true),
+        )
     }
 
     @Test fun profilesNeedANameAKnownScopeAndValidRights() {

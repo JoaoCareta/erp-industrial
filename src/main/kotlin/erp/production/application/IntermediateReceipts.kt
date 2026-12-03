@@ -38,9 +38,17 @@ class IntermediateReceipts(
     }
 
     /** Uma repetição idempotente ou uma conferência recusada pela [ReceiptPolicy] não grava nem publica. */
-    fun receive(plant: PlantId, order: ProductionOrder, output: OrderOutput, entry: IntermediateEntry, actor: Actor, actorName: String) {
+    fun receive(
+        plant: PlantId,
+        order: ProductionOrder,
+        output: OrderOutput,
+        entry: IntermediateEntry,
+        finished: Long,
+        actor: Actor,
+        actorName: String,
+    ) {
         val entries = internal.receipts(plant, order.id).map { IntermediateCheck(it.id, it.quantity, it.lost) }
-        if (!ReceiptPolicy.acceptsIntermediate(order, entry.request, entry.quantity, entry.lost, entries)) return
+        if (!ReceiptPolicy.acceptsIntermediate(order, entry.request, entry.quantity, entry.lost, entries, finished)) return
         costs.requireEstimate(plant, order.id)
         val material = MaterialReference(output.materialId, output.materialCode, output.materialName, output.unitId, output.unitCode)
         internal.receive(plant, order.id, entry.request, material, entry.quantity, entry.lost, actor, actorName)

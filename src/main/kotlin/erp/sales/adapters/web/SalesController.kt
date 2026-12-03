@@ -3,6 +3,7 @@ package erp.sales.adapters.web
 import erp.access.api.Authorizer
 import erp.access.api.Permission
 import erp.access.api.PlantAccess
+import erp.access.api.PlantDirectory
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
 import erp.costs.api.ActiveSalesChannel
@@ -13,6 +14,10 @@ import erp.sales.domain.ReturnKind
 import erp.sales.domain.ReturnRecord
 import erp.sales.domain.Sale
 import erp.sales.domain.SaleDispatch
+import erp.shared.kernel.BusinessDate
+import erp.shared.kernel.Caps
+import erp.shared.kernel.Reason
+import erp.shared.kernel.Text
 import erp.shared.kernel.ensure
 import erp.shared.web.integerAtLeast
 import erp.stock.api.KitBalance
@@ -33,10 +38,11 @@ data class SaleInput(
     val quantity: JsonNode,
     val unitPrice: String,
     val channelId: String? = null,
-    val referencePrice: String? = null,
 )
 
 data class OpeningInput(val quantity: JsonNode)
+
+data class OpeningCorrectionInput(val quantity: JsonNode, val reason: String)
 
 data class DispatchInput(val date: LocalDate, val quantity: JsonNode)
 
@@ -46,11 +52,18 @@ data class AdjustmentInput(val date: LocalDate, val quantity: JsonNode, val reas
 
 data class InspectionInput(val date: LocalDate, val good: JsonNode, val damaged: JsonNode, val reason: String)
 
-private fun JsonNode.kits(minimum: Int) = integerAtLeast(minimum, "Quantidade de kits inválida")
+private fun JsonNode.kits(minimum: Int) = integerAtLeast(minimum, "Informe de $minimum a ${Caps.KITS} kits", Caps.KITS)
 
 @RestController
 @RequestMapping("/api/units/{plant}/sales")
-class SalesController(private val sales: SalesService, private val channels: SalesChannelDirectory, private val authorizer: Authorizer) {
+class SalesController(
+    private val sales: SalesService,
+    private val channels: SalesChannelDirectory,
+    private val authorizer: Authorizer,
+    private val calendar: PlantDirectory,
+) {
+    private fun PlantAccess.day(date: LocalDate) = BusinessDate.of(date, calendar.today(plant))
+
     @ScopedProjection
     @GetMapping
     @RequiresAction(Permission.SALES_OPEN)
@@ -72,18 +85,23 @@ class SalesController(private val sales: SalesService, private val channels: Sal
     fun open(access: PlantAccess, @PathVariable product: UUID, @PathVariable id: UUID, @RequestBody input: OpeningInput): KitBalance =
         sales.open(access.group, access.plant, product, id, input.quantity.kits(0), access.actor)
 
+    /** Só administrador corrige o inventário inicial (auditoria N6). */
+    @PutMapping("/products/{product}/opening/correction")
+    @RequiresAction(Permission.SALES_OPEN, Permission.STOCK_WRITE, Permission.ADMIN_OPEN)
+    fun correctOpening(access: PlantAccess, @PathVariable product: UUID, @RequestBody input: OpeningCorrectionInput): KitBalance =
+        sales.correctOpening(access.group, access.plant, product, input.quantity.kits(0), Reason.of(input.reason), access.actor)
+
     @PutMapping("/{id}")
     @RequiresAction(Permission.SALES_OPEN, Permission.SALES_WRITE)
     fun sell(access: PlantAccess, @PathVariable id: UUID, @RequestBody input: SaleInput): Sale {
         val sale = Sale.confirm(
             id,
             input.productId,
-            input.date,
+            access.day(input.date),
             input.channel,
             input.quantity.kits(1),
             input.unitPrice,
             input.channelId,
-            input.referencePrice,
         )
         return sales.sell(access.group, access.plant, sale, access.actor)
     }
@@ -96,12 +114,12 @@ class SalesController(private val sales: SalesService, private val channels: Sal
     @PutMapping("/{id}/dispatches/{event}")
     @RequiresAction(Permission.SALES_OPEN, Permission.SALES_WRITE)
     fun dispatch(access: PlantAccess, @PathVariable id: UUID, @PathVariable event: UUID, @RequestBody input: DispatchInput): Sale =
-        sales.dispatch(access.plant, id, event, input.date, input.quantity.kits(1), access.actor)
+        sales.dispatch(access.plant, id, event, access.day(input.date), input.quantity.kits(1), access.actor)
 
     @PutMapping("/{id}/cancellation")
     @RequiresAction(Permission.SALES_OPEN, Permission.SALES_WRITE)
     fun cancel(access: PlantAccess, @PathVariable id: UUID, @RequestBody input: CancellationInput): Sale =
-        sales.cancel(access.plant, id, input.date, access.actor)
+        sales.cancel(access.plant, id, access.day(input.date), access.actor)
 
     @PutMapping("/{id}/dispatches/{dispatch}/adjustments/{event}")
     @RequiresAction(Permission.SALES_OPEN, Permission.SALES_WRITE)
@@ -112,7 +130,7 @@ class SalesController(private val sales: SalesService, private val channels: Sal
         @PathVariable event: UUID,
         @RequestBody input: AdjustmentInput,
     ): Sale {
-        val record = ReturnRecord(ReturnKind.ADJUSTMENT, input.date, input.quantity.kits(1), 0, input.reason.trim())
+        val record = ReturnRecord(ReturnKind.ADJUSTMENT, access.day(input.date), input.quantity.kits(1), 0, Text.clean(input.reason))
         return sales.recordReturn(access.plant, id, dispatch, event, record, access.actor)
     }
 
@@ -130,7 +148,7 @@ class SalesController(private val sales: SalesService, private val channels: Sal
         val damaged = input.damaged.kits(0)
         val quantity = good.toLong() + damaged
         ensure(quantity in 1..Int.MAX_VALUE.toLong()) { "Quantidade devolvida inválida" }
-        val record = ReturnRecord(ReturnKind.INSPECTION, input.date, quantity.toInt(), damaged, input.reason.trim())
+        val record = ReturnRecord(ReturnKind.INSPECTION, access.day(input.date), quantity.toInt(), damaged, Text.clean(input.reason))
         return sales.recordReturn(access.plant, id, dispatch, event, record, access.actor)
     }
 }

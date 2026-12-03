@@ -82,3 +82,8 @@ interface CatalogLookup {
 
     fun part(group: GroupId, id: UUID): CatalogEntry
 }
+
+/** Implementado pelo Estoque: o material já abriu conta de estoque em alguma fábrica, e a unidade dela fica fixa. */
+fun interface StockedMaterials {
+    fun stocked(material: UUID): Boolean
+}

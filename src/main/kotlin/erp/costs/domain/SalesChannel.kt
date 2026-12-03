@@ -1,10 +1,9 @@
 package erp.costs.domain
 
+import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNotNull
-import java.text.Normalizer
-import java.util.Locale
 
 private const val CHANNEL_NAME_MAX = 70
 
@@ -69,7 +68,7 @@ object SalesChannels {
     private val CUSTOM_ID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
     /** Chave de unicidade do nome: sem acentos e sem distinguir maiúsculas. */
-    fun nameKey(name: String) = Normalizer.normalize(name, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase(Locale.ROOT)
+    fun nameKey(name: String) = Text.key(name)
 
     /** Canais iniciais seguidos dos personalizados; um canal gravado substitui o inicial de mesma chave, na mesma posição. */
     fun merge(stored: List<ChannelSettings>): List<ChannelSettings> {
@@ -83,7 +82,7 @@ object SalesChannels {
     /** Aplica a alteração ao canal [id] (ou cria o canal personalizado), validando tudo antes de qualquer gravação. */
     fun change(id: String, channels: List<ChannelSettings>, change: ChannelChange): ChannelSettings {
         val previous = channels.find { it.id == id }
-        val name = change.name?.trim() ?: ensureNotNull(previous?.name) { "Informe o nome do novo canal" }
+        val name = change.name?.let(Text::clean) ?: ensureNotNull(previous?.name) { "Informe o nome do novo canal" }
         val key = nameKey(name)
         ensure(name.length in 1..CHANNEL_NAME_MAX && key.isNotBlank()) { "Informe um nome de até $CHANNEL_NAME_MAX caracteres" }
         if (channels.any { it.id != id && nameKey(it.name) == key }) conflict("Nome de canal já cadastrado")
@@ -96,6 +95,9 @@ object SalesChannels {
                 it.tax.applyTo(old.tax, "tax", WHOLE),
             )
         } ?: old
+        ensure(listOf(rates.commission, rates.payment, rates.tax).sumOf { it ?: 0 } <= WHOLE) {
+            "Comissão, pagamento e imposto somam no máximo 100%"
+        }
         return ChannelSettings(id, name, change.active ?: previous?.active ?: false, rates)
     }
 }

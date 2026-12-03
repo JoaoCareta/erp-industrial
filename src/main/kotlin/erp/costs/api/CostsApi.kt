@@ -2,6 +2,7 @@ package erp.costs.api
 
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
+import java.math.BigDecimal
 import java.util.UUID
 
 /** Canal habilitado na fábrica, oferecido no registro de vendas. */
@@ -16,6 +17,9 @@ interface SalesChannelDirectory {
      * da confirmação; um canal desabilitado é recusado e um identificador desconhecido falha com "Canal não encontrado".
      */
     fun activeName(plant: PlantId, channelId: String): String
+
+    /** Preço de referência gravado em Custos para o produto no canal, em reais; nulo sem referência (auditoria 1.7). */
+    fun referencePrice(plant: PlantId, product: UUID, channelId: String): BigDecimal?
 }
 
 /** As taxas ou a situação de um canal de venda mudaram. */

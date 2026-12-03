@@ -3,12 +3,15 @@ package erp.purchasing.adapters.web
 import erp.access.api.Authorizer
 import erp.access.api.Permission
 import erp.access.api.PlantAccess
+import erp.access.api.PlantDirectory
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
 import erp.purchasing.application.PurchaseService
 import erp.purchasing.domain.Purchase
 import erp.purchasing.domain.PurchaseOrder
 import erp.purchasing.domain.PurchaseSummary
+import erp.shared.kernel.BusinessDate
+import erp.shared.kernel.Text
 import erp.shared.web.materialQuantity
 import erp.stock.api.StockMaterial
 import org.springframework.web.bind.annotation.GetMapping
@@ -35,7 +38,12 @@ data class PurchaseInput(
 
 @RestController
 @RequestMapping("/api/units/{plant}/purchases")
-class PurchaseController(private val purchases: PurchaseService, private val authorizer: Authorizer, private val json: ObjectMapper) {
+class PurchaseController(
+    private val purchases: PurchaseService,
+    private val authorizer: Authorizer,
+    private val json: ObjectMapper,
+    private val calendar: PlantDirectory,
+) {
     /** Sem o campo de preços, cada compra segue sem o membro `amount`. */
     @ScopedProjection
     @GetMapping
@@ -61,7 +69,10 @@ class PurchaseController(private val purchases: PurchaseService, private val aut
         @RequestParam(required = false) from: LocalDate?,
         @RequestParam(required = false) until: LocalDate?,
         @RequestParam(required = false) supplier: String?,
-    ): PurchaseSummary = purchases.summary(access.plant, materialId, from, until, supplier, scope(access))
+    ): PurchaseSummary {
+        BusinessDate.period(from ?: BusinessDate.FIRST, until ?: BusinessDate.FIRST)
+        return purchases.summary(access.plant, materialId, from, until, supplier, scope(access))
+    }
 
     @PutMapping("/{id}")
     @RequiresAction(Permission.PURCHASES_OPEN, Permission.PURCHASES_WRITE)
@@ -72,8 +83,8 @@ class PurchaseController(private val purchases: PurchaseService, private val aut
             input.unitId,
             input.quantity.materialQuantity(),
             input.amount,
-            input.date,
-            input.supplier,
+            BusinessDate.of(input.date, calendar.today(access.plant)),
+            Text.clean(input.supplier),
         )
         return purchases.record(access.group, access.plant, order, access.actor)
     }

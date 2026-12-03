@@ -14,6 +14,8 @@ export type Permission = { key: string; label: string };
 export type AccessModule = Named & { actions: Permission[]; fields: Permission[] };
 export type Person = Named & {
   login: string;
+  /** Recebe o link de "Esqueceu sua senha?"; vazio quando não cadastrado. */
+  email?: string;
   administrator: boolean;
   revision: number;
   teamIds: string[];
@@ -34,6 +36,7 @@ export type Directory = {
   modules: AccessModule[];
 };
 export type PersonInput = Pick<Person, "name" | "login" | "administrator" | "teamIds" | "rules"> & {
+  email: string;
   temporaryPassword?: string;
   profileId: string | null;
 };

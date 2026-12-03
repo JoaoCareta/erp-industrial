@@ -1,0 +1,90 @@
+package erp
+
+import erp.shared.kernel.BusinessDate
+import erp.shared.kernel.Caps
+import erp.shared.kernel.DomainError
+import erp.shared.kernel.Login
+import erp.shared.kernel.Text
+import erp.shared.kernel.moneyText
+import erp.shared.web.READ_LIMITS
+import erp.shared.web.integerAtLeast
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import tools.jackson.core.exc.StreamConstraintsException
+import tools.jackson.core.json.JsonFactory
+import tools.jackson.databind.json.JsonMapper
+import java.time.LocalDate
+
+/** Auditoria 1.2: o que a auditoria tentou digitar é recusado pelos tipos do núcleo, com mensagem fixa. */
+@Tag("unit")
+class KernelInputsTest {
+    private val today = LocalDate.of(2026, 12, 3)
+
+    @Test fun businessDatesStayBetween2000AndToday() {
+        assertEquals(today, BusinessDate.of(today, today))
+        assertEquals(BusinessDate.FIRST, BusinessDate.of(BusinessDate.FIRST, today))
+        for (date in listOf(LocalDate.of(1900, 1, 1), LocalDate.of(1999, 12, 31), today.plusDays(1), LocalDate.of(9999, 12, 31))) {
+            assertEquals(
+                "Informe uma data entre 01/01/2000 e hoje",
+                assertThrows<DomainError.Invalid> {
+                    BusinessDate.of(date, today)
+                }.message,
+            )
+        }
+        BusinessDate.period(BusinessDate.FIRST, BusinessDate.LAST_QUERY)
+        assertThrows<DomainError.Invalid> { BusinessDate.period(LocalDate.MIN, today) }
+        assertThrows<DomainError.Invalid> { BusinessDate.period(today, LocalDate.MAX) }
+    }
+
+    @Test fun textDropsControlAndInvisibleCharactersAndLimitsLength() {
+        assertEquals("CAT", Text.clean(" C\u0000A\u200BT "))
+        assertEquals("Ficha 2", Text.clean("Ficha\u00A02"))
+        assertEquals("ABC", Text.of("ＡＢＣ", 3) { "x" })
+        assertEquals(Text.key("CAT"), Text.key("cát"))
+        assertEquals(Text.key("CAT"), Text.key("C\u200BAT"))
+        val tooLong = "a".repeat(10_000)
+        assertEquals("Nome longo", assertThrows<DomainError.Invalid> { Text.of(tooLong, 160) { "Nome longo" } }.message)
+        assertThrows<DomainError.Invalid> { Text.of("\u200B ", 160) { "Vazio" } }
+    }
+
+    @Test fun loginsAreLowercaseAsciiOnly() {
+        for (ok in listOf("ana", "ana.silva", "op_01", "a-b", "x".repeat(Login.MAX))) assertTrue(Login.valid(ok), ok)
+        for (bad in listOf(
+            "ab",
+            "Ana",
+            "a\u200Bdmin",
+            "joão",
+            "ana silva",
+            "x".repeat(Login.MAX + 1),
+            "",
+        )) {
+            assertFalse(Login.valid(bad), bad)
+        }
+    }
+
+    @Test fun moneyHasTwoPlacesAndACeiling() {
+        assertEquals("0.00", moneyText("0", Caps.UNIT_PRICE) { "x" }.toString())
+        assertEquals("1000000000.00", moneyText("1000000000", Caps.UNIT_PRICE) { "x" }.toString())
+        for (bad in listOf("-1", "1.234", "1e18", "NaN", "abc", "1000000000.01", "9999999999999")) {
+            assertEquals("Preço", assertThrows<DomainError.Invalid> { moneyText(bad, Caps.UNIT_PRICE) { "Preço" } }.message, bad)
+        }
+    }
+
+    @Test fun integersHaveACeiling() {
+        val json = JsonMapper.builder().build()
+        assertEquals(Caps.KITS, json.readTree("${Caps.KITS}").integerAtLeast(1, "Kits", Caps.KITS))
+        for (bad in listOf("0", "-1", "${Caps.KITS + 1}", "1.5", "\"7\"", "1e18", "2147483648")) {
+            assertEquals("Kits", assertThrows<DomainError.Invalid> { json.readTree(bad).integerAtLeast(1, "Kits", Caps.KITS) }.message, bad)
+        }
+    }
+
+    @Test fun jsonReadingHasLimits() {
+        val mapper = JsonMapper.builder(JsonFactory.builder().streamReadConstraints(READ_LIMITS).build()).build()
+        assertThrows<StreamConstraintsException> { mapper.readTree("[".repeat(65) + "]".repeat(65)) }
+        assertThrows<StreamConstraintsException> { mapper.readTree("1" + "0".repeat(40)) }
+    }
+}

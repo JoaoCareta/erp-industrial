@@ -63,7 +63,7 @@ export function ItemPhotoField({ path, change, onChange }: Props) {
           onChange={(event) => choose(event.currentTarget)}
         />
       </label>
-      <small id={help}>Opcional. PNG ou JPEG, até 512 KiB e 16 megapixels.</small>
+      <small id={help}>Opcional. PNG ou JPEG, até 512 KiB e 4 megapixels.</small>
       {error && (
         <p role="alert">
           {error}{" "}

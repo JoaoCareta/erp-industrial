@@ -1,6 +1,7 @@
 package erp.purchasing.domain
 
 import erp.purchasing.api.PriceMethod
+import erp.shared.kernel.Caps
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
@@ -53,7 +54,9 @@ data class PurchaseOrder(
             supplier: String,
         ): PurchaseOrder {
             val name = supplier.trim()
-            ensure(name.length in 1..Limits.PARTY_NAME && AMOUNT.matches(amount)) { "Confira o fornecedor e o valor da compra" }
+            ensure(name.length in 1..Limits.PARTY_NAME && AMOUNT.matches(amount) && amount.toBigDecimal() <= Caps.DOCUMENT) {
+                "Confira o fornecedor e o valor da compra (até R$ 100 bilhões)"
+            }
             return PurchaseOrder(id, material, unit, Quantity.of(quantity), Money.of(amount.toBigDecimal()), date, name)
         }
     }

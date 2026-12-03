@@ -56,9 +56,11 @@ test("a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque
     expect(result.ok()).toBe(true);
     return result.json();
   };
-  expect(await viewStock()).toEqual({ dataUrl: photo });
+  // O servidor grava a imagem codificada de novo: o formato e o tamanho se mantêm, os bytes não.
+  const { dataUrl: stored } = await viewStock();
+  expect(stored).toMatch(/^data:image\/png;base64,/);
   const displayed = page.getByRole("img", { name: "Foto de " + name });
-  await expect(displayed).toHaveAttribute("src", photo);
+  await expect(displayed).toHaveAttribute("src", stored);
   await expect.poll(() => displayed.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(3);
   await editor();
   await button(code + " · " + name).click();

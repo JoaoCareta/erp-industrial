@@ -392,6 +392,60 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         verify(identity).update(issuer, id.toString(), null, null, password)
     }
 
+    @Test fun theEmailForPasswordRecoveryIsSavedChangedAndCleared() {
+        val id = UUID.randomUUID()
+        val password = "temporaria-email-123"
+        `when`(identity.provision(issuer, id, "com.email", "Com e-mail", password, "pessoa@fabrica.example")).thenReturn(id.toString())
+        mvc.post("$path/people") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content =
+                """{"id":"$id","name":"Com e-mail","login":"com.email","email":" pessoa@fabrica.example ","temporaryPassword":"$password"}"""
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.email") { value("pessoa@fabrica.example") }
+        }
+        fun edit(revision: Int, email: String?) = mvc.put("$path/people/$id") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = """{"name":"Com e-mail","revision":$revision${email?.let { ""","email":"$it"""" }.orEmpty()}}"""
+        }
+        edit(1, "sem-arroba").andExpect { status { isBadRequest() } }
+        edit(1, null).andExpect { jsonPath("$.email") { value("pessoa@fabrica.example") } }
+        edit(2, "outra@fabrica.example").andExpect { jsonPath("$.email") { value("outra@fabrica.example") } }
+        edit(3, "").andExpect { jsonPath("$.email") { value("") } }
+        assertNull(db.queryForObject("select email from account where id=?", String::class.java, id))
+        verify(identity).update(issuer, id.toString(), null, null, null, "outra@fabrica.example")
+        verify(identity).update(issuer, id.toString(), null, null, null, "")
+    }
+
+    @Test fun anAdministratorCannotResetAnotherAdministratorsPassword() {
+        val id = UUID.randomUUID()
+        val password = "temporaria-admin-1234"
+        `when`(identity.provision(issuer, id, "outra.admin", "Outra", password)).thenReturn(id.toString())
+        mvc.post("$path/people") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = """{"id":"$id","name":"Outra","login":"outra.admin","administrator":true,"temporaryPassword":"$password"}"""
+        }.andExpect { status { isOk() } }
+        for (administrator in listOf(true, false)) {
+            mvc.put("$path/people/$id") {
+                with(principal(admin))
+                contentType = APPLICATION_JSON
+                content = """{"name":"Outra","administrator":$administrator,"revision":1,"temporaryPassword":"nova-senha-12345"}"""
+            }.andExpect {
+                status { isConflict() }
+                jsonPath("$.error") { value("Um administrador não redefine a senha de outro administrador") }
+            }
+        }
+        mvc.put("$path/people/$id") {
+            with(principal(id.toString()))
+            contentType = APPLICATION_JSON
+            content = """{"name":"Outra","administrator":true,"revision":1,"temporaryPassword":"nova-senha-12345"}"""
+        }.andExpect { status { isOk() } }
+        verify(identity, times(1)).update(issuer, id.toString(), null, null, "nova-senha-12345")
+    }
+
     @Test fun legacyAccountCanBeRenamedAndItsPasswordResetWithoutEnteringItsLogin() {
         val target = "$path/people/$leader"
         fun edit(revision: Int, name: String, password: String? = null) = mvc.put(target) {

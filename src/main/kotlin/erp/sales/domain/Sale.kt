@@ -1,10 +1,13 @@
 package erp.sales.domain
 
+import erp.shared.kernel.Caps
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
+import erp.shared.kernel.moneyText
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
 
@@ -21,7 +24,6 @@ enum class SaleStatus(override val key: String) : Keyed {
 }
 
 private const val SALE_CONFLICT = "Confira a data, a quantidade e a situação da venda"
-private val PRICE = Regex("""\d{1,13}(\.\d{1,2})?""")
 
 /**
  * Venda de kits acabados. A confirmação reserva o saldo de acabados até a expedição ou o cancelamento.
@@ -66,8 +68,15 @@ data class Sale(
     }
 
     /** Uma confirmação já gravada conserva o nome original do canal e continua repetível depois que o canal é desabilitado. */
-    fun ofChannel(previous: Sale?, currentName: (channelId: String) -> String): Sale =
-        if (channelId == null) this else copy(channel = previous?.channel ?: currentName(channelId))
+    fun ofChannel(previous: Sale?, currentName: (channelId: String) -> String, reference: (channelId: String) -> BigDecimal?): Sale =
+        if (channelId == null) {
+            this
+        } else {
+            copy(
+                channel = previous?.channel ?: currentName(channelId),
+                referencePrice = if (previous != null) previous.referencePrice else reference(channelId)?.let(Money::of),
+            )
+        }
 
     companion object {
         /**
@@ -82,7 +91,6 @@ data class Sale(
             quantity: Int,
             unitPrice: String,
             channelId: String? = null,
-            referencePrice: String? = null,
         ): Sale {
             val name = channel.trim()
             ensure(name.length in 1..CHANNEL_NAME_MAX) { "Confira o canal" }
@@ -94,14 +102,11 @@ data class Sale(
                 quantity,
                 normalizedPrice(unitPrice),
                 channelId = channelId,
-                referencePrice = referencePrice?.let(::normalizedPrice),
             )
         }
 
-        private fun normalizedPrice(value: String): Money {
-            ensure(PRICE.matches(value)) { "Informe um preço com até duas casas decimais" }
-            return Money.of(value.toBigDecimal())
-        }
+        private fun normalizedPrice(value: String): Money =
+            moneyText(value, Caps.UNIT_PRICE) { "Informe um preço com até duas casas decimais, até R$ 1 bilhão" }
     }
 }
 

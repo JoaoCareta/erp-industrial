@@ -2,6 +2,7 @@ package erp.engineering.domain
 
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Keyed
+import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNotNull
@@ -42,18 +43,27 @@ data class Item(val id: UUID, val kind: Kind, val value: ItemInput) {
 }
 
 /**
- * Regras de um cadastro: código e descrição obrigatórios, dimensão para unidades,
+ * Regras de um cadastro: código e descrição obrigatórios e com teto, dimensão para unidades,
  * vínculo com categoria e unidade ativas e classificação de subproduto somente para matérias-primas.
+ * A unicidade do código ignora caixa e acento (coluna `code_key`).
  */
 object CatalogRules {
+    const val CODE_MAX = 40
+    const val NAME_MAX = 160
+    const val DIMENSION_MAX = 80
+
     /** Fotos pertencem só aos itens de estoque: materiais e produtos. */
     fun requirePhotoAllowed(kind: Kind) =
         ensure(kind == Kind.MATERIAL || kind == Kind.PRODUCT) { "Fotos são exclusivas de materiais e produtos" }
 
     fun validate(kind: Kind, input: ItemInput, references: (UUID, Kind) -> Item) {
-        ensure(input.code.isNotBlank() && input.name.isNotBlank()) { "Informe código e descrição" }
+        val clean = normalized(input)
+        ensure(clean.code.length in 1..CODE_MAX && clean.name.length in 1..NAME_MAX) {
+            "Informe código de até $CODE_MAX caracteres e descrição de até $NAME_MAX"
+        }
+        ensure(clean.dimension.length <= DIMENSION_MAX) { "Informe a dimensão com até $DIMENSION_MAX caracteres" }
         ensure(kind == Kind.MATERIAL || input.isSubproduct != true) { "Somente materiais podem ser classificados como subprodutos" }
-        if (kind == Kind.UNIT) ensure(input.dimension.isNotBlank()) { "Informe a dimensão" }
+        if (kind == Kind.UNIT) ensure(clean.dimension.isNotEmpty()) { "Informe a dimensão" }
         if (kind == Kind.MATERIAL) {
             references(ensureNotNull(input.categoryId) { "Informe a categoria" }, Kind.CATEGORY).usable()
             references(ensureNotNull(input.unitId) { "Informe a unidade" }, Kind.UNIT).usable()
@@ -62,7 +72,8 @@ object CatalogRules {
         }
     }
 
-    fun normalized(input: ItemInput) = input.copy(code = input.code.trim(), name = input.name.trim())
+    fun normalized(input: ItemInput) =
+        input.copy(code = Text.clean(input.code), name = Text.clean(input.name), dimension = Text.clean(input.dimension))
 }
 
 /** Rascunho editável de uma ficha. A revisão impede que duas edições concorrentes se sobreponham. */
