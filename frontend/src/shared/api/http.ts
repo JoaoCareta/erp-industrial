@@ -57,6 +57,22 @@ async function serverMessage(response: Response): Promise<string | undefined> {
   }
 }
 
+/**
+ * Endereço do pedido, sempre na própria origem e dentro de `/api/`. Um id com `..` (mesmo codificado) vira 400 aqui,
+ * sem sair do navegador.
+ */
+export function apiUrl(path: string): string {
+  const url = new URL("/api/" + path, window.location.origin);
+  if (
+    url.origin !== window.location.origin ||
+    !url.pathname.startsWith("/api/") ||
+    /\.\.|%2e/i.test(path.split("?")[0])
+  ) {
+    throw new ApiError(400, "Endereço inválido");
+  }
+  return url.pathname + url.search;
+}
+
 type Session = {
   token: () => Promise<string>;
   /** Chamado em 401 e 403: a sessão ou as permissões mudaram e o contexto deve ser relido. */
@@ -74,7 +90,7 @@ export function createHttpClient({ token, onAccessLost }: Session): ApiClient {
       throw new ApiError(401);
     }
     signal?.throwIfAborted();
-    const response = await fetch("/api/" + path, {
+    const response = await fetch(apiUrl(path), {
       signal,
       method,
       cache: "no-store",

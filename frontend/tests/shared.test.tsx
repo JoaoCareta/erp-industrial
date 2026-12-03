@@ -4,7 +4,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import { actionLabels } from "../src/access/domain/actionLabels";
 import { fromSearch, toSearch } from "../src/app/navigation";
-import { ApiError, createHttpClient } from "../src/shared/api/http";
+import { ApiError, apiUrl, createHttpClient } from "../src/shared/api/http";
 import { useIdempotentCommand } from "../src/shared/commands/useIdempotentCommand";
 import { parseDecimal, parsePositiveDecimal } from "../src/shared/domain/decimal";
 import { currentWeek, isoWeek, todayIn } from "../src/shared/format/dates";
@@ -87,6 +87,14 @@ describe("comando idempotente", () => {
     expect(calls).toBe(1);
     expect(result.current.pending).toBeNull();
   });
+  test("intenção fora do formato não chega ao armazenamento nem ao servidor", async () => {
+    const { result } = renderHook(() => useIdempotentCommand("odd", parse));
+    const send = vi.fn();
+    const outcome = await act(() => result.current.submit(42 as unknown as string, send));
+    expect(outcome).toMatchObject({ status: "refused", error: { status: 400 } });
+    expect(send).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem("odd")).toBeNull();
+  });
 });
 
 test("toda ação operacional do catálogo do banco tem rótulo", () => {
@@ -127,5 +135,15 @@ test("a mensagem do domínio vem só do corpo do contrato; o corpo padrão do se
   await expect(api("x")).rejects.toMatchObject({ status: 409, message: "Saldo insuficiente." });
   reply(403, { timestamp: "2026-12-02T13:25:09Z", status: 403, error: "Forbidden", path: "/api/me/context" });
   await expect(api("x")).rejects.toMatchObject({ status: 403, message: "Acesso negado", serverMessage: undefined });
+  vi.restoreAllMocks();
+});
+
+test("o pedido nunca sai de /api/ na própria origem", async () => {
+  expect(apiUrl("units/a/sales?from=1..2")).toBe("/api/units/a/sales?from=1..2");
+  for (const path of ["units/a/../../auth", "../x", "units/%2e%2e/x"]) expect(() => apiUrl(path)).toThrow(ApiError);
+  const fetch = vi.spyOn(globalThis, "fetch");
+  const api = createHttpClient({ token: () => Promise.resolve("t"), onAccessLost: () => {} });
+  await expect(api("../auth")).rejects.toMatchObject({ status: 400 });
+  expect(fetch).not.toHaveBeenCalled();
   vi.restoreAllMocks();
 });

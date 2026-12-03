@@ -50,9 +50,11 @@ export function useIdempotentCommand<I>(key: string, parse: IntentParser<I>) {
   const submit = useCallback(
     async <R>(intent: I, send: (intent: I) => Promise<R>): Promise<Outcome<R>> => {
       if (lock.current) return { status: "busy" };
+      // Só grava o que o próprio leitor aceitaria de volta: o armazenamento nunca recebe uma intenção fora do formato.
+      const stored = JSON.stringify(intent);
+      if (parse(JSON.parse(stored)) === null) return { status: "refused", error: new ApiError(400, "Dados inválidos") };
       lock.current = true;
       setBusy(true);
-      const stored = JSON.stringify(intent);
       sessionStorage.setItem(key, stored);
       setPending(intent);
       try {
@@ -70,7 +72,7 @@ export function useIdempotentCommand<I>(key: string, parse: IntentParser<I>) {
         setBusy(false);
       }
     },
-    [key, forget],
+    [key, parse, forget],
   );
 
   /** Descarta a intenção, por exemplo quando o extrato do servidor já mostra o lançamento. */
