@@ -256,6 +256,11 @@ test("sugere preço pela API com base industrial integral e soma fixa sem contam
   change("Ajustar por", "price");
   change("Preço final (R$)", "1.234");
   expect(screen.getByLabelText("Preço final (R$)")).toHaveProperty("value", "1,23");
+  change("Preço final (R$)", "599,");
+  expect(screen.getByLabelText("Preço final (R$)")).toHaveProperty("value", "599,");
+  expect(screen.queryByText("Informe um valor válido com até duas casas decimais.")).toBeNull();
+  change("Preço final (R$)", "599,9");
+  expect(screen.getByLabelText("Preço final (R$)")).toHaveProperty("value", "599,9");
   change("Preço final (R$)", "0");
   await screen.findByText("Margem indisponível com preço zero.");
   change("Ajustar por", "discount");
