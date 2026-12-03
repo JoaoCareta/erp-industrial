@@ -141,7 +141,7 @@ export function OutsourcingPage({ lotId }: { lotId?: string }) {
               { name: "partner", label: "Terceiro", maxLength: 160 },
               { name: "date", label: "Data de envio", kind: "date" },
               { name: "quantity", label: "Quantidade enviada", kind: "integer", min: "1" },
-              { name: "unitPrice", label: "Valor unitário do serviço", kind: "decimal", min: "0" },
+              { name: "unitPrice", label: "Valor unitário do serviço", kind: "money" },
             ]}
             submit={async (id, { piece, ...v }) => {
               await dispatchLot(api, id, { ...v, ...serviceOf(String(piece)) });

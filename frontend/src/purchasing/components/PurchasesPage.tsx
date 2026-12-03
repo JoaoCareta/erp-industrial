@@ -30,7 +30,7 @@ function PurchaseForm({ materials, done }: { materials: PurchaseMaterial[]; done
         { name: "supplier", label: "Fornecedor", maxLength: 160 },
         { name: "date", label: "Data da compra", kind: "date" },
         { name: "quantity", label: "Quantidade comprada", kind: "decimal", min: "0.000001" },
-        { name: "amount", label: "Valor total (R$)", kind: "decimal", min: "0" },
+        { name: "amount", label: "Valor total (R$)", kind: "money" },
       ]}
       submit={(id, { material, ...values }) => {
         const [materialId, unitId] = String(material).split("|");

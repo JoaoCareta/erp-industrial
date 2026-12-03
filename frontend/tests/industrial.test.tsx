@@ -62,7 +62,9 @@ test("compras filtram período e fornecedor e estornam pela origem", async () =>
   await field("Fornecedor", "Serraria");
   await field("Data da compra", "2026-11-27");
   await field("Quantidade comprada", "10");
-  await field("Valor total (R$)", "140");
+  // Ponto vira vírgula e o que passa de duas casas é cortado enquanto a pessoa digita.
+  await field("Valor total (R$)", "140.567");
+  expect(screen.getByLabelText<HTMLInputElement>("Valor total (R$)").value).toBe("140,56");
   await send("Registrar compra");
   await sent(m.fn, "purchases/", {
     materialId: "mdf",
@@ -70,7 +72,7 @@ test("compras filtram período e fornecedor e estornam pela origem", async () =>
     supplier: "Serraria",
     date: "2026-11-27",
     quantity: "10",
-    amount: "140",
+    amount: "140.56",
   });
   await field("Material do resumo", "mdf");
   await field("Pesquisar fornecedor", "Serr");

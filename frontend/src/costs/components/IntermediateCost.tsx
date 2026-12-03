@@ -103,7 +103,7 @@ export function IntermediateCost({ orderId, unitCode, canEstimate, revision }: P
               command={"costs.estimate:" + orderId}
               label="Registrar estimativa"
               fields={[
-                { name: "unitCost", label: "Custo provisório por unidade (R$)", kind: "decimal" },
+                { name: "unitCost", label: "Custo provisório por unidade (R$)", kind: "money" },
                 { name: "source", label: "Origem da estimativa", maxLength: 500 },
               ]}
               submit={(_, v) => estimateInternalCost(api, orderId, v)}
