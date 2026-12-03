@@ -1,5 +1,6 @@
 package erp
 
+import erp.access.adapters.persistence.JdbcTenants
 import erp.shared.web.TenantAuthentication
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
@@ -146,5 +147,17 @@ class TenantIsolationTest @Autowired constructor(private val mvc: MockMvc, priva
         mvc.get("/api/tenant") { header("Host", "outra-empresa.example") }.andExpect { status { isOk() } }
         db.update("update tenant set active=false, suspended_at=utc_timestamp(6) where group_id='mundo-eduk'")
         mvc.get("/api/tenant") { header("Host", "localhost") }.andExpect { status { isNotFound() } }
+    }
+
+    @Test fun theInstallationIssuerUsesTheKeysAddressOfTheRunningProcess() {
+        val issuer = System.getenv("OIDC_ISSUER")
+        db.update("update tenant set jwks_uri='http://migracao.invalid/certs' where group_id='mundo-eduk'")
+        db.createGroup("outro-cliente")
+        db.update(
+            "update tenant set issuer='https://outro.example/realms/outro', jwks_uri='http://outro/certs' where group_id='outro-cliente'",
+        )
+        val tenants = JdbcTenants(db, issuer, "http://identity/certs")
+        assertEquals("http://identity/certs", tenants.jwks(issuer))
+        assertEquals("http://outro/certs", tenants.jwks("https://outro.example/realms/outro"))
     }
 }
