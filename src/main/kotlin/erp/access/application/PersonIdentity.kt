@@ -61,6 +61,16 @@ class PersonIdentity(
         return { identity.update(bound.issuer, bound.subject, newLogin, newName, password, newEmail) }
     }
 
+    /** Administrador em qualquer fábrica entra com segundo fator: o diretório recebe o papel quando isso muda. */
+    fun secondFactor(id: UUID, wasAdministrator: Boolean): DirectoryChange {
+        val administrator = administratorAnywhere(id)
+        if (administrator == wasAdministrator) return noDirectoryChange
+        val bound = accounts.identity(id)
+        return { identity.administrator(bound.issuer, bound.subject, administrator) }
+    }
+
+    fun administratorAnywhere(id: UUID) = policies.plantsOf(id).any { policies.load(id, it)?.administrator == true }
+
     /** Remove a conta de todas as fábricas; a mudança devolvida desativa o login. */
     fun remove(actor: Actor, id: UUID): DirectoryChange {
         ensureAdminEverywhere(actor, id)
@@ -75,7 +85,7 @@ class PersonIdentity(
      * mesmo que a ficha enviada tire o papel: a ficha gravada ainda o tem.
      */
     private fun ensureNotAnotherAdministrator(actor: Actor, id: UUID) {
-        if (policies.account(actor) != id && policies.plantsOf(id).any { policies.load(id, it)?.administrator == true }) {
+        if (policies.account(actor) != id && administratorAnywhere(id)) {
             conflict("Um administrador não redefine a senha de outro administrador")
         }
     }

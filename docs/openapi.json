@@ -1102,6 +1102,66 @@
     },
     "/api/ready": {
       "get": {
+        "summary": "Informar se a API está pronta, sem detalhar o estado interno",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "API pronta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ready": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ready"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem acesso efetivo"
+          },
+          "404": {
+            "description": "Registro ausente"
+          },
+          "409": {
+            "description": "Conflito de código ou revisão"
+          },
+          "503": {
+            "description": "API ainda não pronta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ready": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ready"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/ready/detail": {
+      "get": {
         "summary": "Consultar migrações aplicadas e configuração do diretório na API",
         "parameters": [],
         "responses": {
@@ -1143,8 +1203,7 @@
           "409": {
             "description": "Conflito de código ou revisão"
           }
-        },
-        "security": []
+        }
       }
     },
     "/api/units/{plant}/sectors/{sector}/team": {

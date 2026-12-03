@@ -390,6 +390,15 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             jsonPath("$.login") { value("pessoa.editada") }
         }
         verify(identity).update(issuer, id.toString(), null, null, password)
+        // Administrador entra com segundo fator: o diretório recebe e perde o papel junto com a ficha.
+        for ((revision, administrator) in listOf(3 to true, 4 to false)) {
+            mvc.put("$path/people/$id") {
+                with(principal(admin))
+                contentType = APPLICATION_JSON
+                content = """{"name":"Pessoa editada","revision":$revision,"administrator":$administrator}"""
+            }.andExpect { status { isOk() } }
+            verify(identity).administrator(issuer, id.toString(), administrator)
+        }
     }
 
     @Test fun theEmailForPasswordRecoveryIsSavedChangedAndCleared() {

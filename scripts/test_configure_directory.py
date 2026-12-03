@@ -7,7 +7,8 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from configure_directory import CLIENT, HARDENING, SETTINGS, SetupError, configure, endpoints, Kcadm, smtp_settings
+from configure_directory import (ADMIN_ROLE, BROWSER_FLOW, CLIENT, FLOWS, HARDENING, RESET_FLOW, SETTINGS, SetupError, configure,
+                                 endpoints, expected_shape, flow_shape, Kcadm, smtp_settings)
 
 
 class Realm:
@@ -20,10 +21,72 @@ class Realm:
         self.idps = []
         self.roles = []
         self.writes = []
+        self.realm_roles = [{"name": "default-roles-industrial"}]
+        self.flows = {"browser": []}
+        self.top = ["browser"]
+        self.configs = {}
+        self.ids = 0
+
+    def new_id(self):
+        self.ids += 1
+        return "id-" + str(self.ids)
+
+    def rows(self, alias, level=0):
+        result = []
+        for item in self.flows[alias]:
+            if "sub" in item:
+                result.append({"id": item["id"], "displayName": item["sub"], "authenticationFlow": True, "level": level,
+                               "index": len(result), "requirement": item["requirement"]})
+                result.extend(self.rows(item["sub"], level + 1))
+            else:
+                row = {"id": item["id"], "providerId": item["providerId"], "level": level, "index": len(result),
+                       "requirement": item["requirement"]}
+                if "config" in item:
+                    row["authenticationConfig"] = item["config"]
+                result.append(row)
+        return result
+
+    def authentication(self, command, path, data):
+        parts = path.split("/")
+        if path == "authentication/flows":
+            if command == "get":
+                return [{"alias": alias} for alias in self.top]
+            self.top.append(data["alias"])
+            self.flows[data["alias"]] = []
+            return
+        if parts[1] == "flows" and parts[3:] == ["executions"]:
+            if command == "get":
+                return self.rows(parts[2])
+            assert {"level", "index", "id"} <= set(data), data
+            item = next(i for flow in self.flows.values() for i in flow if i["id"] == data["id"])
+            item["requirement"] = data["requirement"]
+            return
+        if parts[1] == "flows" and parts[3:] == ["executions", "flow"]:
+            self.flows[parts[2]].append({"id": self.new_id(), "sub": data["alias"], "requirement": "DISABLED"})
+            self.flows[data["alias"]] = []
+            return
+        if parts[1] == "flows" and parts[3:] == ["executions", "execution"]:
+            self.flows[parts[2]].append({"id": self.new_id(), "providerId": data["provider"], "requirement": "DISABLED"})
+            return
+        if parts[1] == "executions" and parts[3:] == ["config"]:
+            item = next(i for flow in self.flows.values() for i in flow if i["id"] == parts[2])
+            item["config"] = self.new_id()
+            self.configs[item["config"]] = data
+            return
+        if parts[1] == "config":
+            return self.configs[parts[2]]
+        raise AssertionError((command, path))
 
     def call(self, command, path, *, query=None, data=None):
         if command != "get":
             self.writes.append((command, path))
+        if path.startswith("authentication/"):
+            return self.authentication(command, path, data)
+        if path == "roles":
+            if command == "get":
+                return copy.deepcopy(self.realm_roles)
+            self.realm_roles.append(data)
+            return
         if path == "identity-provider/instances":
             return self.idps
         if path == "realms/industrial":
@@ -85,6 +148,9 @@ class DirectorySetupTest(unittest.TestCase):
         self.assertEqual(original_profile["groups"], self.realm.profile["groups"])
         self.assertEqual(["manage-users"], [r["name"] for r in self.realm.roles])
         self.assertEqual(["admin"], self.realm.profile["attributes"][-1]["permissions"]["edit"])
+        # P0.4: o titular não troca o próprio login, e o realm exige HTTPS fora da rede local.
+        self.assertEqual(["admin"], self.realm.profile["attributes"][1]["permissions"]["edit"])
+        self.assertEqual("external", self.realm.settings["sslRequired"])
         previous = output.read_bytes()
         first_writes = self.realm.writes.copy()
         self.run_setup()
@@ -145,7 +211,8 @@ class DirectorySetupTest(unittest.TestCase):
         self.realm.clients[CLIENT] = dict(SETTINGS, id="dedicated-id", secret=prior)
         self.realm.roles = [{"id": "manage-id", "name": "manage-users"}]
         self.run_setup()
-        self.assertEqual([("update", "users/profile"), ("update", "realms/industrial")], self.realm.writes)
+        setup = [write for write in self.realm.writes if not write[1].startswith(("authentication/", "roles"))]
+        self.assertEqual([("update", "users/profile"), ("update", "realms/industrial"), ("update", "realms/industrial")], setup)
         self.assertEqual(HARDENING, {key: self.realm.settings[key] for key in HARDENING})
         writes = self.realm.writes.copy()
         self.run_setup()
@@ -164,6 +231,28 @@ class DirectorySetupTest(unittest.TestCase):
         with self.assertRaises(SetupError):
             self.run_setup()
         self.assertFalse(self.realm.roles)
+
+    def test_administrators_answer_otp_at_login_and_after_password_recovery(self):
+        self.run_setup()
+        self.assertIn(ADMIN_ROLE, [role["name"] for role in self.realm.realm_roles])
+        self.assertEqual((BROWSER_FLOW, RESET_FLOW), (self.realm.settings["browserFlow"], self.realm.settings["resetCredentialsFlow"]))
+        for alias in (BROWSER_FLOW, RESET_FLOW):
+            shape = flow_shape(self.realm, alias)
+            self.assertEqual(expected_shape(FLOWS[alias]), shape)
+            # Só a condição de papel abre o OTP obrigatório; o OTP vem logo depois dela, no mesmo subfluxo.
+            role = shape.index((shape[0][0] + (1 if alias == BROWSER_FLOW else 0) + 1, "conditional-user-role", "REQUIRED",
+                                {"condUserRole": ADMIN_ROLE, "negate": "false"}))
+            self.assertEqual("auth-otp-form", shape[role + 1][1])
+            self.assertEqual("CONDITIONAL", shape[role - 1][2])
+        self.assertEqual(("reset-password", "REQUIRED"), flow_shape(self.realm, RESET_FLOW)[2][1:3])
+
+    def test_a_login_flow_edited_by_hand_is_reported_not_overwritten(self):
+        self.realm.flows[BROWSER_FLOW] = [{"id": "manual", "providerId": "auth-username-password-form", "requirement": "REQUIRED"}]
+        self.realm.top.append(BROWSER_FLOW)
+        with self.assertRaisesRegex(SetupError, BROWSER_FLOW):
+            self.run_setup()
+        self.assertNotIn("browserFlow", self.realm.settings)
+        self.assertEqual(1, len(self.realm.flows[BROWSER_FLOW]))
 
     def test_retry_after_check_failure_does_not_publish_env_or_rotate_secret(self):
         self.check.side_effect = ValueError("unavailable")

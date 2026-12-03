@@ -9,7 +9,7 @@ from urllib.parse import quote, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zipfile import ZipFile
 
-from deploy_release import atomic_write, check_configured_directory, promote
+from deploy_release import check_configured_directory, promote, publish_receipt
 
 REPO = "JoaoCareta/erp-industrial"
 API = "https://api.github.com/repos/" + REPO + "/actions/"
@@ -86,7 +86,7 @@ def poll():
             raise RuntimeError("Production did not activate the expected merge.")
         check_configured_directory(config)
         receipt = dict(release, attempt=run["run_attempt"], artifact=artifact["id"], directory_checked=True)
-        atomic_write(Path(config["web_root"]) / "erp-release.json", json.dumps(receipt).encode())
+        publish_receipt(config, receipt)
 
 
 if __name__ == "__main__":

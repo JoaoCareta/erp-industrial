@@ -327,4 +327,5 @@ jobs:
       - name: Confirm activation and verify public assets
         env:
           ERP_ARTIFACT_ID: ${{ steps.package.outputs.artifact-id }}
+          ERP_RELEASE_PROOF_KEY: ${{ secrets.ERP_RELEASE_PROOF_KEY }}
         run: python scripts/public_release.py

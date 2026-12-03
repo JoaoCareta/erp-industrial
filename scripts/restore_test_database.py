@@ -64,13 +64,13 @@ def restore():
     while time.monotonic() < deadline:
         try:
             with client.open(origin + "/api/ready", timeout=3) as response:
-                if json.load(response).get("migrations") == expected_migrations:
+                if json.load(response).get("ready") is True:
                     return origin
         except (OSError, URLError, ValueError) as error:
             last_error = error
         time.sleep(1)
     run("logs", "--tail", "60", "restored-api")
-    raise RuntimeError("The restored API did not report the expected migrations within 120 seconds.") from last_error
+    raise RuntimeError("The restored API did not become ready within 120 seconds.") from last_error
 
 
 if __name__ == "__main__":
