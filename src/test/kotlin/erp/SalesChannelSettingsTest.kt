@@ -222,6 +222,7 @@ class SalesChannelSettingsTest @Autowired constructor(
         listing(p, "ml", """{"ref":5300,"fixedOverride":250}""")
         assertTrue(saleTerms(p).single { it["id"].stringValue() == "site" }["price"].isNull)
         assertEquals(3590L, basePrice(p, """{"price":3590}""")["price"].longValue())
+        assertEquals(3590L, basePrice(p, """{"price":3590}""")["price"].longValue())
         assertEquals(3590L, get("$plant/costs/products/$p/base-price")["price"].longValue())
         val terms = saleTerms(p).associateBy { it["id"].stringValue() }
         assertEquals(setOf("ml", "site"), terms.keys)

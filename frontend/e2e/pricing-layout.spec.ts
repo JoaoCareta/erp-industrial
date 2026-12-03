@@ -71,7 +71,7 @@ test("abre o editor imediatamente após a taxa acionada e devolve o foco ao fech
       await trigger.click();
       const form = page.getByRole("form", { name: "Editar " + name, exact: true });
       await expect(form).toBeVisible();
-      await expect(form.getByRole("spinbutton").first()).toBeFocused();
+      await expect(form.locator("input").first()).toBeFocused();
       expect(
         await trigger.evaluate(
           (button) => button.closest(".price-row")?.nextElementSibling?.id === button.getAttribute("aria-controls"),

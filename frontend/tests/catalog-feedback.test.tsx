@@ -113,6 +113,24 @@ test("o estoque relê a lista e abre o material cadastrado", async () => {
   expect((screen.getByLabelText("Material") as HTMLSelectElement).value).toBe("pinus");
 });
 
+test.each([
+  [{ kind: "unit", value: {} }, "Matéria-prima"],
+  [{ kind: "product", value: {} }, "Produtos"],
+  [{ kind: "material", value: { isSubproduct: true } }, "Subprodutos"],
+])("depois do cadastro o estoque abre a aba do item gravado (%o)", async (saved, tab) => {
+  const api = catalogApi(() => ({ id: "novo", code: "PIN", name: "Pinus", ...saved }));
+  renderWithPlant(<StockPage />, { api, actions: ["stock.read", "engineering.edit"] });
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Cadastrar material" }));
+  await screen.findByLabelText("Código");
+  type("Código", "PIN");
+  type("Descrição", "Pinus");
+  type("Categoria de referência", "cat");
+  type("Unidade de referência", "un");
+  await submit();
+  expect(screen.getByRole("tab", { name: tab }).getAttribute("aria-selected")).toBe("true");
+});
+
 test("o cadastro do estoque avisa quando o catálogo não carrega", async () => {
   const api = catalogApi(() => ({}));
   api.mockImplementation(async (path: string) => {
