@@ -18,7 +18,7 @@ import { LotDetail, LotQuantities } from "./LotDetail";
 import "../lots.css";
 
 /** Totais de todos os lotes, somados pelo servidor: a lista ao lado mostra só uma página. */
-function Overview({ summary }: { summary: LotSummary[] }) {
+function Overview({ summary }: Readonly<{ summary: LotSummary[] }>) {
   return (
     <div className="lot-overview">
       <h2>Serviços de terceiros</h2>

@@ -18,11 +18,11 @@ function MemberPicker({
   directory,
   members,
   change,
-}: {
+}: Readonly<{
   directory: Directory;
   members: string[];
   change: (members: string[]) => void;
-}) {
+}>) {
   const [search, setSearch] = useState("");
   const people = usePagedRead<PersonEntry>(useApi(), administrationPaths.people(useDebounced(search)));
   return (
@@ -35,8 +35,8 @@ function MemberPicker({
         value={search}
         onChange={(e) => setSearch(e.target.value)}
       />
-      {people.items === "error" && <p role="status">Lista de pessoas indisponível.</p>}
-      {people.items === null && <p role="status">Consultando pessoas…</p>}
+      {people.items === "error" && <output>Lista de pessoas indisponível.</output>}
+      {people.items === null && <output>Consultando pessoas…</output>}
       {Array.isArray(people.items) && (
         <div className="ua-checks">
           {people.items.map((p) => (

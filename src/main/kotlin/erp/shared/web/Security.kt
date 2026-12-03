@@ -41,15 +41,18 @@ class TenantAuthentication(private val issuers: TrustedIssuers) : Authentication
             decoder.setJwtValidator(
                 DelegatingOAuth2TokenValidator(
                     JwtValidators.createDefaultWithIssuer(issuer),
-                    JwtClaimValidator<List<String>?>(JwtClaimNames.AUD) { it?.contains(AUDIENCE) == true },
+                    JwtClaimValidator<List<String>?>(JwtClaimNames.AUD, ::forErp),
                 ),
             )
             ProviderManager(JwtAuthenticationProvider(decoder))
         }
     }
 
-    private companion object {
-        const val AUDIENCE = "erp-api"
+    companion object {
+        private const val AUDIENCE = "erp-api"
+
+        /** Só tokens emitidos para a API do ERP; um token sem audiência é recusado. */
+        fun forErp(audience: List<String>?): Boolean = audience.orEmpty().contains(AUDIENCE)
     }
 }
 

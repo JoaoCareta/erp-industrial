@@ -19,7 +19,7 @@ class TenantController(private val tenants: TenantRepository) {
     /** Endereço pedido pelo navegador: o proxy local repassa o original em X-Forwarded-Host. */
     private fun host(request: HttpServletRequest): String {
         val forwarded = request.getHeader("X-Forwarded-Host")?.substringBefore(',')?.trim()
-        val value = forwarded?.ifEmpty { null } ?: request.getHeader("Host").orEmpty()
+        val value = forwarded?.ifEmpty { null } ?: request.serverName
         return value.substringBefore(':').lowercase()
     }
 }

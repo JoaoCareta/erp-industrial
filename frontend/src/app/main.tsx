@@ -37,6 +37,10 @@ function start(tenant: Tenant) {
     .catch(unavailable);
 }
 
-loadTenant()
-  .then((tenant) => (tenant ? start(tenant) : root.render(<p role="alert">Empresa não encontrada.</p>)))
-  .catch(unavailable);
+try {
+  const tenant = await loadTenant();
+  if (tenant) start(tenant);
+  else root.render(<p role="alert">Empresa não encontrada.</p>);
+} catch {
+  unavailable();
+}

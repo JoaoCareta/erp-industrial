@@ -75,7 +75,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
             { row, _ -> head(row) },
             plant.value,
             *args.toTypedArray(),
-        )
+        ).toList()
         if (heads.isEmpty()) return emptyList()
         val ids = heads.map { it.id }
         val among = " and shipment_id in (" + ids.joinToString(",") { "?" } + ")"

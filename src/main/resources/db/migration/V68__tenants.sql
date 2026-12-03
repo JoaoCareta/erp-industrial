@@ -16,9 +16,10 @@ create table tenant (
 ) engine=InnoDB default charset=utf8mb4 collate=utf8mb4_nopad_bin;
 
 -- Os grupos que já existem usam o emissor configurado hoje.
+set @issuer = '${issuer}';
 insert into tenant(group_id, issuer, jwks_uri, realm)
-select id, '${issuer}', '${jwks}', substring_index('${issuer}', '/realms/', -1) from business_group;
+select id, @issuer, '${jwks}', substring_index(@issuer, '/realms/', -1) from business_group;
 
 -- Numa instalação com um cliente só, o endereço dele é o do emissor (o login fica no endereço do cliente).
-update tenant set web_host = lower(substring_index(substring_index(substring_index('${issuer}', '://', -1), '/', 1), ':', 1))
+update tenant set web_host = lower(substring_index(substring_index(substring_index(@issuer, '://', -1), '/', 1), ':', 1))
 where (select count(*) from business_group) = 1;

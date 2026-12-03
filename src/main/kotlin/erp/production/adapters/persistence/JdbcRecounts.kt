@@ -74,7 +74,7 @@ class JdbcRecounts(private val db: JdbcTemplate) : RecountRepository {
         args.add(Page.SIZE + 1)
         val rows = db.query(
             sql.toString(),
-            { row, n -> recount.mapRow(row, n)!! to row.getObject("created_at", LocalDateTime::class.java) },
+            { row, n -> recount.mapRow(row, n) to row.getObject("created_at", LocalDateTime::class.java) },
             *args.toTypedArray(),
         )
         return Page.of(rows) { (stored, created) -> listOf(created, stored.id) }.map { page -> page.map { it.first } }

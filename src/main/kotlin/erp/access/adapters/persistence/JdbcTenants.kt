@@ -17,8 +17,8 @@ import org.springframework.stereotype.Repository
 @Repository
 class JdbcTenants(
     private val db: JdbcTemplate,
-    @param:Value("\${OIDC_ISSUER:}") private val ownIssuer: String = "",
-    @param:Value("\${OIDC_JWKS:}") private val ownJwks: String = "",
+    @param:Value("\${OIDC_ISSUER:}") private val ownIssuer: String,
+    @param:Value("\${OIDC_JWKS:}") private val ownJwks: String,
 ) : TrustedIssuers,
     TenantRepository {
     override fun jwks(issuer: String): String? = db.queryForList(

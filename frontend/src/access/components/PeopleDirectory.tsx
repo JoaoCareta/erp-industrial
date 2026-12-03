@@ -112,8 +112,8 @@ export function PeopleDirectory({ people, nav, search, setSearch, select, ...pro
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        {people === "error" && <p role="status">Lista de pessoas indisponível.</p>}
-        {people === null && <p role="status">Consultando pessoas…</p>}
+        {people === "error" && <output>Lista de pessoas indisponível.</output>}
+        {people === null && <output>Consultando pessoas…</output>}
         {Array.isArray(people) && !people.length && <p>Nenhuma pessoa encontrada.</p>}
         {Array.isArray(people) &&
           people.map((p) => (
@@ -129,7 +129,7 @@ export function PeopleDirectory({ people, nav, search, setSearch, select, ...pro
           ))}
         {nav}
       </nav>
-      {person ? <PersonDetails {...props} person={person} /> : <p role="status">Consultando a pessoa…</p>}
+      {person ? <PersonDetails {...props} person={person} /> : <output>Consultando a pessoa…</output>}
     </div>
   );
 }
@@ -139,12 +139,12 @@ export function PeopleOverview({
   admin,
   person,
   version,
-}: {
+}: Readonly<{
   directory: Directory;
   admin: Administration;
   person?: Person;
   version: number;
-}) {
+}>) {
   const api = useApi();
   const [search, setSearch] = useState("");
   const list = usePagedRead<PersonEntry>(api, administrationPaths.people(useDebounced(search)), version);

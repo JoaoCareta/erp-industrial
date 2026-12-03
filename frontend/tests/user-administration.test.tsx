@@ -603,3 +603,14 @@ test("o histórico indisponível oferece nova tentativa", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
   expect(await screen.findByText("Nenhum registro.")).toBeTruthy();
 });
+
+test("a busca de pessoas vai ao servidor e avisa quando a lista falha", async () => {
+  const api = server((path) => {
+    if (path.includes("?q=")) throw Error();
+    return directory;
+  });
+  renderWithPlant(<UserAdministration />, { api: api });
+  fireEvent.change(await screen.findByLabelText("Buscar pessoa"), { target: { value: "  Ana Paula " } });
+  await screen.findByText("Lista de pessoas indisponível.");
+  expect(api.mock.calls.map(([path]) => path)).toContain("user-administration/people?q=Ana%20Paula");
+});

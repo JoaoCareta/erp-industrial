@@ -1,9 +1,14 @@
 package erp
 
+import erp.access.adapters.directory.DirectorySettings
 import erp.access.adapters.persistence.JdbcTenants
+import erp.shared.kernel.GroupId
 import erp.shared.web.TenantAuthentication
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
@@ -19,6 +24,7 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
 import org.springframework.transaction.annotation.Transactional
+import java.nio.file.Files
 import java.util.Base64
 import java.util.UUID
 
@@ -159,5 +165,33 @@ class TenantIsolationTest @Autowired constructor(private val mvc: MockMvc, priva
         val tenants = JdbcTenants(db, issuer, "http://identity/certs")
         assertEquals("http://identity/certs", tenants.jwks(issuer))
         assertEquals("http://outro/certs", tenants.jwks("https://outro.example/realms/outro"))
+    }
+
+    @Test fun onlyTokensIssuedForTheErpApiAreAccepted() {
+        assertTrue(TenantAuthentication.forErp(listOf("conta", "erp-api")))
+        assertFalse(TenantAuthentication.forErp(listOf("conta")))
+        assertFalse(TenantAuthentication.forErp(null))
+    }
+
+    @Test fun theAddressComesFromTheProxyAndASingleClientAnswersAnyAddress() {
+        mvc.get("/api/tenant") { header("X-Forwarded-Host", "LOCALHOST:18080, proxy.interno") }
+            .andExpect { status { isOk() } }
+        mvc.get("/api/tenant") { header("X-Forwarded-Host", "") }.andExpect { status { isOk() } }
+        mvc.get("/api/tenant") { header("Host", "outro.example") }.andExpect { status { isNotFound() } }
+        db.update("delete from tenant where group_id<>'mundo-eduk'")
+        mvc.get("/api/tenant") { header("Host", "outro.example") }.andExpect { status { isOk() } }
+    }
+
+    @Test fun eachClientSecretComesFromItsOwnFileAndTheOriginalOneOnlyServesTheInstallationIssuer() {
+        val folder = Files.createTempDirectory("segredos")
+        Files.writeString(folder.resolve("acme.secret"), "segredo-acme" + System.lineSeparator())
+        Files.writeString(folder.resolve("vazio.secret"), " ")
+        val settings = DirectorySettings("https://erp/realms/industrial", "http://kc", "erp-directory", "original", folder.toString())
+        assertEquals("segredo-acme", settings.secretFor("https://acme/realms/acme", GroupId("acme")))
+        assertNull(settings.secretFor("https://erp/realms/industrial", GroupId("vazio")))
+        assertEquals("original", settings.secretFor("https://erp/realms/industrial", GroupId("mundo-eduk")))
+        assertNull(settings.secretFor("https://outro/realms/outro", GroupId("outro")))
+        val withoutFolder = DirectorySettings("https://erp/realms/industrial", "http://kc", "erp-directory", "original")
+        assertEquals("original", withoutFolder.secretFor("https://erp/realms/industrial", GroupId("acme")))
     }
 }

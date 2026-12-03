@@ -126,10 +126,10 @@ export function UserAdministration() {
   const api = useApi();
   const { value, reload, refresh } = useRead<Directory>(api, administrationPaths.directory);
   // Cada comando confirmado relê o diretório, a lista de pessoas e a ficha aberta.
-  const [version, bump] = useState(0);
+  const [version, setVersion] = useState(0);
   const admin = useAdministration(api, () => {
     refresh();
-    bump((n) => n + 1);
+    setVersion((n) => n + 1);
   });
   const { message, fault, busy, screen, open } = admin;
   const feedback = message && (

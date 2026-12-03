@@ -12,12 +12,20 @@ import erp.shared.kernel.pageCursor
 import erp.shared.kernel.stored
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.stereotype.Repository
 import java.time.LocalDateTime
 import java.util.UUID
 
 @Repository
-class JdbcPieceMovements(private val db: JdbcTemplate) : PieceMovements {
+class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedParameterJdbcTemplate) : PieceMovements {
+    private companion object {
+        /** SQL fixo: o filtro de peças e o cursor entram só como parâmetros. */
+        const val PAGE = """select m.*,exists(select 1 from piece_movement r where r.plant_id=m.plant_id and r.origin=m.id) reversed
+            from piece_movement m where m.plant_id=:plant and (:allParts or m.part_id in (:parts))
+            and (:first or (m.created_at,m.id)<(:at,:id)) order by m.created_at desc,m.id desc limit :size"""
+    }
+
     private val event = RowMapper { row, _ ->
         PartEvent(
             row.getObject("id", UUID::class.java),
@@ -42,27 +50,21 @@ class JdbcPieceMovements(private val db: JdbcTemplate) : PieceMovements {
     override fun page(plant: PlantId, parts: Set<UUID>?, cursor: String?): Page<PartEntry> {
         val after = pageCursor(cursor, 2) { listOf(LocalDateTime.parse(it[0]), UUID.fromString(it[1])) }
         if (parts?.isEmpty() == true) return Page(emptyList(), null)
-        val sql = StringBuilder(
-            """select m.*,exists(select 1 from piece_movement r where r.plant_id=m.plant_id and r.origin=m.id) reversed
-            from piece_movement m where m.plant_id=?""",
+        val args = mapOf(
+            "plant" to plant.value,
+            "allParts" to (parts == null),
+            "parts" to (parts ?: setOf(UUID(0, 0))),
+            "first" to (after == null),
+            "at" to after?.get(0),
+            "id" to after?.get(1),
+            "size" to Page.SIZE + 1,
         )
-        val args = mutableListOf<Any>(plant.value)
-        if (parts != null) {
-            sql.append(" and m.part_id in (").append(parts.joinToString(",") { "?" }).append(")")
-            args.addAll(parts)
-        }
-        if (after != null) {
-            sql.append(" and (m.created_at,m.id)<(?,?)")
-            args.addAll(after)
-        }
-        sql.append(" order by m.created_at desc,m.id desc limit ?")
-        args.add(Page.SIZE + 1)
-        val rows = db.query(sql.toString(), { row, n ->
-            val moved = event.mapRow(row, n)!!
+        val rows = named.query(PAGE, args) { row, n ->
+            val moved = event.mapRow(row, n)
             val entry =
                 with(moved) { PartEntry(id, partId, kind, quantity, physical, reserved, reason, origin, row.getBoolean("reversed")) }
             entry to row.getObject("created_at", LocalDateTime::class.java)
-        }, *args.toTypedArray())
+        }
         return Page.of(rows) { (entry, created) -> listOf(created, entry.id) }.map { page -> page.map { it.first } }
     }
 
