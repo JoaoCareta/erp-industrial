@@ -6,6 +6,7 @@ from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
+from deploy_release import release_proof
 from pull_release import eligible, poll, select_artifact
 
 
@@ -29,7 +30,8 @@ class PullReleaseTest(unittest.TestCase):
             root = Path(tmp)
             (root / "active.json").write_text(json.dumps(release))
             (root / "actions-token").write_text("test")
-            (root / "deploy.json").write_text(json.dumps({"web_root": tmp}))
+            (root / "proof-key").write_text("k" * 64)
+            (root / "deploy.json").write_text(json.dumps({"web_root": tmp, "release_proof_key": str(root / "proof-key")}))
             receipt = root / "erp-release.json"
             def reply(path, token):
                 data = {"artifacts": [artifact]} if "/artifacts?" in path else {"workflow_runs": [run]}
@@ -43,8 +45,8 @@ class PullReleaseTest(unittest.TestCase):
                 self.assertFalse(receipt.exists())
                 check.side_effect = None
                 poll()
-                self.assertEqual(json.loads(receipt.read_text()),
-                                 dict(release, attempt=2, artifact=91, directory_checked=True))
+                expected = dict(release, attempt=2, artifact=91, directory_checked=True)
+                self.assertEqual(json.loads(receipt.read_text()), {"proof": release_proof(b"k" * 64, expected)})
 
     def test_workflow_publishes_only_the_versioned_package_for_the_current_attempt(self):
         workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/verify.yml").read_text(encoding="utf8")

@@ -170,6 +170,9 @@ interface DirectoryIdentity {
     fun update(issuer: String, subject: String, login: String?, name: String?, temporaryPassword: String? = null, email: String? = null)
 
     fun disable(issuer: String, subject: String)
+
+    /** Marca a conta como administradora no diretório, cujo fluxo de login passa a exigir o segundo fator (OTP). */
+    fun administrator(issuer: String, subject: String, enabled: Boolean)
 }
 
 /** Trilha de auditoria. As negativas passam por [DenialAudit], que as grava em transação própria. */

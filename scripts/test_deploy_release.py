@@ -12,7 +12,7 @@ from threading import Thread
 from urllib.parse import parse_qs
 from unittest.mock import patch
 
-from deploy_release import ISSUER, promote, publish_assets, unpack_release, wait_ready
+from deploy_release import ISSUER, promote, publish_assets, release_proof, unpack_release, wait_ready
 
 
 class ReleaseBundleTest(unittest.TestCase):
@@ -70,8 +70,10 @@ class ReleaseBundleTest(unittest.TestCase):
         else:
             self.link.symlink_to(previous, target_is_directory=True)
             self.active = self.link.resolve
+        self.key = self.root / "release-proof-key"
+        self.key.write_text("k" * 64 + "\n")
         self.config = {"api_lib": str(self.link), "web_root": str(web), "restart_api": ["restart-api-only"],
-                       "directory_check": ["directory-check"]}
+                       "directory_check": ["directory-check"], "release_proof_key": str(self.key)}
         self.store = self.root / "state"
         self.store.mkdir()
         self.archive({"web/index.html": b"new index", "web/assets/current-abcd.js": b"new bundle",
@@ -94,6 +96,10 @@ class ReleaseBundleTest(unittest.TestCase):
         self.assertEqual((web / "assets/current-abcd.js").read_bytes(), b"new bundle")
         self.assertEqual((web / ".htaccess").read_bytes(), b"Apache configuration")
         self.assertEqual(json.loads((self.store / "active.json").read_text()), {"sha": sha, "run": 23})
+        # The manual deployment also replaces the public receipt, which only proves the release to the key holder.
+        receipt = (web / "erp-release.json").read_text()
+        self.assertEqual(json.loads(receipt), {"proof": release_proof(b"k" * 64, {"sha": sha, "run": 23})})
+        self.assertNotIn(sha, receipt)
         del self.config["directory_check"]
         promote(sha, 23, self.bundle, self.config, self.store)
         promote("b" * 40, 22, self.bundle, self.config, self.store)
@@ -200,7 +206,7 @@ class ReleaseBundleTest(unittest.TestCase):
     def test_origin_checks_use_local_services_and_apache_index(self, fetch):
         web = self.destination
         (web / "index.html").write_bytes(b"published")
-        migrations = b'{"migrations":3,"directoryConfigured":true}'
+        migrations = b'{"ready":true}'
         discovery = json.dumps({"issuer": ISSUER}).encode()
         fetch.side_effect = [migrations, discovery]
         wait_ready(web, b"published")
@@ -210,13 +216,30 @@ class ReleaseBundleTest(unittest.TestCase):
         ])
         fetch.side_effect = [b'{"migrations":3}', discovery]
         wait_ready(web, b"published", require_directory=False)
-        for responses in ([b'{"migrations":0}'], [b'{"migrations":3}'],
+        fetch.side_effect = [b'{"migrations":3,"directoryConfigured":true}', discovery]
+        wait_ready(web, b"published")
+        for responses in ([b'{"ready":false}'], [b'{"migrations":0}'], [b'{"migrations":3}'],
                             [b'{"migrations":3,"directoryConfigured":false}'], [migrations, b'{"issuer":"wrong"}'],
                             [migrations, discovery]):
             with self.subTest(responses=responses), patch("time.monotonic", side_effect=[0, 121]):
                 fetch.side_effect = responses
                 with self.assertRaisesRegex(RuntimeError, "Origin release checks failed"):
                     wait_ready(web, b"different")
+
+    @patch("deploy_release.wait_ready")
+    @patch("subprocess.run")
+    def test_refuses_to_activate_without_the_receipt_key(self, restart, health):
+        web, previous = self.deployment()
+        for key in ("short", None):
+            if key is None:
+                self.key.unlink()
+            else:
+                self.key.write_text(key)
+            with self.subTest(key=key), self.assertRaises((ValueError, OSError)):
+                promote("d" * 40, 30, self.bundle, self.config, self.store)
+        restart.assert_not_called()
+        self.assertEqual(self.active(), previous)
+        self.assertFalse((web / "erp-release.json").exists())
 
 
 class DirectoryCheckTest(unittest.TestCase):

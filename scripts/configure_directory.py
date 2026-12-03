@@ -27,7 +27,48 @@ HARDENING = {
     "bruteForceProtected": True, "permanentLockout": False, "failureFactor": 5, "waitIncrementSeconds": 60,
     "minimumQuickLoginWaitSeconds": 60, "maxFailureWaitSeconds": 900,
     "passwordPolicy": "length(12) and notUsername and passwordHistory(3)",
+    # P0.4: HTTPS obrigatório fora da rede local.
+    "sslRequired": "external",
 }
+# P0.3: administrador no ERP (o papel abaixo, mantido pela API) entra com OTP, inclusive depois de "Esqueceu sua senha?".
+# Quem não é administrador e cadastrou OTP por conta própria continua respondendo a ele.
+ADMIN_ROLE = "erp-administrador"
+BROWSER_FLOW = "erp-navegador"
+RESET_FLOW = "erp-redefinir-senha"
+
+
+def step(provider, requirement, config=None):
+    return {"provider": provider, "requirement": requirement, "config": config}
+
+
+def subflow(alias, requirement, *steps):
+    return {"flow": alias, "requirement": requirement, "steps": list(steps)}
+
+
+def admin_otp(alias):
+    return subflow(alias, "CONDITIONAL", step("conditional-user-role", "REQUIRED", {"condUserRole": ADMIN_ROLE, "negate": "false"}),
+                   step("auth-otp-form", "REQUIRED"))
+
+
+FLOWS = {
+    BROWSER_FLOW: [
+        step("auth-cookie", "ALTERNATIVE"),
+        subflow("erp-navegador-formulario", "ALTERNATIVE",
+                step("auth-username-password-form", "REQUIRED"),
+                admin_otp("erp-navegador-otp-administrador"),
+                subflow("erp-navegador-otp-cadastrado", "CONDITIONAL",
+                        step("conditional-user-configured", "REQUIRED"),
+                        step("conditional-user-role", "REQUIRED", {"condUserRole": ADMIN_ROLE, "negate": "true"}),
+                        step("auth-otp-form", "REQUIRED"))),
+    ],
+    RESET_FLOW: [
+        step("reset-credentials-choose-user", "REQUIRED"),
+        step("reset-credential-email", "REQUIRED"),
+        step("reset-password", "REQUIRED"),
+        admin_otp("erp-redefinir-otp-administrador"),
+    ],
+}
+
 SMTP_KEYS = ("host", "port", "from", "user", "password")
 ATTRIBUTE = {"name": "erpAccountId", "multivalued": False, "permissions": {"view": ["admin"], "edit": ["admin"]}}
 
@@ -89,7 +130,7 @@ class Kcadm:
     def call(self, command, path, *, query=None, data=None):
         argv = [self.executable, command, path, *self.options]
         if command == "get" and path.startswith("realms/"):
-            argv.extend(["--fields", ",".join(["realm", "registrationEmailAsUsername", "editUsernameAllowed",
+            argv.extend(["--fields", ",".join(["realm", "registrationEmailAsUsername", "editUsernameAllowed", "browserFlow", "resetCredentialsFlow",
                                                 "registrationAllowed", *HARDENING])])
         if command == "update":
             argv.append("--no-merge")
@@ -164,8 +205,9 @@ def plan_settings(admin, issuer, enable_login_edit):
     if "admin" not in edit_roles or "admin" not in managed.get("firstName", {}).get("permissions", {}).get("edit", []):
         raise SetupError("O administrador do diretório precisa poder editar username e firstName no perfil.")
     changed = False
-    if enable and "user" in edit_roles:
-        if realm.get("registrationAllowed") or any(p.get("enabled") for p in admin.call("get", "identity-provider/instances")):
+    # P0.4: só o administrador troca o login; o titular nunca.
+    if "user" in edit_roles:
+        if enable and (realm.get("registrationAllowed") or any(p.get("enabled") for p in admin.call("get", "identity-provider/instances"))):
             raise SetupError("Há autocadastro ou provedor externo. Revise com o responsável como manter a entrada dessas pessoas ao habilitar a edição administrativa do login.")
         if not username:
             raise SetupError("O atributo username precisa estar declarado no perfil.")
@@ -181,6 +223,63 @@ def plan_settings(admin, issuer, enable_login_edit):
     elif attribute.get("permissions") != ATTRIBUTE["permissions"] or attribute.get("multivalued", False):
         raise SetupError("O atributo erpAccountId existente precisa ser de valor único e exclusivo de administradores.")
     return realm_path, enable, profile if changed else None
+
+
+def flow_shape(admin, alias):
+    """Each row of the flow tree as (level, provider or subflow, requirement, condition settings)."""
+    shape = []
+    for row in admin.call("get", "authentication/flows/" + alias + "/executions"):
+        config = row.get("authenticationConfig")
+        settings = admin.call("get", "authentication/config/" + config).get("config") if config else None
+        name = row.get("displayName") if row.get("authenticationFlow") else row.get("providerId")
+        shape.append((row.get("level"), name, row.get("requirement"), settings))
+    return shape
+
+
+def expected_shape(steps, level=0):
+    shape = []
+    for item in steps:
+        if "flow" in item:
+            shape.append((level, item["flow"], item["requirement"], None))
+            shape.extend(expected_shape(item["steps"], level + 1))
+        else:
+            shape.append((level, item["provider"], item["requirement"], item["config"]))
+    return shape
+
+
+def build_flow(admin, parent, steps):
+    for item in steps:
+        if "flow" in item:
+            admin.call("create", "authentication/flows/" + parent + "/executions/flow",
+                       data={"alias": item["flow"], "type": "basic-flow", "description": "ERP"})
+        else:
+            admin.call("create", "authentication/flows/" + parent + "/executions/execution", data={"provider": item["provider"]})
+        added = [row for row in admin.call("get", "authentication/flows/" + parent + "/executions") if row.get("level") == 0][-1]
+        # The update replaces the execution: send the row as read, changing only the requirement.
+        admin.call("update", "authentication/flows/" + parent + "/executions", data=dict(added, requirement=item["requirement"]))
+        if "flow" in item:
+            build_flow(admin, item["flow"], item["steps"])
+        elif item["config"]:
+            admin.call("create", "authentication/executions/" + get_id(added) + "/config",
+                       data={"alias": parent + "-" + item["provider"], "config": item["config"]})
+
+
+def configure_second_factor(admin, realm_path):
+    """Create the administrator role and the login flows that demand OTP from it, then bind them to the realm."""
+    if not any(r.get("name") == ADMIN_ROLE for r in admin.call("get", "roles")):
+        admin.call("create", "roles", data={"name": ADMIN_ROLE, "description": "Administrador no ERP: o login exige OTP"})
+    existing = {flow.get("alias") for flow in admin.call("get", "authentication/flows")}
+    for alias, steps in FLOWS.items():
+        if alias not in existing:
+            admin.call("create", "authentication/flows", data={"alias": alias, "providerId": "basic-flow", "topLevel": True,
+                                                               "builtIn": False, "description": "ERP: OTP para administradores"})
+            build_flow(admin, alias, steps)
+        if flow_shape(admin, alias) != expected_shape(steps):
+            raise SetupError(f"O fluxo {alias} existe com outra estrutura. Revise-o no Keycloak antes de configurar.")
+    realm = admin.call("get", realm_path)
+    bindings = {"browserFlow": BROWSER_FLOW, "resetCredentialsFlow": RESET_FLOW}
+    if any(realm.get(key) != value for key, value in bindings.items()):
+        admin.call("update", realm_path, data=bindings)
 
 
 def configure(admin, folder, server, issuer, check_directory, enable_login_edit=False, smtp=None):
@@ -251,6 +350,7 @@ def configure(admin, folder, server, issuer, check_directory, enable_login_edit=
         admin.call("update", realm_path, data={"smtpServer": smtp, "resetPasswordAllowed": True})
     if not roles:
         admin.call("create", mappings, data=[role])
+    configure_second_factor(admin, realm_path)
     check_directory(issuer, server, CLIENT, secret)
     contents = prefix + secret + "\n"
     if existing != contents:

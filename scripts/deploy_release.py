@@ -1,5 +1,7 @@
 """Install the tested web and JVM artifacts on the Mundo Eduk application host."""
 import argparse
+import hashlib
+import hmac
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -93,6 +95,25 @@ def publish_assets(source, web):
             atomic_write(target, data)
 
 
+def release_proof(key, receipt):
+    """Keyed digest of the receipt: GitHub, holding the same key, confirms the version the site never exposes."""
+    canonical = json.dumps(receipt, sort_keys=True, separators=(",", ":")).encode()
+    return hmac.new(key, canonical, hashlib.sha256).hexdigest()
+
+
+def proof_key(config):
+    key = Path(config["release_proof_key"]).read_bytes().strip()
+    if len(key) < 32:
+        raise ValueError("release_proof_key must hold at least 32 bytes.")
+    return key
+
+
+def publish_receipt(config, receipt):
+    """Replace the public receipt with a proof of the active release, for automatic and manual deployments alike."""
+    proof = release_proof(proof_key(config), receipt)
+    atomic_write(Path(config["web_root"]) / "erp-release.json", json.dumps({"proof": proof}).encode())
+
+
 def fetch(url):
     request = Request(url + "?erp_check=" + uuid4().hex, headers={
         "Cache-Control": "no-cache",
@@ -104,6 +125,11 @@ def fetch(url):
 
 def validate_readiness(payload, require_directory=True):
     status = json.loads(payload)
+    if "ready" in status:
+        if status["ready"] is not True:
+            raise ValueError("The API is not ready.")
+        return
+    # Releases older than the public ready flag, reached by a rollback, still report the detail.
     migrations = status["migrations"]
     if type(migrations) is not int or migrations < 1:
         raise ValueError("The API has not confirmed its migrations.")
@@ -154,6 +180,7 @@ def promote(sha, run_number, bundle, config, store):
     pending = store / "pending.json"
     backup = store / "previous-index.html"
     state = json.loads(active.read_text(encoding="utf8")) if active.exists() else {"run": 0}
+    proof_key(config)
 
     def restart_api():
         subprocess.run(command, cwd=str(Path.home()), check=True, stdin=subprocess.DEVNULL, timeout=120)
@@ -210,6 +237,7 @@ def promote(sha, run_number, bundle, config, store):
         restore(attempt)
         raise
     pending.unlink()
+    publish_receipt(config, release)
     print("Published {}".format(sha))
 
 

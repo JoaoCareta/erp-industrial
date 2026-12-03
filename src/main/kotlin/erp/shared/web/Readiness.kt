@@ -1,6 +1,8 @@
 package erp.shared.web
 
 import org.flywaydb.core.Flyway
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
 
@@ -9,12 +11,20 @@ interface DirectoryStatus {
     val configured: Boolean
 }
 
-/** Sinal de prontidão usado pelo deploy: responde depois que as migrações foram aplicadas. */
+/**
+ * Sinal de prontidão usado pelo deploy. A rota pública diz só se a API está pronta; o detalhe
+ * (migrações e diretório) fica na rota autenticada, para não expor o estado interno a qualquer um.
+ */
 @RestController
 class Readiness(private val flyway: Flyway, private val directory: DirectoryStatus) {
     @GetMapping("/api/ready")
-    fun ready() = mapOf(
-        "migrations" to flyway.info().applied().count { it.state.isApplied && !it.state.isFailed },
-        "directoryConfigured" to directory.configured,
-    )
+    fun ready(): ResponseEntity<Map<String, Boolean>> {
+        val ready = migrations() > 0 && directory.configured
+        return ResponseEntity.status(if (ready) HttpStatus.OK else HttpStatus.SERVICE_UNAVAILABLE).body(mapOf("ready" to ready))
+    }
+
+    @GetMapping("/api/ready/detail")
+    fun detail() = mapOf("migrations" to migrations(), "directoryConfigured" to directory.configured)
+
+    private fun migrations() = flyway.info().applied().count { it.state.isApplied && !it.state.isFailed }
 }

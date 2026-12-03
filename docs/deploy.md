@@ -29,7 +29,7 @@ Na conta SSH, instale `~/.config/erp-industrial/deploy.json` com os caminhos abs
 }
 ```
 
-O servidor confere o SHA-256 do arquivo baixado, ativa a distribuição e registra o SHA, a tentativa e o ID do artefato em `/erp-release.json`. O job compara esse recibo com a execução em andamento e verifica a API, o emissor e os arquivos públicos da interface. A conta precisa de Python 3 no servidor, de acesso de escrita às distribuições e ao document root, e de permissão para reiniciar a própria API. Confira o resultado em **Actions → Verificação do ERP → Deploy ERP** e no histórico do ambiente **production**. [Prontidão da API](https://mundoeduk.lufan.com.br/api/ready) · [Emissor OIDC](https://mundoeduk.lufan.com.br/auth/realms/industrial/.well-known/openid-configuration)
+O servidor confere o SHA-256 do arquivo baixado, ativa a distribuição e publica em `/erp-release.json` só uma prova HMAC-SHA256 do SHA, da execução, da tentativa e do ID do artefato. O site não expõe a versão. O job, com a mesma chave no segredo `ERP_RELEASE_PROOF_KEY` do ambiente **production**, calcula a prova esperada e a compara e verifica a API, o emissor e os arquivos públicos da interface. A conta precisa de Python 3 no servidor, de acesso de escrita às distribuições e ao document root, e de permissão para reiniciar a própria API. Confira o resultado em **Actions → Verificação do ERP → Deploy ERP** e no histórico do ambiente **production**. [Prontidão da API](https://mundoeduk.lufan.com.br/api/ready) · [Emissor OIDC](https://mundoeduk.lufan.com.br/auth/realms/industrial/.well-known/openid-configuration)
 
 Se alguma verificação pública falhar, o instalador restaura a API e o índice anterior da interface. As migrações SQL já aplicadas continuam no MariaDB. Antes de integrar uma alteração de esquema, verifique no ensaio que a versão anterior da API ainda consegue usar o esquema atualizado.
 
@@ -72,7 +72,7 @@ Em 01/12/2026, a página de autorização de produção respondeu `Client not fo
 ### Configuração pelo responsável pela hospedagem
 
 1. Na conta que executa a API, autentique a CLI administrativa do Keycloak com um operador autorizado a configurar o realm. Na hospedagem, o Keycloak atende em `http://127.0.0.1:38081/auth`. Por exemplo, `kcadm.sh config credentials --server http://127.0.0.1:38081/auth --realm master --user NOME_DO_OPERADOR` solicita a senha de forma interativa. Para um administrador local do realm, use `--realm industrial`. [CLI administrativa do Keycloak](https://www.keycloak.org/docs/latest/server_admin/index.html#admin-cli)
-2. Execute `python3 scripts/configure_directory.py --kcadm /CAMINHO/keycloak/bin/kcadm.sh` a partir da cópia aprovada. Ele usa a sessão da CLI, configura o cliente de serviço e grava suas variáveis em `~/.config/erp-industrial/directory.env`, um arquivo privado. Uma segunda execução reutiliza o cliente e o segredo. Cada execução também confere o bloqueio após 5 senhas erradas (de 1 a 15 minutos) e a política de senha com 12 ou mais caracteres, diferente do login e das 3 últimas, e grava no realm o que faltar. Se o realm antigo bloquear a edição de login, o configurador informa o impedimento. O responsável pelo realm pode acrescentar `--enable-admin-login-edit` para habilitar a edição administrativa e conservar o bloqueio de alteração pelo próprio titular. O instalador pede revisão do responsável quando a mudança também afetaria autocadastro ou provedores externos. As exigências de e-mail e sobrenome são preservadas. Quando obrigatórios, o Keycloak solicita esses dados ao titular no primeiro acesso.
+2. Execute `python3 scripts/configure_directory.py --kcadm /CAMINHO/keycloak/bin/kcadm.sh` a partir da cópia aprovada. Ele usa a sessão da CLI, configura o cliente de serviço e grava suas variáveis em `~/.config/erp-industrial/directory.env`, um arquivo privado. Uma segunda execução reutiliza o cliente e o segredo. Cada execução também confere o bloqueio após 5 senhas erradas (de 1 a 15 minutos) e a política de senha com 12 ou mais caracteres, diferente do login e das 3 últimas, exige HTTPS fora da rede local (`sslRequired=external`) e grava no realm o que faltar. O titular nunca troca o próprio login; só o administrador. Se o realm antigo bloquear a edição de login, o configurador informa o impedimento. O responsável pelo realm pode acrescentar `--enable-admin-login-edit` para habilitar a edição administrativa e conservar o bloqueio de alteração pelo próprio titular. O instalador pede revisão do responsável quando a mudança também afetaria autocadastro ou provedores externos. As exigências de e-mail e sobrenome são preservadas. Quando obrigatórios, o Keycloak solicita esses dados ao titular no primeiro acesso.
 3. Acrescente o arquivo privado ao serviço `erp-api.service` com a diretiva abaixo em um *drop-in*. Confira que o lançador da API recebe os mesmos valores. Em seguida, execute `systemctl --user daemon-reload` e `systemctl --user restart erp-api.service`.
 
 ```ini
@@ -93,11 +93,13 @@ name=ERP Mundo Eduk
 
 Depois, rode o configurador com `--smtp-file CAMINHO/DO/ARQUIVO`. Ele grava a caixa no realm e liga o "Esqueceu sua senha?". As mensagens de erro nunca citam o arquivo. O link vai para o e-mail da ficha da pessoa (Administração > Pessoas); quem não tem e-mail continua dependendo de um administrador. A senha de um administrador só pode ser trocada por ele mesmo.
 
+**Segundo fator (OTP) para administradores.** O configurador cria o papel `erp-administrador` e os fluxos `erp-navegador` (login) e `erp-redefinir-senha` ("Esqueceu sua senha?"), e os liga ao realm. Quem tem o papel responde a um código de aplicativo autenticador (Google Authenticator, Microsoft Authenticator, FreeOTP) depois da senha, também ao redefini-la por e-mail. No primeiro login depois de virar administrador, o Keycloak mostra o QR code para cadastrar o aplicativo. Quem não é administrador e cadastrou OTP por conta própria continua respondendo a ele. A API concede e retira o papel quando a ficha da pessoa ganha ou perde a administração em alguma fábrica. Uma conta que virou administradora por outro caminho (SQL, suporte) recebe o papel à mão: `kcadm.sh add-roles -r industrial --uusername LOGIN --rolename erp-administrador`. Quem perder o celular pede ao suporte, que confere a identidade da pessoa e apaga a credencial `otp` dela (`kcadm.sh get users/ID/credentials` e `kcadm.sh delete users/ID/credentials/CREDENCIAL`); no login seguinte, o Keycloak pede um novo cadastro. Se um fluxo com esses nomes já existir com outra estrutura, o configurador para e não o altera. O realm de demonstração (`infra/realm.json`) traz o papel, mas não exige OTP, para os testes de ponta a ponta.
+
 ### Conferência antes de ativar uma distribuição
 
 O workflow entrega o pacote `production-directory-v1-<tentativa>`. O publicador anterior busca o nome exato `production-<tentativa>` e ignora o novo pacote. Se o merge ocorrer antes da atualização do publicador, a hospedagem continua com a versão anterior e o job **Deploy ERP** aguarda o recibo por até dez minutos.
 
-Antes da ativação, instale `deploy_release.py`, `pull_release.py` e `check_directory.py` em `~/.local/lib/erp-industrial/`. Salve o executável abaixo como `~/.local/lib/erp-industrial/check-directory`, com permissão de execução para o dono. Acrescente `"directory_check": ["/home/mundoluf/.local/lib/erp-industrial/check-directory"]` a `~/.config/erp-industrial/deploy.json`. O publicador executa a conferência antes da ativação e antes de emitir o recibo `directory_checked` que o GitHub Actions exige. A prontidão da nova versão também exige `directoryConfigured` em `/api/ready`, calculado a partir das variáveis carregadas na própria JVM. O verificador deve receber os mesmos valores carregados pela API.
+Antes da ativação, instale `deploy_release.py`, `pull_release.py` e `check_directory.py` em `~/.local/lib/erp-industrial/`. Salve o executável abaixo como `~/.local/lib/erp-industrial/check-directory`, com permissão de execução para o dono. Acrescente `"directory_check": ["/home/mundoluf/.local/lib/erp-industrial/check-directory"]` a `~/.config/erp-industrial/deploy.json`. O publicador executa a conferência antes da ativação e antes de emitir o recibo `directory_checked` que o GitHub Actions exige. A prontidão da nova versão exige `ready: true` em `/api/ready`, que só fica verdadeiro com as migrações aplicadas e o diretório configurado nas variáveis carregadas na própria JVM. A rota pública não detalha o estado; quem está autenticado vê migrações e diretório em `/api/ready/detail`. O verificador deve receber os mesmos valores carregados pela API.
 
 ```sh
 #!/bin/sh
@@ -107,6 +109,19 @@ set -a
 . "$HOME/.config/erp-industrial/directory.env"
 exec python3 "$HOME/.local/lib/erp-industrial/check_directory.py"
 ```
+
+### Chave do recibo de versão
+
+O publicador e o deploy manual (`deploy_release.py <sha> <execução>`) gravam o recibo depois de ativar a versão. Assim, `/erp-release.json` nunca fica com uma versão antiga. Os dois leem a chave do arquivo indicado em `"release_proof_key"` no `deploy.json`, e recusam ativar sem ela. Gere a chave no servidor e envie-a ao GitHub sem exibi-la:
+
+```sh
+umask 077
+python3 -c 'import secrets; print(secrets.token_hex(32))' > ~/.config/erp-industrial/release-proof-key
+# Na máquina com o gh autenticado:
+ssh erp-servidor 'cat ~/.config/erp-industrial/release-proof-key' | gh secret set ERP_RELEASE_PROOF_KEY --env production
+```
+
+Acrescente `"release_proof_key": "/home/mundoluf/.config/erp-industrial/release-proof-key"` ao `deploy.json`. Para trocar a chave, repita os dois passos; o próximo deploy usa a nova.
 
 Execute esse verificador e confira seu código de saída. Ele valida a autenticação do cliente e o papel necessário para administrar usuários. O aceite funcional em produção usa uma conta exclusiva de teste. Crie a conta com uma permissão de consulta, edite o nome, recarregue a ficha e confira o novo valor. Revogue a permissão, recarregue a ficha e confira que o módulo também desapareceu da sessão do titular.
 

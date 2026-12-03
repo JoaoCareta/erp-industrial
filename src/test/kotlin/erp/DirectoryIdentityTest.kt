@@ -127,6 +127,56 @@ class DirectoryIdentityTest {
         }
     }
 
+    @Test fun administratorRoleFollowsTheErpAndOnlyTouchesItsOwnRole() {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val json = JsonMapper.builder().build()
+        val admin = mapOf("id" to "role-id", "name" to "erp-administrador")
+        val other = mapOf("id" to "default-id", "name" to "default-roles-industrial")
+        val mapped = mutableListOf(other)
+        var realmHasRole = true
+        val writes = mutableListOf<String>()
+        server.createContext("/") { exchange ->
+            val path = exchange.requestURI.path
+            val body = exchange.requestBody.bufferedReader().readText()
+            val (code, reply) = when {
+                path.endsWith("/token") -> 200 to """{"access_token":"session"}"""
+                exchange.requestMethod == "GET" && path.endsWith("/role-mappings/realm/available") ->
+                    200 to json.writeValueAsString(if (realmHasRole && admin !in mapped) listOf(admin) else emptyList())
+                exchange.requestMethod == "GET" && path.endsWith("/users/subject/role-mappings/realm") ->
+                    200 to
+                        json.writeValueAsString(mapped)
+                path.endsWith("/users/subject/role-mappings/realm") -> {
+                    writes += exchange.requestMethod + " " + body
+                    if (exchange.requestMethod == "POST") mapped += admin else mapped -= admin
+                    204 to ""
+                }
+                else -> 404 to ""
+            }
+            val bytes = reply.toByteArray()
+            exchange.sendResponseHeaders(code, if (bytes.isEmpty()) -1L else bytes.size.toLong())
+            exchange.responseBody.use { if (bytes.isNotEmpty()) it.write(bytes) }
+        }
+        server.start()
+        try {
+            val issuer = "https://erp.example/realms/industrial"
+            val directory =
+                KeycloakDirectory(json, DirectorySettings(issuer, "http://127.0.0.1:${server.address.port}/auth", "client", "secret"))
+            directory.administrator(issuer, "subject", true)
+            directory.administrator(issuer, "subject", true)
+            assertEquals(listOf(other, admin), mapped)
+            directory.administrator(issuer, "subject", false)
+            directory.administrator(issuer, "subject", false)
+            assertEquals(listOf(other), mapped)
+            val role = """[{"id":"role-id","name":"erp-administrador"}]"""
+            assertEquals(listOf("POST $role", "DELETE $role"), writes)
+            // Um realm sem o papel não foi preparado pelo configurador: o ERP não concede administração sem segundo fator.
+            realmHasRole = false
+            assertEquals(503, assertThrows<DomainError> { directory.administrator(issuer, "subject", true) }.status)
+        } finally {
+            server.stop(0)
+        }
+    }
+
     @Test fun directoryFailuresKeepTheirMeaningAndNeverAcceptAnUncorrelatedSubject() {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val mapper = JsonMapper.builder().build()

@@ -6,7 +6,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.error import URLError
 
-from deploy_release import ISSUER, ORIGIN, fetch, validate_readiness
+from deploy_release import ISSUER, ORIGIN, fetch, release_proof, validate_readiness
 
 
 class AssetLinks(HTMLParser):
@@ -43,6 +43,7 @@ if __name__ == "__main__":
         expected = {"sha": os.environ["GITHUB_SHA"], "run": int(os.environ["GITHUB_RUN_NUMBER"]),
                     "attempt": int(os.environ["GITHUB_RUN_ATTEMPT"]), "artifact": int(os.environ["ERP_ARTIFACT_ID"]),
                     "directory_checked": True}
+        expected = {"proof": release_proof(os.environ["ERP_RELEASE_PROOF_KEY"].strip().encode(), expected)}
         deadline = time.monotonic() + 600
         while time.monotonic() < deadline:
             try:

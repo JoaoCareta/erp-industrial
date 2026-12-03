@@ -197,9 +197,16 @@ class EngineeringTest @Autowired constructor(
     }
 
     @Test fun httpErrorsAndReadiness() {
+        // Sem o segredo do diretório nos testes, a rota pública só diz "não pronto", sem detalhe.
         mvc.get("/api/ready").andExpect {
+            status { isServiceUnavailable() }
+            jsonPath("$.ready") { value(false) }
+            jsonPath("$.migrations") { doesNotExist() }
+        }
+        mvc.get("/api/ready/detail").andExpect { status { isUnauthorized() } }
+        mvc.get("/api/ready/detail") { with(actor) }.andExpect {
             status { isOk() }
-            jsonPath("$.directoryConfigured") { isBoolean() }
+            jsonPath("$.directoryConfigured") { value(false) }
             jsonPath("$.migrations") { isNumber() }
         }
         mvc.get("/api/units/eduk/sectors/corte/team").andExpect { status { isUnauthorized() } }
