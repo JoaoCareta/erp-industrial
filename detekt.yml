@@ -4,7 +4,7 @@ complexity:
     allowedLines: 300
   LongParameterList:
     allowedFunctionParameters: 7
-    allowedConstructorParameters: 8
+    allowedConstructorParameters: 7
     ignoreDataClasses: true
   TooManyFunctions:
     allowedFunctionsPerFile: 15

@@ -93,6 +93,19 @@ class EngineeringRulesTest {
         val withOther = items + (otherUnit.id to otherUnit)
         val wrongUnit = sheet.copy(materials = listOf(MaterialLine(material.id, otherUnit.id, "0.5".toBigDecimal())))
         invalid { PublicationSnapshot.of(product, wrongUnit) { id, _ -> withOther.getValue(id) } }
+        val secondWrong = sheet.copy(materials = sheet.materials + MaterialLine(material.id, otherUnit.id, "1".toBigDecimal()))
+        val second = invalid { PublicationSnapshot.of(product, secondWrong) { id, _ -> withOther.getValue(id) } }
+        assertEquals("Material 2: confira a unidade", second.message)
+
+        // Duas peças na mesma etapa somam os minutos por kit.
+        val roof = Item(UUID.randomUUID(), Kind.PART, ItemInput("TEL", "Telhado"))
+        val withRoof = items + (roof.id to roof)
+        val shared = sheet.copy(
+            pieces =
+            pieces + PieceLine(roof.id, 1, listOf("Corte"), stageMinutes = mapOf("Corte" to "2".toBigDecimal())),
+        )
+        val summed = PublicationSnapshot.of(product, shared) { id, _ -> withRoof.getValue(id) }.stageMinutes()
+        assertEquals(0, "3.5".toBigDecimal().compareTo(summed.getValue("Corte")))
         val nothing = sheet.copy(materials = listOf(MaterialLine(material.id, unit.id, "0".toBigDecimal())))
         invalid { PublicationSnapshot.of(product, nothing, ::lookup) }
         invalid {

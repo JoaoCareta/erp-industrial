@@ -49,6 +49,12 @@ class StockDomainTest {
         assertThrows<DomainError.Conflict> { ledger(receipt, done).post(Posting.Reversal(reversal.request, id()), unit) }
         assertThrows<DomainError.Conflict> { ledger(receipt).post(Posting.Reversal(receipt.requestId, receipt.requestId), unit) }
         assertThrows<DomainError.Conflict> { ledger(receipt, done).post(Posting.Reversal(id(), receipt.requestId), unit) }
+        // Com saldo de outra entrada, só a regra "já estornado" recusa o segundo estorno.
+        val more = LedgerEntry(id(), MovementKind.RECEIPT, q("20"), null)
+        assertThrows<DomainError.Conflict> { ledger(receipt, done, more).post(Posting.Reversal(id(), receipt.requestId), unit) }
+        assertEquals(-q("20"), ledger(receipt, done, more).post(Posting.Reversal(id(), more.requestId), unit))
+        requireLedgerQuantity(BigDecimal.ONE)
+        assertThrows<DomainError.Conflict> { requireLedgerQuantity(BigDecimal.ZERO) }
         assertThrows<DomainError.NotFound> { ledger().post(Posting.Reversal(id(), id()), unit) }
         assertThrows<DomainError.Conflict> { ledger(done).post(Posting.Reversal(id(), done.requestId), unit) }
     }

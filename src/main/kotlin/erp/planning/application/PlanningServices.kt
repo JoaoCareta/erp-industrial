@@ -1,18 +1,14 @@
 package erp.planning.application
 
-import erp.engineering.api.CatalogLookup
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.ProductionSheet
 import erp.planning.api.AssemblyOption
-import erp.planning.api.PartMoved
 import erp.planning.api.PlanningQueries
 import erp.planning.api.PlanningWeek
 import erp.planning.domain.Capacity
 import erp.planning.domain.KitPart
 import erp.planning.domain.PartBalance
 import erp.planning.domain.PartEvent
-import erp.planning.domain.PartLedger
-import erp.planning.domain.PartMove
 import erp.planning.domain.capacity
 import erp.production.api.ProductionOrders
 import erp.shared.kernel.Actor
@@ -20,7 +16,6 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.AssemblyStock
 import erp.stock.api.MaterialBalances
-import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
@@ -43,13 +38,11 @@ private val WEEK = Duration.ofHours(168)
 @Service
 class PartPlanning(
     private val sheets: ProductionCatalog,
-    private val catalog: CatalogLookup,
     private val orders: ProductionOrders,
     private val assembly: AssemblyStock,
     private val materials: MaterialBalances,
     private val movements: PieceMovements,
     private val clock: Clock,
-    private val events: ApplicationEventPublisher,
 ) : PlanningQueries {
     override fun week(group: GroupId, plant: PlantId): PlanningWeek = week(group, plant, Instant.now(clock))
 
@@ -92,22 +85,6 @@ class PartPlanning(
                 capacity.parts.filter { it.kits == capacity.kits }.map { it.name },
             )
         }.sortedWith(compareBy({ it.productName }, { it.productId }, { -it.version }))
-    }
-
-    fun history(plant: PlantId): List<PartEvent> = movements.all(plant)
-
-    /** A conta da peça serializa os movimentos manuais e as separações da mesma peça. */
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun move(group: GroupId, plant: PlantId, move: PartMove, actor: Actor): PartEvent {
-        catalog.part(group, move.partId)
-        assembly.lockParts(plant, listOf(move.partId))
-        val current = balances(group, plant)[move.partId] ?: PartBalance()
-        val (event, isNew) = PartLedger(movements.all(plant)).move(move, current)
-        if (isNew) {
-            movements.insert(plant, event, actor)
-            events.publishEvent(PartMoved(plant, move.partId))
-        }
-        return event
     }
 
     private fun ProductionSheet.parts() = pieces.map { KitPart(checkNotNull(it.partId), it.name, it.perKit) }

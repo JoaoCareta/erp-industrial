@@ -17,19 +17,42 @@ A cobertura de linhas diz que um teste passou pelo código, não que ele percebe
 
 ## Números em 02/12/2026
 
-- Backend: 1.335 de 1.401 mutantes mortos (**95,3%**), com o filtro preciso; força dos testes 97%, linhas dos alvos 99%. Dos mortos, 35 são por tempo esgotado (laço que não termina depois da mutação); sem eles seriam 92,8%.
-- Front: 1.477 de 1.488 (**99,3%**, contando 2 por tempo esgotado).
-- O número anterior do backend, 94,1% (1.114 de 1.184), foi medido com o `avoidCallsTo` e escondia 247 mutantes; não é comparável com o atual.
+- Backend: 1.355 de 1.395 (**97,1%**, contando 45 por tempo esgotado); força dos testes 98%, cobertura de linhas 99%. Dos 40 não mortos, 39 são os equivalentes abaixo; o 40º era real (observação de 1 caractere no `Supplement`, `ExternalLot.kt:32`) e ganhou teste depois da medição.
+- Front: 1.477 de 1.488 (**99,3%**, contando 2 por tempo esgotado). O front não mudou desde essa medição.
+- Medições anteriores do backend: 95,3% (1.335 de 1.401), antes dos testes desta rodada; 94,1% (1.114 de 1.184), com o `avoidCallsTo`, que escondia 247 mutantes e não é comparável.
 - As duas medições rodam sozinhas na máquina. Outra suíte em paralelo transforma lentidão em mutante morto por tempo esgotado (46 numa rodada feita junto com o Vitest).
 
 ## Sobreviventes conhecidos
 
-Backend (66: 37 vivos e 29 sem cobertura), por tipo:
-- Condições (28): código de funções `inline` do Kotlin (`forEachIndexed`, `any`, `firstOrNull`, `ensure*` de `DomainError.kt`), que o compilador copia para quem chama, deixando a cópia original sem cobertura, e limites de regra de verdade em `Permissions.kt`, `Administration.kt`, `Publication.kt`, `Parts.kt` e `Ledger.kt`; os dois grupos não foram separados um a um, e cada novo teste de regra deve tentar matar os do segundo.
-- Retornos (18): getters de `value class` (`PlantId.value`, `GroupId.value`, `Reason.text`), em que o valor circula desembrulhado e o getter não é chamado; getters de `PersonInput`, que chegam só pela desserialização da API e são cobertos na integração, fora da conta; e listas vazias equivalentes em `Permissions.kt`.
-- `!!` (8): `Intrinsics.checkNotNull` em valores que os testes nunca entregam nulos.
-- `throwIndexOverflow` (8): proteção do `forEachIndexed` contra mais de 2³¹ itens.
-- Outros (4): liberação de recurso em `PhotoContent.kt` (`dispose`, `closeFinally`) e dois incrementos.
+Backend: cada sobrevivente foi localizado na linha de origem, inclusive o código que o Kotlin copia de funções `inline` (o
+Pitest numera essa cópia depois do fim do arquivo; o mapa fica no atributo `SourceDebugExtension` da classe, que o
+`javap -v` mostra). Todos são equivalentes:
+
+- **`this is Collection` de `any`, `all` e `none` (11).** A biblioteca começa com `if (this is Collection && isEmpty())`;
+  negar o `is Collection` numa lista só pula um atalho, e o laço chega à mesma resposta. Em `Permissions.kt:171` e `:214`,
+  `Simulation.kt:100`, `Routing.kt:100`, `Sheet.kt:35`, `:47` e `:53`, `Parts.kt:86` e `:91`, `Ledger.kt:78` e
+  `SalesChannel.kt:89`. A outra metade da condição (`isEmpty()`) é morta pelos testes; foi assim que apareceram os dois
+  estornos duplos sem teste que esta rodada cobriu.
+- **`throwIndexOverflow` (8).** Proteção de `forEachIndexed` e `mapIndexed` contra mais de 2³¹ itens: `Simulation.kt:87` e
+  `:91`, `Routing.kt:35`, `:47` e `:53`, `Sheet.kt:68` e `:73`, `Publication.kt:36`.
+- **`checkNotNull` do compilador (8).** Valores que vêm do Java (`BigDecimal.add`, `multiply`, `Map.values`) e entram num tipo
+  não nulo; nenhum desses arquivos tem `!!`. `InternalCost.kt:83`, `:96`, `:107` (duas) e `:109`, `Simulation.kt:101` e
+  `:105`, `ExternalLot.kt:173`.
+- **Limites que não mudam o resultado (4).** `<` virando `<=` dentro de `minOf` (`Parts.kt:121`) e de `maxOfOrNull`
+  (`ExternalLot.kt:144`): o empate escolhe um valor igual. `Allocation.kt:14` e `:15`: com variação zero, os dois lados
+  devolvem zero (a conferência nunca ocupa mais do que a própria quantidade) e o laço para antes de alterar uma separação.
+- **Cópia original de função `inline` (3).** `ensure`, `ensureNotNull` e `ensureNoConflict` (`DomainError.kt`) rodam
+  copiados em quem chama; cada cópia tem os próprios mutantes, mortos pelos testes de cada regra. Tirar o `inline` faria
+  perder essa verificação por regra.
+- **Getters de `value class` (3).** `PlantId.value`, `GroupId.value` e `Reason.text`: o Kotlin lê o valor desembrulhado e
+  nunca chama o getter.
+- **Liberação de recurso (2).** `reader.dispose()` e o fechamento do fluxo em `PhotoContent.kt`; a falta deles não muda a
+  foto aceita nem a mensagem.
+
+Esta rodada também tirou mutantes equivalentes de propósito, em vez de listá-los: retornos antecipados de `emptyList()` em
+`Permissions.kt` (o mutante trocava lista vazia por lista vazia), o `Long` devolvido e nunca usado pelo `add` de
+`ExternalLot.covers`, o getter de um `companion` privado em `Ledger.kt`, a quantidade positiva já recusada pelo
+`Sheet.validate()` em `Publication.kt` e a checagem `module.id == "costs"` redundante em `Permissions.kt`.
 
 Front (10), todos equivalentes:
 - `pricing.ts:50` e `:52`: `amount < 0n` virando `<= 0n` só muda com zero, e `-0n` é igual a `0n`.

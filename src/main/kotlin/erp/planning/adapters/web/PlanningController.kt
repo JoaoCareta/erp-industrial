@@ -8,6 +8,7 @@ import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.PublishedProduct
 import erp.planning.api.PlanningWeek
 import erp.planning.application.AssemblyOrder
+import erp.planning.application.PartMoveService
 import erp.planning.application.PartPlanning
 import erp.planning.application.Replenishment
 import erp.planning.application.Restock
@@ -49,6 +50,7 @@ private val FACTORY_ZONE: ZoneId = ZoneId.of("America/Sao_Paulo")
 class PlanningController(
     private val sheets: ProductionCatalog,
     private val planning: PartPlanning,
+    private val moves: PartMoveService,
     private val separations: SeparationService,
     private val replenishment: Replenishment,
 ) {
@@ -60,7 +62,7 @@ class PlanningController(
     @ScopedProjection
     @GetMapping("/movements")
     @RequiresAction(Actions.PLANNING_READ)
-    fun history(access: PlantAccess): List<PartEvent> = planning.history(access.plant)
+    fun history(access: PlantAccess): List<PartEvent> = moves.history(access.plant)
 
     @ScopedProjection
     @GetMapping("/products/{product}/versions/{version}/capacity")
@@ -76,7 +78,7 @@ class PlanningController(
         val reason = input.reason.trim()
         ensure(reason.length in 1..Limits.NOTE) { "Informe um motivo de até ${Limits.NOTE} caracteres" }
         val move = PartMove(key, input.partId, PartMoveKind.parse(input.kind), quantity, reason, input.origin)
-        return planning.move(access.group, access.plant, move, access.actor)
+        return moves.move(access.group, access.plant, move, access.actor)
     }
 
     @ScopedProjection

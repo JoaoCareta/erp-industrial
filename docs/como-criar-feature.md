@@ -16,7 +16,7 @@ Comece pelo teste que demonstra o comportamento (regra do [AGENTS.md](../AGENTS.
 
 - Onde: `src/main/kotlin/erp/<contexto>/application/`.
 - O serviço abre a transação (`@Transactional` só existe aqui), carrega o agregado, chama a regra e grava pela porta.
-- Comando que muda a fábrica publica o seu fato (um `PlantEvent` na `api` do contexto) **depois** de gravar; uma repetição idempotente não grava e não publica. O `FactDiscipline` (`src/test/kotlin/erp/`) cerca todo método `@Transactional` nos testes de integração e falha se o fato sair antes da gravação ou sem gravação.
+- Comando que muda a fábrica publica o seu fato (um `PlantEvent` na `api` do contexto) **depois** de gravar; uma repetição idempotente não grava e não publica. O `FactDiscipline` (`src/test/kotlin/erp/`) cerca todo método `@Transactional` nos testes de integração e falha se o fato sair antes da gravação ou sem gravação. Na administração de acesso, o comando termina em `AdministrationGate.done`, que audita e publica juntos.
 - A porta é uma interface em `Ports.kt`. Leituras de lista devolvem direto o tipo de resposta ([ADR 0001](adr/0001-leitura-por-sql-direto.md)).
 - Se outro contexto precisa do dado, publique na `api`; se você precisa do dado de outro, declare a SPI na sua `api` ([ADR 0002](adr/0002-spi-na-api-do-consumidor.md)). Porta nova entra em `PortContractTest` com a resposta para dado ausente e o erro que o consumidor espera.
 - Exemplo: `ProfileAdministrationService.createProfile`/`updateProfile` e a porta `ProfileRepository` em `access/application/Ports.kt`.

@@ -182,10 +182,10 @@ data class Authority(
     }
 
     /** As regras legadas são materializadas na primeira edição, para que a conta gerenciada preserve o alcance anterior. */
-    fun editableRules(): List<PersonRule> {
-        if (managed) return personal
-        if (administrator) return emptyList()
-        return PermissionCatalog.keys.filterNot { it.startsWith("admin.") }.flatMap { key ->
+    fun editableRules(): List<PersonRule> = when {
+        managed -> personal
+        administrator -> emptyList()
+        else -> PermissionCatalog.keys.filterNot { it.startsWith("admin.") }.flatMap { key ->
             old.filter { it.first == PermissionCatalog.legacy(key) }.map { PersonRule(key, it.second, Decision.ALLOW) }
         }
     }
@@ -202,26 +202,30 @@ data class Authority(
         for (module in PermissionCatalog.modules) result.addAll(unitWideActions(module))
         result.addAll(dashboardFields())
         if (scope("orders.data.costs").granted) result.add("orders.data.costs")
+        // Simular em toda a unidade já exige abrir Custos em toda a unidade (ou a mesma concessão legada).
+        if (scope("costs.simulate").unrestricted) result.add("costs.simulate.unit")
         return result.sorted()
     }
 
     /** Sufixos `.unit` do módulo, anunciados só a quem o abre na fábrica inteira. */
     private fun unitWideActions(module: PermissionModule): List<String> {
         val reading = scope(module.id + ".open")
-        if (!reading.unrestricted) return emptyList()
-        val result = mutableListOf(module.id + ".unit")
-        if (module.id in FULL_RECORD_MODULES && module.fields.all { reading.allowsField(it.key) }) {
-            if (scope(module.id + ".write").unrestricted) result.add(module.id + ".write.unit")
-            if (module.id == "sales" && scope("stock.write").unrestricted) result.add("sales.stock.unit")
+        val result = mutableListOf<String>()
+        if (reading.unrestricted) {
+            result.add(module.id + ".unit")
+            if (module.id in FULL_RECORD_MODULES && module.fields.all { reading.allowsField(it.key) }) {
+                if (scope(module.id + ".write").unrestricted) result.add(module.id + ".write.unit")
+                if (module.id == "sales" && scope("stock.write").unrestricted) result.add("sales.stock.unit")
+            }
         }
-        if (module.id == "costs" && scope("costs.simulate").unrestricted) result.add("costs.simulate.unit")
         return result
     }
 
     private fun dashboardFields(): List<String> {
         val dashboard = scope("dashboard.open")
-        if (!dashboard.unrestricted) return emptyList()
-        return listOf("dashboard.data.prices", "dashboard.data.costs", "dashboard.data.management").filter { dashboard.allowsField(it) }
+        return listOf("dashboard.data.prices", "dashboard.data.costs", "dashboard.data.management").filter {
+            dashboard.unrestricted && dashboard.allowsField(it)
+        }
     }
 
     fun summary(): List<EffectiveModule> = PermissionCatalog.modules.map { module ->

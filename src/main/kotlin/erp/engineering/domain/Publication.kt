@@ -35,9 +35,7 @@ data class PublicationSnapshot(
             val parts = sheet.pieces.map { lookup(it.partId, Kind.PART).usable() }
             val materials = sheet.materials.mapIndexed { index, line ->
                 val material = lookup(line.materialId, Kind.MATERIAL).usable()
-                ensure(line.quantity.signum() > 0 && material.value.unitId == line.unitId) {
-                    "Material ${index + 1}: confira quantidade e unidade"
-                }
+                ensure(material.value.unitId == line.unitId) { "Material ${index + 1}: confira a unidade" }
                 val unit = lookup(line.unitId, Kind.UNIT).usable()
                 MaterialNames(material, unit, lookup(checkNotNull(material.value.categoryId), Kind.CATEGORY))
             }

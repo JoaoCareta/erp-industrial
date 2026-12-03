@@ -32,9 +32,6 @@ class AdministrationGate(
         return group
     }
 
-    /** Chamado depois da gravação; uma repetição idempotente não chega aqui. */
-    fun changed(plant: PlantId) = events.publishEvent(AdministrationChanged(plant))
-
     /** Uma fábrica ainda legada compartilha a maior revisão conhecida da conta até a primeira política local ser gravada. */
     fun person(plant: PlantId, id: UUID, sectors: List<Sector>? = null): AdminPerson {
         if (!policies.present(id, plant)) notFound("Pessoa não encontrada")
@@ -57,6 +54,15 @@ class AdministrationGate(
 
     fun log(actor: Actor, action: String, plant: PlantId, id: UUID) =
         audit.record(actor.subject, action, "$plant/$id", "allowed", "Administração do ERP")
+
+    /**
+     * Fecha o comando: audita a ação principal e publica o fato. Fica por último, depois de toda gravação; uma repetição
+     * idempotente devolve antes e não chega aqui, por isso a auditoria e o fato não se separam.
+     */
+    fun done(actor: Actor, action: String, plant: PlantId, target: Any, detail: String = "Administração do ERP") {
+        audit.record(actor.subject, action, "$plant/$target", "allowed", detail)
+        events.publishEvent(AdministrationChanged(plant))
+    }
 
     fun logRules(actor: Actor, plant: PlantId, id: UUID, before: List<PersonRule>, after: List<PersonRule>) {
         for ((scope, change) in ruleChanges(before, after)) {

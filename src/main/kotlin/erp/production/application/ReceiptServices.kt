@@ -1,16 +1,13 @@
 package erp.production.application
 
 import erp.access.api.RecordScope
-import erp.engineering.api.MaterialReference
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.FinishedBalance
-import erp.production.api.InternalCostGate
 import erp.production.api.KitReceiving
 import erp.production.api.KitsReceived
 import erp.production.api.OrderView
 import erp.production.api.ReceiptRecounted
 import erp.production.api.RecountResolved
-import erp.production.domain.IntermediateCheck
 import erp.production.domain.KitRecount
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
@@ -23,7 +20,6 @@ import erp.shared.kernel.ensure
 import erp.shared.kernel.notFound
 import erp.stock.api.AssemblyStock
 import erp.stock.api.FinishedStock
-import erp.stock.api.InternalProductionStock
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -37,9 +33,8 @@ class ReceiptService(
     private val receipts: KitReceiptRepository,
     private val finished: FinishedStock,
     private val assembly: AssemblyStock,
-    private val internal: InternalProductionStock,
-    private val costs: InternalCostGate,
     private val external: ExternalKitBacklog,
+    private val intermediates: IntermediateReceipts,
     private val events: ApplicationEventPublisher,
 ) : KitReceiving {
     override fun balance(plant: PlantId, order: OrderView): FinishedBalance {
@@ -49,10 +44,7 @@ class ReceiptService(
 
     private fun balance(plant: PlantId, order: ProductionOrder): FinishedBalance {
         val output = order.output ?: return balance(plant, order.view())
-        val entries = internal.receipts(plant, order.id)
-        val received = entries.sumOf { it.quantity }
-        val lost = entries.sumOf { it.lost }
-        return FinishedBalance(received, order.quantity - received - lost, internal.available(plant, output.materialId), lost)
+        return intermediates.balance(plant, order, output)
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -72,13 +64,14 @@ class ReceiptService(
             ensure(quantity >= 1) { "Informe um número inteiro a partir de 1" }
             return receiveKits(plant, order, request, quantity, actor, actorName, external = false)
         }
-        val entries = internal.receipts(plant, id).map { IntermediateCheck(it.id, it.quantity, it.lost) }
-        if (!ReceiptPolicy.acceptsIntermediate(order, request, quantity, lost, entries)) return balance(plant, order)
-        costs.requireEstimate(plant, id)
-        val material = MaterialReference(output.materialId, output.materialCode, output.materialName, output.unitId, output.unitCode)
-        internal.receive(plant, id, request, material, quantity, lost, actor, actorName)
-        events.publishEvent(KitsReceived(plant, id, quantity, lost))
+        intermediates.receive(plant, order, output, IntermediateEntry(request, quantity, lost), actor, actorName)
         return balance(plant, order)
+    }
+
+    /** Linhas conferidas da OS; as de intermediário seguem a regra de pessoas de [IntermediateReceipts.lines]. */
+    fun lines(plant: PlantId, id: UUID, scope: RecordScope): List<ReceiptLine> {
+        if (orders.aggregate(plant, id).producesIntermediate) return intermediates.lines(plant, id, scope)
+        return receipts.lines(plant, id).map { ReceiptLine(it.id, it.quantity, it.effective, it.revision) }
     }
 
     /** Entradas internas e entregas externas de kits compartilham o mesmo limite e bloqueio da OS. */
@@ -142,21 +135,9 @@ class RecountService(
     private val recounts: RecountRepository,
     private val finished: FinishedStock,
     private val assembly: AssemblyStock,
-    private val internal: InternalProductionStock,
     private val external: ExternalKitBacklog,
     private val events: ApplicationEventPublisher,
 ) {
-    /** O autor de cada conferência de intermediário aparece só para quem vê o campo de pessoas das OS. */
-    fun lines(plant: PlantId, id: UUID, scope: RecordScope): List<ReceiptLine> {
-        if (orders.aggregate(plant, id).producesIntermediate) {
-            val people = scope.allowsField("orders.data.people")
-            return internal.receipts(plant, id).map {
-                ReceiptLine(it.id, it.quantity, it.quantity, 0, it.lost, it.actor.takeIf { people }, it.receivedAt)
-            }
-        }
-        return receipts.lines(plant, id).map { ReceiptLine(it.id, it.quantity, it.effective, it.revision) }
-    }
-
     fun history(plant: PlantId): List<Correction> = recounts.all(plant).map { it.view() }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

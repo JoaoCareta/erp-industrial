@@ -1,5 +1,6 @@
 package erp.production.application
 
+import erp.access.api.RecordScope
 import erp.engineering.api.ProductionCatalog
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.InternalCostGate
@@ -16,6 +17,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
+import erp.shared.kernel.forbidden
 import erp.stock.api.AssemblyStock
 import erp.stock.api.ReservationLine
 import erp.stock.api.StockReservations
@@ -74,9 +76,12 @@ class OrderLifecycle(
 
     /** Encerra a OS devolvendo a reserva restante e cancelando separações abertas. Intermediários registram o custo final. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun close(plant: PlantId, id: UUID, actor: Actor, reason: Reason, totalCost: String?): OrderView {
+    fun close(plant: PlantId, id: UUID, actor: Actor, reason: Reason, totalCost: String?, reading: RecordScope): OrderView {
         val order = orders.required(plant, id, lock = true)
-        if (order.producesIntermediate) costs.finalize(plant, id, totalCost)
+        if (order.producesIntermediate) {
+            if (!reading.allowsField("orders.data.costs")) forbidden()
+            costs.finalize(plant, id, totalCost)
+        }
         if (!order.close(reason.text, totalCost, external.outstandingKits(plant, id))) return order.view()
         reservations.releaseRemaining(plant, id, order.materials.map { it.materialId })
         assembly.close(plant, id)

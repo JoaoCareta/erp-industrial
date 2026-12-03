@@ -82,6 +82,20 @@ class PermissionRulesTest {
         assertEquals(setOf("a"), local.scope("sales.open").sectors)
     }
 
+    /** Só os módulos de registro completo anunciam `.write.unit`; o Planejamento, mesmo com tudo, não. */
+    @Test fun writeUnitIsOnlyForFullRecordModules() {
+        val planner = managed.copy(unitWide = setOf("planning.open", "planning.write", "planning.data.people"))
+        assertTrue("planning.unit" in planner.advertised())
+        assertFalse("planning.write.unit" in planner.advertised())
+        assertEquals(
+            listOf(
+                "people.write", "people.delete", "people.preview", "people.delegate", "teams.write", "teams.delete",
+                "profiles.write", "profiles.delete", "sectors.write",
+            ),
+            PermissionCatalog.capabilities,
+        )
+    }
+
     @Test fun summaryListsGrantedActionsAndWhereTheyHold() {
         val actor = managed.copy(
             personal = listOf(on("sales.open"), on("sales.write"), on("orders.open", "a")),

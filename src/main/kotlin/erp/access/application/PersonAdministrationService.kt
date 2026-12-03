@@ -59,8 +59,7 @@ class PersonAdministrationService(
         gate.lockedGroup(actor, plant)
         requireRevision(gate.person(plant, id).revision, revision)
         val directory = identity.remove(actor, id)
-        gate.log(actor, "account.remove", plant, id)
-        gate.changed(plant)
+        gate.done(actor, "account.remove", plant, id)
         directory()
     }
 
@@ -86,11 +85,10 @@ class PersonAdministrationService(
         personPolicies.setProfile(plant, id, input.profileId)
         gate.logProfile(actor, plant, id, prior?.profileId, input.profileId)
         gate.logRules(actor, plant, id, prior?.rules.orEmpty(), input.rules)
-        gate.log(actor, if (prior == null) "account.create" else "account.update", plant, id)
         if (input.administrator != (prior?.administrator ?: false)) {
             gate.log(actor, if (input.administrator) "admin.grant" else "admin.revoke", plant, id)
         }
-        gate.changed(plant)
+        gate.done(actor, if (prior == null) "account.create" else "account.update", plant, id)
         val person = gate.person(plant, id)
         directory()
         return person

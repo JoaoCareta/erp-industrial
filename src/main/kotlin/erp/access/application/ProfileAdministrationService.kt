@@ -49,8 +49,7 @@ class ProfileAdministrationService(private val gate: AdministrationGate, private
         gate.lockedGroup(actor, plant)
         requireRevision((profiles.profile(plant, id) ?: notFound("Perfil não encontrado")).revision, revision)
         profiles.removeProfile(plant, id)
-        gate.log(actor, "profile.remove", plant, id)
-        gate.changed(plant)
+        gate.done(actor, "profile.remove", plant, id)
     }
 
     private fun requireUniqueName(plant: PlantId, id: UUID, input: ProfileInput) {
@@ -62,8 +61,7 @@ class ProfileAdministrationService(private val gate: AdministrationGate, private
     private fun saved(actor: Actor, plant: PlantId, id: UUID, input: ProfileInput, existing: AdminProfile?): AdminProfile {
         val rights = { keys: Set<String> -> keys.map { PersonRule(it, null, Decision.ALLOW) } }
         gate.logRules(actor, plant, id, rights(existing?.rights.orEmpty()), rights(input.rights))
-        gate.log(actor, if (existing == null) "profile.create" else "profile.update", plant, id)
-        gate.changed(plant)
+        gate.done(actor, if (existing == null) "profile.create" else "profile.update", plant, id)
         return profiles.profile(plant, id) ?: notFound("Perfil não encontrado")
     }
 }

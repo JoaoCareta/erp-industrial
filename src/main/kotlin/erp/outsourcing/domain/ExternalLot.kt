@@ -162,7 +162,9 @@ data class ExternalLot(
     /** Um lançamento retroativo preserva, em cada dia, tanto o físico com o terceiro como as perdas ainda a repor. */
     private fun covers(on: LocalDate, amount: Long, physical: Boolean): Boolean {
         val changes = sortedMapOf<LocalDate, Long>()
-        fun add(day: LocalDate, delta: Long) = changes.merge(day, delta, Long::plus)
+        fun add(day: LocalDate, delta: Long) {
+            changes.merge(day, delta, Long::plus)
+        }
         deliveries.forEach { add(it.date, if (physical) -it.returned.toLong() - it.lost else it.lost.toLong()) }
         supplements.forEach { add(it.date, if (physical) it.quantity.toLong() else -it.quantity.toLong()) }
         add(on, -amount)

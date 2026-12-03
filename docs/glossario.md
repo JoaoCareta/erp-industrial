@@ -12,11 +12,12 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Apontamento de etapa | `StageReport` | Production | |
 | Perda na etapa | `StageCommand.lost`, `StageReport.lost` | Production | Sai do saldo da etapa e não segue para a próxima. Um apontamento pode ter só perda. |
 | Histórico de apontamentos | `StageReportEntry`, `HISTORY_LIMIT` | Production | Os últimos 500 apontamentos da fábrica, com OS, peça, etapa e quem apontou. |
-| Conferência de kits | `KitReceipt`, `KitRecount` | Production | |
+| Conferência de kits | `KitReceipt`, `KitRecount`; casos de uso `ReceiptService` (a de intermediário em `IntermediateReceipts`) e `RecountService` | Production | |
 | Intermediário | `OrderOutput`, `InternalReceipt` | Production / Stock | Material fabricado internamente, usado por outra OS. |
 | Movimentação / estorno | `Movement`, `Posting.Reversal` | Stock | |
 | Reserva | `Reservation` | Stock | |
 | Separação para montagem | `Separation` | Stock / Planning | |
+| Movimento manual de peças (inventário, reserva, perda, estorno) | `PartMove`, `PartLedger`, `PartMoveService` | Planning | O saldo vem de `PartPlanning.balances`; o movimento serializa pela conta da peça. |
 | Remessa a terceiro / lote | `ExternalLot`, `Shipment` | Outsourcing | O contrato é por `piece` ou por `kit`. |
 | Devolução, perda, complemento | `Delivery`, `Supplement` | Outsourcing | |
 | Venda, expedição, devolução | `Sale`, `SaleDispatch`, `ReturnRecord` | Sales | |
@@ -34,7 +35,7 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Escopo da ação (unidade ou setores) e campos protegidos | `RecordScope`, `<módulo>.data.<campo>` | Access | Handlers marcados com `@ScopedProjection` projetam linhas e campos; os demais exigem a unidade inteira. |
 | Perfil de acesso | `AdminProfile`, `ProfileInput`, `access_profile` | Access | Conjunto nomeado de permissões. O alcance (`ProfileScope`) é a unidade inteira ou os setores das equipes da pessoa. |
 | Tipo de acesso (Personalizado ou Administrador) | `administrator` | Access | Antes chamado "Perfil de acesso" na tela. |
-| Administração de usuários, equipes e perfis | `PersonAdministrationService` (com a conta e o login em `PersonIdentity`), `TeamAdministrationService`, `ProfileAdministrationService`; a tela lê por `AdministrationQuery` | Access | Toda escrita passa pelo `AdministrationGate`: bloqueia o grupo, exige administrador, audita e publica `AdministrationChanged` depois de gravar. |
+| Administração de usuários, equipes e perfis | `PersonAdministrationService` (com a conta e o login em `PersonIdentity`), `TeamAdministrationService`, `ProfileAdministrationService`; a tela lê por `AdministrationQuery` | Access | Toda escrita passa pelo `AdministrationGate`: bloqueia o grupo e exige administrador. O comando termina em `gate.done`, que audita a ação e publica `AdministrationChanged` juntos, depois de gravar; `BoundariesTest.administrationCommandsCloseThroughTheGate` falha se um comando não chegar nele. |
 | Canal de venda e preço de referência | `SalesChannel`, `ChannelSettings` | Costs | A venda congela o canal e o preço de referência na confirmação. |
 | Foto do item | `PhotoContent`, `item_photo` | Engineering | PNG ou JPEG, até 512 KiB. |
 | Subproduto | `isSubproduct` | Engineering | Só materiais. |

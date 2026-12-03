@@ -56,6 +56,7 @@ class OutsourcingRulesTest {
         Delivery(UUID.randomUUID(), day, 0, 1, note)
         Delivery(UUID.randomUUID(), day, 1, 0, "x")
         Supplement(UUID.randomUUID(), day, 1, note)
+        Supplement(UUID.randomUUID(), day, 1, "x")
         for (wrong in listOf({ delivery(0, 0) }, { delivery(0, -1, 2) }, { delivery(0, 2, -1) })) {
             assertThrows<DomainError.Invalid> { wrong() }
         }
@@ -119,6 +120,11 @@ class OutsourcingRulesTest {
         assertNull(lot.completionOn(delivery(6, 3)))
         assertNull(lot.copy(releaseOnCompletion = false).completionOn(delivery(6, 4)))
         assertEquals(day.plusDays(1), lot().completionOn(delivery(1, 10)))
+    }
+
+    @Test fun completionUsesTheLatestOfAllEarlierReturns() {
+        assertEquals(day.plusDays(8), lot(delivery(5, 3), delivery(8, 3)).completionOn(delivery(6, 4)))
+        assertEquals(day.plusDays(8), lot(delivery(8, 3), delivery(5, 3)).completionOn(delivery(6, 4)))
     }
 
     @Test fun supplementsOnlyReplaceLossesOfCompletionContracts() {

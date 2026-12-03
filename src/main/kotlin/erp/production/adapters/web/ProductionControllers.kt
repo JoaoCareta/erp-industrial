@@ -108,11 +108,10 @@ class ProductionOrderController(
         val actor = currentActor()
         val reading = authorizer.unitScope(actor, ORDERS_OPEN, PlantId(plant))
         authorizer.require(actor, Actions.PRODUCTION_CLOSE, PlantId(plant))
-        if (orders.get(PlantId(plant), id).output != null && !reading.allowsField("orders.data.costs")) forbidden()
         return visibility.fullOrder(
             PlantId(plant),
             reading,
-            lifecycle.close(PlantId(plant), id, actor, Reason.of(input.reason), input.totalCost),
+            lifecycle.close(PlantId(plant), id, actor, Reason.of(input.reason), input.totalCost, reading),
         )
     }
 
@@ -203,7 +202,7 @@ class ReceiptController(private val receipts: ReceiptService, private val recoun
     @ScopedProjection
     @GetMapping("/{id}/receipt-lines")
     fun lines(@PathVariable plant: String, @PathVariable id: UUID): List<ReceiptLine> =
-        recounts.lines(PlantId(plant), id, authorizer.unitScope(currentActor(), ORDERS_OPEN, PlantId(plant)))
+        receipts.lines(PlantId(plant), id, authorizer.unitScope(currentActor(), ORDERS_OPEN, PlantId(plant)))
 
     @GetMapping("/corrections")
     @RequiresAction(Actions.PRODUCTION_READ)

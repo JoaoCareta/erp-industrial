@@ -363,7 +363,10 @@ class StockLedgerRegressionTest @Autowired constructor(
                             execution.report(PlantId(plant), order, report, command, operator, "Operador")
                         },
                         Step("encerra OS $index", consumed - required) {
-                            orders.close(PlantId(plant), order, operator, erp.shared.kernel.Reason.of("Fim do lote"), null)
+                            val reading = erp.access.api.RecordScope(erp.shared.kernel.GroupId(plant), true, emptySet(), true) { _, _ ->
+                                true
+                            }
+                            orders.close(PlantId(plant), order, operator, erp.shared.kernel.Reason.of("Fim do lote"), null, reading)
                         },
                     ),
                 ),

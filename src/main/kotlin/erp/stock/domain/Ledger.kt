@@ -75,7 +75,7 @@ class MaterialLedger(
 
     private fun reversal(source: UUID): Quantity {
         val origin = entries.find { it.requestId == source } ?: notFound("Material ou movimento ausente")
-        ensureNoConflict(origin.kind in reversible && entries.none { it.sourceId == source }) {
+        ensureNoConflict(origin.kind in REVERSIBLE && entries.none { it.sourceId == source }) {
             "Movimento já estornado ou inválido para estorno"
         }
         return -origin.quantity
@@ -87,11 +87,10 @@ class MaterialLedger(
         ensureNoConflict(posting.kind != MovementKind.OPENING || entries.isEmpty()) { "O extrato já possui movimentação" }
         return posting.quantity
     }
-
-    private companion object {
-        val reversible = setOf(MovementKind.OPENING, MovementKind.RECEIPT)
-    }
 }
+
+/** Só entradas são estornáveis; consumo, reserva e o próprio estorno não. */
+private val REVERSIBLE = setOf(MovementKind.OPENING, MovementKind.RECEIPT)
 
 /** Quantidade de material reservada, consumida ou liberada por uma OS. */
 fun requireLedgerQuantity(quantity: BigDecimal) = ensureNoConflict(quantity.fitsMaterialLedger()) {

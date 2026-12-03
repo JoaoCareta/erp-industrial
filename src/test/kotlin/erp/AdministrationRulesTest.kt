@@ -35,6 +35,14 @@ class AdministrationRulesTest {
 
     private fun invalid(block: () -> Unit) = assertThrows<DomainError.Invalid>(block)
 
+    @Test fun personInputKeepsWhatArrivedAndScopesPrintTheirKey() {
+        val id = UUID.randomUUID()
+        val input = PersonInput(" Ana ", " ana ", revision = 3, id = id, temporaryPassword = "segredo-segredo")
+        assertEquals(listOf(" Ana ", " ana ", "segredo-segredo"), listOf(input.name, input.login, input.temporaryPassword))
+        assertEquals(3 to id, input.revision to input.id)
+        assertEquals("unit", ProfileScope.UNIT.toString())
+    }
+
     @Test fun personNameLoginAndPasswordHaveBounds() {
         PersonInput(" Ana ", " ana ").validate(sectors)
         PersonInput("A".repeat(128), "l".repeat(128), temporaryPassword = "x".repeat(12)).validate(sectors)

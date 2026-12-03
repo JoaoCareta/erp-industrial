@@ -26,7 +26,6 @@ class TeamAdministrationService(
     private val teams: TeamRepository,
     private val personPolicies: PersonPolicyRepository,
     private val policies: PolicyRepository,
-    private val audit: AuditLog,
 ) {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun createTeam(actor: Actor, plant: PlantId, input: TeamInput): AdminTeam {
@@ -59,8 +58,7 @@ class TeamAdministrationService(
         gate.lockedGroup(actor, plant)
         requireRevision((teams.team(plant, id) ?: notFound("Equipe não encontrada")).revision, revision)
         teams.removeTeam(plant, id)
-        gate.log(actor, "team.remove", plant, id)
-        gate.changed(plant)
+        gate.done(actor, "team.remove", plant, id)
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -73,8 +71,7 @@ class TeamAdministrationService(
             "Já existe um setor com esse nome"
         }
         teams.createSector(plant, input.id, input.trimmedName)
-        audit.record(actor.subject, "sector.create", "$plant/${input.id}", "allowed", input.trimmedName)
-        gate.changed(plant)
+        gate.done(actor, "sector.create", plant, input.id, input.trimmedName)
         return Sector(input.id, input.trimmedName)
     }
 
@@ -84,8 +81,7 @@ class TeamAdministrationService(
         if (id !in gate.sectorIds(plant)) throw DomainError.NotFound("Setor não encontrado")
         ensureNoConflict(!teams.sectorInUse(plant, id)) { "Setor em uso por equipes ou regras pessoais" }
         teams.removeSector(plant, id)
-        audit.record(actor.subject, "sector.remove", "$plant/$id", "allowed", "Administração do ERP")
-        gate.changed(plant)
+        gate.done(actor, "sector.remove", plant, id)
     }
 
     private fun saved(
@@ -110,8 +106,7 @@ class TeamAdministrationService(
         }
         for (account in (before - input.memberIds) + (input.memberIds - before)) personPolicies.advancePolicy(plant, account)
         gate.logRules(actor, plant, id, existing?.asRules().orEmpty(), input.rights.map { PersonRule(it, input.sectorId, Decision.ALLOW) })
-        gate.log(actor, if (existing == null) "team.create" else "team.update", plant, id)
-        gate.changed(plant)
+        gate.done(actor, if (existing == null) "team.create" else "team.update", plant, id)
         return teams.team(plant, id) ?: notFound("Equipe não encontrada")
     }
 }

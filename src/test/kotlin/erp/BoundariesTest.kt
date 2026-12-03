@@ -2,6 +2,7 @@ package erp
 
 import com.tngtech.archunit.core.domain.Dependency
 import com.tngtech.archunit.core.domain.JavaClass
+import com.tngtech.archunit.core.domain.JavaMethod
 import com.tngtech.archunit.core.importer.ClassFileImporter
 import com.tngtech.archunit.core.importer.ImportOption
 import com.tngtech.archunit.lang.ArchCondition
@@ -11,8 +12,10 @@ import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses
 import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices
+import erp.access.application.AdministrationGate
 import erp.shared.kernel.Keyed
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.springframework.transaction.annotation.Transactional
@@ -104,6 +107,30 @@ class BoundariesTest {
             .filter { method -> method.rawParameterTypes.any { it.isEnum } }.map { it.fullName }
         assertEquals(emptyList<String>(), typed)
     }
+
+    /**
+     * Todo comando da administração termina em `AdministrationGate.done`, que audita a ação e publica o fato juntos:
+     * esquecer o fato num comando novo exigiria esquecer também a auditoria, e este teste falha antes.
+     */
+    @Test fun administrationCommandsCloseThroughTheGate() {
+        val services = classes.filter { it.packageName == "erp.access.application" && it.simpleName.endsWith("AdministrationService") }
+        val commands = services.flatMap { service ->
+            service.methods.filter { method ->
+                method.isAnnotatedWith(Transactional::class.java) && !method.getAnnotationOfType(Transactional::class.java).readOnly
+            }
+        }
+        assertTrue(commands.size >= services.size)
+        assertEquals(emptyList<String>(), commands.filterNot { reachesDone(it) }.map { it.fullName })
+    }
+
+    private fun reachesDone(method: JavaMethod, seen: MutableSet<JavaMethod> = mutableSetOf()): Boolean = seen.add(method) &&
+        method.methodCallsFromSelf.any { call ->
+            if (call.targetOwner.isEquivalentTo(AdministrationGate::class.java)) {
+                call.name.substringBefore('-') == "done" // `PlantId` é value class: o nome JVM leva um sufixo.
+            } else {
+                call.targetOwner == method.owner && call.target.resolveMember().map { reachesDone(it, seen) }.orElse(false)
+            }
+        }
 
     /** A fábrica trafega como `PlantId`. O texto só existe no `@PathVariable` do adaptador web e no parâmetro do SQL. */
     @Test fun plantTravelsAsPlantId() {

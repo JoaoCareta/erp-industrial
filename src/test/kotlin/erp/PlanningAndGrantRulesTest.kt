@@ -94,6 +94,7 @@ class PlanningAndGrantRulesTest {
 
         val undone = PartLedger(listOf(event(opening, 10, 0), reversal))
         conflict { undone.move(move(PartMoveKind.REVERSAL, 10, origin = opening.id), PartBalance(0, 0)) }
+        conflict { undone.move(move(PartMoveKind.REVERSAL, 10, origin = opening.id), PartBalance(20, 0)) }
         val reversalMove = move(PartMoveKind.REVERSAL, 10, origin = opening.id, id = reversal.id)
         conflict { undone.move(move(PartMoveKind.REVERSAL, 10, origin = reversalMove.id), PartBalance(0, 0)) }
     }

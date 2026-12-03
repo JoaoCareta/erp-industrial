@@ -47,6 +47,7 @@ class PhotoContentTest {
         val binary = BufferedImage.TYPE_BYTE_BINARY
         assertEquals("image/png", PhotoContent.decode(url("png", image(4000, 4000, "png", binary))).mediaType)
         assertEquals("A foto deve ter até 16 megapixels", problem(url("png", image(4000, 4001, "png", binary))))
+        assertEquals("A foto deve ter até 16 megapixels", problem(url("png", image(16_000_001, 1, "png", binary))))
     }
 
     @Test fun unreadableContentIsRejected() {

@@ -58,6 +58,14 @@ class CostRulesTest {
         quote(shop.copy(channel = "x".repeat(120)))
     }
 
+    @Test fun legacyAccountsSeeEveryFieldAndManagedOnesOnlyTheirGrants() {
+        fun scope(legacy: Boolean) = erp.access.api.RecordScope(erp.shared.kernel.GroupId("g"), true, emptySet(), legacy) { field, _ ->
+            field == "costs.data.prices"
+        }
+        assertEquals(CostFields.ALL, CostFields.of(scope(legacy = true)))
+        assertEquals(CostFields(costs = false, prices = true, margin = false), CostFields.of(scope(legacy = false)))
+    }
+
     @Test fun hiddenFieldsLeaveOnlyTheRecipe() {
         val hidden = quote(visible = CostFields(costs = false, prices = true, margin = true))
         assertEquals(listOf(StageCost("Corte", "3", null, null), StageCost("Pintura", "1.5", null, null)), hidden.stages)
