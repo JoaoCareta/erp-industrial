@@ -34,7 +34,12 @@ export function MaterialStock({ material }: { material: StockMaterial }) {
   const timeZone = useTimeZone();
   const stock = useRead<Balance>(api, stockPaths.material(material.id));
   const balance = stock.value && stock.value !== "error" ? stock.value : null;
-  const { open, pending, busy, notice, source, confirm, send } = useStockCommand(material.id, balance, stock);
+  const { open, pending, busy, notice, source, confirm, send } = useStockCommand(
+    material.id,
+    material.unitId,
+    balance,
+    stock,
+  );
   if (!stock.value) return <p role="status">Consultando saldo…</p>;
   if (!balance) return <ReadError retry={stock.reload} message={STOCK_READ_ERROR} />;
   const formatDate = (instant: string) => formatDateTime(instant, timeZone);
@@ -61,7 +66,6 @@ export function MaterialStock({ material }: { material: StockMaterial }) {
             canReceive={material.canReceive}
             movementCount={balance.movements.length}
             unitCode={balance.unitCode}
-            unitId={material.unitId}
             originLabels={originLabels}
             formatDate={formatDate}
             send={(operation) => void send(operation)}

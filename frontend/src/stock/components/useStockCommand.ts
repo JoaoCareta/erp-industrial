@@ -26,7 +26,7 @@ type Stock = { setValue: (balance: Balance) => void; refresh: () => void };
  * Lançamento de estoque idempotente por material. Uma resposta perdida pode ter sido gravada: quando o
  * extrato do servidor mostra o mesmo `requestId`, a intenção pendente é descartada.
  */
-export function useStockCommand(materialId: string, balance: Balance | null, stock: Stock) {
+export function useStockCommand(materialId: string, unitId: string, balance: Balance | null, stock: Stock) {
   const api = useApi();
   const command = useIdempotentCommand(useCommandKey("stock", materialId), parseStockIntent);
   const [notice, notify] = useState("");
@@ -40,7 +40,7 @@ export function useStockCommand(materialId: string, balance: Balance | null, sto
   async function send(operation: Operation) {
     notify("");
     const intent = pending ?? { ...operation, requestId: crypto.randomUUID() };
-    const outcome = await command.submit(intent, (i) => sendStockIntent(api, materialId, i));
+    const outcome = await command.submit(intent, (i) => sendStockIntent(api, materialId, unitId, i));
     if (outcome.status === "confirmed") stock.setValue(outcome.result);
     if (outcome.status === "refused") stock.refresh();
     if (outcome.status === "confirmed" || outcome.status === "refused") confirm(null);
