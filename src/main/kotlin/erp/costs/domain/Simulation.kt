@@ -1,8 +1,11 @@
 package erp.costs.domain
 
+import erp.purchasing.api.PriceMethod
 import erp.shared.kernel.DecimalText
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNotNull
+import erp.shared.kernel.keyed
 import erp.shared.kernel.money
 import erp.shared.kernel.plain
 import java.math.BigDecimal
@@ -40,7 +43,7 @@ data class Quote(
 )
 
 /** Material da ficha publicada, por kit, na unidade de referência. */
-data class RoutedMaterial(val materialId: UUID, val name: String, val unitCode: String, val perKit: BigDecimal)
+data class RoutedMaterial(val materialId: UUID, val name: String, val unitCode: String, val perKit: Quantity)
 
 private val HOUR = 60.toBigDecimal()
 private val FEE = Regex("""\d{1,13}(\.\d{1,2})?""")
@@ -64,7 +67,7 @@ object CostSimulation {
         visible: CostFields,
     ): Quote {
         ensure(input.stages.map { it.name }.sorted() == steps.sorted()) { "Informe a taxa de cada etapa do roteiro" }
-        ensure(input.method in setOf("last", "average")) { "Confira o método de preço" }
+        ensureNotNull(keyed<PriceMethod>(input.method)) { "Confira o método de preço" }
         ensure(FEE.matches(input.fixedFee)) { "Taxa fixa inválida" }
         val fixedFee = input.fixedFee.toBigDecimal()
         val fraction = input.channel?.let { channel ->
@@ -80,9 +83,9 @@ object CostSimulation {
             "Informe o canal e suas condições comerciais"
         }
         val external = input.external.amount()
-        val raw = materials.map { prices[it.materialId]?.multiply(it.perKit) }
+        val raw = materials.map { prices[it.materialId]?.multiply(it.perKit.value) }
         val lines = materials.mapIndexed { index, line ->
-            CostLine(line.name, line.perKit.toPlainString(), line.unitCode, prices[line.materialId]?.plain(), raw[index]?.money())
+            CostLine(line.name, line.perKit.value.toPlainString(), line.unitCode, prices[line.materialId]?.plain(), raw[index]?.money())
         }
         val weighted = input.stages.map { stageMinutes.getValue(it.name) * it.rate.amount() }
         val stages = input.stages.mapIndexed { index, stage ->

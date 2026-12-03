@@ -80,6 +80,8 @@ O apontamento identifica a conta, o instante, a peça, a etapa e a quantidade. O
 
 Cada PR executa os testes de front-end (Vitest) e back-end (JUnit) em jobs independentes. No Kotlin, marque os testes unitários com `@Tag("unit")` e os de arquitetura com `@Tag("architecture")`. Os demais rodam na integração com MariaDB. Para rodar somente os unitários, use `./gradlew test -PtestSuite=unit` e `npm test` na pasta `frontend`.
 
+O `verify.ps1` aceita um estágio por vez: `-Stage Fast` (ktlint, detekt, arquitetura, unitários e o front, sem Docker), `Integration` (MariaDB descartável e ensaio de atualização), `E2E` (Playwright) e `Operations` (carga e restauração). O workflow noturno `mutation.yml` mede a mutação do domínio, com piso de 90% ([ADR 0007](docs/adr/0007-piso-de-mutacao.md)): `./gradlew pitest -PmutationThreshold=90` no backend e `npm run mutation` na pasta `frontend`. Rode cada um sozinho, sem outra suíte na máquina, para não transformar lentidão em mutante morto por tempo esgotado.
+
 O check `Coverage >= 90%` compara as linhas executáveis alteradas no Kotlin e no TypeScript com o SHA da base do PR. Ele combina as três execuções do JaCoCo e lê o LCOV do Vitest. Cada módulo precisa atingir 90% de linhas e de branches, no total e no diff. Uma linha nova sem cobertura reprova o módulo se for a única linha executável alterada nele.
 
 A proteção da `master` exige os dois checks unitários, a cobertura, a verificação final e a análise automática do [projeto no SonarQube Cloud](https://sonarcloud.io/project/overview?id=JoaoCareta_erp-industrial). O relatório numérico de cobertura fica no artefato `coverage` do GitHub Actions.

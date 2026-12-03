@@ -2,6 +2,7 @@ package erp.stock.application
 
 import erp.engineering.api.MaterialReference
 import erp.shared.kernel.Actor
+import erp.shared.kernel.PlantId
 import erp.stock.api.AssemblyEffect
 import erp.stock.api.InternalReceipt
 import erp.stock.api.InternalUse
@@ -18,7 +19,7 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 data class NewMovement(
-    val plant: String,
+    val plant: PlantId,
     val material: UUID,
     val request: UUID,
     val kind: MovementKind,
@@ -31,27 +32,27 @@ data class NewMovement(
 )
 
 interface MaterialAccounts {
-    fun find(plant: String, material: UUID): StockAccount?
+    fun find(plant: PlantId, material: UUID): StockAccount?
 
-    fun all(plant: String): List<StockAccount>
+    fun all(plant: PlantId): List<StockAccount>
 
     /** Cria a conta na primeira movimentação, sem alterar o código e a unidade de uma conta existente. */
-    fun open(plant: String, reference: MaterialReference)
+    fun open(plant: PlantId, reference: MaterialReference)
 
     /** Bloqueia a conta; serializa todos os lançamentos do material na fábrica. */
-    fun lock(plant: String, material: UUID): StockAccount?
+    fun lock(plant: PlantId, material: UUID): StockAccount?
 
-    fun movements(plant: String, material: UUID): List<Movement>
+    fun movements(plant: PlantId, material: UUID): List<Movement>
 
-    fun releases(plant: String, material: UUID): List<ReservationRelease>
+    fun releases(plant: PlantId, material: UUID): List<ReservationRelease>
 
-    fun reserved(plant: String, material: UUID): BigDecimal
+    fun reserved(plant: PlantId, material: UUID): BigDecimal
 
-    fun physical(plant: String, material: UUID): BigDecimal
+    fun physical(plant: PlantId, material: UUID): BigDecimal
 
-    fun requestUsedByOtherMaterial(plant: String, request: UUID, material: UUID): Boolean
+    fun requestUsedByOtherMaterial(plant: PlantId, request: UUID, material: UUID): Boolean
 
-    fun reversedSources(plant: String): Set<UUID>
+    fun reversedSources(plant: PlantId): Set<UUID>
 
     fun append(movement: NewMovement)
 }
@@ -59,27 +60,27 @@ interface MaterialAccounts {
 data class LedgerTotals(val physical: BigDecimal, val consumed: BigDecimal, val firstConsumptionAt: Instant?)
 
 interface MaterialWindows {
-    fun totals(plant: String, start: Instant, end: Instant): Map<UUID, LedgerTotals>
+    fun totals(plant: PlantId, start: Instant, end: Instant): Map<UUID, LedgerTotals>
 
-    fun reservedByMaterial(plant: String): Map<UUID, BigDecimal>
+    fun reservedByMaterial(plant: PlantId): Map<UUID, BigDecimal>
 }
 
 interface Reservations {
-    fun insert(plant: String, material: UUID, order: UUID, quantity: BigDecimal)
+    fun insert(plant: PlantId, material: UUID, order: UUID, quantity: BigDecimal)
 
     /** Falso quando a reserva da OS não cobre a quantidade. */
-    fun consume(plant: String, material: UUID, order: UUID, quantity: BigDecimal): Boolean
+    fun consume(plant: PlantId, material: UUID, order: UUID, quantity: BigDecimal): Boolean
 
-    fun relinquishRemaining(plant: String, material: UUID, order: UUID)
+    fun relinquishRemaining(plant: PlantId, material: UUID, order: UUID)
 }
 
 interface InternalLots {
-    fun receipts(plant: String, order: UUID): List<InternalReceipt>
+    fun receipts(plant: PlantId, order: UUID): List<InternalReceipt>
 
-    fun available(plant: String, material: UUID): BigDecimal
+    fun available(plant: PlantId, material: UUID): BigDecimal
 
     fun record(
-        plant: String,
+        plant: PlantId,
         order: UUID,
         request: UUID,
         material: MaterialReference,
@@ -91,55 +92,55 @@ interface InternalLots {
         at: LocalDateTime,
     )
 
-    fun remaining(plant: String, material: UUID): List<InternalLot>
+    fun remaining(plant: PlantId, material: UUID): List<InternalLot>
 
-    fun link(plant: String, receipt: UUID, consumption: UUID, quantity: BigDecimal)
+    fun link(plant: PlantId, receipt: UUID, consumption: UUID, quantity: BigDecimal)
 
-    fun consumptions(plant: String, order: UUID): List<InternalUse>
+    fun consumptions(plant: PlantId, order: UUID): List<InternalUse>
 }
 
 interface FinishedAccounts {
-    fun balance(plant: String, product: UUID): KitBalance?
+    fun balance(plant: PlantId, product: UUID): KitBalance?
 
     /** Produtos com conta de acabados na fábrica, ou só [product] quando informado. */
-    fun products(plant: String, product: UUID?): Set<UUID>
+    fun products(plant: PlantId, product: UUID?): Set<UUID>
 
-    fun lock(plant: String, product: UUID)
+    fun lock(plant: PlantId, product: UUID)
 
-    fun addProduced(plant: String, product: UUID, quantity: Int)
+    fun addProduced(plant: PlantId, product: UUID, quantity: Int)
 
-    fun adjust(plant: String, product: UUID, delta: Int, disputedChange: Int)
+    fun adjust(plant: PlantId, product: UUID, delta: Int, disputedChange: Int)
 
     /** Falso quando o disponível não cobre a reserva. */
-    fun reserveSale(plant: String, product: UUID, quantity: Int): Boolean
+    fun reserveSale(plant: PlantId, product: UUID, quantity: Int): Boolean
 
     /** Falso quando a reserva ou o físico não cobrem a expedição. */
-    fun dispatchSale(plant: String, product: UUID, quantity: Int): Boolean
+    fun dispatchSale(plant: PlantId, product: UUID, quantity: Int): Boolean
 
-    fun cancelSale(plant: String, product: UUID, quantity: Int)
+    fun cancelSale(plant: PlantId, product: UUID, quantity: Int)
 
-    fun inspectReturn(plant: String, product: UUID, good: Int)
+    fun inspectReturn(plant: PlantId, product: UUID, good: Int)
 
     /** Falso quando o inventário inicial já foi registrado. */
-    fun open(plant: String, product: UUID, request: UUID, quantity: Int, actor: Actor): Boolean
+    fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor): Boolean
 
-    fun openedWith(plant: String, product: UUID, request: UUID, quantity: Int): Boolean
+    fun openedWith(plant: PlantId, product: UUID, request: UUID, quantity: Int): Boolean
 }
 
 interface Separations {
-    fun effects(plant: String): Map<UUID, AssemblyEffect>
+    fun effects(plant: PlantId): Map<UUID, AssemblyEffect>
 
-    fun forOrders(plant: String, orders: Collection<UUID>): Map<UUID, List<Separation>>
+    fun forOrders(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<Separation>>
 
-    fun touchParts(plant: String, parts: List<UUID>)
+    fun touchParts(plant: PlantId, parts: List<UUID>)
 
-    fun insert(plant: String, order: UUID, key: UUID, quantity: Int, parts: Map<UUID, Int>, actor: Actor)
+    fun insert(plant: PlantId, order: UUID, key: UUID, quantity: Int, parts: Map<UUID, Int>, actor: Actor)
 
-    fun cancel(plant: String, order: UUID, key: UUID, actor: Actor)
+    fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor)
 
-    fun cancelAll(plant: String, order: UUID)
+    fun cancelAll(plant: PlantId, order: UUID)
 
-    fun assigned(plant: String, order: UUID, receipt: UUID): Map<UUID, Int>
+    fun assigned(plant: PlantId, order: UUID, receipt: UUID): Map<UUID, Int>
 
-    fun assign(plant: String, order: UUID, separation: UUID, receipt: UUID, quantity: Int)
+    fun assign(plant: PlantId, order: UUID, separation: UUID, receipt: UUID, quantity: Int)
 }

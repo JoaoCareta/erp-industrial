@@ -1,0 +1,79 @@
+package erp.access.application
+
+import erp.access.api.AdministrationChanged
+import erp.access.domain.AdminPerson
+import erp.access.domain.AuditAction
+import erp.access.domain.PersonRule
+import erp.access.domain.Sector
+import erp.access.domain.ruleChanges
+import erp.shared.kernel.Actor
+import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.notFound
+import org.springframework.context.ApplicationEventPublisher
+import org.springframework.stereotype.Component
+import java.util.UUID
+
+/**
+ * O que toda escrita da administração de usuários faz: bloquear o grupo, exigir administrador, auditar e publicar o fato.
+ * Também monta a ficha da pessoa, lida por pessoas e equipes.
+ */
+@Component
+class AdministrationGate(
+    private val accounts: AccountRepository,
+    private val personPolicies: PersonPolicyRepository,
+    private val policies: PolicyRepository,
+    private val authorization: AuthorizationService,
+    private val audit: AuditLog,
+    private val events: ApplicationEventPublisher,
+) {
+    fun lockedGroup(actor: Actor, plant: PlantId): GroupId {
+        val group = accounts.lockGroup(plant) ?: notFound("Unidade não encontrada")
+        authorization.requireAdmin(actor, plant)
+        return group
+    }
+
+    /** Uma fábrica ainda legada compartilha a maior revisão conhecida da conta até a primeira política local ser gravada. */
+    fun person(plant: PlantId, id: UUID, sectors: List<Sector>? = null): AdminPerson {
+        if (!policies.present(id, plant)) notFound("Pessoa não encontrada")
+        val policy = policies.load(id, plant, sectors) ?: notFound("Pessoa não encontrada")
+        val record = accounts.person(plant, id) ?: notFound("Pessoa não encontrada")
+        return AdminPerson(
+            id,
+            record.name,
+            record.login,
+            policy.administrator,
+            record.revision,
+            personPolicies.personTeams(plant, id),
+            policy.editableRules(),
+            policy.summary(),
+            personPolicies.personProfile(plant, id),
+        )
+    }
+
+    fun sectorIds(plant: PlantId) = policies.sectors(plant).map { it.id }.toSet()
+
+    fun log(actor: Actor, action: AuditAction, plant: PlantId, id: UUID) =
+        audit.record(actor.subject, action.key, "$plant/$id", "allowed", "Administração do ERP")
+
+    /**
+     * Fecha o comando: audita a ação principal e publica o fato. Fica por último, depois de toda gravação; uma repetição
+     * idempotente devolve antes e não chega aqui, por isso a auditoria e o fato não se separam.
+     */
+    fun done(actor: Actor, action: AuditAction, plant: PlantId, target: Any, detail: String = "Administração do ERP") {
+        audit.record(actor.subject, action.key, "$plant/$target", "allowed", detail)
+        events.publishEvent(AdministrationChanged(plant))
+    }
+
+    fun logRules(actor: Actor, plant: PlantId, id: UUID, before: List<PersonRule>, after: List<PersonRule>) {
+        for ((scope, change) in ruleChanges(before, after)) {
+            audit.record(actor.subject, AuditAction.ACCESS_RULE.key, "$plant/$id/$scope", "allowed", change)
+        }
+    }
+
+    fun logProfile(actor: Actor, plant: PlantId, id: UUID, before: UUID?, after: UUID?) {
+        if (before != after) {
+            audit.record(actor.subject, AuditAction.ACCESS_PROFILE.key, "$plant/$id", "allowed", "${before ?: "-"} → ${after ?: "-"}")
+        }
+    }
+}

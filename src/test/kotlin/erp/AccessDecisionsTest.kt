@@ -1,5 +1,6 @@
 package erp
 
+import erp.access.api.Permission
 import erp.access.application.AuthorizationService
 import erp.access.application.WorkContextQuery
 import erp.shared.kernel.Actor
@@ -55,18 +56,18 @@ class AccessDecisionsTest @Autowired constructor(
         db.update("insert into user_policy(plant_id,account_id) values(?,?)", plant, member)
         grant("stock.open", "corte")
         grant("board.open", "corte")
-        denied { access.unitScope(actor, "stock.read", unit) }
-        denied { access.require(actor, "stock.open", unit, "pintura") }
-        denied { access.require(actor, "stock.read", unit) }
-        assertEquals(GroupId("mundo-eduk"), access.require(actor, "stock.open", unit, "corte").group)
-        assertEquals("Ana", access.require(actor, "board.open", unit, "corte").actorName)
-        assertEquals(setOf("corte"), access.scopeForPerson(unit, member, "board.open").sectors)
-        assertTrue(access.availableScope(actor, "board.report", unit).sectors.isEmpty())
+        denied { access.unitScope(actor, Permission.STOCK_OPEN, unit) }
+        denied { access.require(actor, Permission.STOCK_OPEN, unit, "pintura") }
+        denied { access.require(actor, Permission.STOCK_OPEN, unit) }
+        assertEquals(GroupId("mundo-eduk"), access.require(actor, Permission.STOCK_OPEN, unit, "corte").group)
+        assertEquals("Ana", access.require(actor, Permission.BOARD_OPEN, unit, "corte").actorName)
+        assertEquals(setOf("corte"), access.scopeForPerson(unit, member, Permission.BOARD_OPEN).sectors)
+        assertTrue(access.availableScope(actor, Permission.BOARD_REPORT, unit).sectors.isEmpty())
         denied { access.requireUnprojected(actor, unit, "stock") }
         denied { access.requireUnprojected(actor, unit, "inexistente") }
         grant("stock.open")
         grant("stock.data.costs")
-        assertTrue(access.unitScope(actor, "stock.read", unit).unrestricted)
+        assertTrue(access.unitScope(actor, Permission.STOCK_OPEN, unit).unrestricted)
         denied { access.requireUnprojected(actor, unit, "stock") }
         grant("stock.data.people")
         access.requireUnprojected(actor, unit, "stock")
@@ -78,18 +79,18 @@ class AccessDecisionsTest @Autowired constructor(
     @Test fun anOrphanOrForeignIdentityCannotProbeTheDirectory() {
         val id = UUID.randomUUID()
         val token = token(id)
-        denied { access.scope(token, "board.open", unit) }
-        denied(404) { access.scopeForPerson(unit, id, "board.open") }
+        denied { access.scope(token, Permission.BOARD_OPEN, unit) }
+        denied(404) { access.scopeForPerson(unit, id, Permission.BOARD_OPEN) }
         db.update(
             "insert into account(id,group_id,issuer,subject,name) values(?,'mundo-eduk',?,?,'Sem unidade')",
             id,
             System.getenv("OIDC_ISSUER"),
             id.toString(),
         )
-        denied { access.availableScope(token, "team.open", unit) }
-        denied { access.availableScope(token, "team.open", PlantId("birigui")) }
-        assertTrue(access.availableScope(token(admin), "board.open", unit).unrestricted)
-        denied { access.scope(token(member), "costs.open", unit) }
+        denied { access.availableScope(token, Permission.TEAM_OPEN, unit) }
+        denied { access.availableScope(token, Permission.TEAM_OPEN, PlantId("birigui")) }
+        assertTrue(access.availableScope(token(admin), Permission.BOARD_OPEN, unit).unrestricted)
+        denied { access.scope(token(member), Permission.COSTS_OPEN, unit) }
         access.requireUnprojected(token(member), unit, "team")
     }
 

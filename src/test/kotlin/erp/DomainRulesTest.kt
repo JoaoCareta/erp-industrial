@@ -1,5 +1,6 @@
 package erp
 
+import erp.access.api.Permission
 import erp.access.domain.AdminProfile
 import erp.access.domain.ProfileInput
 import erp.access.domain.SectorInput
@@ -11,6 +12,7 @@ import erp.costs.domain.LotUse
 import erp.costs.domain.RoutedMaterial
 import erp.costs.domain.StageRate
 import erp.dashboard.domain.ManagementMetric
+import erp.dashboard.domain.ShiftEventKind
 import erp.dashboard.domain.ShiftPeriod
 import erp.outsourcing.domain.ContractUnit
 import erp.outsourcing.domain.Delivery
@@ -32,6 +34,9 @@ import erp.purchasing.domain.Purchase
 import erp.purchasing.domain.PurchaseMath
 import erp.purchasing.domain.PurchaseOrder
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.Money
+import erp.shared.kernel.Quantity
+import erp.shared.kernel.stored
 import erp.stock.domain.StockAccount
 import erp.stock.domain.listedAccounts
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -60,7 +65,7 @@ class DomainRulesTest {
         supplements: List<Supplement> = emptyList(),
     ) = ExternalLot(
         id = id(), orderId = id(), pieceIndex = 0, partner = "Pintora", date = day, quantity = quantity,
-        unitPrice = "1.50".toBigDecimal(), unit = ContractUnit.piece, releasedOn = null, deliveries = deliveries,
+        unitPrice = Money.of("1.50".toBigDecimal()), unit = ContractUnit.PIECE, releasedOn = null, deliveries = deliveries,
         supplements = supplements, lotNumber = 1, releaseOnCompletion = completion,
     )
 
@@ -70,7 +75,7 @@ class DomainRulesTest {
         assertEquals(6, open.delivered)
         assertEquals(4L, open.pending)
         assertEquals(2L, open.withPartner)
-        assertEquals("9.00", open.serviceOnReturned.toPlainString())
+        assertEquals("9.00", open.serviceOnReturned.toString())
         assertThrows<DomainError.Conflict> { open.requireAccepts(Delivery(id(), day.plusDays(3), 3, 0, "Excesso")) }
         assertThrows<DomainError.Conflict> { open.requireAccepts(Delivery(id(), day.minusDays(1), 1, 0, "Antes do envio")) }
 
@@ -98,13 +103,16 @@ class DomainRulesTest {
 
     @Test fun dispatchValidatesPartnerPriceAndPiece() {
         val order = id()
-        val kit = Dispatch.of(order, ContractUnit.kit, 3, " Montadora ", day, 5, "2.5")
+        val kit = Dispatch.of(order, ContractUnit.KIT, 3, " Montadora ", day, 5, "2.5")
         assertEquals(-1, kit.pieceIndex)
         assertEquals("Montadora", kit.partner)
-        assertEquals("2.50", kit.unitPrice.toPlainString())
-        assertThrows<DomainError.Invalid> { Dispatch.of(order, ContractUnit.piece, null, "Pintora", day, 5, "1") }
-        assertThrows<DomainError.Invalid> { Dispatch.of(order, ContractUnit.piece, 0, "Pintora", day, 5, "1.001") }
-        val piece = Dispatch.of(order, ContractUnit.piece, 0, "Pintora", day, 5, "1.5")
+        assertEquals("2.50", kit.unitPrice.toString())
+        assertThrows<DomainError.Invalid> { Dispatch.of(order, ContractUnit.PIECE, null, "Pintora", day, 5, "1") }
+        fun partner(size: Int) = Dispatch.of(order, ContractUnit.KIT, 3, "M".repeat(size), day, 5, "1").partner.length
+        for (size in listOf(1, 160)) assertEquals(size, partner(size))
+        assertThrows<DomainError.Invalid> { partner(161) }
+        assertThrows<DomainError.Invalid> { Dispatch.of(order, ContractUnit.PIECE, 0, "Pintora", day, 5, "1.001") }
+        val piece = Dispatch.of(order, ContractUnit.PIECE, 0, "Pintora", day, 5, "1.5")
         val stored = lot(5, completion = true).copy(orderId = order)
         stored.requireSameAs(piece)
         assertThrows<DomainError.Conflict> { stored.requireSameAs(piece.copy(quantity = 6)) }
@@ -117,36 +125,42 @@ class DomainRulesTest {
         assertEquals("2026-11-02T00:30-03:00", saoPaulo.local(LocalDateTime.parse("2026-11-02T03:30")))
         assertEquals(LocalDateTime.parse("2026-11-02T01:00"), ShiftPeriod.of(day, day, -60) { error("calendário não usado") }.start)
         assertThrows<DomainError.Invalid> { ShiftPeriod.of(day, day, 1081) { ZoneId.of("UTC") } }
+        assertThrows<DomainError.Invalid> { ShiftPeriod.of(day, day, -1081) { ZoneId.of("UTC") } }
+        for (limit in listOf(1080, -1080)) assertEquals(day, ShiftPeriod.of(day, day, limit) { error("calendário não usado") }.from)
         assertThrows<DomainError.Invalid> { ShiftPeriod.of(day, day.minusDays(1), null) { ZoneId.of("UTC") } }
-        assertEquals("sales.read", ManagementMetric.parse("sales")?.readAction)
+        assertEquals(Permission.SALES_OPEN, ManagementMetric.parse("sales")?.readAction)
+        assertEquals(listOf(Permission.DASHBOARD_PRICES, Permission.DASHBOARD_COSTS), ManagementMetric.entries.map { it.dashboardField })
         assertNull(ManagementMetric.parse("stock"))
+        assertEquals(listOf("sales", "outsourcing"), ManagementMetric.entries.map { it.toString() })
+        assertEquals(listOf("order", "stage", "finished", "sale", "purchase"), ShiftEventKind.entries.map { it.toString() })
+        assertEquals(ShiftEventKind.STAGE, stored<ShiftEventKind>(ShiftEventKind.STAGE.key))
     }
 
     @Test fun internalCostSpreadsTheFinalTotalOverApprovedUnits() {
         val basis = InternalCost("1.25".toBigDecimal(), "Ensaio", null)
-        val uses = listOf(LotUse(id(), id(), id(), "3".toBigDecimal()))
+        val uses = listOf(LotUse(id(), id(), id(), Quantity.of("3".toBigDecimal())))
         val provisional = InternalCost.value(basis, 10, 2, uses)
         assertEquals("12.50", provisional.provisionalValue)
         assertEquals("3.75", provisional.consumptions.single().value)
         assertEquals("8.75", provisional.remainingValue)
 
-        val closed = InternalCost.value(basis.copy(total = "20.00".toBigDecimal()), 10, 2, uses)
+        val closed = InternalCost.value(basis.copy(total = Money.of("20".toBigDecimal())), 10, 2, uses)
         assertEquals("2", closed.finalUnitCost)
         assertEquals("6.00", closed.consumptions.single().value)
         assertEquals("2.25", closed.consumptions.single().adjustment)
         assertEquals("0.00", closed.lossValue)
-        assertEquals("20.00", InternalCost.value(basis.copy(total = "20.00".toBigDecimal()), 0, 4, emptyList()).lossValue)
+        assertEquals("20.00", InternalCost.value(basis.copy(total = Money.of("20".toBigDecimal())), 0, 4, emptyList()).lossValue)
 
-        assertTrue(basis.finalizes(BigDecimal.TEN))
-        assertFalse(basis.copy(total = BigDecimal.TEN).finalizes("10.00".toBigDecimal()))
-        assertThrows<DomainError.Conflict> { basis.copy(total = BigDecimal.TEN).finalizes(BigDecimal.ONE) }
+        assertTrue(basis.finalizes(Money.of(BigDecimal.TEN)))
+        assertFalse(basis.copy(total = Money.of(BigDecimal.TEN)).finalizes(Money.of("10.0".toBigDecimal())))
+        assertThrows<DomainError.Conflict> { basis.copy(total = Money.of(BigDecimal.TEN)).finalizes(Money.of(BigDecimal.ONE)) }
         assertThrows<DomainError.Invalid> { InternalCost.total("1.234") }
         assertThrows<DomainError.Invalid> { InternalCost.total(null) }
         assertThrows<DomainError.Conflict> { basis.requireSameEstimate("1.26".toBigDecimal(), "Ensaio") }
     }
 
     @Test fun quoteLeavesThePriceOpenWithoutPurchasesAndRejectsFullDeductions() {
-        val material = RoutedMaterial(id(), "MDF", "PL", "0.5".toBigDecimal())
+        val material = RoutedMaterial(id(), "MDF", "PL", Quantity.of("0.5".toBigDecimal()))
         val estimate = Estimate("average", listOf(StageRate("Corte", rate = "60")), "1", "Loja", "10", "5", "5")
         val minutes = mapOf("Corte" to "3".toBigDecimal())
         val open = CostSimulation.quote(listOf(material), listOf("Corte"), minutes, estimate, emptyMap(), CostFields.ALL)
@@ -172,37 +186,46 @@ class DomainRulesTest {
 
     @Test fun purchasePricesUseTheNewestOrTheWeightedAverage() {
         val material = id()
-        fun purchase(quantity: String, amount: String, date: String) =
-            Purchase(id(), material, id(), quantity, amount, LocalDate.parse(date), "Madeireira", id(), id(), false)
+        fun purchase(quantity: String, amount: String, date: String) = Purchase(
+            id(), material, id(),
+            Quantity.of(
+                quantity.toBigDecimal(),
+            ),
+            Money.of(amount.toBigDecimal()), LocalDate.parse(date), "Madeireira", id(), id(), false,
+        )
         val rows = listOf(purchase("6", "84.00", "2026-11-27"), purchase("2", "20.00", "2026-11-26"))
-        assertEquals(0, "14".toBigDecimal().compareTo(PurchaseMath.unitCosts(rows, PriceMethod.last).getValue(material)))
-        assertEquals(0, "13".toBigDecimal().compareTo(PurchaseMath.unitCosts(rows, PriceMethod.average).getValue(material)))
+        assertEquals(0, "14".toBigDecimal().compareTo(PurchaseMath.unitCosts(rows, PriceMethod.LAST).getValue(material)))
+        assertEquals(0, "13".toBigDecimal().compareTo(PurchaseMath.unitCosts(rows, PriceMethod.AVERAGE).getValue(material)))
         val summary = PurchaseMath.summary(rows)
-        assertEquals("104.00", summary.amount)
-        assertEquals("13.00", summary.average)
-        assertEquals("14.00", summary.last)
+        assertEquals("104.00", summary.amount.toString())
+        assertEquals("13.00", summary.average.toString())
+        assertEquals("14.00", summary.last.toString())
         assertNull(PurchaseMath.summary(emptyList()).average)
 
         val order = PurchaseOrder.of(rows[0].id, material, rows[0].unitId, "6".toBigDecimal(), "84", rows[0].date, " Madeireira ")
         order.requireSameAs(rows[0])
         assertThrows<DomainError.Conflict> { order.copy(supplier = "Outra").requireSameAs(rows[0]) }
         assertThrows<DomainError.Invalid> { PurchaseOrder.of(id(), material, id(), BigDecimal.ONE, "1.234", day, "X") }
+        for (size in listOf(1, 160)) {
+            assertEquals(size, PurchaseOrder.of(id(), material, id(), BigDecimal.ONE, "1", day, "X".repeat(size)).supplier.length)
+        }
+        assertThrows<DomainError.Invalid> { PurchaseOrder.of(id(), material, id(), BigDecimal.ONE, "1", day, "X".repeat(161)) }
     }
 
     @Test fun pieceMovesExplainWhichBalanceIsMissing() {
         val part = id()
         val ledger = PartLedger(emptyList())
         val free = assertThrows<DomainError.Conflict> {
-            ledger.move(PartMove(id(), part, PartMoveKind.reserve, 20, "Separar", null), PartBalance(physical = 12))
+            ledger.move(PartMove(id(), part, PartMoveKind.RESERVE, 20, "Separar", null), PartBalance(physical = 12))
         }
         assertEquals("Saldo livre insuficiente: 12 livres, 20 pedidas", free.message)
         val held = assertThrows<DomainError.Conflict> {
-            ledger.move(PartMove(id(), part, PartMoveKind.release, 1, "Devolver", null), PartBalance(physical = 12))
+            ledger.move(PartMove(id(), part, PartMoveKind.RELEASE, 1, "Devolver", null), PartBalance(physical = 12))
         }
         assertEquals("Reserva manual insuficiente: 0 reservadas, 1 pedida", held.message)
-        val opening = PartEvent(id(), part, "opening", 5, 5, 0, "Inventário", null)
+        val opening = PartEvent(id(), part, PartMoveKind.OPENING, 5, 5, 0, "Inventário", null)
         val repeated = assertThrows<DomainError.Conflict> {
-            PartLedger(listOf(opening)).move(PartMove(id(), part, PartMoveKind.opening, 5, "De novo", null), PartBalance(5))
+            PartLedger(listOf(opening)).move(PartMove(id(), part, PartMoveKind.OPENING, 5, "De novo", null), PartBalance(5))
         }
         assertEquals("O inventário inicial desta peça já foi registrado", repeated.message)
     }
@@ -271,6 +294,9 @@ class DomainRulesTest {
         assertEquals("corte-laser", SectorInput("  Corte Laser ").id)
         assertEquals("producao-pintura", SectorInput("Produção / Pintura").id)
         SectorInput("Pintura").validate()
+        SectorInput("P").validate()
+        SectorInput("p".repeat(128)).validate()
+        assertThrows<DomainError> { SectorInput("p".repeat(129)).validate() }
         assertThrows<DomainError> { SectorInput(" ").validate() }
         assertThrows<DomainError> { SectorInput("***").validate() }
         assertThrows<DomainError> { SectorInput("a".repeat(129)).validate() }

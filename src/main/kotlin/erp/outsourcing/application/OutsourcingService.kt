@@ -1,7 +1,11 @@
 package erp.outsourcing.application
 
+import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.engineering.api.StockCatalog
+import erp.outsourcing.api.LotDispatched
+import erp.outsourcing.api.LotReturned
+import erp.outsourcing.api.LotSupplemented
 import erp.outsourcing.api.PendingLot
 import erp.outsourcing.api.PendingServices
 import erp.outsourcing.api.ServiceGroup
@@ -11,7 +15,6 @@ import erp.outsourcing.domain.Dispatch
 import erp.outsourcing.domain.ExternalLot
 import erp.outsourcing.domain.ReturnTarget
 import erp.outsourcing.domain.Supplement
-import erp.outsourcing.domain.lotConflict
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.KitReceiving
 import erp.production.api.OrderStatus
@@ -19,9 +22,7 @@ import erp.production.api.OrderView
 import erp.production.api.ProductionOrders
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
-import erp.shared.kernel.PlantChanged
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.conflict
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.notFound
 import erp.stock.api.MaterialStock
@@ -45,23 +46,23 @@ data class PendingBalance(
 
 interface ExternalLotRepository {
     /** Lotes da fábrica, do envio mais recente para o mais antigo; com [id], somente aquele lote. */
-    fun lots(plant: String, id: UUID? = null): List<ExternalLot>
+    fun lots(plant: PlantId, id: UUID? = null): List<ExternalLot>
 
-    fun orderOf(plant: String, shipment: UUID): UUID?
+    fun orderOf(plant: PlantId, shipment: UUID): UUID?
 
-    fun pendingKits(plant: String, order: UUID): Long
+    fun pendingKits(plant: PlantId, order: UUID): Long
 
-    fun pendingPieces(plant: String, order: UUID, pieceIndex: Int): Long
+    fun pendingPieces(plant: PlantId, order: UUID, pieceIndex: Int): Long
 
-    fun pending(plant: String): List<PendingBalance>
+    fun pending(plant: PlantId): List<PendingBalance>
 
-    fun insert(plant: String, id: UUID, dispatch: Dispatch, target: ReturnTarget?, actor: Actor)
+    fun insert(plant: PlantId, id: UUID, dispatch: Dispatch, target: ReturnTarget?, actor: Actor)
 
-    fun insert(plant: String, shipment: UUID, delivery: Delivery, movement: UUID?, kitOrder: UUID?, actor: Actor)
+    fun insert(plant: PlantId, shipment: UUID, delivery: Delivery, movement: UUID?, kitOrder: UUID?, actor: Actor)
 
-    fun release(plant: String, shipment: UUID, on: LocalDate, event: UUID)
+    fun release(plant: PlantId, shipment: UUID, on: LocalDate, event: UUID)
 
-    fun insert(plant: String, shipment: UUID, supplement: Supplement, actor: Actor)
+    fun insert(plant: PlantId, shipment: UUID, supplement: Supplement, actor: Actor)
 }
 
 data class DispatchPiece(val name: String)
@@ -93,11 +94,11 @@ data class Shipment(
 ) {
     companion object {
         fun of(lot: ExternalLot, order: OrderView) = with(lot) {
-            val name = if (unit == ContractUnit.kit) order.productName else order.pieces[pieceIndex].name
+            val name = if (unit == ContractUnit.KIT) order.productName else order.pieces[pieceIndex].name
             Shipment(
-                id, orderId, pieceIndex, name, order.number, partner, date, quantity, unitPrice.toPlainString(), deliveries, unit.name,
+                id, orderId, pieceIndex, name, order.number, partner, date, quantity, unitPrice.toString(), deliveries, unit.key,
                 releasedOn, supplements, lotNumber, releaseOnCompletion, delivered, withPartner, pending, withPartner,
-                serviceOnReturned.toPlainString(),
+                serviceOnReturned.toString(),
             )
         }
     }
@@ -113,14 +114,14 @@ class OutsourcingService(
     private val receipts: KitReceiving,
     private val events: ApplicationEventPublisher,
 ) {
-    fun choices(plant: String): List<DispatchOrder> = orders.list(plant).filter { it.status == OrderStatus.released }.map { order ->
+    fun choices(plant: PlantId): List<DispatchOrder> = orders.list(plant).filter { it.status == OrderStatus.RELEASED }.map { order ->
         DispatchOrder(order.id, order.number, order.productName, order.pieces.map { DispatchPiece(it.name) })
     }
 
     /** O preço unitário e o serviço reconhecido revelam um ao outro pela quantidade: aparecem juntos ou nenhum aparece. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun list(plant: String, scope: RecordScope): List<Shipment> {
-        val money = scope.legacy || (scope.allowsField("outsourcing.data.costs") && scope.allowsField("outsourcing.data.prices"))
+    fun list(plant: PlantId, scope: RecordScope): List<Shipment> {
+        val money = scope.legacy || (scope.allowsField(Permission.OUTSOURCING_COSTS) && scope.allowsField(Permission.OUTSOURCING_PRICES))
         val index = orders.list(plant).associateBy { it.id }
         return lots.lots(plant).map { lot ->
             val shipment = Shipment.of(lot, index[lot.orderId] ?: orders.get(plant, lot.orderId))
@@ -129,12 +130,9 @@ class OutsourcingService(
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun dispatch(group: GroupId, plant: String, id: UUID, dispatch: Dispatch, actor: Actor): Shipment {
-        events.publishEvent(PlantChanged(PlantId(plant)))
+    fun dispatch(group: GroupId, plant: PlantId, id: UUID, dispatch: Dispatch, actor: Actor): Shipment {
         val order = orders.lock(plant, dispatch.orderId)
-        val piece = if (dispatch.unit ==
-            ContractUnit.piece
-        ) {
+        val piece = if (dispatch.unit == ContractUnit.PIECE) {
             ensureNotNull(order.pieces.getOrNull(dispatch.pieceIndex)) { "Peça ausente da OS" }
         } else {
             null
@@ -148,23 +146,28 @@ class OutsourcingService(
         } else {
             order.quantity.toLong() * piece.perKit - lots.pendingPieces(plant, order.id, dispatch.pieceIndex)
         }
-        if (order.status != OrderStatus.released || dispatch.quantity > capacity || (piece == null && order.output != null)) lotConflict()
-        // O material fica fixado no envio, de modo que renomear o catálogo não troca o destino das devoluções.
-        val matches = piece?.let { catalog.list(group).filter { item -> item.name.equals(it.name, ignoreCase = true) } }.orEmpty()
-        if (matches.size > 1) conflict("Há materiais homônimos para esta peça")
-        val target = matches.singleOrNull()?.let { ReturnTarget(it.id, it.unitId) }
+        dispatch.requireFits(order.status == OrderStatus.RELEASED, order.output != null, capacity)
+        val target = piece?.let {
+            ReturnTarget.forPiece(
+                it.name,
+                catalog.list(group).map { item ->
+                    item.name to
+                        ReturnTarget(item.id, item.unitId)
+                },
+            )
+        }
         lots.insert(plant, id, dispatch, target, actor)
+        events.publishEvent(LotDispatched(plant, id, dispatch.orderId, dispatch.quantity))
         return Shipment.of(lots.lots(plant, id).single(), order)
     }
 
     /** Peças devolvidas entram no estoque do material; kits devolvidos entram como kits prontos da OS. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun receive(group: GroupId, plant: String, shipment: UUID, delivery: Delivery, actor: Actor, actorName: String): Shipment {
-        events.publishEvent(PlantChanged(PlantId(plant)))
+    fun receive(group: GroupId, plant: PlantId, shipment: UUID, delivery: Delivery, actor: Actor, actorName: String): Shipment {
         val (lot, order) = locked(plant, shipment)
         if (lot.hasRecorded(delivery)) return Shipment.of(lot, order)
         lot.requireAccepts(delivery)
-        val kit = lot.unit == ContractUnit.kit
+        val kit = lot.unit == ContractUnit.KIT
         val target = lot.target
         val movement = if (delivery.returned > 0 && !kit && target != null) {
             UUID.randomUUID().also {
@@ -180,20 +183,21 @@ class OutsourcingService(
         }
         lots.insert(plant, shipment, delivery.copy(kitReceiptId = receipt), movement, receipt?.let { lot.orderId }, actor)
         lot.completionOn(delivery)?.let { lots.release(plant, shipment, it, delivery.id) }
+        events.publishEvent(LotReturned(plant, shipment, delivery.returned, delivery.lost))
         return Shipment.of(lots.lots(plant, shipment).single(), order)
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun supplement(plant: String, shipment: UUID, supplement: Supplement, actor: Actor): Shipment {
-        events.publishEvent(PlantChanged(PlantId(plant)))
+    fun supplement(plant: PlantId, shipment: UUID, supplement: Supplement, actor: Actor): Shipment {
         val (lot, order) = locked(plant, shipment)
         if (lot.hasRecorded(supplement)) return Shipment.of(lot, order)
         lot.requireAccepts(supplement)
         lots.insert(plant, shipment, supplement, actor)
+        events.publishEvent(LotSupplemented(plant, shipment, supplement.quantity))
         return Shipment.of(lots.lots(plant, shipment).single(), order)
     }
 
-    private fun locked(plant: String, shipment: UUID): Pair<ExternalLot, OrderView> {
+    private fun locked(plant: PlantId, shipment: UUID): Pair<ExternalLot, OrderView> {
         val orderId = lots.orderOf(plant, shipment) ?: notFound("Remessa ausente nesta fábrica")
         val order = orders.lock(plant, orderId)
         return lots.lots(plant, shipment).single() to order
@@ -203,17 +207,17 @@ class OutsourcingService(
 /** Kits ainda com terceiros, que a Produção reserva antes de aceitar conferências internas. Não lê as OS, para não formar ciclo. */
 @Service
 class OutsourcedKits(private val lots: ExternalLotRepository) : ExternalKitBacklog {
-    override fun outstandingKits(plant: String, order: UUID): Long = lots.pendingKits(plant, order)
+    override fun outstandingKits(plant: PlantId, order: UUID): Long = lots.pendingKits(plant, order)
 }
 
 /** Lotes pendentes por terceiro, publicados para o Painel. */
 @Service
 class PendingServiceQuery(private val lots: ExternalLotRepository, private val orders: ProductionOrders) : PendingServices {
-    override fun groups(plant: String): List<ServiceGroup> {
+    override fun groups(plant: PlantId): List<ServiceGroup> {
         val numbers = orders.list(plant).associate { it.id to it.number }
         return lots.pending(plant)
-            .sortedWith(compareBy({ it.partner }, { it.unit.name }, { numbers[it.orderId] }, { it.shipmentId }))
-            .groupBy({ it.partner to if (it.unit == ContractUnit.kit) "kit" else "peça" }) {
+            .sortedWith(compareBy({ it.partner }, { it.unit.key }, { numbers[it.orderId] }, { it.shipmentId }))
+            .groupBy({ it.partner to if (it.unit == ContractUnit.KIT) "kit" else "peça" }) {
                 PendingLot(it.shipmentId, it.lotNumber, it.orderId, numbers.getValue(it.orderId), it.quantity, it.pending)
             }
             .map { (key, rows) -> ServiceGroup(key.first, key.second, rows) }

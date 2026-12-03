@@ -84,15 +84,15 @@ class ResponseContractTest @Autowired constructor(
     @Test fun inventoryTabsAndItemPhotosMatchTheirResponseSchemas() {
         val code = UUID.randomUUID().toString()
         val group = GroupId("mundo-eduk")
-        val category = catalog.save(group, Kind.category, ItemInput(code, "Madeira"), null)
-        val unit = catalog.save(group, Kind.unit, ItemInput(code, "Placa", "contagem"), null)
+        val category = catalog.save(group, Kind.CATEGORY, ItemInput(code, "Madeira"), null)
+        val unit = catalog.save(group, Kind.UNIT, ItemInput(code, "Placa", "contagem"), null)
         val material = catalog.save(
             group,
-            Kind.material,
+            Kind.MATERIAL,
             ItemInput(code, "Placa branca", categoryId = category.id, unitId = unit.id, isSubproduct = true),
             null,
         )
-        val product = catalog.save(group, Kind.product, ItemInput(code, "Quadro"), null)
+        val product = catalog.save(group, Kind.PRODUCT, ItemInput(code, "Quadro"), null)
         val actor = principal(UUID.fromString("00000000-0000-4000-8000-000000000002"))
         for (route in listOf(
             "stock/materials",
@@ -110,11 +110,11 @@ class ResponseContractTest @Autowired constructor(
 
     @Test fun stockSuccessAndValidationErrorMatchResponseSchemas() {
         val code = UUID.randomUUID().toString()
-        val category = catalog.save(GroupId("mundo-eduk"), Kind.category, ItemInput(code, "Madeira"), null).id
-        val unit = catalog.save(GroupId("mundo-eduk"), Kind.unit, ItemInput(code, "Placa", "contagem"), null).id
+        val category = catalog.save(GroupId("mundo-eduk"), Kind.CATEGORY, ItemInput(code, "Madeira"), null).id
+        val unit = catalog.save(GroupId("mundo-eduk"), Kind.UNIT, ItemInput(code, "Placa", "contagem"), null).id
         val material = catalog.save(
             GroupId("mundo-eduk"),
-            Kind.material,
+            Kind.MATERIAL,
             ItemInput(code, "Placa de teste", categoryId = category, unitId = unit),
             null,
         ).id
@@ -142,7 +142,7 @@ class ResponseContractTest @Autowired constructor(
         val plants = List(2) { "contract-${UUID.randomUUID()}" }
         val operator = UUID.randomUUID()
         val manager = UUID.randomUUID()
-        val product = catalog.save(GroupId(group), Kind.product, ItemInput(UUID.randomUUID().toString(), "Kit teste"), null).id
+        val product = catalog.save(GroupId(group), Kind.PRODUCT, ItemInput(UUID.randomUUID().toString(), "Kit teste"), null).id
         for (plant in plants) db.update("insert into plant(id,group_id,name) values(?,?,?)", plant, group, plant)
         for ((person, role) in listOf(operator to "operator", manager to "manager")) {
             db.update(

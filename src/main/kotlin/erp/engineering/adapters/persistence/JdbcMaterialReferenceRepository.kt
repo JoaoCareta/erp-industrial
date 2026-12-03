@@ -1,0 +1,107 @@
+package erp.engineering.adapters.persistence
+
+import erp.engineering.api.MaterialReference
+import erp.engineering.api.StockItemReference
+import erp.engineering.api.StockMaterialUse
+import erp.engineering.application.CatalogRepository
+import erp.engineering.application.ItemPhotoRepository
+import erp.engineering.application.MaterialReferenceRepository
+import erp.engineering.application.PublicationAuthor
+import erp.engineering.application.PublicationRecord
+import erp.engineering.application.PublishedProductRow
+import erp.engineering.application.SheetRepository
+import erp.engineering.application.StoredPhoto
+import erp.engineering.application.StoredPublication
+import erp.engineering.domain.Draft
+import erp.engineering.domain.Item
+import erp.engineering.domain.ItemInput
+import erp.engineering.domain.Kind
+import erp.engineering.domain.PhotoContent
+import erp.engineering.domain.PublicationSnapshot
+import erp.engineering.domain.Sheet
+import erp.shared.kernel.GroupId
+import erp.shared.kernel.conflict
+import org.springframework.dao.DuplicateKeyException
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.core.RowMapper
+import org.springframework.stereotype.Repository
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.node.ObjectNode
+import tools.jackson.module.kotlin.readValue
+import java.time.LocalDateTime
+import java.util.UUID
+
+@Repository
+class JdbcMaterialReferenceRepository(private val db: JdbcTemplate) : MaterialReferenceRepository {
+    private val activeMaterials = """select m.id, m.code, m.name, u.id as unit_id, u.code as unit_code from item m
+        join item u on u.group_id=m.group_id and u.id=m.unit_id and u.kind='unit'
+        where m.group_id=? and m.kind='material' and m.active and u.active"""
+
+    private val reference = RowMapper { row, _ ->
+        MaterialReference(
+            row.getObject("id", UUID::class.java),
+            row.getString("code"),
+            row.getString("name"),
+            row.getObject("unit_id", UUID::class.java),
+            row.getString("unit_code"),
+        )
+    }
+
+    override fun active(group: GroupId): List<MaterialReference> = db.query(activeMaterials, reference, group.value)
+
+    override fun active(group: GroupId, id: UUID): MaterialReference? =
+        db.query("$activeMaterials and m.id=?", reference, group.value, id).singleOrNull()
+
+    override fun lockActive(group: GroupId, id: UUID): MaterialReference? =
+        db.query("$activeMaterials and m.id=? lock in share mode", reference, group.value, id).singleOrNull()
+
+    override fun subproducts(group: GroupId): Set<UUID> = db.query(
+        """select cast(i.id as char) from item i where i.group_id=? and i.kind='material' and i.is_subproduct
+           union
+           select json_value(p.body,'$.output.materialId') from publication p join item i on i.id=p.product_id
+           where i.group_id=? and json_value(p.body,'$.output.materialId') is not null""",
+        { row, _ -> UUID.fromString(row.getString(1)) },
+        group.value,
+        group.value,
+    ).toSet()
+
+    private val latestPublication = "p.version=(select max(v.version) from publication v where v.product_id=i.id)"
+
+    /** O detalhe de um acabado histórico também pode consultar a ficha de seu próprio cadastro inativo. */
+    override fun materialUses(group: GroupId, product: UUID?): List<StockMaterialUse> = db.query(
+        """select distinct m.id as input_id,m.code as input_code,m.name as input_name,i.id,i.code,i.name,
+                  output_item.id as output_id,output_item.code as output_code,output_item.name as output_name
+           from item i join publication p on p.product_id=i.id and $latestPublication
+           cross join json_table(p.body, '$.sheet.materials[*]' columns(material_id char(36) path '$.materialId')) used
+           join item m on m.id=used.material_id and m.group_id=i.group_id and m.kind='material'
+           left join item output_item on output_item.id=json_value(p.body,'$.output.materialId')
+               and output_item.group_id=i.group_id and output_item.kind='material'
+           where i.group_id=? and i.kind='product' and ((? is null and i.active) or i.id=?)
+           order by i.code,i.id,m.code,m.id""",
+        { row, _ ->
+            StockMaterialUse(
+                StockItemReference(row.getObject("input_id", UUID::class.java), row.getString("input_code"), row.getString("input_name")),
+                StockItemReference(row.getObject("id", UUID::class.java), row.getString("code"), row.getString("name")),
+                row.getObject("output_id", UUID::class.java)?.let {
+                    StockItemReference(it, row.getString("output_code"), row.getString("output_name"))
+                },
+            )
+        },
+        group.value,
+        product,
+        product,
+    )
+
+    override fun finishedCandidates(group: GroupId, product: UUID?): List<Pair<StockItemReference, Boolean>> = db.query(
+        """select i.id,i.code,i.name,(i.active and json_value(p.body,'$.output.materialId') is null) as eligible
+           from item i left join publication p on p.product_id=i.id and $latestPublication
+           where i.group_id=? and i.kind='product' and (? is null or i.id=?) order by i.code,i.id""",
+        { row, _ ->
+            StockItemReference(row.getObject("id", UUID::class.java), row.getString("code"), row.getString("name")) to
+                row.getBoolean("eligible")
+        },
+        group.value,
+        product,
+        product,
+    )
+}

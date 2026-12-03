@@ -1,6 +1,6 @@
 package erp.access.adapters.web
 
-import erp.access.api.Actions
+import erp.access.api.Permission
 import erp.access.api.PlantAccess
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
@@ -82,7 +82,7 @@ class AccountsController(private val contexts: WorkContextQuery, private val tea
 
     @ScopedProjection
     @GetMapping("/units/{plant}/sectors/{sector}/team")
-    @RequiresAction(Actions.TEAM_READ, sector = true)
+    @RequiresAction(Permission.TEAM_OPEN, sector = true)
     fun team(access: PlantAccess, @PathVariable sector: String): List<TeamMember> = teams.team(access.actor, access.plant, sector)
 }
 

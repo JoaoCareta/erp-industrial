@@ -5,6 +5,8 @@ import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
+import erp.stock.api.MaterialPosted
 import erp.stock.api.ReservationLine
 import erp.stock.api.StockReservations
 import org.junit.jupiter.api.AfterEach
@@ -16,6 +18,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.context.event.ApplicationEvents
+import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.test.web.servlet.*
 import org.springframework.test.web.servlet.request.RequestPostProcessor
 import org.springframework.transaction.PlatformTransactionManager
@@ -31,6 +35,7 @@ import java.util.concurrent.TimeUnit
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@RecordApplicationEvents
 class StockTest @Autowired constructor(
     val mvc: MockMvc,
     val catalog: CatalogService,
@@ -67,9 +72,9 @@ class StockTest @Autowired constructor(
 
     private fun material(group: String = "mundo-eduk"): Pair<UUID, UUID> {
         val code = UUID.randomUUID().toString()
-        val category = catalog.save(GroupId(group), Kind.category, ItemInput(code, "Madeira"), null)
-        val unit = catalog.save(GroupId(group), Kind.unit, ItemInput(code, "Placa", "contagem"), null)
-        val item = catalog.save(GroupId(group), Kind.material, ItemInput(code, "Painel", categoryId = category.id, unitId = unit.id), null)
+        val category = catalog.save(GroupId(group), Kind.CATEGORY, ItemInput(code, "Madeira"), null)
+        val unit = catalog.save(GroupId(group), Kind.UNIT, ItemInput(code, "Placa", "contagem"), null)
+        val item = catalog.save(GroupId(group), Kind.MATERIAL, ItemInput(code, "Painel", categoryId = category.id, unitId = unit.id), null)
         createdItems.addAll(listOf(category.id, unit.id, item.id))
         return item.id to unit.id
     }
@@ -83,6 +88,19 @@ class StockTest @Autowired constructor(
             db.update("delete from item where id=?", id)
         }
         db.update("delete from plant where id=?", secondPlant)
+    }
+
+    @Test fun postingsPublishOneFactAndReplaysPublishNone(events: ApplicationEvents) {
+        val (id, unit) = material()
+        val opening = UUID.randomUUID()
+        put("${path(id)}/opening/$opening", incoming(unit))
+        put("${path(id)}/opening/$opening", incoming(unit))
+        put("${path(id)}/opening/${UUID.randomUUID()}", incoming(unit), 409)
+        assertEquals(listOf(id), events.stream(MaterialPosted::class.java).map { it.materialId }.toList())
+        val reversal = UUID.randomUUID()
+        put("${path(id)}/reversals/$reversal", reverse(opening))
+        put("${path(id)}/reversals/$reversal", reverse(opening))
+        assertEquals(2, events.stream(MaterialPosted::class.java).count())
     }
 
     @Test fun opensOneHundredPlatesOnce() {
@@ -114,7 +132,7 @@ class StockTest @Autowired constructor(
         put("$path/opening/$opening", incoming(unit))
         for (quantity in listOf("12.000001", "17.9999990")) {
             releaseTransaction.executeWithoutResult {
-                reservations.reserve("eduk", UUID.randomUUID(), listOf(ReservationLine(plate, unit, quantity.toBigDecimal())))
+                reservations.reserve(PlantId("eduk"), UUID.randomUUID(), listOf(ReservationLine(plate, unit, quantity.toBigDecimal())))
             }
         }
         val balance = get(path)
@@ -137,13 +155,13 @@ class StockTest @Autowired constructor(
         val order = UUID.randomUUID()
         val otherOrder = UUID.randomUUID()
         releaseTransaction.executeWithoutResult {
-            reservations.reserve("eduk", order, listOf(ReservationLine(plate, unit, "30".toBigDecimal())))
-            reservations.reserve("eduk", otherOrder, listOf(ReservationLine(plate, unit, "10".toBigDecimal())))
+            reservations.reserve(PlantId("eduk"), order, listOf(ReservationLine(plate, unit, "30".toBigDecimal())))
+            reservations.reserve(PlantId("eduk"), otherOrder, listOf(ReservationLine(plate, unit, "10".toBigDecimal())))
         }
         fun consume(owner: UUID, amount: String, key: UUID = UUID.randomUUID(), plant: String = "eduk") {
             releaseTransaction.executeWithoutResult {
                 reservations.consume(
-                    plant,
+                    PlantId(plant),
                     owner,
                     key,
                     plate,
@@ -194,7 +212,7 @@ class StockTest @Autowired constructor(
         val order = UUID.randomUUID()
         put("${path(plate)}/opening/${UUID.randomUUID()}", incoming(unit))
         releaseTransaction.executeWithoutResult {
-            reservations.reserve("eduk", order, listOf(ReservationLine(plate, unit, "30".toBigDecimal())))
+            reservations.reserve(PlantId("eduk"), order, listOf(ReservationLine(plate, unit, "30".toBigDecimal())))
         }
         val barrier = CyclicBarrier(2)
         val outcomes = Executors.newFixedThreadPool(2).use { pool ->
@@ -205,7 +223,7 @@ class StockTest @Autowired constructor(
                         try {
                             releaseTransaction.executeWithoutResult {
                                 reservations.consume(
-                                    "eduk",
+                                    PlantId("eduk"),
                                     order,
                                     UUID.randomUUID(),
                                     plate,
@@ -239,7 +257,7 @@ class StockTest @Autowired constructor(
             val error = assertThrows(DomainError.Conflict::class.java) {
                 releaseTransaction.executeWithoutResult {
                     reservations.reserve(
-                        "eduk",
+                        PlantId("eduk"),
                         UUID.randomUUID(),
                         listOf(line, ReservationLine(first, firstUnit, "1".toBigDecimal())),
                     )
@@ -267,7 +285,7 @@ class StockTest @Autowired constructor(
                 try {
                     releaseTransaction.executeWithoutResult {
                         reservations.reserve(
-                            "eduk",
+                            PlantId("eduk"),
                             UUID.randomUUID(),
                             listOf(ReservationLine(plate, unit, "30".toBigDecimal())),
                         )
@@ -337,25 +355,25 @@ class StockTest @Autowired constructor(
         put("$path/opening/${UUID.randomUUID()}", incoming(unit), 409)
 
         val group = "mundo-eduk"
-        val original = catalog.get(GroupId(group), id, Kind.material)
-        val newUnit = catalog.save(GroupId(group), Kind.unit, ItemInput("g-$id", "Grama", "massa"), null)
+        val original = catalog.get(GroupId(group), id, Kind.MATERIAL)
+        val newUnit = catalog.save(GroupId(group), Kind.UNIT, ItemInput("g-$id", "Grama", "massa"), null)
         // Remove the referencing material first during cleanup.
         createdItems.add(0, newUnit.id)
-        catalog.save(GroupId(group), Kind.material, original.value.copy(name = "Renomeado", unitId = newUnit.id), id)
+        catalog.save(GroupId(group), Kind.MATERIAL, original.value.copy(name = "Renomeado", unitId = newUnit.id), id)
         put("$path/receipts/${UUID.randomUUID()}", incoming(newUnit.id), 409)
         val changed = get("/api/units/eduk/stock/materials").single { it["id"].stringValue() == id.toString() }
         assertFalse(changed["canReceive"].booleanValue())
         assertEquals(before["unitCode"], changed["unitCode"])
         assertEquals("Renomeado", changed["name"].stringValue()) // o nome segue o cadastro; a unidade do saldo fica a histórica
-        catalog.save(GroupId(group), Kind.material, original.value.copy(active = false), id)
+        catalog.save(GroupId(group), Kind.MATERIAL, original.value.copy(active = false), id)
         assertFalse(get("/api/units/eduk/stock/materials").single { it["id"].stringValue() == id.toString() }["canReceive"].booleanValue())
         put("$path/receipts/${UUID.randomUUID()}", incoming(unit), 409)
         assertEquals(history, put("$path/receipts/$entry", incoming(unit, "999999999999.999999")))
         assertEquals(history, get(path))
         assertEquals("0", put("$path/reversals/${UUID.randomUUID()}", reverse(entry))["physical"].stringValue())
         val (unused, unavailableUnit) = material()
-        val stale = catalog.get(GroupId(group), unavailableUnit, Kind.unit)
-        catalog.save(GroupId(group), Kind.unit, stale.value.copy(active = false), unavailableUnit)
+        val stale = catalog.get(GroupId(group), unavailableUnit, Kind.UNIT)
+        catalog.save(GroupId(group), Kind.UNIT, stale.value.copy(active = false), unavailableUnit)
         assertTrue(get("/api/units/eduk/stock/materials").none { it["id"].stringValue() == unused.toString() })
         get(path(unused), 404)
         put("${path(unused)}/receipts/${UUID.randomUUID()}", incoming(unavailableUnit), 404)

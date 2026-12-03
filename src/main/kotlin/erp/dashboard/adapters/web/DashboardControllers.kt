@@ -1,7 +1,7 @@
 package erp.dashboard.adapters.web
 
-import erp.access.api.Actions
 import erp.access.api.Authorizer
+import erp.access.api.Permission
 import erp.access.api.PlantAccess
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
@@ -17,7 +17,9 @@ import erp.outsourcing.api.ServiceGroup
 import erp.planning.api.AssemblyOption
 import erp.planning.api.PlanningWeek
 import erp.production.api.StageTotal
+import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.conflict
 import erp.shared.kernel.ensureNotNull
 import erp.shared.web.currentActor
 import org.springframework.stereotype.Component
@@ -35,23 +37,28 @@ data class FactoryRevision(val revision: UUID = UUID.randomUUID())
 
 /**
  * Revisão opaca por fábrica consultada nesta instância. A espera longa deixa livres a conexão JDBC e a thread do servidor.
+ * Cada pessoa mantém no máximo [MAX_PER_PERSON] esperas e a fábrica [MAX_PER_PLANT]; a excedente volta com 409 e a tela
+ * tenta de novo mais tarde (plano da auditoria, P2.3).
  * ponytail: memória local da instância; com mais de uma instância, trocar por um canal compartilhado (por exemplo, LISTEN do banco).
  */
 @Component
 class FactoryChanges : ChangeNotifier {
     private class Channel {
         var current = FactoryRevision()
-        val waiting = mutableSetOf<DeferredResult<FactoryRevision>>()
+        val waiting = mutableMapOf<DeferredResult<FactoryRevision>, Actor>()
     }
 
     private val channels = ConcurrentHashMap<PlantId, Channel>()
 
-    fun listen(plant: PlantId, after: UUID?): DeferredResult<FactoryRevision> {
+    fun listen(plant: PlantId, after: UUID?, actor: Actor): DeferredResult<FactoryRevision> {
         val channel = channels.computeIfAbsent(plant) { Channel() }
         synchronized(channel) {
             val result = DeferredResult<FactoryRevision>(WAIT_MILLIS, channel.current)
             if (after == channel.current.revision) {
-                channel.waiting.add(result)
+                if (channel.waiting.size >= MAX_PER_PLANT || channel.waiting.values.count { it == actor } >= MAX_PER_PERSON) {
+                    conflict("Painel aberto em telas demais; feche uma delas")
+                }
+                channel.waiting[result] = actor
                 result.onCompletion { synchronized(channel) { channel.waiting.remove(result) } }
             } else {
                 result.setResult(channel.current)
@@ -65,13 +72,15 @@ class FactoryChanges : ChangeNotifier {
         val next = FactoryRevision()
         val listeners = synchronized(channel) {
             channel.current = next
-            channel.waiting.toList().also { channel.waiting.clear() }
+            channel.waiting.keys.toList().also { channel.waiting.clear() }
         }
         listeners.forEach { it.setResult(next) }
     }
 
-    private companion object {
-        const val WAIT_MILLIS = 25_000L
+    companion object {
+        private const val WAIT_MILLIS = 25_000L
+        const val MAX_PER_PERSON = 3
+        const val MAX_PER_PLANT = 200
     }
 }
 
@@ -94,14 +103,14 @@ class DashboardController(
 
     @ScopedProjection
     @GetMapping("/changes")
-    @RequiresAction(Actions.DASHBOARD_READ)
+    @RequiresAction(Permission.DASHBOARD_OPEN)
     fun changes(access: PlantAccess, @RequestParam(required = false) after: UUID?): DeferredResult<FactoryRevision> =
-        changes.listen(access.plant, after)
+        changes.listen(access.plant, after, access.actor)
 
     /** A métrica escolhida exige também a leitura do módulo de origem e, em política gerenciada, o campo financeiro do Painel. */
     @ScopedProjection
     @GetMapping("/management/{metric}")
-    @RequiresAction(Actions.DASHBOARD_READ, Actions.DASHBOARD_MANAGEMENT)
+    @RequiresAction(Permission.DASHBOARD_OPEN, Permission.DASHBOARD_MANAGEMENT)
     fun management(
         access: PlantAccess,
         @PathVariable metric: String,
@@ -111,7 +120,7 @@ class DashboardController(
         val chosen = ensureNotNull(ManagementMetric.parse(metric)) { "Métrica gerencial desconhecida" }
         authorizer.require(access.actor, chosen.readAction, access.plant)
         if (authorizer.managed(access.actor, access.plant)) authorizer.require(access.actor, chosen.dashboardField, access.plant)
-        return management.period(access.plant.value, chosen, from, until)
+        return management.period(access.plant, chosen, from, until)
     }
 }
 
@@ -120,8 +129,8 @@ class DashboardController(
 class CurrentDashboardController(private val current: CurrentSituation) {
     @ScopedProjection
     @GetMapping("/materials")
-    @RequiresAction(Actions.DASHBOARD_READ, Actions.PLANNING_READ, Actions.STOCK_READ)
-    fun materials(access: PlantAccess): PlanningWeek = current.materials(access.group, access.plant.value)
+    @RequiresAction(Permission.DASHBOARD_OPEN, Permission.PLANNING_OPEN, Permission.STOCK_OPEN)
+    fun materials(access: PlantAccess): PlanningWeek = current.materials(access.group, access.plant)
 
     @ScopedProjection
     @GetMapping("/stages")
@@ -129,11 +138,11 @@ class CurrentDashboardController(private val current: CurrentSituation) {
 
     @ScopedProjection
     @GetMapping("/assembly")
-    @RequiresAction(Actions.DASHBOARD_READ, Actions.PLANNING_READ)
-    fun assembly(access: PlantAccess): CurrentRows<AssemblyOption> = current.assembly(access.group, access.plant.value)
+    @RequiresAction(Permission.DASHBOARD_OPEN, Permission.PLANNING_OPEN)
+    fun assembly(access: PlantAccess): CurrentRows<AssemblyOption> = current.assembly(access.group, access.plant)
 
     @ScopedProjection
     @GetMapping("/outsourcing")
-    @RequiresAction(Actions.DASHBOARD_READ, Actions.OUTSOURCING_READ)
-    fun outsourcing(access: PlantAccess): CurrentRows<ServiceGroup> = current.outsourcing(access.plant.value)
+    @RequiresAction(Permission.DASHBOARD_OPEN, Permission.OUTSOURCING_OPEN)
+    fun outsourcing(access: PlantAccess): CurrentRows<ServiceGroup> = current.outsourcing(access.plant)
 }

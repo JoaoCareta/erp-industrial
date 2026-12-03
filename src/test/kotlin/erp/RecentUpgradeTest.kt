@@ -2,6 +2,7 @@ package erp
 
 import erp.production.application.ExecutionService
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
 import erp.stock.application.MaterialLedgerService
 import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -64,8 +65,8 @@ class RecentUpgradeTest @Autowired constructor(
         assertTrue(plants.isNotEmpty())
         for (plant in plants) {
             val id = plant["id"] as String
-            execution.board(id)
-            ledger.list(GroupId(plant["group_id"] as String), id)
+            execution.board(PlantId(id))
+            ledger.list(GroupId(plant["group_id"] as String), PlantId(id))
         }
     }
 }

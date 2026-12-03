@@ -7,6 +7,9 @@ import erp.sales.domain.Sale
 import erp.sales.domain.SaleDispatch
 import erp.sales.domain.SaleStatus
 import erp.shared.kernel.Actor
+import erp.shared.kernel.Money
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.stored
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.stereotype.Repository
@@ -18,57 +21,58 @@ class JdbcSales(private val db: JdbcTemplate) : SaleRepository {
     private val sale = RowMapper { row, _ ->
         val shipped = row.getInt("shipped")
         val status = when {
-            row.getBoolean("legacy") -> SaleStatus.legacy
-            row.getDate("cancelled_on") != null -> SaleStatus.cancelled
-            shipped == row.getInt("quantity") -> SaleStatus.shipped
-            else -> SaleStatus.confirmed
+            row.getBoolean("legacy") -> SaleStatus.LEGACY
+            row.getDate("cancelled_on") != null -> SaleStatus.CANCELLED
+            shipped == row.getInt("quantity") -> SaleStatus.SHIPPED
+            else -> SaleStatus.CONFIRMED
         }
         Sale(
             row.getObject("request_id", UUID::class.java), row.getObject("product_id", UUID::class.java),
             row.getObject("sale_date", LocalDate::class.java), row.getString("channel"), row.getInt("quantity"),
-            row.getBigDecimal("unit_price").toPlainString(), status, shipped, row.getInt("adjusted"), row.getInt("inspected"),
-            row.getString("channel_id"), row.getBigDecimal("reference_price")?.toPlainString(),
+            Money.of(row.getBigDecimal("unit_price")), status, shipped, row.getInt("adjusted"), row.getInt("inspected"),
+            row.getString("channel_id"), row.getBigDecimal("reference_price")?.let(Money::of),
         )
     }
 
-    override fun all(plant: String): List<Sale> =
-        db.query("select * from product_sale where plant_id=? order by sale_date desc,created_at desc,request_id", sale, plant)
+    override fun all(plant: PlantId): List<Sale> =
+        db.query("select * from product_sale where plant_id=? order by sale_date desc,created_at desc,request_id", sale, plant.value)
 
-    override fun find(plant: String, id: UUID, lock: Boolean): Sale? = db.query(
+    override fun find(plant: PlantId, id: UUID, lock: Boolean): Sale? = db.query(
         "select * from product_sale where plant_id=? and request_id=?" + if (lock) " for update" else "",
         sale,
-        plant,
+        plant.value,
         id,
     ).singleOrNull()
 
-    override fun cancelledOn(plant: String, id: UUID): LocalDate? =
-        db.queryForObject("select cancelled_on from product_sale where plant_id=? and request_id=?", LocalDate::class.java, plant, id)
+    override fun cancelledOn(plant: PlantId, id: UUID): LocalDate? =
+        db.queryForObject("select cancelled_on from product_sale where plant_id=? and request_id=?", LocalDate::class.java, plant.value, id)
 
-    override fun insert(plant: String, sale: Sale, actor: Actor) = with(sale) {
+    override fun insert(plant: PlantId, sale: Sale, actor: Actor) = with(sale) {
         db.update(
             """insert into product_sale(plant_id,request_id,product_id,sale_date,channel,quantity,unit_price,actor_subject,actor_issuer,
             channel_id,reference_price) values(?,?,?,?,?,?,?,?,?,?,?)""",
-            plant, id, productId, date, channel, quantity, unitPrice, actor.subject, actor.issuer, channelId, referencePrice,
+            plant.value, id, productId, date, channel, quantity, unitPrice?.amount, actor.subject, actor.issuer,
+            channelId, referencePrice?.amount,
         )
         Unit
     }
 
-    override fun addShipped(plant: String, id: UUID, kits: Int) {
-        db.update("update product_sale set shipped=shipped+? where plant_id=? and request_id=?", kits, plant, id)
+    override fun addShipped(plant: PlantId, id: UUID, kits: Int) {
+        db.update("update product_sale set shipped=shipped+? where plant_id=? and request_id=?", kits, plant.value, id)
     }
 
-    override fun cancel(plant: String, id: UUID, on: LocalDate, actor: Actor) {
+    override fun cancel(plant: PlantId, id: UUID, on: LocalDate, actor: Actor) {
         db.update(
             "update product_sale set cancelled_on=?,cancelled_by=?,cancelled_issuer=? where plant_id=? and request_id=?",
             on,
             actor.subject,
             actor.issuer,
-            plant,
+            plant.value,
             id,
         )
     }
 
-    override fun dispatches(plant: String, id: UUID): List<SaleDispatch> = db.query(
+    override fun dispatches(plant: PlantId, id: UUID): List<SaleDispatch> = db.query(
         """select d.id,d.event_date,d.quantity,
         coalesce(sum(case when e.kind='adjustment' then e.quantity end),0) as adjusted,
         coalesce(sum(case when e.kind='inspection' then e.quantity end),0) as inspected
@@ -83,14 +87,14 @@ class JdbcSales(private val db: JdbcTemplate) : SaleRepository {
                 row.getInt("inspected"),
             )
         },
-        plant,
+        plant.value,
         id,
     )
 
-    override fun insertDispatch(plant: String, sale: UUID, id: UUID, on: LocalDate, kits: Int, actor: Actor) {
+    override fun insertDispatch(plant: PlantId, sale: UUID, id: UUID, on: LocalDate, kits: Int, actor: Actor) {
         db.update(
             "insert into sale_dispatch(plant_id,sale_id,id,event_date,quantity,actor_subject,actor_issuer) values(?,?,?,?,?,?,?)",
-            plant,
+            plant.value,
             sale,
             id,
             on,
@@ -100,36 +104,36 @@ class JdbcSales(private val db: JdbcTemplate) : SaleRepository {
         )
     }
 
-    override fun returnEvent(plant: String, sale: UUID, dispatch: UUID, kind: ReturnKind, id: UUID): ReturnRecord? = db.query(
+    override fun returnEvent(plant: PlantId, sale: UUID, dispatch: UUID, kind: ReturnKind, id: UUID): ReturnRecord? = db.query(
         "select * from sale_return_event where plant_id=? and sale_id=? and dispatch_id=? and kind=? and id=?",
         { row, _ ->
             ReturnRecord(
-                ReturnKind.valueOf(row.getString("kind")),
+                stored<ReturnKind>(row.getString("kind")),
                 row.getObject("event_date", LocalDate::class.java),
                 row.getInt("quantity"),
                 row.getInt("damaged"),
                 row.getString("reason"),
             )
         },
-        plant,
+        plant.value,
         sale,
         dispatch,
-        kind.name,
+        kind.key,
         id,
     ).singleOrNull()
 
     /** Grava o evento e atualiza o acumulado da venda no mesmo livro (ajustado ou inspecionado). */
-    override fun insertReturn(plant: String, sale: UUID, dispatch: UUID, id: UUID, record: ReturnRecord, actor: Actor) {
+    override fun insertReturn(plant: PlantId, sale: UUID, dispatch: UUID, id: UUID, record: ReturnRecord, actor: Actor) {
         db.update(
             """insert into sale_return_event(plant_id,sale_id,dispatch_id,id,kind,event_date,quantity,damaged,
             reason,actor_subject,actor_issuer) values(?,?,?,?,?,?,?,?,?,?,?)""",
-            plant, sale, dispatch, id, record.kind.name,
+            plant.value, sale, dispatch, id, record.kind.key,
             record.date, record.quantity, record.damaged, record.reason, actor.subject, actor.issuer,
         )
         val column = when (record.kind) {
-            ReturnKind.inspection -> "inspected"
-            ReturnKind.adjustment -> "adjusted"
+            ReturnKind.INSPECTION -> "inspected"
+            ReturnKind.ADJUSTMENT -> "adjusted"
         }
-        db.update("update product_sale set $column=$column+? where plant_id=? and request_id=?", record.quantity, plant, sale)
+        db.update("update product_sale set $column=$column+? where plant_id=? and request_id=?", record.quantity, plant.value, sale)
     }
 }

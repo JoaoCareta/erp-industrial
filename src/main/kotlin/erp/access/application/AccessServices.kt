@@ -1,14 +1,18 @@
 package erp.access.application
 
 import erp.access.api.Authorizer
+import erp.access.api.OperationalAccessDecided
+import erp.access.api.Permission
 import erp.access.api.PersonScopes
 import erp.access.api.PlantAccess
 import erp.access.api.PlantDirectory
 import erp.access.api.PlantLock
 import erp.access.api.RecordScope
+import erp.access.domain.AuditAction
 import erp.access.domain.Authority
 import erp.access.domain.DEFAULT_TIME_ZONE
 import erp.access.domain.GrantPage
+import erp.access.domain.OPERATIONS_ADMINISTRATION
 import erp.access.domain.OperationalGrantDecision
 import erp.access.domain.PermissionCatalog
 import erp.access.domain.TeamMember
@@ -16,7 +20,6 @@ import erp.access.domain.WorkContext
 import erp.access.domain.WorkUnit
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
-import erp.shared.kernel.PlantChanged
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.conflict
 import erp.shared.kernel.forbidden
@@ -49,9 +52,13 @@ class AuthorizationService(private val policies: PolicyRepository, private val d
         forbidden()
     }
 
+    private fun deny(actor: Actor, action: Permission, target: String): Nothing = deny(actor, action.key, target)
+
+    private fun denyContext(actor: Actor, plant: PlantId): Nothing = deny(actor, AuditAction.CONTEXT_READ.key, plant.value)
+
     private fun authority(actor: Actor, plant: PlantId): Authority {
-        val account = policies.account(actor) ?: deny(actor, "context.read", plant.value)
-        return policies.load(account, plant) ?: deny(actor, "context.read", plant.value)
+        val account = policies.account(actor) ?: denyContext(actor, plant)
+        return policies.load(account, plant) ?: denyContext(actor, plant)
     }
 
     @Transactional(readOnly = true)
@@ -60,26 +67,26 @@ class AuthorizationService(private val policies: PolicyRepository, private val d
     @Transactional(readOnly = true)
     fun requireAdmin(actor: Actor, plant: PlantId): GroupId {
         val person = authority(actor, plant)
-        if (!person.administrator) deny(actor, "admin.open", plant.value)
+        if (!person.administrator) deny(actor, Permission.ADMIN_OPEN, plant.value)
         return person.group
     }
 
     @Transactional(readOnly = true)
-    override fun availableScope(actor: Actor, action: String, plant: PlantId): RecordScope {
+    override fun availableScope(actor: Actor, action: Permission, plant: PlantId): RecordScope {
         val person = authority(actor, plant)
-        if (!policies.present(person.accountId, plant)) deny(actor, "context.read", plant.value)
+        if (!policies.present(person.accountId, plant)) denyContext(actor, plant)
         return person.scope(action)
     }
 
     @Transactional(readOnly = true)
-    override fun scope(actor: Actor, action: String, plant: PlantId): RecordScope {
+    override fun scope(actor: Actor, action: Permission, plant: PlantId): RecordScope {
         val grant = authority(actor, plant).scope(action)
         if (!grant.granted) deny(actor, action, plant.value)
         return grant
     }
 
     @Transactional(readOnly = true)
-    override fun unitScope(actor: Actor, action: String, plant: PlantId): RecordScope {
+    override fun unitScope(actor: Actor, action: Permission, plant: PlantId): RecordScope {
         val grant = scope(actor, action, plant)
         if (!grant.unrestricted) deny(actor, action, plant.value)
         return grant
@@ -92,10 +99,10 @@ class AuthorizationService(private val policies: PolicyRepository, private val d
 
     /** Usado depois de autenticar o administrador; a identidade consultada nunca substitui a de quem chama. */
     @Transactional(readOnly = true)
-    override fun scopeOf(plant: PlantId, person: UUID, action: String): RecordScope = scopeForPerson(plant, person, action)
+    override fun scopeOf(plant: PlantId, person: UUID, action: Permission): RecordScope = scopeForPerson(plant, person, action)
 
     @Transactional(readOnly = true)
-    fun scopeForPerson(plant: PlantId, account: UUID, action: String): RecordScope {
+    fun scopeForPerson(plant: PlantId, account: UUID, action: Permission): RecordScope {
         if (!policies.present(account, plant)) notFound("Pessoa não encontrada")
         return policies.load(account, plant)?.scope(action) ?: notFound("Pessoa não encontrada")
     }
@@ -115,7 +122,7 @@ class AuthorizationService(private val policies: PolicyRepository, private val d
 
     /** Sem setor, a ação precisa valer na fábrica inteira; com setor, naquele setor. */
     @Transactional(readOnly = true)
-    override fun require(actor: Actor, action: String, plant: PlantId, sector: String?): PlantAccess {
+    override fun require(actor: Actor, action: Permission, plant: PlantId, sector: String?): PlantAccess {
         val person = authority(actor, plant)
         val grant = person.scope(action)
         if (!grant.granted) deny(actor, action, plant.value)
@@ -131,7 +138,7 @@ class WorkContextQuery(private val policies: PolicyRepository, private val accou
     fun context(actor: Actor): WorkContext {
         val account = policies.account(actor)
         if (account == null) {
-            denials.record(actor.subject, "context.read", "login")
+            denials.record(actor.subject, AuditAction.CONTEXT_READ.key, "login")
             forbidden()
         }
         val units = accounts.units(account).map { unit ->
@@ -141,9 +148,9 @@ class WorkContextQuery(private val policies: PolicyRepository, private val accou
                 person.advertised()
             } else {
                 accounts.legacyActions(account, plant) +
-                    if (person.administrator) listOf("access.operations", "admin.open") else emptyList()
+                    if (person.administrator) listOf(OPERATIONS_ADMINISTRATION, Permission.ADMIN_OPEN.key) else emptyList()
             }
-            val team = person.scope("team.open")
+            val team = person.scope(Permission.TEAM_OPEN)
             WorkUnit(
                 unit.id,
                 unit.name,
@@ -164,7 +171,7 @@ class WorkContextQuery(private val policies: PolicyRepository, private val accou
 class TeamQuery(private val accounts: AccountReader, private val authorizer: Authorizer) {
     @Transactional(readOnly = true)
     fun team(actor: Actor, plant: PlantId, sector: String): List<TeamMember> {
-        if (!authorizer.scope(actor, "team.open", plant).allowsField("team.data.people", sector)) return emptyList()
+        if (!authorizer.scope(actor, Permission.TEAM_OPEN, plant).allowsField(Permission.TEAM_PEOPLE, sector)) return emptyList()
         return accounts.team(plant, sector)
     }
 }
@@ -205,9 +212,9 @@ class OperationalGrants(
             if (!previous.sameAs(decision)) conflict("Chave utilizada com outra decisão")
             return repository.page(plant)
         }
-        events.publishEvent(PlantChanged(plant))
         repository.save(group, plant, decision)
-        audit.record(actor.subject, decision.auditAction(), "$plant/$account/$action", "allowed", decision.reason.text)
+        audit.record(actor.subject, decision.auditAction().key, "$plant/$account/$action", "allowed", decision.reason.text)
+        events.publishEvent(OperationalAccessDecided(plant, account, action, enabled))
         return repository.page(plant)
     }
 }

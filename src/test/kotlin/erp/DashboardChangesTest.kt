@@ -2,6 +2,7 @@ package erp
 
 import erp.dashboard.adapters.web.FactoryChanges
 import erp.dashboard.adapters.web.FactoryRevision
+import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -51,10 +52,18 @@ class DashboardChangesTest @Autowired constructor(
         val initial = mvc.get(endpoint) { with(token) }.andExpect { request { asyncStarted() } }.andReturn()
         val first = json.readTree(mvc.perform(asyncDispatch(initial)).andReturn().response.contentAsString)["revision"].stringValue()
         mvc.get(endpoint.replace(plant, other)) { with(token) }.andExpect { status { isForbidden() } }
-        mvc.get(endpoint).andExpect { status { isUnauthorized() } }
+        mvc.get(endpoint).andExpect {
+            status { isUnauthorized() }
+            header { string("WWW-Authenticate", "Bearer") }
+        }
+        mvc.get(endpoint) { header("Authorization", "Bearer token-invalido") }.andExpect {
+            status { isUnauthorized() }
+            header { string("WWW-Authenticate", "Bearer") }
+        }
         val pending = mvc.get("$endpoint?after=$first") { with(token) }.andExpect { request { asyncStarted() } }.andReturn()
-        fun revision(p: String) = (signals.listen(PlantId(p), null).result as FactoryRevision).revision
-        val otherPending = signals.listen(PlantId(other), revision(other))
+        val someone = Actor(issuer, "someone")
+        fun revision(p: String) = (signals.listen(PlantId(p), null, someone).result as FactoryRevision).revision
+        val otherPending = signals.listen(PlantId(other), revision(other), someone)
         fun receive(q: Int) = mvc.put("$base/sales/products/$product/opening/${UUID.randomUUID()}") {
             with(token)
             contentType = MediaType.APPLICATION_JSON

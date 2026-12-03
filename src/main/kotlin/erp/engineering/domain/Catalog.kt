@@ -1,14 +1,28 @@
 package erp.engineering.domain
 
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.Keyed
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNotNull
+import erp.shared.kernel.keyed
 import java.util.UUID
 
 /** Tipos de cadastro. Os nomes em minúsculas são o valor gravado e o segmento da rota. */
-@Suppress("EnumEntryName")
-enum class Kind { category, unit, material, product, part }
+enum class Kind(override val key: String) : Keyed {
+    CATEGORY("category"),
+    UNIT("unit"),
+    MATERIAL("material"),
+    PRODUCT("product"),
+    PART("part"),
+    ;
+
+    override fun toString() = key
+
+    companion object {
+        fun parse(text: String) = ensureNotNull(keyed<Kind>(text)) { "Tipo de cadastro desconhecido" }
+    }
+}
 
 data class ItemInput(
     val code: String,
@@ -34,15 +48,15 @@ data class Item(val id: UUID, val kind: Kind, val value: ItemInput) {
 object CatalogRules {
     /** Fotos pertencem só aos itens de estoque: materiais e produtos. */
     fun requirePhotoAllowed(kind: Kind) =
-        ensure(kind == Kind.material || kind == Kind.product) { "Fotos são exclusivas de materiais e produtos" }
+        ensure(kind == Kind.MATERIAL || kind == Kind.PRODUCT) { "Fotos são exclusivas de materiais e produtos" }
 
     fun validate(kind: Kind, input: ItemInput, references: (UUID, Kind) -> Item) {
         ensure(input.code.isNotBlank() && input.name.isNotBlank()) { "Informe código e descrição" }
-        ensure(kind == Kind.material || input.isSubproduct != true) { "Somente materiais podem ser classificados como subprodutos" }
-        if (kind == Kind.unit) ensure(input.dimension.isNotBlank()) { "Informe a dimensão" }
-        if (kind == Kind.material) {
-            references(ensureNotNull(input.categoryId) { "Informe a categoria" }, Kind.category).usable()
-            references(ensureNotNull(input.unitId) { "Informe a unidade" }, Kind.unit).usable()
+        ensure(kind == Kind.MATERIAL || input.isSubproduct != true) { "Somente materiais podem ser classificados como subprodutos" }
+        if (kind == Kind.UNIT) ensure(input.dimension.isNotBlank()) { "Informe a dimensão" }
+        if (kind == Kind.MATERIAL) {
+            references(ensureNotNull(input.categoryId) { "Informe a categoria" }, Kind.CATEGORY).usable()
+            references(ensureNotNull(input.unitId) { "Informe a unidade" }, Kind.UNIT).usable()
         } else {
             ensure(input.categoryId == null && input.unitId == null) { "Vínculos exclusivos de matéria-prima" }
         }

@@ -2,6 +2,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import Keycloak from "keycloak-js";
 import { AppShell } from "./AppShell";
+import { forgetAllCommands } from "../shared/commands/useIdempotentCommand";
 import "../shared/ui/base.css";
 import "../shared/ui/motion.css";
 
@@ -24,6 +25,10 @@ async function token(): Promise<string> {
 identity
   .init({ onLoad: "login-required", pkceMethod: "S256", checkLoginIframe: false })
   .then(() => {
-    root.render(<AppShell token={token} logout={() => identity.logout({ redirectUri: origin })} />);
+    const logout = () => {
+      forgetAllCommands();
+      void identity.logout({ redirectUri: origin });
+    };
+    root.render(<AppShell token={token} logout={logout} />);
   })
   .catch(() => root.render(<p role="alert">Login indisponível. Recarregue para tentar novamente.</p>));

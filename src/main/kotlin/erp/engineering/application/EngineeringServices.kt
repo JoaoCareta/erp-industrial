@@ -2,6 +2,7 @@ package erp.engineering.application
 
 import erp.access.api.AccountName
 import erp.access.api.AccountNames
+import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.engineering.api.CatalogEntry
 import erp.engineering.api.CatalogLookup
@@ -41,11 +42,11 @@ class CatalogService(
 ) : CatalogLookup {
     fun list(group: GroupId, kind: Kind) = items.list(group, kind)
 
-    override fun products(group: GroupId) = list(group, Kind.product).map { it.entry() }
+    override fun products(group: GroupId) = list(group, Kind.PRODUCT).map { it.entry() }
 
-    override fun product(group: GroupId, id: UUID) = get(group, id, Kind.product).entry()
+    override fun product(group: GroupId, id: UUID) = get(group, id, Kind.PRODUCT).entry()
 
-    override fun part(group: GroupId, id: UUID) = get(group, id, Kind.part).entry()
+    override fun part(group: GroupId, id: UUID) = get(group, id, Kind.PART).entry()
 
     private fun Item.entry() = CatalogEntry(id, value.code, value.name)
 
@@ -54,7 +55,6 @@ class CatalogService(
     /** Sem [photo], a foto gravada não muda; com `dataUrl` nulo, ela é removida. */
     @Transactional
     fun save(group: GroupId, kind: Kind, input: ItemInput, existing: UUID?, photo: ItemPhoto? = null): Item {
-        events.publishEvent(CatalogChanged(group))
         if (photo != null) CatalogRules.requirePhotoAllowed(kind)
         val content = photo?.dataUrl?.let(PhotoContent::decode)
         CatalogRules.validate(kind, input) { id, type -> get(group, id, type) }
@@ -63,6 +63,7 @@ class CatalogService(
         if (existing == null) items.insert(group, id, kind, normalized) else items.update(group, id, kind, normalized)
         val saved = get(group, id, kind)
         if (photo != null) photos.replace(saved.id, content)
+        events.publishEvent(CatalogChanged(group))
         return saved
     }
 
@@ -80,7 +81,7 @@ class SheetService(
     private val events: ApplicationEventPublisher,
 ) {
     private fun snapshot(group: GroupId, product: UUID, sheet: Sheet) =
-        PublicationSnapshot.of(catalog.get(group, product, Kind.product), sheet) { id, kind -> catalog.get(group, id, kind) }
+        PublicationSnapshot.of(catalog.get(group, product, Kind.PRODUCT), sheet) { id, kind -> catalog.get(group, id, kind) }
 
     private fun lockDraft(product: UUID, id: UUID) = sheets.lockDraft(product, id) ?: notFound("Rascunho ausente")
 
@@ -92,7 +93,7 @@ class SheetService(
 
     @Transactional
     fun edit(group: GroupId, product: UUID, id: UUID, revision: Int, sheet: Sheet): Draft {
-        catalog.get(group, product, Kind.product)
+        catalog.get(group, product, Kind.PRODUCT)
         val current = lockDraft(product, id)
         val next = current.edit(revision, sheets.publishedVersion(id) != null, sheet)
         snapshot(group, product, sheet)
@@ -111,8 +112,7 @@ class SheetService(
         issuer: String? = null,
         authorName: String? = null,
     ): Int {
-        events.publishEvent(CatalogChanged(group))
-        catalog.get(group, product, Kind.product)
+        catalog.get(group, product, Kind.PRODUCT)
         val draft = lockDraft(product, id)
         draft.requireRevision(revision)
         sheets.publishedVersion(id)?.let { return it }
@@ -120,6 +120,7 @@ class SheetService(
         val snapshot = snapshot(group, product, draft.sheet)
         val version = sheets.nextVersion(product)
         sheets.publish(product, version, id, PublicationAuthor(actor, issuer, authorName), snapshot)
+        events.publishEvent(CatalogChanged(group))
         return version
     }
 
@@ -131,7 +132,7 @@ class SheetService(
     /** Versão com o nome exibido do autor, que só aparece para quem vê `engineering.data.people`. */
     fun publishedVersion(scope: RecordScope, product: UUID, version: Int): PublishedVersion {
         val record = version(scope.group, product, version)
-        val author = record.author.takeIf { scope.allowsField("engineering.data.people") }
+        val author = record.author.takeIf { scope.allowsField(Permission.ENGINEERING_PEOPLE) }
         return PublishedVersion(record, author?.display(accounts.find(scope.group, author.issuer, author.subject)))
     }
 }

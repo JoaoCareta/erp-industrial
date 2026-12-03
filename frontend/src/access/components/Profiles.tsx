@@ -10,6 +10,7 @@ import {
 import { DeleteConfirmation } from "./DeleteConfirmation";
 import { EditorActions, RightsPicker, type EditorProps } from "./EditorParts";
 import type { Administration } from "./useAdministration";
+import { counted } from "../../shared/domain/plural";
 
 type ScreenProps = { directory: Directory; admin: Administration };
 
@@ -102,7 +103,7 @@ export function ProfileEditor({
           <h3>Acessos do perfil</h3>
           {users > 0 && (
             <p className="ua-hint">
-              {users === 1 ? "1 pessoa usa" : users + " pessoas usam"} este perfil; as mudanças valem para todas.
+              {counted(users, "pessoa usa", "pessoas usam")} este perfil; as mudanças valem para todas.
             </p>
           )}
           <RightsPicker directory={directory} rights={rights} change={setRights} />

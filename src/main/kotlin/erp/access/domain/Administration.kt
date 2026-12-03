@@ -1,7 +1,9 @@
 package erp.access.domain
 
+import erp.shared.kernel.Keyed
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
+import erp.shared.kernel.keyed
 import java.text.Normalizer
 import java.util.Locale
 import java.util.UUID
@@ -23,8 +25,13 @@ class PersonInput(
 
     /** Valida senha, nome, login e regras pessoais contra os setores da fábrica. */
     fun validate(sectors: Set<String>) {
-        ensure(temporaryPassword == null || temporaryPassword.length in 12..128) { "Use de 12 a 128 caracteres na senha temporária" }
-        ensure(trimmedName.length in 1..128 && trimmedLogin.length <= 128 && trimmedLogin.none { it.isWhitespace() || it.isISOControl() }) {
+        ensure(temporaryPassword == null || temporaryPassword.length in PASSWORD_MIN..PASSWORD_MAX) {
+            "Use de $PASSWORD_MIN a $PASSWORD_MAX caracteres na senha temporária"
+        }
+        ensure(
+            trimmedName.length in 1..NAME_MAX && trimmedLogin.length <= NAME_MAX &&
+                trimmedLogin.none { it.isWhitespace() || it.isISOControl() },
+        ) {
             "Nome ou login inválido"
         }
         validateRules(rules, sectors)
@@ -48,6 +55,24 @@ data class AdminPerson(
         rules.toSet() == input.rules.toSet() && profileId == input.profileId
 }
 
+private const val NAME_MAX = 128
+private const val PASSWORD_MIN = 12
+private const val PASSWORD_MAX = 128
+private const val DESCRIPTION_MAX = 255
+
+/** Alcance do perfil: a unidade inteira ou só os setores das equipes da pessoa. A chave é a gravada em `access_profile.scope`. */
+enum class ProfileScope(override val key: String) : Keyed {
+    UNIT("unit"),
+    SECTORS("sectors"),
+    ;
+
+    override fun toString() = key
+
+    companion object {
+        fun accepts(key: String) = keyed<ProfileScope>(key) != null
+    }
+}
+
 /** Perfil: permissões nomeadas e reaproveitáveis. `unit` vale na unidade inteira; `sectors`, nos setores das equipes. */
 data class ProfileInput(
     val name: String,
@@ -61,7 +86,7 @@ data class ProfileInput(
     val trimmedDescription get() = description.trim()
 
     fun validate() {
-        ensure(trimmedName.length in 1..128 && trimmedDescription.length <= 255 && scope in setOf("unit", "sectors")) {
+        ensure(trimmedName.length in 1..NAME_MAX && trimmedDescription.length <= DESCRIPTION_MAX && ProfileScope.accepts(scope)) {
             "Nome, descrição ou alcance inválido"
         }
         rights.forEach(::validatePermissionKey)
@@ -91,7 +116,7 @@ data class TeamInput(
     val trimmedName get() = name.trim()
 
     fun validate(sectors: Set<String>) {
-        ensure(trimmedName.length in 1..128 && sectorId in sectors) { "Nome ou setor inválido" }
+        ensure(trimmedName.length in 1..NAME_MAX && sectorId in sectors) { "Nome ou setor inválido" }
         rights.forEach(::validatePermissionKey)
     }
 }
@@ -109,11 +134,11 @@ data class AdminTeam(
         rights == input.rights && memberIds == input.memberIds
 
     /** Direitos da equipe expressos como regras do setor, para a trilha de auditoria. */
-    fun asRules() = rights.map { PersonRule(it, sectorId, "allow") }
+    fun asRules() = rights.map { PersonRule(it, sectorId, Decision.ALLOW) }
 }
 
 data class DirectoryView(
-    val capabilities: List<String>,
+    val capabilities: List<Capability>,
     val people: List<AdminPerson>,
     val teams: List<AdminTeam>,
     val sectors: List<Sector>,
@@ -140,9 +165,7 @@ fun validateRules(rules: List<PersonRule>, sectors: Set<String>) {
     ensure(rules.map { it.key to it.sectorId }.distinct().size == rules.size) { "Regra repetida" }
     for (rule in rules) {
         validatePermissionKey(rule.key)
-        ensure(rule.decision in setOf("allow", "deny") && (rule.sectorId == null || rule.sectorId in sectors)) {
-            "Decisão ou setor inválido"
-        }
+        ensure(rule.sectorId == null || rule.sectorId in sectors) { "Setor inválido" }
     }
 }
 
@@ -163,5 +186,5 @@ data class SectorInput(val name: String) {
     val id get() = Normalizer.normalize(trimmedName, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
         .lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "-").trim('-')
 
-    fun validate() = ensure(trimmedName.length in 1..128 && id.isNotEmpty()) { "Informe o nome do setor" }
+    fun validate() = ensure(trimmedName.length in 1..NAME_MAX && id.isNotEmpty()) { "Informe o nome do setor" }
 }

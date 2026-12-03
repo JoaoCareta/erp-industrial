@@ -3,9 +3,10 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { SalesPage } from "../src/sales";
 import { renderWithPlant } from "./support/renderWithPlant";
+import type { Action } from "../src/shared/session/PlantSession";
 
-const seller = ["sales.read", "sales.write"];
-const shipper = ["sales.read", "sales.write", "stock.write"];
+const seller: Action[] = ["sales.read", "sales.write"];
+const shipper: Action[] = ["sales.read", "sales.write", "stock.write"];
 const saleKey = "erp.entry." + JSON.stringify(["account", "plant", "sales.sale"]);
 
 test("abre a expedição apontada pela Gestão quando uma venda tem duas saídas", async () => {

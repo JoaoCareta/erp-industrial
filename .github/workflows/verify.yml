@@ -14,9 +14,9 @@ jobs:
     name: Front-end quality gate
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - &node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: {node-version: '24.12.0', cache: npm, cache-dependency-path: frontend/package-lock.json}
       - &install
         run: npm ci --no-audit --ignore-scripts
@@ -27,22 +27,41 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: {name: web, path: frontend/dist, if-no-files-found: error}
-      - run: npm audit --audit-level=critical
+      - run: npm audit --audit-level=high
         working-directory: frontend
+
+  harness:
+    name: Scripts e contrato
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - *node
+      - *install
+      - name: Testes dos scripts de operação
+        run: for test in scripts/test_*.py; do python "$test"; done
+      - name: schema.d.ts acompanha o openapi.json
+        run: |
+          npm run api:types
+          git diff --exit-code -- src/shared/api/schema.d.ts
+        working-directory: frontend
+      - name: Workflows só com scripts do npm e Actions fixadas por SHA
+        run: |
+          ! grep -nE '\bnpx\b' .github/workflows/*.yml || exit 1
+          ! grep -nE '^ *(- )?uses: ' .github/workflows/*.yml | grep -vE '@[0-9a-f]{40}( |$)'
 
   frontend-unit:
     name: Front-end unit tests
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - *node
       - *install
       - run: npm test
         working-directory: frontend
       - run: python scripts/check_test_results.py reports/ui.xml
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: ui-evidence
@@ -55,16 +74,16 @@ jobs:
     name: Back-end unit tests
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - &java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with: {distribution: temurin, java-version: '25', cache: gradle}
       - &maven-mirror
         name: Configure Maven Central mirror for Gradle builds
         run: install -Dm644 .github/gradle/central.gradle ~/.gradle/init.d/central.gradle
       - run: ./gradlew test -PtestSuite=unit
       - run: python scripts/check_test_results.py build/test-results/test/TEST-*.xml
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: unit-evidence
@@ -77,13 +96,13 @@ jobs:
     name: Back-end quality gate
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - *java
       - *maven-mirror
-      - run: ./gradlew ktlintCheck distTar test -PtestSuite=architecture
-      - uses: actions/upload-artifact@v4
+      - run: ./gradlew ktlintCheck detekt distTar test -PtestSuite=architecture
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: {name: api, path: build/distributions/*.tar, if-no-files-found: error}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: architecture-evidence
           path: |
@@ -91,7 +110,7 @@ jobs:
             build/test-results/test/*.xml
           if-no-files-found: error
       - run: python scripts/advisories.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with: {name: advisories, path: reports/maven-advisories.json}
 
@@ -100,13 +119,13 @@ jobs:
     needs: [backend-unit, backend-quality]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: {fetch-depth: 0}
       - *java
       - *maven-mirror
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: {name: unit-evidence, path: incoming/unit}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: {name: architecture-evidence, path: incoming/architecture}
       - run: |
           mkdir -p reports
@@ -115,9 +134,9 @@ jobs:
       - shell: pwsh
         run: ./scripts/verify.ps1 -Stage Integration
       - run: cp incoming/architecture/test-results/test/*.xml incoming/unit/test-results/test/*.xml build/test-results/test/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: {name: upgrade-evidence, path: reports/upgrade-*.xml, if-no-files-found: error}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: backend-evidence
@@ -137,19 +156,19 @@ jobs:
           - {stage: Operations, check: Carga e restauração, evidence: operational-evidence}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - *node
       - *install
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: {name: api, path: incoming}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: {name: web, path: frontend/dist}
       - run: |
           mkdir -p build/install
           tar xf incoming/*.tar -C build/install
       - shell: pwsh
         run: ./scripts/verify.ps1 -Stage ${{ matrix.stage }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: ${{ matrix.evidence }}
@@ -163,11 +182,11 @@ jobs:
     needs: [frontend-unit, integration]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: {fetch-depth: 0}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: {name: ui-evidence}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: {name: backend-evidence, path: build}
       - shell: pwsh
         env:
@@ -176,7 +195,7 @@ jobs:
           python scripts/test_coverage.py
           if ($env:GITHUB_EVENT_NAME -eq 'pull_request' -and !$env:BASE) { throw 'Base do PR ausente' }
           if ($env:BASE) { python scripts/coverage.py --base $env:BASE } else { python scripts/coverage.py }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with: {name: coverage, path: reports/coverage.json, if-no-files-found: error}
 
@@ -188,11 +207,11 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: {fetch-depth: 0}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: {name: ui-evidence}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: {name: backend-evidence, path: build}
       - name: Prepare coverage from both test suites
         run: |
@@ -221,26 +240,26 @@ jobs:
             jq -e --arg key new_lines_to_cover 'any(.component.measures[]; .metric==$key and (.period.value // .periods[0].value // .value)=="0")' sonar-coverage.json
             echo "Sem linhas novas aplicáveis à cobertura." >> "$GITHUB_STEP_SUMMARY"
           }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: {name: sonar-coverage, path: sonar-coverage.json, if-no-files-found: error}
 
   verify:
     name: Verificação final
     if: always()
-    needs: [frontend-quality, frontend-unit, backend-quality, backend-unit, integration, coverage, e2e, sonar]
+    needs: [harness, frontend-quality, frontend-unit, backend-quality, backend-unit, integration, coverage, e2e, sonar]
     runs-on: ubuntu-24.04
     steps:
       - name: Exigir sucesso de todos os jobs
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
         run: exit 1
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: {name: backend-evidence, path: build}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: {name: ui-evidence}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: {name: e2e-evidence}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: {name: operational-evidence}
       - run: python scripts/catalog.py
       - run: python scripts/test_merged_release.py
@@ -249,10 +268,10 @@ jobs:
       - run: python scripts/test_configure_directory.py
       - run: python scripts/test_public_release.py
       - run: python scripts/test_pull_release.py
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: {name: upgrade-evidence, path: reports}
       - run: python scripts/acceptance.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with: {name: acceptance, path: reports/acceptance.json}
 
@@ -267,7 +286,7 @@ jobs:
     outputs:
       merged: ${{ steps.release.outputs.merged }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: {persist-credentials: false}
       - id: release
         env:
@@ -287,11 +306,11 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: {persist-credentials: false}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: {name: api, path: artifacts/api}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: {name: web, path: artifacts/web}
       - name: Package verified API and frontend
         run: |
@@ -299,7 +318,7 @@ jobs:
           python -c "from pathlib import Path; from scripts.upload_release import build_bundle; build_bundle(Path('artifacts/api'), Path('artifacts/web'), Path('package'))"
       - name: Publish production package to Actions
         id: package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: production-directory-v1-${{ github.run_attempt }}
           path: package/release.tar.gz

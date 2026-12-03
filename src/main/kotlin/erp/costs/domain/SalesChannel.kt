@@ -6,6 +6,8 @@ import erp.shared.kernel.ensureNotNull
 import java.text.Normalizer
 import java.util.Locale
 
+private const val CHANNEL_NAME_MAX = 70
+
 /** Percentuais em pontos-base; valores monetários em centavos. Nulo indica que o vendedor não informou a taxa. */
 data class ChannelRates(val commission: Long? = null, val fixed: Long? = null, val payment: Long? = null, val tax: Long? = null)
 
@@ -83,7 +85,7 @@ object SalesChannels {
         val previous = channels.find { it.id == id }
         val name = change.name?.trim() ?: ensureNotNull(previous?.name) { "Informe o nome do novo canal" }
         val key = nameKey(name)
-        ensure(name.length in 1..70 && key.isNotBlank()) { "Informe um nome de até 70 caracteres" }
+        ensure(name.length in 1..CHANNEL_NAME_MAX && key.isNotBlank()) { "Informe um nome de até $CHANNEL_NAME_MAX caracteres" }
         if (channels.any { it.id != id && nameKey(it.name) == key }) conflict("Nome de canal já cadastrado")
         val old = previous?.rates ?: ChannelRates()
         val rates = change.rates?.let {

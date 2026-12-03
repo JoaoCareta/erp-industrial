@@ -35,6 +35,13 @@ class CoverageGateTest(unittest.TestCase):
         with mock.patch.object(subprocess, "check_output", side_effect=[diff, ""]):
             self.assertEqual(dict(changes("base")), {"new.kt": {1, 2}})
 
+    def test_base_must_be_a_ref_not_an_option(self):
+        with mock.patch.object(subprocess, "check_output") as git:
+            for base in ("--output=/tmp/x", "-p", "a b", "origin/master;rm"):
+                with self.assertRaises(SystemExit):
+                    changes(base)
+            git.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

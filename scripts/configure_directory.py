@@ -22,6 +22,12 @@ SETTINGS = {
     "publicClient": False, "bearerOnly": False, "enabled": True, "serviceAccountsEnabled": True,
     "standardFlowEnabled": False, "implicitFlowEnabled": False, "directAccessGrantsEnabled": False,
 }
+# Plano da auditoria, P0.1 e P0.2: 5 senhas erradas bloqueiam a conta de 1 a 15 minutos; senha com 12 ou mais caracteres.
+HARDENING = {
+    "bruteForceProtected": True, "permanentLockout": False, "failureFactor": 5, "waitIncrementSeconds": 60,
+    "minimumQuickLoginWaitSeconds": 60, "maxFailureWaitSeconds": 900,
+    "passwordPolicy": "length(12) and notUsername and passwordHistory(3)",
+}
 ATTRIBUTE = {"name": "erpAccountId", "multivalued": False, "permissions": {"view": ["admin"], "edit": ["admin"]}}
 
 
@@ -58,7 +64,8 @@ class Kcadm:
     def call(self, command, path, *, query=None, data=None):
         argv = [self.executable, command, path, *self.options]
         if command == "get" and path.startswith("realms/"):
-            argv.extend(["--fields", "realm,registrationEmailAsUsername,editUsernameAllowed,registrationAllowed"])
+            argv.extend(["--fields", ",".join(["realm", "registrationEmailAsUsername", "editUsernameAllowed",
+                                                "registrationAllowed", *HARDENING])])
         if command == "update":
             argv.append("--no-merge")
         if query:
@@ -210,6 +217,10 @@ def configure(admin, folder, server, issuer, check_directory, enable_login_edit=
             admin.call("update", realm_path, data={"editUsernameAllowed": True})
         if plan_settings(admin, issuer, False)[2] is not None:
             raise SetupError("O diretório não confirmou o perfil configurado.")
+    realm = admin.call("get", realm_path)
+    missing = {key: value for key, value in HARDENING.items() if realm.get(key) != value}
+    if missing:
+        admin.call("update", realm_path, data=missing)
     if not roles:
         admin.call("create", mappings, data=[role])
     check_directory(issuer, server, CLIENT, secret)

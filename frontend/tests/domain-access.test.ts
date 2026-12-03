@@ -1,0 +1,167 @@
+import { describe, expect, test } from "vitest";
+import { actionLabel } from "../src/access/domain/actionLabels";
+import {
+  administrationError,
+  applyRule,
+  inherited,
+  isAllowed,
+  profileMembers,
+  profileName,
+  scopeLabels,
+  selectedIds,
+  setAllowed,
+  teamMembers,
+  teamNames,
+  type Directory,
+  type Person,
+  type Profile,
+  type Rule,
+  type Team,
+} from "../src/access/domain/administration";
+import { initials } from "../src/access/domain/initials";
+
+const person = (id: string, patch: Partial<Person> = {}): Person => ({
+  id,
+  name: id,
+  login: id,
+  administrator: false,
+  revision: 1,
+  teamIds: [],
+  rules: [],
+  ...patch,
+});
+const team = (id: string, sectorId: string, rights: string[]): Team => ({
+  id,
+  name: id,
+  sectorId,
+  rights,
+  revision: 1,
+});
+const profile = (id: string, scope: Profile["scope"], rights: string[]): Profile => ({
+  id,
+  name: "Perfil " + id,
+  description: "",
+  scope,
+  rights,
+  revision: 1,
+});
+const directory = (patch: Partial<Directory>): Directory => ({
+  capabilities: [],
+  people: [],
+  teams: [],
+  profiles: [],
+  sectors: [],
+  modules: [],
+  ...patch,
+});
+
+describe("cadastro", () => {
+  const ana = person("ana", { profileId: "p2", teamIds: ["pintura", "montagem"] });
+  const bia = person("bia", { profileId: "p1", teamIds: ["corte"] });
+  const caio = person("caio", { profileId: null, teamIds: ["montagem"] });
+  const dir = directory({
+    people: [ana, bia, caio],
+    profiles: [profile("p1", "unit", []), profile("p2", "sectors", [])],
+    teams: [team("corte", "s1", []), team("montagem", "s1", []), team("pintura", "s2", [])],
+  });
+
+  test("rótulos do escopo", () => {
+    expect(scopeLabels).toEqual({ sectors: "Só nos setores das equipes da pessoa", unit: "Unidade inteira" });
+  });
+
+  test("perfil, membros e equipes da pessoa", () => {
+    expect(profileName(dir, ana)).toBe("Perfil p2");
+    expect(profileName(dir, caio)).toBeUndefined();
+    expect(profileMembers(dir, "p1")).toEqual([bia]);
+    expect(profileMembers(dir, "p3")).toEqual([]);
+    expect(teamMembers(dir, "montagem")).toEqual([ana, caio]);
+    expect(teamNames(dir, ana)).toBe("montagem, pintura");
+    expect(teamNames(dir, person("eva"))).toBe("");
+  });
+
+  test("seleção de ids", () => {
+    expect(selectedIds(["a", "b"], "c", true)).toEqual(["a", "b", "c"]);
+    expect(selectedIds(["a", "b", "c"], "b", false)).toEqual(["a", "c"]);
+  });
+});
+
+describe("regras de acesso", () => {
+  const rules: Rule[] = [
+    { key: "a", sectorId: "s1", decision: "deny" },
+    { key: "b", sectorId: null, decision: "allow" },
+  ];
+
+  test("applyRule substitui só a regra do mesmo escopo", () => {
+    expect(applyRule(rules, "a", "s1", "allow")).toEqual([rules[1], { key: "a", sectorId: "s1", decision: "allow" }]);
+    expect(applyRule(rules, "a", null, "deny")).toEqual([...rules, { key: "a", sectorId: null, decision: "deny" }]);
+    expect(applyRule(rules, "a", "s1", "")).toEqual([rules[1]]);
+    expect(applyRule(rules, "b", null, "x")).toEqual([rules[0]]);
+  });
+
+  test("isAllowed usa a exceção da mesma permissão e setor, senão a base", () => {
+    expect(isAllowed(rules, "a", "s1", true)).toBe(false);
+    expect(isAllowed(rules, "a", null, true)).toBe(true);
+    expect(isAllowed(rules, "a", "s2", false)).toBe(false);
+    expect(isAllowed(rules, "b", null, false)).toBe(true);
+    expect(isAllowed(rules, "c", null, true)).toBe(true);
+    expect(isAllowed(rules, "c", null, false)).toBe(false);
+  });
+
+  test("setAllowed grava só a diferença para a base", () => {
+    const scope = { key: "c", sectorId: "s1" };
+    expect(setAllowed(rules, scope, true, true)).toEqual(rules);
+    expect(setAllowed(rules, scope, true, false)).toEqual([...rules, { key: "c", sectorId: "s1", decision: "allow" }]);
+    expect(setAllowed(rules, scope, false, true)).toEqual([...rules, { key: "c", sectorId: "s1", decision: "deny" }]);
+    expect(setAllowed(rules, { key: "a", sectorId: "s1" }, false, false)).toEqual([rules[1]]);
+  });
+
+  test("acesso herdado de equipes e perfil", () => {
+    const dir = directory({
+      teams: [team("t1", "s1", ["x"]), team("t2", "s2", [])],
+      profiles: [profile("unit", "unit", ["k"]), profile("sec", "sectors", ["k"])],
+    });
+    expect(inherited(dir, { teamIds: [], profileId: "unit" }, "k", "s9")).toBe(true);
+    expect(inherited(dir, { teamIds: [], profileId: "sec" }, "k", null)).toBe(false);
+    expect(inherited(dir, { teamIds: ["t2"], profileId: "sec" }, "k", "s2")).toBe(true);
+    expect(inherited(dir, { teamIds: ["t2"], profileId: "sec" }, "k", "s1")).toBe(false);
+    expect(inherited(dir, { teamIds: ["t2"], profileId: "sec" }, "k", null)).toBe(true);
+    expect(inherited(dir, { teamIds: ["t1"], profileId: "unit" }, "z", null)).toBe(false);
+    expect(inherited(dir, { teamIds: ["t1"] }, "x", null)).toBe(true);
+    expect(inherited(dir, { teamIds: ["t1"] }, "x", "s1")).toBe(true);
+    expect(inherited(dir, { teamIds: ["t1"] }, "x", "s2")).toBe(false);
+    expect(inherited(dir, { teamIds: ["t2"] }, "x", null)).toBe(false);
+  });
+});
+
+test("mensagens de erro da administração", () => {
+  const fallback = "O servidor não confirmou a operação. Confira os dados antes de reenviar.";
+  expect(administrationError(503, "people")).toBe(
+    "O servidor não confirmou a operação. Confira o cadastro antes de tentar novamente. Se o problema persistir, peça à administração para verificar o serviço de identidades.",
+  );
+  expect(administrationError(503, "teams")).toBe(fallback);
+  expect(administrationError(409, "profiles")).toBe(
+    "Os dados mudaram ou já existe um cadastro com essas informações. Confira a ficha atual antes de salvar novamente.",
+  );
+  expect(administrationError(400, "people")).toBe("Confira os dados informados e tente novamente.");
+  expect(administrationError(401, "people")).toBe("Acesso negado.");
+  expect(administrationError(403, "teams")).toBe("Acesso negado.");
+  expect(administrationError(500, "people")).toBe(fallback);
+  expect(administrationError(undefined, "people")).toBe(fallback);
+});
+
+test("rótulo da ação ou a própria chave", () => {
+  expect(actionLabel("production.read")).toBe("Consultar produção");
+  expect(actionLabel("access.operations")).toBe("Administrar permissões operacionais");
+  expect(actionLabel("x.y")).toBe("x.y");
+});
+
+test("iniciais ignoram partículas depois do primeiro nome", () => {
+  expect(initials("Ana Maria")).toBe("AM");
+  expect(initials("Da Silva Souza")).toBe("DS");
+  expect(initials("joão da silva")).toBe("JS");
+  expect(initials("Davi Dantas Souza")).toBe("DD");
+  expect(initials("Maria Arruda Souza")).toBe("MA");
+  expect(initials("Élio")).toBe("É");
+  expect(initials("123")).toBe("");
+  expect(initials("")).toBe("");
+});

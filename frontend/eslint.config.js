@@ -49,6 +49,7 @@ export default tseslint.config(
       ...reactHooks.configs.recommended.rules,
       "@typescript-eslint/no-non-null-assertion": "error",
       "max-lines": ["error", { max: 200, skipBlankLines: true, skipComments: true }],
+      "max-lines-per-function": ["error", { max: 120, skipBlankLines: true, skipComments: true }],
       "max-params": ["error", 4],
       complexity: ["error", 12],
     },
@@ -92,6 +93,7 @@ export default tseslint.config(
     rules: {
       // Cenários de teste são roteiros lineares: tamanho e ramos acompanham a história contada.
       "max-lines": "off",
+      "max-lines-per-function": "off",
       "max-params": "off",
       complexity: "off",
       "@typescript-eslint/no-non-null-assertion": "off",

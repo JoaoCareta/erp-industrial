@@ -1,10 +1,15 @@
 package erp.dashboard.domain
 
+import erp.access.api.Permission
+import erp.shared.kernel.Keyed
 import erp.shared.kernel.ensure
+import erp.shared.kernel.keyed
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+
+private const val SECONDS_PER_MINUTE = 60
 
 /**
  * Período do turno em datas da fábrica. Lançamentos com data de negócio (vendas, compras) usam a data; os demais usam o
@@ -28,19 +33,32 @@ data class ShiftPeriod(val from: LocalDate, val until: LocalDate, val zone: Zone
 
         fun of(from: LocalDate, until: LocalDate, offset: Int?, calendar: () -> ZoneId): ShiftPeriod {
             ensure(offset == null || offset in -MAX_OFFSET_MINUTES..MAX_OFFSET_MINUTES) { "Confira o deslocamento do fuso" }
-            return ShiftPeriod(from, until, offset?.let { ZoneOffset.ofTotalSeconds(it * 60) } ?: calendar())
+            return ShiftPeriod(from, until, offset?.let { ZoneOffset.ofTotalSeconds(it * SECONDS_PER_MINUTE) } ?: calendar())
         }
     }
 }
 
 /** Métricas gerenciais; cada uma exige também a leitura do seu módulo e, em política gerenciada, o campo financeiro do Painel. */
-@Suppress("EnumEntryName")
-enum class ManagementMetric(val readAction: String, val dashboardField: String) {
-    sales("sales.read", "dashboard.data.prices"),
-    outsourcing("outsourcing.read", "dashboard.data.costs"),
+enum class ManagementMetric(override val key: String, val readAction: Permission, val dashboardField: Permission) : Keyed {
+    SALES("sales", Permission.SALES_OPEN, Permission.DASHBOARD_PRICES),
+    OUTSOURCING("outsourcing", Permission.OUTSOURCING_OPEN, Permission.DASHBOARD_COSTS),
     ;
 
+    override fun toString() = key
+
     companion object {
-        fun parse(text: String): ManagementMetric? = entries.find { it.name == text }
+        fun parse(text: String): ManagementMetric? = keyed(text)
     }
+}
+
+/** Tipo de evento do turno, gravado na visão `shift_event` pelo módulo que originou o lançamento. */
+enum class ShiftEventKind(override val key: String) : Keyed {
+    ORDER("order"),
+    STAGE("stage"),
+    FINISHED("finished"),
+    SALE("sale"),
+    PURCHASE("purchase"),
+    ;
+
+    override fun toString() = key
 }

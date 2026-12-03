@@ -11,10 +11,11 @@ import erp.engineering.domain.StockOutput
 import erp.planning.application.PartPlanning
 import erp.production.api.Consumption
 import erp.production.application.ExecutionService
-import erp.production.application.OrderService
+import erp.production.application.OrderLifecycle
 import erp.production.domain.StageCommand
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
 import erp.stock.api.MovementKind
 import erp.stock.application.MaterialLedgerService
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -43,7 +44,7 @@ import kotlin.random.Random
 class StockLedgerRegressionTest @Autowired constructor(
     private val stock: MaterialLedgerService,
     private val planning: PartPlanning,
-    private val orders: OrderService,
+    private val orders: OrderLifecycle,
     private val execution: ExecutionService,
     private val catalog: CatalogService,
     private val sheets: SheetService,
@@ -85,11 +86,11 @@ class StockLedgerRegressionTest @Autowired constructor(
     }
 
     private fun createOrder(productId: UUID, quantity: Int): UUID = UUID.randomUUID().also {
-        orders.create(GroupId(group), plant, it, productId, 1, quantity, operator)
+        orders.create(GroupId(group), PlantId(plant), it, productId, 1, quantity, operator)
     }
 
     private fun producer(outputUnit: UUID): UUID {
-        val productId = catalog.save(GroupId(group), Kind.product, ItemInput("INT", "Intermediário"), null).id
+        val productId = catalog.save(GroupId(group), Kind.PRODUCT, ItemInput("INT", "Intermediário"), null).id
         val draft = sheets.create(
             GroupId(group),
             productId,
@@ -101,7 +102,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         )
         sheets.publish(GroupId(group), productId, draft.id, draft.revision, "Engenharia")
         val order = createOrder(productId, 20)
-        orders.release(plant, order, operator)
+        orders.release(PlantId(plant), order, operator)
         put("costs/internal-orders/$order/estimate", mapOf("unitCost" to "2", "source" to "Ficha de ensaio"))
         return order
     }
@@ -109,11 +110,11 @@ class StockLedgerRegressionTest @Autowired constructor(
     @Test fun protectedInternalLotsReconcileConsumptionAcrossTwoReceipts() {
         publish(BigDecimal.ONE)
         val opening = UUID.randomUUID()
-        stock.open(GroupId(group), plant, material, opening, actor, 20.toBigDecimal(), unit)
+        stock.open(GroupId(group), PlantId(plant), material, opening, actor, 20.toBigDecimal(), unit)
         val early = createOrder(product, 5)
-        orders.release(plant, early, operator)
+        orders.release(PlantId(plant), early, operator)
         fun consume(id: UUID, quantity: Int) = execution.report(
-            plant,
+            PlantId(plant),
             id,
             UUID.randomUUID(),
             StageCommand(0, 0, 1, Consumption(material, quantity.toString())),
@@ -128,13 +129,13 @@ class StockLedgerRegressionTest @Autowired constructor(
         val second = UUID.randomUUID()
         put("$receipts/$first", mapOf("quantity" to 4))
         put("$receipts/$second", mapOf("quantity" to 6))
-        val before = stock.balance(GroupId(group), plant, material)
+        val before = stock.balance(GroupId(group), PlantId(plant), material)
         assertEquals("25", before.available)
         put("stock/materials/$material/reversals/${UUID.randomUUID()}", mapOf("sourceId" to opening), 409)
-        assertEquals(before, stock.balance(GroupId(group), plant, material))
+        assertEquals(before, stock.balance(GroupId(group), PlantId(plant), material))
 
         val later = createOrder(product, 7)
-        orders.release(plant, later, operator)
+        orders.release(PlantId(plant), later, operator)
         consume(later, 7)
         val draws = db.query(
             """select r.request_id,c.quantity from internal_receipt r join internal_consumption c
@@ -144,20 +145,20 @@ class StockLedgerRegressionTest @Autowired constructor(
             producer,
         ).toMap()
         assertEquals(mapOf(first to 4, second to 3), draws)
-        assertEquals("18", stock.balance(GroupId(group), plant, material).available)
+        assertEquals("18", stock.balance(GroupId(group), PlantId(plant), material).available)
     }
 
     @Test fun mismatchedOutputUnitRollsBackTheEntireInternalReceipt() {
-        stock.open(GroupId(group), plant, material, UUID.randomUUID(), actor, BigDecimal.TEN, unit)
-        val otherUnit = catalog.save(GroupId(group), Kind.unit, ItemInput("M", "Metros", "comprimento"), null).id
-        val old = catalog.get(GroupId(group), material, Kind.material)
-        catalog.save(GroupId(group), Kind.material, old.value.copy(unitId = otherUnit), material)
+        stock.open(GroupId(group), PlantId(plant), material, UUID.randomUUID(), actor, BigDecimal.TEN, unit)
+        val otherUnit = catalog.save(GroupId(group), Kind.UNIT, ItemInput("M", "Metros", "comprimento"), null).id
+        val old = catalog.get(GroupId(group), material, Kind.MATERIAL)
+        catalog.save(GroupId(group), Kind.MATERIAL, old.value.copy(unitId = otherUnit), material)
         val order = producer(otherUnit)
         val path = "production-orders/$order/finished-receipts/${UUID.randomUUID()}"
         repeat(2) { put(path, mapOf("quantity" to 3), 409) }
-        val current = stock.balance(GroupId(group), plant, material)
+        val current = stock.balance(GroupId(group), PlantId(plant), material)
         assertEquals("10", current.physical)
-        assertEquals(MovementKind.opening, current.movements.single().kind)
+        assertEquals(MovementKind.OPENING, current.movements.single().kind)
         assertEquals(
             0,
             db.queryForObject(
@@ -177,7 +178,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         val path = "planning/orders/$order/separations/$key"
         val one = mapOf("quantity" to 1)
         put(path, one, 409)
-        orders.release(plant, order, operator)
+        orders.release(PlantId(plant), order, operator)
         for (invalid in listOf(1.5, 2147483648L, 0)) put(path, mapOf("quantity" to invalid), 400)
         put(path, mapOf("quantity" to 3), 409)
         put(path, one, 409)
@@ -197,9 +198,9 @@ class StockLedgerRegressionTest @Autowired constructor(
         put(path, mapOf("quantity" to 2), 409)
         val intermediate = producer(unit)
         put("planning/orders/$intermediate/separations/${UUID.randomUUID()}", one, 409)
-        assertEquals(product, planning.assembly(GroupId(group), plant).single().productId)
-        assertEquals(1L, planning.capacity(GroupId(group), plant, product, 1).kits)
-        val freshMaterial = planning.week(GroupId(group), plant, Instant.now()).rows.single()
+        assertEquals(product, planning.assembly(GroupId(group), PlantId(plant)).single().productId)
+        assertEquals(1L, planning.capacity(GroupId(group), PlantId(plant), product, 1).kits)
+        val freshMaterial = planning.week(GroupId(group), PlantId(plant), Instant.now()).rows.single()
         assertEquals(
             listOf("0", "0", "0", "0"),
             listOf(freshMaterial.physical, freshMaterial.reserved, freshMaterial.available, freshMaterial.consumed),
@@ -210,11 +211,11 @@ class StockLedgerRegressionTest @Autowired constructor(
         db.update("insert into business_group(id,name) values(?,?)", group, group)
         db.update("insert into plant(id,group_id,name) values(?,?,?)", plant, group, plant)
         fun item(kind: Kind, data: ItemInput) = catalog.save(GroupId(group), kind, data, null).id
-        unit = item(Kind.unit, ItemInput("PL", "Placa", "contagem"))
-        val category = item(Kind.category, ItemInput("MDF", "Madeira"))
-        material = item(Kind.material, ItemInput("CH", "Chapa", categoryId = category, unitId = unit))
-        product = item(Kind.product, ItemInput("KT", "Kit"))
-        part = item(Kind.part, ItemInput("PC", "Peça"))
+        unit = item(Kind.UNIT, ItemInput("PL", "Placa", "contagem"))
+        val category = item(Kind.CATEGORY, ItemInput("MDF", "Madeira"))
+        material = item(Kind.MATERIAL, ItemInput("CH", "Chapa", categoryId = category, unitId = unit))
+        product = item(Kind.PRODUCT, ItemInput("KT", "Kit"))
+        part = item(Kind.PART, ItemInput("PC", "Peça"))
     }
 
     private fun publish(perKit: BigDecimal) {
@@ -225,10 +226,10 @@ class StockLedgerRegressionTest @Autowired constructor(
 
     @Test fun rollingReplenishmentUsesTheLast168HoursAtTheEvaluationInstant() {
         publish(BigDecimal.ONE)
-        stock.open(GroupId(group), plant, material, UUID.randomUUID(), actor, 62.toBigDecimal(), unit)
+        stock.open(GroupId(group), PlantId(plant), material, UUID.randomUUID(), actor, 62.toBigDecimal(), unit)
         val order = UUID.randomUUID()
-        orders.create(GroupId(group), plant, order, product, 1, 60, operator)
-        orders.release(plant, order, operator)
+        orders.create(GroupId(group), PlantId(plant), order, product, 1, 60, operator)
+        orders.release(PlantId(plant), order, operator)
         val asOf = Instant.parse("2026-11-28T13:20:00Z")
         val start = asOf.minus(168, ChronoUnit.HOURS)
         val consumptions = listOf(
@@ -240,7 +241,14 @@ class StockLedgerRegressionTest @Autowired constructor(
         )
         for ((instant, quantity) in consumptions) {
             val report = UUID.randomUUID()
-            execution.report(plant, order, report, StageCommand(0, 0, 1, Consumption(material, quantity.toString())), operator, "Operador")
+            execution.report(
+                PlantId(plant),
+                order,
+                report,
+                StageCommand(0, 0, 1, Consumption(material, quantity.toString())),
+                operator,
+                "Operador",
+            )
             assertEquals(
                 1,
                 db.update(
@@ -254,7 +262,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         }
 
         fun check(at: Instant, consumption: String, alert: Boolean) {
-            val week = planning.week(GroupId(group), plant, at)
+            val week = planning.week(GroupId(group), PlantId(plant), at)
             assertEquals(at, week.asOf)
             val row = week.rows.single { it.materialId == material }
             assertEquals("2", row.available)
@@ -288,7 +296,7 @@ class StockLedgerRegressionTest @Autowired constructor(
 
         fun verify(label: String) {
             val trace = "seed=$seed, ${history.joinToString(" → ") { it.description }} → $label"
-            val balance = stock.balance(GroupId(group), plant, material)
+            val balance = stock.balance(GroupId(group), PlantId(plant), material)
             val ledger = balance.movements.map {
                 LedgerEntry(
                     it.kind,
@@ -317,8 +325,8 @@ class StockLedgerRegressionTest @Autowired constructor(
 
         val opening = key()
         commit(
-            Step("inventário", entry = LedgerEntry(MovementKind.opening, opening, 10000)) {
-                stock.open(GroupId(group), plant, material, opening, actor, units(10000), unit)
+            Step("inventário", entry = LedgerEntry(MovementKind.OPENING, opening, 10000)) {
+                stock.open(GroupId(group), PlantId(plant), material, opening, actor, units(10000), unit)
             },
         )
         val chains = mutableListOf<ArrayDeque<Step>>()
@@ -329,11 +337,11 @@ class StockLedgerRegressionTest @Autowired constructor(
             chains.add(
                 ArrayDeque(
                     listOf(
-                        Step("entrada $index", entry = LedgerEntry(MovementKind.receipt, receipt, cents)) {
-                            stock.receive(GroupId(group), plant, material, receipt, actor, units(cents), unit)
+                        Step("entrada $index", entry = LedgerEntry(MovementKind.RECEIPT, receipt, cents)) {
+                            stock.receive(GroupId(group), PlantId(plant), material, receipt, actor, units(cents), unit)
                         },
-                        Step("estorno $index", entry = LedgerEntry(MovementKind.reversal, reversal, -cents, receipt)) {
-                            stock.reverse(GroupId(group), plant, material, reversal, actor, receipt)
+                        Step("estorno $index", entry = LedgerEntry(MovementKind.REVERSAL, reversal, -cents, receipt)) {
+                            stock.reverse(GroupId(group), PlantId(plant), material, reversal, actor, receipt)
                         },
                     ),
                 ),
@@ -348,14 +356,17 @@ class StockLedgerRegressionTest @Autowired constructor(
                 ArrayDeque(
                     listOf(
                         Step("reserva OS $index", required) {
-                            orders.create(GroupId(group), plant, order, product, 1, kits, operator)
-                            orders.release(plant, order, operator)
+                            orders.create(GroupId(group), PlantId(plant), order, product, 1, kits, operator)
+                            orders.release(PlantId(plant), order, operator)
                         },
-                        Step("consumo OS $index", -consumed, LedgerEntry(MovementKind.consumption, report, -consumed, order)) {
-                            execution.report(plant, order, report, command, operator, "Operador")
+                        Step("consumo OS $index", -consumed, LedgerEntry(MovementKind.CONSUMPTION, report, -consumed, order)) {
+                            execution.report(PlantId(plant), order, report, command, operator, "Operador")
                         },
                         Step("encerra OS $index", consumed - required) {
-                            orders.close(plant, order, operator, erp.shared.kernel.Reason.of("Fim do lote"), null)
+                            val reading = erp.access.api.RecordScope(erp.shared.kernel.GroupId(plant), true, emptySet(), true) { _, _ ->
+                                true
+                            }
+                            orders.close(PlantId(plant), order, operator, erp.shared.kernel.Reason.of("Fim do lote"), null, reading)
                         },
                     ),
                 ),

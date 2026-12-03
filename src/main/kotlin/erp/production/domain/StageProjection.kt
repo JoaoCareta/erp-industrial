@@ -2,6 +2,7 @@ package erp.production.domain
 
 import erp.production.api.Execution
 import erp.production.api.OrderView
+import erp.production.api.ProtectedField
 import erp.production.api.StageSectors
 
 /**
@@ -14,12 +15,12 @@ class StageProjection(
     private val sectors: StageSectors,
     private val unrestricted: Boolean,
     private val allowed: (String) -> Boolean,
-    private val field: (String, String?) -> Boolean,
+    private val field: (ProtectedField, String?) -> Boolean,
     private val mayReport: ((String?) -> Boolean)? = null,
 ) {
     fun sector(stage: String) = sectors.resolve(stage)
 
-    fun allowsField(key: String, stage: String) = field(key, sector(stage))
+    fun allowsField(key: ProtectedField, stage: String) = field(key, sector(stage))
 
     fun permits(stage: String) = unrestricted || sector(stage)?.let(allowed) == true
 
@@ -35,7 +36,13 @@ class StageProjection(
     }
 
     /** Usado depois que o chamador exigiu a fábrica inteira para um comando da OS inteira. */
-    fun fullOrder(order: OrderView) = if (order.output == null) order else order.copy(canSeeInternalCosts = field("costs", null))
+    fun fullOrder(order: OrderView) = if (order.output ==
+        null
+    ) {
+        order
+    } else {
+        order.copy(canSeeInternalCosts = field(ProtectedField.COSTS, null))
+    }
 
     /** Índices originais de peça e etapa identificam os comandos. Só o estoque da OS inteira fica fora da visão setorial. */
     fun execution(work: Execution): Execution? {
@@ -52,7 +59,7 @@ class StageProjection(
             val stage = visible[report.pieceIndex to report.stepIndex] ?: return@mapNotNull null
             report.copy(
                 actor = report.actor.takeIf {
-                    field("people", sector(stage))
+                    field(ProtectedField.PEOPLE, sector(stage))
                 },
                 consumption = report.consumption.takeIf { unrestricted },
             )

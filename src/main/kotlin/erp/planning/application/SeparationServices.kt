@@ -1,11 +1,12 @@
 package erp.planning.application
 
 import erp.engineering.api.ProductionCatalog
+import erp.planning.api.KitsSeparated
+import erp.planning.api.SeparationCancelled
 import erp.production.api.OrderStatus
 import erp.production.api.ProductionOrders
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
-import erp.shared.kernel.PlantChanged
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.notFound
@@ -38,9 +39,9 @@ class SeparationService(
     private val events: ApplicationEventPublisher,
 ) {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun choices(plant: String, product: UUID, version: Int): List<AssemblyOrder> {
+    fun choices(plant: PlantId, product: UUID, version: Int): List<AssemblyOrder> {
         val open = orders.list(plant).filter {
-            it.productId == product && it.version == version && it.status == OrderStatus.released && it.output == null
+            it.productId == product && it.version == version && it.status == OrderStatus.RELEASED && it.output == null
         }
         val selections = assembly.forOrders(plant, open.map { it.id })
         return open.map { order ->
@@ -51,8 +52,7 @@ class SeparationService(
 
     /** O bloqueio da OS precede o das peças; o saldo livre é conferido depois de bloquear todas as peças do kit. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun separate(group: GroupId, plant: String, id: UUID, key: UUID, kits: Int, actor: Actor): Separation {
-        events.publishEvent(PlantChanged(PlantId(plant)))
+    fun separate(group: GroupId, plant: PlantId, id: UUID, key: UUID, kits: Int, actor: Actor): Separation {
         val order = orders.lock(plant, id)
         val selections = assembly.forOrder(plant, id)
         selections.firstOrNull { it.id == key }?.let {
@@ -61,7 +61,7 @@ class SeparationService(
         }
         val received = orders.receivedKits(plant, id)
         ensureNoConflict(
-            order.status == OrderStatus.released && order.output == null && kits <= remaining(order.quantity, received, selections),
+            order.status == OrderStatus.RELEASED && order.output == null && kits <= remaining(order.quantity, received, selections),
         ) {
             "Confira o saldo a separar da OS"
         }
@@ -74,15 +74,17 @@ class SeparationService(
                 "Saldo livre insuficiente para ${order.pieces[index].name}"
             }
         }
-        return assembly.create(plant, id, key, kits, parts, actor)
+        return assembly.create(plant, id, key, kits, parts, actor).also { events.publishEvent(KitsSeparated(plant, id, kits)) }
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun cancel(plant: String, id: UUID, key: UUID, actor: Actor): Separation {
-        events.publishEvent(PlantChanged(PlantId(plant)))
+    fun cancel(plant: PlantId, id: UUID, key: UUID, actor: Actor): Separation {
         orders.lock(plant, id)
         val row = assembly.forOrder(plant, id).find { it.id == key } ?: notFound("Separação ausente nesta OS")
-        if (!row.cancelled) assembly.cancel(plant, id, key, actor)
+        if (!row.cancelled) {
+            assembly.cancel(plant, id, key, actor)
+            events.publishEvent(SeparationCancelled(plant, id))
+        }
         return row.copy(cancelled = true)
     }
 }
@@ -103,7 +105,7 @@ class Replenishment(private val stock: MaterialStock) {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun check(
         group: GroupId,
-        plant: String,
+        plant: PlantId,
         material: UUID,
         period: ClosedRange<LocalDate>,
         zone: ZoneId,
@@ -112,7 +114,7 @@ class Replenishment(private val stock: MaterialStock) {
     ): Restock {
         val item = stock.list(group, plant).singleOrNull { it.id == material } ?: notFound("Material ausente nesta fábrica")
         val balance = stock.balance(group, plant, material)
-        val used = balance.movements.filter { it.kind == MovementKind.consumption && it.occurredAt.atZone(zone).toLocalDate() in period }
+        val used = balance.movements.filter { it.kind == MovementKind.CONSUMPTION && it.occurredAt.atZone(zone).toLocalDate() in period }
             .sumOf { -it.quantity.toBigDecimal() }
         val compared = if (useAvailable) balance.available else balance.physical
         return Restock(

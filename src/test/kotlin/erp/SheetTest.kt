@@ -53,6 +53,33 @@ class SheetTest {
         }
     }
 
+    @Test fun theFirstStepMentioningCutOrLaserTakesTheCuttingTime() {
+        assertEquals("Laser CNC", wheel.copy(steps = listOf("Lixa", "Laser CNC", "Corte")).cuttingStep())
+        assertEquals("Recorte", wheel.copy(steps = listOf("Lixa", "Recorte")).cuttingStep())
+        assertEquals("Pintura", wheel.copy(steps = listOf("Pintura", "Lixa")).cuttingStep())
+    }
+
+    @Test fun limitsAreInclusiveAndErrorsNameThePosition() {
+        fun problem(sheet: Sheet) = assertThrows(erp.shared.kernel.DomainError::class.java) { sheet.validate() }.message
+        val other = wheel.copy(partId = UUID.randomUUID())
+        Sheet(listOf(wheel.copy(quantity = 1, stageMinutes = mapOf("pintura" to 0.toBigDecimal()))), emptyList()).validate()
+        assertEquals("Peça 2: confira quantidade e etapas", problem(Sheet(listOf(wheel, other.copy(quantity = 0)), emptyList())))
+        assertEquals(
+            "Peça 2: parâmetros de corte devem ser positivos",
+            problem(Sheet(listOf(wheel, other.copy(thicknessMm = 0.toBigDecimal())), emptyList())),
+        )
+        val times = mapOf("corte" to 1.toBigDecimal(), "pintura" to (-1).toBigDecimal())
+        assertEquals("Tempo de etapa inválido", problem(Sheet(listOf(wheel.copy(stageMinutes = times)), emptyList())))
+        val cut = wheel.copy(thicknessMm = 3.toBigDecimal(), minutesPerCut = 0.toBigDecimal())
+        assertEquals("Peça 1: parâmetros de corte devem ser positivos", problem(Sheet(listOf(cut), emptyList())))
+        val materials = listOf("1", "0").map { MaterialLine(UUID.randomUUID(), UUID.randomUUID(), it.toBigDecimal()) }
+        assertEquals(
+            "Material 2: informe uma quantidade positiva com até 12 inteiros e seis casas decimais",
+            problem(Sheet(listOf(wheel), materials)),
+        )
+        assertEquals("Inclua uma peça", problem(Sheet(emptyList(), emptyList())))
+    }
+
     @Test fun rejectsBlankSteps() {
         assertThrows(erp.shared.kernel.DomainError::class.java) {
             Sheet(listOf(wheel.copy(steps = listOf("corte", " "))), emptyList()).validate()

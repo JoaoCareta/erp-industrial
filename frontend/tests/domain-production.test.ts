@@ -1,0 +1,267 @@
+import { describe, expect, test } from "vitest";
+import {
+  consumptionLabel,
+  orderNumber,
+  piecesInLot,
+  stepPercent,
+  type Execution,
+  type MaterialUse,
+} from "../src/production/domain/execution";
+import { parseCreate, parseReceipt, parseReport } from "../src/production/domain/intents";
+import { finishedLabel, laneKey, lanesFor } from "../src/production/domain/kanban";
+import {
+  lotUnit,
+  publishedChoices,
+  releaseHeading,
+  releaseText,
+  statusLabels,
+  type Order,
+} from "../src/production/domain/order";
+
+describe("intenção de criar OS", () => {
+  const valid = {
+    id: "c-1",
+    productName: "Kit",
+    unit: "kg",
+    extra: true,
+    data: { productId: "p_1", version: 2, quantity: 3, ignored: 1 },
+  };
+
+  test("devolve só os campos aceitos", () => {
+    expect(parseCreate(valid)).toStrictEqual({
+      id: "c-1",
+      productName: "Kit",
+      unit: "kg",
+      data: { productId: "p_1", version: 2, quantity: 3 },
+    });
+    expect(parseCreate({ ...valid, unit: "u".repeat(32), productName: "n".repeat(512) })).toMatchObject({
+      unit: "u".repeat(32),
+      productName: "n".repeat(512),
+    });
+    expect(parseCreate({ ...valid, unit: "u".repeat(33) })).toStrictEqual({
+      id: "c-1",
+      productName: "Kit",
+      unit: undefined,
+      data: { productId: "p_1", version: 2, quantity: 3 },
+    });
+    expect(parseCreate({ ...valid, data: { ...valid.data, version: 1, quantity: 1 } })?.data).toStrictEqual({
+      productId: "p_1",
+      version: 1,
+      quantity: 1,
+    });
+  });
+
+  test.each([
+    ["nulo", null],
+    ["lista", [valid]],
+    ["id inválido", { ...valid, id: "a b" }],
+    ["nome longo", { ...valid, productName: "n".repeat(513) }],
+    ["nome ausente", { ...valid, productName: 1 }],
+    ["dados ausentes", { ...valid, data: "x" }],
+    ["produto inválido", { ...valid, data: { ...valid.data, productId: "p/1" } }],
+    ["versão zero", { ...valid, data: { ...valid.data, version: 0 } }],
+    ["quantidade zero", { ...valid, data: { ...valid.data, quantity: 0 } }],
+  ])("rejeita %s", (_, raw) => {
+    expect(parseCreate(raw)).toBeNull();
+  });
+});
+
+describe("intenção de apontamento", () => {
+  const data = { pieceIndex: 0, stepIndex: 1, quantity: 2, consumption: null, extra: 1 };
+  const valid = { orderId: "o-1", requestId: "r-1", data };
+
+  test("sem perda, a perda não é enviada", () => {
+    expect(parseReport(valid)).toStrictEqual({
+      orderId: "o-1",
+      requestId: "r-1",
+      data: { pieceIndex: 0, stepIndex: 1, quantity: 2, consumption: null },
+    });
+  });
+
+  test("perda e consumo voltam como foram guardados", () => {
+    const consumption = { materialId: "m-1", quantity: "1.5", other: true };
+    expect(parseReport({ ...valid, data: { ...data, quantity: 0, lost: 1, consumption } })).toStrictEqual({
+      orderId: "o-1",
+      requestId: "r-1",
+      data: { pieceIndex: 0, stepIndex: 1, quantity: 0, lost: 1, consumption: { materialId: "m-1", quantity: "1.5" } },
+    });
+    expect(parseReport({ ...valid, data: { ...data, quantity: 1, lost: 0 } })?.data).toStrictEqual({
+      pieceIndex: 0,
+      stepIndex: 1,
+      quantity: 1,
+      consumption: null,
+    });
+  });
+
+  test.each([
+    ["nulo", null],
+    ["id da OS inválido", { ...valid, orderId: "" }],
+    ["requisição inválida", { ...valid, requestId: "r 1" }],
+    ["dados ausentes", { ...valid, data: [] }],
+    ["peça negativa", { ...valid, data: { ...data, pieceIndex: -1 } }],
+    ["etapa negativa", { ...valid, data: { ...data, stepIndex: -1 } }],
+    ["nenhuma peça", { ...valid, data: { ...data, quantity: 0, lost: 0 } }],
+    ["quantidade negativa", { ...valid, data: { ...data, quantity: -1, lost: 2 } }],
+    ["perda negativa", { ...valid, data: { ...data, quantity: 2, lost: -1 } }],
+    ["perda fracionária", { ...valid, data: { ...data, quantity: 2, lost: 0.5 } }],
+    ["consumo ausente", { ...valid, data: { ...data, consumption: undefined } }],
+    ["consumo sem material", { ...valid, data: { ...data, consumption: { materialId: "", quantity: "1" } } }],
+    ["consumo inválido", { ...valid, data: { ...data, consumption: { materialId: "m", quantity: "1,5" } } }],
+    ["consumo em texto", { ...valid, data: { ...data, consumption: "m" } }],
+  ])("rejeita %s", (_, raw) => {
+    expect(parseReport(raw)).toBeNull();
+  });
+});
+
+test("intenção de conferência", () => {
+  expect(parseReceipt({ id: "o-1", quantity: 1, extra: 2 })).toStrictEqual({ id: "o-1", quantity: 1 });
+  expect(parseReceipt({ id: "o-1", quantity: 0 })).toBeNull();
+  expect(parseReceipt({ id: "o 1", quantity: 1 })).toBeNull();
+  expect(parseReceipt(null)).toBeNull();
+});
+
+describe("ordem de produção", () => {
+  test("rótulos e unidade do lote", () => {
+    expect(statusLabels).toEqual({ draft: "Rascunho", released: "Liberada", closed: "Encerrada" });
+    expect(lotUnit({ output: { unitCode: "kg" }, partial: true })).toBe("kg");
+    expect(lotUnit({ output: null, partial: true })).toBe("unidades");
+    expect(lotUnit({})).toBe("kits");
+  });
+
+  test("produtos pela versão mais recente e revisões da mais nova para a mais antiga", () => {
+    const published = [
+      { productId: "a", code: "A", name: "A2", version: 2 },
+      { productId: "a", code: "A", name: "A1", version: 1 },
+      { productId: "b", code: "B", name: "B1", version: 1 },
+      { productId: "a", code: "A", name: "A3", version: 3 },
+    ];
+    const before = [...published];
+    const { products, revisions } = publishedChoices(published, "a");
+    expect(products.map((p) => p.name)).toEqual(["A3", "B1"]);
+    expect(revisions.map((p) => p.name)).toEqual(["A3", "A2", "A1"]);
+    expect(published).toEqual(before);
+    expect(publishedChoices(published, "b").revisions.map((p) => p.name)).toEqual(["B1"]);
+  });
+
+  const order = (patch: Partial<Order>): Order => ({
+    id: "o",
+    number: 1,
+    productId: "p",
+    version: 1,
+    quantity: 1,
+    productCode: "P",
+    productName: "Produto",
+    status: "draft",
+    createdAt: "2026-01-01",
+    releasedAt: null,
+    materials: [],
+    pieces: [],
+    ...patch,
+  });
+  const material = { materialId: "m", name: "MDF", unitCode: "PL", perKit: "1", required: "1" };
+
+  test("título da liberação", () => {
+    expect(releaseHeading(order({ status: "closed" }), true)).toBe("OS encerrada");
+    expect(releaseHeading(order({ status: "released", materials: [material] }), true)).toBe("Em andamento");
+    expect(releaseHeading(order({ status: "released", materials: [material] }), false)).toBe("Reserva confirmada");
+    expect(releaseHeading(order({ status: "released" }), false)).toBe("OS liberada");
+    expect(releaseHeading(order({ materials: [material] }), false)).toBe("Aguardando liberação");
+  });
+
+  test("texto da liberação", () => {
+    expect(releaseText(order({ partial: true, status: "closed", closureReason: "Fim" }))).toBe(
+      "Roteiro do setor autorizado para esta ordem.",
+    );
+    expect(releaseText(order({ status: "closed", closureReason: "Fim" }))).toBe("Fim");
+    expect(releaseText(order({ status: "released" }))).toBe("A liberação desta OS mantém os saldos de estoque.");
+    expect(releaseText(order({ status: "released", materials: [material] }))).toBe(
+      "Acompanhe os saldos de material e as etapas das peças desta OS.",
+    );
+    expect(releaseText(order({ materials: [material] }))).toBe(
+      "A liberação reserva os materiais da ficha para este lote e mantém o saldo físico.",
+    );
+  });
+});
+
+describe("execução", () => {
+  test("número da OS e peças no lote", () => {
+    expect(orderNumber(7)).toBe("OS-0007");
+    expect(orderNumber(12345)).toBe("OS-12345");
+    expect(piecesInLot(3, 4)).toBe(12n);
+    expect(piecesInLot("9007199254740993", 2)).toBe(18014398509481986n);
+  });
+
+  test("percentual truncado da etapa", () => {
+    expect(stepPercent("50", "200")).toBe(25);
+    expect(stepPercent("2", "3")).toBe(66);
+    expect(stepPercent("3", "3")).toBe(100);
+  });
+
+  test("material consumido na unidade da reserva", () => {
+    const use = (materialId: string, name: string, unitCode: string): MaterialUse => ({
+      materialId,
+      name,
+      unitCode,
+      initial: "0",
+      consumed: "0",
+      remaining: "0",
+    });
+    const materials = [use("m1", "Chapa MDF", "PL"), use("m2", "Cola", "kg")];
+    expect(consumptionLabel(materials, { materialId: "m2", quantity: "1234.50" })).toBe("Cola · 1.234,5 kg");
+    expect(consumptionLabel(materials, { materialId: "m1", quantity: "1" })).toBe("Chapa MDF · 1 PL");
+    expect(consumptionLabel(materials, { materialId: "m3", quantity: "1" })).toBe("");
+  });
+});
+
+describe("kanban", () => {
+  const step = (stepIndex: number, name: string, completed: string, available: string) => ({
+    stepIndex,
+    name,
+    completed,
+    available,
+  });
+  const execution: Execution = {
+    orderId: "o1",
+    number: 1,
+    productName: "Kit",
+    quantity: 2,
+    version: 1,
+    materials: [],
+    reports: [],
+    pieces: [
+      { pieceIndex: 0, name: "A", total: "4", steps: [step(0, "corte", "4", "1"), step(1, "pintura", "2", "0")] },
+      {
+        pieceIndex: 1,
+        name: "B",
+        total: "4",
+        includesLastStep: false,
+        steps: [step(0, "corte", "3", "2")],
+      },
+      { pieceIndex: 2, name: "C", total: "4", includesLastStep: true, steps: [step(0, "montagem", "0", "4")] },
+      { pieceIndex: 3, name: "D", total: "4", steps: [] },
+    ],
+  };
+  const [a, b, c] = execution.pieces;
+
+  test("raias por etapa e concluídos pela última etapa do roteiro inteiro", () => {
+    expect(lanesFor([execution])).toEqual([
+      {
+        name: "corte",
+        finished: false,
+        cards: [
+          { order: execution, piece: a, step: a.steps[0], finished: false },
+          { order: execution, piece: b, step: b.steps[0], finished: false },
+        ],
+      },
+      { name: "pintura", finished: false, cards: [] },
+      { name: "montagem", finished: false, cards: [{ order: execution, piece: c, step: c.steps[0], finished: false }] },
+      { name: "Concluído", finished: true, cards: [{ order: execution, piece: a, step: a.steps[1], finished: true }] },
+    ]);
+    expect(lanesFor([])).toEqual([{ name: finishedLabel, cards: [], finished: true }]);
+  });
+
+  test("chave da raia", () => {
+    expect(laneKey({ name: "Concluído", cards: [], finished: true })).toBe("#finished");
+    expect(laneKey({ name: "corte", cards: [], finished: false })).toBe("corte");
+  });
+});

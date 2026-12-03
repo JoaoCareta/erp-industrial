@@ -1,0 +1,3 @@
+#!/bin/sh
+# Barra o push quando o estágio rápido falha. Ativado por scripts/setup.ps1 (core.hooksPath).
+exec pwsh -NoProfile -File scripts/verify.ps1 -Stage Fast

@@ -10,6 +10,7 @@ import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -86,7 +87,7 @@ class SalesChannelSettingsTest @Autowired constructor(
     private fun JsonNode.cents(key: String) = get(key)?.takeUnless { it.isNull }?.longValue()
 
     private fun product(group: String = "mundo-eduk") =
-        catalog.save(GroupId(group), Kind.product, ItemInput(UUID.randomUUID().toString(), "Relógio"), null).id
+        catalog.save(GroupId(group), Kind.PRODUCT, ItemInput(UUID.randomUUID().toString(), "Relógio"), null).id
 
     @Test fun storesDefaultsAndPartialRatesInThePlantAndListingValuesPerProduct() {
         val p = product()
@@ -98,7 +99,7 @@ class SalesChannelSettingsTest @Autowired constructor(
                 !it["active"].booleanValue() && it.rates() == ChannelRates() && it.cents("ref") == null && it.cents("fixedOverride") == null
             },
         )
-        assertThrows<DomainError.Invalid> { channels.activeName(plant, "site") }
+        assertThrows<DomainError.Invalid> { channels.activeName(PlantId(plant), "site") }
         val custom = UUID.randomUUID().toString()
         val created = update(custom, """{"name":"  Balcão  ","active":true}""")
         assertEquals("Balcão", created["name"].stringValue())
@@ -120,12 +121,12 @@ class SalesChannelSettingsTest @Autowired constructor(
         assertNull(direct.cents("ref"))
         assertEquals(100L, direct.cents("fixedOverride"))
         assertNull(listing(p, "ml", """{"ref":null,"fixedOverride":null}""").cents("ref"))
-        assertEquals("Mercado Livre", channels.activeName(plant, "ml"))
+        assertEquals("Mercado Livre", channels.activeName(PlantId(plant), "ml"))
         assertEquals(setOf(custom, "ml"), sales().toSet())
         update("ml", """{"active":false}""")
         assertEquals(listOf(custom), sales())
-        assertThrows<DomainError.Invalid> { channels.activeName(plant, "ml") }
-        assertThrows<DomainError.NotFound> { channels.activeName(plant, "missing") }
+        assertThrows<DomainError.Invalid> { channels.activeName(PlantId(plant), "ml") }
+        assertThrows<DomainError.NotFound> { channels.activeName(PlantId(plant), "missing") }
     }
 
     @Test fun validatesAllChangesBeforeWritingAndRejectsDuplicateNames() {
@@ -167,16 +168,16 @@ class SalesChannelSettingsTest @Autowired constructor(
                 ).map { change ->
                     pool.submit {
                         start.await()
-                        channels.change(isolated, "site", change)
+                        channels.change(PlantId(isolated), "site", change)
                     }
                 }
                 start.countDown()
                 writes.forEach { it.get(20, TimeUnit.SECONDS) }
             }
-            val site = channels.list(isolated).first { it.id == "site" }
+            val site = channels.list(PlantId(isolated)).first { it.id == "site" }
             assertTrue(site.active)
             assertEquals(1234L, site.rates.commission)
-            assertFalse(channels.list(plant).first { it.id == "site" }.active)
+            assertFalse(channels.list(PlantId(plant)).first { it.id == "site" }.active)
         } finally {
             db.update("delete from sales_channel where plant_id=?", isolated)
             db.update("delete from plant where id=?", isolated)

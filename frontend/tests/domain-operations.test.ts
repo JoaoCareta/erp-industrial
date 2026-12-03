@@ -1,0 +1,293 @@
+import { counted } from "../src/shared/domain/plural";
+import { describe, expect, test } from "vitest";
+import {
+  completion,
+  lost,
+  paymentText,
+  serviceOf,
+  serviceOptions,
+  totals,
+  unitLabels,
+  type Shipment,
+} from "../src/outsourcing/domain/lots";
+import { limitingParts, missingText, separationState, shortages, type Part } from "../src/planning/domain/assembly";
+import {
+  canReverse,
+  currentPlace,
+  describeMove,
+  manualMoves,
+  moveFlow,
+  moveLabels,
+  type PieceMove,
+} from "../src/planning/domain/pieceMovements";
+import { DECIMAL, JsonDecimal, parseDecimal, parsePositiveDecimal } from "../src/shared/domain/decimal";
+import {
+  canReverse as canReverseStock,
+  movementTitles,
+  parseStockIntent,
+  STOCK_READ_ERROR,
+  type Movement,
+} from "../src/stock/domain/movements";
+
+describe("montagem", () => {
+  const part = (name: string, perKit: number, free: number, kits: number): Part => ({
+    partId: name,
+    name,
+    perKit,
+    ready: free,
+    reserved: 0,
+    free,
+    kits,
+  });
+  const capacity = { kits: 2, parts: [part("A", 2, 4, 2), part("B", 1, 5, 5), part("C", 3, 6, 2)] };
+
+  test("componentes que limitam a capacidade", () => {
+    expect(limitingParts(capacity)).toEqual(["A", "C"]);
+    expect(limitingParts({ kits: 9, parts: capacity.parts })).toEqual([]);
+  });
+
+  test("faltas para separar kits", () => {
+    expect(shortages(capacity, 2)).toEqual([]);
+    expect(shortages(capacity, 3)).toEqual([
+      { part: capacity.parts[0], missing: 2 },
+      { part: capacity.parts[2], missing: 3 },
+    ]);
+    expect(shortages(capacity, 6)).toEqual([
+      { part: capacity.parts[0], missing: 8 },
+      { part: capacity.parts[1], missing: 1 },
+      { part: capacity.parts[2], missing: 12 },
+    ]);
+  });
+
+  test("textos de falta e de separação", () => {
+    expect(missingText(1)).toBe("Falta 1 peça");
+    expect(missingText(2)).toBe("Faltam 2 peças");
+    expect(missingText(0)).toBe("Faltam 0 peças");
+    expect(separationState({ id: "s", quantity: 5, consumed: 2, cancelled: false })).toBe("3 aguardando conferência");
+    expect(separationState({ id: "s", quantity: 5, consumed: 2, cancelled: true })).toBe("Saldo liberado");
+  });
+});
+
+describe("movimentos de peças", () => {
+  test("rótulos, operações manuais e fluxos", () => {
+    expect(moveLabels).toEqual({
+      opening: "Inventário inicial",
+      reserve: "Reserva",
+      release: "Liberar reserva",
+      assembly: "Montagem",
+      assembleReserved: "Montar peças reservadas",
+      loss: "Perda confirmada",
+      reversal: "Estorno",
+    });
+    expect(manualMoves).toEqual([
+      { value: "opening", label: "Inventário inicial" },
+      { value: "reserve", label: "Reserva" },
+      { value: "release", label: "Liberar reserva" },
+      { value: "assembly", label: "Montagem" },
+      { value: "assembleReserved", label: "Montar peças reservadas" },
+      { value: "loss", label: "Perda confirmada" },
+    ]);
+    expect(moveFlow).toEqual({
+      opening: [null, "free"],
+      reserve: ["free", "reserved"],
+      release: ["reserved", "free"],
+      assembly: ["free", null],
+      assembleReserved: ["reserved", null],
+      loss: ["free", null],
+    });
+  });
+
+  test("estorno uma única vez e nunca de estorno", () => {
+    const move = (id: string, kind: string, origin: string | null): PieceMove => ({
+      id,
+      partId: "p",
+      kind,
+      quantity: 1,
+      reason: "",
+      origin,
+    });
+    const reserve = move("m1", "reserve", null);
+    const loss = move("m2", "loss", null);
+    const reversal = move("r1", "reversal", "m1");
+    const all = [reserve, loss, reversal];
+    expect(all.map((m) => canReverse(m, all))).toEqual([false, true, false]);
+    expect(canReverse(reserve, [reserve, loss])).toBe(true);
+  });
+
+  test("lugar atual das peças", () => {
+    expect(currentPlace("reserve", { free: 3 })).toBe("Livre (3)");
+    expect(currentPlace("reserve", undefined)).toBe("Livre");
+    expect(currentPlace("release", { free: 3 })).toBe("Reservado");
+    expect(currentPlace("opening", { free: 3 })).toBe("Inventário inicial");
+    expect(currentPlace("reversal", { free: 3 })).toBe("");
+  });
+
+  test("descrição da operação", () => {
+    expect(describeMove("reserve", { free: 3 }, 3)).toBe("De: Livre (3) → Para: Reservado");
+    expect(describeMove("reserve", { free: 3 }, 4)).toBe(
+      "De: Livre (3) → Para: Reservado. Saldo livre insuficiente: 3 livres, 4 pedidas.",
+    );
+    expect(describeMove("reserve", undefined, 10)).toBe("De: Livre → Para: Reservado");
+    expect(describeMove("release", { free: 3 }, 10)).toBe("De: Reservado → Para: Livre (3)");
+    expect(describeMove("opening", { free: 0 }, 5)).toBe("De: Inventário inicial → Para: Livre (0)");
+    expect(describeMove("assembly", { free: 1 }, 2)).toBe(
+      "De: Livre (1) → Para: Consumo na montagem. Saldo livre insuficiente: 1 livre, 2 pedidas.",
+    );
+    expect(describeMove("assembleReserved", { free: 0 }, 2)).toBe("De: Reservado → Para: Consumo na montagem");
+    expect(describeMove("loss", { free: 5 }, 2)).toBe("De: Livre (5) → Para: Baixa por perda");
+    expect(describeMove("", { free: 5 }, 2)).toBe(
+      "Escolha a peça e a operação para ver de onde as peças saem e para onde vão.",
+    );
+  });
+});
+
+describe("remessas", () => {
+  const lot = (patch: Partial<Shipment>): Shipment => ({
+    id: "l",
+    number: 1,
+    lotNumber: 1,
+    piece: "Lateral",
+    partner: "Oficina",
+    date: "2026-12-01",
+    quantity: 10,
+    unitPrice: "2.50",
+    contractUnit: "piece",
+    delivered: 0,
+    pending: 10,
+    withPartner: 10,
+    releaseOnCompletion: false,
+    releasedOn: null,
+    serviceOnReturned: null,
+    deliveries: [],
+    supplements: [],
+    ...patch,
+  });
+  const delivery = (returned: number, lostCount: number) => ({
+    id: "d",
+    date: "",
+    returned,
+    lost: lostCount,
+    note: "",
+  });
+
+  test("rótulos e serviços", () => {
+    expect(unitLabels).toEqual({ piece: "peças", kit: "kits" });
+    const orders = [{ id: "o1", number: 7, productName: "Kit", pieces: [{ name: "Lateral" }, { name: "Tampo" }] }];
+    expect(serviceOptions(orders, (n) => "OS-" + n)).toEqual([
+      { value: "o1|kit", label: "OS-7 · Kit · Montagem por kit" },
+      { value: "o1|0", label: "OS-7 · Kit · Lateral por peça" },
+      { value: "o1|1", label: "OS-7 · Kit · Tampo por peça" },
+    ]);
+    expect(serviceOf("o1|kit")).toStrictEqual({ orderId: "o1", contractUnit: "kit" });
+    expect(serviceOf("o1|2")).toStrictEqual({ orderId: "o1", pieceIndex: 2 });
+  });
+
+  test("totais, perdas e conclusão", () => {
+    const lots = [
+      lot({ quantity: 10, delivered: 4, pending: 5, deliveries: [delivery(4, 1)] }),
+      lot({ quantity: 3, delivered: 1, pending: 2, deliveries: [delivery(1, 0), delivery(0, 2)] }),
+    ];
+    expect(totals(lots)).toStrictEqual({ planned: 13, delivered: 5, pending: 7, lost: 3 });
+    expect(totals([])).toStrictEqual({ planned: 0, delivered: 0, pending: 0, lost: 0 });
+    expect(lost(lots[1])).toBe(2);
+    expect(completion(lot({ quantity: 3, delivered: 1 }))).toBe("33,3");
+    expect(completion(lot({ quantity: 10, delivered: 10 }))).toBe("100");
+  });
+
+  test("texto do pagamento", () => {
+    expect(paymentText(lot({ releasedOn: "2026-12-01", quantity: 4 }))).toBe("R$ 10,00 liberados em 01/12/2026");
+    expect(paymentText(lot({ releasedOn: "2026-12-01", unitPrice: null, releaseOnCompletion: true }))).toBe(
+      "Serviço liberado em 01/12/2026",
+    );
+    expect(paymentText(lot({ releaseOnCompletion: true, serviceOnReturned: "1" }))).toBe(
+      "A liberação aguarda a conclusão do lote.",
+    );
+    expect(paymentText(lot({}))).toBeNull();
+    expect(paymentText(lot({ serviceOnReturned: "1234.5" }))).toBe("Serviço sobre peças devolvidas · R$ 1.234,50");
+  });
+});
+
+describe("estoque", () => {
+  test("títulos e mensagem de leitura", () => {
+    expect(movementTitles).toEqual({
+      opening: "Inventário inicial",
+      receipt: "Entrada",
+      reversal: "Estorno",
+      consumption: "Consumo da produção",
+      internal: "Produção interna",
+    });
+    expect(STOCK_READ_ERROR).toBe("Não foi possível consultar o estoque.");
+  });
+
+  test("só inventário inicial e entradas são estornáveis, uma vez", () => {
+    const movement = (requestId: string, kind: Movement["kind"]): Movement => ({
+      requestId,
+      kind,
+      sourceId: null,
+      quantity: "1",
+      occurredAt: "",
+    });
+    const reversed = new Set<string | null>(["r2"]);
+    const kinds = ["opening", "receipt", "reversal", "consumption", "internal"] as const;
+    expect(kinds.map((kind) => canReverseStock(movement("r1", kind), reversed))).toEqual([
+      true,
+      true,
+      false,
+      false,
+      false,
+    ]);
+    expect(canReverseStock(movement("r2", "receipt"), reversed)).toBe(false);
+  });
+
+  test("intenções de estoque guardadas", () => {
+    const entry = { requestId: "r1", quantity: "1.5", unitId: "u1", sourceId: "s1", extra: 1 };
+    expect(parseStockIntent({ ...entry, kind: "opening" })).toStrictEqual({
+      kind: "opening",
+      quantity: "1.5",
+      unitId: "u1",
+      requestId: "r1",
+    });
+    expect(parseStockIntent({ ...entry, kind: "receipt" })).toStrictEqual({
+      kind: "receipt",
+      quantity: "1.5",
+      unitId: "u1",
+      requestId: "r1",
+    });
+    expect(parseStockIntent({ ...entry, kind: "reversal" })).toStrictEqual({
+      kind: "reversal",
+      sourceId: "s1",
+      requestId: "r1",
+    });
+    expect(parseStockIntent({ ...entry, kind: "consumption" })).toBeNull();
+    expect(parseStockIntent({ ...entry, kind: "opening", quantity: "1,5" })).toBeNull();
+    expect(parseStockIntent({ ...entry, kind: "receipt", unitId: "u 1" })).toBeNull();
+    expect(parseStockIntent({ ...entry, kind: "reversal", sourceId: "" })).toBeNull();
+    expect(parseStockIntent({ ...entry, kind: "reversal", requestId: "r 1" })).toBeNull();
+    expect(parseStockIntent({ ...entry, kind: "opening", requestId: 1 })).toBeNull();
+    expect(parseStockIntent("r1")).toBeNull();
+  });
+});
+
+describe("decimal", () => {
+  test("formato aceito pelo backend", () => {
+    expect(DECIMAL.test("123456789012.123456")).toBe(true);
+    expect(parseDecimal(" 1,5 ")).toBe("1.5");
+    expect(parseDecimal("1.1234567")).toBeNull();
+    expect(parsePositiveDecimal("0.000")).toBeNull();
+    expect(parsePositiveDecimal("0.001")).toBe("0.001");
+    expect(parsePositiveDecimal("x")).toBeNull();
+  });
+
+  test("JsonDecimal guarda o texto válido e recusa o inválido", () => {
+    expect(new JsonDecimal("0.1").text).toBe("0.1");
+    expect(() => new JsonDecimal("1,5")).toThrow(new Error("Decimal inválido: 1,5"));
+  });
+});
+
+describe("plural", () => {
+  test("singular só para um", () => {
+    expect(counted(1, "pessoa", "pessoas")).toBe("1 pessoa");
+    expect(counted(0, "pessoa", "pessoas")).toBe("0 pessoas");
+    expect(counted(2, "livre", "livres")).toBe("2 livres");
+  });
+});

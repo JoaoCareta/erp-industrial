@@ -1,6 +1,9 @@
 package erp.access.adapters.web
 
-import erp.access.application.UserAdministrationService
+import erp.access.application.AdministrationQuery
+import erp.access.application.PersonAdministrationService
+import erp.access.application.ProfileAdministrationService
+import erp.access.application.TeamAdministrationService
 import erp.access.domain.AdminPerson
 import erp.access.domain.AdminProfile
 import erp.access.domain.AdminTeam
@@ -27,55 +30,59 @@ import java.util.UUID
 
 @RestController
 @RequestMapping("/api/units/{plant}/user-administration")
-class UserAdministrationController(private val administration: UserAdministrationService) {
+class UserAdministrationController(
+    private val directory: AdministrationQuery,
+    private val people: PersonAdministrationService,
+    private val teams: TeamAdministrationService,
+    private val profiles: ProfileAdministrationService,
+) {
     @GetMapping
-    fun view(@PathVariable plant: String): DirectoryView = administration.view(currentActor(), PlantId(plant))
+    fun view(@PathVariable plant: String): DirectoryView = directory.view(currentActor(), PlantId(plant))
 
     @PostMapping("/people")
     fun createPerson(@PathVariable plant: String, @RequestBody input: PersonInput): AdminPerson =
-        administration.createPerson(currentActor(), PlantId(plant), input)
+        people.createPerson(currentActor(), PlantId(plant), input)
 
     @PutMapping("/people/{id}")
     fun updatePerson(@PathVariable plant: String, @PathVariable id: UUID, @RequestBody input: PersonInput): AdminPerson =
-        administration.updatePerson(currentActor(), PlantId(plant), id, input)
+        people.updatePerson(currentActor(), PlantId(plant), id, input)
 
     @DeleteMapping("/people/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun deletePerson(@PathVariable plant: String, @PathVariable id: UUID, @RequestBody input: RevisionInput) =
-        administration.deletePerson(currentActor(), PlantId(plant), id, input.revision)
+        people.deletePerson(currentActor(), PlantId(plant), id, input.revision)
 
     @PostMapping("/teams")
     fun createTeam(@PathVariable plant: String, @RequestBody input: TeamInput): AdminTeam =
-        administration.createTeam(currentActor(), PlantId(plant), input)
+        teams.createTeam(currentActor(), PlantId(plant), input)
 
     @PutMapping("/teams/{id}")
     fun updateTeam(@PathVariable plant: String, @PathVariable id: UUID, @RequestBody input: TeamInput): AdminTeam =
-        administration.updateTeam(currentActor(), PlantId(plant), id, input)
+        teams.updateTeam(currentActor(), PlantId(plant), id, input)
 
     @DeleteMapping("/teams/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun deleteTeam(@PathVariable plant: String, @PathVariable id: UUID, @RequestBody input: RevisionInput) =
-        administration.deleteTeam(currentActor(), PlantId(plant), id, input.revision)
+        teams.deleteTeam(currentActor(), PlantId(plant), id, input.revision)
 
     @PostMapping("/profiles")
     fun createProfile(@PathVariable plant: String, @RequestBody input: ProfileInput): AdminProfile =
-        administration.createProfile(currentActor(), PlantId(plant), input)
+        profiles.createProfile(currentActor(), PlantId(plant), input)
 
     @PutMapping("/profiles/{id}")
     fun updateProfile(@PathVariable plant: String, @PathVariable id: UUID, @RequestBody input: ProfileInput): AdminProfile =
-        administration.updateProfile(currentActor(), PlantId(plant), id, input)
+        profiles.updateProfile(currentActor(), PlantId(plant), id, input)
 
     @DeleteMapping("/profiles/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun deleteProfile(@PathVariable plant: String, @PathVariable id: UUID, @RequestBody input: RevisionInput) =
-        administration.deleteProfile(currentActor(), PlantId(plant), id, input.revision)
+        profiles.deleteProfile(currentActor(), PlantId(plant), id, input.revision)
 
     @PostMapping("/sectors")
     fun createSector(@PathVariable plant: String, @RequestBody input: SectorInput): Sector =
-        administration.createSector(currentActor(), PlantId(plant), input)
+        teams.createSector(currentActor(), PlantId(plant), input)
 
     @DeleteMapping("/sectors/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun deleteSector(@PathVariable plant: String, @PathVariable id: String) =
-        administration.deleteSector(currentActor(), PlantId(plant), id)
+    fun deleteSector(@PathVariable plant: String, @PathVariable id: String) = teams.deleteSector(currentActor(), PlantId(plant), id)
 }

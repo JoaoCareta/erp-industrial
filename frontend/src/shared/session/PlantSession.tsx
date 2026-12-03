@@ -1,36 +1,15 @@
 import { createContext, useContext } from "react";
 import type { ApiClient } from "../api/http";
+import type { components } from "../api/schema";
+import { COMMAND_PREFIX } from "../commands/useIdempotentCommand";
 import { DEFAULT_TIME_ZONE } from "../format/dates";
 import type { Navigate } from "../navigation/routes";
 
-/** Ações operacionais conferidas pelo backend em cada pedido. A interface só esconde o que não será aceito. */
-export type Action =
-  | "access.operations"
-  | "costs.read"
-  | "costs.write"
-  | "dashboard.management"
-  | "dashboard.read"
-  | "engineering.edit"
-  | "engineering.publish"
-  | "engineering.read"
-  | "outsourcing.read"
-  | "outsourcing.write"
-  | "planning.read"
-  | "planning.write"
-  | "production.close"
-  | "production.correct"
-  | "production.create"
-  | "production.read"
-  | "production.receive"
-  | "production.release"
-  | "production.report"
-  | "purchases.read"
-  | "purchases.write"
-  | "sales.read"
-  | "sales.write"
-  | "stock.read"
-  | "stock.write"
-  | "team.read";
+/**
+ * Ação anunciada pela unidade, conferida pelo backend em cada pedido; a interface só esconde o que não será aceito.
+ * O tipo vem do `docs/openapi.json`, que o `PermissionKeysTest` confere contra o catálogo do backend.
+ */
+export type Action = components["schemas"]["WorkAction"];
 
 export type Sector = { id: string; name: string };
 /**
@@ -41,7 +20,7 @@ export type Sector = { id: string; name: string };
 export type Plant = Sector & {
   groupName: string;
   timeZone?: string;
-  actions: string[];
+  actions: Action[];
   sectors: Sector[];
   managed?: boolean;
   accessRevision?: string;
@@ -76,11 +55,11 @@ export function usePermission(action: Action): boolean {
 }
 
 /** Ação exigida conforme o modelo da unidade: a do perfil (`managed`) ou a concessão operacional. */
-export function allows(plant: Plant, managed: string, legacy: Action): boolean {
+export function allows(plant: Plant, managed: Action, legacy: Action): boolean {
   return plant.actions.includes(plant.managed ? managed : legacy);
 }
 
-export function useAllowed(managed: string, legacy: Action): boolean {
+export function useAllowed(managed: Action, legacy: Action): boolean {
   return allows(usePlantSession().plant, managed, legacy);
 }
 
@@ -92,5 +71,5 @@ export function useTimeZone(): string {
 /** Chave de armazenamento de um comando, isolada por pessoa e unidade. */
 export function useCommandKey(...parts: string[]): string {
   const { accountId, plant } = usePlantSession();
-  return "erp.command." + JSON.stringify([accountId, plant.id, ...parts]);
+  return COMMAND_PREFIX + JSON.stringify([accountId, plant.id, ...parts]);
 }

@@ -47,7 +47,7 @@ class StockCategoriesTest @Autowired constructor(
         ItemInput(
             UUID.randomUUID().toString(),
             name,
-            dimension = if (kind == Kind.unit) "contagem" else "",
+            dimension = if (kind == Kind.UNIT) "contagem" else "",
             unitId = unit,
             categoryId = category,
         ),
@@ -55,16 +55,16 @@ class StockCategoriesTest @Autowired constructor(
     )
 
     @Test fun distinguishesAnIntermediateFromItsParentsAcrossPublications() {
-        val category = item(Kind.category, "Madeira").id
-        val unit = item(Kind.unit, "Placa").id
-        val raw = item(Kind.material, "Placa crua", unit, category).id
-        val plate = item(Kind.material, "Placa 2,5 mm branca UF", unit, category).id
-        val part = item(Kind.part, "Base").id
-        val prepainted = item(Kind.material, "Placa já pintada", unit, category).id
+        val category = item(Kind.CATEGORY, "Madeira").id
+        val unit = item(Kind.UNIT, "Placa").id
+        val raw = item(Kind.MATERIAL, "Placa crua", unit, category).id
+        val plate = item(Kind.MATERIAL, "Placa 2,5 mm branca UF", unit, category).id
+        val part = item(Kind.PART, "Base").id
+        val prepainted = item(Kind.MATERIAL, "Placa já pintada", unit, category).id
         db.update("update item set is_subproduct=true where id=?", prepainted)
-        val coating = item(Kind.product, "Pintura da placa").id
-        val board = item(Kind.product, "Quadro de rotina")
-        val alphabet = item(Kind.product, "Prancha do alfabeto")
+        val coating = item(Kind.PRODUCT, "Pintura da placa").id
+        val board = item(Kind.PRODUCT, "Quadro de rotina")
+        val alphabet = item(Kind.PRODUCT, "Prancha do alfabeto")
         val blankSheet = Sheet(listOf(PieceLine(part, 1, listOf("corte"))), emptyList())
         val plateLine = MaterialLine(plate, unit, 1.toBigDecimal())
         fun publish(product: UUID, sheet: Sheet) {
@@ -99,7 +99,7 @@ class StockCategoriesTest @Autowired constructor(
             },
         )
         assertTrue(read("products").none { it["id"].stringValue() == coating.toString() })
-        val alternative = item(Kind.product, "Pintura alternativa").id
+        val alternative = item(Kind.PRODUCT, "Pintura alternativa").id
         publish(alternative, coatingSheet)
         assertEquals(plate.toString(), material(raw)["subproducts"].single()["id"].stringValue())
         publish(alternative, coatingSheet.copy(output = StockOutput(prepainted, unit)))
@@ -119,12 +119,12 @@ class StockCategoriesTest @Autowired constructor(
         assertEquals(prepainted.toString(), read("products/${board.id}")["subproducts"].single()["id"].stringValue())
         assertEquals("subproduct", material(plate)["category"].stringValue())
         assertEquals(alphabet.id.toString(), material(plate)["parents"].single()["id"].stringValue())
-        catalog.save(group, Kind.product, alphabet.value.copy(active = false), alphabet.id)
+        catalog.save(group, Kind.PRODUCT, alphabet.value.copy(active = false), alphabet.id)
         assertTrue(material(plate)["parents"].isEmpty)
     }
 
     @Test fun usesFinishedAccountsInTheSelectedPlantAndPreservesInactiveStock() {
-        val product = item(Kind.product, "Kit acabado")
+        val product = item(Kind.PRODUCT, "Kit acabado")
         val route = "products/${product.id}"
         assertTrue(read("products").any { it["id"].stringValue() == product.id.toString() })
         assertEquals(0L, read(route)["available"].longValue())
@@ -133,7 +133,7 @@ class StockCategoriesTest @Autowired constructor(
             values('eduk',?,10,4,3,1,2)""",
             product.id,
         )
-        catalog.save(group, Kind.product, product.value.copy(active = false), product.id)
+        catalog.save(group, Kind.PRODUCT, product.value.copy(active = false), product.id)
         val historical = read("products").single { it["id"].stringValue() == product.id.toString() }
         assertEquals(product.value.name, historical["name"].stringValue())
         val balance = read(route)
@@ -141,10 +141,10 @@ class StockCategoriesTest @Autowired constructor(
         val second = "stock-" + UUID.randomUUID()
         db.update("insert into plant(id,group_id,name) values(?,?,?)", second, group.value, second)
         read(route, 404, second)
-        catalog.save(group, Kind.product, product.value, product.id)
+        catalog.save(group, Kind.PRODUCT, product.value, product.id)
         assertEquals(0L, read(route, plant = second)["physical"].longValue())
         read("products/${UUID.randomUUID()}", 404)
-        val foreign = catalog.save(GroupId("grupo-demo"), Kind.product, ItemInput(UUID.randomUUID().toString(), "Outro grupo"), null)
+        val foreign = catalog.save(GroupId("grupo-demo"), Kind.PRODUCT, ItemInput(UUID.randomUUID().toString(), "Outro grupo"), null)
         read("products/${foreign.id}", 404)
         read("products", 403, "birigui")
         read(route, 403, "birigui")

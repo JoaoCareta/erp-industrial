@@ -32,20 +32,18 @@ data class PublicationSnapshot(
         /** Valida a ficha contra os cadastros ativos e monta a cópia que será publicada. */
         fun of(product: Item, sheet: Sheet, lookup: (UUID, Kind) -> Item): PublicationSnapshot {
             sheet.validate()
-            val parts = sheet.pieces.map { lookup(it.partId, Kind.part).usable() }
+            val parts = sheet.pieces.map { lookup(it.partId, Kind.PART).usable() }
             val materials = sheet.materials.mapIndexed { index, line ->
-                val material = lookup(line.materialId, Kind.material).usable()
-                ensure(line.quantity.signum() > 0 && material.value.unitId == line.unitId) {
-                    "Material ${index + 1}: confira quantidade e unidade"
-                }
-                val unit = lookup(line.unitId, Kind.unit).usable()
-                MaterialNames(material, unit, lookup(checkNotNull(material.value.categoryId), Kind.category))
+                val material = lookup(line.materialId, Kind.MATERIAL).usable()
+                ensure(material.value.unitId == line.unitId) { "Material ${index + 1}: confira a unidade" }
+                val unit = lookup(line.unitId, Kind.UNIT).usable()
+                MaterialNames(material, unit, lookup(checkNotNull(material.value.categoryId), Kind.CATEGORY))
             }
             val productItem = product.usable()
             val output = sheet.output?.let { target ->
-                val material = lookup(target.materialId, Kind.material).usable()
+                val material = lookup(target.materialId, Kind.MATERIAL).usable()
                 ensure(material.value.unitId == target.unitId) { "Confira a unidade de estoque do intermediário" }
-                val unit = lookup(target.unitId, Kind.unit).usable()
+                val unit = lookup(target.unitId, Kind.UNIT).usable()
                 OutputMaterial(material.id, material.value.code, material.value.name, unit.id, unit.value.code)
             }
             return PublicationSnapshot(productItem, sheet, parts, materials, output)

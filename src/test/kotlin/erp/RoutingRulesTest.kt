@@ -1,0 +1,115 @@
+package erp
+
+import erp.production.api.Consumption
+import erp.production.api.Execution
+import erp.production.api.MaterialProgress
+import erp.production.api.OrderMaterial
+import erp.production.api.OrderPiece
+import erp.production.api.PieceProgress
+import erp.production.api.StageCard
+import erp.production.api.StageProgress
+import erp.production.api.StageReport
+import erp.production.api.StageTotal
+import erp.production.domain.ProductionOrder
+import erp.production.domain.RoutingProgress
+import erp.production.domain.StageCommand
+import erp.shared.kernel.DomainError
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import java.time.Instant
+import java.util.UUID
+
+/** Saldos do roteiro, validação do apontamento e colunas do Kanban, sem banco. */
+@Tag("unit")
+class RoutingRulesTest {
+    private val now = Instant.parse("2026-12-02T12:00:00Z")
+    private val mdf = OrderMaterial(UUID.randomUUID(), "MDF", UUID.randomUUID(), "pl", "0.5", "5")
+    private val order = ProductionOrder(
+        UUID.randomUUID(), 7, UUID.randomUUID(), "VN1", "Vila", 1, 10, now, now,
+        listOf(OrderPiece("Casinha", 2, listOf("Corte", "Pintura")), OrderPiece("Roda", 1, listOf("Corte"))), listOf(mdf),
+    )
+
+    private fun report(piece: Int, step: Int, quantity: Int, lost: Int = 0, used: String? = null) = StageReport(
+        UUID.randomUUID(),
+        piece,
+        step,
+        quantity,
+        used?.let { Consumption(mdf.materialId, it) },
+        "Ana",
+        now,
+        lost,
+    )
+
+    private val reports = listOf(report(0, 0, 12, 2, "1.5"), report(0, 1, 5), report(1, 0, 10, used = "0.5"))
+    private val before = RoutingProgress.of(order, reports)
+
+    private fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block)
+
+    private fun accepts(command: StageCommand, request: UUID = UUID.randomUUID(), on: ProductionOrder = order) =
+        RoutingProgress.accepts(on, before, request, command)
+
+    @Test fun eachStepReceivesWhatThePreviousOneCompleted() {
+        val expected = Execution(
+            order.id, 7, "Vila", 10, 1,
+            listOf(
+                PieceProgress(
+                    0,
+                    "Casinha",
+                    "20",
+                    listOf(StageProgress(0, "Corte", "6", "12", lost = "2"), StageProgress(1, "Pintura", "7", "5", lost = "0")),
+                ),
+                PieceProgress(1, "Roda", "10", listOf(StageProgress(0, "Corte", "0", "10", lost = "0"))),
+            ),
+            listOf(MaterialProgress(mdf.materialId, "MDF", "pl", "5", "2", "3")),
+            reports,
+            productId = order.productId,
+        )
+        assertEquals(expected, before)
+        assertEquals("0", RoutingProgress.of(order.copy(closedAt = now), reports).materials.single().remaining)
+        conflict { RoutingProgress.of(order.copy(releasedAt = null), reports) }
+    }
+
+    @Test fun reportsStayWithinTheStepBalance() {
+        assertTrue(accepts(StageCommand(0, 0, 0, null, lost = 1)))
+        assertTrue(accepts(StageCommand(0, 0, 4, Consumption(mdf.materialId, "1"), lost = 2)))
+        assertTrue(accepts(StageCommand(0, 1, 7, null)))
+        conflict { accepts(StageCommand(0, 0, 5, null, lost = 2)) }
+        conflict { accepts(StageCommand(0, 1, 8, null)) }
+        conflict { accepts(StageCommand(1, 0, 1, null)) }
+        conflict { accepts(StageCommand(0, 0, 1, Consumption(UUID.randomUUID(), "1"))) }
+        conflict { accepts(StageCommand(0, 0, 1, null), on = order.copy(closedAt = now)) }
+        for (wrong in listOf(StageCommand(0, 0, 0, null), StageCommand(0, 0, -1, null, 2), StageCommand(0, 0, 2, null, -1))) {
+            assertThrows<DomainError.Invalid> { accepts(wrong) }
+        }
+        for (missing in listOf(StageCommand(0, 2, 1, null), StageCommand(2, 0, 1, null), StageCommand(-1, 0, 1, null))) {
+            assertThrows<DomainError> { accepts(missing) }
+        }
+    }
+
+    @Test fun aRepeatedKeyIsAcceptedOnlyWithTheSameData() {
+        val recorded = reports.first()
+        val same = StageCommand(0, 0, 12, recorded.consumption, lost = 2)
+        assertFalse(accepts(same, recorded.requestId))
+        assertFalse(accepts(same, recorded.requestId, order.copy(closedAt = now)))
+        conflict { accepts(same.copy(quantity = 11), recorded.requestId) }
+    }
+
+    @Test fun kanbanColumnsFollowTheRouteAndCollectFinishedPieces() {
+        fun card(piece: Int, name: String, step: Int?, quantity: String) = StageCard(order.id, 7, piece, name, step, quantity)
+        val columns = RoutingProgress.columns(listOf(before))
+        assertEquals(
+            listOf(
+                StageTotal("Corte", listOf(card(0, "Casinha", 0, "6"))),
+                StageTotal("Pintura", listOf(card(0, "Casinha", 1, "7"))),
+                StageTotal(null, listOf(card(0, "Casinha", null, "5"), card(1, "Roda", null, "10"))),
+            ),
+            columns,
+        )
+        assertEquals("15" to 2, columns.last().quantity to columns.last().cardCount)
+        assertEquals(emptyList<StageTotal>(), RoutingProgress.columns(emptyList()))
+    }
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "vitest",
+  "vitest": { "configFile": "vitest.config.ts" },
+  "mutate": ["src/*/domain/**/*.ts"],
+  "reporters": ["html", "json", "clear-text"],
+  "htmlReporter": { "fileName": "../reports/mutation/ui.html" },
+  "jsonReporter": { "fileName": "../reports/mutation/ui.json" },
+  "coverageAnalysis": "perTest",
+  "thresholds": { "high": 95, "low": 90, "break": 90 },
+  "inPlace": true,
+  "disableTypeChecks": false
+}

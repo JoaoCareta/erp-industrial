@@ -1,20 +1,27 @@
 package erp.outsourcing.domain
 
+import erp.shared.kernel.Keyed
+import erp.shared.kernel.Limits
+import erp.shared.kernel.Money
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
-import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
 
 /** Unidade em que o serviço foi contratado. Kits voltam como kits prontos; peças voltam ao estoque de material. */
-@Suppress("EnumEntryName")
-enum class ContractUnit { piece, kit }
+enum class ContractUnit(override val key: String) : Keyed {
+    PIECE("piece"),
+    KIT("kit"),
+    ;
+
+    override fun toString() = key
+}
 
 data class Delivery(val id: UUID, val date: LocalDate, val returned: Int, val lost: Int, val note: String, val kitReceiptId: UUID? = null) {
     init {
-        ensure(note.length in 1..500 && returned >= 0 && lost >= 0 && returned.toLong() + lost > 0) {
+        ensure(note.length in 1..Limits.NOTE && returned >= 0 && lost >= 0 && returned.toLong() + lost > 0) {
             "Informe a observação e a quantidade devolvida ou perdida"
         }
     }
@@ -22,7 +29,7 @@ data class Delivery(val id: UUID, val date: LocalDate, val returned: Int, val lo
 
 data class Supplement(val id: UUID, val date: LocalDate, val quantity: Int, val note: String) {
     init {
-        ensure(note.length in 1..500 && quantity >= 1) { "Informe a observação e a quantidade complementada" }
+        ensure(note.length in 1..Limits.NOTE && quantity >= 1) { "Informe a observação e a quantidade complementada" }
     }
 }
 
@@ -35,7 +42,7 @@ data class Dispatch(
     val partner: String,
     val date: LocalDate,
     val quantity: Int,
-    val unitPrice: BigDecimal,
+    val unitPrice: Money,
     val unit: ContractUnit,
 ) {
     companion object {
@@ -49,20 +56,43 @@ data class Dispatch(
             unitPrice: String,
         ): Dispatch {
             val name = partner.trim()
-            ensure(name.length in 1..160 && PRICE.matches(unitPrice)) { "Confira o terceiro e o preço unitário" }
+            ensure(name.length in 1..Limits.PARTY_NAME && PRICE.matches(unitPrice)) { "Confira o terceiro e o preço unitário" }
             val index = when (unit) {
-                ContractUnit.kit -> -1
-                ContractUnit.piece -> ensureNotNull(pieceIndex?.takeIf { it >= 0 }) { "Selecione a peça" }
+                ContractUnit.KIT -> -1
+                ContractUnit.PIECE -> ensureNotNull(pieceIndex?.takeIf { it >= 0 }) { "Selecione a peça" }
             }
-            return Dispatch(orderId, index, name, date, quantity, unitPrice.toBigDecimal().setScale(2), unit)
+            return Dispatch(orderId, index, name, date, quantity, Money.of(unitPrice.toBigDecimal()), unit)
         }
+    }
+
+    /**
+     * Recusa o envio de OS não liberada, de kits de uma OS de intermediário (ela não produz kits) e acima de [capacity],
+     * o que a OS ainda pode mandar a terceiros descontado o que já está com eles.
+     */
+    fun requireFits(released: Boolean, producesIntermediate: Boolean, capacity: Long) {
+        val kitsOfIntermediate = unit == ContractUnit.KIT && producesIntermediate
+        ensureNoConflict(released && quantity <= capacity && !kitsOfIntermediate) { LOT_CONFLICT }
     }
 }
 
 /** Material e unidade que recebem as peças devolvidas. */
-data class ReturnTarget(val material: UUID, val unit: UUID)
+data class ReturnTarget(val material: UUID, val unit: UUID) {
+    companion object {
+        /**
+         * Destino das peças devolvidas: o material de mesmo nome da peça, sem distinguir maiúsculas. Fica fixado no envio,
+         * para que renomear o catálogo não troque o destino. Sem homônimo, as peças voltam sem entrar no estoque.
+         */
+        fun forPiece(piece: String, materials: List<Pair<String, ReturnTarget>>): ReturnTarget? {
+            val matches = materials.filter { (name, _) -> name.equals(piece, ignoreCase = true) }
+            if (matches.size > 1) conflict("Há materiais homônimos para esta peça")
+            return matches.singleOrNull()?.second
+        }
+    }
+}
 
-fun lotConflict(): Nothing = conflict("Confira a remessa, a data e a quantidade pendente")
+private const val LOT_CONFLICT = "Confira a remessa, a data e a quantidade pendente"
+
+fun lotConflict(): Nothing = conflict(LOT_CONFLICT)
 
 /**
  * Lote enviado a um terceiro. O saldo físico acompanha perdas e complementos; nos contratos que se encerram pela
@@ -75,7 +105,7 @@ data class ExternalLot(
     val partner: String,
     val date: LocalDate,
     val quantity: Int,
-    val unitPrice: BigDecimal,
+    val unitPrice: Money,
     val unit: ContractUnit,
     val releasedOn: LocalDate?,
     val deliveries: List<Delivery>,
@@ -89,12 +119,12 @@ data class ExternalLot(
     val withPartner get() = quantity.toLong() - delivered - deliveries.sumOf { it.lost.toLong() } +
         supplements.sumOf { it.quantity.toLong() }
     val pending get() = if (releaseOnCompletion) quantity.toLong() - delivered else withPartner
-    val serviceOnReturned: BigDecimal get() = unitPrice * delivered.toBigDecimal()
+    val serviceOnReturned: Money get() = unitPrice * delivered
 
     /** Uma repetição do envio só é aceita com os mesmos dados. */
     fun requireSameAs(dispatch: Dispatch) = ensureNoConflict(
         orderId == dispatch.orderId && pieceIndex == dispatch.pieceIndex && quantity == dispatch.quantity && date == dispatch.date &&
-            partner == dispatch.partner && unitPrice.compareTo(dispatch.unitPrice) == 0 && unit == dispatch.unit,
+            partner == dispatch.partner && unitPrice == dispatch.unitPrice && unit == dispatch.unit,
     ) { "Confira a remessa, a data e a quantidade pendente" }
 
     /** Devolve verdadeiro quando a devolução já foi registrada com os mesmos dados. */
@@ -132,7 +162,9 @@ data class ExternalLot(
     /** Um lançamento retroativo preserva, em cada dia, tanto o físico com o terceiro como as perdas ainda a repor. */
     private fun covers(on: LocalDate, amount: Long, physical: Boolean): Boolean {
         val changes = sortedMapOf<LocalDate, Long>()
-        fun add(day: LocalDate, delta: Long) = changes.merge(day, delta, Long::plus)
+        fun add(day: LocalDate, delta: Long) {
+            changes.merge(day, delta, Long::plus)
+        }
         deliveries.forEach { add(it.date, if (physical) -it.returned.toLong() - it.lost else it.lost.toLong()) }
         supplements.forEach { add(it.date, if (physical) it.quantity.toLong() else -it.quantity.toLong()) }
         add(on, -amount)

@@ -1,5 +1,6 @@
 package erp.stock.domain
 
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.fitsMaterialLedger
@@ -18,15 +19,15 @@ data class StockAccount(val materialId: UUID, val code: String, val name: String
 fun listedAccounts(active: Map<UUID, StockAccount>, historical: Map<UUID, StockAccount>): Collection<StockAccount> =
     (active + historical.mapValues { (id, account) -> active[id]?.let { account.copy(code = it.code, name = it.name) } ?: account }).values
 
-data class LedgerEntry(val requestId: UUID, val kind: MovementKind, val quantity: BigDecimal, val sourceId: UUID?)
+data class LedgerEntry(val requestId: UUID, val kind: MovementKind, val quantity: Quantity, val sourceId: UUID?)
 
 /** Lançamento pedido por uma pessoa. A chave da requisição torna a repetição idempotente. */
 sealed interface Posting {
     val request: UUID
 
-    data class Incoming(override val request: UUID, val kind: MovementKind, val quantity: BigDecimal, val unit: UUID) : Posting {
+    data class Incoming(override val request: UUID, val kind: MovementKind, val quantity: Quantity, val unit: UUID) : Posting {
         init {
-            require(kind == MovementKind.opening || kind == MovementKind.receipt)
+            require(kind == MovementKind.OPENING || kind == MovementKind.RECEIPT)
         }
     }
 
@@ -40,14 +41,14 @@ sealed interface Posting {
 class MaterialLedger(
     private val account: StockAccount,
     private val entries: List<LedgerEntry>,
-    private val reserved: BigDecimal,
-    private val unspentInternal: () -> BigDecimal,
+    private val reserved: Quantity,
+    private val unspentInternal: () -> Quantity,
 ) {
-    val physical: BigDecimal get() = entries.fold(BigDecimal.ZERO) { sum, entry -> sum + entry.quantity }
-    val available: BigDecimal get() = physical - reserved
+    val physical: Quantity get() = entries.fold(Quantity.ZERO) { sum, entry -> sum + entry.quantity }
+    val available: Quantity get() = physical - reserved
 
     /** Quantidade a lançar, ou `null` quando a mesma requisição já foi registrada com os mesmos dados. */
-    fun post(posting: Posting, activeUnit: UUID?): BigDecimal? {
+    fun post(posting: Posting, activeUnit: UUID?): Quantity? {
         entries.find { it.requestId == posting.request }?.let { replay ->
             ensureNoConflict(matches(replay, posting)) { "Chave reutilizada com dados diferentes" }
             return null
@@ -56,7 +57,7 @@ class MaterialLedger(
             is Posting.Reversal -> reversal(posting.source)
             is Posting.Incoming -> incoming(posting, activeUnit)
         }
-        ensureNoConflict(available + delta >= BigDecimal.ZERO) { "Saldo disponível insuficiente" }
+        ensureNoConflict(available + delta >= Quantity.ZERO) { "Saldo disponível insuficiente" }
         if (posting is Posting.Reversal) {
             ensureNoConflict(physical + delta >= unspentInternal()) {
                 "O estorno atingiria unidades de produção interna vinculadas a outras entradas"
@@ -66,31 +67,30 @@ class MaterialLedger(
     }
 
     private fun matches(replay: LedgerEntry, posting: Posting) = when (posting) {
-        is Posting.Reversal -> replay.kind == MovementKind.reversal && replay.sourceId == posting.source
+        is Posting.Reversal -> replay.kind == MovementKind.REVERSAL && replay.sourceId == posting.source
         is Posting.Incoming ->
             replay.kind == posting.kind && replay.sourceId == null && account.unitId == posting.unit &&
-                replay.quantity.compareTo(posting.quantity) == 0
+                replay.quantity == posting.quantity
     }
 
-    private fun reversal(source: UUID): BigDecimal {
+    private fun reversal(source: UUID): Quantity {
         val origin = entries.find { it.requestId == source } ?: notFound("Material ou movimento ausente")
-        ensureNoConflict(origin.kind in reversible && entries.none { it.sourceId == source }) {
+        ensureNoConflict(origin.kind in REVERSIBLE && entries.none { it.sourceId == source }) {
             "Movimento já estornado ou inválido para estorno"
         }
-        return origin.quantity.negate()
+        return -origin.quantity
     }
 
-    private fun incoming(posting: Posting.Incoming, activeUnit: UUID?): BigDecimal {
+    private fun incoming(posting: Posting.Incoming, activeUnit: UUID?): Quantity {
         ensureNoConflict(activeUnit == account.unitId) { "Cadastro indisponível para novas entradas nesta unidade de medida" }
         ensure(posting.unit == account.unitId) { "Unidade de medida incompatível" }
-        ensureNoConflict(posting.kind != MovementKind.opening || entries.isEmpty()) { "O extrato já possui movimentação" }
+        ensureNoConflict(posting.kind != MovementKind.OPENING || entries.isEmpty()) { "O extrato já possui movimentação" }
         return posting.quantity
     }
-
-    private companion object {
-        val reversible = setOf(MovementKind.opening, MovementKind.receipt)
-    }
 }
+
+/** Só entradas são estornáveis; consumo, reserva e o próprio estorno não. */
+private val REVERSIBLE = setOf(MovementKind.OPENING, MovementKind.RECEIPT)
 
 /** Quantidade de material reservada, consumida ou liberada por uma OS. */
 fun requireLedgerQuantity(quantity: BigDecimal) = ensureNoConflict(quantity.fitsMaterialLedger()) {

@@ -1,5 +1,7 @@
 package erp.outsourcing.api
 
+import erp.shared.kernel.PlantEvent
+import erp.shared.kernel.PlantId
 import java.util.UUID
 
 /* Linguagem publicada da Terceirização, lida pelo Painel. */
@@ -20,5 +22,14 @@ data class ServiceGroup(val partner: String, val unit: String, val lots: List<Pe
 }
 
 fun interface PendingServices {
-    fun groups(plant: String): List<ServiceGroup>
+    fun groups(plant: PlantId): List<ServiceGroup>
 }
+
+/** O terceiro devolveu ou perdeu peças de uma remessa. */
+data class LotReturned(override val plant: PlantId, val shipmentId: UUID, val returned: Int, val lost: Int) : PlantEvent
+
+/** Peças ou kits de uma OS seguiram para um terceiro. */
+data class LotDispatched(override val plant: PlantId, val shipmentId: UUID, val orderId: UUID, val quantity: Int) : PlantEvent
+
+/** Um complemento repôs perdas de um lote com o terceiro. */
+data class LotSupplemented(override val plant: PlantId, val shipmentId: UUID, val quantity: Int) : PlantEvent

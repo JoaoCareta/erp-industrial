@@ -7,6 +7,12 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
 import tools.jackson.databind.ObjectMapper
 import java.io.IOException
+import java.net.HttpURLConnection.HTTP_BAD_REQUEST
+import java.net.HttpURLConnection.HTTP_CONFLICT
+import java.net.HttpURLConnection.HTTP_CREATED
+import java.net.HttpURLConnection.HTTP_NOT_FOUND
+import java.net.HttpURLConnection.HTTP_NO_CONTENT
+import java.net.HttpURLConnection.HTTP_OK
 import java.net.URI
 import java.net.URLEncoder
 import java.net.http.HttpClient
@@ -14,6 +20,8 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
 import java.util.UUID
+
+private val TIMEOUT: Duration = Duration.ofSeconds(8)
 
 /** Configuração do cliente de serviço do diretório. Só o emissor confiável dos tokens pode ser administrado. */
 @Component
@@ -40,7 +48,7 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
     private fun unavailable(): Nothing = throw DomainError.Unavailable("Diretório de identidades indisponível")
 
     private fun exchange(request: HttpRequest.Builder): HttpResponse<String> = try {
-        http.send(request.timeout(Duration.ofSeconds(8)).build(), HttpResponse.BodyHandlers.ofString())
+        http.send(request.timeout(TIMEOUT).build(), HttpResponse.BodyHandlers.ofString())
     } catch (_: IOException) {
         unavailable()
     } catch (_: InterruptedException) {
@@ -52,8 +60,8 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
         val response = exchange(request)
         if (response.statusCode() !in accepted) {
             when (response.statusCode()) {
-                400 -> throw DomainError.Invalid("Cadastro recusado pelo diretório")
-                409 -> throw DomainError.Conflict("Login em uso")
+                HTTP_BAD_REQUEST -> throw DomainError.Invalid("Cadastro recusado pelo diretório")
+                HTTP_CONFLICT -> throw DomainError.Conflict("Login em uso")
                 else -> unavailable()
             }
         }
@@ -67,7 +75,7 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
             .header("Content-Type", "application/x-www-form-urlencoded")
             .POST(HttpRequest.BodyPublishers.ofString(body))
         val response = exchange(request)
-        if (response.statusCode() != 200) unavailable()
+        if (response.statusCode() != HTTP_OK) unavailable()
         return json.readTree(response.body()).path("access_token").asString("").ifBlank { unavailable() }
     }
 
@@ -85,11 +93,12 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
             "requiredActions" to listOf("UPDATE_PASSWORD"),
             "credentials" to temporaryCredentials(temporaryPassword),
         )
-        val result = send(request(users, bearer).POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(user))), setOf(201, 409))
-        if (result.statusCode() == 201) {
+        val body = HttpRequest.BodyPublishers.ofString(json.writeValueAsString(user))
+        val result = send(request(users, bearer).POST(body), setOf(HTTP_CREATED, HTTP_CONFLICT))
+        if (result.statusCode() == HTTP_CREATED) {
             return result.headers().firstValue("Location").orElse("").substringAfterLast("/").ifBlank { unavailable() }
         }
-        val existing = send(request("$users?exact=true&briefRepresentation=false&username=" + segment(login), bearer).GET(), setOf(200))
+        val existing = send(request("$users?exact=true&briefRepresentation=false&username=" + segment(login), bearer).GET(), setOf(HTTP_OK))
         val match = json.readTree(existing.body()).singleOrNull()
         if (match != null && match.path("username").asString("").equals(login, ignoreCase = true) &&
             match.path("attributes").path("erpAccountId").singleOrNull()?.asString("") == accountId.toString()
@@ -108,10 +117,11 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
             if (name != null) put("firstName", name)
             if (temporaryPassword != null) put("credentials", temporaryCredentials(temporaryPassword))
         }
-        put(issuer, subject, changes, setOf(204))
+        put(issuer, subject, changes, setOf(HTTP_NO_CONTENT))
     }
 
-    override fun disable(issuer: String, subject: String) = put(issuer, subject, mapOf("enabled" to false), setOf(204, 404))
+    override fun disable(issuer: String, subject: String) =
+        put(issuer, subject, mapOf("enabled" to false), setOf(HTTP_NO_CONTENT, HTTP_NOT_FOUND))
 
     private fun put(issuer: String, subject: String, changes: Map<String, Any>, statuses: Set<Int>) {
         val bearer = token(issuer)

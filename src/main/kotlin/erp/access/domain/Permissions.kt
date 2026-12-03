@@ -1,18 +1,28 @@
 package erp.access.domain
 
+import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Keyed
 import erp.shared.kernel.PlantId
 import java.security.MessageDigest
 import java.util.HexFormat
 import java.util.UUID
 
-data class PermissionOption(val key: String, val label: String)
+data class PermissionOption(val key: Permission, val label: String)
 
 data class PermissionModule(val id: String, val name: String, val actions: List<PermissionOption>, val fields: List<PermissionOption>)
 
 /** Regra pessoal: permite ou nega uma permissão na fábrica inteira (`sectorId` nulo) ou num setor. */
-data class PersonRule(val key: String, val sectorId: String? = null, val decision: String)
+data class PersonRule(val key: String, val sectorId: String? = null, val decision: Decision)
+
+enum class Decision(override val key: String) : Keyed {
+    ALLOW("allow"),
+    DENY("deny"),
+    ;
+
+    override fun toString() = key
+}
 
 /** Resumo de um módulo para a ficha da pessoa: ações liberadas e onde valem. */
 data class EffectiveModule(val moduleId: String, val access: String, val scope: String)
@@ -30,74 +40,102 @@ object PermissionCatalog {
         "management" to "Valores de gestão",
     )
 
-    private fun module(id: String, name: String, fields: String, vararg actions: Pair<String, String>) = PermissionModule(
-        id,
+    /** As ações vêm com o rótulo da tela; os campos, na ordem dada, com o nome de [fieldNames]. */
+    private fun module(name: String, fields: List<Permission>, vararg actions: Pair<Permission, String>) = PermissionModule(
+        actions.first().first.module,
         name,
-        actions.map { PermissionOption("$id.${it.first}", it.second) },
-        fields.split(' ').filter { it.isNotEmpty() }.map { PermissionOption("$id.data.$it", fieldNames.getValue(it)) },
+        actions.map { PermissionOption(it.first, it.second) },
+        fields.map { PermissionOption(it, fieldNames.getValue(it.key.substringAfterLast('.'))) },
     )
 
     val modules = listOf(
         module(
-            "orders", "Ordens de produção", "costs people", "open" to "Consultar", "create" to "Criar OS", "release" to "Liberar OS",
-            "report" to "Apontar produção", "receive" to "Conferir kits", "correct" to "Corrigir conferência", "close" to "Encerrar OS",
+            "Ordens de produção",
+            listOf(Permission.ORDERS_COSTS, Permission.ORDERS_PEOPLE),
+            Permission.ORDERS_OPEN to "Consultar",
+            Permission.ORDERS_CREATE to "Criar OS",
+            Permission.ORDERS_RELEASE to "Liberar OS",
+            Permission.ORDERS_REPORT to "Apontar produção",
+            Permission.ORDERS_RECEIVE to "Conferir kits",
+            Permission.ORDERS_CORRECT to "Corrigir conferência",
+            Permission.ORDERS_CLOSE to "Encerrar OS",
         ),
-        module("board", "Kanban", "costs prices margin people", "open" to "Consultar", "report" to "Apontar produção"),
         module(
-            "costs",
+            "Kanban",
+            listOf(Permission.BOARD_COSTS, Permission.BOARD_PRICES, Permission.BOARD_MARGIN, Permission.BOARD_PEOPLE),
+            Permission.BOARD_OPEN to "Consultar",
+            Permission.BOARD_REPORT to "Apontar produção",
+        ),
+        module(
             "Custos e preços",
-            "costs prices margin",
-            "open" to "Consultar",
-            "simulate" to "Simular custos e preços",
-            "write" to "Editar canais, taxas e preços",
+            listOf(Permission.COSTS_COSTS, Permission.COSTS_PRICES, Permission.COSTS_MARGIN),
+            Permission.COSTS_OPEN to "Consultar",
+            Permission.COSTS_SIMULATE to "Simular custos e preços",
+            Permission.COSTS_WRITE to "Editar canais, taxas e preços",
         ),
-        module("team", "Equipe", "people", "open" to "Consultar integrantes"),
-        module("dashboard", "Painel do turno", "management costs prices people", "open" to "Consultar painel"),
-        module("planning", "Planejamento", "people", "open" to "Consultar", "write" to "Movimentar peças"),
-        module("outsourcing", "Terceiros", "costs prices people", "open" to "Consultar remessas", "write" to "Movimentar remessas"),
-        module("purchases", "Compras", "prices people", "open" to "Consultar", "write" to "Registrar compras"),
-        module("sales", "Vendas", "prices margin people", "open" to "Consultar", "write" to "Registrar vendas"),
+        module("Equipe", listOf(Permission.TEAM_PEOPLE), Permission.TEAM_OPEN to "Consultar integrantes"),
         module(
-            "engineering",
+            "Painel do turno",
+            listOf(Permission.DASHBOARD_MANAGEMENT, Permission.DASHBOARD_COSTS, Permission.DASHBOARD_PRICES, Permission.DASHBOARD_PEOPLE),
+            Permission.DASHBOARD_OPEN to "Consultar painel",
+        ),
+        module(
+            "Planejamento",
+            listOf(Permission.PLANNING_PEOPLE),
+            Permission.PLANNING_OPEN to "Consultar",
+            Permission.PLANNING_WRITE to "Movimentar peças",
+        ),
+        module(
+            "Terceiros",
+            listOf(Permission.OUTSOURCING_COSTS, Permission.OUTSOURCING_PRICES, Permission.OUTSOURCING_PEOPLE),
+            Permission.OUTSOURCING_OPEN to "Consultar remessas",
+            Permission.OUTSOURCING_WRITE to "Movimentar remessas",
+        ),
+        module(
+            "Compras",
+            listOf(Permission.PURCHASES_PRICES, Permission.PURCHASES_PEOPLE),
+            Permission.PURCHASES_OPEN to "Consultar",
+            Permission.PURCHASES_WRITE to "Registrar compras",
+        ),
+        module(
+            "Vendas",
+            listOf(Permission.SALES_PRICES, Permission.SALES_MARGIN, Permission.SALES_PEOPLE),
+            Permission.SALES_OPEN to "Consultar",
+            Permission.SALES_WRITE to "Registrar vendas",
+        ),
+        module(
             "Engenharia",
-            "people",
-            "open" to "Consultar",
-            "edit" to "Editar fichas e cadastros",
-            "publish" to "Publicar ficha e roteiro",
+            listOf(Permission.ENGINEERING_PEOPLE),
+            Permission.ENGINEERING_OPEN to "Consultar",
+            Permission.ENGINEERING_EDIT to "Editar fichas e cadastros",
+            Permission.ENGINEERING_PUBLISH to "Publicar ficha e roteiro",
         ),
-        module("stock", "Estoque", "costs people", "open" to "Consultar", "write" to "Lançar estoque"),
         module(
-            "admin",
+            "Estoque",
+            listOf(Permission.STOCK_COSTS, Permission.STOCK_PEOPLE),
+            Permission.STOCK_OPEN to "Consultar",
+            Permission.STOCK_WRITE to "Lançar estoque",
+        ),
+        module(
             "Permissões",
-            "",
-            "open" to "Administrar usuários",
-            "teams" to "Administrar equipes",
-            "grants" to "Conceder e revogar acessos",
-            "delegate" to "Conceder o perfil Administrador",
+            emptyList(),
+            Permission.ADMIN_OPEN to "Administrar usuários",
+            Permission.ADMIN_TEAMS to "Administrar equipes",
+            Permission.ADMIN_GRANTS to "Conceder e revogar acessos",
+            Permission.ADMIN_DELEGATE to "Conceder o perfil Administrador",
         ),
     )
 
-    val keys = modules.flatMap { it.actions + it.fields }.map { it.key }.toSet()
+    val keys = modules.flatMap { it.actions + it.fields }.map { it.key.key }.toSet()
 
     /** Operações que a tela de administração oferece a quem a abre (todas exigem administrador na fábrica). */
-    val capabilities =
-        listOf(
-            "people.write",
-            "people.delete",
-            "people.preview",
-            "people.delegate",
-            "teams.write",
-            "teams.delete",
-            "profiles.write",
-            "profiles.delete",
-            "sectors.write",
-        )
+    val capabilities = Capability.entries
 
     /** Chave do catálogo para uma ação antiga ou nova. */
     fun canonical(key: String): String = when {
         key in keys -> key
-        key == "access.operations" -> "admin.open"
-        key == "dashboard.management" -> "dashboard.data.management"
+        key == OPERATIONS_ADMINISTRATION -> Permission.ADMIN_OPEN.key
+        key == LEGACY_MANAGEMENT -> Permission.DASHBOARD_MANAGEMENT.key
         key.startsWith("production.") -> "orders." + key.substringAfter('.').let { if (it == "read") "open" else it }
         key.endsWith(".read") -> key.substringBeforeLast('.') + ".open"
         else -> key
@@ -108,17 +146,48 @@ object PermissionCatalog {
         val module = key.substringBefore('.')
         val action = key.substringAfter('.')
         return when {
-            module == "admin" -> "access.operations"
-            key == "dashboard.data.management" -> "dashboard.management"
+            module == Permission.ADMIN_OPEN.module -> OPERATIONS_ADMINISTRATION
+            key == Permission.DASHBOARD_MANAGEMENT.key -> LEGACY_MANAGEMENT
             action == "data.costs" || module == "board" && action in setOf("data.prices", "data.margin") -> "costs.read"
             action.startsWith("data.") -> legacy("$module.open")
             module in setOf("board", "orders") -> "production." + if (action == "open") "read" else action
-            key == "costs.simulate" -> "costs.read"
+            key == Permission.COSTS_SIMULATE.key -> "costs.read"
             action == "open" -> "$module.read"
             else -> key
         }
     }
 }
+
+/** Operações que a tela de administração oferece a quem a abre (todas exigem administrador na fábrica). */
+enum class Capability(override val key: String) : Keyed {
+    PEOPLE_WRITE("people.write"),
+    PEOPLE_DELETE("people.delete"),
+    PEOPLE_PREVIEW("people.preview"),
+    PEOPLE_DELEGATE("people.delegate"),
+    TEAMS_WRITE("teams.write"),
+    TEAMS_DELETE("teams.delete"),
+    PROFILES_WRITE("profiles.write"),
+    PROFILES_DELETE("profiles.delete"),
+    SECTORS_WRITE("sectors.write"),
+    ;
+
+    override fun toString() = key
+}
+
+/** Nome antigo do campo de gestão do painel, ainda gravado nas concessões operacionais. */
+private const val LEGACY_MANAGEMENT = "dashboard.management"
+
+/** Sufixo das ações anunciadas que valem na fábrica inteira. */
+private const val UNIT = ".unit"
+
+/** Módulos cujos comandos devolvem registros completos e por isso exigem todos os campos do módulo. */
+private val FULL_RECORD_MODULES = listOf(
+    Permission.SALES_OPEN,
+    Permission.PURCHASES_OPEN,
+    Permission.STOCK_OPEN,
+    Permission.OUTSOURCING_OPEN,
+    Permission.COSTS_OPEN,
+).map { it.module }
 
 /**
  * Autoridade de uma conta numa fábrica.
@@ -148,7 +217,7 @@ data class Authority(
         }
         val local = personal.find { it.key == key && it.sectorId == sector }
         val all = personal.find { it.key == key && it.sectorId == null }
-        return (local ?: all)?.let { it.decision == "allow" } ?: (key in unitWide || sector != null && key to sector in inherited)
+        return (local ?: all)?.let { it.decision == Decision.ALLOW } ?: (key in unitWide || sector != null && key to sector in inherited)
     }
 
     private fun permitted(key: String, sector: String?): Boolean {
@@ -158,7 +227,10 @@ data class Authority(
 
     private fun everywhere(key: String) = permitted(key, null) && sectors.all { permitted(key, it.id) }
 
-    fun scope(action: String): RecordScope {
+    fun scope(permission: Permission): RecordScope = scope(permission.key)
+
+    /** Escopo de uma chave vinda do banco ou de uma rota antiga; o código usa a versão tipada. */
+    internal fun scope(action: String): RecordScope {
         val key = PermissionCatalog.canonical(action)
         val known = key in PermissionCatalog.keys
         val everywhere = known && everywhere(key)
@@ -170,11 +242,11 @@ data class Authority(
     }
 
     /** As regras legadas são materializadas na primeira edição, para que a conta gerenciada preserve o alcance anterior. */
-    fun editableRules(): List<PersonRule> {
-        if (managed) return personal
-        if (administrator) return emptyList()
-        return PermissionCatalog.keys.filterNot { it.startsWith("admin.") }.flatMap { key ->
-            old.filter { it.first == PermissionCatalog.legacy(key) }.map { PersonRule(key, it.second, "allow") }
+    fun editableRules(): List<PersonRule> = when {
+        managed -> personal
+        administrator -> emptyList()
+        else -> PermissionCatalog.keys.filterNot { it.startsWith("admin.") }.flatMap { key ->
+            old.filter { it.first == PermissionCatalog.legacy(key) }.map { PersonRule(key, it.second, Decision.ALLOW) }
         }
     }
 
@@ -183,30 +255,39 @@ data class Authority(
      * `costs.simulate.unit` indicam comandos que devolvem registros completos e por isso passam pelo `UnitProjectionGuard`.
      */
     fun advertised(): List<String> {
-        val visible = PermissionCatalog.modules.flatMap { it.actions }.map { it.key }.filter { scope(it).granted }
+        val visible = PermissionCatalog.modules.flatMap { it.actions }.map { it.key.key }.filter { scope(it).granted }
         val result = visible.toMutableSet()
         for (key in visible) result.add(PermissionCatalog.legacy(key))
-        if (scope("dashboard.data.management").granted) result.add("dashboard.management")
-        for (module in PermissionCatalog.modules) {
-            val reading = scope(module.id + ".open")
-            if (!reading.unrestricted) continue
-            result.add(module.id + ".unit")
-            if (module.id in setOf("sales", "purchases", "stock", "outsourcing", "costs") &&
-                module.fields.all { reading.allowsField(it.key) }
-            ) {
-                if (scope(module.id + ".write").unrestricted) result.add(module.id + ".write.unit")
-                if (module.id == "sales" && scope("stock.write").unrestricted) result.add("sales.stock.unit")
-            }
-            if (module.id == "costs" && scope("costs.simulate").unrestricted) result.add("costs.simulate.unit")
-        }
-        val dashboard = scope("dashboard.open")
-        if (dashboard.unrestricted) {
-            for (field in listOf("dashboard.data.prices", "dashboard.data.costs", "dashboard.data.management")) {
-                if (dashboard.allowsField(field)) result.add(field)
-            }
-        }
-        if (scope("orders.data.costs").granted) result.add("orders.data.costs")
+        if (scope(Permission.DASHBOARD_MANAGEMENT).granted) result.add(LEGACY_MANAGEMENT)
+        for (module in PermissionCatalog.modules) result.addAll(unitWideActions(module))
+        result.addAll(dashboardFields())
+        if (scope(Permission.ORDERS_COSTS).granted) result.add(Permission.ORDERS_COSTS.key)
+        // Simular em toda a unidade já exige abrir Custos em toda a unidade (ou a mesma concessão legada).
+        if (scope(Permission.COSTS_SIMULATE).unrestricted) result.add(Permission.COSTS_SIMULATE.key + UNIT)
         return result.sorted()
+    }
+
+    /** Sufixos `.unit` do módulo, anunciados só a quem o abre na fábrica inteira. */
+    private fun unitWideActions(module: PermissionModule): List<String> {
+        val reading = scope(module.id + ".open")
+        val result = mutableListOf<String>()
+        if (reading.unrestricted) {
+            result.add(module.id + UNIT)
+            if (module.id in FULL_RECORD_MODULES && module.fields.all { reading.allowsField(it.key) }) {
+                if (scope(module.id + ".write").unrestricted) result.add(module.id + ".write" + UNIT)
+                if (module.id == Permission.SALES_OPEN.module && scope(Permission.STOCK_WRITE).unrestricted) {
+                    result.add(module.id + "." + Permission.STOCK_WRITE.module + UNIT)
+                }
+            }
+        }
+        return result
+    }
+
+    private fun dashboardFields(): List<String> {
+        val dashboard = scope(Permission.DASHBOARD_OPEN)
+        return listOf(Permission.DASHBOARD_PRICES, Permission.DASHBOARD_COSTS, Permission.DASHBOARD_MANAGEMENT)
+            .filter { dashboard.unrestricted && dashboard.allowsField(it) }
+            .map { it.key }
     }
 
     fun summary(): List<EffectiveModule> = PermissionCatalog.modules.map { module ->
@@ -228,7 +309,7 @@ data class Authority(
             managed,
             administrator,
             sectors.map { listOf(it.id, it.name) },
-            personal.map { listOf(it.key, it.sectorId, it.decision) },
+            personal.map { listOf(it.key, it.sectorId, it.decision.key) },
             memberships,
             legacy,
         )

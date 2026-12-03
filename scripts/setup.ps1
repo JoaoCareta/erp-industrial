@@ -6,3 +6,4 @@ try { & $Gradle --version } catch {
 }
 Frontend @('ci','--no-audit')
 & $Gradle testClasses
+git config core.hooksPath .githooks

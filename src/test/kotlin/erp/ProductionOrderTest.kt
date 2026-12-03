@@ -8,8 +8,14 @@ import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
+import erp.production.api.OrderReleased
+import erp.production.api.StageReported
+import erp.purchasing.api.PurchaseRecorded
+import erp.purchasing.api.PurchaseReversed
+import erp.sales.api.SaleConfirmed
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -19,6 +25,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.context.event.ApplicationEvents
+import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.test.web.servlet.*
 import org.springframework.test.web.servlet.request.RequestPostProcessor
 import tools.jackson.databind.JsonNode
@@ -31,6 +39,7 @@ import java.util.concurrent.TimeUnit
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@RecordApplicationEvents
 class ProductionOrderTest @Autowired constructor(
     val mvc: MockMvc,
     val db: JdbcTemplate,
@@ -64,11 +73,11 @@ class ProductionOrderTest @Autowired constructor(
         ItemInput(UUID.randomUUID().toString(), name, "contagem", categoryId = categoryId, unitId = unitId),
         null,
     ).id
-    private val product by lazy { item(Kind.product, "Carrinho de madeira") }
-    private val wheel by lazy { item(Kind.part, "Roda") }
-    private val category by lazy { item(Kind.category, "Madeira") }
-    private val unit by lazy { item(Kind.unit, "Placa") }
-    private fun plate() = item(Kind.material, "Placa de MDF", category, unit)
+    private val product by lazy { item(Kind.PRODUCT, "Carrinho de madeira") }
+    private val wheel by lazy { item(Kind.PART, "Roda") }
+    private val category by lazy { item(Kind.CATEGORY, "Madeira") }
+    private val unit by lazy { item(Kind.UNIT, "Placa") }
+    private fun plate() = item(Kind.MATERIAL, "Placa de MDF", category, unit)
     private fun publish(vararg lines: Pair<UUID, String>, times: Map<String, java.math.BigDecimal> = emptyMap()): Int {
         val sheet = Sheet(
             listOf(PieceLine(wheel, 4, listOf("Corte", "Montagem"), stageMinutes = times)),
@@ -155,6 +164,11 @@ class ProductionOrderTest @Autowired constructor(
             worker,
         )
         assertOnlyCut()
+        // Eventos que não são de etapa não dependem do setor: a OS aparece ao lado do único apontamento visível.
+        db.update("insert into person_rule(plant_id,account_id,permission_key,decision) values(?,?,'orders.open','allow')", plant, worker)
+        val kinds = get("$dashboard?from=2020-01-01&until=2099-01-01", actor = user(worker)).values().map { it["kind"].asString() }
+        assertEquals(1, kinds.count { it == "stage" })
+        assertTrue("order" in kinds)
     }
 
     @Test fun managedUnitDashboardAndPublishedAuthorRespondToChangesInTheSameSession() {
@@ -244,7 +258,7 @@ class ProductionOrderTest @Autowired constructor(
     }
 
     @Test fun previewShowsVisibleAuthorsAndFinishedCardsOnlyAfterTheLastRealStep() {
-        val secondPiece = item(Kind.part, "Eixo")
+        val secondPiece = item(Kind.PART, "Eixo")
         val draft = sheets.create(
             GroupId(group),
             product,
@@ -304,7 +318,7 @@ class ProductionOrderTest @Autowired constructor(
         assertFalse(partial.toString().contains("Responsável"))
     }
 
-    @Test fun stageLossLeavesTheStepAndAppearsInTheReportHistory() {
+    @Test fun stageLossLeavesTheStepAndAppearsInTheReportHistory(events: ApplicationEvents) {
         publish()
         val order = UUID.randomUUID()
         val path = "$base/$order"
@@ -322,10 +336,12 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(listOf(0, 30), history.map { it["quantity"].intValue() })
         assertTrue(history.all { it["actor"].stringValue() == "Direção de teste" && it["stage"].stringValue() == "Corte" })
         assertEquals("Roda", history.first()["piece"].stringValue())
+        assertEquals(1, events.stream(OrderReleased::class.java).count())
+        assertEquals(listOf(30 to 5, 0 to 5), events.stream(StageReported::class.java).map { it.quantity to it.lost }.toList())
     }
 
     @Test fun internalOrderValuationAndReceiptAuthorsHaveIndependentFieldGrants() {
-        val producer = item(Kind.product, "Intermediário do ensaio")
+        val producer = item(Kind.PRODUCT, "Intermediário do ensaio")
         val draft = sheets.create(
             GroupId(group),
             producer,
@@ -366,6 +382,12 @@ class ProductionOrderTest @Autowired constructor(
         put("$cost/estimate", estimate, 200, actor)
         allow("orders.data.people")
         assertEquals("Direção de teste", get(receipts, actor = actor).single()["actor"].stringValue())
+        // Encerrar um intermediário registra o custo final: sem o campo de custos, nem quem pode encerrar a OS o faz.
+        db.update("delete from person_rule where account_id=? and permission_key='orders.data.costs'", reader)
+        val closure = mapOf("reason" to "Lote encerrado", "totalCost" to "6.00")
+        put("$path/closure", closure, 403, actor)
+        allow("orders.data.costs")
+        assertEquals("closed", put("$path/closure", closure, 200, actor)["status"].stringValue())
     }
 
     @Test fun factoryCalendarIncludesLocalMidnightAndPreservesExplicitLegacyOffset() {
@@ -535,7 +557,7 @@ class ProductionOrderTest @Autowired constructor(
 
     @Test fun checksPartialInternalProductionAndReconcilesTheConsumedPlatesAtClosure() {
         val plates = plate()
-        val producer = item(Kind.product, "Placa interna")
+        val producer = item(Kind.PRODUCT, "Placa interna")
         val draft = sheets.create(
             GroupId(group),
             producer,
@@ -642,7 +664,7 @@ class ProductionOrderTest @Autowired constructor(
         put("$legacy/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 1, "lost" to 1), 400)
         val version = sheets.create(GroupId(group), product, Sheet(pieces, emptyList(), StockOutput(intermediate, unit)))
         sheets.publish(GroupId(group), product, version.id, 1, "Engenharia")
-        val invalid = Sheet(pieces, emptyList(), StockOutput(intermediate, item(Kind.unit, "Peso")))
+        val invalid = Sheet(pieces, emptyList(), StockOutput(intermediate, item(Kind.UNIT, "Peso")))
         assertThrows(DomainError::class.java) { sheets.create(GroupId(group), product, invalid) }
         val id = UUID.randomUUID()
         val cost = "/api/units/$plant/costs/internal-orders/$id"
@@ -692,7 +714,7 @@ class ProductionOrderTest @Autowired constructor(
             put("$consumer/reports/${UUID.randomUUID()}", work(quantity = 1, material = material, used = amount.toString()))
         }
         consume(5)
-        val producer = item(Kind.product, "Placas intermediárias")
+        val producer = item(Kind.PRODUCT, "Placas intermediárias")
         val pieces = listOf(PieceLine(wheel, 1, listOf("Corte")))
         fun version(stockUnit: UUID) =
             sheets.create(GroupId(group), producer, Sheet(pieces, emptyList(), StockOutput(material, stockUnit))).let {
@@ -723,9 +745,9 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("1.67", valuation["consumptions"].single()["value"].stringValue())
         assertEquals("1.66", valuation["remainingValue"].stringValue())
         balances(material, "2", "0", "2")
-        val otherUnit = item(Kind.unit, "Par")
-        val saved = catalog.get(GroupId(group), material, Kind.material)
-        catalog.save(GroupId(group), Kind.material, saved.value.copy(unitId = otherUnit), material)
+        val otherUnit = item(Kind.UNIT, "Par")
+        val saved = catalog.get(GroupId(group), material, Kind.MATERIAL)
+        catalog.save(GroupId(group), Kind.MATERIAL, saved.value.copy(unitId = otherUnit), material)
         val incompatible = order(version(otherUnit))
         receive(incompatible, 1, 409)
         assertEquals(0, get("$incompatible/finished-receipts")["received"].intValue())
@@ -733,9 +755,9 @@ class ProductionOrderTest @Autowired constructor(
     }
 
     @Test fun cuttingTheVillageConsumesTwelveWhitePlatesOnce() {
-        val village = item(Kind.product, "Vila Natalina 1 - Vermelha (Montagem Interna)")
-        val house = item(Kind.part, "Casinha Branca")
-        val white = item(Kind.material, "Placa MDF 2,5mm UF Branca", category, unit)
+        val village = item(Kind.PRODUCT, "Vila Natalina 1 - Vermelha (Montagem Interna)")
+        val house = item(Kind.PART, "Casinha Branca")
+        val white = item(Kind.MATERIAL, "Placa MDF 2,5mm UF Branca", category, unit)
         val sheet = Sheet(
             listOf(PieceLine(house, 2, listOf("Corte Laser", "Limpeza", "Emb. Parcial"))),
             listOf(MaterialLine(white, unit, "0.20".toBigDecimal())),
@@ -770,7 +792,7 @@ class ProductionOrderTest @Autowired constructor(
     }
 
     @Test fun checkingThirtyVillageKitsReceivesThemOnceAndKeepsOrderOpen() {
-        val village = item(Kind.product, "Vila Natalina")
+        val village = item(Kind.PRODUCT, "Vila Natalina")
         val draft = sheets.create(GroupId(group), village, Sheet(listOf(PieceLine(wheel, 1, listOf("Montagem"))), emptyList()))
         sheets.publish(GroupId(group), village, draft.id, draft.revision, "Engenharia")
         val order = "$base/${UUID.randomUUID()}"
@@ -792,7 +814,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(150, put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 120))["stock"].intValue())
     }
 
-    @Test fun saleReducesOnlyFinishedStockAndReplayIsSafe() {
+    @Test fun saleReducesOnlyFinishedStockAndReplayIsSafe(events: ApplicationEvents) {
         publish()
         val order = "$base/${UUID.randomUUID()}"
         put(order, command())
@@ -815,6 +837,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(30, get(receipts)["received"].intValue())
         assertEquals(90, put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 70))["stock"].intValue())
         assertEquals(1, get("/api/units/$plant/sales").size())
+        assertEquals(listOf(10), events.stream(SaleConfirmed::class.java).map { it.quantity }.toList())
     }
 
     @Test fun reconcilesShortageAndClosesUnusedReservation() {
@@ -857,7 +880,7 @@ class ProductionOrderTest @Autowired constructor(
         put("$order/reports/${UUID.randomUUID()}", work(), 409)
     }
 
-    @Test fun purchasesRemainLinkedToPhysicalReceiptsAndReversals() {
+    @Test fun purchasesRemainLinkedToPhysicalReceiptsAndReversals(events: ApplicationEvents) {
         val material = plate()
         val path = "/api/units/$plant/purchases"
         val row = mapOf(
@@ -881,10 +904,12 @@ class ProductionOrderTest @Autowired constructor(
         put("$second/reversal")
         balances(material, "10", "0", "10")
         assertEquals("10.00", get("$path/summary?materialId=$material")["average"].stringValue())
+        assertEquals(2, events.stream(PurchaseRecorded::class.java).count())
+        assertEquals(1, events.stream(PurchaseReversed::class.java).count())
     }
 
     @Test fun returnsToSupplierLedgerLeaveFortyPiecesOutstanding() {
-        val intermediate = item(Kind.material, "Roda", category, unit)
+        val intermediate = item(Kind.MATERIAL, "Roda", category, unit)
         open(intermediate, "10")
         publish()
         val id = UUID.randomUUID()
@@ -1018,20 +1043,20 @@ class ProductionOrderTest @Autowired constructor(
                 key,
             )
         }
-        val snapshot = planning.week(GroupId(group), plant, end)
+        val snapshot = planning.week(GroupId(group), PlantId(plant), end)
         assertEquals(end.plusSeconds(1), snapshot.expiresAt)
-        assertNull(planning.week(GroupId(group), plant, end.plus(169, java.time.temporal.ChronoUnit.HOURS)).expiresAt)
+        assertNull(planning.week(GroupId(group), PlantId(plant), end.plus(169, java.time.temporal.ChronoUnit.HOURS)).expiresAt)
         val item = snapshot.rows.single()
         assertEquals("7", item.consumed)
         assertFalse(item.reorder)
         val extra = "$base/${UUID.randomUUID()}"
         put(extra, command(180))
         put("$extra/release")
-        val updated = planning.week(GroupId(group), plant, end).rows.single()
+        val updated = planning.week(GroupId(group), PlantId(plant), end).rows.single()
         assertEquals("5", updated.available)
         assertTrue(updated.reorder)
         put("$extra/closure", mapOf("reason" to "Liberação da reserva"))
-        assertFalse(planning.week(GroupId(group), plant, end).rows.single().reorder)
+        assertFalse(planning.week(GroupId(group), PlantId(plant), end).rows.single().reorder)
     }
 
     @Test fun stageTotalsPreserveEveryPieceBeyondJavascriptAndLongLimits() {
@@ -1051,8 +1076,8 @@ class ProductionOrderTest @Autowired constructor(
     }
 
     @Test fun separationMovesSharedCapacityAndReceiptConsumesItOnce() {
-        val roof = item(Kind.part, "Telhado")
-        val other = item(Kind.product, "Outra casa")
+        val roof = item(Kind.PART, "Telhado")
+        val other = item(Kind.PRODUCT, "Outra casa")
         val piece = PieceLine(wheel, 2, listOf("Corte"))
         for ((id, parts) in listOf(product to listOf(piece, PieceLine(roof, 1, listOf("Corte"))), other to listOf(piece))) {
             val draft = sheets.create(GroupId(group), id, Sheet(parts, emptyList()))
@@ -2063,7 +2088,7 @@ class ProductionOrderTest @Autowired constructor(
         val path = "$moves/${UUID.randomUUID()}"
         val command = mapOf("kind" to "assembly", "partId" to wheel, "quantity" to 1, "reason" to "Motivo")
         put(path, command)
-        val other = item(Kind.part, "Outra")
+        val other = item(Kind.PART, "Outra")
         for (change in listOf(
             mapOf("kind" to "loss"),
             mapOf("quantity" to 2),
@@ -2078,7 +2103,7 @@ class ProductionOrderTest @Autowired constructor(
     }
 
     @Test fun returnedIntermediateCreditsSixExactlyOnceAndLossCreditsNothing() {
-        val material = item(Kind.material, "RODA", category, unit)
+        val material = item(Kind.MATERIAL, "RODA", category, unit)
         open(material, "10")
         publish()
         val order = UUID.randomUUID()
@@ -2148,8 +2173,8 @@ class ProductionOrderTest @Autowired constructor(
         put(receive, body)
         put(receive, body + ("note" to "Outro"), 409)
         assertEquals("80.00", get(root).single()["serviceOnReturned"].stringValue())
-        item(Kind.material, "Roda", category, unit)
-        item(Kind.material, "RODA", category, unit)
+        item(Kind.MATERIAL, "Roda", category, unit)
+        item(Kind.MATERIAL, "RODA", category, unit)
         put("$root/${UUID.randomUUID()}", input, 409)
     }
 
@@ -2312,8 +2337,8 @@ class ProductionOrderTest @Autowired constructor(
     }
 
     @Test fun capacityUsesEveryMandatoryPartIncludingAnEmptyBin() {
-        val frame = item(Kind.part, "Base")
-        val cap = item(Kind.part, "Tampa")
+        val frame = item(Kind.PART, "Base")
+        val cap = item(Kind.PART, "Tampa")
         val sheet =
             Sheet(
                 listOf(PieceLine(wheel, 2, listOf("Corte")), PieceLine(frame, 1, listOf("Montagem")), PieceLine(cap, 1, listOf("Limpeza"))),
@@ -2347,7 +2372,7 @@ class ProductionOrderTest @Autowired constructor(
     )
 
     @Test fun reportsOnlyAvailablePiecesInTheirPublishedRoute() {
-        val secondPiece = item(Kind.part, "Eixo")
+        val secondPiece = item(Kind.PART, "Eixo")
         val sheet = Sheet(
             listOf(
                 PieceLine(wheel, 4, listOf("Corte", "Montagem")),
@@ -2636,7 +2661,7 @@ class ProductionOrderTest @Autowired constructor(
         val order = put("$path/release")
         assertTrue(order["materials"].isEmpty)
         // Reusing a valid UUID for another published product conflicts as well.
-        val other = item(Kind.product, "Pião")
+        val other = item(Kind.PRODUCT, "Pião")
         val draft = sheets.create(GroupId(group), other, Sheet(listOf(PieceLine(wheel, 1, listOf("Corte"))), emptyList()))
         sheets.publish(GroupId(group), other, draft.id, draft.revision, "Direção")
         put(path, command() + ("productId" to other), 409)

@@ -1,9 +1,11 @@
 package erp.dashboard.application
 
 import erp.access.api.Authorizer
+import erp.access.api.Permission
 import erp.access.api.PlantDirectory
 import erp.access.api.RecordScope
 import erp.dashboard.domain.ManagementMetric
+import erp.dashboard.domain.ShiftEventKind
 import erp.dashboard.domain.ShiftPeriod
 import erp.outsourcing.api.PendingServices
 import erp.outsourcing.api.ServiceGroup
@@ -16,7 +18,7 @@ import erp.production.api.StageTotals
 import erp.shared.kernel.Actor
 import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.GroupId
-import erp.shared.kernel.PlantChanged
+import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.ensure
 import org.springframework.stereotype.Component
@@ -33,7 +35,7 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 data class ShiftEvent(
-    val kind: String,
+    val kind: ShiftEventKind,
     val sourceId: UUID,
     val orderId: UUID?,
     val label: String,
@@ -45,7 +47,7 @@ data class ShiftEvent(
 
 /** Linha do modelo de leitura `shift_event`, mantido pelo Painel sobre os lançamentos dos outros módulos. */
 data class ShiftEventRow(
-    val kind: String,
+    val kind: ShiftEventKind,
     val sourceId: UUID,
     val orderId: UUID?,
     val label: String,
@@ -74,14 +76,14 @@ data class CurrentRows<T>(val asOf: Instant, val rows: List<T>)
 
 interface ShiftEventLog {
     /** Eventos cuja leitura está entre as [actions] concedidas, do mais recente para o mais antigo. */
-    fun events(plant: String, actions: Set<String>, period: ShiftPeriod): List<ShiftEventRow>
+    fun events(plant: PlantId, actions: Set<String>, period: ShiftPeriod): List<ShiftEventRow>
 
     /** Eventos dos tipos [kinds], do mais recente para o mais antigo. */
-    fun eventsOfKinds(plant: String, kinds: Set<String>, period: ShiftPeriod): List<ShiftEventRow>
+    fun eventsOfKinds(plant: PlantId, kinds: Set<ShiftEventKind>, period: ShiftPeriod): List<ShiftEventRow>
 }
 
 fun interface ManagementLedger {
-    fun postings(plant: String, metric: ManagementMetric, from: LocalDate, until: LocalDate): List<ManagementEntry>
+    fun postings(plant: PlantId, metric: ManagementMetric, from: LocalDate, until: LocalDate): List<ManagementEntry>
 }
 
 /** Avisa os clientes do Painel que a fábrica mudou. */
@@ -103,7 +105,7 @@ class ShiftQuery(
      */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun events(actor: Actor, plant: PlantId, from: LocalDate, until: LocalDate, offset: Int?): List<ShiftEvent> {
-        val dashboard = authorizer.scope(actor, "dashboard.open", plant)
+        val dashboard = authorizer.scope(actor, Permission.DASHBOARD_OPEN, plant)
         val managed = authorizer.managed(actor, plant)
         val period = ShiftPeriod.of(from, until, offset) { directory.timeZone(plant) }
         val rows = if (managed) {
@@ -114,7 +116,7 @@ class ShiftQuery(
                 period,
             )
         } else {
-            log.events(plant.value, directory.plantActions(actor, plant), period)
+            log.events(plant, directory.plantActions(actor, plant), period)
         }
         return rows.map {
             ShiftEvent(
@@ -131,36 +133,41 @@ class ShiftQuery(
     }
 
     private fun managedEvents(actor: Actor, plant: PlantId, dashboard: RecordScope, period: ShiftPeriod): List<ShiftEventRow> {
-        val board = authorizer.availableScope(actor, "board.open", plant)
-        val orders = authorizer.availableScope(actor, "orders.open", plant)
-        val sales = authorizer.availableScope(actor, "sales.open", plant)
-        val purchases = authorizer.availableScope(actor, "purchases.open", plant)
-        val kinds = buildSet {
-            if (dashboard.unrestricted && orders.unrestricted) addAll(listOf("order", "finished"))
-            if (board.granted) add("stage")
-            if (dashboard.unrestricted && sales.unrestricted) add("sale")
-            if (dashboard.allowsField("dashboard.data.prices") && purchases.unrestricted) add("purchase")
-        }
+        val board = authorizer.availableScope(actor, Permission.BOARD_OPEN, plant)
+        val kinds = visibleKinds(actor, plant, dashboard, board)
         if (kinds.isEmpty()) return emptyList()
-        val rows = log.eventsOfKinds(plant.value, kinds, period)
+        val rows = log.eventsOfKinds(plant, kinds, period)
         if (board.unrestricted && dashboard.unrestricted) return rows
-        val reported = rows.filter { it.kind == "stage" && it.orderId != null }.map { it.orderId!! to it.sourceId }
-        val names = stages.reportStages(plant.value, reported)
-        val sectors = stages.sectors(plant.value)
+        val reported = rows.filter { it.kind == ShiftEventKind.STAGE }.mapNotNull { row -> row.orderId?.let { it to row.sourceId } }
+        val names = stages.reportStages(plant, reported)
+        val sectors = stages.sectors(plant)
         return rows.filter { row ->
-            if (row.kind != "stage") return@filter true
             val sector = row.orderId?.let { names[it to row.sourceId] }?.let(sectors::resolve)
-            (board.unrestricted || sector != null && board.allows(sector)) &&
-                (dashboard.unrestricted || sector != null && dashboard.allows(sector))
+            row.kind != ShiftEventKind.STAGE || (board.reaches(sector) && dashboard.reaches(sector))
         }
     }
+
+    /** Tipos de evento que a conta gerenciada enxerga, pelos escopos do Painel e dos módulos de origem. */
+    private fun visibleKinds(actor: Actor, plant: PlantId, dashboard: RecordScope, board: RecordScope): Set<ShiftEventKind> {
+        val orders = authorizer.availableScope(actor, Permission.ORDERS_OPEN, plant)
+        val sales = authorizer.availableScope(actor, Permission.SALES_OPEN, plant)
+        val purchases = authorizer.availableScope(actor, Permission.PURCHASES_OPEN, plant)
+        return buildSet {
+            if (dashboard.unrestricted && orders.unrestricted) addAll(listOf(ShiftEventKind.ORDER, ShiftEventKind.FINISHED))
+            if (board.granted) add(ShiftEventKind.STAGE)
+            if (dashboard.unrestricted && sales.unrestricted) add(ShiftEventKind.SALE)
+            if (dashboard.allowsField(Permission.DASHBOARD_PRICES) && purchases.unrestricted) add(ShiftEventKind.PURCHASE)
+        }
+    }
+
+    private fun RecordScope.reaches(sector: String?) = unrestricted || (sector != null && allows(sector))
 }
 
 @Service
 class ManagementQuery(private val ledger: ManagementLedger) {
     /** O total e o extrato vêm das mesmas linhas, nas datas de negócio da fábrica. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun period(plant: String, metric: ManagementMetric, from: LocalDate, until: LocalDate): ManagementPeriod {
+    fun period(plant: PlantId, metric: ManagementMetric, from: LocalDate, until: LocalDate): ManagementPeriod {
         ensure(from <= until) { "Confira o período" }
         val rows = ledger.postings(plant, metric, from, until)
         return ManagementPeriod(rows.sumOf { it.amount.toBigDecimal() }.setScale(2).toPlainString(), rows)
@@ -178,32 +185,33 @@ class CurrentSituation(
     private val authorizer: Authorizer,
     private val locator: StageLocator,
 ) {
-    fun materials(group: GroupId, plant: String): PlanningWeek {
+    fun materials(group: GroupId, plant: PlantId): PlanningWeek {
         val week = planning.week(group, plant)
         return week.copy(rows = week.rows.filter { it.reorder })
     }
 
     /** Colunas do Kanban cujo setor está no escopo do Painel e no do Kanban; a coluna de concluídos exige a fábrica inteira. */
     fun stages(actor: Actor, plant: PlantId): CurrentRows<StageTotal> {
-        val panel = authorizer.scope(actor, "dashboard.open", plant)
-        val source = authorizer.scope(actor, "board.open", plant)
-        val rows = stages.rows(plant.value)
+        val panel = authorizer.scope(actor, Permission.DASHBOARD_OPEN, plant)
+        val source = authorizer.scope(actor, Permission.BOARD_OPEN, plant)
+        val rows = stages.rows(plant)
         if (panel.unrestricted && source.unrestricted) return CurrentRows(clock.instant(), rows)
-        val sectors = locator.sectors(plant.value)
+        val sectors = locator.sectors(plant)
         fun RecordScope.permits(stage: String) = unrestricted || sectors.resolve(stage)?.let(::allows) == true
         return CurrentRows(clock.instant(), rows.filter { row -> row.stage?.let { panel.permits(it) && source.permits(it) } == true })
     }
 
-    fun assembly(group: GroupId, plant: String): CurrentRows<AssemblyOption> = CurrentRows(clock.instant(), planning.assembly(group, plant))
+    fun assembly(group: GroupId, plant: PlantId): CurrentRows<AssemblyOption> =
+        CurrentRows(clock.instant(), planning.assembly(group, plant))
 
-    fun outsourcing(plant: String): CurrentRows<ServiceGroup> = CurrentRows(clock.instant(), outsourcing.groups(plant))
+    fun outsourcing(plant: PlantId): CurrentRows<ServiceGroup> = CurrentRows(clock.instant(), outsourcing.groups(plant))
 }
 
 /** Transforma os fatos dos outros módulos em avisos ao Painel, somente depois do commit. */
 @Component
 class PlantChangeRelay(private val notifier: ChangeNotifier, private val directory: PlantDirectory) {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    fun on(event: PlantChanged) = notifier.changed(event.plant)
+    fun on(event: PlantEvent) = notifier.changed(event.plant)
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun on(event: CatalogChanged) = directory.plants(event.group).forEach(notifier::changed)

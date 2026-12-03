@@ -1,0 +1,82 @@
+package erp.production.adapters.persistence
+
+import erp.production.api.Consumption
+import erp.production.api.OrderMaterial
+import erp.production.api.OrderOutput
+import erp.production.api.OrderPiece
+import erp.production.api.StageReport
+import erp.production.api.StageReportEntry
+import erp.production.application.KitReceiptRepository
+import erp.production.application.NewOrder
+import erp.production.application.OrderRepository
+import erp.production.application.RecountRepository
+import erp.production.application.StageReports
+import erp.production.application.StepTotal
+import erp.production.application.StoredRecount
+import erp.production.domain.KitRecount
+import erp.production.domain.ProductionOrder
+import erp.production.domain.ReceiptRevision
+import erp.production.domain.RecountState
+import erp.production.domain.StageCommand
+import erp.shared.kernel.Actor
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.plain
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.core.RowMapper
+import org.springframework.stereotype.Repository
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.module.kotlin.readValue
+import java.sql.ResultSet
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import java.util.UUID
+
+@Repository
+class JdbcKitReceipts(private val db: JdbcTemplate) : KitReceiptRepository {
+    override fun received(plant: PlantId, order: UUID): Int = db.queryForObject(
+        "select coalesce(sum(effective_quantity),0) from finished_kit_receipt where plant_id=? and order_id=?",
+        Int::class.java,
+        plant.value,
+        order,
+    )!!
+
+    override fun quantityOf(plant: PlantId, order: UUID, request: UUID): Int? = db.queryForList(
+        "select quantity from finished_kit_receipt where plant_id=? and order_id=? and request_id=?",
+        Int::class.java,
+        plant.value,
+        order,
+        request,
+    ).singleOrNull()
+
+    override fun insert(plant: PlantId, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String) {
+        db.update(
+            """insert into finished_kit_receipt(plant_id,order_id,request_id,quantity,effective_quantity,actor_name,actor_subject,actor_issuer)
+            values(?,?,?,?,?,?,?,?)""",
+            plant.value, order, request, quantity, quantity, actorName, actor.subject, actor.issuer,
+        )
+    }
+
+    override fun lines(plant: PlantId, order: UUID): List<ReceiptRevision> = db.query(
+        "select * from finished_kit_receipt where plant_id=? and order_id=? order by received_at,request_id",
+        { row, _ ->
+            ReceiptRevision(
+                row.getObject("request_id", UUID::class.java),
+                row.getInt("quantity"),
+                row.getInt("effective_quantity"),
+                row.getInt("revision"),
+            )
+        },
+        plant.value,
+        order,
+    )
+
+    override fun revise(plant: PlantId, order: UUID, receipt: UUID, effective: Int) {
+        db.update(
+            "update finished_kit_receipt set effective_quantity=?,revision=revision+1 where plant_id=? and order_id=? and request_id=?",
+            effective,
+            plant.value,
+            order,
+            receipt,
+        )
+    }
+}

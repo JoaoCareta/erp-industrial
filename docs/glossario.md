@@ -10,21 +10,33 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Ficha técnica / versão publicada | `Sheet`, `publication` | Engineering | A OS copia a versão publicada no momento da criação. |
 | Ordem de serviço (OS) | `ProductionOrder`, `OrderView` | Production | Estados: `draft`, `released`, `closed`. |
 | Apontamento de etapa | `StageReport` | Production | |
-| Conferência de kits | `KitReceipt`, `KitRecount` | Production | |
+| Perda na etapa | `StageCommand.lost`, `StageReport.lost` | Production | Sai do saldo da etapa e não segue para a próxima. Um apontamento pode ter só perda. |
+| Histórico de apontamentos | `StageReportEntry`, `HISTORY_LIMIT` | Production | Os últimos 500 apontamentos da fábrica, com OS, peça, etapa e quem apontou. |
+| Conferência de kits | `KitReceipt`, `KitRecount`; casos de uso `ReceiptService` (a de intermediário em `IntermediateReceipts`) e `RecountService` | Production | |
 | Intermediário | `OrderOutput`, `InternalReceipt` | Production / Stock | Material fabricado internamente, usado por outra OS. |
 | Movimentação / estorno | `Movement`, `Posting.Reversal` | Stock | |
 | Reserva | `Reservation` | Stock | |
 | Separação para montagem | `Separation` | Stock / Planning | |
+| Movimento manual de peças (inventário, reserva, perda, estorno) | `PartMove`, `PartLedger`, `PartMoveService` | Planning | O saldo vem de `PartPlanning.balances`; o movimento serializa pela conta da peça. |
 | Remessa a terceiro / lote | `ExternalLot`, `Shipment` | Outsourcing | O contrato é por `piece` ou por `kit`. |
 | Devolução, perda, complemento | `Delivery`, `Supplement` | Outsourcing | |
 | Venda, expedição, devolução | `Sale`, `SaleDispatch`, `ReturnRecord` | Sales | |
 | Compra | `Purchase`, `PurchaseOrder` | Purchasing | |
 | Estimativa e custo final da OS de intermediário | `InternalCost` | Costs | |
 | Simulação de preço | `CostSimulation`, `Quote` | Costs | |
-| Eventos do turno | `ShiftEvent` (visão `shift_event`) | Dashboard | |
-| Perfil gerenciado (equipes e regras pessoais) | `Authority`, `managed` | Access | Conta com `user_policy` na fábrica; sem ela, vale a concessão legada (`effective_action`). |
+| Eventos do turno | `ShiftEvent` (visão `shift_event`) | Dashboard | Reúne `production_shift_event`, `sales_shift_event` e `purchasing_shift_event`, publicadas pelos donos dos dados. |
+| Fato de negócio | `PlantEvent`, um por comando que muda a fábrica: `OrderCreated`, `OrderReleased`, `StageReported`, `OrderClosed`, `KitsReceived`, `ReceiptRecounted`, `RecountResolved`, `KitsSeparated`, `SeparationCancelled`, `PartMoved`, `LotDispatched`, `LotReturned`, `LotSupplemented`, `MaterialPosted`, `PurchaseRecorded`, `PurchaseReversed`, `KitStockOpened`, `SaleConfirmed`, `SaleDispatched`, `SaleCancelled`, `SaleReturned`, `ChannelChanged`, `ListingChanged`, `InternalCostEstimated`, `OperationalAccessDecided`, `AdministrationChanged` | Contexto que causa o fato (na sua `api`) | Publicado depois da gravação; uma repetição idempotente não publica. O `FactDiscipline` confere as duas coisas em todo caso de uso que os testes de integração exercitam. O Painel escuta `PlantEvent` depois do commit. Não há evento genérico de "algo mudou". |
+| Visão publicada | `account_display`, `item_label`, `order_label`, `stock_reversal`, `*_shift_event`, `*_management_posting` | Dono dos dados | O que um contexto oferece ao banco dos outros. Uma visão alheia lê só estas, nunca as tabelas do dono (`TableOwnershipTest`). |
+| Valor e quantidade | `Money` (reais com centavos) e `Quantity` (decimal exato), em `shared.kernel` | Núcleo | Iguais pelo valor, não pela escala. No JSON saem como texto (`ValueJson`), para o navegador não perder precisão. Compras e vendas os usam no domínio. |
+| Enum com chave | `Keyed` e `keyed<E>(texto)` em `shared.kernel`; entradas em maiúsculas (`OrderStatus.RELEASED`) com a chave em minúsculas (`"released"`) | Núcleo | A chave é o `toString` e o texto que trafega no JSON (`ValueJson.keyedEnums`), nas rotas (o controlador recebe o texto e chama o `parse` do enum) e nas colunas (`.key` ao gravar, `stored<E>(texto)` ao ler: chave desconhecida no banco é falha, não erro de validação). Nunca use `.name` de um enum numa borda. |
+| Contrato de porta | `PortContractTest` | Provedor da porta | Fixa, contra o provedor real, o que o consumidor de uma porta `*.api` espera: vazio, zero ou nulo para dado ausente e o tipo de erro. Mudar uma dessas respostas exige mudar o consumidor. |
+| Mutação do domínio | Pitest (`erp.*.domain`, núcleo) e Stryker (`src/*/domain`), workflow `mutation.yml` | Testes unitários | Mede se os testes matam mudanças nas regras; piso de 90% (ADR 0007). Teste sem Spring precisa de `@Tag("unit")` para entrar na conta (`BoundariesTest`). |
+| Conta gerenciada (perfil, equipes e regras pessoais) | `Authority`, `managed` | Access | Conta com `user_policy` na fábrica; sem ela, vale a concessão legada (`effective_action`). |
 | Escopo da ação (unidade ou setores) e campos protegidos | `RecordScope`, `<módulo>.data.<campo>` | Access | Handlers marcados com `@ScopedProjection` projetam linhas e campos; os demais exigem a unidade inteira. |
-| Administração de usuários e equipes | `UserAdministrationService` | Access | |
+| Chave de permissão | `Permission` em `access.api`; `WorkAction` e `PermissionKey` no `docs/openapi.json` | Access | `<módulo>.<ação>` ou `<módulo>.data.<campo>`. O código cita sempre a constante; banco e tela guardam o texto, e `PermissionCatalog.canonical`/`legacy` traduzem os nomes antigos (`production.read`, `access.operations`). `PermissionKeysTest` confere os enums do contrato contra o catálogo. |
+| Perfil de acesso | `AdminProfile`, `ProfileInput`, `access_profile` | Access | Conjunto nomeado de permissões. O alcance (`ProfileScope`) é a unidade inteira ou os setores das equipes da pessoa. |
+| Tipo de acesso (Personalizado ou Administrador) | `administrator` | Access | Antes chamado "Perfil de acesso" na tela. |
+| Administração de usuários, equipes e perfis | `PersonAdministrationService` (com a conta e o login em `PersonIdentity`), `TeamAdministrationService`, `ProfileAdministrationService`; a tela lê por `AdministrationQuery` | Access | Toda escrita passa pelo `AdministrationGate`: bloqueia o grupo e exige administrador. O comando termina em `gate.done`, que audita a ação e publica `AdministrationChanged` juntos, depois de gravar; `BoundariesTest.administrationCommandsCloseThroughTheGate` falha se um comando não chegar nele. |
 | Canal de venda e preço de referência | `SalesChannel`, `ChannelSettings` | Costs | A venda congela o canal e o preço de referência na confirmação. |
 | Foto do item | `PhotoContent`, `item_photo` | Engineering | PNG ou JPEG, até 512 KiB. |
 | Subproduto | `isSubproduct` | Engineering | Só materiais. |

@@ -1,0 +1,101 @@
+package erp.production.adapters.persistence
+
+import erp.production.api.Consumption
+import erp.production.api.OrderMaterial
+import erp.production.api.OrderOutput
+import erp.production.api.OrderPiece
+import erp.production.api.StageReport
+import erp.production.api.StageReportEntry
+import erp.production.application.KitReceiptRepository
+import erp.production.application.NewOrder
+import erp.production.application.OrderRepository
+import erp.production.application.RecountRepository
+import erp.production.application.StageReports
+import erp.production.application.StepTotal
+import erp.production.application.StoredRecount
+import erp.production.domain.KitRecount
+import erp.production.domain.ProductionOrder
+import erp.production.domain.ReceiptRevision
+import erp.production.domain.RecountState
+import erp.production.domain.StageCommand
+import erp.shared.kernel.Actor
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.plain
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.core.RowMapper
+import org.springframework.stereotype.Repository
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.module.kotlin.readValue
+import java.sql.ResultSet
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import java.util.UUID
+
+@Repository
+class JdbcOrders(private val db: JdbcTemplate, private val json: ObjectMapper) : OrderRepository {
+    private val order = RowMapper { row, _ ->
+        ProductionOrder(
+            row.getObject("id", UUID::class.java), row.getLong("number"), row.getObject("product_id", UUID::class.java),
+            row.getString("product_code"), row.getString("product_name"), row.getInt("version"), row.getInt("quantity"),
+            row.moment("created_at"), row.instant("released_at"),
+            json.readValue<List<OrderPiece>>(row.getString("pieces")), json.readValue<List<OrderMaterial>>(row.getString("materials")),
+            row.instant("closed_at"), row.getString("closure_reason"),
+            row.getString("stock_output")?.let {
+                json.readValue<OrderOutput>(it)
+            },
+        )
+    }
+
+    override fun list(plant: PlantId): List<ProductionOrder> =
+        db.query("select * from production_order where plant_id=? order by number desc", order, plant.value)
+
+    override fun released(plant: PlantId): List<ProductionOrder> = db.query(
+        "select * from production_order where plant_id=? and released_at is not null and closed_at is null order by number desc",
+        order,
+        plant.value,
+    )
+
+    override fun assemblyOrders(plant: PlantId): List<ProductionOrder> =
+        db.query("select * from production_order where plant_id=? and released_at is not null and stock_output is null", order, plant.value)
+
+    override fun find(plant: PlantId, id: UUID, lock: Boolean): ProductionOrder? = db.query(
+        "select * from production_order where plant_id=? and id=?" + if (lock) " for update" else "",
+        order,
+        plant.value,
+        id,
+    ).singleOrNull()
+
+    override fun insertIfAbsent(order: NewOrder) = with(order) {
+        db.update(
+            """insert into production_order(plant_id,id,product_id,version,quantity,product_code,product_name,
+            materials,pieces,created_by,created_issuer,stock_output) values(?,?,?,?,?,?,?,?,?,?,?,?)
+            on duplicate key update id=values(id)""",
+            plant.value, id, productId, version, quantity, productCode, productName,
+            json.writeValueAsString(materials), json.writeValueAsString(pieces), actor.subject, actor.issuer,
+            output?.let(json::writeValueAsString),
+        )
+        Unit
+    }
+
+    override fun markReleased(plant: PlantId, id: UUID, actor: Actor) {
+        db.update(
+            "update production_order set released_at=utc_timestamp(6),released_by=?,released_issuer=? where plant_id=? and id=?",
+            actor.subject,
+            actor.issuer,
+            plant.value,
+            id,
+        )
+    }
+
+    override fun markClosed(plant: PlantId, id: UUID, actor: Actor, reason: String) {
+        db.update(
+            """update production_order set closed_at=utc_timestamp(6),closed_by=?,closed_issuer=?,closure_reason=?
+            where plant_id=? and id=?""",
+            actor.subject,
+            actor.issuer,
+            reason,
+            plant.value,
+            id,
+        )
+    }
+}

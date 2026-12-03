@@ -2,6 +2,8 @@ package erp.stock.application
 
 import erp.engineering.api.MaterialReference
 import erp.shared.kernel.Actor
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensureNoConflict
 import erp.stock.api.AssemblyEffect
@@ -32,7 +34,7 @@ class ReservationService(private val accounts: MaterialAccounts, private val res
     StockReservations {
     /** O chamador bloqueou a OS e conferiu que ela ainda é rascunho. */
     @Transactional(propagation = MANDATORY)
-    override fun reserve(plant: String, orderId: UUID, lines: List<ReservationLine>) {
+    override fun reserve(plant: PlantId, orderId: UUID, lines: List<ReservationLine>) {
         for ((material, unit, quantity) in lines.sortedBy { it.materialId }) {
             requireLedgerQuantity(quantity)
             val account = lockAccount(plant, material)
@@ -46,7 +48,7 @@ class ReservationService(private val accounts: MaterialAccounts, private val res
     /** A baixa reduz físico e reservado na mesma quantidade e vincula o movimento ao apontamento. */
     @Transactional(propagation = MANDATORY)
     override fun consume(
-        plant: String,
+        plant: PlantId,
         orderId: UUID,
         reportId: UUID,
         materialId: UUID,
@@ -60,94 +62,94 @@ class ReservationService(private val accounts: MaterialAccounts, private val res
         val movement = UUID.randomUUID()
         accounts.append(
             NewMovement(
-                plant, materialId, movement, MovementKind.consumption, quantity.negate(), actor,
+                plant, materialId, movement, MovementKind.CONSUMPTION, quantity.negate(), actor,
                 order = orderId, report = reportId, occurredAt = occurredAt,
             ),
         )
-        for ((receipt, used) in allocateLots(lots.remaining(plant, materialId), quantity)) lots.link(plant, receipt, movement, used)
+        for ((receipt, used) in allocateLots(lots.remaining(plant, materialId), Quantity.of(quantity))) {
+            lots.link(plant, receipt, movement, used.value)
+        }
     }
 
     @Transactional(propagation = MANDATORY)
-    override fun releaseRemaining(plant: String, order: UUID, materials: List<UUID>) {
+    override fun releaseRemaining(plant: PlantId, order: UUID, materials: List<UUID>) {
         for (material in materials.sorted()) {
             lockAccount(plant, material)
             reservations.relinquishRemaining(plant, material, order)
         }
     }
 
-    private fun lockAccount(plant: String, material: UUID): UUID =
+    private fun lockAccount(plant: PlantId, material: UUID): UUID =
         accounts.lock(plant, material)?.unitId ?: conflict("Material sem saldo nesta fábrica")
 }
 
 @Service
 class FinishedStockService(private val accounts: FinishedAccounts) : FinishedStock {
-    override fun balance(plant: String, product: UUID): KitBalance = accounts.balance(plant, product) ?: KitBalance(0, 0, 0)
+    override fun balance(plant: PlantId, product: UUID): KitBalance = accounts.balance(plant, product) ?: KitBalance(0, 0, 0)
 
     @Transactional(propagation = MANDATORY)
-    override fun lock(plant: String, product: UUID) = accounts.lock(plant, product)
+    override fun lock(plant: PlantId, product: UUID) = accounts.lock(plant, product)
 
     @Transactional(propagation = MANDATORY)
-    override fun receive(plant: String, product: UUID, quantity: Int) {
+    override fun receive(plant: PlantId, product: UUID, quantity: Int) {
         accounts.lock(plant, product)
         accounts.addProduced(plant, product, quantity)
     }
 
     @Transactional(propagation = MANDATORY)
-    override fun adjust(plant: String, product: UUID, delta: Int, disputedChange: Int) =
+    override fun adjust(plant: PlantId, product: UUID, delta: Int, disputedChange: Int) =
         accounts.adjust(plant, product, delta, disputedChange)
 
     @Transactional(propagation = MANDATORY)
-    override fun reserveSale(plant: String, product: UUID, quantity: Int) =
+    override fun reserveSale(plant: PlantId, product: UUID, quantity: Int) =
         ensureNoConflict(accounts.reserveSale(plant, product, quantity)) { "Saldo de acabados insuficiente" }
 
     @Transactional(propagation = MANDATORY)
-    override fun dispatchSale(plant: String, product: UUID, quantity: Int) =
+    override fun dispatchSale(plant: PlantId, product: UUID, quantity: Int) =
         ensureNoConflict(accounts.dispatchSale(plant, product, quantity)) { "Saldo físico comprometido pela recontagem" }
 
     @Transactional(propagation = MANDATORY)
-    override fun cancelSale(plant: String, product: UUID, quantity: Int) = accounts.cancelSale(plant, product, quantity)
+    override fun cancelSale(plant: PlantId, product: UUID, quantity: Int) = accounts.cancelSale(plant, product, quantity)
 
     @Transactional(propagation = MANDATORY)
-    override fun inspectReturn(plant: String, product: UUID, good: Int) = accounts.inspectReturn(plant, product, good)
+    override fun inspectReturn(plant: PlantId, product: UUID, good: Int) = accounts.inspectReturn(plant, product, good)
 
     /** O inventário inicial é registrado uma única vez; repetir a mesma requisição é aceito. */
     @Transactional(propagation = MANDATORY)
-    override fun open(plant: String, product: UUID, request: UUID, quantity: Int, actor: Actor) {
+    override fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor): Boolean {
         accounts.lock(plant, product)
-        ensureNoConflict(
-            accounts.open(plant, product, request, quantity, actor) || accounts.openedWith(plant, product, request, quantity),
-        ) {
-            "Inventário inicial já registrado"
-        }
+        val opened = accounts.open(plant, product, request, quantity, actor)
+        ensureNoConflict(opened || accounts.openedWith(plant, product, request, quantity)) { "Inventário inicial já registrado" }
+        return opened
     }
 }
 
 @Service
 class AssemblyStockService(private val separations: Separations) : AssemblyStock {
-    override fun effects(plant: String): Map<UUID, AssemblyEffect> = separations.effects(plant)
+    override fun effects(plant: PlantId): Map<UUID, AssemblyEffect> = separations.effects(plant)
 
-    override fun forOrder(plant: String, order: UUID): List<Separation> = separations.forOrders(plant, listOf(order))[order].orEmpty()
+    override fun forOrder(plant: PlantId, order: UUID): List<Separation> = separations.forOrders(plant, listOf(order))[order].orEmpty()
 
-    override fun forOrders(plant: String, orders: Collection<UUID>) = separations.forOrders(plant, orders)
+    override fun forOrders(plant: PlantId, orders: Collection<UUID>) = separations.forOrders(plant, orders)
 
     /** Cria as contas das peças em ordem estável; a escrita bloqueia cada linha até o fim da transação. */
     @Transactional(propagation = MANDATORY)
-    override fun lockParts(plant: String, parts: Collection<UUID>) = separations.touchParts(plant, parts.sorted())
+    override fun lockParts(plant: PlantId, parts: Collection<UUID>) = separations.touchParts(plant, parts.sorted())
 
     @Transactional(propagation = MANDATORY)
-    override fun create(plant: String, order: UUID, key: UUID, quantity: Int, parts: Map<UUID, Int>, actor: Actor): Separation {
+    override fun create(plant: PlantId, order: UUID, key: UUID, quantity: Int, parts: Map<UUID, Int>, actor: Actor): Separation {
         separations.insert(plant, order, key, quantity, parts, actor)
         return Separation(key, quantity, 0, false)
     }
 
     @Transactional(propagation = MANDATORY)
-    override fun cancel(plant: String, order: UUID, key: UUID, actor: Actor) = separations.cancel(plant, order, key, actor)
+    override fun cancel(plant: PlantId, order: UUID, key: UUID, actor: Actor) = separations.cancel(plant, order, key, actor)
 
     @Transactional(propagation = MANDATORY)
-    override fun close(plant: String, order: UUID) = separations.cancelAll(plant, order)
+    override fun close(plant: PlantId, order: UUID) = separations.cancelAll(plant, order)
 
     @Transactional(propagation = MANDATORY)
-    override fun receive(plant: String, order: UUID, receipt: UUID, quantity: Int, changeInReceipt: Int) {
+    override fun receive(plant: PlantId, order: UUID, receipt: UUID, quantity: Int, changeInReceipt: Int) {
         val current = forOrder(plant, order)
         if (current.isEmpty()) return
         val changes = allocateAssembly(current, separations.assigned(plant, order, receipt), quantity, changeInReceipt)
@@ -158,16 +160,16 @@ class AssemblyStockService(private val separations: Separations) : AssemblyStock
 @Service
 class InternalStockService(private val accounts: MaterialAccounts, private val lots: InternalLots, private val clock: Clock) :
     InternalProductionStock {
-    override fun receipts(plant: String, order: UUID): List<InternalReceipt> = lots.receipts(plant, order)
+    override fun receipts(plant: PlantId, order: UUID): List<InternalReceipt> = lots.receipts(plant, order)
 
-    override fun available(plant: String, material: UUID): BigDecimal = lots.available(plant, material)
+    override fun available(plant: PlantId, material: UUID): BigDecimal = lots.available(plant, material)
 
-    override fun consumptions(plant: String, order: UUID): List<InternalUse> = lots.consumptions(plant, order)
+    override fun consumptions(plant: PlantId, order: UUID): List<InternalUse> = lots.consumptions(plant, order)
 
     /** Unidades aceitas entram no extrato como movimento interno; as perdas ficam só na conferência. */
     @Transactional(propagation = MANDATORY)
     override fun receive(
-        plant: String,
+        plant: PlantId,
         order: UUID,
         request: UUID,
         material: MaterialReference,
@@ -184,7 +186,7 @@ class InternalStockService(private val accounts: MaterialAccounts, private val l
             }
             UUID.randomUUID().also {
                 accounts.append(
-                    NewMovement(plant, material.id, it, MovementKind.internal, quantity.toBigDecimal(), actor, occurredAt = now),
+                    NewMovement(plant, material.id, it, MovementKind.INTERNAL, quantity.toBigDecimal(), actor, occurredAt = now),
                 )
             }
         } else {

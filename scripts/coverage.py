@@ -59,6 +59,9 @@ def observations():
 def changes(base):
     if not base:
         return None
+    # Só um nome de ref ou commit: um valor como "--output=x" viraria opção do git.
+    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_./-]*", base):
+        raise SystemExit(f"--base inválido: {base!r}")
     diff = subprocess.check_output(["git", "diff", "--no-ext-diff", "--no-renames", "-U0",
                                     "--merge-base", base, "--", *MODULES.values()], text=True, encoding="utf8")
     selected = defaultdict(set)

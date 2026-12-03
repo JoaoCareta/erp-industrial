@@ -23,6 +23,15 @@ function release(key: string, stored: string) {
   if (sessionStorage.getItem(key) === stored) sessionStorage.removeItem(key);
 }
 
+/** Prefixo das chaves de comando no `sessionStorage` (veja `useCommandKey`). */
+export const COMMAND_PREFIX = "erp.command.";
+
+/** Ao sair, nenhum rascunho fica no computador para a próxima pessoa (plano da auditoria, P2.4). */
+export function forgetAllCommands() {
+  const keys = Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.key(i));
+  for (const key of keys) if (key?.startsWith(COMMAND_PREFIX)) sessionStorage.removeItem(key);
+}
+
 /** Há um comando guardado nesta aba para a chave? */
 export function hasPendingCommand(key: string): boolean {
   return sessionStorage.getItem(key) !== null;
@@ -50,9 +59,11 @@ export function useIdempotentCommand<I>(key: string, parse: IntentParser<I>) {
   const submit = useCallback(
     async <R>(intent: I, send: (intent: I) => Promise<R>): Promise<Outcome<R>> => {
       if (lock.current) return { status: "busy" };
+      // Só grava o que o próprio leitor aceitaria de volta: o armazenamento nunca recebe uma intenção fora do formato.
+      const stored = JSON.stringify(intent);
+      if (parse(JSON.parse(stored)) === null) return { status: "refused", error: new ApiError(400, "Dados inválidos") };
       lock.current = true;
       setBusy(true);
-      const stored = JSON.stringify(intent);
       sessionStorage.setItem(key, stored);
       setPending(intent);
       try {
@@ -70,7 +81,7 @@ export function useIdempotentCommand<I>(key: string, parse: IntentParser<I>) {
         setBusy(false);
       }
     },
-    [key, forget],
+    [key, parse, forget],
   );
 
   /** Descarta a intenção, por exemplo quando o extrato do servidor já mostra o lançamento. */

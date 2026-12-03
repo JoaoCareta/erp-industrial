@@ -1,7 +1,7 @@
 package erp.outsourcing.adapters.web
 
-import erp.access.api.Actions
 import erp.access.api.Authorizer
+import erp.access.api.Permission
 import erp.access.api.PlantAccess
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
@@ -14,6 +14,7 @@ import erp.outsourcing.domain.Dispatch
 import erp.outsourcing.domain.Supplement
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.ensureNotNull
+import erp.shared.kernel.keyed
 import erp.shared.web.currentActor
 import erp.shared.web.integerAtLeast
 import org.springframework.web.bind.annotation.GetMapping
@@ -45,18 +46,18 @@ data class SupplementInput(val date: LocalDate, val quantity: JsonNode, val note
 class OutsourcingController(private val outsourcing: OutsourcingService, private val authorizer: Authorizer) {
     @ScopedProjection
     @GetMapping("/orders")
-    @RequiresAction(Actions.OUTSOURCING_READ, Actions.OUTSOURCING_WRITE)
-    fun choices(access: PlantAccess): List<DispatchOrder> = outsourcing.choices(access.plant.value)
+    @RequiresAction(Permission.OUTSOURCING_OPEN, Permission.OUTSOURCING_WRITE)
+    fun choices(access: PlantAccess): List<DispatchOrder> = outsourcing.choices(access.plant)
 
     @ScopedProjection
     @GetMapping
     fun list(@PathVariable plant: String): List<Shipment> =
-        outsourcing.list(plant, authorizer.unitScope(currentActor(), Actions.OUTSOURCING_READ, PlantId(plant)))
+        outsourcing.list(PlantId(plant), authorizer.unitScope(currentActor(), Permission.OUTSOURCING_OPEN, PlantId(plant)))
 
     @PutMapping("/{key}")
-    @RequiresAction(Actions.OUTSOURCING_READ, Actions.OUTSOURCING_WRITE)
+    @RequiresAction(Permission.OUTSOURCING_OPEN, Permission.OUTSOURCING_WRITE)
     fun dispatch(access: PlantAccess, @PathVariable key: UUID, @RequestBody input: ShipmentInput): Shipment {
-        val unit = ensureNotNull(ContractUnit.entries.find { it.name == input.contractUnit }) { "Unidade de contrato inválida" }
+        val unit = ensureNotNull(keyed<ContractUnit>(input.contractUnit)) { "Unidade de contrato inválida" }
         val dispatch = Dispatch.of(
             input.orderId,
             unit,
@@ -66,20 +67,20 @@ class OutsourcingController(private val outsourcing: OutsourcingService, private
             input.quantity.integerAtLeast(1),
             input.unitPrice,
         )
-        return outsourcing.dispatch(access.group, access.plant.value, key, dispatch, access.actor)
+        return outsourcing.dispatch(access.group, access.plant, key, dispatch, access.actor)
     }
 
     @PutMapping("/{key}/returns/{event}")
-    @RequiresAction(Actions.OUTSOURCING_READ, Actions.OUTSOURCING_WRITE)
+    @RequiresAction(Permission.OUTSOURCING_OPEN, Permission.OUTSOURCING_WRITE)
     fun receive(access: PlantAccess, @PathVariable key: UUID, @PathVariable event: UUID, @RequestBody input: ReturnInput): Shipment {
         val delivery = Delivery(event, input.date, input.returned.integerAtLeast(0), input.lost.integerAtLeast(0), input.note.trim())
-        return outsourcing.receive(access.group, access.plant.value, key, delivery, access.actor, access.actorName)
+        return outsourcing.receive(access.group, access.plant, key, delivery, access.actor, access.actorName)
     }
 
     @PutMapping("/{key}/supplements/{event}")
-    @RequiresAction(Actions.OUTSOURCING_READ, Actions.OUTSOURCING_WRITE)
+    @RequiresAction(Permission.OUTSOURCING_OPEN, Permission.OUTSOURCING_WRITE)
     fun supplement(access: PlantAccess, @PathVariable key: UUID, @PathVariable event: UUID, @RequestBody input: SupplementInput): Shipment {
         val supplement = Supplement(event, input.date, input.quantity.integerAtLeast(1), input.note.trim())
-        return outsourcing.supplement(access.plant.value, key, supplement, access.actor)
+        return outsourcing.supplement(access.plant, key, supplement, access.actor)
     }
 }

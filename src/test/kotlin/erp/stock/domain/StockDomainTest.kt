@@ -1,45 +1,60 @@
 package erp.stock.domain
 
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.Quantity
 import erp.stock.api.MovementKind
 import erp.stock.api.Separation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.math.BigDecimal
 import java.util.UUID
 
+@Tag("unit")
 class StockDomainTest {
     private val unit = UUID.randomUUID()
     private val account = StockAccount(UUID.randomUUID(), "MAD", "Madeira", unit, "PL")
     private fun id() = UUID.randomUUID()
+    private fun q(text: String) = Quantity.of(BigDecimal(text))
     private fun ledger(vararg entries: LedgerEntry, reserved: String = "0", unspent: String = "0") =
-        MaterialLedger(account, entries.toList(), reserved.toBigDecimal()) { unspent.toBigDecimal() }
+        MaterialLedger(account, entries.toList(), q(reserved)) { q(unspent) }
 
     @Test fun incomingPostingsRespectUnitOpeningAndReplay() {
-        val opening = LedgerEntry(id(), MovementKind.opening, BigDecimal.TEN, null)
-        assertEquals(BigDecimal.TEN, ledger().post(Posting.Incoming(id(), MovementKind.opening, BigDecimal.TEN, unit), unit))
-        assertNull(ledger(opening).post(Posting.Incoming(opening.requestId, MovementKind.opening, "10.000".toBigDecimal(), unit), unit))
+        val opening = LedgerEntry(id(), MovementKind.OPENING, q("10"), null)
+        assertEquals(q("10"), ledger().post(Posting.Incoming(id(), MovementKind.OPENING, q("10"), unit), unit))
+        assertNull(ledger(opening).post(Posting.Incoming(opening.requestId, MovementKind.OPENING, q("10.000"), unit), unit))
         assertThrows<DomainError.Conflict> {
-            ledger(opening).post(Posting.Incoming(opening.requestId, MovementKind.opening, BigDecimal.ONE, unit), unit)
+            ledger(opening).post(Posting.Incoming(opening.requestId, MovementKind.OPENING, q("1"), unit), unit)
         }
         assertThrows<DomainError.Conflict> {
-            ledger(opening).post(Posting.Incoming(id(), MovementKind.opening, BigDecimal.ONE, unit), unit)
+            ledger(opening).post(Posting.Incoming(id(), MovementKind.OPENING, q("1"), unit), unit)
         }
-        assertThrows<DomainError.Conflict> { ledger().post(Posting.Incoming(id(), MovementKind.receipt, BigDecimal.ONE, unit), null) }
-        assertThrows<DomainError.Invalid> { ledger().post(Posting.Incoming(id(), MovementKind.receipt, BigDecimal.ONE, id()), unit) }
+        assertThrows<DomainError.Conflict> { ledger().post(Posting.Incoming(id(), MovementKind.RECEIPT, q("1"), unit), null) }
+        assertThrows<DomainError.Invalid> { ledger().post(Posting.Incoming(id(), MovementKind.RECEIPT, q("1"), id()), unit) }
+        // Só abertura e entrada são lançamentos de entrada.
+        assertThrows<IllegalArgumentException> { Posting.Incoming(id(), MovementKind.REVERSAL, q("1"), unit) }
     }
 
     @Test fun reversalIsUniqueAndKeepsAvailableAndInternalUnits() {
-        val receipt = LedgerEntry(id(), MovementKind.receipt, BigDecimal.TEN, null)
+        val receipt = LedgerEntry(id(), MovementKind.RECEIPT, q("10"), null)
         val reversal = Posting.Reversal(id(), receipt.requestId)
-        assertEquals(BigDecimal.TEN.negate(), ledger(receipt).post(reversal, unit))
+        assertEquals(-q("10"), ledger(receipt).post(reversal, unit))
         assertThrows<DomainError.Conflict> { ledger(receipt, reserved = "1").post(reversal, unit) }
         assertThrows<DomainError.Conflict> { ledger(receipt, unspent = "1").post(reversal, unit) }
-        val done = LedgerEntry(reversal.request, MovementKind.reversal, BigDecimal.TEN.negate(), receipt.requestId)
+        val done = LedgerEntry(reversal.request, MovementKind.REVERSAL, -q("10"), receipt.requestId)
         assertNull(ledger(receipt, done).post(reversal, unit))
+        // A chave repetida só é repetição se for o mesmo estorno, da mesma origem.
+        assertThrows<DomainError.Conflict> { ledger(receipt, done).post(Posting.Reversal(reversal.request, id()), unit) }
+        assertThrows<DomainError.Conflict> { ledger(receipt).post(Posting.Reversal(receipt.requestId, receipt.requestId), unit) }
         assertThrows<DomainError.Conflict> { ledger(receipt, done).post(Posting.Reversal(id(), receipt.requestId), unit) }
+        // Com saldo de outra entrada, só a regra "já estornado" recusa o segundo estorno.
+        val more = LedgerEntry(id(), MovementKind.RECEIPT, q("20"), null)
+        assertThrows<DomainError.Conflict> { ledger(receipt, done, more).post(Posting.Reversal(id(), receipt.requestId), unit) }
+        assertEquals(-q("20"), ledger(receipt, done, more).post(Posting.Reversal(id(), more.requestId), unit))
+        requireLedgerQuantity(BigDecimal.ONE)
+        assertThrows<DomainError.Conflict> { requireLedgerQuantity(BigDecimal.ZERO) }
         assertThrows<DomainError.NotFound> { ledger().post(Posting.Reversal(id(), id()), unit) }
         assertThrows<DomainError.Conflict> { ledger(done).post(Posting.Reversal(id(), done.requestId), unit) }
     }
@@ -54,11 +69,14 @@ class StockDomainTest {
     }
 
     @Test fun lotsAreConsumedFirstInFirstOut() {
-        val first = InternalLot(id(), "2".toBigDecimal())
-        val second = InternalLot(id(), "5".toBigDecimal())
+        val first = InternalLot(id(), q("2"))
+        val second = InternalLot(id(), q("5"))
         assertEquals(
-            listOf(first.movement to "2".toBigDecimal(), second.movement to "1.5".toBigDecimal()),
-            allocateLots(listOf(first, second), "3.5".toBigDecimal()),
+            listOf(first.movement to q("2"), second.movement to q("1.5")),
+            allocateLots(listOf(first, second), q("3.5")),
         )
+        // Consumo atendido: as entradas seguintes ficam intactas.
+        assertEquals(listOf(first.movement to q("2")), allocateLots(listOf(first, second), q("2")))
+        assertEquals(emptyList<Pair<UUID, Quantity>>(), allocateLots(listOf(first), Quantity.ZERO))
     }
 }

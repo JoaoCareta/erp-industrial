@@ -1,6 +1,5 @@
 package erp.access.domain
 
-import erp.access.api.Actions
 import erp.shared.kernel.Reason
 import erp.shared.kernel.ensure
 import erp.shared.kernel.forbidden
@@ -38,7 +37,7 @@ data class GrantPage(val actions: List<String>, val accounts: List<AccountGrant>
  * A própria conta e os administradores não podem ser alvo; a ação precisa constar do catálogo operacional.
  */
 data class OperationalGrantDecision(val requestId: UUID, val account: UUID, val action: String, val enabled: Boolean, val reason: Reason) {
-    fun auditAction() = if (enabled) "access.grant" else "access.revoke"
+    fun auditAction() = if (enabled) AuditAction.ACCESS_GRANT else AuditAction.ACCESS_REVOKE
 
     companion object {
         fun decide(
@@ -50,7 +49,7 @@ data class OperationalGrantDecision(val requestId: UUID, val account: UUID, val 
             catalog: List<String>,
             eligibleTarget: Boolean,
         ): OperationalGrantDecision {
-            ensure(action in catalog && action != Actions.ACCESS_OPERATIONS) { "Ação operacional desconhecida" }
+            ensure(action in catalog && action != OPERATIONS_ADMINISTRATION) { "Ação operacional desconhecida" }
             val justification = Reason.of(reason)
             if (!eligibleTarget) forbidden()
             return OperationalGrantDecision(requestId, account, action, enabled, justification)

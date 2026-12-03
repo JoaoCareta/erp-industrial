@@ -1,5 +1,6 @@
 package erp.costs.domain
 
+import erp.access.api.Permission
 import erp.access.api.RecordScope
 
 /** Campos protegidos de Custos que a pessoa enxerga: custos de produção, preços comerciais e margens (taxas do canal). */
@@ -12,9 +13,9 @@ data class CostFields(val costs: Boolean, val prices: Boolean, val margin: Boole
             ALL
         } else {
             CostFields(
-                scope.allowsField("costs.data.costs"),
-                scope.allowsField("costs.data.prices"),
-                scope.allowsField("costs.data.margin"),
+                scope.allowsField(Permission.COSTS_COSTS),
+                scope.allowsField(Permission.COSTS_PRICES),
+                scope.allowsField(Permission.COSTS_MARGIN),
             )
         }
     }

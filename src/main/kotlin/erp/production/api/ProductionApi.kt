@@ -4,6 +4,9 @@ import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonInclude
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Keyed
+import erp.shared.kernel.PlantEvent
+import erp.shared.kernel.PlantId
 import java.math.BigDecimal
 import java.time.Instant
 import java.util.Locale
@@ -11,8 +14,14 @@ import java.util.UUID
 
 /* Linguagem publicada da Produção: modelos de leitura da OS e as interfaces usadas por Planejamento, Terceirização e Painel. */
 
-@Suppress("EnumEntryName")
-enum class OrderStatus { draft, released, closed }
+enum class OrderStatus(override val key: String) : Keyed {
+    DRAFT("draft"),
+    RELEASED("released"),
+    CLOSED("closed"),
+    ;
+
+    override fun toString() = key
+}
 
 /** Peça do roteiro copiada da ficha publicada no momento da criação da OS. */
 data class OrderPiece(val name: String, val perKit: Int, val steps: List<String>, val partId: UUID? = null)
@@ -139,25 +148,25 @@ data class FinishedBalance(val received: Int, val remaining: Int, val stock: Big
 
 /** Consultas e bloqueio das OS da fábrica. `lock` roda na transação do chamador e precede os bloqueios de estoque. */
 interface ProductionOrders {
-    fun list(plant: String): List<OrderView>
+    fun list(plant: PlantId): List<OrderView>
 
-    fun get(plant: String, id: UUID): OrderView
+    fun get(plant: PlantId, id: UUID): OrderView
 
-    fun lock(plant: String, id: UUID): OrderView
+    fun lock(plant: PlantId, id: UUID): OrderView
 
     /** Peças de montagem que passaram pela última etapa do roteiro, por peça cadastrada. */
-    fun completedParts(group: GroupId, plant: String): Map<UUID, Long>
+    fun completedParts(group: GroupId, plant: PlantId): Map<UUID, Long>
 
     /** Kits já conferidos da OS, depois das recontagens aplicadas. */
-    fun receivedKits(plant: String, order: UUID): Int
+    fun receivedKits(plant: PlantId, order: UUID): Int
 }
 
 /** Conferência de kits acabados, compartilhada com as entregas de terceiros. */
 interface KitReceiving {
-    fun balance(plant: String, order: OrderView): FinishedBalance
+    fun balance(plant: PlantId, order: OrderView): FinishedBalance
 
     /** Na transação do chamador. Recebe kits entregues por terceiros dentro do saldo da OS. */
-    fun receiveExternal(plant: String, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String): FinishedBalance
+    fun receiveExternal(plant: PlantId, order: UUID, request: UUID, quantity: Int, actor: Actor, actorName: String): FinishedBalance
 }
 
 /** Etapas livres do roteiro casam somente com o identificador ou o nome único de um setor da mesma fábrica. */
@@ -171,34 +180,73 @@ class StageSectors(sectors: List<Pair<String, String>>) {
 
 /** Situa etapas e apontamentos nos setores da fábrica, para leituras recortadas por setor. */
 interface StageLocator {
-    fun sectors(plant: String): StageSectors
+    fun sectors(plant: PlantId): StageSectors
 
     /** Nome da etapa de cada apontamento, pela OS e pela chave do apontamento. */
-    fun reportStages(plant: String, reports: Collection<Pair<UUID, UUID>>): Map<Pair<UUID, UUID>, String>
+    fun reportStages(plant: PlantId, reports: Collection<Pair<UUID, UUID>>): Map<Pair<UUID, UUID>, String>
 }
 
 /** Colunas do Kanban por etapa. */
 fun interface StageTotals {
-    fun rows(plant: String): List<StageTotal>
+    fun rows(plant: PlantId): List<StageTotal>
 }
 
 /** Implementado pela Terceirização: kits da OS ainda com terceiros. */
 fun interface ExternalKitBacklog {
-    fun outstandingKits(plant: String, order: UUID): Long
+    fun outstandingKits(plant: PlantId, order: UUID): Long
 }
 
-/** Valor financeiro de um cartão do Kanban. [permission] é o campo protegido (`costs`, `prices` ou `margin`). */
-data class BoardAmount(val permission: String, val label: String, val value: String)
+/** Campo protegido de uma tela de produção; a permissão de cada um depende da tela (`orders.data.*` ou `board.data.*`). */
+enum class ProtectedField(override val key: String) : Keyed {
+    COSTS("costs"),
+    PRICES("prices"),
+    MARGIN("margin"),
+    PEOPLE("people"),
+    ;
+
+    override fun toString() = key
+}
+
+/** Valor financeiro de um cartão do Kanban, visível a quem tem o [field] no setor da etapa. */
+data class BoardAmount(val field: ProtectedField, val label: String, val value: String)
 
 /** Implementado por Custos: estimativas unitárias registradas e preços publicados por canal, sem presumir um canal de venda. */
 fun interface BoardFinances {
     /** [orders] associa cada OS ao seu produto; devolve os valores por OS. */
-    fun values(plant: String, orders: Map<UUID, UUID>): Map<UUID, List<BoardAmount>>
+    fun values(plant: PlantId, orders: Map<UUID, UUID>): Map<UUID, List<BoardAmount>>
 }
 
 /** Implementado por Custos: a estimativa e o custo final das OS de intermediário. */
 interface InternalCostGate {
-    fun requireEstimate(plant: String, order: UUID)
+    fun requireEstimate(plant: PlantId, order: UUID)
 
-    fun finalize(plant: String, order: UUID, total: String?)
+    fun finalize(plant: PlantId, order: UUID, total: String?)
 }
+
+/** Peças concluídas ou perdidas numa etapa do roteiro. Uma repetição do mesmo apontamento não publica outro fato. */
+data class StageReported(
+    override val plant: PlantId,
+    val orderId: UUID,
+    val pieceIndex: Int,
+    val stepIndex: Int,
+    val quantity: Int,
+    val lost: Int,
+) : PlantEvent
+
+/** A OS foi liberada e reservou os materiais. */
+data class OrderReleased(override val plant: PlantId, val orderId: UUID) : PlantEvent
+
+/** A OS foi encerrada: a reserva restante voltou ao estoque e as separações abertas foram canceladas. */
+data class OrderClosed(override val plant: PlantId, val orderId: UUID) : PlantEvent
+
+/** Uma OS foi criada como rascunho a partir de uma ficha publicada. */
+data class OrderCreated(override val plant: PlantId, val orderId: UUID) : PlantEvent
+
+/** A conferência recebeu kits prontos, ou registrou perdas, de uma OS. */
+data class KitsReceived(override val plant: PlantId, val orderId: UUID, val quantity: Int, val lost: Int) : PlantEvent
+
+/** Uma conferência de kits foi recontada. */
+data class ReceiptRecounted(override val plant: PlantId, val orderId: UUID, val receiptId: UUID, val counted: Int) : PlantEvent
+
+/** Uma recontagem pendente foi resolvida. */
+data class RecountResolved(override val plant: PlantId, val orderId: UUID) : PlantEvent

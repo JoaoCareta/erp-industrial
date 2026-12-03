@@ -60,10 +60,10 @@ class WorkbookOperationsTest @Autowired constructor(
         ItemInput(UUID.randomUUID().toString(), label, "contagem", categoryId = category, unitId = unit),
         null,
     ).id
-    private val plates by lazy { item(Kind.unit, "Placa") }
-    private val boxes by lazy { item(Kind.unit, "Caixa") }
-    private val category by lazy { item(Kind.category, "Materiais de ensaio") }
-    private fun material(label: String, unit: UUID = plates) = item(Kind.material, label, category, unit)
+    private val plates by lazy { item(Kind.UNIT, "Placa") }
+    private val boxes by lazy { item(Kind.UNIT, "Caixa") }
+    private val category by lazy { item(Kind.CATEGORY, "Materiais de ensaio") }
+    private fun material(label: String, unit: UUID = plates) = item(Kind.MATERIAL, label, category, unit)
     private fun publish(product: UUID, pieces: List<PieceLine>, materials: List<MaterialLine> = emptyList()) {
         val draft = sheets.create(GroupId(group), product, Sheet(pieces, materials))
         sheets.publish(GroupId(group), product, draft.id, draft.revision, "Engenharia de ensaio")
@@ -101,7 +101,7 @@ class WorkbookOperationsTest @Autowired constructor(
         } else {
             listOf("Corte Laser", "Limpeza", "Emb. Parcial")
         }
-        PieceLine(item(Kind.part, "Componente ${row - 6}"), count("5!E$row"), steps)
+        PieceLine(item(Kind.PART, "Componente ${row - 6}"), count("5!E$row"), steps)
     }
 
     @Test fun sourceOrderReconcilesRequirementsAndAllTwelveRouteCards() {
@@ -111,7 +111,7 @@ class WorkbookOperationsTest @Autowired constructor(
         val greenUf = material("Placa C tipo UF")
         val greenDf = material("Placa C tipo DF")
         val box = material("Caixa A", boxes)
-        val product = item(Kind.product, "Kit de ensaio desmontado")
+        val product = item(Kind.PRODUCT, "Kit de ensaio desmontado")
         val pieces = sourcePieces()
         val perKit = mapOf(white to quantity("3!C9"), red to quantity("3!E9"), greenUf to quantity("3!G9"), box to quantity("3!T9"))
         publish(product, pieces, perKit.map { (id, q) -> MaterialLine(id, if (id == box) boxes else plates, q.toBigDecimal()) })
@@ -195,9 +195,9 @@ class WorkbookOperationsTest @Autowired constructor(
 
     @Test fun materializedCapacityMatchesTheFiveZeroBinsInTheSource() {
         // Analise Capacidade!C5:E9,H6 and Dashboard!B22. Kanban!E4:F6 has no usable counts.
-        val product = item(Kind.product, "Kit de cinco componentes")
+        val product = item(Kind.PRODUCT, "Kit de cinco componentes")
         val required = (5..9).map { count("13!C$it") }
-        publish(product, required.mapIndexed { i, n -> PieceLine(item(Kind.part, "Peça ${i + 1}"), n, listOf("Montagem")) })
+        publish(product, required.mapIndexed { i, n -> PieceLine(item(Kind.PART, "Peça ${i + 1}"), n, listOf("Montagem")) })
         val detail = get("planning/products/$product/versions/1/capacity")
         assertEquals(required, detail["parts"].toList().map { it["perKit"].intValue() })
         assertEquals((5..9).map { count("13!D$it") }, detail["parts"].toList().map { it["ready"].intValue() })
@@ -211,8 +211,8 @@ class WorkbookOperationsTest @Autowired constructor(
     @Test fun completingFiveSourceCardsMatchesTheRecalculatedBottleneckUntilASeparation() {
         // In the recalculated workbook copy only statuses G7,G9,G11,G13,G17 change to "Concluido".
         // The generic product in capacity rows 5–9 uses these five common parts. The source OS requires twelve.
-        val productionKit = item(Kind.product, "Variante de doze componentes")
-        val capacityKit = item(Kind.product, "Kit de componentes compartilhados")
+        val productionKit = item(Kind.PRODUCT, "Variante de doze componentes")
+        val capacityKit = item(Kind.PRODUCT, "Kit de componentes compartilhados")
         val source = sourcePieces()
         val selectedRows = listOf(7, 9, 11, 13, 17)
         val parts = selectedRows.mapIndexed { index, row ->

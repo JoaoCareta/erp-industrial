@@ -51,7 +51,7 @@ class FoundationRulesTest {
 
     @Test fun pieceContractRequiresAnExistingPiece() {
         assertThrows<DomainError.Invalid> {
-            Dispatch.of(UUID.randomUUID(), ContractUnit.piece, -1, "Pintora", LocalDate.parse("2026-11-02"), 5, "1")
+            Dispatch.of(UUID.randomUUID(), ContractUnit.PIECE, -1, "Pintora", LocalDate.parse("2026-11-02"), 5, "1")
         }
     }
 

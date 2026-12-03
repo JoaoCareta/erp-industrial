@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from configure_directory import CLIENT, SETTINGS, SetupError, configure, endpoints, Kcadm
+from configure_directory import CLIENT, HARDENING, SETTINGS, SetupError, configure, endpoints, Kcadm
 
 
 class Realm:
@@ -145,7 +145,11 @@ class DirectorySetupTest(unittest.TestCase):
         self.realm.clients[CLIENT] = dict(SETTINGS, id="dedicated-id", secret=prior)
         self.realm.roles = [{"id": "manage-id", "name": "manage-users"}]
         self.run_setup()
-        self.assertEqual([("update", "users/profile")], self.realm.writes)
+        self.assertEqual([("update", "users/profile"), ("update", "realms/industrial")], self.realm.writes)
+        self.assertEqual(HARDENING, {key: self.realm.settings[key] for key in HARDENING})
+        writes = self.realm.writes.copy()
+        self.run_setup()
+        self.assertEqual(writes, self.realm.writes)
         self.assertEqual(prior, self.check.call_args[0][3])
 
     def test_incompatible_client_and_profile_refused_without_grant(self):

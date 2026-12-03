@@ -1,0 +1,30 @@
+# Decisões de arquitetura (ADR)
+
+Cada arquivo registra uma decisão que não é óbvia lendo o código. Uma decisão nova entra no mesmo PR que a aplica; uma decisão revista ganha um ADR novo que cita o anterior, em vez de reescrevê-lo.
+
+| Nº | Decisão |
+|---|---|
+| [0001](0001-leitura-por-sql-direto.md) | Leituras saem por SQL direto para o tipo de resposta; escritas passam pelo agregado |
+| [0002](0002-spi-na-api-do-consumidor.md) | A SPI entre contextos fica na `api` de quem consome |
+| [0003](0003-modelo-de-autorizacao.md) | Autorização: conta legada ou gerenciada, escopo por setor, perfis e projeção negada por padrão |
+| [0004](0004-publicacao-com-corpo-gravado.md) | A versão publicada é devolvida com o corpo gravado, sem reserializar |
+| [0005](0005-identificadores-tipados.md) | `PlantId` e `GroupId` em todas as assinaturas; `String` só na borda |
+| [0006](0006-visoes-publicadas.md) | Uma visão do banco lê outro contexto só por visões publicadas |
+| [0007](0007-piso-de-mutacao.md) | Piso de 90% de mutação no domínio, com os mutantes equivalentes registrados |
+
+## Formato
+
+```markdown
+# NNNN: título no presente
+
+Data: dd/mm/aaaa. Situação: aceita | substituída pelo NNNN.
+
+## Contexto
+O problema e as restrições que existiam.
+
+## Decisão
+O que se faz, com os nomes reais do código.
+
+## Consequências
+O que fica mais fácil, o que fica mais difícil e qual teste protege a decisão.
+```

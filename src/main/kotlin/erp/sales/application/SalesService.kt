@@ -1,8 +1,14 @@
 package erp.sales.application
 
+import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.costs.api.SalesChannelDirectory
 import erp.engineering.api.CatalogLookup
+import erp.sales.api.KitStockOpened
+import erp.sales.api.SaleCancelled
+import erp.sales.api.SaleConfirmed
+import erp.sales.api.SaleDispatched
+import erp.sales.api.SaleReturned
 import erp.sales.domain.ReturnKind
 import erp.sales.domain.ReturnRecord
 import erp.sales.domain.Sale
@@ -10,7 +16,6 @@ import erp.sales.domain.SaleDispatch
 import erp.sales.domain.requireSameDispatch
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
-import erp.shared.kernel.PlantChanged
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.notFound
 import erp.stock.api.FinishedStock
@@ -23,25 +28,25 @@ import java.time.LocalDate
 import java.util.UUID
 
 interface SaleRepository {
-    fun all(plant: String): List<Sale>
+    fun all(plant: PlantId): List<Sale>
 
-    fun find(plant: String, id: UUID, lock: Boolean = false): Sale?
+    fun find(plant: PlantId, id: UUID, lock: Boolean = false): Sale?
 
-    fun cancelledOn(plant: String, id: UUID): LocalDate?
+    fun cancelledOn(plant: PlantId, id: UUID): LocalDate?
 
-    fun insert(plant: String, sale: Sale, actor: Actor)
+    fun insert(plant: PlantId, sale: Sale, actor: Actor)
 
-    fun addShipped(plant: String, id: UUID, kits: Int)
+    fun addShipped(plant: PlantId, id: UUID, kits: Int)
 
-    fun cancel(plant: String, id: UUID, on: LocalDate, actor: Actor)
+    fun cancel(plant: PlantId, id: UUID, on: LocalDate, actor: Actor)
 
-    fun dispatches(plant: String, id: UUID): List<SaleDispatch>
+    fun dispatches(plant: PlantId, id: UUID): List<SaleDispatch>
 
-    fun insertDispatch(plant: String, sale: UUID, id: UUID, on: LocalDate, kits: Int, actor: Actor)
+    fun insertDispatch(plant: PlantId, sale: UUID, id: UUID, on: LocalDate, kits: Int, actor: Actor)
 
-    fun returnEvent(plant: String, sale: UUID, dispatch: UUID, kind: ReturnKind, id: UUID): ReturnRecord?
+    fun returnEvent(plant: PlantId, sale: UUID, dispatch: UUID, kind: ReturnKind, id: UUID): ReturnRecord?
 
-    fun insertReturn(plant: String, sale: UUID, dispatch: UUID, id: UUID, record: ReturnRecord, actor: Actor)
+    fun insertReturn(plant: PlantId, sale: UUID, dispatch: UUID, id: UUID, record: ReturnRecord, actor: Actor)
 }
 
 data class ProductBalance(val productId: UUID, val name: String, val balance: KitBalance)
@@ -56,26 +61,24 @@ class SalesService(
     private val events: ApplicationEventPublisher,
 ) {
     /** Sem o campo de preços de Vendas, o histórico segue sem os preços. */
-    fun history(plant: String, scope: RecordScope): List<Sale> {
-        val prices = scope.legacy || scope.allowsField("sales.data.prices")
+    fun history(plant: PlantId, scope: RecordScope): List<Sale> {
+        val prices = scope.legacy || scope.allowsField(Permission.SALES_PRICES)
         return sales.all(plant).map { if (prices) it else it.withoutPrices() }
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun products(group: GroupId, plant: String): List<ProductBalance> =
+    fun products(group: GroupId, plant: PlantId): List<ProductBalance> =
         catalog.products(group).map { ProductBalance(it.id, it.name, stock.balance(plant, it.id)) }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun open(group: GroupId, plant: String, product: UUID, request: UUID, kits: Int, actor: Actor): KitBalance {
-        events.publishEvent(PlantChanged(PlantId(plant)))
+    fun open(group: GroupId, plant: PlantId, product: UUID, request: UUID, kits: Int, actor: Actor): KitBalance {
         catalog.product(group, product)
-        stock.open(plant, product, request, kits, actor)
+        if (stock.open(plant, product, request, kits, actor)) events.publishEvent(KitStockOpened(plant, product, kits))
         return stock.balance(plant, product)
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun sell(group: GroupId, plant: String, request: Sale, actor: Actor): Sale {
-        events.publishEvent(PlantChanged(PlantId(plant)))
+    fun sell(group: GroupId, plant: PlantId, request: Sale, actor: Actor): Sale {
         catalog.product(group, request.productId)
         stock.lock(plant, request.productId)
         val previous = sales.find(plant, request.id)
@@ -86,17 +89,17 @@ class SalesService(
         }
         stock.reserveSale(plant, sale.productId, sale.quantity)
         sales.insert(plant, sale, actor)
+        events.publishEvent(SaleConfirmed(plant, sale.id, sale.productId, sale.quantity))
         return sale
     }
 
-    fun dispatches(plant: String, id: UUID): List<SaleDispatch> {
+    fun dispatches(plant: PlantId, id: UUID): List<SaleDispatch> {
         sale(plant, id)
         return sales.dispatches(plant, id)
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun dispatch(plant: String, id: UUID, event: UUID, on: LocalDate, kits: Int, actor: Actor): Sale {
-        events.publishEvent(PlantChanged(PlantId(plant)))
+    fun dispatch(plant: PlantId, id: UUID, event: UUID, on: LocalDate, kits: Int, actor: Actor): Sale {
         val sale = sale(plant, id, lock = true)
         sales.dispatches(plant, id).find { it.id == event }?.let {
             requireSameDispatch(it, on, kits)
@@ -106,31 +109,32 @@ class SalesService(
         stock.dispatchSale(plant, sale.productId, kits)
         sales.insertDispatch(plant, id, event, on, kits, actor)
         sales.addShipped(plant, id, kits)
+        events.publishEvent(SaleDispatched(plant, id, kits))
         return sale(plant, id)
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun cancel(plant: String, id: UUID, on: LocalDate, actor: Actor): Sale {
-        events.publishEvent(PlantChanged(PlantId(plant)))
+    fun cancel(plant: PlantId, id: UUID, on: LocalDate, actor: Actor): Sale {
         val sale = sale(plant, id, lock = true)
         if (!sale.cancels(on, sales.cancelledOn(plant, id))) return sale
         stock.cancelSale(plant, sale.productId, sale.quantity)
         sales.cancel(plant, id, on, actor)
+        events.publishEvent(SaleCancelled(plant, id))
         return sale(plant, id)
     }
 
     /** Ajustes não movimentam estoque; inspeções devolvem ao estoque somente os kits bons. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun recordReturn(plant: String, id: UUID, dispatch: UUID, event: UUID, record: ReturnRecord, actor: Actor): Sale {
-        events.publishEvent(PlantChanged(PlantId(plant)))
+    fun recordReturn(plant: PlantId, id: UUID, dispatch: UUID, event: UUID, record: ReturnRecord, actor: Actor): Sale {
         val sale = sale(plant, id, lock = true)
         val shipment = sales.dispatches(plant, id).find { it.id == dispatch } ?: notFound("Expedição ausente nesta venda")
         if (!record.accepts(shipment, sales.returnEvent(plant, id, dispatch, record.kind, event))) return sale
         sales.insertReturn(plant, id, dispatch, event, record, actor)
-        if (record.kind == ReturnKind.inspection) stock.inspectReturn(plant, sale.productId, record.good)
+        if (record.kind == ReturnKind.INSPECTION) stock.inspectReturn(plant, sale.productId, record.good)
+        events.publishEvent(SaleReturned(plant, id, record.quantity))
         return sale(plant, id)
     }
 
-    private fun sale(plant: String, id: UUID, lock: Boolean = false) =
+    private fun sale(plant: PlantId, id: UUID, lock: Boolean = false) =
         sales.find(plant, id, lock) ?: notFound("Venda ausente nesta fábrica")
 }

@@ -1,11 +1,14 @@
 package erp.stock.application
 
 import com.fasterxml.jackson.annotation.JsonUnwrapped
+import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.engineering.api.ItemPhoto
 import erp.engineering.api.StockCatalog
 import erp.engineering.api.StockItemReference
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Keyed
+import erp.shared.kernel.PlantId
 import erp.shared.kernel.notFound
 import erp.stock.api.Balance
 import erp.stock.api.FinishedStock
@@ -17,8 +20,13 @@ import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
-@Suppress("EnumEntryName")
-enum class StockCategory { raw, subproduct }
+enum class StockCategory(override val key: String) : Keyed {
+    RAW("raw"),
+    SUBPRODUCT("subproduct"),
+    ;
+
+    override fun toString() = key
+}
 
 /**
  * Material com a classificação do estoque. Um subproduto lista as fichas que o usam ([parents]);
@@ -42,18 +50,18 @@ class StockInventoryService(
     private val accounts: FinishedAccounts,
     private val catalog: StockCatalog,
 ) {
-    fun materials(group: GroupId, plant: String): List<InventoryMaterial> {
+    fun materials(group: GroupId, plant: PlantId): List<InventoryMaterial> {
         val intermediate = catalog.subproducts(group)
         val byInput = catalog.materialUses(group).groupBy { it.input.id }
         return stock.list(group, plant).map { material ->
             val uses = byInput[material.id].orEmpty()
             val parents = uses.map { it.parent }
             if (material.id in intermediate) {
-                InventoryMaterial(material, StockCategory.subproduct, parents, emptyList())
+                InventoryMaterial(material, StockCategory.SUBPRODUCT, parents, emptyList())
             } else {
                 InventoryMaterial(
                     material,
-                    StockCategory.raw,
+                    StockCategory.RAW,
                     parents,
                     uses.mapNotNull {
                         it.output
@@ -64,19 +72,19 @@ class StockInventoryService(
     }
 
     /** Extrato do material; o autor de cada conferência só aparece para quem vê `stock.data.people`. */
-    fun balance(scope: RecordScope, plant: String, material: UUID): Balance {
+    fun balance(scope: RecordScope, plant: PlantId, material: UUID): Balance {
         val balance = stock.balance(scope.group, plant, material)
-        return if (scope.legacy || scope.allowsField("stock.data.people")) {
+        return if (scope.legacy || scope.allowsField(Permission.STOCK_PEOPLE)) {
             balance
         } else {
             balance.copy(movements = balance.movements.map { it.copy(actorName = null) })
         }
     }
 
-    fun products(group: GroupId, plant: String, product: UUID? = null): List<StockItemReference> =
+    fun products(group: GroupId, plant: PlantId, product: UUID? = null): List<StockItemReference> =
         catalog.finishedProducts(group, accounts.products(plant, product), product)
 
-    fun productBalance(group: GroupId, plant: String, product: UUID): InventoryProduct {
+    fun productBalance(group: GroupId, plant: PlantId, product: UUID): InventoryProduct {
         if (products(group, plant, product).isEmpty()) notFound("Produto ausente")
         val intermediate = catalog.subproducts(group)
         val used = catalog.materialUses(group, product).map { it.input }.filter { it.id in intermediate }

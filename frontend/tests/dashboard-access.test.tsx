@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { AppShell as Workspace } from "../src/app/AppShell";
 import { ShiftDashboard } from "../src/dashboard";
 import type { ApiClient } from "../src/shared/api/http";
-import { PlantSessionContext, type PlantSession } from "../src/shared/session/PlantSession";
+import { PlantSessionContext, type Action, type PlantSession } from "../src/shared/session/PlantSession";
 
 afterEach(() => {
   cleanup();
@@ -61,13 +61,13 @@ test("painel acompanha concessões de módulo, setor e valores financeiros", asy
     if (path === "dashboard/changes") return new Promise(() => {});
     return [];
   });
-  const session = (actions: string[]): PlantSession => ({
+  const session = (actions: Action[]): PlantSession => ({
     plant: { id: "f", name: "Fábrica", groupName: "Grupo", actions, sectors: [], managed: true },
     accountId: "maria",
     api: api as unknown as ApiClient,
     navigate: vi.fn(),
   });
-  const view = (actions: string[]) => (
+  const view = (actions: Action[]) => (
     <PlantSessionContext.Provider value={session(actions)}>
       <ShiftDashboard />
     </PlantSessionContext.Provider>
@@ -76,7 +76,7 @@ test("painel acompanha concessões de módulo, setor e valores financeiros", asy
   await screen.findByText(/Peças apontadas nas etapas/);
   expect(screen.queryByText(/Compras líquidas/)).toBeNull();
   expect(api.mock.calls.some(([path]) => path.includes("changes"))).toBe(false);
-  const general = [
+  const general: Action[] = [
     "dashboard.unit",
     "dashboard.management",
     "board.open",
@@ -104,7 +104,7 @@ test("painel acompanha concessões de módulo, setor e valores financeiros", asy
 test("trocar a fábrica ou revogar Gestão em sessão aberta retira os valores exibidos", async () => {
   let manager = true;
   const token = vi.fn(async () => "mesma-sessao");
-  const base = ["dashboard.read", "production.read"];
+  const base: Action[] = ["dashboard.read", "production.read"];
   const fetch = vi.fn(async (path: string) => {
     if (path.endsWith("/me/context"))
       return Response.json({

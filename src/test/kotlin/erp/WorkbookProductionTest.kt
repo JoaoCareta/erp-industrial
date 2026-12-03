@@ -8,9 +8,10 @@ import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.production.application.ExecutionService
-import erp.production.application.OrderService
+import erp.production.application.OrderLifecycle
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
 import erp.stock.api.MovementKind
 import erp.stock.application.MaterialLedgerService
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -28,7 +29,7 @@ class WorkbookProductionTest @Autowired constructor(
     private val catalog: CatalogService,
     private val sheets: SheetService,
     private val stock: MaterialLedgerService,
-    private val orders: OrderService,
+    private val orders: OrderLifecycle,
     private val execution: ExecutionService,
 ) {
     /** Uses the published BOM of the variant selected for printing; each fixture item receives a synthetic identity. */
@@ -44,26 +45,26 @@ class WorkbookProductionTest @Autowired constructor(
             ItemInput(name, name, "contagem", categoryId = category, unitId = unit),
             null,
         ).id
-        val category = item(Kind.category, "Categoria")
-        val unit = item(Kind.unit, "un")
-        val product = item(Kind.product, "Produto")
+        val category = item(Kind.CATEGORY, "Categoria")
+        val unit = item(Kind.UNIT, "un")
+        val product = item(Kind.PRODUCT, "Produto")
         val materials = listOf("C", "E", "G", "T").map { column ->
-            MaterialLine(item(Kind.material, "Material $column", category, unit), unit, workbookNumber("3!${column}9"))
+            MaterialLine(item(Kind.MATERIAL, "Material $column", category, unit), unit, workbookNumber("3!${column}9"))
         }
         val pieces = (7..17).map { row ->
             PieceLine(
-                item(Kind.part, "Peça $row"),
+                item(Kind.PART, "Peça $row"),
                 workbookNumber("14!D$row").intValueExact(),
                 listOf("Corte", "Limpeza", "Embalagem"),
                 piecesPerPlate = workbookNumber("14!F$row").intValueExact(),
                 minutesPerCut = workbookNumber("14!H$row"),
             )
-        } + PieceLine(item(Kind.part, "Finalização"), 1, listOf("Conferir", "Embalar", "Etiquetar"))
+        } + PieceLine(item(Kind.PART, "Finalização"), 1, listOf("Conferir", "Embalar", "Etiquetar"))
         val draft = sheets.create(GroupId(group), product, Sheet(pieces, materials))
         val version = sheets.publish(GroupId(group), product, draft.id, draft.revision, "Responsável de ensaio")
         val order = orders.create(
             GroupId(group),
-            plant,
+            PlantId(plant),
             UUID.randomUUID(),
             product,
             version,
@@ -78,7 +79,7 @@ class WorkbookProductionTest @Autowired constructor(
             assertEquals(requirements[index], line.required.toBigDecimal().stripTrailingZeros())
             stock.open(
                 GroupId(group),
-                plant,
+                PlantId(plant),
                 line.materialId,
                 UUID.randomUUID(),
                 Actor("ensaio", "estoque"),
@@ -86,13 +87,13 @@ class WorkbookProductionTest @Autowired constructor(
                 line.unitId,
             )
         }
-        orders.release(plant, order.id, Actor("ensaio", "responsável"))
+        orders.release(PlantId(plant), order.id, Actor("ensaio", "responsável"))
         for ((index, line) in order.materials.withIndex()) {
-            val balance = stock.balance(GroupId(group), plant, line.materialId)
+            val balance = stock.balance(GroupId(group), PlantId(plant), line.materialId)
             assertEquals(requirements[index], balance.reserved.toBigDecimal().stripTrailingZeros())
             assertEquals("0", balance.available)
         }
-        val board = execution.detail(plant, order.id)
+        val board = execution.detail(PlantId(plant), order.id)
         assertEquals(12, board.pieces.size)
         for ((index, piece) in board.pieces.withIndex()) {
             val printed = workbookNumber("6!D${11 + index}").intValueExact().toString()

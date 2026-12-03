@@ -1,6 +1,6 @@
 package erp.planning.adapters.web
 
-import erp.access.api.Actions
+import erp.access.api.Permission
 import erp.access.api.PlantAccess
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
@@ -8,6 +8,7 @@ import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.PublishedProduct
 import erp.planning.api.PlanningWeek
 import erp.planning.application.AssemblyOrder
+import erp.planning.application.PartMoveService
 import erp.planning.application.PartPlanning
 import erp.planning.application.Replenishment
 import erp.planning.application.Restock
@@ -16,6 +17,7 @@ import erp.planning.domain.Capacity
 import erp.planning.domain.PartEvent
 import erp.planning.domain.PartMove
 import erp.planning.domain.PartMoveKind
+import erp.shared.kernel.Limits
 import erp.shared.kernel.ensure
 import erp.shared.web.integerAtLeast
 import erp.stock.api.Separation
@@ -33,6 +35,9 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.UUID
 
+/** Maior deslocamento de fuso aceito, em minutos (18 horas). */
+private const val MAX_OFFSET_MINUTES = 1080
+
 data class PieceMove(val partId: UUID, val kind: String, val quantity: JsonNode, val reason: String, val origin: UUID? = null)
 
 data class SeparateKits(val quantity: JsonNode)
@@ -45,44 +50,45 @@ private val FACTORY_ZONE: ZoneId = ZoneId.of("America/Sao_Paulo")
 class PlanningController(
     private val sheets: ProductionCatalog,
     private val planning: PartPlanning,
+    private val moves: PartMoveService,
     private val separations: SeparationService,
     private val replenishment: Replenishment,
 ) {
     @ScopedProjection
     @GetMapping("/products")
-    @RequiresAction(Actions.PLANNING_READ)
+    @RequiresAction(Permission.PLANNING_OPEN)
     fun products(access: PlantAccess): List<PublishedProduct> = sheets.products(access.group)
 
     @ScopedProjection
     @GetMapping("/movements")
-    @RequiresAction(Actions.PLANNING_READ)
-    fun history(access: PlantAccess): List<PartEvent> = planning.history(access.plant.value)
+    @RequiresAction(Permission.PLANNING_OPEN)
+    fun history(access: PlantAccess): List<PartEvent> = moves.history(access.plant)
 
     @ScopedProjection
     @GetMapping("/products/{product}/versions/{version}/capacity")
-    @RequiresAction(Actions.PLANNING_READ)
+    @RequiresAction(Permission.PLANNING_OPEN)
     fun capacity(access: PlantAccess, @PathVariable product: UUID, @PathVariable version: Int): Capacity =
-        planning.capacity(access.group, access.plant.value, product, version)
+        planning.capacity(access.group, access.plant, product, version)
 
     @ScopedProjection
     @PutMapping("/movements/{key}")
-    @RequiresAction(Actions.PLANNING_READ, Actions.PLANNING_WRITE)
+    @RequiresAction(Permission.PLANNING_OPEN, Permission.PLANNING_WRITE)
     fun move(access: PlantAccess, @PathVariable key: UUID, @RequestBody input: PieceMove): PartEvent {
         val quantity = input.quantity.integerAtLeast(1)
         val reason = input.reason.trim()
-        ensure(reason.length in 1..500) { "Informe um motivo de até 500 caracteres" }
+        ensure(reason.length in 1..Limits.NOTE) { "Informe um motivo de até ${Limits.NOTE} caracteres" }
         val move = PartMove(key, input.partId, PartMoveKind.parse(input.kind), quantity, reason, input.origin)
-        return planning.move(access.group, access.plant.value, move, access.actor)
+        return moves.move(access.group, access.plant, move, access.actor)
     }
 
     @ScopedProjection
     @GetMapping("/weekly")
-    @RequiresAction(Actions.PLANNING_READ, Actions.STOCK_READ)
-    fun weekly(access: PlantAccess): PlanningWeek = planning.week(access.group, access.plant.value)
+    @RequiresAction(Permission.PLANNING_OPEN, Permission.STOCK_OPEN)
+    fun weekly(access: PlantAccess): PlanningWeek = planning.week(access.group, access.plant)
 
     @ScopedProjection
     @GetMapping("/replenishment")
-    @RequiresAction(Actions.PLANNING_READ, Actions.STOCK_READ)
+    @RequiresAction(Permission.PLANNING_OPEN, Permission.STOCK_OPEN)
     fun replenishment(
         access: PlantAccess,
         @RequestParam from: LocalDate,
@@ -94,27 +100,27 @@ class PlanningController(
     ): Restock {
         ensure(
             from <= until && basis in setOf("physical", "available") && (threshold == null || threshold.signum() >= 0) &&
-                (offset == null || offset in -1080..1080),
+                (offset == null || offset in -MAX_OFFSET_MINUTES..MAX_OFFSET_MINUTES),
         ) { "Confira o período, a base e o limite da reposição" }
         val zone = offset?.let { ZoneOffset.ofTotalSeconds(it * 60) } ?: FACTORY_ZONE
-        return replenishment.check(access.group, access.plant.value, material, from..until, zone, basis == "available", threshold)
+        return replenishment.check(access.group, access.plant, material, from..until, zone, basis == "available", threshold)
     }
 
     @ScopedProjection
     @GetMapping("/products/{product}/versions/{version}/orders")
-    @RequiresAction(Actions.PLANNING_READ)
+    @RequiresAction(Permission.PLANNING_OPEN)
     fun choices(access: PlantAccess, @PathVariable product: UUID, @PathVariable version: Int): List<AssemblyOrder> =
-        separations.choices(access.plant.value, product, version)
+        separations.choices(access.plant, product, version)
 
     @ScopedProjection
     @PutMapping("/orders/{id}/separations/{key}")
-    @RequiresAction(Actions.PLANNING_READ, Actions.PLANNING_WRITE)
+    @RequiresAction(Permission.PLANNING_OPEN, Permission.PLANNING_WRITE)
     fun separate(access: PlantAccess, @PathVariable id: UUID, @PathVariable key: UUID, @RequestBody input: SeparateKits): Separation =
-        separations.separate(access.group, access.plant.value, id, key, input.quantity.integerAtLeast(1), access.actor)
+        separations.separate(access.group, access.plant, id, key, input.quantity.integerAtLeast(1), access.actor)
 
     @ScopedProjection
     @PutMapping("/orders/{id}/separations/{key}/cancellation")
-    @RequiresAction(Actions.PLANNING_READ, Actions.PLANNING_WRITE)
+    @RequiresAction(Permission.PLANNING_OPEN, Permission.PLANNING_WRITE)
     fun cancel(access: PlantAccess, @PathVariable id: UUID, @PathVariable key: UUID): Separation =
-        separations.cancel(access.plant.value, id, key, access.actor)
+        separations.cancel(access.plant, id, key, access.actor)
 }

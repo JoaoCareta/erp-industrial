@@ -1,7 +1,7 @@
 package erp.stock.domain
 
+import erp.shared.kernel.Quantity
 import erp.stock.api.Separation
-import java.math.BigDecimal
 import java.util.UUID
 
 /**
@@ -27,15 +27,15 @@ fun allocateAssembly(separations: List<Separation>, assigned: Map<UUID, Int>, qu
 }
 
 /** Saldo ainda não consumido de uma entrada interna. */
-data class InternalLot(val movement: UUID, val remainder: BigDecimal)
+data class InternalLot(val movement: UUID, val remainder: Quantity)
 
 /** Vincula um consumo às entradas internas na ordem física do extrato (primeiro a entrar, primeiro a sair). */
-fun allocateLots(lots: List<InternalLot>, quantity: BigDecimal): List<Pair<UUID, BigDecimal>> {
+fun allocateLots(lots: List<InternalLot>, quantity: Quantity): List<Pair<UUID, Quantity>> {
     var pending = quantity
-    val uses = mutableListOf<Pair<UUID, BigDecimal>>()
+    val uses = mutableListOf<Pair<UUID, Quantity>>()
     for (lot in lots) {
-        if (pending.signum() == 0) break
-        val used = pending.min(lot.remainder)
+        if (pending.isZero) break
+        val used = minOf(pending, lot.remainder)
         uses += lot.movement to used
         pending -= used
     }

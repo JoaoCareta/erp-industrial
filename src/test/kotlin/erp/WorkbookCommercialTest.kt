@@ -41,9 +41,9 @@ class WorkbookCommercialTest @Autowired constructor(
     private val group = "book-$actor"
     private val plant = "factory-$actor"
     private val admin = jwt().jwt { it.subject(actor.toString()).issuer(System.getenv("OIDC_ISSUER")) }
-    private val plate by lazy { item(Kind.unit, "Placa") }
-    private val category by lazy { item(Kind.category, "Matéria-prima de teste") }
-    private val product by lazy { item(Kind.product, "Produto de teste") }
+    private val plate by lazy { item(Kind.UNIT, "Placa") }
+    private val category by lazy { item(Kind.CATEGORY, "Matéria-prima de teste") }
+    private val product by lazy { item(Kind.PRODUCT, "Produto de teste") }
     private val purchaseDate = excelDate("7!A4")
 
     @BeforeEach fun isolateFactory() {
@@ -98,7 +98,7 @@ class WorkbookCommercialTest @Autowired constructor(
     private fun amount(cell: String, scenario: String = "original") = workbookNumber(cell, scenario).setScale(2, HALF_UP).toPlainString()
 
     @Test fun purchaseSummaryFilterAndWeightedCostMatchThePurchasedMaterial() {
-        val wood = item(Kind.material, "Placa de teste", plate)
+        val wood = item(Kind.MATERIAL, "Placa de teste", plate)
         originalPurchase(wood)
         val summary = "purchases/summary?materialId=$wood"
         val filtered = get("$summary&from=$purchaseDate&until=$purchaseDate")
@@ -150,7 +150,7 @@ class WorkbookCommercialTest @Autowired constructor(
     }
 
     @Test fun partialExternalServiceHasAValueWhileTheContractAwaitsCompletion() {
-        publish(listOf(PieceLine(item(Kind.part, "Componente de teste"), 1, listOf("Montagem"))))
+        publish(listOf(PieceLine(item(Kind.PART, "Componente de teste"), 1, listOf("Montagem"))))
         val order = UUID.randomUUID()
         put("production-orders/$order", mapOf("productId" to product, "version" to 1, "quantity" to 100))
         put("production-orders/$order/release")
@@ -193,13 +193,13 @@ class WorkbookCommercialTest @Autowired constructor(
     }
 
     @Test fun costOfIntermediateAndChannelPricesUseAllPricedMaterials() {
-        val wood = item(Kind.material, "Placa de teste", plate)
-        val litre = item(Kind.unit, "Litro")
-        val paint = item(Kind.material, "Tinta de teste", litre)
-        val boxUnit = item(Kind.unit, "Caixa")
-        val box = item(Kind.material, "Embalagem de teste", boxUnit)
+        val wood = item(Kind.MATERIAL, "Placa de teste", plate)
+        val litre = item(Kind.UNIT, "Litro")
+        val paint = item(Kind.MATERIAL, "Tinta de teste", litre)
+        val boxUnit = item(Kind.UNIT, "Caixa")
+        val box = item(Kind.MATERIAL, "Embalagem de teste", boxUnit)
         publish(
-            listOf(PieceLine(item(Kind.part, "Peça de teste"), 1, listOf("Conferência"))),
+            listOf(PieceLine(item(Kind.PART, "Peça de teste"), 1, listOf("Conferência"))),
             listOf(
                 MaterialLine(wood, plate, BigDecimal.ONE),
                 MaterialLine(paint, litre, "0.1".toBigDecimal()),
@@ -251,9 +251,9 @@ class WorkbookCommercialTest @Autowired constructor(
             Triple(1, 56, 94), Triple(1, 33, 60), Triple(1, 49, 93), Triple(1, 52, 74), Triple(1, 70, 80), Triple(2, 61, 54),
         )
         val pieces = cutting.mapIndexed { i, (perKit, perPlate, minutes) ->
-            PieceLine(item(Kind.part, "Peça ${i + 1}"), perKit, steps, piecesPerPlate = perPlate, minutesPerCut = minutes.toBigDecimal())
-        } + PieceLine(item(Kind.part, "Conferência"), 1, listOf("Checklist", "Embalagem Final", "Etiquetagem"))
-        val missing = item(Kind.material, "Insumo sem compra", plate)
+            PieceLine(item(Kind.PART, "Peça ${i + 1}"), perKit, steps, piecesPerPlate = perPlate, minutesPerCut = minutes.toBigDecimal())
+        } + PieceLine(item(Kind.PART, "Conferência"), 1, listOf("Checklist", "Embalagem Final", "Etiquetagem"))
+        val missing = item(Kind.MATERIAL, "Insumo sem compra", plate)
         publish(pieces, listOf(MaterialLine(missing, plate, BigDecimal.ONE)))
         fun quoteAtHourlyRate(rate: String): JsonNode {
             val stages = pieces.flatMap { it.steps }.distinct().map { mapOf("name" to it, "rate" to rate) }

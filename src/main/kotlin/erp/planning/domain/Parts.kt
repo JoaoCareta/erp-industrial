@@ -1,9 +1,11 @@
 package erp.planning.domain
 
+import erp.shared.kernel.Keyed
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
+import erp.shared.kernel.keyed
 import java.util.UUID
 
 /** Saldo de uma peça na fábrica: físico e a parte reservada para separações ou movimentos manuais. */
@@ -11,26 +13,27 @@ data class PartBalance(val physical: Long = 0, val reserved: Long = 0) {
     val free get() = physical - reserved
 }
 
-@Suppress("EnumEntryName")
-enum class PartMoveKind(val physical: Int, val reserved: Int) {
-    opening(1, 0),
-    reserve(0, 1),
-    release(0, -1),
-    loss(-1, 0),
-    assembly(-1, 0),
-    assembleReserved(-1, -1),
-    reversal(0, 0),
+enum class PartMoveKind(override val key: String, val physical: Int, val reserved: Int) : Keyed {
+    OPENING("opening", 1, 0),
+    RESERVE("reserve", 0, 1),
+    RELEASE("release", 0, -1),
+    LOSS("loss", -1, 0),
+    ASSEMBLY("assembly", -1, 0),
+    ASSEMBLE_RESERVED("assembleReserved", -1, -1),
+    REVERSAL("reversal", 0, 0),
     ;
 
+    override fun toString() = key
+
     companion object {
-        fun parse(text: String) = ensureNotNull(entries.find { it.name == text }) { "Tipo de movimento inválido" }
+        fun parse(text: String) = ensureNotNull(keyed<PartMoveKind>(text)) { "Tipo de movimento inválido" }
     }
 }
 
 data class PartEvent(
     val id: UUID,
     val partId: UUID,
-    val kind: String,
+    val kind: PartMoveKind,
     val quantity: Int,
     val physical: Int,
     val reserved: Int,
@@ -42,7 +45,8 @@ data class PartMove(val id: UUID, val partId: UUID, val kind: PartMoveKind, val 
 
 private const val MOVE_CONFLICT = "Confira o saldo, a origem e os dados do movimento"
 
-private fun pieces(count: Long) = if (count == 1L) "pedida" else "pedidas"
+/** Número com a palavra no singular ou no plural: "1 pedida", "0 pedidas". */
+private fun counted(count: Long, one: String, many: String) = "$count ${if (count == 1L) one else many}"
 
 /**
  * Movimentos manuais de peças. Abertura uma única vez por peça; estorno exige a origem, devolve exatamente o seu efeito
@@ -53,36 +57,38 @@ class PartLedger(private val events: List<PartEvent>) {
     fun move(move: PartMove, current: PartBalance): Pair<PartEvent, Boolean> {
         events.find { it.id == move.id }?.let {
             ensureNoConflict(
-                it.kind == move.kind.name && it.quantity == move.quantity && it.reason == move.reason &&
+                it.kind == move.kind && it.quantity == move.quantity && it.reason == move.reason &&
                     it.origin == move.origin && it.partId == move.partId,
             ) { MOVE_CONFLICT }
             return it to false
         }
         val part = events.filter { it.partId == move.partId }
-        ensure((move.kind == PartMoveKind.reversal) == (move.origin != null)) { "Informe a origem somente no estorno" }
+        ensure((move.kind == PartMoveKind.REVERSAL) == (move.origin != null)) { "Informe a origem somente no estorno" }
         val (physical, reserved) = effect(move, part)
         val manual = part.sumOf { it.reserved.toLong() }
         ensureNoConflict(manual + reserved >= 0) {
-            "Reserva manual insuficiente: $manual reservadas, ${-reserved} ${pieces(-reserved.toLong())}"
+            val asked = counted(-reserved.toLong(), "pedida", "pedidas")
+            "Reserva manual insuficiente: ${counted(manual, "reservada", "reservadas")}, $asked"
         }
         val taken = reserved - physical
         ensureNoConflict(current.free - taken >= 0) {
-            "Saldo livre insuficiente: ${current.free} livres, $taken ${pieces(taken.toLong())}"
+            val asked = counted(taken.toLong(), "pedida", "pedidas")
+            "Saldo livre insuficiente: ${counted(current.free, "livre", "livres")}, $asked"
         }
-        return PartEvent(move.id, move.partId, move.kind.name, move.quantity, physical, reserved, move.reason, move.origin) to true
+        return PartEvent(move.id, move.partId, move.kind, move.quantity, physical, reserved, move.reason, move.origin) to true
     }
 
     private fun effect(move: PartMove, part: List<PartEvent>): Pair<Int, Int> = when (move.kind) {
-        PartMoveKind.reversal -> {
+        PartMoveKind.REVERSAL -> {
             val source = part.find { it.id == move.origin } ?: conflict(MOVE_CONFLICT)
             ensureNoConflict(
-                source.quantity == move.quantity && source.kind != PartMoveKind.reversal.name &&
+                source.quantity == move.quantity && source.kind != PartMoveKind.REVERSAL &&
                     part.none { it.origin == source.id },
             ) { MOVE_CONFLICT }
             -source.physical to -source.reserved
         }
-        PartMoveKind.opening -> {
-            ensureNoConflict(part.none { it.kind == PartMoveKind.opening.name }) {
+        PartMoveKind.OPENING -> {
+            ensureNoConflict(part.none { it.kind == PartMoveKind.OPENING }) {
                 "O inventário inicial desta peça já foi registrado"
             }
             move.quantity to 0
