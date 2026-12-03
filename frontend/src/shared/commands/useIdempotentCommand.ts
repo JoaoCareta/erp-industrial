@@ -59,13 +59,14 @@ export function useIdempotentCommand<I>(key: string, parse: IntentParser<I>) {
   const submit = useCallback(
     async <R>(intent: I, send: (intent: I) => Promise<R>): Promise<Outcome<R>> => {
       if (lock.current) return { status: "busy" };
-      // Só grava o que o próprio leitor aceitaria de volta: o armazenamento nunca recebe uma intenção fora do formato.
-      const stored = JSON.stringify(intent);
-      if (parse(JSON.parse(stored)) === null) return { status: "refused", error: new ApiError(400, "Dados inválidos") };
+      // Grava só a intenção remontada pelo próprio leitor, campo a campo: nada fora do formato chega ao armazenamento.
+      const accepted = parse(JSON.parse(JSON.stringify(intent)));
+      if (accepted === null) return { status: "refused", error: new ApiError(400, "Dados inválidos") };
+      const stored = JSON.stringify(accepted);
       lock.current = true;
       setBusy(true);
       sessionStorage.setItem(key, stored);
-      setPending(intent);
+      setPending(accepted);
       try {
         const result = await send(intent);
         forget(stored);
