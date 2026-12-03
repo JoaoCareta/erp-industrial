@@ -298,3 +298,21 @@
 .ua-member small {
   color: var(--muted);
 }
+
+/* Histórico de acessos: rola na horizontal no celular em vez de espremer as colunas. */
+.ua-history {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  width: 100%;
+}
+.ua-history th,
+.ua-history td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--edge);
+  text-align: left;
+  vertical-align: top;
+}
+.ua-history tr.ua-denied td {
+  color: #ffb7af;
+}

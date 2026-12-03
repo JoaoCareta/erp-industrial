@@ -1,8 +1,10 @@
 package erp.access.application
 
+import erp.access.api.AuditedOperation
 import erp.access.api.Authorizer
 import erp.access.api.Correction
 import erp.access.api.CorrectionAudit
+import erp.access.api.OperationAudit
 import erp.access.api.OperationalAccessDecided
 import erp.access.api.Permission
 import erp.access.api.PersonScopes
@@ -41,7 +43,7 @@ import java.util.UUID
 @Service
 class DenialAudit(private val audit: AuditLog) {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    fun record(actor: String, action: String, target: String) = audit.record(actor, action, target, "denied", "Sem acesso efetivo")
+    fun record(actor: Actor, action: String, target: String) = audit.denied(actor, action, target, "Sem acesso efetivo")
 }
 
 /**
@@ -53,7 +55,7 @@ class AuthorizationService(private val policies: PolicyRepository, private val d
     Authorizer,
     PersonScopes {
     private fun deny(actor: Actor, action: String, target: String): Nothing {
-        denials.record(actor.subject, action, target)
+        denials.record(actor, action, target)
         forbidden()
     }
 
@@ -143,7 +145,7 @@ class WorkContextQuery(private val policies: PolicyRepository, private val accou
     fun context(actor: Actor): WorkContext {
         val account = policies.account(actor)
         if (account == null) {
-            denials.record(actor.subject, AuditAction.CONTEXT_READ.key, "login")
+            denials.record(actor, AuditAction.CONTEXT_READ.key, "login")
             forbidden()
         }
         val units = accounts.units(account).map { unit ->
@@ -218,7 +220,7 @@ class OperationalGrants(
             return repository.page(plant)
         }
         repository.save(group, plant, decision)
-        audit.record(actor.subject, decision.auditAction().key, "$plant/$account/$action", "allowed", decision.reason.text)
+        audit.record(actor, decision.auditAction().key, "$plant/$account/$action", "allowed", decision.reason.text)
         events.publishEvent(OperationalAccessDecided(plant, account, action, enabled))
         return repository.page(plant)
     }
@@ -227,7 +229,13 @@ class OperationalGrants(
 @Service
 class CorrectionAuditLog(private val audit: AuditLog) : CorrectionAudit {
     override fun record(actor: Actor, correction: Correction, target: String, reason: Reason) =
-        audit.record(actor.subject, correction.key, target, "allowed", reason.text)
+        audit.record(actor, correction.key, target, "allowed", reason.text)
+}
+
+@Service
+class OperationAuditLog(private val audit: AuditLog) : OperationAudit {
+    override fun record(actor: Actor, operation: AuditedOperation, target: String, detail: String) =
+        audit.record(actor, operation.key, target, "allowed", detail)
 }
 
 /** Bloqueio da fábrica para os demais contextos, sempre dentro da transação do chamador. */

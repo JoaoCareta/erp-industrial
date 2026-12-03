@@ -1015,10 +1015,12 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(listOf("4", "4", "2"), stages.map { it["quantity"].stringValue() })
         assertEquals(listOf("Corte", "Pintura", null), stages.map { if (it["stage"].isNull) null else it["stage"].stringValue() })
         assertTrue(stages.all { it["cardCount"].intValue() == 1 && it["cards"].single()["orderId"].stringValue() == order.toString() })
-        db.update(
-            "update stock_movement set occurred_at=date_sub(utc_timestamp(6),interval 169 hour) where plant_id=? and kind='consumption'",
-            plant,
-        )
+        db.rewritingLedger("stock_movement") {
+            db.update(
+                "update stock_movement set occurred_at=date_sub(utc_timestamp(6),interval 169 hour) where plant_id=? and kind='consumption'",
+                plant,
+            )
+        }
         assertTrue(get("$current/materials")["rows"].isEmpty)
         assertEquals("0", get("/api/units/$plant/planning/weekly")["rows"].single()["consumed"].stringValue())
         val newMaterial = plate()
@@ -1066,12 +1068,14 @@ class ProductionOrderTest @Autowired constructor(
         for ((index, at) in listOf(limit.minusSeconds(1), limit, limit.plusSeconds(1), end, end.plusSeconds(1)).withIndex()) {
             val key = UUID.randomUUID()
             put("$order/reports/$key", work(quantity = 1, material = material, used = (index + 1).toString()))
-            db.update(
-                "update stock_movement set occurred_at=? where plant_id=? and report_id=?",
-                java.time.LocalDateTime.ofInstant(at, java.time.ZoneOffset.UTC),
-                plant,
-                key,
-            )
+            db.rewritingLedger("stock_movement") {
+                db.update(
+                    "update stock_movement set occurred_at=? where plant_id=? and report_id=?",
+                    java.time.LocalDateTime.ofInstant(at, java.time.ZoneOffset.UTC),
+                    plant,
+                    key,
+                )
+            }
         }
         val snapshot = planning.week(GroupId(group), PlantId(plant), end)
         assertEquals(end.plusSeconds(1), snapshot.expiresAt)
@@ -2227,7 +2231,9 @@ class ProductionOrderTest @Autowired constructor(
             "unitPrice" to "2",
         )
         put(lot, input)
-        db.update("update external_shipment set release_on_completion=false where plant_id=? and id=?", plant, key)
+        db.rewritingLedger("external_shipment") {
+            db.update("update external_shipment set release_on_completion=false where plant_id=? and id=?", plant, key)
+        }
         val supply = mapOf("date" to "2026-11-27", "quantity" to 1, "note" to "Reposição")
         put("$lot/supplements/${UUID.randomUUID()}", supply + ("note" to ""), 400)
         put("$lot/supplements/${UUID.randomUUID()}", supply, 409)
@@ -2352,8 +2358,10 @@ class ProductionOrderTest @Autowired constructor(
         put(path, command())
         put("$path/release")
         put("$path/reports/${UUID.randomUUID()}", work(quantity = 10, material = material, used = "12"))
-        db.update("update stock_movement set occurred_at='2026-11-02 01:00:00' where plant_id=? and kind='consumption'", plant)
-        db.update("update production_stage_report set occurred_at='2026-11-02 01:00:00' where plant_id=?", plant)
+        db.rewritingLedger("stock_movement", "production_stage_report") {
+            db.update("update stock_movement set occurred_at='2026-11-02 01:00:00' where plant_id=? and kind='consumption'", plant)
+            db.update("update production_stage_report set occurred_at='2026-11-02 01:00:00' where plant_id=?", plant)
+        }
         val date = java.time.LocalDate.parse("2026-11-01")
         val shift = get("/api/units/$plant/dashboard?from=$date&until=$date").single { it["kind"].stringValue() == "stage" }
         assertEquals("2026-11-01T22:00-03:00", shift["date"].stringValue())

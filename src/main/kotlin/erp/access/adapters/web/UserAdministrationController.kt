@@ -7,6 +7,7 @@ import erp.access.application.TeamAdministrationService
 import erp.access.domain.AdminPerson
 import erp.access.domain.AdminProfile
 import erp.access.domain.AdminTeam
+import erp.access.domain.AuditPage
 import erp.access.domain.DirectoryView
 import erp.access.domain.PersonInput
 import erp.access.domain.ProfileInput
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
@@ -38,6 +40,10 @@ class UserAdministrationController(
 ) {
     @GetMapping
     fun view(@PathVariable plant: String): DirectoryView = directory.view(currentActor(), PlantId(plant))
+
+    @GetMapping("/history")
+    fun history(@PathVariable plant: String, @RequestParam(required = false) before: Long?): AuditPage =
+        directory.history(currentActor(), PlantId(plant), before)
 
     @PostMapping("/people")
     fun createPerson(@PathVariable plant: String, @RequestBody input: PersonInput): AdminPerson =

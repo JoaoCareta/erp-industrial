@@ -1,7 +1,9 @@
 package erp.sales.application
 
+import erp.access.api.AuditedOperation
 import erp.access.api.Correction
 import erp.access.api.CorrectionAudit
+import erp.access.api.OperationAudit
 import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.costs.api.SalesChannelDirectory
@@ -62,6 +64,7 @@ class SalesService(
     private val stock: FinishedStock,
     private val channels: SalesChannelDirectory,
     private val audit: CorrectionAudit,
+    private val operations: OperationAudit,
     private val events: ApplicationEventPublisher,
 ) {
     /** Sem o campo de preços de Vendas, o histórico segue sem os preços. */
@@ -135,6 +138,7 @@ class SalesService(
         if (!sale.cancels(on, sales.cancelledOn(plant, id))) return sale
         stock.cancelSale(plant, sale.productId, sale.quantity)
         sales.cancel(plant, id, on, actor)
+        operations.record(actor, AuditedOperation.SALE_CANCEL, "$plant/$id", "${sale.quantity} kits em $on")
         events.publishEvent(SaleCancelled(plant, id))
         return sale(plant, id)
     }

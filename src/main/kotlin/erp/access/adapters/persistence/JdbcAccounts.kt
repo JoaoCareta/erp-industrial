@@ -72,6 +72,17 @@ class JdbcAccounts(private val db: JdbcTemplate) : AccountRepository {
             "update access_team t set revision=revision+1 where exists(select 1 from access_team_member m where m.team_id=t.id and m.account_id=?)",
             account,
         )
+        db.update(
+            """insert into removed_record(kind,plant_id,record_id,snapshot)
+            select 'account',null,a.id,json_object('name',a.name,'login',a.directory_login,'email',a.email,
+                'policies',(select json_arrayagg(json_object('plant',u.plant_id,'administrator',u.administrator is true,
+                    'profile',u.profile_id,'revision',u.revision)) from user_policy u where u.account_id=a.id),
+                'teams',(select json_arrayagg(m.team_id) from access_team_member m where m.account_id=a.id),
+                'rules',(select json_arrayagg(json_object('plant',r.plant_id,'permission',r.permission_key,'sector',r.sector_id,
+                    'decision',r.decision,'scope',r.sector_scope)) from person_rule r where r.account_id=a.id))
+            from account a where a.id=?""",
+            account,
+        )
         db.update("delete from user_policy where account_id=?", account)
         db.update("update account set active=false,removed_at=utc_timestamp(6) where id=?", account)
     }

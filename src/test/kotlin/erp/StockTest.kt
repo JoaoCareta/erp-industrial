@@ -81,8 +81,10 @@ class StockTest @Autowired constructor(
 
     @AfterEach fun cleanup() {
         for (id in createdItems.reversed()) {
-            db.update("delete from stock_movement where material_id=? and source_id is not null", id)
-            db.update("delete from stock_movement where material_id=?", id)
+            db.rewritingLedger("stock_movement") {
+                db.update("delete from stock_movement where material_id=? and source_id is not null", id)
+                db.update("delete from stock_movement where material_id=?", id)
+            }
             db.update("delete from stock_reservation where material_id=?", id)
             db.update("delete from stock_account where material_id=?", id)
             db.update("delete from item where id=?", id)

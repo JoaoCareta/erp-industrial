@@ -16,7 +16,7 @@ class TableOwnershipTest {
             "access_audit", "account", "assignment", "business_group", "effective_action", "effective_role", "job_role",
             "operational_action", "operational_decision", "operational_grant", "plant", "plant_calendar", "role_action", "sector",
             "team_member", "user_policy", "person_rule", "access_team", "access_team_member", "access_team_right",
-            "access_profile", "access_profile_right", "account_display",
+            "access_profile", "access_profile_right", "account_display", "removed_record",
         ),
         "costs" to setOf("internal_order_cost", "sales_channel", "product_channel_price"),
         "dashboard" to setOf("management_posting", "shift_event"),

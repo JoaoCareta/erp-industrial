@@ -2,6 +2,7 @@ package erp.access.application
 
 import erp.access.domain.AdminProfile
 import erp.access.domain.AdminTeam
+import erp.access.domain.AuditEntry
 import erp.access.domain.Authority
 import erp.access.domain.GrantPage
 import erp.access.domain.OperationalGrantDecision
@@ -177,5 +178,12 @@ interface DirectoryIdentity {
 
 /** Trilha de auditoria. As negativas passam por [DenialAudit], que as grava em transação própria. */
 interface AuditLog {
-    fun record(actor: String, action: String, target: String, result: String, reason: String)
+    /** O alvo começa pela fábrica quando há uma; o registro completa emissor, nome, grupo, fábrica e IP. */
+    fun record(actor: Actor, action: String, target: String, result: String, reason: String)
+
+    /** Negativas iguais (mesma pessoa, ação e alvo) dentro de um minuto somam num contador em vez de criar linhas (P4.8). */
+    fun denied(actor: Actor, action: String, target: String, reason: String)
+
+    /** Linhas da fábrica e as do grupo sem fábrica (como o login), anteriores ao id [before], da mais recente para a mais antiga. */
+    fun history(group: GroupId, plant: PlantId, before: Long?, limit: Int): List<AuditEntry>
 }

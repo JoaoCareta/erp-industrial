@@ -10,6 +10,12 @@ erp.access.domain.AdminProfile
 erp.access.domain.AdminTeam
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","name":"name-a","sectorId":"sectorId-a","rights":["rights-a"],"memberIds":["e65ef46d-2ec5-39ed-a3f7-804a81d1fe50"],"revision":7}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","sectorId":"sectorId-b","rights":["rights-b"],"memberIds":["0ab6fb8d-e14f-3e1a-b381-2a2d9fbe75c3"],"revision":3}
+erp.access.domain.AuditEntry
+  {"id":7,"at":"2026-11-20T11:30:00Z","actorName":"actorName-a","action":"action-a","target":"target-a","result":"result-a","reason":"reason-a","ip":"ip-a","occurrences":7,"lastAt":"2026-11-20T11:30:00Z"}
+  {"id":3,"at":"2026-11-21T11:30:00Z","actorName":"actorName-b","action":"action-b","target":"target-b","result":"result-b","reason":"reason-b","ip":"ip-b","occurrences":3,"lastAt":"2026-11-21T11:30:00Z"}
+erp.access.domain.AuditPage
+  {"entries":[{"id":7,"at":"2026-11-20T11:30:00Z","actorName":"actorName-a","action":"action-a","target":"target-a","result":"result-a","reason":"reason-a","ip":"ip-a","occurrences":7,"lastAt":"2026-11-20T11:30:00Z"}],"next":7}
+  {"entries":[{"id":3,"at":"2026-11-21T11:30:00Z","actorName":"actorName-b","action":"action-b","target":"target-b","result":"result-b","reason":"reason-b","ip":"ip-b","occurrences":3,"lastAt":"2026-11-21T11:30:00Z"}],"next":3}
 erp.access.domain.Authority
   {"accountId":"169ba6e8-bfb6-3f58-8285-609c1ece2f48","group":"value-a","managed":true,"administrator":true,"sectors":[{"id":"id-a","name":"name-a"}],"personal":[{"key":"key-a","sectorId":"sectorId-a","decision":"allow"}],"inherited":[{"first":"inherited-a","second":"inherited-a"}],"old":[{"first":"old-a","second":"old-a"}],"unitWide":["unitWide-a"]}
   {"accountId":"9b74a53c-59b1-3c12-8538-60962ef8c7c0","group":"value-b","managed":false,"administrator":false,"sectors":[{"id":"id-b","name":"name-b"}],"personal":[{"key":"key-b","sectorId":"sectorId-b","decision":"deny"}],"inherited":[{"first":"inherited-b","second":"inherited-b"}],"old":[{"first":"old-b","second":"old-b"}],"unitWide":["unitWide-b"]}

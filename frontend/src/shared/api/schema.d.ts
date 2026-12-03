@@ -56,6 +56,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/user-administration/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Histórico de acessos e operações da unidade, do mais recente ao mais antigo, 50 por página */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Valor de next da página anterior */
+                    before?: number;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuditPage"];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Exige administrador da unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/user-administration/people": {
         parameters: {
             query?: never;
@@ -7237,6 +7292,34 @@ export interface components {
         DirectorySector: {
             id: string;
             name: string;
+        };
+        AuditPage: {
+            entries: components["schemas"]["AuditEntry"][];
+            /**
+             * Format: int64
+             * @description Pede a página seguinte; nulo na última
+             */
+            next: number | null;
+        };
+        AuditEntry: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            at: string;
+            actorName: string | null;
+            action: string;
+            target: string;
+            /** @enum {string} */
+            result: "allowed" | "denied";
+            reason: string;
+            ip: string | null;
+            /**
+             * Format: int32
+             * @description Negativas iguais somadas no mesmo minuto
+             */
+            occurrences: number;
+            /** Format: date-time */
+            lastAt: string | null;
         };
         DirectoryView: {
             capabilities: components["schemas"]["Capability"][];

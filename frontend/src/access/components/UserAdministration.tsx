@@ -2,6 +2,7 @@ import React from "react";
 import { useRead } from "../../shared/reads/useRead";
 import { useApi } from "../../shared/session/PlantSession";
 import { administrationPaths } from "../api";
+import { AccessHistory } from "./AccessHistory";
 import type { Directory, Person, Team } from "../domain/administration";
 import { DeleteConfirmation } from "./DeleteConfirmation";
 import { OperatorPreview } from "./OperatorPreview";
@@ -105,6 +106,7 @@ function PeopleOverview({ directory, admin, person }: ScreenProps & { person?: P
           <p>Consulte o que cada pessoa pode ver e fazer.</p>
         </div>
         <div className="ua-tools">
+          <button onClick={() => admin.open("history")}>Histórico de acessos</button>
           <button onClick={() => admin.open("profiles")}>Gerenciar perfis</button>
           <button onClick={() => admin.open("teams")}>Gerenciar equipes</button>
           {directory.capabilities.includes("people.write") && (
@@ -131,7 +133,9 @@ function AdministrationScreen({ directory, admin }: ScreenProps) {
     personScreen({ directory, admin, person }) ??
     teamScreen({ directory, admin, team }) ??
     profileScreen({ directory, admin, profile }) ??
-    (admin.screen === "teams" ? (
+    (admin.screen === "history" ? (
+      <AccessHistory back={() => admin.open("people")} />
+    ) : admin.screen === "teams" ? (
       <TeamsOverview directory={directory} admin={admin} />
     ) : admin.screen === "profiles" ? (
       <ProfilesOverview directory={directory} admin={admin} />

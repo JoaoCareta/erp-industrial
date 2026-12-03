@@ -66,6 +66,15 @@ class JdbcProfiles(private val db: JdbcTemplate) : ProfileRepository {
     }
 
     override fun removeProfile(plant: PlantId, id: UUID) {
+        db.update(
+            """insert into removed_record(kind,plant_id,record_id,snapshot)
+            select 'profile',f.plant_id,f.id,json_object('name',f.name,'description',f.description,'scope',f.scope,'revision',f.revision,
+                'rights',(select json_arrayagg(r.permission_key) from access_profile_right r where r.profile_id=f.id),
+                'people',(select json_arrayagg(u.account_id) from user_policy u where u.plant_id=f.plant_id and u.profile_id=f.id))
+            from access_profile f where f.plant_id=? and f.id=?""",
+            plant.value,
+            id,
+        )
         db.update("update user_policy set profile_id=null,revision=revision+1 where plant_id=? and profile_id=?", plant.value, id)
         db.update("delete from access_profile where plant_id=? and id=?", plant.value, id)
     }

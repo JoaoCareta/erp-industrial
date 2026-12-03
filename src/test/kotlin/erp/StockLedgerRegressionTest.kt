@@ -257,16 +257,16 @@ class StockLedgerRegressionTest @Autowired constructor(
                 operator,
                 "Operador",
             )
-            assertEquals(
-                1,
+            val updated = db.rewritingLedger("stock_movement") {
                 db.update(
                     "update stock_movement set occurred_at=? where plant_id=? and order_id=? and report_id=?",
                     LocalDateTime.ofInstant(instant, ZoneOffset.UTC),
                     plant,
                     order,
                     report,
-                ),
-            )
+                )
+            }
+            assertEquals(1, updated)
         }
 
         fun check(at: Instant, consumption: String, alert: Boolean) {

@@ -1,5 +1,7 @@
 package erp.purchasing.application
 
+import erp.access.api.AuditedOperation
+import erp.access.api.OperationAudit
 import erp.access.api.Permission
 import erp.access.api.PlantLock
 import erp.access.api.RecordScope
@@ -41,6 +43,7 @@ class PurchaseService(
     private val purchases: PurchaseRepository,
     private val stock: MaterialStock,
     private val plants: PlantLock,
+    private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
 ) : PurchasePrices {
     fun history(plant: PlantId): List<Purchase> {
@@ -93,6 +96,12 @@ class PurchaseService(
         val purchase = find(plant, id) ?: notFound("Compra ausente nesta fábrica")
         if (!purchase.reversed) {
             stock.reverse(group, plant, purchase.materialId, purchase.reversalId, actor, purchase.movementId)
+            audit.record(
+                actor,
+                AuditedOperation.PURCHASE_REVERSAL,
+                "$plant/$id",
+                "${purchase.quantity.value.toPlainString()} de ${purchase.supplier}",
+            )
             events.publishEvent(PurchaseReversed(plant, id))
         }
         return find(plant, id) ?: notFound("Compra ausente nesta fábrica")

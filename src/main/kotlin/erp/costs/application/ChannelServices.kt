@@ -1,5 +1,7 @@
 package erp.costs.application
 
+import erp.access.api.AuditedOperation
+import erp.access.api.OperationAudit
 import erp.access.api.PlantLock
 import erp.access.api.RecordScope
 import erp.costs.api.ActiveSalesChannel
@@ -15,6 +17,7 @@ import erp.engineering.api.CatalogLookup
 import erp.production.api.BoardAmount
 import erp.production.api.BoardFinances
 import erp.production.api.ProtectedField
+import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.ensure
@@ -52,6 +55,7 @@ class SalesChannelService(
     private val channels: SalesChannelRepository,
     private val catalog: CatalogLookup,
     private val plants: PlantLock,
+    private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
 ) : SalesChannelDirectory {
     fun list(plant: PlantId, product: UUID? = null): List<ChannelSettings> = SalesChannels.merge(channels.stored(plant, product))
@@ -80,23 +84,25 @@ class SalesChannelService(
 
     /** O bloqueio da fábrica serializa as alterações, inclusive o primeiro uso de um canal inicial ainda sem linha gravada. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun change(plant: PlantId, id: String, change: ChannelChange): ChannelSettings {
+    fun change(plant: PlantId, id: String, change: ChannelChange, actor: Actor): ChannelSettings {
         SalesChannels.requireValidId(id)
         plants.lock(plant)
         return SalesChannels.change(id, list(plant), change).also {
             channels.store(plant, it)
+            audit.record(actor, AuditedOperation.CHANNEL_CHANGE, "$plant/$id", change.toString())
             events.publishEvent(ChannelChanged(plant, id))
         }
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun listing(group: GroupId, plant: PlantId, product: UUID, channelId: String, change: ListingChange): ChannelSettings {
+    fun listing(group: GroupId, plant: PlantId, product: UUID, channelId: String, change: ListingChange, actor: Actor): ChannelSettings {
         catalog.product(group, product)
         plants.lock(plant)
         val channel = list(plant, product).find { it.id == channelId } ?: missingChannel()
         val updated = channel.withListing(change)
         channels.store(plant, channel)
         channels.storeListing(group, plant, product, updated)
+        audit.record(actor, AuditedOperation.LISTING_CHANGE, "$plant/$product/$channelId", change.toString())
         events.publishEvent(ListingChanged(plant, product, channelId))
         return updated
     }

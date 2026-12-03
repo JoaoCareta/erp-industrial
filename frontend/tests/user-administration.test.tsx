@@ -522,3 +522,64 @@ test("sem setores, a tela de equipes orienta a cadastrar o setor primeiro", asyn
   fireEvent.click(screen.getByRole("button", { name: "Criar equipe" }));
   expect(screen.getByText("Cadastre o setor na tela de equipes, no bloco Setores.")).toBeDefined();
 });
+
+test("o histórico de acessos mostra quem fez o quê, soma negativas e pagina para trás", async () => {
+  const entry = {
+    id: 90,
+    at: "2026-12-03T12:00:00Z",
+    actorName: "Administrador",
+    action: "admin.grant",
+    target: "eduk/p1",
+    result: "allowed",
+    reason: "Administração do ERP",
+    ip: "203.0.113.7",
+    occurrences: 1,
+    lastAt: null,
+  };
+  const denied = {
+    ...entry,
+    id: 89,
+    actorName: null,
+    action: "stock.post",
+    result: "denied",
+    occurrences: 12,
+    lastAt: "2026-12-03T12:00:40Z",
+    ip: null,
+  };
+  const api = server((path) => {
+    if (path === "user-administration/history") return { entries: [entry, denied], next: 89 };
+    if (path === "user-administration/history?before=89")
+      return { entries: [{ ...entry, id: 10, action: "custom.key" }], next: null };
+    return directory;
+  });
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Histórico de acessos" }));
+  expect(await screen.findByText("Tornou administrador")).toBeTruthy();
+  expect(screen.getByText("Negado (12 vezes)")).toBeTruthy();
+  expect(screen.getByText("Conta desconhecida")).toBeTruthy();
+  expect(screen.getByText("203.0.113.7")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Mais antigos" }));
+  expect(await screen.findByText("custom.key")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Mais antigos" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Mais recentes" }));
+  expect(await screen.findByText("Tornou administrador")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
+  expect(await screen.findByText("Pessoas e acessos")).toBeTruthy();
+});
+
+test("o histórico indisponível oferece nova tentativa", async () => {
+  let fail = true;
+  const api = server((path) => {
+    if (path.startsWith("user-administration/history")) {
+      if (fail) throw new ApiError(503);
+      return { entries: [], next: null };
+    }
+    return directory;
+  });
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Histórico de acessos" }));
+  expect(await screen.findByText(/Histórico indisponível/)).toBeTruthy();
+  fail = false;
+  fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
+  expect(await screen.findByText("Nenhum registro.")).toBeTruthy();
+});

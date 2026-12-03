@@ -122,6 +122,11 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         assertEquals(1, db.queryForObject(denied, Int::class.java, id.toString()))
         assertEquals(1, db.queryForObject("select count(*) from account where id=? and removed_at is not null", Int::class.java, id))
         verify(identity).disable(issuer, id.toString())
+        // Auditoria P4.5: a ficha removida fica guardada, com equipe e políticas de antes da remoção.
+        val archived = "select json_value(snapshot,?) from removed_record where kind=? and record_id=?"
+        assertEquals("Maria", db.queryForObject(archived, String::class.java, "$.name", "account", id))
+        assertEquals("eduk", db.queryForObject(archived, String::class.java, "$.policies[0].plant", "account", id))
+        assertEquals(id.toString(), db.queryForObject(archived, String::class.java, "$.members[0]", "team", team))
     }
 
     @Test fun sectorsAreCreatedAndRemovedOnlyWhileNoTeamUsesThem(events: ApplicationEvents) {
@@ -235,6 +240,10 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             content = """{"revision":2}"""
         }.andExpect { status { isNoContent() } }
         assertFalse(access.availableScope(maria, Permission.BOARD_REPORT, eduk).granted)
+        assertEquals(
+            1,
+            db.queryForObject("select count(*) from removed_record where kind='profile' and record_id=?", Int::class.java, production),
+        )
 
         val fiscal = UUID.randomUUID()
         fun fiscal(name: String) = """{"id":"$fiscal","name":"$name","scope":"unit","rights":["orders.open"]}"""
@@ -729,7 +738,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         } finally {
             pool.shutdownNow()
             db.update("delete from access_team where id=?", team)
-            db.update("delete from access_audit where target=?", "eduk/$team")
+            db.rewritingLedger("access_audit") { db.update("delete from access_audit where target=?", "eduk/$team") }
         }
     }
 }
