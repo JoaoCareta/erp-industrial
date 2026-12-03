@@ -11,7 +11,7 @@ function Credentials({ person }: { person?: Person }) {
         name="name"
         required
         pattern=".*\S.*"
-        maxLength={64}
+        maxLength={128}
         defaultValue={person?.name}
         error="Informe o nome do usuário."
       />
@@ -19,14 +19,14 @@ function Credentials({ person }: { person?: Person }) {
         label="Login"
         name="login"
         required={!preserveLogin}
-        pattern="\s*\S+\s*"
-        maxLength={64}
+        pattern="\s*[a-z0-9._\-]{3,64}\s*"
+        maxLength={66}
         autoCapitalize="none"
         spellCheck={false}
         autoComplete="off"
         defaultValue={person?.login}
         help={preserveLogin ? "Deixe em branco para manter o login atual." : undefined}
-        error="Informe um login sem espaços entre os caracteres."
+        error="Use no login de 3 a 64 letras minúsculas sem acento, números, ponto, hífen ou sublinhado."
       />
       <PersonField
         label="E-mail"

@@ -7456,7 +7456,7 @@ export interface components {
             releases?: components["schemas"]["ReservationRelease"][];
         };
         ItemPhoto: {
-            /** @description PNG ou JPEG em data URL base64 com até 512 KiB e 16 megapixels. O valor nulo indica ausência de foto. */
+            /** @description PNG ou JPEG em data URL base64 com até 512 KiB e 4 megapixels. O valor nulo indica ausência de foto. */
             dataUrl: string | null;
         };
         /** @description Omitir photo preserva a foto em uma atualização. Enviar photo com dataUrl nula remove a foto. */

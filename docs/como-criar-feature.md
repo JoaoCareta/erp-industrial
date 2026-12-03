@@ -64,3 +64,7 @@ A feature foi entregue com dois itens desta receita faltando, e os dois só apar
 2. **`TableOwnershipTest` (passo 3):** `access_profile` e `access_profile_right` não foram registradas, e as duas regras de arquitetura ficaram vermelhas na branch.
 
 Antes de abrir o PR, rode `./scripts/verify.ps1 -Stage Fast` (sem Docker) e depois `./scripts/verify.ps1`, e confira o checklist do [template de PR](../.github/pull_request_template.md).
+
+## Exportação para planilha
+
+Nenhuma tela exporta CSV ou planilha hoje. A primeira que exportar deve neutralizar fórmulas: todo campo de texto que começa com `=`, `+`, `-`, `@`, tabulação ou retorno de carro sai com um apóstrofo na frente (`'=SOMA(...)`). Sem isso, um nome de cadastro ou um motivo digitado vira fórmula quando o arquivo é aberto no Excel ou no LibreOffice (auditoria 2.11). Valores numéricos exportados como número não passam por essa regra.

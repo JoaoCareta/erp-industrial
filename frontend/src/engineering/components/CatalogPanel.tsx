@@ -35,11 +35,14 @@ const activeOptions = (items: Item[]) =>
       </option>
     ));
 
-function TextInput({ label, value, set }: { label: string; value: string; set: (text: string) => void }) {
+type TextInputProps = { label: string; value: string; max: number; set: (text: string) => void };
+
+/** Os tetos repetem os do servidor (`CatalogRules`). */
+function TextInput({ label, value, max, set }: TextInputProps) {
   return (
     <label>
       {label}
-      <input required value={value} onChange={(e) => set(e.target.value)} />
+      <input required pattern=".*\S.*" maxLength={max} value={value} onChange={(e) => set(e.target.value)} />
     </label>
   );
 }
@@ -113,12 +116,13 @@ export function CatalogPanel({ all, initialKind, save, close }: Props) {
         </label>
         {canEdit && (
           <>
-            <TextInput label="Código" value={value.code} set={(code) => setValue({ ...value, code })} />
-            <TextInput label="Descrição" value={value.name} set={(name) => setValue({ ...value, name })} />
+            <TextInput label="Código" value={value.code} max={40} set={(code) => setValue({ ...value, code })} />
+            <TextInput label="Descrição" value={value.name} max={160} set={(name) => setValue({ ...value, name })} />
             {kind === "unit" && (
               <TextInput
                 label="Dimensão"
                 value={value.dimension}
+                max={80}
                 set={(dimension) => setValue({ ...value, dimension })}
               />
             )}

@@ -359,13 +359,18 @@ class StockTest @Autowired constructor(
         val newUnit = catalog.save(GroupId(group), Kind.UNIT, ItemInput("g-$id", "Grama", "massa"), null)
         // Remove the referencing material first during cleanup.
         createdItems.add(0, newUnit.id)
-        catalog.save(GroupId(group), Kind.MATERIAL, original.value.copy(name = "Renomeado", unitId = newUnit.id), id)
+        assertThrows(DomainError.Conflict::class.java) {
+            catalog.save(GroupId(group), Kind.MATERIAL, original.value.copy(unitId = newUnit.id), id)
+        }
+        catalog.save(GroupId(group), Kind.MATERIAL, original.value.copy(name = "Renomeado"), id)
+        // Dado anterior à trava do cadastro (auditoria 2.15): a unidade já tinha sido trocada com saldo.
+        db.update("update item set unit_id=? where id=?", newUnit.id, id)
         put("$path/receipts/${UUID.randomUUID()}", incoming(newUnit.id), 409)
         val changed = get("/api/units/eduk/stock/materials").single { it["id"].stringValue() == id.toString() }
         assertFalse(changed["canReceive"].booleanValue())
         assertEquals(before["unitCode"], changed["unitCode"])
         assertEquals("Renomeado", changed["name"].stringValue()) // o nome segue o cadastro; a unidade do saldo fica a histórica
-        catalog.save(GroupId(group), Kind.MATERIAL, original.value.copy(active = false), id)
+        catalog.save(GroupId(group), Kind.MATERIAL, original.value.copy(name = "Renomeado", unitId = newUnit.id, active = false), id)
         assertFalse(get("/api/units/eduk/stock/materials").single { it["id"].stringValue() == id.toString() }["canReceive"].booleanValue())
         put("$path/receipts/${UUID.randomUUID()}", incoming(unit), 409)
         assertEquals(history, put("$path/receipts/$entry", incoming(unit, "999999999999.999999")))

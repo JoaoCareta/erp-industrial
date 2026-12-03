@@ -14,11 +14,13 @@ import erp.production.application.ExecutionService
 import erp.production.application.OrderLifecycle
 import erp.production.domain.StageCommand
 import erp.shared.kernel.Actor
+import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.MovementKind
 import erp.stock.application.MaterialLedgerService
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -154,7 +156,11 @@ class StockLedgerRegressionTest @Autowired constructor(
         stock.open(GroupId(group), PlantId(plant), material, UUID.randomUUID(), actor, BigDecimal.TEN, unit)
         val otherUnit = catalog.save(GroupId(group), Kind.UNIT, ItemInput("M", "Metros", "comprimento"), null).id
         val old = catalog.get(GroupId(group), material, Kind.MATERIAL)
-        catalog.save(GroupId(group), Kind.MATERIAL, old.value.copy(unitId = otherUnit), material)
+        assertThrows(DomainError.Conflict::class.java) {
+            catalog.save(GroupId(group), Kind.MATERIAL, old.value.copy(unitId = otherUnit), material)
+        }
+        // Dado anterior à trava do cadastro (auditoria 2.15): a unidade já tinha sido trocada com saldo.
+        db.update("update item set unit_id=? where id=?", otherUnit, material)
         val order = producer(otherUnit)
         val path = "production-orders/$order/finished-receipts/${UUID.randomUUID()}"
         repeat(2) { put(path, mapOf("quantity" to 3), 409) }

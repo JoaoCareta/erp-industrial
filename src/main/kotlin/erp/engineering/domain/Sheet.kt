@@ -87,7 +87,9 @@ object SheetLimits {
     val THICKNESS_MM = BigDecimal("1000")
 }
 
-private fun BigDecimal.fits(max: BigDecimal) = this <= max && stripTrailingZeros().scale() <= 6
+private const val DECIMAL_PLACES = 6
+
+private fun BigDecimal.fits(max: BigDecimal) = this <= max && stripTrailingZeros().scale() <= DECIMAL_PLACES
 
 /** Composição do produto: peças com roteiro, materiais e o destino opcional da produção. */
 data class Sheet(val pieces: List<PieceLine>, val materials: List<MaterialLine>, val output: StockOutput? = null) {

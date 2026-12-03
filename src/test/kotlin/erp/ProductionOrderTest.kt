@@ -19,6 +19,7 @@ import erp.shared.kernel.PlantId
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
@@ -705,7 +706,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(3, get("$legacy/finished-receipts")["received"].intValue())
     }
 
-    @Test fun internalLotsRetainTheirPhysicalOriginAcrossMixedMovementsAndUnitChanges() {
+    @Test fun internalLotsRetainTheirPhysicalOriginAndTheStockedUnitStaysFixed() {
         val material = plate()
         val opening = UUID.randomUUID()
         put("${stock(material)}/opening/$opening", mapOf("quantity" to "5", "unitId" to unit))
@@ -751,10 +752,11 @@ class ProductionOrderTest @Autowired constructor(
         balances(material, "2", "0", "2")
         val otherUnit = item(Kind.UNIT, "Par")
         val saved = catalog.get(GroupId(group), material, Kind.MATERIAL)
-        catalog.save(GroupId(group), Kind.MATERIAL, saved.value.copy(unitId = otherUnit), material)
-        val incompatible = order(version(otherUnit))
-        receive(incompatible, 1, 409)
-        assertEquals(0, get("$incompatible/finished-receipts")["received"].intValue())
+        val refused = assertThrows<DomainError.Conflict> {
+            catalog.save(GroupId(group), Kind.MATERIAL, saved.value.copy(unitId = otherUnit), material)
+        }
+        assertTrue(refused.message!!.contains("cadastre um material novo"))
+        catalog.save(GroupId(group), Kind.MATERIAL, saved.value.copy(name = "Placa renomeada"), material)
         assertEquals(2, get("$second/finished-receipts")["stock"].intValue())
     }
 

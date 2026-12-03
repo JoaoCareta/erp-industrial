@@ -12,6 +12,7 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.patch
+import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
 import org.springframework.test.web.servlet.request.RequestPostProcessor
 import tools.jackson.databind.JsonNode
@@ -136,6 +137,25 @@ class EntryIntegrityTest @Autowired constructor(val mvc: MockMvc, val db: JdbcTe
         put("/sales/${UUID.randomUUID()}", sale(quantity = 8))
         val error = put("/sales/products/$product/opening/correction", mapOf("quantity" to 7, "reason" to "Recontagem"), 409)
         assertTrue(error["error"].stringValue().contains("comprometem"))
+    }
+
+    /** Auditoria 2.7/2.8: código com teto e único sem diferenciar caixa, acento ou caractere invisível. */
+    @Test fun catalogCodesHaveCeilingsAndIgnoreCaseAndAccents() {
+        fun create(code: String, name: String = "Peça") = mvc.post("$base/catalog/part") {
+            with(admin)
+            contentType = MediaType.APPLICATION_JSON
+            content = json.writeValueAsString(mapOf("code" to code, "name" to name))
+        }.andReturn().response
+        assertEquals(200, create("CAT").status)
+        for (duplicate in listOf("cat", "Cát", "C${'\u200B'}AT", " CAT ")) {
+            val response = create(duplicate)
+            assertEquals(409, response.status, duplicate)
+            assertEquals("Código já cadastrado", json.readTree(response.contentAsString)["error"].stringValue())
+        }
+        assertEquals(400, create("C".repeat(41)).status)
+        assertEquals(400, create("NOVO", "N".repeat(161)).status)
+        val stored = db.queryForObject("select code from item where group_id=? and kind='part'", String::class.java, group)
+        assertEquals("CAT", stored)
     }
 
     @Test fun theReferencePriceComesFromTheChannelNotFromTheScreen() {

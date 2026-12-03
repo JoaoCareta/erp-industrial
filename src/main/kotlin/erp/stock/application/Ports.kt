@@ -52,6 +52,9 @@ interface MaterialAccounts {
 
     fun requestUsedByOtherMaterial(plant: PlantId, request: UUID, material: UUID): Boolean
 
+    /** O material já tem conta em alguma fábrica. */
+    fun opened(material: UUID): Boolean
+
     fun reversedSources(plant: PlantId): Set<UUID>
 
     fun append(movement: NewMovement)

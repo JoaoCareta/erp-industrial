@@ -6453,7 +6453,7 @@
       "ItemPhoto": {
         "type":"object",
         "required":["dataUrl"],
-        "properties":{"dataUrl":{"type":"string","nullable":true,"description":"PNG ou JPEG em data URL base64 com até 512 KiB e 16 megapixels. O valor nulo indica ausência de foto."}}
+        "properties":{"dataUrl":{"type":"string","nullable":true,"description":"PNG ou JPEG em data URL base64 com até 512 KiB e 4 megapixels. O valor nulo indica ausência de foto."}}
       },
       "CatalogWrite": {
         "allOf":[
@@ -6471,13 +6471,16 @@
             "description": "Classificação explícita de um material como subproduto. Omitir o campo preserva a classificação ao editar."
           },
           "code": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 40
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 160
           },
           "dimension": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 80
           },
           "active": {
             "type": "boolean"

@@ -52,7 +52,12 @@ class EngineeringRulesTest {
         invalid { CatalogRules.validate(Kind.PART, ItemInput("P", "Peça", categoryId = category.id), ::lookup) }
         val inactiveCategory = category.copy(value = category.value.copy(active = false))
         invalid { CatalogRules.validate(Kind.MATERIAL, material.value) { _, _ -> inactiveCategory } }
-        assertEquals(ItemInput("P", "Peça"), CatalogRules.normalized(ItemInput(" P ", " Peça ")))
+        assertEquals(ItemInput("P", "Peça"), CatalogRules.normalized(ItemInput(" P ", " Pe\u200Bça ")))
+        CatalogRules.validate(Kind.PART, ItemInput("C".repeat(CatalogRules.CODE_MAX), "N".repeat(CatalogRules.NAME_MAX)), ::lookup)
+        invalid { CatalogRules.validate(Kind.PART, ItemInput("C".repeat(CatalogRules.CODE_MAX + 1), "Peça"), ::lookup) }
+        invalid { CatalogRules.validate(Kind.PART, ItemInput("P", "N".repeat(10_000)), ::lookup) }
+        invalid { CatalogRules.validate(Kind.UNIT, ItemInput("UN", "Unidade", "D".repeat(CatalogRules.DIMENSION_MAX + 1)), ::lookup) }
+        invalid { CatalogRules.validate(Kind.PART, ItemInput("\u200B", "Peça"), ::lookup) }
         CatalogRules.requirePhotoAllowed(Kind.MATERIAL)
         CatalogRules.requirePhotoAllowed(Kind.PRODUCT)
         invalid { CatalogRules.requirePhotoAllowed(Kind.PART) }
