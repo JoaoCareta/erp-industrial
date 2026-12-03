@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Entrada de um cliente novo (auditoria P3, fase 4). Roda no servidor, como o dono dos serviços, com uma sessão kcadm.
+
+    python3 onboard_tenant.py --kcadm ~/keycloak/bin/kcadm.sh --group ID --name "Empresa" --plant ID \
+        --plant-name "Fábrica" --host empresa.exemplo.com.br --admin-login LOGIN --admin-name "Nome" --admin-email EMAIL
+
+Cria, só o que ainda não existe (repetir é seguro):
+1. o realm do cliente, a partir de infra/realm-template.json, com o segredo do `erp-directory` gerado aqui e gravado em
+   `~/.config/erp-industrial/tenants/<grupo>.secret` (modo 600), o arquivo que a API lê;
+2. o primeiro administrador no realm, com senha provisória em `<grupo>.first-login` (modo 600), trocada no primeiro login;
+3. grupo, fábrica, cliente (`tenant`), conta e administração no banco, pela conta das migrações.
+
+Nenhum segredo aparece na tela. O DNS e o virtual host do Apache ficam à mão: o script mostra os passos no fim.
+"""
+import argparse
+import json
+import os
+import re
+import secrets
+import subprocess
+import sys
+import uuid
+from pathlib import Path
+
+from configure_directory import PRODUCTION_BASE, Kcadm, SetupError, get_id, write_private
+from rotate_secrets import API_ENV, database, read_env
+
+HERE = Path(__file__).resolve().parent
+# Instalado ao lado do script no servidor; no repositório, em infra/.
+TEMPLATE = next(p for p in (HERE / "realm-template.json", HERE.parent / "infra" / "realm-template.json") if p.exists())
+SECRETS = Path.home() / ".config" / "erp-industrial" / "tenants"
+IDENTIFIER = re.compile(r"[a-z0-9][a-z0-9-]{1,62}")
+HOST = re.compile(r"(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
+ACCOUNTS = uuid.UUID("6f1c3f4e-6d55-4a8f-9a53-2f0f6d7c9b10")
+
+
+def realm_json(realm, name, origin, secret):
+    """O modelo com os quatro valores trocados; cada valor entra escapado como texto JSON."""
+    text = TEMPLATE.read_text(encoding="utf-8")
+    for key, value in (("REALM", realm), ("DISPLAY_NAME", name), ("WEB_ORIGIN", origin), ("ERP_DIRECTORY_SECRET", secret)):
+        text = text.replace("${%s}" % key, json.dumps(value)[1:-1])
+    return json.loads(text)
+
+
+def private_secret(path):
+    """Segredo já gravado numa execução anterior, ou um novo, gravado antes de chegar ao Keycloak."""
+    if path.exists():
+        return path.read_text(encoding="utf-8").strip()
+    value = secrets.token_urlsafe(32)
+    write_private(path, value + "\n")
+    return value
+
+
+def ensure_realm(root, realm, name, origin, secret_file):
+    secret = private_secret(secret_file)
+    if not any(r.get("realm") == realm for r in root.call("get", "realms")):
+        root.call("create", "realms", data=realm_json(realm, name, origin, secret))
+    return secret
+
+
+def ensure_admin(admin, login, name, email, first_login, account):
+    """Usuário do primeiro administrador; a senha provisória fica num arquivo privado e expira no primeiro login."""
+    found = [u for u in admin.call("get", "users", query="username=" + login) if u.get("username") == login]
+    if found:
+        return get_id(found[0])
+    password = secrets.token_urlsafe(18)
+    first, _, last = name.partition(" ")
+    admin.call("create", "users", data={
+        "username": login, "email": email, "firstName": first, "lastName": last, "enabled": True, "emailVerified": False,
+        "requiredActions": ["UPDATE_PASSWORD"], "attributes": {"erpAccountId": [str(account)]},
+        "credentials": [{"type": "password", "value": password, "temporary": True}],
+    })
+    write_private(first_login, "login=%s\nsenha provisória=%s\n" % (login, password))
+    return get_id([u for u in admin.call("get", "users", query="username=" + login) if u.get("username") == login][0])
+
+
+def sql_text(value):
+    return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
+def database_rows(args, issuer, jwks, subject, account):
+    group, plant = sql_text(args.group), sql_text(args.plant)
+    return "\n".join([
+        "start transaction;",
+        "insert ignore into business_group(id,name) values(%s,%s);" % (group, sql_text(args.name)),
+        "insert ignore into plant(id,group_id,name) values(%s,%s,%s);" % (plant, group, sql_text(args.plant_name)),
+        "insert ignore into tenant(group_id,issuer,jwks_uri,realm,web_host) values(%s,%s,%s,%s,%s);"
+        % (group, sql_text(issuer), sql_text(jwks), sql_text(args.group), sql_text(args.host)),
+        "insert ignore into account(id,group_id,issuer,subject,name,directory_login,email) values(%s,%s,%s,%s,%s,%s,%s);"
+        % (sql_text(str(account)), group, sql_text(issuer), sql_text(subject), sql_text(args.admin_name),
+           sql_text(args.admin_login), sql_text(args.admin_email)),
+        "insert ignore into user_policy(plant_id,account_id,administrator) values(%s,%s,true);" % (plant, sql_text(str(account))),
+        "commit;",
+    ]) + "\n"
+
+
+def apply_sql(sql, run=subprocess.run):
+    api = read_env(API_ENV)
+    host, port, name = database(api["DB_URL"])
+    result = run(["mariadb", "-h", host, "-P", port, "-u", api["DB_MIGRATE_USER"], name, "--batch"], input=sql.encode(),
+                 env=dict(os.environ, MYSQL_PWD=api["DB_MIGRATE_PASSWORD"]), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    if result.returncode != 0:
+        raise SetupError("o banco recusou o cadastro: " + result.stderr.decode(errors="replace").strip())
+
+
+def onboard(args, root, admin_for, check, run=subprocess.run, secrets_dir=SECRETS):
+    secrets_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    issuer = "%s/realms/%s" % (args.issuer_base or "https://%s/auth" % args.host, args.group)
+    jwks = "%s/realms/%s/protocol/openid-connect/certs" % (args.server, args.group)
+    secret = ensure_realm(root, args.group, args.name, "https://" + args.host, secrets_dir / (args.group + ".secret"))
+    account = uuid.uuid5(ACCOUNTS, issuer + "|" + args.admin_login)
+    subject = ensure_admin(admin_for(args.group), args.admin_login, args.admin_name, args.admin_email,
+                           secrets_dir / (args.group + ".first-login"), account)
+    check(issuer, args.server, "erp-directory", secret)
+    apply_sql(database_rows(args, issuer, jwks, subject, account), run)
+    return issuer
+
+
+def main():
+    from check_directory import DirectoryCheckError, check_directory
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--kcadm", required=True)
+    parser.add_argument("--config", type=Path, help="Sessão kcadm já autenticada no realm master")
+    parser.add_argument("--server", default=PRODUCTION_BASE, help="Base de loopback do Keycloak")
+    parser.add_argument("--issuer-base", help="Base pública do Keycloak; padrão https://<host>/auth")
+    for name in ("group", "name", "plant", "plant-name", "host", "admin-login", "admin-name", "admin-email"):
+        parser.add_argument("--" + name, required=True)
+    args = parser.parse_args()
+    args.server = args.server.rstrip("/")
+    if not IDENTIFIER.fullmatch(args.group) or not IDENTIFIER.fullmatch(args.plant) or args.group in ("master", "industrial"):
+        parser.exit(1, "Grupo e fábrica: letras minúsculas, números e hífen; master e industrial são reservados.\n")
+    if not HOST.fullmatch(args.host):
+        parser.exit(1, "Endereço inválido: use só o nome, como empresa.exemplo.com.br.\n")
+    try:
+        issuer = onboard(args, Kcadm(args.kcadm, args.config, args.server, "master"),
+                         lambda realm: Kcadm(args.kcadm, args.config, args.server, realm), check_directory)
+    except (SetupError, DirectoryCheckError) as error:
+        parser.exit(1, "Entrada interrompida: %s\n" % error)
+    print("Cliente %s cadastrado; emissor %s." % (args.group, issuer))
+    print("Senha provisória do primeiro administrador em %s (entregue em mãos e apague)." % (SECRETS / (args.group + ".first-login")))
+    print("Falta, à mão:")
+    print("  1. DNS: %s apontando para este servidor." % args.host)
+    print("  2. Apache: virtual host de %s com HTTPS, levando /, /api e /auth aos mesmos destinos do endereço atual." % args.host)
+    print("  3. api.env com ERP_DIRECTORY_SECRETS=%s (uma vez só; reinicie o erp-api depois)." % SECRETS)
+    print("  4. Abra https://%s e entre com o primeiro administrador." % args.host)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
