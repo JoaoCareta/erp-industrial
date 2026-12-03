@@ -473,6 +473,8 @@ test("painel filtra datas, abre origem e só exibe áreas autorizadas", async ()
   expect(screen.queryByText(/Kits vendidos/)).toBeNull();
   await field("Início do período", "");
   await screen.findByText("Confira as datas do período.");
+  await field("Início do período", "2025-11-26");
+  await screen.findByText("O período máximo é de 1 ano.");
   await field("Início do período", "2026-01-01");
   await field("Fim do período", "2026-11-27");
   await screen.findByText(/Kits conferidos líquidos · 30/);

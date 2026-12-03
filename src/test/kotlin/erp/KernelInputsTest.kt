@@ -35,7 +35,12 @@ class KernelInputsTest {
                 }.message,
             )
         }
-        BusinessDate.period(BusinessDate.FIRST, BusinessDate.LAST_QUERY)
+        BusinessDate.period(LocalDate.of(2025, 3, 10), LocalDate.of(2026, 3, 10))
+        assertEquals(
+            "O período máximo é de 1 ano",
+            assertThrows<DomainError.Invalid> { BusinessDate.period(LocalDate.of(2025, 3, 10), LocalDate.of(2026, 3, 11)) }.message,
+        )
+        assertThrows<DomainError.Invalid> { BusinessDate.period(BusinessDate.FIRST, BusinessDate.LAST_QUERY) }
         assertThrows<DomainError.Invalid> { BusinessDate.period(LocalDate.MIN, today) }
         assertThrows<DomainError.Invalid> { BusinessDate.period(today, LocalDate.MAX) }
     }

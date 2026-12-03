@@ -70,8 +70,11 @@ class PurchaseController(
         @RequestParam(required = false) until: LocalDate?,
         @RequestParam(required = false) supplier: String?,
     ): PurchaseSummary {
-        BusinessDate.period(from ?: BusinessDate.FIRST, until ?: BusinessDate.FIRST)
-        return purchases.summary(access.plant, materialId, from, until, supplier, scope(access))
+        // Sem datas, vale o último ano até hoje; o período nunca passa de 1 ano.
+        val end = until ?: from?.plusYears(1)?.coerceAtMost(calendar.today(access.plant)) ?: calendar.today(access.plant)
+        val start = from ?: end.minusYears(1)
+        BusinessDate.period(start, end)
+        return purchases.summary(access.plant, materialId, start, end, supplier, scope(access))
     }
 
     @PutMapping("/{id}")

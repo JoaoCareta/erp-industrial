@@ -33,6 +33,16 @@ class JdbcPurchases(private val db: JdbcTemplate) : PurchaseRepository {
     override fun all(plant: PlantId): List<Purchase> =
         db.query("select * from material_purchase where plant_id=? order by purchase_date desc,created_at desc,id", purchase, plant.value)
 
+    override fun ofMaterial(plant: PlantId, material: UUID, from: LocalDate, until: LocalDate): List<Purchase> = db.query(
+        """select * from material_purchase where plant_id=? and material_id=? and purchase_date between ? and ?
+        order by purchase_date desc,created_at desc,id""",
+        purchase,
+        plant.value,
+        material,
+        from,
+        until,
+    )
+
     override fun find(plant: PlantId, id: UUID): Purchase? =
         db.query("select * from material_purchase where plant_id=? and id=?", purchase, plant.value, id).singleOrNull()
 

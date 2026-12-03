@@ -23,7 +23,7 @@ Abra [o ERP local](http://localhost:18080). Os serviços de desenvolvimento usam
 
 Ao abrir, reabrir ou atualizar um PR, o GitHub Actions executa a suíte completa. A verificação final exige os casos de aceite da [matriz](scripts/acceptance.py), incluindo os limites das 168 horas, a conciliação do extrato com sequências reproduzíveis, o contrato das respostas por perfil e fábrica e o lote de terceiros de 100 kits.
 
-Dois ensaios operacionais rodam no ambiente descartável. O de carga intercala quatro apontamentos e duas leituras do Kanban por rodada, durante dez rodadas. O critério inicial do CI é zero erros, reconciliação dos 40 consumos e percentil 95 de até cinco segundos para cada operação. O relatório fica em `reports/shift-load.json`. O ensaio de recuperação restaura um backup lógico em outro MariaDB vazio, compara a OS parcial e o extrato pela API e retoma o consumo na cópia. Ambos publicam o resultado em `reports/operations.xml`.
+Dois ensaios operacionais rodam no ambiente descartável. O de carga intercala quatro apontamentos, duas leituras do Kanban e quatro relatórios de 1 ano do Painel por rodada, durante dez rodadas. Os relatórios passam por um portão de três vagas, das dez conexões do pool, e cada consulta deles para em 10 s; qualquer outra consulta para em 30 s, e nenhum período de consulta passa de 1 ano. O critério inicial do CI é zero erros, reconciliação dos 40 consumos e percentil 95 de até cinco segundos para cada operação, relatórios incluídos. O relatório fica em `reports/shift-load.json`. O ensaio de recuperação restaura um backup lógico em outro MariaDB vazio, compara a OS parcial e o extrato pela API e retoma o consumo na cópia. Ambos publicam o resultado em `reports/operations.xml`.
 
 ### Tema de acesso da estação
 

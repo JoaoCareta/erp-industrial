@@ -7,7 +7,7 @@ import { fromSearch, toSearch } from "../src/app/navigation";
 import { ApiError, apiUrl, createHttpClient } from "../src/shared/api/http";
 import { forgetAllCommands, useIdempotentCommand } from "../src/shared/commands/useIdempotentCommand";
 import { parseDecimal, parsePositiveDecimal } from "../src/shared/domain/decimal";
-import { currentWeek, isoWeek, todayIn } from "../src/shared/format/dates";
+import { currentWeek, isoWeek, todayIn, withinYear } from "../src/shared/format/dates";
 import { money } from "../src/shared/format/money";
 import { useRead } from "../src/shared/reads/useRead";
 import type { Route } from "../src/shared/navigation/routes";
@@ -38,6 +38,10 @@ describe("datas no fuso da fábrica", () => {
     expect(isoWeek("2021-01-03")).toBe("53/2020");
     expect(isoWeek("2024-12-30")).toBe("1/2025");
     expect(isoWeek("2026-11-27")).toBe("48/2026");
+  });
+  test("período de consulta vai até 1 ano", () => {
+    expect([withinYear("2025-03-10", "2026-03-10"), withinYear("2025-03-10", "2026-03-11")]).toEqual([true, false]);
+    expect([withinYear("2024-02-29", "2025-02-28"), withinYear("2024-02-29", "2025-03-01")]).toEqual([true, false]);
   });
 });
 
