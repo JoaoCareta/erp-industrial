@@ -1289,7 +1289,10 @@ export interface paths {
         /** Listar as ordens da fábrica com production.read */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Valor de next da página anterior */
+                    after?: string;
+                };
                 header?: never;
                 path: {
                     plant: string;
@@ -1304,7 +1307,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ProductionOrder"][];
+                        "application/json": components["schemas"]["ProductionOrderPage"];
                     };
                 };
                 /** @description Credencial inválida */
@@ -1841,7 +1844,10 @@ export interface paths {
         /** Consultar saldo e extrato do material */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Valor de next da página anterior */
+                    after?: string;
+                };
                 header?: never;
                 path: {
                     plant: string;
@@ -3295,7 +3301,12 @@ export interface paths {
         /** Histórico de vendas */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Busca por canal, data (aaaa-mm-dd ou dd/mm/aaaa) ou nome do produto, até 100 caracteres */
+                    q?: string;
+                    /** @description Valor de next da página anterior */
+                    after?: string;
+                };
                 header?: never;
                 path: {
                     plant: string;
@@ -3310,7 +3321,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Sale"][];
+                        "application/json": components["schemas"]["SalePage"];
                     };
                 };
                 /** @description Dados inválidos */
@@ -3438,7 +3449,51 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Consultar uma venda com sales.read, inclusive fora da página do histórico */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Sale"];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Venda ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         /** Confirmar a venda e reservar o disponível até expedição ou cancelamento */
         put: {
             parameters: {
@@ -4066,7 +4121,20 @@ export interface paths {
         /** Listar compras */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Só a compra indicada */
+                    id?: string;
+                    /** @description Só compras do material */
+                    materialId?: string;
+                    /** @description Trecho do fornecedor, sem diferenciar maiúsculas */
+                    supplier?: string;
+                    /** @description Data inicial */
+                    from?: string;
+                    /** @description Data final */
+                    until?: string;
+                    /** @description Valor de next da página anterior */
+                    after?: string;
+                };
                 header?: never;
                 path: {
                     plant: string;
@@ -4081,7 +4149,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Purchase"][];
+                        "application/json": components["schemas"]["PurchasePage"];
                     };
                 };
                 /** @description Dados inválidos */
@@ -7293,6 +7361,21 @@ export interface components {
             id: string;
             name: string;
         };
+        /** @description Até 100 itens; next pede a página seguinte e é nulo na última */
+        ProductionOrderPage: {
+            items: components["schemas"]["ProductionOrder"][];
+            next: string | null;
+        };
+        /** @description Até 100 itens; next pede a página seguinte e é nulo na última */
+        SalePage: {
+            items: components["schemas"]["Sale"][];
+            next: string | null;
+        };
+        /** @description Até 100 itens; next pede a página seguinte e é nulo na última */
+        PurchasePage: {
+            items: components["schemas"]["Purchase"][];
+            next: string | null;
+        };
         AuditPage: {
             entries: components["schemas"]["AuditEntry"][];
             /**
@@ -7613,12 +7696,32 @@ export interface components {
             /** Format: uuid */
             receiptId?: string | null;
             actorName?: string | null;
+            /** @description Já estornado, mesmo com o estorno em outra página */
+            reversed?: boolean;
+            /**
+             * @description Tipo da origem de um estorno
+             * @enum {string|null}
+             */
+            sourceKind?: "opening" | "receipt" | "reversal" | "consumption" | "internal" | null;
+            /**
+             * Format: date-time
+             * @description Instante da origem de um estorno
+             */
+            sourceAt?: string | null;
         };
         StockStatement: {
             physical: components["schemas"]["StockQuantity"];
             reserved: components["schemas"]["StockQuantity"];
             available: components["schemas"]["StockQuantity"];
             unitCode: string;
+            /**
+             * Format: int64
+             * @description Total de movimentos do material
+             */
+            movementCount: number;
+            /** @description Pede a página anterior do extrato; nulo na última */
+            next: string | null;
+            /** @description Uma página do extrato, do mais recente para o mais antigo */
             movements: components["schemas"]["StockMovement"][];
             releases?: components["schemas"]["ReservationRelease"][];
         };

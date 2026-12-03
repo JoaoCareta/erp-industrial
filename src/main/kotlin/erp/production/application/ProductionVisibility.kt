@@ -17,11 +17,13 @@ import erp.production.domain.StageProjection
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Keyed
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.forbidden
 import erp.shared.kernel.keyed
 import erp.shared.kernel.notFound
+import erp.shared.kernel.pageCursor
 import org.springframework.stereotype.Service
 import java.util.UUID
 
@@ -94,9 +96,11 @@ class ProductionVisibility(
     fun fullOrder(plant: PlantId, reading: RecordScope, order: OrderView) =
         projection(plant, reading, ProductionView.ORDERS).fullOrder(order)
 
-    fun orders(actor: Actor, plant: PlantId): List<OrderView> {
+    /** Uma página pode vir com menos itens que o tamanho: o filtro de setores esconde as OS fora do alcance. */
+    fun orders(actor: Actor, plant: PlantId, cursor: String?): Page<OrderView> {
         val filter = projection(plant, authorizer.scope(actor, ProductionView.ORDERS.open, plant), ProductionView.ORDERS)
-        return orders.list(plant).mapNotNull(filter::order)
+        val after = pageCursor(cursor, 1) { it[0].toLong() }
+        return Page.of(orders.page(plant, after, Page.SIZE + 1)) { listOf(it.number) }.map { it.mapNotNull(filter::order) }
     }
 
     fun order(actor: Actor, plant: PlantId, id: UUID): OrderView {

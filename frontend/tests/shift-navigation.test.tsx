@@ -23,7 +23,9 @@ test("compra aberta pelo painel mantém a origem, permite voltar ao histórico e
   let summaryAttempts = 0;
   const api = vi.fn(async (path: string) => {
     if (path === "purchases/materials") return [plate];
-    if (path === "purchases") return [purchase, { ...purchase, id: "second", supplier: "Serraria B", reversed: true }];
+    const second = { ...purchase, id: "second", supplier: "Serraria B", reversed: true };
+    if (path === "purchases?id=second") return { items: [second], next: null };
+    if (path === "purchases" || path === "purchases?materialId=plate") return { items: [purchase, second], next: null };
     expect(path).toBe("purchases/summary?materialId=plate&supplier=");
     if (++summaryAttempts === 1) throw Error("Falha ao consultar o resumo");
     return { quantity: "0", amount: "0.00", last: null, average: null };
@@ -33,7 +35,7 @@ test("compra aberta pelo painel mantém a origem, permite voltar ao histórico e
   expect(within(list).getByText(/Serraria B.*Estornada/)).toBeTruthy();
   expect(within(list).queryByText(/Serraria A/)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Ver todas as compras" }));
-  expect(within(list).getByText(/Serraria A/)).toBeTruthy();
+  expect(await within(list).findByText(/Serraria A/)).toBeTruthy();
   expect(screen.queryByText("Estornar compra")).toBeNull();
   fireEvent.change(screen.getByLabelText("Material do resumo"), { target: { value: plate.id } });
   fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));

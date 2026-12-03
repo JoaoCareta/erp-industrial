@@ -41,7 +41,9 @@ const dispatch = (saleId: string, dispatchId: string) => sale(saleId) + "/" + ur
 
 export const salesPaths = {
   products: "sales/products",
-  sales: "sales",
+  /** Histórico paginado; [q] busca no servidor por produto, canal ou data. */
+  sales: (q: string) => (q ? "sales?q=" + encodeURIComponent(q) : "sales"),
+  sale: (saleId: string) => sale(saleId),
   /** Canais habilitados para novas vendas. */
   channels: "sales/channels",
   dispatches: (saleId: string) => sale(saleId) + "/dispatches",

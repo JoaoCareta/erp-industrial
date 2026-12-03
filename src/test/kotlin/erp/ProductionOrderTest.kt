@@ -868,7 +868,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(20, get(receipts)["stock"].intValue())
         assertEquals(30, get(receipts)["received"].intValue())
         assertEquals(90, put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 70))["stock"].intValue())
-        assertEquals(1, get("/api/units/$plant/sales").size())
+        assertEquals(1, get("/api/units/$plant/sales")["items"].size())
         assertEquals(listOf(10), events.stream(SaleConfirmed::class.java).map { it.quantity }.toList())
     }
 
@@ -936,6 +936,7 @@ class ProductionOrderTest @Autowired constructor(
         put("$second/reversal")
         put("$second/reversal")
         balances(material, "10", "0", "10")
+        assertEquals(1, get(path)["items"].count { it["reversed"].booleanValue() })
         assertEquals("10.00", get("$path/summary?materialId=$material")["average"].stringValue())
         assertEquals(2, events.stream(PurchaseRecorded::class.java).count())
         assertEquals(1, events.stream(PurchaseReversed::class.java).count())
@@ -1937,7 +1938,19 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(saved, put(path, data))
         put(path, data + ("channelId" to "shopee"), 409)
         put("$sales/${UUID.randomUUID()}", data, 400)
-        assertEquals(saved, get(sales).single())
+        assertEquals(saved, get(sales)["items"].single())
+        // P5.1: busca no servidor por canal, data (dois formatos) e nome do produto; venda aberta por link pelo id.
+        val name = get("$sales/products").single()["name"].stringValue()
+        for (found in listOf("mercado", "2026-11", "27/11/2026", name.takeLast(4).uppercase())) {
+            assertEquals(saved, get("$sales?q=$found")["items"].single(), found)
+        }
+        for (missing in listOf("shopee", "2026-12", "_")) assertTrue(get("$sales?q=$missing")["items"].isEmpty, missing)
+        get("$sales?q=" + "x".repeat(101), 400)
+        assertEquals(saved, get("$sales/${saved["id"].stringValue()}"))
+        get("$sales/${UUID.randomUUID()}", 404)
+        assertEquals(saved, get("$sales?after=2026-11-28~2000-01-01T00:00~${UUID.randomUUID()}")["items"].single())
+        assertTrue(get("$sales?after=2026-11-27~2000-01-01T00:00~${UUID.randomUUID()}")["items"].isEmpty)
+        get("$sales?after=ontem~x~y", 400)
         assertEquals(1, get("$sales/products").single()["balance"]["reserved"].intValue())
         assertEquals(5, get("$sales/products").single()["balance"]["physical"].intValue())
     }
@@ -1984,7 +1997,7 @@ class ProductionOrderTest @Autowired constructor(
         )) {
             put("$sales/${UUID.randomUUID()}", sale + invalid, 400)
         }
-        val row = get(sales).single()
+        val row = get(sales)["items"].single()
         for (different in listOf(
             mapOf("quantity" to 2),
             mapOf("date" to "2026-11-26"),
@@ -2078,7 +2091,25 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("140.00", get("$sum&from=2026-11-27&until=2026-11-27&supplier=Sul")["amount"].stringValue())
         for (filter in listOf("from=2026-11-28", "until=2026-11-26", "supplier=Nenhum")) assertTrue(get("$sum&$filter")["average"].isNull)
         get("$sum&from=2026-11-28&until=2026-11-27", 400)
-        assertEquals(1, get(path).size())
+        assertEquals(1, get(path)["items"].size())
+        // P5.1: os filtros do histórico rodam no banco; o estorno marca só as compras da página.
+        val bought = get(path)["items"].single()
+        assertEquals(key.toString(), bought["id"].stringValue())
+        assertFalse(bought["reversed"].booleanValue())
+        for (filter in listOf("id=$key", "materialId=$material", "supplier=sul", "from=2026-11-27", "until=2026-11-27")) {
+            assertEquals(bought, get("$path?$filter")["items"].single(), filter)
+        }
+        for (filter in listOf(
+            "id=${UUID.randomUUID()}",
+            "materialId=${UUID.randomUUID()}",
+            "supplier=_",
+            "from=2026-11-28",
+            "until=2026-11-26",
+        )) {
+            assertTrue(get("$path?$filter")["items"].isEmpty, filter)
+        }
+        get("$path?from=2026-11-28&until=2026-11-27", 400)
+        get("$path?after=x", 400)
         put("$path/${UUID.randomUUID()}/reversal", status = 404)
         val planning = "/api/units/$plant/planning/replenishment?material=$material&from=2026-06-01&until=2027-05-31"
         assertTrue(get("$planning&basis=available&threshold=11")["reorder"].booleanValue())
@@ -2596,9 +2627,21 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(1, released["version"].intValue())
         assertEquals(released, put("$path/release"))
         assertEquals(released, put(path, command()))
-        assertEquals(released, get(base).single())
+        assertEquals(released, get(base)["items"].single())
+        // P5.1: o cursor é o número da última OS lida; a página seguinte começa abaixo dele.
+        val second = put("$base/${UUID.randomUUID()}", command())
+        val first = get(base)
+        assertEquals(listOf(second["number"], released["number"]), first["items"].values().map { it["number"] }.toList())
+        assertTrue(first["next"].isNull)
+        assertEquals(released, get("$base?after=${second["number"].longValue()}")["items"].single())
+        assertTrue(get("$base?after=${released["number"].longValue()}")["items"].isEmpty)
+        for (bad in listOf("x", "1~2")) get("$base?after=$bad", 400)
         balances(plates, "100", "30", "70")
-        val actor = db.queryForList("select created_by,released_by from production_order where plant_id=?", plant).single()
+        val actor = db.queryForList(
+            "select created_by,released_by from production_order where plant_id=? and number=?",
+            plant,
+            released["number"].longValue(),
+        ).single()
         assertTrue(actor.values.all { it == account.toString() })
     }
 
@@ -2683,7 +2726,7 @@ class ProductionOrderTest @Autowired constructor(
         val other = "second-$plant"
         db.update("insert into plant(id,group_id,name) values(?,?,?)", other, group, other)
         val there = "/api/units/$other/production-orders"
-        assertTrue(get(there).isEmpty)
+        assertTrue(get(there)["items"].isEmpty)
         get("$there/$id", 404)
         put("$there/$id/release", status = 404)
         put("$there/$id", command())
@@ -2703,7 +2746,7 @@ class ProductionOrderTest @Autowired constructor(
     @Test fun rejectsUnrepresentableLotBeforeCreatingOrder() {
         publish(plate() to "999999999999.999999")
         put("$base/${UUID.randomUUID()}", command(kits = 2), 409)
-        assertTrue(get(base).isEmpty)
+        assertTrue(get(base)["items"].isEmpty)
     }
 
     @Test fun rejectsUnpublishedSheetsAndNonIntegralKitCounts() {
@@ -2711,7 +2754,7 @@ class ProductionOrderTest @Autowired constructor(
         put(path, command(), 404)
         for (bad in listOf(-1, 0, "100", 1.5, 2147483648L)) put(path, command() + ("quantity" to bad), 400)
         put(path, command(version = 0), 400)
-        assertTrue(get(base).isEmpty)
+        assertTrue(get(base)["items"].isEmpty)
         publish()
         put(path, command())
         val order = put("$path/release")

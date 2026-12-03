@@ -264,7 +264,7 @@ test("ligação entre OS e quadro preserva a seleção e mostra as reservas apó
   portal((path) => {
     if (path === board) return [afterCut, { ...initial, orderId: "other", number: 2 }];
     if (path.endsWith("/finished-receipts")) return { received: 0, lost: 0, remaining: order.quantity, stock: 0 };
-    if (path === "production-orders") return [order];
+    if (path === "production-orders") return { items: [order], next: null };
     if (path === execution || path === "production-orders/vila/execution")
       return ++reads === 1 ? new Response("", { status: 503 }) : afterCut;
     return order;

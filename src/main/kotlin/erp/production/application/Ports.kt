@@ -35,6 +35,9 @@ data class StepTotal(val order: UUID, val piece: Int, val step: Int, val amount:
 interface OrderRepository {
     fun list(plant: PlantId): List<ProductionOrder>
 
+    /** Até [limit] OS com número menor que [before], da mais nova para a mais antiga. */
+    fun page(plant: PlantId, before: Long?, limit: Int): List<ProductionOrder>
+
     fun released(plant: PlantId): List<ProductionOrder>
 
     /** OS de montagem já liberadas, abertas ou encerradas. */

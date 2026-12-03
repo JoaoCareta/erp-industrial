@@ -30,13 +30,21 @@ export type Movement = {
   orderId?: string;
   receiptId?: string;
   actorName?: string;
+  /** Já estornado, mesmo que o estorno esteja em outra página do extrato. */
+  reversed?: boolean;
+  /** Tipo e instante da origem de um estorno, para o rótulo em qualquer página. */
+  sourceKind?: MovementKind | null;
+  sourceAt?: string | null;
 };
 export type Balance = {
   physical: string;
   reserved: string;
   available: string;
   unitCode: string;
+  /** Uma página do extrato, do mais recente para o mais antigo; `next` pede a anterior. */
   movements: Movement[];
+  movementCount: number;
+  next: string | null;
   releases?: { orderId: string; quantity: string }[];
 };
 export type Operation =
@@ -52,8 +60,19 @@ export const movementTitles: Record<MovementKind, string> = {
 };
 
 /** Só inventário inicial e entradas manuais podem ser estornados, uma única vez. */
-export function canReverse(movement: Movement, reversed: Set<string | null>): boolean {
-  return (movement.kind === "opening" || movement.kind === "receipt") && !reversed.has(movement.requestId);
+export function canReverse(movement: Movement): boolean {
+  return (movement.kind === "opening" || movement.kind === "receipt") && !movement.reversed;
+}
+
+/** Rótulo de cada movimento da página e da origem de cada estorno, que pode estar em outra página. */
+export function originLabels(movements: Movement[], formatDate: (instant: string) => string): Map<string, string> {
+  const labels = new Map<string, string>();
+  for (const m of movements) {
+    labels.set(m.requestId, movementTitles[m.kind] + " · " + formatDate(m.occurredAt));
+    if (m.sourceId && m.sourceKind && m.sourceAt && !labels.has(m.sourceId))
+      labels.set(m.sourceId, movementTitles[m.sourceKind] + " · " + formatDate(m.sourceAt));
+  }
+  return labels;
 }
 
 export function parseStockIntent(raw: unknown): StockIntent | null {

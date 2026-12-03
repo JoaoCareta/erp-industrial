@@ -23,6 +23,7 @@ import erp.production.application.ReceiptService
 import erp.production.application.RecountService
 import erp.production.domain.StageCommand
 import erp.shared.kernel.Caps
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
 import erp.shared.kernel.forbidden
@@ -76,7 +77,8 @@ class ProductionOrderController(
 
     @ScopedProjection
     @GetMapping
-    fun list(@PathVariable plant: String): List<OrderView> = visibility.orders(currentActor(), PlantId(plant))
+    fun list(@PathVariable plant: String, @RequestParam(required = false) after: String?): Page<OrderView> =
+        visibility.orders(currentActor(), PlantId(plant), after)
 
     @ScopedProjection
     @GetMapping("/{id}")

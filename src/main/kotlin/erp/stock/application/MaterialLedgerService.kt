@@ -7,10 +7,12 @@ import erp.engineering.api.StockCatalog
 import erp.engineering.api.StockedMaterials
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.notFound
+import erp.shared.kernel.pageCursor
 import erp.shared.kernel.plain
 import erp.stock.api.Balance
 import erp.stock.api.MaterialBalance
@@ -67,9 +69,9 @@ class MaterialLedgerService(
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    override fun balance(group: GroupId, plant: PlantId, material: UUID): Balance {
+    override fun balance(group: GroupId, plant: PlantId, material: UUID, cursor: String?): Balance {
         val account = accounts.find(plant, material) ?: catalog.find(group, material)?.account() ?: missing()
-        return statement(plant, account)
+        return statement(plant, account, pageCursor(cursor, 1) { it[0].toLong() })
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -84,7 +86,7 @@ class MaterialLedgerService(
     override fun reverse(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, source: UUID): Balance =
         post(group, plant, material, Posting.Reversal(request, source), actor)
 
-    override fun reversedMovements(plant: PlantId): Set<UUID> = accounts.reversedSources(plant)
+    override fun reversedMovements(plant: PlantId, among: Collection<UUID>): Set<UUID> = accounts.reversedSources(plant, among)
 
     /**
      * O bloqueio da conta serializa os lançamentos do material. A chave da requisição tem escopo de fábrica e a comparação
@@ -127,17 +129,21 @@ class MaterialLedgerService(
         Quantity.of(accounts.reserved(plant, account.materialId)),
     ) { lots.remaining(plant, account.materialId).fold(Quantity.ZERO) { sum, lot -> sum + lot.remainder } }
 
-    private fun statement(plant: PlantId, account: StockAccount): Balance {
-        val movements = accounts.movements(plant, account.materialId)
-        val physical = movements.sumOf { it.quantity.toBigDecimal() }
-        val reserved = accounts.reserved(plant, account.materialId)
+    /** Saldo somado no banco e uma página do extrato, a partir da sequência [before] (a primeira página quando nulo). */
+    private fun statement(plant: PlantId, account: StockAccount, before: Long? = null): Balance {
+        val material = account.materialId
+        val physical = accounts.physical(plant, material)
+        val reserved = accounts.reserved(plant, material)
+        val page = Page.of(accounts.movementPage(plant, material, before, Page.SIZE + 1)) { listOf(it.first) }
         return Balance(
             physical.plain(),
             reserved.plain(),
             (physical - reserved).plain(),
             account.unitCode,
-            movements,
-            accounts.releases(plant, account.materialId),
+            page.items.map { it.second },
+            accounts.releases(plant, material),
+            accounts.movementCount(plant, material),
+            page.next,
         )
     }
 

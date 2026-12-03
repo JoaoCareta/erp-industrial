@@ -81,7 +81,7 @@ class UnitFieldProjectionTest @Autowired constructor(
             mvc.get("/api/units/eduk/" + path) {
                 with(user)
             }.andExpect { status { isOk() } }.andReturn().response.contentAsByteArray,
-        )
+        ).let { it["items"] ?: it }
             .first { it["id"].stringValue() == rowId }
         val channels = "costs/channels?productId=$product"
         val simulation = "/api/units/eduk/costs/products/$product/versions/$version/simulation"
@@ -166,7 +166,7 @@ class UnitFieldProjectionTest @Autowired constructor(
         }
         fun read(path: String) =
             json.readTree(mvc.get(prefix + path) { with(user) }.andExpect { status { isOk() } }.andReturn().response.contentAsByteArray)
-        fun row(path: String, uuid: UUID) = read(path).first { it["id"].stringValue() == uuid.toString() }
+        fun row(path: String, uuid: UUID) = read(path).let { it["items"] ?: it }.first { it["id"].stringValue() == uuid.toString() }
         val unit = catalog.save(GroupId(group), Kind.UNIT, ItemInput("U-$id", "Unidade de teste", "quantidade"), null).id
         val cat = catalog.save(GroupId(group), Kind.CATEGORY, ItemInput("C-$id", "Categoria de teste"), null).id
         val material = catalog.save(

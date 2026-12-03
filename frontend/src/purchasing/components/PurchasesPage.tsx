@@ -1,12 +1,12 @@
 import React, { useState } from "react";
 import { formatDate } from "../../shared/format/dates";
 import { money } from "../../shared/format/money";
+import { useDebounced, usePagedRead } from "../../shared/reads/usePagedRead";
 import { useRead } from "../../shared/reads/useRead";
 import { useApi, useAllowed } from "../../shared/session/PlantSession";
 import { EntryForm } from "../../shared/ui/EntryForm";
 import { ReadError } from "../../shared/ui/ReadError";
 import {
-  filterPurchases,
   purchasePaths,
   registerPurchase,
   reversePurchase,
@@ -130,14 +130,15 @@ export function PurchasesPage({ purchaseId = "" }: { purchaseId?: string }) {
   const canWrite = useAllowed("purchases.write.unit", "purchases.write");
   const [selected, selectPurchase] = useState(purchaseId);
   const materials = useRead<PurchaseMaterial[]>(api, purchasePaths.materials);
-  const history = useRead<Purchase[]>(api, purchasePaths.purchases);
   const [filter, setFilter] = useState<PurchaseFilter>({ material: "", supplier: "", from: "", until: "" });
+  const supplier = useDebounced(filter.supplier.trim());
+  const history = usePagedRead<Purchase>(api, purchasePaths.purchases({ ...filter, supplier }, selected));
   const [revision, bump] = useState(0);
   const reload = () => {
     history.refresh();
     bump((n) => n + 1);
   };
-  if (materials.value === "error" || history.value === "error")
+  if (materials.value === "error" || history.items === "error")
     return (
       <ReadError
         retry={() => {
@@ -146,7 +147,7 @@ export function PurchasesPage({ purchaseId = "" }: { purchaseId?: string }) {
         }}
       />
     );
-  if (!materials.value || !history.value) return <p>Consultando compras…</p>;
+  if (!materials.value || !history.items) return <p>Consultando compras…</p>;
   const all = materials.value;
   return (
     <>
@@ -156,10 +157,11 @@ export function PurchasesPage({ purchaseId = "" }: { purchaseId?: string }) {
       <Filters filter={filter} set={setFilter} materials={all} />
       {filter.material && <Summary filter={filter} revision={revision} />}
       <ul>
-        {filterPurchases(history.value, selected, filter).map((p) => (
+        {history.items.map((p) => (
           <Row key={p.id} purchase={p} name={all.find((m) => m.id === p.materialId)?.name} done={reload} />
         ))}
       </ul>
+      {history.nav}
     </>
   );
 }

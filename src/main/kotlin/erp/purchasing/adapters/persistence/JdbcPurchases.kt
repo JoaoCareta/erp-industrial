@@ -1,16 +1,21 @@
 package erp.purchasing.adapters.persistence
 
+import erp.purchasing.application.PurchaseQuery
 import erp.purchasing.application.PurchaseRepository
 import erp.purchasing.domain.Purchase
 import erp.purchasing.domain.PurchaseOrder
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Money
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.Search
+import erp.shared.kernel.pageCursor
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.stereotype.Repository
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.UUID
 
 @Repository
@@ -30,12 +35,43 @@ class JdbcPurchases(private val db: JdbcTemplate) : PurchaseRepository {
         )
     }
 
-    override fun all(plant: PlantId): List<Purchase> =
-        db.query("select * from material_purchase where plant_id=? order by purchase_date desc,created_at desc,id", purchase, plant.value)
+    override fun all(plant: PlantId): List<Purchase> = db.query(
+        "select * from material_purchase where plant_id=? order by purchase_date desc,created_at desc,id desc",
+        purchase,
+        plant.value,
+    )
+
+    override fun page(plant: PlantId, query: PurchaseQuery, cursor: String?): Page<Purchase> {
+        val after = pageCursor(cursor, 3) { listOf(LocalDate.parse(it[0]), LocalDateTime.parse(it[1]), UUID.fromString(it[2])) }
+        val sql = StringBuilder("select * from material_purchase where plant_id=?")
+        val args = mutableListOf<Any>(plant.value)
+        fun where(condition: String, value: Any?) {
+            if (value == null) return
+            sql.append(" and ").append(condition)
+            args.add(value)
+        }
+        where("id=?", query.id)
+        where("material_id=?", query.material)
+        where("lower(supplier) like ?", query.supplier?.let { Search.contains(it.lowercase()) })
+        where("purchase_date>=?", query.from)
+        where("purchase_date<=?", query.until)
+        if (after != null) {
+            sql.append(" and (purchase_date,created_at,id)<(?,?,?)")
+            args.addAll(after)
+        }
+        sql.append(" order by purchase_date desc,created_at desc,id desc limit ?")
+        args.add(Page.SIZE + 1)
+        val rows = db.query(
+            sql.toString(),
+            { row, n -> purchase.mapRow(row, n)!! to row.getObject("created_at", LocalDateTime::class.java) },
+            *args.toTypedArray(),
+        )
+        return Page.of(rows) { (bought, created) -> listOf(bought.date, created, bought.id) }.map { page -> page.map { it.first } }
+    }
 
     override fun ofMaterial(plant: PlantId, material: UUID, from: LocalDate, until: LocalDate): List<Purchase> = db.query(
         """select * from material_purchase where plant_id=? and material_id=? and purchase_date between ? and ?
-        order by purchase_date desc,created_at desc,id""",
+        order by purchase_date desc,created_at desc,id desc""",
         purchase,
         plant.value,
         material,

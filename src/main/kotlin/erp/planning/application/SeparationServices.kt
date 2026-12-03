@@ -13,6 +13,7 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.notFound
 import erp.stock.api.AssemblyStock
+import erp.stock.api.MaterialBalances
 import erp.stock.api.MaterialStock
 import erp.stock.api.MovementKind
 import erp.stock.api.Separation
@@ -105,7 +106,7 @@ data class Restock(
 
 /** Reposição de um material: compara o saldo físico ou disponível com o consumo do período ou com um limite informado. */
 @Service
-class Replenishment(private val stock: MaterialStock) {
+class Replenishment(private val stock: MaterialStock, private val windows: MaterialBalances) {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun check(
         group: GroupId,
@@ -117,9 +118,12 @@ class Replenishment(private val stock: MaterialStock) {
         threshold: BigDecimal?,
     ): Restock {
         val item = stock.list(group, plant).singleOrNull { it.id == material } ?: notFound("Material ausente nesta fábrica")
-        val balance = stock.balance(group, plant, material)
-        val used = balance.movements.filter { it.kind == MovementKind.CONSUMPTION && it.occurredAt.atZone(zone).toLocalDate() in period }
-            .sumOf { -it.quantity.toBigDecimal() }
+        // P5.1: o consumo do período é somado no banco; a janela (início, fim] recua 1 µs para incluir os dois dias inteiros.
+        val start = period.start.atStartOfDay(zone).toInstant().minusNanos(1_000)
+        val end = period.endInclusive.plusDays(1).atStartOfDay(zone).toInstant().minusNanos(1_000)
+        val balance = windows.between(group, plant, start, end).rows.singleOrNull { it.materialId == material }
+            ?: notFound("Material ausente nesta fábrica")
+        val used = balance.consumed.toBigDecimal()
         val compared = if (useAvailable) balance.available else balance.physical
         return Restock(
             material,
