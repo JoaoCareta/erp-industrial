@@ -1,0 +1,29 @@
+/* Retorno do envio do cadastro: linha própria, logo abaixo dos botões. */
+.catalog-panel form > .catalog-feedback {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0.55rem 0.9rem;
+  border-inline-start: 3px solid var(--accent);
+}
+.catalog-panel form > .catalog-feedback[role="alert"] {
+  border-color: #ffb7af;
+  color: #ffc2b7;
+}
+
+/*
+ * Na linha da composição, a busca de material (alinhada pelo topo, sem margem) define o topo da linha. Os rótulos
+ * têm 0,35rem de margem e o campo começa 1,65rem abaixo do topo do rótulo: com 2rem, a unidade e o botão de remover
+ * ficam na altura exata dos campos, mesmo com o link de cadastro embaixo da busca.
+ */
+.sheet-line-unit,
+.sheet-line-remove {
+  vertical-align: top;
+  margin-top: 2rem;
+}
+.sheet-line-unit {
+  display: inline-block;
+  min-width: 2rem;
+  margin-right: 0.75rem;
+  line-height: 2.65rem;
+  font-weight: 600;
+}

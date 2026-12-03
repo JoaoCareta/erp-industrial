@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useRead } from "../../shared/reads/useRead";
-import { useApi } from "../../shared/session/PlantSession";
+import { CatalogRegistration } from "../../engineering";
+import { useApi, usePermission } from "../../shared/session/PlantSession";
 import { ReadError } from "../../shared/ui/ReadError";
 import { stockPaths } from "../api";
 import { categoryList, categoryLabels, itemLabels } from "../domain/categories";
@@ -50,12 +51,18 @@ function ItemDetail({
   return product ? <ProductStock key={product.id} item={product} /> : null;
 }
 
+/** Tipo inicial do cadastro da Engenharia aberto em cada aba. */
+const registrationKinds = { raw: "material", subproduct: "subproduct", product: "product" } as const;
+
 /** Estoque por categoria: matéria-prima, subprodutos e produtos acabados. */
 export function StockPage({ materialId = "" }: { materialId?: string }) {
   const api = useApi();
   const materials = useRead<StockMaterial[]>(api, stockPaths.materials);
   const [selected, select] = useState(materialId);
   const [chosenTab, setTab] = useState<StockCategory | null>(null);
+  // Cadastrar grava no catálogo da Engenharia, que exige `engineering.edit`.
+  const canRegister = usePermission("engineering.edit");
+  const [registering, setRegistering] = useState(false);
   const loaded = Array.isArray(materials.value) ? materials.value : null;
   const material = loaded?.find((item) => item.id === selected);
   // Um material aberto pelo painel do turno pertence à categoria devolvida pela Engenharia.
@@ -67,11 +74,32 @@ export function StockPage({ materialId = "" }: { materialId?: string }) {
     if (next === tab) return;
     select("");
     setTab(next);
+    setRegistering(false);
+  }
+  /** Relê as listas e abre o item recém-gravado na aba da sua categoria. */
+  function registered(item: { id: string; kind: string; value: { isSubproduct?: boolean } }) {
+    materials.refresh();
+    products.refresh();
+    if (item.kind !== "material" && item.kind !== "product") return;
+    setTab(item.kind === "product" ? "product" : item.value.isSubproduct ? "subproduct" : "raw");
+    select(item.id);
   }
   return (
     <>
       <StockTabs tab={tab} choose={choose} />
       <div id="stock-category-panel" role="tabpanel" aria-labelledby={"stock-tab-" + tab}>
+        {canRegister && !registering && (
+          <button type="button" className="stock-register" onClick={() => setRegistering(true)}>
+            Cadastrar {itemLabels[tab].toLocaleLowerCase("pt-BR")}
+          </button>
+        )}
+        {registering && (
+          <CatalogRegistration
+            initialKind={registrationKinds[tab]}
+            onSaved={registered}
+            close={() => setRegistering(false)}
+          />
+        )}
         <ItemPicker tab={tab} list={list} retry={catalog.reload} selected={selected} select={select} />
         <ItemDetail tab={tab} list={list} selected={selected} material={material} />
       </div>
