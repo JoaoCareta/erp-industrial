@@ -19,6 +19,14 @@ import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import java.util.UUID
 
+/** Realm do cliente que emite os tokens de um emissor, com o cliente de serviço do diretório nele. */
+data class TenantRealm(val group: GroupId, val realm: String, val directoryClient: String)
+
+fun interface TenantRepository {
+    /** Realm do cliente ativo do emissor, ou nulo para emissor desconhecido ou cliente suspenso. */
+    fun realm(issuer: String): TenantRealm?
+}
+
 /** Políticas de acesso por fábrica: contas, setores, regras pessoais, equipes e ações legadas. */
 interface PolicyRepository {
     /** Conta ativa do emissor e do assunto do token. */

@@ -47,7 +47,7 @@ class WorkbookCommercialTest @Autowired constructor(
     private val purchaseDate = excelDate("7!A4")
 
     @BeforeEach fun isolateFactory() {
-        db.update("insert into business_group(id,name) values(?,?)", group, group)
+        db.createGroup(group)
         db.update("insert into plant(id,group_id,name) values(?,?,?)", plant, group, plant)
         db.update(
             "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",

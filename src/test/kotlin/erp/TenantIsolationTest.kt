@@ -1,12 +1,16 @@
 package erp
 
+import erp.shared.web.TenantAuthentication
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.delete
@@ -14,6 +18,7 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
 import org.springframework.transaction.annotation.Transactional
+import java.util.Base64
 import java.util.UUID
 
 /**
@@ -80,5 +85,46 @@ class TenantIsolationTest @Autowired constructor(private val mvc: MockMvc, priva
             contentType = APPLICATION_JSON
             content = """{"code":"INTRUSA","name":"Intrusa"}"""
         }.andExpect { status { isForbidden() } }
+    }
+
+    /** Token sem assinatura válida, só para o resolvedor ler o emissor: o emissor decide antes da assinatura. */
+    private fun bearer(issuer: String): String {
+        val encoder = Base64.getUrlEncoder().withoutPadding()
+        fun part(json: String) = encoder.encodeToString(json.toByteArray())
+        return "Bearer " + part("""{"alg":"RS256"}""") + "." + part("""{"iss":"$issuer","sub":"x"}""") + ".c2ln"
+    }
+
+    @Test fun onlyIssuersOfActiveClientsAreAccepted() {
+        // Login por cliente, fase 1: emissor desconhecido nem chega à assinatura.
+        mvc.get("/api/me/context") { header("Authorization", bearer("https://desconhecido.example/realms/x")) }
+            .andExpect { status { isUnauthorized() } }
+        val issuers = TenantAuthentication { if (it == "https://a.example/realms/a") "http://127.0.0.1:1/certs" else null }
+        assertSame(issuers.resolve("https://a.example/realms/a"), issuers.resolve("https://a.example/realms/a"))
+        assertThrows<InvalidBearerTokenException> { issuers.resolve("https://b.example/realms/b") }
+    }
+
+    @Test fun aSuspendedClientLosesAccessAtOnceAndComesBackWhenReactivated() {
+        // P6.6: suspender o cliente bloqueia o emissor e todas as contas do grupo, sem esperar o token vencer.
+        val regional = token("00000000-0000-4000-8000-000000000006")
+        mvc.get("/api/me/context") { with(regional) }.andExpect { status { isOk() } }
+        db.update("update tenant set active=false, suspended_at=utc_timestamp(6) where group_id='grupo-demo'")
+        mvc.get("/api/me/context") { with(regional) }.andExpect { status { isForbidden() } }
+        mvc.get("/api/me/context") { with(edukAdmin) }.andExpect { status { isOk() } }
+        db.update("update tenant set active=true, suspended_at=null where group_id='grupo-demo'")
+        mvc.get("/api/me/context") { with(regional) }.andExpect { status { isOk() } }
+    }
+
+    @Test fun anAccountOnlyCountsWithTheIssuerOfItsOwnGroup() {
+        // A conta do grupo de demonstração com o emissor de outro cliente não é reconhecida.
+        val foreign = "https://outro-cliente.example/realms/outro"
+        val subject = UUID.randomUUID().toString()
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values(?,'grupo-demo',?,?,'Fora do realm')",
+            UUID.randomUUID(),
+            foreign,
+            subject,
+        )
+        mvc.get("/api/me/context") { with(jwt().jwt { it.subject(subject).issuer(foreign) }) }
+            .andExpect { status { isForbidden() } }
     }
 }

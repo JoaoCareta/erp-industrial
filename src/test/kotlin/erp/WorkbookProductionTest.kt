@@ -37,7 +37,7 @@ class WorkbookProductionTest @Autowired constructor(
     fun comparesReleasedRequirementsAndKanbanVolumesWithTheSelectedOrder() {
         val group = UUID.randomUUID().toString()
         val plant = "plant-$group"
-        db.update("insert into business_group(id,name) values(?,?)", group, "Ensaio")
+        db.createGroup(group, "Ensaio")
         db.update("insert into plant(id,group_id,name) values(?,?,?)", plant, group, "Unidade")
         fun item(kind: Kind, name: String, category: UUID? = null, unit: UUID? = null) = catalog.save(
             GroupId(group),

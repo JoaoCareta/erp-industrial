@@ -216,7 +216,7 @@ class StockLedgerRegressionTest @Autowired constructor(
     }
 
     @BeforeEach fun createFactory() {
-        db.update("insert into business_group(id,name) values(?,?)", group, group)
+        db.createGroup(group)
         db.update("insert into plant(id,group_id,name) values(?,?,?)", plant, group, plant)
         fun item(kind: Kind, data: ItemInput) = catalog.save(GroupId(group), kind, data, null).id
         unit = item(Kind.UNIT, ItemInput("PL", "Placa", "contagem"))

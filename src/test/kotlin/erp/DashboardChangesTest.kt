@@ -34,7 +34,7 @@ class DashboardChangesTest @Autowired constructor(
         val account = UUID.randomUUID()
         val product = UUID.randomUUID()
         val issuer = System.getenv("OIDC_ISSUER")
-        db.update("insert into business_group values(?,?)", group, group)
+        db.createGroup(group)
         for (p in listOf(plant, other)) db.update("insert into plant(id,group_id,name) values(?,?,?)", p, group, p)
         db.update(
             "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",

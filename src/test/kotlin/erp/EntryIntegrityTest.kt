@@ -42,7 +42,7 @@ class EntryIntegrityTest @Autowired constructor(val mvc: MockMvc, val db: JdbcTe
     }
 
     private val admin by lazy {
-        db.update("insert into business_group values(?,?)", group, group)
+        db.createGroup(group)
         db.update("insert into plant(id,group_id,name) values(?,?,?)", plant, group, plant)
         db.update("insert into item(id,group_id,kind,code,name,dimension,active) values(?,?,'product','P','Kit','',true)", product, group)
         account("admin")
