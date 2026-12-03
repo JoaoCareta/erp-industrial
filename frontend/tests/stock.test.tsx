@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, expect, test, vi } from "vitest";
 import { AppShell as Workspace } from "../src/app/AppShell";
 import { StockPage } from "../src/stock";
+import { registeredTab } from "../src/stock/components/StockPage";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 const material = {
@@ -546,4 +547,12 @@ test("extrato anda pelas páginas antigas e um lançamento volta para a mais rec
   click("Registrar entrada");
   expect(await screen.findByRole("button", { name: "Mais antigos" })).toBeTruthy();
   expect(screen.queryByText("7 PL")).toBeNull();
+});
+
+test("o item recém-cadastrado abre na aba da sua categoria", () => {
+  const item = (kind: string, isSubproduct?: boolean) => ({ id: "x", kind, value: { isSubproduct } });
+  expect(registeredTab(item("product"))).toBe("product");
+  expect(registeredTab(item("material", true))).toBe("subproduct");
+  expect(registeredTab(item("material"))).toBe("raw");
+  expect(registeredTab(item("part"))).toBeNull();
 });

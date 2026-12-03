@@ -157,7 +157,7 @@ class TenantIsolationTest @Autowired constructor(private val mvc: MockMvc, priva
 
     @Test fun theInstallationIssuerUsesTheKeysAddressOfTheRunningProcess() {
         val issuer = System.getenv("OIDC_ISSUER")
-        db.update("update tenant set jwks_uri='http://migracao.invalid/certs' where group_id='mundo-eduk'")
+        db.update("update tenant set jwks_uri='http://migracao.invalid/certs' where issuer=?", issuer)
         db.createGroup("outro-cliente")
         db.update(
             "update tenant set issuer='https://outro.example/realms/outro', jwks_uri='http://outro/certs' where group_id='outro-cliente'",
@@ -165,6 +165,7 @@ class TenantIsolationTest @Autowired constructor(private val mvc: MockMvc, priva
         val tenants = JdbcTenants(db, issuer, "http://identity/certs")
         assertEquals("http://identity/certs", tenants.jwks(issuer))
         assertEquals("http://outro/certs", tenants.jwks("https://outro.example/realms/outro"))
+        assertEquals("http://migracao.invalid/certs", JdbcTenants(db, issuer, "").jwks(issuer))
     }
 
     @Test fun onlyTokensIssuedForTheErpApiAreAccepted() {

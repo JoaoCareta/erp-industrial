@@ -55,6 +55,15 @@ function ItemDetail({
 const registrationKinds = { raw: "material", subproduct: "subproduct", product: "product" } as const;
 
 /** Estoque por categoria: matéria-prima, subprodutos e produtos acabados. */
+type Registered = { id: string; kind: string; value: { isSubproduct?: boolean } };
+
+/** Aba do item recém-cadastrado; peças e outros tipos não aparecem no Estoque. */
+export function registeredTab(item: Registered): "product" | "subproduct" | "raw" | null {
+  if (item.kind === "product") return "product";
+  if (item.kind !== "material") return null;
+  return item.value.isSubproduct ? "subproduct" : "raw";
+}
+
 export function StockPage({ materialId = "" }: { materialId?: string }) {
   const api = useApi();
   const materials = useRead<StockMaterial[]>(api, stockPaths.materials);
@@ -77,11 +86,12 @@ export function StockPage({ materialId = "" }: { materialId?: string }) {
     setRegistering(false);
   }
   /** Relê as listas e abre o item recém-gravado na aba da sua categoria. */
-  function registered(item: { id: string; kind: string; value: { isSubproduct?: boolean } }) {
+  function registered(item: Registered) {
     materials.refresh();
     products.refresh();
-    if (item.kind !== "material" && item.kind !== "product") return;
-    setTab(item.kind === "product" ? "product" : item.value.isSubproduct ? "subproduct" : "raw");
+    const tab = registeredTab(item);
+    if (!tab) return;
+    setTab(tab);
     select(item.id);
   }
   return (
