@@ -23,6 +23,15 @@ function release(key: string, stored: string) {
   if (sessionStorage.getItem(key) === stored) sessionStorage.removeItem(key);
 }
 
+/** Prefixo das chaves de comando no `sessionStorage` (veja `useCommandKey`). */
+export const COMMAND_PREFIX = "erp.command.";
+
+/** Ao sair, nenhum rascunho fica no computador para a próxima pessoa (plano da auditoria, P2.4). */
+export function forgetAllCommands() {
+  const keys = Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.key(i));
+  for (const key of keys) if (key?.startsWith(COMMAND_PREFIX)) sessionStorage.removeItem(key);
+}
+
 /** Há um comando guardado nesta aba para a chave? */
 export function hasPendingCommand(key: string): boolean {
   return sessionStorage.getItem(key) !== null;

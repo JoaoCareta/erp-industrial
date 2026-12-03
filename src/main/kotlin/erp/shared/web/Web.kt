@@ -28,10 +28,17 @@ class ErrorHandler {
         is DomainError.Forbidden -> ResponseEntity.status(HttpStatus.FORBIDDEN).build()
     }
 
-    /** Entradas malformadas detectadas por bibliotecas, como uma conversão de texto em número. */
+    /**
+     * Entradas malformadas detectadas por bibliotecas, como uma conversão de texto em número. A mensagem é fixa: o texto
+     * da biblioteca (`No enum constant…`, `Invalid UUID string…`) expõe detalhes internos (auditoria 2.16 e 3.7).
+     */
     @ExceptionHandler(IllegalArgumentException::class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
-    fun invalid(error: IllegalArgumentException) = ErrorBody(error.message)
+    fun invalid() = ErrorBody(INVALID_INPUT)
+
+    private companion object {
+        const val INVALID_INPUT = "Dados inválidos"
+    }
 }
 
 /** Conta autenticada da requisição corrente. */

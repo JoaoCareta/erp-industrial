@@ -5,7 +5,7 @@ import { describe, expect, test, vi } from "vitest";
 import { actionLabels } from "../src/access/domain/actionLabels";
 import { fromSearch, toSearch } from "../src/app/navigation";
 import { ApiError, apiUrl, createHttpClient } from "../src/shared/api/http";
-import { useIdempotentCommand } from "../src/shared/commands/useIdempotentCommand";
+import { forgetAllCommands, useIdempotentCommand } from "../src/shared/commands/useIdempotentCommand";
 import { parseDecimal, parsePositiveDecimal } from "../src/shared/domain/decimal";
 import { currentWeek, isoWeek, todayIn } from "../src/shared/format/dates";
 import { money } from "../src/shared/format/money";
@@ -86,6 +86,14 @@ describe("comando idempotente", () => {
     expect(both.map((o) => o.status)).toEqual(["confirmed", "busy"]);
     expect(calls).toBe(1);
     expect(result.current.pending).toBeNull();
+  });
+  test("sair apaga os comandos guardados e preserva o resto da aba", () => {
+    sessionStorage.setItem('erp.command.["a"]', "1");
+    sessionStorage.setItem('erp.command.["b"]', "2");
+    sessionStorage.setItem("outra", "3");
+    forgetAllCommands();
+    expect(Object.keys(sessionStorage)).toEqual(["outra"]);
+    sessionStorage.clear();
   });
   test("intenção fora do formato não chega ao armazenamento nem ao servidor", async () => {
     const { result } = renderHook(() => useIdempotentCommand("odd", parse));

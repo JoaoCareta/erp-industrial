@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 import type { ApiClient } from "../api/http";
 import type { components } from "../api/schema";
+import { COMMAND_PREFIX } from "../commands/useIdempotentCommand";
 import { DEFAULT_TIME_ZONE } from "../format/dates";
 import type { Navigate } from "../navigation/routes";
 
@@ -70,5 +71,5 @@ export function useTimeZone(): string {
 /** Chave de armazenamento de um comando, isolada por pessoa e unidade. */
 export function useCommandKey(...parts: string[]): string {
   const { accountId, plant } = usePlantSession();
-  return "erp.command." + JSON.stringify([accountId, plant.id, ...parts]);
+  return COMMAND_PREFIX + JSON.stringify([accountId, plant.id, ...parts]);
 }
