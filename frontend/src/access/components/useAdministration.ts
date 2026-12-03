@@ -4,7 +4,6 @@ import { saveDirectoryEntry } from "../api";
 import {
   administrationError,
   type DirectoryKind,
-  type Person,
   type PersonInput,
   type ProfileInput,
   type Screen,
@@ -42,8 +41,8 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
     setMessage("");
     setScreen(next);
   }
-  function select(person: Person) {
-    setPerson(person.id);
+  function select(id: string) {
+    setPerson(id);
     setMessage("");
     setFault(false);
   }
@@ -71,7 +70,21 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
       setBusy(false);
     }
   }
-  return { screen, personId, teamId, setTeam, profileId, setProfile, busy, message, fault, open, select, submit };
+  return {
+    screen,
+    personId,
+    setPerson,
+    teamId,
+    setTeam,
+    profileId,
+    setProfile,
+    busy,
+    message,
+    fault,
+    open,
+    select,
+    submit,
+  };
 }
 
 export type Administration = ReturnType<typeof useAdministration>;

@@ -6,6 +6,7 @@ import erp.access.domain.AuditEntry
 import erp.access.domain.Authority
 import erp.access.domain.GrantPage
 import erp.access.domain.OperationalGrantDecision
+import erp.access.domain.PersonEntry
 import erp.access.domain.PersonRecord
 import erp.access.domain.PersonRule
 import erp.access.domain.PlantUnit
@@ -14,6 +15,7 @@ import erp.access.domain.Sector
 import erp.access.domain.TeamMember
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import java.util.UUID
 
@@ -75,7 +77,8 @@ interface AccountRepository {
     /** Bloqueia o grupo dono da fábrica; todo escritor do grupo passa por aqui. Nulo quando a fábrica não existe. */
     fun lockGroup(plant: PlantId): GroupId?
 
-    fun people(group: GroupId, plant: PlantId): List<UUID>
+    /** Pessoas ativas do grupo com acesso à fábrica, por nome; [search] acha nome ou login. */
+    fun page(group: GroupId, plant: PlantId, search: String?, cursor: String?): Page<PersonEntry>
 
     fun person(plant: PlantId, account: UUID): PersonRecord?
 

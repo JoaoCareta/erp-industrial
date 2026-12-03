@@ -86,8 +86,51 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         mvc.get(path) { with(principal(admin)) }.andExpect {
             status { isOk() }
             jsonPath("$.modules.length()") { value(12) }
-            jsonPath("$.people[?(@.name == 'Líder Birigui')]") { isEmpty() }
+            jsonPath("$.people") { doesNotExist() }
         }
+        mvc.get("$path/people") { with(principal(leader)) }.andExpect { status { isForbidden() } }
+        mvc.get("/api/units/birigui/user-administration/people") { with(principal(admin)) }.andExpect { status { isForbidden() } }
+        mvc.get("$path/people") { with(principal(admin)) }.andExpect {
+            status { isOk() }
+            jsonPath("$.items[?(@.name == 'Líder Birigui')]") { isEmpty() }
+            jsonPath("$.items[?(@.name == 'Administrador' && @.administrator == true)]") { isNotEmpty() }
+        }
+    }
+
+    @Test fun peopleListIsPagedSearchedAndEachPersonIsReadAlone() {
+        // Nomes com o separador do cursor e acima da página de 100: o cursor leva o nome em Base64.
+        val ids = (1..101).map { index ->
+            val id = UUID.randomUUID()
+            db.update(
+                "insert into account(id,group_id,issuer,subject,name) values(?,'mundo-eduk',?,?,?)",
+                id,
+                "https://issuer.example",
+                "paged-$index",
+                "Zz~Página %03d".format(index),
+            )
+            db.update("insert into user_policy(account_id,plant_id,administrator) values(?,'eduk',false)", id)
+            id
+        }
+        val first = mvc.get("$path/people?q=zz~p") { with(principal(admin)) }.andReturn().response.contentAsString
+        assertEquals(100, com.jayway.jsonpath.JsonPath.read<Int>(first, "$.items.length()"))
+        assertEquals(ids.first().toString(), com.jayway.jsonpath.JsonPath.read<String>(first, "$.items[0].id"))
+        val next = com.jayway.jsonpath.JsonPath.read<String>(first, "$.next")
+        val second = mvc.get("$path/people?q=zz~p&after={next}", next) { with(principal(admin)) }
+        second.andExpect {
+            status { isOk() }
+            jsonPath("$.items.length()") { value(1) }
+            jsonPath("$.items[0].id") { value(ids.last().toString()) }
+            jsonPath("$.next") { value(null) }
+        }
+        mvc.get("$path/people?q=ninguem") { with(principal(admin)) }.andExpect { jsonPath("$.items") { isEmpty() } }
+        mvc.get("$path/people?after=x") { with(principal(admin)) }.andExpect { status { isBadRequest() } }
+        mvc.get("$path/people/${ids.first()}") { with(principal(admin)) }.andExpect {
+            status { isOk() }
+            jsonPath("$.name") { value("Zz~Página 001") }
+            jsonPath("$.effective") { isArray() }
+        }
+        mvc.get("$path/people/${ids.first()}") { with(principal(leader)) }.andExpect { status { isForbidden() } }
+        mvc.get("$path/people/${UUID.randomUUID()}") { with(principal(admin)) }.andExpect { status { isNotFound() } }
     }
 
     @Test fun teamInheritanceIndividualDenialPromotionRevocationAndDeletionUseCurrentRules() {
@@ -392,9 +435,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
                 jsonPath("$.memberIds") { isEmpty() }
                 jsonPath("$.revision") { value(2) }
             }
-        mvc.get(path) { with(principal(admin)) }.andExpect {
-            jsonPath("$.people[?(@.id == '$id' && @.revision == 3)]") { isNotEmpty() }
-        }
+        mvc.get("$path/people/$id") { with(principal(admin)) }.andExpect { jsonPath("$.revision") { value(3) } }
         verifyNoInteractions(identity)
     }
 
@@ -690,8 +731,12 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             contentType = APPLICATION_JSON
             content = """{"name":"Equipe regional","sectorId":"corte","memberIds":["$regional"]}"""
         }.andExpect { status { isOk() } }
-        mvc.get(administration) { with(principal(actor)) }.andExpect {
-            jsonPath("$.people[?(@.id == '$regional' && @.administrator == true && @.revision == 2)]") { isNotEmpty() }
+        mvc.get("$administration/people") { with(principal(actor)) }.andExpect {
+            jsonPath("$.items[?(@.id == '$regional' && @.administrator == true)]") { isNotEmpty() }
+        }
+        mvc.get("$administration/people/$regional") { with(principal(actor)) }.andExpect {
+            jsonPath("$.administrator") { value(true) }
+            jsonPath("$.revision") { value(2) }
         }
         verifyNoInteractions(identity)
     }

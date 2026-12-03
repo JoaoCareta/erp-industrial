@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import {
-  profileMembers,
   scopeLabels,
   type Directory,
   type Profile,
@@ -32,11 +31,7 @@ export function ProfileDirectory({
           <h3>{profile.name}</h3>
           {profile.description && <p>{profile.description}</p>}
           <p>
-            <small>
-              {profileMembers(directory, profile.id)
-                .map((p) => p.name)
-                .join(", ") || "Ninguém usa este perfil"}
-            </small>
+            <small>{profile.members ? counted(profile.members, "pessoa", "pessoas") : "Ninguém usa este perfil"}</small>
           </p>
           <div className="ua-tools">
             {directory.capabilities.includes("profiles.write") && (
@@ -64,7 +59,7 @@ export function ProfileEditor({
   onCancel,
 }: EditorProps<ProfileInput> & { profile?: Profile }) {
   const [rights, setRights] = useState(profile?.rights ?? []);
-  const users = profile ? profileMembers(directory, profile.id).length : 0;
+  const users = profile?.members ?? 0;
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);

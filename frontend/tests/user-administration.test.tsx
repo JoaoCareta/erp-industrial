@@ -31,7 +31,9 @@ const directory = {
       effective: [],
     },
   ],
-  teams: [{ id: "t1", name: "Pintura das placas", sectorId: "s1", revision: 2, rights: ["board.open"] }],
+  teams: [
+    { id: "t1", name: "Pintura das placas", sectorId: "s1", revision: 2, rights: ["board.open"], memberIds: ["p1"] },
+  ],
   profiles: [
     {
       id: "pr1",
@@ -40,6 +42,7 @@ const directory = {
       scope: "sectors",
       rights: ["board.data.costs"],
       revision: 1,
+      members: 0,
     },
   ],
   sectors: [{ id: "s1", name: "Pintura" }],
@@ -52,8 +55,20 @@ const directory = {
     },
   ],
 };
+type Listed = { people: { id: string }[] };
+/** O diretório de teste traz as pessoas; o servidor as entrega pela lista paginada e pela ficha de cada uma. */
+function routed(value: unknown, path: string, method?: string) {
+  if (!value || typeof value !== "object" || !("people" in value) || (method && method !== "GET")) return value;
+  const { people, ...rest } = value as Listed;
+  const person = /^user-administration\/people\/([^/?]+)$/.exec(path);
+  if (person) return people.find((p) => p.id === decodeURIComponent(person[1]));
+  if (path.startsWith("user-administration/people")) return { items: people, next: null };
+  return rest;
+}
 function server(response: (path: string, method?: string, data?: unknown) => unknown = () => directory) {
-  return vi.fn(async (path: string, method?: string, data?: unknown) => response(path, method, data));
+  return vi.fn(async (path: string, method?: string, data?: unknown) =>
+    routed(response(path, method, data), path, method),
+  );
 }
 
 test("não apresenta cadastros, prévias ou operações quando a leitura falha", async () => {
@@ -102,7 +117,11 @@ test("sincroniza o perfil e o controle Administrador, preserva as regras por set
   expect(api.mock.calls.find(([, method]) => method === "POST")?.[2]).toMatchObject({
     temporaryPassword: "Senha-de-teste-01",
   });
-  await screen.findByRole("button", { name: "Editar usuário" });
+  // A ficha nova vem do servidor, pelo id enviado, e não do formulário.
+  const created = (api.mock.calls.find(([, method]) => method === "POST")?.[2] as { id: string }).id;
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith(`user-administration/people/${created}`, "GET", undefined, expect.anything()),
+  );
   expect(screen.queryByRole("heading", { name: "Miguel" })).toBeNull();
 });
 
@@ -156,7 +175,7 @@ test("edita integrantes e acessos de equipe, cria e confirma a exclusão separad
   renderWithPlant(<UserAdministration />, { api: api });
   fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
   fireEvent.click(screen.getByRole("button", { name: "Editar equipe" }));
-  fireEvent.click(screen.getByLabelText("Maria"));
+  fireEvent.click(await screen.findByLabelText("Maria"));
   fireEvent.click(screen.getByLabelText("Custos"));
   fireEvent.click(screen.getByRole("button", { name: "Salvar equipe" }));
   await screen.findByRole("button", { name: "Editar equipe" });
@@ -174,7 +193,7 @@ test("edita integrantes e acessos de equipe, cria e confirma a exclusão separad
   fireEvent.click(screen.getByRole("button", { name: "Criar equipe" }));
   fireEvent.change(screen.getByLabelText("Nome da equipe"), { target: { value: "Pintura 2" } });
   fireEvent.change(screen.getByLabelText("Setor"), { target: { value: "s1" } });
-  fireEvent.click(screen.getByLabelText("Maria"));
+  fireEvent.click(await screen.findByLabelText("Maria"));
   fireEvent.click(screen.getByRole("button", { name: "Salvar equipe" }));
   await screen.findByRole("button", { name: "Editar equipe" });
   expect(api.mock.calls.find(([, method]) => method === "POST")?.[2]).toMatchObject({
@@ -311,7 +330,7 @@ test("distingue cadastro vazio de operação indisponível", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Gerenciar equipes" }));
   expect(screen.getByText("Nenhuma equipe cadastrada.")).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Criar equipe" }));
-  expect(screen.getByText("Nenhum usuário cadastrado.")).toBeDefined();
+  await screen.findByText("Nenhuma pessoa encontrada.");
   fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
   fireEvent.click(screen.getByRole("button", { name: "Voltar às pessoas" }));
   expect(screen.getByRole("heading", { name: "Pessoas e acessos" })).toBeDefined();
@@ -355,7 +374,7 @@ test("seleciona outro usuário e reflete o perfil e o resumo fornecidos", async 
   };
   renderWithPlant(<UserAdministration />, { api: server(() => snapshot) });
   fireEvent.click(await screen.findByRole("button", { name: /João Administrador/ }));
-  expect(screen.getByText("Resumo de acesso indisponível.")).toBeDefined();
+  await screen.findByText("Resumo de acesso indisponível.");
   expect(screen.getByRole("heading", { name: "João" })).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Excluir usuário" }));
   fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
@@ -459,11 +478,11 @@ test("cria e edita perfis com alcance, descrição e acessos", async () => {
 });
 
 test("edita um perfil em uso avisando quantos o usam e o exclui pela revisão", async () => {
-  const people = [{ ...directory.people[0], profileId: "pr1" }];
-  const api = server(() => ({ ...directory, people }));
+  const profiles = [{ ...directory.profiles[0], members: 1 }];
+  const api = server(() => ({ ...directory, profiles }));
   renderWithPlant(<UserAdministration />, { api: api });
   fireEvent.click(await screen.findByRole("button", { name: "Gerenciar perfis" }));
-  expect(screen.getByText("Maria")).toBeDefined();
+  expect(screen.getByText("1 pessoa")).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Editar perfil" }));
   expect(screen.getByText("1 pessoa usa este perfil; as mudanças valem para todas.")).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Salvar perfil" }));
@@ -511,7 +530,7 @@ test("cadastra e exclui setores na tela de equipes e mostra o perfil de cada int
     ]),
   );
   fireEvent.click(await screen.findByRole("button", { name: "Editar equipe" }));
-  expect(screen.getByText("Sem perfil", { selector: ".ua-member small" })).toBeDefined();
+  expect(await screen.findByText("Sem perfil", { selector: ".ua-member small" })).toBeDefined();
 });
 
 test("sem setores, a tela de equipes orienta a cadastrar o setor primeiro", async () => {

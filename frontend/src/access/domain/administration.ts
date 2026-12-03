@@ -23,13 +23,21 @@ export type Person = Named & {
   profileId?: string | null;
   effective?: { moduleId: string; access: string; scope: string }[];
 };
-export type Team = Named & { sectorId: string; rights: string[]; revision: number };
+/** Linha da lista paginada de pessoas; a ficha completa vem de `people/{id}`. */
+export type PersonEntry = Named & Pick<Person, "login" | "administrator" | "teamIds" | "profileId">;
+export type Team = Named & { sectorId: string; rights: string[]; revision: number; memberIds: string[] };
 /** `unit`: vale na unidade inteira; `sectors`: só nos setores das equipes da pessoa. */
 export type ProfileScope = "unit" | "sectors";
-export type Profile = Named & { description: string; scope: ProfileScope; rights: string[]; revision: number };
+export type Profile = Named & {
+  description: string;
+  scope: ProfileScope;
+  rights: string[];
+  revision: number;
+  /** Quantas pessoas usam o perfil. */
+  members: number;
+};
 export type Directory = {
   capabilities: Capability[];
-  people: Person[];
   teams: Team[];
   profiles: Profile[];
   sectors: Named[];
@@ -68,21 +76,11 @@ export const scopeLabels: Record<ProfileScope, string> = {
   unit: "Unidade inteira",
 };
 
-export function profileName(directory: Directory, person: Person): string | undefined {
+export function profileName(directory: Directory, person: Pick<Person, "profileId">): string | undefined {
   return directory.profiles.find((p) => p.id === person.profileId)?.name;
 }
 
-/** Quem usa o perfil, pelo cadastro confirmado pelo servidor. */
-export function profileMembers(directory: Directory, profileId: string): Person[] {
-  return directory.people.filter((person) => person.profileId === profileId);
-}
-
-/** Memberships come from the directory snapshot confirmed by the server. */
-export function teamMembers(directory: Directory, teamId: string): Person[] {
-  return directory.people.filter((person) => person.teamIds.includes(teamId));
-}
-
-export function teamNames(directory: Directory, person: Person): string {
+export function teamNames(directory: Directory, person: Pick<Person, "teamIds">): string {
   return directory.teams
     .filter((t) => person.teamIds.includes(t.id))
     .map((t) => t.name)

@@ -1,7 +1,18 @@
-import React from "react";
-import { profileName, teamNames, type Directory, type Person, type Screen } from "../domain/administration";
+import React, { useEffect, useState } from "react";
+import { useDebounced, usePagedRead } from "../../shared/reads/usePagedRead";
+import { useApi } from "../../shared/session/PlantSession";
+import { administrationPaths } from "../api";
+import {
+  profileName,
+  teamNames,
+  type Directory,
+  type Person,
+  type PersonEntry,
+  type Screen,
+} from "../domain/administration";
+import type { Administration } from "./useAdministration";
 
-type Props = { person: Person; directory: Directory; open: (screen: Screen) => void };
+type Props = { person?: Person; directory: Directory; open: (screen: Screen) => void };
 
 function AccessIcon({ denied }: { denied: boolean }) {
   return (
@@ -42,7 +53,7 @@ function EffectiveAccess({ person, directory }: { person: Person; directory: Dir
   );
 }
 
-function PersonDetails({ person, directory, open }: Props) {
+function PersonDetails({ person, directory, open }: Props & { person: Person }) {
   const can = directory.capabilities;
   return (
     <section className="ua-card ua-detail">
@@ -79,26 +90,102 @@ function PersonDetails({ person, directory, open }: Props) {
   );
 }
 
-/** Person list beside the selected person's server-computed access summary. */
-export function PeopleDirectory({ select, ...props }: Props & { select: (person: Person) => void }) {
+type ListProps = Props & {
+  people: PersonEntry[] | "error" | null;
+  nav: React.ReactNode;
+  search: string;
+  setSearch: (search: string) => void;
+  select: (id: string) => void;
+};
+
+/** Lista paginada de pessoas, com busca, ao lado do resumo de acesso calculado pelo servidor para a selecionada. */
+export function PeopleDirectory({ people, nav, search, setSearch, select, ...props }: ListProps) {
   const { person, directory } = props;
   return (
     <div className="ua-directory">
       <nav className="ua-card ua-person-list" aria-label="Pessoas">
-        <h3>Pessoas · {directory.people.length}</h3>
-        {directory.people.map((p) => (
-          <button key={p.id} aria-pressed={person.id === p.id} onClick={() => select(p)}>
-            <span className="ua-avatar" aria-hidden="true">
-              {p.name.slice(0, 1)}
-            </span>
-            <span>
-              {p.name}
-              <small>{p.administrator ? "Administrador" : teamNames(directory, p) || "Sem equipe"}</small>
-            </span>
-          </button>
-        ))}
+        <h3>Pessoas</h3>
+        <input
+          type="search"
+          aria-label="Buscar pessoa"
+          placeholder="Buscar por nome ou login"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        {people === "error" && <p role="status">Lista de pessoas indisponível.</p>}
+        {people === null && <p role="status">Consultando pessoas…</p>}
+        {Array.isArray(people) && !people.length && <p>Nenhuma pessoa encontrada.</p>}
+        {Array.isArray(people) &&
+          people.map((p) => (
+            <button key={p.id} aria-pressed={person?.id === p.id} onClick={() => select(p.id)}>
+              <span className="ua-avatar" aria-hidden="true">
+                {p.name.slice(0, 1)}
+              </span>
+              <span>
+                {p.name}
+                <small>{p.administrator ? "Administrador" : teamNames(directory, p) || "Sem equipe"}</small>
+              </span>
+            </button>
+          ))}
+        {nav}
       </nav>
-      <PersonDetails {...props} />
+      {person ? <PersonDetails {...props} person={person} /> : <p role="status">Consultando a pessoa…</p>}
     </div>
+  );
+}
+
+export function PeopleOverview({
+  directory,
+  admin,
+  person,
+  version,
+}: {
+  directory: Directory;
+  admin: Administration;
+  person?: Person;
+  version: number;
+}) {
+  const api = useApi();
+  const [search, setSearch] = useState("");
+  const list = usePagedRead<PersonEntry>(api, administrationPaths.people(useDebounced(search)), version);
+  const first = Array.isArray(list.items) ? list.items[0]?.id : undefined;
+  const { personId, setPerson } = admin;
+  // Sem pessoa escolhida, a primeira da lista aparece no detalhe.
+  useEffect(() => {
+    if (!personId && first) setPerson(first);
+  }, [personId, first, setPerson]);
+  return (
+    <>
+      <div className="ua-heading">
+        <div>
+          <h2>Pessoas e acessos</h2>
+          <p>Consulte o que cada pessoa pode ver e fazer.</p>
+        </div>
+        <div className="ua-tools">
+          <button onClick={() => admin.open("history")}>Histórico de acessos</button>
+          <button onClick={() => admin.open("profiles")}>Gerenciar perfis</button>
+          <button onClick={() => admin.open("teams")}>Gerenciar equipes</button>
+          {directory.capabilities.includes("people.write") && (
+            <button className="ua-primary" onClick={() => admin.open("newPerson")}>
+              Cadastrar usuário
+            </button>
+          )}
+        </div>
+      </div>
+      {!search && Array.isArray(list.items) && !list.items.length ? (
+        <p>Nenhum usuário cadastrado.</p>
+      ) : (
+        <PeopleDirectory
+          people={list.items}
+          nav={list.nav}
+          search={search}
+          setSearch={setSearch}
+          person={person}
+          directory={directory}
+          open={admin.open}
+          select={admin.select}
+        />
+      )}
+    </>
   );
 }

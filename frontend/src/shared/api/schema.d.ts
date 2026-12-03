@@ -118,7 +118,55 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Pessoas da unidade, por nome, em páginas de até 100 */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Busca no nome e no login */
+                    q?: string;
+                    /** @description Cursor next da página anterior */
+                    after?: string;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de pessoas */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PersonEntryPage"];
+                    };
+                };
+                /** @description Busca ou página inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Exige administrador da unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         put?: never;
         /** Cadastrar usuário na unidade */
         post: {
@@ -195,7 +243,51 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Ficha da pessoa com o acesso efetivo calculado pelo servidor */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Ficha da pessoa */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DirectoryPerson"];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Exige administrador da unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Cadastro não encontrado na unidade */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         /** Editar usuário pela revisão do cadastro */
         put: {
             parameters: {
@@ -7772,6 +7864,8 @@ export interface components {
             scope: "unit" | "sectors";
             rights: string[];
             revision: number;
+            /** @description Quantas pessoas ativas usam o perfil */
+            members: number;
         };
         CreateDirectoryProfile: {
             /** Format: uuid */
@@ -7896,11 +7990,26 @@ export interface components {
         };
         DirectoryView: {
             capabilities: components["schemas"]["Capability"][];
-            people: components["schemas"]["DirectoryPerson"][];
             teams: components["schemas"]["DirectoryTeam"][];
             profiles: components["schemas"]["DirectoryProfile"][];
             sectors: components["schemas"]["DirectorySector"][];
             modules: components["schemas"]["PermissionModule"][];
+        };
+        /** @description Linha da lista de pessoas; a ficha completa vem de people/{id} */
+        PersonEntry: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            login: string;
+            administrator: boolean;
+            teamIds: string[];
+            /** Format: uuid */
+            profileId: string | null;
+        };
+        /** @description Até 100 itens; next pede a página seguinte e é nulo na última */
+        PersonEntryPage: {
+            items: components["schemas"]["PersonEntry"][];
+            next: string | null;
         };
         PreviewField: {
             label: string;

@@ -22,6 +22,9 @@ const administration = "user-administration";
 
 export const administrationPaths = {
   directory: administration,
+  people: (search: string) =>
+    urlPath(administration, "people") + (search.trim() ? `?q=${encodeURIComponent(search.trim())}` : ""),
+  person: (id: string) => urlPath(administration, "people", id),
   preview: (person: string) => urlPath(administration, "people", person, "preview"),
   history: (before?: number) => urlPath(administration, "history") + (before === undefined ? "" : `?before=${before}`),
 };

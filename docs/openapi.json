@@ -42,6 +42,23 @@
       }
     },
     "/api/units/{plant}/user-administration/people": {
+      "get": {
+        "summary": "Pessoas da unidade, por nome, em páginas de até 100",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "q", "in": "query", "required": false, "schema": {"type": "string", "maxLength": 100}, "description": "Busca no nome e no login"},
+          {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Cursor next da página anterior"}
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de pessoas",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PersonEntryPage"}}}
+          },
+          "400": {"description": "Busca ou página inválida"},
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Exige administrador da unidade"}
+        }
+      },
       "post": {
         "summary": "Cadastrar usuário na unidade",
         "parameters": [{"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}}],
@@ -63,6 +80,22 @@
       }
     },
     "/api/units/{plant}/user-administration/people/{id}": {
+      "get": {
+        "summary": "Ficha da pessoa com o acesso efetivo calculado pelo servidor",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Ficha da pessoa",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryPerson"}}}
+          },
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Exige administrador da unidade"},
+          "404": {"description": "Cadastro não encontrado na unidade"}
+        }
+      },
       "put": {
         "summary": "Editar usuário pela revisão do cadastro",
         "parameters": [
@@ -5986,9 +6019,10 @@
             "description": "unit vale na unidade inteira; sectors vale só nos setores das equipes da pessoa."
           },
           "rights": {"type": "array", "items": {"type": "string"}},
-          "revision": {"type": "integer", "minimum": 0}
+          "revision": {"type": "integer", "minimum": 0},
+          "members": {"type": "integer", "minimum": 0, "description": "Quantas pessoas ativas usam o perfil"}
         },
-        "required": ["id", "name", "description", "scope", "rights", "revision"]
+        "required": ["id", "name", "description", "scope", "rights", "revision", "members"]
       },
       "CreateDirectoryProfile": {
         "type": "object",
@@ -6236,13 +6270,34 @@
         "type": "object",
         "properties": {
           "capabilities": {"type": "array", "items": {"$ref": "#/components/schemas/Capability"}},
-          "people": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryPerson"}},
           "teams": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryTeam"}},
           "profiles": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryProfile"}},
           "sectors": {"type": "array", "items": {"$ref": "#/components/schemas/DirectorySector"}},
           "modules": {"type": "array", "items": {"$ref": "#/components/schemas/PermissionModule"}}
         },
-        "required": ["capabilities", "people", "teams", "profiles", "sectors", "modules"]
+        "required": ["capabilities", "teams", "profiles", "sectors", "modules"]
+      },
+      "PersonEntry": {
+        "type": "object",
+        "description": "Linha da lista de pessoas; a ficha completa vem de people/{id}",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string", "minLength": 1, "maxLength": 128},
+          "login": {"type": "string", "maxLength": 128},
+          "administrator": {"type": "boolean"},
+          "teamIds": {"type": "array", "items": {"type": "string", "format": "uuid"}},
+          "profileId": {"type": "string", "format": "uuid", "nullable": true}
+        },
+        "required": ["id", "name", "login", "administrator", "teamIds", "profileId"]
+      },
+      "PersonEntryPage": {
+        "type": "object",
+        "description": "Até 100 itens; next pede a página seguinte e é nulo na última",
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/PersonEntry"}},
+          "next": {"type": "string", "nullable": true}
+        },
+        "required": ["items", "next"]
       },
       "PreviewField": {
         "type": "object",

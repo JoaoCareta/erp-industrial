@@ -1,10 +1,69 @@
 import React, { useState } from "react";
-import { profileName, selectedIds, teamMembers, type Team, type TeamInput } from "../domain/administration";
+import { counted } from "../../shared/domain/plural";
+import { useDebounced, usePagedRead } from "../../shared/reads/usePagedRead";
+import { useApi } from "../../shared/session/PlantSession";
+import { administrationPaths } from "../api";
+import {
+  profileName,
+  selectedIds,
+  type Directory,
+  type PersonEntry,
+  type Team,
+  type TeamInput,
+} from "../domain/administration";
 import { EditorActions, RightsPicker, type EditorProps } from "./EditorParts";
+
+/** Integrantes escolhidos na lista paginada; quem está fora da página continua marcado. */
+function MemberPicker({
+  directory,
+  members,
+  change,
+}: {
+  directory: Directory;
+  members: string[];
+  change: (members: string[]) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const people = usePagedRead<PersonEntry>(useApi(), administrationPaths.people(useDebounced(search)));
+  return (
+    <fieldset className="ua-block">
+      <legend>Integrantes · {counted(members.length, "pessoa", "pessoas")}</legend>
+      <input
+        type="search"
+        aria-label="Buscar integrante"
+        placeholder="Buscar por nome ou login"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+      />
+      {people.items === "error" && <p role="status">Lista de pessoas indisponível.</p>}
+      {people.items === null && <p role="status">Consultando pessoas…</p>}
+      {Array.isArray(people.items) && (
+        <div className="ua-checks">
+          {people.items.map((p) => (
+            <label key={p.id}>
+              <input
+                type="checkbox"
+                aria-label={p.name}
+                checked={members.includes(p.id)}
+                onChange={(e) => change(selectedIds(members, p.id, e.target.checked))}
+              />
+              <span className="ua-member">
+                {p.name}
+                <small>{p.administrator ? "Administrador" : (profileName(directory, p) ?? "Sem perfil")}</small>
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
+      {Array.isArray(people.items) && !people.items.length && <p>Nenhuma pessoa encontrada.</p>}
+      {people.nav}
+    </fieldset>
+  );
+}
 
 export function TeamEditor({ directory, team, busy, onSave, onCancel }: EditorProps<TeamInput> & { team?: Team }) {
   const [rights, setRights] = useState(team?.rights ?? []);
-  const [members, setMembers] = useState(team ? teamMembers(directory, team.id).map((p) => p.id) : []);
+  const [members, setMembers] = useState(team?.memberIds ?? []);
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
@@ -32,26 +91,7 @@ export function TeamEditor({ directory, team, busy, onSave, onCancel }: EditorPr
             {!directory.sectors.length && <small>Cadastre o setor na tela de equipes, no bloco Setores.</small>}
           </label>
         </div>
-        <fieldset className="ua-block">
-          <legend>Integrantes</legend>
-          <div className="ua-checks">
-            {directory.people.map((p) => (
-              <label key={p.id}>
-                <input
-                  type="checkbox"
-                  aria-label={p.name}
-                  checked={members.includes(p.id)}
-                  onChange={(e) => setMembers(selectedIds(members, p.id, e.target.checked))}
-                />
-                <span className="ua-member">
-                  {p.name}
-                  <small>{p.administrator ? "Administrador" : (profileName(directory, p) ?? "Sem perfil")}</small>
-                </span>
-              </label>
-            ))}
-          </div>
-          {!directory.people.length && <p>Nenhum usuário cadastrado.</p>}
-        </fieldset>
+        <MemberPicker directory={directory} members={members} change={setMembers} />
         <section className="ua-block">
           <h3>Acessos da equipe</h3>
           <p className="ua-hint">

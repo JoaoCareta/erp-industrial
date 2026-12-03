@@ -28,8 +28,9 @@ class JdbcProfiles(private val db: JdbcTemplate) : ProfileRepository {
             id,
         ).filterNotNull().toSet()
         return db.query(
-            "select name,description,scope,revision from access_profile where plant_id=? and id=?",
-            { row, _ -> AdminProfile(id, row.getString(1), row.getString(2), row.getString(3), rights, row.getInt(4)) },
+            """select f.name,f.description,f.scope,f.revision,(select count(*) from user_policy u join account a on a.id=u.account_id
+                where a.active and u.plant_id=f.plant_id and u.profile_id=f.id) from access_profile f where f.plant_id=? and f.id=?""",
+            { row, _ -> AdminProfile(id, row.getString(1), row.getString(2), row.getString(3), rights, row.getInt(4), row.getInt(5)) },
             plant.value,
             id,
         ).firstOrNull()
