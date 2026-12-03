@@ -155,8 +155,13 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
         )
     }
 
-    override fun disable(issuer: String, subject: String) =
-        put(issuer, subject, mapOf("enabled" to false), setOf(HTTP_NO_CONTENT, HTTP_NOT_FOUND))
+    /** Desativa o login e libera usuário e e-mail para um novo cadastro; o id do diretório continua ligado à ficha removida. */
+    override fun disable(issuer: String, subject: String) = put(
+        issuer,
+        subject,
+        mapOf("enabled" to false, "username" to "removido.$subject", "email" to ""),
+        setOf(HTTP_NO_CONTENT, HTTP_NOT_FOUND),
+    )
 
     private fun put(issuer: String, subject: String, changes: Map<String, Any>, statuses: Set<Int>) {
         val bearer = token(issuer)
