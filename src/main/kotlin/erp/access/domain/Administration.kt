@@ -1,6 +1,8 @@
 package erp.access.domain
 
 import erp.shared.kernel.Keyed
+import erp.shared.kernel.Login
+import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.keyed
@@ -21,7 +23,7 @@ class PersonInput(
     val profileId: UUID? = null,
     val email: String? = null,
 ) {
-    val trimmedName get() = name.trim()
+    val trimmedName get() = Text.clean(name)
     val trimmedLogin get() = login?.trim().orEmpty()
 
     /** Nulo numa edição mantém o e-mail atual; vazio o apaga. */
@@ -32,11 +34,9 @@ class PersonInput(
         ensure(temporaryPassword == null || temporaryPassword.length in PASSWORD_MIN..PASSWORD_MAX) {
             "Use de $PASSWORD_MIN a $PASSWORD_MAX caracteres na senha temporária"
         }
-        ensure(
-            trimmedName.length in 1..NAME_MAX && trimmedLogin.length <= NAME_MAX &&
-                trimmedLogin.none { it.isWhitespace() || it.isISOControl() },
-        ) {
-            "Nome ou login inválido"
+        ensure(trimmedName.length in 1..NAME_MAX) { "Nome inválido" }
+        ensure(trimmedLogin.isEmpty() || Login.valid(trimmedLogin)) {
+            "Use no login de 3 a ${Login.MAX} letras minúsculas sem acento, números, ponto, hífen ou sublinhado"
         }
         val email = trimmedEmail
         ensure(email.isNullOrEmpty() || email.length <= EMAIL_MAX && EMAIL.matches(email)) { "E-mail inválido" }

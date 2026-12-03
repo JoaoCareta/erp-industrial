@@ -4,6 +4,7 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
+import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
@@ -73,6 +74,9 @@ fun interface PlantLock {
 /** Calendário da fábrica e concessões de fábrica inteira da conta, para leituras que filtram linhas por ação. */
 interface PlantDirectory {
     fun timeZone(plant: PlantId): ZoneId
+
+    /** Dia corrente no fuso da fábrica, limite das datas de negócio. */
+    fun today(plant: PlantId): LocalDate
 
     /** Ações concedidas à conta na fábrica inteira, sem as que valem só para um setor. */
     fun plantActions(actor: Actor, plant: PlantId): Set<String>

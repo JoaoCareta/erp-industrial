@@ -1,0 +1,73 @@
+package erp.shared.kernel
+
+import java.math.BigDecimal
+import java.text.Normalizer
+import java.time.LocalDate
+import java.util.Locale
+
+/** Tetos de negócio para o que uma pessoa digita. Acima deles o valor é quase certamente um erro de digitação. */
+object Caps {
+    /** Kits num lançamento: OS, venda, inventário inicial, expedição, envio a terceiros. */
+    const val KITS = 1_000_000
+
+    /** Peças ou unidades num lançamento de chão de fábrica. */
+    const val UNITS = 100_000_000
+
+    /** Preço ou custo unitário em reais. */
+    val UNIT_PRICE = BigDecimal("1000000000")
+
+    /** Valor total de um documento (compra, encerramento de OS) em reais. */
+    val DOCUMENT = BigDecimal("100000000000")
+}
+
+/** Data de um fato de negócio: entre [FIRST] e o dia corrente no fuso da fábrica. */
+object BusinessDate {
+    val FIRST: LocalDate = LocalDate.of(2000, 1, 1)
+
+    /** Fim de período aceito em consultas; evita estouro em `plusDays` e períodos sem sentido. */
+    val LAST_QUERY: LocalDate = LocalDate.of(2100, 12, 31)
+
+    fun of(date: LocalDate, today: LocalDate): LocalDate {
+        ensure(date in FIRST..today) { "Informe uma data entre 01/01/2000 e hoje" }
+        return date
+    }
+
+    /** Período de consulta dentro da faixa suportada. */
+    fun period(from: LocalDate, until: LocalDate) {
+        ensure(from in FIRST..LAST_QUERY && until in FIRST..LAST_QUERY) { "Informe um período entre 2000 e 2100" }
+    }
+}
+
+/** Texto digitado por uma pessoa: NFKC, sem caracteres de controle ou invisíveis e sem espaços nas pontas. */
+object Text {
+    private val invisible = Regex("""[\p{Cc}\p{Cf}]""")
+
+    fun clean(raw: String): String = Normalizer.normalize(raw, Normalizer.Form.NFKC).replace(invisible, "").trim()
+
+    /** Texto obrigatório de até [max] caracteres. */
+    fun of(raw: String, max: Int, message: () -> String): String {
+        val text = clean(raw)
+        ensure(text.length in 1..max, message)
+        return text
+    }
+
+    /** Chave de comparação sem caixa e sem acento, para unicidade de códigos e nomes. */
+    fun key(text: String): String =
+        Normalizer.normalize(clean(text), Normalizer.Form.NFD).replace(Regex("""\p{M}+"""), "").lowercase(Locale.ROOT)
+}
+
+/** Login do diretório: só minúsculas sem acento, dígitos, ponto, sublinhado e hífen. */
+object Login {
+    const val MAX = 64
+    private val pattern = Regex("""[a-z0-9._-]{3,64}""")
+
+    fun valid(login: String) = pattern.matches(login)
+}
+
+/** Valor em reais com até duas casas, de zero até [max]. */
+fun moneyText(text: String, max: BigDecimal, message: () -> String): Money {
+    ensure(MONEY.matches(text) && text.toBigDecimal() <= max, message)
+    return Money.of(text.toBigDecimal())
+}
+
+private val MONEY = Regex("""\d{1,13}(\.\d{1,2})?""")

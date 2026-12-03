@@ -1,15 +1,18 @@
 package erp.shared.web
 
 import erp.shared.kernel.Actor
+import erp.shared.kernel.Caps
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.ensure
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
+import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import tools.jackson.databind.JsonNode
 
 /** Corpo de erro do contrato (`ValidationError`): a mensagem segue para a interface na língua da fábrica. */
@@ -32,7 +35,11 @@ class ErrorHandler {
      * Entradas malformadas detectadas por bibliotecas, como uma conversão de texto em número. A mensagem é fixa: o texto
      * da biblioteca (`No enum constant…`, `Invalid UUID string…`) expõe detalhes internos (auditoria 2.16 e 3.7).
      */
-    @ExceptionHandler(IllegalArgumentException::class)
+    @ExceptionHandler(
+        IllegalArgumentException::class,
+        HttpMessageNotReadableException::class,
+        MethodArgumentTypeMismatchException::class,
+    )
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     fun invalid() = ErrorBody(INVALID_INPUT)
 
@@ -47,9 +54,13 @@ fun currentActor(): Actor {
     return Actor(jwt.issuer.toString(), jwt.subject)
 }
 
-/** Lê um inteiro JSON estrito: rejeita texto, frações e valores fora da faixa de `Int`. */
-fun JsonNode.integerAtLeast(minimum: Int, message: String = "Informe um número inteiro a partir de $minimum"): Int {
-    ensure(isIntegralNumber && canConvertToInt() && intValue() >= minimum) { message }
+/** Lê um inteiro JSON estrito: rejeita texto, frações e valores fora de [minimum]..[maximum]. */
+fun JsonNode.integerAtLeast(
+    minimum: Int,
+    message: String = "Informe um número inteiro a partir de $minimum",
+    maximum: Int = Caps.UNITS,
+): Int {
+    ensure(isIntegralNumber && canConvertToInt() && intValue() in minimum..maximum) { message }
     return intValue()
 }
 

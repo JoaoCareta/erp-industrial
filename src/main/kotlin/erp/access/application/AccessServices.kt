@@ -29,6 +29,8 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
+import java.time.Clock
+import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
@@ -227,8 +229,10 @@ class PlantLocks(private val grants: OperationalGrantRepository) : PlantLock {
 }
 
 @Service
-class PlantDirectoryService(private val accounts: AccountReader) : PlantDirectory {
+class PlantDirectoryService(private val accounts: AccountReader, private val clock: Clock) : PlantDirectory {
     override fun timeZone(plant: PlantId): ZoneId = ZoneId.of(accounts.timeZone(plant) ?: DEFAULT_TIME_ZONE)
+
+    override fun today(plant: PlantId): LocalDate = LocalDate.now(clock.withZone(timeZone(plant)))
 
     override fun plantActions(actor: Actor, plant: PlantId): Set<String> = accounts.plantActions(actor, plant).toSet()
 

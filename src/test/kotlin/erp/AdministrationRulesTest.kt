@@ -45,12 +45,17 @@ class AdministrationRulesTest {
 
     @Test fun personNameLoginAndPasswordHaveBounds() {
         PersonInput(" Ana ", " ana ").validate(sectors)
-        PersonInput("A".repeat(128), "l".repeat(128), temporaryPassword = "x".repeat(12)).validate(sectors)
+        PersonInput("A".repeat(128), "l".repeat(64), temporaryPassword = "x".repeat(12)).validate(sectors)
         PersonInput("Ana", temporaryPassword = "x".repeat(128)).validate(sectors)
-        PersonInput("A", "l").validate(sectors)
+        PersonInput("A", "a.b_c-1").validate(sectors)
+        assertEquals("Ana", PersonInput("A\u200Bna").trimmedName)
         invalid { PersonInput("   ").validate(sectors) }
+        invalid { PersonInput("\u200B").validate(sectors) }
         invalid { PersonInput("A".repeat(129)).validate(sectors) }
-        invalid { PersonInput("Ana", "l".repeat(129)).validate(sectors) }
+        invalid { PersonInput("Ana", "l".repeat(65)).validate(sectors) }
+        invalid { PersonInput("Ana", "ab").validate(sectors) }
+        invalid { PersonInput("Ana", "Ana").validate(sectors) }
+        invalid { PersonInput("Ana", "a\u200Bdmin").validate(sectors) }
         invalid { PersonInput("Ana", "ana silva").validate(sectors) }
         invalid { PersonInput("Ana", "ana\u0007").validate(sectors) }
         invalid { PersonInput("Ana", temporaryPassword = "x".repeat(11)).validate(sectors) }
