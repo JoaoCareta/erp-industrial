@@ -47,8 +47,8 @@ export type Balance = {
   next: string | null;
   releases?: { orderId: string; quantity: string }[];
 };
-export type Operation =
-  { kind: "opening" | "receipt"; quantity: string; unitId: string } | { kind: "reversal"; sourceId: string };
+/** A unidade da entrada é a do material na hora do envio: nada que veio do servidor fica guardado na aba. */
+export type Operation = { kind: "opening" | "receipt"; quantity: string } | { kind: "reversal"; sourceId: string };
 export type StockIntent = Operation & { requestId: string };
 
 export const movementTitles: Record<MovementKind, string> = {
@@ -79,8 +79,8 @@ export function parseStockIntent(raw: unknown): StockIntent | null {
   if (!isRecord(raw) || !isKey(raw.requestId)) return null;
   if (raw.kind === "reversal")
     return isKey(raw.sourceId) ? { kind: "reversal", sourceId: raw.sourceId, requestId: raw.requestId } : null;
-  if ((raw.kind === "opening" || raw.kind === "receipt") && isDecimal(raw.quantity) && isKey(raw.unitId))
-    return { kind: raw.kind, quantity: raw.quantity, unitId: raw.unitId, requestId: raw.requestId };
+  if ((raw.kind === "opening" || raw.kind === "receipt") && isDecimal(raw.quantity))
+    return { kind: raw.kind, quantity: raw.quantity, requestId: raw.requestId };
   return null;
 }
 

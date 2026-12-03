@@ -12,9 +12,8 @@ export const stockPaths = {
 const commandPaths = { opening: "opening", receipt: "receipts", reversal: "reversals" };
 
 /** PUT idempotente pela chave do pedido: reenviar a mesma intenção devolve o mesmo resultado. */
-export function sendStockIntent(api: ApiClient, materialId: string, intent: StockIntent): Promise<Balance> {
-  const body =
-    intent.kind === "reversal" ? { sourceId: intent.sourceId } : { quantity: intent.quantity, unitId: intent.unitId };
+export function sendStockIntent(api: ApiClient, materialId: string, unitId: string, intent: StockIntent) {
+  const body = intent.kind === "reversal" ? { sourceId: intent.sourceId } : { quantity: intent.quantity, unitId };
   return api<Balance>(
     stockPaths.material(materialId) + "/" + urlPath(commandPaths[intent.kind], intent.requestId),
     "PUT",

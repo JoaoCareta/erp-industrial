@@ -269,13 +269,11 @@ describe("estoque", () => {
     expect(parseStockIntent({ ...entry, kind: "opening" })).toStrictEqual({
       kind: "opening",
       quantity: "1.5",
-      unitId: "u1",
       requestId: "r1",
     });
     expect(parseStockIntent({ ...entry, kind: "receipt" })).toStrictEqual({
       kind: "receipt",
       quantity: "1.5",
-      unitId: "u1",
       requestId: "r1",
     });
     expect(parseStockIntent({ ...entry, kind: "reversal" })).toStrictEqual({
@@ -285,7 +283,6 @@ describe("estoque", () => {
     });
     expect(parseStockIntent({ ...entry, kind: "consumption" })).toBeNull();
     expect(parseStockIntent({ ...entry, kind: "opening", quantity: "1,5" })).toBeNull();
-    expect(parseStockIntent({ ...entry, kind: "receipt", unitId: "u 1" })).toBeNull();
     expect(parseStockIntent({ ...entry, kind: "reversal", sourceId: "" })).toBeNull();
     expect(parseStockIntent({ ...entry, kind: "reversal", requestId: "r 1" })).toBeNull();
     expect(parseStockIntent({ ...entry, kind: "opening", requestId: 1 })).toBeNull();
