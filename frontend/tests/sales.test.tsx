@@ -103,11 +103,14 @@ test("leva a negociação a Vendas e reenvia a mesma intenção após perder a r
   fireEvent.change(screen.getByLabelText("Quantidade", { exact: true }), { target: { value: "1" } });
   fireEvent.click(screen.getByRole("button", { name: "Registrar venda" }));
   await screen.findByText(/Resultado pendente/);
-  expect(calls[0].body).toMatchObject({ ...draft, quantity: 1 });
+  // O servidor grava a referência do canal; a tela não a envia (auditoria 1.7).
+  const { referencePrice, ...sent } = draft;
+  expect(referencePrice).toBe("20.00");
+  expect(calls[0].body).toMatchObject({ ...sent, quantity: 1 });
+  expect(calls[0].body).not.toHaveProperty("referencePrice");
   page.unmount();
   active = false;
   mount();
-  expect(await screen.findByText("Preço de referência por unidade R$ 20,00")).toBeTruthy();
   fireEvent.click(await screen.findByRole("button", { name: "Reenviar registrar venda" }));
   await waitFor(() => expect(calls).toHaveLength(2));
   expect(calls[1]).toEqual(calls[0]);

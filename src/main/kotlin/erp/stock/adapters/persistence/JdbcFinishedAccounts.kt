@@ -102,6 +102,13 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
         product,
     ) > 0
 
+    override fun correctOpening(plant: PlantId, product: UUID, quantity: Int) = db.update(
+        "update finished_stock set opening=? where plant_id=? and product_id=? and opening_request is not null",
+        quantity,
+        plant.value,
+        product,
+    ) > 0
+
     override fun openedWith(plant: PlantId, product: UUID, request: UUID, quantity: Int) = db.queryForObject(
         "select count(*) from finished_stock where plant_id=? and product_id=? and opening_request=? and opening=?",
         Int::class.java,

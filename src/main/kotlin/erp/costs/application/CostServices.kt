@@ -1,5 +1,7 @@
 package erp.costs.application
 
+import erp.access.api.Correction
+import erp.access.api.CorrectionAudit
 import erp.costs.api.InternalCostEstimated
 import erp.costs.domain.CostFields
 import erp.costs.domain.CostSimulation
@@ -21,10 +23,12 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.Reason
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.keyed
 import erp.shared.kernel.notFound
+import erp.shared.kernel.plain
 import erp.stock.api.InternalProductionStock
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
@@ -39,6 +43,8 @@ interface InternalCostRepository {
     fun insert(plant: PlantId, order: UUID, unitCost: BigDecimal, source: String, actor: Actor)
 
     fun finalize(plant: PlantId, order: UUID, total: BigDecimal)
+
+    fun correctEstimate(plant: PlantId, order: UUID, unitCost: BigDecimal, source: String)
 
     /** Custo unitário estimado das OS que já o registraram. */
     fun estimates(plant: PlantId, orders: Collection<UUID>): Map<UUID, BigDecimal>
@@ -70,7 +76,7 @@ class CostingService(private val sheets: ProductionCatalog, private val prices: 
  * de modo que Produção pode chamá-la sem formar ciclo com [InternalCostService], que lê as OS.
  */
 @Service
-class InternalCostLedger(private val costs: InternalCostRepository) : InternalCostGate {
+class InternalCostLedger(private val costs: InternalCostRepository, private val stock: InternalProductionStock) : InternalCostGate {
     override fun requireEstimate(plant: PlantId, order: UUID) {
         if (costs.find(plant, order) == null) conflict("Registre a estimativa de custo e sua origem antes da conferência")
     }
@@ -79,7 +85,7 @@ class InternalCostLedger(private val costs: InternalCostRepository) : InternalCo
     override fun finalize(plant: PlantId, order: UUID, total: String?) {
         val amount = InternalCost.total(total)
         val current = costs.find(plant, order) ?: conflict("Registre a estimativa antes de encerrar esta OS")
-        if (current.finalizes(amount)) costs.finalize(plant, order, amount.amount)
+        if (current.finalizes(amount, stock.consumptions(plant, order).isNotEmpty())) costs.finalize(plant, order, amount.amount)
     }
 }
 
@@ -89,6 +95,7 @@ class InternalCostService(
     private val costs: InternalCostRepository,
     private val stock: InternalProductionStock,
     private val orders: ProductionOrders,
+    private val audit: CorrectionAudit,
     private val events: ApplicationEventPublisher,
 ) {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -111,6 +118,20 @@ class InternalCostService(
             costs.insert(plant, id, unitCost, source, actor)
             events.publishEvent(InternalCostEstimated(plant, id))
         }
+        return value(plant, id)
+    }
+
+    /** Corrige uma estimativa digitada errada enquanto a OS está aberta; a auditoria guarda o valor anterior e o motivo. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun correctEstimate(plant: PlantId, id: UUID, input: InternalEstimate, reason: Reason, actor: Actor): InternalValuation {
+        val order = orders.lock(plant, id)
+        requireInternal(order)
+        ensureNoConflict(order.closedAt == null) { "A OS está encerrada" }
+        val existing = costs.find(plant, id) ?: conflict("Registre a estimativa antes de corrigi-la")
+        val (unitCost, source) = InternalCost.estimate(input)
+        costs.correctEstimate(plant, id, unitCost, source)
+        audit.record(actor, Correction.INTERNAL_ESTIMATE, "$plant/$id/${existing.estimate.plain()}->${unitCost.plain()}", reason)
+        events.publishEvent(InternalCostEstimated(plant, id))
         return value(plant, id)
     }
 

@@ -2,8 +2,10 @@ package erp.access.api
 
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Keyed
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Reason
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
@@ -64,6 +66,20 @@ interface Authorizer {
 
     /** A conta tem política gerenciada (equipes e regras pessoais) na fábrica. */
     fun managed(actor: Actor, plant: PlantId): Boolean
+}
+
+/** Correção de um valor que não teria como ser desfeito: só administrador, com motivo, gravada na auditoria. */
+enum class Correction(override val key: String) : Keyed {
+    KIT_OPENING("stock.opening.correct"),
+    INTERNAL_ESTIMATE("costs.estimate.correct"),
+    ;
+
+    override fun toString() = key
+}
+
+/** Grava a correção na auditoria do Acesso, na mesma transação do comando. */
+fun interface CorrectionAudit {
+    fun record(actor: Actor, correction: Correction, target: String, reason: Reason)
 }
 
 /** Bloqueio da linha da fábrica, que serializa comandos sem outra linha natural para bloquear (como a chave de uma compra). */

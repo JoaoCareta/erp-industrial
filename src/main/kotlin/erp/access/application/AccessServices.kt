@@ -1,6 +1,8 @@
 package erp.access.application
 
 import erp.access.api.Authorizer
+import erp.access.api.Correction
+import erp.access.api.CorrectionAudit
 import erp.access.api.OperationalAccessDecided
 import erp.access.api.Permission
 import erp.access.api.PersonScopes
@@ -21,6 +23,7 @@ import erp.access.domain.WorkUnit
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Reason
 import erp.shared.kernel.conflict
 import erp.shared.kernel.forbidden
 import erp.shared.kernel.notFound
@@ -219,6 +222,12 @@ class OperationalGrants(
         events.publishEvent(OperationalAccessDecided(plant, account, action, enabled))
         return repository.page(plant)
     }
+}
+
+@Service
+class CorrectionAuditLog(private val audit: AuditLog) : CorrectionAudit {
+    override fun record(actor: Actor, correction: Correction, target: String, reason: Reason) =
+        audit.record(actor.subject, correction.key, target, "allowed", reason.text)
 }
 
 /** Bloqueio da fábrica para os demais contextos, sempre dentro da transação do chamador. */

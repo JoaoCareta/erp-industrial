@@ -18,6 +18,7 @@ import erp.planning.api.AssemblyOption
 import erp.planning.api.PlanningWeek
 import erp.production.api.StageTotal
 import erp.shared.kernel.Actor
+import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensureNotNull
@@ -118,6 +119,7 @@ class DashboardController(
         @RequestParam until: LocalDate,
     ): ManagementPeriod {
         val chosen = ensureNotNull(ManagementMetric.parse(metric)) { "Métrica gerencial desconhecida" }
+        BusinessDate.period(from, until)
         authorizer.require(access.actor, chosen.readAction, access.plant)
         if (authorizer.managed(access.actor, access.plant)) authorizer.require(access.actor, chosen.dashboardField, access.plant)
         return management.period(access.plant, chosen, from, until)

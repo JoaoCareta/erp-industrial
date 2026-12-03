@@ -40,6 +40,8 @@ class OutsourcingRulesTest {
         assertThrows<DomainError.Invalid> { Dispatch.of(UUID.randomUUID(), ContractUnit.PIECE, null, "Silva", day, 1, "1") }
         assertThrows<DomainError.Invalid> { Dispatch.of(UUID.randomUUID(), ContractUnit.KIT, null, " ", day, 1, "1") }
         assertThrows<DomainError.Invalid> { Dispatch.of(UUID.randomUUID(), ContractUnit.KIT, null, "Silva", day, 1, "1.234") }
+        assertThrows<DomainError.Invalid> { Dispatch.of(UUID.randomUUID(), ContractUnit.KIT, null, "Silva", day, 1, "1000000000.01") }
+        Dispatch.of(UUID.randomUUID(), ContractUnit.KIT, null, "Silva", day, 1, "1000000000")
     }
 
     private fun lot(vararg deliveries: Delivery, supplements: List<Supplement> = emptyList(), completion: Boolean = true) = ExternalLot(

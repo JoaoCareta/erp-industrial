@@ -206,6 +206,8 @@ class DomainRulesTest {
         order.requireSameAs(rows[0])
         assertThrows<DomainError.Conflict> { order.copy(supplier = "Outra").requireSameAs(rows[0]) }
         assertThrows<DomainError.Invalid> { PurchaseOrder.of(id(), material, id(), BigDecimal.ONE, "1.234", day, "X") }
+        assertThrows<DomainError.Invalid> { PurchaseOrder.of(id(), material, id(), BigDecimal.ONE, "100000000000.01", day, "X") }
+        PurchaseOrder.of(id(), material, id(), BigDecimal.ONE, "100000000000", day, "X")
         for (size in listOf(1, 160)) {
             assertEquals(size, PurchaseOrder.of(id(), material, id(), BigDecimal.ONE, "1", day, "X".repeat(size)).supplier.length)
         }

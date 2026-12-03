@@ -125,6 +125,9 @@ interface FinishedAccounts {
     fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor): Boolean
 
     fun openedWith(plant: PlantId, product: UUID, request: UUID, quantity: Int): Boolean
+
+    /** Falso quando o inventário inicial ainda não foi registrado. */
+    fun correctOpening(plant: PlantId, product: UUID, quantity: Int): Boolean
 }
 
 interface Separations {

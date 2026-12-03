@@ -139,6 +139,9 @@ interface FinishedStock {
 
     /** Devolve falso quando a mesma requisição já tinha aberto o estoque com a mesma quantidade. */
     fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor): Boolean
+
+    /** Troca o inventário inicial já registrado; recusa se o disponível ficar negativo. Devolve o valor anterior. */
+    fun correctOpening(plant: PlantId, product: UUID, quantity: Int): Long
 }
 
 data class Separation(val id: UUID, val quantity: Int, val consumed: Int, val cancelled: Boolean) {

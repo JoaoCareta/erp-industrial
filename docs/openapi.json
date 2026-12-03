@@ -2170,6 +2170,82 @@
         }
       }
     },
+    "/api/units/{plant}/sales/products/{product}/opening/correction": {
+      "put": {
+        "summary": "Corrigir o inventário inicial (só administrador, com motivo gravado na auditoria)",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "product",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KitBalance"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Identidade inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          },
+          "404": {
+            "description": "Registro ausente"
+          },
+          "409": {
+            "description": "Conflito de saldo, chave ou revisão"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "quantity",
+                  "reason"
+                ],
+                "properties": {
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/units/{plant}/sales/products/{product}/opening/{id}": {
       "put": {
         "summary": "Inventário inicial",
@@ -4057,6 +4133,84 @@
           },
           "403": {
             "description": "Sem concessão na fábrica"
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/costs/internal-orders/{id}/estimate/correction": {
+      "put": {
+        "summary": "Corrigir o custo provisório com a OS aberta (só administrador, com motivo gravado na auditoria)",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalValuation"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "404": {
+            "description": "Origem ausente"
+          },
+          "409": {
+            "description": "Saldo, estado ou chave incompatível"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "unitCost",
+                  "source",
+                  "reason"
+                ],
+                "properties": {
+                  "unitCost": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -6839,7 +6993,7 @@
           "referencePrice": {
             "type": "string",
             "nullable": true,
-            "description": "Preço de referência da unidade no momento da negociação, em reais."
+            "description": "Preço de referência gravado em Custos para o produto no canal, preenchido pelo servidor na confirmação, em reais."
           },
           "id": {
             "type": "string",
@@ -6908,11 +7062,6 @@
             "maxLength": 120,
             "nullable": true,
             "description": "O canal precisa estar habilitado para uma nova venda pelo cadastro. Reenvios preservam a venda original."
-          },
-          "referencePrice": {
-            "type": "string",
-            "pattern": "^[0-9]{1,13}(\\.[0-9]{1,2})?$",
-            "nullable": true
           },
           "productId": {
             "type": "string",

@@ -1,6 +1,7 @@
 package erp.dashboard.domain
 
 import erp.access.api.Permission
+import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.ensure
 import erp.shared.kernel.keyed
@@ -33,6 +34,7 @@ data class ShiftPeriod(val from: LocalDate, val until: LocalDate, val zone: Zone
 
         fun of(from: LocalDate, until: LocalDate, offset: Int?, calendar: () -> ZoneId): ShiftPeriod {
             ensure(offset == null || offset in -MAX_OFFSET_MINUTES..MAX_OFFSET_MINUTES) { "Confira o deslocamento do fuso" }
+            BusinessDate.period(from, until)
             return ShiftPeriod(from, until, offset?.let { ZoneOffset.ofTotalSeconds(it * SECONDS_PER_MINUTE) } ?: calendar())
         }
     }

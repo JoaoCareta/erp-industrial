@@ -75,6 +75,9 @@ class SalesChannelService(
         return name
     }
 
+    override fun referencePrice(plant: PlantId, product: UUID, channelId: String): BigDecimal? =
+        channels.stored(plant, product).find { it.id == channelId }?.ref?.let { BigDecimal.valueOf(it, 2) }
+
     /** O bloqueio da fábrica serializa as alterações, inclusive o primeiro uso de um canal inicial ainda sem linha gravada. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun change(plant: PlantId, id: String, change: ChannelChange): ChannelSettings {

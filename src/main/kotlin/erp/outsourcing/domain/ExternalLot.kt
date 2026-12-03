@@ -1,5 +1,6 @@
 package erp.outsourcing.domain
 
+import erp.shared.kernel.Caps
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
@@ -56,7 +57,9 @@ data class Dispatch(
             unitPrice: String,
         ): Dispatch {
             val name = partner.trim()
-            ensure(name.length in 1..Limits.PARTY_NAME && PRICE.matches(unitPrice)) { "Confira o terceiro e o preço unitário" }
+            ensure(name.length in 1..Limits.PARTY_NAME && PRICE.matches(unitPrice) && unitPrice.toBigDecimal() <= Caps.UNIT_PRICE) {
+                "Confira o terceiro e o preço unitário (até R$ 1 bilhão)"
+            }
             val index = when (unit) {
                 ContractUnit.KIT -> -1
                 ContractUnit.PIECE -> ensureNotNull(pieceIndex?.takeIf { it >= 0 }) { "Selecione a peça" }

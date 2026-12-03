@@ -24,6 +24,7 @@ import erp.costs.domain.Replacement
 import erp.engineering.api.PublishedProduct
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Reason
 import erp.shared.kernel.ensure
 import erp.shared.kernel.forbidden
 import erp.shared.web.currentActor
@@ -139,6 +140,8 @@ class ChannelController(private val channels: SalesChannelService, private val a
  * Custo das OS de intermediário. Conta sem política gerenciada precisa de Custos; com política, precisa abrir as OS
  * na fábrica inteira e ver o campo de custos das OS.
  */
+data class EstimateCorrection(val unitCost: String, val source: String, val reason: String)
+
 @RestController
 @RequestMapping("/api/units/{plant}/costs/internal-orders/{id}")
 class InternalCostController(private val costs: InternalCostService, private val authorizer: Authorizer) {
@@ -156,6 +159,12 @@ class InternalCostController(private val costs: InternalCostService, private val
         val access = authorizer.require(actor, Permission.ORDERS_CLOSE, PlantId(plant))
         return costs.estimate(PlantId(plant), id, input, access.actor)
     }
+
+    /** Só administrador corrige a estimativa (auditoria N6); o motivo vai para a auditoria. */
+    @PutMapping("/estimate/correction")
+    @RequiresAction(Permission.ORDERS_CLOSE, Permission.ADMIN_OPEN)
+    fun correctEstimate(access: PlantAccess, @PathVariable id: UUID, @RequestBody input: EstimateCorrection): InternalValuation =
+        costs.correctEstimate(access.plant, id, InternalEstimate(input.unitCost, input.source), Reason.of(input.reason), access.actor)
 
     private fun authorize(plant: PlantId): Actor {
         val actor = currentActor()

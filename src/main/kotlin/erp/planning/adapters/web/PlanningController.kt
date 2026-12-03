@@ -17,6 +17,7 @@ import erp.planning.domain.Capacity
 import erp.planning.domain.PartEvent
 import erp.planning.domain.PartMove
 import erp.planning.domain.PartMoveKind
+import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Limits
 import erp.shared.kernel.ensure
 import erp.shared.web.integerAtLeast
@@ -102,6 +103,7 @@ class PlanningController(
             from <= until && basis in setOf("physical", "available") && (threshold == null || threshold.signum() >= 0) &&
                 (offset == null || offset in -MAX_OFFSET_MINUTES..MAX_OFFSET_MINUTES),
         ) { "Confira o período, a base e o limite da reposição" }
+        BusinessDate.period(from, until)
         val zone = offset?.let { ZoneOffset.ofTotalSeconds(it * 60) } ?: FACTORY_ZONE
         return replenishment.check(access.group, access.plant, material, from..until, zone, basis == "available", threshold)
     }
