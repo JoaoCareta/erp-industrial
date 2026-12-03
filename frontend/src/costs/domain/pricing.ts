@@ -122,7 +122,8 @@ export function negotiate(
   target: Target | null,
 ) {
   const input = offerInput(offer, channel.ref);
-  const driver = asUnits(input, offer.mode === "price" ? undefined : 10000);
+  // "599." é a vírgula recém-digitada: o campo a mantém, o cálculo a ignora.
+  const driver = asUnits(input.replace(/\.$/, ""), offer.mode === "price" ? undefined : 10000);
   const rates = rateKeys.map((key) => actualRate(channel, key));
   const key = JSON.stringify([cost?.inputs ?? null, channel.id, rates, input]);
   const price = offerPrice(offer, channel.ref, driver, target?.key === key ? target.price : null);
