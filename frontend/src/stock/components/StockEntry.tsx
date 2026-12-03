@@ -10,20 +10,14 @@ type Props = {
   canReceive: boolean;
   movementCount: number;
   unitCode: string;
-  unitId: string;
   originLabels: Map<string, string>;
   formatDate: (instant: string) => string;
   send: (operation: Operation) => void;
   cancel: () => void;
 };
 
-function ReceiptForms({
-  movementCount,
-  unitCode,
-  unitId,
-  send,
-}: Pick<Props, "movementCount" | "unitCode" | "unitId" | "send">) {
-  const receive = (kind: "opening" | "receipt") => (quantity: string) => send({ kind, quantity, unitId });
+function ReceiptForms({ movementCount, unitCode, send }: Pick<Props, "movementCount" | "unitCode" | "send">) {
+  const receive = (kind: "opening" | "receipt") => (quantity: string) => send({ kind, quantity });
   const receipt = (
     <DecimalForm label="Quantidade de entrada" unit={unitCode} action="Registrar entrada" submit={receive("receipt")} />
   );
