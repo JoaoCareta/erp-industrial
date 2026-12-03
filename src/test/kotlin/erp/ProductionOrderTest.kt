@@ -739,6 +739,26 @@ class ProductionOrderTest @Autowired constructor(
         val revision = version(unit)
         val first = order(revision)
         val second = order(revision)
+
+        // Correção auditada da estimativa (auditoria 2.6): com motivo, só com a OS aberta e depois de estimada.
+        fun correction(path: String) = "/api/units/$plant/costs/internal-orders/${path.substringAfterLast('/')}/estimate/correction"
+        val fixed = mapOf("unitCost" to "0.05", "source" to "Ensaio refeito", "reason" to "Digitei 0,034")
+        put(correction(first), fixed + ("reason" to " "), 400)
+        put(correction(first), fixed + ("unitCost" to "2000000000"), 400)
+        put(correction(first), fixed)
+        val audited = db.queryForList(
+            "select target,reason from access_audit where action='costs.estimate.correct' and target like ?",
+            "%/${first.substringAfterLast('/')}/%",
+        )
+        assertEquals(
+            listOf("0.034->0.05" to "Digitei 0,034"),
+            audited.map {
+                it["target"].toString().substringAfterLast('/') to it["reason"]
+            },
+        )
+        val unestimated = "$base/${UUID.randomUUID()}"
+        put(unestimated, mapOf("productId" to producer, "quantity" to 10, "version" to revision))
+        put(correction(unestimated), fixed, 409)
         fun receive(path: String, n: Int, status: Int = 200) =
             put("$path/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to n), status)
         receive(first, 6)
@@ -746,6 +766,7 @@ class ProductionOrderTest @Autowired constructor(
         put("${stock(material)}/reversals/${UUID.randomUUID()}", mapOf("sourceId" to opening), 409)
         consume(8)
         put("$second/closure", mapOf("reason" to "Custo real", "totalCost" to "3.33"))
+        put(correction(second), fixed, 409)
         val valuation = get("/api/units/$plant/costs/internal-orders/" + second.substringAfterLast('/'))
         assertEquals("1.67", valuation["consumptions"].single()["value"].stringValue())
         assertEquals("1.66", valuation["remainingValue"].stringValue())
