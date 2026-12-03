@@ -12,10 +12,10 @@ type Props = {
 export function ReportForm({ materials, available, save }: Props) {
   const [pieces, setPieces] = useState("");
   const [losses, setLosses] = useState("");
-  const [materialId, setMaterial] = useState("");
+  // Guarda o item da própria OS: o texto do <select> só é comparado, nunca copiado para o apontamento.
+  const [material, setMaterial] = useState<MaterialUse | undefined>();
   const [amount, setAmount] = useState("");
   const [error, warn] = useState("");
-  const material = materials.find((m) => m.materialId === materialId);
   const max = Math.min(Number(available), 2147483647);
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -28,7 +28,7 @@ export function ReportForm({ materials, available, save }: Props) {
     if (!material) return save(quantity, null, lost);
     const decimal = parsePositiveDecimal(amount);
     if (decimal === null) return warn("Informe um consumo positivo com até seis casas decimais.");
-    save(quantity, { materialId, quantity: decimal }, lost);
+    save(quantity, { materialId: material.materialId, quantity: decimal }, lost);
   }
   return (
     <form className="report-form" onSubmit={submit}>
@@ -44,9 +44,9 @@ export function ReportForm({ materials, available, save }: Props) {
         <label>
           Material consumido
           <select
-            value={materialId}
+            value={material?.materialId ?? ""}
             onChange={(e) => {
-              setMaterial(e.target.value);
+              setMaterial(materials.find((m) => m.materialId === e.target.value));
               setAmount("");
             }}
           >
