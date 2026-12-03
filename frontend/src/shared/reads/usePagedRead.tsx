@@ -5,8 +5,36 @@ import { useRead } from "./useRead";
 /** Página de uma lista do servidor: até 100 itens; `next` pede a seguinte e é nulo na última. */
 export type Page<T> = { items: T[]; next: string | null };
 
-const withCursor = (path: string, cursor: string | undefined) =>
+export const withCursor = (path: string, cursor: string | undefined) =>
   cursor === undefined ? path : path + (path.includes("?") ? "&" : "?") + "after=" + encodeURIComponent(cursor);
+
+/** Navegação entre páginas: a pilha de cursores volta às páginas mais recentes. */
+export function PageNav({
+  cursors,
+  next,
+  go,
+}: {
+  cursors: string[];
+  next: string | null;
+  go: (cursors: string[]) => void;
+}) {
+  return (
+    <div className="page-nav">
+      {cursors.length > 0 && (
+        <button type="button" onClick={() => go(cursors.slice(0, -1))}>
+          Mais recentes
+        </button>
+      )}
+      {next !== null && (
+        <button type="button" onClick={() => go([...cursors, next])}>
+          Mais antigos
+        </button>
+      )}
+    </div>
+  );
+}
+
+const isPage = <T,>(value: Page<T> | "error" | null): value is Page<T> => value !== null && value !== "error";
 
 /** Lê uma lista paginada por cursor. A pilha de cursores permite voltar às páginas mais recentes. */
 export function usePagedRead<T>(api: ApiClient, path: string | null, refreshKey = 0) {
@@ -16,26 +44,11 @@ export function usePagedRead<T>(api: ApiClient, path: string | null, refreshKey 
   const read = useRead<Page<T>>(api, path === null ? null : withCursor(path, cursors.at(-1)), refreshKey);
   // Filtro ou página nova mantém a última página na tela até a resposta: o campo digitado não some.
   const [shown, show] = useState<Page<T> | null>(null);
-  useEffect(() => {
-    if (read.value !== null && read.value !== "error") show(read.value);
-  }, [read.value]);
+  if (isPage(read.value) && read.value !== shown) show(read.value);
   const value = read.value ?? (path === null ? null : shown);
-  const page = value === "error" ? null : value;
-  const nav = (
-    <div className="page-nav">
-      {cursors.length > 0 && (
-        <button type="button" onClick={() => setState({ path, cursors: cursors.slice(0, -1) })}>
-          Mais recentes
-        </button>
-      )}
-      {page?.next != null && (
-        <button type="button" onClick={() => setState({ path, cursors: [...cursors, page.next as string] })}>
-          Mais antigos
-        </button>
-      )}
-    </div>
-  );
-  return { ...read, items: value === "error" || value === null ? value : value.items, nav };
+  const page = isPage(value) ? value : null;
+  const nav = <PageNav cursors={cursors} next={page?.next ?? null} go={(c) => setState({ path, cursors: c })} />;
+  return { ...read, items: page ? page.items : (value as null | "error"), nav };
 }
 
 /** O valor só muda depois de [ms] sem novas mudanças: a busca digitada não consulta a cada tecla. */

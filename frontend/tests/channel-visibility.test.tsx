@@ -10,6 +10,16 @@ function reading(values: Record<string, unknown>) {
 }
 
 test("vendas preserva quantidade e expedição quando os preços foram ocultados", async () => {
+  const sale = {
+    id: "v",
+    productId: "p",
+    date: "2026-12-01",
+    channel: "Loja",
+    quantity: 2,
+    status: "legacy",
+    unitPrice: null,
+    total: null,
+  };
   const api = reading({
     "sales/products": [
       {
@@ -18,22 +28,12 @@ test("vendas preserva quantidade e expedição quando os preços foram ocultados
         balance: { opening: 0, produced: 3, sold: 2, returned: 0, physical: 1, reserved: 0, available: 1 },
       },
     ],
-    sales: [
-      {
-        id: "v",
-        productId: "p",
-        date: "2026-12-01",
-        channel: "Loja",
-        quantity: 2,
-        status: "legacy",
-        unitPrice: null,
-        total: null,
-      },
-    ],
+    sales: { items: [sale], next: null },
+    "sales/v": sale,
   });
   renderWithPlant(<SalesPage />, { api });
   fireEvent.click(await screen.findByRole("button", { name: /Loja · 2 kits/ }));
-  expect(screen.getByRole("heading", { name: "Kit · Venda histórica" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Kit · Venda histórica" })).toBeTruthy();
   expect(screen.queryByText(/R\$/)).toBeNull();
 });
 
