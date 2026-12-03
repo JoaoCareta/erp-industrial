@@ -162,6 +162,9 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         // Auditoria P4.5: a ficha removida fica guardada, com equipe e políticas de antes da remoção.
         val archived = "select json_value(snapshot,?) from removed_record where kind=? and record_id=?"
         assertEquals("Maria", db.queryForObject(archived, String::class.java, "$.name", "account", id))
+        // O login sai da ficha removida, então pode ser cadastrado de novo; o arquivo guarda o login antigo.
+        assertEquals(0, db.queryForObject("select count(*) from account where id=? and directory_login is not null", Int::class.java, id))
+        assertNotNull(db.queryForObject(archived, String::class.java, "$.login", "account", id))
         assertEquals("eduk", db.queryForObject(archived, String::class.java, "$.policies[0].plant", "account", id))
         assertEquals(id.toString(), db.queryForObject(archived, String::class.java, "$.members[0]", "team", team))
     }

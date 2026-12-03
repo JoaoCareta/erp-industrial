@@ -84,6 +84,6 @@ class JdbcAccounts(private val db: JdbcTemplate) : AccountRepository {
             account,
         )
         db.update("delete from user_policy where account_id=?", account)
-        db.update("update account set active=false,removed_at=utc_timestamp(6) where id=?", account)
+        db.update("update account set active=false,removed_at=utc_timestamp(6),directory_login=null,email=null where id=?", account)
     }
 }
