@@ -59,6 +59,7 @@ class JdbcAccounts(private val db: JdbcTemplate) : AccountRepository {
             identity.subject,
             name,
             login,
+            email,
         )
     }
 
