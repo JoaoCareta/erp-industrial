@@ -115,6 +115,14 @@ class ProductionRulesTest {
         val assembled = cutOnly + report(0, 1, 7) + report(0, 1, 2)
         assertEquals(4L, RoutingProgress.finished(twoSteps, assembled))
         assertEquals(3L, RoutingProgress.finished(twoSteps, assembled.filterNot { it.pieceIndex == 1 } + report(1, 0, 3)))
+        // Peça sem etapa ou sem quantidade por kit não limita; sem nenhuma etapa no roteiro, vale o lote inteiro.
+        val loose = twoSteps.copy(
+            pieces =
+            twoSteps.pieces + OrderPiece("Adesivo", 1, emptyList()) + OrderPiece("Brinde", 0, listOf("Corte")),
+        )
+        assertEquals(4L, RoutingProgress.finished(loose, assembled))
+        val noRouting = released.copy(pieces = listOf(OrderPiece("Adesivo", 1, emptyList())))
+        assertEquals(noRouting.quantity.toLong(), RoutingProgress.finished(noRouting, emptyList()))
         fun accepts(quantity: Int, unchecked: Long, external: Boolean = false) = ReceiptPolicy.acceptsKits(
             released,
             quantity,

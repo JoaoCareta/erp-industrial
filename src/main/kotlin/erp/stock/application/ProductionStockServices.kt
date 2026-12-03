@@ -126,7 +126,8 @@ class FinishedStockService(private val accounts: FinishedAccounts) : FinishedSto
     @Transactional(propagation = MANDATORY)
     override fun correctOpening(plant: PlantId, product: UUID, quantity: Int): Long {
         accounts.lock(plant, product)
-        val current = accounts.balance(plant, product) ?: conflict("Registre o inventário inicial antes de corrigi-lo")
+        // O bloqueio cria a linha do produto; sem inventário inicial, a gravação abaixo recusa.
+        val current = accounts.balance(plant, product)!!
         val after = current.copy(opening = quantity.toLong())
         ensureNoConflict(after.physical - after.reserved - after.disputed >= 0) {
             "As vendas já comprometem mais kits do que a correção deixa"
