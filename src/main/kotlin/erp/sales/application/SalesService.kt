@@ -91,6 +91,7 @@ class SalesService(
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun terms(group: GroupId, plant: PlantId): Map<UUID, List<SaleTerms>> =
         catalog.products(group).associate { it.id to channels.terms(plant, it.id) }
+
     /** Uma venda, para o detalhe aberto por link mesmo fora da página consultada. */
     fun sale(plant: PlantId, scope: RecordScope, id: UUID): Sale = prices(scope, sales.find(plant, id) ?: notFound("Venda não encontrada"))
 

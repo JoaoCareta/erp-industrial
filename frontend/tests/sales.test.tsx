@@ -340,7 +340,7 @@ test("escolher produto e canal já traz o preço sugerido e calcula as taxas, e 
         },
       ];
     if (method === "PUT") return void sent.push(data);
-    return [];
+    return path.startsWith("sales") ? { items: [], next: null } : [];
   });
   renderWithPlant(<SalesPage />, { api, actions: seller });
   await screen.findByRole("option", { name: "Vila" });
