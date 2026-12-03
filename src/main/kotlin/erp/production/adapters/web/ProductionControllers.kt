@@ -1,7 +1,7 @@
 package erp.production.adapters.web
 
-import erp.access.api.Actions
 import erp.access.api.Authorizer
+import erp.access.api.Permission
 import erp.access.api.PlantAccess
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
@@ -59,8 +59,6 @@ data class Recount(val receiptId: UUID, val revision: JsonNode, val counted: Jso
 
 data class ReasonInput(val reason: String)
 
-private const val ORDERS_OPEN = "orders.open"
-
 @RestController
 @RequestMapping("/api/units/{plant}/production-orders")
 class ProductionOrderController(
@@ -72,7 +70,7 @@ class ProductionOrderController(
 ) {
     @ScopedProjection
     @GetMapping("/products")
-    @RequiresAction(Actions.PRODUCTION_READ)
+    @RequiresAction(Permission.ORDERS_OPEN)
     fun products(access: PlantAccess): List<PublishedProduct> = catalog.products(access.group)
 
     @ScopedProjection
@@ -87,8 +85,8 @@ class ProductionOrderController(
     @PutMapping("/{id}")
     fun create(@PathVariable plant: String, @PathVariable id: UUID, @RequestBody input: CreateOrder): OrderView {
         val actor = currentActor()
-        val reading = authorizer.unitScope(actor, ORDERS_OPEN, PlantId(plant))
-        val access = authorizer.require(actor, Actions.PRODUCTION_CREATE, PlantId(plant))
+        val reading = authorizer.unitScope(actor, Permission.ORDERS_OPEN, PlantId(plant))
+        val access = authorizer.require(actor, Permission.ORDERS_CREATE, PlantId(plant))
         val order = lifecycle.create(
             access.group,
             PlantId(plant),
@@ -106,8 +104,8 @@ class ProductionOrderController(
     @PutMapping("/{id}/closure")
     fun close(@PathVariable plant: String, @PathVariable id: UUID, @RequestBody input: CloseOrder): OrderView {
         val actor = currentActor()
-        val reading = authorizer.unitScope(actor, ORDERS_OPEN, PlantId(plant))
-        authorizer.require(actor, Actions.PRODUCTION_CLOSE, PlantId(plant))
+        val reading = authorizer.unitScope(actor, Permission.ORDERS_OPEN, PlantId(plant))
+        authorizer.require(actor, Permission.ORDERS_CLOSE, PlantId(plant))
         return visibility.fullOrder(
             PlantId(plant),
             reading,
@@ -119,8 +117,8 @@ class ProductionOrderController(
     @PutMapping("/{id}/release")
     fun release(@PathVariable plant: String, @PathVariable id: UUID): OrderView {
         val actor = currentActor()
-        val reading = authorizer.unitScope(actor, ORDERS_OPEN, PlantId(plant))
-        authorizer.require(actor, Actions.PRODUCTION_RELEASE, PlantId(plant))
+        val reading = authorizer.unitScope(actor, Permission.ORDERS_OPEN, PlantId(plant))
+        authorizer.require(actor, Permission.ORDERS_RELEASE, PlantId(plant))
         return visibility.fullOrder(PlantId(plant), reading, lifecycle.release(PlantId(plant), id, actor))
     }
 }
@@ -134,7 +132,7 @@ class ExecutionController(private val visibility: ProductionVisibility, private 
 
     /** Quem apontou o quê no Kanban. Restrito a quem administra os acessos da fábrica. */
     @GetMapping("/reports")
-    @RequiresAction(Actions.ACCESS_OPERATIONS)
+    @RequiresAction(Permission.ADMIN_OPEN)
     fun history(access: PlantAccess): List<StageReportEntry> = execution.history(access.plant)
 
     @ScopedProjection
@@ -178,12 +176,12 @@ class BoardPreviewController(private val visibility: ProductionVisibility) {
 class ReceiptController(private val receipts: ReceiptService, private val recounts: RecountService, private val authorizer: Authorizer) {
     @ScopedProjection
     @GetMapping("/{id}/finished-receipts")
-    @RequiresAction(Actions.PRODUCTION_READ)
+    @RequiresAction(Permission.ORDERS_OPEN)
     fun balance(access: PlantAccess, @PathVariable id: UUID): FinishedBalance = receipts.current(access.plant, id)
 
     @ScopedProjection
     @PutMapping("/{id}/finished-receipts/{requestId}")
-    @RequiresAction(Actions.PRODUCTION_READ, Actions.PRODUCTION_RECEIVE)
+    @RequiresAction(Permission.ORDERS_OPEN, Permission.ORDERS_RECEIVE)
     fun receive(
         access: PlantAccess,
         @PathVariable id: UUID,
@@ -202,14 +200,14 @@ class ReceiptController(private val receipts: ReceiptService, private val recoun
     @ScopedProjection
     @GetMapping("/{id}/receipt-lines")
     fun lines(@PathVariable plant: String, @PathVariable id: UUID): List<ReceiptLine> =
-        receipts.lines(PlantId(plant), id, authorizer.unitScope(currentActor(), ORDERS_OPEN, PlantId(plant)))
+        receipts.lines(PlantId(plant), id, authorizer.unitScope(currentActor(), Permission.ORDERS_OPEN, PlantId(plant)))
 
     @GetMapping("/corrections")
-    @RequiresAction(Actions.PRODUCTION_READ)
+    @RequiresAction(Permission.ORDERS_OPEN)
     fun history(access: PlantAccess): List<Correction> = recounts.history(access.plant)
 
     @PutMapping("/{id}/corrections/{key}")
-    @RequiresAction(Actions.PRODUCTION_READ, Actions.PRODUCTION_CORRECT)
+    @RequiresAction(Permission.ORDERS_OPEN, Permission.ORDERS_CORRECT)
     fun recount(access: PlantAccess, @PathVariable id: UUID, @PathVariable key: UUID, @RequestBody body: Recount): Correction {
         val counted = body.counted.integerAtLeast(0)
         val revision = body.revision.integerAtLeast(0)
@@ -217,7 +215,7 @@ class ReceiptController(private val receipts: ReceiptService, private val recoun
     }
 
     @PutMapping("/{id}/corrections/{key}/resolution")
-    @RequiresAction(Actions.PRODUCTION_READ, Actions.PRODUCTION_CORRECT)
+    @RequiresAction(Permission.ORDERS_OPEN, Permission.ORDERS_CORRECT)
     fun resolve(access: PlantAccess, @PathVariable id: UUID, @PathVariable key: UUID, @RequestBody body: ReasonInput): Correction =
         recounts.resolve(access.plant, id, key, Reason.of(body.reason), access.actor)
 }

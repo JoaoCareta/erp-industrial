@@ -2,6 +2,7 @@ package erp.access.application
 
 import erp.access.domain.AdminPerson
 import erp.access.domain.AdminTeam
+import erp.access.domain.AuditAction
 import erp.access.domain.Decision
 import erp.access.domain.PersonRule
 import erp.access.domain.Sector
@@ -58,7 +59,7 @@ class TeamAdministrationService(
         gate.lockedGroup(actor, plant)
         requireRevision((teams.team(plant, id) ?: notFound("Equipe não encontrada")).revision, revision)
         teams.removeTeam(plant, id)
-        gate.done(actor, "team.remove", plant, id)
+        gate.done(actor, AuditAction.TEAM_REMOVE, plant, id)
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -71,7 +72,7 @@ class TeamAdministrationService(
             "Já existe um setor com esse nome"
         }
         teams.createSector(plant, input.id, input.trimmedName)
-        gate.done(actor, "sector.create", plant, input.id, input.trimmedName)
+        gate.done(actor, AuditAction.SECTOR_CREATE, plant, input.id, input.trimmedName)
         return Sector(input.id, input.trimmedName)
     }
 
@@ -81,7 +82,7 @@ class TeamAdministrationService(
         if (id !in gate.sectorIds(plant)) throw DomainError.NotFound("Setor não encontrado")
         ensureNoConflict(!teams.sectorInUse(plant, id)) { "Setor em uso por equipes ou regras pessoais" }
         teams.removeSector(plant, id)
-        gate.done(actor, "sector.remove", plant, id)
+        gate.done(actor, AuditAction.SECTOR_REMOVE, plant, id)
     }
 
     private fun saved(
@@ -106,7 +107,7 @@ class TeamAdministrationService(
         }
         for (account in (before - input.memberIds) + (input.memberIds - before)) personPolicies.advancePolicy(plant, account)
         gate.logRules(actor, plant, id, existing?.asRules().orEmpty(), input.rights.map { PersonRule(it, input.sectorId, Decision.ALLOW) })
-        gate.done(actor, if (existing == null) "team.create" else "team.update", plant, id)
+        gate.done(actor, if (existing == null) AuditAction.TEAM_CREATE else AuditAction.TEAM_UPDATE, plant, id)
         return teams.team(plant, id) ?: notFound("Equipe não encontrada")
     }
 }

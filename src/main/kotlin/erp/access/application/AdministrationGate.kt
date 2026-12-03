@@ -2,6 +2,7 @@ package erp.access.application
 
 import erp.access.api.AdministrationChanged
 import erp.access.domain.AdminPerson
+import erp.access.domain.AuditAction
 import erp.access.domain.PersonRule
 import erp.access.domain.Sector
 import erp.access.domain.ruleChanges
@@ -52,25 +53,27 @@ class AdministrationGate(
 
     fun sectorIds(plant: PlantId) = policies.sectors(plant).map { it.id }.toSet()
 
-    fun log(actor: Actor, action: String, plant: PlantId, id: UUID) =
-        audit.record(actor.subject, action, "$plant/$id", "allowed", "Administração do ERP")
+    fun log(actor: Actor, action: AuditAction, plant: PlantId, id: UUID) =
+        audit.record(actor.subject, action.key, "$plant/$id", "allowed", "Administração do ERP")
 
     /**
      * Fecha o comando: audita a ação principal e publica o fato. Fica por último, depois de toda gravação; uma repetição
      * idempotente devolve antes e não chega aqui, por isso a auditoria e o fato não se separam.
      */
-    fun done(actor: Actor, action: String, plant: PlantId, target: Any, detail: String = "Administração do ERP") {
-        audit.record(actor.subject, action, "$plant/$target", "allowed", detail)
+    fun done(actor: Actor, action: AuditAction, plant: PlantId, target: Any, detail: String = "Administração do ERP") {
+        audit.record(actor.subject, action.key, "$plant/$target", "allowed", detail)
         events.publishEvent(AdministrationChanged(plant))
     }
 
     fun logRules(actor: Actor, plant: PlantId, id: UUID, before: List<PersonRule>, after: List<PersonRule>) {
         for ((scope, change) in ruleChanges(before, after)) {
-            audit.record(actor.subject, "access.rule", "$plant/$id/$scope", "allowed", change)
+            audit.record(actor.subject, AuditAction.ACCESS_RULE.key, "$plant/$id/$scope", "allowed", change)
         }
     }
 
     fun logProfile(actor: Actor, plant: PlantId, id: UUID, before: UUID?, after: UUID?) {
-        if (before != after) audit.record(actor.subject, "access.profile", "$plant/$id", "allowed", "${before ?: "-"} → ${after ?: "-"}")
+        if (before != after) {
+            audit.record(actor.subject, AuditAction.ACCESS_PROFILE.key, "$plant/$id", "allowed", "${before ?: "-"} → ${after ?: "-"}")
+        }
     }
 }

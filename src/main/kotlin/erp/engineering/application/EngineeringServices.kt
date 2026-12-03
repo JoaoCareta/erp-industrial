@@ -2,6 +2,7 @@ package erp.engineering.application
 
 import erp.access.api.AccountName
 import erp.access.api.AccountNames
+import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.engineering.api.CatalogEntry
 import erp.engineering.api.CatalogLookup
@@ -131,7 +132,7 @@ class SheetService(
     /** Versão com o nome exibido do autor, que só aparece para quem vê `engineering.data.people`. */
     fun publishedVersion(scope: RecordScope, product: UUID, version: Int): PublishedVersion {
         val record = version(scope.group, product, version)
-        val author = record.author.takeIf { scope.allowsField("engineering.data.people") }
+        val author = record.author.takeIf { scope.allowsField(Permission.ENGINEERING_PEOPLE) }
         return PublishedVersion(record, author?.display(accounts.find(scope.group, author.issuer, author.subject)))
     }
 }

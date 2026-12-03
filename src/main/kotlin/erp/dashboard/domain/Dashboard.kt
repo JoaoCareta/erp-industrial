@@ -1,5 +1,6 @@
 package erp.dashboard.domain
 
+import erp.access.api.Permission
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.ensure
 import erp.shared.kernel.keyed
@@ -38,9 +39,9 @@ data class ShiftPeriod(val from: LocalDate, val until: LocalDate, val zone: Zone
 }
 
 /** Métricas gerenciais; cada uma exige também a leitura do seu módulo e, em política gerenciada, o campo financeiro do Painel. */
-enum class ManagementMetric(override val key: String, val readAction: String, val dashboardField: String) : Keyed {
-    SALES("sales", "sales.read", "dashboard.data.prices"),
-    OUTSOURCING("outsourcing", "outsourcing.read", "dashboard.data.costs"),
+enum class ManagementMetric(override val key: String, val readAction: Permission, val dashboardField: Permission) : Keyed {
+    SALES("sales", Permission.SALES_OPEN, Permission.DASHBOARD_PRICES),
+    OUTSOURCING("outsourcing", Permission.OUTSOURCING_OPEN, Permission.DASHBOARD_COSTS),
     ;
 
     override fun toString() = key

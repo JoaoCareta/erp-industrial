@@ -1,5 +1,6 @@
 package erp.sales.application
 
+import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.costs.api.SalesChannelDirectory
 import erp.engineering.api.CatalogLookup
@@ -61,7 +62,7 @@ class SalesService(
 ) {
     /** Sem o campo de preços de Vendas, o histórico segue sem os preços. */
     fun history(plant: PlantId, scope: RecordScope): List<Sale> {
-        val prices = scope.legacy || scope.allowsField("sales.data.prices")
+        val prices = scope.legacy || scope.allowsField(Permission.SALES_PRICES)
         return sales.all(plant).map { if (prices) it else it.withoutPrices() }
     }
 

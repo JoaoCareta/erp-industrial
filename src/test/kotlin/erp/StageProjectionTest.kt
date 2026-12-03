@@ -9,6 +9,7 @@ import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
 import erp.production.api.OrderView
 import erp.production.api.PieceProgress
+import erp.production.api.ProtectedField
 import erp.production.api.StageProgress
 import erp.production.api.StageReport
 import erp.production.api.StageSectors
@@ -68,7 +69,7 @@ class StageProjectionTest {
     )
 
     @Test fun sectorialOrdersKeepOnlyPermittedStepsAndLeaveOrderWideDataOut() {
-        val costs = { key: String, sector: String? -> key == "costs" && sector == null }
+        val costs = { key: ProtectedField, sector: String? -> key == ProtectedField.COSTS && sector == null }
         val painter = StageProjection(labels, false, { it == "paint" }, costs)
         assertEquals(
             order.copy(
@@ -85,8 +86,8 @@ class StageProjectionTest {
         assertEquals(order.copy(canSeeInternalCosts = true), all.order(order))
         assertEquals(order.copy(output = null), all.fullOrder(order.copy(output = null)))
         assertEquals(false, StageProjection(labels, true, { false }, { _, _ -> false }).fullOrder(order).canSeeInternalCosts)
-        assertTrue(painter.allowsField("costs", "Etapa sem setor"))
-        assertFalse(painter.allowsField("costs", "Pintura"))
+        assertTrue(painter.allowsField(ProtectedField.COSTS, "Etapa sem setor"))
+        assertFalse(painter.allowsField(ProtectedField.COSTS, "Pintura"))
     }
 
     @Test fun onlyTheWholeUnitSeesMaterialConsumption() {

@@ -196,8 +196,19 @@ fun interface ExternalKitBacklog {
     fun outstandingKits(plant: PlantId, order: UUID): Long
 }
 
-/** Valor financeiro de um cartão do Kanban. [permission] é o campo protegido (`costs`, `prices` ou `margin`). */
-data class BoardAmount(val permission: String, val label: String, val value: String)
+/** Campo protegido de uma tela de produção; a permissão de cada um depende da tela (`orders.data.*` ou `board.data.*`). */
+enum class ProtectedField(override val key: String) : Keyed {
+    COSTS("costs"),
+    PRICES("prices"),
+    MARGIN("margin"),
+    PEOPLE("people"),
+    ;
+
+    override fun toString() = key
+}
+
+/** Valor financeiro de um cartão do Kanban, visível a quem tem o [field] no setor da etapa. */
+data class BoardAmount(val field: ProtectedField, val label: String, val value: String)
 
 /** Implementado por Custos: estimativas unitárias registradas e preços publicados por canal, sem presumir um canal de venda. */
 fun interface BoardFinances {

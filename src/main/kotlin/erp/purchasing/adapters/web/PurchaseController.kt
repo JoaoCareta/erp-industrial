@@ -1,7 +1,7 @@
 package erp.purchasing.adapters.web
 
-import erp.access.api.Actions
 import erp.access.api.Authorizer
+import erp.access.api.Permission
 import erp.access.api.PlantAccess
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
@@ -39,7 +39,7 @@ class PurchaseController(private val purchases: PurchaseService, private val aut
     /** Sem o campo de preços, cada compra segue sem o membro `amount`. */
     @ScopedProjection
     @GetMapping
-    @RequiresAction(Actions.PURCHASES_READ)
+    @RequiresAction(Permission.PURCHASES_OPEN)
     fun history(access: PlantAccess): List<ObjectNode> {
         val prices = purchases.showsPrices(scope(access))
         return purchases.history(access.plant).map { purchase ->
@@ -49,12 +49,12 @@ class PurchaseController(private val purchases: PurchaseService, private val aut
 
     @ScopedProjection
     @GetMapping("/materials")
-    @RequiresAction(Actions.PURCHASES_READ)
+    @RequiresAction(Permission.PURCHASES_OPEN)
     fun materials(access: PlantAccess): List<StockMaterial> = purchases.materials(access.group, access.plant)
 
     @ScopedProjection
     @GetMapping("/summary")
-    @RequiresAction(Actions.PURCHASES_READ)
+    @RequiresAction(Permission.PURCHASES_OPEN)
     fun summary(
         access: PlantAccess,
         @RequestParam materialId: UUID,
@@ -64,7 +64,7 @@ class PurchaseController(private val purchases: PurchaseService, private val aut
     ): PurchaseSummary = purchases.summary(access.plant, materialId, from, until, supplier, scope(access))
 
     @PutMapping("/{id}")
-    @RequiresAction(Actions.PURCHASES_READ, Actions.PURCHASES_WRITE)
+    @RequiresAction(Permission.PURCHASES_OPEN, Permission.PURCHASES_WRITE)
     fun record(access: PlantAccess, @PathVariable id: UUID, @RequestBody input: PurchaseInput): Purchase {
         val order = PurchaseOrder.of(
             id,
@@ -79,8 +79,8 @@ class PurchaseController(private val purchases: PurchaseService, private val aut
     }
 
     @PutMapping("/{id}/reversal")
-    @RequiresAction(Actions.PURCHASES_READ, Actions.PURCHASES_WRITE)
+    @RequiresAction(Permission.PURCHASES_OPEN, Permission.PURCHASES_WRITE)
     fun reverse(access: PlantAccess, @PathVariable id: UUID): Purchase = purchases.reverse(access.group, access.plant, id, access.actor)
 
-    private fun scope(access: PlantAccess) = authorizer.unitScope(access.actor, Actions.PURCHASES_READ, access.plant)
+    private fun scope(access: PlantAccess) = authorizer.unitScope(access.actor, Permission.PURCHASES_OPEN, access.plant)
 }

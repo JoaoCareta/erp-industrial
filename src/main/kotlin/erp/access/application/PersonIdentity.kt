@@ -1,6 +1,7 @@
 package erp.access.application
 
 import erp.access.domain.AdminPerson
+import erp.access.domain.AuditAction
 import erp.access.domain.PersonInput
 import erp.access.domain.staleRecord
 import erp.shared.kernel.Actor
@@ -53,7 +54,7 @@ class PersonIdentity(
         if (newLogin != null) checkLogin(bound.issuer, newLogin, id)
         if (renamed) accounts.renameAccount(id, input.trimmedName, editedLogin.ifEmpty { null })
         personPolicies.advanceOtherPolicies(id, plant)
-        if (password != null) gate.log(actor, "account.password.reset", plant, id)
+        if (password != null) gate.log(actor, AuditAction.ACCOUNT_PASSWORD_RESET, plant, id)
         return { identity.update(bound.issuer, bound.subject, newLogin, newName, password) }
     }
 

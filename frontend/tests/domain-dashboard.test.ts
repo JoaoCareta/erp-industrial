@@ -8,9 +8,10 @@ import {
   plural,
   type ShiftEvent,
 } from "../src/dashboard/domain/indicators";
+import type { Action } from "../src/shared/session/PlantSession";
 
-const reads = ["production.read", "planning.read", "stock.read", "outsourcing.read", "sales.read"];
-const readable = (canRead: (action: string) => boolean) => reads.filter(canRead);
+const reads: Action[] = ["production.read", "planning.read", "stock.read", "outsourcing.read", "sales.read"];
+const readable = (canRead: (action: Action) => boolean) => reads.filter(canRead);
 const kinds = ["order", "stage", "finished", "sale", "purchase", "other"];
 const shown = (showKind: (kind: string) => boolean) => kinds.filter(showKind);
 
@@ -25,13 +26,13 @@ describe("acesso ao painel", () => {
 
   test("valores de Gestão exigem a leitura e a concessão de Gestão", () => {
     expect(dashboardAccess({ actions: ["sales.read", "outsourcing.read"], managed: false }).metrics).toEqual([]);
-    const both = ["dashboard.management", "sales.read", "outsourcing.read", "purchases.read"];
+    const both: Action[] = ["dashboard.management", "sales.read", "outsourcing.read", "purchases.read"];
     const access = dashboardAccess({ actions: both });
     expect(access.metrics).toEqual(["sales", "outsourcing"]);
     expect(shown(access.showKind)).toEqual(["sale", "purchase"]);
   });
 
-  const unitActions = [
+  const unitActions: Action[] = [
     "dashboard.unit",
     "board.open",
     "planning.unit",
@@ -52,28 +53,28 @@ describe("acesso ao painel", () => {
   });
 
   test("Gestão da unidade: preços para vendas e custos para remessas", () => {
-    const costs = [...unitActions.filter((a) => a !== "dashboard.data.prices"), "outsourcing.unit"];
+    const costs: Action[] = [...unitActions.filter((a) => a !== "dashboard.data.prices"), "outsourcing.unit"];
     expect(dashboardAccess({ actions: costs, managed: true }).metrics).toEqual([]);
     expect(dashboardAccess({ actions: [...costs, "dashboard.data.costs"], managed: true }).metrics).toEqual([
       "outsourcing",
     ]);
-    const all = [...costs, "dashboard.data.costs", "dashboard.data.prices"];
+    const all: Action[] = [...costs, "dashboard.data.costs", "dashboard.data.prices"];
     const access = dashboardAccess({ actions: all, managed: true });
     expect(access.metrics).toEqual(["sales", "outsourcing"]);
     expect(readable(access.canRead)).toEqual(["production.read", "planning.read", "stock.read", "outsourcing.read"]);
   });
 
   test("compras e ordens dependem da concessão da unidade", () => {
-    const base = ["dashboard.unit", "purchases.unit", "orders.unit"];
+    const base: Action[] = ["dashboard.unit", "purchases.unit", "orders.unit"];
     expect(shown(dashboardAccess({ actions: base, managed: true }).showKind)).toEqual(["order", "finished", "other"]);
-    const prices = [...base, "dashboard.data.prices"];
+    const prices: Action[] = [...base, "dashboard.data.prices"];
     expect(shown(dashboardAccess({ actions: prices, managed: true }).showKind)).toEqual([
       "order",
       "finished",
       "purchase",
       "other",
     ]);
-    const noUnit = ["dashboard.unit", "dashboard.data.prices", "sales.unit"];
+    const noUnit: Action[] = ["dashboard.unit", "dashboard.data.prices", "sales.unit"];
     expect(shown(dashboardAccess({ actions: noUnit, managed: true }).showKind)).toEqual(["sale"]);
   });
 

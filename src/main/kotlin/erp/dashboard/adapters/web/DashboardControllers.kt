@@ -1,7 +1,7 @@
 package erp.dashboard.adapters.web
 
-import erp.access.api.Actions
 import erp.access.api.Authorizer
+import erp.access.api.Permission
 import erp.access.api.PlantAccess
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
@@ -94,14 +94,14 @@ class DashboardController(
 
     @ScopedProjection
     @GetMapping("/changes")
-    @RequiresAction(Actions.DASHBOARD_READ)
+    @RequiresAction(Permission.DASHBOARD_OPEN)
     fun changes(access: PlantAccess, @RequestParam(required = false) after: UUID?): DeferredResult<FactoryRevision> =
         changes.listen(access.plant, after)
 
     /** A métrica escolhida exige também a leitura do módulo de origem e, em política gerenciada, o campo financeiro do Painel. */
     @ScopedProjection
     @GetMapping("/management/{metric}")
-    @RequiresAction(Actions.DASHBOARD_READ, Actions.DASHBOARD_MANAGEMENT)
+    @RequiresAction(Permission.DASHBOARD_OPEN, Permission.DASHBOARD_MANAGEMENT)
     fun management(
         access: PlantAccess,
         @PathVariable metric: String,
@@ -120,7 +120,7 @@ class DashboardController(
 class CurrentDashboardController(private val current: CurrentSituation) {
     @ScopedProjection
     @GetMapping("/materials")
-    @RequiresAction(Actions.DASHBOARD_READ, Actions.PLANNING_READ, Actions.STOCK_READ)
+    @RequiresAction(Permission.DASHBOARD_OPEN, Permission.PLANNING_OPEN, Permission.STOCK_OPEN)
     fun materials(access: PlantAccess): PlanningWeek = current.materials(access.group, access.plant)
 
     @ScopedProjection
@@ -129,11 +129,11 @@ class CurrentDashboardController(private val current: CurrentSituation) {
 
     @ScopedProjection
     @GetMapping("/assembly")
-    @RequiresAction(Actions.DASHBOARD_READ, Actions.PLANNING_READ)
+    @RequiresAction(Permission.DASHBOARD_OPEN, Permission.PLANNING_OPEN)
     fun assembly(access: PlantAccess): CurrentRows<AssemblyOption> = current.assembly(access.group, access.plant)
 
     @ScopedProjection
     @GetMapping("/outsourcing")
-    @RequiresAction(Actions.DASHBOARD_READ, Actions.OUTSOURCING_READ)
+    @RequiresAction(Permission.DASHBOARD_OPEN, Permission.OUTSOURCING_OPEN)
     fun outsourcing(access: PlantAccess): CurrentRows<ServiceGroup> = current.outsourcing(access.plant)
 }

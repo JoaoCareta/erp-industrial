@@ -2,8 +2,8 @@ package erp.costs.adapters.web
 
 import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.annotation.JsonUnwrapped
-import erp.access.api.Actions
 import erp.access.api.Authorizer
+import erp.access.api.Permission
 import erp.access.api.PlantAccess
 import erp.access.api.RecordScope
 import erp.access.api.RequiresAction
@@ -57,23 +57,23 @@ data class ChannelView(
 class CostingController(private val costing: CostingService, private val authorizer: Authorizer) {
     @ScopedProjection
     @GetMapping("/products")
-    @RequiresAction(Actions.COSTS_READ)
+    @RequiresAction(Permission.COSTS_OPEN)
     fun products(access: PlantAccess): List<CostProduct> {
-        val fields = authorizer.unitScope(access.actor, Actions.COSTS_READ, access.plant).visibleFields()
+        val fields = authorizer.unitScope(access.actor, Permission.COSTS_OPEN, access.plant).visibleFields()
         return costing.products(access.group).map { CostProduct(it, fields) }
     }
 
     @ScopedProjection
     @GetMapping("/products/{product}/versions/{version}/stages")
-    @RequiresAction(Actions.COSTS_READ)
+    @RequiresAction(Permission.COSTS_OPEN)
     fun stages(access: PlantAccess, @PathVariable product: UUID, @PathVariable version: Int): List<String> =
         costing.stages(access.group, product, version)
 
     @ScopedProjection
     @PostMapping("/products/{product}/versions/{version}/simulation")
-    @RequiresAction(Actions.COSTS_READ, Actions.COSTS_SIMULATE)
+    @RequiresAction(Permission.COSTS_OPEN, Permission.COSTS_SIMULATE)
     fun simulate(access: PlantAccess, @PathVariable product: UUID, @PathVariable version: Int, @RequestBody input: Estimate): Quote {
-        val scope = authorizer.unitScope(access.actor, Actions.COSTS_READ, access.plant)
+        val scope = authorizer.unitScope(access.actor, Permission.COSTS_OPEN, access.plant)
         return costing.simulate(access.group, access.plant, product, version, input, CostFields.of(scope))
     }
 }
@@ -84,15 +84,15 @@ class CostingController(private val costing: CostingService, private val authori
 class ChannelController(private val channels: SalesChannelService, private val authorizer: Authorizer) {
     @ScopedProjection
     @GetMapping("/channels")
-    @RequiresAction(Actions.COSTS_READ)
+    @RequiresAction(Permission.COSTS_OPEN)
     fun list(access: PlantAccess, @RequestParam(required = false) productId: UUID?): List<ChannelView> {
-        val scope = authorizer.unitScope(access.actor, Actions.COSTS_READ, access.plant)
+        val scope = authorizer.unitScope(access.actor, Permission.COSTS_OPEN, access.plant)
         val fields = scope.visibleFields()
         return channels.read(scope, access.plant, productId).map { ChannelView(it, fields) }
     }
 
     @PatchMapping("/channels/{channelId}")
-    @RequiresAction(Actions.COSTS_READ, Actions.COSTS_WRITE)
+    @RequiresAction(Permission.COSTS_OPEN, Permission.COSTS_WRITE)
     fun change(access: PlantAccess, @PathVariable channelId: String, @RequestBody patch: JsonNode): ChannelSettings {
         patch.allow("name", "active", "rates")
         val name = patch.get("name")?.let {
@@ -111,7 +111,7 @@ class ChannelController(private val channels: SalesChannelService, private val a
     }
 
     @PatchMapping("/products/{productId}/channels/{channelId}")
-    @RequiresAction(Actions.COSTS_READ, Actions.COSTS_WRITE)
+    @RequiresAction(Permission.COSTS_OPEN, Permission.COSTS_WRITE)
     fun listing(
         access: PlantAccess,
         @PathVariable productId: UUID,
@@ -153,15 +153,15 @@ class InternalCostController(private val costs: InternalCostService, private val
     @PutMapping("/estimate")
     fun estimate(@PathVariable plant: String, @PathVariable id: UUID, @RequestBody input: InternalEstimate): InternalValuation {
         val actor = authorize(PlantId(plant))
-        val access = authorizer.require(actor, Actions.PRODUCTION_CLOSE, PlantId(plant))
+        val access = authorizer.require(actor, Permission.ORDERS_CLOSE, PlantId(plant))
         return costs.estimate(PlantId(plant), id, input, access.actor)
     }
 
     private fun authorize(plant: PlantId): Actor {
         val actor = currentActor()
         if (!authorizer.managed(actor, plant)) {
-            authorizer.require(actor, Actions.COSTS_READ, plant)
-        } else if (!authorizer.unitScope(actor, Actions.ORDERS_OPEN, plant).allowsField("orders.data.costs")) {
+            authorizer.require(actor, Permission.COSTS_OPEN, plant)
+        } else if (!authorizer.unitScope(actor, Permission.ORDERS_OPEN, plant).allowsField(Permission.ORDERS_COSTS)) {
             forbidden()
         }
         return actor

@@ -1,5 +1,6 @@
 package erp.outsourcing.application
 
+import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.engineering.api.StockCatalog
 import erp.outsourcing.api.LotDispatched
@@ -120,7 +121,7 @@ class OutsourcingService(
     /** O preço unitário e o serviço reconhecido revelam um ao outro pela quantidade: aparecem juntos ou nenhum aparece. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun list(plant: PlantId, scope: RecordScope): List<Shipment> {
-        val money = scope.legacy || (scope.allowsField("outsourcing.data.costs") && scope.allowsField("outsourcing.data.prices"))
+        val money = scope.legacy || (scope.allowsField(Permission.OUTSOURCING_COSTS) && scope.allowsField(Permission.OUTSOURCING_PRICES))
         val index = orders.list(plant).associateBy { it.id }
         return lots.lots(plant).map { lot ->
             val shipment = Shipment.of(lot, index[lot.orderId] ?: orders.get(plant, lot.orderId))

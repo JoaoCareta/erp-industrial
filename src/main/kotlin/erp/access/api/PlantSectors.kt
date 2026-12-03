@@ -18,5 +18,5 @@ interface PersonScopes {
     fun requireAdministrator(actor: Actor, plant: PlantId)
 
     /** Escopo da ação para a pessoa [person]. Pessoa fora da fábrica vira 404. */
-    fun scopeOf(plant: PlantId, person: UUID, action: String): RecordScope
+    fun scopeOf(plant: PlantId, person: UUID, action: Permission): RecordScope
 }

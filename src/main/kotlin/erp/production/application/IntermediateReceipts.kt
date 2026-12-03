@@ -1,5 +1,6 @@
 package erp.production.application
 
+import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.engineering.api.MaterialReference
 import erp.production.api.FinishedBalance
@@ -48,7 +49,7 @@ class IntermediateReceipts(
 
     /** O autor de cada conferência aparece só para quem vê o campo de pessoas das OS. */
     fun lines(plant: PlantId, id: UUID, scope: RecordScope): List<ReceiptLine> {
-        val people = scope.allowsField("orders.data.people")
+        val people = scope.allowsField(Permission.ORDERS_PEOPLE)
         return internal.receipts(plant, id).map {
             ReceiptLine(it.id, it.quantity, it.quantity, 0, it.lost, it.actor.takeIf { people }, it.receivedAt)
         }

@@ -1,5 +1,6 @@
 package erp
 
+import erp.access.api.Permission
 import erp.access.domain.AdminProfile
 import erp.access.domain.ProfileInput
 import erp.access.domain.SectorInput
@@ -127,8 +128,8 @@ class DomainRulesTest {
         assertThrows<DomainError.Invalid> { ShiftPeriod.of(day, day, -1081) { ZoneId.of("UTC") } }
         for (limit in listOf(1080, -1080)) assertEquals(day, ShiftPeriod.of(day, day, limit) { error("calendário não usado") }.from)
         assertThrows<DomainError.Invalid> { ShiftPeriod.of(day, day.minusDays(1), null) { ZoneId.of("UTC") } }
-        assertEquals("sales.read", ManagementMetric.parse("sales")?.readAction)
-        assertEquals(listOf("dashboard.data.prices", "dashboard.data.costs"), ManagementMetric.entries.map { it.dashboardField })
+        assertEquals(Permission.SALES_OPEN, ManagementMetric.parse("sales")?.readAction)
+        assertEquals(listOf(Permission.DASHBOARD_PRICES, Permission.DASHBOARD_COSTS), ManagementMetric.entries.map { it.dashboardField })
         assertNull(ManagementMetric.parse("stock"))
         assertEquals(listOf("sales", "outsourcing"), ManagementMetric.entries.map { it.toString() })
         assertEquals(listOf("order", "stage", "finished", "sale", "purchase"), ShiftEventKind.entries.map { it.toString() })

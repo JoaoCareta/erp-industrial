@@ -1,6 +1,7 @@
 package erp.dashboard.application
 
 import erp.access.api.Authorizer
+import erp.access.api.Permission
 import erp.access.api.PlantDirectory
 import erp.access.api.RecordScope
 import erp.dashboard.domain.ManagementMetric
@@ -104,7 +105,7 @@ class ShiftQuery(
      */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun events(actor: Actor, plant: PlantId, from: LocalDate, until: LocalDate, offset: Int?): List<ShiftEvent> {
-        val dashboard = authorizer.scope(actor, "dashboard.open", plant)
+        val dashboard = authorizer.scope(actor, Permission.DASHBOARD_OPEN, plant)
         val managed = authorizer.managed(actor, plant)
         val period = ShiftPeriod.of(from, until, offset) { directory.timeZone(plant) }
         val rows = if (managed) {
@@ -132,7 +133,7 @@ class ShiftQuery(
     }
 
     private fun managedEvents(actor: Actor, plant: PlantId, dashboard: RecordScope, period: ShiftPeriod): List<ShiftEventRow> {
-        val board = authorizer.availableScope(actor, "board.open", plant)
+        val board = authorizer.availableScope(actor, Permission.BOARD_OPEN, plant)
         val kinds = visibleKinds(actor, plant, dashboard, board)
         if (kinds.isEmpty()) return emptyList()
         val rows = log.eventsOfKinds(plant, kinds, period)
@@ -148,14 +149,14 @@ class ShiftQuery(
 
     /** Tipos de evento que a conta gerenciada enxerga, pelos escopos do Painel e dos módulos de origem. */
     private fun visibleKinds(actor: Actor, plant: PlantId, dashboard: RecordScope, board: RecordScope): Set<ShiftEventKind> {
-        val orders = authorizer.availableScope(actor, "orders.open", plant)
-        val sales = authorizer.availableScope(actor, "sales.open", plant)
-        val purchases = authorizer.availableScope(actor, "purchases.open", plant)
+        val orders = authorizer.availableScope(actor, Permission.ORDERS_OPEN, plant)
+        val sales = authorizer.availableScope(actor, Permission.SALES_OPEN, plant)
+        val purchases = authorizer.availableScope(actor, Permission.PURCHASES_OPEN, plant)
         return buildSet {
             if (dashboard.unrestricted && orders.unrestricted) addAll(listOf(ShiftEventKind.ORDER, ShiftEventKind.FINISHED))
             if (board.granted) add(ShiftEventKind.STAGE)
             if (dashboard.unrestricted && sales.unrestricted) add(ShiftEventKind.SALE)
-            if (dashboard.allowsField("dashboard.data.prices") && purchases.unrestricted) add(ShiftEventKind.PURCHASE)
+            if (dashboard.allowsField(Permission.DASHBOARD_PRICES) && purchases.unrestricted) add(ShiftEventKind.PURCHASE)
         }
     }
 
@@ -191,8 +192,8 @@ class CurrentSituation(
 
     /** Colunas do Kanban cujo setor está no escopo do Painel e no do Kanban; a coluna de concluídos exige a fábrica inteira. */
     fun stages(actor: Actor, plant: PlantId): CurrentRows<StageTotal> {
-        val panel = authorizer.scope(actor, "dashboard.open", plant)
-        val source = authorizer.scope(actor, "board.open", plant)
+        val panel = authorizer.scope(actor, Permission.DASHBOARD_OPEN, plant)
+        val source = authorizer.scope(actor, Permission.BOARD_OPEN, plant)
         val rows = stages.rows(plant)
         if (panel.unrestricted && source.unrestricted) return CurrentRows(clock.instant(), rows)
         val sectors = locator.sectors(plant)

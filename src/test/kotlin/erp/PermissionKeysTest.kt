@@ -1,11 +1,17 @@
 package erp
 
+import erp.access.domain.AuditAction
+import erp.access.domain.Authority
 import erp.access.domain.PermissionCatalog
+import erp.shared.kernel.GroupId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import tools.jackson.databind.json.JsonMapper
+import java.io.File
 import java.nio.file.Files
+import java.util.UUID
 import kotlin.io.path.Path
 import kotlin.io.path.name
 import kotlin.io.path.readText
@@ -26,6 +32,16 @@ class PermissionKeysTest {
         assertEquals(emptyList<Pair<String, String>>(), found.filterNot { (_, key) -> known(key) })
     }
 
+    /** O front tipa as chaves pelo `docs/openapi.json`; os enums de lá são exatamente o que o back pode mandar. */
+    @Test fun theFrontTypesListEveryKeyTheBackSends() {
+        val schemas = JsonMapper.builder().build().readTree(File("docs/openapi.json"))["components"]["schemas"]
+        fun enum(name: String) = schemas[name]["enum"].let { values -> (0 until values.size()).map { values[it].stringValue() } }.toSet()
+        val everything = Authority(UUID.randomUUID(), GroupId("g"), true, true, emptyList(), emptyList(), emptySet(), emptySet())
+        assertEquals(everything.advertised().toSet(), enum("WorkAction"))
+        assertEquals(PermissionCatalog.keys, enum("PermissionKey"))
+        assertEquals(PermissionCatalog.capabilities.map { it.key }.toSet(), enum("Capability"))
+    }
+
     @Test fun aTypoIsCaught() {
         assertTrue(known("orders.close") && known("production.close") && known("costs.write.unit") && known("orders."))
         assertTrue(!known("orders.clsoe") && !known("orders.data.cots") && !known("sales.wirte.unit"))
@@ -33,7 +49,8 @@ class PermissionKeysTest {
 
     private fun known(key: String) = key.endsWith('.') || // prefixo de uma chave montada no código
         PermissionCatalog.canonical(key) in PermissionCatalog.keys ||
-        key in PermissionCatalog.capabilities ||
+        PermissionCatalog.capabilities.any { it.key == key } ||
+        AuditAction.entries.any { it.key == key } ||
         key in NOT_PERMISSIONS ||
         UNIT.matches(key) && key.substringBefore('.') in MODULES
 
@@ -47,11 +64,7 @@ class PermissionKeysTest {
         /** Ações que a interface recebe para valer na fábrica toda (`Authority.advertised`). */
         val UNIT = Regex("\\w+\\.(write\\.|stock\\.|simulate\\.)?unit")
 
-        /** Textos com cara de chave que não são permissão: ações do histórico de auditoria e comandos de envio do front. */
-        val NOT_PERMISSIONS = setOf(
-            "team.create", "team.update", "team.remove", "admin.grant", "admin.revoke",
-            "access.grant", "access.revoke", "access.rule", "access.profile",
-            "outsourcing.dispatch", "sales.sale", "sales.opening", "planning.pieces", "purchases.register",
-        )
+        /** Textos com cara de chave que não são permissão: nomes dos comandos de envio do front (rascunho e reenvio). */
+        val NOT_PERMISSIONS = setOf("outsourcing.dispatch", "sales.sale", "sales.opening", "planning.pieces", "purchases.register")
     }
 }

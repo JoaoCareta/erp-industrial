@@ -1,5 +1,6 @@
 package erp.purchasing.application
 
+import erp.access.api.Permission
 import erp.access.api.PlantLock
 import erp.access.api.RecordScope
 import erp.purchasing.api.PriceMethod
@@ -50,7 +51,7 @@ class PurchaseService(
     fun materials(group: GroupId, plant: PlantId): List<StockMaterial> = stock.list(group, plant)
 
     /** Mostra preços a quem vê o campo de preços de Compras; conta sem política gerenciada vê todos os campos. */
-    fun showsPrices(scope: RecordScope) = scope.legacy || scope.allowsField("purchases.data.prices")
+    fun showsPrices(scope: RecordScope) = scope.legacy || scope.allowsField(Permission.PURCHASES_PRICES)
 
     fun summary(
         plant: PlantId,

@@ -1,12 +1,12 @@
 package erp.access.adapters.persistence
 
-import erp.access.api.Actions
 import erp.access.application.AccountReader
 import erp.access.application.AuditLog
 import erp.access.application.OperationalGrantRepository
 import erp.access.domain.AccountGrant
 import erp.access.domain.DEFAULT_TIME_ZONE
 import erp.access.domain.GrantPage
+import erp.access.domain.OPERATIONS_ADMINISTRATION
 import erp.access.domain.OperationalGrantDecision
 import erp.access.domain.PlantUnit
 import erp.access.domain.TeamMember
@@ -55,7 +55,7 @@ class JdbcAccountReader(private val db: JdbcTemplate) : AccountReader {
         String::class.java,
         account,
         plant.value,
-        Actions.ACCESS_OPERATIONS,
+        OPERATIONS_ADMINISTRATION,
     ).filterNotNull()
 
     override fun timeZone(plant: PlantId): String? =
@@ -99,7 +99,7 @@ class JdbcOperationalGrantRepository(private val db: JdbcTemplate) : Operational
     override fun catalog(): List<String> = db.queryForList(
         "select action from operational_action where action<>? order by action",
         String::class.java,
-        Actions.ACCESS_OPERATIONS,
+        OPERATIONS_ADMINISTRATION,
     ).filterNotNull()
 
     override fun isEligibleTarget(plant: PlantId, account: UUID, requester: Actor) = db.queryForList(

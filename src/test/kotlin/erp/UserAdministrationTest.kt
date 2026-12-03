@@ -1,6 +1,7 @@
 package erp
 
 import erp.access.api.AdministrationChanged
+import erp.access.api.Permission
 import erp.access.application.AuthorizationService
 import erp.access.application.DirectoryIdentity
 import erp.shared.kernel.Actor
@@ -77,12 +78,12 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             jsonPath("$.temporaryPassword") { doesNotExist() }
         }
         val maria = token(id.toString())
-        val scope = access.scope(actor(maria), "board.open", PlantId("eduk"))
+        val scope = access.scope(actor(maria), Permission.BOARD_OPEN, PlantId("eduk"))
         assertTrue(scope.allows("pintura"))
         assertFalse(scope.allows("corte"))
         assertFalse(scope.unrestricted)
-        assertTrue(scope.allowsField("board.data.people", "pintura"))
-        assertFalse(scope.allowsField("board.data.costs", "pintura"))
+        assertTrue(scope.allowsField(Permission.BOARD_PEOPLE, "pintura"))
+        assertFalse(scope.allowsField(Permission.BOARD_COSTS, "pintura"))
         mvc.put("$path/people/$id") {
             with(principal(admin))
             contentType = APPLICATION_JSON
@@ -189,23 +190,23 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         val production = profile("Produção")
         val maria = actor(token(create("Maria", production, """["$team"]""").toString()))
         val eduk = PlantId("eduk")
-        val report = access.scope(maria, "board.report", eduk)
+        val report = access.scope(maria, Permission.BOARD_REPORT, eduk)
         assertTrue(report.allows("pintura"))
         assertFalse(report.allows("corte"))
-        assertFalse(access.scope(maria, "orders.open", eduk).allowsField("orders.data.costs", "pintura"))
-        assertFalse(access.availableScope(maria, "orders.create", eduk).granted)
-        assertFalse(access.availableScope(maria, "costs.open", eduk).granted)
+        assertFalse(access.scope(maria, Permission.ORDERS_OPEN, eduk).allowsField(Permission.ORDERS_COSTS, "pintura"))
+        assertFalse(access.availableScope(maria, Permission.ORDERS_CREATE, eduk).granted)
+        assertFalse(access.availableScope(maria, Permission.COSTS_OPEN, eduk).granted)
 
         val seller = actor(token(create("Joana", profile("Vendas"), "[]").toString()))
-        assertTrue(access.scope(seller, "orders.open", eduk).unrestricted)
-        assertTrue(access.scope(seller, "sales.write", eduk).unrestricted)
-        assertFalse(access.scope(seller, "orders.open", eduk).allowsField("orders.data.costs"))
-        assertFalse(access.availableScope(seller, "orders.create", eduk).granted)
-        assertFalse(access.availableScope(seller, "costs.open", eduk).granted)
+        assertTrue(access.scope(seller, Permission.ORDERS_OPEN, eduk).unrestricted)
+        assertTrue(access.scope(seller, Permission.SALES_WRITE, eduk).unrestricted)
+        assertFalse(access.scope(seller, Permission.ORDERS_OPEN, eduk).allowsField(Permission.ORDERS_COSTS))
+        assertFalse(access.availableScope(seller, Permission.ORDERS_CREATE, eduk).granted)
+        assertFalse(access.availableScope(seller, Permission.COSTS_OPEN, eduk).granted)
 
         val clerk = actor(token(create("Carla", profile("Administrativo"), "[]").toString()))
-        assertTrue(access.scope(clerk, "orders.create", eduk).unrestricted)
-        assertTrue(access.scope(clerk, "costs.write", eduk).allowsField("costs.data.margin"))
+        assertTrue(access.scope(clerk, Permission.ORDERS_CREATE, eduk).unrestricted)
+        assertTrue(access.scope(clerk, Permission.COSTS_WRITE, eduk).allowsField(Permission.COSTS_MARGIN))
         mvc.get(path) { with(principal(clerk.subject)) }.andExpect { status { isForbidden() } }
 
         mvc.put("$path/profiles/$production") {
@@ -214,7 +215,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             content =
                 """{"name":"Produção","scope":"sectors","rights":["orders.open","board.open","board.report","board.data.costs"],"revision":1}"""
         }.andExpect { status { isOk() } }
-        assertTrue(access.scope(maria, "board.open", eduk).allowsField("board.data.costs", "pintura"))
+        assertTrue(access.scope(maria, Permission.BOARD_OPEN, eduk).allowsField(Permission.BOARD_COSTS, "pintura"))
         mvc.post("$path/profiles") {
             with(principal(admin))
             contentType = APPLICATION_JSON
@@ -230,7 +231,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             contentType = APPLICATION_JSON
             content = """{"revision":2}"""
         }.andExpect { status { isNoContent() } }
-        assertFalse(access.availableScope(maria, "board.report", eduk).granted)
+        assertFalse(access.availableScope(maria, Permission.BOARD_REPORT, eduk).granted)
 
         val fiscal = UUID.randomUUID()
         fun fiscal(name: String) = """{"id":"$fiscal","name":"$name","scope":"unit","rights":["orders.open"]}"""
@@ -262,7 +263,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
                 content = """{"login":"joana","name":"Joana","teamIds":[],"profileId":$chosen,"revision":$revision}"""
             }.andExpect { status { isEqualTo(expected) } }
         }
-        assertFalse(access.availableScope(seller, "orders.open", eduk).granted)
+        assertFalse(access.availableScope(seller, Permission.ORDERS_OPEN, eduk).granted)
     }
 
     @Test fun anOperatorCannotGiveAdministrativePrivilegesOrClaimForeignTeams() {
@@ -309,7 +310,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
                 status { isOk() }
                 jsonPath("$.revision") { value(1) }
             }
-        assertTrue(access.scope(actor(jwt), "board.open", PlantId("eduk")).allowsField("board.data.prices", "corte"))
+        assertTrue(access.scope(actor(jwt), Permission.BOARD_OPEN, PlantId("eduk")).allowsField(Permission.BOARD_PRICES, "corte"))
         val rules = """[{"key":"board.open","decision":"allow"},{"key":"board.open","sectorId":"pintura","decision":"deny"},
             {"key":"board.data.prices","decision":"deny"},{"key":"board.data.prices","sectorId":"corte","decision":"allow"}]"""
         val update = """{"name":"Ana","login":"","teamIds":["$team"],"rules":$rules,"revision":1}"""
@@ -322,11 +323,11 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
                 status { isOk() }
                 jsonPath("$.revision") { value(2) }
             }
-        val scope = access.scope(actor(jwt), "board.open", PlantId("eduk"))
+        val scope = access.scope(actor(jwt), Permission.BOARD_OPEN, PlantId("eduk"))
         assertTrue(scope.allows("corte"))
-        assertTrue(scope.allowsField("board.data.prices", "corte"))
+        assertTrue(scope.allowsField(Permission.BOARD_PRICES, "corte"))
         assertFalse(scope.allows("pintura"))
-        assertFalse(scope.allowsField("board.data.prices", "pintura"))
+        assertFalse(scope.allowsField(Permission.BOARD_PRICES, "pintura"))
         val changed = base.replace("\"sectorId\":\"corte\"", "\"sectorId\":\"pintura\"")
             .replace("""["$id"]""", "[]").dropLast(1) + ""","revision":1}"""
         mvc.put("$path/teams/$team") {

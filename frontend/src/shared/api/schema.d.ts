@@ -2951,7 +2951,7 @@ export interface paths {
                                 id: string;
                                 name: string;
                                 groupName: string;
-                                actions: string[];
+                                actions: components["schemas"]["WorkAction"][];
                                 sectors: {
                                     id: string;
                                     name: string;
@@ -6825,10 +6825,24 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * @description Ação anunciada pela unidade: chave do catálogo, nome antigo da concessão operacional ou sufixo `.unit` (vale na fábrica inteira).
+         * @enum {string}
+         */
+        WorkAction: "access.operations" | "admin.delegate" | "admin.grants" | "admin.open" | "admin.teams" | "admin.unit" | "board.open" | "board.report" | "board.unit" | "costs.open" | "costs.read" | "costs.simulate" | "costs.simulate.unit" | "costs.unit" | "costs.write" | "costs.write.unit" | "dashboard.data.costs" | "dashboard.data.management" | "dashboard.data.prices" | "dashboard.management" | "dashboard.open" | "dashboard.read" | "dashboard.unit" | "engineering.edit" | "engineering.open" | "engineering.publish" | "engineering.read" | "engineering.unit" | "orders.close" | "orders.correct" | "orders.create" | "orders.data.costs" | "orders.open" | "orders.receive" | "orders.release" | "orders.report" | "orders.unit" | "outsourcing.open" | "outsourcing.read" | "outsourcing.unit" | "outsourcing.write" | "outsourcing.write.unit" | "planning.open" | "planning.read" | "planning.unit" | "planning.write" | "production.close" | "production.correct" | "production.create" | "production.read" | "production.receive" | "production.release" | "production.report" | "purchases.open" | "purchases.read" | "purchases.unit" | "purchases.write" | "purchases.write.unit" | "sales.open" | "sales.read" | "sales.stock.unit" | "sales.unit" | "sales.write" | "sales.write.unit" | "stock.open" | "stock.read" | "stock.unit" | "stock.write" | "stock.write.unit" | "team.open" | "team.read" | "team.unit";
+        /**
+         * @description Chave do catálogo de permissões: `<módulo>.<ação>` ou `<módulo>.data.<campo>`.
+         * @enum {string}
+         */
+        PermissionKey: "orders.open" | "orders.create" | "orders.release" | "orders.report" | "orders.receive" | "orders.correct" | "orders.close" | "orders.data.costs" | "orders.data.people" | "board.open" | "board.report" | "board.data.costs" | "board.data.prices" | "board.data.margin" | "board.data.people" | "costs.open" | "costs.simulate" | "costs.write" | "costs.data.costs" | "costs.data.prices" | "costs.data.margin" | "team.open" | "team.data.people" | "dashboard.open" | "dashboard.data.management" | "dashboard.data.costs" | "dashboard.data.prices" | "dashboard.data.people" | "planning.open" | "planning.write" | "planning.data.people" | "outsourcing.open" | "outsourcing.write" | "outsourcing.data.costs" | "outsourcing.data.prices" | "outsourcing.data.people" | "purchases.open" | "purchases.write" | "purchases.data.prices" | "purchases.data.people" | "sales.open" | "sales.write" | "sales.data.prices" | "sales.data.margin" | "sales.data.people" | "engineering.open" | "engineering.edit" | "engineering.publish" | "engineering.data.people" | "stock.open" | "stock.write" | "stock.data.costs" | "stock.data.people" | "admin.open" | "admin.teams" | "admin.grants" | "admin.delegate";
+        /**
+         * @description Operação que a tela de administração oferece.
+         * @enum {string}
+         */
+        Capability: "people.write" | "people.delete" | "people.preview" | "people.delegate" | "teams.write" | "teams.delete" | "profiles.write" | "profiles.delete" | "sectors.write";
         /** @description A ausência da regra herda os acessos das equipes e do perfil. O perfil Administrador concede todos os acessos da unidade. */
         DirectoryRule: {
-            /** @description Chave publicada por modules.actions ou modules.fields. */
-            key: string;
+            key: components["schemas"]["PermissionKey"];
             /** @description Nulo ou ausente aplica a regra à unidade. Uma regra setorial da pessoa tem precedência. */
             sectorId?: string | null;
             /** @enum {string} */
@@ -6838,11 +6852,11 @@ export interface components {
             id: string;
             name: string;
             actions: {
-                key: string;
+                key: components["schemas"]["PermissionKey"];
                 label: string;
             }[];
             fields: {
-                key: string;
+                key: components["schemas"]["PermissionKey"];
                 label: string;
             }[];
         };
@@ -6972,7 +6986,7 @@ export interface components {
             name: string;
         };
         DirectoryView: {
-            capabilities: ("people.write" | "people.delete" | "people.preview" | "people.delegate" | "teams.write" | "teams.delete" | "profiles.write" | "profiles.delete" | "sectors.write")[];
+            capabilities: components["schemas"]["Capability"][];
             people: components["schemas"]["DirectoryPerson"][];
             teams: components["schemas"]["DirectoryTeam"][];
             profiles: components["schemas"]["DirectoryProfile"][];

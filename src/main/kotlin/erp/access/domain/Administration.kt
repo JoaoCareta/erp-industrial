@@ -138,7 +138,7 @@ data class AdminTeam(
 }
 
 data class DirectoryView(
-    val capabilities: List<String>,
+    val capabilities: List<Capability>,
     val people: List<AdminPerson>,
     val teams: List<AdminTeam>,
     val sectors: List<Sector>,

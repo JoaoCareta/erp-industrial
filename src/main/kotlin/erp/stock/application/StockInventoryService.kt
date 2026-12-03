@@ -1,6 +1,7 @@
 package erp.stock.application
 
 import com.fasterxml.jackson.annotation.JsonUnwrapped
+import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.engineering.api.ItemPhoto
 import erp.engineering.api.StockCatalog
@@ -73,7 +74,7 @@ class StockInventoryService(
     /** Extrato do material; o autor de cada conferência só aparece para quem vê `stock.data.people`. */
     fun balance(scope: RecordScope, plant: PlantId, material: UUID): Balance {
         val balance = stock.balance(scope.group, plant, material)
-        return if (scope.legacy || scope.allowsField("stock.data.people")) {
+        return if (scope.legacy || scope.allowsField(Permission.STOCK_PEOPLE)) {
             balance
         } else {
             balance.copy(movements = balance.movements.map { it.copy(actorName = null) })

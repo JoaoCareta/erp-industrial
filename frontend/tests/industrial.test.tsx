@@ -13,6 +13,7 @@ import { SalesPage } from "../src/sales";
 import { ApiError } from "../src/shared/api/http";
 import { EntryForm } from "../src/shared/ui/EntryForm";
 import { renderWithPlant } from "./support/renderWithPlant";
+import type { Action } from "../src/shared/session/PlantSession";
 
 const key = "7f480b4c-bde2-4585-8ad8-369ba08c3300";
 const product = { productId: "toy", name: "Kit", version: 1 };
@@ -23,7 +24,7 @@ function mock(read: (path: string) => unknown) {
   return { fn };
 }
 type Api = Parameters<typeof renderWithPlant>[1]["api"];
-const show = (ui: React.ReactElement, api: Api, actions: string[] = []) => renderWithPlant(ui, { api, actions });
+const show = (ui: React.ReactElement, api: Api, actions: Action[] = []) => renderWithPlant(ui, { api, actions });
 const sheet = { productId: "toy", version: 1 };
 async function field(label: string, value: string) {
   fireEvent.change(await screen.findByLabelText(label, { exact: true }), { target: { value } });
@@ -611,7 +612,7 @@ test.each(["Vendas", "Compras", "Terceiros", "Planejamento", "Custos", "PermissÃ
   },
 );
 test("mostra mÃ³dulos liberados no menu do posto", async () => {
-  const actions = [
+  const actions: Action[] = [
     "access.operations",
     "dashboard.read",
     "costs.read",

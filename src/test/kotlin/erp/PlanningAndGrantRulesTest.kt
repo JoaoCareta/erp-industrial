@@ -1,6 +1,7 @@
 package erp
 
-import erp.access.api.Actions
+import erp.access.domain.AuditAction
+import erp.access.domain.OPERATIONS_ADMINISTRATION
 import erp.access.domain.OperationalGrantDecision
 import erp.planning.domain.KitPart
 import erp.planning.domain.PartBalance
@@ -110,20 +111,20 @@ class PlanningAndGrantRulesTest {
     }
 
     @Test fun operationalGrantsNeedAKnownActionAReasonAndAnEligibleTarget() {
-        val catalog = listOf("orders.release", Actions.ACCESS_OPERATIONS)
+        val catalog = listOf("orders.release", OPERATIONS_ADMINISTRATION)
         val request = UUID.randomUUID()
         val account = UUID.randomUUID()
         val grant = OperationalGrantDecision.decide(request, account, "orders.release", true, " Turno noite ", catalog, true)
         assertEquals("Turno noite", grant.reason.text)
-        assertEquals("access.grant", grant.auditAction())
-        assertEquals("access.revoke", grant.copy(enabled = false).auditAction())
+        assertEquals(AuditAction.ACCESS_GRANT, grant.auditAction())
+        assertEquals(AuditAction.ACCESS_REVOKE, grant.copy(enabled = false).auditAction())
         assertTrue(grant.sameAs(grant.copy(requestId = UUID.randomUUID())))
         assertFalse(grant.sameAs(grant.copy(enabled = false)))
         assertFalse(grant.sameAs(grant.copy(account = UUID.randomUUID())))
         assertFalse(grant.sameAs(grant.copy(action = "orders.close")))
         assertThrows<DomainError.Invalid> { OperationalGrantDecision.decide(request, account, "orders.close", true, "r", catalog, true) }
         assertThrows<DomainError.Invalid> {
-            OperationalGrantDecision.decide(request, account, Actions.ACCESS_OPERATIONS, true, "r", catalog, true)
+            OperationalGrantDecision.decide(request, account, OPERATIONS_ADMINISTRATION, true, "r", catalog, true)
         }
         assertThrows<DomainError.Invalid> { OperationalGrantDecision.decide(request, account, "orders.release", true, " ", catalog, true) }
         assertThrows<DomainError.Forbidden> {

@@ -5,7 +5,7 @@ import type { Action, Plant } from "../shared/session/PlantSession";
  * Entrada do menu: rótulo da tela, a concessão operacional exigida (`action`) e, numa unidade com
  * administração de usuários, a ação do perfil (`managed`). A ordem é a do menu.
  */
-type Entry = { page: Page; label: string; action?: Action; managed?: string };
+type Entry = { page: Page; label: string; action?: Action; managed?: Action };
 
 export const menu: Entry[] = [
   { page: "team", label: "Equipe", managed: "team.open" },

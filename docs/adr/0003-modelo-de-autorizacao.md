@@ -19,6 +19,7 @@ A autoridade de uma conta numa fábrica é `access.domain.Authority`, e a respos
   Uma regra pessoal `deny` vence o perfil e as equipes. Qualquer chave do módulo exige também `<módulo>.open` no mesmo setor.
 - **Perfil de acesso** (`access_profile`, `ProfileScope`): `unit` alimenta `unitWide`; `sectors` alimenta `inherited` com os setores das equipes da pessoa.
 - **Porta publicada:** os outros contextos usam `access.api.Authorizer` com cinco operações: exigir a ação (`require`), ler o escopo (`scope`, `unitScope`, `availableScope`) e saber se a conta é gerenciada (`managed`). Ela não foi dividida em portas de decisão e de escopo: as cinco respondem à mesma pergunta sobre a mesma `Authority`, os consumidores que filtram por setor usam as duas metades, e duas interfaces só somariam um parâmetro a esses construtores.
+- **Chaves tipadas:** o código cita permissões pelo enum `access.api.Permission`, ações do histórico por `AuditAction`, operações da administração por `Capability` e campos protegidos da produção por `ProtectedField`. Banco e tela continuam com texto; `PermissionCatalog.canonical` e `legacy` traduzem os nomes antigos, e chave desconhecida vale como negada. O front tipa as ações anunciadas pelo `WorkAction` do `docs/openapi.json`, que o `PermissionKeysTest` confere contra o catálogo.
 - **Projeção:** um handler marcado com `@ScopedProjection` recebe o `RecordScope` e projeta linhas e campos. Os demais handlers de `/api/units/{plant}/...` passam pelo `UnitProjectionGuard`, que para conta gerenciada exige a fábrica inteira e todos os campos do módulo, exige administrador em `user-administration` e `operational-access`, e nega um segmento de rota desconhecido.
 
 ## Consequências
@@ -26,4 +27,5 @@ A autoridade de uma conta numa fábrica é `access.domain.Authority`, e a respos
 - Uma rota nova sem `@ScopedProjection` não vaza registros de outros setores para contas gerenciadas: ela é negada até alguém decidir a projeção.
 - Um segmento de rota novo precisa entrar no `when` do `UnitProjectionGuard`; contas legadas passam pelo guard nesse caso e dependem só do `@RequiresAction`.
 - O alcance efetivo exige ler quatro fontes (regras, perfil, equipes, legado). A tela de administração mostra o resumo por `Authority.summary()`.
-- Testes: `AuthorityTest`, `AccessDecisionsTest`, `UnitProjectionGuardTest`, `UnitFieldProjectionTest`, `UserAdministrationTest`.
+- Uma chave digitada errado não compila no back nem passa no `typecheck` do front.
+- Testes: `AuthorityTest`, `AccessDecisionsTest`, `UnitProjectionGuardTest`, `UnitFieldProjectionTest`, `UserAdministrationTest`, `PermissionKeysTest`.

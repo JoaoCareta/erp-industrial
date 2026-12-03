@@ -1,5 +1,6 @@
 package erp
 
+import erp.access.api.Permission
 import erp.access.domain.Authority
 import erp.access.domain.Decision
 import erp.access.domain.PersonRule
@@ -45,12 +46,11 @@ class AuthorityTest {
         assertTrue(board.allows("a"))
         assertFalse(board.allows("b"))
         assertFalse(board.allows("unknown"))
-        assertFalse(board.allowsField("board.data.costs"))
-        assertTrue(board.allowsField("board.data.costs", "a"))
-        assertTrue(board.allowsField("board.data.people", "a"))
-        assertFalse(board.allowsField("board.data.costs", "b"))
-        assertFalse(board.allowsField("orders.data.costs", "a"))
-        assertFalse(board.allowsField("unknown", "a"))
+        assertFalse(board.allowsField(Permission.BOARD_COSTS))
+        assertTrue(board.allowsField(Permission.BOARD_COSTS, "a"))
+        assertTrue(board.allowsField(Permission.BOARD_PEOPLE, "a"))
+        assertFalse(board.allowsField(Permission.BOARD_COSTS, "b"))
+        assertFalse(board.allowsField(Permission.ORDERS_COSTS, "a"))
         assertFalse(actor.scope("board.report").allows("b"))
         assertFalse("orders.data.costs" in actor.advertised())
         assertFalse("costs.read" in actor.advertised())
@@ -65,7 +65,7 @@ class AuthorityTest {
         val grant = actor.scope("board.open")
         assertFalse(grant.unrestricted)
         assertEquals(setOf("a"), grant.sectors)
-        assertFalse(grant.allowsField("board.data.costs", "a"))
+        assertFalse(grant.allowsField(Permission.BOARD_COSTS, "a"))
         assertEquals("A", actor.summary().single { it.moduleId == "board" }.scope)
         assertEquals(actor.personal, actor.editableRules())
     }
@@ -90,8 +90,8 @@ class AuthorityTest {
         )
         assertFalse("dashboard.data.prices" in advertised)
         assertFalse("orders.unit" in advertised)
-        assertTrue(actor.scope("dashboard.open").allowsField("dashboard.data.management"))
-        assertFalse(actor.scope("dashboard.open").allowsField("dashboard.data.prices"))
+        assertTrue(actor.scope("dashboard.open").allowsField(Permission.DASHBOARD_MANAGEMENT))
+        assertFalse(actor.scope("dashboard.open").allowsField(Permission.DASHBOARD_PRICES))
     }
 
     @Test fun legacyAndAdministratorRulesKeepExistingAndNewPrivilegedFieldsSeparate() {
@@ -99,15 +99,15 @@ class AuthorityTest {
         val board = legacy.scope("board.open")
         assertTrue(board.legacy)
         assertTrue(board.unrestricted)
-        assertTrue(board.allowsField("board.data.people"))
-        assertFalse(board.allowsField("board.data.prices"))
-        assertFalse(board.allowsField("board.data.margin"))
+        assertTrue(board.allowsField(Permission.BOARD_PEOPLE))
+        assertFalse(board.allowsField(Permission.BOARD_PRICES))
+        assertFalse(board.allowsField(Permission.BOARD_MARGIN))
         assertTrue(legacy.scope("team.open").allows("a"))
         assertFalse(legacy.scope("team.open").allows("b"))
         assertTrue(legacy.editableRules().contains(on("team.open", "a")))
         val admin = base.copy(administrator = true)
         assertTrue(admin.scope("admin.delegate").unrestricted)
-        assertTrue(admin.scope("board.open").allowsField("board.data.costs"))
+        assertTrue(admin.scope("board.open").allowsField(Permission.BOARD_COSTS))
         assertTrue(admin.copy(managed = false).editableRules().isEmpty())
         val operator = base.copy(personal = listOf(on("admin.open"), on("admin.delegate")))
         assertFalse(operator.scope("admin.open").unrestricted)

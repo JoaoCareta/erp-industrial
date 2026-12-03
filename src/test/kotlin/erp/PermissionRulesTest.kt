@@ -92,7 +92,7 @@ class PermissionRulesTest {
                 "people.write", "people.delete", "people.preview", "people.delegate", "teams.write", "teams.delete",
                 "profiles.write", "profiles.delete", "sectors.write",
             ),
-            PermissionCatalog.capabilities,
+            PermissionCatalog.capabilities.map { it.key },
         )
     }
 

@@ -1,8 +1,8 @@
 package erp.engineering.adapters.web
 
 import com.fasterxml.jackson.annotation.JsonProperty
-import erp.access.api.Actions
 import erp.access.api.Authorizer
+import erp.access.api.Permission
 import erp.access.api.PlantAccess
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
@@ -53,24 +53,24 @@ data class ItemRequest(
 class CatalogController(private val catalog: CatalogService) {
     @ScopedProjection
     @GetMapping
-    @RequiresAction(Actions.ENGINEERING_READ)
+    @RequiresAction(Permission.ENGINEERING_OPEN)
     fun list(access: PlantAccess, @PathVariable kind: String): List<Item> = catalog.list(access.group, Kind.parse(kind))
 
     @ScopedProjection
     @PostMapping
-    @RequiresAction(Actions.ENGINEERING_EDIT)
+    @RequiresAction(Permission.ENGINEERING_EDIT)
     fun create(access: PlantAccess, @PathVariable kind: String, @RequestBody input: ItemRequest): Item =
         catalog.save(access.group, Kind.parse(kind), input.input(), null, input.photo())
 
     @ScopedProjection
     @PutMapping("/{id}")
-    @RequiresAction(Actions.ENGINEERING_EDIT)
+    @RequiresAction(Permission.ENGINEERING_EDIT)
     fun update(access: PlantAccess, @PathVariable kind: String, @PathVariable id: UUID, @RequestBody input: ItemRequest): Item =
         catalog.save(access.group, Kind.parse(kind), input.input(), id, input.photo())
 
     @ScopedProjection
     @GetMapping("/{id}/photo")
-    @RequiresAction(Actions.ENGINEERING_READ)
+    @RequiresAction(Permission.ENGINEERING_OPEN)
     fun photo(access: PlantAccess, @PathVariable kind: String, @PathVariable id: UUID): ItemPhoto =
         catalog.photo(access.group, id, Kind.parse(kind))
 }
@@ -99,32 +99,32 @@ internal fun ObjectMapper.publishedVersion(body: String, version: Int, published
 class SheetController(private val sheets: SheetService, private val authorizer: Authorizer, private val json: ObjectMapper) {
     @ScopedProjection
     @PostMapping("/drafts")
-    @RequiresAction(Actions.ENGINEERING_EDIT)
+    @RequiresAction(Permission.ENGINEERING_EDIT)
     fun create(access: PlantAccess, @PathVariable product: UUID, @RequestBody sheet: Sheet): Draft =
         sheets.create(access.group, product, sheet)
 
     @ScopedProjection
     @PutMapping("/drafts/{id}")
-    @RequiresAction(Actions.ENGINEERING_EDIT)
+    @RequiresAction(Permission.ENGINEERING_EDIT)
     fun edit(access: PlantAccess, @PathVariable product: UUID, @PathVariable id: UUID, @RequestBody edit: EditRequest): Draft =
         sheets.edit(access.group, product, id, edit.revision, edit.sheet)
 
     @ScopedProjection
     @PostMapping("/drafts/{id}/publication")
-    @RequiresAction(Actions.ENGINEERING_PUBLISH)
+    @RequiresAction(Permission.ENGINEERING_PUBLISH)
     fun publish(access: PlantAccess, @PathVariable product: UUID, @PathVariable id: UUID, @RequestBody revision: RevisionRequest): Int =
         sheets.publish(access.group, product, id, revision.revision, access.actor.subject, access.actor.issuer, access.actorName)
 
     @ScopedProjection
     @GetMapping("/versions")
-    @RequiresAction(Actions.ENGINEERING_READ)
+    @RequiresAction(Permission.ENGINEERING_OPEN)
     fun versions(access: PlantAccess, @PathVariable product: UUID): List<Int> = sheets.versions(access.group, product)
 
     @ScopedProjection
     @GetMapping("/versions/{version}")
-    @RequiresAction(Actions.ENGINEERING_READ)
+    @RequiresAction(Permission.ENGINEERING_OPEN)
     fun version(access: PlantAccess, @PathVariable product: UUID, @PathVariable version: Int): ObjectNode {
-        val scope = authorizer.unitScope(access.actor, Actions.ENGINEERING_READ, access.plant)
+        val scope = authorizer.unitScope(access.actor, Permission.ENGINEERING_OPEN, access.plant)
         return json.publishedVersion(sheets.publishedVersion(scope, product, version))
     }
 }
