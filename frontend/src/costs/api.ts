@@ -39,10 +39,20 @@ const internalOrder = (orderId: string) => urlPath("costs", "internal-orders", o
 
 export const costPaths = {
   products: "costs/products",
+  stageRates: "costs/stage-rates",
+  basePrice: (productId: string) => urlPath("costs", "products", productId, "base-price"),
   stages: (productId: string, v: string) => version(productId, v) + "/stages",
   internalOrder,
   channels: (productId?: string) => "costs/channels" + (productId ? "?productId=" + encodeURIComponent(productId) : ""),
 };
+
+/** R$/hora gravado por nome de etapa. */
+export const saveStageRates = (api: ApiClient, rates: Record<string, string>) =>
+  api(costPaths.stageRates, "PUT", rates);
+
+/** Preço base em centavos; `null` apaga. */
+export const saveBasePrice = (api: ApiClient, productId: string, price: number | null) =>
+  api(costPaths.basePrice(productId), "PUT", { price });
 
 export const simulate = (api: ApiClient, productId: string, v: string, body: unknown) =>
   api<Quote>(version(productId, v) + "/simulation", "POST", body);

@@ -3,8 +3,8 @@ import { refusalDetail } from "../api/http";
 import { isRecord } from "../commands/intent";
 import { useIdempotentCommand } from "../commands/useIdempotentCommand";
 import { parseDecimal } from "../domain/decimal";
-import { todayIn } from "../format/dates";
-import { usePlantSession, useTimeZone } from "../session/PlantSession";
+import { usePlantSession } from "../session/PlantSession";
+import { EntryInput } from "./EntryInput";
 
 /**
  * Campo de formulário com a conversão central: `integer` vira número, `decimal` vira texto canônico
@@ -13,7 +13,8 @@ import { usePlantSession, useTimeZone } from "../session/PlantSession";
 export type EntryField = {
   name: string;
   label: string;
-  kind?: "text" | "integer" | "decimal" | "date";
+  /** `money`: reais com vírgula e até duas casas, enviado como decimal canônico. */
+  kind?: "text" | "integer" | "decimal" | "money" | "date";
   min?: string;
   max?: string;
   options?: { value: string; label: string }[];
@@ -21,6 +22,8 @@ export type EntryField = {
   defaultValue?: string;
   /** Esvazia o campo quando um dos campos listados muda, como o preço negociado ao trocar o canal. */
   clearWhen?: string[];
+  /** Valor sugerido quando um campo de `clearWhen` muda, no lugar de esvaziar. A pessoa pode alterá-lo em seguida. */
+  fill?: (values: Record<string, string>) => string;
 };
 export type EntryValues = Record<string, string | number>;
 type Raw = Record<string, string>;
@@ -35,7 +38,7 @@ export function convertEntry(fields: EntryField[], raw: Raw): EntryValues | null
   for (const field of fields) {
     const text = raw[field.name] ?? "";
     if (field.kind === "integer") values[field.name] = Number(text);
-    else if (field.kind === "decimal") {
+    else if (field.kind === "decimal" || field.kind === "money") {
       const decimal = parseDecimal(text);
       if (decimal === null) return null;
       values[field.name] = decimal;
@@ -97,11 +100,11 @@ function clearDependents(form: HTMLFormElement, fields: EntryField[], changed: E
   if (name === null) return;
   for (const field of fields) {
     const input = form.elements.namedItem(field.name);
-    if (field.clearWhen?.includes(name) && input instanceof HTMLInputElement) input.value = "";
+    if (field.clearWhen?.includes(name) && input instanceof HTMLInputElement)
+      input.value = field.fill?.(read(form, fields)) ?? "";
   }
 }
 
-const FIRST_DAY = "2000-01-01";
 const refused = "Operação recusada. ";
 const refusedHint = "Confira os dados, o saldo e a permissão.";
 
@@ -176,61 +179,5 @@ export function EntryCommand(props: Props & { storageKey: string }) {
       </button>
       {message && <p role="status">{message}</p>}
     </form>
-  );
-}
-
-type InputProps = { field: EntryField; stored?: string; storedLabel?: string };
-
-/** Um envio pendente com valor que saiu das opções (canal desabilitado) continua visível e reenviável. */
-function EntrySelect({
-  field,
-  stored,
-  storedLabel,
-  options,
-}: InputProps & { options: { value: string; label: string }[] }) {
-  const missing = stored !== undefined && stored !== "" && !options.some((o) => o.value === stored);
-  return (
-    <label>
-      {field.label}
-      <select aria-label={field.label} required name={field.name} defaultValue={stored ?? field.defaultValue ?? ""}>
-        <option value="">Selecione</option>
-        {missing && <option value={stored}>{storedLabel ?? stored}</option>}
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-/** Datas de lançamento seguem a faixa do servidor: de 2000 até hoje no fuso da fábrica. */
-function useBounds(field: EntryField): { min?: string; max?: string } {
-  const today = todayIn(useTimeZone());
-  if (field.kind !== "date") return { min: field.min, max: field.max };
-  return { min: field.min ?? FIRST_DAY, max: field.max ?? today };
-}
-
-function EntryInput({ field, stored, storedLabel }: InputProps) {
-  const bounds = useBounds(field);
-  if (field.options)
-    return <EntrySelect field={field} stored={stored} storedLabel={storedLabel} options={field.options} />;
-  const type = field.kind === "integer" ? "number" : field.kind === "decimal" ? "text" : (field.kind ?? "text");
-  return (
-    <label>
-      {field.label}
-      <input
-        required
-        name={field.name}
-        type={type}
-        inputMode={field.kind === "decimal" ? "decimal" : undefined}
-        step={field.kind === "integer" ? "1" : undefined}
-        min={bounds.min}
-        max={bounds.max}
-        maxLength={field.maxLength}
-        defaultValue={stored ?? field.defaultValue ?? ""}
-      />
-    </label>
   );
 }

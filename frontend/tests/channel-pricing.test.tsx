@@ -34,8 +34,16 @@ function fixture(initial?: Channel[], canManage = true, canSell = true) {
     },
   ];
   const unavailable = new Set<string>();
+  let rates: Record<string, string> = {};
+  let base: number | null = null;
   const api = vi.fn(async (path: string, method?: string, body?: any) => {
     if (unavailable.has(path)) throw Error("Falha de conexão");
+    if (path === "costs/stage-rates") return method === "PUT" ? void (rates = { ...rates, ...body }) : rates;
+    if (path === "costs/products/p/base-price") {
+      if (method === "PUT" && body.price === 1) throw Error("Preço recusado");
+      if (method === "PUT") base = body.price;
+      return { price: base };
+    }
     if (path === "costs/products") return [{ productId: "p", name: "Relógio", version: 1 }];
     if (path.endsWith("/stages")) return ["Corte"];
     if (path.endsWith("/simulation"))
@@ -77,6 +85,7 @@ test("um custo por ficha alimenta o desconto e o resultado do canal selecionado"
   fireEvent.change(screen.getByLabelText("R$/hora em Corte"), { target: { value: "10" } });
   fireEvent.click(button("Calcular custo"));
   await screen.findByText("R$ 6,16");
+  expect(api).toHaveBeenCalledWith("costs/stage-rates", "PUT", { Corte: "10" });
   expect(api).toHaveBeenCalledWith("costs/products/p/versions/1/simulation", "POST", {
     method: "average",
     external: "0",
@@ -246,13 +255,13 @@ test("sugere preço pela API com base industrial integral e soma fixa sem contam
   expect(button("Usar nesta venda")).toHaveProperty("disabled", true);
   change("Ajustar por", "price");
   change("Preço final (R$)", "1.234");
-  await screen.findByRole("alert");
+  expect(screen.getByLabelText("Preço final (R$)")).toHaveProperty("value", "1,23");
   change("Preço final (R$)", "0");
   await screen.findByText("Margem indisponível com preço zero.");
   change("Ajustar por", "discount");
   change("Desconto (%)", "100");
   change("Ajustar por", "price");
-  expect(screen.getByLabelText("Preço final (R$)")).toHaveProperty("value", "0.00");
+  expect(screen.getByLabelText("Preço final (R$)")).toHaveProperty("value", "0,00");
 });
 test("sem gestão consulta valores pendentes, sem canal habilitado e falha de leitura com recuperação", async () => {
   const { unavailable } = fixture([structuredClone(unconfigured)], false, false);
@@ -286,12 +295,12 @@ test("trocar o modo preserva os centavos negociados quando o percentual exibido 
   await chooseChannel("shopee");
   change("Preço final (R$)", "8765.43");
   change("Ajustar por", "discount");
-  expect(screen.getByLabelText("Desconto (%)")).toHaveProperty("value", "12.35");
+  expect(screen.getByLabelText("Desconto (%)")).toHaveProperty("value", "12,35");
   click("Usar nesta venda");
   expect(prepare).toHaveBeenLastCalledWith(expect.objectContaining({ unitPrice: "8765.43" }));
   change("Desconto (%)", "15");
   change("Ajustar por", "price");
-  expect(screen.getByLabelText("Preço final (R$)")).toHaveProperty("value", "8500.00");
+  expect(screen.getByLabelText("Preço final (R$)")).toHaveProperty("value", "8500,00");
   change("Preço final (R$)", "10001");
   change("Ajustar por", "discount");
   expect(screen.getByLabelText("Desconto (%)")).toHaveProperty("value", "0");
@@ -308,8 +317,44 @@ test("editores ficam abaixo da linha escolhida e o preço negociado sobrevive à
   fireEvent.click(edit);
   const form = screen.getByRole("form", { name: "Editar Meio de pagamento" });
   expect(edit.closest(".price-row")?.nextElementSibling).toBe(form);
-  fireEvent.change(within(form).getByRole("spinbutton"), { target: { value: "4.50" } });
+  fireEvent.change(within(form).getByRole("textbox"), { target: { value: "4.50" } });
   fireEvent.click(within(form).getByRole("button", { name: "Salvar" }));
   await waitFor(() => expect(api).toHaveBeenCalledWith("costs/channels/site", "PATCH", { rates: { payment: 450 } }));
   expect((screen.getByLabelText("Preço final (R$)") as HTMLInputElement).value).toBe("17");
+});
+
+test("o R$/hora gravado volta preenchido ao reabrir o produto e o ponto vira vírgula com duas casas", async () => {
+  const { api } = fixture();
+  await openProduct();
+  const rate = screen.getByLabelText("R$/hora em Corte") as HTMLInputElement;
+  fireEvent.change(rate, { target: { value: "12.345" } });
+  expect(rate.value).toBe("12,34");
+  fireEvent.click(button("Calcular custo"));
+  await screen.findByText("R$ 6,16");
+  expect(api).toHaveBeenCalledWith("costs/stage-rates", "PUT", { Corte: "12.34" });
+  fireEvent.change(screen.getByLabelText("Produto e versão"), { target: { value: "" } });
+  fireEvent.change(screen.getByLabelText("Produto e versão"), { target: { value: "p|1" } });
+  expect(((await screen.findByLabelText("R$/hora em Corte")) as HTMLInputElement).value).toBe("12,34");
+});
+
+test("o preço base salvo no custo volta preenchido, avisa o resultado e pode ser apagado", async () => {
+  const { api } = fixture();
+  await openProduct();
+  const field = (await screen.findByLabelText("Preço base por kit (R$)")) as HTMLInputElement;
+  fireEvent.change(field, { target: { value: "0" } });
+  click("Salvar preço base");
+  expect((await screen.findByRole("alert")).textContent).toMatch(/maior que zero/);
+  fireEvent.change(field, { target: { value: "0.01" } });
+  click("Salvar preço base");
+  expect((await screen.findByRole("alert")).textContent).toBe("Preço recusado");
+  fireEvent.change(field, { target: { value: "35.9" } });
+  click("Salvar preço base");
+  expect(await screen.findByText("Preço base salvo.")).toBeTruthy();
+  expect(api).toHaveBeenCalledWith("costs/products/p/base-price", "PUT", { price: 3590 });
+  const reloaded = (await screen.findByLabelText("Preço base por kit (R$)")) as HTMLInputElement;
+  expect(reloaded.value).toBe("35,90");
+  fireEvent.change(reloaded, { target: { value: "" } });
+  click("Salvar preço base");
+  expect(await screen.findByText("Preço base removido.")).toBeTruthy();
+  expect(api).toHaveBeenCalledWith("costs/products/p/base-price", "PUT", { price: null });
 });

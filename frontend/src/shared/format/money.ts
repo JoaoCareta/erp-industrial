@@ -16,3 +16,15 @@ export function formatCents(units: bigint): string {
 export function money(value: string): string {
   return "R$ " + formatCents(minorUnits(value));
 }
+
+/** Texto de um campo em reais: ponto vira vírgula, só dígitos e uma vírgula, no máximo duas casas. */
+export function moneyText(raw: string): string {
+  const [whole, ...rest] = raw
+    .replace(/\./g, ",")
+    .replace(/[^\d,]/g, "")
+    .split(",");
+  return rest.length ? whole + "," + rest.join("").slice(0, 2) : whole;
+}
+
+/** Campo em reais (`10,5`) para o decimal da API (`10.5`). O inverso é `moneyText`. */
+export const moneyValue = (text: string) => text.replace(/,$/, "").replace(",", ".");

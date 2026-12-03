@@ -1,4 +1,5 @@
 import { urlPath, type ApiClient } from "../shared/api/http";
+import type { components } from "../shared/api/schema";
 import type { EntryValues } from "../shared/ui/EntryForm";
 
 export type FinishedProduct = {
@@ -34,6 +35,8 @@ export type Sale = {
   inspected: number;
 };
 export type SalesChannel = { id: string; name: string };
+export type ProductChannelTerms = components["schemas"]["ProductChannelTerms"];
+export type SaleChannelTerms = components["schemas"]["SaleChannelTerms"];
 export type Dispatch = { id: string; date: string; quantity: number; adjusted: number; inspected: number };
 
 const sale = (id: string) => urlPath("sales", id);
@@ -44,6 +47,8 @@ export const salesPaths = {
   sales: "sales",
   /** Canais habilitados para novas vendas. */
   channels: "sales/channels",
+  /** Preço sugerido e taxas de cada produto por canal habilitado. */
+  terms: "sales/channel-terms",
   dispatches: (saleId: string) => sale(saleId) + "/dispatches",
 };
 

@@ -2,6 +2,7 @@ import React, { useState, type ReactNode } from "react";
 import { ReadError } from "../../shared/ui/ReadError";
 import type { CostedProduct } from "../api";
 import type { Channel, PreparedSale } from "../domain/pricing";
+import { BasePrice } from "./BasePrice";
 import { ChannelPricing } from "./ChannelPricing";
 import { ChannelSettings } from "./ChannelSettings";
 import { CostForm, ProductRoute, type Costing } from "./SimulationForm";
@@ -60,6 +61,7 @@ function Sheet({ product, canManage, canSimulate, onPrepareSale, channels, open 
         ) : (
           <ProductRoute product={product} />
         )}
+        {canManage && product.visibleFields?.prices !== false && <BasePrice product={product} />}
       </div>
       <div hidden={tab !== "price"}>
         <ChannelsLoaded channels={channels}>

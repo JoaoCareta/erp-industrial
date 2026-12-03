@@ -1,9 +1,10 @@
 import React, { useRef, useState } from "react";
-import { minorUnits } from "../../shared/format/money";
+import { minorUnits, moneyText, moneyValue } from "../../shared/format/money";
 import { useRead } from "../../shared/reads/useRead";
 import { useApi } from "../../shared/session/PlantSession";
+import { AmountInput } from "../../shared/ui/AmountInput";
 import { ReadError } from "../../shared/ui/ReadError";
-import { costPaths, simulate, type CostedProduct, type Quote } from "../api";
+import { costPaths, saveStageRates, simulate, type CostedProduct, type Quote } from "../api";
 import { currency, type CostInputs } from "../domain/pricing";
 
 /** O custo calculado e os parâmetros que o geraram, reaproveitados na sugestão de preço por margem. */
@@ -62,23 +63,31 @@ function inputsOf(form: HTMLFormElement, stages: string[]): CostInputs {
   const data = new FormData(form);
   return {
     method: String(data.get("method")),
-    external: String(data.get("external")),
-    stages: stages.map((name, i) => ({ name, rate: String(data.get("r" + i)) })),
+    external: moneyValue(String(data.get("external"))),
+    stages: stages.map((name, i) => ({ name, rate: moneyValue(String(data.get("r" + i))) })),
   };
 }
 
 type Props = { product: CostedProduct; quote: Quote | null; onCost: (value: Costing | null) => void };
 
-/** Qualquer alteração descarta o custo anterior: o resultado sempre corresponde aos campos visíveis. */
+/**
+ * Qualquer alteração descarta o custo anterior: o resultado sempre corresponde aos campos visíveis.
+ * O R$/hora calculado fica gravado na fábrica e volta preenchido em qualquer produto com a mesma etapa.
+ */
 export function CostForm({ product, quote, onCost }: Props) {
   const api = useApi();
   const stages = useStages(product);
+  // Sem custos visíveis o servidor não devolve nem aceita taxas: a simulação segue sem gravar.
+  const keepsRates = product.visibleFields?.costs !== false;
+  const saved = useRead<Record<string, string>>(api, keepsRates ? costPaths.stageRates : null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const revision = useRef(0);
   if (stages.value === "error") return <ReadError retry={stages.reload} message={routeError} />;
-  if (!stages.value) return <p>Consultando roteiro…</p>;
+  if (!stages.value || (keepsRates && saved.value === null)) return <p>Consultando roteiro…</p>;
   const names = stages.value;
+  // Uma falha ao ler as taxas gravadas só deixa os campos vazios, como antes.
+  const rates = saved.value && saved.value !== "error" ? saved.value : {};
   async function submit(form: HTMLFormElement) {
     const inputs = inputsOf(form, names);
     const current = revision.current;
@@ -86,6 +95,7 @@ export function CostForm({ product, quote, onCost }: Props) {
     setError(false);
     onCost(null);
     try {
+      if (keepsRates) await saveStageRates(api, Object.fromEntries(inputs.stages.map((s) => [s.name, s.rate])));
       const value = await simulate(api, product.productId, String(product.version), inputs);
       if (current === revision.current) onCost({ inputs, quote: value });
     } catch {
@@ -121,14 +131,14 @@ export function CostForm({ product, quote, onCost }: Props) {
               <legend>{name}</legend>
               <label>
                 R$/hora em {name}
-                <input name={"r" + i} type="number" min="0" step="0.000001" required />
+                <AmountInput name={"r" + i} required defaultValue={rates[name] ? moneyText(rates[name]) : ""} />
               </label>
             </fieldset>
           ))}
           <div className="row pricing-fields">
             <label>
               Serviço externo por kit (R$)
-              <input name="external" type="number" min="0" step="0.000001" defaultValue="0" required />
+              <AmountInput name="external" defaultValue="0" required />
             </label>
             <button type="submit">Calcular custo</button>
           </div>
