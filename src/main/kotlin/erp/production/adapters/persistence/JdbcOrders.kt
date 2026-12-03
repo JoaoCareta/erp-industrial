@@ -49,6 +49,14 @@ class JdbcOrders(private val db: JdbcTemplate, private val json: ObjectMapper) :
     override fun list(plant: PlantId): List<ProductionOrder> =
         db.query("select * from production_order where plant_id=? order by number desc", order, plant.value)
 
+    override fun page(plant: PlantId, before: Long?, limit: Int): List<ProductionOrder> = db.query(
+        "select * from production_order where plant_id=? and number<? order by number desc limit ?",
+        order,
+        plant.value,
+        before ?: Long.MAX_VALUE,
+        limit,
+    )
+
     override fun released(plant: PlantId): List<ProductionOrder> = db.query(
         "select * from production_order where plant_id=? and released_at is not null and closed_at is null order by number desc",
         order,

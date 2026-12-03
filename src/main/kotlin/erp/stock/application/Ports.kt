@@ -44,6 +44,11 @@ interface MaterialAccounts {
 
     fun movements(plant: PlantId, material: UUID): List<Movement>
 
+    /** Até [limit] movimentos anteriores à sequência [before], do mais recente para o mais antigo, com a sequência de cada um. */
+    fun movementPage(plant: PlantId, material: UUID, before: Long?, limit: Int): List<Pair<Long, Movement>>
+
+    fun movementCount(plant: PlantId, material: UUID): Long
+
     fun releases(plant: PlantId, material: UUID): List<ReservationRelease>
 
     fun reserved(plant: PlantId, material: UUID): BigDecimal
@@ -55,7 +60,7 @@ interface MaterialAccounts {
     /** O material já tem conta em alguma fábrica. */
     fun opened(material: UUID): Boolean
 
-    fun reversedSources(plant: PlantId): Set<UUID>
+    fun reversedSources(plant: PlantId, among: Collection<UUID>): Set<UUID>
 
     fun append(movement: NewMovement)
 }

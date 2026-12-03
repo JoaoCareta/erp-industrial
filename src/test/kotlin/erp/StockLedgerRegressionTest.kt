@@ -305,7 +305,8 @@ class StockLedgerRegressionTest @Autowired constructor(
         fun verify(label: String) {
             val trace = "seed=$seed, ${history.joinToString(" → ") { it.description }} → $label"
             val balance = stock.balance(GroupId(group), PlantId(plant), material)
-            val ledger = balance.movements.map {
+            // O extrato vem do mais recente para o mais antigo (P5.1); a sequência gerada é cronológica.
+            val ledger = balance.movements.reversed().map {
                 LedgerEntry(
                     it.kind,
                     it.reportId ?: it.requestId,

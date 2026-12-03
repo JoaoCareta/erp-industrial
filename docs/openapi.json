@@ -541,19 +541,15 @@
             "schema": {
               "type": "string"
             }
-          }
+          },
+          {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Valor de next da página anterior"}
         ],
         "responses": {
           "200": {
             "description": "Operação confirmada",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ProductionOrder"
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/ProductionOrderPage"}
               }
             }
           },
@@ -862,7 +858,8 @@
               "type": "string",
               "format": "uuid"
             }
-          }
+          },
+          {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Valor de next da página anterior"}
         ],
         "responses": {
           "200": {
@@ -2106,19 +2103,16 @@
             "schema": {
               "type": "string"
             }
-          }
+          },
+          {"name": "q", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Busca por canal, data (aaaa-mm-dd ou dd/mm/aaaa) ou nome do produto, até 100 caracteres"},
+          {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Valor de next da página anterior"}
         ],
         "responses": {
           "200": {
             "description": "Operação confirmada",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Sale"
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/SalePage"}
               }
             }
           },
@@ -2186,6 +2180,22 @@
       }
     },
     "/api/units/{plant}/sales/{id}": {
+      "get": {
+        "summary": "Consultar uma venda com sales.read, inclusive fora da página do histórico",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Sale"}}}
+          },
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Sem concessão na fábrica"},
+          "404": {"description": "Venda ausente"}
+        }
+      },
       "put": {
         "summary": "Confirmar a venda e reservar o disponível até expedição ou cancelamento",
         "parameters": [
@@ -2715,19 +2725,20 @@
             "schema": {
               "type": "string"
             }
-          }
+          },
+          {"name": "id", "in": "query", "required": false, "schema": {"type": "string", "format": "uuid"}, "description": "Só a compra indicada"},
+          {"name": "materialId", "in": "query", "required": false, "schema": {"type": "string", "format": "uuid"}, "description": "Só compras do material"},
+          {"name": "supplier", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Trecho do fornecedor, sem diferenciar maiúsculas"},
+          {"name": "from", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}, "description": "Data inicial"},
+          {"name": "until", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}, "description": "Data final"},
+          {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Valor de next da página anterior"}
         ],
         "responses": {
           "200": {
             "description": "Operação confirmada",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Purchase"
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/PurchasePage"}
               }
             }
           },
@@ -5962,6 +5973,33 @@
         "properties": {"id": {"type": "string"}, "name": {"type": "string"}},
         "required": ["id", "name"]
       },
+      "ProductionOrderPage": {
+        "type": "object",
+        "description": "Até 100 itens; next pede a página seguinte e é nulo na última",
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/ProductionOrder"}},
+          "next": {"type": "string", "nullable": true}
+        },
+        "required": ["items", "next"]
+      },
+      "SalePage": {
+        "type": "object",
+        "description": "Até 100 itens; next pede a página seguinte e é nulo na última",
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/Sale"}},
+          "next": {"type": "string", "nullable": true}
+        },
+        "required": ["items", "next"]
+      },
+      "PurchasePage": {
+        "type": "object",
+        "description": "Até 100 itens; next pede a página seguinte e é nulo na última",
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/Purchase"}},
+          "next": {"type": "string", "nullable": true}
+        },
+        "required": ["items", "next"]
+      },
       "AuditPage": {
         "type": "object",
         "properties": {
@@ -6811,7 +6849,10 @@
           "actorName": {
             "type": "string",
             "nullable": true
-          }
+          },
+          "reversed": {"type": "boolean", "description": "Já estornado, mesmo com o estorno em outra página"},
+          "sourceKind": {"type": "string", "nullable": true, "enum": ["opening", "receipt", "reversal", "consumption", "internal"], "description": "Tipo da origem de um estorno"},
+          "sourceAt": {"type": "string", "format": "date-time", "nullable": true, "description": "Instante da origem de um estorno"}
         }
       },
       "StockStatement": {
@@ -6821,7 +6862,9 @@
           "reserved",
           "available",
           "unitCode",
-          "movements"
+          "movements",
+          "movementCount",
+          "next"
         ],
         "properties": {
           "physical": {
@@ -6836,8 +6879,11 @@
           "unitCode": {
             "type": "string"
           },
+          "movementCount": {"type": "integer", "format": "int64", "description": "Total de movimentos do material"},
+          "next": {"type": "string", "nullable": true, "description": "Pede a página anterior do extrato; nulo na última"},
           "movements": {
             "type": "array",
+            "description": "Uma página do extrato, do mais recente para o mais antigo",
             "items": {
               "$ref": "#/components/schemas/StockMovement"
             }

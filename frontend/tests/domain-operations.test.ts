@@ -24,6 +24,7 @@ import { DECIMAL, JsonDecimal, parseDecimal, parsePositiveDecimal } from "../src
 import {
   canReverse as canReverseStock,
   movementTitles,
+  originLabels as stockOriginLabels,
   parseStockIntent,
   STOCK_READ_ERROR,
   type Movement,
@@ -227,16 +228,40 @@ describe("estoque", () => {
       quantity: "1",
       occurredAt: "",
     });
-    const reversed = new Set<string | null>(["r2"]);
     const kinds = ["opening", "receipt", "reversal", "consumption", "internal"] as const;
-    expect(kinds.map((kind) => canReverseStock(movement("r1", kind), reversed))).toEqual([
-      true,
-      true,
-      false,
-      false,
-      false,
-    ]);
-    expect(canReverseStock(movement("r2", "receipt"), reversed)).toBe(false);
+    expect(kinds.map((kind) => canReverseStock(movement("r1", kind)))).toEqual([true, true, false, false, false]);
+    expect(canReverseStock({ ...movement("r2", "receipt"), reversed: true })).toBe(false);
+  });
+
+  test("rótulo da origem de um estorno vem do servidor quando a origem está em outra página", () => {
+    const at = (instant: string) => "às " + instant;
+    const labels = stockOriginLabels(
+      [
+        {
+          requestId: "e",
+          kind: "reversal",
+          sourceId: "o",
+          sourceKind: "receipt",
+          sourceAt: "t0",
+          quantity: "-1",
+          occurredAt: "t1",
+        },
+        { requestId: "r", kind: "receipt", sourceId: null, quantity: "1", occurredAt: "t2" },
+        {
+          requestId: "x",
+          kind: "reversal",
+          sourceId: "r",
+          sourceKind: "receipt",
+          sourceAt: "outro",
+          quantity: "-1",
+          occurredAt: "t3",
+        },
+      ],
+      at,
+    );
+    expect(labels.get("o")).toBe("Entrada · às t0");
+    expect(labels.get("e")).toBe("Estorno · às t1");
+    expect(labels.get("r")).toBe("Entrada · às t2");
   });
 
   test("intenções de estoque guardadas", () => {

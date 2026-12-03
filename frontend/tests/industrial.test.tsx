@@ -49,9 +49,11 @@ test("compras filtram período e fornecedor e estornam pela origem", async () =>
   const m = mock((path) =>
     path === "purchases/materials"
       ? [material, { ...material, id: "inactive", canReceive: false }]
-      : path === "purchases"
-        ? [row, { ...row, id: "p2", reversed: true }]
-        : { quantity: "10", amount: "140", last: "14", average: "14" },
+      : path.startsWith("purchases/summary")
+        ? { quantity: "10", amount: "140", last: "14", average: "14" }
+        : path.startsWith("purchases")
+          ? { items: path.includes("supplier=outra") ? [] : [row, { ...row, id: "p2", reversed: true }], next: null }
+          : {},
   );
   show(<PurchasesPage />, m.fn, ["purchases.write"]);
   await field("Matéria-prima", "mdf|un");
@@ -76,7 +78,13 @@ test("compras filtram período e fornecedor e estornam pela origem", async () =>
   await send("Confirmar estorno");
   await waitFor(() => expect(m.fn).toHaveBeenCalledWith("purchases/p1/reversal", "PUT"));
   await field("Pesquisar fornecedor", "outra");
-  expect(screen.queryByText(/· Serraria/)).toBeNull();
+  await waitFor(() => expect(screen.queryByText(/· Serraria/)).toBeNull());
+  expect(m.fn).toHaveBeenCalledWith(
+    "purchases?materialId=mdf&supplier=outra&from=2026-11-26&until=2026-11-28",
+    "GET",
+    undefined,
+    expect.anything(),
+  );
 });
 test("a origem de um estorno no painel abre a compra correspondente", async () => {
   const purchase = {
@@ -89,13 +97,20 @@ test("a origem de um estorno no painel abre a compra correspondente", async () =
     reversed: true,
   };
   const m = mock((p) =>
-    p === "purchases/materials" ? [material] : [purchase, { ...purchase, id: "other", supplier: "Outro fornecedor" }],
+    p === "purchases/materials"
+      ? [material]
+      : {
+          items: p.includes("id=invoice")
+            ? [purchase]
+            : [purchase, { ...purchase, id: "other", supplier: "Outro fornecedor" }],
+          next: null,
+        },
   );
   show(<PurchasesPage purchaseId="invoice" />, m.fn);
   await screen.findByText(/Serraria.*Estornada/);
   expect(screen.queryByText(/Outro fornecedor/)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Ver todas as compras" }));
-  expect(screen.getByText(/Outro fornecedor/)).toBeTruthy();
+  expect(await screen.findByText(/Outro fornecedor/)).toBeTruthy();
 });
 test("terceiros exibem remessa parcial e lançam o retorno", async () => {
   const s = {
@@ -579,15 +594,32 @@ test("vendas abre inventário inicial e filtra o histórico", async () => {
   const m = mock((p) =>
     p === "sales/products"
       ? [{ ...product, balance }]
-      : [{ id: key, productId: "toy", date: "2026-11-27", channel: "Loja", quantity: 2, total: "10", unitPrice: "5" }],
+      : p === "sales?q=Inexistente"
+        ? { items: [], next: null }
+        : {
+            items: [
+              {
+                id: key,
+                productId: "toy",
+                date: "2026-11-27",
+                channel: "Loja",
+                quantity: 2,
+                total: "10",
+                unitPrice: "5",
+              },
+            ],
+            next: null,
+          },
   );
   show(<SalesPage />, m.fn, ["stock.write"]);
   await field("Produto do inventário", "toy");
   await field("Saldo inicial", "12");
   await send("Registrar inventário");
   await sent(m.fn, "sales/products/toy/opening/", { quantity: 12 });
+  expect(await screen.findByText(/· Loja/)).toBeTruthy();
   await field("Filtrar por produto, canal ou data", "Inexistente");
-  expect(screen.queryByText(/· Loja/)).toBeNull();
+  await waitFor(() => expect(screen.queryByText(/· Loja/)).toBeNull());
+  expect(m.fn).toHaveBeenCalledWith("sales?q=Inexistente", "GET", undefined, expect.anything());
 });
 
 test.each(["Vendas", "Compras", "Terceiros", "Planejamento", "Custos", "Permissões", "Painel", "Correções"])(

@@ -6,11 +6,14 @@ import erp.access.api.PlantAccess
 import erp.access.api.PlantDirectory
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
+import erp.purchasing.application.PurchaseQuery
 import erp.purchasing.application.PurchaseService
 import erp.purchasing.domain.Purchase
 import erp.purchasing.domain.PurchaseOrder
 import erp.purchasing.domain.PurchaseSummary
 import erp.shared.kernel.BusinessDate
+import erp.shared.kernel.Page
+import erp.shared.kernel.Search
 import erp.shared.kernel.Text
 import erp.shared.web.materialQuantity
 import erp.stock.api.StockMaterial
@@ -48,10 +51,19 @@ class PurchaseController(
     @ScopedProjection
     @GetMapping
     @RequiresAction(Permission.PURCHASES_OPEN)
-    fun history(access: PlantAccess): List<ObjectNode> {
+    fun history(
+        access: PlantAccess,
+        @RequestParam(required = false) id: UUID?,
+        @RequestParam(required = false) materialId: UUID?,
+        @RequestParam(required = false) supplier: String?,
+        @RequestParam(required = false) from: LocalDate?,
+        @RequestParam(required = false) until: LocalDate?,
+        @RequestParam(required = false) after: String?,
+    ): Page<ObjectNode> {
         val prices = purchases.showsPrices(scope(access))
-        return purchases.history(access.plant).map { purchase ->
-            json.valueToTree<ObjectNode>(purchase).apply { if (!prices) remove("amount") }
+        val query = PurchaseQuery(id, materialId, Search.of(supplier), from, until)
+        return purchases.history(access.plant, query, after).map { page ->
+            page.map { purchase -> json.valueToTree<ObjectNode>(purchase).apply { if (!prices) remove("amount") } }
         }
     }
 

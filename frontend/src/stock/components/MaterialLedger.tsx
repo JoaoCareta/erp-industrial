@@ -14,7 +14,6 @@ type Props = {
 /** Extrato de movimentos com a origem de cada estorno e a OS de cada entrada de produção interna. */
 export function MaterialLedger({ movements, unitCode, originLabels, formatDate, reverse }: Props) {
   if (!movements.length) return <p>Sem movimentos para este material.</p>;
-  const reversed = new Set(movements.map((m) => m.sourceId));
   return (
     <div className="stock-ledger">
       <table>
@@ -50,7 +49,7 @@ export function MaterialLedger({ movements, unitCode, originLabels, formatDate, 
               <td>{display(m.quantity, unitCode)}</td>
               {reverse && (
                 <td>
-                  {canReverse(m, reversed) && (
+                  {canReverse(m) && (
                     <button type="button" disabled={reverse.disabled} onClick={() => reverse.choose(m)}>
                       Estornar
                     </button>

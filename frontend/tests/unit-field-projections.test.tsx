@@ -57,15 +57,20 @@ function reading(values: Record<string, unknown>) {
 }
 
 test("compras exibe fornecedores, materiais e quantidades quando o gasto está oculto", async () => {
+  const page = {
+    items: [{ id: "c", materialId: "m", date: "2026-12-01", supplier: "Metal", quantity: "12", reversed: false }],
+    next: null,
+  };
   const api = reading({
     "purchases/materials": [{ id: "m", name: "Chapa", unitId: "u", unitCode: "UN", canReceive: true }],
-    purchases: [{ id: "c", materialId: "m", date: "2026-12-01", supplier: "Metal", quantity: "12", reversed: false }],
+    purchases: page,
+    "purchases?materialId=m": page,
     "purchases/summary?materialId=m&supplier=": { quantity: "12", amount: null, average: null, last: null },
   });
   renderWithPlant(<PurchasesPage />, { api });
   fireEvent.change(await screen.findByLabelText("Material do resumo"), { target: { value: "m" } });
   await screen.findByText("Quantidade: 12");
-  expect(screen.getByText(/Metal · Chapa · 12/)).toBeTruthy();
+  expect(await screen.findByText(/Metal · Chapa · 12/)).toBeTruthy();
   expect(screen.queryByText(/R\$|Gasto|Último preço/)).toBeNull();
 });
 

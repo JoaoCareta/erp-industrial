@@ -16,7 +16,16 @@ export type PurchaseFilter = { material: string; supplier: string; from: string;
 
 export const purchasePaths = {
   materials: "purchases/materials",
-  purchases: "purchases",
+  /** Histórico paginado, já filtrado no servidor. [selected] restringe à compra aberta por link. */
+  purchases: ({ material, supplier, from, until }: PurchaseFilter, selected: string) => {
+    const params = new URLSearchParams();
+    if (selected) params.set("id", selected);
+    if (material) params.set("materialId", material);
+    if (supplier) params.set("supplier", supplier);
+    if (from) params.set("from", from);
+    if (until) params.set("until", until);
+    return params.size ? "purchases?" + params : "purchases";
+  },
   summary: ({ material, supplier, from, until }: PurchaseFilter) => {
     const params = new URLSearchParams({ materialId: material, supplier });
     if (from) params.set("from", from);
@@ -29,16 +38,3 @@ export const registerPurchase = (api: ApiClient, id: string, body: unknown) =>
   api(urlPath("purchases", id), "PUT", body);
 
 export const reversePurchase = (api: ApiClient, id: string) => api(urlPath("purchases", id, "reversal"), "PUT");
-
-/** Compras que atendem aos filtros da tela. As datas são civis (`AAAA-MM-DD`), comparáveis como texto. */
-export function filterPurchases(purchases: Purchase[], selected: string, filter: PurchaseFilter): Purchase[] {
-  const supplier = filter.supplier.toLowerCase();
-  return purchases.filter(
-    (p) =>
-      (!selected || p.id === selected) &&
-      (!filter.material || p.materialId === filter.material) &&
-      p.supplier.toLowerCase().includes(supplier) &&
-      (!filter.from || p.date >= filter.from) &&
-      (!filter.until || p.date <= filter.until),
-  );
-}

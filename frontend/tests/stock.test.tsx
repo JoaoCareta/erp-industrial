@@ -16,7 +16,15 @@ const material = {
   parents: [],
   subproducts: [],
 };
-const empty = { physical: "0", reserved: "0", available: "0", unitCode: "PL", movements: [] };
+const empty = {
+  physical: "0",
+  reserved: "0",
+  available: "0",
+  unitCode: "PL",
+  movements: [],
+  movementCount: 0,
+  next: null,
+};
 const balance = {
   ...empty,
   physical: "100.000000",
@@ -30,6 +38,7 @@ const balance = {
       occurredAt: "2026-11-27T14:00:00Z",
     },
   ],
+  movementCount: 1,
 };
 
 afterEach(() => {
@@ -234,6 +243,7 @@ test("entrada decimal e estorno confirmado conservam valor e origem", async () =
     physical: "100.123456",
     available: "100.123456",
     movements: [...balance.movements, addition],
+    movementCount: 2,
   };
   portal((path, init) => {
     if (path === "stock/materials") return [material];
@@ -245,11 +255,22 @@ test("entrada decimal e estorno confirmado conservam valor e origem", async () =
     }
     expect(path).toContain("/reversals/");
     expect(data).toEqual({ sourceId: "addition" });
+    // O servidor marca a entrada estornada e devolve a origem do estorno.
     return {
       ...balance,
+      movementCount: 3,
       movements: [
-        ...after.movements,
-        { ...addition, requestId: "reversed", quantity: "-0.123456", kind: "reversal", sourceId: "addition" },
+        balance.movements[0],
+        { ...addition, reversed: true },
+        {
+          ...addition,
+          requestId: "reversed",
+          quantity: "-0.123456",
+          kind: "reversal",
+          sourceId: "addition",
+          sourceKind: "receipt",
+          sourceAt: addition.occurredAt,
+        },
       ],
     };
   });
@@ -502,4 +523,27 @@ test("UI-EST abrir 100 placas atualiza os saldos e o extrato do material", async
   expect(screen.getByText("0 PL")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Registrar inventário" })).toBeNull();
   expect(put).toHaveBeenCalledTimes(1);
+});
+
+test("extrato anda pelas páginas antigas e um lançamento volta para a mais recente", async () => {
+  const older = { ...balance.movements[0], requestId: "old", quantity: "7.000000", kind: "receipt" };
+  portal((path, init) => {
+    if (path === "stock/materials") return [material];
+    if (init.method === "PUT") return { ...balance, movementCount: 3 };
+    return path.endsWith("?after=9")
+      ? { ...balance, movements: [older], movementCount: 2 }
+      : { ...balance, movementCount: 2, next: "9" };
+  });
+  await openStock();
+  fireEvent.click(await screen.findByRole("button", { name: "Mais antigos" }));
+  expect(await screen.findByText("7 PL")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Mais antigos" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Mais recentes" }));
+  expect(await screen.findByRole("button", { name: "Mais antigos" })).toBeTruthy();
+  fireEvent.click(await screen.findByRole("button", { name: "Mais antigos" }));
+  await screen.findByText("7 PL");
+  enter("Quantidade de entrada", "1");
+  click("Registrar entrada");
+  expect(await screen.findByRole("button", { name: "Mais antigos" })).toBeTruthy();
+  expect(screen.queryByText("7 PL")).toBeNull();
 });

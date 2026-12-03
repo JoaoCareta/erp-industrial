@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import tools.jackson.databind.JsonNode
 import java.math.BigDecimal
@@ -46,8 +47,13 @@ class StockController(
 
     @ScopedProjection
     @GetMapping("/{materialId}")
-    fun balance(@PathVariable plant: String, @PathVariable materialId: UUID): Balance =
-        inventory.balance(authorizer.unitScope(currentActor(), Permission.STOCK_OPEN, PlantId(plant)), PlantId(plant), materialId)
+    fun balance(@PathVariable plant: String, @PathVariable materialId: UUID, @RequestParam(required = false) after: String?): Balance =
+        inventory.balance(
+            authorizer.unitScope(currentActor(), Permission.STOCK_OPEN, PlantId(plant)),
+            PlantId(plant),
+            materialId,
+            after,
+        )
 
     @PutMapping("/{materialId}/opening/{requestId}")
     @RequiresAction(Permission.STOCK_OPEN, Permission.STOCK_WRITE)

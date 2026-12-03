@@ -16,6 +16,7 @@ import erp.sales.domain.Sale
 import erp.sales.domain.SaleDispatch
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Caps
+import erp.shared.kernel.Page
 import erp.shared.kernel.Reason
 import erp.shared.kernel.Text
 import erp.shared.kernel.ensure
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import tools.jackson.databind.JsonNode
 import java.time.LocalDate
@@ -75,8 +77,18 @@ class SalesController(
     @ScopedProjection
     @GetMapping
     @RequiresAction(Permission.SALES_OPEN)
-    fun history(access: PlantAccess): List<Sale> =
-        sales.history(access.plant, authorizer.unitScope(access.actor, Permission.SALES_OPEN, access.plant))
+    fun history(
+        access: PlantAccess,
+        @RequestParam(required = false) q: String?,
+        @RequestParam(required = false) after: String?,
+    ): Page<Sale> =
+        sales.history(access.group, access.plant, authorizer.unitScope(access.actor, Permission.SALES_OPEN, access.plant), q, after)
+
+    @ScopedProjection
+    @GetMapping("/{id}")
+    @RequiresAction(Permission.SALES_OPEN)
+    fun sale(access: PlantAccess, @PathVariable id: UUID): Sale =
+        sales.sale(access.plant, authorizer.unitScope(access.actor, Permission.SALES_OPEN, access.plant), id)
 
     @ScopedProjection
     @GetMapping("/channels")
