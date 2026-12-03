@@ -46,7 +46,7 @@ jobs:
           npm run api:types
           git diff --exit-code -- src/shared/api/schema.d.ts
         working-directory: frontend
-      - name: Workflows sem npx e com Actions fixadas por SHA
+      - name: Workflows só com scripts do npm e Actions fixadas por SHA
         run: |
           ! grep -nE '\bnpx\b' .github/workflows/*.yml || exit 1
           ! grep -nE '^ *(- )?uses: ' .github/workflows/*.yml | grep -vE '@[0-9a-f]{40}( |$)'
