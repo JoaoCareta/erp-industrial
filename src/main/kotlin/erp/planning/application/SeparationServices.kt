@@ -8,6 +8,7 @@ import erp.planning.api.SeparationCancelled
 import erp.production.api.OrderStatus
 import erp.production.api.ProductionOrders
 import erp.shared.kernel.Actor
+import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.ensureNoConflict
@@ -118,8 +119,9 @@ class Replenishment(private val windows: MaterialBalances) {
         // P5.1: o consumo do período é somado no banco; a janela (início, fim] recua 1 µs para incluir os dois dias inteiros.
         val start = period.start.atStartOfDay(zone).toInstant().minusNanos(1_000)
         val end = period.endInclusive.plusDays(1).atStartOfDay(zone).toInstant().minusNanos(1_000)
-        val balance = windows.between(group, plant, start, end).rows.singleOrNull { it.materialId == material }
-            ?: notFound("Material ausente nesta fábrica")
+        val rows = windows.between(group, plant, start, end).rows
+        // throw direto: o JaCoCo não marca como executada a linha cuja chamada lança a exceção (notFound).
+        val balance = rows.singleOrNull { it.materialId == material } ?: throw DomainError.NotFound("Material ausente nesta fábrica")
         val used = balance.consumed.toBigDecimal()
         val compared = if (useAvailable) balance.available else balance.physical
         return Restock(
