@@ -117,6 +117,9 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         }
             .andExpect { status { isNoContent() } }
         mvc.get("/api/me/context") { with(principal(id.toString())) }.andExpect { status { isForbidden() } }
+        // A negativa grava em transação própria: dentro da leitura do contexto, ela viraria 500 ou sumiria no rollback.
+        val denied = "select count(*) from access_audit where actor=? and action='context.read' and result='denied'"
+        assertEquals(1, db.queryForObject(denied, Int::class.java, id.toString()))
         assertEquals(1, db.queryForObject("select count(*) from account where id=? and removed_at is not null", Int::class.java, id))
         verify(identity).disable(issuer, id.toString())
     }

@@ -37,8 +37,6 @@ import java.util.UUID
 class DenialAudit(private val audit: AuditLog) {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     fun record(actor: String, action: String, target: String) = audit.record(actor, action, target, "denied", "Sem acesso efetivo")
-
-    fun record(actor: String, action: AuditAction, target: String) = record(actor, action.key, target)
 }
 
 /**
@@ -140,7 +138,7 @@ class WorkContextQuery(private val policies: PolicyRepository, private val accou
     fun context(actor: Actor): WorkContext {
         val account = policies.account(actor)
         if (account == null) {
-            denials.record(actor.subject, AuditAction.CONTEXT_READ, "login")
+            denials.record(actor.subject, AuditAction.CONTEXT_READ.key, "login")
             forbidden()
         }
         val units = accounts.units(account).map { unit ->
