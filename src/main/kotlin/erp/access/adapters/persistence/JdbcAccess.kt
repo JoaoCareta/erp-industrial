@@ -31,6 +31,7 @@ class JdbcAuditLog(private val db: JdbcTemplate) : AuditLog {
 
     /** Grupo e fábrica vêm do começo do alvo; sem fábrica (login), o grupo é o da conta. */
     override fun record(actor: Actor, action: String, target: String, result: String, reason: String) {
+        val correlation = UUID.randomUUID()
         db.update(
             """insert into access_audit(actor,issuer,actor_name,group_id,plant_id,action,target,result,reason,ip,correlation)
             select ?,?,(select left(name,160) from account where issuer=? and subject=? limit 1),
@@ -47,19 +48,12 @@ class JdbcAuditLog(private val db: JdbcTemplate) : AuditLog {
             result,
             reason,
             ClientAddress.current(),
-            UUID.randomUUID(),
+            correlation,
             target,
         )
-        // P4.6: a mesma linha sai no log `erp.audit`, que o envio do P6 leva para fora do servidor.
-        copy.info(
-            "actor={} issuer={} action={} target={} result={} ip={}",
-            actor.subject,
-            actor.issuer,
-            action,
-            target.replace(LINE_BREAK, "_"),
-            result,
-            ClientAddress.current(),
-        )
+        // P4.6: o log `erp.audit`, que o envio do P6 leva para fora do servidor, aponta a linha pela correlação. Nenhum texto
+        // vindo do pedido entra no log (injeção de linhas); o conteúdo fica na tabela, que só aceita inclusão.
+        copy.info("audit correlation={} action={} result={}", correlation, action, result)
     }
 
     // ponytail: duas negativas simultâneas podem abrir duas linhas na mesma janela; o contador só evita a enxurrada.

@@ -39,7 +39,7 @@ A API usa duas contas do MariaDB. As consultas e gravações do dia a dia usam `
 
 A partir da V62, os lançamentos de estoque, os apontamentos, as conferências, as remessas e as vendas só aceitam inclusão. Um gatilho recusa `DELETE` e as alterações fora das colunas de estado previstas (expedição, cancelamento, resolução). A correção é sempre por estorno. `access_audit` também só aceita inclusão; a única mudança permitida é somar uma negativa repetida na mesma linha, dentro de 1 minuto. Ao excluir uma conta, uma equipe ou um perfil, a API grava antes uma cópia da ficha em `removed_record`, que também só aceita inclusão. Uma correção feita à mão no banco precisa remover e recriar o gatilho com a conta de migrações, e fica fora do histórico da aplicação.
 
-Cada registro da auditoria também sai no log `erp.audit` da API, uma linha por evento. O envio desse log para fora do servidor usa o armazenamento externo do backup (P6) e entra junto com ele.
+Cada registro da auditoria também sai no log `erp.audit` da API, uma linha por evento com a correlação, a ação e o resultado; o conteúdo completo fica na tabela, e nenhum texto vindo do pedido vai para o log. O envio desse log para fora do servidor usa o armazenamento externo do backup (P6) e entra junto com ele.
 
 O administrador vê o histórico em **Pessoas e acessos → Histórico de acessos**: quem fez, o quê, quando, de qual IP e o resultado, só da fábrica dele e dos acessos sem fábrica do próprio grupo, 50 por página. Atrás do Cloudflare, o IP registrado é o da borda até o Apache repassar o IP do visitante (`mod_remoteip`), junto com os ajustes do Cloudflare.
 
