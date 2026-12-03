@@ -41,7 +41,7 @@ class PersonAdministrationService(
             staleRecord()
         }
         identity.provision(actor, plant, group, id, input)
-        return saved(actor, plant, id, input, null, identity.secondFactor(id, false))
+        return saved(actor, plant, id, input, null, noDirectoryChange)
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -49,14 +49,9 @@ class PersonAdministrationService(
         gate.lockedGroup(actor, plant)
         val prior = validated(plant, id, input) ?: notFound("Pessoa não encontrada")
         requireRevision(prior.revision, input.revision)
-        val wasAdministrator = identity.administratorAnywhere(id)
         val directory = identity.change(actor, plant, prior, input)
         personPolicies.savePolicy(plant, id, input.administrator, prior.revision + 1)
-        val secondFactor = identity.secondFactor(id, wasAdministrator)
-        return saved(actor, plant, id, input, prior) {
-            directory()
-            secondFactor()
-        }
+        return saved(actor, plant, id, input, prior, directory)
     }
 
     /** Remove a conta de todas as fábricas e desativa o login; exige ser administrador em todas elas. */

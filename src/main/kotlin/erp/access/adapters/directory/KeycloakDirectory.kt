@@ -135,26 +135,6 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
         else -> mapOf("email" to email, "emailVerified" to true)
     }
 
-    /** As rotas de mapeamento de papéis só exigem manage-users; a lista "available" traz o id que o Keycloak confere. */
-    override fun administrator(issuer: String, subject: String, enabled: Boolean) {
-        val bearer = token(issuer)
-        val mappings = "$users/" + segment(subject) + "/role-mappings/realm"
-
-        fun role(url: String) = json.readTree(send(request(url, bearer).GET(), setOf(HTTP_OK)).body())
-            .firstOrNull { it.path("name").asString("") == ADMIN_ROLE }
-        val mapped = role(mappings)
-        if (enabled == (mapped != null)) return
-        val target = mapped ?: role("$mappings/available") ?: unavailable()
-        val roles = listOf(mapOf("id" to target.path("id").asString(""), "name" to ADMIN_ROLE))
-        send(
-            request(
-                mappings,
-                bearer,
-            ).method(if (enabled) "POST" else "DELETE", HttpRequest.BodyPublishers.ofString(json.writeValueAsString(roles))),
-            setOf(HTTP_NO_CONTENT),
-        )
-    }
-
     /** Desativa o login e libera usuário e e-mail para um novo cadastro; o id do diretório continua ligado à ficha removida. */
     override fun disable(issuer: String, subject: String) = put(
         issuer,
@@ -173,6 +153,3 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
 }
 
 private const val IN_USE = "Login ou e-mail em uso"
-
-/** Papel de realm que o fluxo de login do ERP usa para exigir o segundo fator; criado por `configure_directory.py`. */
-private const val ADMIN_ROLE = "erp-administrador"
