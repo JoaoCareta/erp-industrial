@@ -1,12 +1,12 @@
-import React from "react";
-import { useRead } from "../../shared/reads/useRead";
+import React, { useState } from "react";
+import { loaded, useRead } from "../../shared/reads/useRead";
 import { useApi } from "../../shared/session/PlantSession";
 import { administrationPaths } from "../api";
 import { AccessHistory } from "./AccessHistory";
 import type { Directory, Person, Team } from "../domain/administration";
 import { DeleteConfirmation } from "./DeleteConfirmation";
 import { OperatorPreview } from "./OperatorPreview";
-import { PeopleDirectory } from "./PeopleDirectory";
+import { PeopleOverview } from "./PeopleDirectory";
 import { PersonEditor } from "./PersonEditor";
 import { profileScreen, ProfilesOverview } from "./Profiles";
 import { TeamsOverview } from "./TeamDirectory";
@@ -15,6 +15,7 @@ import { useAdministration, type Administration } from "./useAdministration";
 import "../administration.css";
 
 type ScreenProps = { directory: Directory; admin: Administration };
+type Versioned = ScreenProps & { version: number };
 
 function focusFeedback(notice: HTMLDivElement | null) {
   notice?.focus();
@@ -97,36 +98,11 @@ function teamScreen({ directory, admin, team }: ScreenProps & { team?: Team }) {
   return null;
 }
 
-function PeopleOverview({ directory, admin, person }: ScreenProps & { person?: Person }) {
-  return (
-    <>
-      <div className="ua-heading">
-        <div>
-          <h2>Pessoas e acessos</h2>
-          <p>Consulte o que cada pessoa pode ver e fazer.</p>
-        </div>
-        <div className="ua-tools">
-          <button onClick={() => admin.open("history")}>Histórico de acessos</button>
-          <button onClick={() => admin.open("profiles")}>Gerenciar perfis</button>
-          <button onClick={() => admin.open("teams")}>Gerenciar equipes</button>
-          {directory.capabilities.includes("people.write") && (
-            <button className="ua-primary" onClick={() => admin.open("newPerson")}>
-              Cadastrar usuário
-            </button>
-          )}
-        </div>
-      </div>
-      {person ? (
-        <PeopleDirectory person={person} directory={directory} open={admin.open} select={admin.select} />
-      ) : (
-        <p>Nenhum usuário cadastrado.</p>
-      )}
-    </>
-  );
-}
-
-function AdministrationScreen({ directory, admin }: ScreenProps) {
-  const person = directory.people.find((p) => p.id === admin.personId) ?? directory.people.at(0);
+function AdministrationScreen({ directory, admin, version }: Versioned) {
+  const api = useApi();
+  const detail = useRead<Person>(api, admin.personId ? administrationPaths.person(admin.personId) : null, version);
+  const read = loaded(detail.value);
+  const person = read?.id === admin.personId ? read : undefined;
   const team = directory.teams.find((t) => t.id === admin.teamId);
   const profile = directory.profiles.find((p) => p.id === admin.profileId);
   return (
@@ -140,7 +116,7 @@ function AdministrationScreen({ directory, admin }: ScreenProps) {
     ) : admin.screen === "profiles" ? (
       <ProfilesOverview directory={directory} admin={admin} />
     ) : (
-      <PeopleOverview directory={directory} admin={admin} person={person} />
+      <PeopleOverview directory={directory} admin={admin} person={person} version={version} />
     ))
   );
 }
@@ -149,7 +125,12 @@ function AdministrationScreen({ directory, admin }: ScreenProps) {
 export function UserAdministration() {
   const api = useApi();
   const { value, reload, refresh } = useRead<Directory>(api, administrationPaths.directory);
-  const admin = useAdministration(api, refresh);
+  // Cada comando confirmado relê o diretório, a lista de pessoas e a ficha aberta.
+  const [version, setVersion] = useState(0);
+  const admin = useAdministration(api, () => {
+    refresh();
+    setVersion((n) => n + 1);
+  });
   const { message, fault, busy, screen, open } = admin;
   const feedback = message && (
     <div className="ua-feedback" role={fault ? "alert" : "status"} tabIndex={-1} ref={focusFeedback}>
@@ -186,7 +167,7 @@ export function UserAdministration() {
   return (
     <div className="ua-section">
       {!fault && feedback}
-      <AdministrationScreen directory={value} admin={admin} />
+      <AdministrationScreen directory={value} admin={admin} version={version} />
       {fault && feedback}
     </div>
   );

@@ -163,6 +163,8 @@ test("troca de operador no mesmo posto", async ({ page }) => {
   await page.goBack();
   await expect(previousMember).toHaveCount(0);
   await page.goto("/");
+  // A tela consulta o cliente antes do Keycloak: recarregar só depois que ela assentar, ou o reload aborta o redirecionamento.
+  await expect(blocked).toBeVisible();
   await page.reload();
   await expect(blocked).toBeVisible();
   await expect(previousMember).toHaveCount(0);

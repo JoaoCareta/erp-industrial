@@ -35,7 +35,7 @@ test.each([
         accountId: "p",
         units: [{ id: "f", groupName: "Grupo", name: "Fábrica", actions, managed: true, sectors: [] }],
       });
-    return Response.json([]);
+    return Response.json(path.endsWith("/outsourcing") ? { items: [], next: null } : []);
   });
   vi.stubGlobal("fetch", fetch);
   try {
@@ -43,7 +43,7 @@ test.each([
     await screen.findByRole("heading", { name: heading });
     if (heading === "Terceiros") await screen.findByText("Nenhum lote encontrado.");
     expect(paths.filter((p) => p !== "/api/me/context")).toEqual(
-      heading === "Terceiros" ? ["/api/units/f/outsourcing"] : [],
+      heading === "Terceiros" ? ["/api/units/f/outsourcing/summary", "/api/units/f/outsourcing"] : [],
     );
     expect(screen.queryByText("Nova remessa")).toBeNull();
     expect(screen.queryByRole("button", { name: "Permissões" })).toBeNull();
@@ -57,15 +57,20 @@ function reading(values: Record<string, unknown>) {
 }
 
 test("compras exibe fornecedores, materiais e quantidades quando o gasto está oculto", async () => {
+  const page = {
+    items: [{ id: "c", materialId: "m", date: "2026-12-01", supplier: "Metal", quantity: "12", reversed: false }],
+    next: null,
+  };
   const api = reading({
     "purchases/materials": [{ id: "m", name: "Chapa", unitId: "u", unitCode: "UN", canReceive: true }],
-    purchases: [{ id: "c", materialId: "m", date: "2026-12-01", supplier: "Metal", quantity: "12", reversed: false }],
+    purchases: page,
+    "purchases?materialId=m": page,
     "purchases/summary?materialId=m&supplier=": { quantity: "12", amount: null, average: null, last: null },
   });
   renderWithPlant(<PurchasesPage />, { api });
   fireEvent.change(await screen.findByLabelText("Material do resumo"), { target: { value: "m" } });
   await screen.findByText("Quantidade: 12");
-  expect(screen.getByText(/Metal · Chapa · 12/)).toBeTruthy();
+  expect(await screen.findByText(/Metal · Chapa · 12/)).toBeTruthy();
   expect(screen.queryByText(/R\$|Gasto|Último preço/)).toBeNull();
 });
 
@@ -86,14 +91,18 @@ const hiddenLot = {
 
 test("remessa sem valores conserva lotes e histórico físico", async () => {
   const lot = { ...hiddenLot, quantity: 20, delivered: 5, pending: 15, withPartner: 15, releasedOn: null };
-  renderWithPlant(<OutsourcingPage lotId="l" />, { api: reading({ outsourcing: [lot] }) });
+  renderWithPlant(<OutsourcingPage lotId="l" />, {
+    api: reading({ outsourcing: { items: [lot], next: null }, "outsourcing/summary": [] }),
+  });
   await screen.findByRole("heading", { name: "Entregas recebidas" });
   expect(screen.queryByText(/R\$/)).toBeNull();
 });
 
 test("lote liberado mantém a data de liberação com preço oculto", async () => {
   const lot = { ...hiddenLot, quantity: 2, delivered: 2, pending: 0, withPartner: 0, releasedOn: "2026-12-02" };
-  renderWithPlant(<OutsourcingPage lotId="l" />, { api: reading({ outsourcing: [lot] }) });
+  renderWithPlant(<OutsourcingPage lotId="l" />, {
+    api: reading({ outsourcing: { items: [lot], next: null }, "outsourcing/summary": [] }),
+  });
   await screen.findByText("Serviço liberado em 02/12/2026");
   expect(screen.queryByText(/R\$/)).toBeNull();
 });

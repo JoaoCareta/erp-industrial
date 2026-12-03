@@ -4,7 +4,6 @@ import { saveDirectoryEntry } from "../api";
 import {
   administrationError,
   type DirectoryKind,
-  type Person,
   type PersonInput,
   type ProfileInput,
   type Screen,
@@ -42,8 +41,8 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
     setMessage("");
     setScreen(next);
   }
-  function select(person: Person) {
-    setPerson(person.id);
+  function select(id: string) {
+    setPerson(id);
     setMessage("");
     setFault(false);
   }
@@ -57,8 +56,9 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
     setFault(false);
     setMessage("");
     try {
-      await saveDirectoryEntry(api, { kind, mode, id, body });
-      if (kind === "people") setPerson(mode === "delete" ? "" : id);
+      const saved = await saveDirectoryEntry(api, { kind, mode, id, body });
+      // Pessoa nova: o servidor escolhe o id; o enviado é só a chave de reenvio.
+      if (kind === "people") setPerson(mode === "delete" ? "" : ((saved as { id?: string } | undefined)?.id ?? id));
       setMessage(mode === "delete" ? "Exclusão confirmada." : "Alterações confirmadas.");
       // O setor é cadastrado na tela de equipes e volta para ela.
       setScreen(kind === "sectors" ? "teams" : kind);
@@ -71,7 +71,21 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
       setBusy(false);
     }
   }
-  return { screen, personId, teamId, setTeam, profileId, setProfile, busy, message, fault, open, select, submit };
+  return {
+    screen,
+    personId,
+    setPerson,
+    teamId,
+    setTeam,
+    profileId,
+    setProfile,
+    busy,
+    message,
+    fault,
+    open,
+    select,
+    submit,
+  };
 }
 
 export type Administration = ReturnType<typeof useAdministration>;

@@ -7,6 +7,8 @@ export type PieceMove = {
   quantity: number;
   reason: string;
   origin: string | null;
+  /** O servidor diz se já existe estorno deste movimento. */
+  reversed: boolean;
 };
 
 export const moveLabels: Record<string, string> = {
@@ -25,8 +27,8 @@ export const manualMoves = Object.entries(moveLabels)
   .map(([value, label]) => ({ value, label }));
 
 /** Um movimento é estornado uma única vez, e estornos não são estornados. */
-export function canReverse(move: PieceMove, all: PieceMove[]): boolean {
-  return move.kind !== "reversal" && !all.some((row) => row.origin === move.id);
+export function canReverse(move: PieceMove): boolean {
+  return move.kind !== "reversal" && !move.reversed;
 }
 
 type Side = "free" | "reserved";

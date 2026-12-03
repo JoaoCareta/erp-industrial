@@ -58,13 +58,13 @@ class CatalogController(private val catalog: CatalogService) {
 
     @ScopedProjection
     @PostMapping
-    @RequiresAction(Permission.ENGINEERING_EDIT)
+    @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
     fun create(access: PlantAccess, @PathVariable kind: String, @RequestBody input: ItemRequest): Item =
         catalog.save(access.group, Kind.parse(kind), input.input(), null, input.photo())
 
     @ScopedProjection
     @PutMapping("/{id}")
-    @RequiresAction(Permission.ENGINEERING_EDIT)
+    @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
     fun update(access: PlantAccess, @PathVariable kind: String, @PathVariable id: UUID, @RequestBody input: ItemRequest): Item =
         catalog.save(access.group, Kind.parse(kind), input.input(), id, input.photo())
 
@@ -99,19 +99,19 @@ internal fun ObjectMapper.publishedVersion(body: String, version: Int, published
 class SheetController(private val sheets: SheetService, private val authorizer: Authorizer, private val json: ObjectMapper) {
     @ScopedProjection
     @PostMapping("/drafts")
-    @RequiresAction(Permission.ENGINEERING_EDIT)
+    @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
     fun create(access: PlantAccess, @PathVariable product: UUID, @RequestBody sheet: Sheet): Draft =
         sheets.create(access.group, product, sheet)
 
     @ScopedProjection
     @PutMapping("/drafts/{id}")
-    @RequiresAction(Permission.ENGINEERING_EDIT)
+    @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
     fun edit(access: PlantAccess, @PathVariable product: UUID, @PathVariable id: UUID, @RequestBody edit: EditRequest): Draft =
         sheets.edit(access.group, product, id, edit.revision, edit.sheet)
 
     @ScopedProjection
     @PostMapping("/drafts/{id}/publication")
-    @RequiresAction(Permission.ENGINEERING_PUBLISH)
+    @RequiresAction(Permission.ENGINEERING_PUBLISH, group = true)
     fun publish(access: PlantAccess, @PathVariable product: UUID, @PathVariable id: UUID, @RequestBody revision: RevisionRequest): Int =
         sheets.publish(access.group, product, id, revision.revision, access.actor.subject, access.actor.issuer, access.actorName)
 

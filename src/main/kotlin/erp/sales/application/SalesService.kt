@@ -21,8 +21,11 @@ import erp.sales.domain.SaleDispatch
 import erp.sales.domain.requireSameDispatch
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
+import erp.shared.kernel.Search
+import erp.shared.kernel.Text
 import erp.shared.kernel.notFound
 import erp.stock.api.FinishedStock
 import erp.stock.api.KitBalance
@@ -33,8 +36,12 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
 import java.util.UUID
 
+/** Busca do histórico: [text] no canal ou na data (aaaa-mm-dd ou dd/mm/aaaa), ou um dos [products] cujo nome tem o texto. */
+data class SaleSearch(val text: String, val products: Set<UUID>)
+
 interface SaleRepository {
-    fun all(plant: PlantId): List<Sale>
+    /** Vendas da mais recente para a mais antiga. Com [search], só as do canal, da data ou dos [products] buscados. */
+    fun page(plant: PlantId, search: SaleSearch?, cursor: String?): Page<Sale>
 
     fun find(plant: PlantId, id: UUID, lock: Boolean = false): Sale?
 
@@ -69,9 +76,12 @@ class SalesService(
     private val events: ApplicationEventPublisher,
 ) {
     /** Sem o campo de preços de Vendas, o histórico segue sem os preços. */
-    fun history(plant: PlantId, scope: RecordScope): List<Sale> {
-        val prices = scope.legacy || scope.allowsField(Permission.SALES_PRICES)
-        return sales.all(plant).map { if (prices) it else it.withoutPrices() }
+    fun history(group: GroupId, plant: PlantId, scope: RecordScope, text: String?, cursor: String?): Page<Sale> {
+        val search = Search.of(text)?.let { needle ->
+            val key = Text.key(needle)
+            SaleSearch(needle, catalog.products(group).filter { Text.key(it.name).contains(key) }.map { it.id }.toSet())
+        }
+        return sales.page(plant, search, cursor).map { page -> page.map { prices(scope, it) } }
     }
 
     /**
@@ -81,6 +91,12 @@ class SalesService(
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun terms(group: GroupId, plant: PlantId): Map<UUID, List<SaleTerms>> =
         catalog.products(group).associate { it.id to channels.terms(plant, it.id) }
+
+    /** Uma venda, para o detalhe aberto por link mesmo fora da página consultada. */
+    fun sale(plant: PlantId, scope: RecordScope, id: UUID): Sale = prices(scope, sales.find(plant, id) ?: notFound("Venda não encontrada"))
+
+    private fun prices(scope: RecordScope, sale: Sale) =
+        if (scope.legacy || scope.allowsField(Permission.SALES_PRICES)) sale else sale.withoutPrices()
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun products(group: GroupId, plant: PlantId): List<ProductBalance> =

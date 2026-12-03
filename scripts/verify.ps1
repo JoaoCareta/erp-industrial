@@ -27,6 +27,8 @@ $env:ERP_APP_PASSWORD = [Convert]::ToHexString([Security.Cryptography.RandomNumb
 $env:OIDC_ISSUER = "$env:WEB_ORIGIN/auth/realms/industrial"
 $env:OIDC_JWKS = "$env:OIDC_ISSUER/protocol/openid-connect/certs"
 $env:SPRING_FLYWAY_LOCATIONS = 'classpath:db/migration,classpath:db/demo'
+# O Compose sobe sem demonstração por padrão; a verificação usa os dados sintéticos.
+$env:ERP_FLYWAY_LOCATIONS = $env:SPRING_FLYWAY_LOCATIONS
 $env:ERP_DIRECTORY_SECRET = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 $env:ERP_DEMO_ADMIN_PASSWORD = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 $env:ERP_DIRECTORY_ENABLED = 'true'

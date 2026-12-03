@@ -9,12 +9,14 @@ import erp.access.domain.AdminProfile
 import erp.access.domain.AdminTeam
 import erp.access.domain.AuditPage
 import erp.access.domain.DirectoryView
+import erp.access.domain.PersonEntry
 import erp.access.domain.PersonInput
 import erp.access.domain.ProfileInput
 import erp.access.domain.RevisionInput
 import erp.access.domain.Sector
 import erp.access.domain.SectorInput
 import erp.access.domain.TeamInput
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.web.currentActor
 import org.springframework.http.HttpStatus
@@ -44,6 +46,16 @@ class UserAdministrationController(
     @GetMapping("/history")
     fun history(@PathVariable plant: String, @RequestParam(required = false) before: Long?): AuditPage =
         directory.history(currentActor(), PlantId(plant), before)
+
+    @GetMapping("/people")
+    fun people(
+        @PathVariable plant: String,
+        @RequestParam(required = false) q: String?,
+        @RequestParam(required = false) after: String?,
+    ): Page<PersonEntry> = directory.people(currentActor(), PlantId(plant), q, after)
+
+    @GetMapping("/people/{id}")
+    fun person(@PathVariable plant: String, @PathVariable id: UUID): AdminPerson = directory.person(currentActor(), PlantId(plant), id)
 
     @PostMapping("/people")
     fun createPerson(@PathVariable plant: String, @RequestBody input: PersonInput): AdminPerson =

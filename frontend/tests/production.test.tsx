@@ -21,6 +21,7 @@ const draft = {
 };
 const released = { ...draft, status: "released", releasedAt: "2026-11-27T14:00:00Z" };
 const base = "production-orders";
+const page = (items: unknown[]) => ({ items, next: null });
 const catalog = base + "/products";
 type Handler = (path: string, init: RequestInit) => unknown;
 
@@ -72,7 +73,7 @@ test("a impressão de uma OS setorial usa apenas seu roteiro e omite os totais d
   const partial = { ...released, partial: true, materials: [], pieces: [{ ...draft.pieces[0], steps: ["Pintura"] }] };
   const print = vi.fn();
   vi.stubGlobal("print", print);
-  portal((path) => (path === base ? [partial] : partial), ["production.read"]);
+  portal((path) => (path === base ? page([partial]) : partial), ["production.read"]);
   await click("Ordens de produção");
   await click(/OS-0019/);
   await click("Imprimir OS");
@@ -125,7 +126,7 @@ test("confere 58 placas, registra a avaria e consulta a diferença do custeio no
   portal(
     (path, init) => {
       const body = init.body && JSON.parse(String(init.body));
-      if (path === base) return [order];
+      if (path === base) return page([order]);
       if (path.endsWith("/estimate")) {
         expect(body).toEqual({ unitCost: "4", source: "Ensaio de corte" });
         estimated = true;
@@ -176,10 +177,10 @@ test("confere 58 placas, registra a avaria e consulta a diferença do custeio no
 test("a fila de divergências abre a OS correspondente", async () => {
   portal(
     (path) =>
-      path === base + "/corrections"
-        ? [{ id: "question", orderId: draft.id, state: "pending", reason: "Conferir expedição" }]
+      path === base + "/corrections?state=pending"
+        ? page([{ id: "question", orderId: draft.id, state: "pending", reason: "Conferir expedição" }])
         : path === base
-          ? [draft]
+          ? page([draft])
           : draft,
     [...grants, "production.correct"],
   );
@@ -193,7 +194,7 @@ test("UI-OS criar e liberar a ordem de 100 kits confirma a reserva de 30 placas"
   let saved: typeof draft | undefined;
   let releaseCount = 0;
   portal((path, init) => {
-    if (path === base) return saved ? [saved] : [];
+    if (path === base) return page(saved ? [saved] : []);
     if (path === catalog) return [{ ...product, version: 2 }, product];
     if (init.method === "PUT" && !path.endsWith("/release")) {
       expect(JSON.parse(String(init.body))).toEqual({ productId: "toy", version: 1, quantity: 100 });
@@ -232,7 +233,7 @@ test("UI-OS criar e liberar a ordem de 100 kits confirma a reserva de 30 placas"
 test("recupera a criação após perda de resposta usando a mesma chave e os mesmos dados", async () => {
   const attempts: Array<[string, string]> = [];
   const handler: Handler = (path, init) => {
-    if (path === base) return [];
+    if (path === base) return page([]);
     if (path === catalog) return [product];
     if (init.method === "PUT") {
       attempts.push([path, String(init.body)]);
@@ -256,7 +257,7 @@ test("recupera a criação após perda de resposta usando a mesma chave e os mes
 });
 
 test("ordem consultada usa a ficha da criação e separa consulta, criação e liberação", async () => {
-  const app = portal((path) => (path === base ? [released] : released), ["production.read"]);
+  const app = portal((path) => (path === base ? page([released]) : released), ["production.read"]);
   await open();
   await click(/OS-0019/);
   expect(await screen.findByRole("heading", { name: product.name, level: 1 })).toBeTruthy();
@@ -266,7 +267,7 @@ test("ordem consultada usa a ficha da criação e separa consulta, criação e l
   expect(await screen.findByRole("button", { name: /OS-0019/ })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Nova OS" })).toBeNull();
   app.unmount();
-  portal((path) => (path === base ? [draft] : draft), ["production.read", "production.create"]);
+  portal((path) => (path === base ? page([draft]) : draft), ["production.read", "production.create"]);
   await open();
   expect(await screen.findByRole("button", { name: "Nova OS" })).toBeTruthy();
   await click(/OS-0019/);
@@ -278,7 +279,7 @@ test("liberação recusada preserva o rascunho e a mesma OS pode ser reenviada a
   const releases: string[] = [];
   portal(
     (path, init) => {
-      if (path === base) return [draft];
+      if (path === base) return page([draft]);
       if (init.method !== "PUT") return draft;
       releases.push(path);
       if (releases.length === 1) return new Response("", { status: 409 });
@@ -306,7 +307,7 @@ test("listas e detalhe permitem tentar novamente, incluindo uma unidade sem fich
     const count = (reads.get(path) ?? 0) + 1;
     reads.set(path, count);
     if (count === 1) return new Response("", { status: 503 });
-    if (path === base) return [draft];
+    if (path === base) return page([draft]);
     if (path === catalog) return [];
     return draft;
   });
@@ -326,7 +327,7 @@ test("listas e detalhe permitem tentar novamente, incluindo uma unidade sem fich
 test("criação rejeitada libera a correção dos dados para uma nova tentativa", async () => {
   const attempts: string[] = [];
   portal((path, init) => {
-    if (path === base) return [];
+    if (path === base) return page([]);
     if (path === catalog) return [product, { ...product, productId: "barco", name: "Barco" }];
     if (init.method === "PUT") {
       attempts.push(path);
@@ -349,7 +350,7 @@ test("criação rejeitada libera a correção dos dados para uma nova tentativa"
 test("ordem sem matéria-prima informa que a ficha dispensa reserva", async () => {
   const noMaterials = { ...draft, materials: [] };
   portal((path, init) => {
-    if (path === base) return [noMaterials];
+    if (path === base) return page([noMaterials]);
     return init.method === "PUT" ? { ...released, materials: [] } : noMaterials;
   });
   await open();
@@ -366,7 +367,7 @@ test("dois acionamentos antes da resposta enviam uma só criação e liberação
   let finishRelease!: (value: unknown) => void;
   const puts: string[] = [];
   portal((path, init) => {
-    if (path === base) return [];
+    if (path === base) return page([]);
     if (path === catalog) return [product];
     if (init.method !== "PUT") return draft;
     puts.push(path);
@@ -407,7 +408,7 @@ test("UI-OS conferir 30 kits e retomar a entrada após perder a resposta", async
   let received = 0;
   portal(
     (path, init) => {
-      if (path === base) return [released];
+      if (path === base) return page([released]);
       if (path === base + "/" + released.id) return released;
       if (init.method === "PUT") {
         expect(JSON.parse(String(init.body))).toEqual({ quantity: 30 });
@@ -440,7 +441,7 @@ test("UI-OS recupera a consulta e atualiza o saldo após recusar um lote", async
   let reads = 0;
   portal(
     (path, init) => {
-      if (path === base) return [released];
+      if (path === base) return page([released]);
       if (path === base + "/" + released.id) return released;
       if (init.method === "PUT") return new Response("", { status: 409 });
       if (++reads === 1) return new Response("", { status: 500 });
@@ -463,12 +464,13 @@ test("encerramento preserva recebimentos e permite consultar o motivo", async ()
   let closed = false;
   portal(
     (path) => {
-      if (path === base) return [released];
+      if (path === base) return page([released]);
       if (path.endsWith("/closure")) {
         closed = true;
         return { ...released, status: "closed", closureReason: "Fim do turno" };
       }
-      if (path.endsWith("/receipt-lines") || path.endsWith("/corrections")) return [];
+      if (path.endsWith("/receipt-lines")) return [];
+      if (path.includes("/corrections?")) return page([]);
       return { ...released, ...(closed ? { status: "closed", closureReason: "Fim do turno" } : {}) };
     },
     [...grants, "production.close", "production.correct"],
@@ -481,4 +483,19 @@ test("encerramento preserva recebimentos e permite consultar o motivo", async ()
   expect(await screen.findByText("Encerrada", { exact: true })).toBeTruthy();
   expect(await screen.findByText("Fim do turno")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Confirmar encerramento" })).toBeNull();
+});
+
+test("lista de OS anda pelas páginas pelo cursor do servidor e volta às mais recentes", async () => {
+  const older = { ...released, id: "old", number: 3 };
+  portal(
+    (path) =>
+      path === base ? { items: [released], next: "19" } : path === base + "?after=19" ? page([older]) : released,
+    ["production.read"],
+  );
+  await open();
+  await click("Mais antigos");
+  expect(await screen.findByText("OS-0003")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Mais antigos" })).toBeNull();
+  await click("Mais recentes");
+  expect(await screen.findByText("OS-0019")).toBeTruthy();
 });

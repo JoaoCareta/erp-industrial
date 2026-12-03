@@ -60,7 +60,7 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
     ).groupBy({ it.first }, { it.second })
 
     override fun recent(plant: PlantId, limit: Int): List<StageReportEntry> = db.query(
-        """select r.*,o.number,
+        """select r.*,o.plant_number as number,
             coalesce(json_unquote(json_extract(o.pieces,concat('${'$'}[',r.piece_index,'].name'))),'') as piece_name,
             coalesce(json_unquote(json_extract(o.pieces,concat('${'$'}[',r.piece_index,'].steps[',r.step_index,']'))),'') as stage
             from stage_report_author r join production_order o on o.plant_id=r.plant_id and o.id=r.order_id

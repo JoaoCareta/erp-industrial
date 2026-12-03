@@ -240,4 +240,41 @@ class SalesChannelSettingsTest @Autowired constructor(
         assertTrue(saleTerms(p).single { it["id"].stringValue() == "site" }["price"].isNull)
         assertNull(channels.referencePrice(PlantId(plant), p, "site"))
     }
+
+    @Test fun salesTermsBasePriceAndStageRatesHideWhatThePersonCannotSee() {
+        val p = product()
+        update("ml", """{"active":true,"rates":{"commission":1500}}""")
+        listing(p, "ml", """{"ref":5300}""")
+        assertEquals(3590L, basePrice(p, """{"price":3590}""")["price"].longValue())
+        // Repetir o mesmo preço não grava de novo.
+        assertEquals(3590L, basePrice(p, """{"price":3590}""")["price"].longValue())
+        val id = UUID.randomUUID()
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values (?,'mundo-eduk',?,?,'Vendedora')",
+            id,
+            System.getenv("OIDC_ISSUER"),
+            id.toString(),
+        )
+        db.update("insert into user_policy(plant_id,account_id) values ('eduk',?)", id)
+        fun allow(key: String) =
+            db.update("insert into person_rule(plant_id,account_id,permission_key,decision) values ('eduk',?,?,'allow')", id, key)
+        listOf("sales.open", "costs.open", "costs.simulate").forEach(::allow)
+        val seller = jwt().jwt { it.subject(id.toString()).issuer(System.getenv("OIDC_ISSUER")) }
+        fun terms() = get("$plant/sales/channel-terms", actor = seller).toList()
+            .single { it["productId"].stringValue() == p.toString() }["channels"].single { it["id"].stringValue() == "ml" }
+        assertTrue(terms()["price"].isNull)
+        assertTrue(terms()["rates"].isNull)
+        allow("sales.data.prices")
+        assertEquals("53.00", terms()["price"].stringValue())
+        assertTrue(terms()["rates"].isNull)
+        allow("sales.data.margin")
+        assertEquals(1500L, terms()["rates"]["commission"].longValue())
+        assertTrue(get("$plant/costs/products/$p/base-price", actor = seller)["price"].isNull)
+        assertTrue(get("$plant/costs/stage-rates", actor = seller).isEmpty)
+        mvc.put("/api/units/$plant/costs/stage-rates") {
+            with(seller)
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"Corte":"10"}"""
+        }.andExpect { status { isForbidden() } }
+    }
 }

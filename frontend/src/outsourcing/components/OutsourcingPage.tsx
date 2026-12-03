@@ -1,41 +1,70 @@
 import React, { useRef, useState } from "react";
 import { orderNumber } from "../../production";
+import { useDebounced, usePagedRead } from "../../shared/reads/usePagedRead";
 import { useRead } from "../../shared/reads/useRead";
 import { useApi, useAllowed } from "../../shared/session/PlantSession";
 import { EntryForm } from "../../shared/ui/EntryForm";
 import { ReadError } from "../../shared/ui/ReadError";
 import { dispatchLot, outsourcingPaths } from "../api";
-import { serviceOf, serviceOptions, totals, unitLabels, type Shipment, type SourceOrder } from "../domain/lots";
+import {
+  serviceOf,
+  serviceOptions,
+  unitLabels,
+  type LotSummary,
+  type Shipment,
+  type SourceOrder,
+} from "../domain/lots";
 import { LotDetail, LotQuantities } from "./LotDetail";
 import "../lots.css";
 
-function Overview({ lots }: { lots: Shipment[] }) {
+/** Totais de todos os lotes, somados pelo servidor: a lista ao lado mostra só uma página. */
+function Overview({ summary }: Readonly<{ summary: LotSummary[] }>) {
   return (
     <div className="lot-overview">
       <h2>Serviços de terceiros</h2>
       {(["kit", "piece"] as const).map((unit) => {
-        const group = lots.filter((s) => s.contractUnit === unit);
-        if (!group.length) return null;
+        const group = summary.find((s) => s.contractUnit === unit);
+        if (!group) return null;
         return (
           <dl className="lot-numbers" key={unit}>
             <div>
               <dt>Lotes por {unit === "kit" ? "kit" : "peça"}</dt>
-              <dd>{group.length}</dd>
+              <dd>{group.lots}</dd>
             </div>
-            <LotQuantities unit={unitLabels[unit]} {...totals(group)} />
+            <LotQuantities unit={unitLabels[unit]} {...group} />
           </dl>
         );
       })}
-      {lots.length === 0 && <p>Nenhuma remessa registrada.</p>}
+      {summary.length === 0 && <p>Nenhuma remessa registrada.</p>}
     </div>
   );
 }
 
-function matches(s: Shipment, query: string) {
-  return [orderNumber(s.number), s.lotNumber, s.piece, s.partner]
-    .join(" ")
-    .toLocaleLowerCase()
-    .includes(query.toLocaleLowerCase());
+/** Resumo, página de lotes com busca no servidor e o lote aberto, mesmo fora da página (link de outra tela). */
+function useLots(lotId: string | undefined) {
+  const api = useApi();
+  const summary = useRead<LotSummary[]>(api, outsourcingPaths.summary);
+  const [query, search] = useState("");
+  const shipments = usePagedRead<Shipment>(api, outsourcingPaths.shipments(useDebounced(query.trim())));
+  const [selected, select] = useState(lotId);
+  const rows = Array.isArray(shipments.items) ? shipments.items : [];
+  const outside = selected !== undefined && !rows.some((s) => s.id === selected);
+  const single = useRead<Shipment>(api, outside && selected ? outsourcingPaths.shipment(selected) : null);
+  const opened = single.value && single.value !== "error" ? single.value : undefined;
+  return {
+    summary,
+    shipments,
+    rows,
+    query,
+    search,
+    select,
+    lot: (outside ? opened : undefined) ?? rows.find((s) => s.id === selected) ?? rows[0],
+    refresh: () => {
+      summary.refresh();
+      shipments.refresh();
+      single.refresh();
+    },
+  };
 }
 
 /** Lotes enviados a terceiros, com remessa, retorno, perda e complemento idempotentes. */
@@ -43,9 +72,7 @@ export function OutsourcingPage({ lotId }: { lotId?: string }) {
   const api = useApi();
   const canWrite = useAllowed("outsourcing.write.unit", "outsourcing.write");
   const orders = useRead<SourceOrder[]>(api, canWrite ? outsourcingPaths.orders : null);
-  const shipments = useRead<Shipment[]>(api, outsourcingPaths.shipments);
-  const [query, search] = useState("");
-  const [selected, select] = useState(lotId);
+  const { summary, shipments, rows, query, search, select, lot, refresh } = useLots(lotId);
   const [confirmation, announce] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   /** Depois de um registro, o foco volta ao detalhe, que segue na tela enquanto a lista é relida. */
@@ -53,22 +80,20 @@ export function OutsourcingPage({ lotId }: { lotId?: string }) {
     announce(message);
     heading.current?.focus();
   };
-  if (orders.value === "error" || shipments.value === "error")
+  if (orders.value === "error" || shipments.items === "error" || summary.value === "error")
     return (
       <ReadError
         retry={() => {
           orders.reload();
           shipments.reload();
+          summary.reload();
         }}
       />
     );
-  if (!shipments.value) return <p>Consultando remessas…</p>;
-  const lots = shipments.value;
-  const rows = lots.filter((s) => matches(s, query));
-  const lot = rows.find((s) => s.id === selected) ?? rows[0];
+  if (!shipments.items || !summary.value) return <p>Consultando remessas…</p>;
   return (
     <>
-      <Overview lots={lots} />
+      <Overview summary={summary.value} />
       <section className="lot-section">
         <h2 ref={heading} tabIndex={-1}>
           Detalhe do lote
@@ -96,9 +121,10 @@ export function OutsourcingPage({ lotId }: { lotId?: string }) {
                 </span>
               </button>
             ))}
+            {shipments.nav}
           </nav>
           {lot ? (
-            <LotDetail key={lot.id} lot={lot} refresh={shipments.refresh} confirmed={confirmed} />
+            <LotDetail key={lot.id} lot={lot} refresh={refresh} confirmed={confirmed} />
           ) : (
             <p>Nenhum lote encontrado.</p>
           )}
@@ -115,7 +141,7 @@ export function OutsourcingPage({ lotId }: { lotId?: string }) {
               { name: "partner", label: "Terceiro", maxLength: 160 },
               { name: "date", label: "Data de envio", kind: "date" },
               { name: "quantity", label: "Quantidade enviada", kind: "integer", min: "1" },
-              { name: "unitPrice", label: "Valor unitário do serviço", kind: "decimal", min: "0" },
+              { name: "unitPrice", label: "Valor unitário do serviço", kind: "money" },
             ]}
             submit={async (id, { piece, ...v }) => {
               await dispatchLot(api, id, { ...v, ...serviceOf(String(piece)) });
@@ -123,7 +149,7 @@ export function OutsourcingPage({ lotId }: { lotId?: string }) {
               search("");
               confirmed("Remessa registrada.");
             }}
-            done={shipments.refresh}
+            done={refresh}
           />
         </details>
       )}

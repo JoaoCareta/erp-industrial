@@ -2,6 +2,7 @@ package erp.stock.adapters.persistence
 
 import erp.engineering.api.MaterialReference
 import erp.shared.kernel.Actor
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.plain
 import erp.shared.kernel.stored
@@ -80,6 +81,37 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
         material,
     )
 
+    override fun movementPage(plant: PlantId, material: UUID, before: Long?, limit: Int): List<Pair<Long, Movement>> = db.query(
+        """select m.sequence_id,m.request_id,m.quantity,m.occurred_at,m.kind,m.source_id,
+            coalesce(r.order_id,m.order_id) as order_id,m.report_id,r.request_id as receipt_id,r.display_actor as actor_name,
+            x.request_id is not null as reversed,s.kind as source_kind,s.occurred_at as source_at
+            from stock_movement m left join internal_receipt_author r on r.plant_id=m.plant_id and r.movement_id=m.request_id
+            left join stock_movement x on x.plant_id=m.plant_id and x.material_id=m.material_id and x.source_id=m.request_id
+            left join stock_movement s on s.plant_id=m.plant_id and s.material_id=m.material_id and s.request_id=m.source_id
+            where m.plant_id=? and m.material_id=? and m.sequence_id<? order by m.sequence_id desc limit ?""",
+        { row, _ ->
+            row.getLong("sequence_id") to Movement(
+                row.getObject("request_id", UUID::class.java), row.getBigDecimal("quantity").plain(),
+                row.getObject("occurred_at", LocalDateTime::class.java).utc(), stored<MovementKind>(row.getString("kind")),
+                row.getObject("source_id", UUID::class.java), row.getObject("order_id", UUID::class.java),
+                row.getObject("report_id", UUID::class.java), row.getObject("receipt_id", UUID::class.java), row.getString("actor_name"),
+                row.getBoolean("reversed"), row.getString("source_kind")?.let { stored<MovementKind>(it) },
+                row.getObject("source_at", LocalDateTime::class.java)?.utc(),
+            )
+        },
+        plant.value,
+        material,
+        before ?: Long.MAX_VALUE,
+        limit,
+    )
+
+    override fun movementCount(plant: PlantId, material: UUID): Long = db.queryForObject(
+        "select count(*) from stock_movement where plant_id=? and material_id=?",
+        Long::class.java,
+        plant.value,
+        material,
+    )!!
+
     override fun releases(plant: PlantId, material: UUID): List<ReservationRelease> = db.query(
         "select order_id,relinquished from stock_reservation where plant_id=? and material_id=? and relinquished>0 order by order_id",
         { row, _ -> ReservationRelease(row.getObject("order_id", UUID::class.java), row.getBigDecimal("relinquished").plain()) },
@@ -109,11 +141,14 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
         material,
     )!!
 
-    override fun reversedSources(plant: PlantId): Set<UUID> = db.queryForList(
-        "select source_id from stock_movement where plant_id=? and source_id is not null",
-        UUID::class.java,
-        plant.value,
-    ).filterNotNull().toSet()
+    override fun reversedSources(plant: PlantId, among: Collection<UUID>): Set<UUID> = among.chunked(Page.SIZE).flatMap { ids ->
+        db.queryForList(
+            "select source_id from stock_movement where plant_id=? and source_id in (${ids.joinToString(",") { "?" }})",
+            UUID::class.java,
+            plant.value,
+            *ids.toTypedArray(),
+        )
+    }.filterNotNull().toSet()
 
     override fun append(movement: NewMovement) = with(movement) {
         db.update(

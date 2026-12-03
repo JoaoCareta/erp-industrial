@@ -1,5 +1,6 @@
 import React from "react";
-import { teamMembers, type Directory, type Team } from "../domain/administration";
+import { type Directory, type Team } from "../domain/administration";
+import { counted } from "../../shared/domain/plural";
 import { SectorManager } from "./Sectors";
 import type { Administration } from "./useAdministration";
 
@@ -18,11 +19,7 @@ export function TeamDirectory({
         <section className="ua-card" key={team.id}>
           <small>{directory.sectors.find((s) => s.id === team.sectorId)?.name}</small>
           <h3>{team.name}</h3>
-          <p>
-            {teamMembers(directory, team.id)
-              .map((p) => p.name)
-              .join(", ") || "Sem integrantes"}
-          </p>
+          <p>{team.memberIds.length ? counted(team.memberIds.length, "pessoa", "pessoas") : "Sem integrantes"}</p>
           <div className="ua-tools">
             {directory.capabilities.includes("teams.write") && (
               <button onClick={() => edit(team)}>Editar equipe</button>

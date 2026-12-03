@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.annotation.Transactional
@@ -34,6 +35,27 @@ class AccessSchemaTest @Autowired constructor(private val db: JdbcTemplate) {
             assertEquals(1, grant())
             assertThrows<DuplicateKeyException> { grant() }
         }
+    }
+
+    @Test fun aStockAccountNeverPointsToAMaterialOfAnotherGroup() {
+        // P7.5: mesmo que a aplicação misture ids, o banco recusa o material da Mundo Eduk numa unidade do grupo-demo.
+        val material = UUID.randomUUID()
+        db.update(
+            """insert into item(id,group_id,kind,code,name,dimension,active) values(?,'mundo-eduk','unit',?,'Unidade','',true)""",
+            material,
+            "U-" + material,
+        )
+        fun open(plant: String) = db.update(
+            """insert into stock_account(plant_id,material_id,material_code,material_name,unit_id,unit_code)
+            values(?,?,'U','Unidade',?,'U')""",
+            plant,
+            material,
+            material,
+        )
+        assertThrows<DataIntegrityViolationException> { open("birigui") }
+        assertEquals(1, open("eduk"))
+        val group = db.queryForObject("select group_id from stock_account where material_id=?", String::class.java, material)
+        assertEquals("mundo-eduk", group)
     }
 
     @Test fun oidcIdentityUsesExactStringComparison() {

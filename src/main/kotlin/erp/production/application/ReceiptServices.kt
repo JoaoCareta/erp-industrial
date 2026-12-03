@@ -15,6 +15,7 @@ import erp.production.domain.RecountState
 import erp.production.domain.RoutingProgress
 import erp.production.domain.recountConflict
 import erp.shared.kernel.Actor
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
 import erp.shared.kernel.ensure
@@ -145,7 +146,8 @@ class RecountService(
     private val external: ExternalKitBacklog,
     private val events: ApplicationEventPublisher,
 ) {
-    fun history(plant: PlantId): List<Correction> = recounts.all(plant).map { it.view() }
+    fun history(plant: PlantId, order: UUID?, state: RecountState?, cursor: String?): Page<Correction> =
+        recounts.page(plant, order, state, cursor).map { page -> page.map { it.view() } }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun recount(plant: PlantId, id: UUID, key: UUID, receipt: UUID, revision: Int, counted: Int, reason: Reason, actor: Actor): Correction {

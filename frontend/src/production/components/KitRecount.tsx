@@ -1,4 +1,5 @@
 import React from "react";
+import { usePagedRead } from "../../shared/reads/usePagedRead";
 import { useRead } from "../../shared/reads/useRead";
 import { useApi } from "../../shared/session/PlantSession";
 import { EntryForm } from "../../shared/ui/EntryForm";
@@ -30,7 +31,7 @@ export function recountPreview(receipts: ReceiptLine[], available: number, recei
 export function KitRecount({ orderId, refresh }: { orderId: string; refresh: () => void }) {
   const api = useApi();
   const lines = useRead<ReceiptLine[]>(api, productionPaths.receiptLines(orderId));
-  const history = useRead<Adjustment[]>(api, productionPaths.corrections);
+  const history = usePagedRead<Adjustment>(api, productionPaths.corrections + "?order=" + encodeURIComponent(orderId));
   const balance = useRead<FinishedBalance>(api, productionPaths.finishedReceipts(orderId));
   const reload = () => {
     lines.refresh();
@@ -38,9 +39,9 @@ export function KitRecount({ orderId, refresh }: { orderId: string; refresh: () 
     balance.refresh();
     refresh();
   };
-  if (lines.value === "error" || history.value === "error" || balance.value === "error")
+  if (lines.value === "error" || history.items === "error" || balance.value === "error")
     return <ProductionError retry={reload} />;
-  if (!lines.value || !history.value || !balance.value) return <p>Consultando conferências…</p>;
+  if (!lines.value || !history.items || !balance.value) return <p>Consultando conferências…</p>;
   const receipts = lines.value;
   const available = balance.value.stock;
   return (
@@ -74,28 +75,27 @@ export function KitRecount({ orderId, refresh }: { orderId: string; refresh: () 
         done={reload}
       />
       <ul>
-        {history.value
-          .filter((a) => a.orderId === orderId)
-          .map((a) => (
-            <li key={a.id}>
-              {a.prior} → {a.counted} · {a.reason} · {a.createdAt} · {a.actor}
-              {a.state === "pending" ? (
-                <>
-                  <strong> Divergência aberta</strong>
-                  <EntryForm
-                    command={"production.resolve:" + orderId + ":" + a.id}
-                    label="Conciliar divergência"
-                    fields={[{ name: "reason", label: "Movimento que regularizou o saldo", maxLength: 500 }]}
-                    submit={(_, body) => resolveCorrection(api, orderId, a.id, body)}
-                    done={reload}
-                  />
-                </>
-              ) : (
-                " · Aplicada"
-              )}
-            </li>
-          ))}
+        {history.items.map((a) => (
+          <li key={a.id}>
+            {a.prior} → {a.counted} · {a.reason} · {a.createdAt} · {a.actor}
+            {a.state === "pending" ? (
+              <>
+                <strong> Divergência aberta</strong>
+                <EntryForm
+                  command={"production.resolve:" + orderId + ":" + a.id}
+                  label="Conciliar divergência"
+                  fields={[{ name: "reason", label: "Movimento que regularizou o saldo", maxLength: 500 }]}
+                  submit={(_, body) => resolveCorrection(api, orderId, a.id, body)}
+                  done={reload}
+                />
+              </>
+            ) : (
+              " · Aplicada"
+            )}
+          </li>
+        ))}
       </ul>
+      {history.nav}
     </details>
   );
 }

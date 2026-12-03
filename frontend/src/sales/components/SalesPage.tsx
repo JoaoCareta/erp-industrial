@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { formatDate } from "../../shared/format/dates";
 import { money } from "../../shared/format/money";
+import { useDebounced, usePagedRead } from "../../shared/reads/usePagedRead";
 import { useRead } from "../../shared/reads/useRead";
 import { useApi } from "../../shared/session/PlantSession";
 import { EntryForm } from "../../shared/ui/EntryForm";
@@ -116,18 +117,20 @@ type Props = DraftProps & { saleId?: string; dispatchId?: string };
 export function SalesPage({ saleId, dispatchId, initialDraft, onDraftConsumed }: Props) {
   const api = useApi();
   const products = useRead<FinishedProduct[]>(api, salesPaths.products);
-  const sales = useRead<Sale[]>(api, salesPaths.sales);
   const [query, filter] = useState("");
+  const sales = usePagedRead<Sale>(api, salesPaths.sales(useDebounced(query.trim())));
   const [selected, select] = useState(saleId);
+  // A venda aberta vem pelo id: um link do Painel pode apontar para fora da página consultada.
+  const chosen = useRead<Sale>(api, selected ? salesPaths.sale(selected) : null);
   const refresh = () => {
     products.refresh();
     sales.refresh();
+    chosen.refresh();
   };
-  if (products.value === "error" || sales.value === "error") return <ReadError retry={refresh} />;
-  if (!products.value || !sales.value) return <p>Consultando vendas…</p>;
+  if (products.value === "error" || sales.items === "error") return <ReadError retry={refresh} />;
+  if (!products.value || !sales.items) return <p>Consultando vendas…</p>;
   const names = new Map(products.value.map((p) => [p.productId, p.name]));
-  const detail = sales.value.find((s) => s.id === selected);
-  const needle = query.toLocaleLowerCase();
+  const detail = chosen.value === "error" ? null : chosen.value;
   return (
     <>
       <FinishedStock products={products.value} />
@@ -143,22 +146,16 @@ export function SalesPage({ saleId, dispatchId, initialDraft, onDraftConsumed }:
         <input value={query} onChange={(e) => filter(e.target.value)} />
       </label>
       <ul>
-        {sales.value
-          .filter((s) =>
-            [names.get(s.productId), s.date, formatDate(s.date), s.channel]
-              .join(" ")
-              .toLocaleLowerCase()
-              .includes(needle),
-          )
-          .map((s) => (
-            <li key={s.id}>
-              <button type="button" aria-pressed={s.id === selected} onClick={() => select(s.id)}>
-                {formatDate(s.date)} · {names.get(s.productId)} · {s.channel} · {s.quantity}
-                {amount(s)}
-              </button>
-            </li>
-          ))}
+        {sales.items.map((s) => (
+          <li key={s.id}>
+            <button type="button" aria-pressed={s.id === selected} onClick={() => select(s.id)}>
+              {formatDate(s.date)} · {names.get(s.productId)} · {s.channel} · {s.quantity}
+              {amount(s)}
+            </button>
+          </li>
+        ))}
       </ul>
+      {sales.nav}
       {detail && (
         <section aria-label="Venda selecionada">
           <SaleDetail sale={detail} name={names.get(detail.productId)} />

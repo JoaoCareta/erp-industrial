@@ -44,7 +44,7 @@ function Summary({ order }: { order: Order }) {
 function Closure({ order, done }: { order: Order; done: () => void }) {
   const api = useApi();
   const fields: EntryField[] = [{ name: "reason", label: "Motivo do encerramento", maxLength: 500 }];
-  if (order.output) fields.push({ name: "totalCost", label: "Custo total apurado (R$)", kind: "decimal", min: "0" });
+  if (order.output) fields.push({ name: "totalCost", label: "Custo total apurado (R$)", kind: "money" });
   return (
     <section className="no-print">
       <details>

@@ -14,11 +14,13 @@ import erp.planning.application.Replenishment
 import erp.planning.application.Restock
 import erp.planning.application.SeparationService
 import erp.planning.domain.Capacity
+import erp.planning.domain.PartEntry
 import erp.planning.domain.PartEvent
 import erp.planning.domain.PartMove
 import erp.planning.domain.PartMoveKind
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Limits
+import erp.shared.kernel.Page
 import erp.shared.kernel.ensure
 import erp.shared.web.integerAtLeast
 import erp.stock.api.Separation
@@ -63,7 +65,11 @@ class PlanningController(
     @ScopedProjection
     @GetMapping("/movements")
     @RequiresAction(Permission.PLANNING_OPEN)
-    fun history(access: PlantAccess): List<PartEvent> = moves.history(access.plant)
+    fun history(
+        access: PlantAccess,
+        @RequestParam(required = false) parts: Set<UUID>?,
+        @RequestParam(required = false) after: String?,
+    ): Page<PartEntry> = moves.history(access.plant, parts, after)
 
     @ScopedProjection
     @GetMapping("/products/{product}/versions/{version}/capacity")

@@ -1,6 +1,8 @@
 package erp.outsourcing.adapters.persistence
 
 import erp.outsourcing.application.ExternalLotRepository
+import erp.outsourcing.application.LotLabel
+import erp.outsourcing.application.LotSummary
 import erp.outsourcing.application.PendingBalance
 import erp.outsourcing.domain.ContractUnit
 import erp.outsourcing.domain.Delivery
@@ -10,20 +12,74 @@ import erp.outsourcing.domain.ReturnTarget
 import erp.outsourcing.domain.Supplement
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Money
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Search
+import erp.shared.kernel.pageCursor
 import erp.shared.kernel.stored
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
+import java.sql.ResultSet
 import java.time.LocalDate
 import java.util.UUID
 
 @Repository
 class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
-    override fun lots(plant: PlantId, id: UUID?): List<ExternalLot> {
-        val lot = if (id == null) "" else " and id=?"
-        val event = if (id == null) "" else " and shipment_id=?"
-        val args = listOfNotNull<Any>(plant.value, id).toTypedArray()
-        val deliveries = db.query("select * from external_return where plant_id=?$event order by received,id", { row, _ ->
+    override fun lots(plant: PlantId, id: UUID?): List<ExternalLot> =
+        if (id == null) shipments(plant, "", emptyList()) else shipments(plant, " and s.id=?", listOf(id))
+
+    override fun page(plant: PlantId, search: String?, cursor: String?): Page<ExternalLot> {
+        val after = pageCursor(cursor, 2) { listOf(LocalDate.parse(it[0]), it[1].toLong()) }
+        val where = StringBuilder()
+        val args = mutableListOf<Any>()
+        if (search != null) {
+            // Mesma busca da tela: OS (como OS-0007), lote, terceiro e peça ou produto do kit, gravados no envio.
+            where.append(
+                """ and lower(concat_ws(' ',concat('OS-',if(s.order_number<1000,lpad(s.order_number,4,'0'),s.order_number)),
+                s.plant_lot_number,s.partner,s.lot_name)) like ?""",
+            )
+            args.add(Search.contains(search.lowercase()))
+        }
+        if (after != null) {
+            where.append(" and (s.shipped,s.plant_lot_number)<(?,?)")
+            args.addAll(after)
+        }
+        return Page.of(shipments(plant, where.toString(), args, Page.SIZE + 1)) { listOf(it.date, it.lotNumber) }
+    }
+
+    override fun summary(plant: PlantId): List<LotSummary> = db.query(
+        """select s.contract_unit,count(*) lots,sum(s.quantity) planned,sum(b.delivered) delivered,sum(b.lost) lost,
+        sum(if(s.release_on_completion,s.quantity-b.delivered,s.quantity-b.delivered-b.lost+coalesce(x.supplied,0))) pending
+        from external_shipment s join external_lot_balance b on b.plant_id=s.plant_id and b.id=s.id
+        left join (select plant_id,shipment_id,sum(quantity) supplied from external_supplement group by plant_id,shipment_id) x
+        on x.plant_id=s.plant_id and x.shipment_id=s.id
+        where s.plant_id=? group by s.contract_unit order by s.contract_unit""",
+        { row, _ ->
+            LotSummary(
+                row.getString("contract_unit"),
+                row.getLong("lots"),
+                row.getLong("planned"),
+                row.getLong("delivered"),
+                row.getLong("pending"),
+                row.getLong("lost"),
+            )
+        },
+        plant.value,
+    )
+
+    /** Lotes filtrados por [where] (sobre `s`), com os retornos e complementos só desses lotes. */
+    private fun shipments(plant: PlantId, where: String, args: List<Any>, limit: Int? = null): List<ExternalLot> {
+        val heads = db.query(
+            "select s.* from external_shipment s where s.plant_id=?$where order by s.shipped desc,s.plant_lot_number desc" +
+                (if (limit == null) "" else " limit $limit"),
+            { row, _ -> head(row) },
+            plant.value,
+            *args.toTypedArray(),
+        ).toList()
+        if (heads.isEmpty()) return emptyList()
+        val ids = heads.map { it.id }
+        val among = " and shipment_id in (" + ids.joinToString(",") { "?" } + ")"
+        val deliveries = db.query("select * from external_return where plant_id=?$among order by received,id", { row, _ ->
             row.getObject("shipment_id", UUID::class.java) to Delivery(
                 row.getObject("id", UUID::class.java),
                 row.getObject("received", LocalDate::class.java),
@@ -32,27 +88,28 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
                 row.getString("note"),
                 row.getObject("kit_receipt_id", UUID::class.java),
             )
-        }, *args).groupBy({ it.first }, { it.second })
-        val supplements = db.query("select * from external_supplement where plant_id=?$event order by supplied,id", { row, _ ->
+        }, plant.value, *ids.toTypedArray()).groupBy({ it.first }, { it.second })
+        val supplements = db.query("select * from external_supplement where plant_id=?$among order by supplied,id", { row, _ ->
             row.getObject("shipment_id", UUID::class.java) to Supplement(
                 row.getObject("id", UUID::class.java),
                 row.getObject("supplied", LocalDate::class.java),
                 row.getInt("quantity"),
                 row.getString("note"),
             )
-        }, *args).groupBy({ it.first }, { it.second })
-        return db.query("select * from external_shipment where plant_id=?$lot order by shipped desc,lot_number desc", { row, _ ->
-            val key = row.getObject("id", UUID::class.java)
-            val material = row.getObject("material_id", UUID::class.java)
-            val unit = row.getObject("material_unit", UUID::class.java)
-            ExternalLot(
-                key, row.getObject("order_id", UUID::class.java), row.getInt("piece_index"), row.getString("partner"),
-                row.getObject("shipped", LocalDate::class.java), row.getInt("quantity"), Money.of(row.getBigDecimal("unit_price")),
-                stored<ContractUnit>(row.getString("contract_unit")), row.getObject("release_date", LocalDate::class.java),
-                deliveries[key].orEmpty(), supplements[key].orEmpty(), row.getLong("lot_number"), row.getBoolean("release_on_completion"),
-                if (material != null && unit != null) ReturnTarget(material, unit) else null,
-            )
-        }, *args)
+        }, plant.value, *ids.toTypedArray()).groupBy({ it.first }, { it.second })
+        return heads.map { it.copy(deliveries = deliveries[it.id].orEmpty(), supplements = supplements[it.id].orEmpty()) }
+    }
+
+    private fun head(row: ResultSet): ExternalLot {
+        val material = row.getObject("material_id", UUID::class.java)
+        val unit = row.getObject("material_unit", UUID::class.java)
+        return ExternalLot(
+            row.getObject("id", UUID::class.java), row.getObject("order_id", UUID::class.java), row.getInt("piece_index"),
+            row.getString("partner"), row.getObject("shipped", LocalDate::class.java), row.getInt("quantity"),
+            Money.of(row.getBigDecimal("unit_price")), stored<ContractUnit>(row.getString("contract_unit")),
+            row.getObject("release_date", LocalDate::class.java), emptyList(), emptyList(), row.getLong("plant_lot_number"),
+            row.getBoolean("release_on_completion"), if (material != null && unit != null) ReturnTarget(material, unit) else null,
+        )
     }
 
     override fun orderOf(plant: PlantId, shipment: UUID): UUID? = db.queryForList(
@@ -101,12 +158,13 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
             )
         }, plant.value)
 
-    override fun insert(plant: PlantId, id: UUID, dispatch: Dispatch, target: ReturnTarget?, actor: Actor) {
+    override fun insert(plant: PlantId, id: UUID, dispatch: Dispatch, label: LotLabel, target: ReturnTarget?, actor: Actor) {
         db.update(
             """insert into external_shipment(plant_id,id,order_id,piece_index,partner,shipped,quantity,unit_price,actor_subject,
-            actor_issuer,material_id,material_unit,contract_unit) values(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            actor_issuer,material_id,material_unit,contract_unit,order_number,lot_name) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             plant.value, id, dispatch.orderId, dispatch.pieceIndex, dispatch.partner, dispatch.date, dispatch.quantity,
             dispatch.unitPrice.amount, actor.subject, actor.issuer, target?.material, target?.unit, dispatch.unit.key,
+            label.orderNumber, label.name,
         )
     }
 

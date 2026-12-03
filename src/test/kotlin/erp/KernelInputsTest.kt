@@ -4,8 +4,10 @@ import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Caps
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Login
+import erp.shared.kernel.Page
 import erp.shared.kernel.Text
 import erp.shared.kernel.moneyText
+import erp.shared.kernel.pageCursor
 import erp.shared.web.READ_LIMITS
 import erp.shared.web.integerAtLeast
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -91,5 +93,16 @@ class KernelInputsTest {
         val mapper = JsonMapper.builder(JsonFactory.builder().streamReadConstraints(READ_LIMITS).build()).build()
         assertThrows<StreamConstraintsException> { mapper.readTree("[".repeat(65) + "]".repeat(65)) }
         assertThrows<StreamConstraintsException> { mapper.readTree("1" + "0".repeat(40)) }
+    }
+
+    @Test fun pageCarriesTheCursorOfTheLastShownRowOnlyWhenAnotherPageExists() {
+        val full = Page.of((1..Page.SIZE + 1).map { it to "x$it" }) { listOf(it.first, it.second) }
+        assertEquals(Page.SIZE, full.items.size)
+        assertEquals("${Page.SIZE}~x${Page.SIZE}", full.next)
+        assertEquals(null, Page.of((1..Page.SIZE).toList()) { listOf(it) }.next)
+        assertEquals(listOf(2, 4), Page.of(listOf(1, 2)) { listOf(it) }.map { it.map { n -> n * 2 } }.items)
+        assertEquals(7L to "a", pageCursor("7~a", 2) { it[0].toLong() to it[1] })
+        assertEquals(null, pageCursor(null, 1) { it })
+        for (bad in listOf("7", "x~a")) assertThrows<DomainError.Invalid> { pageCursor(bad, 2) { it[0].toLong() } }
     }
 }

@@ -1,5 +1,6 @@
 package erp.access.domain
 
+import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Login
 import erp.shared.kernel.Text
@@ -9,6 +10,12 @@ import erp.shared.kernel.keyed
 import java.text.Normalizer
 import java.util.Locale
 import java.util.UUID
+
+/**
+ * Id de uma pessoa nova, gerado no servidor. A chave enviada pela tela só serve para reconhecer o reenvio dentro do mesmo
+ * grupo: em outro grupo ela gera outro id, então não revela se a pessoa existe lá.
+ */
+fun personId(group: GroupId, requestKey: UUID): UUID = UUID.nameUUIDFromBytes("person:${group.value}:$requestKey".toByteArray())
 
 /** Ficha de pessoa enviada pela administração. `login` nulo numa edição mantém o login atual. */
 class PersonInput(
@@ -109,6 +116,8 @@ data class AdminProfile(
     val scope: String,
     val rights: Set<String>,
     val revision: Int,
+    /** Quantas pessoas ativas usam o perfil. */
+    val members: Int = 0,
 ) {
     fun replays(input: ProfileInput) = revision == 1 && name == input.trimmedName && description == input.trimmedDescription &&
         scope == input.scope && rights == input.rights
@@ -146,9 +155,19 @@ data class AdminTeam(
     fun asRules() = rights.map { PersonRule(it, sectorId, Decision.ALLOW) }
 }
 
+/** Linha da lista paginada de pessoas; a ficha com o acesso efetivo vem de `people/{id}`. */
+data class PersonEntry(
+    val id: UUID,
+    val name: String,
+    val login: String,
+    val administrator: Boolean,
+    val teamIds: Set<UUID>,
+    val profileId: UUID?,
+)
+
+/** O diretório da tela; as pessoas vêm à parte, numa lista paginada. */
 data class DirectoryView(
     val capabilities: List<Capability>,
-    val people: List<AdminPerson>,
     val teams: List<AdminTeam>,
     val sectors: List<Sector>,
     val modules: List<PermissionModule>,

@@ -3,6 +3,7 @@ package erp.access.application
 import erp.access.domain.AdminPerson
 import erp.access.domain.AuditAction
 import erp.access.domain.PersonInput
+import erp.access.domain.personId
 import erp.access.domain.requireRevision
 import erp.access.domain.staleRecord
 import erp.shared.kernel.Actor
@@ -30,8 +31,8 @@ class PersonAdministrationService(
 ) {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun createPerson(actor: Actor, plant: PlantId, input: PersonInput): AdminPerson {
-        val id = input.id ?: UUID.randomUUID()
         val group = gate.lockedGroup(actor, plant)
+        val id = personId(group, input.id ?: UUID.randomUUID())
         val existing = validated(plant, id, input)
         ensure(input.trimmedLogin.isNotEmpty() && input.temporaryPassword != null) {
             "Informe um login e uma senha temporária entre 12 e 128 caracteres"
@@ -41,7 +42,7 @@ class PersonAdministrationService(
             staleRecord()
         }
         identity.provision(actor, plant, group, id, input)
-        return saved(actor, plant, id, input, null, identity.secondFactor(id, false))
+        return saved(actor, plant, id, input, null, noDirectoryChange)
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -49,14 +50,9 @@ class PersonAdministrationService(
         gate.lockedGroup(actor, plant)
         val prior = validated(plant, id, input) ?: notFound("Pessoa não encontrada")
         requireRevision(prior.revision, input.revision)
-        val wasAdministrator = identity.administratorAnywhere(id)
         val directory = identity.change(actor, plant, prior, input)
         personPolicies.savePolicy(plant, id, input.administrator, prior.revision + 1)
-        val secondFactor = identity.secondFactor(id, wasAdministrator)
-        return saved(actor, plant, id, input, prior) {
-            directory()
-            secondFactor()
-        }
+        return saved(actor, plant, id, input, prior, directory)
     }
 
     /** Remove a conta de todas as fábricas e desativa o login; exige ser administrador em todas elas. */

@@ -216,7 +216,7 @@ class StockLedgerRegressionTest @Autowired constructor(
     }
 
     @BeforeEach fun createFactory() {
-        db.update("insert into business_group(id,name) values(?,?)", group, group)
+        db.createGroup(group)
         db.update("insert into plant(id,group_id,name) values(?,?,?)", plant, group, plant)
         fun item(kind: Kind, data: ItemInput) = catalog.save(GroupId(group), kind, data, null).id
         unit = item(Kind.UNIT, ItemInput("PL", "Placa", "contagem"))
@@ -305,7 +305,8 @@ class StockLedgerRegressionTest @Autowired constructor(
         fun verify(label: String) {
             val trace = "seed=$seed, ${history.joinToString(" → ") { it.description }} → $label"
             val balance = stock.balance(GroupId(group), PlantId(plant), material)
-            val ledger = balance.movements.map {
+            // O extrato vem do mais recente para o mais antigo (P5.1); a sequência gerada é cronológica.
+            val ledger = balance.movements.reversed().map {
                 LedgerEntry(
                     it.kind,
                     it.reportId ?: it.requestId,

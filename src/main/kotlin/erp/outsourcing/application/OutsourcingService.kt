@@ -21,8 +21,11 @@ import erp.production.api.OrderStatus
 import erp.production.api.OrderView
 import erp.production.api.ProductionOrders
 import erp.shared.kernel.Actor
+import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Search
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.notFound
 import erp.stock.api.MaterialStock
@@ -48,6 +51,12 @@ interface ExternalLotRepository {
     /** Lotes da fábrica, do envio mais recente para o mais antigo; com [id], somente aquele lote. */
     fun lots(plant: PlantId, id: UUID? = null): List<ExternalLot>
 
+    /** Lotes do envio mais recente para o mais antigo; [search] procura OS, lote, peça ou terceiro. */
+    fun page(plant: PlantId, search: String?, cursor: String?): Page<ExternalLot>
+
+    /** Totais de todos os lotes por unidade de contrato, para o resumo que a página não cobre. */
+    fun summary(plant: PlantId): List<LotSummary>
+
     fun orderOf(plant: PlantId, shipment: UUID): UUID?
 
     fun pendingKits(plant: PlantId, order: UUID): Long
@@ -58,7 +67,7 @@ interface ExternalLotRepository {
 
     fun pending(plant: PlantId): List<PendingBalance>
 
-    fun insert(plant: PlantId, id: UUID, dispatch: Dispatch, target: ReturnTarget?, actor: Actor)
+    fun insert(plant: PlantId, id: UUID, dispatch: Dispatch, label: LotLabel, target: ReturnTarget?, actor: Actor)
 
     fun insert(plant: PlantId, shipment: UUID, delivery: Delivery, movement: UUID?, kitOrder: UUID?, actor: Actor)
 
@@ -72,6 +81,13 @@ data class DispatchPiece(val name: String)
 data class DispatchOrder(val id: UUID, val number: Long, val productName: String, val pieces: List<DispatchPiece>)
 
 /** Modelo de leitura de um lote, com o nome da peça (ou do kit) e o número da OS. */
+
+/** OS e nome da peça (ou do produto do kit) gravados no envio: a busca da lista não lê as tabelas da produção. */
+data class LotLabel(val orderNumber: Long, val name: String)
+
+/** Totais de uma unidade de contrato (kit ou peça) somando todos os lotes da fábrica. */
+data class LotSummary(val contractUnit: String, val lots: Long, val planned: Long, val delivered: Long, val pending: Long, val lost: Long)
+
 data class Shipment(
     val id: UUID,
     val orderId: UUID,
@@ -122,14 +138,24 @@ class OutsourcingService(
 
     /** O preço unitário e o serviço reconhecido revelam um ao outro pela quantidade: aparecem juntos ou nenhum aparece. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun list(plant: PlantId, scope: RecordScope): List<Shipment> {
-        val money = scope.legacy || (scope.allowsField(Permission.OUTSOURCING_COSTS) && scope.allowsField(Permission.OUTSOURCING_PRICES))
-        val index = orders.list(plant).associateBy { it.id }
-        return lots.lots(plant).map { lot ->
-            val shipment = Shipment.of(lot, index[lot.orderId] ?: orders.get(plant, lot.orderId))
-            if (money) shipment else shipment.copy(unitPrice = null, serviceOnReturned = null)
-        }
+    fun list(plant: PlantId, scope: RecordScope, search: String?, cursor: String?): Page<Shipment> {
+        val page = lots.page(plant, Search.of(search), cursor)
+        val index = page.items.map { it.orderId }.distinct().associateWith { orders.get(plant, it) }
+        return page.map { rows -> rows.map { projected(scope, Shipment.of(it, index.getValue(it.orderId))) } }
     }
+
+    /** Um lote pelo id: um link pode apontar para fora da página consultada. */
+    fun shipment(plant: PlantId, scope: RecordScope, id: UUID): Shipment {
+        val lot = lots.lots(plant, id).singleOrNull() ?: throw DomainError.NotFound("Lote não encontrado")
+        return projected(scope, Shipment.of(lot, orders.get(plant, lot.orderId)))
+    }
+
+    private fun projected(scope: RecordScope, shipment: Shipment): Shipment {
+        val money = scope.legacy || (scope.allowsField(Permission.OUTSOURCING_COSTS) && scope.allowsField(Permission.OUTSOURCING_PRICES))
+        return if (money) shipment else shipment.copy(unitPrice = null, serviceOnReturned = null)
+    }
+
+    fun summary(plant: PlantId): List<LotSummary> = lots.summary(plant)
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun dispatch(group: GroupId, plant: PlantId, id: UUID, dispatch: Dispatch, actor: Actor): Shipment {
@@ -158,7 +184,7 @@ class OutsourcingService(
                 },
             )
         }
-        lots.insert(plant, id, dispatch, target, actor)
+        lots.insert(plant, id, dispatch, LotLabel(order.number, piece?.name ?: order.productName), target, actor)
         events.publishEvent(LotDispatched(plant, id, dispatch.orderId, dispatch.quantity))
         return Shipment.of(lots.lots(plant, id).single(), order)
     }

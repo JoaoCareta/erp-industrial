@@ -118,7 +118,55 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Pessoas da unidade, por nome, em páginas de até 100 */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Busca no nome e no login */
+                    q?: string;
+                    /** @description Cursor next da página anterior */
+                    after?: string;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de pessoas */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PersonEntryPage"];
+                    };
+                };
+                /** @description Busca ou página inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Exige administrador da unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         put?: never;
         /** Cadastrar usuário na unidade */
         post: {
@@ -195,7 +243,51 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Ficha da pessoa com o acesso efetivo calculado pelo servidor */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Ficha da pessoa */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DirectoryPerson"];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Exige administrador da unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Cadastro não encontrado na unidade */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         /** Editar usuário pela revisão do cadastro */
         put: {
             parameters: {
@@ -1289,7 +1381,10 @@ export interface paths {
         /** Listar as ordens da fábrica com production.read */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Valor de next da página anterior */
+                    after?: string;
+                };
                 header?: never;
                 path: {
                     plant: string;
@@ -1304,7 +1399,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ProductionOrder"][];
+                        "application/json": components["schemas"]["ProductionOrderPage"];
                     };
                 };
                 /** @description Credencial inválida */
@@ -1841,7 +1936,10 @@ export interface paths {
         /** Consultar saldo e extrato do material */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Valor de next da página anterior */
+                    after?: string;
+                };
                 header?: never;
                 path: {
                     plant: string;
@@ -2141,6 +2239,49 @@ export interface paths {
                 };
             };
         };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Informar a empresa e o login do endereço aberto, sem login */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Empresa do endereço */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TenantLogin"];
+                    };
+                };
+                /** @description Empresa não encontrada */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -3295,7 +3436,12 @@ export interface paths {
         /** Histórico de vendas */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Busca por canal, data (aaaa-mm-dd ou dd/mm/aaaa) ou nome do produto, até 100 caracteres */
+                    q?: string;
+                    /** @description Valor de next da página anterior */
+                    after?: string;
+                };
                 header?: never;
                 path: {
                     plant: string;
@@ -3310,7 +3456,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Sale"][];
+                        "application/json": components["schemas"]["SalePage"];
                     };
                 };
                 /** @description Dados inválidos */
@@ -3438,7 +3584,51 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Consultar uma venda com sales.read, inclusive fora da página do histórico */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Sale"];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Venda ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         /** Confirmar a venda e reservar o disponível até expedição ou cancelamento */
         put: {
             parameters: {
@@ -3835,7 +4025,13 @@ export interface paths {
         /** Histórico de divergências */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Só as correções desta OS */
+                    order?: string;
+                    state?: "pending" | "applied";
+                    /** @description Valor de next da página anterior */
+                    after?: string;
+                };
                 header?: never;
                 path: {
                     plant: string;
@@ -3850,7 +4046,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Correction"][];
+                        "application/json": components["schemas"]["CorrectionPage"];
                     };
                 };
                 /** @description Dados inválidos */
@@ -4066,7 +4262,20 @@ export interface paths {
         /** Listar compras */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Só a compra indicada */
+                    id?: string;
+                    /** @description Só compras do material */
+                    materialId?: string;
+                    /** @description Trecho do fornecedor, sem diferenciar maiúsculas */
+                    supplier?: string;
+                    /** @description Data inicial */
+                    from?: string;
+                    /** @description Data final */
+                    until?: string;
+                    /** @description Valor de next da página anterior */
+                    after?: string;
+                };
                 header?: never;
                 path: {
                     plant: string;
@@ -4081,7 +4290,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Purchase"][];
+                        "application/json": components["schemas"]["PurchasePage"];
                     };
                 };
                 /** @description Dados inválidos */
@@ -4442,7 +4651,12 @@ export interface paths {
         /** Remessas e retornos */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Busca por OS, lote, peça ou terceiro, até 100 caracteres */
+                    q?: string;
+                    /** @description Valor de next da página anterior */
+                    after?: string;
+                };
                 header?: never;
                 path: {
                     plant: string;
@@ -4457,7 +4671,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Shipment"][];
+                        "application/json": components["schemas"]["ShipmentPage"];
                     };
                 };
                 /** @description Dados inválidos */
@@ -4512,7 +4726,65 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Lote de terceiros */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    key: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Shipment"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Registro ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflito de saldo, chave ou revisão */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         /** Registrar envio */
         put: {
             parameters: {
@@ -4745,7 +5017,12 @@ export interface paths {
         /** Histórico de peças */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Ids das peças separados por vírgula, até 200 */
+                    parts?: string;
+                    /** @description Valor de next da página anterior */
+                    after?: string;
+                };
                 header?: never;
                 path: {
                     plant: string;
@@ -4760,7 +5037,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["PartEvent"][];
+                        "application/json": components["schemas"]["PartEntryPage"];
                     };
                 };
                 /** @description Dados inválidos */
@@ -5843,6 +6120,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/outsourcing/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resumo dos lotes de terceiros */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LotSummary"][];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Registro ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflito de saldo, chave ou revisão */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/outsourcing/orders": {
         parameters: {
             query?: never;
@@ -6272,6 +6622,7 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        /** @description Reais com até duas casas decimais */
                         unitCost: string;
                         source: string;
                         reason: string;
@@ -6354,6 +6705,7 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        /** @description Reais com até duas casas decimais */
                         unitCost: string;
                         source: string;
                     };
@@ -7422,6 +7774,11 @@ export interface components {
             price: string | null;
             rates: components["schemas"]["SaleChannelRates"] | null;
         };
+        TenantLogin: {
+            name: string;
+            realm: string;
+            clientId: string;
+        };
         /**
          * @description Ação anunciada pela unidade: chave do catálogo, nome antigo da concessão operacional ou sufixo `.unit` (vale na fábrica inteira).
          * @enum {string}
@@ -7557,6 +7914,8 @@ export interface components {
             scope: "unit" | "sectors";
             rights: string[];
             revision: number;
+            /** @description Quantas pessoas ativas usam o perfil */
+            members: number;
         };
         CreateDirectoryProfile: {
             /** Format: uuid */
@@ -7588,6 +7947,69 @@ export interface components {
             id: string;
             name: string;
         };
+        PartEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            partId: string;
+            kind: string;
+            /** Format: int32 */
+            quantity: number;
+            /** Format: int32 */
+            physical: number;
+            /** Format: int32 */
+            reserved: number;
+            reason: string;
+            /** Format: uuid */
+            origin?: string | null;
+            /** @description Já existe estorno deste movimento */
+            reversed: boolean;
+        };
+        /** @description Até 100 itens; next pede a página seguinte e é nulo na última */
+        PartEntryPage: {
+            items: components["schemas"]["PartEntry"][];
+            next: string | null;
+        };
+        /** @description Até 100 itens; next pede a página seguinte e é nulo na última */
+        CorrectionPage: {
+            items: components["schemas"]["Correction"][];
+            next: string | null;
+        };
+        /** @description Até 100 itens; next pede a página seguinte e é nulo na última */
+        ShipmentPage: {
+            items: components["schemas"]["Shipment"][];
+            next: string | null;
+        };
+        /** @description Totais de todos os lotes de uma unidade de contrato */
+        LotSummary: {
+            /** @enum {string} */
+            contractUnit: "kit" | "piece";
+            /** Format: int64 */
+            lots: number;
+            /** Format: int64 */
+            planned: number;
+            /** Format: int64 */
+            delivered: number;
+            /** Format: int64 */
+            pending: number;
+            /** Format: int64 */
+            lost: number;
+        };
+        /** @description Até 100 itens; next pede a página seguinte e é nulo na última */
+        ProductionOrderPage: {
+            items: components["schemas"]["ProductionOrder"][];
+            next: string | null;
+        };
+        /** @description Até 100 itens; next pede a página seguinte e é nulo na última */
+        SalePage: {
+            items: components["schemas"]["Sale"][];
+            next: string | null;
+        };
+        /** @description Até 100 itens; next pede a página seguinte e é nulo na última */
+        PurchasePage: {
+            items: components["schemas"]["Purchase"][];
+            next: string | null;
+        };
         AuditPage: {
             entries: components["schemas"]["AuditEntry"][];
             /**
@@ -7618,11 +8040,26 @@ export interface components {
         };
         DirectoryView: {
             capabilities: components["schemas"]["Capability"][];
-            people: components["schemas"]["DirectoryPerson"][];
             teams: components["schemas"]["DirectoryTeam"][];
             profiles: components["schemas"]["DirectoryProfile"][];
             sectors: components["schemas"]["DirectorySector"][];
             modules: components["schemas"]["PermissionModule"][];
+        };
+        /** @description Linha da lista de pessoas; a ficha completa vem de people/{id} */
+        PersonEntry: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            login: string;
+            administrator: boolean;
+            teamIds: string[];
+            /** Format: uuid */
+            profileId: string | null;
+        };
+        /** @description Até 100 itens; next pede a página seguinte e é nulo na última */
+        PersonEntryPage: {
+            items: components["schemas"]["PersonEntry"][];
+            next: string | null;
         };
         PreviewField: {
             label: string;
@@ -7908,12 +8345,32 @@ export interface components {
             /** Format: uuid */
             receiptId?: string | null;
             actorName?: string | null;
+            /** @description Já estornado, mesmo com o estorno em outra página */
+            reversed?: boolean;
+            /**
+             * @description Tipo da origem de um estorno
+             * @enum {string|null}
+             */
+            sourceKind?: "opening" | "receipt" | "reversal" | "consumption" | "internal" | null;
+            /**
+             * Format: date-time
+             * @description Instante da origem de um estorno
+             */
+            sourceAt?: string | null;
         };
         StockStatement: {
             physical: components["schemas"]["StockQuantity"];
             reserved: components["schemas"]["StockQuantity"];
             available: components["schemas"]["StockQuantity"];
             unitCode: string;
+            /**
+             * Format: int64
+             * @description Total de movimentos do material
+             */
+            movementCount: number;
+            /** @description Pede a página anterior do extrato; nulo na última */
+            next: string | null;
+            /** @description Uma página do extrato, do mais recente para o mais antigo */
             movements: components["schemas"]["StockMovement"][];
             releases?: components["schemas"]["ReservationRelease"][];
         };
@@ -8365,6 +8822,7 @@ export interface components {
              * @description Compatibilidade. A simulação usa o tempo da versão publicada.
              */
             minutes?: string;
+            /** @description Reais com até duas casas decimais */
             rate: string;
         };
         /** @description Para calcular somente o custo industrial, omita canal, comissão, imposto e margem. Para simular o preço pela margem desejada, informe o conjunto completo. */
@@ -8373,6 +8831,7 @@ export interface components {
             fixedFee?: string;
             method: string;
             stages: components["schemas"]["StageRate"][];
+            /** @description Reais com até duas casas decimais */
             external: string;
             channel?: string;
             commission?: string;

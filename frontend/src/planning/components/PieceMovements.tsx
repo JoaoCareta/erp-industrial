@@ -1,5 +1,5 @@
 import React from "react";
-import { useRead } from "../../shared/reads/useRead";
+import { usePagedRead } from "../../shared/reads/usePagedRead";
 import { useApi, usePermission } from "../../shared/session/PlantSession";
 import { EntryForm } from "../../shared/ui/EntryForm";
 import { ReadError } from "../../shared/ui/ReadError";
@@ -53,35 +53,45 @@ export function PieceMovements(props: { revision: number; refresh: () => void; p
   const { revision, refresh, parts } = props;
   const api = useApi();
   const canWrite = usePermission("planning.write");
-  const moves = useRead<PieceMove[]>(api, planningPaths.movements, revision);
-  if (moves.value === "error") return <ReadError retry={moves.reload} />;
-  if (!moves.value) return null;
-  const all = moves.value;
-  // Com uma ficha escolhida, o histórico mostra só as peças dela e pelo nome; sem ficha, todos os movimentos.
+  // Com uma ficha escolhida, o servidor devolve só as peças dela, mostradas pelo nome; sem ficha, todos os movimentos.
+  const path = parts?.length
+    ? planningPaths.movements + "?parts=" + parts.map((p) => p.partId).join(",")
+    : planningPaths.movements;
+  const moves = usePagedRead<PieceMove>(api, path, revision);
+  if (moves.items === "error") return <ReadError retry={moves.reload} />;
+  if (!moves.items) return null;
   const name = (m: PieceMove) => parts?.find((p) => p.partId === m.partId)?.name;
-  const shown = parts?.length ? all.filter((m) => name(m)) : all;
   return (
-    <ul>
-      {shown.map((m) => (
-        <li key={m.id}>
-          {name(m) && name(m) + " · "}
-          {moveLabels[m.kind]} · {m.quantity} · {m.reason}
-          {canWrite && canReverse(m, all) && (
-            <details>
-              <summary>Estornar movimento</summary>
-              <EntryForm
-                command={"planning.reverse:" + m.id}
-                label="Confirmar estorno"
-                fields={[{ name: "reason", label: "Motivo do estorno", maxLength: 500 }]}
-                submit={(id, v) =>
-                  movePieces(api, id, { ...v, partId: m.partId, kind: "reversal", quantity: m.quantity, origin: m.id })
-                }
-                done={refresh}
-              />
-            </details>
-          )}
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul>
+        {moves.items.map((m) => (
+          <li key={m.id}>
+            {name(m) && name(m) + " · "}
+            {moveLabels[m.kind]} · {m.quantity} · {m.reason}
+            {canWrite && canReverse(m) && (
+              <details>
+                <summary>Estornar movimento</summary>
+                <EntryForm
+                  command={"planning.reverse:" + m.id}
+                  label="Confirmar estorno"
+                  fields={[{ name: "reason", label: "Motivo do estorno", maxLength: 500 }]}
+                  submit={(id, v) =>
+                    movePieces(api, id, {
+                      ...v,
+                      partId: m.partId,
+                      kind: "reversal",
+                      quantity: m.quantity,
+                      origin: m.id,
+                    })
+                  }
+                  done={refresh}
+                />
+              </details>
+            )}
+          </li>
+        ))}
+      </ul>
+      {moves.nav}
+    </>
   );
 }

@@ -51,7 +51,9 @@ class AccessWebConfiguration(private val authorization: AuthorizationService) : 
                 val plant = PlantId(variables["plant"] as String)
                 val sector = if (required.sector) variables["sector"] as String else null
                 val actor = currentActor()
-                val grants = required.actions.map { authorization.require(actor, it, plant, sector) }
+                val grants = required.actions.map {
+                    if (required.group) authorization.requireGroup(actor, it, plant) else authorization.require(actor, it, plant, sector)
+                }
                 request.setAttribute(ACCESS_ATTRIBUTE, grants.last())
                 return true
             }

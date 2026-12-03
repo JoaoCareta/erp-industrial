@@ -43,7 +43,7 @@ services:
       ERP_DIRECTORY_BASE: http://identity:8080/auth
       ERP_DIRECTORY_SECRET: ${ERP_DIRECTORY_SECRET:-}
       OIDC_JWKS: http://identity:8080/auth/realms/industrial/protocol/openid-connect/certs
-      SPRING_FLYWAY_LOCATIONS: ${ERP_FLYWAY_LOCATIONS:-classpath:db/migration,classpath:db/demo}
+      SPRING_FLYWAY_LOCATIONS: ${ERP_FLYWAY_LOCATIONS:-classpath:db/migration}
     depends_on:
       db: {condition: service_healthy}
   web:

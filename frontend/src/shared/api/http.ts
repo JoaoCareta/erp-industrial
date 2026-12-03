@@ -1,4 +1,5 @@
 import { JsonDecimal } from "../domain/decimal";
+import type { components } from "./schema";
 
 /** Porta de saída única para o backend. Os caminhos são relativos a `/api/` ou ao prefixo da unidade. */
 export type ApiClient = <T = unknown>(
@@ -117,4 +118,17 @@ export function plantClient(api: ApiClient, plantId: string): ApiClient {
 /** Monta um caminho com segmentos codificados: `urlPath("production-orders", id, "release")`. */
 export function urlPath(...segments: (string | number)[]): string {
   return segments.map((segment) => encodeURIComponent(String(segment))).join("/");
+}
+
+export type Tenant = components["schemas"]["TenantLogin"];
+
+/**
+ * Empresa do endereço aberto (login por cliente, fase 3): a tela entra no realm dela, sem realm fixo no build.
+ * É a única leitura antes do login. Devolve nulo quando o endereço não é de nenhuma empresa.
+ */
+export async function loadTenant(get: typeof fetch = fetch): Promise<Tenant | null> {
+  const response = await get(apiUrl("tenant"), { headers: { Accept: "application/json" } });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error("Empresa indisponível");
+  return (await response.json()) as Tenant;
 }

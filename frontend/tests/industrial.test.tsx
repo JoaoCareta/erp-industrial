@@ -24,6 +24,8 @@ function mock(read: (path: string) => unknown) {
   return { fn };
 }
 type Api = Parameters<typeof renderWithPlant>[1]["api"];
+/** Página única de uma lista paginada pelo servidor. */
+const page = (items: unknown[]) => ({ items, next: null });
 const show = (ui: React.ReactElement, api: Api, actions: Action[] = []) => renderWithPlant(ui, { api, actions });
 const sheet = { productId: "toy", version: 1 };
 async function field(label: string, value: string) {
@@ -49,16 +51,20 @@ test("compras filtram período e fornecedor e estornam pela origem", async () =>
   const m = mock((path) =>
     path === "purchases/materials"
       ? [material, { ...material, id: "inactive", canReceive: false }]
-      : path === "purchases"
-        ? [row, { ...row, id: "p2", reversed: true }]
-        : { quantity: "10", amount: "140", last: "14", average: "14" },
+      : path.startsWith("purchases/summary")
+        ? { quantity: "10", amount: "140", last: "14", average: "14" }
+        : path.startsWith("purchases")
+          ? { items: path.includes("supplier=outra") ? [] : [row, { ...row, id: "p2", reversed: true }], next: null }
+          : {},
   );
   show(<PurchasesPage />, m.fn, ["purchases.write"]);
   await field("Matéria-prima", "mdf|un");
   await field("Fornecedor", "Serraria");
   await field("Data da compra", "2026-11-27");
   await field("Quantidade comprada", "10");
-  await field("Valor total (R$)", "140");
+  // Ponto vira vírgula e o que passa de duas casas é cortado enquanto a pessoa digita.
+  await field("Valor total (R$)", "140.567");
+  expect(screen.getByLabelText<HTMLInputElement>("Valor total (R$)").value).toBe("140,56");
   await send("Registrar compra");
   await sent(m.fn, "purchases/", {
     materialId: "mdf",
@@ -66,7 +72,7 @@ test("compras filtram período e fornecedor e estornam pela origem", async () =>
     supplier: "Serraria",
     date: "2026-11-27",
     quantity: "10",
-    amount: "140",
+    amount: "140.56",
   });
   await field("Material do resumo", "mdf");
   await field("Pesquisar fornecedor", "Serr");
@@ -76,7 +82,13 @@ test("compras filtram período e fornecedor e estornam pela origem", async () =>
   await send("Confirmar estorno");
   await waitFor(() => expect(m.fn).toHaveBeenCalledWith("purchases/p1/reversal", "PUT"));
   await field("Pesquisar fornecedor", "outra");
-  expect(screen.queryByText(/· Serraria/)).toBeNull();
+  await waitFor(() => expect(screen.queryByText(/· Serraria/)).toBeNull());
+  expect(m.fn).toHaveBeenCalledWith(
+    "purchases?materialId=mdf&supplier=outra&from=2026-11-26&until=2026-11-28",
+    "GET",
+    undefined,
+    expect.anything(),
+  );
 });
 test("a origem de um estorno no painel abre a compra correspondente", async () => {
   const purchase = {
@@ -89,13 +101,20 @@ test("a origem de um estorno no painel abre a compra correspondente", async () =
     reversed: true,
   };
   const m = mock((p) =>
-    p === "purchases/materials" ? [material] : [purchase, { ...purchase, id: "other", supplier: "Outro fornecedor" }],
+    p === "purchases/materials"
+      ? [material]
+      : {
+          items: p.includes("id=invoice")
+            ? [purchase]
+            : [purchase, { ...purchase, id: "other", supplier: "Outro fornecedor" }],
+          next: null,
+        },
   );
   show(<PurchasesPage purchaseId="invoice" />, m.fn);
   await screen.findByText(/Serraria.*Estornada/);
   expect(screen.queryByText(/Outro fornecedor/)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Ver todas as compras" }));
-  expect(screen.getByText(/Outro fornecedor/)).toBeTruthy();
+  expect(await screen.findByText(/Outro fornecedor/)).toBeTruthy();
 });
 test("terceiros exibem remessa parcial e lançam o retorno", async () => {
   const s = {
@@ -119,7 +138,13 @@ test("terceiros exibem remessa parcial e lançam o retorno", async () => {
   const m = mock((p) =>
     p === "outsourcing/orders"
       ? [{ id: "os", number: 7, productName: "Kit", status: "released", pieces: [{ name: "Roda" }] }]
-      : [s, { ...s, id: "done", remaining: 0 }],
+      : p === "outsourcing/summary"
+        ? [{ contractUnit: "piece", lots: 2, planned: 200, delivered: 120, pending: 40, lost: 0 }]
+        : p.startsWith("outsourcing?q=")
+          ? page([])
+          : p === "outsourcing"
+            ? page([s, { ...s, id: "done", remaining: 0 }])
+            : s,
   );
   show(<OutsourcingPage />, m.fn, ["outsourcing.write"]);
   await field("OS e serviço", "os|0");
@@ -167,19 +192,21 @@ test("abre o lote indicado no painel, discrimina a unidade e repõe perdas antes
   const m = mock((p) =>
     p === "outsourcing/orders"
       ? [{ id: "os", number: 7, productName: "Vila", pieces: [] }]
-      : [
-          {
-            ...lot,
-            id: "done",
-            lotNumber: 103,
-            date: "2024-12-30",
-            delivered: 100,
-            pending: 0,
-            releasedOn: "2026-11-30",
-            supplements: [{ id: "s", date: "2026-11-30", quantity: 5, note: "Substituição de avarias" }],
-          },
-          lot,
-        ],
+      : p === "outsourcing/summary"
+        ? []
+        : page([
+            {
+              ...lot,
+              id: "done",
+              lotNumber: 103,
+              date: "2024-12-30",
+              delivered: 100,
+              pending: 0,
+              releasedOn: "2026-11-30",
+              supplements: [{ id: "s", date: "2026-11-30", quantity: 5, note: "Substituição de avarias" }],
+            },
+            lot,
+          ]),
   );
   show(<OutsourcingPage lotId="kit" />, m.fn, ["outsourcing.write"]);
   expect(await screen.findByText("95% concluído")).toBeTruthy();
@@ -217,11 +244,27 @@ test("planejamento mostra o gargalo, movimenta peças, estorna e simula reposiç
       ? [material]
       : p === "planning/products"
         ? [product]
-        : p === "planning/movements"
-          ? [
-              { id: "m1", partId: "r", kind: "assembly", quantity: 2, reason: "Montagem", origin: null },
-              { id: "m2", partId: "r", kind: "reversal", quantity: 2, reason: "Ajuste", origin: "else" },
-            ]
+        : p.startsWith("planning/movements")
+          ? page([
+              {
+                id: "m1",
+                partId: "r",
+                kind: "assembly",
+                quantity: 2,
+                reason: "Montagem",
+                origin: null,
+                reversed: false,
+              },
+              {
+                id: "m2",
+                partId: "r",
+                kind: "reversal",
+                quantity: 2,
+                reason: "Ajuste",
+                origin: "else",
+                reversed: false,
+              },
+            ])
           : p === "planning/weekly"
             ? { asOf: "2026-11-28T12:00:00Z", rows: [] }
             : p.endsWith("/orders")
@@ -286,7 +329,7 @@ test("ficha aberta pelo painel simula, separa componentes pela OS e libera o res
   const fn = vi.fn(async (path: string, method?: string) => {
     if (path === "planning/products") return [product];
     if (path === "stock/materials") return [material];
-    if (path === "planning/movements") return [];
+    if (path.startsWith("planning/movements")) return page([]);
     if (path.endsWith("/capacity"))
       return {
         kits: separated ? 4 : 5,
@@ -354,7 +397,7 @@ test("consulta de montagem recupera as OS e permite conferir uma separação can
   let fail = true;
   const m = mock((path) => {
     if (path === "planning/products") return [product];
-    if (path === "planning/movements") return [];
+    if (path.startsWith("planning/movements")) return page([]);
     if (path.endsWith("/orders")) {
       if (fail) {
         fail = false;
@@ -507,7 +550,7 @@ test("correção informa saldo projetado e envia revisão e justificativa", asyn
       ? [{ id: "rec", quantity: 30, effective: 30, revision: 0 }]
       : p.endsWith("finished-receipts")
         ? { stock: 1 }
-        : [
+        : page([
             {
               id: "a",
               orderId: "os",
@@ -528,7 +571,7 @@ test("correção informa saldo projetado e envia revisão e justificativa", asyn
               createdAt: "hoje",
               actor: "Líder",
             },
-          ],
+          ]),
   );
   show(<KitRecount orderId="os" refresh={() => {}} />, m.fn);
   await field("Conferência original", "rec|0");
@@ -579,15 +622,32 @@ test("vendas abre inventário inicial e filtra o histórico", async () => {
   const m = mock((p) =>
     p === "sales/products"
       ? [{ ...product, balance }]
-      : [{ id: key, productId: "toy", date: "2026-11-27", channel: "Loja", quantity: 2, total: "10", unitPrice: "5" }],
+      : p === "sales?q=Inexistente"
+        ? { items: [], next: null }
+        : {
+            items: [
+              {
+                id: key,
+                productId: "toy",
+                date: "2026-11-27",
+                channel: "Loja",
+                quantity: 2,
+                total: "10",
+                unitPrice: "5",
+              },
+            ],
+            next: null,
+          },
   );
   show(<SalesPage />, m.fn, ["stock.write"]);
   await field("Produto do inventário", "toy");
   await field("Saldo inicial", "12");
   await send("Registrar inventário");
   await sent(m.fn, "sales/products/toy/opening/", { quantity: 12 });
+  expect(await screen.findByText(/· Loja/)).toBeTruthy();
   await field("Filtrar por produto, canal ou data", "Inexistente");
-  expect(screen.queryByText(/· Loja/)).toBeNull();
+  await waitFor(() => expect(screen.queryByText(/· Loja/)).toBeNull());
+  expect(m.fn).toHaveBeenCalledWith("sales?q=Inexistente", "GET", undefined, expect.anything());
 });
 
 test.each(["Vendas", "Compras", "Terceiros", "Planejamento", "Custos", "Permissões", "Painel", "Correções"])(
@@ -664,8 +724,10 @@ test("planejamento exige OS para simular, explica o movimento e mostra a reposi�
       ? [product]
       : p === "stock/materials"
         ? [material]
-        : p === "planning/movements"
-          ? [{ id: "m1", partId: "r", kind: "loss", quantity: 1, reason: "Quebra", origin: null }]
+        : p.startsWith("planning/movements")
+          ? page([
+              { id: "m1", partId: "r", kind: "loss", quantity: 1, reason: "Quebra", origin: null, reversed: false },
+            ])
           : p === "planning/weekly"
             ? { asOf: "2026-11-28T12:00:00Z", rows: [] }
             : p.endsWith("/orders")
@@ -714,7 +776,13 @@ test("terceiros somam as perdas do lote e mostram datas no formato brasileiro", 
     supplements: [],
     deliveries: [{ id: "d", date: "2026-12-03", returned: 100, lost: 4, note: "Quebra" }],
   };
-  const m = mock((p) => (p === "outsourcing/orders" ? [] : [lot]));
+  const m = mock((p) =>
+    p === "outsourcing/orders"
+      ? []
+      : p === "outsourcing/summary"
+        ? [{ contractUnit: "piece", lots: 1, planned: 150, delivered: 100, pending: 50, lost: 4 }]
+        : page([lot]),
+  );
   show(<OutsourcingPage />, m.fn, ["outsourcing.write"]);
   expect(await screen.findByText(/Envio em 02\/12\/2026/)).toBeTruthy();
   expect(screen.getByText("03/12/2026")).toBeTruthy();

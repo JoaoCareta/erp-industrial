@@ -42,6 +42,23 @@
       }
     },
     "/api/units/{plant}/user-administration/people": {
+      "get": {
+        "summary": "Pessoas da unidade, por nome, em páginas de até 100",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "q", "in": "query", "required": false, "schema": {"type": "string", "maxLength": 100}, "description": "Busca no nome e no login"},
+          {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Cursor next da página anterior"}
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de pessoas",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PersonEntryPage"}}}
+          },
+          "400": {"description": "Busca ou página inválida"},
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Exige administrador da unidade"}
+        }
+      },
       "post": {
         "summary": "Cadastrar usuário na unidade",
         "parameters": [{"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}}],
@@ -63,6 +80,22 @@
       }
     },
     "/api/units/{plant}/user-administration/people/{id}": {
+      "get": {
+        "summary": "Ficha da pessoa com o acesso efetivo calculado pelo servidor",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Ficha da pessoa",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryPerson"}}}
+          },
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Exige administrador da unidade"},
+          "404": {"description": "Cadastro não encontrado na unidade"}
+        }
+      },
       "put": {
         "summary": "Editar usuário pela revisão do cadastro",
         "parameters": [
@@ -541,19 +574,15 @@
             "schema": {
               "type": "string"
             }
-          }
+          },
+          {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Valor de next da página anterior"}
         ],
         "responses": {
           "200": {
             "description": "Operação confirmada",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ProductionOrder"
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/ProductionOrderPage"}
               }
             }
           },
@@ -862,7 +891,8 @@
               "type": "string",
               "format": "uuid"
             }
-          }
+          },
+          {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Valor de next da página anterior"}
         ],
         "responses": {
           "200": {
@@ -1115,6 +1145,28 @@
             "description": "Conflito com o histórico ou com a chave do lançamento"
           }
         }
+      }
+    },
+    "/api/tenant": {
+      "get": {
+        "summary": "Informar a empresa e o login do endereço aberto, sem login",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Empresa do endereço",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantLogin"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Empresa não encontrada"
+          }
+        },
+        "security": []
       }
     },
     "/api/ready": {
@@ -2106,19 +2158,16 @@
             "schema": {
               "type": "string"
             }
-          }
+          },
+          {"name": "q", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Busca por canal, data (aaaa-mm-dd ou dd/mm/aaaa) ou nome do produto, até 100 caracteres"},
+          {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Valor de next da página anterior"}
         ],
         "responses": {
           "200": {
             "description": "Operação confirmada",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Sale"
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/SalePage"}
               }
             }
           },
@@ -2186,6 +2235,22 @@
       }
     },
     "/api/units/{plant}/sales/{id}": {
+      "get": {
+        "summary": "Consultar uma venda com sales.read, inclusive fora da página do histórico",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Sale"}}}
+          },
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Sem concessão na fábrica"},
+          "404": {"description": "Venda ausente"}
+        }
+      },
       "put": {
         "summary": "Confirmar a venda e reservar o disponível até expedição ou cancelamento",
         "parameters": [
@@ -2530,19 +2595,17 @@
             "schema": {
               "type": "string"
             }
-          }
+          },
+          {"name": "order", "in": "query", "required": false, "schema": {"type": "string", "format": "uuid"}, "description": "Só as correções desta OS"},
+          {"name": "state", "in": "query", "required": false, "schema": {"type": "string", "enum": ["pending", "applied"]}},
+          {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Valor de next da página anterior"}
         ],
         "responses": {
           "200": {
             "description": "Operação confirmada",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Correction"
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/CorrectionPage"}
               }
             }
           },
@@ -2715,19 +2778,20 @@
             "schema": {
               "type": "string"
             }
-          }
+          },
+          {"name": "id", "in": "query", "required": false, "schema": {"type": "string", "format": "uuid"}, "description": "Só a compra indicada"},
+          {"name": "materialId", "in": "query", "required": false, "schema": {"type": "string", "format": "uuid"}, "description": "Só compras do material"},
+          {"name": "supplier", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Trecho do fornecedor, sem diferenciar maiúsculas"},
+          {"name": "from", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}, "description": "Data inicial"},
+          {"name": "until", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}, "description": "Data final"},
+          {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Valor de next da página anterior"}
         ],
         "responses": {
           "200": {
             "description": "Operação confirmada",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Purchase"
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/PurchasePage"}
               }
             }
           },
@@ -2994,19 +3058,16 @@
             "schema": {
               "type": "string"
             }
-          }
+          },
+          {"name": "q", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Busca por OS, lote, peça ou terceiro, até 100 caracteres"},
+          {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Valor de next da página anterior"}
         ],
         "responses": {
           "200": {
             "description": "Operação confirmada",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Shipment"
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/ShipmentPage"}
               }
             }
           },
@@ -3029,6 +3090,38 @@
       }
     },
     "/api/units/{plant}/outsourcing/{key}": {
+      "get": {
+        "summary": "Lote de terceiros",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "key", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/Shipment"}
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Identidade inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          },
+          "404": {
+            "description": "Registro ausente"
+          },
+          "409": {
+            "description": "Conflito de saldo, chave ou revisão"
+          }
+        }
+      },
       "put": {
         "summary": "Registrar envio",
         "parameters": [
@@ -3215,19 +3308,16 @@
             "schema": {
               "type": "string"
             }
-          }
+          },
+          {"name": "parts", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Ids das peças separados por vírgula, até 200"},
+          {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Valor de next da página anterior"}
         ],
         "responses": {
           "200": {
             "description": "Operação confirmada",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PartEvent"
-                  }
-                }
+                "schema": {"$ref": "#/components/schemas/PartEntryPage"}
               }
             }
           },
@@ -4089,6 +4179,39 @@
         }
       }
     },
+    "/api/units/{plant}/outsourcing/summary": {
+      "get": {
+        "summary": "Resumo dos lotes de terceiros",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {"type": "array", "items": {"$ref": "#/components/schemas/LotSummary"}}
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Identidade inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          },
+          "404": {
+            "description": "Registro ausente"
+          },
+          "409": {
+            "description": "Conflito de saldo, chave ou revisão"
+          }
+        }
+      }
+    },
     "/api/units/{plant}/outsourcing/orders": {
       "get": {
         "summary": "OS liberadas e peças para remessa",
@@ -4490,7 +4613,9 @@
                 ],
                 "properties": {
                   "unitCost": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "^\\d{1,13}(\\.\\d{1,2})?$",
+                    "description": "Reais com até duas casas decimais"
                   },
                   "source": {
                     "type": "string"
@@ -4567,7 +4692,9 @@
                 ],
                 "properties": {
                   "unitCost": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "^\\d{1,13}(\\.\\d{1,2})?$",
+                    "description": "Reais com até duas casas decimais"
                   },
                   "source": {
                     "type": "string"
@@ -5611,6 +5738,25 @@
           }
         }
       },
+      "TenantLogin": {
+        "type": "object",
+        "required": [
+          "name",
+          "realm",
+          "clientId"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "realm": {
+            "type": "string"
+          },
+          "clientId": {
+            "type": "string"
+          }
+        }
+      },
       "WorkAction": {
         "type": "string",
         "description": "Ação anunciada pela unidade: chave do catálogo, nome antigo da concessão operacional ou sufixo `.unit` (vale na fábrica inteira).",
@@ -5918,9 +6064,10 @@
             "description": "unit vale na unidade inteira; sectors vale só nos setores das equipes da pessoa."
           },
           "rights": {"type": "array", "items": {"type": "string"}},
-          "revision": {"type": "integer", "minimum": 0}
+          "revision": {"type": "integer", "minimum": 0},
+          "members": {"type": "integer", "minimum": 0, "description": "Quantas pessoas ativas usam o perfil"}
         },
-        "required": ["id", "name", "description", "scope", "rights", "revision"]
+        "required": ["id", "name", "description", "scope", "rights", "revision", "members"]
       },
       "CreateDirectoryProfile": {
         "type": "object",
@@ -5962,6 +6109,184 @@
         "properties": {"id": {"type": "string"}, "name": {"type": "string"}},
         "required": ["id", "name"]
       },
+      "PartEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "partId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "physical": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reserved": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "reversed": {
+            "type": "boolean",
+            "description": "Já existe estorno deste movimento"
+          }
+        },
+        "required": [
+          "id",
+          "partId",
+          "kind",
+          "quantity",
+          "physical",
+          "reserved",
+          "reason",
+          "reversed"
+        ]
+      },
+      "PartEntryPage": {
+        "type": "object",
+        "description": "Até 100 itens; next pede a página seguinte e é nulo na última",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartEntry"
+            }
+          },
+          "next": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ]
+      },
+      "CorrectionPage": {
+        "type": "object",
+        "description": "Até 100 itens; next pede a página seguinte e é nulo na última",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Correction"
+            }
+          },
+          "next": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ]
+      },
+      "ShipmentPage": {
+        "type": "object",
+        "description": "Até 100 itens; next pede a página seguinte e é nulo na última",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Shipment"
+            }
+          },
+          "next": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ]
+      },
+      "LotSummary": {
+        "type": "object",
+        "description": "Totais de todos os lotes de uma unidade de contrato",
+        "properties": {
+          "contractUnit": {
+            "type": "string",
+            "enum": [
+              "kit",
+              "piece"
+            ]
+          },
+          "lots": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "planned": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "delivered": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lost": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "contractUnit",
+          "lots",
+          "planned",
+          "delivered",
+          "pending",
+          "lost"
+        ]
+      },
+      "ProductionOrderPage": {
+        "type": "object",
+        "description": "Até 100 itens; next pede a página seguinte e é nulo na última",
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/ProductionOrder"}},
+          "next": {"type": "string", "nullable": true}
+        },
+        "required": ["items", "next"]
+      },
+      "SalePage": {
+        "type": "object",
+        "description": "Até 100 itens; next pede a página seguinte e é nulo na última",
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/Sale"}},
+          "next": {"type": "string", "nullable": true}
+        },
+        "required": ["items", "next"]
+      },
+      "PurchasePage": {
+        "type": "object",
+        "description": "Até 100 itens; next pede a página seguinte e é nulo na última",
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/Purchase"}},
+          "next": {"type": "string", "nullable": true}
+        },
+        "required": ["items", "next"]
+      },
       "AuditPage": {
         "type": "object",
         "properties": {
@@ -5990,13 +6315,34 @@
         "type": "object",
         "properties": {
           "capabilities": {"type": "array", "items": {"$ref": "#/components/schemas/Capability"}},
-          "people": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryPerson"}},
           "teams": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryTeam"}},
           "profiles": {"type": "array", "items": {"$ref": "#/components/schemas/DirectoryProfile"}},
           "sectors": {"type": "array", "items": {"$ref": "#/components/schemas/DirectorySector"}},
           "modules": {"type": "array", "items": {"$ref": "#/components/schemas/PermissionModule"}}
         },
-        "required": ["capabilities", "people", "teams", "profiles", "sectors", "modules"]
+        "required": ["capabilities", "teams", "profiles", "sectors", "modules"]
+      },
+      "PersonEntry": {
+        "type": "object",
+        "description": "Linha da lista de pessoas; a ficha completa vem de people/{id}",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string", "minLength": 1, "maxLength": 128},
+          "login": {"type": "string", "maxLength": 128},
+          "administrator": {"type": "boolean"},
+          "teamIds": {"type": "array", "items": {"type": "string", "format": "uuid"}},
+          "profileId": {"type": "string", "format": "uuid", "nullable": true}
+        },
+        "required": ["id", "name", "login", "administrator", "teamIds", "profileId"]
+      },
+      "PersonEntryPage": {
+        "type": "object",
+        "description": "Até 100 itens; next pede a página seguinte e é nulo na última",
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/PersonEntry"}},
+          "next": {"type": "string", "nullable": true}
+        },
+        "required": ["items", "next"]
       },
       "PreviewField": {
         "type": "object",
@@ -6811,7 +7157,10 @@
           "actorName": {
             "type": "string",
             "nullable": true
-          }
+          },
+          "reversed": {"type": "boolean", "description": "Já estornado, mesmo com o estorno em outra página"},
+          "sourceKind": {"type": "string", "nullable": true, "enum": ["opening", "receipt", "reversal", "consumption", "internal"], "description": "Tipo da origem de um estorno"},
+          "sourceAt": {"type": "string", "format": "date-time", "nullable": true, "description": "Instante da origem de um estorno"}
         }
       },
       "StockStatement": {
@@ -6821,7 +7170,9 @@
           "reserved",
           "available",
           "unitCode",
-          "movements"
+          "movements",
+          "movementCount",
+          "next"
         ],
         "properties": {
           "physical": {
@@ -6836,8 +7187,11 @@
           "unitCode": {
             "type": "string"
           },
+          "movementCount": {"type": "integer", "format": "int64", "description": "Total de movimentos do material"},
+          "next": {"type": "string", "nullable": true, "description": "Pede a página anterior do extrato; nulo na última"},
           "movements": {
             "type": "array",
+            "description": "Uma página do extrato, do mais recente para o mais antigo",
             "items": {
               "$ref": "#/components/schemas/StockMovement"
             }
@@ -8152,7 +8506,9 @@
             "description": "Compatibilidade. A simulação usa o tempo da versão publicada."
           },
           "rate": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\d{1,13}(\\.\\d{1,2})?$",
+            "description": "Reais com até duas casas decimais"
           }
         },
         "required": [
@@ -8178,7 +8534,9 @@
             }
           },
           "external": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^\\d{1,13}(\\.\\d{1,2})?$",
+            "description": "Reais com até duas casas decimais"
           },
           "channel": {
             "type": "string"

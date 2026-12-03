@@ -26,7 +26,8 @@ test("abre a expedição apontada pela Gestão quando uma venda tem duas saídas
     { id: "second", date: "2026-11-25", quantity: 6, adjusted: 2, inspected: 0 },
   ];
   const api = vi.fn(async (path: string) => {
-    if (path === "sales") return [sale];
+    if (path === "sales") return { items: [sale], next: null };
+    if (path === "sales/sale") return sale;
     if (path === "sales/products")
       return [{ productId: "p", name: "Vila", balance: { physical: 0, reserved: 0, available: 0 } }];
     return dispatches;
@@ -50,7 +51,7 @@ test("registra uma venda e consulta o total no histórico", async () => {
       rows = [{ ...(data as object), id: "v1", total: "125.00" }];
       return rows[0];
     }
-    return rows;
+    return { items: rows, next: null };
   });
   renderWithPlant(<SalesPage />, { api, actions: seller });
   await screen.findByRole("option", { name: "Vila" });
@@ -87,7 +88,7 @@ test("leva a negociação a Vendas e reenvia a mesma intenção após perder a r
       if (calls.length === 1) throw Error("Sem resposta");
       return {};
     }
-    return [];
+    return path === "sales" ? { items: [], next: null } : [];
   });
   const mount = (initialDraft?: typeof draft) =>
     renderWithPlant(<SalesPage initialDraft={initialDraft} />, { api, actions: seller });
@@ -125,7 +126,7 @@ test("reenvia venda textual legada mesmo quando o canal já não aparece e há o
   const api = vi.fn(async (path: string) => {
     if (path === "sales/products") return [{ productId: "p", name: "Kit", balance: { available: 3 } }];
     if (path === "sales/channels") return [{ id: "site", name: "Site" }];
-    return [];
+    return path === "sales" ? { items: [], next: null } : [];
   });
   renderWithPlant(
     <SalesPage
@@ -149,7 +150,7 @@ test.each(["Produto", "Canal"])("trocar %s remove o preço negociado e a referê
         { id: "site", name: "Site" },
         { id: "ml", name: "Mercado Livre" },
       ];
-    return [];
+    return path === "sales" ? { items: [], next: null } : [];
   });
   renderWithPlant(
     <SalesPage
@@ -185,7 +186,7 @@ test("histórico segue acessível quando falha a consulta de canais e canal desa
       failed = true;
       throw Error("Conexão");
     }
-    return [];
+    return path === "sales" ? { items: [], next: null } : [];
   });
   renderWithPlant(
     <SalesPage
@@ -234,7 +235,8 @@ test("seleciona a venda, expede e registra estorno e inspeção independentes", 
     }
     if (path === "sales/products")
       return [{ productId: "p", name: "Kit", balance: { physical: 30, reserved: 10, available: 20 } }];
-    if (path === "sales") return [row];
+    if (path === "sales") return { items: [row], next: null };
+    if (path === "sales/sale") return row;
     return row.shipped ? [shipping] : [];
   });
   renderWithPlant(<SalesPage saleId="sale" />, { api, actions: shipper });
@@ -282,7 +284,10 @@ test("cancela uma reserva, recupera a leitura de expedições e explica o histó
     if (path === "sales/products")
       return [{ productId: "p", name: "Kit", balance: { opening: 5, physical: 5, reserved: 2, available: 3 } }];
     if (path === "sales/channels") return [{ id: "site", name: "Loja" }];
-    if (path === "sales") return [row, { ...row, id: "old", channel: "Balcão antigo", status: "legacy" }];
+    const legacy = { ...row, id: "old", channel: "Balcão antigo", status: "legacy" };
+    if (path === "sales") return { items: [row, legacy], next: null };
+    if (path === "sales/c") return row;
+    if (path === "sales/old") return legacy;
     if (path === "sales/channel-terms") return [];
     if (method === "PUT") {
       row.status = "cancelled";
@@ -297,7 +302,7 @@ test("cancela uma reserva, recupera a leitura de expedições e explica o histó
   renderWithPlant(<SalesPage />, { api, actions: seller });
   fireEvent.click(await screen.findByRole("button", { name: /· Loja ·/ }));
   expect(
-    screen.getByText(/Preço de referência por unidade R\$ 12,00 · Preço final por unidade R\$ 10,00/),
+    await screen.findByText(/Preço de referência por unidade R\$ 12,00 · Preço final por unidade R\$ 10,00/),
   ).toBeTruthy();
   fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
   fireEvent.change(await screen.findByLabelText("Data do cancelamento"), { target: { value: "2026-11-24" } });
@@ -335,7 +340,7 @@ test("escolher produto e canal já traz o preço sugerido e calcula as taxas, e 
         },
       ];
     if (method === "PUT") return void sent.push(data);
-    return [];
+    return path.startsWith("sales") ? { items: [], next: null } : [];
   });
   renderWithPlant(<SalesPage />, { api, actions: seller });
   await screen.findByRole("option", { name: "Vila" });

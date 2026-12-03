@@ -39,6 +39,11 @@ data class Movement(
     val reportId: UUID?,
     val receiptId: UUID? = null,
     val actorName: String? = null,
+    /** Já estornado: some a ação de estorno mesmo quando o estorno está em outra página. */
+    val reversed: Boolean = false,
+    /** Tipo e instante do movimento de origem de um estorno, para o rótulo da origem em qualquer página. */
+    val sourceKind: MovementKind? = null,
+    val sourceAt: Instant? = null,
 )
 
 data class ReservationRelease(val orderId: UUID, val quantity: String)
@@ -49,22 +54,27 @@ data class Balance(
     val reserved: String,
     val available: String,
     val unitCode: String,
+    /** Uma página do extrato, do mais recente para o mais antigo; [next] pede a anterior. */
     val movements: List<Movement>,
     val releases: List<ReservationRelease>,
+    val movementCount: Long = movements.size.toLong(),
+    val next: String? = null,
 )
 
 /** Contas de matéria-prima por fábrica. Cada lançamento devolve o extrato completo do material. */
 interface MaterialStock {
     fun list(group: GroupId, plant: PlantId): List<StockMaterial>
 
-    fun balance(group: GroupId, plant: PlantId, material: UUID): Balance
+    fun balance(group: GroupId, plant: PlantId, material: UUID, cursor: String? = null): Balance
 
     fun receive(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: BigDecimal, unit: UUID): Balance
 
     fun reverse(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, source: UUID): Balance
 
     /** Movimentos da fábrica que já foram estornados, identificados pela chave da movimentação original. */
-    fun reversedMovements(plant: PlantId): Set<UUID>
+
+    /** Quais dos movimentos [among] já foram estornados. */
+    fun reversedMovements(plant: PlantId, among: Collection<UUID>): Set<UUID>
 }
 
 data class MaterialBalance(

@@ -63,6 +63,26 @@ Para os registros SQL concluídos com o checksum do piloto, execute o arquivo ab
 
 Se precisar voltar a um binário que contém os scripts anteriores, com a API parada, use o registro guardado para restabelecer somente os checksums que esse binário espera. Aplique a restituição apenas onde versão, nome do script e checksum atual corresponderem ao par da tabela. Para auditoria, conserve o resultado das consultas e o SHA das duas distribuições.
 
+## Cliente novo e saída de cliente
+
+Cada cliente tem o próprio realm, o próprio endereço e o próprio segredo do diretório. A API aceita só tokens dos realms de clientes ativos (tabela `tenant`), e a tela de login descobre o realm pelo endereço (`/api/tenant`).
+
+**Entrada.** Com uma sessão `kcadm` no realm `master`:
+
+```sh
+python3 ~/.local/lib/erp-industrial/onboard_tenant.py --kcadm ~/keycloak/bin/kcadm.sh   --group acme --name "Acme" --plant acme-sp --plant-name "São Paulo" --host acme.exemplo.com.br   --admin-login ana --admin-name "Ana Souza" --admin-email ana@acme.exemplo.com.br
+```
+
+O script cria o realm a partir de `realm-template.json` (sem usuários de demonstração, PKCE no `erp-web`, bloqueio por senha errada e política de senha). Também cria o `erp-directory` com segredo gerado no servidor, em `~/.config/erp-industrial/tenants/<grupo>.secret`, o primeiro administrador com senha provisória em `<grupo>.first-login`, e as linhas de grupo, fábrica, cliente e administração no banco. Repetir o comando não duplica nada. O tema de login é o mesmo para todos; o nome do cliente aparece pelo `displayName` do realm. Depois:
+- Aponte o DNS.
+- Crie o virtual host do Apache com HTTPS, levando `/`, `/api` e `/auth` aos mesmos destinos do endereço atual.
+- Na primeira vez, acrescente `ERP_DIRECTORY_SECRETS=~/.config/erp-industrial/tenants` (caminho absoluto) ao `api.env` e reinicie o `erp-api`.
+- Entregue a senha provisória em mãos e apague o arquivo. O Keycloak exige a troca no primeiro login.
+
+O cliente começa sem setores e sem perfis prontos; o administrador cria os dois na tela.
+
+**Saída.** `python3 ~/.local/lib/erp-industrial/offboard_tenant.py acme` suspende o cliente. A API recusa os tokens e as contas dele na requisição seguinte, sem reiniciar. O script também exporta as linhas do grupo e das fábricas dele para `~/erp-exports/acme-<data>.sql.gz` (modo 600). `--reactivate` devolve o acesso. Os dados continuam no banco; apagá-los é uma decisão à parte, tomada com o cliente.
+
 ## Registro de validação em 26/11/2026
 
 `python -m unittest discover -s scripts -p 'test_*release.py' -v` passou nos 16 testes de identificação do PR, preparação e envio do pacote, ativação e recuperação com falhas simuladas. `python scripts/catalog.py` validou os 37 componentes do catálogo. No Windows, `./scripts/setup.ps1` e `./scripts/verify.ps1 -Base ca9d9a4` encontraram acesso negado ao Docker Desktop. O próximo teste é executar a verificação completa no GitHub Actions e conferir os artefatos da migração. A ativação por SSH depende dos caminhos e do comando de reinício confirmados na hospedagem.
@@ -103,13 +123,13 @@ name=ERP Mundo Eduk
 
 Depois, rode o configurador com `--smtp-file CAMINHO/DO/ARQUIVO`. Ele grava a caixa no realm e liga o "Esqueceu sua senha?". As mensagens de erro nunca citam o arquivo. O link vai para o e-mail da ficha da pessoa (Administração > Pessoas); quem não tem e-mail continua dependendo de um administrador. A senha de um administrador só pode ser trocada por ele mesmo.
 
-**Segundo fator (OTP) para administradores.** O configurador cria o papel `erp-administrador` e os fluxos `erp-navegador` (login) e `erp-redefinir-senha` ("Esqueceu sua senha?"), e os liga ao realm. Quem tem o papel responde a um código de aplicativo autenticador (Google Authenticator, Microsoft Authenticator, FreeOTP) depois da senha, também ao redefini-la por e-mail. No primeiro login depois de virar administrador, o Keycloak mostra o QR code para cadastrar o aplicativo. Quem não é administrador e cadastrou OTP por conta própria continua respondendo a ele. A API concede e retira o papel quando a ficha da pessoa ganha ou perde a administração em alguma fábrica. Uma conta que virou administradora por outro caminho (SQL, suporte) recebe o papel à mão: `kcadm.sh add-roles -r industrial --uusername LOGIN --rolename erp-administrador`. Quem perder o celular pede ao suporte, que confere a identidade da pessoa e apaga a credencial `otp` dela (`kcadm.sh get users/ID/credentials` e `kcadm.sh delete users/ID/credentials/CREDENCIAL`); no login seguinte, o Keycloak pede um novo cadastro. Se um fluxo com esses nomes já existir com outra estrutura, o configurador para e não o altera. O realm de demonstração (`infra/realm.json`) traz o papel, mas não exige OTP, para os testes de ponta a ponta.
+**Segundo fator (OTP) para administradores.** O configurador cria o papel `erp-administrador` e os fluxos `erp-navegador` (login) e `erp-redefinir-senha` ("Esqueceu sua senha?"), e os liga ao realm. Quem tem o papel responde a um código de aplicativo autenticador (Google Authenticator, Microsoft Authenticator, FreeOTP) depois da senha, também ao redefini-la por e-mail. No primeiro login depois de virar administrador, o Keycloak mostra o QR code para cadastrar o aplicativo. Quem não é administrador e cadastrou OTP por conta própria continua respondendo a ele. **Desligado em 03/12/2026, depois de um incidente no cliente:** a API não concede o papel a ninguém, e ninguém o recebe à mão. Sem o papel, os fluxos não pedem código. Quem perder o celular pede ao suporte, que confere a identidade da pessoa e apaga a credencial `otp` dela (`kcadm.sh get users/ID/credentials` e `kcadm.sh delete users/ID/credentials/CREDENCIAL`); no login seguinte, o Keycloak pede um novo cadastro. Se um fluxo com esses nomes já existir com outra estrutura, o configurador para e não o altera. O realm de demonstração (`infra/realm.json`) traz o papel, mas não exige OTP, para os testes de ponta a ponta.
 
 ### Conferência antes de ativar uma distribuição
 
 O workflow entrega o pacote `production-directory-v1-<tentativa>`. O publicador anterior busca o nome exato `production-<tentativa>` e ignora o novo pacote. Se o merge ocorrer antes da atualização do publicador, a hospedagem continua com a versão anterior e o job **Deploy ERP** aguarda o recibo por até dez minutos.
 
-Antes da ativação, instale `deploy_release.py`, `pull_release.py` e `check_directory.py` em `~/.local/lib/erp-industrial/`. Salve o executável abaixo como `~/.local/lib/erp-industrial/check-directory`, com permissão de execução para o dono. Acrescente `"directory_check": ["/home/mundoluf/.local/lib/erp-industrial/check-directory"]` a `~/.config/erp-industrial/deploy.json`. O publicador executa a conferência antes da ativação e antes de emitir o recibo `directory_checked` que o GitHub Actions exige. A prontidão da nova versão exige `ready: true` em `/api/ready`, que só fica verdadeiro com as migrações aplicadas e o diretório configurado nas variáveis carregadas na própria JVM. A rota pública não detalha o estado; quem está autenticado vê migrações e diretório em `/api/ready/detail`. O verificador deve receber os mesmos valores carregados pela API.
+Antes da ativação, instale `deploy_release.py`, `pull_release.py`, `check_directory.py`, `rotate_secrets.py`, `configure_directory.py`, `onboard_tenant.py`, `offboard_tenant.py` e `infra/realm-template.json` em `~/.local/lib/erp-industrial/`. A troca periódica dos segredos está em [rotacao-de-segredos.md](rotacao-de-segredos.md). Salve o executável abaixo como `~/.local/lib/erp-industrial/check-directory`, com permissão de execução para o dono. Acrescente `"directory_check": ["/home/mundoluf/.local/lib/erp-industrial/check-directory"]` a `~/.config/erp-industrial/deploy.json`. O publicador executa a conferência antes da ativação e antes de emitir o recibo `directory_checked` que o GitHub Actions exige. A prontidão da nova versão exige `ready: true` em `/api/ready`, que só fica verdadeiro com as migrações aplicadas e o diretório configurado nas variáveis carregadas na própria JVM. A rota pública não detalha o estado; quem está autenticado vê migrações e diretório em `/api/ready/detail`. O verificador deve receber os mesmos valores carregados pela API.
 
 ```sh
 #!/bin/sh

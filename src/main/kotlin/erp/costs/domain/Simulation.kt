@@ -1,12 +1,14 @@
 package erp.costs.domain
 
 import erp.purchasing.api.PriceMethod
+import erp.shared.kernel.Caps
 import erp.shared.kernel.DecimalText
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.keyed
 import erp.shared.kernel.money
+import erp.shared.kernel.moneyText
 import erp.shared.kernel.plain
 import java.math.BigDecimal
 import java.math.MathContext
@@ -50,6 +52,9 @@ private val FEE = Regex("""\d{1,13}(\.\d{1,2})?""")
 
 private fun String.amount() = DecimalText.parse(this) { "Informe valores com até seis casas decimais" }
 
+/** Valores em reais da simulação (R$/hora e serviço externo): até duas casas, como nos campos da tela. */
+private fun String.reais() = moneyText(this, Caps.UNIT_PRICE) { "Informe valores em reais com até duas casas decimais" }.amount
+
 /**
  * Preço de um kit: materiais pelo custo de compra, mão de obra pelos minutos publicados do roteiro e serviço externo.
  * Sem canal, a simulação é só industrial e não tem preço. Com canal, o preço divide o custo direto mais a taxa fixa pela fração
@@ -82,12 +87,12 @@ object CostSimulation {
         ensure(fraction != null || (input.commission == null && input.tax == null && input.margin == null && fixedFee.signum() == 0)) {
             "Informe o canal e suas condições comerciais"
         }
-        val external = input.external.amount()
+        val external = input.external.reais()
         val raw = materials.map { prices[it.materialId]?.multiply(it.perKit.value) }
         val lines = materials.mapIndexed { index, line ->
             CostLine(line.name, line.perKit.value.toPlainString(), line.unitCode, prices[line.materialId]?.plain(), raw[index]?.money())
         }
-        val weighted = input.stages.map { stageMinutes.getValue(it.name) * it.rate.amount() }
+        val weighted = input.stages.map { stageMinutes.getValue(it.name) * it.rate.reais() }
         val stages = input.stages.mapIndexed { index, stage ->
             StageCost(
                 stage.name,

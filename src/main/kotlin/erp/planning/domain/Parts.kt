@@ -41,6 +41,19 @@ data class PartEvent(
     val origin: UUID?,
 )
 
+/** Linha do histórico de peças: o servidor diz se o movimento já foi estornado, sem a tela precisar do histórico inteiro. */
+data class PartEntry(
+    val id: UUID,
+    val partId: UUID,
+    val kind: PartMoveKind,
+    val quantity: Int,
+    val physical: Int,
+    val reserved: Int,
+    val reason: String,
+    val origin: UUID?,
+    val reversed: Boolean,
+)
+
 data class PartMove(val id: UUID, val partId: UUID, val kind: PartMoveKind, val quantity: Int, val reason: String, val origin: UUID?)
 
 private const val MOVE_CONFLICT = "Confira o saldo, a origem e os dados do movimento"

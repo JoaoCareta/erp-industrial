@@ -1,12 +1,13 @@
-import React from "react";
+import React, { useState } from "react";
 import { formatDateTime } from "../../shared/format/dates";
 import { displayQuantity as display } from "../../shared/format/quantity";
+import { PageNav, withCursor } from "../../shared/reads/usePagedRead";
 import { useRead } from "../../shared/reads/useRead";
 import { useAllowed, useApi, useTimeZone } from "../../shared/session/PlantSession";
 import { ReadError } from "../../shared/ui/ReadError";
 import { stockPaths } from "../api";
 import { relatedItems } from "../domain/categories";
-import { movementTitles, STOCK_READ_ERROR, type Balance, type StockMaterial } from "../domain/movements";
+import { originLabels as labelsOf, STOCK_READ_ERROR, type Balance, type StockMaterial } from "../domain/movements";
 import { MaterialLedger } from "./MaterialLedger";
 import { StockEntry } from "./StockEntry";
 import { RelatedItems, StockSummary } from "./StockSummary";
@@ -32,20 +33,23 @@ export function MaterialStock({ material }: { material: StockMaterial }) {
   const api = useApi();
   const canWrite = useAllowed("stock.write.unit", "stock.write");
   const timeZone = useTimeZone();
-  const stock = useRead<Balance>(api, stockPaths.material(material.id));
+  // Pilha de cursores do extrato: vazia na página mais recente.
+  const [cursors, setCursors] = useState<string[]>([]);
+  const after = cursors.at(-1);
+  const stock = useRead<Balance>(api, withCursor(stockPaths.material(material.id), after));
   const balance = stock.value && stock.value !== "error" ? stock.value : null;
+  // Um lançamento devolve a página mais recente: quem estava numa página antiga volta para ela.
+  const current = { setValue: (b: Balance) => (after ? setCursors([]) : stock.setValue(b)), refresh: stock.refresh };
   const { open, pending, busy, notice, source, confirm, send } = useStockCommand(
     material.id,
     material.unitId,
     balance,
-    stock,
+    current,
   );
   if (!stock.value) return <p role="status">Consultando saldo…</p>;
   if (!balance) return <ReadError retry={stock.reload} message={STOCK_READ_ERROR} />;
   const formatDate = (instant: string) => formatDateTime(instant, timeZone);
-  const originLabels = new Map(
-    balance.movements.map((m) => [m.requestId, movementTitles[m.kind] + " · " + formatDate(m.occurredAt)]),
-  );
+  const originLabels = labelsOf(balance.movements, formatDate);
   return (
     <div className="stock-detail">
       <StockSummary
@@ -64,7 +68,7 @@ export function MaterialStock({ material }: { material: StockMaterial }) {
             source={source}
             busy={busy}
             canReceive={material.canReceive}
-            movementCount={balance.movements.length}
+            movementCount={balance.movementCount}
             unitCode={balance.unitCode}
             originLabels={originLabels}
             formatDate={formatDate}
@@ -81,6 +85,7 @@ export function MaterialStock({ material }: { material: StockMaterial }) {
         formatDate={formatDate}
         reverse={canWrite ? { disabled: !!pending, choose: confirm } : undefined}
       />
+      <PageNav cursors={cursors} next={balance.next} go={setCursors} />
     </div>
   );
 }

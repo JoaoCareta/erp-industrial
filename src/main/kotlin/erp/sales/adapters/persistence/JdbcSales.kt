@@ -1,6 +1,7 @@
 package erp.sales.adapters.persistence
 
 import erp.sales.application.SaleRepository
+import erp.sales.application.SaleSearch
 import erp.sales.domain.ReturnKind
 import erp.sales.domain.ReturnRecord
 import erp.sales.domain.Sale
@@ -8,12 +9,16 @@ import erp.sales.domain.SaleDispatch
 import erp.sales.domain.SaleStatus
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Money
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Search
+import erp.shared.kernel.pageCursor
 import erp.shared.kernel.stored
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.stereotype.Repository
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.UUID
 
 @Repository
@@ -34,8 +39,33 @@ class JdbcSales(private val db: JdbcTemplate) : SaleRepository {
         )
     }
 
-    override fun all(plant: PlantId): List<Sale> =
-        db.query("select * from product_sale where plant_id=? order by sale_date desc,created_at desc,request_id", sale, plant.value)
+    override fun page(plant: PlantId, search: SaleSearch?, cursor: String?): Page<Sale> {
+        val after = pageCursor(cursor, 3) { listOf(LocalDate.parse(it[0]), LocalDateTime.parse(it[1]), UUID.fromString(it[2])) }
+        val sql = StringBuilder("select * from product_sale where plant_id=?")
+        val args = mutableListOf<Any>(plant.value)
+        if (search != null) {
+            val pattern = Search.contains(search.text.lowercase())
+            sql.append(
+                " and (lower(channel) like ? or date_format(sale_date,'%Y-%m-%d') like ? or date_format(sale_date,'%d/%m/%Y') like ?",
+            )
+            args.addAll(listOf(pattern, pattern, pattern))
+            for (product in search.products) {
+                sql.append(" or product_id=?")
+                args += product
+            }
+            sql.append(")")
+        }
+        if (after != null) {
+            sql.append(" and (sale_date,created_at,request_id)<(?,?,?)")
+            args.addAll(after)
+        }
+        sql.append(" order by sale_date desc,created_at desc,request_id desc limit ?")
+        args += Page.SIZE + 1
+        val rows = db.query(sql.toString(), { row, n ->
+            sale.mapRow(row, n)!! to row.getObject("created_at", LocalDateTime::class.java)
+        }, *args.toTypedArray())
+        return Page.of(rows) { (sale, created) -> listOf(sale.date, created, sale.id) }.map { page -> page.map { it.first } }
+    }
 
     override fun find(plant: PlantId, id: UUID, lock: Boolean): Sale? = db.query(
         "select * from product_sale where plant_id=? and request_id=?" + if (lock) " for update" else "",

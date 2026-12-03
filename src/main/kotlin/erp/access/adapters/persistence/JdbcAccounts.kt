@@ -3,14 +3,19 @@ package erp.access.adapters.persistence
 import erp.access.application.AccountRepository
 import erp.access.domain.AdminProfile
 import erp.access.domain.AdminTeam
+import erp.access.domain.PersonEntry
 import erp.access.domain.PersonRecord
 import erp.access.domain.PersonRule
 import erp.access.domain.ProfileInput
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Search
+import erp.shared.kernel.pageCursor
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
+import java.util.Base64
 import java.util.UUID
 
 @Repository
@@ -21,13 +26,40 @@ class JdbcAccounts(private val db: JdbcTemplate) : AccountRepository {
         plant.value,
     ).firstOrNull()?.let(::GroupId)
 
-    override fun people(group: GroupId, plant: PlantId): List<UUID> = db.queryForList(
-        """select a.id from account a where a.active and a.group_id=?
-            and exists(select 1 from ($PLANT_MEMBERSHIP) x where x.plant_id=? and x.account_id=a.id) order by a.name,a.id""",
-        UUID::class.java,
-        group.value,
-        plant.value,
-    ).filterNotNull()
+    override fun page(group: GroupId, plant: PlantId, search: String?, cursor: String?): Page<PersonEntry> {
+        // O nome vai no cursor em Base64: ele pode conter o separador `~`.
+        val after = pageCursor(cursor, 2) { listOf(String(Base64.getUrlDecoder().decode(it[0])), UUID.fromString(it[1])) }
+        val sql = StringBuilder(
+            """select a.id,a.name,a.directory_login,p.profile_id,
+                coalesce(p.administrator,exists(select 1 from effective_role r
+                    where r.account_id=a.id and r.plant_id=? and r.role_id='admin' and r.sector_id is null)) administrator,
+                (select group_concat(m.team_id order by m.team_id) from access_team_member m where m.plant_id=? and m.account_id=a.id) teams
+            from account a left join user_policy p on p.account_id=a.id and p.plant_id=?
+            where a.active and a.group_id=? and exists(select 1 from ($PLANT_MEMBERSHIP) x where x.plant_id=? and x.account_id=a.id)""",
+        )
+        val args = mutableListOf<Any>(plant.value, plant.value, plant.value, group.value, plant.value)
+        if (search != null) {
+            sql.append(" and lower(concat_ws(' ',a.name,a.directory_login)) like ?")
+            args.add(Search.contains(search.lowercase()))
+        }
+        if (after != null) {
+            sql.append(" and (a.name,a.id)>(?,?)")
+            args.addAll(after)
+        }
+        sql.append(" order by a.name,a.id limit ?")
+        args.add(Page.SIZE + 1)
+        val rows = db.query(sql.toString(), { row, _ ->
+            PersonEntry(
+                row.getObject("id", UUID::class.java),
+                row.getString("name"),
+                row.getString("directory_login").orEmpty(),
+                row.getBoolean("administrator"),
+                row.getString("teams")?.split(',')?.map(UUID::fromString)?.toSet().orEmpty(),
+                row.getObject("profile_id", UUID::class.java),
+            )
+        }, *args.toTypedArray())
+        return Page.of(rows) { listOf(Base64.getUrlEncoder().withoutPadding().encodeToString(it.name.toByteArray()), it.id) }
+    }
 
     override fun person(plant: PlantId, account: UUID): PersonRecord? = db.query(
         """select a.name,a.directory_login,a.email,coalesce(p.revision,(select max(u.revision) from user_policy u where u.account_id=a.id),0)

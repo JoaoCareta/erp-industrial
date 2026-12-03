@@ -15,6 +15,7 @@ import erp.purchasing.domain.PurchaseOrder
 import erp.purchasing.domain.PurchaseSummary
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.ensure
 import erp.shared.kernel.notFound
@@ -28,9 +29,21 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
 
+/** Filtros do histórico de compras; nulos não filtram. [supplier] acha o texto em qualquer parte do fornecedor. */
+data class PurchaseQuery(
+    val id: UUID? = null,
+    val material: UUID? = null,
+    val supplier: String? = null,
+    val from: LocalDate? = null,
+    val until: LocalDate? = null,
+)
+
 interface PurchaseRepository {
     /** Compras da fábrica da mais recente para a mais antiga, ainda sem a marca de estorno. */
     fun all(plant: PlantId): List<Purchase>
+
+    /** Uma página do histórico, na ordem de [all], só com as compras que atendem a [query]. */
+    fun page(plant: PlantId, query: PurchaseQuery, cursor: String?): Page<Purchase>
 
     fun find(plant: PlantId, id: UUID): Purchase?
 
@@ -49,9 +62,15 @@ class PurchaseService(
     private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
 ) : PurchasePrices {
-    fun history(plant: PlantId): List<Purchase> {
-        val reversed = stock.reversedMovements(plant)
-        return purchases.all(plant).map { it.copy(reversed = it.movementId in reversed) }
+    fun history(plant: PlantId, query: PurchaseQuery, cursor: String?): Page<Purchase> {
+        ensure(query.from == null || query.until == null || query.from <= query.until) { "Confira o período" }
+        return purchases.page(plant, query, cursor).map { markReversed(plant, it) }
+    }
+
+    /** A marca de estorno consulta só os movimentos das compras em mãos. */
+    private fun markReversed(plant: PlantId, page: List<Purchase>): List<Purchase> {
+        val reversed = stock.reversedMovements(plant, page.map { it.movementId })
+        return page.map { it.copy(reversed = it.movementId in reversed) }
     }
 
     fun materials(group: GroupId, plant: PlantId): List<StockMaterial> = stock.list(group, plant)
@@ -68,10 +87,9 @@ class PurchaseService(
         scope: RecordScope,
     ): PurchaseSummary {
         ensure(from <= until) { "Confira o período" }
-        val reversed = stock.reversedMovements(plant)
         return PurchaseMath.summary(
-            purchases.ofMaterial(plant, material, from, until).filter {
-                it.movementId !in reversed && (supplier == null || it.supplier.contains(supplier, true))
+            markReversed(plant, purchases.ofMaterial(plant, material, from, until)).filter {
+                !it.reversed && (supplier == null || it.supplier.contains(supplier, true))
             },
             showsPrices(scope),
         )
@@ -110,8 +128,7 @@ class PurchaseService(
         return find(plant, id) ?: notFound("Compra ausente nesta fábrica")
     }
 
-    private fun effective(plant: PlantId) = history(plant).filterNot { it.reversed }
+    private fun effective(plant: PlantId) = markReversed(plant, purchases.all(plant)).filterNot { it.reversed }
 
-    private fun find(plant: PlantId, id: UUID) =
-        purchases.find(plant, id)?.let { it.copy(reversed = it.movementId in stock.reversedMovements(plant)) }
+    private fun find(plant: PlantId, id: UUID) = purchases.find(plant, id)?.let { markReversed(plant, listOf(it)).single() }
 }

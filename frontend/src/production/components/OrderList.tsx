@@ -2,7 +2,7 @@ import React from "react";
 import { hasPendingCommand } from "../../shared/commands/useIdempotentCommand";
 import { integerFormat } from "../../shared/format/quantity";
 import { routes } from "../../shared/navigation/routes";
-import { useRead } from "../../shared/reads/useRead";
+import { usePagedRead } from "../../shared/reads/usePagedRead";
 import { useApi, useCommandKey, useNavigate, usePermission } from "../../shared/session/PlantSession";
 import { productionPaths } from "../api";
 import { orderNumber } from "../domain/execution";
@@ -12,9 +12,9 @@ import { ProductionError } from "./common";
 function OpenCorrections() {
   const api = useApi();
   const navigate = useNavigate();
-  const corrections = useRead<Correction[]>(api, productionPaths.corrections);
-  if (corrections.value === "error") return <ProductionError retry={corrections.reload} />;
-  const open = corrections.value?.filter((c) => c.state === "pending") ?? [];
+  const corrections = usePagedRead<Correction>(api, productionPaths.corrections + "?state=pending");
+  if (corrections.items === "error") return <ProductionError retry={corrections.reload} />;
+  const open = corrections.items ?? [];
   if (!open.length) return null;
   return (
     <section>
@@ -27,6 +27,7 @@ function OpenCorrections() {
           </li>
         ))}
       </ul>
+      {corrections.nav}
     </section>
   );
 }
@@ -60,7 +61,7 @@ export function OrderList() {
   const canCreate = usePermission("production.create");
   const canReview = usePermission("production.correct");
   const pending = hasPendingCommand(useCommandKey("production.create"));
-  const list = useRead<Order[]>(api, productionPaths.orders);
+  const list = usePagedRead<Order>(api, productionPaths.orders);
   return (
     <div className="order-index">
       <div className="order-title-row">
@@ -72,12 +73,15 @@ export function OrderList() {
         )}
       </div>
       {canReview && <OpenCorrections />}
-      {list.value === "error" ? (
+      {list.items === "error" ? (
         <ProductionError retry={list.reload} />
-      ) : list.value === null ? (
+      ) : list.items === null ? (
         <p role="status">Carregando ordens…</p>
       ) : (
-        <Orders orders={list.value} />
+        <>
+          <Orders orders={list.items} />
+          {list.nav}
+        </>
       )}
     </div>
   );

@@ -8,8 +8,10 @@ import erp.production.api.StageReportEntry
 import erp.production.domain.KitRecount
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptRevision
+import erp.production.domain.RecountState
 import erp.production.domain.StageCommand
 import erp.shared.kernel.Actor
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.notFound
 import java.time.LocalDateTime
@@ -34,6 +36,9 @@ data class StepTotal(val order: UUID, val piece: Int, val step: Int, val amount:
 
 interface OrderRepository {
     fun list(plant: PlantId): List<ProductionOrder>
+
+    /** Até [limit] OS com número menor que [before], da mais nova para a mais antiga. */
+    fun page(plant: PlantId, before: Long?, limit: Int): List<ProductionOrder>
 
     fun released(plant: PlantId): List<ProductionOrder>
 
@@ -85,7 +90,8 @@ interface KitReceiptRepository {
 data class StoredRecount(val id: UUID, val orderId: UUID, val recount: KitRecount, val actor: String, val createdAt: String)
 
 interface RecountRepository {
-    fun all(plant: PlantId): List<StoredRecount>
+    /** Da mais nova para a mais antiga, só da OS [order] e no estado [state] quando informados. */
+    fun page(plant: PlantId, order: UUID?, state: RecountState?, cursor: String?): Page<StoredRecount>
 
     fun find(plant: PlantId, order: UUID, id: UUID): StoredRecount?
 

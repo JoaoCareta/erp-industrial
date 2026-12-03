@@ -23,6 +23,8 @@ class OrderService(
 
     override fun list(plant: PlantId): List<OrderView> = orders.list(plant).map { it.view() }
 
+    fun page(plant: PlantId, before: Long?, limit: Int): List<OrderView> = orders.page(plant, before, limit).map { it.view() }
+
     override fun get(plant: PlantId, id: UUID): OrderView = aggregate(plant, id).view()
 
     /** Comandos operacionais bloqueiam a OS antes dos materiais e do produto acabado. */

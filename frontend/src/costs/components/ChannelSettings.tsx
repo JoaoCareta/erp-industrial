@@ -140,11 +140,12 @@ export function ChannelSettings({ channels, write, busy }: Props) {
     setError("");
   }
   useEffect(() => {
-    if (edit || !opener.current) return;
+    // Um botão desabilitado não recebe foco: espera a gravação terminar.
+    if (edit || busy || !opener.current) return;
     const { button, fallback } = opener.current;
     (button?.isConnected ? button : document.getElementById(fallback))?.focus();
     opener.current = null;
-  }, [edit]);
+  }, [edit, busy]);
   async function add(name: string) {
     await write(newId, { name, active: true });
     opener.current = { button: null, fallback: prefix + newId + "-trigger" };

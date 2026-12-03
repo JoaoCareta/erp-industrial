@@ -1,0 +1,118 @@
+import gzip
+import tempfile
+import unittest
+from argparse import Namespace
+from pathlib import Path
+from unittest.mock import patch
+
+import offboard_tenant
+import onboard_tenant
+
+
+class Completed:
+    def __init__(self, stdout=b"", code=0):
+        self.returncode, self.stdout, self.stderr = code, stdout, b"recusado"
+
+
+class FakeKeycloak:
+    """Realms e usuários em memória, como o kcadm os devolve."""
+
+    def __init__(self):
+        self.realms, self.users, self.created = [], {}, []
+
+    def admin(self, realm):
+        keycloak = self
+
+        class Admin:
+            def call(self, command, path, query=None, data=None):
+                keycloak.created.append((realm, command, path))
+                users = keycloak.users.setdefault(realm, [])
+                if (command, path) == ("get", "realms"):
+                    return [{"realm": r["realm"]} for r in keycloak.realms]
+                if (command, path) == ("create", "realms"):
+                    keycloak.realms.append(data)
+                if (command, path) == ("get", "users"):
+                    return [u for u in users if "username=" + u["username"] == query]
+                if (command, path) == ("create", "users"):
+                    users.append(dict(data, id="u%d" % (len(users) + 1)))
+        return Admin()
+
+
+class TenantScriptsTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        env = self.root / "api.env"
+        env.write_text("DB_URL=jdbc:mariadb://localhost:3306/erp\nDB_MIGRATE_USER=erp\nDB_MIGRATE_PASSWORD='mig'\n", encoding="utf-8")
+        self.patches = [patch.object(onboard_tenant, "API_ENV", str(env)), patch.object(offboard_tenant, "API_ENV", str(env))]
+        for p in self.patches:
+            p.start()
+        self.calls = []
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+        self.tmp.cleanup()
+
+    def run_fake(self, outputs=()):
+        outputs = list(outputs)
+
+        def run(command, **kwargs):
+            self.calls.append((command, kwargs.get("input"), kwargs.get("env", {}).get("MYSQL_PWD")))
+            return Completed(outputs.pop(0) if outputs else b"")
+        return run
+
+    def onboard(self, keycloak, checks):
+        args = Namespace(group="acme", name="Acme O'Brien", plant="acme-sp", plant_name="São Paulo", host="acme.example.com",
+                         admin_login="ana", admin_name="Ana Souza", admin_email="ana@acme.example.com",
+                         issuer_base=None, server="http://127.0.0.1:38081/auth")
+        return onboard_tenant.onboard(args, keycloak.admin("master"), keycloak.admin, lambda *a: checks.append(a),
+                                      run=self.run_fake(), secrets_dir=self.root / "tenants")
+
+    def test_onboarding_twice_creates_the_realm_and_the_first_administrator_once(self):
+        keycloak, checks = FakeKeycloak(), []
+        issuer = self.onboard(keycloak, checks)
+        self.onboard(keycloak, checks)
+        self.assertEqual("https://acme.example.com/auth/realms/acme", issuer)
+        realm = keycloak.realms[0]
+        self.assertEqual(1, len(keycloak.realms))
+        self.assertEqual(("acme", "Acme O'Brien"), (realm["realm"], realm["displayName"]))
+        self.assertEqual(["https://acme.example.com/*"], realm["clients"][0]["redirectUris"])
+        secret = (self.root / "tenants" / "acme.secret").read_text(encoding="utf-8").strip()
+        self.assertEqual(secret, realm["clients"][1]["secret"])
+        self.assertNotIn("roles", realm)
+        self.assertEqual(["service-account-erp-directory"], [u["username"] for u in realm["users"]])
+        self.assertEqual(1, len(keycloak.users["acme"]))
+        self.assertEqual(["UPDATE_PASSWORD"], keycloak.users["acme"][0]["requiredActions"])
+        self.assertIn("senha provisória=", (self.root / "tenants" / "acme.first-login").read_text(encoding="utf-8"))
+        self.assertEqual((issuer, "http://127.0.0.1:38081/auth", "erp-directory", secret), checks[0])
+        command, sql, password = self.calls[0]
+        self.assertEqual("mig", password)
+        self.assertNotIn("mig", " ".join(command))
+        self.assertIn(b"'Acme O\\'Brien'", sql)
+        self.assertIn(b"insert ignore into tenant(group_id,issuer,jwks_uri,realm,web_host) values('acme',"
+                      b"'https://acme.example.com/auth/realms/acme','http://127.0.0.1:38081/auth/realms/acme/protocol/"
+                      b"openid-connect/certs','acme','acme.example.com')", sql)
+        self.assertIn(b"values('acme-sp',", sql.split(b"user_policy")[1])
+        self.assertEqual(self.calls[0][1], self.calls[1][1])
+
+    def test_suspending_changes_only_an_active_client_and_reports_an_unknown_one(self):
+        self.assertTrue(offboard_tenant.set_active("acme", False, self.run_fake([b"1\t1\n"])))
+        self.assertIn(b"active=false, suspended_at=utc_timestamp(6) where group_id='acme' and active=true", self.calls[0][1])
+        self.assertFalse(offboard_tenant.set_active("acme", True, self.run_fake([b"0\t1\n"])))
+        with self.assertRaises(offboard_tenant.OffboardError):
+            offboard_tenant.set_active("ninguem", False, self.run_fake([b"0\t0\n"]))
+
+    def test_the_export_takes_the_rows_of_the_group_and_of_its_plants(self):
+        run = self.run_fake([b"acme-sp\n", b"account\tgroup_id\nplant\tgroup_id\nuser_policy\tplant_id\n",
+                             b"-- grupo\n", b"-- fabrica\n"])
+        target = offboard_tenant.export("acme", run, self.root / "exports", lambda fmt: "20261203")
+        dumps = [call[0] for call in self.calls[2:]]
+        self.assertEqual(["--where=group_id='acme'", "erp", "account", "plant"], dumps[0][-4:])
+        self.assertEqual(["--where=plant_id in ('acme-sp')", "erp", "user_policy"], dumps[1][-3:])
+        with gzip.open(str(target)) as exported:
+            self.assertEqual(b"-- grupo\n-- fabrica\n", exported.read())
+
+
+if __name__ == "__main__":
+    unittest.main()

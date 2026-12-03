@@ -19,7 +19,9 @@ import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
 import erp.production.domain.StageCommand
 import erp.shared.kernel.Actor
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.pageCursor
 import erp.shared.kernel.plain
 import erp.shared.kernel.stored
 import org.springframework.jdbc.core.JdbcTemplate
@@ -52,8 +54,31 @@ class JdbcRecounts(private val db: JdbcTemplate) : RecountRepository {
         )
     }
 
-    override fun all(plant: PlantId): List<StoredRecount> =
-        db.query("select * from kit_correction_author where plant_id=? order by created_at desc,id", recount, plant.value)
+    override fun page(plant: PlantId, order: UUID?, state: RecountState?, cursor: String?): Page<StoredRecount> {
+        val after = pageCursor(cursor, 2) { listOf(LocalDateTime.parse(it[0]), UUID.fromString(it[1])) }
+        val sql = StringBuilder("select * from kit_correction_author where plant_id=?")
+        val args = mutableListOf<Any>(plant.value)
+        if (order != null) {
+            sql.append(" and order_id=?")
+            args.add(order)
+        }
+        if (state != null) {
+            sql.append(" and state=?")
+            args.add(state.key)
+        }
+        if (after != null) {
+            sql.append(" and (created_at,id)<(?,?)")
+            args.addAll(after)
+        }
+        sql.append(" order by created_at desc,id desc limit ?")
+        args.add(Page.SIZE + 1)
+        val rows = db.query(
+            sql.toString(),
+            { row, n -> recount.mapRow(row, n) to row.getObject("created_at", LocalDateTime::class.java) },
+            *args.toTypedArray(),
+        )
+        return Page.of(rows) { (stored, created) -> listOf(created, stored.id) }.map { page -> page.map { it.first } }
+    }
 
     override fun find(plant: PlantId, order: UUID, id: UUID): StoredRecount? = db.query(
         "select * from kit_correction_author where plant_id=? and order_id=? and id=?",

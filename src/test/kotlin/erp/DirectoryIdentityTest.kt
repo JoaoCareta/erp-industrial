@@ -3,14 +3,20 @@ package erp
 import com.sun.net.httpserver.HttpServer
 import erp.access.adapters.directory.DirectorySettings
 import erp.access.adapters.directory.KeycloakDirectory
+import erp.access.application.TenantRealm
+import erp.access.application.TenantRepository
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.GroupId
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.io.TempDir
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.net.InetSocketAddress
+import java.nio.file.Files
+import java.nio.file.Path
 import java.util.UUID
 
 @Tag("unit")
@@ -21,6 +27,67 @@ class DirectoryIdentityTest {
         is DomainError.Unavailable -> 503
         is DomainError.NotFound -> 404
         is DomainError.Forbidden -> 403
+    }
+
+    private fun tenants(realm: (String) -> TenantRealm?) = object : TenantRepository {
+        override fun realm(issuer: String) = realm(issuer)
+
+        override fun login(host: String) = null
+    }
+
+    /** Um cliente só: o do emissor informado, com o realm do fim do endereço. */
+    private fun realmOf(issuer: String) = tenants {
+        if (it == issuer) TenantRealm(GroupId("mundo-eduk"), it.substringAfterLast("/"), "erp-directory") else null
+    }
+
+    @Test fun eachClientIsAdministeredInItsOwnRealmWithItsOwnSecret(@TempDir secrets: Path) {
+        // Login por cliente, fase 2: o realm sai do emissor da conta e o segredo, do arquivo do grupo dela.
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val calls = mutableListOf<String>()
+        server.createContext("/") { exchange ->
+            val body = exchange.requestBody.bufferedReader().readText()
+            calls += exchange.requestMethod + " " + exchange.requestURI.path + " " + body
+            val token = exchange.requestURI.path.endsWith("/token")
+            val reply = if (token) """{"access_token":"b-session"}""".toByteArray() else ByteArray(0)
+            exchange.sendResponseHeaders(if (token) 200 else 204, if (reply.isEmpty()) -1L else reply.size.toLong())
+            exchange.responseBody.use { if (reply.isNotEmpty()) it.write(reply) }
+        }
+        server.start()
+        try {
+            val original = "https://erp.example/realms/industrial"
+            val clientB = "https://b.example/auth/realms/cliente-b"
+            Files.writeString(secrets.resolve("grupo-b.secret"), "segredo-b")
+            val tenants = tenants {
+                when (it) {
+                    clientB -> TenantRealm(GroupId("grupo-b"), "cliente-b", "erp-directory-b")
+                    original -> TenantRealm(GroupId("mundo-eduk"), "industrial", "erp-directory")
+                    else -> null
+                }
+            }
+            val base = "http://127.0.0.1:${server.address.port}/auth"
+            val directory = KeycloakDirectory(
+                JsonMapper.builder().build(),
+                DirectorySettings(original, base, "client", "secret", secrets.toString()),
+                tenants,
+            )
+            directory.disable(clientB, "pessoa-b")
+            assertEquals(
+                listOf(
+                    "POST /auth/realms/cliente-b/protocol/openid-connect/token " +
+                        "grant_type=client_credentials&client_id=erp-directory-b&client_secret=segredo-b",
+                    "PUT /auth/admin/realms/cliente-b/users/pessoa-b",
+                ),
+                calls.map { it.substringBefore(" {") },
+            )
+            // Emissor sem cliente ativo, ou cliente sem segredo: nada chega ao diretório.
+            calls.clear()
+            assertEquals(503, assertThrows<DomainError> { directory.disable("https://c.example/realms/c", "x") }.status)
+            Files.delete(secrets.resolve("grupo-b.secret"))
+            assertEquals(503, assertThrows<DomainError> { directory.disable(clientB, "pessoa-b") }.status)
+            assertTrue(calls.isEmpty())
+        } finally {
+            server.stop(0)
+        }
     }
 
     @Test fun configurationReportsOnlyThePresenceOfServiceCredentials() {
@@ -90,7 +157,11 @@ class DirectoryIdentityTest {
         try {
             val issuer = "https://erp.example/realms/industrial"
             val directory =
-                KeycloakDirectory(json, DirectorySettings(issuer, "http://127.0.0.1:" + server.address.port + "/auth", "client", "secret"))
+                KeycloakDirectory(
+                    json,
+                    DirectorySettings(issuer, "http://127.0.0.1:" + server.address.port + "/auth", "client", "secret"),
+                    realmOf(issuer),
+                )
             assertEquals(subject, directory.provision(issuer, account, "maria", "Maria", "Temporaria-4567"))
             duplicate = true
             assertEquals(subject, directory.provision(issuer, account, "maria", "Maria", "Temporaria-4567"))
@@ -130,56 +201,6 @@ class DirectoryIdentityTest {
         }
     }
 
-    @Test fun administratorRoleFollowsTheErpAndOnlyTouchesItsOwnRole() {
-        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        val json = JsonMapper.builder().build()
-        val admin = mapOf("id" to "role-id", "name" to "erp-administrador")
-        val other = mapOf("id" to "default-id", "name" to "default-roles-industrial")
-        val mapped = mutableListOf(other)
-        var realmHasRole = true
-        val writes = mutableListOf<String>()
-        server.createContext("/") { exchange ->
-            val path = exchange.requestURI.path
-            val body = exchange.requestBody.bufferedReader().readText()
-            val (code, reply) = when {
-                path.endsWith("/token") -> 200 to """{"access_token":"session"}"""
-                exchange.requestMethod == "GET" && path.endsWith("/role-mappings/realm/available") ->
-                    200 to json.writeValueAsString(if (realmHasRole && admin !in mapped) listOf(admin) else emptyList())
-                exchange.requestMethod == "GET" && path.endsWith("/users/subject/role-mappings/realm") ->
-                    200 to
-                        json.writeValueAsString(mapped)
-                path.endsWith("/users/subject/role-mappings/realm") -> {
-                    writes += exchange.requestMethod + " " + body
-                    if (exchange.requestMethod == "POST") mapped += admin else mapped -= admin
-                    204 to ""
-                }
-                else -> 404 to ""
-            }
-            val bytes = reply.toByteArray()
-            exchange.sendResponseHeaders(code, if (bytes.isEmpty()) -1L else bytes.size.toLong())
-            exchange.responseBody.use { if (bytes.isNotEmpty()) it.write(bytes) }
-        }
-        server.start()
-        try {
-            val issuer = "https://erp.example/realms/industrial"
-            val directory =
-                KeycloakDirectory(json, DirectorySettings(issuer, "http://127.0.0.1:${server.address.port}/auth", "client", "secret"))
-            directory.administrator(issuer, "subject", true)
-            directory.administrator(issuer, "subject", true)
-            assertEquals(listOf(other, admin), mapped)
-            directory.administrator(issuer, "subject", false)
-            directory.administrator(issuer, "subject", false)
-            assertEquals(listOf(other), mapped)
-            val role = """[{"id":"role-id","name":"erp-administrador"}]"""
-            assertEquals(listOf("POST $role", "DELETE $role"), writes)
-            // Um realm sem o papel não foi preparado pelo configurador: o ERP não concede administração sem segundo fator.
-            realmHasRole = false
-            assertEquals(503, assertThrows<DomainError> { directory.administrator(issuer, "subject", true) }.status)
-        } finally {
-            server.stop(0)
-        }
-    }
-
     @Test fun directoryFailuresKeepTheirMeaningAndNeverAcceptAnUncorrelatedSubject() {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val mapper = JsonMapper.builder().build()
@@ -202,7 +223,7 @@ class DirectoryIdentityTest {
         }
         server.start()
         val base = "http://127.0.0.1:${server.address.port}"
-        val directory = KeycloakDirectory(mapper, DirectorySettings(issuer, base, "client", "secret"))
+        val directory = KeycloakDirectory(mapper, DirectorySettings(issuer, base, "client", "secret"), realmOf(issuer))
         fun create() = directory.provision(issuer, account, "maria", "Maria", "temporaria-4567")
         fun fails(code: Int, request: () -> Unit) {
             assertEquals(code, assertThrows<DomainError> { request() }.status)
@@ -230,8 +251,10 @@ class DirectoryIdentityTest {
             tokenStatus = 200
             token = "{}"
             fails(503) { create() }
-            fails(503) { KeycloakDirectory(mapper, DirectorySettings(issuer, "", "client", "secret")).disable(issuer, "id") }
-            fails(503) { KeycloakDirectory(mapper, DirectorySettings(issuer, base, "client", "")).disable(issuer, "id") }
+            fails(503) {
+                KeycloakDirectory(mapper, DirectorySettings(issuer, "", "client", "secret"), realmOf(issuer)).disable(issuer, "id")
+            }
+            fails(503) { KeycloakDirectory(mapper, DirectorySettings(issuer, base, "client", ""), realmOf(issuer)).disable(issuer, "id") }
             Thread.currentThread().interrupt()
             try {
                 fails(503) { create() }

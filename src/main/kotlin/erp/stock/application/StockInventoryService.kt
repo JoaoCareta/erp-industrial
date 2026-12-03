@@ -72,8 +72,8 @@ class StockInventoryService(
     }
 
     /** Extrato do material; o autor de cada conferência só aparece para quem vê `stock.data.people`. */
-    fun balance(scope: RecordScope, plant: PlantId, material: UUID): Balance {
-        val balance = stock.balance(scope.group, plant, material)
+    fun balance(scope: RecordScope, plant: PlantId, material: UUID, cursor: String? = null): Balance {
+        val balance = stock.balance(scope.group, plant, material, cursor)
         return if (scope.legacy || scope.allowsField(Permission.STOCK_PEOPLE)) {
             balance
         } else {

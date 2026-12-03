@@ -5,12 +5,10 @@ import {
   applyRule,
   inherited,
   isAllowed,
-  profileMembers,
   profileName,
   scopeLabels,
   selectedIds,
   setAllowed,
-  teamMembers,
   teamNames,
   type Directory,
   type Person,
@@ -36,6 +34,7 @@ const team = (id: string, sectorId: string, rights: string[]): Team => ({
   sectorId,
   rights,
   revision: 1,
+  memberIds: [],
 });
 const profile = (id: string, scope: Profile["scope"], rights: string[]): Profile => ({
   id,
@@ -44,10 +43,10 @@ const profile = (id: string, scope: Profile["scope"], rights: string[]): Profile
   scope,
   rights,
   revision: 1,
+  members: 0,
 });
 const directory = (patch: Partial<Directory>): Directory => ({
   capabilities: [],
-  people: [],
   teams: [],
   profiles: [],
   sectors: [],
@@ -60,7 +59,6 @@ describe("cadastro", () => {
   const bia = person("bia", { profileId: "p1", teamIds: ["corte"] });
   const caio = person("caio", { profileId: null, teamIds: ["montagem"] });
   const dir = directory({
-    people: [ana, bia, caio],
     profiles: [profile("p1", "unit", []), profile("p2", "sectors", [])],
     teams: [team("corte", "s1", []), team("montagem", "s1", []), team("pintura", "s2", [])],
   });
@@ -69,12 +67,10 @@ describe("cadastro", () => {
     expect(scopeLabels).toEqual({ sectors: "Só nos setores das equipes da pessoa", unit: "Unidade inteira" });
   });
 
-  test("perfil, membros e equipes da pessoa", () => {
+  test("perfil e equipes da pessoa", () => {
     expect(profileName(dir, ana)).toBe("Perfil p2");
     expect(profileName(dir, caio)).toBeUndefined();
-    expect(profileMembers(dir, "p1")).toEqual([bia]);
-    expect(profileMembers(dir, "p3")).toEqual([]);
-    expect(teamMembers(dir, "montagem")).toEqual([ana, caio]);
+    expect(profileName(dir, bia)).toBe("Perfil p1");
     expect(teamNames(dir, ana)).toBe("montagem, pintura");
     expect(teamNames(dir, person("eva"))).toBe("");
   });
