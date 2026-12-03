@@ -254,6 +254,21 @@ test("envia a senha temporária digitada na edição e limpa o campo ao reabrir"
   expect(screen.getByLabelText<HTMLInputElement>("Senha temporária").value).toBe("");
 });
 
+test("edita o e-mail de recuperação e avisa que a senha de um administrador é só dele", async () => {
+  const admin = { ...directory.people[0], administrator: true, email: "maria@fabrica.example" };
+  const api = server(() => ({ ...directory, people: [admin] }));
+  renderWithPlant(<UserAdministration />, { api: api });
+  fireEvent.click(await screen.findByRole("button", { name: "Editar usuário" }));
+  const email = screen.getByLabelText<HTMLInputElement>("E-mail");
+  expect(email.type).toBe("email");
+  expect(email.value).toBe("maria@fabrica.example");
+  expect(screen.getByText(/só pode ser trocada por ele mesmo/)).toBeDefined();
+  fireEvent.change(email, { target: { value: "  nova@fabrica.example " } });
+  fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+  await screen.findByRole("button", { name: "Editar usuário" });
+  expect(api.mock.calls.find(([, method]) => method === "PUT")?.[2]).toMatchObject({ email: "nova@fabrica.example" });
+});
+
 test("respeita as capacidades recebidas, exibe o resumo e usa o estado negativo da prévia", async () => {
   const snapshot = {
     ...directory,

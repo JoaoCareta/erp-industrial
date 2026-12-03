@@ -141,7 +141,7 @@ export function PersonEditor({
     onSave({
       name: String(data.get("name")).trim(),
       login: String(data.get("login")).trim(),
-      email: String(data.get("email") ?? "").trim(),
+      email: String(data.get("email")).trim(),
       administrator,
       teamIds,
       rules,
