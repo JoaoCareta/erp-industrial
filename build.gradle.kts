@@ -18,7 +18,7 @@ dependencyLocking { lockAllConfigurations() }
 // ADR 0007: filtro do Pitest para a checagem de nulo que o compilador Kotlin insere em retornos de código Java.
 val mutationFilter by sourceSets.creating
 dependencies {
-    implementation(platform("org.springframework.boot:spring-boot-dependencies:4.0.10"))
+    implementation(platform(libs.spring.boot.dependencies))
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
@@ -31,7 +31,7 @@ dependencies {
     testImplementation("org.springframework.security:spring-security-test")
     testImplementation(libs.archunit)
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-    "mutationFilterCompileOnly"("org.pitest:pitest-entry:1.30.2")
+    "mutationFilterCompileOnly"(libs.pitest.entry)
     "pitest"(mutationFilter.output)
 }
 val testSuite = providers.gradleProperty("testSuite").getOrElse("all")
