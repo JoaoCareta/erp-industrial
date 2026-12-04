@@ -645,7 +645,7 @@ class ProductionOrderTest @Autowired constructor(
         // Excel credits all planned units. The early ERP closure keeps 60 accepted; 10 have already been issued.
         assertEquals(40, spreadsheetCompletion - valued["received"].intValue())
         assertEquals(50, workbookNumber("9!E9", "intermediario_encerrado").intValueExact() - physical["physical"].stringValue().toInt())
-        assertEquals("5", valued["finalUnitCost"].stringValue())
+        assertEquals("5.00", valued["finalUnitCost"].stringValue())
         assertEquals("60.00", valued["adjustment"].stringValue())
         assertEquals("250.00", valued["remainingValue"].stringValue())
         assertEquals("50.00", valued["consumptions"].single()["value"].stringValue())
