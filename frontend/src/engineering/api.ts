@@ -17,6 +17,11 @@ export function saveItem(api: ApiClient, kind: Kind, id: string, value: ItemValu
     : api<Item>(urlPath("catalog", kind), "POST", value);
 }
 
+/** Exclusão definitiva, só para administrador; cadastro em uso volta 409 com a orientação de desativar. */
+export async function removeItem(api: ApiClient, kind: Kind, id: string): Promise<void> {
+  await api(urlPath("catalog", kind, id), "DELETE");
+}
+
 export const itemPhotoPath = (kind: Kind, id: string) => urlPath("catalog", kind, id, "photo");
 
 export function materialCatalogs(api: ApiClient): Promise<[Reference[], Reference[]]> {

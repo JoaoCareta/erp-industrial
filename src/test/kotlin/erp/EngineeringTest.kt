@@ -11,6 +11,7 @@ import erp.engineering.domain.Kind
 import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import org.junit.jupiter.api.Assertions.*
@@ -23,6 +24,7 @@ import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
 import org.springframework.test.web.servlet.*
+import org.springframework.test.web.servlet.request.RequestPostProcessor
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 import tools.jackson.databind.ObjectMapper
@@ -80,6 +82,39 @@ class EngineeringTest @Autowired constructor(
         val group = GroupId("mundo-eduk")
         assertEquals(pair.id, catalog.save(group, Kind.MATERIAL, input.copy(unitId = pair.id), material.id).value.unitId)
         assertThrows<DomainError.NotFound> { catalog.save(group, Kind.MATERIAL, input, UUID.randomUUID()) }
+    }
+
+    /** Só o administrador do grupo exclui, e só o que nada usa: ficha, estoque ou outro cadastro barram com 409. */
+    @Test fun administratorRemovesOnlyUnusedItems() {
+        val remove = { path: String, who: RequestPostProcessor ->
+            mvc.delete("/api/units/eduk/catalog/$path") { with(who) }
+        }
+        val leader = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000001").issuer(System.getenv("OIDC_ISSUER")) }
+        val category = item(Kind.CATEGORY)
+        val unit = item(Kind.UNIT, ItemInput("PL", "Placa", "contagem"))
+        val material = item(Kind.MATERIAL, ItemInput("MAD", "Madeira", categoryId = category.id, unitId = unit.id))
+        val product = item(Kind.PRODUCT)
+        val part = item(Kind.PART)
+        post("products/${product.id}/drafts", Sheet(listOf(PieceLine(part.id, 1, listOf("corte"))), emptyList()))
+        val spare = item(Kind.PART, ItemInput("SOBRA", "Peça sem uso"))
+
+        remove("part/${spare.id}", leader).andExpect { status { isForbidden() } }
+        remove("part/${part.id}", actor).andExpect {
+            status { isConflict() }
+            jsonPath("$.error") { value("part está em uma ficha técnica. Desative o cadastro em vez de excluí-lo") }
+        }
+        remove("category/${category.id}", actor).andExpect {
+            status { isConflict() }
+            jsonPath("$.error") { value("category já foi usado em outros registros. Desative o cadastro em vez de excluí-lo") }
+        }
+        remove("unit/${spare.id}", actor).andExpect { status { isNotFound() } }
+        val before = db.one("select count(*) from access_audit where action='engineering.catalog.remove'", Int::class.java)
+        remove("part/${spare.id}", actor).andExpect { status { isNoContent() } }
+        remove("part/${spare.id}", actor).andExpect { status { isNotFound() } }
+        assertNull(catalog.list(GroupId("mundo-eduk"), Kind.PART).find { it.id == spare.id })
+        assertEquals(before + 1, db.one("select count(*) from access_audit where action='engineering.catalog.remove'", Int::class.java))
+        remove("material/${material.id}", actor).andExpect { status { isNoContent() } }
+        remove("category/${category.id}", actor).andExpect { status { isNoContent() } }
     }
 
     @Test fun preservesPublishedVersions() {

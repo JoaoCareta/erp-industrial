@@ -5,6 +5,7 @@ import erp.shared.kernel.Keyed
 import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
+import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.keyed
 import java.util.UUID
@@ -71,6 +72,17 @@ object CatalogRules {
             ensure(input.categoryId == null && input.unitId == null) { "Vínculos exclusivos de matéria-prima" }
         }
     }
+
+    /**
+     * Excluir é definitivo e vale só para cadastro que nada usa. Um item citado numa ficha (rascunho ou versão
+     * publicada) fica, e quem quer tirá-lo de uso o desativa: as fichas continuam apontando para ele.
+     */
+    fun requireRemovable(item: Item, inSheets: Boolean) =
+        ensureNoConflict(!inSheets) { "${item.value.code} está em uma ficha técnica. Desative o cadastro em vez de excluí-lo" }
+
+    /** Como [requireRemovable] para os demais registros (estoque, ordem, venda, preço, outro cadastro), que o banco barra. */
+    fun requireDeleted(item: Item, deleted: Boolean) =
+        ensureNoConflict(deleted) { "${item.value.code} já foi usado em outros registros. Desative o cadastro em vez de excluí-lo" }
 
     fun normalized(input: ItemInput) =
         input.copy(code = Text.clean(input.code), name = Text.clean(input.name), dimension = Text.clean(input.dimension))

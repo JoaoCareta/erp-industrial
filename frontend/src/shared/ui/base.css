@@ -480,14 +480,16 @@ select {
   height: 2.65rem;
   padding: 0;
 }
-.unit-dialog {
+.unit-dialog,
+.confirm-dialog {
   width: min(40rem, 92vw);
   padding: 0;
   border: 0;
   color: var(--text);
   background: transparent;
 }
-.unit-dialog form {
+.unit-dialog form,
+.confirm-dialog form {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
@@ -500,10 +502,15 @@ select {
 .unit-dialog label {
   margin: 0;
 }
-.unit-dialog::backdrop {
+.unit-dialog::backdrop,
+.confirm-dialog::backdrop {
   background: rgb(11 25 39 / 80%);
 }
 .unit-dialog :is(h3, .unit-dialog-existing) {
+  flex-basis: 100%;
+  margin: 0;
+}
+.confirm-dialog :is(h3, p) {
   flex-basis: 100%;
   margin: 0;
 }

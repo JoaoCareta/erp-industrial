@@ -197,3 +197,95 @@ test("o + ao lado da unidade cadastra a unidade nova e já a escolhe no material
   expect(screen.queryByRole("dialog")).toBeNull();
   expect((screen.getByLabelText("Unidade de referência") as HTMLSelectElement).value).toBe("kg");
 });
+
+/** API do catálogo que registra as exclusões; `refuse` faz o servidor recusar com a mensagem do domínio. */
+function removalApi(refuse?: string) {
+  const removed: string[] = [];
+  let units = [unit];
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "DELETE") {
+      if (refuse) throw new Error(refuse);
+      removed.push(path);
+      units = [];
+      return undefined;
+    }
+    if (path === "catalog/unit") return units;
+    return [];
+  });
+  return { api, removed };
+}
+
+async function editUnit(
+  api: ReturnType<typeof removalApi>["api"],
+  actions: Parameters<typeof renderWithPlant>[1]["actions"],
+) {
+  renderWithPlant(<EngineeringPage />, { api, actions });
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Novo" }));
+  type("Tipo", "unit");
+  fireEvent.click(screen.getByRole("button", { name: "UN · Unidade" }));
+}
+
+test("só o administrador vê Excluir cadastro", async () => {
+  await editUnit(removalApi().api, ["engineering.edit"]);
+  expect(screen.getByRole("button", { name: "Salvar alterações" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Excluir cadastro" })).toBeNull();
+});
+
+test("o administrador confirma a exclusão, e Manter cadastro desiste sem chamar o servidor", async () => {
+  const { api, removed } = removalApi();
+  await editUnit(api, ["engineering.edit", "admin.open"]);
+  fireEvent.click(screen.getByRole("button", { name: "Excluir cadastro" }));
+  const dialog = screen.getByRole("dialog", { name: "Excluir cadastro?" });
+  expect(dialog.textContent).toContain("UN · Unidade será excluído de vez. Para só tirá-lo de uso, desmarque Ativo.");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Manter cadastro" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(removed).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Excluir cadastro" }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Excluir" }));
+  });
+  expect(removed).toEqual(["catalog/unit/un"]);
+  const panel = document.querySelector(".catalog-panel") as HTMLElement;
+  expect(within(panel).getByRole("status").textContent).toBe("Cadastro excluído: UN · Unidade");
+  expect(screen.queryByRole("button", { name: "UN · Unidade" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Excluir cadastro" })).toBeNull();
+});
+
+test("cadastro em uso: a recusa do servidor aparece no painel e o item continua em edição", async () => {
+  const refusal = "UN já foi usado em outros registros. Desative o cadastro em vez de excluí-lo";
+  await editUnit(removalApi(refusal).api, ["engineering.edit", "admin.open"]);
+  fireEvent.click(screen.getByRole("button", { name: "Excluir cadastro" }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Excluir" }));
+  });
+  expect(screen.getByRole("alert").textContent).toBe(refusal);
+  expect(screen.getByText(/Editando UN · Unidade/)).toBeTruthy();
+});
+
+test("excluído pelo cadastro do estoque, o material sai do menu de materiais", async () => {
+  const pine = { id: "pinus", kind: "material", value: { code: "PIN", name: "Pinus", active: true, dimension: "" } };
+  let catalog = [pine];
+  let materials = [stockMaterial, { ...stockMaterial, id: "pinus", code: "PIN", name: "Pinus" }];
+  const api = vi.fn(async (path: string, method?: string) => {
+    if (method === "DELETE") {
+      catalog = [];
+      materials = [stockMaterial];
+      return undefined;
+    }
+    if (path === "catalog/material") return catalog;
+    if (path === "stock/materials") return materials;
+    return [];
+  });
+  renderWithPlant(<StockPage />, { api, actions: ["stock.read", "engineering.edit", "admin.open"] });
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Cadastrar material" }));
+  fireEvent.click(await screen.findByRole("button", { name: "PIN · Pinus" }));
+  fireEvent.click(screen.getByRole("button", { name: "Excluir cadastro" }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Excluir" }));
+  });
+  expect(screen.getByText("Cadastro excluído: PIN · Pinus")).toBeTruthy();
+  const menu = screen.getByLabelText("Material") as HTMLSelectElement;
+  expect([...menu.options].map((option) => option.value)).toEqual(["", "mdf"]);
+});

@@ -38,6 +38,16 @@ class EngineeringRulesTest {
 
     private fun invalid(block: () -> Unit) = assertThrows<DomainError.Invalid>(block)
 
+    /** Cadastro em ficha ou em outro registro não é excluído; a mensagem orienta a desativar. */
+    @Test fun onlyUnusedItemsAreRemoved() {
+        CatalogRules.requireRemovable(material, inSheets = false)
+        CatalogRules.requireDeleted(material, deleted = true)
+        val inSheet = assertThrows<DomainError.Conflict> { CatalogRules.requireRemovable(material, inSheets = true) }
+        assertEquals("MDF está em uma ficha técnica. Desative o cadastro em vez de excluí-lo", inSheet.message)
+        val used = assertThrows<DomainError.Conflict> { CatalogRules.requireDeleted(material, deleted = false) }
+        assertEquals("MDF já foi usado em outros registros. Desative o cadastro em vez de excluí-lo", used.message)
+    }
+
     @Test fun catalogRulesDependOnTheKind() {
         assertEquals(Kind.PART, Kind.parse("part"))
         invalid { Kind.parse("PART") }
