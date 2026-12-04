@@ -66,6 +66,25 @@ test("com um cadastro alterado e não salvo, pergunta antes de recarregar e desc
   expect(screen.queryByLabelText("Código")).toBeNull();
 });
 
+test("com um cadastro alterado e não salvo, pergunta antes de trocar de aba e só sai na confirmação", async () => {
+  serve();
+  await openEngineering();
+  await click("Novo");
+  fireEvent.change(screen.getByLabelText("Código"), { target: { value: "MP-1" } });
+  await click("Equipe");
+  expect(screen.getByRole("dialog", { name: "Sair desta tela?" })).toBeTruthy();
+  await click("Continuar editando");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("button", { name: "Engenharia" }).getAttribute("aria-current")).toBe("page");
+  expect((screen.getByLabelText("Código") as HTMLInputElement).value).toBe("MP-1");
+  await click("Equipe");
+  await click("Sair e descartar");
+  expect(screen.getByRole("button", { name: "Equipe" }).getAttribute("aria-current")).toBe("page");
+  expect(screen.queryByLabelText("Código")).toBeNull();
+  await click("Engenharia");
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
 test("formulário enviado ou fechado não conta como alteração pendente", async () => {
   serve();
   await openEngineering();
