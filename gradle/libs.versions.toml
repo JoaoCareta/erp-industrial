@@ -1,0 +1,2 @@
+[libraries]
+archunit = "com.tngtech.archunit:archunit:1.4.1"

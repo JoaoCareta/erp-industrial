@@ -29,7 +29,7 @@ dependencies {
     runtimeOnly("org.mariadb.jdbc:mariadb-java-client")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.security:spring-security-test")
-    testImplementation("com.tngtech.archunit:archunit:1.4.1")
+    testImplementation(libs.archunit)
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     "mutationFilterCompileOnly"("org.pitest:pitest-entry:1.30.2")
     "pitest"(mutationFilter.output)
