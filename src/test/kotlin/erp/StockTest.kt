@@ -6,7 +6,9 @@ import erp.engineering.domain.Kind
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.shared.adapters.persistence.one
 import erp.stock.api.MaterialPosted
+import erp.stock.api.OpeningCostChanged
 import erp.stock.api.ReservationLine
 import erp.stock.api.StockReservations
 import org.junit.jupiter.api.AfterEach
@@ -432,6 +434,79 @@ class StockTest @Autowired constructor(
         }
         get(path(UUID.randomUUID()), 404)
         put("${path(UUID.randomUUID())}/receipts/$key", incoming(unit), 404)
+    }
+
+    private fun costAudits(material: UUID) = db.one(
+        "select count(*) from access_audit where action='stock.opening-cost.change' and target=?",
+        Int::class.java,
+        "eduk/$material",
+    )
+
+    @Test fun openingCostIsSetAfterTheInventoryAndAuditedOnlyWhenItChanges(events: ApplicationEvents) {
+        val (id, unit) = material()
+        val cost = "${path(id)}/opening-cost"
+        put(cost, mapOf("unitCost" to "35.90"), 409)
+        put("${path(id)}/opening/${UUID.randomUUID()}", incoming(unit))
+        assertTrue(get(path(id))["openingCost"].isNull)
+        assertEquals("35.90", put(cost, mapOf("unitCost" to "35.9"))["openingCost"].stringValue())
+        put(cost, mapOf("unitCost" to "35.90"))
+        assertEquals(1, costAudits(id))
+        assertEquals("40.00", put(cost, mapOf("unitCost" to "40"))["openingCost"].stringValue())
+        assertEquals(2, costAudits(id))
+        assertEquals(2, events.stream(OpeningCostChanged::class.java).filter { it.materialId == id }.count())
+        for (body in listOf(mapOf("unitCost" to "1.001"), mapOf("unitCost" to "-1"), mapOf("unitCost" to 40))) put(cost, body, 400)
+        put("${path(UUID.randomUUID())}/opening-cost", mapOf("unitCost" to "1"), 409)
+        assertEquals("40.00", get(path(id))["openingCost"].stringValue())
+    }
+
+    @Test fun openingCostNeedsTheStockCostsField() {
+        val (id, unit) = material()
+        put("${path(id)}/opening/${UUID.randomUUID()}", incoming(unit))
+        put("${path(id)}/opening-cost", mapOf("unitCost" to "12.50"))
+        val member = "00000000-0000-4000-8000-000000000001"
+        val ana = jwt().jwt { it.subject(member).issuer(System.getenv("OIDC_ISSUER")) }
+        fun grant(key: String) = db.update(
+            "insert into person_rule(plant_id,account_id,permission_key,decision) values('eduk',?,?,'allow')",
+            member,
+            key,
+        )
+        db.update("insert into user_policy(plant_id,account_id) values('eduk',?)", member)
+        try {
+            grant("stock.open")
+            grant("stock.write")
+            val hidden = get(path(id), actor = ana)
+            assertTrue(hidden["openingCost"].isNull)
+            assertFalse(hidden["showsCosts"].booleanValue())
+            put("${path(id)}/opening-cost", mapOf("unitCost" to "1"), 403, ana)
+            grant("stock.data.costs")
+            assertTrue(get(path(id), actor = ana)["showsCosts"].booleanValue())
+            assertEquals("1.00", put("${path(id)}/opening-cost", mapOf("unitCost" to "1"), actor = ana)["openingCost"].stringValue())
+        } finally {
+            db.update("delete from person_rule where plant_id='eduk' and account_id=?", member)
+            db.update("delete from user_policy where plant_id='eduk' and account_id=?", member)
+        }
+    }
+
+    @Test fun competingEqualOpeningCostsAuditOnce() {
+        val (id, unit) = material()
+        put("${path(id)}/opening/${UUID.randomUUID()}", incoming(unit))
+        val start = CyclicBarrier(2)
+        val statuses = Executors.newFixedThreadPool(2).use { pool ->
+            pool.invokeAll(
+                List(2) {
+                    Callable {
+                        start.await(10, TimeUnit.SECONDS)
+                        mvc.put("${path(id)}/opening-cost") {
+                            with(admin)
+                            contentType = MediaType.APPLICATION_JSON
+                            content = """{"unitCost":"7.25"}"""
+                        }.andReturn().response.status
+                    }
+                },
+            ).map { it.get(15, TimeUnit.SECONDS) }
+        }
+        assertEquals(listOf(200, 200), statuses)
+        assertEquals(1, costAudits(id))
     }
 
     @Test fun serializesCompetingFirstMovements() {

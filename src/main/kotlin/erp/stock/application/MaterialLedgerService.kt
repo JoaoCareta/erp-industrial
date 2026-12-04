@@ -7,9 +7,11 @@ import erp.engineering.api.StockCatalog
 import erp.engineering.api.StockedMaterials
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.conflict
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.notFound
 import erp.shared.kernel.pageCursor
@@ -21,9 +23,12 @@ import erp.stock.api.MaterialPosted
 import erp.stock.api.MaterialStock
 import erp.stock.api.MaterialWindow
 import erp.stock.api.MovementKind
+import erp.stock.api.OpeningCostChanged
+import erp.stock.api.OpeningCosts
 import erp.stock.api.StockMaterial
 import erp.stock.domain.LedgerEntry
 import erp.stock.domain.MaterialLedger
+import erp.stock.domain.OpeningCost
 import erp.stock.domain.Posting
 import erp.stock.domain.StockAccount
 import erp.stock.domain.listedAccounts
@@ -51,7 +56,7 @@ class MaterialLedgerService(
     private val lots: InternalLots,
     private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
-) : MaterialStock {
+) : MaterialStock, OpeningCosts {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun list(group: GroupId, plant: PlantId): List<StockMaterial> {
         val active = catalog.list(group).associate { it.id to it.account() }
@@ -87,6 +92,27 @@ class MaterialLedgerService(
         post(group, plant, material, Posting.Reversal(request, source), actor)
 
     override fun reversedMovements(plant: PlantId, among: Collection<UUID>): Set<UUID> = accounts.reversedSources(plant, among)
+
+    override fun unitCosts(plant: PlantId, materials: Set<UUID>) = accounts.openingCosts(plant, materials)
+
+    /**
+     * Grava o custo do inventário inicial sob o bloqueio da conta, que nasce no primeiro lançamento: sem ele não há estoque a
+     * valorizar. Repetir o custo gravado não grava, não audita e não publica.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun setOpeningCost(plant: PlantId, material: UUID, text: String, actor: Actor) {
+        if (accounts.lock(plant, material) == null) conflict("Registre o inventário inicial antes de informar o custo")
+        val current = accounts.openingCosts(plant, listOf(material))[material]
+        val cost = OpeningCost.change(current, text) ?: return
+        accounts.storeOpeningCost(plant, material, cost.amount)
+        audit.record(
+            actor,
+            AuditedOperation.STOCK_OPENING_COST_CHANGE,
+            "$plant/$material",
+            "${current?.let { Money.of(it) } ?: "sem custo"} -> $cost",
+        )
+        events.publishEvent(OpeningCostChanged(plant, material))
+    }
 
     /**
      * O bloqueio da conta serializa os lançamentos do material. A chave da requisição tem escopo de fábrica e a comparação

@@ -142,6 +142,21 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
         )
     }.filterNotNull().toSet()
 
+    override fun openingCosts(plant: PlantId, materials: Collection<UUID>): Map<UUID, BigDecimal> =
+        materials.chunked(IN_CHUNK).flatMap { ids ->
+            db.query(
+                """select material_id,opening_cost from stock_account
+                where plant_id=? and opening_cost is not null and material_id in (${ids.joinToString(",") { "?" }})""",
+                { row, _ -> row.getObject("material_id", UUID::class.java) to row.getBigDecimal("opening_cost") },
+                plant.value,
+                *ids.toTypedArray(),
+            )
+        }.toMap()
+
+    override fun storeOpeningCost(plant: PlantId, material: UUID, cost: BigDecimal) {
+        db.update("update stock_account set opening_cost=? where plant_id=? and material_id=?", cost, plant.value, material)
+    }
+
     override fun append(movement: NewMovement) = with(movement) {
         db.update(
             """insert into stock_movement(plant_id,material_id,request_id,kind,quantity,source_id,order_id,report_id,

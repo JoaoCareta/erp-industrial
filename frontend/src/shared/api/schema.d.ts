@@ -2080,6 +2080,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/stock/materials/{materialId}/opening-cost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Informar o custo unitário do inventário inicial
+         * @description Custos usa este valor enquanto o material não tiver compra. Repetir o custo gravado não grava nem audita.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    materialId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Reais por unidade do material, com até duas casas decimais */
+                        unitCost: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Extrato com o custo gravado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StockStatement"];
+                    };
+                };
+                /** @description Custo inválido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem permissão de lançar estoque ou sem acesso aos custos do Estoque */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description O material ainda não tem lançamento nesta unidade */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/stock/materials/{materialId}/receipts/{requestId}": {
         parameters: {
             query?: never;
@@ -8370,6 +8449,10 @@ export interface components {
             movementCount: number;
             /** @description Pede a página anterior do extrato; nulo na última */
             next: string | null;
+            /** @description Custo unitário do inventário inicial em reais; nulo sem custo informado ou para quem não vê stock.data.costs */
+            openingCost?: string | null;
+            /** @description A conta vê e informa o custo do inventário inicial (stock.data.costs) */
+            showsCosts?: boolean;
             /** @description Uma página do extrato, do mais recente para o mais antigo */
             movements: components["schemas"]["StockMovement"][];
             releases?: components["schemas"]["ReservationRelease"][];

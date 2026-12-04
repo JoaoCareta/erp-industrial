@@ -238,6 +238,25 @@ class WorkbookCommercialTest @Autowired constructor(
         assertEquals(amount("15!N4", "custo_completo"), simulate("Loja", "K", "L", "M")["price"].asString())
     }
 
+    @Test fun openingCostPricesAMaterialUntilItsFirstPurchase() {
+        val wood = item(Kind.MATERIAL, "Placa do inventário", plate)
+        publish(listOf(PieceLine(item(Kind.PART, "Peça de teste"), 1, listOf("Conferência"))), listOf(MaterialLine(wood, plate, BigDecimal.ONE)))
+        put("stock/materials/$wood/opening/${UUID.randomUUID()}", mapOf("unitId" to plate, "quantity" to "500"))
+        fun unitCost() = call(
+            HttpMethod.POST,
+            "costs/products/$product/versions/1/simulation",
+            mapOf("method" to "last", "stages" to listOf(mapOf("name" to "Conferência", "rate" to "0")), "external" to "0"),
+        )["materials"].single()["unitCost"]
+        assertTrue(unitCost().isNull)
+        val balance = put("stock/materials/$wood/opening-cost", mapOf("unitCost" to "35.9"))
+        assertEquals("35.90", balance["openingCost"].asString())
+        assertTrue(balance["showsCosts"].asBoolean())
+        assertEquals("500", balance["physical"].asString())
+        assertEquals(0, "35.90".toBigDecimal().compareTo(unitCost().asString().toBigDecimal()))
+        purchase(wood, plate, BigDecimal.TEN, "140".toBigDecimal())
+        assertEquals(0, "14".toBigDecimal().compareTo(unitCost().asString().toBigDecimal()))
+    }
+
     @Test fun laborUsesTheElevenLaserTimesOfTheUnassembledVariant() {
         // Columns D, F and H of "2. Estrutura Roteiros", rows 55–65. Row 66 has no laser operation.
         val steps = listOf("Corte Laser", "Limpeza", "Emb. Parcial")

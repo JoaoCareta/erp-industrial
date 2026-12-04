@@ -23,6 +23,7 @@ const historyLabels: Record<string, string> = {
   "context.read": "Entrou no ERP",
   "planning.separation.cancel": "Cancelou separação",
   "stock.reverse": "Estornou movimento de estoque",
+  "stock.opening-cost.change": "Alterou custo do inventário inicial",
   "purchasing.reverse": "Estornou compra",
   "sales.cancel": "Cancelou venda",
   "costs.channel.change": "Alterou canal de venda",

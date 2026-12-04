@@ -8,12 +8,14 @@ import erp.engineering.api.StockCatalog
 import erp.engineering.api.StockItemReference
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
+import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.notFound
 import erp.stock.api.Balance
 import erp.stock.api.FinishedStock
 import erp.stock.api.KitBalance
 import erp.stock.api.MaterialStock
+import erp.stock.api.OpeningCosts
 import erp.stock.api.StockMaterial
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -49,6 +51,7 @@ class StockInventoryService(
     private val finished: FinishedStock,
     private val accounts: FinishedAccounts,
     private val catalog: StockCatalog,
+    private val openingCosts: OpeningCosts,
 ) {
     fun materials(group: GroupId, plant: PlantId): List<InventoryMaterial> {
         val intermediate = catalog.subproducts(group)
@@ -71,14 +74,18 @@ class StockInventoryService(
         }
     }
 
-    /** Extrato do material; o autor de cada conferência só aparece para quem vê `stock.data.people`. */
+    /**
+     * Extrato do material; o autor de cada conferência só aparece para quem vê `stock.data.people`, e o custo do inventário
+     * inicial para quem vê `stock.data.costs`.
+     */
     fun balance(scope: RecordScope, plant: PlantId, material: UUID, cursor: String? = null): Balance {
         val balance = stock.balance(scope.group, plant, material, cursor)
-        return if (scope.shows(Permission.STOCK_PEOPLE)) {
-            balance
-        } else {
-            balance.copy(movements = balance.movements.map { it.copy(actorName = null) })
-        }
+        val costs = scope.shows(Permission.STOCK_COSTS)
+        return balance.copy(
+            movements = if (scope.shows(Permission.STOCK_PEOPLE)) balance.movements else balance.movements.map { it.copy(actorName = null) },
+            openingCost = if (costs) openingCosts.unitCosts(plant, setOf(material))[material]?.let { Money.of(it).toString() } else null,
+            showsCosts = costs,
+        )
     }
 
     fun products(group: GroupId, plant: PlantId, product: UUID? = null): List<StockItemReference> =

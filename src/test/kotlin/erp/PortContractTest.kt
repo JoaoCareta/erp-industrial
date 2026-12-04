@@ -12,6 +12,7 @@ import erp.production.api.StageLocator
 import erp.production.api.StageTotals
 import erp.purchasing.api.PriceMethod
 import erp.purchasing.api.PurchasePrices
+import erp.stock.api.OpeningCosts
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -40,6 +41,7 @@ class PortContractTest @Autowired constructor(
     private val stages: StageLocator,
     private val totals: StageTotals,
     private val prices: PurchasePrices,
+    private val openingCosts: OpeningCosts,
     private val services: PendingServices,
     private val sectors: PlantSectors,
     private val accounts: AccountNames,
@@ -85,7 +87,11 @@ class PortContractTest @Autowired constructor(
         for (method in PriceMethod.entries) assertEquals(emptyMap<UUID, Any>(), prices.unitCosts(plant, method, setOf(UUID.randomUUID())))
     }
 
-    @Test fun pendingServicesAreEmptyWithoutLots() = assertTrue(services.groups(plant).isEmpty())
+    /** Material sem custo do inventário inicial fica fora do mapa, e a simulação o trata como sem preço. */
+    @Test fun openingCostsListOnlyCostedMaterials() =
+        assertEquals(emptyMap<UUID, Any>(), openingCosts.unitCosts(plant, setOf(UUID.randomUUID())))
+
+    @Test fun pendingServicesAreEmptyWithoutLots()= assertTrue(services.groups(plant).isEmpty())
 
     /** A segurança recusa o token de um emissor que não é cliente ativo: o provedor responde nulo, sem erro. */
     @Test fun trustedIssuersIgnoreUnknownIssuers() = assertNull(issuers.jwks("https://desconhecido.example/realms/x"))

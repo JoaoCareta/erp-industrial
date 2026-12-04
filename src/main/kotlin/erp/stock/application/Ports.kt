@@ -64,6 +64,10 @@ interface MaterialAccounts {
     fun reversedSources(plant: PlantId, among: Collection<UUID>): Set<UUID>
 
     fun append(movement: NewMovement)
+
+    fun openingCosts(plant: PlantId, materials: Collection<UUID>): Map<UUID, BigDecimal>
+
+    fun storeOpeningCost(plant: PlantId, material: UUID, cost: BigDecimal)
 }
 
 data class LedgerTotals(val physical: BigDecimal, val consumed: BigDecimal, val firstConsumptionAt: Instant?)
