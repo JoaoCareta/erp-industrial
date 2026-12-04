@@ -5,13 +5,14 @@ import { useApi } from "../../shared/session/PlantSession";
 import { administrationPaths } from "../api";
 import {
   profileName,
-  selectedIds,
+  toggledIds,
   type Directory,
   type PersonEntry,
   type Team,
   type TeamInput,
 } from "../domain/administration";
 import { EditorActions, RightsPicker, type EditorProps } from "./EditorParts";
+import { formText } from "../../shared/ui/forms";
 
 /** Integrantes escolhidos na lista paginada; quem está fora da página continua marcado. */
 function MemberPicker({
@@ -45,7 +46,7 @@ function MemberPicker({
                 type="checkbox"
                 aria-label={p.name}
                 checked={members.includes(p.id)}
-                onChange={(e) => change(selectedIds(members, p.id, e.target.checked))}
+                onChange={() => change(toggledIds(members, p.id))}
               />
               <span className="ua-member">
                 {p.name}
@@ -61,13 +62,19 @@ function MemberPicker({
   );
 }
 
-export function TeamEditor({ directory, team, busy, onSave, onCancel }: EditorProps<TeamInput> & { team?: Team }) {
+export function TeamEditor({
+  directory,
+  team,
+  busy,
+  onSave,
+  onCancel,
+}: Readonly<EditorProps<TeamInput> & { team?: Team }>) {
   const [rights, setRights] = useState(team?.rights ?? []);
   const [members, setMembers] = useState(team?.memberIds ?? []);
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    onSave({ name: String(data.get("name")).trim(), sectorId: String(data.get("sector")), rights, memberIds: members });
+    onSave({ name: formText(data, "name").trim(), sectorId: formText(data, "sector"), rights, memberIds: members });
   }
   return (
     <form className="ua-form" onSubmit={submit}>
@@ -75,11 +82,11 @@ export function TeamEditor({ directory, team, busy, onSave, onCancel }: EditorPr
         <legend>{team ? "Editar equipe" : "Criar equipe"}</legend>
         <div className="ua-grid">
           <label>
-            Nome da equipe
+            {"Nome da equipe"}
             <input required name="name" pattern=".*\S.*" maxLength={64} defaultValue={team?.name} />
           </label>
           <label>
-            Setor
+            {"Setor"}
             <select required name="sector" defaultValue={team?.sectorId ?? ""}>
               <option value="">Escolha um setor</option>
               {directory.sectors.map((s) => (

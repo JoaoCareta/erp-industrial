@@ -1,11 +1,9 @@
-.cost-ficha {
-  container-type: inline-size;
-}
 .cost-ficha :where([hidden]) {
   display: none !important;
 }
 /* Seletor de produto e botão de canais na mesma linha, alinhados pela base; o restante ocupa a largura toda. */
 .cost-ficha {
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: end;
@@ -32,6 +30,10 @@
   margin: 0.75rem 0;
 }
 .cost-tabs {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   border-bottom: 1px solid var(--edge);
   gap: 1.2rem;
 }

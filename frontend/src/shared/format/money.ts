@@ -20,7 +20,7 @@ export function money(value: string): string {
 /** Texto de um campo em reais: ponto vira vírgula, só dígitos e uma vírgula, no máximo duas casas. */
 export function moneyText(raw: string): string {
   const [whole, ...rest] = raw
-    .replace(/\./g, ",")
+    .replaceAll(".", ",")
     .replace(/[^\d,]/g, "")
     .split(",");
   return rest.length ? whole + "," + rest.join("").slice(0, 2) : whole;

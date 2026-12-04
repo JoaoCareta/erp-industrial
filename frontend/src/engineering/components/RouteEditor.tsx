@@ -10,7 +10,7 @@ function insertStep(steps: string[], choices: string[], step: string): string[] 
   return next;
 }
 
-export function RouteEditor({ steps, update }: { steps: string[]; update: (steps: string[]) => void }) {
+export function RouteEditor({ steps, update }: Readonly<{ steps: string[]; update: (steps: string[]) => void }>) {
   const [choices] = useState(() => Array.from(new Set([...standardSteps, ...steps])));
   const dragged = useRef<number | null>(null);
   function move(from: number, to: number) {

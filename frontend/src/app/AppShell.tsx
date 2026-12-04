@@ -13,15 +13,15 @@ type Context = { accountId: string; units: Plant[] };
  */
 function useAccountContext(token: () => Promise<string>) {
   const [context, setContext] = useState<Context | null>(null);
-  const [selected, select] = useState("");
-  const [generation, reload] = useState(0);
-  const [message, notify] = useState("");
+  const [selected, setSelected] = useState("");
+  const [generation, setGeneration] = useState(0);
+  const [message, setMessage] = useState("");
   const api = useMemo(
     () =>
       createHttpClient({
         token,
         onAccessLost: (path) => {
-          if (path !== "me/context") reload((n) => n + 1);
+          if (path !== "me/context") setGeneration((n) => n + 1);
         },
       }),
     [token],
@@ -36,14 +36,14 @@ function useAccountContext(token: () => Promise<string>) {
       try {
         const next = await api<Context>("me/context", "GET", undefined, signal);
         const current = next.units.length === 1 ? next.units[0] : rememberedPlant(next.accountId, next.units);
-        select(current?.id ?? "");
+        setSelected(current?.id ?? "");
         if (!current) forgetPlant(next.accountId);
         setContext(next);
-        notify("");
+        setMessage("");
       } catch (error) {
         if (signal.aborted) return;
         setContext(null);
-        notify((error as Error).message);
+        setMessage((error as Error).message);
       } finally {
         pending = false;
       }
@@ -64,7 +64,7 @@ function useAccountContext(token: () => Promise<string>) {
   }, [api, generation]);
   const choose = useCallback(
     (id: string) => {
-      select(id);
+      setSelected(id);
       if (context) rememberPlant(context.accountId, context.units, id);
     },
     [context],
@@ -74,10 +74,10 @@ function useAccountContext(token: () => Promise<string>) {
 
 type Picker = { context: Context; selected: string; choose: (id: string) => void };
 
-function UnitPicker({ context, selected, choose }: Picker) {
+function UnitPicker({ context, selected, choose }: Readonly<Picker>) {
   return (
     <label className="unit-picker">
-      Trocar unidade
+      Trocar unidade{" "}
       <select value={selected} onChange={(e) => choose(e.target.value)}>
         <option value="" disabled>
           Escolha uma unidade
@@ -117,12 +117,12 @@ function Controls({
   plant,
   picker,
   logout,
-}: {
+}: Readonly<{
   context: Context | null;
   plant?: Plant;
   picker: ReactNode;
   logout: () => void;
-}) {
+}>) {
   const groupName = (plant ?? context?.units[0])?.groupName;
   return (
     <div className="station-controls">
@@ -162,7 +162,7 @@ function statusText(message: string, context: Context | null): string {
   return context.units.length ? "Escolha uma unidade" : "Nenhuma unidade liberada";
 }
 
-export function AppShell({ token, logout }: { token: () => Promise<string>; logout: () => void }) {
+export function AppShell({ token, logout }: Readonly<{ token: () => Promise<string>; logout: () => void }>) {
   const { api, context, selected, choose, message } = useAccountContext(token);
   const { route, navigate } = useRoute();
   const plant = context?.units.find((p) => p.id === selected);

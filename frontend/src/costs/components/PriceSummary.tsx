@@ -21,7 +21,12 @@ function resultNote({ margin, net }: Result) {
     : "Informe o preço, o custo e as taxas para estimar o resultado.";
 }
 
-function FeeBreakdown({ channel, productName, result, slots }: Omit<Props, "price" | "direct" | "complete">) {
+function feeText(value: number, shown: string | null, amount: number | null) {
+  if (shown === null) return currency(value);
+  return amount === null ? shown : shown + " · " + currency(amount);
+}
+
+function FeeBreakdown({ channel, productName, result, slots }: Readonly<Omit<Props, "price" | "direct" | "complete">>) {
   return (
     <details>
       <summary>Composição das taxas</summary>
@@ -37,11 +42,7 @@ function FeeBreakdown({ channel, productName, result, slots }: Omit<Props, "pric
                 <small>{key === "fixed" ? "Padrão em R$ por unidade" : "Percentual sobre o preço final"}</small>
               </span>
               <span>
-                {value !== null && (
-                  <strong>
-                    {shown === null ? currency(value) : shown + (amount === null ? "" : " · " + currency(amount))}
-                  </strong>
-                )}{" "}
+                {value !== null && <strong>{feeText(value, shown, amount)}</strong>}{" "}
                 {slots.action(key, rateLabels[key], value === null)}
               </span>
             </div>
@@ -62,7 +63,7 @@ function FeeBreakdown({ channel, productName, result, slots }: Omit<Props, "pric
 }
 
 /** Resultado estimado por unidade: preço final menos custo direto e taxas do canal. */
-export function PriceSummary(props: Props) {
+export function PriceSummary(props: Readonly<Props>) {
   const { price, direct, result, complete, slots } = props;
   return (
     <section aria-label="Resumo por unidade">

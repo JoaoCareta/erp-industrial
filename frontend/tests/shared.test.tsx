@@ -9,8 +9,10 @@ import { forgetAllCommands, useIdempotentCommand } from "../src/shared/commands/
 import { parseDecimal, parsePositiveDecimal } from "../src/shared/domain/decimal";
 import { currentWeek, isoWeek, todayIn, withinYear } from "../src/shared/format/dates";
 import { money } from "../src/shared/format/money";
+import { displayQuantity } from "../src/shared/format/quantity";
 import { useRead } from "../src/shared/reads/useRead";
 import type { Route } from "../src/shared/navigation/routes";
+import { keyed } from "../src/shared/ui/keyed";
 
 describe("decimal", () => {
   test("aceita vírgula, devolve o texto canônico e respeita 12 inteiros e 6 casas", () => {
@@ -166,4 +168,17 @@ test("o pedido nunca sai de /api/ na própria origem", async () => {
   await expect(api("../auth")).rejects.toMatchObject({ status: 400 });
   expect(fetch).not.toHaveBeenCalled();
   vi.restoreAllMocks();
+});
+
+describe("formatos e chaves", () => {
+  test("quantidade agrupa milhares e corta zeros finais", () => {
+    expect(displayQuantity("1234567.500", "PL")).toBe("1.234.567,5 PL");
+    expect(displayQuantity("-1234.000", "CX")).toBe("-1.234 CX");
+    expect(displayQuantity("123", "kit")).toBe("123 kit");
+    expect(displayQuantity("0.0", "kg")).toBe("0 kg");
+  });
+
+  test("chave pelo conteúdo numera as repetições", () => {
+    expect(keyed(["Corte", "Dobra", "Corte"], (s) => s).map((k) => k.key)).toEqual(["Corte", "Dobra", "Corte\n2"]);
+  });
 });

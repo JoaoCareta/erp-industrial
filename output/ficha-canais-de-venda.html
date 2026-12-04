@@ -114,7 +114,7 @@
             <label class="field">Canal de venda<select id="cf-channel"></select></label>
             <div id="cf-offer"><div class="row"><span>Preço de referência do canal</span><span class="ref-control"><strong id="cf-ref"></strong><button type="button" class="secondary" id="cf-edit-ref" aria-expanded="false" aria-controls="cf-ref-form">Editar</button></span></div>
               <form id="cf-ref-form" class="inline-editor" hidden><label class="field">Preço de referência (R$)<input id="cf-new-ref" type="number" min="0.01" step="0.01" required></label><p class="config-scope" id="cf-ref-scope"></p><div class="actions"><button class="secondary" type="button">Salvar referência</button></div></form>
-              <p id="cf-ref-feedback" class="field-feedback" role="status"></p>
+              <output id="cf-ref-feedback" class="field-feedback"></output>
               <div class="form-grid">
                 <label class="field">Ajustar por<select id="cf-mode"><option value="price">Preço final</option><option value="discount">Desconto em %</option></select></label>
                 <label class="field"><span id="cf-driver-label">Preço final (R$)</span><input id="cf-driver" type="number" min="0" step="0.01"></label>
@@ -136,7 +136,7 @@
               <label class="field" id="cf-fixed-scope-field" hidden>Aplicar taxa fixa a<select id="cf-fixed-scope"><option value="channel">Todos os produtos do canal</option><option value="product">Somente este produto neste canal</option></select></label>
               <p id="cf-rate-owner" class="config-scope"></p><form id="cf-rate-form"><div class="fee-grid" id="cf-rate-inputs"></div><p class="footnote">Use zero quando a taxa não se aplicar. Um campo em branco fica pendente.</p><div class="actions"><button type="button" class="primary" id="cf-save-rate">Salvar no canal</button><button type="button" class="secondary" id="cf-inherit-rate" hidden>Voltar a usar a taxa do canal</button></div></form>
             </section>
-            <p class="field-feedback" id="cf-rate-feedback" role="status"></p>
+            <output class="field-feedback" id="cf-rate-feedback"></output>
           </aside>
         </div><p class="footnote">Simulação para uma unidade. Custo e exemplo Shopee da planilha de 2024. Site próprio e WhatsApp usam valores ilustrativos.</p></div>
       </section>
@@ -152,7 +152,7 @@
         <p class="eyebrow">Vendas · demonstração</p><h2>Rascunho de venda</h2><div class="workspace">
           <div class="panel"><div class="section-head"><h3>Relógio de parede do Naruto em MDF</h3><span class="tag">Manual</span></div>
             <div class="row"><span>Canal escolhido</span><strong id="cf-draft-channel"></strong></div><div class="row"><span>Quantidade</span><strong>1 unidade</strong></div><div class="row"><span>Preço de referência</span><strong id="cf-draft-ref"></strong></div><div class="row"><span id="cf-draft-delta-label">Desconto concedido</span><strong id="cf-draft-delta"></strong></div></div>
-          <aside class="panel"><p class="eyebrow">Total da venda</p><p class="metric-value" id="cf-draft-total"></p><p class="muted">Pronto para conferência em Vendas.</p></aside>
+          <aside class="panel" aria-label="Total da venda"><p class="eyebrow">Total da venda</p><p class="metric-value" id="cf-draft-total"></p><p class="muted">Pronto para conferência em Vendas.</p></aside>
         </div><div class="actions"><button type="button" class="secondary" id="cf-back-draft">Voltar à negociação</button></div>
       </section>
       <section id="cf-import" hidden aria-label="Prévia de importação futura">
@@ -160,14 +160,14 @@
         <div class="workspace"><section class="panel"><div class="section-head"><h3>Pedido de exemplo</h3><span class="tag">Importado · prévia</span></div>
           <div class="row"><span>Loja de origem</span><strong>Loja de demonstração</strong></div><div class="row"><span>Canal reconhecido</span><strong>Mercado Livre</strong></div>
           <div class="row"><span>Pedido externo</span><strong>DEMO-1042</strong></div><div class="row"><span>Produto vinculado pelo SKU</span><strong>Relógio de parede do Naruto em MDF</strong></div><div class="row"><span>SKU da variação</span><strong>REL-MDF-01</strong></div></section>
-          <aside class="panel"><p class="eyebrow">Preço pago pelo cliente</p><p class="metric-value">R$ 30,00</p><div class="row"><span>Preço informado pelo canal</span><strong>R$ 35,00</strong></div><div class="row"><span>Cupom da loja</span><strong>R$ 5,00</strong></div><div class="row"><span>Taxas efetivas</span><strong>A conciliar</strong></div></aside></div>
+          <aside class="panel" aria-label="Preço pago pelo cliente"><p class="eyebrow">Preço pago pelo cliente</p><p class="metric-value">R$ 30,00</p><div class="row"><span>Preço informado pelo canal</span><strong>R$ 35,00</strong></div><div class="row"><span>Cupom da loja</span><strong>R$ 5,00</strong></div><div class="row"><span>Taxas efetivas</span><strong>A conciliar</strong></div></aside></div>
         <div class="actions"><button class="secondary" type="button" id="cf-back-import">Voltar aos canais</button></div>
       </section>
-      <div id="cf-save-notice" hidden><p class="field-feedback" role="status" id="cf-save-message"></p><button type="button" class="inline-action" id="cf-save-retry">Tentar salvar novamente</button></div>
+      <div id="cf-save-notice" hidden><output class="field-feedback" id="cf-save-message"></output><button type="button" class="inline-action" id="cf-save-retry">Tentar salvar novamente</button></div>
     </div>
   </div>
   <template id="cf-channel-template"><div>
-    <div class="settings-row"><div><strong data-name></strong><small>Entrada manual · <span data-status>Taxas definidas</span><button type="button" class="inline-action" data-pending aria-expanded="false" hidden>Taxas a configurar</button></small></div><button class="secondary" type="button" data-edit aria-expanded="false">Taxas</button><label class="toggle"><input type="checkbox" data-active><span data-active-label></span></label></div>
+    <div class="settings-row"><div><strong data-name></strong><small>Entrada manual · <span data-status>Taxas definidas</span><button type="button" class="inline-action" data-pending aria-expanded="false" hidden>Taxas a configurar</button></small></div><button class="secondary" type="button" data-edit aria-expanded="false">Taxas</button><label class="toggle"><input type="checkbox" data-active><span data-active-label>Habilitado</span></label></div>
     <div class="panel fee-editor inline-editor" data-editor hidden><form><p class="config-scope" data-owner></p><div class="fee-grid"></div><p class="footnote">Use zero quando a taxa não se aplicar. Campos em branco ficam pendentes.</p><div class="actions"><button class="secondary" type="button">Salvar no canal</button></div></form></div>
   </div></template>
 </div>
@@ -246,6 +246,15 @@
     });
   }
   el('save-retry').onclick=saveConfiguration;
+  function validChannelSetting(c,restored) {
+    return c && identifier(c.id) && !restored.has(c.id) && typeof c.name==='string' &&
+      c.name.trim() && c.name.length<=70 && typeof c.active==='boolean' && c.rates &&
+      keys.every(k=>validAmount(c.rates[k],0,k==='fixed'?Number.MAX_SAFE_INTEGER:10000));
+  }
+  function validProductPrice(row,restored) {
+    return row && identifier(row.productId) && restored.has(row.channelId) &&
+      validAmount(row.ref,1) && validAmount(row.fixedOverride);
+  }
   function restoreConfiguration(snapshot) {
     const config=snapshot?.privateContent;
     if (config?.schema!=='erp-channels-1' || !Number.isSafeInteger(config.revision) ||
@@ -253,9 +262,7 @@
         !Array.isArray(config.productPrices) || stateBytes(snapshot)>=16384) return false;
     const restored=new Map(), seenNames=new Set(), seenPrices=new Set(), other=[];
     for (const c of config.channelSettings) {
-      if (!c || !identifier(c.id) || restored.has(c.id) || typeof c.name!=='string' ||
-          !c.name.trim() || c.name.length>70 || typeof c.active!=='boolean' || !c.rates ||
-          !keys.every(k=>validAmount(c.rates[k],0,k==='fixed'?Number.MAX_SAFE_INTEGER:10000))) return false;
+      if (!validChannelSetting(c,restored)) return false;
       const name=c.name.trim();
       const nameKey=name.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('pt-BR');
       if (seenNames.has(nameKey)) return false;
@@ -265,8 +272,7 @@
     }
     if (![...builtInIds].every(id=>restored.has(id))) return false;
     for (const row of config.productPrices) {
-      if (!row || !identifier(row.productId) || !restored.has(row.channelId) ||
-          !validAmount(row.ref,1) || !validAmount(row.fixedOverride)) return false;
+      if (!validProductPrice(row,restored)) return false;
       const key=row.productId+'/'+row.channelId;
       if (seenPrices.has(key)) return false;
       seenPrices.add(key);
@@ -322,24 +328,25 @@
     el('offer').hidden=!c;
     el('empty').hidden=!!c;
     el('empty').textContent=channels.some(item=>item.active)?'Escolha o canal em que a venda foi feita.':'Habilite um canal em Configurar canais para preparar a venda.';
-    if (c) {
-      const offer=offerFor(c);
-      el('ref').hidden=c.ref===null;
-      el('ref').textContent=c.ref===null?'':money(c.ref);
-      el('edit-ref').textContent=c.ref===null?'A configurar':'Editar';
-      el('edit-ref').className=c.ref===null?'inline-action':'secondary';
-      el('edit-ref').setAttribute('aria-label',c.ref===null?'A configurar: preço de referência do produto neste canal':'Editar preço de referência do produto neste canal');
-      el('ref-scope').textContent='Salvo na ficha deste produto para '+c.name+'.';
-      el('mode').querySelector('[value="discount"]').disabled=c.ref===null;
-      el('mode').value=offer.mode;
-      const byPrice=offer.mode==='price';
-      el('driver-label').textContent=byPrice?'Preço final (R$)':'Desconto (%)';
-      el('driver').min='0';
-      if (byPrice) el('driver').removeAttribute('max'); else el('driver').max='100';
-      const value=byPrice?offer.price:offer.discount;
-      el('driver').value=value===null?'':(value/100).toFixed(2);
-    }
+    if (c) showOffer(c);
     calculate();
+  }
+  function showOffer(c) {
+    const offer=offerFor(c);
+    el('ref').hidden=c.ref===null;
+    el('ref').textContent=c.ref===null?'':money(c.ref);
+    el('edit-ref').textContent=c.ref===null?'A configurar':'Editar';
+    el('edit-ref').className=c.ref===null?'inline-action':'secondary';
+    el('edit-ref').setAttribute('aria-label',c.ref===null?'A configurar: preço de referência do produto neste canal':'Editar preço de referência do produto neste canal');
+    el('ref-scope').textContent='Salvo na ficha deste produto para '+c.name+'.';
+    el('mode').querySelector('[value="discount"]').disabled=c.ref===null;
+    el('mode').value=offer.mode;
+    const byPrice=offer.mode==='price';
+    el('driver-label').textContent=byPrice?'Preço final (R$)':'Desconto (%)';
+    el('driver').min='0';
+    if (byPrice) el('driver').removeAttribute('max'); else el('driver').max='100';
+    const value=byPrice?offer.price:offer.discount;
+    el('driver').value=value===null?'':(value/100).toFixed(2);
   }
   function changeText(c,price) {
     if (!c || c.ref===null || price===null) return ['Desconto desta venda','—'];
@@ -420,11 +427,17 @@
     el('fixed-scope').value=key==='fixed' && c.fixedOverride!=null?'product':'channel';
     populateRateEditor();
   }
+  function rateText(key,rate,amount) {
+    if(rate==null)return 'A configurar';
+    if(key==='fixed')return money(rate);
+    const total=amount==null?'':' · '+money(amount);
+    return pct(rate/100)+total;
+  }
   function updateRateRow(c,key,rate,amount) {
     const value=rateButton(key);
     const label=value.previousElementSibling;label.textContent=names[keys.indexOf(key)];
     if(key==='fixed' && c.fixedOverride!=null)label.append(' · deste produto');
-    value.textContent=rate==null?'A configurar':key==='fixed'?money(rate):pct(rate/100)+(amount==null?'':' · '+money(amount));
+    value.textContent=rateText(key,rate,amount);
     value.setAttribute('aria-label',(rate==null?'A configurar: ':'Editar ')+names[keys.indexOf(key)]+' em '+c.name);
   }
   el('pending-fees').onclick=()=>openRateEditor('all');
@@ -453,26 +466,45 @@
       c.fixedOverride=null;finishRateEdit('fixed','Este produto voltou a usar a taxa fixa de '+c.name+'.');
     }
   };
+  function priceFrom(c,byPrice,v) {
+    if(byPrice)return Math.round(v*100);
+    return Math.round(c.ref*(10000-Math.round(v*100))/10000);
+  }
+  function rememberOffer(c,byPrice,discount,price) {
+    const offer=offerFor(c);
+    if(byPrice) {offer.price=price; offer.discount=price===null || c.ref===null?null:Math.round((c.ref-price)/c.ref*10000);}
+    else {offer.discount=discount; offer.price=price;}
+  }
+  function driverError(c,valid,byPrice) {
+    if(!c || valid || !el('driver').value && !el('driver').validity.badInput)return '';
+    return byPrice?'Informe um preço a partir de zero, com até duas casas decimais.':'Informe um desconto entre 0% e 100%, com até duas casas decimais.';
+  }
+  function feeAmount(key,rate,price) {
+    if(rate===null || price===null)return null;
+    return key==='fixed'?rate:Math.round(price*rate/10000);
+  }
+  function marginText(price,net) {
+    return price>0?pct(net/price*100)+' de margem sobre a venda':'Margem indisponível com preço zero';
+  }
+  function pendingText(c,missing) {
+    if(!c)return 'Selecione um canal.';
+    return missing?'Configure as taxas pendentes para calcular o resultado.':'Informe o preço desta venda.';
+  }
   function calculate() {
     const c=current();
     const byPrice=el('mode').value==='price';
     const v=el('driver').valueAsNumber;
     const valid=c && Number.isFinite(v) && el('driver').validity.valid && v>=0 && (byPrice || v<=100);
-    const price=valid?(byPrice?Math.round(v*100):Math.round(c.ref*(10000-Math.round(v*100))/10000)):null;
-    if(c) {
-      const offer=offerFor(c);
-      if(byPrice) {offer.price=price; offer.discount=price===null || c.ref===null?null:Math.round((c.ref-price)/c.ref*10000);}
-      else {offer.discount=valid?Math.round(v*100):null; offer.price=price;}
-    }
-    el('error').textContent = !c || valid || !el('driver').value && !el('driver').validity.badInput ? '' :
-      (byPrice?'Informe um preço a partir de zero, com até duas casas decimais.':'Informe um desconto entre 0% e 100%, com até duas casas decimais.');
+    const price=valid?priceFrom(c,byPrice,v):null;
+    if(c)rememberOffer(c,byPrice,valid?Math.round(v*100):null,price);
+    el('error').textContent=driverError(c,valid,byPrice);
     el('use').disabled=price===null;
     const [label,delta]=changeText(c,price);
     el('change-label').textContent=label; el('change').textContent=delta;
     el('out-price').textContent=price===null?'—':money(price);
     const totals=c?keys.map(k=>{
       const rate=activeRate(c,k);
-      const amount=rate===null || price===null?null:k==='fixed'?rate:Math.round(price*rate/10000);
+      const amount=feeAmount(k,rate,price);
       updateRateRow(c,k,rate,amount);
       return amount;
     }):[];
@@ -485,8 +517,7 @@
     el('fees-detail').hidden=!c;
     el('result').textContent=all?money(net):'—';
     el('result').classList.toggle('loss',all && net<0);
-    el('margin').textContent=all?(price>0?pct(net/price*100)+' de margem sobre a venda':'Margem indisponível com preço zero'):
-      !c?'Selecione um canal.':missing?'Configure as taxas pendentes para calcular o resultado.':'Informe o preço desta venda.';
+    el('margin').textContent=all?marginText(price,net):pendingText(c,missing);
   }
   el('channel').addEventListener('change',()=>{selected=el('channel').value;refreshOffer();});
   el('edit-ref').onclick=()=>{
@@ -551,7 +582,7 @@
         get('active-label').textContent=c.active?'Habilitado':'Desabilitado';
         check.checked=c.active;
       }
-      check.onchange=()=>{c.active=check.checked;if(!c.active && c.id===selected)selected='';status();saveConfiguration();};
+      check.onchange=()=>{c.active=check.checked;if(!c.active && c.id===selected){selected='';}status();saveConfiguration();};
       const grid=row.querySelector('.fee-grid');
       function expandEditor(expand) {
         editor.hidden=!expand;button.setAttribute('aria-expanded',String(expand));

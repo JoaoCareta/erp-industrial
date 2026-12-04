@@ -59,10 +59,11 @@ h2 + p,
 h3 + p {
   margin-top: 0.5rem;
 }
-p[role="status"] {
+/* O retorno de uma operação é um <output> dentro do parágrafo. */
+p:has(> output) {
   margin-bottom: 1rem;
 }
-p[role="status"]:empty {
+p:has(> output:empty) {
   display: none;
 }
 :focus-visible {
@@ -218,7 +219,7 @@ legend + * {
   border: 0;
   background: transparent;
 }
-.entry-form > p[role="status"] {
+.entry-form > p:has(> output) {
   margin: 0.75rem 0 0;
 }
 /* A explicação da operação fica numa linha própria, acima do botão, e não colada nele. */
@@ -318,6 +319,7 @@ select {
   min-width: 0;
   color: var(--text);
   background: var(--field);
+  font-size: 1rem;
 }
 input::placeholder {
   color: var(--muted);
@@ -351,10 +353,6 @@ label {
   margin: 0.35rem 0.75rem 0.65rem 0;
   color: var(--muted);
   font-size: 0.9rem;
-}
-select,
-input {
-  font-size: 1rem;
 }
 select {
   cursor: pointer;
@@ -414,7 +412,7 @@ select {
   color: var(--muted);
   font-size: 0.88rem;
 }
-.team-query + [role="status"],
+.team-query + p:has(> output),
 .team-error {
   margin-top: 1rem;
 }
@@ -684,7 +682,7 @@ table {
 .stock-ledger tr:target {
   background: var(--panel);
 }
-.stock-detail > [role="status"] {
+.stock-detail > p:has(> output) {
   color: var(--link);
 }
 .stock-detail section button {

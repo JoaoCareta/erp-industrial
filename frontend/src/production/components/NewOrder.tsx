@@ -9,21 +9,24 @@ import { createOrder, productionPaths } from "../api";
 import { parseCreate, type CreateIntent } from "../domain/intents";
 import { publishedChoices, type CreateOrder, type PublishedProduct } from "../domain/order";
 import { BackToOrders, ProductionError } from "./common";
+import { StatusLine } from "../../shared/ui/StatusLine";
 
 /** Criação idempotente da OS: o identificador nasce no navegador e sobrevive a recarga até a confirmação. */
 export function NewOrder() {
   const api = useApi();
   const navigate = useNavigate();
   const command = useIdempotentCommand(useCommandKey("production.create"), parseCreate);
-  const [error, notify] = useState("");
+  const [error, setError] = useState("");
   async function send(intent: CreateIntent) {
-    notify("");
+    setError("");
     const outcome = await command.submit(intent, (i) => createOrder(api, i));
     if (outcome.status === "confirmed") navigate(routes.order(outcome.result.id));
     else if (outcome.status === "refused")
-      notify("A OS foi recusada. " + refusalDetail(outcome.error, "Confira a ficha publicada e a quantidade de kits."));
+      setError(
+        "A OS foi recusada. " + refusalDetail(outcome.error, "Confira a ficha publicada e a quantidade de kits."),
+      );
     else if (outcome.status === "unconfirmed")
-      notify("Não foi possível confirmar a criação. Reenvie a mesma OS para consultar o resultado.");
+      setError("Não foi possível confirmar a criação. Reenvie a mesma OS para consultar o resultado.");
   }
   const { pending, busy } = command;
   return (
@@ -51,14 +54,14 @@ export function NewOrder() {
   );
 }
 
-function CreateForm({ save }: { save: (data: CreateOrder, productName: string, unit?: string) => void }) {
+function CreateForm({ save }: Readonly<{ save: (data: CreateOrder, productName: string, unit?: string) => void }>) {
   const api = useApi();
   const catalog = useRead<PublishedProduct[]>(api, productionPaths.products);
-  const [productId, selectProduct] = useState("");
-  const [version, selectVersion] = useState("");
+  const [productId, setProductId] = useState("");
+  const [version, setVersion] = useState("");
   const [quantity, setQuantity] = useState("");
   if (catalog.value === "error") return <ProductionError retry={catalog.reload} />;
-  if (!catalog.value) return <p role="status">Carregando fichas publicadas…</p>;
+  if (!catalog.value) return <StatusLine>Carregando fichas publicadas…</StatusLine>;
   if (!catalog.value.length)
     return (
       <p className="order-empty">
@@ -84,13 +87,13 @@ function CreateForm({ save }: { save: (data: CreateOrder, productName: string, u
         }}
       >
         <label>
-          Produto
+          Produto{" "}
           <select
             required
             value={productId}
             onChange={(e) => {
-              selectProduct(e.target.value);
-              selectVersion("");
+              setProductId(e.target.value);
+              setVersion("");
             }}
           >
             <option value="">Escolha um produto</option>
@@ -102,8 +105,8 @@ function CreateForm({ save }: { save: (data: CreateOrder, productName: string, u
           </select>
         </label>
         <label>
-          Versão da ficha
-          <select required value={version} disabled={!productId} onChange={(e) => selectVersion(e.target.value)}>
+          Versão da ficha{" "}
+          <select required value={version} disabled={!productId} onChange={(e) => setVersion(e.target.value)}>
             <option value="">Escolha uma versão</option>
             {revisions.map((p) => (
               <option key={p.version} value={p.version}>

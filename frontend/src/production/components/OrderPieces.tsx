@@ -1,12 +1,14 @@
 import React from "react";
 import { displayInteger, integerFormat } from "../../shared/format/quantity";
+import { keyed } from "../../shared/ui/keyed";
 import { orderNumber, piecesInLot } from "../domain/execution";
 import type { Order } from "../domain/order";
 
 const printTitles = ["Peça", "Por kit", "No lote", "Roteiro", "Assinatura"];
 
 /** Roteiro impresso com coluna de assinatura por peça e a lista de peças da tela. */
-export function OrderPieces({ order }: { order: Order }) {
+export function OrderPieces({ order }: Readonly<{ order: Order }>) {
+  const pieces = keyed(order.pieces, (piece) => piece.name);
   return (
     <>
       <table className="print-routing">
@@ -23,8 +25,8 @@ export function OrderPieces({ order }: { order: Order }) {
           </tr>
         </thead>
         <tbody>
-          {order.pieces.map((piece, index) => (
-            <tr key={index}>
+          {pieces.map(({ key, item: piece }) => (
+            <tr key={key}>
               <th>{piece.name}</th>
               <td>{piece.perKit}</td>
               <td>{displayInteger(piecesInLot(piece.perKit, order.quantity))}</td>
@@ -37,16 +39,16 @@ export function OrderPieces({ order }: { order: Order }) {
       <section className="order-pieces" aria-label="Peças e roteiro">
         <h2>Peças e roteiro</h2>
         <ul>
-          {order.pieces.map((piece, index) => (
-            <li key={index}>
+          {pieces.map(({ key, item: piece }) => (
+            <li key={key}>
               <strong>{piece.name}</strong>
               <span>
                 {integerFormat.format(piece.perKit)} por kit
                 <small>{displayInteger(piecesInLot(piece.perKit, order.quantity))} no lote</small>
               </span>
               <ol aria-label={"Roteiro de " + piece.name}>
-                {piece.steps.map((step, i) => (
-                  <li key={i}>{step}</li>
+                {keyed(piece.steps, (step) => step).map(({ key: stepKey, item: step }) => (
+                  <li key={stepKey}>{step}</li>
                 ))}
               </ol>
             </li>

@@ -26,9 +26,9 @@ function commandEntry({ mode, item, data }: DirectoryCommand, createId: string) 
 /** Screen navigation and directory commands; each command waits for the server and rereads the directory. */
 export function useAdministration(api: ApiClient, refresh: () => void) {
   const [screen, setScreen] = useState<Screen>("people");
-  const [personId, setPerson] = useState("");
-  const [teamId, setTeam] = useState("");
-  const [profileId, setProfile] = useState("");
+  const [personId, setPersonId] = useState("");
+  const [teamId, setTeamId] = useState("");
+  const [profileId, setProfileId] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [fault, setFault] = useState(false);
@@ -42,7 +42,7 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
     setScreen(next);
   }
   function select(id: string) {
-    setPerson(id);
+    setPersonId(id);
     setMessage("");
     setFault(false);
   }
@@ -58,7 +58,7 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
     try {
       const saved = await saveDirectoryEntry(api, { kind, mode, id, body });
       // Pessoa nova: o servidor escolhe o id; o enviado é só a chave de reenvio.
-      if (kind === "people") setPerson(mode === "delete" ? "" : ((saved as { id?: string } | undefined)?.id ?? id));
+      if (kind === "people") setPersonId(mode === "delete" ? "" : ((saved as { id?: string } | undefined)?.id ?? id));
       setMessage(mode === "delete" ? "Exclusão confirmada." : "Alterações confirmadas.");
       // O setor é cadastrado na tela de equipes e volta para ela.
       setScreen(kind === "sectors" ? "teams" : kind);
@@ -74,11 +74,11 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
   return {
     screen,
     personId,
-    setPerson,
+    setPerson: setPersonId,
     teamId,
-    setTeam,
+    setTeam: setTeamId,
     profileId,
-    setProfile,
+    setProfile: setProfileId,
     busy,
     message,
     fault,

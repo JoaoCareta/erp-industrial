@@ -5,6 +5,7 @@ import { useApi } from "../../shared/session/PlantSession";
 import { AmountInput } from "../../shared/ui/AmountInput";
 import { ReadError } from "../../shared/ui/ReadError";
 import { costPaths, saveStageRates, simulate, type CostedProduct, type Quote } from "../api";
+import { formText } from "../../shared/ui/forms";
 import { currency, type CostInputs } from "../domain/pricing";
 
 /** O custo calculado e os parâmetros que o geraram, reaproveitados na sugestão de preço por margem. */
@@ -16,7 +17,7 @@ function useStages(product: CostedProduct) {
 
 const routeError = "Não foi possível carregar o roteiro.";
 
-export function ProductRoute({ product }: { product: CostedProduct }) {
+export function ProductRoute({ product }: Readonly<{ product: CostedProduct }>) {
   const stages = useStages(product);
   if (stages.value === "error") return <ReadError retry={stages.reload} message={routeError} />;
   if (!stages.value) return <p>Consultando roteiro…</p>;
@@ -35,7 +36,7 @@ export function ProductRoute({ product }: { product: CostedProduct }) {
 /** Quantidade e minutos com vírgula e no máximo quatro casas, sem a cauda do cálculo exato. */
 const amount = (value: string) => Number(value).toLocaleString("pt-BR", { maximumFractionDigits: 4 });
 
-function QuoteMemory({ quote }: { quote: Quote }) {
+function QuoteMemory({ quote }: Readonly<{ quote: Quote }>) {
   const unpriced = quote.materials.filter((m) => m.amount === null).map((m) => m.name);
   // Sem a compra de algum material o servidor não fecha o total: mostra o que já se sabe e diz o que falta.
   const known = [quote.labor, quote.external, ...quote.materials.map((m) => m.amount ?? "0")].reduce(
@@ -53,8 +54,8 @@ function QuoteMemory({ quote }: { quote: Quote }) {
         </output>
       )}
       <ul>
-        {quote.materials.map((m, i) => (
-          <li key={i}>
+        {quote.materials.map((m) => (
+          <li key={m.name + "|" + m.unit}>
             {m.name} · {amount(m.quantity)} {m.unit} ×{" "}
             {m.unitCost === null ? "sem compra" : currency(minorUnits(m.unitCost))} ={" "}
             {m.amount === null ? "pendente" : money(m.amount)}
@@ -78,9 +79,9 @@ function QuoteMemory({ quote }: { quote: Quote }) {
 function inputsOf(form: HTMLFormElement, stages: string[]): CostInputs {
   const data = new FormData(form);
   return {
-    method: String(data.get("method")),
-    external: moneyValue(String(data.get("external"))),
-    stages: stages.map((name, i) => ({ name, rate: moneyValue(String(data.get("r" + i))) })),
+    method: formText(data, "method"),
+    external: moneyValue(formText(data, "external")),
+    stages: stages.map((name, i) => ({ name, rate: moneyValue(formText(data, "r" + i)) })),
   };
 }
 
@@ -90,7 +91,7 @@ type Props = { product: CostedProduct; quote: Quote | null; onCost: (value: Cost
  * Qualquer alteração descarta o custo anterior: o resultado sempre corresponde aos campos visíveis.
  * O R$/hora calculado fica gravado na fábrica e volta preenchido em qualquer produto com a mesma etapa.
  */
-export function CostForm({ product, quote, onCost }: Props) {
+export function CostForm({ product, quote, onCost }: Readonly<Props>) {
   const api = useApi();
   const stages = useStages(product);
   // Sem custos visíveis o servidor não devolve nem aceita taxas: a simulação segue sem gravar.
@@ -136,7 +137,7 @@ export function CostForm({ product, quote, onCost }: Props) {
         <fieldset disabled={busy}>
           <legend>Custo por kit</legend>
           <label>
-            Custo dos materiais
+            Custo dos materiais{" "}
             <select name="method">
               <option value="average">Média ponderada</option>
               <option value="last">Última compra</option>

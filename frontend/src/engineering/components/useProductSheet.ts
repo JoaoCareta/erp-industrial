@@ -61,7 +61,9 @@ export function useProductSheet(initialProduct: string, run: Run) {
     setDraft(resumable);
     setSheet(resumable?.saved ?? (view ? editPublishedSheet(view.sheet) : firstSheet()));
   };
-  const editLabel = resumable ? "Retomar rascunho" : view ? "Editar composição" : "Criar composição";
+  let editLabel = "Criar composição";
+  if (resumable) editLabel = "Retomar rascunho";
+  else if (view) editLabel = "Editar composição";
   const canStartEditing = !sheet && (!!view || versions?.length === 0);
   return { product, sheet, versions, view, setSheet, choose, submit, consult, edit, editLabel, canStartEditing };
 }

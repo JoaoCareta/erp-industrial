@@ -157,7 +157,7 @@ class ChannelController(private val channels: SalesChannelService, private val a
         return BasePrice(channels.basePrice(access.group, access.plant, productId).takeIf { fields.prices })
     }
 
-    /** Grava o preço base; `null` apaga. Vendas o sugere em todo canal sem referência própria. */
+    /** Grava o preço base; `null` apaga. Vendas o sugere em cada canal sem referência própria. */
     @PutMapping("/products/{productId}/base-price")
     @RequiresAction(Permission.COSTS_OPEN, Permission.COSTS_WRITE)
     fun changeBasePrice(access: PlantAccess, @PathVariable productId: UUID, @RequestBody body: JsonNode): BasePrice {

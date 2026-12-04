@@ -7,9 +7,9 @@ import {
   isAllowed,
   profileName,
   scopeLabels,
-  selectedIds,
   setAllowed,
   teamNames,
+  toggledIds,
   type Directory,
   type Person,
   type Profile,
@@ -76,8 +76,8 @@ describe("cadastro", () => {
   });
 
   test("seleção de ids", () => {
-    expect(selectedIds(["a", "b"], "c", true)).toEqual(["a", "b", "c"]);
-    expect(selectedIds(["a", "b", "c"], "b", false)).toEqual(["a", "c"]);
+    expect(toggledIds(["a", "b"], "c")).toEqual(["a", "b", "c"]);
+    expect(toggledIds(["a", "b", "c"], "b")).toEqual(["a", "c"]);
   });
 });
 

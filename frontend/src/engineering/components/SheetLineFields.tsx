@@ -15,11 +15,11 @@ type Props = {
   onCatalog: (kind: Kind) => void;
 };
 
-function QuantityInput({ item, replace }: Pick<Props, "item" | "replace">) {
+function QuantityInput({ item, replace }: Readonly<Pick<Props, "item" | "replace">>) {
   if (isPiece(item))
     return (
       <label>
-        Quantidade por kit
+        Quantidade por kit{" "}
         <input
           type="number"
           min={1}
@@ -32,7 +32,7 @@ function QuantityInput({ item, replace }: Pick<Props, "item" | "replace">) {
     );
   return (
     <label>
-      Quantidade por produto
+      Quantidade por produto{" "}
       <input
         type="number"
         min={0.000001}
@@ -46,13 +46,13 @@ function QuantityInput({ item, replace }: Pick<Props, "item" | "replace">) {
 }
 
 /** Uma linha da composição: peça com roteiro ou matéria-prima com quantidade decimal. */
-export function SheetLineFields({ item, legend, all, focus, replace, remove, onCatalog }: Props) {
+export function SheetLineFields({ item, legend, all, focus, replace, remove, onCatalog }: Readonly<Props>) {
   const piece = isPiece(item);
   return (
     <fieldset>
       <legend>{legend}</legend>
       <label>
-        Tipo de item
+        Tipo de item{" "}
         <select
           value={piece ? "part" : "material"}
           ref={focus}

@@ -28,7 +28,7 @@ export function recountPreview(receipts: ReceiptLine[], available: number, recei
 }
 
 /** Recontagem de uma conferência de kits. Saldo insuficiente abre divergência para conciliar. */
-export function KitRecount({ orderId, refresh }: { orderId: string; refresh: () => void }) {
+export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; refresh: () => void }>) {
   const api = useApi();
   const lines = useRead<ReceiptLine[]>(api, productionPaths.receiptLines(orderId));
   const history = usePagedRead<Adjustment>(api, productionPaths.corrections + "?order=" + encodeURIComponent(orderId));

@@ -16,6 +16,7 @@ import {
 } from "../domain/lots";
 import { LotDetail, LotQuantities } from "./LotDetail";
 import "../lots.css";
+import { StatusLine } from "../../shared/ui/StatusLine";
 
 /** Totais de todos os lotes, somados pelo servidor: a lista ao lado mostra só uma página. */
 function Overview({ summary }: Readonly<{ summary: LotSummary[] }>) {
@@ -44,9 +45,9 @@ function Overview({ summary }: Readonly<{ summary: LotSummary[] }>) {
 function useLots(lotId: string | undefined) {
   const api = useApi();
   const summary = useRead<LotSummary[]>(api, outsourcingPaths.summary);
-  const [query, search] = useState("");
+  const [query, setQuery] = useState("");
   const shipments = usePagedRead<Shipment>(api, outsourcingPaths.shipments(useDebounced(query.trim())));
-  const [selected, select] = useState(lotId);
+  const [selected, setSelected] = useState(lotId);
   const rows = Array.isArray(shipments.items) ? shipments.items : [];
   const outside = selected !== undefined && !rows.some((s) => s.id === selected);
   const single = useRead<Shipment>(api, outside && selected ? outsourcingPaths.shipment(selected) : null);
@@ -56,8 +57,8 @@ function useLots(lotId: string | undefined) {
     shipments,
     rows,
     query,
-    search,
-    select,
+    search: setQuery,
+    select: setSelected,
     lot: (outside ? opened : undefined) ?? rows.find((s) => s.id === selected) ?? rows[0],
     refresh: () => {
       summary.refresh();
@@ -68,16 +69,16 @@ function useLots(lotId: string | undefined) {
 }
 
 /** Lotes enviados a terceiros, com remessa, retorno, perda e complemento idempotentes. */
-export function OutsourcingPage({ lotId }: { lotId?: string }) {
+export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
   const api = useApi();
   const canWrite = useAllowed("outsourcing.write.unit", "outsourcing.write");
   const orders = useRead<SourceOrder[]>(api, canWrite ? outsourcingPaths.orders : null);
   const { summary, shipments, rows, query, search, select, lot, refresh } = useLots(lotId);
-  const [confirmation, announce] = useState("");
+  const [confirmation, setConfirmation] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   /** Depois de um registro, o foco volta ao detalhe, que segue na tela enquanto a lista é relida. */
   const confirmed = (message: string) => {
-    announce(message);
+    setConfirmation(message);
     heading.current?.focus();
   };
   if (orders.value === "error" || shipments.items === "error" || summary.value === "error")
@@ -98,10 +99,9 @@ export function OutsourcingPage({ lotId }: { lotId?: string }) {
         <h2 ref={heading} tabIndex={-1}>
           Detalhe do lote
         </h2>
-        {confirmation && <p role="status">{confirmation}</p>}
+        {confirmation && <StatusLine>{confirmation}</StatusLine>}
         <label>
-          Pesquisar OS, peça ou terceiro
-          <input value={query} onChange={(e) => search(e.target.value)} />
+          Pesquisar OS, peça ou terceiro <input value={query} onChange={(e) => search(e.target.value)} />
         </label>
         <div className="lot-layout">
           <nav aria-label="Lotes de terceiros">
@@ -112,7 +112,7 @@ export function OutsourcingPage({ lotId }: { lotId?: string }) {
                 aria-pressed={lot?.id === s.id}
                 onClick={() => {
                   select(s.id);
-                  announce("");
+                  setConfirmation("");
                 }}
               >
                 <strong>Lote {s.lotNumber}</strong>

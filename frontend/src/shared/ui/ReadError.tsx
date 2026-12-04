@@ -4,10 +4,10 @@ import React from "react";
 export function ReadError({
   retry,
   message = "Não foi possível carregar os dados.",
-}: {
+}: Readonly<{
   retry: () => void;
   message?: string;
-}) {
+}>) {
   return (
     <div role="alert" className="order-error">
       <p>{message}</p>

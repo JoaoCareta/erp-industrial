@@ -166,7 +166,7 @@ test("uma confirmação perdida pode ser recuperada após recarregar e reenviar 
   await screen.findByText("Apontamento registrado.");
   expect(attempts).toHaveLength(2);
   expect(attempts[1]).toEqual(attempts[0]);
-  expect(sessionStorage.length).toBe(0);
+  expect(sessionStorage).toHaveLength(0);
 });
 
 test("consulta permite filtrar o quadro e abrir o histórico das peças concluídas", async () => {
@@ -238,7 +238,7 @@ test("valida quantidade e consumo, atualiza saldos recusados e registra uma etap
   await change("Quantidade consumida", "1,25");
   await click("Registrar apontamento");
   expect((await screen.findByRole("alert")).textContent).toMatch(/recusado/i);
-  expect(sessionStorage.length).toBe(0);
+  expect(sessionStorage).toHaveLength(0);
   await screen.findByText("Esta ficha não exige reserva de material.");
   expect(screen.queryByRole("combobox", { name: "Material consumido" })).toBeNull();
   await change("Peças concluídas", "1");

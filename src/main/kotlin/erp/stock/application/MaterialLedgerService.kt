@@ -154,7 +154,7 @@ class MaterialLedgerService(
 
 @Service
 class MaterialWindowQuery(private val stock: MaterialStock, private val windows: MaterialWindows) : MaterialBalances {
-    /** O físico inclui todo o extrato. Somente as baixas reais no intervalo (início, fim] compõem o consumo. */
+    /** O físico inclui o extrato inteiro. Somente as baixas reais no intervalo (início, fim] compõem o consumo. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun between(group: GroupId, plant: PlantId, start: Instant, end: Instant): MaterialWindow {
         val ledger = windows.totals(plant, start, end)

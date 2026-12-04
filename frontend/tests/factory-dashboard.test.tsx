@@ -108,7 +108,7 @@ test("etapa formata a quantidade inteira das três ordens sem arredondar as últ
       : [],
   );
   renderWithPlant(<ShiftDashboard />, { api, actions: ["production.read"] });
-  await screen.findByText("13.835.058.042.397.261.827");
+  expect(await screen.findByText("13.835.058.042.397.261.827")).toBeTruthy();
 });
 test("operador vê etapas e uma falha pode ser recuperada sem apresentar saldo zero", async () => {
   let failed = true;
@@ -204,7 +204,7 @@ test("reconsulta no foco e durante o turno e interrompe ao sair do painel", asyn
     view.unmount();
     const after = api.mock.calls.length;
     await vi.advanceTimersByTimeAsync(30000);
-    expect(api.mock.calls.length).toBe(after);
+    expect(api.mock.calls).toHaveLength(after);
   } finally {
     vi.useRealTimers();
   }

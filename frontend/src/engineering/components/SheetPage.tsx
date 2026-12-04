@@ -27,7 +27,7 @@ function ProductSheet({
   state,
   all,
   onCatalog,
-}: Pick<Props, "all" | "onCatalog"> & { state: ReturnType<typeof useProductSheet> }) {
+}: Readonly<Pick<Props, "all" | "onCatalog"> & { state: ReturnType<typeof useProductSheet> }>) {
   const canEdit = usePermission("engineering.edit");
   const canPublish = usePermission("engineering.publish");
   const { sheet, view, versions } = state;
@@ -62,7 +62,7 @@ function ProductSheet({
 }
 
 /** Consulta das versões publicadas e edição do rascunho da ficha do produto. */
-export function SheetPage({ all, initialProduct, catalog, run, onCatalog }: Props) {
+export function SheetPage({ all, initialProduct, catalog, run, onCatalog }: Readonly<Props>) {
   const canEdit = usePermission("engineering.edit");
   const state = useProductSheet(initialProduct, run);
   return (
@@ -71,7 +71,7 @@ export function SheetPage({ all, initialProduct, catalog, run, onCatalog }: Prop
       <p>Selecione um produto para consultar suas peças, materiais e etapas de fabricação.</p>
       <div className="sheet-toolbar">
         <label>
-          Produto pai
+          Produto pai{" "}
           <select value={state.product} onChange={(e) => state.choose(e.target.value)}>
             <option value="">Selecione</option>
             {activeOptions(all.product)}

@@ -13,6 +13,7 @@ import erp.production.domain.ReceiptPolicy
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
 import erp.stock.api.InternalProductionStock
+import erp.stock.api.InternalReceiving
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 import java.util.UUID
@@ -51,7 +52,7 @@ class IntermediateReceipts(
         if (!ReceiptPolicy.acceptsIntermediate(order, entry.request, entry.quantity, entry.lost, entries, finished)) return
         costs.requireEstimate(plant, order.id)
         val material = MaterialReference(output.materialId, output.materialCode, output.materialName, output.unitId, output.unitCode)
-        internal.receive(plant, order.id, entry.request, material, entry.quantity, entry.lost, actor, actorName)
+        internal.receive(plant, InternalReceiving(order.id, entry.request, material, entry.quantity, entry.lost), actor, actorName)
         events.publishEvent(KitsReceived(plant, order.id, entry.quantity, entry.lost))
     }
 

@@ -9,9 +9,11 @@ import erp.production.api.BoardFinances
 import erp.production.api.Execution
 import erp.production.api.OrderLabel
 import erp.production.api.OrderView
+import erp.production.api.PieceProgress
 import erp.production.api.PreviewField
 import erp.production.api.ProtectedField
 import erp.production.api.StageLocator
+import erp.production.api.StageProgress
 import erp.production.api.StageSectors
 import erp.production.domain.StageCommand
 import erp.production.domain.StageProjection
@@ -151,27 +153,28 @@ class ProductionVisibility(
         for (order in board(plant, projection(plant, scope, ProductionView.BOARD), execution.board(plant))) {
             for (piece in order.pieces) {
                 for (step in piece.steps) {
-                    fun card(quantity: String): PreviewCard {
-                        val fields =
-                            mutableListOf(
-                                PreviewField("Quantidade", Shown.Plain(quantity)),
-                                PreviewField("Produto", Shown.Plain(order.productName)),
-                            )
-                        fields.addAll(step.fields)
-                        order.reports.firstOrNull { it.pieceIndex == piece.pieceIndex && it.stepIndex == step.stepIndex }
-                            ?.actor?.let { fields.add(PreviewField("Responsável", Shown.Plain(it))) }
-                        return PreviewCard(OrderLabel.of(order.number), piece.name, fields)
-                    }
                     val cards = lanes.getOrPut(step.name) { mutableListOf() }
-                    if (step.available != "0") cards.add(card(step.available))
+                    if (step.available != "0") cards.add(previewCard(order, piece, step, step.available))
                     if (step == piece.steps.last() && piece.includesLastStep != false && step.completed != "0") {
-                        finished.add(card(step.completed))
+                        finished.add(previewCard(order, piece, step, step.completed))
                     }
                 }
             }
         }
         val done = if (finished.isEmpty()) emptyList() else listOf(PreviewLane("Concluído", finished))
         return BoardPreview(true, lanes.map { PreviewLane(it.key, it.value) } + done)
+    }
+
+    private fun previewCard(order: Execution, piece: PieceProgress, step: StageProgress, quantity: String): PreviewCard {
+        val fields =
+            mutableListOf(
+                PreviewField("Quantidade", Shown.Plain(quantity)),
+                PreviewField("Produto", Shown.Plain(order.productName)),
+            )
+        fields.addAll(step.fields)
+        order.reports.firstOrNull { it.pieceIndex == piece.pieceIndex && it.stepIndex == step.stepIndex }
+            ?.actor?.let { fields.add(PreviewField("Responsável", Shown.Plain(it))) }
+        return PreviewCard(OrderLabel.of(order.number), piece.name, fields)
     }
 
     /** Valores financeiros entram nos cartões das etapas cujo setor libera o campo correspondente. */

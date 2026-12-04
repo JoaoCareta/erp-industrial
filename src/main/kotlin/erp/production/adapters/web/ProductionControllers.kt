@@ -22,6 +22,7 @@ import erp.production.application.OrderService
 import erp.production.application.ProductionVisibility
 import erp.production.application.ReceiptLine
 import erp.production.application.ReceiptService
+import erp.production.application.RecountRequest
 import erp.production.application.RecountService
 import erp.production.domain.RecountState
 import erp.production.domain.StageCommand
@@ -231,7 +232,13 @@ class ReceiptController(private val receipts: ReceiptService, private val recoun
     fun recount(access: PlantAccess, @PathVariable id: UUID, @PathVariable key: UUID, @RequestBody body: Recount): Correction {
         val counted = body.counted.integerAtLeast(0)
         val revision = body.revision.integerAtLeast(0)
-        return recounts.recount(access.plant, id, key, body.receiptId, revision, counted, Reason.of(body.reason), access.actor)
+        return recounts.recount(
+            access.plant,
+            id,
+            key,
+            RecountRequest(body.receiptId, revision, counted, Reason.of(body.reason)),
+            access.actor,
+        )
     }
 
     @PutMapping("/{id}/corrections/{key}/resolution")

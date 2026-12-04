@@ -9,40 +9,40 @@ type Props = {
 };
 
 /** Peças concluídas e perdidas na etapa e, opcionalmente, o material consumido da reserva da OS. */
-export function ReportForm({ materials, available, save }: Props) {
+export function ReportForm({ materials, available, save }: Readonly<Props>) {
   const [pieces, setPieces] = useState("");
   const [losses, setLosses] = useState("");
   // Guarda o item da própria OS: o texto do <select> só é comparado, nunca copiado para o apontamento.
   const [material, setMaterial] = useState<MaterialUse | undefined>();
   const [amount, setAmount] = useState("");
-  const [error, warn] = useState("");
+  const [error, setError] = useState("");
   const max = Math.min(Number(available), 2147483647);
   function submit(e: React.FormEvent) {
     e.preventDefault();
     const quantity = Number(pieces || 0);
     const lost = Number(losses || 0);
     if (![quantity, lost].every((n) => Number.isInteger(n) && n >= 0) || quantity + lost < 1 || quantity + lost > max)
-      return warn(
+      return setError(
         "Informe peças concluídas ou perdidas como quantidade inteira, somando até " + max + " (saldo da etapa).",
       );
     if (!material) return save(quantity, null, lost);
     const decimal = parsePositiveDecimal(amount);
-    if (decimal === null) return warn("Informe um consumo positivo com até seis casas decimais.");
+    if (decimal === null) return setError("Informe um consumo positivo com até seis casas decimais.");
     save(quantity, { materialId: material.materialId, quantity: decimal }, lost);
   }
   return (
     <form className="report-form" onSubmit={submit}>
       <label>
-        Peças concluídas
+        Peças concluídas{" "}
         <input type="number" min="0" step="1" max={max} value={pieces} onChange={(e) => setPieces(e.target.value)} />
       </label>
       <label>
-        Peças perdidas
+        Peças perdidas{" "}
         <input type="number" min="0" step="1" max={max} value={losses} onChange={(e) => setLosses(e.target.value)} />
       </label>
       {materials.length > 0 && (
         <label>
-          Material consumido
+          Material consumido{" "}
           <select
             value={material?.materialId ?? ""}
             onChange={(e) => {
@@ -63,7 +63,7 @@ export function ReportForm({ materials, available, save }: Props) {
       )}
       {material && (
         <label className="work-amount">
-          Quantidade consumida
+          Quantidade consumida{" "}
           <span>
             <input
               type="text"

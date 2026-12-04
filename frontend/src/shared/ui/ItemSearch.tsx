@@ -11,13 +11,13 @@ export function ItemSearch({
   id,
   choose,
   create,
-}: {
+}: Readonly<{
   label: string;
   items: SearchItem[];
   id: string;
   choose: (id: string) => void;
   create: { label: string; open: () => void };
-}) {
+}>) {
   const selected = items.find((item) => item.id === id);
   const [query, setQuery] = useState(selected ? format(selected) : "");
   const [open, setOpen] = useState(false);

@@ -14,6 +14,8 @@ import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 import java.util.UUID
 
+private const val PERSON_MISSING = "Pessoa não encontrada"
+
 /**
  * O que toda escrita da administração de usuários faz: bloquear o grupo, exigir administrador, auditar e publicar o fato.
  * Também monta a ficha da pessoa, lida por pessoas e equipes.
@@ -35,9 +37,9 @@ class AdministrationGate(
 
     /** Uma fábrica ainda legada compartilha a maior revisão conhecida da conta até a primeira política local ser gravada. */
     fun person(plant: PlantId, id: UUID, sectors: List<Sector>? = null): AdminPerson {
-        if (!policies.present(id, plant)) notFound("Pessoa não encontrada")
-        val policy = policies.load(id, plant, sectors) ?: notFound("Pessoa não encontrada")
-        val record = accounts.person(plant, id) ?: notFound("Pessoa não encontrada")
+        if (!policies.present(id, plant)) notFound(PERSON_MISSING)
+        val policy = policies.load(id, plant, sectors) ?: notFound(PERSON_MISSING)
+        val record = accounts.person(plant, id) ?: notFound(PERSON_MISSING)
         return AdminPerson(
             id,
             record.name,

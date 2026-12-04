@@ -53,6 +53,8 @@ interface PurchaseRepository {
     fun insert(plant: PlantId, order: PurchaseOrder, movement: UUID, reversal: UUID, actor: Actor)
 }
 
+private const val PURCHASE_MISSING = "Compra ausente nesta fábrica"
+
 /** Compras de matéria-prima: cada compra gera uma entrada no estoque e pode ser estornada uma única vez. */
 @Service
 class PurchaseService(
@@ -110,14 +112,14 @@ class PurchaseService(
         stock.receive(group, plant, order.materialId, movement, actor, order.quantity.value, order.unitId)
         purchases.insert(plant, order, movement, UUID.randomUUID(), actor)
         events.publishEvent(PurchaseRecorded(plant, order.id))
-        return find(plant, order.id) ?: notFound("Compra ausente nesta fábrica")
+        return find(plant, order.id) ?: notFound(PURCHASE_MISSING)
     }
 
     /** O bloqueio da fábrica vem antes da leitura: dois estornos simultâneos auditam e publicam uma vez só. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun reverse(group: GroupId, plant: PlantId, id: UUID, actor: Actor): Purchase {
         plants.lock(plant)
-        val purchase = find(plant, id) ?: notFound("Compra ausente nesta fábrica")
+        val purchase = find(plant, id) ?: notFound(PURCHASE_MISSING)
         if (!purchase.reversed) {
             stock.reverse(group, plant, purchase.materialId, purchase.reversalId, actor, purchase.movementId)
             audit.record(
@@ -128,7 +130,7 @@ class PurchaseService(
             )
             events.publishEvent(PurchaseReversed(plant, id))
         }
-        return find(plant, id) ?: notFound("Compra ausente nesta fábrica")
+        return find(plant, id) ?: notFound(PURCHASE_MISSING)
     }
 
     private fun find(plant: PlantId, id: UUID) = purchases.find(plant, id)?.let { markReversed(plant, listOf(it)).single() }

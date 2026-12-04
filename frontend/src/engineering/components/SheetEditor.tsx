@@ -13,10 +13,10 @@ type Props = {
   onCatalog: (kind: Kind) => void;
 };
 
-function OutputSelect({ sheet, all, change }: Pick<Props, "sheet" | "all" | "change">) {
+function OutputSelect({ sheet, all, change }: Readonly<Pick<Props, "sheet" | "all" | "change">>) {
   return (
     <label>
-      Destino da produção
+      Destino da produção{" "}
       <select
         value={sheet.output?.materialId ?? ""}
         onChange={(e) => {
@@ -45,7 +45,7 @@ function legends(sheet: EditableSheet): string[] {
   return sheet.lines.map(({ item }) => (isPiece(item) ? "Peça " + ++pieces : "Material " + ++materials));
 }
 
-export function SheetEditor({ sheet, all, canPublish, change, submit, cancel, onCatalog }: Props) {
+export function SheetEditor({ sheet, all, canPublish, change, submit, cancel, onCatalog }: Readonly<Props>) {
   const focusLine = useRef<number | null>(null);
   const titles = legends(sheet);
   const replace = (key: number, item: Piece | MaterialLine) =>

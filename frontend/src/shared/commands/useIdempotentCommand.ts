@@ -79,7 +79,7 @@ export function useIdempotentCommand<I>(key: string, parse: IntentParser<I>) {
     async <R>(intent: I, send: (intent: I) => Promise<R>): Promise<Outcome<R>> => {
       if (lock.current) return { status: "busy" };
       // Grava só a intenção remontada pelo próprio leitor, campo a campo: nada fora do formato chega ao armazenamento.
-      const accepted = parse(JSON.parse(JSON.stringify(intent)));
+      const accepted = parse(structuredClone(intent));
       if (accepted === null) return { status: "refused", error: new ApiError(400, "Dados inválidos") };
       const stored = JSON.stringify(accepted);
       lock.current = true;

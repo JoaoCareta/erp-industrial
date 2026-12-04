@@ -12,6 +12,13 @@ def fetch(url, body=None):
         return json.load(response)
 
 
+def severity(score):
+    for floor, level in ((9, "CRITICAL"), (7, "HIGH"), (4, "MEDIUM")):
+        if score >= floor:
+            return level
+    return "LOW"
+
+
 def inspect(advisory):
     doc = fetch("https://api.osv.dev/v1/vulns/" + advisory)
     level = doc.get("database_specific", {}).get("severity")
@@ -19,7 +26,7 @@ def inspect(advisory):
         score = fetch("https://api.deps.dev/v3/advisories/" + advisory).get("cvss3Score")
         if score is None:
             raise ValueError("Severidade pendente de análise: " + advisory)
-        level = "CRITICAL" if score >= 9 else "HIGH" if score >= 7 else "MEDIUM" if score >= 4 else "LOW"
+        level = severity(score)
     return advisory, level
 
 
@@ -31,7 +38,7 @@ matches = fetch("https://api.osv.dev/v1/querybatch", {"queries": queries})["resu
 if len(matches) != len(queries):
     raise RuntimeError("Inventário Maven incompleto")
 advisories = {}
-for coordinate, result in zip(coordinates, matches):
+for coordinate, result in zip(coordinates, matches, strict=True):
     for issue in result.get("vulns", []):
         advisories.setdefault(issue["id"], []).append(coordinate)
 with ThreadPoolExecutor(max_workers=8) as pool:

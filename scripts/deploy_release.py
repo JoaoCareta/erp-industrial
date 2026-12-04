@@ -17,6 +17,7 @@ from uuid import uuid4
 
 ORIGIN = "https://mundoeduk.lufan.com.br"
 ISSUER = ORIGIN + "/auth/realms/industrial"
+INDEX = "index.html"
 
 
 def unpack_release(bundle, destination):
@@ -76,23 +77,27 @@ def publish_assets(source, web):
     docroot = web.resolve()
     for item in source.rglob("*"):
         relative = item.relative_to(source)
-        if relative == Path("index.html"):
+        if relative == Path(INDEX):
             continue
         if relative.parts[0] != "assets":
             raise ValueError("Unexpected web artifact outside assets: " + str(relative))
         target = docroot / relative
         if target.resolve() != target or target.is_symlink():
             raise ValueError("Unexpected symlink in the Apache assets directory: " + str(relative))
-        if item.is_dir():
-            target.mkdir(parents=True, exist_ok=True)
-            continue
-        data = item.read_bytes()
-        if target.exists():
-            if target.read_bytes() != data:
-                raise ValueError("A published asset already has different content: " + str(relative))
-        else:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            atomic_write(target, data)
+        copy_asset(item, target, relative)
+
+
+def copy_asset(item, target, relative):
+    """An asset already published must keep its content: the hash in its name promises it."""
+    if item.is_dir():
+        target.mkdir(parents=True, exist_ok=True)
+        return
+    data = item.read_bytes()
+    if not target.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        atomic_write(target, data)
+    elif target.read_bytes() != data:
+        raise ValueError("A published asset already has different content: " + str(relative))
 
 
 def release_proof(key, receipt):
@@ -145,7 +150,7 @@ def wait_ready(web, expected_index=None, require_directory=True):
             discovery = "http://127.0.0.1:38081/auth/realms/industrial/.well-known/openid-configuration"
             if json.loads(fetch(discovery))["issuer"] != ISSUER:
                 raise ValueError("Unexpected public OIDC issuer.")
-            if expected_index is not None and (web / "index.html").read_bytes() != expected_index:
+            if expected_index is not None and (web / INDEX).read_bytes() != expected_index:
                 raise ValueError("Apache has a different index.")
             return
         except (OSError, HTTPException, ValueError, KeyError, TypeError) as error:
@@ -162,20 +167,41 @@ def check_configured_directory(config):
     subprocess.run(command, cwd=str(Path.home()), check=True, stdin=subprocess.DEVNULL, timeout=30)
 
 
-def promote(sha, run_number, bundle, config, store):
-    """Activate under the host lock. A persistent journal recovers interrupted restarts."""
+def deployment_paths(sha, run_number, config, store):
+    """The API lib link, the Apache document root and the restart command, checked before anything changes."""
     if not re.fullmatch(r"[0-9a-f]{40}", sha) or run_number < 1:
         raise ValueError("Invalid Git SHA or Actions run number.")
     link, web = (Path(config[key]).expanduser() for key in ("api_lib", "web_root"))
     command = config["restart_api"]
     if not isinstance(command, list) or not command or not all(isinstance(arg, str) and arg for arg in command):
         raise ValueError("restart_api must be a nonempty argument list.")
-    if not link.is_absolute() or not web.is_absolute() or not (web / "index.html").is_file() or not (web / "assets").is_dir():
+    if not link.is_absolute() or not web.is_absolute() or not (web / INDEX).is_file() or not (web / "assets").is_dir():
         raise ValueError("Configure absolute API and Apache paths for the existing site.")
     docroot = web.resolve()
     for private in (store.resolve(), link.parent.resolve()):
         if docroot == private or docroot in private.parents:
             raise ValueError("The API and private release storage must be outside the document root.")
+    return link, web, command
+
+
+def stored_release(store, bundle, run_number, sha):
+    """Unpack the bundle once per run; a rerun reuses the directory already unpacked."""
+    releases = store / "releases"
+    releases.mkdir(exist_ok=True)
+    directory = releases / ("{}-{}".format(run_number, sha))
+    if not directory.exists():
+        with tempfile.TemporaryDirectory(dir=str(releases)) as temp:
+            staged = Path(temp) / "release"
+            unpack_release(bundle, staged)
+            if not any((staged / "api/lib").glob("mariadb-java-client*.jar")):
+                raise ValueError("Release is missing the MariaDB driver.")
+            os.rename(str(staged), str(directory))
+    return directory
+
+
+def promote(sha, run_number, bundle, config, store):
+    """Activate under the host lock. A persistent journal recovers interrupted restarts."""
+    link, web, command = deployment_paths(sha, run_number, config, store)
     active = store / "active.json"
     pending = store / "pending.json"
     backup = store / "previous-index.html"
@@ -187,7 +213,7 @@ def promote(sha, run_number, bundle, config, store):
 
     def restore(previous):
         previous_index = backup.read_bytes()
-        atomic_write(web / "index.html", previous_index)
+        atomic_write(web / INDEX, previous_index)
         switch_lib(link, Path(previous["previous_lib"]))
         restart_api()
         wait_ready(web, previous_index, require_directory=False)
@@ -211,26 +237,17 @@ def promote(sha, run_number, bundle, config, store):
     previous_lib = current_lib(link)
     if not any(previous_lib.glob("mariadb-java-client*.jar")):
         raise ValueError("Complete the PostgreSQL to MariaDB cutover before automatic deployment.")
-    releases = store / "releases"
-    releases.mkdir(exist_ok=True)
-    directory = releases / ("{}-{}".format(run_number, sha))
-    if not directory.exists():
-        with tempfile.TemporaryDirectory(dir=str(releases)) as temp:
-            staged = Path(temp) / "release"
-            unpack_release(bundle, staged)
-            if not any((staged / "api/lib").glob("mariadb-java-client*.jar")):
-                raise ValueError("Release is missing the MariaDB driver.")
-            os.rename(str(staged), str(directory))
+    directory = stored_release(store, bundle, run_number, sha)
     publish_assets(directory / "web", web)
-    index = (directory / "web/index.html").read_bytes()
-    atomic_write(backup, (web / "index.html").read_bytes(), mode=0o600)
+    index = (directory / "web" / INDEX).read_bytes()
+    atomic_write(backup, (web / INDEX).read_bytes(), mode=0o600)
     attempt = {"release": release, "previous_lib": str(previous_lib)}
     atomic_write(pending, json.dumps(attempt).encode(), mode=0o600)
     try:
         switch_lib(link, directory / "api/lib")
         restart_api()
         wait_ready(web)
-        atomic_write(web / "index.html", index)
+        atomic_write(web / INDEX, index)
         wait_ready(web, index)
         atomic_write(active, json.dumps(release).encode(), mode=0o600)
     except Exception:

@@ -35,7 +35,7 @@ object BusinessDate {
         return date
     }
 
-    /** Período de consulta dentro da faixa suportada e de no máximo 1 ano, para que um relatório não varra o histórico todo. */
+    /** Período de consulta dentro da faixa suportada e de no máximo 1 ano, para que um relatório não varra o histórico inteiro. */
     fun period(from: LocalDate, until: LocalDate) {
         ensure(from in FIRST..LAST_QUERY && until in FIRST..LAST_QUERY) { "Informe um período entre 2000 e 2100" }
         ensure(!until.isAfter(from.plusYears(1))) { "O período máximo é de 1 ano" }

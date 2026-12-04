@@ -204,31 +204,45 @@ def plan_settings(admin, issuer, enable_login_edit):
     edit_roles = perms.get("edit", []) if perms else ["admin", "user"]
     if "admin" not in edit_roles or "admin" not in managed.get("firstName", {}).get("permissions", {}).get("edit", []):
         raise SetupError("O administrador do diretório precisa poder editar username e firstName no perfil.")
-    changed = False
     # P0.4: só o administrador troca o login; o titular nunca.
-    if "user" in edit_roles:
-        if enable and (realm.get("registrationAllowed") or any(p.get("enabled") for p in admin.call("get", "identity-provider/instances"))):
-            raise SetupError("Há autocadastro ou provedor externo. Revise com o responsável como manter a entrada dessas pessoas ao habilitar a edição administrativa do login.")
-        if not username:
-            raise SetupError("O atributo username precisa estar declarado no perfil.")
-        if not perms.get("view"):
-            perms["view"] = list(edit_roles)
-        perms["edit"] = [r for r in edit_roles if r != "user"]
-        username["permissions"] = perms
-        changed = True
+    changed = "user" in edit_roles
+    if changed:
+        restrict_login_edit(admin, realm, enable, username, perms, edit_roles)
+    changed = add_account_attribute(managed, attrs) or changed
+    return realm_path, enable, profile if changed else None
+
+
+def restrict_login_edit(admin, realm, enable, username, perms, edit_roles):
+    """Tira do titular a edição do login, mantendo quem já podia vê-lo."""
+    if enable and (realm.get("registrationAllowed") or any(p.get("enabled") for p in admin.call("get", "identity-provider/instances"))):
+        raise SetupError("Há autocadastro ou provedor externo. Revise com o responsável como manter a entrada dessas pessoas ao habilitar a edição administrativa do login.")
+    if not username:
+        raise SetupError("O atributo username precisa estar declarado no perfil.")
+    if not perms.get("view"):
+        perms["view"] = list(edit_roles)
+    perms["edit"] = [r for r in edit_roles if r != "user"]
+    username["permissions"] = perms
+
+
+def add_account_attribute(managed, attrs):
+    """Verdadeiro quando o atributo erpAccountId foi acrescentado ao perfil."""
     attribute = managed.get(ATTRIBUTE["name"])
     if attribute is None:
         attrs.append(ATTRIBUTE)
-        changed = True
-    elif attribute.get("permissions") != ATTRIBUTE["permissions"] or attribute.get("multivalued", False):
+        return True
+    if attribute.get("permissions") != ATTRIBUTE["permissions"] or attribute.get("multivalued", False):
         raise SetupError("O atributo erpAccountId existente precisa ser de valor único e exclusivo de administradores.")
-    return realm_path, enable, profile if changed else None
+    return False
+
+
+def executions(flow):
+    return "authentication/flows/" + flow + "/executions"
 
 
 def flow_shape(admin, alias):
     """Each row of the flow tree as (level, provider or subflow, requirement, condition settings)."""
     shape = []
-    for row in admin.call("get", "authentication/flows/" + alias + "/executions"):
+    for row in admin.call("get", executions(alias)):
         config = row.get("authenticationConfig")
         settings = admin.call("get", "authentication/config/" + config).get("config") if config else None
         name = row.get("displayName") if row.get("authenticationFlow") else row.get("providerId")
@@ -250,13 +264,13 @@ def expected_shape(steps, level=0):
 def build_flow(admin, parent, steps):
     for item in steps:
         if "flow" in item:
-            admin.call("create", "authentication/flows/" + parent + "/executions/flow",
+            admin.call("create", executions(parent) + "/flow",
                        data={"alias": item["flow"], "type": "basic-flow", "description": "ERP"})
         else:
-            admin.call("create", "authentication/flows/" + parent + "/executions/execution", data={"provider": item["provider"]})
-        added = [row for row in admin.call("get", "authentication/flows/" + parent + "/executions") if row.get("level") == 0][-1]
+            admin.call("create", executions(parent) + "/execution", data={"provider": item["provider"]})
+        added = [row for row in admin.call("get", executions(parent)) if row.get("level") == 0][-1]
         # The update replaces the execution: send the row as read, changing only the requirement.
-        admin.call("update", "authentication/flows/" + parent + "/executions", data=dict(added, requirement=item["requirement"]))
+        admin.call("update", executions(parent), data=dict(added, requirement=item["requirement"]))
         if "flow" in item:
             build_flow(admin, item["flow"], item["steps"])
         elif item["config"]:
@@ -282,14 +296,10 @@ def configure_second_factor(admin, realm_path):
         admin.call("update", realm_path, data=bindings)
 
 
-def configure(admin, folder, server, issuer, check_directory, enable_login_edit=False, smtp=None):
-    """With `smtp`, the realm sends e-mail and the login page offers "Esqueceu sua senha?"."""
-    output, pending = folder / "directory.env", folder / "directory.pending"
-    prefix = HEADER + f"# Realm: {issuer}\nERP_DIRECTORY_BASE={server}\nERP_DIRECTORY_CLIENT={CLIENT}\nERP_DIRECTORY_SECRET="
-    existing = private_file(output)
-    staged = private_file(pending)
+def local_credentials(prefix, *contents):
+    """A credencial dos arquivos locais deste destino; os dois arquivos, se existirem, guardam a mesma."""
     credentials = []
-    for content in (existing, staged):
+    for content in contents:
         if content is not None:
             match = re.fullmatch(re.escape(prefix) + r"([A-Za-z0-9_-]{32,256})\n", content)
             if not match:
@@ -297,7 +307,10 @@ def configure(admin, folder, server, issuer, check_directory, enable_login_edit=
             credentials.append(match[1])
     if len(set(credentials)) > 1:
         raise SetupError("Arquivos locais do diretório têm credenciais divergentes.")
-    realm_path, enable, profile = plan_settings(admin, issuer, enable_login_edit)
+    return credentials
+
+
+def manage_users_role(admin):
     management = find_client(admin, "realm-management")
     if not management:
         raise SetupError("O realm não contém o cliente realm-management.")
@@ -305,7 +318,11 @@ def configure(admin, folder, server, issuer, check_directory, enable_login_edit=
     role = admin.call("get", "clients/" + management_id + "/roles/manage-users")
     if role.get("name") != "manage-users" or role.get("containerId") != management_id or not role.get("clientRole"):
         raise SetupError("Papel manage-users incompatível.")
-    role_id = get_id(role)
+    return management_id, role
+
+
+def service_client(admin, credentials, pending, prefix):
+    """Cria o cliente de serviço quando falta; o segredo novo fica em [pending] antes de chegar ao diretório."""
     client = find_client(admin, CLIENT)
     if client is None:
         if not credentials:
@@ -315,7 +332,11 @@ def configure(admin, folder, server, issuer, check_directory, enable_login_edit=
         client = find_client(admin, CLIENT)
     if not client:
         raise SetupError("Não foi possível reler o cliente depois da criação.")
-    client_path = "clients/" + get_id(client)
+    return client
+
+
+def service_account_roles(admin, client_path, management_id, role_id):
+    """Os papéis do realm-management já dados à conta de serviço: nenhum ou só o manage-users."""
     registered = admin.call("get", client_path)
     if any(registered.get(key) != value for key, value in SETTINGS.items()):
         raise SetupError("O cliente existente é incompatível com uma conta de serviço dedicada.")
@@ -326,6 +347,32 @@ def configure(admin, folder, server, issuer, check_directory, enable_login_edit=
     roles = admin.call("get", mappings)
     if any(get_id(r) != role_id for r in roles):
         raise SetupError("A conta de serviço já possui outros papéis de administração do realm.")
+    return mappings, roles
+
+
+def apply_profile(admin, issuer, enable_login_edit):
+    # Profile updates replace the full representation. Re-read it immediately before writing.
+    realm_path, enable, profile = plan_settings(admin, issuer, enable_login_edit)
+    if profile is not None:
+        admin.call("update", "users/profile", data=profile)
+    if enable:
+        admin.call("update", realm_path, data={"editUsernameAllowed": True})
+    if plan_settings(admin, issuer, False)[2] is not None:
+        raise SetupError("O diretório não confirmou o perfil configurado.")
+    return realm_path
+
+
+def configure(admin, folder, server, issuer, check_directory, enable_login_edit=False, smtp=None):
+    """With `smtp`, the realm sends e-mail and the login page offers "Esqueceu sua senha?"."""
+    output, pending = folder / "directory.env", folder / "directory.pending"
+    prefix = HEADER + f"# Realm: {issuer}\nERP_DIRECTORY_BASE={server}\nERP_DIRECTORY_CLIENT={CLIENT}\nERP_DIRECTORY_SECRET="
+    existing = private_file(output)
+    credentials = local_credentials(prefix, existing, private_file(pending))
+    realm_path, enable, profile = plan_settings(admin, issuer, enable_login_edit)
+    management_id, role = manage_users_role(admin)
+    role_id = get_id(role)
+    client_path = "clients/" + get_id(service_client(admin, credentials, pending, prefix))
+    mappings, roles = service_account_roles(admin, client_path, management_id, role_id)
     secret = admin.call("get", client_path + "/client-secret").get("value")
     if not isinstance(secret, str) or not re.fullmatch(r"[A-Za-z0-9_-]{32,256}", secret):
         raise SetupError("O cliente não possui um segredo de serviço compatível.")
@@ -334,14 +381,7 @@ def configure(admin, folder, server, issuer, check_directory, enable_login_edit=
     if not roles and not credentials:
         raise SetupError("Confirme a titularidade do cliente existente antes de atribuir manage-users.")
     if profile is not None or enable:
-        # Profile updates replace the full representation. Re-read it immediately before writing.
-        realm_path, enable, profile = plan_settings(admin, issuer, enable_login_edit)
-        if profile is not None:
-            admin.call("update", "users/profile", data=profile)
-        if enable:
-            admin.call("update", realm_path, data={"editUsernameAllowed": True})
-        if plan_settings(admin, issuer, False)[2] is not None:
-            raise SetupError("O diretório não confirmou o perfil configurado.")
+        realm_path = apply_profile(admin, issuer, enable_login_edit)
     realm = admin.call("get", realm_path)
     missing = {key: value for key, value in HARDENING.items() if realm.get(key) != value}
     if missing:

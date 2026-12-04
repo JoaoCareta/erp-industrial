@@ -28,7 +28,7 @@ function AccessPage() {
 }
 
 /** Simular exige `costs.simulate.unit` só com perfil; preparar a venda exige registrar e consultar vendas. */
-function CostsPage({ sale }: { sale: SaleDraft }) {
+function CostsPage({ sale }: Readonly<{ sale: SaleDraft }>) {
   const { plant } = usePlantSession();
   const canSell = allows(plant, "sales.write.unit", "sales.write") && allows(plant, "sales.unit", "sales.read");
   return (

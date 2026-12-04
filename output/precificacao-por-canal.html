@@ -22,7 +22,7 @@
   #erp-price-ideas .kicker { color: #b8cddd; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; }
   #erp-price-ideas .heading { font-size: clamp(20px,3.4cqw,31px); letter-spacing: -.035em; line-height: 1.18; font-weight: 630; margin: 4px 0 16px; color: var(--ink); }
   #erp-price-ideas .hrow { justify-content: space-between; flex-wrap: wrap; gap: 10px; }
-  #erp-price-ideas .tabs { flex-wrap: wrap; gap: 20px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+  #erp-price-ideas .tabs { flex-wrap: wrap; gap: 20px; border: 0; border-bottom: 1px solid var(--line); margin: 0 0 16px; padding: 0; min-width: 0; }
   #erp-price-ideas .erp-screen button, #erp-price-ideas .erp-screen input, #erp-price-ideas .erp-screen select { font: inherit; }
   #erp-price-ideas .erp-screen button { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 8px 13px; font-weight: 600; }
   #erp-price-ideas .erp-screen button:hover { filter: brightness(1.12); }
@@ -103,7 +103,7 @@
     <div class="erp-screen" id="erp-cost-tabs" aria-label="Ficha do produto">
       <header class="brandbar"><span class="brand"><i data-lucide="factory" aria-hidden="true"></i>ERP Fábrica</span><span class="bread">Custos e preços</span></header>
       <div class="main"><div class="kicker">Ficha do produto</div><h2 class="heading">Relógio de parede do Naruto em MDF</h2>
-        <div class="tabs" role="group" aria-label="Seção da ficha"><button type="button" data-tab="cost" aria-pressed="true">Custo do produto</button><button type="button" data-tab="sale" aria-pressed="false">Preços por canal</button></div>
+        <fieldset class="tabs" aria-label="Seção da ficha"><button type="button" data-tab="cost" aria-pressed="true">Custo do produto</button><button type="button" data-tab="sale" aria-pressed="false">Preços por canal</button></fieldset>
         <div data-page="cost"><div class="split"><div class="box"><h3 class="boxhead">Composição do custo</h3><div data-breakdown></div></div><div class="box total-box"><div class="kicker">Custo por unidade</div><b class="big num">R$ 6,16</b><div class="muted">Base para todos os canais</div><button class="primary" type="button" data-go-sale>Ver preços por canal</button></div></div><p class="note">Origem dos valores · Preços Shopee 2024</p></div>
         <div data-page="sale" hidden><div class="mini-cost">Custo por unidade <b>R$ 6,16</b></div><div class="channel-cards" data-cards></div><p class="note">Shopee usa o exemplo de 2024. Os valores do site são simulados.</p></div>
       </div>
@@ -183,7 +183,7 @@
   tabs.addEventListener('click', e => {
     const button = e.target.closest('button');
     if (!button) return;
-    if (button.hasAttribute('data-go-sale')) {
+    if ('goSale' in button.dataset) {
       showTab('sale');
       tabs.querySelector('[data-tab="sale"]').focus();
     } else if (button.dataset.tab) showTab(button.dataset.tab);
@@ -196,7 +196,7 @@
     return '<div class="box" data-channel-card="'+key+'"><div class="channel-title"><i data-lucide="'+icon+'" aria-hidden="true"></i><h3 class="boxhead">'+rate.name+'</h3></div><label class="lab sale-price">Preço de venda (R$)<input type="number" min="0.01" step="0.01" value="'+price.toFixed(2)+'" data-sale-price></label><div aria-live="polite"><div class="cost-row"><span>Resultado por unidade</span><b class="profit" data-net>'+money(result)+'</b></div><div class="cost-row"><span>Margem sobre a venda</span><b data-margin>'+pct(100*result/price)+'</b></div></div><div role="alert" data-sale-error></div><details class="details"><summary>Ver taxas</summary>'+ratesList(rate)+'</details></div>';
   }).join('');
   tabs.querySelector('[data-cards]').addEventListener('input', e => {
-    if (!e.target.hasAttribute('data-sale-price')) return;
+    if (!('salePrice' in e.target.dataset)) return;
     const card = e.target.closest('[data-channel-card]');
     const rate = channels[card.dataset.channelCard];
     const price = e.target.valueAsNumber;
@@ -272,7 +272,7 @@
     }).join('');
   }
   matrix.querySelector('[data-exception-fields]').addEventListener('input', e => {
-    if (!e.target.hasAttribute('data-override')) return;
+    if (!('override' in e.target.dataset)) return;
     const field = e.target;
     const cleared = field.value === '' && !field.validity.badInput;
     const valid = cleared || (Number.isFinite(field.valueAsNumber) && field.valueAsNumber >= 0);

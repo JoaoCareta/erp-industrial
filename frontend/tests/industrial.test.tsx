@@ -322,7 +322,7 @@ test("reposição recupera a consulta e mostra saldo acima do consumo", async ()
   await field("Material", "mdf");
   await send("Simular reposição");
   fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
-  await screen.findByText(/Acima do limite/);
+  expect(await screen.findByText(/Acima do limite/)).toBeTruthy();
 });
 test("ficha aberta pelo painel simula, separa componentes pela OS e libera o restante", async () => {
   let separated = false;
@@ -722,7 +722,7 @@ test("mostra módulos liberados no menu do posto", async () => {
       "Vendas",
     ]) {
       fireEvent.click(await screen.findByRole("button", { name: page }));
-      await screen.findByRole("heading", { name: page, level: 1 });
+      expect(await screen.findByRole("heading", { name: page, level: 1 })).toBeTruthy();
     }
   } finally {
     vi.unstubAllGlobals();

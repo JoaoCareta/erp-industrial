@@ -60,7 +60,7 @@ class TransferTest(TestCase):
             with self.subTest(version=version):
                 cursor = Mock()
                 cursor.fetchall.return_value = [(str(v), 1) for v in core if v <= version]
-                cursor.fetchone.side_effect = lambda: (1,) if query in cursor.execute.call_args.args[0] else None
+                cursor.fetchone.side_effect = lambda query=query, cursor=cursor: (1,) if query in cursor.execute.call_args.args[0] else None
                 with self.assertRaisesRegex(ValueError, message):
                     require_empty_stock_target(cursor)
 

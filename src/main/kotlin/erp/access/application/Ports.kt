@@ -88,7 +88,7 @@ interface OperationalGrantRepository {
 
 /** Contas do grupo: cadastro, login e o bloqueio que serializa as escritas da administração. */
 interface AccountRepository {
-    /** Bloqueia o grupo dono da fábrica; todo escritor do grupo passa por aqui. Nulo quando a fábrica não existe. */
+    /** Bloqueia o grupo dono da fábrica; cada escritor do grupo passa por aqui. Nulo quando a fábrica não existe. */
     fun lockGroup(plant: PlantId): GroupId?
 
     /** Pessoas ativas do grupo com acesso à fábrica, por nome; [search] acha nome ou login. */

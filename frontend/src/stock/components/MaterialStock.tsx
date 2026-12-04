@@ -12,8 +12,9 @@ import { MaterialLedger } from "./MaterialLedger";
 import { StockEntry } from "./StockEntry";
 import { RelatedItems, StockSummary } from "./StockSummary";
 import { useStockCommand } from "./useStockCommand";
+import { StatusLine } from "../../shared/ui/StatusLine";
 
-function Releases({ balance }: { balance: Balance }) {
+function Releases({ balance }: Readonly<{ balance: Balance }>) {
   if (!balance.releases?.length) return null;
   return (
     <section>
@@ -29,7 +30,7 @@ function Releases({ balance }: { balance: Balance }) {
   );
 }
 
-export function MaterialStock({ material }: { material: StockMaterial }) {
+export function MaterialStock({ material }: Readonly<{ material: StockMaterial }>) {
   const api = useApi();
   const canWrite = useAllowed("stock.write.unit", "stock.write");
   const timeZone = useTimeZone();
@@ -46,7 +47,7 @@ export function MaterialStock({ material }: { material: StockMaterial }) {
     balance,
     current,
   );
-  if (!stock.value) return <p role="status">Consultando saldo…</p>;
+  if (!stock.value) return <StatusLine>Consultando saldo…</StatusLine>;
   if (!balance) return <ReadError retry={stock.reload} message={STOCK_READ_ERROR} />;
   const formatDate = (instant: string) => formatDateTime(instant, timeZone);
   const originLabels = labelsOf(balance.movements, formatDate);
@@ -60,7 +61,7 @@ export function MaterialStock({ material }: { material: StockMaterial }) {
         available={display(balance.available, balance.unitCode)}
       />
       <RelatedItems category={material.category} items={relatedItems(material)} />
-      {notice && <p role="status">{notice}</p>}
+      {notice && <StatusLine>{notice}</StatusLine>}
       {canWrite && (
         <section key={open?.requestId ?? source?.requestId ?? "entry"} aria-label="Lançamentos de estoque">
           <StockEntry

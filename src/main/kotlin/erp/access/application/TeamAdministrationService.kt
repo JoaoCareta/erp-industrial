@@ -21,6 +21,8 @@ import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
+private const val TEAM_MISSING = "Equipe não encontrada"
+
 /** Administração das equipes da fábrica: um setor, direitos herdados pelos integrantes e uma revisão por ficha. */
 @Service
 class TeamAdministrationService(
@@ -50,7 +52,7 @@ class TeamAdministrationService(
         input.validate(gate.sectorIds(plant))
         val existing = teams.team(plant, id)
         val members = input.memberIds.associateWith { gate.person(plant, it) }
-        requireRevision(existing?.revision ?: notFound("Equipe não encontrada"), input.revision)
+        requireRevision(existing?.revision ?: notFound(TEAM_MISSING), input.revision)
         teams.updateTeam(plant, id, input.sectorId, input.trimmedName)
         return saved(actor, plant, id, input, existing, members)
     }
@@ -58,7 +60,7 @@ class TeamAdministrationService(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun deleteTeam(actor: Actor, plant: PlantId, id: UUID, revision: Int) {
         gate.lockedGroup(actor, plant)
-        requireRevision((teams.team(plant, id) ?: notFound("Equipe não encontrada")).revision, revision)
+        requireRevision((teams.team(plant, id) ?: notFound(TEAM_MISSING)).revision, revision)
         teams.removeTeam(plant, id)
         gate.done(actor, AuditAction.TEAM_REMOVE, plant, id)
     }
@@ -109,6 +111,6 @@ class TeamAdministrationService(
         for (account in change.changed) personPolicies.advancePolicy(plant, account)
         gate.logRules(actor, plant, id, existing?.asRules().orEmpty(), input.rights.map { PersonRule(it, input.sectorId, Decision.ALLOW) })
         gate.done(actor, if (existing == null) AuditAction.TEAM_CREATE else AuditAction.TEAM_UPDATE, plant, id)
-        return teams.team(plant, id) ?: notFound("Equipe não encontrada")
+        return teams.team(plant, id) ?: notFound(TEAM_MISSING)
     }
 }

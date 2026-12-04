@@ -9,7 +9,7 @@ import { planningPaths, type WeeklySnapshot } from "../api";
 
 const columns = ["Material", "Físico", "Reservado", "Livre", "Consumo"];
 
-function WeeklyTable({ rows }: { rows: WeeklySnapshot["rows"] }) {
+function WeeklyTable({ rows }: Readonly<{ rows: WeeklySnapshot["rows"] }>) {
   if (!rows.length) return <p>0 materiais nesta fábrica.</p>;
   return (
     <table className="weekly-table">
@@ -40,10 +40,24 @@ function WeeklyTable({ rows }: { rows: WeeklySnapshot["rows"] }) {
   );
 }
 
+/** O resumo carregado, a consulta em andamento ou a falha com nova tentativa. */
+function WeekContent({ value, reload }: Readonly<{ value: WeeklySnapshot | "error" | null; reload: () => void }>) {
+  const timeZone = useTimeZone();
+  if (value === "error") return <ReadError retry={reload} />;
+  if (!value) return <p>Consultando consumo…</p>;
+  return (
+    <>
+      <p>
+        Últimas 168 horas · <time dateTime={value.asOf}>{formatDateTime(value.asOf, timeZone, true)}</time>
+      </p>
+      <WeeklyTable rows={value.rows} />
+    </>
+  );
+}
+
 /** Janela móvel de 168 horas, revalidada no foco, a cada minuto e quando a primeira baixa sai da janela. */
 export function WeeklyReplenishment() {
   const api = useApi();
-  const timeZone = useTimeZone();
   const { revision } = useLiveRefresh(60000);
   const week = useRead<WeeklySnapshot>(api, planningPaths.weekly, revision);
   const snapshot = week.value && week.value !== "error" ? week.value : null;
@@ -56,19 +70,7 @@ export function WeeklyReplenishment() {
           Atualizar resumo
         </button>
       </header>
-      {week.value === "error" ? (
-        <ReadError retry={week.reload} />
-      ) : !week.value ? (
-        <p>Consultando consumo…</p>
-      ) : (
-        <>
-          <p>
-            Últimas 168 horas ·{" "}
-            <time dateTime={week.value.asOf}>{formatDateTime(week.value.asOf, timeZone, true)}</time>
-          </p>
-          <WeeklyTable rows={week.value.rows} />
-        </>
-      )}
+      <WeekContent value={week.value} reload={week.reload} />
     </section>
   );
 }

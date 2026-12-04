@@ -1,8 +1,9 @@
 import React, { useState } from "react";
-import { selectedIds, type Directory, type Person, type PersonInput } from "../domain/administration";
+import { toggledIds, type Directory, type Person, type PersonInput } from "../domain/administration";
 import { EditorActions, PersonField, Rules, type EditorProps } from "./EditorParts";
+import { formText } from "../../shared/ui/forms";
 
-function Credentials({ person }: { person?: Person }) {
+function Credentials({ person }: Readonly<{ person?: Person }>) {
   const preserveLogin = person?.login === "";
   return (
     <div className="ua-grid">
@@ -63,11 +64,11 @@ function TeamChecks({
   directory,
   teamIds,
   change,
-}: {
+}: Readonly<{
   directory: Directory;
   teamIds: string[];
   change: (ids: string[]) => void;
-}) {
+}>) {
   return (
     <fieldset>
       <legend>Equipes</legend>
@@ -78,7 +79,7 @@ function TeamChecks({
               <input
                 type="checkbox"
                 checked={teamIds.includes(t.id)}
-                onChange={(e) => change(selectedIds(teamIds, t.id, e.target.checked))}
+                onChange={() => change(toggledIds(teamIds, t.id))}
               />
               {t.name}
             </label>
@@ -98,16 +99,16 @@ function ProfileSelect({
   directory,
   profileId,
   change,
-}: {
+}: Readonly<{
   directory: Directory;
   profileId: string | null;
   change: (id: string | null) => void;
-}) {
+}>) {
   const profile = directory.profiles.find((p) => p.id === profileId);
   return (
     <div>
       <label>
-        Perfil
+        {"Perfil"}
         <select value={profileId ?? ""} onChange={(e) => change(e.target.value || null)}>
           <option value="">Sem perfil</option>
           {directory.profiles.map((p) => (
@@ -128,7 +129,7 @@ export function PersonEditor({
   busy,
   onSave,
   onCancel,
-}: EditorProps<PersonInput> & { person?: Person }) {
+}: Readonly<EditorProps<PersonInput> & { person?: Person }>) {
   const [administrator, setAdministrator] = useState(person?.administrator ?? false);
   const [teamIds, setTeamIds] = useState(person?.teamIds ?? []);
   const [rules, setRules] = useState(person?.rules ?? []);
@@ -137,11 +138,11 @@ export function PersonEditor({
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    const temporaryPassword = String(data.get("password") ?? "");
+    const temporaryPassword = formText(data, "password");
     onSave({
-      name: String(data.get("name")).trim(),
-      login: String(data.get("login")).trim(),
-      email: String(data.get("email")).trim(),
+      name: formText(data, "name").trim(),
+      login: formText(data, "login").trim(),
+      email: formText(data, "email").trim(),
       administrator,
       teamIds,
       rules,
@@ -156,7 +157,7 @@ export function PersonEditor({
         <Credentials person={person} />
         <section className="ua-block">
           <label>
-            Tipo de acesso
+            {"Tipo de acesso"}
             <select
               disabled={!canDelegate}
               value={administrator ? "admin" : "custom"}
@@ -182,7 +183,7 @@ export function PersonEditor({
               onChange={(e) => setAdministrator(e.target.checked)}
               aria-describedby="ua-admin-help"
             />
-            Administrador
+            {"Administrador"}
           </label>
           <small id="ua-admin-help">Concede acesso total ao ERP e permite nomear outros administradores.</small>
         </section>

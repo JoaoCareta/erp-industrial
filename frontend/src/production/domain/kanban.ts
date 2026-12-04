@@ -17,7 +17,7 @@ export function lanesFor(orders: Execution[]): Lane[] {
         routes.set(step.name, lane);
         if (step.available !== "0") lane.cards.push({ order, piece, step, finished: false });
       }
-      const last = piece.steps[piece.steps.length - 1];
+      const last = piece.steps.at(-1);
       if (piece.includesLastStep !== false && last && last.completed !== "0")
         finished.cards.push({ order, piece, step: last, finished: true });
     }

@@ -5,7 +5,7 @@ import { usePlantSession, useTimeZone } from "../../shared/session/PlantSession"
 import { dashboardAccess } from "../domain/access";
 import { eventGroups, eventTotal, type ShiftEvent } from "../domain/indicators";
 
-function EventLink({ event: e, kind }: { event: ShiftEvent; kind: string }) {
+function EventLink({ event: e, kind }: Readonly<{ event: ShiftEvent; kind: string }>) {
   const { navigate } = usePlantSession();
   if (e.orderId) {
     const orderId = e.orderId;
@@ -21,7 +21,7 @@ function EventLink({ event: e, kind }: { event: ShiftEvent; kind: string }) {
 }
 
 /** Movimentos do período por grupo, com o total no resumo e o vínculo de cada lançamento. */
-export function PeriodEvents({ events }: { events: ShiftEvent[] }) {
+export function PeriodEvents({ events }: Readonly<{ events: ShiftEvent[] }>) {
   const { showKind } = dashboardAccess(usePlantSession().plant);
   const timeZone = useTimeZone();
   return (

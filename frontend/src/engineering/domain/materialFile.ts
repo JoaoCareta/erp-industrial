@@ -6,7 +6,7 @@ type CsvState = { line: number; start: number; fields: string[]; field: string; 
 
 function quotedChar(state: CsvState, input: string, i: number): number {
   const char = input[i];
-  if (char === undefined) throw Error("Campo entre aspas incompleto na linha " + state.start);
+  if (char === undefined) throw new Error("Campo entre aspas incompleto na linha " + state.start);
   if (char !== '"') {
     state.field += char;
     if (char === "\n") state.line++;
@@ -36,15 +36,17 @@ export function parseCsv(text: string): RecordLine[] {
   const records: RecordLine[] = [];
   const input = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   const state: CsvState = { line: 1, start: 1, fields: [], field: "", quoted: false, closed: false };
-  for (let i = 0; i <= input.length; i++) {
+  let i = 0;
+  while (i <= input.length) {
     const char = input[i];
     if (state.quoted) i = quotedChar(state, input, i);
     else if (char === "," || char === "\n" || char === undefined) endField(state, char, records);
     else if (char === '"' && !state.field && !state.closed) state.quoted = true;
     else {
-      if (state.closed || char === '"') throw Error("Aspas inválidas na linha " + state.line);
+      if (state.closed || char === '"') throw new Error("Aspas inválidas na linha " + state.line);
       state.field += char;
     }
+    i++;
   }
   return records;
 }
@@ -52,7 +54,7 @@ export function parseCsv(text: string): RecordLine[] {
 function occurrencesByCode(rows: RecordLine[]): Map<string, number[]> {
   const occurrences = new Map<string, number[]>();
   for (const { fields, line } of rows) {
-    if (fields.length !== 3) throw Error("Esperadas três colunas na linha " + line);
+    if (fields.length !== 3) throw new Error("Esperadas três colunas na linha " + line);
     occurrences.set(fields[0], [...(occurrences.get(fields[0]) ?? []), line]);
   }
   return occurrences;
@@ -70,7 +72,7 @@ function catalogResult(code: string, name: string, unit: Reference, materials: M
 export function compareFile(text: string, materials: Reference[], units: Reference[]): Comparison[] {
   const [header, ...rows] = parseCsv(text);
   if (header?.fields.join(",") !== "código,descrição,unidade" || header.fields.length !== 3) {
-    throw Error("Use o cabeçalho código,descrição,unidade");
+    throw new Error("Use o cabeçalho código,descrição,unidade");
   }
   const occurrences = occurrencesByCode(rows);
   const materialByCode = new Map(materials.map((m) => [m.value.code, m]));

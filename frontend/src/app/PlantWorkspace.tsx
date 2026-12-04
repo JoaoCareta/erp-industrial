@@ -6,7 +6,10 @@ import { PlantSessionContext, type PlantSession } from "../shared/session/PlantS
 import { allowedRoute, menu, menuPage, visibleMenu } from "./menu";
 import { PageContent } from "./pages";
 
-export function StationHeader({ controls, children }: { controls: React.ReactNode; children?: React.ReactNode }) {
+export function StationHeader({
+  controls,
+  children,
+}: Readonly<{ controls: React.ReactNode; children?: React.ReactNode }>) {
   return (
     <header className="station-header">
       <div className="station-bar">
@@ -52,11 +55,11 @@ export function PlantWorkspace({
   session,
   route,
   controls,
-}: {
+}: Readonly<{
   session: PlantSession;
   route: Route;
   controls: React.ReactNode;
-}) {
+}>) {
   const { plant, api: rootApi, accountId } = session;
   const { navigate, sale } = usePreparedSale(session.navigate);
   const api = useMemo(() => plantClient(rootApi, plant.id), [rootApi, plant.id]);

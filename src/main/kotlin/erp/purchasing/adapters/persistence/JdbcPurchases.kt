@@ -68,7 +68,7 @@ class JdbcPurchases(private val db: JdbcTemplate) : PurchaseRepository {
         args.add(Page.SIZE + 1)
         val rows = db.query(
             sql.toString(),
-            { row, n -> purchase.mapRow(row, n)!! to row.getObject("created_at", LocalDateTime::class.java) },
+            { row, n -> purchase.mapRow(row, n) to row.getObject("created_at", LocalDateTime::class.java) },
             *args.toTypedArray(),
         )
         return Page.ofKeyed(rows) { bought, created -> listOf(bought.date, created, bought.id) }

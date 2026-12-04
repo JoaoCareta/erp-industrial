@@ -15,7 +15,7 @@ function EntrySelect({
   stored,
   storedLabel,
   options,
-}: InputProps & { options: { value: string; label: string }[] }) {
+}: Readonly<InputProps & { options: { value: string; label: string }[] }>) {
   const missing = stored !== undefined && stored !== "" && !options.some((o) => o.value === stored);
   return (
     <label>
@@ -40,7 +40,14 @@ function useBounds(field: EntryField): { min?: string; max?: string } {
   return { min: field.min ?? FIRST_DAY, max: field.max ?? today };
 }
 
-export function EntryInput({ field, stored, storedLabel }: InputProps) {
+/** Inteiro usa o teclado numérico; decimal fica em texto para aceitar vírgula. */
+function inputType(kind: EntryField["kind"]): string {
+  if (kind === "integer") return "number";
+  if (kind === "decimal") return "text";
+  return kind ?? "text";
+}
+
+export function EntryInput({ field, stored, storedLabel }: Readonly<InputProps>) {
   const bounds = useBounds(field);
   if (field.options)
     return <EntrySelect field={field} stored={stored} storedLabel={storedLabel} options={field.options} />;
@@ -51,7 +58,7 @@ export function EntryInput({ field, stored, storedLabel }: InputProps) {
         <AmountInput required name={field.name} defaultValue={moneyText(stored ?? field.defaultValue ?? "")} />
       </label>
     );
-  const type = field.kind === "integer" ? "number" : field.kind === "decimal" ? "text" : (field.kind ?? "text");
+  const type = inputType(field.kind);
   return (
     <label>
       {field.label}

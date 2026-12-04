@@ -5,11 +5,12 @@ import { useRead } from "../../shared/reads/useRead";
 import { useApi, useCommandKey } from "../../shared/session/PlantSession";
 import { productionPaths, receiveKits, type FinishedBalance } from "../api";
 import { parseReceipt, type ReceiptIntent } from "../domain/intents";
+import { focusOnMount } from "../../shared/ui/forms";
 import { ProductionError } from "./common";
 
 type Props = { orderId: string; canReceive: boolean; closed?: boolean; onReceived?: () => void };
 
-function Totals({ totals, closed }: { totals: FinishedBalance; closed: boolean }) {
+function Totals({ totals, closed }: Readonly<{ totals: FinishedBalance; closed: boolean }>) {
   return (
     <>
       <progress aria-label="Kits conferidos no lote" value={totals.received} max={totals.received + totals.remaining} />
@@ -42,7 +43,7 @@ type FormProps = {
   receive: () => void;
 };
 
-function ReceiptForm({ max, batch, busy, editing, setEditing, amount, setAmount, receive }: FormProps) {
+function ReceiptForm({ max, batch, busy, editing, setEditing, amount, setAmount, receive }: Readonly<FormProps>) {
   if (!editing && !batch)
     return (
       <button className="order-action" onClick={() => setEditing(true)}>
@@ -58,9 +59,9 @@ function ReceiptForm({ max, batch, busy, editing, setEditing, amount, setAmount,
       }}
     >
       <label>
-        Kits conferidos
+        Kits conferidos{" "}
         <input
-          autoFocus
+          ref={focusOnMount}
           required
           type="number"
           min="1"
@@ -84,13 +85,13 @@ function ReceiptForm({ max, batch, busy, editing, setEditing, amount, setAmount,
 }
 
 /** Conferência de kits acabados com a mesma chave até o servidor confirmar ou recusar. */
-export function FinishedKitReceipt({ orderId, canReceive, closed = false, onReceived }: Props) {
+export function FinishedKitReceipt({ orderId, canReceive, closed = false, onReceived }: Readonly<Props>) {
   const api = useApi();
   const balance = useRead<FinishedBalance>(api, productionPaths.finishedReceipts(orderId));
   const command = useIdempotentCommand(useCommandKey("production.receive", orderId), parseReceipt);
   const [editing, setEditing] = useState(false);
   const [amount, setAmount] = useState("");
-  const [message, announce] = useState("");
+  const [message, setMessage] = useState("");
   const batch = command.pending;
   async function receive() {
     const intent: ReceiptIntent = batch ?? { id: crypto.randomUUID(), quantity: Number(amount) };
@@ -100,11 +101,11 @@ export function FinishedKitReceipt({ orderId, canReceive, closed = false, onRece
       setAmount("");
       setEditing(false);
       onReceived?.();
-      announce("Entrada confirmada de " + intent.quantity + " kits.");
+      setMessage("Entrada confirmada de " + intent.quantity + " kits.");
     } else if (outcome.status === "refused") {
       balance.refresh();
-      announce("Entrada recusada. " + refusalDetail(outcome.error, "Confira o saldo e a permissão de conferência."));
-    } else if (outcome.status === "unconfirmed") announce("Reenvie a mesma conferência para confirmar a entrada.");
+      setMessage("Entrada recusada. " + refusalDetail(outcome.error, "Confira o saldo e a permissão de conferência."));
+    } else if (outcome.status === "unconfirmed") setMessage("Reenvie a mesma conferência para confirmar a entrada.");
   }
   const totals = balance.value;
   return (
@@ -133,8 +134,8 @@ export function FinishedKitReceipt({ orderId, canReceive, closed = false, onRece
         )
       )}
       {message && (
-        <p className="order-confirm" role="status">
-          {message}
+        <p className="order-confirm">
+          <output>{message}</output>
         </p>
       )}
     </section>

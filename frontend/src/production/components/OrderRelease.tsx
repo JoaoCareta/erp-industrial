@@ -4,6 +4,7 @@ import { formatDateTime } from "../../shared/format/dates";
 import { integerFormat } from "../../shared/format/quantity";
 import { routes } from "../../shared/navigation/routes";
 import { useAllowed, useApi, useNavigate, usePermission, useTimeZone } from "../../shared/session/PlantSession";
+import { focusOnMount } from "../../shared/ui/forms";
 import { releaseOrder } from "../api";
 import { lotUnit, releaseHeading, releaseText, type Order } from "../domain/order";
 
@@ -15,7 +16,7 @@ function releaseFailure(error: unknown): string {
   return "Não foi possível confirmar a liberação. Tente novamente para conferir o resultado.";
 }
 
-function History({ order }: { order: Order }) {
+function History({ order }: Readonly<{ order: Order }>) {
   const timeZone = useTimeZone();
   const format = (instant: string) => formatDateTime(instant, timeZone);
   return (
@@ -52,11 +53,11 @@ export function OrderRelease({
   order,
   started,
   update,
-}: {
+}: Readonly<{
   order: Order;
   started: boolean;
   update: (order: Order) => void;
-}) {
+}>) {
   const api = useApi();
   const navigate = useNavigate();
   const canRelease = usePermission("production.release") && !order.partial;
@@ -64,18 +65,18 @@ export function OrderRelease({
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
-  const [error, notify] = useState("");
+  const [error, setError] = useState("");
   const amount = integerFormat.format(order.quantity) + " " + lotUnit(order);
   async function release() {
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
-    notify("");
+    setError("");
     try {
       update(await releaseOrder(api, order.id));
       setConfirm(false);
     } catch (reason) {
-      notify(releaseFailure(reason));
+      setError(releaseFailure(reason));
     } finally {
       sending.current = false;
       setBusy(false);
@@ -94,13 +95,19 @@ export function OrderRelease({
       {canRelease &&
         order.status === "draft" &&
         (confirm ? (
-          <div className="order-confirm" role="group" aria-label="Confirmar reserva dos materiais">
+          <fieldset className="order-confirm" aria-label="Confirmar reserva dos materiais">
             <p>
               {order.materials.length ? "Confirmar a reserva" : "Confirmar a liberação"} para {amount}?
             </p>
             {error && <p role="alert">{error}</p>}
             <div className="row">
-              <button type="button" className="order-action" autoFocus disabled={busy} onClick={() => void release()}>
+              <button
+                type="button"
+                className="order-action"
+                ref={focusOnMount}
+                disabled={busy}
+                onClick={() => void release()}
+              >
                 {busy ? "Liberando…" : "Confirmar liberação"}
               </button>
               <button
@@ -108,13 +115,13 @@ export function OrderRelease({
                 disabled={busy}
                 onClick={() => {
                   setConfirm(false);
-                  notify("");
+                  setError("");
                 }}
               >
                 Cancelar
               </button>
             </div>
-          </div>
+          </fieldset>
         ) : (
           <button type="button" className="order-action" onClick={() => setConfirm(true)}>
             Liberar OS

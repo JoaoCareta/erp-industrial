@@ -7,7 +7,6 @@ import subprocess
 import sys
 import tempfile
 import time
-from urllib.error import URLError
 from urllib.request import HTTPSHandler, ProxyHandler, build_opener
 
 
@@ -54,7 +53,7 @@ def restore():
         raise RuntimeError("Restored migration history differs from the source.")
     run("up", "-d", "--no-deps", "--force-recreate", "restored-api")
     address = run("port", "restored-api", "8080", stdout=subprocess.PIPE).stdout.decode().strip()
-    if not re.fullmatch(r"127\.0\.0\.1:[1-9][0-9]{0,4}", address):
+    if not re.fullmatch(r"127\.0\.0\.1:[1-9]\d{0,4}", address, re.ASCII):
         raise RuntimeError(f"Expected one loopback port for the restored API, got {address!r}.")
     origin = "https://" + address
     deadline = time.monotonic() + 120
@@ -66,7 +65,7 @@ def restore():
             with client.open(origin + "/api/ready", timeout=3) as response:
                 if json.load(response).get("ready") is True:
                     return origin
-        except (OSError, URLError, ValueError) as error:
+        except (OSError, ValueError) as error:
             last_error = error
         time.sleep(1)
     run("logs", "--tail", "60", "restored-api")

@@ -33,12 +33,12 @@ type FieldsProps = {
 
 const inputLabels = { price: "Preço final (R$)", discount: "Desconto (%)", margin: "Margem desejada (%)" };
 
-function OfferFields({ offer, deal, reference, canTarget, calculating, change, calculate }: FieldsProps) {
+function OfferFields({ offer, deal, reference, canTarget, calculating, change, calculate }: Readonly<FieldsProps>) {
   const { mode } = offer;
   return (
     <div className="price-fields">
       <label>
-        Ajustar por
+        Ajustar por{" "}
         <select
           value={mode}
           onChange={(e) => change(switchMode(e.target.value as Offer["mode"], reference, deal.price))}
@@ -63,7 +63,7 @@ function OfferFields({ offer, deal, reference, canTarget, calculating, change, c
   );
 }
 
-function ReferenceRow({ reference, slots }: { reference: number | null; slots: EditorSlots }) {
+function ReferenceRow({ reference, slots }: Readonly<{ reference: number | null; slots: EditorSlots }>) {
   return (
     <>
       <div className="price-row">
@@ -78,7 +78,7 @@ function ReferenceRow({ reference, slots }: { reference: number | null; slots: E
   );
 }
 
-function Difference({ difference, reference }: { difference: number | null; reference: number | null }) {
+function Difference({ difference, reference }: Readonly<{ difference: number | null; reference: number | null }>) {
   const amount = difference === null || reference === null ? null : Math.abs(difference);
   return (
     <div className="price-row">
@@ -92,7 +92,7 @@ function Difference({ difference, reference }: { difference: number | null; refe
   );
 }
 
-function Hints({ deal, offer, costed, error }: { deal: Deal; offer: Offer; costed: boolean; error: string }) {
+function Hints({ deal, offer, costed, error }: Readonly<{ deal: Deal; offer: Offer; costed: boolean; error: string }>) {
   return (
     <>
       {deal.input && deal.driver === null && <p role="alert">Informe um valor válido com até duas casas decimais.</p>}
@@ -105,7 +105,7 @@ function Hints({ deal, offer, costed, error }: { deal: Deal; offer: Offer; coste
 }
 
 /** Preço final, desconto sobre a referência ou margem desejada; o resultado por unidade acompanha cada ajuste. */
-export function Negotiation(props: Props) {
+export function Negotiation(props: Readonly<Props>) {
   const { channel, offer, changeOffer, costing, product, onPrepareSale } = props;
   const api = useApi();
   const slots = useEditorSlots(props);

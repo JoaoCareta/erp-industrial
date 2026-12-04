@@ -4,17 +4,17 @@ import { useApi } from "../../shared/session/PlantSession";
 import type { PhotoChange } from "../domain/catalog";
 import "../photo.css";
 
-const photoTypes = ["image/png", "image/jpeg"];
+const photoTypes = new Set(["image/png", "image/jpeg"]);
 
 function photoError(file: File): string {
-  if (!photoTypes.includes(file.type)) return "Escolha uma foto PNG ou JPEG.";
+  if (!photoTypes.has(file.type)) return "Escolha uma foto PNG ou JPEG.";
   return file.size > 512 * 1024 ? "A foto deve ter até 512 KiB." : "";
 }
 
 type Props = { path: string | null; change?: PhotoChange; onChange: (photo?: PhotoChange) => void };
 
 /** Um campo intocado omite a foto do salvamento, inclusive enquanto a imagem salva carrega. */
-export function ItemPhotoField({ path, change, onChange }: Props) {
+export function ItemPhotoField({ path, change, onChange }: Readonly<Props>) {
   const saved = useRead<PhotoChange>(useApi(), path);
   const help = useId();
   const upload = useRef<HTMLInputElement>(null);
@@ -26,7 +26,8 @@ export function ItemPhotoField({ path, change, onChange }: Props) {
     },
     [],
   );
-  const url = change ? change.dataUrl : saved.value && saved.value !== "error" ? saved.value.dataUrl : null;
+  const stored = saved.value && saved.value !== "error" ? saved.value.dataUrl : null;
+  const url = change ? change.dataUrl : stored;
   function report(message: string) {
     upload.current?.setCustomValidity(message);
     setError(message);
@@ -45,7 +46,7 @@ export function ItemPhotoField({ path, change, onChange }: Props) {
     activeRead.current = reader;
     reader.onload = () => {
       report("");
-      onChange({ dataUrl: String(reader.result) });
+      onChange({ dataUrl: typeof reader.result === "string" ? reader.result : "" });
     };
     reader.onerror = () => report("Não foi possível ler o arquivo da foto.");
     reader.readAsDataURL(selected);
@@ -54,7 +55,7 @@ export function ItemPhotoField({ path, change, onChange }: Props) {
   return (
     <div className="item-photo-field">
       <label>
-        Foto do item
+        Foto do item{" "}
         <input
           ref={upload}
           type="file"

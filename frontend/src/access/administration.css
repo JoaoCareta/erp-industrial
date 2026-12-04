@@ -287,8 +287,6 @@
   display: grid;
   gap: 0.3rem;
   flex: 1 1 14rem;
-}
-.ua-new-sector label {
   margin: 0;
 }
 .ua-member {

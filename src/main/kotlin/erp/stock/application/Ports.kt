@@ -5,6 +5,7 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
 import erp.stock.api.AssemblyEffect
 import erp.stock.api.InternalReceipt
+import erp.stock.api.InternalReceiving
 import erp.stock.api.InternalUse
 import erp.stock.api.KitBalance
 import erp.stock.api.Movement
@@ -87,18 +88,7 @@ interface InternalLots {
 
     fun available(plant: PlantId, material: UUID): BigDecimal
 
-    fun record(
-        plant: PlantId,
-        order: UUID,
-        request: UUID,
-        material: MaterialReference,
-        quantity: Int,
-        lost: Int,
-        movement: UUID?,
-        actor: Actor,
-        actorName: String,
-        at: LocalDateTime,
-    )
+    fun record(plant: PlantId, receiving: InternalReceiving, movement: UUID?, actor: Actor, actorName: String, at: LocalDateTime)
 
     fun remaining(plant: PlantId, material: UUID): List<InternalLot>
 

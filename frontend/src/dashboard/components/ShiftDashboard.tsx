@@ -12,6 +12,13 @@ import { ManagementIndicator } from "./ManagementIndicator";
 import { PeriodEvents } from "./PeriodEvents";
 import "../dashboard.css";
 
+/** Movimentos do período, a consulta em andamento ou a falha com nova tentativa. */
+function PeriodResult({ value, reload }: Readonly<{ value: ShiftEvent[] | "error" | null; reload: () => void }>) {
+  if (value === "error") return <ReadError retry={reload} message="Falha ao atualizar os movimentos do período." />;
+  if (!value) return <p>Consultando indicadores…</p>;
+  return <PeriodEvents events={value} />;
+}
+
 /**
  * Painel do turno: situação atual e movimentos do período no calendário da fábrica. Revalida a cada
  * avanço da revisão da fábrica, no foco, ao voltar à aba e a cada 30 s com a aba visível.
@@ -39,7 +46,7 @@ export function ShiftDashboard() {
       <h2>Movimentos do período</h2>
       <div className="shift-dates">
         <label>
-          Início do período
+          Início do período{" "}
           <input
             type="date"
             value={from}
@@ -48,7 +55,7 @@ export function ShiftDashboard() {
           />
         </label>
         <label>
-          Fim do período
+          Fim do período{" "}
           <input
             type="date"
             value={until}
@@ -62,13 +69,7 @@ export function ShiftDashboard() {
         <p>{ordered ? "O período máximo é de 1 ano." : "Confira as datas do período."}</p>
       ) : (
         <>
-          {result.value === "error" ? (
-            <ReadError retry={result.reload} message="Falha ao atualizar os movimentos do período." />
-          ) : !result.value ? (
-            <p>Consultando indicadores…</p>
-          ) : (
-            <PeriodEvents events={result.value} />
-          )}
+          <PeriodResult value={result.value} reload={result.reload} />
           {visible.length > 0 && (
             <>
               <h2>Gestão</h2>

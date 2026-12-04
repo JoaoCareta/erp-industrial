@@ -202,6 +202,15 @@
   border-top: 1px solid var(--edge);
   padding-top: 1rem;
 }
+/* A confirmação é um fieldset: sem o cartão padrão, só a linha de cima. */
+fieldset.order-confirm {
+  margin: 1.3rem 0 0;
+  padding: 1rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--edge);
+  border-radius: 0;
+  background: transparent;
+}
 .order-confirm p {
   margin-bottom: 0.85rem;
 }
@@ -353,8 +362,8 @@
   }
   .order-badge,
   .order-log > div,
-  .order-index [role="status"],
-  .order-new [role="status"] {
+  .order-index p:has(> output),
+  .order-new p:has(> output) {
     animation: station-feedback-in 140ms ease-out;
   }
 }
@@ -379,7 +388,7 @@
 .finished-kits progress::-moz-progress-bar {
   background: #84d9ae;
 }
-.finished-kits [role="status"] {
+.finished-kits p:has(> output) {
   color: var(--text);
 }
 @media (prefers-reduced-motion: no-preference) {

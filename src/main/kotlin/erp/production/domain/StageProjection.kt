@@ -52,7 +52,7 @@ class StageProjection(
             if (steps.isEmpty()) return@mapNotNull null
             for (step in steps) visible[piece.pieceIndex to step.stepIndex] = step.name
             val available = steps.map { step -> if (mayReport?.invoke(sector(step.name)) == false) step.copy(canReport = false) else step }
-            piece.copy(steps = available, includesLastStep = if (steps.last() == piece.steps.last()) null else false)
+            piece.copy(steps = available, includesLastStep = (steps.last() == piece.steps.last()).takeUnless { it })
         }
         if (pieces.isEmpty() && !unrestricted) return null
         val reports = work.reports.mapNotNull { report ->

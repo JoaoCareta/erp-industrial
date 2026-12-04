@@ -183,6 +183,9 @@ interface AssemblyStock {
 
 data class InternalReceipt(val id: UUID, val quantity: Int, val lost: Int, val actor: String, val receivedAt: String)
 
+/** Uma conferência de intermediário da OS: a chave da requisição, o material, as unidades aceitas e as perdas. */
+data class InternalReceiving(val order: UUID, val request: UUID, val material: MaterialReference, val quantity: Int, val lost: Int)
+
 data class InternalUse(val orderId: UUID, val reportId: UUID, val movementId: UUID, val quantity: BigDecimal)
 
 /** Intermediários produzidos internamente: conferências, perdas e o uso de cada lote. */
@@ -192,16 +195,7 @@ interface InternalProductionStock {
     fun available(plant: PlantId, material: UUID): BigDecimal
 
     /** Na transação do chamador, que conferiu os saldos a receber e a perder da OS. */
-    fun receive(
-        plant: PlantId,
-        order: UUID,
-        request: UUID,
-        material: MaterialReference,
-        quantity: Int,
-        lost: Int,
-        actor: Actor,
-        actorName: String,
-    )
+    fun receive(plant: PlantId, receiving: InternalReceiving, actor: Actor, actorName: String)
 
     fun consumptions(plant: PlantId, order: UUID): List<InternalUse>
 }

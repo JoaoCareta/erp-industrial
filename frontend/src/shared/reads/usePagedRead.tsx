@@ -5,19 +5,22 @@ import { useRead } from "./useRead";
 /** Página de uma lista do servidor: até 100 itens; `next` pede a seguinte e é nulo na última. */
 export type Page<T> = { items: T[]; next: string | null };
 
-export const withCursor = (path: string, cursor: string | undefined) =>
-  cursor === undefined ? path : path + (path.includes("?") ? "&" : "?") + "after=" + encodeURIComponent(cursor);
+export function withCursor(path: string, cursor: string | undefined) {
+  if (cursor === undefined) return path;
+  const separator = path.includes("?") ? "&" : "?";
+  return path + separator + "after=" + encodeURIComponent(cursor);
+}
 
 /** Navegação entre páginas: a pilha de cursores volta às páginas mais recentes. */
 export function PageNav({
   cursors,
   next,
   go,
-}: {
+}: Readonly<{
   cursors: string[];
   next: string | null;
   go: (cursors: string[]) => void;
-}) {
+}>) {
   return (
     <div className="page-nav">
       {cursors.length > 0 && (
@@ -43,8 +46,8 @@ export function usePagedRead<T>(api: ApiClient, path: string | null, refreshKey 
   const cursors = state.path === path ? state.cursors : [];
   const read = useRead<Page<T>>(api, path === null ? null : withCursor(path, cursors.at(-1)), refreshKey);
   // Filtro ou página nova mantém a última página na tela até a resposta: o campo digitado não some.
-  const [shown, show] = useState<Page<T> | null>(null);
-  if (isPage(read.value) && read.value !== shown) show(read.value);
+  const [shown, setShown] = useState<Page<T> | null>(null);
+  if (isPage(read.value) && read.value !== shown) setShown(read.value);
   const value = read.value ?? (path === null ? null : shown);
   const page = isPage(value) ? value : null;
   const nav = <PageNav cursors={cursors} next={page?.next ?? null} go={(c) => setState({ path, cursors: c })} />;
@@ -53,9 +56,9 @@ export function usePagedRead<T>(api: ApiClient, path: string | null, refreshKey 
 
 /** O valor só muda depois de [ms] sem novas mudanças: a busca digitada não consulta a cada tecla. */
 export function useDebounced<T>(value: T, ms = 300): T {
-  const [settled, settle] = useState(value);
+  const [settled, setSettled] = useState(value);
   useEffect(() => {
-    const timer = window.setTimeout(() => settle(value), ms);
+    const timer = window.setTimeout(() => setSettled(value), ms);
     return () => window.clearTimeout(timer);
   }, [value, ms]);
   return settled;

@@ -3,10 +3,11 @@ import { displayQuantity } from "../../shared/format/quantity";
 import type { Execution } from "../domain/execution";
 import type { Order } from "../domain/order";
 import { MaterialTotals, ProductionError } from "./common";
+import { StatusLine } from "../../shared/ui/StatusLine";
 
 type Progress = { value: Execution | "error" | null; reload: () => void };
 
-function Planned({ order }: { order: Order }) {
+function Planned({ order }: Readonly<{ order: Order }>) {
   return order.materials.map((m) => (
     <div className="order-material" key={m.materialId}>
       <h3>{m.name}</h3>
@@ -24,9 +25,9 @@ function Planned({ order }: { order: Order }) {
   ));
 }
 
-function Reserved({ order, progress }: { order: Order; progress: Progress }) {
+function Reserved({ order, progress }: Readonly<{ order: Order; progress: Progress }>) {
   if (progress.value === "error") return <ProductionError retry={progress.reload} />;
-  if (!progress.value) return <p role="status">Consultando reservas…</p>;
+  if (!progress.value) return <StatusLine>Consultando reservas…</StatusLine>;
   return progress.value.materials.map((m) => (
     <MaterialTotals
       key={m.materialId}
@@ -37,7 +38,7 @@ function Reserved({ order, progress }: { order: Order; progress: Progress }) {
 }
 
 /** Antes da liberação mostra o necessário; depois, a reserva e o consumo apontado. */
-export function OrderMaterials({ order, progress }: { order: Order; progress: Progress }) {
+export function OrderMaterials({ order, progress }: Readonly<{ order: Order; progress: Progress }>) {
   const hasMaterials = order.materials.length > 0;
   return (
     <>

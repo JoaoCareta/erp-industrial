@@ -13,10 +13,10 @@ type Props = {
 };
 
 /** O formulário de cadastros da Engenharia, aberto fora dela (no Estoque, por exemplo). */
-export function CatalogRegistration({ initialKind, onSaved, close }: Props) {
+export function CatalogRegistration({ initialKind, onSaved, close }: Readonly<Props>) {
   const api = useApi();
   const [all, setAll] = useState<Catalog | "error" | null>(null);
-  const [attempt, retry] = useState(0);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let current = true;
     loadCatalog(api).then(
@@ -27,9 +27,9 @@ export function CatalogRegistration({ initialKind, onSaved, close }: Props) {
       current = false;
     };
   }, [api, attempt]);
-  if (all === null) return <p role="status">Carregando cadastros…</p>;
+  if (all === null) return <output>Carregando cadastros…</output>;
   if (all === "error")
-    return <ReadError retry={() => retry((n) => n + 1)} message="Não foi possível carregar os cadastros." />;
+    return <ReadError retry={() => setAttempt((n) => n + 1)} message="Não foi possível carregar os cadastros." />;
   const save = async (kind: Kind, id: string, value: ItemValue & { photo?: PhotoChange }) => {
     const saved = await saveItem(api, kind, id, value);
     onSaved(saved);

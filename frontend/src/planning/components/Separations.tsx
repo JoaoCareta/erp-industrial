@@ -15,7 +15,7 @@ type Props = {
 };
 
 /** Confirmação da separação simulada e cancelamento do saldo ainda não conferido. */
-export function Separations({ order, simulated, separated, cancelled, done }: Props) {
+export function Separations({ order, simulated, separated, cancelled, done }: Readonly<Props>) {
   const api = useApi();
   const canWrite = usePermission("planning.write");
   const orderId = order.orderId;

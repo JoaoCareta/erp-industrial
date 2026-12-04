@@ -121,6 +121,9 @@ data class ReceiptLine(
     val receivedAt: String? = null,
 )
 
+/** O que a pessoa digitou numa recontagem: a conferência, a revisão que ela viu, o total contado e o motivo. */
+data class RecountRequest(val receiptId: UUID, val revision: Int, val counted: Int, val reason: Reason)
+
 data class Correction(
     val id: UUID,
     val orderId: UUID,
@@ -150,21 +153,21 @@ class RecountService(
         recounts.page(plant, order, state, cursor).map { page -> page.map { it.view() } }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun recount(plant: PlantId, id: UUID, key: UUID, receipt: UUID, revision: Int, counted: Int, reason: Reason, actor: Actor): Correction {
+    fun recount(plant: PlantId, id: UUID, key: UUID, request: RecountRequest, actor: Actor): Correction {
         val order = orders.aggregate(plant, id, lock = true)
         recounts.find(plant, id, key)?.let {
-            it.recount.requireSameRequest(receipt, revision, counted, reason.text)
+            it.recount.requireSameRequest(request.receiptId, request.revision, request.counted, request.reason.text)
             return it.view()
         }
         val lines = receipts.lines(plant, id)
-        val line = lines.find { it.id == receipt } ?: missing()
+        val line = lines.find { it.id == request.receiptId } ?: missing()
         val capacity = order.quantity - external.outstandingKits(plant, id)
         finished.lock(plant, order.productId)
         val recount = KitRecount.open(
             line,
-            revision,
-            counted,
-            reason.text,
+            request.revision,
+            request.counted,
+            request.reason.text,
             lines.sumOf { it.effective.toLong() },
             capacity,
             finished.balance(plant, order.productId).available,
@@ -175,7 +178,7 @@ class RecountService(
         } else {
             apply(plant, order, recount, holdChange = 0)
         }
-        events.publishEvent(ReceiptRecounted(plant, id, receipt, counted))
+        events.publishEvent(ReceiptRecounted(plant, id, request.receiptId, request.counted))
         return recounts.find(plant, id, key)?.view() ?: recountConflict()
     }
 

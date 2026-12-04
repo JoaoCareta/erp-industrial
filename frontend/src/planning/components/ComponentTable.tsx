@@ -1,7 +1,7 @@
 import React from "react";
 import type { Capacity } from "../domain/assembly";
 
-function Comparison({ before, after }: { before: number; after: number | null }) {
+function Comparison({ before, after }: Readonly<{ before: number; after: number | null }>) {
   return (
     <span className="piece-comparison">
       <span>{before}</span>
@@ -19,7 +19,7 @@ function Comparison({ before, after }: { before: number; after: number | null })
 }
 
 /** Saldos reservados e livres por componente, com o efeito da separação simulada. */
-export function ComponentTable({ capacity, simulated }: { capacity: Capacity; simulated: number }) {
+export function ComponentTable({ capacity, simulated }: Readonly<{ capacity: Capacity; simulated: number }>) {
   const changes = simulated > 0;
   return (
     <table className="component-table">
