@@ -4,6 +4,7 @@ import erp.access.api.AuditedOperation
 import erp.access.api.Correction
 import erp.access.api.CorrectionAudit
 import erp.access.api.OperationAudit
+import erp.access.api.PlantLock
 import erp.costs.api.InternalCostEstimated
 import erp.costs.domain.CostFields
 import erp.costs.domain.CostSimulation
@@ -68,6 +69,7 @@ class CostingService(
     private val prices: PurchasePrices,
     private val rates: StageRateRepository,
     private val audit: OperationAudit,
+    private val plants: PlantLock,
 ) {
     fun products(group: GroupId): List<PublishedProduct> = sheets.products(group)
 
@@ -87,9 +89,13 @@ class CostingService(
 
     fun rates(plant: PlantId): Map<String, String> = rates.stored(plant).mapValues { it.value.toPlainString() }
 
-    /** Só grava e audita as taxas que mudaram: calcular de novo com os mesmos valores não deixa rastro. */
+    /**
+     * Só grava e audita as taxas que mudaram: calcular de novo com os mesmos valores não deixa rastro. O bloqueio da
+     * fábrica vem antes da leitura, então a comparação é sempre com o valor gravado por último.
+     */
     @Transactional
     fun saveRates(plant: PlantId, input: Map<String, String>, actor: Actor) {
+        plants.lock(plant)
         val stored = rates.stored(plant)
         val changed = StageRates.validate(input).filter { (stage, rate) -> stored[stage] != rate }
         if (changed.isEmpty()) return

@@ -56,14 +56,18 @@ class CatalogService(
 
     fun get(group: GroupId, id: UUID, kind: Kind): Item = items.find(group, id, kind) ?: notFound("Cadastro ausente: $kind")
 
-    /** Sem [photo], a foto gravada não muda; com `dataUrl` nulo, ela é removida. */
+    /**
+     * Sem [photo], a foto gravada não muda; com `dataUrl` nulo, ela é removida. Atômico: o item fica travado antes de
+     * conferir o estoque, então nenhuma conta abre com a unidade antiga enquanto a nova é gravada.
+     */
     @Transactional
     fun save(group: GroupId, kind: Kind, input: ItemInput, existing: UUID?, photo: ItemPhoto? = null): Item {
+        val current = existing?.let { items.lock(group, it, kind) ?: notFound("Cadastro ausente: $kind") }
         if (photo != null) CatalogRules.requirePhotoAllowed(kind)
         val content = photo?.dataUrl?.let(PhotoContent::decode)
         CatalogRules.validate(kind, input) { id, type -> get(group, id, type) }
-        if (existing != null && kind == Kind.MATERIAL) {
-            ensureNoConflict(get(group, existing, kind).value.unitId == input.unitId || !stocked.stocked(existing)) {
+        if (current != null && kind == Kind.MATERIAL) {
+            ensureNoConflict(current.value.unitId == input.unitId || !stocked.stocked(current.id)) {
                 "Este material já tem estoque lançado nesta unidade. Para usar outra unidade, cadastre um material novo"
             }
         }

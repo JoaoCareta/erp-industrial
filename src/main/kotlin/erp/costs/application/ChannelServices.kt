@@ -115,10 +115,12 @@ class SalesChannelService(
         return channels.basePrice(plant, product)
     }
 
+    /** Como [change]: o bloqueio da fábrica vem antes de comparar com o preço gravado. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun changeBasePrice(group: GroupId, plant: PlantId, product: UUID, cents: Long?, actor: Actor): Long? {
         catalog.product(group, product)
         ensure(cents == null || cents in 1..MAX_CENTS) { "Informe um preço base positivo com até duas casas decimais" }
+        plants.lock(plant)
         if (channels.basePrice(plant, product) == cents) return cents
         channels.storeBasePrice(group, plant, product, cents)
         audit.record(actor, AuditedOperation.BASE_PRICE_CHANGE, "$plant/$product", cents.toString())

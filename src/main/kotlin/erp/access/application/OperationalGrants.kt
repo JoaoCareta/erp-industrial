@@ -54,10 +54,13 @@ class OperationalGrants(
         return repository.page(plant)
     }
 
-    /** O bloqueio da fábrica serializa as decisões e a verificação da chave de reenvio. */
+    /**
+     * O bloqueio do grupo vem primeiro, o mesmo da administração de pessoas: quem decide continua administrador e a conta
+     * continua elegível até o fim, e a chave de reenvio é conferida sob a mesma trava.
+     */
     @Transactional
     fun decide(actor: Actor, plant: PlantId, account: UUID, action: String, requestId: UUID, enabled: Boolean, reason: String): GrantPage {
-        val group = authorizer.requireAdmin(actor, plant)
+        val group = gate.lockedGroup(actor, plant)
         val decision = OperationalGrantDecision.decide(
             requestId,
             account,
@@ -67,7 +70,6 @@ class OperationalGrants(
             catalog = repository.catalog(),
             eligibleTarget = repository.isEligibleTarget(plant, account, actor),
         )
-        repository.lockPlant(plant)
         val previous = repository.decision(plant, requestId)
         if (previous != null) {
             if (!previous.sameAs(decision)) conflict("Chave utilizada com outra decisão")

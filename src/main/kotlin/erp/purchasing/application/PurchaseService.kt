@@ -113,8 +113,10 @@ class PurchaseService(
         return find(plant, order.id) ?: notFound("Compra ausente nesta fábrica")
     }
 
+    /** O bloqueio da fábrica vem antes da leitura: dois estornos simultâneos auditam e publicam uma vez só. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun reverse(group: GroupId, plant: PlantId, id: UUID, actor: Actor): Purchase {
+        plants.lock(plant)
         val purchase = find(plant, id) ?: notFound("Compra ausente nesta fábrica")
         if (!purchase.reversed) {
             stock.reverse(group, plant, purchase.materialId, purchase.reversalId, actor, purchase.movementId)

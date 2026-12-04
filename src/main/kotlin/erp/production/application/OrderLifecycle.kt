@@ -3,6 +3,7 @@ package erp.production.application
 import erp.access.api.AuditedOperation
 import erp.access.api.OperationAudit
 import erp.access.api.Permission
+import erp.access.api.PlantLock
 import erp.access.api.RecordScope
 import erp.engineering.api.ProductionCatalog
 import erp.production.api.ExternalKitBacklog
@@ -41,10 +42,15 @@ class OrderLifecycle(
     private val external: ExternalKitBacklog,
     private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
+    private val plants: PlantLock,
 ) {
-    /** A chave de criação é o UUID escolhido pelo cliente. A OS fixa materiais e roteiro antes da liberação. */
+    /**
+     * A chave de criação é o UUID escolhido pelo cliente. A OS fixa materiais e roteiro antes da liberação. O bloqueio
+     * da fábrica (o mesmo da numeração) vem antes de procurar a OS: duas criações iguais publicam `OrderCreated` uma vez.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun create(group: GroupId, plant: PlantId, id: UUID, productId: UUID, version: Int, quantity: Int, actor: Actor): OrderView {
+        plants.lock(plant)
         val sheet = catalog.sheet(group, productId, version)
         val materials = ProductionOrder.materials(
             sheet.materials.map {

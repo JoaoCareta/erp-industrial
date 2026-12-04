@@ -19,6 +19,9 @@ interface CatalogRepository {
 
     fun find(group: GroupId, id: UUID, kind: Kind): Item?
 
+    /** Trava o item até o fim da transação; abrir uma conta de estoque espera (chave estrangeira para `item`). */
+    fun lock(group: GroupId, id: UUID, kind: Kind): Item?
+
     fun insert(group: GroupId, id: UUID, kind: Kind, input: ItemInput)
 
     fun update(group: GroupId, id: UUID, kind: Kind, input: ItemInput)
