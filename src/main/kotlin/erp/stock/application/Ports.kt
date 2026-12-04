@@ -37,8 +37,8 @@ interface MaterialAccounts {
 
     fun all(plant: PlantId): List<StockAccount>
 
-    /** Cria a conta na primeira movimentação, sem alterar o código e a unidade de uma conta existente. */
-    fun open(plant: PlantId, reference: MaterialReference)
+    /** Cria a conta na primeira movimentação, sem alterar o código e a unidade de uma conta existente, e devolve-a travada. */
+    fun open(plant: PlantId, reference: MaterialReference): StockAccount
 
     /** Bloqueia a conta; serializa todos os lançamentos do material na fábrica. */
     fun lock(plant: PlantId, material: UUID): StockAccount?

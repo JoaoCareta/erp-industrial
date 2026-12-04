@@ -1,6 +1,7 @@
 package erp.stock.adapters.persistence
 
 import erp.engineering.api.MaterialReference
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.plain
@@ -38,7 +39,7 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
 
     override fun all(plant: PlantId): List<StockAccount> = db.query("select * from stock_account where plant_id=?", account, plant.value)
 
-    override fun open(plant: PlantId, reference: MaterialReference) {
+    override fun open(plant: PlantId, reference: MaterialReference): StockAccount {
         db.update(
             """insert into stock_account(plant_id,material_id,material_code,material_name,unit_id,unit_code)
             values(?,?,?,?,?,?) on duplicate key update material_id=values(material_id)""",
@@ -49,6 +50,7 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
             reference.unitId,
             reference.unitCode,
         )
+        return db.one("select * from stock_account where plant_id=? and material_id=? for update", account, plant.value, reference.id)
     }
 
     override fun lock(plant: PlantId, material: UUID) =
@@ -95,12 +97,12 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
         limit,
     )
 
-    override fun movementCount(plant: PlantId, material: UUID): Long = db.queryForObject(
+    override fun movementCount(plant: PlantId, material: UUID): Long = db.one(
         "select count(*) from stock_movement where plant_id=? and material_id=?",
         Long::class.java,
         plant.value,
         material,
-    )!!
+    )
 
     override fun releases(plant: PlantId, material: UUID): List<ReservationRelease> = db.query(
         "select order_id,relinquished from stock_reservation where plant_id=? and material_id=? and relinquished>0 order by order_id",
@@ -109,27 +111,27 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
         material,
     )
 
-    override fun reserved(plant: PlantId, material: UUID): BigDecimal = db.queryForObject(
+    override fun reserved(plant: PlantId, material: UUID): BigDecimal = db.one(
         "select coalesce(sum(quantity - consumed - relinquished),0) from stock_reservation where plant_id=? and material_id=?",
         BigDecimal::class.java,
         plant.value,
         material,
-    )!!
+    )
 
-    override fun physical(plant: PlantId, material: UUID): BigDecimal = db.queryForObject(
+    override fun physical(plant: PlantId, material: UUID): BigDecimal = db.one(
         "select coalesce(sum(quantity),0) from stock_movement where plant_id=? and material_id=?",
         BigDecimal::class.java,
         plant.value,
         material,
-    )!!
+    )
 
-    override fun requestUsedByOtherMaterial(plant: PlantId, request: UUID, material: UUID) = db.queryForObject(
+    override fun requestUsedByOtherMaterial(plant: PlantId, request: UUID, material: UUID) = db.one(
         "select exists(select 1 from stock_movement where plant_id=? and request_id=? and material_id<>?)",
         Boolean::class.java,
         plant.value,
         request,
         material,
-    )!!
+    )
 
     override fun reversedSources(plant: PlantId, among: Collection<UUID>): Set<UUID> = among.chunked(IN_CHUNK).flatMap { ids ->
         db.queryForList(

@@ -19,6 +19,7 @@ import erp.engineering.domain.Kind
 import erp.engineering.domain.PhotoContent
 import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.conflict
 import org.springframework.dao.DuplicateKeyException
@@ -72,7 +73,7 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
     }
 
     override fun nextVersion(product: UUID): Int =
-        db.queryForObject("select coalesce(max(version),0)+1 from publication where product_id=?", Int::class.java, product)!!
+        db.one("select coalesce(max(version),0)+1 from publication where product_id=?", Int::class.java, product)
 
     override fun publish(product: UUID, version: Int, draft: UUID, author: PublicationAuthor, snapshot: PublicationSnapshot) {
         db.update(

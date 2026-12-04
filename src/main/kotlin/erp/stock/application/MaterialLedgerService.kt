@@ -94,8 +94,7 @@ class MaterialLedgerService(
      */
     private fun post(group: GroupId, plant: PlantId, material: UUID, posting: Posting, actor: Actor): Balance {
         val active = catalog.lockForReceipt(group, material)
-        accounts.open(plant, active ?: accounts.find(plant, material)?.reference() ?: missing())
-        val account = accounts.lock(plant, material) ?: missing()
+        val account = accounts.open(plant, active ?: accounts.find(plant, material)?.reference() ?: missing())
         ensureNoConflict(!accounts.requestUsedByOtherMaterial(plant, posting.request, material)) {
             "Chave já utilizada para outro material"
         }

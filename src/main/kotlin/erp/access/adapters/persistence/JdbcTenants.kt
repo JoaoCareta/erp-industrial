@@ -5,6 +5,7 @@ import erp.access.application.TenantRepository
 import erp.access.domain.TenantAddress
 import erp.access.domain.TenantLogin
 import erp.access.domain.TenantRealm
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.GroupId
 import erp.shared.web.TrustedIssuers
 import org.springframework.jdbc.core.JdbcTemplate
@@ -34,5 +35,5 @@ class JdbcTenants(private val db: JdbcTemplate, private val own: OwnInstallation
         "select t.web_host,t.realm,g.name from tenant t join business_group g on g.id=t.group_id where t.active",
     ) { row, _ -> TenantAddress(row.getString("web_host"), TenantLogin(row.getString("name"), row.getString("realm"))) }
 
-    override fun count(): Int = db.queryForObject("select count(*) from tenant", Int::class.java)!!
+    override fun count(): Int = db.one("select count(*) from tenant", Int::class.java)
 }

@@ -53,14 +53,17 @@ class DenialAudit(private val audit: AuditLog) {
 class AuthorizationService(private val policies: PolicyRepository, private val denials: DenialAudit, private val accounts: AccountReader) :
     Authorizer,
     PersonScopes {
-    private fun deny(actor: Actor, action: String, target: String): Nothing {
+    @Suppress("NOTHING_TO_INLINE")
+    private inline fun deny(actor: Actor, action: String, target: String): Nothing {
         denials.record(actor, action, target)
         forbidden()
     }
 
-    private fun deny(actor: Actor, action: Permission, target: String): Nothing = deny(actor, action.key, target)
+    @Suppress("NOTHING_TO_INLINE")
+    private inline fun deny(actor: Actor, action: Permission, target: String): Nothing = deny(actor, action.key, target)
 
-    private fun denyContext(actor: Actor, plant: PlantId): Nothing = deny(actor, AuditAction.CONTEXT_READ.key, plant.value)
+    @Suppress("NOTHING_TO_INLINE")
+    private inline fun denyContext(actor: Actor, plant: PlantId): Nothing = deny(actor, AuditAction.CONTEXT_READ.key, plant.value)
 
     private fun authority(actor: Actor, plant: PlantId): Authority {
         val account = policies.account(actor) ?: denyContext(actor, plant)

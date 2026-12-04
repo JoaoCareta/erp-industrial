@@ -127,7 +127,7 @@ class FinishedStockService(private val accounts: FinishedAccounts) : FinishedSto
     override fun correctOpening(plant: PlantId, product: UUID, quantity: Int): Long {
         accounts.lock(plant, product)
         // O bloqueio cria a linha do produto; sem inventário inicial, a gravação abaixo recusa.
-        val current = accounts.balance(plant, product)!!
+        val current = balance(plant, product)
         val after = current.copy(opening = quantity.toLong())
         ensureNoConflict(after.physical - after.reserved - after.disputed >= 0) {
             "As vendas já comprometem mais kits do que a correção deixa"
@@ -184,8 +184,7 @@ class InternalStockService(private val accounts: MaterialAccounts, private val l
     override fun receive(plant: PlantId, receiving: InternalReceiving, actor: Actor, actorName: String) {
         val now = LocalDateTime.now(clock)
         val movement = if (receiving.quantity > 0) {
-            accounts.open(plant, receiving.material)
-            ensureNoConflict(accounts.lock(plant, receiving.material.id)?.unitId == receiving.material.unitId) {
+            ensureNoConflict(accounts.open(plant, receiving.material).unitId == receiving.material.unitId) {
                 "A unidade de estoque difere da unidade da ficha publicada"
             }
             UUID.randomUUID().also {

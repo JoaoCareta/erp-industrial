@@ -6,6 +6,7 @@ import erp.access.domain.AdminTeam
 import erp.access.domain.PersonRecord
 import erp.access.domain.PersonRule
 import erp.access.domain.ProfileInput
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -88,14 +89,14 @@ class JdbcTeams(private val db: JdbcTemplate) : TeamRepository {
         db.update("insert into sector(plant_id,id,name) values(?,?,?)", plant.value, id, name)
     }
 
-    override fun sectorInUse(plant: PlantId, id: String) = db.queryForObject(
+    override fun sectorInUse(plant: PlantId, id: String) = db.one(
         """select exists(select 1 from access_team where plant_id=? and sector_id=?)
             or exists(select 1 from person_rule where plant_id=? and sector_id=?)
             or exists(select 1 from team_member where plant_id=? and sector_id=?)
             or exists(select 1 from assignment where plant_id=? and sector_id=?)""",
         Boolean::class.java,
         plant.value, id, plant.value, id, plant.value, id, plant.value, id,
-    )!!
+    )
 
     override fun removeSector(plant: PlantId, id: String) {
         db.update("delete from sector where plant_id=? and id=?", plant.value, id)

@@ -236,6 +236,17 @@ class BoundariesTest {
         assertEquals(emptyList<String>(), violations)
     }
 
+    /** O projeto não usa `!!`: nulo impossível vira `checkNotNull` com mensagem, ou `one(...)` nas consultas JDBC. */
+    @Test fun noNotNullAssertion() {
+        val bang = Regex("""[\w)\]]""" + "!".repeat(2))
+        val violations = listOf("src/main/kotlin", "src/test/kotlin").flatMap { root ->
+            File(root).walk().filter { it.isFile && it.extension == "kt" }.flatMap { file ->
+                file.readLines().withIndex().filter { bang.containsMatchIn(it.value) }.map { "${file.name}:${it.index + 1}" }
+            }.toList()
+        }
+        assertEquals(emptyList<String>(), violations)
+    }
+
     /** Teste sem contexto Spring roda na suíte unitária e entra na mutação; esquecer a tag o esconde de ambas. */
     @Test fun springFreeTestsAreTagged() {
         val untagged = File("src/test/kotlin/erp").walk().filter { it.isFile && it.extension == "kt" }.filter { file ->

@@ -6,6 +6,7 @@ import erp.access.domain.Decision
 import erp.access.domain.PersonRule
 import erp.access.domain.RevisionFacts
 import erp.access.domain.Sector
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -29,16 +30,15 @@ class JdbcPolicyRepository(private val db: JdbcTemplate) : PolicyRepository {
         actor.subject,
     ).firstOrNull()
 
-    override fun accountName(account: UUID): String =
-        db.queryForObject("select name from account where id=?", String::class.java, account)!!
+    override fun accountName(account: UUID): String = db.one("select name from account where id=?", String::class.java, account)
 
-    override fun present(account: UUID, plant: PlantId): Boolean = db.queryForObject(
+    override fun present(account: UUID, plant: PlantId): Boolean = db.one(
         """select count(*) from account a join plant p on p.group_id=a.group_id
             where a.id=? and p.id=? and a.active and exists(select 1 from ($PLANT_MEMBERSHIP) x where x.account_id=a.id and x.plant_id=p.id)""",
         Int::class.java,
         account,
         plant.value,
-    )!! > 0
+    ) > 0
 
     override fun sectors(plant: PlantId): List<Sector> = db.query(
         "select id,name from sector where plant_id=? order by name,id",
@@ -80,12 +80,12 @@ class JdbcPolicyRepository(private val db: JdbcTemplate) : PolicyRepository {
         )
     }
 
-    private fun legacyAdministrator(account: UUID, plant: PlantId): Boolean = db.queryForObject(
+    private fun legacyAdministrator(account: UUID, plant: PlantId): Boolean = db.one(
         "select count(*) from effective_role where account_id=? and plant_id=? and role_id='admin' and sector_id is null",
         Int::class.java,
         account,
         plant.value,
-    )!! > 0
+    ) > 0
 
     private fun personalRules(account: UUID, plant: PlantId): List<PersonRule> = db.query(
         "select permission_key,sector_id,decision from person_rule where plant_id=? and account_id=? order by permission_key,sector_scope",

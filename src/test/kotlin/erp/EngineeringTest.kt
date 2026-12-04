@@ -70,6 +70,18 @@ class EngineeringTest @Autowired constructor(
         }.andExpect { status { isBadRequest() } }
     }
 
+    /** Sem estoque lançado, o material ainda troca de unidade; um id inexistente não vira cadastro novo. */
+    @Test fun materialWithoutStockChangesUnitAndUnknownIdIsNotFound() {
+        val category = item(Kind.CATEGORY)
+        val unit = item(Kind.UNIT, ItemInput("UNT", "Unidade", "contagem"))
+        val pair = item(Kind.UNIT, ItemInput("PRT", "Par", "contagem"))
+        val input = ItemInput("FIOT", "Fio de nylon", categoryId = category.id, unitId = unit.id)
+        val material = item(Kind.MATERIAL, input)
+        val group = GroupId("mundo-eduk")
+        assertEquals(pair.id, catalog.save(group, Kind.MATERIAL, input.copy(unitId = pair.id), material.id).value.unitId)
+        assertThrows<DomainError.NotFound> { catalog.save(group, Kind.MATERIAL, input, UUID.randomUUID()) }
+    }
+
     @Test fun preservesPublishedVersions() {
         val category = item(Kind.CATEGORY)
         val unit = item(Kind.UNIT, ItemInput("pl", "Placa", "contagem"))
@@ -215,8 +227,11 @@ class EngineeringTest @Autowired constructor(
         }
         create("grupo-1").andExpect { status { isForbidden() } }
         edits(false)
+        // Presente em Birigui, mas sem editar a engenharia lá: Araçatuba continua sem oferecer a edição.
+        db.update("insert into user_policy(plant_id,account_id,administrator) values('birigui',?,false)", manager)
+        edits(false)
         // Administrador em todas as unidades do grupo: é o administrador do grupo.
-        db.update("insert into user_policy(plant_id,account_id,administrator) values('birigui',?,true)", manager)
+        db.update("update user_policy set administrator=true where plant_id='birigui' and account_id=?", manager)
         create("grupo-2").andExpect { status { isOk() } }
         edits(true)
     }

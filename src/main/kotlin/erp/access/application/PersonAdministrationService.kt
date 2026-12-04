@@ -61,9 +61,9 @@ class PersonAdministrationService(
     fun deletePerson(actor: Actor, plant: PlantId, id: UUID, revision: Int) {
         gate.lockedGroup(actor, plant)
         requireRevision(gate.person(plant, id).revision, revision)
-        val directory = identity.remove(actor, id)
+        val disableLogin = identity.remove(actor, id)
         gate.done(actor, AuditAction.ACCOUNT_REMOVE, plant, id)
-        directory()
+        disableLogin.invoke()
     }
 
     /** Valida a ficha contra os setores, as equipes e o perfil da fábrica e devolve a pessoa atual, se existir. */

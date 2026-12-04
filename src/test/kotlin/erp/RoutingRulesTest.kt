@@ -111,5 +111,8 @@ class RoutingRulesTest {
         )
         assertEquals("15" to 2, columns.last().quantity to columns.last().cardCount)
         assertEquals(emptyList<StageTotal>(), RoutingProgress.columns(emptyList()))
+        // Uma peça sem etapas visíveis não gera cartão de concluídas.
+        val hidden = before.pieces.first().copy(pieceIndex = 2, steps = emptyList())
+        assertEquals(columns, RoutingProgress.columns(listOf(before.copy(pieces = before.pieces + hidden))))
     }
 }

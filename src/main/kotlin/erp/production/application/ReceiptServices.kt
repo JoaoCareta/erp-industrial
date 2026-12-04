@@ -206,5 +206,6 @@ class RecountService(
         recount.state, recount.reason, recount.resolution, actor, createdAt,
     )
 
-    private fun missing(): Nothing = notFound("Registro ausente nesta fábrica")
+    @Suppress("NOTHING_TO_INLINE")
+    private inline fun missing(): Nothing = notFound("Registro ausente nesta fábrica")
 }

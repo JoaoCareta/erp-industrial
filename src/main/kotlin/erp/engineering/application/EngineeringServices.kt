@@ -135,8 +135,9 @@ class SheetService(
         draft.requireRevision(revision)
         sheets.publishedVersion(id)?.let { return it }
         val snapshot = snapshot(group, product, draft.sheet)
-        val uses = materials.materialUses(group, null).filter { it.parent.id != product && it.output != null }
-            .groupBy({ it.input.id }) { it.output!!.id }.mapValues { it.value.toSet() }
+        val uses = materials.materialUses(group, null).filter { it.parent.id != product }
+            .mapNotNull { use -> use.output?.let { use.input.id to it.id } }
+            .groupBy({ it.first }) { it.second }.mapValues { it.value.toSet() }
         Composition.requireAcyclic(draft.sheet, uses)
         val version = sheets.nextVersion(product)
         sheets.publish(product, version, id, PublicationAuthor(actor, issuer, authorName), snapshot)

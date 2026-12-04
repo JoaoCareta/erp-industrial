@@ -6,6 +6,7 @@ import erp.access.domain.AdminTeam
 import erp.access.domain.PersonRecord
 import erp.access.domain.PersonRule
 import erp.access.domain.ProfileInput
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -33,12 +34,12 @@ class JdbcPersonPolicies(private val db: JdbcTemplate) : PersonPolicyRepository 
         db.update("update user_policy set profile_id=? where plant_id=? and account_id=?", profile, plant.value, account)
     }
 
-    override fun hasPolicy(plant: PlantId, account: UUID) = db.queryForObject(
+    override fun hasPolicy(plant: PlantId, account: UUID) = db.one(
         "select count(*) from user_policy where plant_id=? and account_id=?",
         Int::class.java,
         plant.value,
         account,
-    )!! > 0
+    ) > 0
 
     override fun createPolicy(plant: PlantId, account: UUID, administrator: Boolean, revision: Int?) {
         if (revision == null) {
