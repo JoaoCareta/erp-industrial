@@ -4,6 +4,12 @@ param([string]$Base, [ValidateSet('All','Fast','Integration','E2E','Operations')
 # Estágio rápido, sem Docker: estilo, arquitetura, regras de domínio, scripts e front. Roda antes de cada push.
 if ($Stage -eq 'Fast') {
     Get-ChildItem scripts/test_*.py | ForEach-Object { python $_.FullName }
+    # Ruff fixado por hash num venv próprio: o que o Sonar acusaria nos scripts cai aqui, antes do merge.
+    $lintVenv = Join-Path (Get-Location).Path 'build/lint-python'
+    $lintPython = Join-Path $lintVenv $(if ($IsWindows) { 'Scripts/python.exe' } else { 'bin/python' })
+    if (-not (Test-Path -LiteralPath $lintPython)) { python -m venv $lintVenv }
+    & $lintPython -m pip install --disable-pip-version-check -q --require-hashes --only-binary=:all: -r scripts/lint-requirements.txt
+    & $lintPython -m ruff check
     & $Gradle ktlintCheck detekt test '-PtestSuite=architecture'
     & $Gradle test '-PtestSuite=unit'
     Frontend @('run','lint')
@@ -68,7 +74,7 @@ try {
     if ($Stage -ne 'Operations') {
         $pdfVenv = Join-Path (Get-Location).Path 'build/pdf-tests'
         $env:ERP_PDF_PYTHON = Join-Path $pdfVenv $(if ($IsWindows) { 'Scripts/python.exe' } else { 'bin/python' })
-        if (!(Test-Path -LiteralPath $env:ERP_PDF_PYTHON)) { python -m venv $pdfVenv }
+        if (-not (Test-Path -LiteralPath $env:ERP_PDF_PYTHON)) { python -m venv $pdfVenv }
         & $env:ERP_PDF_PYTHON -m pip install --disable-pip-version-check --require-hashes --only-binary=:all: -r scripts/pdf-requirements.txt
         $env:PLAYWRIGHT_JUNIT_OUTPUT_NAME = '../reports/journeys.xml'
         # The history journey reads data left by Engineering after the API restarts.
