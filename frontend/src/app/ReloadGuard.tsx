@@ -20,17 +20,21 @@ export function useUnsavedEdits() {
   return { watch, pending, forget };
 }
 
-/** Pergunta antes de recarregar uma tela com informações não salvas. */
-export function ReloadDialog({ reload, close }: Readonly<{ reload: () => void; close: () => void }>) {
+/** Pergunta antes de recarregar a tela ou, com [leaving], de trocar de aba quando há informações não salvas. */
+export function UnsavedDialog({
+  leaving,
+  proceed,
+  close,
+}: Readonly<{ leaving: boolean; proceed: () => void; close: () => void }>) {
   return (
     <ConfirmDialog
-      title="Recarregar a tela?"
-      confirm="Recarregar e descartar"
+      title={leaving ? "Sair desta tela?" : "Recarregar a tela?"}
+      confirm={leaving ? "Sair e descartar" : "Recarregar e descartar"}
       cancel="Continuar editando"
-      onConfirm={reload}
+      onConfirm={proceed}
       close={close}
     >
-      Há informações não salvas nesta tela. Ao recarregar, elas serão perdidas.
+      Há informações não salvas nesta tela. {leaving ? "Ao sair" : "Ao recarregar"}, elas serão perdidas.
     </ConfirmDialog>
   );
 }

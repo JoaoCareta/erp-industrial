@@ -59,7 +59,15 @@ data class Balance(
     val releases: List<ReservationRelease>,
     val movementCount: Long = movements.size.toLong(),
     val next: String? = null,
+    /** Custo unitário do inventário inicial, só para quem vê `stock.data.costs` ([showsCosts]). */
+    val openingCost: String? = null,
+    val showsCosts: Boolean = false,
 )
+
+/** Custo unitário do inventário inicial dos [materials] que o têm; os demais ficam fora do mapa. */
+fun interface OpeningCosts {
+    fun unitCosts(plant: PlantId, materials: Set<UUID>): Map<UUID, BigDecimal>
+}
 
 /** Contas de matéria-prima por fábrica. Cada lançamento devolve o extrato completo do material. */
 interface MaterialStock {
@@ -202,3 +210,6 @@ interface InternalProductionStock {
 
 /** Uma abertura, entrada ou estorno foi lançado no razão de um material. */
 data class MaterialPosted(override val plant: PlantId, val materialId: UUID) : PlantEvent
+
+/** O custo unitário do inventário inicial de um material mudou. */
+data class OpeningCostChanged(override val plant: PlantId, val materialId: UUID) : PlantEvent

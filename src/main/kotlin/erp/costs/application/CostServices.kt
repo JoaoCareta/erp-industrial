@@ -34,6 +34,7 @@ import erp.shared.kernel.keyed
 import erp.shared.kernel.notFound
 import erp.shared.kernel.plain
 import erp.stock.api.InternalProductionStock
+import erp.stock.api.OpeningCosts
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -62,11 +63,12 @@ interface StageRateRepository {
     fun store(plant: PlantId, rates: Map<String, BigDecimal>)
 }
 
-/** Simulação de preço de um kit a partir da ficha publicada e das compras da fábrica. */
+/** Simulação de preço de um kit a partir da ficha publicada, das compras da fábrica e do custo do inventário inicial. */
 @Service
 class CostingService(
     private val sheets: ProductionCatalog,
     private val prices: PurchasePrices,
+    private val openingCosts: OpeningCosts,
     private val rates: StageRateRepository,
     private val audit: OperationAudit,
     private val plants: PlantLock,
@@ -80,10 +82,11 @@ class CostingService(
         val sheet = sheets.sheet(group, product, version)
         val materials = sheet.materials.map { RoutedMaterial(it.materialId, it.name, it.unitCode, Quantity.of(it.perKit)) }
         val method = keyed<PriceMethod>(input.method)
-        // Sem custos visíveis a simulação não lê as compras: nenhum valor derivado delas chega à resposta.
+        val ids = materials.map { it.materialId }.toSet()
+        // Sem custos visíveis a simulação não lê compras nem estoque: nenhum valor derivado deles chega à resposta.
         val unitCosts = method?.takeIf {
             visible.costs
-        }?.let { prices.unitCosts(plant, it, materials.map { m -> m.materialId }.toSet()) }.orEmpty()
+        }?.let { CostSimulation.prices(prices.unitCosts(plant, it, ids), openingCosts.unitCosts(plant, ids)) }.orEmpty()
         return CostSimulation.quote(materials, sheet.steps(), sheet.stageMinutes, input, unitCosts, visible)
     }
 

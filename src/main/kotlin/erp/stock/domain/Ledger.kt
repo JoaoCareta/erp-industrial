@@ -1,9 +1,12 @@
 package erp.stock.domain
 
+import erp.shared.kernel.Caps
+import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.fitsMaterialLedger
+import erp.shared.kernel.moneyText
 import erp.shared.kernel.notFound
 import erp.stock.api.MovementKind
 import java.math.BigDecimal
@@ -91,6 +94,20 @@ class MaterialLedger(
 
 /** Só entradas são estornáveis; consumo, reserva e o próprio estorno não. */
 private val REVERSIBLE = setOf(MovementKind.OPENING, MovementKind.RECEIPT)
+
+/**
+ * Custo unitário do inventário inicial, em reais com duas casas (ADR 0008). A simulação de custos usa este valor enquanto o
+ * material não tiver compra: o inventário registra só a quantidade, e sem ele o material ficaria sem preço.
+ */
+object OpeningCost {
+    const val INVALID = "Informe o custo unitário em reais, com até duas casas decimais"
+
+    /** O custo a gravar, ou `null` quando [text] repete o custo [current]: a repetição não grava nem audita. */
+    fun change(current: BigDecimal?, text: String): Money? {
+        val cost = moneyText(text, Caps.UNIT_PRICE) { INVALID }
+        return cost.takeUnless { current != null && Money.of(current) == cost }
+    }
+}
 
 /** Quantidade de material reservada, consumida ou liberada por uma OS. */
 fun requireLedgerQuantity(quantity: BigDecimal) = ensureNoConflict(quantity.fitsMaterialLedger()) {

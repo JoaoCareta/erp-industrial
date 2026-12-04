@@ -118,6 +118,7 @@ enum class AuditedOperation(override val key: String) : Keyed {
     ORDER_CLOSE("production.close"),
     SEPARATION_CANCEL("planning.separation.cancel"),
     STOCK_REVERSAL("stock.reverse"),
+    STOCK_OPENING_COST_CHANGE("stock.opening-cost.change"),
     PURCHASE_REVERSAL("purchasing.reverse"),
     SALE_CANCEL("sales.cancel"),
     CHANNEL_CHANGE("costs.channel.change"),

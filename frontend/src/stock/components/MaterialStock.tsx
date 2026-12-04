@@ -9,6 +9,7 @@ import { stockPaths } from "../api";
 import { relatedItems } from "../domain/categories";
 import { originLabels as labelsOf, STOCK_READ_ERROR, type Balance, type StockMaterial } from "../domain/movements";
 import { MaterialLedger } from "./MaterialLedger";
+import { OpeningCost } from "./OpeningCost";
 import { StockEntry } from "./StockEntry";
 import { RelatedItems, StockSummary } from "./StockSummary";
 import { useStockCommand } from "./useStockCommand";
@@ -61,6 +62,7 @@ export function MaterialStock({ material }: Readonly<{ material: StockMaterial }
         available={display(balance.available, balance.unitCode)}
       />
       <RelatedItems category={material.category} items={relatedItems(material)} />
+      <OpeningCost materialId={material.id} balance={balance} saved={current.setValue} />
       {notice && <StatusLine>{notice}</StatusLine>}
       {canWrite && (
         <section key={open?.requestId ?? source?.requestId ?? "entry"} aria-label="Lançamentos de estoque">

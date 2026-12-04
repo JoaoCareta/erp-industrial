@@ -68,6 +68,12 @@ private fun String.reais() = moneyText(this, Caps.UNIT_PRICE) { "Informe valores
 private const val SIMULATED_CHANNEL_MAX = 120
 
 object CostSimulation {
+    /**
+     * Preço de cada material: o das compras, pelo método escolhido; sem compra, o custo do inventário inicial informado no
+     * Estoque. Sem nenhum dos dois o material fica fora do mapa, sem preço, nunca a zero.
+     */
+    fun prices(purchased: Map<UUID, BigDecimal>, opening: Map<UUID, BigDecimal>) = opening + purchased
+
     fun quote(
         materials: List<RoutedMaterial>,
         steps: List<String>,

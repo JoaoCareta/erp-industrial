@@ -5,7 +5,7 @@ import type { Route } from "../shared/navigation/routes";
 import { PlantSessionContext, type PlantSession } from "../shared/session/PlantSession";
 import { allowedRoute, menu, menuPage, visibleMenu } from "./menu";
 import { PageContent } from "./pages";
-import { ReloadDialog, useUnsavedEdits } from "./ReloadGuard";
+import { UnsavedDialog, useUnsavedEdits } from "./ReloadGuard";
 
 export function StationHeader({
   controls,
@@ -53,7 +53,8 @@ function usePreparedSale(navigate: PlantSession["navigate"]) {
 
 /**
  * Tela de uma unidade: menu pelas permissões e a rota atual. Cada tela lê a sessão por contexto React.
- * Clicar no item do menu da tela aberta a recarrega (remonta e relê tudo); com algo não salvo, pergunta antes.
+ * Clicar no item do menu da tela aberta a recarrega (remonta e relê tudo); em outro item, troca de tela. Com algo não
+ * salvo, as duas perguntam antes.
  */
 export function PlantWorkspace({
   session,
@@ -74,16 +75,16 @@ export function PlantWorkspace({
   const label = menu.find((entry) => entry.page === page)?.label;
   const edits = useUnsavedEdits();
   const [reloads, setReloads] = useState(0);
-  const [asking, setAsking] = useState(false);
-  function reload(target: Route["page"]) {
+  const [asking, setAsking] = useState<Route["page"] | null>(null);
+  /** A aba aberta remonta e relê tudo; outra aba troca de tela. As duas descartam o que não foi salvo. */
+  function go(target: Route["page"]) {
     edits.forget();
     navigate({ page: target } as Route);
-    setReloads((n) => n + 1);
+    if (target === page) setReloads((n) => n + 1);
   }
   function open(target: Route["page"]) {
-    if (target !== page) navigate({ page: target } as Route);
-    else if (edits.pending()) setAsking(true);
-    else reload(target);
+    if (edits.pending()) setAsking(target);
+    else go(target);
   }
   return (
     <PlantSessionContext.Provider value={value}>
@@ -103,7 +104,7 @@ export function PlantWorkspace({
           </nav>
         )}
       </StationHeader>
-      {asking && page && <ReloadDialog reload={() => reload(page)} close={() => setAsking(false)} />}
+      {asking && <UnsavedDialog leaving={asking !== page} proceed={() => go(asking)} close={() => setAsking(null)} />}
       <main className="workspace-content" key={JSON.stringify(current) + "#" + reloads} {...edits.watch}>
         {page !== "orders" && page !== "kanban" && <h1>{label ?? "Nenhum módulo liberado"}</h1>}
         {current && <PageContent route={current} sale={sale} />}

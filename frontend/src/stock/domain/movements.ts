@@ -46,6 +46,9 @@ export type Balance = {
   movementCount: number;
   next: string | null;
   releases?: { orderId: string; quantity: string }[];
+  /** Custo unitário do inventário inicial (`35.90`), presente só quando `showsCosts`. */
+  openingCost?: string | null;
+  showsCosts?: boolean;
 };
 /** A unidade da entrada é a do material na hora do envio: nada que veio do servidor fica guardado na aba. */
 export type Operation = { kind: "opening" | "receipt"; quantity: string } | { kind: "reversal"; sourceId: string };

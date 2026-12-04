@@ -37,6 +37,7 @@ import erp.shared.kernel.DomainError
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.stored
+import erp.stock.domain.OpeningCost
 import erp.stock.domain.StockAccount
 import erp.stock.domain.listedAccounts
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -302,5 +303,25 @@ class DomainRulesTest {
         assertThrows<DomainError> { SectorInput(" ").validate() }
         assertThrows<DomainError> { SectorInput("***").validate() }
         assertThrows<DomainError> { SectorInput("a".repeat(129)).validate() }
+    }
+
+    @Test fun openingCostKeepsCentsAndSkipsTheValueAlreadyStored() {
+        assertEquals(Money.of("35.9".toBigDecimal()), OpeningCost.change(null, "35.9"))
+        assertEquals(Money.of("36".toBigDecimal()), OpeningCost.change("35.90".toBigDecimal(), "36"))
+        assertEquals(Money.ZERO, OpeningCost.change(null, "0"))
+        assertNull(OpeningCost.change("35.90".toBigDecimal(), "35.9"))
+        for (text in listOf("35.901", "-1", "", "1e3", "1000000000.01")) {
+            assertThrows<DomainError>(text) { OpeningCost.change(null, text) }
+        }
+    }
+
+    @Test fun aPurchasePricesTheMaterialBeforeItsOpeningCost() {
+        val (bought, opened, missing) = List(3) { id() }
+        val prices = CostSimulation.prices(
+            mapOf(bought to "14".toBigDecimal()),
+            mapOf(bought to "9.00".toBigDecimal(), opened to "35.90".toBigDecimal()),
+        )
+        assertEquals(mapOf(bought to "14".toBigDecimal(), opened to "35.90".toBigDecimal()), prices)
+        assertNull(prices[missing])
     }
 }

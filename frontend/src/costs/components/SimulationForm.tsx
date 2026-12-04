@@ -38,7 +38,7 @@ const amount = (value: string) => Number(value).toLocaleString("pt-BR", { maximu
 
 function QuoteMemory({ quote }: Readonly<{ quote: Quote }>) {
   const unpriced = quote.materials.filter((m) => m.amount === null).map((m) => m.name);
-  // Sem a compra de algum material o servidor não fecha o total: mostra o que já se sabe e diz o que falta.
+  // Sem compra nem custo do inventário de algum material o servidor não fecha o total: mostra o que já se sabe e diz o que falta.
   const known = [quote.labor, quote.external, ...quote.materials.map((m) => m.amount ?? "0")].reduce(
     (sum, value) => sum + minorUnits(value),
     0n,
@@ -49,15 +49,15 @@ function QuoteMemory({ quote }: Readonly<{ quote: Quote }>) {
       <strong className="price-result">{currency(quote.direct === null ? known : minorUnits(quote.direct))}</strong>
       {unpriced.length > 0 && (
         <output>
-          Valor parcial, sem {unpriced.join(", ")}: esses materiais não têm compra registrada. Lance uma compra deles em
-          Compras para ver o custo completo.
+          Valor parcial, sem {unpriced.join(", ")}: esses materiais não têm compra registrada nem custo do inventário
+          inicial. Lance uma compra em Compras ou informe o custo do inventário inicial em Estoque.
         </output>
       )}
       <ul>
         {quote.materials.map((m) => (
           <li key={m.name + "|" + m.unit}>
             {m.name} · {amount(m.quantity)} {m.unit} ×{" "}
-            {m.unitCost === null ? "sem compra" : currency(minorUnits(m.unitCost))} ={" "}
+            {m.unitCost === null ? "sem custo" : currency(minorUnits(m.unitCost))} ={" "}
             {m.amount === null ? "pendente" : money(m.amount)}
           </li>
         ))}

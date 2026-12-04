@@ -485,7 +485,7 @@ test("custos exigem taxas por etapa e identificam material sem compra", async ()
   await screen.findByRole("alert");
   fail = false;
   await send("Calcular custo");
-  await screen.findByText(/MDF · 1 PL × sem compra = pendente/);
+  await screen.findByText(/MDF · 1 PL × sem custo = pendente/);
   expect(screen.getByText("R$ 6,40", { exact: true })).toBeTruthy();
   // O servidor manda o preço por unidade já em centavos; o total usa o preço exato (8 × 0,045 = 0,36).
   expect(screen.getByText(/Parafuso · 8 un × R\$ 0,05 = R\$ 0,36/)).toBeTruthy();
