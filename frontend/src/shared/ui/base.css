@@ -481,8 +481,6 @@ select {
   width: 2.65rem;
   height: 2.65rem;
   padding: 0;
-  font-size: 1.35rem;
-  line-height: 1;
 }
 .unit-dialog {
   width: min(40rem, 92vw);
