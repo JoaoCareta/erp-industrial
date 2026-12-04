@@ -7,17 +7,13 @@ import { ConfirmDialog } from "../shared/ui/ConfirmDialog";
  */
 export function useUnsavedEdits() {
   const edited = useRef(new Set<HTMLFormElement>());
-  const formOf = (event: React.SyntheticEvent) =>
-    event.target instanceof Element ? event.target.closest("form") : null;
   const watch = {
+    // `change` só nasce em campo de formulário, e `submit` no próprio formulário.
     onChange: (event: React.FormEvent) => {
-      const form = formOf(event);
+      const form = (event.target as Element).closest("form");
       if (form) edited.current.add(form);
     },
-    onSubmit: (event: React.FormEvent) => {
-      const form = formOf(event);
-      if (form) edited.current.delete(form);
-    },
+    onSubmit: (event: React.FormEvent) => edited.current.delete(event.target as HTMLFormElement),
   };
   const pending = () => [...edited.current].some((form) => form.isConnected);
   const forget = () => edited.current.clear();

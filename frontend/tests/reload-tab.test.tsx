@@ -1,7 +1,8 @@
-import React from "react";
+import React, { StrictMode } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { AppShell } from "../src/app/AppShell";
+import { ConfirmDialog } from "../src/shared/ui/ConfirmDialog";
 
 const plant = {
   id: "eduk",
@@ -80,4 +81,17 @@ test("formulário enviado ou fechado não conta como alteração pendente", asyn
   });
   await click("Engenharia");
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("no modo estrito a janela de confirmação abre uma vez só", () => {
+  const showModal = vi.spyOn(HTMLDialogElement.prototype, "showModal");
+  render(
+    <StrictMode>
+      <ConfirmDialog title="Excluir?" confirm="Excluir" cancel="Manter" onConfirm={vi.fn()} close={vi.fn()}>
+        Texto
+      </ConfirmDialog>
+    </StrictMode>,
+  );
+  expect(showModal).toHaveBeenCalledTimes(1);
+  showModal.mockRestore();
 });
