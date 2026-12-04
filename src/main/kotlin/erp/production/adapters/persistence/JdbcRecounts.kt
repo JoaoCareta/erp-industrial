@@ -77,7 +77,7 @@ class JdbcRecounts(private val db: JdbcTemplate) : RecountRepository {
             { row, n -> recount.mapRow(row, n) to row.getObject("created_at", LocalDateTime::class.java) },
             *args.toTypedArray(),
         )
-        return Page.of(rows) { (stored, created) -> listOf(created, stored.id) }.map { page -> page.map { it.first } }
+        return Page.ofKeyed(rows) { stored, created -> listOf(created, stored.id) }
     }
 
     override fun find(plant: PlantId, order: UUID, id: UUID): StoredRecount? = db.query(

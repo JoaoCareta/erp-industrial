@@ -4,6 +4,7 @@ import erp.access.application.PolicyRepository
 import erp.access.domain.Authority
 import erp.access.domain.Decision
 import erp.access.domain.PersonRule
+import erp.access.domain.RevisionFacts
 import erp.access.domain.Sector
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
@@ -128,7 +129,7 @@ class JdbcPolicyRepository(private val db: JdbcTemplate) : PolicyRepository {
         account,
     ).toSet()
 
-    override fun memberships(plant: PlantId, authority: Authority): List<Any?> = if (authority.managed) {
+    override fun memberships(plant: PlantId, authority: Authority): RevisionFacts = if (authority.managed) {
         db.query(
             """select t.id,t.sector_id,t.revision,r.permission_key
                 from access_team_member m join access_team t on t.id=m.team_id

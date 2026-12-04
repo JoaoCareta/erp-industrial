@@ -2,6 +2,7 @@ package erp.access.application
 
 import erp.access.domain.AdminPerson
 import erp.access.domain.AuditAction
+import erp.access.domain.MembershipChange
 import erp.access.domain.PersonInput
 import erp.access.domain.personId
 import erp.access.domain.requireRevision
@@ -97,8 +98,9 @@ class PersonAdministrationService(
     }
 
     private fun setTeams(plant: PlantId, id: UUID, before: Set<UUID>, after: Set<UUID>) {
-        for (team in before - after) teams.removeMember(plant, team, id)
-        for (team in after - before) teams.addMember(plant, team, id)
-        for (team in (before - after) + (after - before)) teams.advanceTeam(plant, team)
+        val change = MembershipChange.between(before, after)
+        for (team in change.removed) teams.removeMember(plant, team, id)
+        for (team in change.added) teams.addMember(plant, team, id)
+        for (team in change.changed) teams.advanceTeam(plant, team)
     }
 }

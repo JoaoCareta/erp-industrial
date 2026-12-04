@@ -6,6 +6,7 @@ import erp.access.api.CorrectionAudit
 import erp.access.api.OperationAudit
 import erp.access.api.Permission
 import erp.access.api.RecordScope
+import erp.costs.api.ActiveSalesChannel
 import erp.costs.api.SaleTerms
 import erp.costs.api.SalesChannelDirectory
 import erp.engineering.api.CatalogLookup
@@ -92,11 +93,13 @@ class SalesService(
     fun terms(group: GroupId, plant: PlantId): Map<UUID, List<SaleTerms>> =
         catalog.products(group).associate { it.id to channels.terms(plant, it.id) }
 
+    @Transactional(readOnly = true)
+    fun channels(plant: PlantId): List<ActiveSalesChannel> = channels.active(plant)
+
     /** Uma venda, para o detalhe aberto por link mesmo fora da página consultada. */
     fun sale(plant: PlantId, scope: RecordScope, id: UUID): Sale = prices(scope, sales.find(plant, id) ?: notFound("Venda não encontrada"))
 
-    private fun prices(scope: RecordScope, sale: Sale) =
-        if (scope.legacy || scope.allowsField(Permission.SALES_PRICES)) sale else sale.withoutPrices()
+    private fun prices(scope: RecordScope, sale: Sale) = if (scope.shows(Permission.SALES_PRICES)) sale else sale.withoutPrices()
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun products(group: GroupId, plant: PlantId): List<ProductBalance> =

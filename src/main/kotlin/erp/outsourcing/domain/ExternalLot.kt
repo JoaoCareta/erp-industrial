@@ -4,6 +4,7 @@ import erp.shared.kernel.Caps
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
+import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
@@ -55,7 +56,7 @@ data class Dispatch(
             quantity: Int,
             unitPrice: String,
         ): Dispatch {
-            val name = partner.trim()
+            val name = Text.clean(partner)
             ensure(name.length in 1..Limits.PARTY_NAME && isMoneyText(unitPrice, Caps.UNIT_PRICE)) {
                 "Confira o terceiro e o preço unitário (até R$ 1 bilhão)"
             }

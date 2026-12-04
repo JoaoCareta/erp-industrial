@@ -76,7 +76,7 @@ class PurchaseService(
     fun materials(group: GroupId, plant: PlantId): List<StockMaterial> = stock.list(group, plant)
 
     /** Mostra preços a quem vê o campo de preços de Compras; conta sem política gerenciada vê todos os campos. */
-    fun showsPrices(scope: RecordScope) = scope.legacy || scope.allowsField(Permission.PURCHASES_PRICES)
+    fun showsPrices(scope: RecordScope) = scope.shows(Permission.PURCHASES_PRICES)
 
     fun summary(
         plant: PlantId,

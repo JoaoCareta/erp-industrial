@@ -11,6 +11,7 @@ import erp.access.domain.PersonRecord
 import erp.access.domain.PersonRule
 import erp.access.domain.PlantUnit
 import erp.access.domain.ProfileInput
+import erp.access.domain.RevisionFacts
 import erp.access.domain.Sector
 import erp.access.domain.TeamMember
 import erp.access.domain.TenantAddress
@@ -48,7 +49,7 @@ interface PolicyRepository {
     fun load(account: UUID, plant: PlantId, knownSectors: List<Sector>? = null): Authority?
 
     /** Equipes (com setor, revisão e direitos) da conta gerenciada, ou setores da escala legada, em ordem estável. */
-    fun memberships(plant: PlantId, authority: Authority): List<Any?>
+    fun memberships(plant: PlantId, authority: Authority): RevisionFacts
 
     /** Fábricas em que a conta participa. */
     fun plantsOf(account: UUID): List<PlantId>

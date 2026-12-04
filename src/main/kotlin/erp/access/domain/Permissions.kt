@@ -301,7 +301,7 @@ data class Authority(
      * Revisão do acesso na fábrica: resumo SHA-256 das entradas ordenadas que definem a autoridade, para que a interface
      * descarte telas em cache mesmo quando o menu visível não muda. [memberships] são as equipes (ou setores legados) da conta.
      */
-    fun revision(plant: PlantId, memberships: List<Any?>): String {
+    fun revision(plant: PlantId, memberships: RevisionFacts): String {
         val legacy = old.sortedWith(compareBy({ it.first }, { it.second })).map { listOf(it.first, it.second) }
         val snapshot = listOf(
             plant.value,
@@ -323,3 +323,9 @@ data class Authority(
         else -> value.toString()
     }
 }
+
+/**
+ * Linhas de equipes, perfis e setores que entram só na impressão digital de [Authority.revision]: o conteúdo não é lido,
+ * só a mudança dele importa. A forma (lista de valores por linha) fica estável para a revisão não mudar sem motivo.
+ */
+typealias RevisionFacts = List<Any?>

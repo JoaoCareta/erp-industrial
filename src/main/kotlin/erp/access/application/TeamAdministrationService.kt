@@ -4,6 +4,7 @@ import erp.access.domain.AdminPerson
 import erp.access.domain.AdminTeam
 import erp.access.domain.AuditAction
 import erp.access.domain.Decision
+import erp.access.domain.MembershipChange
 import erp.access.domain.PersonRule
 import erp.access.domain.Sector
 import erp.access.domain.SectorInput
@@ -94,9 +95,9 @@ class TeamAdministrationService(
         members: Map<UUID, AdminPerson>,
     ): AdminTeam {
         teams.replaceRights(id, input.rights)
-        val before = existing?.memberIds.orEmpty()
-        for (account in before - input.memberIds) teams.removeMember(plant, id, account)
-        for (account in input.memberIds - before) {
+        val change = MembershipChange.between(existing?.memberIds.orEmpty(), input.memberIds)
+        for (account in change.removed) teams.removeMember(plant, id, account)
+        for (account in change.added) {
             // A primeira equipe torna a conta gerenciada, preservando revisão, perfil e regras legadas.
             if (!personPolicies.hasPolicy(plant, account)) {
                 val legacy = members.getValue(account)
@@ -105,7 +106,7 @@ class TeamAdministrationService(
             }
             teams.addMember(plant, id, account)
         }
-        for (account in (before - input.memberIds) + (input.memberIds - before)) personPolicies.advancePolicy(plant, account)
+        for (account in change.changed) personPolicies.advancePolicy(plant, account)
         gate.logRules(actor, plant, id, existing?.asRules().orEmpty(), input.rights.map { PersonRule(it, input.sectorId, Decision.ALLOW) })
         gate.done(actor, if (existing == null) AuditAction.TEAM_CREATE else AuditAction.TEAM_UPDATE, plant, id)
         return teams.team(plant, id) ?: notFound("Equipe não encontrada")

@@ -7,7 +7,8 @@ import java.math.BigDecimal
 
 /**
  * R$/hora de cada etapa do roteiro, gravado pela fábrica e sugerido na próxima simulação de qualquer produto que use a etapa.
- * A chave é o nome da etapa, como na ficha publicada. A tela aceita só centavos, então o valor gravado tem duas casas.
+ * A chave é o nome da etapa, como na ficha publicada: a etapa não tem outra identidade. Renomeá-la numa versão nova da
+ * ficha deixa a taxa antiga sem uso, e a simulação volta a pedir o R$/hora. A tela aceita só centavos (ADR 0008).
  */
 object StageRates {
     const val NAME_MAX = 80

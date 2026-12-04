@@ -233,3 +233,13 @@ data class SectorInput(val name: String) {
 
     fun validate() = ensure(trimmedName.length in 1..NAME_MAX && id.isNotEmpty()) { "Informe o nome do setor" }
 }
+
+/** Diferença entre dois conjuntos de integrantes (contas de uma equipe ou equipes de uma conta), dos dois lados da relação. */
+data class MembershipChange(val removed: Set<UUID>, val added: Set<UUID>) {
+    /** Quem entrou ou saiu: a revisão de cada um avança. */
+    val changed get() = removed + added
+
+    companion object {
+        fun between(before: Set<UUID>, after: Set<UUID>) = MembershipChange(before - after, after - before)
+    }
+}

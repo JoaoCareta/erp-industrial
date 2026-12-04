@@ -19,6 +19,9 @@ data class PublishedOutput(
     val unitCode: String,
 )
 
+/** Linhas de uma ficha técnica (peças e materiais somados), publicadas para quem filtra por peças. */
+const val SHEET_LINES = 200
+
 data class ProductionSheet(
     val product: PublishedProduct,
     val pieces: List<PublishedPiece>,

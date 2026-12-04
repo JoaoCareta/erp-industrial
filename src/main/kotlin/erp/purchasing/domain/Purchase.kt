@@ -5,6 +5,7 @@ import erp.shared.kernel.Caps
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.Text
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.isMoneyText
@@ -52,7 +53,7 @@ data class PurchaseOrder(
             date: LocalDate,
             supplier: String,
         ): PurchaseOrder {
-            val name = supplier.trim()
+            val name = Text.clean(supplier)
             ensure(name.length in 1..Limits.PARTY_NAME && isMoneyText(amount, Caps.DOCUMENT)) {
                 "Confira o fornecedor e o valor da compra (até R$ 100 bilhões)"
             }

@@ -71,7 +71,7 @@ class JdbcPurchases(private val db: JdbcTemplate) : PurchaseRepository {
             { row, n -> purchase.mapRow(row, n)!! to row.getObject("created_at", LocalDateTime::class.java) },
             *args.toTypedArray(),
         )
-        return Page.of(rows) { (bought, created) -> listOf(bought.date, created, bought.id) }.map { page -> page.map { it.first } }
+        return Page.ofKeyed(rows) { bought, created -> listOf(bought.date, created, bought.id) }
     }
 
     override fun ofMaterial(plant: PlantId, material: UUID, from: LocalDate, until: LocalDate): List<Purchase> = db.query(

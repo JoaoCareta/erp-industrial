@@ -4,6 +4,7 @@ import erp.purchasing.api.PriceMethod
 import erp.shared.kernel.Caps
 import erp.shared.kernel.DecimalText
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.Text
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.isMoneyText
@@ -62,6 +63,10 @@ private fun String.reais() = moneyText(this, Caps.UNIT_PRICE) { "Informe valores
  * Quem não vê custos recebe a simulação sem valores (as compras chegam vazias), e o preço só aparece com custos, preços e margem
  * visíveis, pois um preço sobre custos ocultos revelaria o custo com margem zero.
  */
+
+/** Canal digitado na simulação: até 120 caracteres, o mesmo teto do canal gravado numa venda. */
+private const val SIMULATED_CHANNEL_MAX = 120
+
 object CostSimulation {
     fun quote(
         materials: List<RoutedMaterial>,
@@ -76,7 +81,7 @@ object CostSimulation {
         ensure(isMoneyText(input.fixedFee, Caps.UNIT_PRICE)) { "Taxa fixa inválida" }
         val fixedFee = input.fixedFee.toBigDecimal()
         val fraction = input.channel?.let { channel ->
-            ensure(channel.trim().length in 1..120) { "Informe o canal de venda" }
+            ensure(Text.clean(channel).length in 1..SIMULATED_CHANNEL_MAX) { "Informe o canal de venda" }
             val deductions = listOf(input.commission, input.tax, input.margin).map {
                 ensureNotNull(it) { "Informe o canal e suas condições comerciais" }.amount()
             }.fold(BigDecimal.ZERO, BigDecimal::add)

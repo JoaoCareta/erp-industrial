@@ -4,6 +4,7 @@ import erp.shared.kernel.Caps
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.Text
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
@@ -75,7 +76,7 @@ data class InternalCost(val estimate: BigDecimal, val source: String, val total:
         }
 
         fun estimate(input: InternalEstimate): Pair<BigDecimal, String> {
-            val source = input.source.trim()
+            val source = Text.clean(input.source)
             ensure(source.length in 1..Limits.NOTE) { "Informe a origem do custo provisório" }
             val unitCost = moneyText(input.unitCost, Caps.UNIT_PRICE) {
                 "Informe um custo provisório em reais com até duas casas decimais, até R$ 1 bilhão"

@@ -114,9 +114,27 @@ data class Shipment(
         fun of(lot: ExternalLot, order: OrderView) = with(lot) {
             val name = if (unit == ContractUnit.KIT) order.productName else order.pieces[pieceIndex].name
             Shipment(
-                id, orderId, pieceIndex, name, order.number, partner, date, quantity, unitPrice.toString(), deliveries, unit.key,
-                releasedOn, supplements, lotNumber, releaseOnCompletion, delivered, withPartner, pending, withPartner,
-                serviceOnReturned.toString(),
+                id = id,
+                orderId = orderId,
+                pieceIndex = pieceIndex,
+                piece = name,
+                number = order.number,
+                partner = partner,
+                date = date,
+                quantity = quantity,
+                unitPrice = unitPrice.toString(),
+                deliveries = deliveries,
+                contractUnit = unit.key,
+                releasedOn = releasedOn,
+                supplements = supplements,
+                lotNumber = lotNumber,
+                releaseOnCompletion = releaseOnCompletion,
+                delivered = delivered,
+                withPartner = withPartner,
+                pending = pending,
+                // Mesmo saldo de `withPartner`, mantido no contrato com o nome antigo; a tela não o lê.
+                remaining = withPartner,
+                serviceOnReturned = serviceOnReturned.toString(),
             )
         }
     }
@@ -151,7 +169,7 @@ class OutsourcingService(
     }
 
     private fun projected(scope: RecordScope, shipment: Shipment): Shipment {
-        val money = scope.legacy || (scope.allowsField(Permission.OUTSOURCING_COSTS) && scope.allowsField(Permission.OUTSOURCING_PRICES))
+        val money = scope.shows(Permission.OUTSOURCING_COSTS, Permission.OUTSOURCING_PRICES)
         return if (money) shipment else shipment.copy(unitPrice = null, serviceOnReturned = null)
     }
 

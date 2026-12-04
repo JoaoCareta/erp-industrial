@@ -75,6 +75,9 @@ class RecordScope(
 
     fun allowsField(field: Permission, sector: String? = null): Boolean =
         (if (sector == null) unrestricted else allows(sector)) && fieldPermission(field.key, sector)
+
+    /** O campo aparece na resposta: a conta legada vê todos; a gerenciada, só os que a política libera na fábrica inteira. */
+    fun shows(vararg fields: Permission): Boolean = legacy || fields.all { allowsField(it) }
 }
 
 /** Verificações feitas pelos handlers e casos de uso além de [RequiresAction]. Toda negativa é auditada e vira 403. */

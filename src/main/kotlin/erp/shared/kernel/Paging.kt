@@ -18,6 +18,10 @@ data class Page<T>(val items: List<T>, val next: String?) {
             val shown = rows.take(SIZE)
             return Page(shown, if (rows.size > SIZE) key(shown.last()).joinToString("~") else null)
         }
+
+        /** Como [of], para linhas lidas junto com uma coluna só de ordenação, que entra no cursor e não sai na página. */
+        fun <T, K> ofKeyed(rows: List<Pair<T, K>>, key: (T, K) -> List<Any>): Page<T> =
+            of(rows) { (item, extra) -> key(item, extra) }.map { page -> page.map { it.first } }
     }
 }
 
