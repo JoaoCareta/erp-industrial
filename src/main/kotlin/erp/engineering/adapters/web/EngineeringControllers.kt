@@ -6,6 +6,8 @@ import erp.access.api.Permission
 import erp.access.api.PlantAccess
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
+import erp.access.api.UnitModule
+import erp.access.api.UnitRoutes
 import erp.engineering.api.ItemPhoto
 import erp.engineering.application.CatalogService
 import erp.engineering.application.PublishedVersion
@@ -50,6 +52,7 @@ data class ItemRequest(
 
 @RestController
 @RequestMapping("/api/units/{plant}/catalog/{kind}")
+@UnitRoutes(UnitModule.ENGINEERING)
 class CatalogController(private val catalog: CatalogService) {
     @ScopedProjection
     @GetMapping
@@ -96,6 +99,7 @@ internal fun ObjectMapper.publishedVersion(body: String, version: Int, published
 
 @RestController
 @RequestMapping("/api/units/{plant}/products/{product}")
+@UnitRoutes(UnitModule.ENGINEERING)
 class SheetController(private val sheets: SheetService, private val authorizer: Authorizer, private val json: ObjectMapper) {
     @ScopedProjection
     @PostMapping("/drafts")

@@ -4,6 +4,7 @@ import erp.shared.kernel.Caps
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
+import erp.shared.kernel.Text
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.moneyText
@@ -92,7 +93,7 @@ data class Sale(
             unitPrice: String,
             channelId: String? = null,
         ): Sale {
-            val name = channel.trim()
+            val name = Text.clean(channel)
             ensure(name.length in 1..CHANNEL_NAME_MAX) { "Confira o canal" }
             return Sale(
                 id,
@@ -137,6 +138,18 @@ data class ReturnRecord(val kind: ReturnKind, val date: LocalDate, val quantity:
         val already = if (kind == ReturnKind.INSPECTION) shipment.inspected else shipment.adjusted
         ensureNoConflict(date >= shipment.date && quantity <= shipment.quantity - already) { SALE_CONFLICT }
         return true
+    }
+
+    companion object {
+        fun adjustment(date: LocalDate, quantity: Int, reason: String) =
+            ReturnRecord(ReturnKind.ADJUSTMENT, date, quantity, 0, Text.clean(reason))
+
+        /** A inspeção separa os kits bons, que voltam ao estoque, dos avariados; juntos somam a devolução. */
+        fun inspection(date: LocalDate, good: Int, damaged: Int, reason: String): ReturnRecord {
+            val quantity = good.toLong() + damaged
+            ensure(quantity in 1..Int.MAX_VALUE.toLong()) { "Quantidade devolvida inválida" }
+            return ReturnRecord(ReturnKind.INSPECTION, date, quantity.toInt(), damaged, Text.clean(reason))
+        }
     }
 }
 

@@ -7,10 +7,11 @@ import { EntryForm } from "../../shared/ui/EntryForm";
 import { productionPaths, receiveIntermediate, type InternalBalance, type ReceiptLine } from "../api";
 import type { OutputMaterial } from "../domain/order";
 import { ProductionError } from "./common";
+import { StatusLine } from "../../shared/ui/StatusLine";
 
 type Props = { orderId: string; output: OutputMaterial; canReceive: boolean; refresh: () => void };
 
-function Totals({ balance, unit }: { balance: InternalBalance; unit: string }) {
+function Totals({ balance, unit }: Readonly<{ balance: InternalBalance; unit: string }>) {
   const rows: [string, number][] = [
     ["Aprovadas", balance.received],
     ["Perdas", balance.lost],
@@ -29,8 +30,14 @@ function Totals({ balance, unit }: { balance: InternalBalance; unit: string }) {
   );
 }
 
+/** Falha de leitura com nova tentativa, ou a consulta em andamento. */
+function Waiting({ failed, retry }: Readonly<{ failed: boolean; retry: () => void }>) {
+  if (failed) return <ProductionError retry={retry} />;
+  return <StatusLine>Consultando conferências…</StatusLine>;
+}
+
 /** Conferência do intermediário produzido: unidades aprovadas e perdas entram juntas, uma vez por chave. */
-export function IntermediateReceipt({ orderId, output, canReceive, refresh }: Props) {
+export function IntermediateReceipt({ orderId, output, canReceive, refresh }: Readonly<Props>) {
   const api = useApi();
   const timeZone = useTimeZone();
   const balance = useRead<InternalBalance>(api, productionPaths.finishedReceipts(orderId));
@@ -47,11 +54,7 @@ export function IntermediateReceipt({ orderId, output, canReceive, refresh }: Pr
       <p>
         {output.materialCode} · {output.materialName} ({output.unitCode})
       </p>
-      {!ready ? (
-        <ProductionError retry={reload} />
-      ) : !ready.b || !ready.l ? (
-        <p role="status">Consultando conferências…</p>
-      ) : (
+      {ready?.b && ready.l ? (
         <>
           <Totals balance={ready.b} unit={output.unitCode} />
           {canReceive && ready.b.remaining > 0 && (
@@ -95,6 +98,8 @@ export function IntermediateReceipt({ orderId, output, canReceive, refresh }: Pr
             </details>
           )}
         </>
+      ) : (
+        <Waiting failed={!ready} retry={reload} />
       )}
     </section>
   );

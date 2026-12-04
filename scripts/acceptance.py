@@ -3,8 +3,12 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 import json
 
+JOURNEYS = "reports/journeys.xml"
+UI = "reports/ui.xml"
+JUNIT = "build/test-results/test/TEST-*.xml"
+
 suites = {
-    "ciclo-de-acesso": ("reports/journeys.xml", [
+    "ciclo-de-acesso": (JOURNEYS, [
         "a sessão da conta nova acompanha concessão, retirada do preço e revogação do Kanban",
         "a sessão da conta existente acompanha concessão, retirada do preço e revogação do Kanban",
         "um administrador cadastra outro administrador, que entra, e revoga seu perfil"]),
@@ -19,10 +23,10 @@ suites = {
         "partialExternalServiceHasAValueWhileTheContractAwaitsCompletion()",
         "costOfIntermediateAndChannelPricesUseAllPricedMaterials()",
         "laborUsesTheElevenLaserTimesOfTheUnassembledVariant()"]),
-    "gabarito-excel-interface": ("reports/ui.xml", [
+    "gabarito-excel-interface": (UI, [
         "confere necessidade, rendimento, cortes, minutos por kit e carga das onze linhas de laser com o Excel",
         "confere lote, quantidades e roteiro impresso contra as doze linhas da ordem selecionada no Excel"]),
-    "painel-geral": ("build/test-results/test/TEST-*.xml", [
+    "painel-geral": (JUNIT, [
         "factoryCalendarIncludesLocalMidnightAndPreservesExplicitLegacyOffset()",
         "currentDashboardExplainsStagesAndRollingMaterialShortages()",
         "stageTotalsPreserveEveryPieceAtTheCeilings()",
@@ -32,30 +36,30 @@ suites = {
         "managementTotalsAndRowsRequireBothCurrentPlantGrants()",
         "changesWakeOnlyTheFactoryAfterCommittedWrites()",
         "simultaneousFinalDeliveriesAndDispatchCancellationUseEachBalanceOnce()"]),
-    "painel-interface": ("reports/ui.xml", [
+    "painel-interface": (UI, [
         "a resposta negada da fábrica anterior preserva o painel e os valores da fábrica selecionada",
         "o painel usa o dia da fábrica e descarta valores e movimentos de um período anterior",
         "uma atualização do material substitui o vencimento anterior e cancela a consulta ao sair do painel",
         "trocar a fábrica ou revogar Gestão em sessão aberta retira os valores exibidos",
         "uma baixa que completa 168 horas sai do alerta sem aguardar outra movimentação"]),
-    "painel-no-posto": ("reports/journeys.xml", [
+    "painel-no-posto": (JOURNEYS, [
         "58 placas aprovadas abastecem outra OS e recebem custo final de cinco reais",
         "a reserva e a entrada em outro posto atualizam os materiais no painel aberto",
         "o painel abre o extrato das 20 placas livres e o Kanban das quatro peças disponíveis",
         "a Gestão abre os lançamentos da expedição e do estorno que somam R$ 320",
         "painel abre a ficha de montagem, simula um kit e confirma a separação pela OS"]),
-    "regressao-estoque": ("build/test-results/test/TEST-*.xml", [
+    "regressao-estoque": (JUNIT, [
         "rollingReplenishmentUsesTheLast168HoursAtTheEvaluationInstant()",
         "generatedStockCommandsReconcileAfterEveryCommitAndReplay()",
         "checksPartialInternalProductionAndReconcilesTheConsumedPlatesAtClosure()"]),
-    "contratos-de-resposta": ("build/test-results/test/TEST-*.xml", [
+    "contratos-de-resposta": (JUNIT, [
         "stockSuccessAndValidationErrorMatchResponseSchemas()",
         "dashboardResponsesRespectSchemasRolesAndPlantScope()"]),
-    "terceiros": ("reports/journeys.xml", ["lote de 100 kits mantém cinco a entregar e libera R$ 200 uma única vez"]),
+    "terceiros": (JOURNEYS, ["lote de 100 kits mantém cinco a entregar e libera R$ 200 uma única vez"]),
     "operacao": ("reports/operations.xml", [
         "turno simultâneo reconcilia apontamentos e leituras do Kanban",
         "restaura a OS parcial em MariaDB vazio e retoma o consumo sem duplicação"]),
-    "paridade-planilha": ("build/test-results/test/TEST-*.xml", [
+    "paridade-planilha": (JUNIT, [
         "quotesFrozenVersionsUsingEffectiveWeightedPurchases()",
         "filtersPurchasesAndCalculatesReplenishmentFromActualMovements()",
         "replenishmentCountsActualConsumptionInTheSelectedInterval()",
@@ -65,7 +69,7 @@ suites = {
     "atualizacao-recente": ("reports/upgrade-recent.xml", [
         "migratesTheRecentInstallationToTheCurrentSchema()", "keepsEveryRecordOfTheRecentInstallation()",
         "readsEveryPlantAfterTheUpgrade()"]),
-    "integracao": ("build/test-results/test/TEST-*.xml", [
+    "integracao": (JUNIT, [
         "closingDuringConsumptionReleasesOnlyTheUnspentReservation()",
         "mixedKitLotsAndLocalReceiptsConsumeSeparatedPartsOnce()",
         "returnsStayWithinEachDispatchAndOnlyGoodKitsCanBeSoldAgain()",
@@ -76,7 +80,8 @@ suites = {
         "capacityUsesFreePartsAndIgnoresReplayedAssembly()", "costsApplyEachStageRateAndChannelPercentages()",
         "shiftDashboardTracesReceivedKitsToTheirOrder()", "plantGrantsCanBeChangedWithoutReplacingTheSession()",
         "scopedRoles()", "sectorAndSuspension()", "preservesPublishedVersions()", "rejectsInvalidCatalogsAndDrafts()",
-        "concurrentRetryAndImmutableHistory()", "duplicateGrantsAreRejectedAtEveryScope()", "oidcIdentityUsesExactStringComparison()",
+        "concurrentRetryAndImmutableHistory()", "publicationsOfTheSameGroupNeverRunTogether()",
+        "duplicateGrantsAreRejectedAtEveryScope()", "oidcIdentityUsesExactStringComparison()",
         "auditPreservesUtcMicrosecondsAfter2038()", "httpErrorsAndReadiness()", "contextsSeeEachOtherOnlyThroughTheirApi()",
         "contextsHaveNoCycles()", "layersPointInward()", "transactionsBelongToUseCases()", "sqlStaysInPersistenceAdapters()", "httpStaysInWebAdapters()",
         "opensOneHundredPlatesOnce()", "reconcilesReceiptsAndLinkedReversals()", "checksPrecisionUnitAndHistoricalCatalog()",
@@ -89,8 +94,8 @@ suites = {
         "reportsOnlyAvailablePiecesInTheirPublishedRoute()", "rejectsInvalidConsumptionAndScopesStageReporting()",
         "competingStageReportsCannotOverdrawOrDuplicate()",
         "consumesOnlyTheReservationOfTheReportingOrder()", "competingConsumptionCannotOverdrawTheOrderReservation()"]),
-    "contrato": ("build/test-results/test/TEST-*.xml", ["openApiMatchesHandlers()", "stockReadsRequestedVersion()"]),
-    "interface": ("reports/ui.xml", ["arredonda cada peça para cortes inteiros antes de somar os minutos",
+    "contrato": (JUNIT, ["openApiMatchesHandlers()", "stockReadsRequestedVersion()"]),
+    "interface": (UI, ["arredonda cada peça para cortes inteiros antes de somar os minutos",
         "recalcula cortes inteiros por peça nos limites de fichas atuais e antigas",
         "registra uma venda e consulta o total no histórico", "planejamento mostra o gargalo, movimenta peças, estorna e simula reposição",
         "custos exigem taxas por etapa e identificam material sem compra", "correção informa saldo projetado e envia revisão e justificativa",

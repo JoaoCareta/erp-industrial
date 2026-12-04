@@ -26,9 +26,9 @@ def build_bundle(api, web, work):
 
 
 def upload(host, user, sha, run_number, bundle, key, pins):
-    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9.-]*", host) or not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9._-]*", user):
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9.-]*", host) or not re.fullmatch(r"\w[\w.-]*", user, re.ASCII):
         raise ValueError("Configure the ERP deployment hostname and SSH account.")
-    if not re.fullmatch(r"[0-9a-f]{40}", sha) or not re.fullmatch(r"[1-9][0-9]*", run_number):
+    if not re.fullmatch(r"[\da-f]{40}", sha, re.ASCII) or not re.fullmatch(r"[1-9]\d*", run_number, re.ASCII):
         raise ValueError("Expected a Git commit SHA and Actions run number.")
     options = ["-o", "Port=55", "-o", f"User={user}", "-i", str(key), "-o", "BatchMode=yes", "-o", "ConnectTimeout=20",
                "-o", "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=yes",

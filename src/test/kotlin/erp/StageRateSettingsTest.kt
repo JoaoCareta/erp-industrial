@@ -1,5 +1,6 @@
 package erp
 
+import erp.shared.adapters.persistence.one
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -38,7 +39,7 @@ class StageRateSettingsTest @Autowired constructor(
         content = body
     }.andReturn().response.status
 
-    private fun audits() = db.queryForObject("select count(*) from access_audit where action='costs.stage-rate.change'", Int::class.java)!!
+    private fun audits() = db.one("select count(*) from access_audit where action='costs.stage-rate.change'", Int::class.java)
 
     @Test fun savesOnlyChangedRatesAndKeepsTheOthers() {
         assertEquals(emptyMap<String, String>(), read())

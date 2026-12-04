@@ -19,6 +19,7 @@ import erp.engineering.domain.Kind
 import erp.engineering.domain.PhotoContent
 import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.conflict
 import org.springframework.dao.DuplicateKeyException
@@ -66,12 +67,13 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
     override fun publishedVersion(draft: UUID): Int? =
         db.queryForList("select version from publication where draft_id=?", Int::class.java, draft).firstOrNull()
 
-    override fun lockProduct(product: UUID) {
-        db.queryForObject("select id from item where id=? for update", UUID::class.java, product)
+    // Uma única instrução cria a linha ou já a trava em modo exclusivo; incluir e depois `for update` pode travar em ciclo.
+    override fun lockCatalog(group: GroupId) {
+        db.update("insert into catalog_lock(group_id) values(?) on duplicate key update group_id=group_id", group.value)
     }
 
     override fun nextVersion(product: UUID): Int =
-        db.queryForObject("select coalesce(max(version),0)+1 from publication where product_id=?", Int::class.java, product)!!
+        db.one("select coalesce(max(version),0)+1 from publication where product_id=?", Int::class.java, product)
 
     override fun publish(product: UUID, version: Int, draft: UUID, author: PublicationAuthor, snapshot: PublicationSnapshot) {
         db.update(

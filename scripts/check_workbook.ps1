@@ -17,7 +17,7 @@ function Get-Cell($Book, [string]$Key) {
     $index = [int]$Matches[1]
     $address = $Matches[2]
     $sheet = $Book.Worksheets.Item($index+1)
-    if (!$sheet.Name.StartsWith("$index.")) { throw "Aba incompatível: $($sheet.Name)" }
+    if (-not $sheet.Name.StartsWith("$index.")) { throw "Aba incompatível: $($sheet.Name)" }
     return $sheet.Range($address)
 }
 function Get-CellValue($Cell) {
@@ -71,7 +71,7 @@ try {
     $results.excelBuild=$excel.Build
     foreach ($entry in $reference.scenarios.GetEnumerator()) {
         $book=$excel.Workbooks.Open($source,0,$true)
-        if (!$book.ReadOnly) { throw 'Falha ao abrir para leitura.' }
+        if (-not $book.ReadOnly) { throw 'Falha ao abrir para leitura.' }
         foreach ($inputCell in $entry.Value.inputs.GetEnumerator()) { Set-Input $book $inputCell.Key $inputCell.Value }
         $excel.CalculateFullRebuild()
         if ($entry.Key -eq 'original') {
@@ -93,7 +93,7 @@ try {
             $match = if ($null -eq $expected.Value) { $null -eq $value }
                 elseif ($expected.Value -is [string]) { $value -is [string] -and $value -ceq $expected.Value }
                 else { $null -ne $value -and $value -isnot [string] -and [decimal]$value -eq [decimal]$expected.Value }
-            if (!$match) {
+            if (-not $match) {
                 $results.differences+=@{scenario=$entry.Key;cell=$expected.Key;expected=$expected.Value;actual=$value}
             }
         }

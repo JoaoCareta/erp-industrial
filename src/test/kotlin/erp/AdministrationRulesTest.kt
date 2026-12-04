@@ -4,6 +4,7 @@ import erp.access.domain.AdminPerson
 import erp.access.domain.AdminProfile
 import erp.access.domain.AdminTeam
 import erp.access.domain.Decision
+import erp.access.domain.MembershipChange
 import erp.access.domain.PermissionCatalog
 import erp.access.domain.PersonInput
 import erp.access.domain.PersonRule
@@ -170,5 +171,14 @@ class AdministrationRulesTest {
             ruleChanges(before, after),
         )
         assertEquals(emptyList<Pair<String, String>>(), ruleChanges(before, before.reversed()))
+    }
+
+    @Test fun membershipChangeListsWhoLeftWhoJoinedAndWhoseRevisionAdvances() {
+        val (a, b, c) = List(3) { UUID.randomUUID() }
+        val change = MembershipChange.between(setOf(a, b), setOf(b, c))
+        assertEquals(setOf(a), change.removed)
+        assertEquals(setOf(c), change.added)
+        assertEquals(setOf(a, c), change.changed)
+        assertEquals(emptySet<UUID>(), MembershipChange.between(setOf(a), setOf(a)).changed)
     }
 }

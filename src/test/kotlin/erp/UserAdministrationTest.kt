@@ -5,6 +5,7 @@ import erp.access.api.Permission
 import erp.access.application.AuthorizationService
 import erp.access.application.DirectoryIdentity
 import erp.access.domain.personId
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
@@ -253,8 +254,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
     }
 
     @Test fun readyProfilesGrantWorkBySectorOrTheWholeUnitAndFollowEveryEdit() {
-        fun profile(name: String) =
-            db.queryForObject("select id from access_profile where plant_id='eduk' and name=?", UUID::class.java, name)!!
+        fun profile(name: String) = db.one("select id from access_profile where plant_id='eduk' and name=?", UUID::class.java, name)
         mvc.get(path) { with(principal(admin)) }.andExpect {
             jsonPath("$.profiles[*].name") {
                 value(org.hamcrest.Matchers.containsInAnyOrder("Administrativo", "Encarregado de produção", "Produção", "Vendas"))
@@ -351,6 +351,14 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             contentType = APPLICATION_JSON
             content = """{"name":"Outro","scope":"unit","rights":[],"revision":1}"""
         }.andExpect { status { isNotFound() } }
+        // Excluir perfil ou equipe inexistente é 404, não exclusão silenciosa.
+        for (kind in listOf("profiles", "teams")) {
+            mvc.delete("$path/$kind/${UUID.randomUUID()}") {
+                with(principal(admin))
+                contentType = APPLICATION_JSON
+                content = """{"revision":1}"""
+            }.andExpect { status { isNotFound() } }
+        }
         for ((revision, chosen, expected) in listOf(
             Triple(1, "\"$fiscal\"", 200),
             Triple(2, "null", 200),

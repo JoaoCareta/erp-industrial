@@ -41,6 +41,11 @@ jobs:
       - *install
       - name: Testes dos scripts de operação
         run: for test in scripts/test_*.py; do python "$test"; done
+      - name: Ruff nos scripts
+        run: |
+          python -m venv "$RUNNER_TEMP/lint-python"
+          "$RUNNER_TEMP/lint-python/bin/python" -m pip install --disable-pip-version-check -q --require-hashes --only-binary=:all: -r scripts/lint-requirements.txt
+          "$RUNNER_TEMP/lint-python/bin/python" -m ruff check
       - name: schema.d.ts acompanha o openapi.json
         run: |
           npm run api:types
@@ -243,6 +248,23 @@ jobs:
             jq -e --arg key new_lines_to_cover 'any(.component.measures[]; .metric==$key and (.period.value // .periods[0].value // .value)=="0")' sonar-coverage.json
             echo "Sem linhas novas aplicáveis à cobertura." >> "$GITHUB_STEP_SUMMARY"
           }
+      # O PR não entra com issue nova do Sonar, de qualquer severidade: o quality gate julga só a nota, e as issues
+      # menores se acumulavam na master. As migrações ficam de fora: o analisador é de PL/SQL, não de MariaDB.
+      - name: PR sem issue nova do Sonar
+        if: github.event_name == 'pull_request'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          curl --fail --retry 3 --silent --show-error --get https://sonarcloud.io/api/issues/search \
+            --data-urlencode componentKeys=JoaoCareta_erp-industrial --data-urlencode "pullRequest=$PR_NUMBER" \
+            --data-urlencode resolved=false --data-urlencode ps=500 -o sonar-issues.json
+          jq -r '.issues[] | select(.component | test(":src/main/resources/db/") | not)
+            | "\(.component | sub("^[^:]*:"; "")):\(.line // "-") [\(.severity) \(.rule)] \(.message)"' sonar-issues.json > sonar-new-issues.txt
+          if [ -s sonar-new-issues.txt ]; then
+            { echo "### Issues novas do Sonar neste PR"; echo '```'; cat sonar-new-issues.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            cat sonar-new-issues.txt
+            exit 1
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: {name: sonar-coverage, path: sonar-coverage.json, if-no-files-found: error}
 

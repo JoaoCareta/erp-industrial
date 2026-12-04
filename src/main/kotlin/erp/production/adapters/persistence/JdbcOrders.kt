@@ -1,34 +1,19 @@
 package erp.production.adapters.persistence
 
-import erp.production.api.Consumption
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
-import erp.production.api.StageReport
-import erp.production.api.StageReportEntry
-import erp.production.application.KitReceiptRepository
 import erp.production.application.NewOrder
 import erp.production.application.OrderRepository
-import erp.production.application.RecountRepository
-import erp.production.application.StageReports
-import erp.production.application.StepTotal
-import erp.production.application.StoredRecount
-import erp.production.domain.KitRecount
 import erp.production.domain.ProductionOrder
-import erp.production.domain.ReceiptRevision
-import erp.production.domain.RecountState
-import erp.production.domain.StageCommand
 import erp.shared.kernel.Actor
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.plain
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.stereotype.Repository
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.module.kotlin.readValue
-import java.sql.ResultSet
-import java.time.LocalDateTime
-import java.time.ZoneOffset
 import java.util.UUID
 
 @Repository
@@ -46,9 +31,6 @@ class JdbcOrders(private val db: JdbcTemplate, private val json: ObjectMapper) :
         )
     }
 
-    override fun list(plant: PlantId): List<ProductionOrder> =
-        db.query("select * from production_order where plant_id=? order by number desc", order, plant.value)
-
     override fun page(plant: PlantId, before: Long?, limit: Int): List<ProductionOrder> = db.query(
         "select * from production_order where plant_id=? and plant_number<? order by plant_number desc limit ?",
         order,
@@ -57,8 +39,17 @@ class JdbcOrders(private val db: JdbcTemplate, private val json: ObjectMapper) :
         limit,
     )
 
+    override fun numbers(plant: PlantId, ids: Set<UUID>): Map<UUID, Long> = ids.chunked(IN_CHUNK).flatMap { chunk ->
+        db.query(
+            "select id,plant_number from production_order where plant_id=? and id in (${chunk.joinToString(",") { "?" }})",
+            { row, _ -> row.getObject("id", UUID::class.java) to row.getLong("plant_number") },
+            plant.value,
+            *chunk.toTypedArray(),
+        )
+    }.toMap()
+
     override fun released(plant: PlantId): List<ProductionOrder> = db.query(
-        "select * from production_order where plant_id=? and released_at is not null and closed_at is null order by number desc",
+        "select * from production_order where plant_id=? and released_at is not null and closed_at is null order by plant_number desc",
         order,
         plant.value,
     )

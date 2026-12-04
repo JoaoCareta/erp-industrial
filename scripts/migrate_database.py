@@ -25,15 +25,18 @@ TABLES = {
     "access_audit": "id occurred_at actor action target result reason correlation",
 }
 
+TEAM_READ = "team.read"
+ENGINEERING_READ = "engineering.read"
+
 # Only these exact V1/V5 seeds may be replaced on a fresh target.
 BOOTSTRAP = {
     "job_role": [("leader", "Líder"), ("manager", "Gerente de unidade"),
                  ("regional", "Gerente regional"), ("admin", "Administrador do grupo"),
                  ("operator", "Operador")],
-    "role_action": [("leader", "team.read"), ("manager", "team.read"),
-                    ("manager", "engineering.read"), ("regional", "team.read"),
-                    ("regional", "engineering.read"), ("admin", "team.read"),
-                    ("admin", "engineering.read"), ("admin", "engineering.edit"),
+    "role_action": [("leader", TEAM_READ), ("manager", TEAM_READ),
+                    ("manager", ENGINEERING_READ), ("regional", TEAM_READ),
+                    ("regional", ENGINEERING_READ), ("admin", TEAM_READ),
+                    ("admin", ENGINEERING_READ), ("admin", "engineering.edit"),
                     ("admin", "engineering.publish")],
 }
 
@@ -41,7 +44,7 @@ BATCH_SIZE = 500
 
 # Each prefix through V5 or later is a supported core-only MariaDB installation.
 # Review new migrations before admitting them: any independent operational data must protect a retry.
-TARGET_CORE_VERSIONS = "1 2 5 7 9 10 12 13 15 17 19 21 23 25 27 29 31 42 43 44 45 47 48 49 50 51 53 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69".split()
+TARGET_CORE_VERSIONS = "1 2 5 7 9 10 12 13 15 17 19 21 23 25 27 29 31 42 43 44 45 47 48 49 50 51 53 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 71".split()
 
 
 def column_value(value):
@@ -113,64 +116,42 @@ def require_versions(cursor, supported):
     return versions
 
 
+# Each target version adds tables the PostgreSQL source never fills: a row in any of them means a used target.
+# Checked in this order; the message completes "Destination already contains ...".
+FRESH_TARGET_CHECKS = (
+    ("51", """select 1 from user_policy union all select 1 from access_team
+                       union all select 1 from account where removed_at is not null or directory_login is not null limit 1""",
+     "directory changes"),
+    ("53", "select 1 from publication where actor_issuer is not null or actor_snapshot is not null limit 1",
+     "publication author identities"),
+    # The legacy PostgreSQL item projection does not include either of these catalog edits.
+    ("49", "select 1 from item_photo limit 1", "item photos"),
+    ("50", "select 1 from item where is_subproduct limit 1", "subproduct classifications"),
+    # Entries introduced in V42–V44 reference existing orders, stock or sales through foreign keys.
+    # Checking the parent tables also protects internal receipts, dispatches and assembly separations.
+    # Product-specific prices reference these same channel rows.
+    ("47", "select 1 from sales_channel limit 1", "sales channels"),
+    ("45", "select 1 from plant_calendar limit 1", "plant calendars"),
+    ("29", "select 1 from operational_grant limit 1", "operational grants"),
+    ("29", "select 1 from operational_decision limit 1", "operational decisions"),
+    ("25", "select 1 from piece_account limit 1", "piece stock"),
+    ("17", "select 1 from finished_stock limit 1", "finished stock"),
+    # The PostgreSQL source predates inventory. Any stock account on the target
+    # signals that local operations have already started after cutover.
+    ("7", "select 1 from stock_account limit 1", "stock"),
+    ("9", "select 1 from production_order limit 1", "production orders"),
+)
+
+
 def require_empty_stock_target(sql):
     versions = require_versions(sql, set(TARGET_CORE_VERSIONS))
     if versions != set(TARGET_CORE_VERSIONS[:len(versions)]):
         raise ValueError("Unsupported Flyway history. The MariaDB core history contains gaps.")
-    if "51" in versions:
-        sql.execute("""select 1 from user_policy union all select 1 from access_team
-                       union all select 1 from account where removed_at is not null or directory_login is not null limit 1""")
-        if sql.fetchone() is not None:
-            raise ValueError("Destination already contains directory changes. Use a fresh target for the transfer.")
-    if "53" in versions:
-        sql.execute("select 1 from publication where actor_issuer is not null or actor_snapshot is not null limit 1")
-        if sql.fetchone() is not None:
-            raise ValueError("Destination already contains publication author identities. Use a fresh target for the transfer.")
-    # The legacy PostgreSQL item projection does not include either of these catalog edits.
-    if "49" in versions:
-        sql.execute("select 1 from item_photo limit 1")
-        if sql.fetchone() is not None:
-            raise ValueError("Destination already contains item photos. Use a fresh target for the transfer.")
-    if "50" in versions:
-        sql.execute("select 1 from item where is_subproduct limit 1")
-        if sql.fetchone() is not None:
-            raise ValueError("Destination already contains subproduct classifications. Use a fresh target for the transfer.")
-    # Entries introduced in V42–V44 reference existing orders, stock or sales through foreign keys.
-    # Checking the parent tables also protects internal receipts, dispatches and assembly separations.
-    if "47" in versions:
-        # Product-specific prices reference these same channel rows.
-        sql.execute("select 1 from sales_channel limit 1")
-        if sql.fetchone() is not None:
-            raise ValueError("Destination already contains sales channels. Use a fresh target for the transfer.")
-    if "45" in versions:
-        sql.execute("select 1 from plant_calendar limit 1")
-        if sql.fetchone() is not None:
-            raise ValueError("Destination already contains plant calendars. Use a fresh target for the transfer.")
-    if "29" in versions:
-        sql.execute("select 1 from operational_grant limit 1")
-        if sql.fetchone() is not None:
-            raise ValueError("Destination already contains operational grants. Use a fresh target for the transfer.")
-        sql.execute("select 1 from operational_decision limit 1")
-        if sql.fetchone() is not None:
-            raise ValueError("Destination already contains operational decisions. Use a fresh target for the transfer.")
-    if "25" in versions:
-        sql.execute("select 1 from piece_account limit 1")
-        if sql.fetchone() is not None:
-            raise ValueError("Destination already contains piece stock. Use a fresh target for the transfer.")
-    if "17" in versions:
-        sql.execute("select 1 from finished_stock limit 1")
-        if sql.fetchone() is not None:
-            raise ValueError("Destination already contains finished stock. Use a fresh target for the transfer.")
-    if "7" in versions:
-        # The PostgreSQL source predates inventory. Any stock account on the target
-        # signals that local operations have already started after cutover.
-        sql.execute("select 1 from stock_account limit 1")
-        if sql.fetchone() is not None:
-            raise ValueError("Destination already contains stock. Use a fresh target for the transfer.")
-    if "9" in versions:
-        sql.execute("select 1 from production_order limit 1")
-        if sql.fetchone() is not None:
-            raise ValueError("Destination already contains production orders. Use a fresh target for the transfer.")
+    for version, query, contents in FRESH_TARGET_CHECKS:
+        if version in versions:
+            sql.execute(query)
+            if sql.fetchone() is not None:
+                raise ValueError(f"Destination already contains {contents}. Use a fresh target for the transfer.")
 
 
 def require_supported_schema(source, sql):
@@ -293,12 +274,14 @@ def parse_args():
 def connections(args):
     import psycopg
     import pymysql
-    with psycopg.connect(host=configured_host("source", args.source_host), port=args.source_port, dbname=args.source_database,
-                         user=args.source_user, password=os.environ["ERP_SOURCE_PASSWORD"]) as source:
-        with closing(pymysql.connect(host=configured_host("target", args.target_host), port=args.target_port, db=args.target_database,
-                                     user=args.target_user, password=os.environ["ERP_TARGET_PASSWORD"],
-                                     charset="utf8mb4")) as target:
-            yield source, target
+    with (
+        psycopg.connect(host=configured_host("source", args.source_host), port=args.source_port, dbname=args.source_database,
+                        user=args.source_user, password=os.environ["ERP_SOURCE_PASSWORD"]) as source,
+        closing(pymysql.connect(host=configured_host("target", args.target_host), port=args.target_port, db=args.target_database,
+                                user=args.target_user, password=os.environ["ERP_TARGET_PASSWORD"],
+                                charset="utf8mb4")) as target,
+    ):
+        yield source, target
 
 
 if __name__ == "__main__":

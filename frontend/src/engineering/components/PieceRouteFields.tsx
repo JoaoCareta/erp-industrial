@@ -9,7 +9,7 @@ const cutFields = [
   ["minutesPerCut", "Minutos por corte"],
 ] as const;
 
-export function PieceRouteFields({ piece, update }: { piece: Piece; update: (piece: Piece) => void }) {
+export function PieceRouteFields({ piece, update }: Readonly<{ piece: Piece; update: (piece: Piece) => void }>) {
   return (
     <>
       <RouteEditor steps={piece.steps} update={(steps) => update(withSteps(piece, steps))} />

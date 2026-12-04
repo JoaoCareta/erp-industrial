@@ -6,6 +6,7 @@ import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.GroupId
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -36,7 +37,7 @@ class UnitFieldProjectionTest @Autowired constructor(
     @Test fun pricesCommissionsAndSimulationUseIndependentPermissions() {
         val id = UUID.randomUUID()
         val issuer = System.getenv("OIDC_ISSUER")
-        val group = db.queryForObject("select group_id from plant where id='eduk'", String::class.java)!!
+        val group = db.one("select group_id from plant where id='eduk'", String::class.java)
         db.update(
             "insert into account(id,group_id,issuer,subject,name) values (?,?,?,?,?)",
             id,

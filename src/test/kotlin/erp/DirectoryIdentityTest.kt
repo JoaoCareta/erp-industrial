@@ -1,10 +1,12 @@
 package erp
 
 import com.sun.net.httpserver.HttpServer
+import erp.access.adapters.OwnInstallation
 import erp.access.adapters.directory.DirectorySettings
 import erp.access.adapters.directory.KeycloakDirectory
-import erp.access.application.TenantRealm
 import erp.access.application.TenantRepository
+import erp.access.domain.TenantAddress
+import erp.access.domain.TenantRealm
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import org.junit.jupiter.api.Assertions.*
@@ -32,7 +34,9 @@ class DirectoryIdentityTest {
     private fun tenants(realm: (String) -> TenantRealm?) = object : TenantRepository {
         override fun realm(issuer: String) = realm(issuer)
 
-        override fun login(host: String) = null
+        override fun addresses() = emptyList<TenantAddress>()
+
+        override fun count() = 1
     }
 
     /** Um cliente só: o do emissor informado, com o realm do fim do endereço. */
@@ -67,7 +71,7 @@ class DirectoryIdentityTest {
             val base = "http://127.0.0.1:${server.address.port}/auth"
             val directory = KeycloakDirectory(
                 JsonMapper.builder().build(),
-                DirectorySettings(original, base, "client", "secret", secrets.toString()),
+                DirectorySettings(OwnInstallation(original), base, "client", "secret", secrets.toString()),
                 tenants,
             )
             directory.disable(clientB, "pessoa-b")
@@ -94,7 +98,8 @@ class DirectoryIdentityTest {
         val mapper = JsonMapper.builder().build()
         val issuer = "https://erp.example/realms/industrial"
         val base = "http://localhost:8080/auth"
-        fun configured(url: String, client: String, secret: String) = DirectorySettings(issuer, url, client, secret).configured
+        fun configured(url: String, client: String, secret: String) =
+            DirectorySettings(OwnInstallation(issuer), url, client, secret).configured
         assertTrue(configured(base, "directory", "secret"))
         assertFalse(configured(" ", "directory", "secret"))
         assertFalse(configured(base, " ", "secret"))
@@ -159,7 +164,7 @@ class DirectoryIdentityTest {
             val directory =
                 KeycloakDirectory(
                     json,
-                    DirectorySettings(issuer, "http://127.0.0.1:" + server.address.port + "/auth", "client", "secret"),
+                    DirectorySettings(OwnInstallation(issuer), "http://127.0.0.1:" + server.address.port + "/auth", "client", "secret"),
                     realmOf(issuer),
                 )
             assertEquals(subject, directory.provision(issuer, account, "maria", "Maria", "Temporaria-4567"))
@@ -223,7 +228,7 @@ class DirectoryIdentityTest {
         }
         server.start()
         val base = "http://127.0.0.1:${server.address.port}"
-        val directory = KeycloakDirectory(mapper, DirectorySettings(issuer, base, "client", "secret"), realmOf(issuer))
+        val directory = KeycloakDirectory(mapper, DirectorySettings(OwnInstallation(issuer), base, "client", "secret"), realmOf(issuer))
         fun create() = directory.provision(issuer, account, "maria", "Maria", "temporaria-4567")
         fun fails(code: Int, request: () -> Unit) {
             assertEquals(code, assertThrows<DomainError> { request() }.status)
@@ -252,9 +257,19 @@ class DirectoryIdentityTest {
             token = "{}"
             fails(503) { create() }
             fails(503) {
-                KeycloakDirectory(mapper, DirectorySettings(issuer, "", "client", "secret"), realmOf(issuer)).disable(issuer, "id")
+                KeycloakDirectory(
+                    mapper,
+                    DirectorySettings(OwnInstallation(issuer), "", "client", "secret"),
+                    realmOf(issuer),
+                ).disable(issuer, "id")
             }
-            fails(503) { KeycloakDirectory(mapper, DirectorySettings(issuer, base, "client", ""), realmOf(issuer)).disable(issuer, "id") }
+            fails(503) {
+                KeycloakDirectory(
+                    mapper,
+                    DirectorySettings(OwnInstallation(issuer), base, "client", ""),
+                    realmOf(issuer),
+                ).disable(issuer, "id")
+            }
             Thread.currentThread().interrupt()
             try {
                 fails(503) { create() }

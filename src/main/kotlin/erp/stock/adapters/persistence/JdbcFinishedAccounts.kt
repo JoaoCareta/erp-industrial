@@ -1,5 +1,6 @@
 package erp.stock.adapters.persistence
 
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
 import erp.stock.api.AssemblyEffect
@@ -109,12 +110,12 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
         product,
     ) > 0
 
-    override fun openedWith(plant: PlantId, product: UUID, request: UUID, quantity: Int) = db.queryForObject(
+    override fun openedWith(plant: PlantId, product: UUID, request: UUID, quantity: Int) = db.one(
         "select count(*) from finished_stock where plant_id=? and product_id=? and opening_request=? and opening=?",
         Int::class.java,
         plant.value,
         product,
         request,
         quantity,
-    )!! == 1
+    ) == 1
 }

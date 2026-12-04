@@ -36,7 +36,7 @@ export function LotQuantities({
   ));
 }
 
-function History({ lot, unit }: { lot: Shipment; unit: string }) {
+function History({ lot, unit }: Readonly<{ lot: Shipment; unit: string }>) {
   return (
     <>
       <h3>Entregas recebidas</h3>
@@ -82,11 +82,11 @@ export function LotDetail({
   lot,
   refresh,
   confirmed,
-}: {
+}: Readonly<{
   lot: Shipment;
   refresh: () => void;
   confirmed: (message: string) => void;
-}) {
+}>) {
   const api = useApi();
   const canWrite = useAllowed("outsourcing.write.unit", "outsourcing.write");
   const unit = unitLabels[lot.contractUnit];

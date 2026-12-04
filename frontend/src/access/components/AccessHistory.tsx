@@ -6,7 +6,7 @@ import { administrationPaths, type AuditPage } from "../api";
 import { historyLabel, historyResult } from "../domain/history";
 
 /** Histórico de acessos e operações da unidade, 50 linhas por página, da mais recente para a mais antiga. */
-export function AccessHistory({ back }: { back: () => void }) {
+export function AccessHistory({ back }: Readonly<{ back: () => void }>) {
   const api = useApi();
   const zone = useTimeZone();
   const [cursors, setCursors] = useState<number[]>([]);
@@ -22,47 +22,7 @@ export function AccessHistory({ back }: { back: () => void }) {
           <button onClick={back}>Voltar</button>
         </div>
       </div>
-      {value === "error" ? (
-        <p role="alert">
-          Histórico indisponível. <button onClick={reload}>Tentar novamente</button>
-        </p>
-      ) : !value ? (
-        <p role="status">Consultando o histórico…</p>
-      ) : value.entries.length === 0 ? (
-        <p>Nenhum registro.</p>
-      ) : (
-        <table className="ua-history">
-          <thead>
-            <tr>
-              <th>Quando</th>
-              <th>Quem</th>
-              <th>O quê</th>
-              <th>Alvo</th>
-              <th>Resultado</th>
-              <th>Motivo</th>
-              <th>IP</th>
-            </tr>
-          </thead>
-          <tbody>
-            {value.entries.map((entry) => (
-              <tr key={entry.id} className={entry.result === "denied" ? "ua-denied" : undefined}>
-                <td>
-                  {formatDateTime(entry.at, zone, true)}
-                  {entry.lastAt && <small> até {formatDateTime(entry.lastAt, zone, true)}</small>}
-                </td>
-                <td>{entry.actorName ?? "Conta desconhecida"}</td>
-                <td>{historyLabel(entry.action)}</td>
-                <td>
-                  <small>{entry.target}</small>
-                </td>
-                <td>{historyResult(entry.result, entry.occurrences)}</td>
-                <td>{entry.reason}</td>
-                <td>{entry.ip ?? "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      <HistoryTable page={value} reload={reload} zone={zone} />
       <div className="ua-tools">
         {cursors.length > 0 && <button onClick={() => setCursors(cursors.slice(0, -1))}>Mais recentes</button>}
         {value && value !== "error" && value.next !== null && (
@@ -70,5 +30,53 @@ export function AccessHistory({ back }: { back: () => void }) {
         )}
       </div>
     </>
+  );
+}
+
+function HistoryTable({
+  page,
+  reload,
+  zone,
+}: Readonly<{ page: AuditPage | "error" | null; reload: () => void; zone: string }>) {
+  if (page === "error")
+    return (
+      <p role="alert">
+        Histórico indisponível. <button onClick={reload}>Tentar novamente</button>
+      </p>
+    );
+  if (!page) return <output>Consultando o histórico…</output>;
+  if (page.entries.length === 0) return <p>Nenhum registro.</p>;
+  return (
+    <table className="ua-history">
+      <thead>
+        <tr>
+          <th>Quando</th>
+          <th>Quem</th>
+          <th>O quê</th>
+          <th>Alvo</th>
+          <th>Resultado</th>
+          <th>Motivo</th>
+          <th>IP</th>
+        </tr>
+      </thead>
+      <tbody>
+        {page.entries.map((entry) => (
+          <tr key={entry.id} className={entry.result === "denied" ? "ua-denied" : undefined}>
+            <td>
+              {formatDateTime(entry.at, zone, true)}
+              {entry.lastAt && <small> até {formatDateTime(entry.lastAt, zone, true)}</small>}
+            </td>
+            <td>{entry.actorName ?? "Conta desconhecida"}</td>
+            <td>{historyLabel(entry.action)}</td>
+            <td>
+              <small>{entry.target}</small>
+            </td>
+            <td>{historyResult(entry.result, entry.occurrences)}</td>
+            <td>{entry.reason}</td>
+            <td>{entry.ip ?? "—"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

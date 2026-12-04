@@ -4,10 +4,12 @@ import erp.shared.kernel.Caps
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
+import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
+import erp.shared.kernel.isMoneyText
 import java.time.LocalDate
 import java.util.UUID
 
@@ -34,8 +36,6 @@ data class Supplement(val id: UUID, val date: LocalDate, val quantity: Int, val 
     }
 }
 
-private val PRICE = Regex("""\d{1,13}(\.\d{1,2})?""")
-
 /** Pedido de envio a um terceiro. Em kits, `pieceIndex` é -1. */
 data class Dispatch(
     val orderId: UUID,
@@ -56,8 +56,8 @@ data class Dispatch(
             quantity: Int,
             unitPrice: String,
         ): Dispatch {
-            val name = partner.trim()
-            ensure(name.length in 1..Limits.PARTY_NAME && PRICE.matches(unitPrice) && unitPrice.toBigDecimal() <= Caps.UNIT_PRICE) {
+            val name = Text.clean(partner)
+            ensure(name.length in 1..Limits.PARTY_NAME && isMoneyText(unitPrice, Caps.UNIT_PRICE)) {
                 "Confira o terceiro e o preço unitário (até R$ 1 bilhão)"
             }
             val index = when (unit) {

@@ -5,11 +5,11 @@ import { ReadError } from "../../shared/ui/ReadError";
 import type { MaterialUse } from "../domain/execution";
 import "../production.css";
 
-export function ProductionError({ retry, message }: { retry: () => void; message?: string }) {
+export function ProductionError({ retry, message }: Readonly<{ retry: () => void; message?: string }>) {
   return <ReadError retry={retry} message={message ?? "Não foi possível carregar os dados da produção."} />;
 }
 
-export function BackToOrders({ disabled = false }: { disabled?: boolean }) {
+export function BackToOrders({ disabled = false }: Readonly<{ disabled?: boolean }>) {
   const navigate = useNavigate();
   return (
     <button
@@ -25,7 +25,7 @@ export function BackToOrders({ disabled = false }: { disabled?: boolean }) {
 }
 
 /** Reserva inicial, consumo apontado e reserva restante de um material da OS. */
-export function MaterialTotals({ material, perKit }: { material: MaterialUse; perKit?: string }) {
+export function MaterialTotals({ material, perKit }: Readonly<{ material: MaterialUse; perKit?: string }>) {
   const { name, unitCode, initial, consumed, remaining } = material;
   return (
     <div className="order-material">

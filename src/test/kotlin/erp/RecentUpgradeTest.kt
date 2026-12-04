@@ -1,6 +1,7 @@
 package erp
 
 import erp.production.application.ExecutionService
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.application.MaterialLedgerService
@@ -32,7 +33,7 @@ class RecentUpgradeTest @Autowired constructor(
         "select table_name from information_schema.tables where table_schema = database() and table_type = 'BASE TABLE' " +
             "and table_name <> 'flyway_schema_history'",
         String::class.java,
-    ).filterNotNull().associateWith { db.queryForObject("select count(*) from `$it`", Long::class.java)!! }
+    ).filterNotNull().associateWith { db.one("select count(*) from `$it`", Long::class.java) }
 
     @Test
     @EnabledIfEnvironmentVariable(named = "ERP_RECENT_UPGRADE", matches = "install")

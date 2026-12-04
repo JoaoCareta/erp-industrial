@@ -5,6 +5,8 @@ import erp.access.api.Permission
 import erp.access.api.PlantAccess
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
+import erp.access.api.UnitModule
+import erp.access.api.UnitRoutes
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.PublishedProduct
 import erp.production.api.Consumption
@@ -20,6 +22,7 @@ import erp.production.application.OrderService
 import erp.production.application.ProductionVisibility
 import erp.production.application.ReceiptLine
 import erp.production.application.ReceiptService
+import erp.production.application.RecountRequest
 import erp.production.application.RecountService
 import erp.production.domain.RecountState
 import erp.production.domain.StageCommand
@@ -66,6 +69,7 @@ data class ReasonInput(val reason: String)
 
 @RestController
 @RequestMapping("/api/units/{plant}/production-orders")
+@UnitRoutes(UnitModule.ORDERS)
 class ProductionOrderController(
     private val orders: OrderService,
     private val lifecycle: OrderLifecycle,
@@ -131,6 +135,7 @@ class ProductionOrderController(
 
 @RestController
 @RequestMapping("/api/units/{plant}/production-orders")
+@UnitRoutes(UnitModule.ORDERS)
 class ExecutionController(private val visibility: ProductionVisibility, private val execution: ExecutionService) {
     @ScopedProjection
     @GetMapping("/kanban")
@@ -171,6 +176,7 @@ class ExecutionController(private val visibility: ProductionVisibility, private 
 
 /** Prévia do Kanban de outra pessoa, para o administrador conferir a concessão. */
 @RestController
+@UnitRoutes(UnitModule.ADMINISTRATION)
 class BoardPreviewController(private val visibility: ProductionVisibility) {
     @ScopedProjection
     @GetMapping("/api/units/{plant}/user-administration/people/{id}/preview")
@@ -179,6 +185,7 @@ class BoardPreviewController(private val visibility: ProductionVisibility) {
 
 @RestController
 @RequestMapping("/api/units/{plant}/production-orders")
+@UnitRoutes(UnitModule.ORDERS)
 class ReceiptController(private val receipts: ReceiptService, private val recounts: RecountService, private val authorizer: Authorizer) {
     @ScopedProjection
     @GetMapping("/{id}/finished-receipts")
@@ -225,7 +232,13 @@ class ReceiptController(private val receipts: ReceiptService, private val recoun
     fun recount(access: PlantAccess, @PathVariable id: UUID, @PathVariable key: UUID, @RequestBody body: Recount): Correction {
         val counted = body.counted.integerAtLeast(0)
         val revision = body.revision.integerAtLeast(0)
-        return recounts.recount(access.plant, id, key, body.receiptId, revision, counted, Reason.of(body.reason), access.actor)
+        return recounts.recount(
+            access.plant,
+            id,
+            key,
+            RecountRequest(body.receiptId, revision, counted, Reason.of(body.reason)),
+            access.actor,
+        )
     }
 
     @PutMapping("/{id}/corrections/{key}/resolution")

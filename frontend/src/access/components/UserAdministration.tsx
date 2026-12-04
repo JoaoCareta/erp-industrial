@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { StatusLine } from "../../shared/ui/StatusLine";
 import { loaded, useRead } from "../../shared/reads/useRead";
 import { useApi } from "../../shared/session/PlantSession";
 import { administrationPaths } from "../api";
@@ -98,7 +99,22 @@ function teamScreen({ directory, admin, team }: ScreenProps & { team?: Team }) {
   return null;
 }
 
-function AdministrationScreen({ directory, admin, version }: Versioned) {
+function overviewScreen({ directory, admin, person, version }: Versioned & { person?: Person }) {
+  if (admin.screen === "history") return <AccessHistory back={() => admin.open("people")} />;
+  if (admin.screen === "teams") return <TeamsOverview directory={directory} admin={admin} />;
+  if (admin.screen === "profiles") return <ProfilesOverview directory={directory} admin={admin} />;
+  return <PeopleOverview directory={directory} admin={admin} person={person} version={version} />;
+}
+
+/** Tela da lista que o erro deixa recarregar: equipes, perfis ou pessoas. */
+function listScreen(screen: string) {
+  const s = screen.toLowerCase();
+  if (s.includes("team")) return "teams";
+  if (s.includes("profile")) return "profiles";
+  return "people";
+}
+
+function AdministrationScreen({ directory, admin, version }: Readonly<Versioned>) {
   const api = useApi();
   const detail = useRead<Person>(api, admin.personId ? administrationPaths.person(admin.personId) : null, version);
   const read = loaded(detail.value);
@@ -109,15 +125,7 @@ function AdministrationScreen({ directory, admin, version }: Versioned) {
     personScreen({ directory, admin, person }) ??
     teamScreen({ directory, admin, team }) ??
     profileScreen({ directory, admin, profile }) ??
-    (admin.screen === "history" ? (
-      <AccessHistory back={() => admin.open("people")} />
-    ) : admin.screen === "teams" ? (
-      <TeamsOverview directory={directory} admin={admin} />
-    ) : admin.screen === "profiles" ? (
-      <ProfilesOverview directory={directory} admin={admin} />
-    ) : (
-      <PeopleOverview directory={directory} admin={admin} person={person} version={version} />
-    ))
+    overviewScreen({ directory, admin, person, version })
   );
 }
 
@@ -139,8 +147,7 @@ export function UserAdministration() {
         <button
           disabled={busy}
           onClick={() => {
-            const s = screen.toLowerCase();
-            open(s.includes("team") ? "teams" : s.includes("profile") ? "profiles" : "people");
+            open(listScreen(screen));
             reload();
           }}
         >
@@ -153,7 +160,7 @@ export function UserAdministration() {
     return (
       <div className="ua-section">
         {feedback}
-        <p role="status">Administração de usuários indisponível.</p>
+        <StatusLine>Administração de usuários indisponível.</StatusLine>
         <button onClick={reload}>Tentar novamente</button>
       </div>
     );
@@ -161,7 +168,7 @@ export function UserAdministration() {
     return (
       <div className="ua-section">
         {feedback}
-        <p role="status">Consultando usuários e equipes…</p>
+        <StatusLine>Consultando usuários e equipes…</StatusLine>
       </div>
     );
   return (

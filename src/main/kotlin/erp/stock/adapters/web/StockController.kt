@@ -5,6 +5,8 @@ import erp.access.api.Permission
 import erp.access.api.PlantAccess
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
+import erp.access.api.UnitModule
+import erp.access.api.UnitRoutes
 import erp.engineering.api.ItemPhoto
 import erp.engineering.api.StockItemReference
 import erp.shared.kernel.PlantId
@@ -35,6 +37,7 @@ data class ReverseStock(val sourceId: UUID)
 
 @RestController
 @RequestMapping("/api/units/{plant}/stock/materials")
+@UnitRoutes(UnitModule.STOCK)
 class StockController(
     private val stock: MaterialLedgerService,
     private val inventory: StockInventoryService,
@@ -85,6 +88,7 @@ class StockController(
 
 @RestController
 @RequestMapping("/api/units/{plant}/stock")
+@UnitRoutes(UnitModule.STOCK)
 class ProductStockController(private val inventory: StockInventoryService) {
     @ScopedProjection
     @GetMapping("/products")

@@ -8,6 +8,7 @@ import {
 } from "../domain/administration";
 import { DeleteConfirmation } from "./DeleteConfirmation";
 import { EditorActions, RightsPicker, type EditorProps } from "./EditorParts";
+import { formText } from "../../shared/ui/forms";
 import type { Administration } from "./useAdministration";
 import { counted } from "../../shared/domain/plural";
 
@@ -18,11 +19,11 @@ export function ProfileDirectory({
   directory,
   edit,
   remove,
-}: {
+}: Readonly<{
   directory: Directory;
   edit: (p: Profile) => void;
   remove: (p: Profile) => void;
-}) {
+}>) {
   return (
     <div className="ua-cards">
       {directory.profiles.map((profile) => (
@@ -57,16 +58,16 @@ export function ProfileEditor({
   busy,
   onSave,
   onCancel,
-}: EditorProps<ProfileInput> & { profile?: Profile }) {
+}: Readonly<EditorProps<ProfileInput> & { profile?: Profile }>) {
   const [rights, setRights] = useState(profile?.rights ?? []);
   const users = profile?.members ?? 0;
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     onSave({
-      name: String(data.get("name")).trim(),
-      description: String(data.get("description")).trim(),
-      scope: String(data.get("scope")) as ProfileScope,
+      name: formText(data, "name").trim(),
+      description: formText(data, "description").trim(),
+      scope: formText(data, "scope") as ProfileScope,
       rights,
     });
   }
@@ -76,11 +77,11 @@ export function ProfileEditor({
         <legend>{profile ? "Editar perfil" : "Criar perfil"}</legend>
         <div className="ua-grid">
           <label>
-            Nome do perfil
+            {"Nome do perfil"}
             <input required name="name" pattern=".*\S.*" maxLength={64} defaultValue={profile?.name} />
           </label>
           <label>
-            Onde vale
+            {"Onde vale"}
             <select required name="scope" defaultValue={profile?.scope ?? "sectors"}>
               {(Object.keys(scopeLabels) as ProfileScope[]).map((scope) => (
                 <option key={scope} value={scope}>
@@ -90,7 +91,7 @@ export function ProfileEditor({
             </select>
           </label>
           <label>
-            Descrição
+            {"Descrição"}
             <input name="description" maxLength={255} defaultValue={profile?.description} />
           </label>
         </div>
@@ -147,7 +148,7 @@ export function profileScreen({ directory, admin, profile }: ScreenProps & { pro
   return null;
 }
 
-export function ProfilesOverview({ directory, admin }: ScreenProps) {
+export function ProfilesOverview({ directory, admin }: Readonly<ScreenProps>) {
   const pick = (next: "editProfile" | "deleteProfile") => (profile: Profile) => {
     admin.setProfile(profile.id);
     admin.open(next);

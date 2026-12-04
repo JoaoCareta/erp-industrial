@@ -7,13 +7,13 @@ export function DeleteConfirmation({
   busy,
   confirm,
   cancel,
-}: {
+}: Readonly<{
   name: string;
   person: boolean;
   busy: boolean;
   confirm: () => void;
   cancel: () => void;
-}) {
+}>) {
   return (
     <section className="ua-card ua-detail">
       <h2>Excluir {name}?</h2>

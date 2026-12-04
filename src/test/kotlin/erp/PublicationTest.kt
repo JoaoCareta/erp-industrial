@@ -16,14 +16,53 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.dao.DataAccessException
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import java.util.UUID
 import java.util.concurrent.Callable
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 @SpringBootTest
-class PublicationTest @Autowired constructor(val catalog: CatalogService, val sheets: SheetService, val db: JdbcTemplate) {
+class PublicationTest @Autowired constructor(
+    val catalog: CatalogService,
+    val sheets: SheetService,
+    val db: JdbcTemplate,
+    val transactions: PlatformTransactionManager,
+) {
+    @Test fun publicationsOfTheSameGroupNeverRunTogether() {
+        val group = GroupId("mundo-eduk")
+        val code = "zz-" + UUID.randomUUID()
+        val product = catalog.save(group, Kind.PRODUCT, ItemInput(code, "Kit"), null)
+        val part = catalog.save(group, Kind.PART, ItemInput(code, "Peça"), null)
+        val draft = sheets.create(group, product.id, Sheet(listOf(PieceLine(part.id, 1, listOf("corte"))), emptyList()))
+        val held = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            // Outra publicação do grupo, de outro produto, segura a trava do catálogo.
+            val other = pool.submit {
+                TransactionTemplate(transactions).executeWithoutResult {
+                    db.update("insert into catalog_lock(group_id) values(?) on duplicate key update group_id=group_id", group.value)
+                    held.countDown()
+                    release.await(20, TimeUnit.SECONDS)
+                }
+            }
+            assertTrue(held.await(10, TimeUnit.SECONDS))
+            val waiting = pool.submit(Callable { sheets.publish(group, product.id, draft.id, draft.revision, "teste") })
+            Thread.sleep(500)
+            assertFalse(waiting.isDone, "a publicação não pode correr junto com outra do mesmo grupo")
+            release.countDown()
+            other.get(20, TimeUnit.SECONDS)
+            assertEquals(1, waiting.get(20, TimeUnit.SECONDS))
+        } finally {
+            release.countDown()
+            pool.shutdownNow()
+        }
+    }
+
     @Test fun concurrentRetryAndImmutableHistory() {
         val code = "zz-" + UUID.randomUUID()
         val product = catalog.save(GroupId("mundo-eduk"), Kind.PRODUCT, ItemInput(code, "Kit"), null)

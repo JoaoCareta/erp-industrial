@@ -1,6 +1,7 @@
 package erp.planning.application
 
 import erp.engineering.api.CatalogLookup
+import erp.engineering.api.SHEET_LINES
 import erp.planning.api.PartMoved
 import erp.planning.domain.PartBalance
 import erp.planning.domain.PartEntry
@@ -19,8 +20,6 @@ import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
-private const val MAX_PARTS = 200
-
 /** Movimentos manuais de peças (inventário, reserva, perda, estorno) contra o saldo calculado por [PartPlanning]. */
 @Service
 class PartMoveService(
@@ -30,9 +29,9 @@ class PartMoveService(
     private val planning: PartPlanning,
     private val events: ApplicationEventPublisher,
 ) {
-    /** Até 200 peças por filtro: o teto de linhas de uma ficha técnica. */
+    /** Até [SHEET_LINES] peças por filtro: o teto de linhas de uma ficha técnica. */
     fun history(plant: PlantId, parts: Set<UUID>?, cursor: String?): Page<PartEntry> {
-        ensure(parts == null || parts.size <= MAX_PARTS) { "Filtre até $MAX_PARTS peças" }
+        ensure(parts == null || parts.size <= SHEET_LINES) { "Filtre até $SHEET_LINES peças" }
         return movements.page(plant, parts, cursor)
     }
 

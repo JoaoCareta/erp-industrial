@@ -5,7 +5,7 @@ param([Parameter(Mandatory)][string]$Project, [string]$From)
 if ($Project -notmatch '^erp-check-[0-9a-f]{32}$') { throw 'Use verify.ps1' }
 
 # Production runs the latest master merge. Rebase first when master gained migrations this branch lacks.
-if (!$From) { $From = git rev-parse --verify --quiet origin/master; if (!$From) { $From = git rev-parse master } }
+if (-not $From) { $From = git rev-parse --verify --quiet origin/master; if (-not $From) { $From = git rev-parse master } }
 $workspace = (New-Item -ItemType Directory -Force "build/upgrade/$Project").FullName
 $recent = "$workspace/recent"
 git archive --format=zip --output="$recent.zip" $From

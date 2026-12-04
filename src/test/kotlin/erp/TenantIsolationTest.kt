@@ -1,5 +1,6 @@
 package erp
 
+import erp.access.adapters.OwnInstallation
 import erp.access.adapters.directory.DirectorySettings
 import erp.access.adapters.persistence.JdbcTenants
 import erp.shared.kernel.GroupId
@@ -162,10 +163,10 @@ class TenantIsolationTest @Autowired constructor(private val mvc: MockMvc, priva
         db.update(
             "update tenant set issuer='https://outro.example/realms/outro', jwks_uri='http://outro/certs' where group_id='outro-cliente'",
         )
-        val tenants = JdbcTenants(db, issuer, "http://identity/certs")
+        val tenants = JdbcTenants(db, OwnInstallation(issuer, "http://identity/certs"))
         assertEquals("http://identity/certs", tenants.jwks(issuer))
         assertEquals("http://outro/certs", tenants.jwks("https://outro.example/realms/outro"))
-        assertEquals("http://migracao.invalid/certs", JdbcTenants(db, issuer, "").jwks(issuer))
+        assertEquals("http://migracao.invalid/certs", JdbcTenants(db, OwnInstallation(issuer, "")).jwks(issuer))
     }
 
     @Test fun onlyTokensIssuedForTheErpApiAreAccepted() {
@@ -187,12 +188,13 @@ class TenantIsolationTest @Autowired constructor(private val mvc: MockMvc, priva
         val folder = Files.createTempDirectory("segredos")
         Files.writeString(folder.resolve("acme.secret"), "segredo-acme" + System.lineSeparator())
         Files.writeString(folder.resolve("vazio.secret"), " ")
-        val settings = DirectorySettings("https://erp/realms/industrial", "http://kc", "erp-directory", "original", folder.toString())
+        val settings =
+            DirectorySettings(OwnInstallation("https://erp/realms/industrial"), "http://kc", "erp-directory", "original", folder.toString())
         assertEquals("segredo-acme", settings.secretFor("https://acme/realms/acme", GroupId("acme")))
         assertNull(settings.secretFor("https://erp/realms/industrial", GroupId("vazio")))
         assertEquals("original", settings.secretFor("https://erp/realms/industrial", GroupId("mundo-eduk")))
         assertNull(settings.secretFor("https://outro/realms/outro", GroupId("outro")))
-        val withoutFolder = DirectorySettings("https://erp/realms/industrial", "http://kc", "erp-directory", "original")
+        val withoutFolder = DirectorySettings(OwnInstallation("https://erp/realms/industrial"), "http://kc", "erp-directory", "original")
         assertEquals("original", withoutFolder.secretFor("https://erp/realms/industrial", GroupId("acme")))
     }
 }

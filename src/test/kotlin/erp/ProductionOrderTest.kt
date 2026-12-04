@@ -283,9 +283,11 @@ class ProductionOrderTest @Autowired constructor(
         val initial = get(preview)
         assertTrue(initial["available"].booleanValue())
         assertFalse(initial.toString().contains("Concluído"))
-        put("$path/reports/${UUID.randomUUID()}", work(0, 0, 2))
+        // O Corte da Roda é apontado em duas vezes: o apontamento mais recente da peça é de outra etapa que a Montagem.
+        put("$path/reports/${UUID.randomUUID()}", work(0, 0, 1))
         put("$path/reports/${UUID.randomUUID()}", work(0, 1, 1))
         put("$path/reports/${UUID.randomUUID()}", work(1, 0, 1))
+        put("$path/reports/${UUID.randomUUID()}", work(0, 0, 1))
         val full = get(preview)["lanes"].values()
         val finished = full.single { it["name"].stringValue() == "Concluído" }["cards"].values()
         assertEquals(setOf("Roda", "Eixo"), finished.map { it["label"].stringValue() }.toSet())
@@ -645,7 +647,7 @@ class ProductionOrderTest @Autowired constructor(
         // Excel credits all planned units. The early ERP closure keeps 60 accepted; 10 have already been issued.
         assertEquals(40, spreadsheetCompletion - valued["received"].intValue())
         assertEquals(50, workbookNumber("9!E9", "intermediario_encerrado").intValueExact() - physical["physical"].stringValue().toInt())
-        assertEquals("5", valued["finalUnitCost"].stringValue())
+        assertEquals("5.00", valued["finalUnitCost"].stringValue())
         assertEquals("60.00", valued["adjustment"].stringValue())
         assertEquals("250.00", valued["remainingValue"].stringValue())
         assertEquals("50.00", valued["consumptions"].single()["value"].stringValue())
@@ -779,9 +781,30 @@ class ProductionOrderTest @Autowired constructor(
         val refused = assertThrows<DomainError.Conflict> {
             catalog.save(GroupId(group), Kind.MATERIAL, saved.value.copy(unitId = otherUnit), material)
         }
-        assertTrue(refused.message!!.contains("cadastre um material novo"))
+        assertTrue(refused.message.orEmpty().contains("cadastre um material novo"))
         catalog.save(GroupId(group), Kind.MATERIAL, saved.value.copy(name = "Placa renomeada"), material)
         assertEquals(2, get("$second/finished-receipts")["stock"].intValue())
+    }
+
+    /** A versão publicada guarda a unidade do intermediário; se a conta abriu depois com outra, a entrada é recusada. */
+    @Test fun internalReceiptRefusesAStockAccountOpenedInAnotherUnit() {
+        val material = plate()
+        val producer = item(Kind.PRODUCT, "Placas cortadas")
+        val sheet = Sheet(listOf(PieceLine(wheel, 1, listOf("Corte"))), emptyList(), StockOutput(material, unit))
+        val draft = sheets.create(GroupId(group), producer, sheet)
+        val revision = sheets.publish(GroupId(group), producer, draft.id, draft.revision, "Engenharia")
+        val pair = item(Kind.UNIT, "Par")
+        val saved = catalog.get(GroupId(group), material, Kind.MATERIAL)
+        catalog.save(GroupId(group), Kind.MATERIAL, saved.value.copy(unitId = pair), material)
+        put("${stock(material)}/opening/${UUID.randomUUID()}", mapOf("quantity" to "1", "unitId" to pair))
+        val id = UUID.randomUUID()
+        val path = "$base/$id"
+        put(path, mapOf("productId" to producer, "quantity" to 2, "version" to revision))
+        put("/api/units/$plant/costs/internal-orders/$id/estimate", mapOf("unitCost" to "1.00", "source" to "Ensaio"))
+        put("$path/release")
+        finishRouting(path)
+        val refused = put("$path/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 2), 409)
+        assertEquals("A unidade de estoque difere da unidade da ficha publicada", refused["error"].stringValue())
     }
 
     @Test fun cuttingTheVillageConsumesTwelveWhitePlatesOnce() {
@@ -1161,6 +1184,13 @@ class ProductionOrderTest @Autowired constructor(
         put("$path/cancellation")
         put("$path/cancellation")
         assertEquals(listOf(5, 5), capacities())
+        // Uma OS liberada de outro produto não aparece entre as escolhas; outra versão do mesmo produto também não.
+        val foreign = UUID.randomUUID()
+        put("$base/$foreign", command(10) + ("productId" to other))
+        put("$base/$foreign/release")
+        assertEquals(id.toString(), get(selections).single()["orderId"].stringValue())
+        assertTrue(get("$planning/products/$product/versions/2/orders").isEmpty)
+        assertEquals(foreign.toString(), get("$planning/products/$other/versions/1/orders").single()["orderId"].stringValue())
     }
 
     @Test fun concurrentAssemblyOrdersCannotSeparateTheLastKitTwice() {
@@ -1218,6 +1248,7 @@ class ProductionOrderTest @Autowired constructor(
         put("$planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 3))
         val choices = "$planning/products/$product/versions/1/orders"
         val recount = mapOf("receiptId" to receipt, "revision" to 0, "counted" to 1, "reason" to "Contagem física")
+        put("$order/corrections/${UUID.randomUUID()}", recount + ("receiptId" to UUID.randomUUID()), 404)
         put("$order/corrections/${UUID.randomUUID()}", recount)
         assertEquals(0, get(choices).single()["separations"].single()["consumed"].intValue())
         put("$order/corrections/${UUID.randomUUID()}", recount + mapOf("counted" to 2, "revision" to 1))

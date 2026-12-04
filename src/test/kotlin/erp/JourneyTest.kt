@@ -28,6 +28,26 @@ class JourneyTest @Autowired constructor(val mvc: MockMvc, val db: org.springfra
         }
     }
 
+    /** Abrir a equipe do setor não basta para ver os nomes: sem `team.data.people`, a lista volta vazia. */
+    @Test fun teamWithoutThePeopleFieldIsEmpty() {
+        val account = java.util.UUID.randomUUID()
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values(?,'mundo-eduk',?,?,'Sem nomes')",
+            account,
+            System.getenv("OIDC_ISSUER"),
+            account.toString(),
+        )
+        db.update("insert into user_policy(plant_id,account_id) values('eduk',?)", account)
+        db.update(
+            "insert into person_rule(plant_id,account_id,permission_key,sector_id,decision) values('eduk',?,'team.open','corte','allow')",
+            account,
+        )
+        mvc.get("/api/units/eduk/sectors/corte/team") { with(principal(account.toString())) }.andExpect {
+            status { isOk() }
+            content { json("[]") }
+        }
+    }
+
     @Test fun sectorAndSuspension() {
         val account = "00000000-0000-4000-8000-000000000001"
         db.update(

@@ -6,13 +6,14 @@ import { ReadError } from "../../shared/ui/ReadError";
 import { stockPaths } from "../api";
 import { STOCK_READ_ERROR, type ProductBalance, type StockItem } from "../domain/movements";
 import { RelatedItems, StockSummary } from "./StockSummary";
+import { StatusLine } from "../../shared/ui/StatusLine";
 
 const kits = (amount: number) => display(String(amount), amount === 1 ? "kit" : "kits");
 
 /** Saldo do produto acabado em kits; produtos não recebem lançamentos nesta tela. */
-export function ProductStock({ item }: { item: StockItem }) {
+export function ProductStock({ item }: Readonly<{ item: StockItem }>) {
   const stock = useRead<ProductBalance>(useApi(), stockPaths.product(item.id));
-  if (!stock.value) return <p role="status">Consultando saldo…</p>;
+  if (!stock.value) return <StatusLine>Consultando saldo…</StatusLine>;
   if (stock.value === "error") return <ReadError retry={stock.reload} message={STOCK_READ_ERROR} />;
   const { physical, reserved, available, disputed, subproducts } = stock.value;
   return (

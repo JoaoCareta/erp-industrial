@@ -2,7 +2,7 @@ import React from "react";
 import type { Snapshot } from "../domain/sheet";
 import { LaserPlanner } from "./LaserPlanner";
 
-export function PublishedSheet({ view }: { view: Snapshot }) {
+export function PublishedSheet({ view }: Readonly<{ view: Snapshot }>) {
   return (
     <article className="published-sheet">
       <h3>
@@ -20,7 +20,7 @@ export function PublishedSheet({ view }: { view: Snapshot }) {
           </li>
         ))}
         {view.sheet.materials.map((m, i) => (
-          <li key={i}>
+          <li key={m.materialId}>
             {view.materials[i].material.value.name} · {m.quantity} {view.materials[i].unit.value.code}
           </li>
         ))}

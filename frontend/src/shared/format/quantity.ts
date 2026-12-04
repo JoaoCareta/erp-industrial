@@ -1,9 +1,19 @@
 /** Formata decimais do banco sem perder precisão em ponto flutuante: `1234.50` vira `1.234,5 PL`. */
 export function displayQuantity(quantity: string, unit: string): string {
   const [whole, decimals = ""] = quantity.split(".");
-  const fraction = decimals.replace(/0+$/, "");
-  const integer = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-  return integer + (fraction ? "," + fraction : "") + " " + unit;
+  let end = decimals.length;
+  while (end > 0 && decimals[end - 1] === "0") end--;
+  const fraction = decimals.slice(0, end);
+  return groupThousands(whole) + (fraction ? "," + fraction : "") + " " + unit;
+}
+
+/** `-1234567` vira `-1.234.567`: um ponto a cada três dígitos, contados da direita. */
+function groupThousands(whole: string): string {
+  const sign = whole.startsWith("-") ? "-" : "";
+  const digits = whole.slice(sign.length);
+  const groups: string[] = [];
+  for (let end = digits.length; end > 0; end -= 3) groups.unshift(digits.slice(Math.max(0, end - 3), end));
+  return sign + groups.join(".");
 }
 
 export const integerFormat = new Intl.NumberFormat("pt-BR");

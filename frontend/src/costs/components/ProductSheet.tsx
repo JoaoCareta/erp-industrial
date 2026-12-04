@@ -18,7 +18,10 @@ type Props = {
 type Tab = "cost" | "price";
 
 /** Com visibilidade parcial não há resultado derivado de campos ocultos: só os valores liberados. */
-function ChannelsLoaded({ channels, children }: { channels: Channels; children: (list: Channel[]) => ReactNode }) {
+function ChannelsLoaded({
+  channels,
+  children,
+}: Readonly<{ channels: Channels; children: (list: Channel[]) => ReactNode }>) {
   const { read, list } = channels;
   if (read.value === "error")
     return <ReadError retry={read.reload} message="Não foi possível carregar os canais de venda." />;
@@ -26,22 +29,22 @@ function ChannelsLoaded({ channels, children }: { channels: Channels; children: 
   return channels.partial ? <VisibleChannels channels={list} /> : children(list);
 }
 
-function SheetTabs({ tab, canSeeCosts, open }: { tab: Tab; canSeeCosts: boolean; open: (tab: Tab) => void }) {
+function SheetTabs({ tab, canSeeCosts, open }: Readonly<{ tab: Tab; canSeeCosts: boolean; open: (tab: Tab) => void }>) {
   return (
-    <div className="cost-tabs" role="group" aria-label="Seções da ficha">
+    <fieldset className="cost-tabs" aria-label="Seções da ficha">
       <button type="button" aria-pressed={tab === "cost"} onClick={() => open("cost")}>
         {canSeeCosts ? "Custo do produto" : "Roteiro do produto"}
       </button>
       <button type="button" aria-pressed={tab === "price"} onClick={() => open("price")}>
         Preços por canal
       </button>
-    </div>
+    </fieldset>
   );
 }
 
 type SheetProps = Props & { product: CostedProduct; channels: Channels; open: () => void };
 
-function Sheet({ product, canManage, canSimulate, onPrepareSale, channels, open }: SheetProps) {
+function Sheet({ product, canManage, canSimulate, onPrepareSale, channels, open }: Readonly<SheetProps>) {
   const [tab, setTab] = useState<Tab>("cost");
   const [cost, setCost] = useState<Costing | null>(null);
   const canSeeCosts = product.visibleFields?.costs !== false;
@@ -83,9 +86,9 @@ function Sheet({ product, canManage, canSimulate, onPrepareSale, channels, open 
 }
 
 /** Custo por kit, preços por canal e, para quem gerencia, a configuração dos canais da unidade. */
-export function ProductSheet({ product, canManage, canSimulate, onPrepareSale }: Props) {
-  const [settings, configure] = useState(false);
-  const [requested, request] = useState(false);
+export function ProductSheet({ product, canManage, canSimulate, onPrepareSale }: Readonly<Props>) {
+  const [settings, setSettings] = useState(false);
+  const [requested, setRequested] = useState(false);
   const channels = useChannels(product?.productId, requested);
   return (
     <>
@@ -96,8 +99,8 @@ export function ProductSheet({ product, canManage, canSimulate, onPrepareSale }:
           aria-expanded={settings}
           disabled={channels.busy}
           onClick={() => {
-            request(true);
-            configure(!settings);
+            setRequested(true);
+            setSettings(!settings);
           }}
         >
           {settings ? "Voltar à ficha" : "Configurar canais"}
@@ -111,7 +114,7 @@ export function ProductSheet({ product, canManage, canSimulate, onPrepareSale }:
             canSimulate={canSimulate}
             onPrepareSale={onPrepareSale}
             channels={channels}
-            open={() => request(true)}
+            open={() => setRequested(true)}
           />
         )}
       </div>

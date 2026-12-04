@@ -16,6 +16,8 @@ import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
+private const val PROFILE_MISSING = "Perfil não encontrado"
+
 /** Administração dos perfis de acesso: conjuntos nomeados de permissões, com nome único na fábrica. */
 @Service
 class ProfileAdministrationService(private val gate: AdministrationGate, private val profiles: ProfileRepository) {
@@ -39,7 +41,7 @@ class ProfileAdministrationService(private val gate: AdministrationGate, private
         gate.lockedGroup(actor, plant)
         input.validate()
         val existing = profiles.profile(plant, id)
-        requireRevision(existing?.revision ?: notFound("Perfil não encontrado"), input.revision)
+        requireRevision(existing?.revision ?: notFound(PROFILE_MISSING), input.revision)
         requireUniqueName(plant, id, input)
         profiles.updateProfile(plant, input, id)
         return saved(actor, plant, id, input, existing)
@@ -48,7 +50,7 @@ class ProfileAdministrationService(private val gate: AdministrationGate, private
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun deleteProfile(actor: Actor, plant: PlantId, id: UUID, revision: Int) {
         gate.lockedGroup(actor, plant)
-        requireRevision((profiles.profile(plant, id) ?: notFound("Perfil não encontrado")).revision, revision)
+        requireRevision((profiles.profile(plant, id) ?: notFound(PROFILE_MISSING)).revision, revision)
         profiles.removeProfile(plant, id)
         gate.done(actor, AuditAction.PROFILE_REMOVE, plant, id)
     }
@@ -63,6 +65,6 @@ class ProfileAdministrationService(private val gate: AdministrationGate, private
         val rights = { keys: Set<String> -> keys.map { PersonRule(it, null, Decision.ALLOW) } }
         gate.logRules(actor, plant, id, rights(existing?.rights.orEmpty()), rights(input.rights))
         gate.done(actor, if (existing == null) AuditAction.PROFILE_CREATE else AuditAction.PROFILE_UPDATE, plant, id)
-        return profiles.profile(plant, id) ?: notFound("Perfil não encontrado")
+        return profiles.profile(plant, id) ?: notFound(PROFILE_MISSING)
     }
 }

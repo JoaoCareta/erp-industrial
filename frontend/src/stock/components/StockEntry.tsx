@@ -1,6 +1,7 @@
 import React from "react";
 import { displayQuantity as display } from "../../shared/format/quantity";
 import { DecimalForm } from "../../shared/ui/DecimalForm";
+import { focusOnMount } from "../../shared/ui/forms";
 import { movementTitles, type Movement, type Operation, type StockIntent } from "../domain/movements";
 
 type Props = {
@@ -16,7 +17,7 @@ type Props = {
   cancel: () => void;
 };
 
-function ReceiptForms({ movementCount, unitCode, send }: Pick<Props, "movementCount" | "unitCode" | "send">) {
+function ReceiptForms({ movementCount, unitCode, send }: Readonly<Pick<Props, "movementCount" | "unitCode" | "send">>) {
   const receive = (kind: "opening" | "receipt") => (quantity: string) => send({ kind, quantity });
   const receipt = (
     <DecimalForm label="Quantidade de entrada" unit={unitCode} action="Registrar entrada" submit={receive("receipt")} />
@@ -46,7 +47,7 @@ function ReceiptForms({ movementCount, unitCode, send }: Pick<Props, "movementCo
 }
 
 /** Lançamento pendente para reenvio, confirmação de estorno ou novo inventário/entrada. */
-export function StockEntry(props: Props) {
+export function StockEntry(props: Readonly<Props>) {
   const { pending, source, busy, unitCode, originLabels, formatDate, send, cancel } = props;
   if (pending)
     return (
@@ -69,7 +70,7 @@ export function StockEntry(props: Props) {
           <button type="button" onClick={() => send({ kind: "reversal", sourceId: source.requestId })}>
             Confirmar estorno
           </button>
-          <button type="button" autoFocus onClick={cancel}>
+          <button type="button" ref={focusOnMount} onClick={cancel}>
             Cancelar
           </button>
         </div>

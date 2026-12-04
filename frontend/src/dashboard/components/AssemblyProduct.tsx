@@ -12,7 +12,7 @@ export type AssemblyCapacity = {
   limitingParts: string[];
 };
 
-function LimitingPart({ name }: { name: string }) {
+function LimitingPart({ name }: Readonly<{ name: string }>) {
   if (isFinalAssembly(name))
     return (
       <li className="assembly-final">
@@ -34,11 +34,11 @@ function LimitingPart({ name }: { name: string }) {
   return <li data-color={partColor(name)}>{name}</li>;
 }
 
-export function AssemblyProduct({ row }: { row: AssemblyCapacity }) {
+export function AssemblyProduct({ row }: Readonly<{ row: AssemblyCapacity }>) {
   const navigate = useNavigate();
   const product = row.productName + " · V" + row.version;
   return (
-    <div className="assembly-entry" role="group" aria-label={product}>
+    <fieldset className="assembly-entry" aria-label={product}>
       <div className="assembly-product">
         <div className="assembly-product-name">
           <button onClick={() => navigate(routes.planningSheet(row.productId, row.version))}>{product}</button>
@@ -49,12 +49,12 @@ export function AssemblyProduct({ row }: { row: AssemblyCapacity }) {
         Componentes limitantes <span>· {row.limitingParts.length}</span>
       </h4>
       {row.limitingParts.length > 0 && (
-        <ul className="assembly-tags" role="list" aria-label="Componentes limitantes">
+        <ul className="assembly-tags" aria-label="Componentes limitantes">
           {row.limitingParts.map((name, index) => (
             <LimitingPart key={name + "|" + index} name={name} />
           ))}
         </ul>
       )}
-    </div>
+    </fieldset>
   );
 }

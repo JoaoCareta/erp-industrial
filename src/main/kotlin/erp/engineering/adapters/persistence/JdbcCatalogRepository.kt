@@ -56,6 +56,9 @@ class JdbcCatalogRepository(private val db: JdbcTemplate) : CatalogRepository {
     override fun find(group: GroupId, id: UUID, kind: Kind): Item? =
         db.query("select * from item where group_id=? and id=? and kind=?", mapper, group.value, id, kind.key).firstOrNull()
 
+    override fun lock(group: GroupId, id: UUID, kind: Kind): Item? =
+        db.query("select * from item where group_id=? and id=? and kind=? for update", mapper, group.value, id, kind.key).firstOrNull()
+
     override fun insert(group: GroupId, id: UUID, kind: Kind, input: ItemInput) = uniqueCode {
         db.update(
             """insert into item(group_id,id,kind,code,name,dimension,active,category_id,unit_id,is_subproduct)

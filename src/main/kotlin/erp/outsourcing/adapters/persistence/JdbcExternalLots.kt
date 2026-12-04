@@ -10,6 +10,8 @@ import erp.outsourcing.domain.Dispatch
 import erp.outsourcing.domain.ExternalLot
 import erp.outsourcing.domain.ReturnTarget
 import erp.outsourcing.domain.Supplement
+import erp.production.api.OrderLabel
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Money
 import erp.shared.kernel.Page
@@ -33,9 +35,11 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
         val where = StringBuilder()
         val args = mutableListOf<Any>()
         if (search != null) {
-            // Mesma busca da tela: OS (como OS-0007), lote, terceiro e peça ou produto do kit, gravados no envio.
+            // Mesma busca da tela: OS (rótulo de OrderLabel), lote, terceiro e peça ou produto do kit, gravados no envio.
+            // O `if` evita que o lpad corte um número com mais dígitos que o rótulo.
+            val digits = OrderLabel.DIGITS
             where.append(
-                """ and lower(concat_ws(' ',concat('OS-',if(s.order_number<1000,lpad(s.order_number,4,'0'),s.order_number)),
+                """ and lower(concat_ws(' ',concat('OS-',if(length(s.order_number)<$digits,lpad(s.order_number,$digits,'0'),s.order_number)),
                 s.plant_lot_number,s.partner,s.lot_name)) like ?""",
             )
             args.add(Search.contains(search.lowercase()))
@@ -119,28 +123,28 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
         shipment,
     ).singleOrNull()
 
-    override fun pendingKits(plant: PlantId, order: UUID): Long = db.queryForObject(
+    override fun pendingKits(plant: PlantId, order: UUID): Long = db.one(
         "select coalesce(sum(pending),0) from external_lot_balance where plant_id=? and order_id=? and contract_unit='kit'",
         Long::class.java,
         plant.value,
         order,
-    )!!
+    )
 
-    override fun returnedKits(plant: PlantId, order: UUID): Long = db.queryForObject(
+    override fun returnedKits(plant: PlantId, order: UUID): Long = db.one(
         "select coalesce(sum(returned),0) from external_return where plant_id=? and kit_order_id=? and kit_receipt_id is not null",
         Long::class.java,
         plant.value,
         order,
-    )!!
+    )
 
-    override fun pendingPieces(plant: PlantId, order: UUID, pieceIndex: Int): Long = db.queryForObject(
+    override fun pendingPieces(plant: PlantId, order: UUID, pieceIndex: Int): Long = db.one(
         """select coalesce(sum(b.pending),0) from external_lot_balance b join external_shipment s
         on s.plant_id=b.plant_id and s.id=b.id where s.plant_id=? and s.order_id=? and s.piece_index=?""",
         Long::class.java,
         plant.value,
         order,
         pieceIndex,
-    )!!
+    )
 
     override fun pending(plant: PlantId): List<PendingBalance> =
         db.query("select * from external_lot_balance where plant_id=? and pending>0", {

@@ -6,6 +6,7 @@ import { productionPaths } from "../api";
 import { orderNumber, stepPercent, type Execution } from "../domain/execution";
 import { finishedLabel, laneKey, lanesFor, type Card, type Lane, type WorkTarget } from "../domain/kanban";
 import { ProductionError } from "./common";
+import { StatusLine } from "../../shared/ui/StatusLine";
 
 type Props = {
   select: (target: WorkTarget) => void;
@@ -19,10 +20,10 @@ type Props = {
 function WorkCard({
   card: { order, piece, step, finished },
   select,
-}: {
+}: Readonly<{
   card: Card;
   select: (target: WorkTarget) => void;
-}) {
+}>) {
   const lane = finished ? finishedLabel : step.name;
   const percent = stepPercent(step.completed, piece.total);
   const quantity = integerFormat.format(BigInt(finished ? step.completed : step.available));
@@ -53,18 +54,23 @@ function WorkCard({
   );
 }
 
-function Lanes({ lanes, stage, select }: { lanes: Lane[]; stage: string; select: (target: WorkTarget) => void }) {
+/** A primeira etapa, as seguintes e as concluídas têm cores diferentes. */
+function laneTone(lane: Lane, index: number): string {
+  if (lane.finished) return "done";
+  return index === 0 ? "first" : "next";
+}
+
+function Lanes({
+  lanes,
+  stage,
+  select,
+}: Readonly<{ lanes: Lane[]; stage: string; select: (target: WorkTarget) => void }>) {
   return (
-    <div className="kanban-lanes" role="group" aria-label="Etapas do roteiro" tabIndex={0}>
+    <fieldset className="kanban-lanes" aria-label="Etapas do roteiro">
       {lanes
         .filter((lane) => !stage || laneKey(lane) === stage)
         .map((lane, index) => (
-          <section
-            key={laneKey(lane)}
-            aria-label={lane.name}
-            className="kanban-lane"
-            data-tone={lane.finished ? "done" : index === 0 ? "first" : "next"}
-          >
+          <section key={laneKey(lane)} aria-label={lane.name} className="kanban-lane" data-tone={laneTone(lane, index)}>
             <header>
               <h2>{lane.name}</h2>
               <span aria-label={lane.cards.length + " cartões"}>{lane.cards.length}</span>
@@ -79,7 +85,7 @@ function Lanes({ lanes, stage, select }: { lanes: Lane[]; stage: string; select:
             {!lane.cards.length && <p className="lane-empty">Sem peças nesta etapa</p>}
           </section>
         ))}
-    </div>
+    </fieldset>
   );
 }
 
@@ -90,11 +96,11 @@ function Filters({
   stage,
   filterOrder,
   filterStage,
-}: Props & { orders: Execution[]; lanes: Lane[] }) {
+}: Readonly<Props & { orders: Execution[]; lanes: Lane[] }>) {
   return (
     <div className="kanban-tools">
       <label>
-        Filtrar por OS
+        Filtrar por OS{" "}
         <select value={orderId} onChange={(e) => filterOrder(e.target.value)}>
           <option value="">Todas as ordens</option>
           {orders.map((order) => (
@@ -105,7 +111,7 @@ function Filters({
         </select>
       </label>
       <label>
-        Filtrar por etapa
+        Filtrar por etapa{" "}
         <select value={stage} onChange={(e) => filterStage(e.target.value)}>
           <option value="">Todas as etapas</option>
           {lanes.map((lane) => (
@@ -119,7 +125,22 @@ function Filters({
   );
 }
 
-export function Board(props: Props) {
+function BoardContent(
+  props: Readonly<Props & { orders: Execution[] | "error" | null; lanes: Lane[]; reload: () => void }>,
+) {
+  const { orders, lanes, reload } = props;
+  if (orders === null) return <StatusLine>Carregando quadro…</StatusLine>;
+  if (orders === "error") return <ProductionError retry={reload} />;
+  if (!orders.length) return <p className="order-empty">Nenhuma OS liberada nesta unidade.</p>;
+  return (
+    <>
+      <Filters {...props} orders={orders} lanes={lanes} />
+      <Lanes lanes={lanes} stage={props.stage} select={props.select} />
+    </>
+  );
+}
+
+export function Board(props: Readonly<Props>) {
   const api = useApi();
   const read = useRead<Execution[]>(api, productionPaths.kanban);
   const orders = read.value;
@@ -141,18 +162,7 @@ export function Board(props: Props) {
           <button onClick={read.reload}>Atualizar quadro</button>
         </div>
       </div>
-      {orders === null ? (
-        <p role="status">Carregando quadro…</p>
-      ) : orders === "error" ? (
-        <ProductionError retry={read.reload} />
-      ) : !orders.length ? (
-        <p className="order-empty">Nenhuma OS liberada nesta unidade.</p>
-      ) : (
-        <>
-          <Filters {...props} orders={orders} lanes={lanes} />
-          <Lanes lanes={lanes} stage={props.stage} select={props.select} />
-        </>
-      )}
+      <BoardContent {...props} orders={orders} lanes={lanes} reload={read.reload} />
     </div>
   );
 }

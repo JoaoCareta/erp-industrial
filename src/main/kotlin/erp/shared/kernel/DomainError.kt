@@ -34,8 +34,15 @@ inline fun ensureNoConflict(condition: Boolean, message: () -> String) {
     if (!condition) throw DomainError.Conflict(message())
 }
 
-fun conflict(message: String): Nothing = throw DomainError.Conflict(message)
+/*
+ * Inline de propósito: o `throw` fica no método de quem chama. Numa chamada comum, o JaCoCo nunca vê como executado o
+ * desvio que termina numa exceção lançada dentro de outro método, e `x ?: notFound(...)` parecia sempre sem teste.
+ */
+@Suppress("NOTHING_TO_INLINE")
+inline fun conflict(message: String): Nothing = throw DomainError.Conflict(message)
 
-fun notFound(message: String): Nothing = throw DomainError.NotFound(message)
+@Suppress("NOTHING_TO_INLINE")
+inline fun notFound(message: String): Nothing = throw DomainError.NotFound(message)
 
-fun forbidden(): Nothing = throw DomainError.Forbidden()
+@Suppress("NOTHING_TO_INLINE")
+inline fun forbidden(): Nothing = throw DomainError.Forbidden()

@@ -14,6 +14,7 @@ import {
   type SingleSetting,
   type WriteChannel,
 } from "../domain/pricing";
+import { formText } from "../../shared/ui/forms";
 
 const labels = {
   ...rateLabels,
@@ -36,12 +37,12 @@ function Field({
   field,
   first,
   busy,
-}: {
+}: Readonly<{
   channel: Channel;
   field: SingleSetting;
   first: boolean;
   busy: boolean;
-}) {
+}>) {
   const percentage = isPercent(field);
   const value = settingValue(channel, field);
   return (
@@ -58,14 +59,14 @@ function Field({
 }
 
 /** Aparece logo abaixo da linha que o abriu: editar uma taxa pendente mantém o contexto comercial à vista. */
-export function ChannelEditor({ id, channel, setting, write, close }: EditorProps) {
+export function ChannelEditor({ id, channel, setting, write, close }: Readonly<EditorProps>) {
   const productSetting = setting === "ref" || setting === "fixedOverride";
   const keys: readonly SingleSetting[] = setting === "rates" ? rateKeys : [setting];
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function save(form: HTMLFormElement) {
     const values = new FormData(form);
-    const fields = settingChanges(channel, keys, (key) => moneyValue(String(values.get(key))));
+    const fields = settingChanges(channel, keys, (key) => moneyValue(formText(values, key)));
     if (fields === null) return setError("Confira o valor e use até duas casas decimais.");
     if (Object.keys(fields).length === 0) return close();
     setBusy(true);
@@ -118,7 +119,7 @@ type SlotOptions = { channel: Channel; canManage: boolean; busy: boolean; write:
 
 /** Um editor aberto por vez na negociação. Ao fechar, o foco volta ao botão que o abriu. */
 export function useEditorSlots({ channel, canManage, busy, write }: SlotOptions) {
-  const [editor, edit] = useState<Setting | null>(null);
+  const [editor, setEditor] = useState<Setting | null>(null);
   const editorId = useId();
   const opener = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
@@ -139,7 +140,7 @@ export function useEditorSlots({ channel, canManage, busy, write }: SlotOptions)
         aria-controls={editor === key ? editorId : undefined}
         onClick={(e) => {
           opener.current = e.currentTarget;
-          edit(editor === key ? null : key);
+          setEditor(editor === key ? null : key);
         }}
       >
         {missing ? "A configurar" : "Editar"}
@@ -148,7 +149,14 @@ export function useEditorSlots({ channel, canManage, busy, write }: SlotOptions)
   };
   const after = (key: Setting) =>
     editor === key && (
-      <ChannelEditor key={key} id={editorId} setting={key} channel={channel} write={write} close={() => edit(null)} />
+      <ChannelEditor
+        key={key}
+        id={editorId}
+        setting={key}
+        channel={channel}
+        write={write}
+        close={() => setEditor(null)}
+      />
     );
   return { action, after };
 }

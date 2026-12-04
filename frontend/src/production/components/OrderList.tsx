@@ -1,4 +1,4 @@
-import React from "react";
+import React, { type ReactNode } from "react";
 import { hasPendingCommand } from "../../shared/commands/useIdempotentCommand";
 import { integerFormat } from "../../shared/format/quantity";
 import { routes } from "../../shared/navigation/routes";
@@ -8,6 +8,7 @@ import { productionPaths } from "../api";
 import { orderNumber } from "../domain/execution";
 import { lotUnit, statusLabels, type Correction, type Order } from "../domain/order";
 import { ProductionError } from "./common";
+import { StatusLine } from "../../shared/ui/StatusLine";
 
 function OpenCorrections() {
   const api = useApi();
@@ -32,7 +33,7 @@ function OpenCorrections() {
   );
 }
 
-function Orders({ orders }: { orders: Order[] }) {
+function Orders({ orders }: Readonly<{ orders: Order[] }>) {
   const navigate = useNavigate();
   if (!orders.length) return <p className="order-empty">Nenhuma ordem de produção nesta unidade.</p>;
   return (
@@ -55,6 +56,22 @@ function Orders({ orders }: { orders: Order[] }) {
   );
 }
 
+/** A lista da página atual, a consulta em andamento ou a falha com nova tentativa. */
+function OrderPage({
+  items,
+  nav,
+  reload,
+}: Readonly<{ items: Order[] | "error" | null; nav: ReactNode; reload: () => void }>) {
+  if (items === "error") return <ProductionError retry={reload} />;
+  if (items === null) return <StatusLine>Carregando ordens…</StatusLine>;
+  return (
+    <>
+      <Orders orders={items} />
+      {nav}
+    </>
+  );
+}
+
 export function OrderList() {
   const api = useApi();
   const navigate = useNavigate();
@@ -73,16 +90,7 @@ export function OrderList() {
         )}
       </div>
       {canReview && <OpenCorrections />}
-      {list.items === "error" ? (
-        <ProductionError retry={list.reload} />
-      ) : list.items === null ? (
-        <p role="status">Carregando ordens…</p>
-      ) : (
-        <>
-          <Orders orders={list.items} />
-          {list.nav}
-        </>
-      )}
+      <OrderPage items={list.items} nav={list.nav} reload={list.reload} />
     </div>
   );
 }

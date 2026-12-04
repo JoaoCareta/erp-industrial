@@ -5,6 +5,8 @@ import erp.access.api.Permission
 import erp.access.api.PlantAccess
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
+import erp.access.api.UnitModule
+import erp.access.api.UnitRoutes
 import erp.dashboard.application.ChangeNotifier
 import erp.dashboard.application.CurrentRows
 import erp.dashboard.application.CurrentSituation
@@ -87,6 +89,7 @@ class FactoryChanges : ChangeNotifier {
 
 @RestController
 @RequestMapping("/api/units/{plant}/dashboard")
+@UnitRoutes(UnitModule.DASHBOARD)
 class DashboardController(
     private val shifts: ShiftQuery,
     private val management: ManagementQuery,
@@ -128,6 +131,7 @@ class DashboardController(
 
 @RestController
 @RequestMapping("/api/units/{plant}/dashboard/current")
+@UnitRoutes(UnitModule.DASHBOARD)
 class CurrentDashboardController(private val current: CurrentSituation) {
     @ScopedProjection
     @GetMapping("/materials")

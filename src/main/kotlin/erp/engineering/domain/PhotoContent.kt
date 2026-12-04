@@ -22,6 +22,7 @@ class PhotoContent private constructor(val mediaType: String, val bytes: ByteArr
         private const val MAX_PIXELS = 4_194_304L
 
         /** Tamanho em base64 de [MAX_BYTES]: cada grupo de três bytes vira quatro caracteres. */
+        private const val INVALID_FILE = "O arquivo da foto é inválido"
         private const val BASE64_LIMIT = (MAX_BYTES + 2) / 3 * 4
 
         fun stored(mediaType: String, bytes: ByteArray) = PhotoContent(mediaType, bytes)
@@ -33,14 +34,14 @@ class PhotoContent private constructor(val mediaType: String, val bytes: ByteArr
             val start = url.indexOf(',') + 1
             ensure(url.length - start <= BASE64_LIMIT) { "A foto deve ter até 512 KiB" }
             val bytes = ensureNotNull(runCatching { Base64.getDecoder().decode(url.substring(start)) }.getOrNull()) {
-                "O arquivo da foto é inválido"
+                INVALID_FILE
             }
             ensure(bytes.size <= MAX_BYTES) { "A foto deve ter até 512 KiB" }
             val encoded = ByteArrayOutputStream()
             try {
                 val image = MemoryCacheImageInputStream(bytes.inputStream()).use { stream ->
                     val reader =
-                        ensureNotNull(ImageIO.getImageReaders(stream).asSequence().firstOrNull()) { "O arquivo da foto é inválido" }
+                        ensureNotNull(ImageIO.getImageReaders(stream).asSequence().firstOrNull()) { INVALID_FILE }
                     try {
                         ensure(reader.formatName.equals(format, ignoreCase = true)) { "O formato da foto está incorreto" }
                         reader.input = stream
@@ -51,9 +52,9 @@ class PhotoContent private constructor(val mediaType: String, val bytes: ByteArr
                         reader.dispose()
                     }
                 }
-                ensure(ImageIO.write(image, format, encoded)) { "O arquivo da foto é inválido" }
+                ensure(ImageIO.write(image, format, encoded)) { INVALID_FILE }
             } catch (_: IOException) {
-                throw DomainError.Invalid("O arquivo da foto é inválido")
+                throw DomainError.Invalid(INVALID_FILE)
             }
             return PhotoContent("image/$format", encoded.toByteArray())
         }

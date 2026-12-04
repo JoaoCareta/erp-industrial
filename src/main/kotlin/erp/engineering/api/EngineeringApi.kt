@@ -19,13 +19,19 @@ data class PublishedOutput(
     val unitCode: String,
 )
 
+/** Linhas de uma ficha técnica (peças e materiais somados), publicadas para quem filtra por peças. */
+const val SHEET_LINES = 200
+
 data class ProductionSheet(
     val product: PublishedProduct,
     val pieces: List<PublishedPiece>,
     val materials: List<PublishedRequirement>,
     val stageMinutes: Map<String, BigDecimal>,
     val output: PublishedOutput? = null,
-)
+) {
+    /** Etapas do roteiro sem repetição, na ordem em que aparecem nas peças. */
+    fun steps(): List<String> = pieces.flatMap { it.steps }.distinct()
+}
 
 /** Material e unidade de referência que o Estoque usa para abrir e movimentar contas. */
 data class MaterialReference(val id: UUID, val code: String, val name: String, val unitId: UUID, val unitCode: String)

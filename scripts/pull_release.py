@@ -26,8 +26,8 @@ class SecureRedirect(HTTPRedirectHandler):
 
 def api(path, token):
     if path != "workflows/verify.yml/runs?event=push&branch=master&status=in_progress&per_page=100" and not (
-            re.fullmatch(r"artifacts/[1-9][0-9]*/zip", path)
-            or re.fullmatch(r"runs/[1-9][0-9]*/artifacts\?per_page=100", path)):
+            re.fullmatch(r"artifacts/[1-9]\d*/zip", path, re.ASCII)
+            or re.fullmatch(r"runs/[1-9]\d*/artifacts\?per_page=100", path, re.ASCII)):
         raise ValueError("Unexpected Actions API route.")
     request = Request(API + path, headers={"User-Agent": "ERP-Industrial-Deployment/1.0"})
     # The signed artifact redirect goes to storage. Only GitHub receives this credential.

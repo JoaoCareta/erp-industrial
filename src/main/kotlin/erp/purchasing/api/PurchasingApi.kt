@@ -16,7 +16,8 @@ enum class PriceMethod(override val key: String) : Keyed {
 
 /** Preço das compras efetivas da fábrica, usado pela simulação de custos. */
 fun interface PurchasePrices {
-    fun unitCosts(plant: PlantId, method: PriceMethod): Map<UUID, BigDecimal>
+    /** Custo unitário dos [materials] que têm compra; os sem compra ficam fora do mapa. */
+    fun unitCosts(plant: PlantId, method: PriceMethod, materials: Set<UUID>): Map<UUID, BigDecimal>
 }
 
 /** Uma compra entrou no estoque. */

@@ -28,7 +28,7 @@ const columns = [
   "Disponível",
 ];
 
-function FinishedStock({ products }: { products: FinishedProduct[] }) {
+function FinishedStock({ products }: Readonly<{ products: FinishedProduct[] }>) {
   return (
     <div className="industrial-table">
       <table>
@@ -45,7 +45,7 @@ function FinishedStock({ products }: { products: FinishedProduct[] }) {
             <tr key={productId}>
               <th>{name}</th>
               {[b.opening, b.produced, b.sold, b.returned, b.physical, b.reserved, b.available].map((n, i) => (
-                <td key={i}>{n}</td>
+                <td key={columns[i + 1]}>{n}</td>
               ))}
             </tr>
           ))}
@@ -57,7 +57,7 @@ function FinishedStock({ products }: { products: FinishedProduct[] }) {
 
 type FormsProps = DraftProps & { products: FinishedProduct[]; refresh: () => void };
 
-function SaleForms({ products, refresh, initialDraft, onDraftConsumed }: FormsProps) {
+function SaleForms({ products, refresh, initialDraft, onDraftConsumed }: Readonly<FormsProps>) {
   const api = useApi();
   const { canSell, canOpen } = useSalesAccess();
   const options = products.map((p) => ({ value: p.productId, label: p.name }));
@@ -93,7 +93,7 @@ function SaleForms({ products, refresh, initialDraft, onDraftConsumed }: FormsPr
 const amount = (s: Sale) =>
   s.unitPrice != null && s.total != null ? " × " + money(s.unitPrice) + " = " + money(s.total) : " kits";
 
-function SaleDetail({ sale, name }: { sale: Sale; name?: string }) {
+function SaleDetail({ sale, name }: Readonly<{ sale: Sale; name?: string }>) {
   return (
     <>
       <h2>
@@ -114,12 +114,12 @@ function SaleDetail({ sale, name }: { sale: Sale; name?: string }) {
 type Props = DraftProps & { saleId?: string; dispatchId?: string };
 
 /** Estoque de acabados, vendas e operações da venda selecionada. Um rascunho vindo de Custos preenche a venda. */
-export function SalesPage({ saleId, dispatchId, initialDraft, onDraftConsumed }: Props) {
+export function SalesPage({ saleId, dispatchId, initialDraft, onDraftConsumed }: Readonly<Props>) {
   const api = useApi();
   const products = useRead<FinishedProduct[]>(api, salesPaths.products);
-  const [query, filter] = useState("");
+  const [query, setQuery] = useState("");
   const sales = usePagedRead<Sale>(api, salesPaths.sales(useDebounced(query.trim())));
-  const [selected, select] = useState(saleId);
+  const [selected, setSelected] = useState(saleId);
   // A venda aberta vem pelo id: um link do Painel pode apontar para fora da página consultada.
   const chosen = useRead<Sale>(api, selected ? salesPaths.sale(selected) : null);
   const refresh = () => {
@@ -142,13 +142,12 @@ export function SalesPage({ saleId, dispatchId, initialDraft, onDraftConsumed }:
       />
       <h2>Histórico de vendas</h2>
       <label>
-        Filtrar por produto, canal ou data
-        <input value={query} onChange={(e) => filter(e.target.value)} />
+        Filtrar por produto, canal ou data <input value={query} onChange={(e) => setQuery(e.target.value)} />
       </label>
       <ul>
         {sales.items.map((s) => (
           <li key={s.id}>
-            <button type="button" aria-pressed={s.id === selected} onClick={() => select(s.id)}>
+            <button type="button" aria-pressed={s.id === selected} onClick={() => setSelected(s.id)}>
               {formatDate(s.date)} · {names.get(s.productId)} · {s.channel} · {s.quantity}
               {amount(s)}
             </button>

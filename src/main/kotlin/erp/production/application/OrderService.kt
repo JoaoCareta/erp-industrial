@@ -21,7 +21,9 @@ class OrderService(
 ) : ProductionOrders {
     fun aggregate(plant: PlantId, id: UUID, lock: Boolean = false): ProductionOrder = orders.required(plant, id, lock)
 
-    override fun list(plant: PlantId): List<OrderView> = orders.list(plant).map { it.view() }
+    override fun released(plant: PlantId): List<OrderView> = orders.released(plant).map { it.view() }
+
+    override fun numbers(plant: PlantId, ids: Set<UUID>): Map<UUID, Long> = orders.numbers(plant, ids)
 
     fun page(plant: PlantId, before: Long?, limit: Int): List<OrderView> = orders.page(plant, before, limit).map { it.view() }
 

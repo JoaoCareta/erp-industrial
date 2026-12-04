@@ -35,12 +35,12 @@ data class NewOrder(
 data class StepTotal(val order: UUID, val piece: Int, val step: Int, val amount: Long)
 
 interface OrderRepository {
-    fun list(plant: PlantId): List<ProductionOrder>
-
     /** Até [limit] OS com número menor que [before], da mais nova para a mais antiga. */
     fun page(plant: PlantId, before: Long?, limit: Int): List<ProductionOrder>
 
     fun released(plant: PlantId): List<ProductionOrder>
+
+    fun numbers(plant: PlantId, ids: Set<UUID>): Map<UUID, Long>
 
     /** OS de montagem já liberadas, abertas ou encerradas. */
     fun assemblyOrders(plant: PlantId): List<ProductionOrder>

@@ -8,11 +8,11 @@ export function TeamDirectory({
   directory,
   edit,
   remove,
-}: {
+}: Readonly<{
   directory: Directory;
   edit: (t: Team) => void;
   remove: (t: Team) => void;
-}) {
+}>) {
   return (
     <div className="ua-cards">
       {directory.teams.map((team) => (

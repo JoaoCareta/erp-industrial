@@ -1,4 +1,5 @@
 import React from "react";
+import { StatusLine } from "../../shared/ui/StatusLine";
 import { minorUnits, money } from "../../shared/format/money";
 import { displayQuantity } from "../../shared/format/quantity";
 import { useRead } from "../../shared/reads/useRead";
@@ -9,9 +10,7 @@ import { costPaths, estimateInternalCost, type Valuation } from "../api";
 
 type Props = { orderId: string; unitCode: string; canEstimate: boolean; revision: number };
 
-const unitCost = (value: string) => "R$ " + displayQuantity(value, "").trim();
-
-function Closing({ cost, unitCode }: { cost: Valuation; unitCode: string }) {
+function Closing({ cost, unitCode }: Readonly<{ cost: Valuation; unitCode: string }>) {
   if (cost.finalTotal === null) return null;
   return (
     <>
@@ -22,7 +21,7 @@ function Closing({ cost, unitCode }: { cost: Valuation; unitCode: string }) {
       {cost.finalUnitCost !== null && (
         <div>
           <dt>Custo final por {unitCode}</dt>
-          <dd>{unitCost(cost.finalUnitCost)}</dd>
+          <dd>{money(cost.finalUnitCost)}</dd>
         </div>
       )}
       <div>
@@ -39,7 +38,7 @@ function Closing({ cost, unitCode }: { cost: Valuation; unitCode: string }) {
   );
 }
 
-function Costed({ cost, unitCode }: { cost: Valuation & { estimatedUnitCost: string }; unitCode: string }) {
+function Costed({ cost, unitCode }: Readonly<{ cost: Valuation & { estimatedUnitCost: string }; unitCode: string }>) {
   return (
     <>
       <dl className="order-log">
@@ -49,7 +48,7 @@ function Costed({ cost, unitCode }: { cost: Valuation & { estimatedUnitCost: str
         </div>
         <div>
           <dt>Estimativa por {unitCode}</dt>
-          <dd>{unitCost(cost.estimatedUnitCost)}</dd>
+          <dd>{money(cost.estimatedUnitCost)}</dd>
         </div>
         <div>
           <dt>Valor provisório das entradas</dt>
@@ -83,37 +82,46 @@ function Costed({ cost, unitCode }: { cost: Valuation & { estimatedUnitCost: str
   );
 }
 
+function CostBody({
+  orderId,
+  unitCode,
+  canEstimate,
+  result,
+}: Readonly<Omit<Props, "revision"> & { result: ReturnType<typeof useRead<Valuation>> }>) {
+  const api = useApi();
+  const cost = result.value;
+  if (cost === "error")
+    return <ReadError retry={result.reload} message="Não foi possível carregar os dados da produção." />;
+  if (!cost) return <StatusLine>Consultando custos…</StatusLine>;
+  if (cost.estimatedUnitCost !== null)
+    return <Costed cost={{ ...cost, estimatedUnitCost: cost.estimatedUnitCost }} unitCode={unitCode} />;
+  return (
+    <>
+      <p>Estimativa aguardando registro.</p>
+      {canEstimate && (
+        <EntryForm
+          command={"costs.estimate:" + orderId}
+          label="Registrar estimativa"
+          fields={[
+            { name: "unitCost", label: "Custo provisório por unidade (R$)", kind: "money" },
+            { name: "source", label: "Origem da estimativa", maxLength: 500 },
+          ]}
+          submit={(_, v) => estimateInternalCost(api, orderId, v)}
+          done={result.refresh}
+        />
+      )}
+    </>
+  );
+}
+
 /** A diferença do fechamento alcança os consumos já vinculados e o valor do saldo remanescente. */
-export function IntermediateCost({ orderId, unitCode, canEstimate, revision }: Props) {
+export function IntermediateCost({ orderId, unitCode, canEstimate, revision }: Readonly<Props>) {
   const api = useApi();
   const result = useRead<Valuation>(api, costPaths.internalOrder(orderId), revision);
-  const cost = result.value;
   return (
     <section className="internal-output no-print">
       <h2>Custeio da produção interna</h2>
-      {cost === "error" ? (
-        <ReadError retry={result.reload} message="Não foi possível carregar os dados da produção." />
-      ) : !cost ? (
-        <p role="status">Consultando custos…</p>
-      ) : cost.estimatedUnitCost === null ? (
-        <>
-          <p>Estimativa aguardando registro.</p>
-          {canEstimate && (
-            <EntryForm
-              command={"costs.estimate:" + orderId}
-              label="Registrar estimativa"
-              fields={[
-                { name: "unitCost", label: "Custo provisório por unidade (R$)", kind: "money" },
-                { name: "source", label: "Origem da estimativa", maxLength: 500 },
-              ]}
-              submit={(_, v) => estimateInternalCost(api, orderId, v)}
-              done={result.refresh}
-            />
-          )}
-        </>
-      ) : (
-        <Costed cost={{ ...cost, estimatedUnitCost: cost.estimatedUnitCost }} unitCode={unitCode} />
-      )}
+      <CostBody orderId={orderId} unitCode={unitCode} canEstimate={canEstimate} result={result} />
     </section>
   );
 }

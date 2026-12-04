@@ -5,8 +5,11 @@ import type { Run } from "./useRun";
 const titles = ["Linha", "Código", "Descrição", "Unidade", "Resultado"];
 
 /** Confere um CSV de materiais contra o cadastro atual. Nada é gravado. */
-export function MaterialPreview({ catalogs, run }: { catalogs: () => Promise<[Reference[], Reference[]]>; run: Run }) {
-  const [rows, show] = useState<Comparison[]>([]);
+export function MaterialPreview({
+  catalogs,
+  run,
+}: Readonly<{ catalogs: () => Promise<[Reference[], Reference[]]>; run: Run }>) {
+  const [rows, setRows] = useState<Comparison[]>([]);
   return (
     <details>
       <summary>Prévia de materiais</summary>
@@ -16,18 +19,18 @@ export function MaterialPreview({ catalogs, run }: { catalogs: () => Promise<[Re
         com o código da unidade de medida.
       </p>
       <label>
-        Arquivo CSV (código,descrição,unidade)
+        Arquivo CSV (código,descrição,unidade){" "}
         <input
           type="file"
           accept=".csv,text/csv"
           onChange={(event) => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = "";
-            show([]);
+            setRows([]);
             if (file)
               void run(async () => {
                 const [text, [materials, units]] = await Promise.all([file.text(), catalogs()]);
-                show(compareFile(text, materials, units));
+                setRows(compareFile(text, materials, units));
               });
           }}
         />
@@ -47,7 +50,7 @@ export function MaterialPreview({ catalogs, run }: { catalogs: () => Promise<[Re
               <tr key={row.line}>
                 <td>{row.line}</td>
                 {row.fields.map((value, index) => (
-                  <td key={index}>{value}</td>
+                  <td key={titles[index + 1]}>{value}</td>
                 ))}
                 <td>{row.result}</td>
               </tr>

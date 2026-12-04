@@ -9,7 +9,7 @@ dialog{border:1px solid var(--line);border-radius:12px;padding:0;background:var(
 const $=s=>document.querySelector(s), all=JSON.parse($('#data').textContent);
 const screens=['Login','Kanban de produção','Ordem de produção','Dashboard'];
 const dialog=$('dialog'),view=$('.viewport'),large=$('.viewport img'),grid=$('.grid');let screen=0,alt=0;
-function el(tag,label){const n=document.createElement(tag);if(label!==undefined)n.textContent=label;return n}
+function el(tag,label){const n=document.createElement(tag);if(label!==undefined){n.textContent=label}return n}
 function btn(label,fn){const n=el('button',label);n.type='button';n.addEventListener('click',fn);return n}
 function opt(sel,label,val){const n=el('option',label);n.value=val;sel.append(n)}
 function title(v){return v.title+' — '+screens[screen]}

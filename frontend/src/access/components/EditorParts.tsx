@@ -1,5 +1,5 @@
 import React, { useId, useState } from "react";
-import { inherited, isAllowed, selectedIds, setAllowed, type Directory, type Rule } from "../domain/administration";
+import { inherited, isAllowed, setAllowed, toggledIds, type Directory, type Rule } from "../domain/administration";
 
 export type EditorProps<T> = {
   directory: Directory;
@@ -8,7 +8,11 @@ export type EditorProps<T> = {
   onSave: (data: T) => void;
 };
 
-export function EditorActions({ busy, onCancel, label }: { busy: boolean; onCancel: () => void; label: string }) {
+export function EditorActions({
+  busy,
+  onCancel,
+  label,
+}: Readonly<{ busy: boolean; onCancel: () => void; label: string }>) {
   return (
     <div className="ua-tools">
       <button className="ua-primary" type="submit" disabled={busy}>
@@ -27,7 +31,7 @@ export function PersonField({
   help,
   error,
   ...input
-}: React.ComponentProps<"input"> & { label: string; help?: string; error: string }) {
+}: Readonly<React.ComponentProps<"input"> & { label: string; help?: string; error: string }>) {
   const [invalid, setInvalid] = useState(false);
   const description = useId();
   return (
@@ -61,11 +65,11 @@ export function RightsPicker({
   directory,
   rights,
   change,
-}: {
+}: Readonly<{
   directory: Directory;
   rights: string[];
   change: (rights: string[]) => void;
-}) {
+}>) {
   return (
     <>
       {directory.modules
@@ -95,7 +99,7 @@ export function RightsPicker({
                       type="checkbox"
                       aria-label={module.name + " · " + option.label}
                       checked={rights.includes(option.key)}
-                      onChange={(e) => change(selectedIds(rights, option.key, e.target.checked))}
+                      onChange={() => change(toggledIds(rights, option.key))}
                     />
                     {option.label}
                   </label>
@@ -118,13 +122,13 @@ export function Rules({
   teamIds,
   profileId,
   change,
-}: {
+}: Readonly<{
   directory: Directory;
   rules: Rule[];
   teamIds: string[];
   profileId: string | null;
   change: (rules: Rule[]) => void;
-}) {
+}>) {
   const [sector, setSector] = useState("");
   const sectorId = sector || null;
   const base = (key: string) => inherited(directory, { teamIds, profileId }, key, sectorId);
@@ -136,7 +140,7 @@ export function Rules({
       <div className="ua-heading">
         <h3>Permissões por módulo</h3>
         <label>
-          Aplicar aos registros de
+          {"Aplicar aos registros de"}
           <select value={sector} onChange={(e) => setSector(e.target.value)}>
             <option value="">Todos os setores da unidade</option>
             {directory.sectors.map((s) => (

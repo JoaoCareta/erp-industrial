@@ -14,8 +14,9 @@ import { KitRecount } from "./KitRecount";
 import { OrderMaterials } from "./OrderMaterials";
 import { OrderPieces } from "./OrderPieces";
 import { OrderRelease } from "./OrderRelease";
+import { StatusLine } from "../../shared/ui/StatusLine";
 
-function Summary({ order }: { order: Order }) {
+function Summary({ order }: Readonly<{ order: Order }>) {
   return (
     <div className="order-summary">
       <div>
@@ -41,7 +42,7 @@ function Summary({ order }: { order: Order }) {
   );
 }
 
-function Closure({ order, done }: { order: Order; done: () => void }) {
+function Closure({ order, done }: Readonly<{ order: Order; done: () => void }>) {
   const api = useApi();
   const fields: EntryField[] = [{ name: "reason", label: "Motivo do encerramento", maxLength: 500 }];
   if (order.output) fields.push({ name: "totalCost", label: "Custo total apurado (R$)", kind: "money" });
@@ -94,7 +95,7 @@ function CostAndClosure({ order, reload, lines }: Pick<Loaded, "order" | "reload
 }
 
 /** Recontagem e conferência de kits, ou conferência do intermediário produzido. */
-function Receipts({ order, revisions: r }: { order: Order; revisions: Revisions }) {
+function Receipts({ order, revisions: r }: Readonly<{ order: Order; revisions: Revisions }>) {
   const canReceive = usePermission("production.receive") && order.status === "released";
   const canCorrect = usePermission("production.correct");
   if (order.status === "draft") return null;
@@ -116,7 +117,7 @@ function Receipts({ order, revisions: r }: { order: Order; revisions: Revisions 
   );
 }
 
-function ExecutionSections({ order, reload }: Pick<Loaded, "order" | "reload">) {
+function ExecutionSections({ order, reload }: Readonly<Pick<Loaded, "order" | "reload">>) {
   const [lines, setLines] = useState(0);
   const [receipts, setReceipts] = useState(0);
   const revisions = {
@@ -133,7 +134,7 @@ function ExecutionSections({ order, reload }: Pick<Loaded, "order" | "reload">) 
   );
 }
 
-function LoadedOrder({ order, progress, update, reload }: Loaded) {
+function LoadedOrder({ order, progress, update, reload }: Readonly<Loaded>) {
   const started = !!progress.value && progress.value !== "error" && progress.value.reports.length > 0;
   return (
     <div className="order-detail">
@@ -157,7 +158,7 @@ function LoadedOrder({ order, progress, update, reload }: Loaded) {
 }
 
 /** Ordem de produção: liberação, materiais, conferência, custeio do intermediário, encerramento e roteiro. */
-export function OrderDetail({ orderId }: { orderId: string }) {
+export function OrderDetail({ orderId }: Readonly<{ orderId: string }>) {
   const api = useApi();
   const result = useRead<Order>(api, productionPaths.order(orderId));
   const released = result.value && result.value !== "error" && result.value.status === "released";
@@ -167,7 +168,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
     return (
       <>
         <BackToOrders />
-        {order === "error" ? <ProductionError retry={result.reload} /> : <p role="status">Carregando ordem…</p>}
+        {order === "error" ? <ProductionError retry={result.reload} /> : <StatusLine>Carregando ordem…</StatusLine>}
       </>
     );
   return <LoadedOrder order={order} progress={progress} update={result.setValue} reload={result.refresh} />;

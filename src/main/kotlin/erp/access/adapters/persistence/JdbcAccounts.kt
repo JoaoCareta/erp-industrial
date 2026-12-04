@@ -7,6 +7,7 @@ import erp.access.domain.PersonEntry
 import erp.access.domain.PersonRecord
 import erp.access.domain.PersonRule
 import erp.access.domain.ProfileInput
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Page
@@ -69,15 +70,15 @@ class JdbcAccounts(private val db: JdbcTemplate) : AccountRepository {
         account,
     ).firstOrNull()
 
-    override fun accountExists(account: UUID) = db.queryForObject("select count(*) from account where id=?", Int::class.java, account)!! > 0
+    override fun accountExists(account: UUID) = db.one("select count(*) from account where id=?", Int::class.java, account) > 0
 
-    override fun loginTaken(issuer: String, login: String, account: UUID) = db.queryForObject(
+    override fun loginTaken(issuer: String, login: String, account: UUID) = db.one(
         "select count(*) from account where issuer=? and lower(directory_login)=lower(?) and id<>?",
         Int::class.java,
         issuer,
         login,
         account,
-    )!! > 0
+    ) > 0
 
     override fun identity(account: UUID): Actor =
         db.query("select issuer,subject from account where id=?", { row, _ -> Actor(row.getString(1), row.getString(2)) }, account).single()

@@ -5,12 +5,13 @@ import { useApi } from "../../shared/session/PlantSession";
 import { AmountInput } from "../../shared/ui/AmountInput";
 import { ReadError } from "../../shared/ui/ReadError";
 import { costPaths, saveBasePrice, type CostedProduct } from "../api";
+import { formText } from "../../shared/ui/forms";
 import { asUnits, decimal } from "../domain/pricing";
 
 type Status = { ok: boolean; text: string } | null;
 
 /** Preço base do kit, sugerido em Vendas em todo canal que não tem preço de referência próprio. Em branco apaga. */
-export function BasePrice({ product }: { product: CostedProduct }) {
+export function BasePrice({ product }: Readonly<{ product: CostedProduct }>) {
   const api = useApi();
   const read = useRead<{ price: number | null }>(api, costPaths.basePrice(product.productId));
   const [status, setStatus] = useState<Status>(null);
@@ -20,7 +21,7 @@ export function BasePrice({ product }: { product: CostedProduct }) {
   if (!read.value) return <p>Consultando preço base…</p>;
   const saved = read.value.price;
   async function save(form: HTMLFormElement) {
-    const text = moneyValue(String(new FormData(form).get("base")));
+    const text = moneyValue(formText(new FormData(form), "base"));
     const cents = text === "" ? null : asUnits(text);
     if (cents === 0 || (text !== "" && cents === null))
       return setStatus({ ok: false, text: "Informe um preço maior que zero, com até duas casas decimais." });
@@ -56,7 +57,7 @@ export function BasePrice({ product }: { product: CostedProduct }) {
         </div>
         <p>Em Vendas, o preço unitário já vem com este valor nos canais sem preço de referência próprio.</p>
       </fieldset>
-      {status && <p role={status.ok ? "status" : "alert"}>{status.text}</p>}
+      {status && (status.ok ? <output>{status.text}</output> : <p role="alert">{status.text}</p>)}
     </form>
   );
 }

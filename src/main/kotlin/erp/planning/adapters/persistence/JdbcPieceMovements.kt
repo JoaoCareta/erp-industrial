@@ -65,7 +65,7 @@ class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedP
                 with(moved) { PartEntry(id, partId, kind, quantity, physical, reserved, reason, origin, row.getBoolean("reversed")) }
             entry to row.getObject("created_at", LocalDateTime::class.java)
         }
-        return Page.of(rows) { (entry, created) -> listOf(created, entry.id) }.map { page -> page.map { it.first } }
+        return Page.ofKeyed(rows) { entry, created -> listOf(created, entry.id) }
     }
 
     override fun totals(plant: PlantId): Map<UUID, PartBalance> = db.query(

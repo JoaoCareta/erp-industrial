@@ -4,6 +4,8 @@ import erp.access.api.Permission
 import erp.access.api.PlantAccess
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
+import erp.access.api.UnitModule
+import erp.access.api.UnitRoutes
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.PublishedProduct
 import erp.planning.api.PlanningWeek
@@ -50,6 +52,7 @@ private val FACTORY_ZONE: ZoneId = ZoneId.of("America/Sao_Paulo")
 
 @RestController
 @RequestMapping("/api/units/{plant}/planning")
+@UnitRoutes(UnitModule.PLANNING)
 class PlanningController(
     private val sheets: ProductionCatalog,
     private val planning: PartPlanning,

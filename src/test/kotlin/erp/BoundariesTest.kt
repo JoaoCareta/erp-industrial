@@ -12,13 +12,32 @@ import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses
 import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices
+import erp.access.api.Authorizer
+import erp.access.api.PersonScopes
+import erp.access.api.RequiresAction
+import erp.access.api.ScopedProjection
+import erp.access.api.UnitModule
+import erp.access.api.UnitRoutes
 import erp.access.application.AdministrationGate
+import erp.access.application.AuthorizationService
+import erp.access.domain.PermissionCatalog
 import erp.shared.kernel.Keyed
+import erp.shared.web.PUBLIC_ROUTES
+import erp.shared.web.PublicRoute
+import erp.shared.web.SignedInRoute
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.springframework.context.ApplicationEventPublisher
+import org.springframework.core.annotation.AnnotatedElementUtils
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PatchMapping
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
+import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import java.io.File
 
@@ -132,12 +151,99 @@ class BoundariesTest {
             }
         }
 
+    /** Na administração de acesso, só o portão publica fatos: um comando que publicasse à mão poderia esquecer a auditoria. */
+    @Test fun onlyTheGatePublishesAccessFacts() {
+        val publishers = classes.filter { it.packageName.startsWith("erp.access") && !it.isEquivalentTo(AdministrationGate::class.java) }
+            .flatMap { it.methodCallsFromSelf }
+            .filter { it.targetOwner.isAssignableTo(ApplicationEventPublisher::class.java) }
+            .map { it.originOwner.simpleName }.distinct()
+        assertEquals(emptyList<String>(), publishers)
+    }
+
+    /**
+     * Toda rota declara a autorização: `@RequiresAction`, uma chamada ao `Authorizer` alcançável a partir do handler
+     * (no controller ou no serviço), `@SignedInRoute` (só a própria conta) ou `@PublicRoute`. Sem nada disso, o
+     * interceptador deixa passar qualquer token válido. As rotas públicas são exatamente as do `permitAll`.
+     */
+    @Test fun everyRouteDeclaresItsAuthorization() {
+        val handlers = classes.filter { it.isAnnotatedWith(RestController::class.java) }.flatMap { it.methods }
+            .filter { method -> routeAnnotations.any { method.isAnnotatedWith(it) } }
+        assertTrue(handlers.size > 50)
+        val open = handlers.filterNot { method ->
+            method.isAnnotatedWith(RequiresAction::class.java) || method.isAnnotatedWith(PublicRoute::class.java) ||
+                method.isAnnotatedWith(SignedInRoute::class.java) || authorizes(method)
+        }
+        assertEquals(emptyList<String>(), open.map { it.fullName })
+        val public = handlers.filter { it.isAnnotatedWith(PublicRoute::class.java) }.map { method ->
+            method.getAnnotationOfType(GetMapping::class.java).value.single()
+        }
+        assertEquals(PUBLIC_ROUTES.sorted(), public.sorted())
+    }
+
+    /**
+     * Rota de unidade sem `@ScopedProjection` fica num controller que declara o módulo com `@UnitRoutes`: é por ele que o
+     * `UnitProjectionGuard` exige o módulo inteiro da conta gerenciada. O módulo existe no catálogo de permissões.
+     */
+    @Test fun unitRoutesDeclareTheirModule() {
+        val unmarked = classes.filter { it.isAnnotatedWith(RestController::class.java) && !it.isAnnotatedWith(UnitRoutes::class.java) }
+            .flatMap { it.methods }
+            .filter { method -> !method.isAnnotatedWith(ScopedProjection::class.java) && path(method).startsWith("/api/units/") }
+            .map { it.fullName }
+        assertEquals(emptyList<String>(), unmarked)
+        val modules = PermissionCatalog.modules.map { it.id }.toSet()
+        assertEquals(emptyList<UnitModule>(), UnitModule.entries.filter { it != UnitModule.ADMINISTRATION && it.key !in modules })
+    }
+
+    private fun path(method: JavaMethod): String {
+        val reflected = method.reflect() as? java.lang.reflect.Method ?: return ""
+        val route = AnnotatedElementUtils.findMergedAnnotation(reflected, RequestMapping::class.java) ?: return ""
+        val base = AnnotatedElementUtils.findMergedAnnotation(reflected.declaringClass, RequestMapping::class.java)?.path?.firstOrNull()
+        return base.orEmpty() + route.path.firstOrNull().orEmpty()
+    }
+
+    private val routeAnnotations = listOf(
+        GetMapping::class.java,
+        PostMapping::class.java,
+        PutMapping::class.java,
+        PatchMapping::class.java,
+        DeleteMapping::class.java,
+        RequestMapping::class.java,
+    )
+
+    private val authorizers = listOf(Authorizer::class.java, PersonScopes::class.java, AuthorizationService::class.java)
+
+    private fun authorizes(method: JavaMethod, seen: MutableSet<JavaMethod> = mutableSetOf()): Boolean = seen.add(method) &&
+        method.methodCallsFromSelf.any { call ->
+            val owner = call.targetOwner
+            authorizers.any { owner.isAssignableTo(it) } ||
+                owner.packageName.startsWith("erp.") && call.target.resolveMember().map { authorizes(it, seen) }.orElse(false)
+        }
+
     /** A fábrica trafega como `PlantId`. O texto só existe no `@PathVariable` do adaptador web e no parâmetro do SQL. */
     @Test fun plantTravelsAsPlantId() {
         val loose = Regex("""(?<!@PathVariable )\bplant: String\b""")
         val violations = File("src/main/kotlin/erp").walk().filter { it.isFile && it.extension == "kt" }.flatMap { file ->
             file.readLines().withIndex().filter { loose.containsMatchIn(it.value) }.map { "${file.name}:${it.index + 1}" }
         }.toList()
+        assertEquals(emptyList<String>(), violations)
+    }
+
+    /** Dinheiro digitado tem duas casas e passa por `isMoneyText`/`moneyText` do kernel; uma cópia do regex diverge no teto. */
+    @Test fun moneyTextLivesInTheKernel() {
+        val copy = Regex("""\\d\{1,2\}\)\?""")
+        val violations = File("src/main/kotlin/erp").walk().filter { it.isFile && it.extension == "kt" && it.name != "Inputs.kt" }
+            .filter { copy.containsMatchIn(it.readText()) }.map { it.name }.toList()
+        assertEquals(emptyList<String>(), violations)
+    }
+
+    /** O projeto não usa `!!`: nulo impossível vira `checkNotNull` com mensagem, ou `one(...)` nas consultas JDBC. */
+    @Test fun noNotNullAssertion() {
+        val bang = Regex("""[\w)\]]""" + "!".repeat(2))
+        val violations = listOf("src/main/kotlin", "src/test/kotlin").flatMap { root ->
+            File(root).walk().filter { it.isFile && it.extension == "kt" }.flatMap { file ->
+                file.readLines().withIndex().filter { bang.containsMatchIn(it.value) }.map { "${file.name}:${it.index + 1}" }
+            }.toList()
+        }
         assertEquals(emptyList<String>(), violations)
     }
 

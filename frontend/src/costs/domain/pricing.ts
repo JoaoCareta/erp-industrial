@@ -85,7 +85,7 @@ export const offerInput = (offer: Offer, ref: number | null) =>
 export function offerPrice(offer: Offer, ref: number | null, driver: number | null, target: number | null) {
   if (offer.mode === "price") return driver;
   if (offer.mode === "margin") return target;
-  if (offer.converted?.reference === ref) return offer.converted.price;
+  if (ref !== null && offer.converted?.reference === ref) return offer.converted.price;
   return driver !== null && ref !== null ? portion(ref, 10000 - driver) : null;
 }
 

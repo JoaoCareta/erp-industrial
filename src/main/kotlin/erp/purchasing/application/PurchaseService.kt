@@ -39,19 +39,21 @@ data class PurchaseQuery(
 )
 
 interface PurchaseRepository {
-    /** Compras da fábrica da mais recente para a mais antiga, ainda sem a marca de estorno. */
-    fun all(plant: PlantId): List<Purchase>
+    /** Compras dos [materials] na fábrica, da mais recente para a mais antiga, ainda sem a marca de estorno. */
+    fun ofMaterials(plant: PlantId, materials: Set<UUID>): List<Purchase>
 
-    /** Uma página do histórico, na ordem de [all], só com as compras que atendem a [query]. */
+    /** Uma página do histórico, na ordem de [ofMaterials], só com as compras que atendem a [query]. */
     fun page(plant: PlantId, query: PurchaseQuery, cursor: String?): Page<Purchase>
 
     fun find(plant: PlantId, id: UUID): Purchase?
 
-    /** Compras de um material no período, na mesma ordem de [all]. */
+    /** Compras de um material no período, na mesma ordem de [ofMaterials]. */
     fun ofMaterial(plant: PlantId, material: UUID, from: LocalDate, until: LocalDate): List<Purchase>
 
     fun insert(plant: PlantId, order: PurchaseOrder, movement: UUID, reversal: UUID, actor: Actor)
 }
+
+private const val PURCHASE_MISSING = "Compra ausente nesta fábrica"
 
 /** Compras de matéria-prima: cada compra gera uma entrada no estoque e pode ser estornada uma única vez. */
 @Service
@@ -76,7 +78,7 @@ class PurchaseService(
     fun materials(group: GroupId, plant: PlantId): List<StockMaterial> = stock.list(group, plant)
 
     /** Mostra preços a quem vê o campo de preços de Compras; conta sem política gerenciada vê todos os campos. */
-    fun showsPrices(scope: RecordScope) = scope.legacy || scope.allowsField(Permission.PURCHASES_PRICES)
+    fun showsPrices(scope: RecordScope) = scope.shows(Permission.PURCHASES_PRICES)
 
     fun summary(
         plant: PlantId,
@@ -95,7 +97,8 @@ class PurchaseService(
         )
     }
 
-    override fun unitCosts(plant: PlantId, method: PriceMethod): Map<UUID, BigDecimal> = PurchaseMath.unitCosts(effective(plant), method)
+    override fun unitCosts(plant: PlantId, method: PriceMethod, materials: Set<UUID>): Map<UUID, BigDecimal> =
+        PurchaseMath.unitCosts(markReversed(plant, purchases.ofMaterials(plant, materials)).filterNot { it.reversed }, method)
 
     /** O bloqueio da fábrica reserva a chave antes de gerar a entrada no estoque; uma repetição concorrente lê a compra gravada. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -109,12 +112,14 @@ class PurchaseService(
         stock.receive(group, plant, order.materialId, movement, actor, order.quantity.value, order.unitId)
         purchases.insert(plant, order, movement, UUID.randomUUID(), actor)
         events.publishEvent(PurchaseRecorded(plant, order.id))
-        return find(plant, order.id) ?: notFound("Compra ausente nesta fábrica")
+        return stored(plant, order.id)
     }
 
+    /** O bloqueio da fábrica vem antes da leitura: dois estornos simultâneos auditam e publicam uma vez só. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun reverse(group: GroupId, plant: PlantId, id: UUID, actor: Actor): Purchase {
-        val purchase = find(plant, id) ?: notFound("Compra ausente nesta fábrica")
+        plants.lock(plant)
+        val purchase = stored(plant, id)
         if (!purchase.reversed) {
             stock.reverse(group, plant, purchase.materialId, purchase.reversalId, actor, purchase.movementId)
             audit.record(
@@ -125,10 +130,10 @@ class PurchaseService(
             )
             events.publishEvent(PurchaseReversed(plant, id))
         }
-        return find(plant, id) ?: notFound("Compra ausente nesta fábrica")
+        return stored(plant, id)
     }
 
-    private fun effective(plant: PlantId) = markReversed(plant, purchases.all(plant)).filterNot { it.reversed }
-
     private fun find(plant: PlantId, id: UUID) = purchases.find(plant, id)?.let { markReversed(plant, listOf(it)).single() }
+
+    private fun stored(plant: PlantId, id: UUID) = find(plant, id) ?: notFound(PURCHASE_MISSING)
 }

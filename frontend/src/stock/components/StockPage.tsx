@@ -10,6 +10,7 @@ import "../stock.css";
 import { MaterialStock } from "./MaterialStock";
 import { ProductStock } from "./ProductStock";
 import { StockTabs } from "./StockTabs";
+import { StatusLine } from "../../shared/ui/StatusLine";
 
 type Picker = {
   tab: StockCategory;
@@ -19,10 +20,10 @@ type Picker = {
   select: (id: string) => void;
 };
 
-function ItemPicker({ tab, list, retry, selected, select }: Picker) {
+function ItemPicker({ tab, list, retry, selected, select }: Readonly<Picker>) {
   const label = itemLabels[tab];
   const lower = label.toLocaleLowerCase("pt-BR");
-  if (!list) return <p role="status">Carregando {categoryLabels[tab].toLocaleLowerCase("pt-BR")}…</p>;
+  if (!list) return <StatusLine>Carregando {categoryLabels[tab].toLocaleLowerCase("pt-BR")}…</StatusLine>;
   if (list === "error") return <ReadError retry={retry} message={STOCK_READ_ERROR} />;
   if (!list.length) return <p>Nenhum {lower} disponível para esta unidade.</p>;
   return (
@@ -45,7 +46,7 @@ function ItemDetail({
   list,
   selected,
   material,
-}: Pick<Picker, "tab" | "list" | "selected"> & { material?: StockMaterial }) {
+}: Readonly<Pick<Picker, "tab" | "list" | "selected"> & { material?: StockMaterial }>) {
   if (tab !== "product") return material ? <MaterialStock key={material.id} material={material} /> : null;
   const product = Array.isArray(list) ? list.find((item) => item.id === selected) : undefined;
   return product ? <ProductStock key={product.id} item={product} /> : null;
@@ -64,11 +65,11 @@ export function registeredTab(item: Registered): "product" | "subproduct" | "raw
   return item.value.isSubproduct ? "subproduct" : "raw";
 }
 
-export function StockPage({ materialId = "" }: { materialId?: string }) {
+export function StockPage({ materialId = "" }: Readonly<{ materialId?: string }>) {
   const api = useApi();
   const materials = useRead<StockMaterial[]>(api, stockPaths.materials);
-  const [selected, select] = useState(materialId);
-  const [chosenTab, setTab] = useState<StockCategory | null>(null);
+  const [selected, setSelected] = useState(materialId);
+  const [chosenTab, setChosenTab] = useState<StockCategory | null>(null);
   // Cadastrar grava no catálogo da Engenharia, que exige `engineering.edit`.
   const canRegister = usePermission("engineering.edit");
   const [registering, setRegistering] = useState(false);
@@ -81,8 +82,8 @@ export function StockPage({ materialId = "" }: { materialId?: string }) {
   const list = categoryList(tab, loaded, catalog.value);
   function choose(next: StockCategory) {
     if (next === tab) return;
-    select("");
-    setTab(next);
+    setSelected("");
+    setChosenTab(next);
     setRegistering(false);
   }
   /** Relê as listas e abre o item recém-gravado na aba da sua categoria. */
@@ -91,8 +92,8 @@ export function StockPage({ materialId = "" }: { materialId?: string }) {
     products.refresh();
     const tab = registeredTab(item);
     if (!tab) return;
-    setTab(tab);
-    select(item.id);
+    setChosenTab(tab);
+    setSelected(item.id);
   }
   return (
     <>
@@ -110,7 +111,7 @@ export function StockPage({ materialId = "" }: { materialId?: string }) {
             close={() => setRegistering(false)}
           />
         )}
-        <ItemPicker tab={tab} list={list} retry={catalog.reload} selected={selected} select={select} />
+        <ItemPicker tab={tab} list={list} retry={catalog.reload} selected={selected} select={setSelected} />
         <ItemDetail tab={tab} list={list} selected={selected} material={material} />
       </div>
     </>

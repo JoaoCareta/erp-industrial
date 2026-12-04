@@ -12,7 +12,7 @@ type Props = {
 };
 
 /** Extrato de movimentos com a origem de cada estorno e a OS de cada entrada de produção interna. */
-export function MaterialLedger({ movements, unitCode, originLabels, formatDate, reverse }: Props) {
+export function MaterialLedger({ movements, unitCode, originLabels, formatDate, reverse }: Readonly<Props>) {
   if (!movements.length) return <p>Sem movimentos para este material.</p>;
   return (
     <div className="stock-ledger">

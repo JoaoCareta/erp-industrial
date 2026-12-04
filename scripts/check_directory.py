@@ -5,7 +5,7 @@ import json
 import os
 import sys
 from http.client import HTTPException
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
@@ -61,7 +61,7 @@ def check_directory(issuer, base, client_id, secret):
     except HTTPError as error:
         error.close()
         raise DirectoryCheckError("O diretório recusou a solicitação do cliente de serviço.") from None
-    except (URLError, OSError, HTTPException):
+    except (OSError, HTTPException):
         raise DirectoryCheckError("O serviço de identidade está indisponível.") from None
     except (ValueError, KeyError, TypeError, AttributeError):
         raise DirectoryCheckError("O diretório devolveu um token de serviço inválido.") from None

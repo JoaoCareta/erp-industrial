@@ -87,8 +87,9 @@ export function teamNames(directory: Directory, person: Pick<Person, "teamIds">)
     .join(", ");
 }
 
-export function selectedIds(current: string[], id: string, checked: boolean) {
-  return checked ? [...current, id] : current.filter((item) => item !== id);
+/** Marca ou desmarca o id: a caixa de seleção sempre inverte o estado que mostra. */
+export function toggledIds(current: string[], id: string) {
+  return current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
 }
 
 /** Replaces the rule for one permission within one sector scope; an empty decision inherits. */
@@ -129,7 +130,11 @@ export function setAllowed(
   value: boolean,
   base: boolean,
 ) {
-  return applyRule(rules, scope.key, scope.sectorId, value === base ? "" : value ? "allow" : "deny");
+  return applyRule(rules, scope.key, scope.sectorId, value === base ? "" : decisionOf(value));
+}
+
+function decisionOf(allowed: boolean) {
+  return allowed ? "allow" : "deny";
 }
 
 export function administrationError(status: number | undefined, kind: DirectoryKind) {

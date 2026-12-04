@@ -2,6 +2,7 @@ package erp.access.application
 
 import erp.access.domain.AdminPerson
 import erp.access.domain.AuditAction
+import erp.access.domain.MembershipChange
 import erp.access.domain.PersonInput
 import erp.access.domain.personId
 import erp.access.domain.requireRevision
@@ -60,9 +61,9 @@ class PersonAdministrationService(
     fun deletePerson(actor: Actor, plant: PlantId, id: UUID, revision: Int) {
         gate.lockedGroup(actor, plant)
         requireRevision(gate.person(plant, id).revision, revision)
-        val directory = identity.remove(actor, id)
+        val disableLogin = identity.remove(actor, id)
         gate.done(actor, AuditAction.ACCOUNT_REMOVE, plant, id)
-        directory()
+        disableLogin.invoke()
     }
 
     /** Valida a ficha contra os setores, as equipes e o perfil da fábrica e devolve a pessoa atual, se existir. */
@@ -97,8 +98,9 @@ class PersonAdministrationService(
     }
 
     private fun setTeams(plant: PlantId, id: UUID, before: Set<UUID>, after: Set<UUID>) {
-        for (team in before - after) teams.removeMember(plant, team, id)
-        for (team in after - before) teams.addMember(plant, team, id)
-        for (team in (before - after) + (after - before)) teams.advanceTeam(plant, team)
+        val change = MembershipChange.between(before, after)
+        for (team in change.removed) teams.removeMember(plant, team, id)
+        for (team in change.added) teams.addMember(plant, team, id)
+        for (team in change.changed) teams.advanceTeam(plant, team)
     }
 }

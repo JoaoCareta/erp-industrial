@@ -8,7 +8,7 @@ Comece pelo teste que demonstra o comportamento (regra do [AGENTS.md](../AGENTS.
 
 - Onde: `src/main/kotlin/erp/<contexto>/domain/`.
 - A regra fica em método do agregado ou do tipo, com `ensure`/`ensureNoConflict` do `shared/kernel`. Sem Spring, sem JDBC, sem Jackson.
-- Fábrica e grupo são `PlantId` e `GroupId` ([ADR 0005](adr/0005-identificadores-tipados.md)). Valores em reais são `Money` e quantidades decimais são `Quantity`; no JSON eles saem como texto. Limites ganham nome (`NAME_MAX`), valores fechados viram enum (`ProfileScope`).
+- Fábrica e grupo são `PlantId` e `GroupId` ([ADR 0005](adr/0005-identificadores-tipados.md)). Valores em reais são `Money`, sempre com duas casas, e quantidades decimais são `Quantity`; no JSON eles saem como texto. Dinheiro digitado passa por `moneyText` do kernel ([ADR 0008](adr/0008-dinheiro-com-duas-casas.md)). Limites ganham nome (`NAME_MAX`), valores fechados viram enum (`ProfileScope`).
 - Exemplo: `ProfileInput.validate()` e `AdminProfile.replays()` em `access/domain/Administration.kt`; `Authority.unitWide` em `access/domain/Permissions.kt`.
 - Teste: classe com `@Tag("unit")` em `src/test/kotlin/erp/`, sem banco (`AuthorityTest`, `CommercialRulesTest`). Sem a tag, `BoundariesTest` falha e a regra fica fora da mutação noturna (`mutation.yml`).
 
@@ -16,6 +16,7 @@ Comece pelo teste que demonstra o comportamento (regra do [AGENTS.md](../AGENTS.
 
 - Onde: `src/main/kotlin/erp/<contexto>/application/`.
 - O serviço abre a transação (`@Transactional` só existe aqui), carrega o agregado, chama a regra e grava pela porta.
+- **Toda ação é atômica** ([ADR 0010](adr/0010-toda-acao-e-atomica.md)): a primeira coisa do comando é a trava do dono do dado (`PlantLock.lock`, `AdministrationGate.lockedGroup`, `aggregate(..., lock = true)`, o `lock` da conta). Ler, decidir e só depois travar deixa duas chamadas simultâneas passarem pela mesma conferência. Saldo que não pode ficar negativo baixa com `update ... where saldo >= ?` e confere a contagem.
 - Comando que muda a fábrica publica o seu fato (um `PlantEvent` na `api` do contexto) **depois** de gravar; uma repetição idempotente não grava e não publica. O `FactDiscipline` (`src/test/kotlin/erp/`) cerca todo método `@Transactional` nos testes de integração e falha se o fato sair antes da gravação ou sem gravação. Na administração de acesso, o comando termina em `AdministrationGate.done`, que audita e publica juntos.
 - A porta é uma interface em `Ports.kt`. Leituras de lista devolvem direto o tipo de resposta ([ADR 0001](adr/0001-leitura-por-sql-direto.md)).
 - Se outro contexto precisa do dado, publique na `api`; se você precisa do dado de outro, declare a SPI na sua `api` ([ADR 0002](adr/0002-spi-na-api-do-consumidor.md)). Porta nova entra em `PortContractTest` com a resposta para dado ausente e o erro que o consumidor espera.
@@ -32,9 +33,9 @@ Comece pelo teste que demonstra o comportamento (regra do [AGENTS.md](../AGENTS.
 ## 4. Controller
 
 - Onde: `src/main/kotlin/erp/<contexto>/adapters/web/`.
-- Toda rota declara a ação com `@RequiresAction(Permission.X)` ou chama o `Authorizer`. Rota que filtra linhas ou campos por setor leva `@ScopedProjection`; sem a marca, o `UnitProjectionGuard` exige a fábrica inteira ([ADR 0003](adr/0003-modelo-de-autorizacao.md)).
+- Toda rota declara a ação com `@RequiresAction(Permission.X)` ou chama o `Authorizer` (no controller ou no serviço). Rota sem ação é `@SignedInRoute` (só a própria conta) ou `@PublicRoute` (sem token, e o caminho entra em `PUBLIC_ROUTES`). `BoundariesTest.everyRouteDeclaresItsAuthorization` falha na rota que não fizer nenhum dos quatro. Rota que filtra linhas ou campos por setor leva `@ScopedProjection`; sem a marca, o `UnitProjectionGuard` exige a fábrica inteira ([ADR 0003](adr/0003-modelo-de-autorizacao.md)).
 - Enum na rota ou na query chega como texto e passa pelo `parse` do enum (`Kind.parse(kind)`): a conversão do Spring aceitaria também o nome da constante. `BoundariesTest.routesReceiveEnumKeysAsText` barra o parâmetro tipado.
-- Um primeiro segmento de rota novo (`/api/units/{plant}/<segmento>`) entra no `when` do `UnitProjectionGuard`.
+- Controller com rotas `/api/units/{plant}/...` declara o módulo com `@UnitRoutes(UnitModule.X)`; é por ele que o `UnitProjectionGuard` exige o módulo inteiro da conta gerenciada. `BoundariesTest.unitRoutesDeclareTheirModule` falha sem a marca.
 - Exemplo: `UserAdministrationController.createProfile`.
 - Teste de fluxo HTTP com MariaDB: `UserAdministrationTest`.
 

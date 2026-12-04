@@ -7,6 +7,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Shown
 import java.math.BigDecimal
 import java.time.Instant
 import java.util.Locale
@@ -72,8 +73,15 @@ data class StageReport(
     val lost: Int = 0,
 )
 
+/** Rótulo da OS na tela e na busca: `OS-0007`, com ao menos [DIGITS] dígitos. */
+object OrderLabel {
+    const val DIGITS = 4
+
+    fun of(number: Long) = "OS-" + number.toString().padStart(DIGITS, '0')
+}
+
 /** Campo rotulado de um cartão do Kanban ou da prévia do administrador. */
-data class PreviewField(val label: String, val value: String)
+data class PreviewField(val label: String, val value: Shown)
 
 /** Linha do histórico de apontamentos da fábrica: quem apontou, quando, em qual OS, peça e etapa. */
 data class StageReportEntry(
@@ -148,7 +156,11 @@ data class FinishedBalance(val received: Int, val remaining: Int, val stock: Big
 
 /** Consultas e bloqueio das OS da fábrica. `lock` roda na transação do chamador e precede os bloqueios de estoque. */
 interface ProductionOrders {
-    fun list(plant: PlantId): List<OrderView>
+    /** OS liberadas e ainda abertas, da mais nova para a mais antiga. */
+    fun released(plant: PlantId): List<OrderView>
+
+    /** Número na unidade de cada OS pedida; uma OS de outra fábrica fica fora do mapa. */
+    fun numbers(plant: PlantId, ids: Set<UUID>): Map<UUID, Long>
 
     fun get(plant: PlantId, id: UUID): OrderView
 
@@ -211,7 +223,7 @@ enum class ProtectedField(override val key: String) : Keyed {
 }
 
 /** Valor financeiro de um cartão do Kanban, visível a quem tem o [field] no setor da etapa. */
-data class BoardAmount(val field: ProtectedField, val label: String, val value: String)
+data class BoardAmount(val field: ProtectedField, val label: String, val value: Shown)
 
 /** Implementado por Custos: estimativas unitárias registradas e preços publicados por canal, sem presumir um canal de venda. */
 fun interface BoardFinances {

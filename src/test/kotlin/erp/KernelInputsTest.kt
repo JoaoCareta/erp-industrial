@@ -4,8 +4,10 @@ import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Caps
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Login
+import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.Text
+import erp.shared.kernel.isMoneyText
 import erp.shared.kernel.moneyText
 import erp.shared.kernel.pageCursor
 import erp.shared.web.READ_LIMITS
@@ -79,6 +81,15 @@ class KernelInputsTest {
         for (bad in listOf("-1", "1.234", "1e18", "NaN", "abc", "1000000000.01", "9999999999999")) {
             assertEquals("Preço", assertThrows<DomainError.Invalid> { moneyText(bad, Caps.UNIT_PRICE) { "Preço" } }.message, bad)
         }
+    }
+
+    @Test fun centsAreExactAndShareTheUnitPriceCeiling() {
+        assertEquals("12.34", Money.ofCents(1234).toString())
+        assertEquals(1234L, Money.of("12.34".toBigDecimal()).cents)
+        assertEquals(Caps.UNIT_PRICE, Money.ofCents(Caps.UNIT_PRICE_CENTS).amount.stripTrailingZeros().toBigInteger().toBigDecimal())
+        assertTrue(isMoneyText("100000000000", Caps.DOCUMENT))
+        assertFalse(isMoneyText("100000000000.01", Caps.DOCUMENT))
+        assertFalse(isMoneyText("1.234", Caps.DOCUMENT))
     }
 
     @Test fun integersHaveACeiling() {

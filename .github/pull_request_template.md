@@ -19,6 +19,10 @@ Marque o que se aplica; risque o que não se aplica. Receita completa em [docs/c
 - [ ] Tabela ou visão nova: registrada no contexto dono em `src/test/kotlin/erp/TableOwnershipTest.kt`.
 - [ ] Porta nova em `*.api`: contrato em `src/test/kotlin/erp/PortContractTest.kt`.
 - [ ] Comando novo publica o seu fato depois de gravar e não publica na repetição; há teste de integração que o exercita (`FactDiscipline` confere a ordem).
+- [ ] Comando novo trava o que decide antes de ler (ADR 0010) e, se pode correr em paralelo, tem teste de concorrência.
+- [ ] Valor em reais é `Money` com duas casas do começo ao fim (ADR 0008).
+- [ ] Lista nova é paginada ou limitada ao que está em mãos.
 - [ ] Regra nova do domínio tem teste `@Tag("unit")` que falha se ela mudar (piso de mutação, ADR 0007).
 - [ ] Classe de dados do domínio nova ou alterada: `src/test/resources/contract/domain-json.txt` regenerado e a diferença revisada.
+- [ ] Grafo atualizado (`graphify update .`) e `graphify-out/` no commit.
 - [ ] `./scripts/verify.ps1 -Stage Fast` passou.

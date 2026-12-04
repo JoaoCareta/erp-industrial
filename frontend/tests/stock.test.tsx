@@ -131,7 +131,7 @@ test("as três abas funcionam mesmo quando uma categoria está vazia ou indispon
   fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
   await screen.findByText(/Nenhum produto disponível/);
   fireEvent.click(screen.getByRole("tab", { name: "Subprodutos" }));
-  await screen.findByText(/Nenhum subproduto disponível/);
+  expect(await screen.findByText(/Nenhum subproduto disponível/)).toBeTruthy();
 });
 
 test("permite reler separadamente o saldo do produto e sua foto", async () => {
@@ -228,7 +228,7 @@ test("encerramento identifica a OS e a quantidade liberada no extrato", async ()
     path === "stock/materials" ? [material] : { ...balance, releases: [{ orderId: "os-vila", quantity: "18" }] },
   );
   await openStock();
-  await screen.findByText("OS os-vila · 18 PL liberadas");
+  expect(await screen.findByText("OS os-vila · 18 PL liberadas")).toBeTruthy();
 });
 
 test("entrada decimal e estorno confirmado conservam valor e origem", async () => {
@@ -328,7 +328,7 @@ test("uma resposta perdida conserva a intenção após recarregar, incluindo o e
   await screen.findByText("-100 PL");
   expect(attempts).toHaveLength(2);
   expect(attempts[1]).toBe(attempts[0]);
-  await waitFor(() => expect(sessionStorage.length).toBe(0));
+  await waitFor(() => expect(sessionStorage).toHaveLength(0));
 });
 
 test("recuperação por extrato reconhece entrada já registrada pelo servidor", async () => {
@@ -356,7 +356,7 @@ test("recuperação por extrato reconhece entrada já registrada pelo servidor",
   await openStock();
   await screen.findByText("Entrada", { exact: true });
   expect(screen.queryByText("Reenviar lançamento")).toBeNull();
-  await waitFor(() => expect(sessionStorage.length).toBe(0));
+  await waitFor(() => expect(sessionStorage).toHaveLength(0));
 });
 
 test("conflito descarta a tentativa recusada e consulta o saldo atualizado", async () => {
@@ -451,12 +451,12 @@ test("uma resposta antiga de abertura preserva o reenvio pendente de uma entrada
   click("Registrar entrada");
   await screen.findByText(/Não foi possível confirmar/);
   await act(async () => finish(balance));
-  expect(sessionStorage.length).toBe(1);
+  expect(sessionStorage).toHaveLength(1);
   click("Reenviar lançamento");
   await screen.findByText("12 PL");
   expect(receiptKeys).toHaveLength(2);
   expect(receiptKeys[1]).toBe(receiptKeys[0]);
-  await waitFor(() => expect(sessionStorage.length).toBe(0));
+  await waitFor(() => expect(sessionStorage).toHaveLength(0));
 });
 
 test("erro de consulta permite nova tentativa e trata lista vazia ou material inativo", async () => {

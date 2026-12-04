@@ -16,6 +16,9 @@ object Caps {
     /** Preço ou custo unitário em reais. */
     val UNIT_PRICE = BigDecimal("1000000000")
 
+    /** [UNIT_PRICE] em centavos, para os valores que trafegam como inteiro (canais de venda). */
+    val UNIT_PRICE_CENTS: Long = UNIT_PRICE.movePointRight(2).longValueExact()
+
     /** Valor total de um documento (compra, encerramento de OS) em reais. */
     val DOCUMENT = BigDecimal("100000000000")
 }
@@ -32,7 +35,7 @@ object BusinessDate {
         return date
     }
 
-    /** Período de consulta dentro da faixa suportada e de no máximo 1 ano, para que um relatório não varra o histórico todo. */
+    /** Período de consulta dentro da faixa suportada e de no máximo 1 ano, para que um relatório não varra o histórico inteiro. */
     fun period(from: LocalDate, until: LocalDate) {
         ensure(from in FIRST..LAST_QUERY && until in FIRST..LAST_QUERY) { "Informe um período entre 2000 e 2100" }
         ensure(!until.isAfter(from.plusYears(1))) { "O período máximo é de 1 ano" }
@@ -65,9 +68,12 @@ object Login {
     fun valid(login: String) = pattern.matches(login)
 }
 
+/** O texto é um valor em reais com até duas casas, de zero até [max]: a única forma de dinheiro digitado no sistema. */
+fun isMoneyText(text: String, max: BigDecimal) = MONEY.matches(text) && text.toBigDecimal() <= max
+
 /** Valor em reais com até duas casas, de zero até [max]. */
 fun moneyText(text: String, max: BigDecimal, message: () -> String): Money {
-    ensure(MONEY.matches(text) && text.toBigDecimal() <= max, message)
+    ensure(isMoneyText(text, max), message)
     return Money.of(text.toBigDecimal())
 }
 
