@@ -54,8 +54,8 @@ function Invoke-Replica([string]$Body, [string[]]$Arguments) {
 }
 function Assert-Same([string[]]$Expected, [string[]]$Actual, [string]$What) {
     $found = Compare-Object $Expected $Actual
-    if ($found -or -not $Expected) { $found | Format-Table | Out-String | Write-Host; throw "$What não confere" }
-    Write-Host "$What confere: $($Expected.Count) tabelas"
+    if ($found -or -not $Expected) { $found | Format-Table | Out-String | Write-Output; throw "$What não confere" }
+    Write-Output "$What confere: $($Expected.Count) tabelas"
 }
 function Set-Replica-Env {
     $env:DB_URL = "jdbc:mariadb://127.0.0.1:55434/$Target"

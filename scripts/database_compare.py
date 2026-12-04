@@ -12,10 +12,10 @@ from decimal import Decimal
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import sys
 
+NAME = re.compile(r"[\w.-]{1,64}", re.ASCII)
 HISTORY = re.compile(r"^flyway_(schema_history|history_\w+)$")
 
 
@@ -39,6 +39,28 @@ def normalize(text, database):
     return re.sub(r"\s+", " ", text).strip()
 
 
+def constraints(cursor, tables, database):
+    """FKs (colunas, referência e regras) e checks das tabelas do retrato."""
+    for name, table, column, ref_table, ref_column in rows(
+            cursor, "select constraint_name, table_name, column_name, referenced_table_name, referenced_column_name "
+                    "from information_schema.key_column_usage where table_schema=database() and referenced_table_name is not null "
+                    "order by table_name, constraint_name, ordinal_position"):
+        if table in tables:
+            fk = tables[table]["foreign_keys"].setdefault(name, {"columns": [], "references": ref_table, "referenced": []})
+            fk["columns"].append(column)
+            fk["referenced"].append(ref_column)
+    for name, table, update_rule, delete_rule in rows(
+            cursor, "select constraint_name, table_name, update_rule, delete_rule from information_schema.referential_constraints "
+                    "where constraint_schema=database()"):
+        if table in tables:
+            tables[table]["foreign_keys"][name].update(on_update=update_rule, on_delete=delete_rule)
+    for table, name, clause in rows(
+            cursor, "select table_name, constraint_name, check_clause from information_schema.check_constraints "
+                    "where constraint_schema=database()"):
+        if table in tables:
+            tables[table]["checks"][name] = normalize(clause, database)
+
+
 def schema_snapshot(cursor):
     (database,) = rows(cursor, "select database()")[0]
     snapshot = {"tables": {}, "views": {}, "triggers": {}}
@@ -60,24 +82,7 @@ def schema_snapshot(cursor):
                     "from information_schema.statistics where table_schema=database() order by table_name, index_name, seq_in_index"):
         if table in tables:
             tables[table]["indexes"].setdefault(index, []).append([seq, column, non_unique, sub_part, kind])
-    for name, table, column, ref_table, ref_column in rows(
-            cursor, "select constraint_name, table_name, column_name, referenced_table_name, referenced_column_name "
-                    "from information_schema.key_column_usage where table_schema=database() and referenced_table_name is not null "
-                    "order by table_name, constraint_name, ordinal_position"):
-        if table in tables:
-            fk = tables[table]["foreign_keys"].setdefault(name, {"columns": [], "references": ref_table, "referenced": []})
-            fk["columns"].append(column)
-            fk["referenced"].append(ref_column)
-    for name, table, update_rule, delete_rule in rows(
-            cursor, "select constraint_name, table_name, update_rule, delete_rule from information_schema.referential_constraints "
-                    "where constraint_schema=database()"):
-        if table in tables:
-            tables[table]["foreign_keys"][name].update(on_update=update_rule, on_delete=delete_rule)
-    for table, name, clause in rows(
-            cursor, "select table_name, constraint_name, check_clause from information_schema.check_constraints "
-                    "where constraint_schema=database()"):
-        if table in tables:
-            tables[table]["checks"][name] = normalize(clause, database)
+    constraints(cursor, tables, database)
     for name, definition, security, check_option in rows(
             cursor, "select table_name, view_definition, security_type, check_option from information_schema.views "
                     "where table_schema=database()"):
@@ -157,25 +162,22 @@ def differences(left, right, path=""):
                                      f"!= {json.dumps(right, ensure_ascii=False, default=str)}"]
 
 
-def name(value):
-    """Host, conta ou banco: só letras, dígitos, ponto, hífen e sublinhado."""
-    if not re.fullmatch(r"[\w.-]{1,64}", value, re.ASCII):
-        raise argparse.ArgumentTypeError(f"nome inválido: {value!r}")
-    return value
-
-
 def local_path(value):
     """Os retratos ficam dentro do repositório (build/, .erp-local/)."""
-    path = Path(value).resolve()
-    if not path.is_relative_to(Path.cwd().resolve()):
-        raise argparse.ArgumentTypeError(f"fora do repositório: {value}")
+    base = os.path.realpath(os.getcwd())
+    path = os.path.realpath(value)
+    if os.path.commonpath([base, path]) != base:
+        raise ValueError(f"fora do repositório: {value}")
     return path
 
 
 def connect(args):
+    host, user, database = args.host, args.user, args.database
+    if not (NAME.fullmatch(host) and NAME.fullmatch(user) and NAME.fullmatch(database)):
+        raise ValueError("host, conta e banco aceitam só letras, dígitos, ponto, hífen e sublinhado")
     import pymysql
-    return pymysql.connect(host=args.host, port=args.port, user=args.user, password=os.environ["ERP_COMPARE_PASSWORD"],
-                           database=args.database, charset="utf8mb4", autocommit=False)
+    return pymysql.connect(host=host, port=args.port, user=user, password=os.environ["ERP_COMPARE_PASSWORD"],
+                           database=database, charset="utf8mb4", autocommit=False)
 
 
 def snapshot(connection, kind):
@@ -193,22 +195,23 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     take = commands.add_parser("snapshot", help="grava o retrato de um banco (senha em ERP_COMPARE_PASSWORD)")
     take.add_argument("kind", choices=["schema", "data"])
-    take.add_argument("--host", default="127.0.0.1", type=name)
+    take.add_argument("--host", default="127.0.0.1")
     take.add_argument("--port", type=int, default=3306)
-    take.add_argument("--user", required=True, type=name)
-    take.add_argument("--database", required=True, type=name)
-    take.add_argument("--out", required=True, type=local_path)
+    take.add_argument("--user", required=True)
+    take.add_argument("--database", required=True)
+    take.add_argument("--out", required=True)
     compare = commands.add_parser("diff", help="compara dois retratos; sai com 1 se divergirem")
-    compare.add_argument("left", type=local_path)
-    compare.add_argument("right", type=local_path)
+    compare.add_argument("left")
+    compare.add_argument("right")
     args = parser.parse_args(argv)
     if args.command == "snapshot":
+        out = local_path(args.out)
         with connect(args) as connection:
             result = snapshot(connection, args.kind)
-        with open(args.out, "w", encoding="utf8") as output:
+        with open(out, "w", encoding="utf8") as output:
             json.dump(result, output, ensure_ascii=False, indent=1, sort_keys=True, default=str)
         return 0
-    with open(args.left, encoding="utf8") as left, open(args.right, encoding="utf8") as right:
+    with open(local_path(args.left), encoding="utf8") as left, open(local_path(args.right), encoding="utf8") as right:
         found = differences(json.load(left), json.load(right))
     for line in found:
         print(line)
