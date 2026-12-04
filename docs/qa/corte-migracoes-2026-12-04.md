@@ -126,3 +126,17 @@ Achado do primeiro ensaio, corrigido no PR: com dois históricos no mesmo banco,
 | `Ship`, ensaiado na réplica (o banco novo do servidor depende do CWP) | dump do `corte` sem `DEFINER` (0 restantes) restaurado num banco vazio: 56 tabelas com contagem e `CHECKSUM` iguais ao `corte`, 43 gatilhos e 18 visões, e 0 diferença de esquema e de dados contra `producao` |
 
 **Cadeia de prova da janela:** servidor antigo ≡ `producao` (CHECKSUM) ≡ `corte` (retrato de esquema e dados) ≡ servidor novo (CHECKSUM). Nenhum registro do cliente fica para trás.
+
+## Auditoria lado a lado: produção × site local migrado (04/12, 19:24–19:35)
+
+O site local (`erp-corte-local`, porta 18080) subiu sobre uma cópia do `corte`, com a API desta revisão (`ERP_DEMO=false`). A API só validou os dois históricos (V3), sem migrar nada. Para o login local, o cliente e as contas da cópia passaram a usar o Keycloak local, e `joao.otavio` e `eder.araujo` foram ligados aos usuários do realm local. Esse ajuste existe só na cópia local e não vai para produção. Na produção, o login foi o do dono, só com leituras.
+
+| Verificação | Resultado |
+|---|---|
+| As 12 telas do menu (texto completo) | 10 idênticas; em Painel do turno e Planejamento muda só "Última atualização" (hora da consulta) |
+| Permissões: ficha de cada uma das 13 pessoas, Perfis, Equipes, Histórico de acessos | idênticos |
+| API: 172 respostas GET da mesma conta (listas e cada OS, execução, recebimento, material e extrato, compra, reposição, produto e versão, ficha publicada, custos, capacidade, pessoa e prévia, setor, catálogo, painéis) | 164 iguais byte a byte; nas outras 8 muda só o carimbo `asOf` (hora da consulta) ou o rótulo " (Removido)" |
+
+O rótulo " (Removido)" aparece em produção, no Kanban, nos apontamentos e na execução da OS nº 2, em três apontamentos de uma conta antiga do João que já foi removida. No local o rótulo some, porque o ajuste de login trocou o emissor das contas. Na cópia fiel (`corte`), o apontamento aponta para essa conta removida, como em produção.
+
+**Nenhum dado diferente entre a produção e o banco migrado.**
