@@ -99,6 +99,14 @@ describe("comando idempotente", () => {
     expect(Object.keys(sessionStorage)).toEqual(["outra"]);
     sessionStorage.clear();
   });
+  test("a intenção fica codificada no armazenamento e a gravada sem codificar ainda é lida", async () => {
+    const { result } = renderHook(() => useIdempotentCommand("coded", parse));
+    await act(() => result.current.submit('<a "b">', () => Promise.reject(Error("rede"))));
+    expect(sessionStorage.getItem("coded")).toBe(encodeURIComponent(JSON.stringify('<a "b">')));
+    sessionStorage.setItem("legacy", JSON.stringify("antiga"));
+    expect(renderHook(() => useIdempotentCommand("legacy", parse)).result.current.pending).toBe("antiga");
+    sessionStorage.clear();
+  });
   test("intenção fora do formato não chega ao armazenamento nem ao servidor", async () => {
     const { result } = renderHook(() => useIdempotentCommand("odd", parse));
     const send = vi.fn();

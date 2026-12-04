@@ -10,17 +10,36 @@ export type Outcome<R> =
   | { status: "unconfirmed"; error: unknown }
   | { status: "busy" };
 
+/**
+ * A intenção é gravada codificada (`encodeURIComponent`): nenhum caractere vindo da tela ou do servidor chega cru ao
+ * armazenamento. O parser já aceita só campos no formato esperado; a codificação fecha o caminho para quem lê o
+ * `sessionStorage` sem passar por ele. Uma intenção antiga, gravada sem codificar, ainda é lida.
+ */
+function store(key: string, stored: string) {
+  sessionStorage.setItem(key, encodeURIComponent(stored));
+}
+
+function storedText(key: string): string | null {
+  const raw = sessionStorage.getItem(key);
+  if (raw === null) return null;
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 function read<I>(key: string, parse: IntentParser<I>): I | null {
   try {
-    return parse(JSON.parse(sessionStorage.getItem(key) ?? "null"));
+    return parse(JSON.parse(storedText(key) ?? "null"));
   } catch {
     return null;
   }
 }
 
 /** Remove a intenção somente se ainda for a mesma: uma resposta atrasada não apaga um comando mais novo. */
-function release(key: string, stored: string) {
-  if (sessionStorage.getItem(key) === stored) sessionStorage.removeItem(key);
+function release(key: string, intent: string) {
+  if (storedText(key) === intent) sessionStorage.removeItem(key);
 }
 
 /** Prefixo das chaves de comando no `sessionStorage` (veja `useCommandKey`). */
@@ -65,7 +84,7 @@ export function useIdempotentCommand<I>(key: string, parse: IntentParser<I>) {
       const stored = JSON.stringify(accepted);
       lock.current = true;
       setBusy(true);
-      sessionStorage.setItem(key, stored);
+      store(key, stored);
       setPending(accepted);
       try {
         const result = await send(intent);
