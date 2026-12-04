@@ -12,6 +12,7 @@ import erp.access.domain.GrantPage
 import erp.access.domain.TeamMember
 import erp.access.domain.WorkContext
 import erp.shared.kernel.PlantId
+import erp.shared.web.SignedInRoute
 import erp.shared.web.currentActor
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -79,6 +80,7 @@ class AccessWebConfiguration(private val authorization: AuthorizationService) : 
 @RestController
 @RequestMapping("/api")
 class AccountsController(private val contexts: WorkContextQuery, private val teams: TeamQuery) {
+    @SignedInRoute
     @GetMapping("/me/context")
     fun context(): WorkContext = contexts.context(currentActor())
 

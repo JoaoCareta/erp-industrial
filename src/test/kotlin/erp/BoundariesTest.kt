@@ -12,13 +12,27 @@ import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses
 import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices
+import erp.access.api.Authorizer
+import erp.access.api.PersonScopes
+import erp.access.api.RequiresAction
 import erp.access.application.AdministrationGate
+import erp.access.application.AuthorizationService
 import erp.shared.kernel.Keyed
+import erp.shared.web.PUBLIC_ROUTES
+import erp.shared.web.PublicRoute
+import erp.shared.web.SignedInRoute
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PatchMapping
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
+import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import java.io.File
 
@@ -130,6 +144,53 @@ class BoundariesTest {
             } else {
                 call.targetOwner == method.owner && call.target.resolveMember().map { reachesDone(it, seen) }.orElse(false)
             }
+        }
+
+    /** Na administração de acesso, só o portão publica fatos: um comando que publicasse à mão poderia esquecer a auditoria. */
+    @Test fun onlyTheGatePublishesAccessFacts() {
+        val publishers = classes.filter { it.packageName.startsWith("erp.access") && !it.isEquivalentTo(AdministrationGate::class.java) }
+            .flatMap { it.methodCallsFromSelf }
+            .filter { it.targetOwner.isAssignableTo(ApplicationEventPublisher::class.java) }
+            .map { it.originOwner.simpleName }.distinct()
+        assertEquals(emptyList<String>(), publishers)
+    }
+
+    /**
+     * Toda rota declara a autorização: `@RequiresAction`, uma chamada ao `Authorizer` alcançável a partir do handler
+     * (no controller ou no serviço), `@SignedInRoute` (só a própria conta) ou `@PublicRoute`. Sem nada disso, o
+     * interceptador deixa passar qualquer token válido. As rotas públicas são exatamente as do `permitAll`.
+     */
+    @Test fun everyRouteDeclaresItsAuthorization() {
+        val handlers = classes.filter { it.isAnnotatedWith(RestController::class.java) }.flatMap { it.methods }
+            .filter { method -> routeAnnotations.any { method.isAnnotatedWith(it) } }
+        assertTrue(handlers.size > 50)
+        val open = handlers.filterNot { method ->
+            method.isAnnotatedWith(RequiresAction::class.java) || method.isAnnotatedWith(PublicRoute::class.java) ||
+                method.isAnnotatedWith(SignedInRoute::class.java) || authorizes(method)
+        }
+        assertEquals(emptyList<String>(), open.map { it.fullName })
+        val public = handlers.filter { it.isAnnotatedWith(PublicRoute::class.java) }.map { method ->
+            method.getAnnotationOfType(GetMapping::class.java).value.single()
+        }
+        assertEquals(PUBLIC_ROUTES.sorted(), public.sorted())
+    }
+
+    private val routeAnnotations = listOf(
+        GetMapping::class.java,
+        PostMapping::class.java,
+        PutMapping::class.java,
+        PatchMapping::class.java,
+        DeleteMapping::class.java,
+        RequestMapping::class.java,
+    )
+
+    private val authorizers = listOf(Authorizer::class.java, PersonScopes::class.java, AuthorizationService::class.java)
+
+    private fun authorizes(method: JavaMethod, seen: MutableSet<JavaMethod> = mutableSetOf()): Boolean = seen.add(method) &&
+        method.methodCallsFromSelf.any { call ->
+            val owner = call.targetOwner
+            authorizers.any { owner.isAssignableTo(it) } ||
+                owner.packageName.startsWith("erp.") && call.target.resolveMember().map { authorizes(it, seen) }.orElse(false)
         }
 
     /** A fábrica trafega como `PlantId`. O texto só existe no `@PathVariable` do adaptador web e no parâmetro do SQL. */

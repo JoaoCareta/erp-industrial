@@ -57,8 +57,8 @@ class TenantAuthentication(private val issuers: TrustedIssuers) : Authentication
 }
 
 /**
- * API sem sessão, autenticada por JWT do provedor OIDC; só a prontidão é pública. O 401 responde só `Bearer`: o padrão
- * do Spring anexa o endereço de metadados montado com o host interno da API (plano da auditoria, P2.5).
+ * API sem sessão, autenticada por JWT do provedor OIDC; só as [PUBLIC_ROUTES] são abertas.
+ * O 401 responde só `Bearer`: o padrão do Spring anexa o endereço de metadados montado com o host interno da API (plano da auditoria, P2.5).
  */
 @Configuration
 class Security {
@@ -66,7 +66,7 @@ class Security {
     fun filterChain(http: HttpSecurity, issuers: TrustedIssuers): SecurityFilterChain = http
         .csrf { it.disable() }
         .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
-        .authorizeHttpRequests { it.requestMatchers("/api/ready", "/api/tenant").permitAll().anyRequest().authenticated() }
+        .authorizeHttpRequests { it.requestMatchers(*PUBLIC_ROUTES.toTypedArray()).permitAll().anyRequest().authenticated() }
         .oauth2ResourceServer {
             it.authenticationManagerResolver(JwtIssuerAuthenticationManagerResolver(TenantAuthentication(issuers)))
             it.authenticationEntryPoint { _, response, _ ->

@@ -59,11 +59,19 @@ class AdministrationGate(
 
     /**
      * Fecha o comando: audita a ação principal e publica o fato. Fica por último, depois de toda gravação; uma repetição
-     * idempotente devolve antes e não chega aqui, por isso a auditoria e o fato não se separam.
+     * idempotente devolve antes e não chega aqui, por isso a auditoria e o fato não se separam. O fato padrão é
+     * [AdministrationChanged]; a decisão operacional de conta legada publica o seu.
      */
-    fun done(actor: Actor, action: AuditAction, plant: PlantId, target: Any, detail: String = "Administração do ERP") {
+    fun done(
+        actor: Actor,
+        action: AuditAction,
+        plant: PlantId,
+        target: Any,
+        detail: String = "Administração do ERP",
+        fact: Any = AdministrationChanged(plant),
+    ) {
         audit.record(actor, action.key, "$plant/$target", "allowed", detail)
-        events.publishEvent(AdministrationChanged(plant))
+        events.publishEvent(fact)
     }
 
     fun logRules(actor: Actor, plant: PlantId, id: UUID, before: List<PersonRule>, after: List<PersonRule>) {

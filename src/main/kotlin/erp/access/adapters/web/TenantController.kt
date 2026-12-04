@@ -3,6 +3,7 @@ package erp.access.adapters.web
 import erp.access.application.TenantRepository
 import erp.access.domain.TenantLogin
 import erp.shared.kernel.notFound
+import erp.shared.web.PublicRoute
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController
  */
 @RestController
 class TenantController(private val tenants: TenantRepository) {
+    @PublicRoute
     @GetMapping("/api/tenant")
     fun tenant(request: HttpServletRequest): TenantLogin = tenants.login(host(request)) ?: notFound("Empresa não encontrada")
 

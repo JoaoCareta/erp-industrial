@@ -29,7 +29,6 @@ import erp.shared.kernel.Reason
 import erp.shared.kernel.conflict
 import erp.shared.kernel.forbidden
 import erp.shared.kernel.notFound
-import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Propagation
@@ -215,8 +214,7 @@ class TeamQuery(private val accounts: AccountReader, private val authorizer: Aut
 class OperationalGrants(
     private val repository: OperationalGrantRepository,
     private val authorizer: AuthorizationService,
-    private val audit: AuditLog,
-    private val events: ApplicationEventPublisher,
+    private val gate: AdministrationGate,
 ) {
     @Transactional(readOnly = true)
     fun page(actor: Actor, plant: PlantId): GrantPage {
@@ -244,8 +242,8 @@ class OperationalGrants(
             return repository.page(plant)
         }
         repository.save(group, plant, decision)
-        audit.record(actor, decision.auditAction().key, "$plant/$account/$action", "allowed", decision.reason.text)
-        events.publishEvent(OperationalAccessDecided(plant, account, action, enabled))
+        val fact = OperationalAccessDecided(plant, account, action, enabled)
+        gate.done(actor, decision.auditAction(), plant, "$account/$action", decision.reason.text, fact)
         return repository.page(plant)
     }
 }

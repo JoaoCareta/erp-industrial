@@ -32,7 +32,7 @@ Comece pelo teste que demonstra o comportamento (regra do [AGENTS.md](../AGENTS.
 ## 4. Controller
 
 - Onde: `src/main/kotlin/erp/<contexto>/adapters/web/`.
-- Toda rota declara a ação com `@RequiresAction(Permission.X)` ou chama o `Authorizer`. Rota que filtra linhas ou campos por setor leva `@ScopedProjection`; sem a marca, o `UnitProjectionGuard` exige a fábrica inteira ([ADR 0003](adr/0003-modelo-de-autorizacao.md)).
+- Toda rota declara a ação com `@RequiresAction(Permission.X)` ou chama o `Authorizer` (no controller ou no serviço). Rota sem ação é `@SignedInRoute` (só a própria conta) ou `@PublicRoute` (sem token, e o caminho entra em `PUBLIC_ROUTES`). `BoundariesTest.everyRouteDeclaresItsAuthorization` falha na rota que não fizer nenhum dos quatro. Rota que filtra linhas ou campos por setor leva `@ScopedProjection`; sem a marca, o `UnitProjectionGuard` exige a fábrica inteira ([ADR 0003](adr/0003-modelo-de-autorizacao.md)).
 - Enum na rota ou na query chega como texto e passa pelo `parse` do enum (`Kind.parse(kind)`): a conversão do Spring aceitaria também o nome da constante. `BoundariesTest.routesReceiveEnumKeysAsText` barra o parâmetro tipado.
 - Um primeiro segmento de rota novo (`/api/units/{plant}/<segmento>`) entra no `when` do `UnitProjectionGuard`.
 - Exemplo: `UserAdministrationController.createProfile`.

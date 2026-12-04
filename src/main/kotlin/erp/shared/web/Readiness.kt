@@ -17,12 +17,14 @@ interface DirectoryStatus {
  */
 @RestController
 class Readiness(private val flyway: Flyway, private val directory: DirectoryStatus) {
+    @PublicRoute
     @GetMapping("/api/ready")
     fun ready(): ResponseEntity<Map<String, Boolean>> {
         val ready = migrations() > 0 && directory.configured
         return ResponseEntity.status(if (ready) HttpStatus.OK else HttpStatus.SERVICE_UNAVAILABLE).body(mapOf("ready" to ready))
     }
 
+    @SignedInRoute
     @GetMapping("/api/ready/detail")
     fun detail() = mapOf("migrations" to migrations(), "directoryConfigured" to directory.configured)
 
