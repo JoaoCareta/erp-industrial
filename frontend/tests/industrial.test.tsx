@@ -483,6 +483,9 @@ test("custos exigem taxas por etapa e identificam material sem compra", async ()
   await send("Calcular custo");
   await screen.findByText(/MDF · 1 PL × sem compra = pendente/);
   expect(screen.getByText("Pendente", { exact: true })).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toContain("Sem compra registrada: MDF.");
+  expect(screen.getByText(/Corte · 6 min × R\$ 60,00\/h ÷ 60 = R\$ 6,00/)).toBeTruthy();
+  expect(screen.getByText(/Materiais: pendente · Mão de obra: R\$ 6,00/)).toBeTruthy();
   await field("Custo dos materiais", "last");
   expect(screen.queryByText("Custo direto por kit")).toBeNull();
 });

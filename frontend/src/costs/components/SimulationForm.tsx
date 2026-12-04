@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { minorUnits, moneyText, moneyValue } from "../../shared/format/money";
+import { minorUnits, money, moneyText, moneyValue } from "../../shared/format/money";
 import { useRead } from "../../shared/reads/useRead";
 import { useApi } from "../../shared/session/PlantSession";
 import { AmountInput } from "../../shared/ui/AmountInput";
@@ -32,27 +32,39 @@ export function ProductRoute({ product }: { product: CostedProduct }) {
   );
 }
 
+/** Quantidade e minutos com vírgula e no máximo quatro casas, sem a cauda do cálculo exato. */
+const amount = (value: string) => Number(value).toLocaleString("pt-BR", { maximumFractionDigits: 4 });
+
 function QuoteMemory({ quote }: { quote: Quote }) {
+  const unpriced = quote.materials.filter((m) => m.unitCost === null).map((m) => m.name);
   return (
     <section>
       <h2>Custo direto por kit</h2>
       <strong className="price-result">
         {quote.direct === null ? "Pendente" : currency(minorUnits(quote.direct))}
       </strong>
+      {unpriced.length > 0 && (
+        <p role="status">
+          Sem compra registrada: {unpriced.join(", ")}. O custo do kit aparece depois que esses materiais tiverem uma
+          compra lançada em Compras.
+        </p>
+      )}
       <ul>
         {quote.materials.map((m, i) => (
           <li key={i}>
-            {m.name} · {m.quantity} {m.unit} × {m.unitCost ?? "sem compra"} = {m.amount ?? "pendente"}
+            {m.name} · {amount(m.quantity)} {m.unit} × {m.unitCost === null ? "sem compra" : money(m.unitCost)} ={" "}
+            {m.amount === null ? "pendente" : money(m.amount)}
           </li>
         ))}
         {quote.stages.map((s) => (
           <li key={s.name}>
-            {s.name} · {s.minutes} min × R$ {s.rate}/h ÷ 60 = R$ {s.amount}
+            {s.name} · {amount(s.minutes)} min × {money(s.rate)}/h ÷ 60 = {money(s.amount)}
           </li>
         ))}
       </ul>
       <p>
-        Materiais: {quote.materialTotal ?? "pendente"} · Mão de obra: {quote.labor} · Serviço externo: {quote.external}
+        Materiais: {quote.materialTotal === null ? "pendente" : money(quote.materialTotal)} · Mão de obra:{" "}
+        {money(quote.labor)} · Serviço externo: {money(quote.external)}
       </p>
       <p>Os totais somam os valores antes do arredondamento para centavos.</p>
     </section>
