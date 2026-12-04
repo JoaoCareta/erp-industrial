@@ -24,8 +24,16 @@ try {
     $env:ERP_RECENT_UPGRADE = 'check'
     & $Gradle test --rerun --tests erp.RecentUpgradeTest
     Copy-Item build/test-results/test/TEST-erp.RecentUpgradeTest.xml reports/upgrade-recent.xml
+    # Banco novo com a collation padrão do servidor de produção, que o compose não usa.
+    $grant = "CREATE DATABASE erp_server_default CHARACTER SET utf8mb4 COLLATE utf8mb4_uca1400_ai_ci; GRANT ALL ON erp_server_default.* TO 'erp'@'%';"
+    $grant | docker compose -p $Project exec -T db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -u root'
+    $env:DB_URL = $saved.Url -replace '/erp$', '/erp_server_default'
+    $env:ERP_SERVER_DEFAULT_COLLATION = 'check'
+    & $Gradle test --rerun --tests erp.ServerCollationTest
+    Copy-Item build/test-results/test/TEST-erp.ServerCollationTest.xml reports/server-collation.xml
 } finally {
     $env:DB_URL = $saved.Url
+    $env:ERP_SERVER_DEFAULT_COLLATION = $null
     $env:SPRING_FLYWAY_LOCATIONS = $saved.Locations
     $env:ERP_RECENT_UPGRADE = $saved.Mode
     $env:ERP_RECENT_COUNTS = $saved.Counts

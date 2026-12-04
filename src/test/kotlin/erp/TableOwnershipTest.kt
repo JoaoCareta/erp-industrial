@@ -88,7 +88,7 @@ class TableOwnershipTest {
     /** Vale a definição mais recente de cada visão: migrações posteriores a substituem com `create or replace`. */
     @Test fun viewsReadOtherContextsOnlyThroughPublishedViews() {
         val definition = Regex("""create\s+(?:or\s+replace\s+)?view\s+(\w+)\s+as([\s\S]*?);""", RegexOption.IGNORE_CASE)
-        val views = File("src/main/resources/db/migration").listFiles().orEmpty()
+        val views = File("src/main/resources/db/migration").listFiles().orEmpty().filter { it.name.startsWith("V") }
             .sortedBy { it.name.substringAfter('V').substringBefore("__").toInt() }
             .flatMap { file -> definition.findAll(file.readText()).map { it.groupValues[1].lowercase() to it.groupValues[2] } }
             .toMap()
