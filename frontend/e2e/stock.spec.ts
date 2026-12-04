@@ -42,6 +42,12 @@ test("inventário inicial preserva 100 placas após perder a resposta e reenviar
   await page.emulateMedia({ reducedMotion: "reduce" });
   await stock.click();
   await expect(page.getByRole("main")).toHaveCSS("animation-name", "none");
+  // O botão de cadastro fica à direita do menu de materiais, com topo e base alinhados aos do menu.
+  const register = page.getByRole("button", { name: "Cadastrar material", exact: true });
+  const [menu, button] = await Promise.all([material.boundingBox(), register.boundingBox()]);
+  expect(button?.x).toBeGreaterThan((menu?.x ?? 0) + (menu?.width ?? 0));
+  expect(Math.abs((button?.y ?? 0) - (menu?.y ?? 0))).toBeLessThanOrEqual(1);
+  expect(Math.abs((button?.height ?? 0) - (menu?.height ?? 0))).toBeLessThanOrEqual(1);
   await material.selectOption(materialId);
   await amount.fill("100");
 

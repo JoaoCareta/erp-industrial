@@ -99,19 +99,25 @@ export function StockPage({ materialId = "" }: Readonly<{ materialId?: string }>
     <>
       <StockTabs tab={tab} choose={choose} />
       <div id="stock-category-panel" role="tabpanel" aria-labelledby={"stock-tab-" + tab}>
-        {canRegister && !registering && (
-          <button type="button" className="stock-register" onClick={() => setRegistering(true)}>
-            Cadastrar {itemLabels[tab].toLocaleLowerCase("pt-BR")}
-          </button>
-        )}
+        <div className="stock-toolbar">
+          <ItemPicker tab={tab} list={list} retry={catalog.reload} selected={selected} select={setSelected} />
+          {canRegister && !registering && (
+            <button type="button" onClick={() => setRegistering(true)}>
+              Cadastrar {itemLabels[tab].toLocaleLowerCase("pt-BR")}
+            </button>
+          )}
+        </div>
         {registering && (
           <CatalogRegistration
             initialKind={registrationKinds[tab]}
             onSaved={registered}
+            onRemoved={() => {
+              materials.refresh();
+              products.refresh();
+            }}
             close={() => setRegistering(false)}
           />
         )}
-        <ItemPicker tab={tab} list={list} retry={catalog.reload} selected={selected} select={setSelected} />
         <ItemDetail tab={tab} list={list} selected={selected} material={material} />
       </div>
     </>

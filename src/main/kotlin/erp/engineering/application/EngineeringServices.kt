@@ -2,6 +2,8 @@ package erp.engineering.application
 
 import erp.access.api.AccountName
 import erp.access.api.AccountNames
+import erp.access.api.AuditedOperation
+import erp.access.api.OperationAudit
 import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.engineering.api.CatalogEntry
@@ -27,8 +29,10 @@ import erp.engineering.domain.Kind
 import erp.engineering.domain.PhotoContent
 import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
+import erp.shared.kernel.Actor
 import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.notFound
 import org.springframework.context.ApplicationEventPublisher
@@ -42,6 +46,8 @@ class CatalogService(
     private val items: CatalogRepository,
     private val photos: ItemPhotoRepository,
     private val stocked: StockedMaterials,
+    private val sheets: SheetRepository,
+    private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
 ) : CatalogLookup {
     fun list(group: GroupId, kind: Kind) = items.list(group, kind)
@@ -78,6 +84,20 @@ class CatalogService(
         if (photo != null) photos.replace(saved.id, content)
         events.publishEvent(CatalogChanged(group))
         return saved
+    }
+
+    /**
+     * Exclusão definitiva de um cadastro sem uso (veja [CatalogRules.requireRemovable]). Atômica: a trava do catálogo
+     * do grupo, a mesma da publicação, vem antes de ler as fichas, e a do item barra conta de estoque aberta no meio.
+     */
+    @Transactional
+    fun remove(group: GroupId, plant: PlantId, kind: Kind, id: UUID, actor: Actor) {
+        sheets.lockCatalog(group)
+        val item = items.lock(group, id, kind) ?: notFound("Cadastro ausente: $kind")
+        CatalogRules.requireRemovable(item, sheets.mentions(group, id))
+        CatalogRules.requireDeleted(item, items.delete(group, id, kind))
+        audit.record(actor, AuditedOperation.CATALOG_REMOVE, "$plant/catalog/$kind/$id", "${item.value.code} · ${item.value.name}")
+        events.publishEvent(CatalogChanged(group))
     }
 
     /** Foto de um material ou produto, restrita a [kind] quando informado. */

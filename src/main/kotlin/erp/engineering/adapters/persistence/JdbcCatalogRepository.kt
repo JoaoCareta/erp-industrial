@@ -22,6 +22,7 @@ import erp.engineering.domain.Sheet
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.conflict
 import erp.shared.kernel.stored
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
@@ -75,6 +76,14 @@ class JdbcCatalogRepository(private val db: JdbcTemplate) : CatalogRepository {
             input.code, input.name, input.dimension, input.active, input.categoryId, input.unitId, input.isSubproduct,
             group.value, id, kind.key,
         )
+    }
+
+    // A foto sai junto (`on delete cascade`); estoque, ordens, vendas, preços e outros cadastros barram pela chave.
+    override fun delete(group: GroupId, id: UUID, kind: Kind): Boolean = try {
+        db.update("delete from item where group_id=? and id=? and kind=?", group.value, id, kind.key)
+        true
+    } catch (_: DataIntegrityViolationException) {
+        false
     }
 
     private fun uniqueCode(write: () -> Int) {

@@ -25,6 +25,9 @@ interface CatalogRepository {
     fun insert(group: GroupId, id: UUID, kind: Kind, input: ItemInput)
 
     fun update(group: GroupId, id: UUID, kind: Kind, input: ItemInput)
+
+    /** Apaga o item e a foto; `false`, sem apagar nada, quando outro registro aponta para ele (chave estrangeira). */
+    fun delete(group: GroupId, id: UUID, kind: Kind): Boolean
 }
 
 data class StoredPublication(val product: UUID, val version: Int, val snapshot: PublicationSnapshot)
@@ -55,6 +58,9 @@ interface SheetRepository {
      * começa depois da trava e enxerga tudo o que a publicação anterior gravou.
      */
     fun lockCatalog(group: GroupId)
+
+    /** Algum rascunho ou versão publicada do grupo cita [item] no corpo gravado. */
+    fun mentions(group: GroupId, item: UUID): Boolean
 
     fun nextVersion(product: UUID): Int
 

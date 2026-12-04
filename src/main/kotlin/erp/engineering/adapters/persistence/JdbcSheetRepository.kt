@@ -72,6 +72,17 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
         db.update("insert into catalog_lock(group_id) values(?) on duplicate key update group_id=group_id", group.value)
     }
 
+    override fun mentions(group: GroupId, item: UUID): Boolean = db.one(
+        """select exists(select 1 from draft d join item i on i.id=d.product_id
+                where i.group_id=? and json_search(d.body,'one',?) is not null)
+            or exists(select 1 $ownedPublication and json_search(p.body,'one',?) is not null)""",
+        Boolean::class.java,
+        group.value,
+        item.toString(),
+        group.value,
+        item.toString(),
+    )
+
     override fun nextVersion(product: UUID): Int =
         db.one("select coalesce(max(version),0)+1 from publication where product_id=?", Int::class.java, product)
 

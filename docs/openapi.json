@@ -1517,6 +1517,22 @@
       }
     },
     "/api/units/{plant}/catalog/{kind}/{id}": {
+      "delete": {
+        "summary": "Excluir cadastro sem uso; só o administrador do grupo",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"in": "path", "name": "kind", "required": true, "schema": {"$ref": "#/components/schemas/Kind"}},
+          {"in": "path", "name": "id", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "204": {"description": "Exclusão confirmada"},
+          "400": {"description": "Dados inválidos"},
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Exige engineering.edit e administrador em todas as unidades do grupo"},
+          "404": {"description": "Registro ausente"},
+          "409": {"description": "Cadastro em ficha técnica ou já usado em outros registros; desative-o"}
+        }
+      },
       "put": {
         "summary": "Atualizar cadastro",
         "parameters": [
