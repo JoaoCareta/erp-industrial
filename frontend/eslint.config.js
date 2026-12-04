@@ -55,6 +55,12 @@ export default tseslint.config(
     },
   },
   {
+    // Regras que dependem dos tipos, iguais às que o SonarCloud aplica (typescript:S6582).
+    files: ["src/**/*.{ts,tsx}"],
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+    rules: { "@typescript-eslint/prefer-optional-chain": "error" },
+  },
+  {
     files: ["src/**/*.{ts,tsx}"],
     ignores: ["src/shared/api/**"],
     rules: {
