@@ -37,9 +37,9 @@ const amount = (value: string) => Number(value).toLocaleString("pt-BR", { maximu
 
 /** Custo de compra por unidade em centavos, arredondado (R$ 0,045 vira R$ 0,05): a tela mostra só duas casas. */
 function unitPrice(value: string) {
-  const [whole, fraction = ""] = value.split(".");
-  const cents = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0").slice(0, 2));
-  return currency(cents + (Number(fraction[2] ?? "0") >= 5 ? 1n : 0n));
+  const [whole, fraction] = `${value}.`.split(".");
+  const digits = `${fraction}000`;
+  return currency(BigInt(whole) * 100n + BigInt(digits.slice(0, 2)) + BigInt(Number(digits[2]) >= 5));
 }
 
 function QuoteMemory({ quote }: { quote: Quote }) {
