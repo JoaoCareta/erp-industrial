@@ -35,6 +35,13 @@ export function ProductRoute({ product }: { product: CostedProduct }) {
 /** Quantidade e minutos com vírgula e no máximo quatro casas, sem a cauda do cálculo exato. */
 const amount = (value: string) => Number(value).toLocaleString("pt-BR", { maximumFractionDigits: 4 });
 
+/** Custo de compra por unidade em centavos, arredondado (R$ 0,045 vira R$ 0,05): a tela mostra só duas casas. */
+function unitPrice(value: string) {
+  const [whole, fraction = ""] = value.split(".");
+  const cents = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0").slice(0, 2));
+  return currency(cents + (Number(fraction[2] ?? "0") >= 5 ? 1n : 0n));
+}
+
 function QuoteMemory({ quote }: { quote: Quote }) {
   const unpriced = quote.materials.filter((m) => m.amount === null).map((m) => m.name);
   // Sem a compra de algum material o servidor não fecha o total: mostra o que já se sabe e diz o que falta.
@@ -55,7 +62,7 @@ function QuoteMemory({ quote }: { quote: Quote }) {
       <ul>
         {quote.materials.map((m, i) => (
           <li key={i}>
-            {m.name} · {amount(m.quantity)} {m.unit} × {m.unitCost === null ? "sem compra" : money(m.unitCost)} ={" "}
+            {m.name} · {amount(m.quantity)} {m.unit} × {m.unitCost === null ? "sem compra" : unitPrice(m.unitCost)} ={" "}
             {m.amount === null ? "pendente" : money(m.amount)}
           </li>
         ))}
