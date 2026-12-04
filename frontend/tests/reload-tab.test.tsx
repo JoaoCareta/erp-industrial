@@ -1,0 +1,83 @@
+import React from "react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { expect, test, vi } from "vitest";
+import { AppShell } from "../src/app/AppShell";
+
+const plant = {
+  id: "eduk",
+  name: "Fábrica",
+  groupName: "Mundo Eduk",
+  actions: ["engineering.edit", "engineering.read", "team.read"],
+  sectors: [],
+};
+
+/** Conta as leituras do catálogo: cada recarga da Engenharia relê as listas. */
+function serve() {
+  const reads = vi.fn();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) => {
+      if (path === "/api/me/context") return new Response(JSON.stringify({ accountId: "a", units: [plant] }));
+      if (path.endsWith("/catalog/category")) reads();
+      return new Response("[]");
+    }),
+  );
+  return reads;
+}
+
+const click = async (name: string) => {
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name }));
+  });
+};
+
+async function openEngineering() {
+  render(<AppShell token={async () => "jwt"} logout={() => {}} />);
+  await screen.findByRole("button", { name: "Engenharia" });
+  await click("Engenharia");
+}
+
+test("clicar de novo na aba aberta recarrega a tela sem perguntar quando nada foi alterado", async () => {
+  const reads = serve();
+  await openEngineering();
+  await waitFor(() => expect(reads).toHaveBeenCalledTimes(1));
+  await click("Novo");
+  expect(screen.getByRole("heading", { name: "Cadastros" })).toBeTruthy();
+  await click("Engenharia");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await waitFor(() => expect(reads).toHaveBeenCalledTimes(2));
+  expect(screen.queryByRole("heading", { name: "Cadastros" })).toBeNull();
+});
+
+test("com um cadastro alterado e não salvo, pergunta antes de recarregar e descarta só na confirmação", async () => {
+  const reads = serve();
+  await openEngineering();
+  await click("Novo");
+  fireEvent.change(screen.getByLabelText("Código"), { target: { value: "MP-1" } });
+  await click("Engenharia");
+  expect(screen.getByRole("dialog", { name: "Recarregar a tela?" })).toBeTruthy();
+  await click("Continuar editando");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect((screen.getByLabelText("Código") as HTMLInputElement).value).toBe("MP-1");
+  await click("Engenharia");
+  await click("Recarregar e descartar");
+  await waitFor(() => expect(reads).toHaveBeenCalledTimes(2));
+  expect(screen.queryByLabelText("Código")).toBeNull();
+});
+
+test("formulário enviado ou fechado não conta como alteração pendente", async () => {
+  serve();
+  await openEngineering();
+  await click("Novo");
+  fireEvent.change(screen.getByLabelText("Código"), { target: { value: "MP-1" } });
+  await click("Cancelar cadastro");
+  await click("Engenharia");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await click("Novo");
+  fireEvent.change(screen.getByLabelText("Código"), { target: { value: "MP-2" } });
+  await act(async () => {
+    fireEvent.submit(screen.getByLabelText("Código").closest("form") as HTMLFormElement);
+  });
+  await click("Engenharia");
+  expect(screen.queryByRole("dialog")).toBeNull();
+});

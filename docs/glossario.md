@@ -12,6 +12,7 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Lançamento só de inclusão | gatilhos `*_append_only_*` | Todos | Lançamentos, conferências, vendas e o histórico de acesso não se apagam nem se reescrevem; a correção é um estorno. |
 | Ação concedida | `action` (`Actions`) | Access | Os nomes coincidem com a tabela `action`, por exemplo `stock.read`. |
 | Ficha técnica / versão publicada | `Sheet`, `publication` | Engineering | A OS copia a versão publicada no momento da criação. Publicar trava o catálogo do grupo (`catalog_lock`) antes de ler: publicações do mesmo grupo nunca correm juntas. |
+| Recarregar a tela | `useUnsavedEdits`, `ReloadDialog` (front, `app/ReloadGuard.tsx`) | Front | Clicar no item do menu da tela aberta a remonta e relê. Formulário com algo digitado depois do último envio faz a tela perguntar antes; formulário fechado não conta. |
 | Ordem de serviço (OS) | `ProductionOrder`, `OrderView` | Production | Estados: `draft`, `released`, `closed`. |
 | Apontamento de etapa | `StageReport` | Production | |
 | Perda na etapa | `StageCommand.lost`, `StageReport.lost` | Production | Sai do saldo da etapa e não segue para a próxima. Um apontamento pode ter só perda. |

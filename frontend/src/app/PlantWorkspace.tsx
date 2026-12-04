@@ -5,6 +5,7 @@ import type { Route } from "../shared/navigation/routes";
 import { PlantSessionContext, type PlantSession } from "../shared/session/PlantSession";
 import { allowedRoute, menu, menuPage, visibleMenu } from "./menu";
 import { PageContent } from "./pages";
+import { ReloadDialog, useUnsavedEdits } from "./ReloadGuard";
 
 export function StationHeader({
   controls,
@@ -50,7 +51,10 @@ function usePreparedSale(navigate: PlantSession["navigate"]) {
   return { navigate: go, sale: { draft, prepare, consume } };
 }
 
-/** Tela de uma unidade: menu pelas permissões e a rota atual. Cada tela lê a sessão por contexto React. */
+/**
+ * Tela de uma unidade: menu pelas permissões e a rota atual. Cada tela lê a sessão por contexto React.
+ * Clicar no item do menu da tela aberta a recarrega (remonta e relê tudo); com algo não salvo, pergunta antes.
+ */
 export function PlantWorkspace({
   session,
   route,
@@ -68,6 +72,19 @@ export function PlantWorkspace({
   const entries = visibleMenu(plant);
   const page = current && menuPage(current);
   const label = menu.find((entry) => entry.page === page)?.label;
+  const edits = useUnsavedEdits();
+  const [reloads, setReloads] = useState(0);
+  const [asking, setAsking] = useState(false);
+  function reload(target: Route["page"]) {
+    edits.forget();
+    navigate({ page: target } as Route);
+    setReloads((n) => n + 1);
+  }
+  function open(target: Route["page"]) {
+    if (target !== page) navigate({ page: target } as Route);
+    else if (edits.pending()) setAsking(true);
+    else reload(target);
+  }
   return (
     <PlantSessionContext.Provider value={value}>
       <StationHeader controls={controls}>
@@ -78,7 +95,7 @@ export function PlantWorkspace({
                 key={entry.page}
                 type="button"
                 aria-current={entry.page === page ? "page" : undefined}
-                onClick={() => navigate({ page: entry.page } as Route)}
+                onClick={() => open(entry.page)}
               >
                 {entry.label}
               </button>
@@ -86,7 +103,8 @@ export function PlantWorkspace({
           </nav>
         )}
       </StationHeader>
-      <main className="workspace-content" key={JSON.stringify(current)}>
+      {asking && page && <ReloadDialog reload={() => reload(page)} close={() => setAsking(false)} />}
+      <main className="workspace-content" key={JSON.stringify(current) + "#" + reloads} {...edits.watch}>
         {page !== "orders" && page !== "kanban" && <h1>{label ?? "Nenhum módulo liberado"}</h1>}
         {current && <PageContent route={current} sale={sale} />}
       </main>
