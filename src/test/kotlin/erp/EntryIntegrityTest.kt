@@ -1,5 +1,6 @@
 package erp
 
+import erp.access.domain.DEFAULT_TIME_ZONE
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -18,6 +19,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
 
 /**
@@ -32,7 +34,9 @@ class EntryIntegrityTest @Autowired constructor(val mvc: MockMvc, val db: JdbcTe
     private val base = "/api/units/$plant"
     private val issuer = System.getenv("OIDC_ISSUER")
     private val product = UUID.randomUUID()
-    private val today = LocalDate.now()
+
+    // A API data pelo fuso da fábrica; o relógio do CI está em UTC e passa da meia-noite antes de São Paulo.
+    private val today = LocalDate.now(ZoneId.of(DEFAULT_TIME_ZONE))
 
     private fun account(role: String): RequestPostProcessor {
         val id = UUID.randomUUID()

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { minorUnits, moneyText, moneyValue } from "../../shared/format/money";
+import { minorUnits, money, moneyText, moneyValue } from "../../shared/format/money";
 import { useRead } from "../../shared/reads/useRead";
 import { useApi } from "../../shared/session/PlantSession";
 import { AmountInput } from "../../shared/ui/AmountInput";
@@ -32,27 +32,49 @@ export function ProductRoute({ product }: { product: CostedProduct }) {
   );
 }
 
+/** Quantidade e minutos com vírgula e no máximo quatro casas, sem a cauda do cálculo exato. */
+const amount = (value: string) => Number(value).toLocaleString("pt-BR", { maximumFractionDigits: 4 });
+
+/** Custo de compra por unidade em centavos, arredondado (R$ 0,045 vira R$ 0,05): a tela mostra só duas casas. */
+function unitPrice(value: string) {
+  const [whole, fraction] = `${value}.`.split(".");
+  const digits = `${fraction}000`;
+  return currency(BigInt(whole) * 100n + BigInt(digits.slice(0, 2)) + BigInt(Number(digits[2]) >= 5));
+}
+
 function QuoteMemory({ quote }: { quote: Quote }) {
+  const unpriced = quote.materials.filter((m) => m.amount === null).map((m) => m.name);
+  // Sem a compra de algum material o servidor não fecha o total: mostra o que já se sabe e diz o que falta.
+  const known = [quote.labor, quote.external, ...quote.materials.map((m) => m.amount ?? "0")].reduce(
+    (sum, value) => sum + minorUnits(value),
+    0n,
+  );
   return (
     <section>
       <h2>Custo direto por kit</h2>
-      <strong className="price-result">
-        {quote.direct === null ? "Pendente" : currency(minorUnits(quote.direct))}
-      </strong>
+      <strong className="price-result">{currency(quote.direct === null ? known : minorUnits(quote.direct))}</strong>
+      {unpriced.length > 0 && (
+        <output>
+          Valor parcial, sem {unpriced.join(", ")}: esses materiais não têm compra registrada. Lance uma compra deles em
+          Compras para ver o custo completo.
+        </output>
+      )}
       <ul>
         {quote.materials.map((m, i) => (
           <li key={i}>
-            {m.name} · {m.quantity} {m.unit} × {m.unitCost ?? "sem compra"} = {m.amount ?? "pendente"}
+            {m.name} · {amount(m.quantity)} {m.unit} × {m.unitCost === null ? "sem compra" : unitPrice(m.unitCost)} ={" "}
+            {m.amount === null ? "pendente" : money(m.amount)}
           </li>
         ))}
         {quote.stages.map((s) => (
           <li key={s.name}>
-            {s.name} · {s.minutes} min × R$ {s.rate}/h ÷ 60 = R$ {s.amount}
+            {s.name} · {amount(s.minutes)} min × {money(s.rate)}/h ÷ 60 = {money(s.amount)}
           </li>
         ))}
       </ul>
       <p>
-        Materiais: {quote.materialTotal ?? "pendente"} · Mão de obra: {quote.labor} · Serviço externo: {quote.external}
+        Materiais: {quote.materialTotal === null ? "pendente" : money(quote.materialTotal)} · Mão de obra:{" "}
+        {money(quote.labor)} · Serviço externo: {money(quote.external)}
       </p>
       <p>Os totais somam os valores antes do arredondamento para centavos.</p>
     </section>
