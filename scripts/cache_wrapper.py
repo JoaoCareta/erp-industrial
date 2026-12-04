@@ -15,7 +15,7 @@ for line in Path("gradle/wrapper/gradle-wrapper.properties").read_text().splitli
 # Só baixa do servidor oficial do Gradle: o endereço é montado aqui; do arquivo vem só o nome da distribuição.
 DISTRIBUTIONS = "https://services.gradle.org/distributions/"
 archive = props["distributionUrl"].replace("\\:", ":").removeprefix(DISTRIBUTIONS)
-if not re.fullmatch(r"gradle-[0-9][0-9A-Za-z.-]*-(bin|all)\.zip", archive):
+if not re.fullmatch(r"gradle-\d[\dA-Za-z.-]*-(bin|all)\.zip", archive):
     raise ValueError("distributionUrl fora de " + DISTRIBUTIONS)
 url = DISTRIBUTIONS + archive
 number = int.from_bytes(hashlib.md5(url.encode(), usedforsecurity=False).digest(), "big")
