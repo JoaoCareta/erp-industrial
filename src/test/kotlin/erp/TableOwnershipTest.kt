@@ -59,7 +59,7 @@ class TableOwnershipTest {
 
     private val schema = File("src/main/resources/db").walk().filter { it.extension == "sql" }
         .flatMap {
-            Regex("""create\s+(?:or\s+replace\s+)?(?:table|view)\s+(?:if\s+not\s+exists\s+)?(\w+)""", RegexOption.IGNORE_CASE)
+            Regex("""create\s+(?:or\s+replace\s+)?(?:table|view)\s+(?:if\s+not\s+exists\s+)?`?(\w+)`?""", RegexOption.IGNORE_CASE)
                 .findAll(it.readText()).map { match -> match.groupValues[1].lowercase() }
         }
         .toSet()
@@ -85,11 +85,33 @@ class TableOwnershipTest {
         assertEquals(emptyList<String>(), violations)
     }
 
+    /**
+     * ADR 0011 (M1): cada módulo cria só as tabelas do seu dono — o acesso em `db/platform`, o resto em `db/erp` — e a
+     * plataforma nunca aponta FK para uma tabela do ERP.
+     */
+    @Test fun eachModuleCreatesOnlyItsOwnTables() {
+        val created = Regex("""create\s+(?:or\s+replace\s+)?(?:table|view)\s+`?(\w+)`?""", RegexOption.IGNORE_CASE)
+        val violations = MODULES.flatMap { module ->
+            File(module).listFiles().orEmpty().filter { it.extension == "sql" }.flatMap { file ->
+                created.findAll(file.readText()).map { it.groupValues[1].lowercase() }
+                    .filter { (it in owners.getValue("access")) != module.endsWith("platform") }
+                    .map { "${file.name} cria $it" }
+            }
+        }
+        val platformReferences = File(MODULES[0]).listFiles().orEmpty().flatMap { file ->
+            Regex("""(?i)references\s+`?(\w+)`?""").findAll(file.readText()).map { it.groupValues[1].lowercase() }
+                .filter { it !in owners.getValue("access") }.map { "${file.name} aponta FK para $it" }
+        }
+        assertEquals(emptyList<String>(), violations + platformReferences)
+    }
+
     /** Vale a definição mais recente de cada visão: migrações posteriores a substituem com `create or replace`. */
     @Test fun viewsReadOtherContextsOnlyThroughPublishedViews() {
         val definition = Regex("""create\s+(?:or\s+replace\s+)?view\s+(\w+)\s+as([\s\S]*?);""", RegexOption.IGNORE_CASE)
-        val views = File("src/main/resources/db/migration").listFiles().orEmpty().filter { it.name.startsWith("V") }
-            .sortedBy { it.name.substringAfter('V').substringBefore("__").toInt() }
+        val views = MODULES.flatMap { module ->
+            File(module).listFiles().orEmpty().filter { it.name.startsWith("V") }
+                .sortedBy { it.name.substringAfter('V').substringBefore("__").toInt() }
+        }
             .flatMap { file -> definition.findAll(file.readText()).map { it.groupValues[1].lowercase() to it.groupValues[2] } }
             .toMap()
         val ownerOf = owners.flatMap { (context, tables) -> tables.map { it to context } }.toMap()
@@ -99,5 +121,9 @@ class TableOwnershipTest {
                 .map { "$view lê $it" }.toSet()
         }
         assertEquals(emptyList<String>(), violations)
+    }
+
+    private companion object {
+        val MODULES = listOf("src/main/resources/db/platform", "src/main/resources/db/erp")
     }
 }
