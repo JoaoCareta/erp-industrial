@@ -6,7 +6,11 @@ import shutil
 import tempfile
 import urllib.request
 
-props = {key: value for key, value in (line.split("=", 1) for line in Path("gradle/wrapper/gradle-wrapper.properties").read_text().splitlines() if "=" in line)}
+props = {}
+for line in Path("gradle/wrapper/gradle-wrapper.properties").read_text().splitlines():
+    key, found, value = line.partition("=")
+    if found:
+        props[key] = value
 url = props["distributionUrl"].replace("\\:", ":")
 archive = url.split("/")[-1]
 number = int.from_bytes(hashlib.md5(url.encode(), usedforsecurity=False).digest(), "big")
