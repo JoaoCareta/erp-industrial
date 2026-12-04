@@ -21,6 +21,7 @@ import erp.production.api.BoardFinances
 import erp.production.api.ProtectedField
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.ensure
 import erp.shared.kernel.notFound
@@ -90,7 +91,7 @@ class SalesChannelService(
     /** A referência do canal prevalece; sem ela, vale o preço base do produto. */
     override fun referencePrice(plant: PlantId, product: UUID, channelId: String): BigDecimal? =
         (channels.stored(plant, product).find { it.id == channelId }?.ref ?: channels.basePrice(plant, product))
-            ?.let { BigDecimal.valueOf(it, 2) }
+            ?.let { Money.ofCents(it).amount }
 
     /** Canais habilitados com o preço sugerido (referência do canal ou preço base) e as taxas que valem para o produto. */
     override fun terms(plant: PlantId, product: UUID): List<SaleTerms> {
@@ -99,7 +100,7 @@ class SalesChannelService(
             SaleTerms(
                 it.id,
                 it.name,
-                (it.ref ?: base)?.let { cents -> BigDecimal.valueOf(cents, 2) },
+                (it.ref ?: base)?.let { cents -> Money.ofCents(cents).amount },
                 it.rates.commission,
                 it.fixedOverride ?: it.rates.fixed,
                 it.rates.payment,
@@ -156,7 +157,7 @@ class BoardFinanceQuery(private val costs: InternalCostRepository, private val c
         val amounts = mutableMapOf<UUID, MutableList<BoardAmount>>()
         fun add(id: UUID, amount: BoardAmount) = amounts.getOrPut(id) { mutableListOf() }.add(amount)
         for ((id, value) in costs.estimates(plant, orders.keys)) {
-            add(id, BoardAmount(ProtectedField.COSTS, "Custo unitário estimado", currency(atLeastCents(value))))
+            add(id, BoardAmount(ProtectedField.COSTS, "Custo unitário estimado", currency(Money.of(value).amount)))
         }
         val ordersByProduct = orders.entries.groupBy({ it.value }, { it.key })
         for (terms in channels.activeTerms(plant, ordersByProduct.keys)) {
@@ -174,7 +175,4 @@ class BoardFinanceQuery(private val costs: InternalCostRepository, private val c
     }
 
     private fun currency(value: BigDecimal) = "R$ " + value.toPlainString().replace('.', ',')
-
-    /** Mostra os centavos e conserva as casas além deles que a estimativa unitária tiver. */
-    private fun atLeastCents(value: BigDecimal) = value.stripTrailingZeros().let { if (it.scale() < 2) it.setScale(2) else it }
 }

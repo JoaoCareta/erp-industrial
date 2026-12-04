@@ -1,5 +1,6 @@
 package erp.costs.domain
 
+import erp.shared.kernel.Caps
 import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
@@ -46,7 +47,8 @@ data class ChannelChange(val name: String? = null, val active: Boolean? = null, 
 
 data class ListingChange(val ref: Replacement<Long?>? = null, val fixedOverride: Replacement<Long?>? = null)
 
-const val MAX_CENTS = 999_999_999_999_999L
+/** Preço e taxa fixa em centavos seguem o teto de preço unitário do kernel. */
+val MAX_CENTS = Caps.UNIT_PRICE_CENTS
 private const val WHOLE = 10_000L
 
 private fun Replacement<Long?>?.applyTo(previous: Long?, key: String, max: Long, min: Long = 0): Long? {

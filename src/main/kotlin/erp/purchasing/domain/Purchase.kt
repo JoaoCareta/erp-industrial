@@ -7,11 +7,11 @@ import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
+import erp.shared.kernel.isMoneyText
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
 
-private val AMOUNT = Regex("""\d{1,16}(\.\d{1,2})?""")
 
 /** Compra de matéria-prima. A entrada no estoque é a movimentação `movementId`; o estorno usa a chave `reversalId`. */
 data class Purchase(
@@ -54,7 +54,7 @@ data class PurchaseOrder(
             supplier: String,
         ): PurchaseOrder {
             val name = supplier.trim()
-            ensure(name.length in 1..Limits.PARTY_NAME && AMOUNT.matches(amount) && amount.toBigDecimal() <= Caps.DOCUMENT) {
+            ensure(name.length in 1..Limits.PARTY_NAME && isMoneyText(amount, Caps.DOCUMENT)) {
                 "Confira o fornecedor e o valor da compra (até R$ 100 bilhões)"
             }
             return PurchaseOrder(id, material, unit, Quantity.of(quantity), Money.of(amount.toBigDecimal()), date, name)

@@ -7,6 +7,8 @@ import erp.shared.kernel.Quantity
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
+import erp.shared.kernel.isMoneyText
+import erp.shared.kernel.money
 import erp.shared.kernel.moneyText
 import erp.shared.kernel.plain
 import java.math.BigDecimal
@@ -42,7 +44,6 @@ data class InternalValuation(
 /** Uso de um lote interno por um apontamento de outra OS. */
 data class LotUse(val orderId: UUID, val reportId: UUID, val movementId: UUID, val quantity: Quantity)
 
-private val TOTAL = Regex("""\d{1,16}(\.\d{1,2})?""")
 
 private fun BigDecimal.cents() = setScale(2, HALF_UP)
 
@@ -66,7 +67,7 @@ data class InternalCost(val estimate: BigDecimal, val source: String, val total:
     companion object {
         /** Custo total apurado em reais, com centavos. */
         fun total(text: String?): Money {
-            val valid = ensureNotNull(text?.takeIf { TOTAL.matches(it) && it.toBigDecimal() <= Caps.DOCUMENT }) {
+            val valid = ensureNotNull(text?.takeIf { isMoneyText(it, Caps.DOCUMENT) }) {
                 "Informe o custo total apurado da OS em reais, até R$ 100 bilhões"
             }
             return Money.of(valid.toBigDecimal())
@@ -104,10 +105,10 @@ data class InternalCost(val estimate: BigDecimal, val source: String, val total:
             }
             val provisionalValue = provisional(quantity)
             return InternalValuation(
-                basis?.estimate?.plain(), basis?.source, final?.toPlainString(),
+                basis?.estimate?.money(), basis?.source, final?.toPlainString(),
                 final?.takeIf {
                     received > 0
-                }?.divide(quantity, Limits.LEDGER_SCALE, HALF_UP)?.plain(),
+                }?.divide(quantity, 2, HALF_UP)?.toPlainString(),
                 received, lost, provisionalValue.toPlainString(),
                 ((final ?: provisionalValue) - provisionalValue).toPlainString(), (quantity - issued).plain(),
                 (cost(quantity) - cost(issued)).toPlainString(), valued,

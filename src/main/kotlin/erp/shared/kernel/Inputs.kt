@@ -16,6 +16,9 @@ object Caps {
     /** Preço ou custo unitário em reais. */
     val UNIT_PRICE = BigDecimal("1000000000")
 
+    /** [UNIT_PRICE] em centavos, para os valores que trafegam como inteiro (canais de venda). */
+    val UNIT_PRICE_CENTS: Long = UNIT_PRICE.movePointRight(2).longValueExact()
+
     /** Valor total de um documento (compra, encerramento de OS) em reais. */
     val DOCUMENT = BigDecimal("100000000000")
 }
@@ -65,9 +68,12 @@ object Login {
     fun valid(login: String) = pattern.matches(login)
 }
 
+/** O texto é um valor em reais com até duas casas, de zero até [max]: a única forma de dinheiro digitado no sistema. */
+fun isMoneyText(text: String, max: BigDecimal) = MONEY.matches(text) && text.toBigDecimal() <= max
+
 /** Valor em reais com até duas casas, de zero até [max]. */
 fun moneyText(text: String, max: BigDecimal, message: () -> String): Money {
-    ensure(MONEY.matches(text) && text.toBigDecimal() <= max, message)
+    ensure(isMoneyText(text, max), message)
     return Money.of(text.toBigDecimal())
 }
 

@@ -1,6 +1,8 @@
 package erp.costs.domain
 
+import erp.shared.kernel.Caps
 import erp.shared.kernel.ensure
+import erp.shared.kernel.isMoneyText
 import java.math.BigDecimal
 
 /**
@@ -10,13 +12,12 @@ import java.math.BigDecimal
 object StageRates {
     const val NAME_MAX = 80
     const val MAX = 50
-    private val RATE = Regex("""\d{1,13}(\.\d{1,2})?""")
 
     fun validate(rates: Map<String, String>): Map<String, BigDecimal> {
         ensure(rates.size in 1..MAX) { "Informe de 1 a $MAX etapas" }
         return rates.entries.associate { (stage, rate) ->
             ensure(stage.isNotBlank() && stage.length <= NAME_MAX) { "Confira o nome da etapa" }
-            ensure(RATE.matches(rate)) { "Informe o R$/hora de $stage com até duas casas decimais" }
+            ensure(isMoneyText(rate, Caps.UNIT_PRICE)) { "Informe o R$/hora de $stage com até duas casas decimais" }
             stage to rate.toBigDecimal().setScale(2)
         }
     }

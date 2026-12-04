@@ -202,6 +202,14 @@ class BoundariesTest {
         assertEquals(emptyList<String>(), violations)
     }
 
+    /** Dinheiro digitado tem duas casas e passa por `isMoneyText`/`moneyText` do kernel; uma cópia do regex diverge no teto. */
+    @Test fun moneyTextLivesInTheKernel() {
+        val copy = Regex("""\\d\{1,2\}\)\?""")
+        val violations = File("src/main/kotlin/erp").walk().filter { it.isFile && it.extension == "kt" && it.name != "Inputs.kt" }
+            .filter { copy.containsMatchIn(it.readText()) }.map { it.name }.toList()
+        assertEquals(emptyList<String>(), violations)
+    }
+
     /** Teste sem contexto Spring roda na suíte unitária e entra na mutação; esquecer a tag o esconde de ambas. */
     @Test fun springFreeTestsAreTagged() {
         val untagged = File("src/test/kotlin/erp").walk().filter { it.isFile && it.extension == "kt" }.filter { file ->

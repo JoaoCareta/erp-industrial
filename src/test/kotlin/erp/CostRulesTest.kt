@@ -48,7 +48,7 @@ class CostRulesTest {
     @Test fun priceDividesDirectCostPlusFeeByWhatTheChannelLeaves() {
         assertEquals(
             Quote(
-                listOf(CostLine("MDF", "0.5", "PL", "10", "5.00"), CostLine("Cola", "0.25", "g", "4", "1.00")),
+                listOf(CostLine("MDF", "0.5", "PL", "10.00", "5.00"), CostLine("Cola", "0.25", "g", "4.00", "1.00")),
                 listOf(StageCost("Corte", "3", "60", "3.00"), StageCost("Pintura", "1.5", "40", "1.00")),
                 "average", "1.00", "Loja", "6.00", "4.00", "11.00", "15.00",
             ),
@@ -131,7 +131,7 @@ class CostRulesTest {
     @Test fun valuationReportsEstimateFinalCostAndRemainder() {
         val valuation = InternalCost.value(InternalCost(BigDecimal("2.50"), "Ficha", Money.of(BigDecimal("100"))), 4, 1, emptyList())
         with(valuation) {
-            assertEquals(listOf("2.5", "Ficha", "100.00", "25"), listOf(estimatedUnitCost, estimateSource, finalTotal, finalUnitCost))
+            assertEquals(listOf("2.50", "Ficha", "100.00", "25.00"), listOf(estimatedUnitCost, estimateSource, finalTotal, finalUnitCost))
             assertEquals(listOf("10.00", "90.00", "4", "100.00"), listOf(provisionalValue, adjustment, remainingQuantity, remainingValue))
         }
         assertEquals(4 to 1, valuation.received to valuation.lost)

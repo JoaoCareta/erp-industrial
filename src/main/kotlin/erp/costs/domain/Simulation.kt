@@ -6,6 +6,7 @@ import erp.shared.kernel.DecimalText
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNotNull
+import erp.shared.kernel.isMoneyText
 import erp.shared.kernel.keyed
 import erp.shared.kernel.money
 import erp.shared.kernel.moneyText
@@ -48,7 +49,6 @@ data class Quote(
 data class RoutedMaterial(val materialId: UUID, val name: String, val unitCode: String, val perKit: Quantity)
 
 private val HOUR = 60.toBigDecimal()
-private val FEE = Regex("""\d{1,13}(\.\d{1,2})?""")
 
 private fun String.amount() = DecimalText.parse(this) { "Informe valores com até seis casas decimais" }
 
@@ -73,7 +73,7 @@ object CostSimulation {
     ): Quote {
         ensure(input.stages.map { it.name }.sorted() == steps.sorted()) { "Informe a taxa de cada etapa do roteiro" }
         ensureNotNull(keyed<PriceMethod>(input.method)) { "Confira o método de preço" }
-        ensure(FEE.matches(input.fixedFee)) { "Taxa fixa inválida" }
+        ensure(isMoneyText(input.fixedFee, Caps.UNIT_PRICE)) { "Taxa fixa inválida" }
         val fixedFee = input.fixedFee.toBigDecimal()
         val fraction = input.channel?.let { channel ->
             ensure(channel.trim().length in 1..120) { "Informe o canal de venda" }
@@ -90,7 +90,7 @@ object CostSimulation {
         val external = input.external.reais()
         val raw = materials.map { prices[it.materialId]?.multiply(it.perKit.value) }
         val lines = materials.mapIndexed { index, line ->
-            CostLine(line.name, line.perKit.value.toPlainString(), line.unitCode, prices[line.materialId]?.plain(), raw[index]?.money())
+            CostLine(line.name, line.perKit.value.toPlainString(), line.unitCode, prices[line.materialId]?.money(), raw[index]?.money())
         }
         val weighted = input.stages.map { stageMinutes.getValue(it.name) * it.rate.reais() }
         val stages = input.stages.mapIndexed { index, stage ->

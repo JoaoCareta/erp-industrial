@@ -9,8 +9,6 @@ import { costPaths, estimateInternalCost, type Valuation } from "../api";
 
 type Props = { orderId: string; unitCode: string; canEstimate: boolean; revision: number };
 
-const unitCost = (value: string) => "R$ " + displayQuantity(value, "").trim();
-
 function Closing({ cost, unitCode }: { cost: Valuation; unitCode: string }) {
   if (cost.finalTotal === null) return null;
   return (
@@ -22,7 +20,7 @@ function Closing({ cost, unitCode }: { cost: Valuation; unitCode: string }) {
       {cost.finalUnitCost !== null && (
         <div>
           <dt>Custo final por {unitCode}</dt>
-          <dd>{unitCost(cost.finalUnitCost)}</dd>
+          <dd>{money(cost.finalUnitCost)}</dd>
         </div>
       )}
       <div>
@@ -49,7 +47,7 @@ function Costed({ cost, unitCode }: { cost: Valuation & { estimatedUnitCost: str
         </div>
         <div>
           <dt>Estimativa por {unitCode}</dt>
-          <dd>{unitCost(cost.estimatedUnitCost)}</dd>
+          <dd>{money(cost.estimatedUnitCost)}</dd>
         </div>
         <div>
           <dt>Valor provisório das entradas</dt>

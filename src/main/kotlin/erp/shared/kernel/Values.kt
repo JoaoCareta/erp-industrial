@@ -116,9 +116,14 @@ class Money private constructor(val amount: BigDecimal) : Comparable<Money> {
 
     override fun toString(): String = amount.toPlainString()
 
+    /** O valor em centavos, exato porque o dinheiro tem sempre duas casas. */
+    val cents: Long get() = amount.movePointRight(2).longValueExact()
+
     companion object {
         val ZERO = of(BigDecimal.ZERO)
 
         fun of(value: BigDecimal) = Money(value.setScale(2, RoundingMode.HALF_UP))
+
+        fun ofCents(cents: Long) = Money(BigDecimal.valueOf(cents, 2))
     }
 }

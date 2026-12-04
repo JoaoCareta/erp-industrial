@@ -145,7 +145,7 @@ class DomainRulesTest {
         assertEquals("8.75", provisional.remainingValue)
 
         val closed = InternalCost.value(basis.copy(total = Money.of("20".toBigDecimal())), 10, 2, uses)
-        assertEquals("2", closed.finalUnitCost)
+        assertEquals("2.00", closed.finalUnitCost)
         assertEquals("6.00", closed.consumptions.single().value)
         assertEquals("2.25", closed.consumptions.single().adjustment)
         assertEquals("0.00", closed.lossValue)

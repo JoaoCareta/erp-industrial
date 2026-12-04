@@ -26,5 +26,8 @@ export function moneyText(raw: string): string {
   return rest.length ? whole + "," + rest.join("").slice(0, 2) : whole;
 }
 
+/** Rascunho de um campo em reais enquanto se digita: `10,` vira `10.` e a vírgula final continua na tela. */
+export const moneyDraft = (text: string) => text.replace(",", ".");
+
 /** Campo em reais (`10,5`) para o decimal da API (`10.5`). O inverso é `moneyText`. */
 export const moneyValue = (text: string) => text.replace(/,$/, "").replace(",", ".");

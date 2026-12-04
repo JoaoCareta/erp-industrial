@@ -466,8 +466,8 @@ test("custos exigem taxas por etapa e identificam material sem compra", async ()
               channel: "Loja",
               materials: [
                 { name: "MDF", quantity: "1", unit: "PL", unitCost: null, amount: null },
-                { name: "Parafuso", quantity: "8", unit: "un", unitCost: "0.045", amount: "0.36" },
-                { name: "Cola", quantity: "1", unit: "un", unitCost: "0.0375", amount: "0.04" },
+                { name: "Parafuso", quantity: "8", unit: "un", unitCost: "0.05", amount: "0.36" },
+                { name: "Cola", quantity: "1", unit: "un", unitCost: "0.04", amount: "0.04" },
               ],
               stages: [{ name: "Corte", minutes: "6", rate: "60", amount: "6.00" }],
               external: "0",
@@ -487,7 +487,7 @@ test("custos exigem taxas por etapa e identificam material sem compra", async ()
   await send("Calcular custo");
   await screen.findByText(/MDF · 1 PL × sem compra = pendente/);
   expect(screen.getByText("R$ 6,40", { exact: true })).toBeTruthy();
-  // Preço por unidade arredondado aos centavos, nunca cortado.
+  // O servidor manda o preço por unidade já em centavos; o total usa o preço exato (8 × 0,045 = 0,36).
   expect(screen.getByText(/Parafuso · 8 un × R\$ 0,05 = R\$ 0,36/)).toBeTruthy();
   expect(screen.getByText(/Cola · 1 un × R\$ 0,04 = R\$ 0,04/)).toBeTruthy();
   expect(screen.getByRole("status").textContent).toContain("Valor parcial, sem MDF:");

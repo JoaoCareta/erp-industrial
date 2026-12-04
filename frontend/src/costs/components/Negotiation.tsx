@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { moneyText } from "../../shared/format/money";
+import { moneyDraft, moneyText } from "../../shared/format/money";
 import { AmountInput } from "../../shared/ui/AmountInput";
 import { useApi } from "../../shared/session/PlantSession";
 import { simulate } from "../api";
@@ -54,7 +54,7 @@ function OfferFields({ offer, deal, reference, canTarget, calculating, change, c
         {inputLabels[mode]}
         <AmountInput
           value={moneyText(deal.input)}
-          onValue={(text) => change({ mode, input: text.replace(",", ".") })}
+          onValue={(text) => change({ mode, input: moneyDraft(text) })}
         />
       </label>
       {mode === "margin" && (
