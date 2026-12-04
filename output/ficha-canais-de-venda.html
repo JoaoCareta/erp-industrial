@@ -246,6 +246,11 @@
     });
   }
   el('save-retry').onclick=saveConfiguration;
+  function validChannel(c) {
+    return !!c && identifier(c.id) && typeof c.name==='string' && !!c.name.trim() && c.name.length<=70 &&
+      typeof c.active==='boolean' && !!c.rates &&
+      keys.every(k=>validAmount(c.rates[k],0,k==='fixed'?Number.MAX_SAFE_INTEGER:10000));
+  }
   function restoreConfiguration(snapshot) {
     const config=snapshot?.privateContent;
     if (config?.schema!=='erp-channels-1' || !Number.isSafeInteger(config.revision) ||
@@ -253,9 +258,7 @@
         !Array.isArray(config.productPrices) || stateBytes(snapshot)>=16384) return false;
     const restored=new Map(), seenNames=new Set(), seenPrices=new Set(), other=[];
     for (const c of config.channelSettings) {
-      if (!c || !identifier(c.id) || restored.has(c.id) || typeof c.name!=='string' ||
-          !c.name.trim() || c.name.length>70 || typeof c.active!=='boolean' || !c.rates ||
-          !keys.every(k=>validAmount(c.rates[k],0,k==='fixed'?Number.MAX_SAFE_INTEGER:10000))) return false;
+      if (!validChannel(c) || restored.has(c.id)) return false;
       const name=c.name.trim();
       const nameKey=name.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('pt-BR');
       if (seenNames.has(nameKey)) return false;
