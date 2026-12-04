@@ -40,6 +40,8 @@ O administrador vê o histórico em **Pessoas e acessos → Histórico de acesso
 
 A release que troca `db/migration` pelas baselines por módulo não sobe sobre o banco atual: a API nova recusa um banco sem `flyway_history_platform`, e a antiga recusa um banco sem `flyway_schema_history`. O corte é feito na máquina local, sobre uma réplica da produção, e chega ao servidor por restauração num banco novo. O banco atual fica intacto e é o caminho de volta. Os dados do cliente ficam só em `.erp-local/` (fora do git); os relatórios em `.erp-local/replica/ensaio/` têm só contagens e hashes. [ADR 0011](adr/0011-migracoes-por-modulo.md) · [Ferramenta](../scripts/cutover.ps1)
 
+**O que não muda.** O corte só troca o banco do ERP. O Keycloak de produção (realm, tema da tela de login, usuários e senhas) não é tocado: o deploy troca a `lib` da API e a interface e reinicia só a API. Ninguém refaz login com senha provisória nem troca senha; a tabela `account` vai para o banco novo com o mesmo emissor e o mesmo sujeito de cada pessoa (CHECKSUM conferido no passo 5). A senha provisória e o tema "Estação de turno" são só do Keycloak local (`infra/realm.json`), que nunca é importado em produção.
+
 **Antes da janela.**
 
 1. No CWP, o dono da hospedagem cria um banco novo vazio e concede tudo nele à conta de migração (`DB_MIGRATE_USER`); à conta de dados (`DB_USER`), só os privilégios da seção anterior. Por SSH, `show grants` das duas contas confere.
@@ -57,7 +59,7 @@ A release que troca `db/migration` pelas baselines por módulo não sobe sobre o
 | 5 | `cutover.ps1 -Step Ship -NewDatabase <banco novo>`: dump do `corte` sem `DEFINER`, restauração no banco novo (recusa se não estiver vazio) | contagem e `CHECKSUM` do banco novo iguais aos do `corte` |
 | 6 | Backup do `api.env` (`api.env.bak-<data>`); `DB_URL` aponta para o banco novo; sai `SPRING_FLYWAY_LOCATIONS` | `diff` com o backup mostra só essas linhas |
 | 7 | O dono aprova o **Deploy ERP**. O servidor puxa o pacote, troca a `lib` e reinicia a API; o Flyway só valida | o job confere a prova, a prontidão e o emissor |
-| 8 | Login real, extratos, OS, vendas e saldos | `/api/ready/detail` conta as migrações dos dois históricos; QA em `docs/qa/` |
+| 8 | Login real com a conta e a senha de sempre (sem troca de senha), extratos, OS, vendas e saldos | `/api/ready/detail` conta as migrações dos dois históricos; QA em `docs/qa/` |
 | 9 | Reabrir para o cliente | a partir daqui a volta deixa de ser trivial |
 
 **Volta atrás.** Até o passo 6: devolver o `DB_URL`, se já trocado, e `systemctl --user start erp-api`; a release antiga sobe no banco antigo. Se o passo 7 falhar, o `deploy_release.py` devolve a `lib` antiga, que recusa o banco novo: cancelar a execução do Deploy ERP no GitHub (o `pull_release.py` tenta de novo a cada 30 s enquanto ela está em andamento), devolver o `DB_URL` e reiniciar a API. A nova tentativa usa **Re-run failed jobs**. Depois do passo 9, as escritas novas existem só no banco novo: a correção é para frente.
