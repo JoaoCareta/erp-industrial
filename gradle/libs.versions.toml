@@ -1,0 +1,4 @@
+[libraries]
+archunit = "com.tngtech.archunit:archunit:1.4.1"
+pitest-entry = "org.pitest:pitest-entry:1.30.2"
+spring-boot-dependencies = "org.springframework.boot:spring-boot-dependencies:4.0.10"

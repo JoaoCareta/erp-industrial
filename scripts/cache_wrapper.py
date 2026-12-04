@@ -2,13 +2,22 @@
 import hashlib
 import os
 from pathlib import Path
+import re
 import shutil
 import tempfile
 import urllib.request
 
-props = dict(line.split("=", 1) for line in Path("gradle/wrapper/gradle-wrapper.properties").read_text().splitlines() if "=" in line)
-url = props["distributionUrl"].replace("\\:", ":")
-archive = url.split("/")[-1]
+props = {}
+for line in Path("gradle/wrapper/gradle-wrapper.properties").read_text().splitlines():
+    key, found, value = line.partition("=")
+    if found:
+        props[key] = value
+# Só baixa do servidor oficial do Gradle: o endereço é montado aqui; do arquivo vem só o nome da distribuição.
+DISTRIBUTIONS = "https://services.gradle.org/distributions/"
+archive = props["distributionUrl"].replace("\\:", ":").removeprefix(DISTRIBUTIONS)
+if not re.fullmatch(r"gradle-\d[\dA-Za-z.-]*-(bin|all)\.zip", archive):
+    raise ValueError("distributionUrl fora de " + DISTRIBUTIONS)
+url = DISTRIBUTIONS + archive
 number = int.from_bytes(hashlib.md5(url.encode(), usedforsecurity=False).digest(), "big")
 key = ""
 while number:

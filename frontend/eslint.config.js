@@ -59,6 +59,18 @@ export default tseslint.config(
     },
   },
   {
+    // Regras que dependem dos tipos, iguais às que o SonarCloud aplica (typescript:S6582).
+    files: ["src/**/*.{ts,tsx}"],
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+    rules: {
+      "@typescript-eslint/prefer-optional-chain": "error",
+      // Com tipos, estas regras do sonarjs passam a rodar, mas o perfil do SonarCloud não as aplica aqui.
+      "sonarjs/deprecation": "off",
+      "sonarjs/different-types-comparison": "off",
+      "sonarjs/function-return-type": "off",
+    },
+  },
+  {
     files: ["src/**/*.{ts,tsx}"],
     ignores: ["src/shared/api/**"],
     rules: {

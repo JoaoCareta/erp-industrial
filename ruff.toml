@@ -3,7 +3,8 @@ target-version = "py310"
 include = ["scripts/**/*.py"]
 
 [lint]
-select = ["E", "F", "W", "B", "SIM", "C90"]
+# C416 é a python:S7500 do Sonar (compreensão que só repassa o iterável).
+select = ["E", "F", "W", "B", "SIM", "C90", "C416"]
 # Linha longa e lista escrita como "a b c".split() são escolhas de leitura, não defeitos.
 ignore = ["E501", "SIM905"]
 

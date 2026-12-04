@@ -1,5 +1,9 @@
 # Só o que difere do padrão do detekt. O estilo de linha é do ktlint (.editorconfig, 140 colunas).
 complexity:
+  # Mesmo limite da regra kotlin:S3776 do SonarCloud.
+  CognitiveComplexMethod:
+    active: true
+    allowedComplexity: 15
   LargeClass:
     allowedLines: 300
   LongParameterList:

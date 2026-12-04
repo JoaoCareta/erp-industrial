@@ -151,18 +151,22 @@ class ProductionVisibility(
         val lanes = linkedMapOf<String, MutableList<PreviewCard>>()
         val finished = mutableListOf<PreviewCard>()
         for (order in board(plant, projection(plant, scope, ProductionView.BOARD), execution.board(plant))) {
-            for (piece in order.pieces) {
-                for (step in piece.steps) {
-                    val cards = lanes.getOrPut(step.name) { mutableListOf() }
-                    if (step.available != "0") cards.add(previewCard(order, piece, step, step.available))
-                    if (step == piece.steps.last() && piece.includesLastStep != false && step.completed != "0") {
-                        finished.add(previewCard(order, piece, step, step.completed))
-                    }
-                }
-            }
+            collectPreview(order, lanes, finished)
         }
         val done = if (finished.isEmpty()) emptyList() else listOf(PreviewLane("Concluído", finished))
         return BoardPreview(true, lanes.map { PreviewLane(it.key, it.value) } + done)
+    }
+
+    private fun collectPreview(order: Execution, lanes: MutableMap<String, MutableList<PreviewCard>>, finished: MutableList<PreviewCard>) {
+        for (piece in order.pieces) {
+            for (step in piece.steps) {
+                val cards = lanes.getOrPut(step.name) { mutableListOf() }
+                if (step.available != "0") cards.add(previewCard(order, piece, step, step.available))
+                if (step == piece.steps.last() && piece.includesLastStep != false && step.completed != "0") {
+                    finished.add(previewCard(order, piece, step, step.completed))
+                }
+            }
+        }
     }
 
     private fun previewCard(order: Execution, piece: PieceProgress, step: StageProgress, quantity: String): PreviewCard {
