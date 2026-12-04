@@ -53,10 +53,12 @@ class OpenedMaterialAccounts(private val accounts: MaterialAccounts) : StockedMa
 class MaterialLedgerService(
     private val catalog: StockCatalog,
     private val accounts: MaterialAccounts,
+    private val costs: OpeningCostRepository,
     private val lots: InternalLots,
     private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
-) : MaterialStock, OpeningCosts {
+) : MaterialStock,
+    OpeningCosts {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun list(group: GroupId, plant: PlantId): List<StockMaterial> {
         val active = catalog.list(group).associate { it.id to it.account() }
@@ -93,7 +95,7 @@ class MaterialLedgerService(
 
     override fun reversedMovements(plant: PlantId, among: Collection<UUID>): Set<UUID> = accounts.reversedSources(plant, among)
 
-    override fun unitCosts(plant: PlantId, materials: Set<UUID>) = accounts.openingCosts(plant, materials)
+    override fun unitCosts(plant: PlantId, materials: Set<UUID>) = costs.stored(plant, materials)
 
     /**
      * Grava o custo do inventário inicial sob o bloqueio da conta, que nasce no primeiro lançamento: sem ele não há estoque a
@@ -102,9 +104,9 @@ class MaterialLedgerService(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun setOpeningCost(plant: PlantId, material: UUID, text: String, actor: Actor) {
         if (accounts.lock(plant, material) == null) conflict("Registre o inventário inicial antes de informar o custo")
-        val current = accounts.openingCosts(plant, listOf(material))[material]
+        val current = costs.stored(plant, listOf(material))[material]
         val cost = OpeningCost.change(current, text) ?: return
-        accounts.storeOpeningCost(plant, material, cost.amount)
+        costs.store(plant, material, cost.amount)
         audit.record(
             actor,
             AuditedOperation.STOCK_OPENING_COST_CHANGE,

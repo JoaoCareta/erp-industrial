@@ -240,7 +240,10 @@ class WorkbookCommercialTest @Autowired constructor(
 
     @Test fun openingCostPricesAMaterialUntilItsFirstPurchase() {
         val wood = item(Kind.MATERIAL, "Placa do inventário", plate)
-        publish(listOf(PieceLine(item(Kind.PART, "Peça de teste"), 1, listOf("Conferência"))), listOf(MaterialLine(wood, plate, BigDecimal.ONE)))
+        publish(
+            listOf(PieceLine(item(Kind.PART, "Peça de teste"), 1, listOf("Conferência"))),
+            listOf(MaterialLine(wood, plate, BigDecimal.ONE)),
+        )
         put("stock/materials/$wood/opening/${UUID.randomUUID()}", mapOf("unitId" to plate, "quantity" to "500"))
         fun unitCost() = call(
             HttpMethod.POST,

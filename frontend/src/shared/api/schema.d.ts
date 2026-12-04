@@ -2089,7 +2089,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Informar o custo unitário do inventário inicial
+         * Informar o custo unitário do inventário inicial (só administrador)
          * @description Custos usa este valor enquanto o material não tiver compra. Repetir o custo gravado não grava nem audita.
          */
         put: {
@@ -8508,7 +8508,7 @@ export interface components {
             next: string | null;
             /** @description Custo unitário do inventário inicial em reais; nulo sem custo informado ou para quem não vê stock.data.costs */
             openingCost?: string | null;
-            /** @description A conta vê e informa o custo do inventário inicial (stock.data.costs) */
+            /** @description A conta vê o custo do inventário inicial (stock.data.costs); só o administrador altera */
             showsCosts?: boolean;
             /** @description Uma página do extrato, do mais recente para o mais antigo */
             movements: components["schemas"]["StockMovement"][];

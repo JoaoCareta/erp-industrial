@@ -12,11 +12,11 @@ import erp.production.api.StageLocator
 import erp.production.api.StageTotals
 import erp.purchasing.api.PriceMethod
 import erp.purchasing.api.PurchasePrices
-import erp.stock.api.OpeningCosts
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.web.TrustedIssuers
+import erp.stock.api.OpeningCosts
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -88,10 +88,11 @@ class PortContractTest @Autowired constructor(
     }
 
     /** Material sem custo do inventário inicial fica fora do mapa, e a simulação o trata como sem preço. */
-    @Test fun openingCostsListOnlyCostedMaterials() =
+    @Test fun openingCostsListOnlyCostedMaterials() {
         assertEquals(emptyMap<UUID, Any>(), openingCosts.unitCosts(plant, setOf(UUID.randomUUID())))
+    }
 
-    @Test fun pendingServicesAreEmptyWithoutLots()= assertTrue(services.groups(plant).isEmpty())
+    @Test fun pendingServicesAreEmptyWithoutLots() = assertTrue(services.groups(plant).isEmpty())
 
     /** A segurança recusa o token de um emissor que não é cliente ativo: o provedor responde nulo, sem erro. */
     @Test fun trustedIssuersIgnoreUnknownIssuers() = assertNull(issuers.jwks("https://desconhecido.example/realms/x"))

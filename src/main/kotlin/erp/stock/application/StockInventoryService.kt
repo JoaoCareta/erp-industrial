@@ -82,7 +82,13 @@ class StockInventoryService(
         val balance = stock.balance(scope.group, plant, material, cursor)
         val costs = scope.shows(Permission.STOCK_COSTS)
         return balance.copy(
-            movements = if (scope.shows(Permission.STOCK_PEOPLE)) balance.movements else balance.movements.map { it.copy(actorName = null) },
+            movements = if (scope.shows(Permission.STOCK_PEOPLE)) {
+                balance.movements
+            } else {
+                balance.movements.map {
+                    it.copy(actorName = null)
+                }
+            },
             openingCost = if (costs) openingCosts.unitCosts(plant, setOf(material))[material]?.let { Money.of(it).toString() } else null,
             showsCosts = costs,
         )
