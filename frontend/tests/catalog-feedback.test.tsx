@@ -162,3 +162,38 @@ test("a falha ao ler o catálogo aparece no aviso da página, e Fechar cadastros
   fireEvent.click(screen.getByRole("button", { name: "Fechar cadastros" }));
   expect(document.querySelector(".catalog-panel")).toBeNull();
 });
+
+test("o + ao lado da unidade cadastra a unidade nova e já a escolhe no material", async () => {
+  const units = [unit];
+  const api = vi.fn(async (path: string, method?: string, body?: unknown) => {
+    if (method === "POST") {
+      const saved = { id: "kg", kind: "unit", value: { ...(body as typeof unit.value), active: true } };
+      units.push(saved);
+      return saved;
+    }
+    if (path === "catalog/unit") return units;
+    if (path === "catalog/category") return [category];
+    return [];
+  });
+  renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit"] });
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Novo" }));
+  type("Tipo", "material");
+  fireEvent.click(screen.getByRole("button", { name: "Cadastrar nova unidade" }));
+  const dialog = screen.getByRole("dialog", { name: "Nova unidade de referência" });
+  expect(within(dialog).getByText("Já cadastradas: UN · Unidade")).toBeTruthy();
+  fireEvent.change(within(dialog).getByLabelText("Código"), { target: { value: "KG" } });
+  fireEvent.change(within(dialog).getByLabelText("Descrição"), { target: { value: "Quilograma" } });
+  fireEvent.change(within(dialog).getByLabelText("Dimensão"), { target: { value: "massa" } });
+  await act(async () => {
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar e usar" }));
+  });
+  expect(api).toHaveBeenCalledWith("catalog/unit", "POST", {
+    code: "KG",
+    name: "Quilograma",
+    active: true,
+    dimension: "massa",
+  });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect((screen.getByLabelText("Unidade de referência") as HTMLSelectElement).value).toBe("kg");
+});

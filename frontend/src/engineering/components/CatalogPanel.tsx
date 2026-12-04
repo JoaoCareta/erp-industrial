@@ -101,7 +101,9 @@ export function CatalogPanel({ all, initialKind, save, close }: Props) {
                 set={(dimension) => setValue({ ...value, dimension })}
               />
             )}
-            {stored === "material" && <ReferenceSelects all={all} value={value} set={setValue} />}
+            {stored === "material" && (
+              <ReferenceSelects all={all} value={value} set={setValue} saveUnit={(unit) => save("unit", "", unit)} />
+            )}
             {(stored === "material" || stored === "product") && (
               <ItemPhotoField
                 key={photoEditor}
