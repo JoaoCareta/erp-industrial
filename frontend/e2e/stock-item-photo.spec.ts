@@ -30,7 +30,7 @@ test("a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque
   await editor();
   await page.getByLabel("Código", { exact: true }).fill(code);
   await page.getByLabel("Descrição", { exact: true }).fill(name);
-  await page.getByRole("combobox", { name: "Categoria de referência", exact: true }).selectOption(category);
+  await page.getByRole("combobox", { name: "Categoria", exact: true }).selectOption(category);
   await page.getByRole("combobox", { name: "Unidade de referência", exact: true }).selectOption(unit);
   await page.getByLabel("Foto do item").setInputFiles({
     name: "placa-branca.png",

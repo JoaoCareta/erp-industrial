@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { kindLabels, type Catalog, type Item, type ItemValue } from "../domain/catalog";
+import { type Catalog, type Item, type ItemValue } from "../domain/catalog";
 
 const activeOptions = (items: Item[]) =>
   items
@@ -22,6 +22,12 @@ export function TextInput({ label, value, max, set }: TextInputProps) {
   );
 }
 
+/** O Tipo já diz que o item é matéria-prima; a categoria é a família dele, cadastrada em Tipo › Categoria. */
+const referenceText = {
+  category: { label: "Categoria", empty: "Família do material: MDF, ferragem, tinta…" },
+  unit: { label: "Unidade de referência", empty: "Selecione" },
+};
+
 export function ReferenceSelects({
   all,
   value,
@@ -35,9 +41,9 @@ export function ReferenceSelects({
     const field = k === "unit" ? "unitId" : "categoryId";
     return (
       <label key={k}>
-        {kindLabels[k]} de referência
+        {referenceText[k].label}
         <select required value={value[field] || ""} onChange={(e) => set({ ...value, [field]: e.target.value })}>
-          <option value="">Selecione</option>
+          <option value="">{referenceText[k].empty}</option>
           {activeOptions(all[k])}
         </select>
       </label>
