@@ -12,6 +12,7 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Lançamento só de inclusão | gatilhos `*_append_only_*` | Todos | Lançamentos, conferências, vendas e o histórico de acesso não se apagam nem se reescrevem; a correção é um estorno. |
 | Ação concedida | `action` (`Actions`) | Access | Os nomes coincidem com a tabela `action`, por exemplo `stock.read`. |
 | Ficha técnica / versão publicada | `Sheet`, `publication` | Engineering | A OS copia a versão publicada no momento da criação. Publicar trava o catálogo do grupo (`catalog_lock`) antes de ler: publicações do mesmo grupo nunca correm juntas. |
+| Excluir cadastro | `CatalogService.remove`, `CatalogRules.requireRemovable`/`requireDeleted`, `AuditedOperation.CATALOG_REMOVE` | Engineering | Só o administrador do grupo (`engineering.edit` e `admin.open` em todas as unidades) exclui, e só o cadastro que nada usa: citado numa ficha (rascunho ou versão) ou apontado por estoque, OS, venda, preço ou outro cadastro, ele fica e é desativado (Ativo). Trava o catálogo do grupo, como a publicação, e vai para o histórico de acessos. |
 | Recarregar a tela | `useUnsavedEdits`, `ReloadDialog` (front, `app/ReloadGuard.tsx`) | Front | Clicar no item do menu da tela aberta a remonta e relê. Formulário com algo digitado depois do último envio faz a tela perguntar antes; formulário fechado não conta. |
 | Ordem de serviço (OS) | `ProductionOrder`, `OrderView` | Production | Estados: `draft`, `released`, `closed`. |
 | Apontamento de etapa | `StageReport` | Production | |

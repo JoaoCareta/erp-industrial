@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { StatusLine } from "../../shared/ui/StatusLine";
 import { useApi } from "../../shared/session/PlantSession";
-import { loadCatalog, materialCatalogs, saveItem } from "../api";
+import { loadCatalog, materialCatalogs, removeItem, saveItem } from "../api";
 import { emptyCatalog, type Catalog, type ItemValue, type Kind, type PhotoChange } from "../domain/catalog";
 import { CatalogPanel } from "./CatalogPanel";
 import { MaterialPreview } from "./MaterialPreview";
@@ -33,8 +33,19 @@ export function EngineeringPage() {
     }
     return saved;
   };
+  const remove = async (kind: Kind, id: string) => {
+    await removeItem(api, kind, id);
+    await run(reload);
+  };
   const panel = catalog && (
-    <CatalogPanel key={catalog.key} all={all} initialKind={catalog.kind} save={save} close={() => setCatalog(null)} />
+    <CatalogPanel
+      key={catalog.key}
+      all={all}
+      initialKind={catalog.kind}
+      save={save}
+      remove={remove}
+      close={() => setCatalog(null)}
+    />
   );
   return (
     <>

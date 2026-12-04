@@ -17,12 +17,15 @@ import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.engineering.domain.Sheet
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import tools.jackson.databind.DeserializationFeature
 import tools.jackson.databind.ObjectMapper
@@ -70,6 +73,13 @@ class CatalogController(private val catalog: CatalogService) {
     @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
     fun update(access: PlantAccess, @PathVariable kind: String, @PathVariable id: UUID, @RequestBody input: ItemRequest): Item =
         catalog.save(access.group, Kind.parse(kind), input.input(), id, input.photo())
+
+    /** Exclusão definitiva, só para o administrador do grupo; cadastro em uso é recusado com 409. */
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @RequiresAction(Permission.ENGINEERING_EDIT, Permission.ADMIN_OPEN, group = true)
+    fun remove(access: PlantAccess, @PathVariable kind: String, @PathVariable id: UUID) =
+        catalog.remove(access.group, access.plant, Kind.parse(kind), id, access.actor)
 
     @ScopedProjection
     @GetMapping("/{id}/photo")

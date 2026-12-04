@@ -7,7 +7,6 @@ import {
   formKinds,
   formLabels,
   itemsOf,
-  matches,
   storedKind,
   withClassification,
   type Catalog,
@@ -17,26 +16,23 @@ import {
   type Kind,
   type PhotoChange,
 } from "../domain/catalog";
-import {
-  ActiveCheckbox,
-  CatalogEntry,
-  ReferenceSelects,
-  SaveFeedback,
-  TextInput,
-  useSaveFeedback,
-} from "./CatalogFields";
+import { ActiveCheckbox, ReferenceSelects, SaveFeedback, TextInput, useSaveFeedback } from "./CatalogFields";
 import { ItemPhotoField } from "./ItemPhotoField";
+import { CatalogList } from "./CatalogList";
+import { RemoveItem } from "./RemoveItem";
 
 type Props = {
   all: Catalog;
   initialKind: FormKind;
   /** Grava o item; a promessa rejeitada traz a mensagem do servidor, mostrada no próprio painel. */
   save: (kind: Kind, id: string, value: ItemValue & { photo?: PhotoChange }) => Promise<Item>;
+  /** Exclui de vez um cadastro sem uso; o servidor recusa o que já está em ficha, estoque ou outro registro. */
+  remove: (kind: Kind, id: string) => Promise<void>;
   close: () => void;
 };
 
 /** Cadastros de categorias, unidades, matérias-primas, subprodutos, produtos e peças. */
-export function CatalogPanel({ all, initialKind, save, close }: Readonly<Props>) {
+export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly<Props>) {
   const canEdit = usePermission("engineering.edit");
   const [kind, setKind] = useState<FormKind>(initialKind);
   const [value, setValue] = useState<ItemValue>(blankValue);
@@ -59,6 +55,8 @@ export function CatalogPanel({ all, initialKind, save, close }: Readonly<Props>)
   const stored = storedKind(kind);
   const items = itemsOf(all, kind);
   const editing = all[stored].find((i) => i.id === id);
+  const removeEditing = (item: Item) =>
+    send(remove(stored, item.id), "Cadastro excluído: " + item.value.code + " · " + item.value.name, reset);
   return (
     <section className="catalog-panel">
       <h2>Cadastros</h2>
@@ -129,32 +127,23 @@ export function CatalogPanel({ all, initialKind, save, close }: Readonly<Props>)
             <button type="button" onClick={close}>
               Cancelar cadastro
             </button>
+            {editing && <RemoveItem item={editing} disabled={saving} remove={() => removeEditing(editing)} />}
             <SaveFeedback feedback={feedback} />
           </>
         )}
       </form>
-      <h3>Itens cadastrados · {formLabels[kind]}</h3>
-      <p>Clique em um item para editá-lo.</p>
-      <label>
-        Filtrar itens cadastrados{" "}
-        <input value={query} placeholder="Código ou descrição" onChange={(e) => setQuery(e.target.value)} />
-      </label>
-      <ul>
-        {items
-          .filter((i) => matches(i, query))
-          .map((i) => (
-            <CatalogEntry
-              key={i.id}
-              item={i}
-              selected={id === i.id}
-              open={() => {
-                resetPhoto();
-                setId(i.id);
-                setValue(i.value);
-              }}
-            />
-          ))}
-      </ul>
+      <CatalogList
+        items={items}
+        label={formLabels[kind]}
+        selected={id}
+        query={query}
+        setQuery={setQuery}
+        open={(i) => {
+          resetPhoto();
+          setId(i.id);
+          setValue(i.value);
+        }}
+      />
     </section>
   );
 }

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useApi } from "../../shared/session/PlantSession";
 import { ReadError } from "../../shared/ui/ReadError";
-import { loadCatalog, saveItem } from "../api";
+import { loadCatalog, removeItem, saveItem } from "../api";
 import type { Catalog, FormKind, Item, ItemValue, Kind, PhotoChange } from "../domain/catalog";
 import { CatalogPanel } from "./CatalogPanel";
 
@@ -9,11 +9,13 @@ type Props = {
   initialKind: FormKind;
   /** Chamado depois de cada gravação aceita, para a tela que abriu o cadastro reler o que mostra. */
   onSaved: (item: Item) => void;
+  /** Chamado depois de uma exclusão aceita, pelo mesmo motivo. */
+  onRemoved?: () => void;
   close: () => void;
 };
 
 /** O formulário de cadastros da Engenharia, aberto fora dela (no Estoque, por exemplo). */
-export function CatalogRegistration({ initialKind, onSaved, close }: Readonly<Props>) {
+export function CatalogRegistration({ initialKind, onSaved, onRemoved, close }: Readonly<Props>) {
   const api = useApi();
   const [all, setAll] = useState<Catalog | "error" | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -37,5 +39,10 @@ export function CatalogRegistration({ initialKind, onSaved, close }: Readonly<Pr
     loadCatalog(api).then(setAll, () => undefined);
     return saved;
   };
-  return <CatalogPanel all={all} initialKind={initialKind} save={save} close={close} />;
+  const remove = async (kind: Kind, id: string) => {
+    await removeItem(api, kind, id);
+    onRemoved?.();
+    loadCatalog(api).then(setAll, () => undefined);
+  };
+  return <CatalogPanel all={all} initialKind={initialKind} save={save} remove={remove} close={close} />;
 }

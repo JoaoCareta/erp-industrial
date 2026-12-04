@@ -111,6 +111,10 @@ export function StockPage({ materialId = "" }: Readonly<{ materialId?: string }>
           <CatalogRegistration
             initialKind={registrationKinds[tab]}
             onSaved={registered}
+            onRemoved={() => {
+              materials.refresh();
+              products.refresh();
+            }}
             close={() => setRegistering(false)}
           />
         )}
