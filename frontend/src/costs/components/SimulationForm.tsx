@@ -54,10 +54,10 @@ function QuoteMemory({ quote }: { quote: Quote }) {
       <h2>Custo direto por kit</h2>
       <strong className="price-result">{currency(quote.direct === null ? known : minorUnits(quote.direct))}</strong>
       {unpriced.length > 0 && (
-        <p role="status">
+        <output>
           Valor parcial, sem {unpriced.join(", ")}: esses materiais não têm compra registrada. Lance uma compra deles em
           Compras para ver o custo completo.
-        </p>
+        </output>
       )}
       <ul>
         {quote.materials.map((m, i) => (
