@@ -3,10 +3,10 @@ package erp
 import erp.engineering.application.CatalogService
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
-import erp.shared.adapters.persistence.one
 import erp.stock.api.MaterialPosted
 import erp.stock.api.OpeningCostChanged
 import erp.stock.api.ReservationLine
@@ -459,7 +459,8 @@ class StockTest @Autowired constructor(
         assertEquals("40.00", get(path(id))["openingCost"].stringValue())
     }
 
-    @Test fun openingCostNeedsTheStockCostsField() {
+    /** Ver o custo pede o campo `stock.data.costs`; alterar, além disso, só o administrador. */
+    @Test fun openingCostIsShownWithTheCostsFieldAndChangedOnlyByAdministrators() {
         val (id, unit) = material()
         put("${path(id)}/opening/${UUID.randomUUID()}", incoming(unit))
         put("${path(id)}/opening-cost", mapOf("unitCost" to "12.50"))
@@ -479,8 +480,11 @@ class StockTest @Autowired constructor(
             assertFalse(hidden["showsCosts"].booleanValue())
             put("${path(id)}/opening-cost", mapOf("unitCost" to "1"), 403, ana)
             grant("stock.data.costs")
-            assertTrue(get(path(id), actor = ana)["showsCosts"].booleanValue())
-            assertEquals("1.00", put("${path(id)}/opening-cost", mapOf("unitCost" to "1"), actor = ana)["openingCost"].stringValue())
+            val shown = get(path(id), actor = ana)
+            assertTrue(shown["showsCosts"].booleanValue())
+            assertEquals("12.50", shown["openingCost"].stringValue())
+            put("${path(id)}/opening-cost", mapOf("unitCost" to "1"), 403, ana)
+            assertEquals("12.50", get(path(id))["openingCost"].stringValue())
         } finally {
             db.update("delete from person_rule where plant_id='eduk' and account_id=?", member)
             db.update("delete from user_policy where plant_id='eduk' and account_id=?", member)

@@ -570,7 +570,7 @@ test("custo do inventário inicial é salvo em reais e volta com duas casas", as
     if (path === "stock/materials/mdf") return costed;
     throw Error(path);
   });
-  renderWithPlant(<StockPage materialId="mdf" />, { api, actions: ["stock.read", "stock.write"] });
+  renderWithPlant(<StockPage materialId="mdf" />, { api, actions: ["stock.read", "stock.write", "admin.open"] });
   const field = await screen.findByLabelText("Custo unitário (R$ por PL)");
   click("Salvar custo");
   expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Informe o custo unitário.");
@@ -581,7 +581,7 @@ test("custo do inventário inicial é salvo em reais e volta com duas casas", as
   expect((screen.getByLabelText("Custo unitário (R$ por PL)") as HTMLInputElement).value).toBe("35,90");
 });
 
-test("custo do inventário inicial some sem o campo de custos e é só leitura sem lançar estoque", async () => {
+test("custo do inventário inicial some sem o campo de custos e é só leitura para quem não é administrador", async () => {
   let shown = { ...balance, showsCosts: false, openingCost: null as string | null };
   const api = vi.fn(async (path: string) => {
     if (path === "stock/materials") return [material];
@@ -594,7 +594,7 @@ test("custo do inventário inicial some sem o campo de custos e é só leitura s
   expect(screen.queryByText(/Custo do inventário inicial/)).toBeNull();
   view.unmount();
   shown = { ...balance, showsCosts: true, openingCost: "35.90" };
-  renderWithPlant(<StockPage materialId="mdf" />, { api, actions: ["stock.read"] });
+  renderWithPlant(<StockPage materialId="mdf" />, { api, actions: ["stock.read", "stock.write"] });
   await screen.findByText(/Custo do inventário inicial: R\$ 35,90 por PL\./);
   expect(screen.queryByRole("button", { name: "Salvar custo" })).toBeNull();
 });

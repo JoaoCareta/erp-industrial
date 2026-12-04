@@ -100,10 +100,10 @@ class StockController(
         return shown(access, materialId)
     }
 
-    /** Quem lança e vê os custos do Estoque informa o custo unitário do inventário inicial, usado em Custos sem compra. */
+    /** Só o administrador informa o custo unitário do inventário inicial, usado em Custos enquanto o material não tem compra. */
     @ScopedProjection
     @PutMapping("/{materialId}/opening-cost")
-    @RequiresAction(Permission.STOCK_OPEN, Permission.STOCK_WRITE)
+    @RequiresAction(Permission.STOCK_OPEN, Permission.STOCK_WRITE, Permission.ADMIN_OPEN)
     fun openingCost(access: PlantAccess, @PathVariable materialId: UUID, @RequestBody input: OpeningCostInput): Balance {
         val scope = authorizer.unitScope(access.actor, Permission.STOCK_OPEN, access.plant)
         if (!scope.shows(Permission.STOCK_COSTS)) forbidden()

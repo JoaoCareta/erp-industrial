@@ -1,22 +1,23 @@
 import React, { useState } from "react";
 import { money, moneyText, moneyValue } from "../../shared/format/money";
-import { useApi } from "../../shared/session/PlantSession";
+import { useApi, usePermission } from "../../shared/session/PlantSession";
 import { AmountInput } from "../../shared/ui/AmountInput";
 import { formText } from "../../shared/ui/forms";
 import { saveOpeningCost } from "../api";
 import type { Balance } from "../domain/movements";
 
-type Props = { materialId: string; balance: Balance; canWrite: boolean; saved: (balance: Balance) => void };
+type Props = { materialId: string; balance: Balance; saved: (balance: Balance) => void };
 type Status = { ok: boolean; text: string } | null;
 
 const USE = "Custos usa este valor enquanto o material não tiver compra registrada.";
 
 /**
- * Custo unitário do inventário inicial, só para quem vê os custos do Estoque. Aparece depois do primeiro lançamento:
- * o inventário guarda só a quantidade, e sem este custo o material fica sem preço na simulação de Custos.
+ * Custo unitário do inventário inicial, só para quem vê os custos do Estoque; só o administrador altera. Aparece depois do
+ * primeiro lançamento: o inventário guarda só a quantidade, e sem este custo o material fica sem preço na simulação de Custos.
  */
-export function OpeningCost({ materialId, balance, canWrite, saved }: Readonly<Props>) {
+export function OpeningCost({ materialId, balance, saved }: Readonly<Props>) {
   const api = useApi();
+  const canWrite = usePermission("admin.open");
   const [status, setStatus] = useState<Status>(null);
   const [busy, setBusy] = useState(false);
   if (!balance.showsCosts || balance.movementCount === 0) return null;
@@ -52,7 +53,7 @@ export function OpeningCost({ materialId, balance, canWrite, saved }: Readonly<P
     >
       <fieldset disabled={busy}>
         <legend>Custo do inventário inicial</legend>
-        <div className="row">
+        <div className="row pricing-fields">
           <label>
             Custo unitário (R$ por {unit})
             <AmountInput name="openingCost" key={cost ?? ""} defaultValue={cost === null ? "" : moneyText(cost)} />

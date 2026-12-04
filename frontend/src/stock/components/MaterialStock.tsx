@@ -62,7 +62,7 @@ export function MaterialStock({ material }: Readonly<{ material: StockMaterial }
         available={display(balance.available, balance.unitCode)}
       />
       <RelatedItems category={material.category} items={relatedItems(material)} />
-      <OpeningCost materialId={material.id} balance={balance} canWrite={canWrite} saved={current.setValue} />
+      <OpeningCost materialId={material.id} balance={balance} saved={current.setValue} />
       {notice && <StatusLine>{notice}</StatusLine>}
       {canWrite && (
         <section key={open?.requestId ?? source?.requestId ?? "entry"} aria-label="Lançamentos de estoque">

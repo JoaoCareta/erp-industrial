@@ -1000,7 +1000,7 @@
     },
     "/api/units/{plant}/stock/materials/{materialId}/opening-cost": {
       "put": {
-        "summary": "Informar o custo unitário do inventário inicial",
+        "summary": "Informar o custo unitário do inventário inicial (só administrador)",
         "description": "Custos usa este valor enquanto o material não tiver compra. Repetir o custo gravado não grava nem audita.",
         "parameters": [
           {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
@@ -7252,7 +7252,7 @@
             "pattern": "^\\d{1,13}\\.\\d{2}$",
             "description": "Custo unitário do inventário inicial em reais; nulo sem custo informado ou para quem não vê stock.data.costs"
           },
-          "showsCosts": {"type": "boolean", "description": "A conta vê e informa o custo do inventário inicial (stock.data.costs)"},
+          "showsCosts": {"type": "boolean", "description": "A conta vê o custo do inventário inicial (stock.data.costs); só o administrador altera"},
           "movements": {
             "type": "array",
             "description": "Uma página do extrato, do mais recente para o mais antigo",
