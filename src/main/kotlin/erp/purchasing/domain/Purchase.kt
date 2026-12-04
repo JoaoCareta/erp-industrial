@@ -12,7 +12,6 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
 
-
 /** Compra de matéria-prima. A entrada no estoque é a movimentação `movementId`; o estorno usa a chave `reversalId`. */
 data class Purchase(
     val id: UUID,

@@ -35,7 +35,6 @@ data class Supplement(val id: UUID, val date: LocalDate, val quantity: Int, val 
     }
 }
 
-
 /** Pedido de envio a um terceiro. Em kits, `pieceIndex` é -1. */
 data class Dispatch(
     val orderId: UUID,

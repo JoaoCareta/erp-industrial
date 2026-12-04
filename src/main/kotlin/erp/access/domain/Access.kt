@@ -60,6 +60,3 @@ data class OperationalGrantDecision(val requestId: UUID, val account: UUID, val 
     fun sameAs(other: OperationalGrantDecision) =
         account == other.account && action == other.action && enabled == other.enabled && reason == other.reason
 }
-
-/** O que a tela precisa para levar ao login do cliente: nome exibido, realm e cliente público do login. */
-data class TenantLogin(val name: String, val realm: String, val clientId: String = "erp-web")

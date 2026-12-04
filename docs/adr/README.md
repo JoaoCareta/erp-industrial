@@ -12,6 +12,7 @@ Cada arquivo registra uma decisão que não é óbvia lendo o código. Uma decis
 | [0006](0006-visoes-publicadas.md) | Uma visão do banco lê outro contexto só por visões publicadas |
 | [0007](0007-piso-de-mutacao.md) | Piso de 90% de mutação no domínio, com os mutantes equivalentes registrados |
 | [0008](0008-dinheiro-com-duas-casas.md) | Dinheiro com duas casas em todo o sistema; só a conta intermediária usa precisão cheia |
+| [0009](0009-login-por-cliente.md) | Login por cliente: um emissor, um endereço e um segredo do diretório por grupo |
 
 ## Formato
 

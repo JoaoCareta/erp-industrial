@@ -6,6 +6,10 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 |---|---|---|---|
 | Fábrica (unidade) | `plant`, `PlantId` | Access | O código usa `plant`. A rota pública mantém `/api/units/{plant}`, e o segmento `units` só muda em um PR de contrato. |
 | Grupo | `group`, `GroupId` | Access | O catálogo de engenharia é do grupo e vale para todas as suas fábricas. |
+| Cliente (empresa) | `tenant`, `TenantRealm`, `TenantLogin` | Access | Um grupo com o próprio emissor de login (realm), endereço (`web_host`) e cliente do diretório. A tela diz "Empresa"; o Keycloak diz "realm"; o código diz `tenant` e o identifica pelo `GroupId`. Suspenso, perde o login na hora ([ADR 0009](adr/0009-login-por-cliente.md)). |
+| Instalação original | `OwnInstallation` | Access | O cliente que já existia antes do login por cliente: emissor e chaves vêm de `OIDC_ISSUER` e `OIDC_JWKS`, e o diretório usa `ERP_DIRECTORY_SECRET`. |
+| Registro removido | `removed_record` | Access | Ficha completa (membros, direitos, regras) de conta, equipe ou perfil removidos, guardada só para inclusão. |
+| Lançamento só de inclusão | gatilhos `*_append_only_*` | Todos | Lançamentos, conferências, vendas e o histórico de acesso não se apagam nem se reescrevem; a correção é um estorno. |
 | Ação concedida | `action` (`Actions`) | Access | Os nomes coincidem com a tabela `action`, por exemplo `stock.read`. |
 | Ficha técnica / versão publicada | `Sheet`, `publication` | Engineering | A OS copia a versão publicada no momento da criação. |
 | Ordem de serviço (OS) | `ProductionOrder`, `OrderView` | Production | Estados: `draft`, `released`, `closed`. |

@@ -1,8 +1,9 @@
 package erp.access.adapters.directory
 
+import erp.access.adapters.OwnInstallation
 import erp.access.application.DirectoryIdentity
-import erp.access.application.TenantRealm
 import erp.access.application.TenantRepository
+import erp.access.domain.TenantRealm
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.web.DirectoryStatus
@@ -35,7 +36,7 @@ private val TIMEOUT: Duration = Duration.ofSeconds(8)
  */
 @Component
 class DirectorySettings(
-    @param:Value("\${OIDC_ISSUER:}") val trustedIssuer: String,
+    val own: OwnInstallation,
     @param:Value("\${ERP_DIRECTORY_BASE:}") val base: String,
     @param:Value("\${ERP_DIRECTORY_CLIENT:erp-directory}") val clientId: String,
     @param:Value("\${ERP_DIRECTORY_SECRET:}") val secret: String,
@@ -48,7 +49,7 @@ class DirectorySettings(
     fun secretFor(issuer: String, group: GroupId): String? {
         val file = secrets.takeIf { it.isNotBlank() }?.let { Path.of(it, group.value + ".secret") }
         if (file != null && Files.isRegularFile(file)) return Files.readString(file).trim().ifBlank { null }
-        return secret.takeIf { issuer == trustedIssuer && it.isNotBlank() }
+        return secret.takeIf { own.owns(issuer) && it.isNotBlank() }
     }
 }
 
@@ -93,7 +94,7 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
         val tenant = realmOf(issuer)
         val secret = settings.secretFor(issuer, tenant.group)
         if (base.isBlank() || secret == null) unavailable()
-        val client = if (issuer == settings.trustedIssuer) settings.clientId else tenant.directoryClient
+        val client = if (settings.own.owns(issuer)) settings.clientId else tenant.directoryClient
         val body = "grant_type=client_credentials&client_id=" + segment(client) + "&client_secret=" + segment(secret)
         val realm = segment(tenant.realm)
         val request = HttpRequest.newBuilder(URI.create("$base/realms/$realm/protocol/openid-connect/token"))

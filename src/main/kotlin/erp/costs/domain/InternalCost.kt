@@ -44,7 +44,6 @@ data class InternalValuation(
 /** Uso de um lote interno por um apontamento de outra OS. */
 data class LotUse(val orderId: UUID, val reportId: UUID, val movementId: UUID, val quantity: Quantity)
 
-
 private fun BigDecimal.cents() = setScale(2, HALF_UP)
 
 /**
