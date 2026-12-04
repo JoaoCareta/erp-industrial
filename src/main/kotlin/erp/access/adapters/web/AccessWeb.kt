@@ -4,6 +4,8 @@ import erp.access.api.Permission
 import erp.access.api.PlantAccess
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
+import erp.access.api.UnitModule
+import erp.access.api.UnitRoutes
 import erp.access.application.AuthorizationService
 import erp.access.application.OperationalGrants
 import erp.access.application.TeamQuery
@@ -95,6 +97,7 @@ data class GrantDecisionRequest(val enabled: Boolean, val reason: String, val re
 /** Ações operacionais das contas legadas; só o administrador da fábrica consulta e decide. */
 @RestController
 @RequestMapping("/api/units/{plant}/operational-access")
+@UnitRoutes(UnitModule.ADMINISTRATION)
 class OperationalAccessController(private val grants: OperationalGrants) {
     @GetMapping
     fun list(@PathVariable plant: String): GrantPage = grants.page(currentActor(), PlantId(plant))

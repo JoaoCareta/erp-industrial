@@ -1,5 +1,7 @@
 package erp.access.adapters.web
 
+import erp.access.api.UnitModule
+import erp.access.api.UnitRoutes
 import erp.access.application.AdministrationQuery
 import erp.access.application.PersonAdministrationService
 import erp.access.application.ProfileAdministrationService
@@ -34,6 +36,7 @@ import java.util.UUID
 
 @RestController
 @RequestMapping("/api/units/{plant}/user-administration")
+@UnitRoutes(UnitModule.ADMINISTRATION)
 class UserAdministrationController(
     private val directory: AdministrationQuery,
     private val people: PersonAdministrationService,

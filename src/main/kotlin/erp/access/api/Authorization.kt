@@ -33,6 +33,31 @@ data class PlantAccess(val plant: PlantId, val group: GroupId, val actor: Actor,
 annotation class ScopedProjection
 
 /**
+ * Módulo de origem dos registros de uma rota de unidade: o `id` do módulo no catálogo de permissões, mais a
+ * administração. Sem [ScopedProjection], a conta gerenciada precisa do módulo inteiro (`UnitProjectionGuard`).
+ */
+enum class UnitModule(override val key: String) : Keyed {
+    ADMINISTRATION("administration"),
+    COSTS("costs"),
+    DASHBOARD("dashboard"),
+    ENGINEERING("engineering"),
+    ORDERS("orders"),
+    OUTSOURCING("outsourcing"),
+    PLANNING("planning"),
+    PURCHASES("purchases"),
+    SALES("sales"),
+    STOCK("stock"),
+}
+
+/**
+ * Declara, no controller, o módulo das rotas `/api/units/{plant}/...`. Uma rota de unidade sem a marca falha fechada
+ * para conta gerenciada; `BoundariesTest.unitRoutesDeclareTheirModule` exige a marca.
+ */
+@Target(AnnotationTarget.CLASS)
+@Retention(AnnotationRetention.RUNTIME)
+annotation class UnitRoutes(val module: UnitModule)
+
+/**
  * Registros e campos que uma ação alcança na fábrica: a fábrica inteira ([unrestricted]) ou alguns [sectors].
  * Um campo protegido (`<módulo>.data.<campo>`) segue o mesmo setor da linha que o contém.
  * [legacy] indica conta ainda sem política gerenciada, que enxerga todos os campos da ação concedida.

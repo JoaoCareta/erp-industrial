@@ -8,6 +8,8 @@ import erp.access.api.PlantAccess
 import erp.access.api.RecordScope
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
+import erp.access.api.UnitModule
+import erp.access.api.UnitRoutes
 import erp.costs.application.CostingService
 import erp.costs.application.InternalCostService
 import erp.costs.application.SalesChannelService
@@ -57,6 +59,7 @@ data class ChannelView(
 
 @RestController
 @RequestMapping("/api/units/{plant}/costs")
+@UnitRoutes(UnitModule.COSTS)
 class CostingController(private val costing: CostingService, private val authorizer: Authorizer) {
     @ScopedProjection
     @GetMapping("/products")
@@ -102,6 +105,7 @@ class CostingController(private val costing: CostingService, private val authori
 /** Configuração dos canais de venda: taxas da fábrica e preço de referência por produto. */
 @RestController
 @RequestMapping("/api/units/{plant}/costs")
+@UnitRoutes(UnitModule.COSTS)
 class ChannelController(private val channels: SalesChannelService, private val authorizer: Authorizer) {
     @ScopedProjection
     @GetMapping("/channels")
@@ -182,6 +186,7 @@ data class EstimateCorrection(val unitCost: String, val source: String, val reas
 
 @RestController
 @RequestMapping("/api/units/{plant}/costs/internal-orders/{id}")
+@UnitRoutes(UnitModule.COSTS)
 class InternalCostController(private val costs: InternalCostService, private val authorizer: Authorizer) {
     @ScopedProjection
     @GetMapping

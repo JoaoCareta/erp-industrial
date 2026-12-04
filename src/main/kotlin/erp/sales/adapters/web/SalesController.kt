@@ -6,6 +6,8 @@ import erp.access.api.PlantAccess
 import erp.access.api.PlantDirectory
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
+import erp.access.api.UnitModule
+import erp.access.api.UnitRoutes
 import erp.costs.api.ActiveSalesChannel
 import erp.costs.api.SalesChannelDirectory
 import erp.sales.application.ProductBalance
@@ -66,6 +68,7 @@ private fun JsonNode.kits(minimum: Int) = integerAtLeast(minimum, "Informe de $m
 
 @RestController
 @RequestMapping("/api/units/{plant}/sales")
+@UnitRoutes(UnitModule.SALES)
 class SalesController(
     private val sales: SalesService,
     private val channels: SalesChannelDirectory,

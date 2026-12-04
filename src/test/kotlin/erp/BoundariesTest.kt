@@ -15,8 +15,12 @@ import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices
 import erp.access.api.Authorizer
 import erp.access.api.PersonScopes
 import erp.access.api.RequiresAction
+import erp.access.api.ScopedProjection
+import erp.access.api.UnitModule
+import erp.access.api.UnitRoutes
 import erp.access.application.AdministrationGate
 import erp.access.application.AuthorizationService
+import erp.access.domain.PermissionCatalog
 import erp.shared.kernel.Keyed
 import erp.shared.web.PUBLIC_ROUTES
 import erp.shared.web.PublicRoute
@@ -26,6 +30,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.core.annotation.AnnotatedElementUtils
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -173,6 +178,27 @@ class BoundariesTest {
             method.getAnnotationOfType(GetMapping::class.java).value.single()
         }
         assertEquals(PUBLIC_ROUTES.sorted(), public.sorted())
+    }
+
+    /**
+     * Rota de unidade sem `@ScopedProjection` fica num controller que declara o módulo com `@UnitRoutes`: é por ele que o
+     * `UnitProjectionGuard` exige o módulo inteiro da conta gerenciada. O módulo existe no catálogo de permissões.
+     */
+    @Test fun unitRoutesDeclareTheirModule() {
+        val unmarked = classes.filter { it.isAnnotatedWith(RestController::class.java) && !it.isAnnotatedWith(UnitRoutes::class.java) }
+            .flatMap { it.methods }
+            .filter { method -> !method.isAnnotatedWith(ScopedProjection::class.java) && path(method).startsWith("/api/units/") }
+            .map { it.fullName }
+        assertEquals(emptyList<String>(), unmarked)
+        val modules = PermissionCatalog.modules.map { it.id }.toSet()
+        assertEquals(emptyList<UnitModule>(), UnitModule.entries.filter { it != UnitModule.ADMINISTRATION && it.key !in modules })
+    }
+
+    private fun path(method: JavaMethod): String {
+        val reflected = method.reflect() as? java.lang.reflect.Method ?: return ""
+        val route = AnnotatedElementUtils.findMergedAnnotation(reflected, RequestMapping::class.java) ?: return ""
+        val base = AnnotatedElementUtils.findMergedAnnotation(reflected.declaringClass, RequestMapping::class.java)?.path?.firstOrNull()
+        return base.orEmpty() + route.path.firstOrNull().orEmpty()
     }
 
     private val routeAnnotations = listOf(
