@@ -1,9 +1,10 @@
 """Comparador de bancos do ADR 0011 sem servidor: normalização, assinatura dos dados e diferenças."""
+import argparse
 from datetime import datetime
 from decimal import Decimal
 import unittest
 
-from database_compare import differences, is_history, normalize, signature
+from database_compare import differences, is_history, local_path, name, normalize, signature
 
 
 class DatabaseCompareTest(unittest.TestCase):
@@ -33,6 +34,15 @@ class DatabaseCompareTest(unittest.TestCase):
         self.assertEqual(["/item/rows: 2 != 3", "/only_left: só no primeiro", "/only_right: só no segundo"],
                          differences(left, right))
         self.assertEqual([], differences(left, left))
+
+    def test_arguments_refuse_injection_and_paths_outside_the_repository(self):
+        self.assertEqual("producao_2", name("producao_2"))
+        for bad in ["a;b", "x' or '1", "a b", ""]:
+            with self.assertRaises(argparse.ArgumentTypeError):
+                name(bad)
+        self.assertTrue(local_path("build/x.json").is_absolute())
+        with self.assertRaises(argparse.ArgumentTypeError):
+            local_path("../fora.json")
 
 
 if __name__ == "__main__":

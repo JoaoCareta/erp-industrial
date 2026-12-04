@@ -59,6 +59,11 @@ class CutoverTest {
     fun completesTheBaselines() = core("latest")
 
     private fun core(target: String) {
-        for (module in listOf(SchemaModule.PLATFORM, SchemaModule.ERP)) module.configure(base).target(target).load().migrate()
+        for (module in listOf(
+            SchemaModule.PLATFORM,
+            SchemaModule.ERP,
+        )) {
+            module.configure(base, SchemaModule.CLASSPATH).target(target).load().migrate()
+        }
     }
 }

@@ -12,6 +12,7 @@ from decimal import Decimal
 import hashlib
 import json
 import os
+from pathlib import Path
 import re
 import sys
 
@@ -156,6 +157,21 @@ def differences(left, right, path=""):
                                      f"!= {json.dumps(right, ensure_ascii=False, default=str)}"]
 
 
+def name(value):
+    """Host, conta ou banco: só letras, dígitos, ponto, hífen e sublinhado."""
+    if not re.fullmatch(r"[\w.-]{1,64}", value, re.ASCII):
+        raise argparse.ArgumentTypeError(f"nome inválido: {value!r}")
+    return value
+
+
+def local_path(value):
+    """Os retratos ficam dentro do repositório (build/, .erp-local/)."""
+    path = Path(value).resolve()
+    if not path.is_relative_to(Path.cwd().resolve()):
+        raise argparse.ArgumentTypeError(f"fora do repositório: {value}")
+    return path
+
+
 def connect(args):
     import pymysql
     return pymysql.connect(host=args.host, port=args.port, user=args.user, password=os.environ["ERP_COMPARE_PASSWORD"],
@@ -177,14 +193,14 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     take = commands.add_parser("snapshot", help="grava o retrato de um banco (senha em ERP_COMPARE_PASSWORD)")
     take.add_argument("kind", choices=["schema", "data"])
-    take.add_argument("--host", default="127.0.0.1")
+    take.add_argument("--host", default="127.0.0.1", type=name)
     take.add_argument("--port", type=int, default=3306)
-    take.add_argument("--user", required=True)
-    take.add_argument("--database", required=True)
-    take.add_argument("--out", required=True)
+    take.add_argument("--user", required=True, type=name)
+    take.add_argument("--database", required=True, type=name)
+    take.add_argument("--out", required=True, type=local_path)
     compare = commands.add_parser("diff", help="compara dois retratos; sai com 1 se divergirem")
-    compare.add_argument("left")
-    compare.add_argument("right")
+    compare.add_argument("left", type=local_path)
+    compare.add_argument("right", type=local_path)
     args = parser.parse_args(argv)
     if args.command == "snapshot":
         with connect(args) as connection:

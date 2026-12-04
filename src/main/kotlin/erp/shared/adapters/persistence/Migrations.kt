@@ -22,13 +22,11 @@ enum class SchemaModule(override val key: String, private val location: String) 
 
     val history get() = "flyway_history_$key"
 
-    override fun toString() = key
-
     /**
      * A configuração de base (conexão, conta de migração, placeholders) com a pasta e o histórico do módulo. [root] é
      * de onde vêm as pastas: o classpath, ou outra revisão extraída em disco no ensaio de upgrade.
      */
-    fun configure(base: Configuration, root: String = CLASSPATH): FluentConfiguration =
+    fun configure(base: Configuration, root: String): FluentConfiguration =
         Flyway.configure().configuration(base).locations(root + location, root + CALLBACK).table(history).apply {
             // O banco já tem as tabelas da plataforma quando os outros módulos sobem: eles começam o próprio histórico
             // numa linha de base V0 e aplicam da V1 em diante. Só a plataforma recusa um banco que não reconhece.
