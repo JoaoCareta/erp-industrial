@@ -1,5 +1,6 @@
 # Rehearse the upgrade of the installation in production (the master release) to this revision,
-# inside verify.ps1's disposable project.
+# inside verify.ps1's disposable project. While production still runs the legacy migrations (db/migration), the
+# rehearsal is the ADR 0011 cutover: legacy install, new database with the baselines, data copy, triggers, check.
 param([Parameter(Mandatory)][string]$Project, [string]$From)
 . "$PSScriptRoot/common.ps1"
 if ($Project -notmatch '^erp-check-[0-9a-f]{32}$') { throw 'Use verify.ps1' }
@@ -10,31 +11,69 @@ $workspace = (New-Item -ItemType Directory -Force "build/upgrade/$Project").Full
 $recent = "$workspace/recent"
 git archive --format=zip --output="$recent.zip" $From
 Expand-Archive "$recent.zip" $recent
-$saved = @{ Url = $env:DB_URL; Locations = $env:SPRING_FLYWAY_LOCATIONS; Mode = $env:ERP_RECENT_UPGRADE; Counts = $env:ERP_RECENT_COUNTS }
+$resources = "$recent/src/main/resources".Replace('\', '/')
+$names = 'DB_URL','ERP_DEMO','ERP_MIGRATIONS_ROOT','ERP_RECENT_UPGRADE','ERP_RECENT_COUNTS','ERP_CUTOVER','ERP_LEGACY_LOCATIONS','ERP_SERVER_DEFAULT_COLLATION'
+$saved = @{}; foreach ($name in $names) { $saved[$name] = [Environment]::GetEnvironmentVariable($name) }
+
+function New-Database([string]$Name, [string]$Collation = 'utf8mb4_nopad_bin') {
+    "CREATE DATABASE $Name CHARACTER SET utf8mb4 COLLATE $Collation; GRANT ALL ON $Name.* TO 'erp'@'%';" |
+        docker compose -p $Project exec -T db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -u root'
+    if ($LASTEXITCODE -ne 0) { throw "CREATE DATABASE $Name" }
+    $env:DB_URL = $saved.DB_URL -replace '/erp$', "/$Name"
+}
+function Invoke-Python([string[]]$Arguments) {
+    $env:ERP_COMPARE_PASSWORD = $env:ERP_SOURCE_PASSWORD = $env:ERP_TARGET_PASSWORD = $env:DB_PASSWORD
+    try { & $python @Arguments; if ($LASTEXITCODE -ne 0) { throw "python $($Arguments[0]) falhou" } }
+    finally { $env:ERP_COMPARE_PASSWORD = $env:ERP_SOURCE_PASSWORD = $env:ERP_TARGET_PASSWORD = $null }
+}
+function Save-Schema([string]$Database) {
+    Invoke-Python @('scripts/database_compare.py','snapshot','schema','--port',$env:DB_PORT,'--user','erp','--database',$Database,'--out',"$workspace/$Database.json")
+    return "$workspace/$Database.json"
+}
+
+$venv = Join-Path (Get-Location).Path 'build/migration-python'
+$python = Join-Path $venv $(if ($IsWindows) { 'Scripts/python.exe' } else { 'bin/python' })
+if (-not (Test-Path -LiteralPath $python)) { python -m venv $venv }
+& $python -m pip install --disable-pip-version-check -q -r scripts/migration-requirements.txt
 try {
-    $grant = "CREATE DATABASE erp_upgrade_recent; GRANT ALL ON erp_upgrade_recent.* TO 'erp'@'%';"
-    $grant | docker compose -p $Project exec -T db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -u root'
-    $env:DB_URL = $saved.Url -replace '/erp$', '/erp_upgrade_recent'
-    $env:ERP_RECENT_COUNTS = "$workspace/recent-counts.txt"
-    $migrations = "$recent/src/main/resources/db".Replace('\', '/')
-    $env:SPRING_FLYWAY_LOCATIONS = "filesystem:$migrations/migration,filesystem:$migrations/demo"
-    $env:ERP_RECENT_UPGRADE = 'install'
-    & $Gradle test --rerun --tests erp.RecentUpgradeTest
-    $env:SPRING_FLYWAY_LOCATIONS = 'classpath:db/migration,classpath:db/demo'
-    $env:ERP_RECENT_UPGRADE = 'check'
-    & $Gradle test --rerun --tests erp.RecentUpgradeTest
-    Copy-Item build/test-results/test/TEST-erp.RecentUpgradeTest.xml reports/upgrade-recent.xml
-    # Banco novo com a collation padrão do servidor de produção, que o compose não usa.
-    $grant = "CREATE DATABASE erp_server_default CHARACTER SET utf8mb4 COLLATE utf8mb4_uca1400_ai_ci; GRANT ALL ON erp_server_default.* TO 'erp'@'%';"
-    $grant | docker compose -p $Project exec -T db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -u root'
-    $env:DB_URL = $saved.Url -replace '/erp$', '/erp_server_default'
+    # Banco novo com a collation padrão do servidor de produção, que o compose não usa: a instalação do zero.
+    New-Database erp_server_default 'utf8mb4_uca1400_ai_ci'
     $env:ERP_SERVER_DEFAULT_COLLATION = 'check'
     & $Gradle test --rerun --tests erp.ServerCollationTest
     Copy-Item build/test-results/test/TEST-erp.ServerCollationTest.xml reports/server-collation.xml
-} finally {
-    $env:DB_URL = $saved.Url
     $env:ERP_SERVER_DEFAULT_COLLATION = $null
-    $env:SPRING_FLYWAY_LOCATIONS = $saved.Locations
-    $env:ERP_RECENT_UPGRADE = $saved.Mode
-    $env:ERP_RECENT_COUNTS = $saved.Counts
+    $fresh = Save-Schema erp_server_default
+
+    New-Database erp_upgrade_recent
+    $env:ERP_RECENT_COUNTS = "$workspace/recent-counts.txt"
+    if (Test-Path "$resources/db/migration") {
+        $env:ERP_CUTOVER = 'legacy'
+        $env:ERP_LEGACY_LOCATIONS = "filesystem:$resources/db/migration,filesystem:$resources/db/demo"
+        & $Gradle test --rerun --tests erp.CutoverTest
+        $legacy = Save-Schema erp_upgrade_recent
+        New-Database erp_upgrade_cut
+        $env:ERP_CUTOVER = 'schema'
+        & $Gradle test --rerun --tests erp.CutoverTest
+        Invoke-Python @('scripts/cutover.py','--source-port',$env:DB_PORT,'--source-user','erp','--source-database','erp_upgrade_recent',
+            '--target-port',$env:DB_PORT,'--target-user','erp','--target-database','erp_upgrade_cut')
+        $env:ERP_CUTOVER = 'triggers'
+        & $Gradle test --rerun --tests erp.CutoverTest
+        $upgraded = Save-Schema erp_upgrade_cut
+        Invoke-Python @('scripts/database_compare.py','diff',$legacy,$upgraded)
+        # A demonstração veio copiada do legado; em produção o módulo também fica desligado.
+        $env:ERP_DEMO = 'false'
+    } else {
+        $env:ERP_MIGRATIONS_ROOT = "filesystem:$resources/"
+        $env:ERP_RECENT_UPGRADE = 'install'
+        & $Gradle test --rerun --tests erp.RecentUpgradeTest
+        $env:ERP_MIGRATIONS_ROOT = $null
+    }
+    $env:ERP_RECENT_UPGRADE = 'check'
+    & $Gradle test --rerun --tests erp.RecentUpgradeTest
+    Copy-Item build/test-results/test/TEST-erp.RecentUpgradeTest.xml reports/upgrade-recent.xml
+    if (-not $upgraded) { $upgraded = Save-Schema erp_upgrade_recent }
+    # ADR 0011 (M9): o banco que sobe de versão e o instalado do zero têm o mesmo esquema.
+    Invoke-Python @('scripts/database_compare.py','diff',$fresh,$upgraded)
+} finally {
+    foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
 }
