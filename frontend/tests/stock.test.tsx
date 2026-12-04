@@ -581,6 +581,33 @@ test("custo do inventário inicial é salvo em reais e volta com duas casas", as
   expect((screen.getByLabelText("Custo unitário (R$ por PL)") as HTMLInputElement).value).toBe("35,90");
 });
 
+test("custo do inventário inicial mostra a recusa do servidor e, sem custo, 'não informado' para quem só consulta", async () => {
+  const refusals = [Error("Registre o inventário inicial antes de informar o custo"), Error("")];
+  const costed = { ...balance, showsCosts: true, openingCost: null as string | null };
+  const api = vi.fn(async (path: string) => {
+    if (path === "stock/materials") return [material];
+    if (path === "stock/items/mdf/photo") return { dataUrl: null };
+    if (path === "stock/materials/mdf/opening-cost") throw refusals.shift();
+    if (path === "stock/materials/mdf") return costed;
+    throw Error(path);
+  });
+  const view = renderWithPlant(<StockPage materialId="mdf" />, {
+    api,
+    actions: ["stock.read", "stock.write", "admin.open"],
+  });
+  fireEvent.change(await screen.findByLabelText("Custo unitário (R$ por PL)"), { target: { value: "10" } });
+  click("Salvar custo");
+  expect(await screen.findByRole("alert")).toHaveProperty(
+    "textContent",
+    "Registre o inventário inicial antes de informar o custo",
+  );
+  click("Salvar custo");
+  await screen.findByText("Não foi possível salvar o custo.");
+  view.unmount();
+  renderWithPlant(<StockPage materialId="mdf" />, { api, actions: ["stock.read"] });
+  await screen.findByText(/Custo do inventário inicial: não informado\./);
+});
+
 test("custo do inventário inicial some sem o campo de custos e é só leitura para quem não é administrador", async () => {
   let shown = { ...balance, showsCosts: false, openingCost: null as string | null };
   const api = vi.fn(async (path: string) => {
