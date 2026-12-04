@@ -13,11 +13,11 @@ export function FamilySelect({
   options,
   value,
   set,
-}: {
+}: Readonly<{
   options: React.ReactNode;
   value: ItemValue;
   set: (value: ItemValue) => void;
-}) {
+}>) {
   const id = useId();
   return (
     <div className="family-field">

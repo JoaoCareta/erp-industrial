@@ -29,13 +29,13 @@ export function ReferenceSelects({
   value,
   set,
   saveUnit,
-}: {
+}: Readonly<{
   all: Catalog;
   value: ItemValue;
   set: (value: ItemValue) => void;
   /** Grava a unidade do cadastro rápido aberto pelo "+". */
   saveUnit: (unit: ItemValue) => Promise<Item>;
-}) {
+}>) {
   const [newUnit, setNewUnit] = useState(false);
   return (
     <>
@@ -43,7 +43,7 @@ export function ReferenceSelects({
       {/* O botão fica fora do rótulo para o nome do campo continuar "Unidade de referência". */}
       <span className="unit-field">
         <label>
-          Unidade de referência
+          Unidade de referência{" "}
           <select required value={value.unitId || ""} onChange={(e) => set({ ...value, unitId: e.target.value })}>
             <option value="">Selecione</option>
             {activeOptions(all.unit)}
@@ -88,12 +88,12 @@ export function NewUnitDialog({
   save,
   chosen,
   close,
-}: {
+}: Readonly<{
   units: Item[];
   save: (value: ItemValue) => Promise<Item>;
   chosen: (unit: Item) => void;
   close: () => void;
-}) {
+}>) {
   const ref = useRef<HTMLDialogElement>(null);
   const [value, setValue] = useState<ItemValue>({ ...blankValue(), dimension: dimensions[0] });
   const { feedback, saving, send } = useSaveFeedback();
@@ -118,7 +118,7 @@ export function NewUnitDialog({
         <TextInput label="Código" value={value.code} max={40} set={(code) => setValue({ ...value, code })} />
         <TextInput label="Descrição" value={value.name} max={160} set={(name) => setValue({ ...value, name })} />
         <label>
-          Dimensão
+          Dimensão{" "}
           <select value={value.dimension} onChange={(e) => setValue({ ...value, dimension: e.target.value })}>
             {dimensions.map((d) => (
               <option key={d} value={d}>
