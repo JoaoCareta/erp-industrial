@@ -36,17 +36,20 @@ export function ProductRoute({ product }: { product: CostedProduct }) {
 const amount = (value: string) => Number(value).toLocaleString("pt-BR", { maximumFractionDigits: 4 });
 
 function QuoteMemory({ quote }: { quote: Quote }) {
-  const unpriced = quote.materials.filter((m) => m.unitCost === null).map((m) => m.name);
+  const unpriced = quote.materials.filter((m) => m.amount === null).map((m) => m.name);
+  // Sem a compra de algum material o servidor não fecha o total: mostra o que já se sabe e diz o que falta.
+  const known = [quote.labor, quote.external, ...quote.materials.map((m) => m.amount ?? "0")].reduce(
+    (sum, value) => sum + minorUnits(value),
+    0n,
+  );
   return (
     <section>
       <h2>Custo direto por kit</h2>
-      <strong className="price-result">
-        {quote.direct === null ? "Pendente" : currency(minorUnits(quote.direct))}
-      </strong>
+      <strong className="price-result">{currency(quote.direct === null ? known : minorUnits(quote.direct))}</strong>
       {unpriced.length > 0 && (
         <p role="status">
-          Sem compra registrada: {unpriced.join(", ")}. O custo do kit aparece depois que esses materiais tiverem uma
-          compra lançada em Compras.
+          Valor parcial, sem {unpriced.join(", ")}: esses materiais não têm compra registrada. Lance uma compra deles em
+          Compras para ver o custo completo.
         </p>
       )}
       <ul>
