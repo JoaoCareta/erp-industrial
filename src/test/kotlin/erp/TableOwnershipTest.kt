@@ -20,7 +20,7 @@ class TableOwnershipTest {
         ),
         "costs" to setOf("internal_order_cost", "sales_channel", "product_channel_price", "cost_stage_rate", "product_base_price"),
         "dashboard" to setOf("management_posting", "shift_event"),
-        "engineering" to setOf("draft", "item", "item_label", "item_photo", "publication"),
+        "engineering" to setOf("catalog_lock", "draft", "item", "item_label", "item_photo", "publication"),
         "outsourcing" to setOf(
             "external_lot_balance",
             "external_return",

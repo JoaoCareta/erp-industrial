@@ -11,7 +11,7 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Registro removido | `removed_record` | Access | Ficha completa (membros, direitos, regras) de conta, equipe ou perfil removidos, guardada só para inclusão. |
 | Lançamento só de inclusão | gatilhos `*_append_only_*` | Todos | Lançamentos, conferências, vendas e o histórico de acesso não se apagam nem se reescrevem; a correção é um estorno. |
 | Ação concedida | `action` (`Actions`) | Access | Os nomes coincidem com a tabela `action`, por exemplo `stock.read`. |
-| Ficha técnica / versão publicada | `Sheet`, `publication` | Engineering | A OS copia a versão publicada no momento da criação. |
+| Ficha técnica / versão publicada | `Sheet`, `publication` | Engineering | A OS copia a versão publicada no momento da criação. Publicar trava o catálogo do grupo (`catalog_lock`) antes de ler: publicações do mesmo grupo nunca correm juntas. |
 | Ordem de serviço (OS) | `ProductionOrder`, `OrderView` | Production | Estados: `draft`, `released`, `closed`. |
 | Apontamento de etapa | `StageReport` | Production | |
 | Perda na etapa | `StageCommand.lost`, `StageReport.lost` | Production | Sai do saldo da etapa e não segue para a próxima. Um apontamento pode ter só perda. |

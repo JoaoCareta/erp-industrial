@@ -47,8 +47,11 @@ interface SheetRepository {
 
     fun publishedVersion(draft: UUID): Int?
 
-    /** Serializa a numeração de versões do produto. */
-    fun lockProduct(product: UUID)
+    /**
+     * Trava o catálogo do grupo até o fim da transação. Deve ser a primeira leitura da publicação: a fotografia do banco
+     * começa depois da trava e enxerga tudo o que a publicação anterior gravou.
+     */
+    fun lockCatalog(group: GroupId)
 
     fun nextVersion(product: UUID): Int
 

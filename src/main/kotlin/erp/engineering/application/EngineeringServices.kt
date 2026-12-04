@@ -111,7 +111,10 @@ class SheetService(
         return next
     }
 
-    /** O bloqueio do produto serializa a numeração de versões, inclusive para rascunhos distintos. */
+    /**
+     * Atômica no grupo: a trava do catálogo vem antes de qualquer leitura, então publicações do mesmo grupo correm uma
+     * de cada vez. Isso serializa a numeração de versões e a conferência de ciclos entre fichas de produtos diferentes.
+     */
     @Transactional
     fun publish(
         group: GroupId,
@@ -122,13 +125,12 @@ class SheetService(
         issuer: String? = null,
         authorName: String? = null,
     ): Int {
+        sheets.lockCatalog(group)
         catalog.get(group, product, Kind.PRODUCT)
         val draft = lockDraft(product, id)
         draft.requireRevision(revision)
         sheets.publishedVersion(id)?.let { return it }
-        sheets.lockProduct(product)
         val snapshot = snapshot(group, product, draft.sheet)
-        // ponytail: duas publicações simultâneas de produtos diferentes ainda podem fechar um ciclo; bloquear o grupo se acontecer.
         val uses = materials.materialUses(group, null).filter { it.parent.id != product && it.output != null }
             .groupBy({ it.input.id }) { it.output!!.id }.mapValues { it.value.toSet() }
         Composition.requireAcyclic(draft.sheet, uses)
