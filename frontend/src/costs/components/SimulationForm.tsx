@@ -55,7 +55,8 @@ function QuoteMemory({ quote }: { quote: Quote }) {
       <ul>
         {quote.materials.map((m, i) => (
           <li key={i}>
-            {m.name} · {amount(m.quantity)} {m.unit} × {m.unitCost === null ? "sem compra" : currency(minorUnits(m.unitCost))} ={" "}
+            {m.name} · {amount(m.quantity)} {m.unit} ×{" "}
+            {m.unitCost === null ? "sem compra" : currency(minorUnits(m.unitCost))} ={" "}
             {m.amount === null ? "pendente" : money(m.amount)}
           </li>
         ))}

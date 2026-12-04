@@ -52,10 +52,7 @@ function OfferFields({ offer, deal, reference, canTarget, calculating, change, c
       </label>
       <label>
         {inputLabels[mode]}
-        <AmountInput
-          value={moneyText(deal.input)}
-          onValue={(text) => change({ mode, input: moneyDraft(text) })}
-        />
+        <AmountInput value={moneyText(deal.input)} onValue={(text) => change({ mode, input: moneyDraft(text) })} />
       </label>
       {mode === "margin" && (
         <button type="button" disabled={calculating || !canTarget} onClick={calculate}>
