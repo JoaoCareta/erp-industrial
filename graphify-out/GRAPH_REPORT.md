@@ -1,7 +1,7 @@
 # Graph Report - ERP Industrial  (2026-12-04)
 
 ## Corpus Check
-- 587 files · ~363,573 words
+- 587 files · ~363,863 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 36 file(s) not represented in the graph (top: .css 14, .properties 5, (none) 4)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `4ac679da`
+- Built from commit: `ca51daa2`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -768,7 +768,7 @@ Nodes (3): JdbcAccounts, AccountRepository, PersonRecord
 
 ### Community 159 - "RemoveItem.tsx"
 Cohesion: 0.29
-Nodes (7): react-dom@19.2.4, ReloadDialog(), useUnsavedEdits(), RemoveItem(), ConfirmDialog(), Props, react-dom
+Nodes (7): react-dom@19.2.4, UnsavedDialog(), useUnsavedEdits(), RemoveItem(), ConfirmDialog(), Props, react-dom
 
 ### Community 161 - "Front: package"
 Cohesion: 0.20
@@ -913,7 +913,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `Casca do app (front)` be split into smaller, more focused modules?**
   _Cohesion score 0.022986960612985618 - nodes in this community are weakly interconnected._
 - **Why does `Quantity` connect `Quantity` to `DomainJsonContractTest.kt`, `ProductionOrder`, `ProductionStockServices.kt`, `PurchaseService`, `Repositório de lotes externos`, `Núcleo: ValueJson`, `DomainRulesTest.kt`, `PlantWorkspace.tsx`, `CostServices.kt`, `ensureNoConflict`, `Testes: DomainJsonContractTest`, `uuid`?**
-  _High betweenness centrality (0.187) - this node is a cross-community bridge._
+  _High betweenness centrality (0.188) - this node is a cross-community bridge._
 
 ### Low-confidence Hints
 _AMBIGUOUS edges — the extractor was unsure. Verify before acting on these._
