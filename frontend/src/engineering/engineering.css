@@ -27,3 +27,72 @@
   line-height: 2.65rem;
   font-weight: 600;
 }
+
+/*
+ * Família do material: o rótulo e o ⓘ ficam acima do select, como nos outros campos. O exemplo fica embaixo, fora do
+ * fluxo, para o select continuar alinhado pela base com os vizinhos; a folga entre as linhas abre espaço para ele.
+ */
+.catalog-panel form:has(.family-field) {
+  row-gap: 1.6rem;
+}
+.family-field {
+  position: relative;
+  display: inline-grid;
+  gap: 0.3rem;
+  max-width: 100%;
+}
+.family-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.family-field label {
+  margin: 0;
+}
+.family-field small {
+  position: absolute;
+  top: calc(100% + 0.2rem);
+  left: 0.5rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.info-tip {
+  position: relative;
+  display: inline-flex;
+}
+.info-tip button {
+  display: inline-grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+  color: var(--muted);
+  background: transparent;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: help;
+}
+.info-tip [role="tooltip"] {
+  position: absolute;
+  bottom: calc(100% + 0.4rem);
+  left: -0.5rem;
+  z-index: 10;
+  width: min(17rem, 80vw);
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--control-edge);
+  border-radius: 0.3rem;
+  color: var(--text);
+  background: var(--panel);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  visibility: hidden;
+}
+.info-tip:hover [role="tooltip"],
+.info-tip:focus-within [role="tooltip"] {
+  visibility: visible;
+}

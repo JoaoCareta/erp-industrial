@@ -218,7 +218,7 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
   field("Tipo", "material");
   field("Código", "m");
   field("Descrição", "md");
-  field("Categoria", "category");
+  field("Família do material", "category");
   field("Unidade de referência", "unit");
   await click("Salvar cadastro");
   field("Filtrar itens cadastrados", "sem resultados");

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { FamilySelect } from "./FamilySelect";
 import { createPortal } from "react-dom";
 import { blankValue, type Catalog, type Item, type ItemValue } from "../domain/catalog";
 
@@ -23,12 +24,6 @@ export function TextInput({ label, value, max, set }: TextInputProps) {
   );
 }
 
-/** O Tipo já diz que o item é matéria-prima; a categoria é a família dele, cadastrada em Tipo › Categoria. */
-const referenceText = {
-  category: { label: "Categoria", empty: "Família do material: MDF, ferragem, tinta…" },
-  unit: { label: "Unidade de referência", empty: "Selecione" },
-};
-
 export function ReferenceSelects({
   all,
   value,
@@ -42,22 +37,18 @@ export function ReferenceSelects({
   saveUnit: (unit: ItemValue) => Promise<Item>;
 }) {
   const [newUnit, setNewUnit] = useState(false);
-  return (["category", "unit"] as const).map((k) => {
-    const field = k === "unit" ? "unitId" : "categoryId";
-    const select = (
-      <label key={k}>
-        {referenceText[k].label}
-        <select required value={value[field] || ""} onChange={(e) => set({ ...value, [field]: e.target.value })}>
-          <option value="">{referenceText[k].empty}</option>
-          {activeOptions(all[k])}
-        </select>
-      </label>
-    );
-    if (k === "category") return select;
-    // O botão fica fora do rótulo para o nome do campo continuar "Unidade de referência".
-    return (
-      <span key={k} className="unit-field">
-        {select}
+  return (
+    <>
+      <FamilySelect options={activeOptions(all.category)} value={value} set={set} />
+      {/* O botão fica fora do rótulo para o nome do campo continuar "Unidade de referência". */}
+      <span className="unit-field">
+        <label>
+          Unidade de referência
+          <select required value={value.unitId || ""} onChange={(e) => set({ ...value, unitId: e.target.value })}>
+            <option value="">Selecione</option>
+            {activeOptions(all.unit)}
+          </select>
+        </label>
         <button
           type="button"
           className="new-unit-button"
@@ -79,8 +70,8 @@ export function ReferenceSelects({
             document.body,
           )}
       </span>
-    );
-  });
+    </>
+  );
 }
 
 const dimensions = ["contagem", "massa", "comprimento", "área", "volume"];

@@ -106,7 +106,7 @@ test("o estoque relê a lista e abre o material cadastrado", async () => {
   await screen.findByLabelText("Código");
   type("Código", "PIN");
   type("Descrição", "Pinus");
-  type("Categoria", "cat");
+  type("Família do material", "cat");
   type("Unidade de referência", "un");
   await submit();
   expect(screen.getByText("Cadastro salvo: PIN · Pinus")).toBeTruthy();
@@ -125,7 +125,7 @@ test.each([
   await screen.findByLabelText("Código");
   type("Código", "PIN");
   type("Descrição", "Pinus");
-  type("Categoria", "cat");
+  type("Família do material", "cat");
   type("Unidade de referência", "un");
   await submit();
   expect(screen.getByRole("tab", { name: tab }).getAttribute("aria-selected")).toBe("true");
