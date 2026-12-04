@@ -1,7 +1,7 @@
 import type { components } from "../../shared/api/schema";
 
 export const kindLabels = {
-  category: "Categoria",
+  category: "Família do material",
   unit: "Unidade",
   material: "Material (matéria-prima ou subproduto)",
   product: "Produto",
@@ -37,7 +37,7 @@ export function outputMaterials(catalog: Catalog): { item: Item; unitCode: strin
 
 /** Tipos do formulário: matéria-prima e subproduto são o mesmo cadastro de material, separados pela classificação. */
 export const formLabels = {
-  category: "Categoria",
+  category: "Família do material",
   unit: "Unidade",
   material: "Matéria-prima",
   subproduct: "Subproduto",

@@ -38,7 +38,7 @@ const item = (id: string, kind: Kind, value: Partial<ItemValue>): Item => ({
 describe("catálogo", () => {
   test("rótulos, tipos e valores iniciais", () => {
     expect(kindLabels).toEqual({
-      category: "Categoria",
+      category: "Família do material",
       unit: "Unidade",
       material: "Material (matéria-prima ou subproduto)",
       product: "Produto",
@@ -46,7 +46,7 @@ describe("catálogo", () => {
     });
     expect(kinds).toEqual(["category", "unit", "material", "product", "part"]);
     expect(formLabels).toEqual({
-      category: "Categoria",
+      category: "Família do material",
       unit: "Unidade",
       material: "Matéria-prima",
       subproduct: "Subproduto",
