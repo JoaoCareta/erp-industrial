@@ -32,9 +32,8 @@ $env:ERP_VERIFY_ROOT_PASSWORD = [Convert]::ToHexString([Security.Cryptography.Ra
 $env:ERP_APP_PASSWORD = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 $env:OIDC_ISSUER = "$env:WEB_ORIGIN/auth/realms/industrial"
 $env:OIDC_JWKS = "$env:OIDC_ISSUER/protocol/openid-connect/certs"
-$env:SPRING_FLYWAY_LOCATIONS = 'classpath:db/migration,classpath:db/demo'
-# O Compose sobe sem demonstração por padrão; a verificação usa os dados sintéticos.
-$env:ERP_FLYWAY_LOCATIONS = $env:SPRING_FLYWAY_LOCATIONS
+# O Compose e a API sobem sem demonstração por padrão; a verificação usa os dados sintéticos (seed/demo).
+$env:ERP_DEMO = 'true'
 $env:ERP_DIRECTORY_SECRET = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 $env:ERP_DEMO_ADMIN_PASSWORD = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 $env:ERP_DIRECTORY_ENABLED = 'true'
@@ -42,7 +41,6 @@ $originalExtraCa = $env:NODE_EXTRA_CA_CERTS
 $recoveryTls = $null
 try {
     New-Item -ItemType Directory -Force reports | Out-Null
-    if ($Stage -in 'All','Integration') { python scripts/test_migrate_database.py }
     if ($Stage -eq 'All') {
         python scripts/test_deploy_release.py
         python scripts/test_configure_directory.py

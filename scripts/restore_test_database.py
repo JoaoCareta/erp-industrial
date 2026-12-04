@@ -30,7 +30,8 @@ def restore():
         return int(sql(service, "mariadb", "--batch", "--skip-column-names", "--execute", query,
                        stdout=subprocess.PIPE).stdout)
 
-    migration_count = "select count(*) from flyway_schema_history where success"
+    migration_count = ("select (select count(*) from flyway_history_platform where success)"
+                       " + (select count(*) from flyway_history_erp where success)")
     expected_migrations = count("db", migration_count)
     if expected_migrations < 1:
         raise RuntimeError("The source has no applied ERP migrations.")

@@ -1,5 +1,6 @@
 package erp
 
+import erp.shared.adapters.persistence.Migrations
 import erp.shared.web.DirectoryStatus
 import erp.shared.web.Readiness
 import org.flywaydb.core.Flyway
@@ -12,15 +13,22 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mockito.doReturn
 import org.mockito.Mockito.mock
 
-/** P0.12: a API só se declara pronta com migrações aplicadas e o diretório configurado. */
+/** P0.12: a API só se declara pronta com migrações aplicadas em cada módulo (ADR 0011) e o diretório configurado. */
 @Tag("unit")
 class ReadinessTest {
-    private fun readiness(configured: Boolean, vararg states: MigrationState): Readiness {
+    private fun module(vararg states: MigrationState): Flyway {
         val applied = states.map { state -> mock(MigrationInfo::class.java).also { doReturn(state).`when`(it).state } }
         val info = mock(MigrationInfoService::class.java).also { doReturn(applied.toTypedArray()).`when`(it).applied() }
-        val flyway = mock(Flyway::class.java).also { doReturn(info).`when`(it).info() }
+        return mock(Flyway::class.java).also { doReturn(info).`when`(it).info() }
+    }
+
+    private fun readiness(configured: Boolean, vararg states: MigrationState) =
+        readiness(configured, module(*states), module(MigrationState.SUCCESS))
+
+    private fun readiness(configured: Boolean, vararg modules: Flyway): Readiness {
+        val migrations = mock(Migrations::class.java).also { doReturn(modules.toList()).`when`(it).modules }
         return Readiness(
-            flyway,
+            migrations,
             object : DirectoryStatus {
                 override val configured = configured
             },
@@ -31,7 +39,7 @@ class ReadinessTest {
         val ready = readiness(true, MigrationState.SUCCESS, MigrationState.FAILED).ready()
         assertEquals(200, ready.statusCode.value())
         assertEquals(mapOf("ready" to true), ready.body)
-        assertEquals(mapOf("migrations" to 1, "directoryConfigured" to true), readiness(true, MigrationState.SUCCESS).detail())
+        assertEquals(mapOf("migrations" to 2, "directoryConfigured" to true), readiness(true, MigrationState.SUCCESS).detail())
     }
 
     @Test fun notReadyWithoutAppliedMigrationsOrDirectory() {
@@ -39,5 +47,10 @@ class ReadinessTest {
         assertEquals(503, noMigrations.statusCode.value())
         assertEquals(mapOf("ready" to false), noMigrations.body)
         assertEquals(503, readiness(false, MigrationState.SUCCESS).ready().statusCode.value())
+    }
+
+    @Test fun notReadyWhileAnyModuleLacksMigrations() {
+        val ready = readiness(true, module(MigrationState.SUCCESS), module(MigrationState.PENDING)).ready()
+        assertEquals(503, ready.statusCode.value())
     }
 }

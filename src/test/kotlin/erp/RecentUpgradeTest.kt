@@ -1,11 +1,11 @@
 package erp
 
 import erp.production.application.ExecutionService
+import erp.shared.adapters.persistence.Migrations
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.application.MaterialLedgerService
-import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -16,14 +16,15 @@ import org.springframework.jdbc.core.JdbcTemplate
 import java.io.File
 
 /**
- * Ensaio de verify.ps1: `install` cria o banco com as migrações da versão em produção e anota quantos registros há
- * em cada tabela; `check` sobe a versão atual sobre o mesmo banco e confere esquema, registros e leituras.
+ * Ensaio de upgrade.ps1: `install` cria o banco com as migrações da versão em produção e anota quantos registros há
+ * em cada tabela; `check` sobe a versão atual sobre o mesmo banco (ou, no corte do ADR 0011, sobre o banco novo para
+ * onde os dados foram copiados) e confere esquema, registros e leituras. Os históricos do Flyway ficam fora da contagem.
  */
 @SpringBootTest
 @EnabledIfEnvironmentVariable(named = "ERP_RECENT_UPGRADE", matches = "install|check")
 class RecentUpgradeTest @Autowired constructor(
     val db: JdbcTemplate,
-    val flyway: Flyway,
+    val migrations: Migrations,
     val execution: ExecutionService,
     val ledger: MaterialLedgerService,
 ) {
@@ -31,7 +32,7 @@ class RecentUpgradeTest @Autowired constructor(
 
     private fun counts(): Map<String, Long> = db.queryForList(
         "select table_name from information_schema.tables where table_schema = database() and table_type = 'BASE TABLE' " +
-            "and table_name <> 'flyway_schema_history'",
+            "and table_name not like 'flyway\\_%'",
         String::class.java,
     ).filterNotNull().associateWith { db.one("select count(*) from `$it`", Long::class.java) }
 
@@ -46,9 +47,11 @@ class RecentUpgradeTest @Autowired constructor(
     @Test
     @EnabledIfEnvironmentVariable(named = "ERP_RECENT_UPGRADE", matches = "check")
     fun migratesTheRecentInstallationToTheCurrentSchema() {
-        val info = flyway.info()
-        assertEquals(emptyList<String>(), info.pending().map { it.script })
-        assertEquals(info.all().mapNotNull { it.version }.max(), info.current().version)
+        for (module in migrations.modules) {
+            val info = module.info()
+            assertEquals(emptyList<String>(), info.pending().map { it.script })
+            assertEquals(info.all().mapNotNull { it.version }.max(), info.current().version)
+        }
     }
 
     @Test
