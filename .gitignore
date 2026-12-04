@@ -9,3 +9,8 @@
 *.log
 __pycache__/
 /.erp-local/
+# graphify: o grafo e o relatório entram no repositório; cache e caminhos desta máquina, não.
+/graphify-out/cache/
+/graphify-out/.graphify_python
+/graphify-out/.graphify_root
+/graphify-out/cost.json
