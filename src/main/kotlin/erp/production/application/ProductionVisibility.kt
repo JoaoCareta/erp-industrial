@@ -7,6 +7,7 @@ import erp.access.api.PlantSectors
 import erp.access.api.RecordScope
 import erp.production.api.BoardFinances
 import erp.production.api.Execution
+import erp.production.api.OrderLabel
 import erp.production.api.OrderView
 import erp.production.api.PreviewField
 import erp.production.api.ProtectedField
@@ -19,6 +20,7 @@ import erp.shared.kernel.DomainError
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Shown
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.forbidden
 import erp.shared.kernel.keyed
@@ -26,8 +28,6 @@ import erp.shared.kernel.notFound
 import erp.shared.kernel.pageCursor
 import org.springframework.stereotype.Service
 import java.util.UUID
-
-private const val ORDER_NUMBER_DIGITS = 4
 
 data class BoardPreview(val available: Boolean, val lanes: List<PreviewLane>)
 
@@ -152,11 +152,15 @@ class ProductionVisibility(
             for (piece in order.pieces) {
                 for (step in piece.steps) {
                     fun card(quantity: String): PreviewCard {
-                        val fields = mutableListOf(PreviewField("Quantidade", quantity), PreviewField("Produto", order.productName))
+                        val fields =
+                            mutableListOf(
+                                PreviewField("Quantidade", Shown.Plain(quantity)),
+                                PreviewField("Produto", Shown.Plain(order.productName)),
+                            )
                         fields.addAll(step.fields)
                         order.reports.firstOrNull { it.pieceIndex == piece.pieceIndex && it.stepIndex == step.stepIndex }
-                            ?.actor?.let { fields.add(PreviewField("Responsável", it)) }
-                        return PreviewCard("OS-" + order.number.toString().padStart(ORDER_NUMBER_DIGITS, '0'), piece.name, fields)
+                            ?.actor?.let { fields.add(PreviewField("Responsável", Shown.Plain(it))) }
+                        return PreviewCard(OrderLabel.of(order.number), piece.name, fields)
                     }
                     val cards = lanes.getOrPut(step.name) { mutableListOf() }
                     if (step.available != "0") cards.add(card(step.available))

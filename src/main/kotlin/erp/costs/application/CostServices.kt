@@ -71,19 +71,18 @@ class CostingService(
 ) {
     fun products(group: GroupId): List<PublishedProduct> = sheets.products(group)
 
-    fun stages(group: GroupId, product: UUID, version: Int): List<String> = sheets.sheet(group, product, version).pieces.flatMap {
-        it.steps
-    }.distinct()
+    fun stages(group: GroupId, product: UUID, version: Int): List<String> = sheets.sheet(group, product, version).steps()
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun simulate(group: GroupId, plant: PlantId, product: UUID, version: Int, input: Estimate, visible: CostFields): Quote {
         val sheet = sheets.sheet(group, product, version)
-        val steps = sheet.pieces.flatMap { it.steps }.distinct()
         val materials = sheet.materials.map { RoutedMaterial(it.materialId, it.name, it.unitCode, Quantity.of(it.perKit)) }
         val method = keyed<PriceMethod>(input.method)
         // Sem custos visíveis a simulação não lê as compras: nenhum valor derivado delas chega à resposta.
-        val unitCosts = method?.takeIf { visible.costs }?.let { prices.unitCosts(plant, it) }.orEmpty()
-        return CostSimulation.quote(materials, steps, sheet.stageMinutes, input, unitCosts, visible)
+        val unitCosts = method?.takeIf {
+            visible.costs
+        }?.let { prices.unitCosts(plant, it, materials.map { m -> m.materialId }.toSet()) }.orEmpty()
+        return CostSimulation.quote(materials, sheet.steps(), sheet.stageMinutes, input, unitCosts, visible)
     }
 
     fun rates(plant: PlantId): Map<String, String> = rates.stored(plant).mapValues { it.value.toPlainString() }
@@ -157,6 +156,7 @@ class InternalCostService(
         ensureNoConflict(order.closedAt == null) { "A OS está encerrada" }
         val existing = costs.find(plant, id) ?: conflict("Registre a estimativa antes de corrigi-la")
         val (unitCost, source) = InternalCost.estimate(input)
+        if (existing.hasEstimate(unitCost, source)) return value(plant, id)
         costs.correctEstimate(plant, id, unitCost, source)
         audit.record(actor, Correction.INTERNAL_ESTIMATE, "$plant/$id/${existing.estimate.plain()}->${unitCost.plain()}", reason)
         events.publishEvent(InternalCostEstimated(plant, id))

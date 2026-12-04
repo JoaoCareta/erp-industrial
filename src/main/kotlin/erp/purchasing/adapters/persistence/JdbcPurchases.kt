@@ -5,6 +5,7 @@ import erp.purchasing.application.PurchaseRepository
 import erp.purchasing.domain.Purchase
 import erp.purchasing.domain.PurchaseOrder
 import erp.shared.kernel.Actor
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
@@ -35,11 +36,15 @@ class JdbcPurchases(private val db: JdbcTemplate) : PurchaseRepository {
         )
     }
 
-    override fun all(plant: PlantId): List<Purchase> = db.query(
-        "select * from material_purchase where plant_id=? order by purchase_date desc,created_at desc,id desc",
-        purchase,
-        plant.value,
-    )
+    override fun ofMaterials(plant: PlantId, materials: Set<UUID>): List<Purchase> = materials.chunked(IN_CHUNK).flatMap { chunk ->
+        db.query(
+            "select * from material_purchase where plant_id=? and material_id in (${chunk.joinToString(",") { "?" }})" +
+                " order by purchase_date desc,created_at desc,id desc",
+            purchase,
+            plant.value,
+            *chunk.toTypedArray(),
+        )
+    }
 
     override fun page(plant: PlantId, query: PurchaseQuery, cursor: String?): Page<Purchase> {
         val after = pageCursor(cursor, 3) { listOf(LocalDate.parse(it[0]), LocalDateTime.parse(it[1]), UUID.fromString(it[2])) }

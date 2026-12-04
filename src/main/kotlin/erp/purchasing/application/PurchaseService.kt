@@ -39,15 +39,15 @@ data class PurchaseQuery(
 )
 
 interface PurchaseRepository {
-    /** Compras da fábrica da mais recente para a mais antiga, ainda sem a marca de estorno. */
-    fun all(plant: PlantId): List<Purchase>
+    /** Compras dos [materials] na fábrica, da mais recente para a mais antiga, ainda sem a marca de estorno. */
+    fun ofMaterials(plant: PlantId, materials: Set<UUID>): List<Purchase>
 
-    /** Uma página do histórico, na ordem de [all], só com as compras que atendem a [query]. */
+    /** Uma página do histórico, na ordem de [ofMaterials], só com as compras que atendem a [query]. */
     fun page(plant: PlantId, query: PurchaseQuery, cursor: String?): Page<Purchase>
 
     fun find(plant: PlantId, id: UUID): Purchase?
 
-    /** Compras de um material no período, na mesma ordem de [all]. */
+    /** Compras de um material no período, na mesma ordem de [ofMaterials]. */
     fun ofMaterial(plant: PlantId, material: UUID, from: LocalDate, until: LocalDate): List<Purchase>
 
     fun insert(plant: PlantId, order: PurchaseOrder, movement: UUID, reversal: UUID, actor: Actor)
@@ -95,7 +95,8 @@ class PurchaseService(
         )
     }
 
-    override fun unitCosts(plant: PlantId, method: PriceMethod): Map<UUID, BigDecimal> = PurchaseMath.unitCosts(effective(plant), method)
+    override fun unitCosts(plant: PlantId, method: PriceMethod, materials: Set<UUID>): Map<UUID, BigDecimal> =
+        PurchaseMath.unitCosts(markReversed(plant, purchases.ofMaterials(plant, materials)).filterNot { it.reversed }, method)
 
     /** O bloqueio da fábrica reserva a chave antes de gerar a entrada no estoque; uma repetição concorrente lê a compra gravada. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -127,8 +128,6 @@ class PurchaseService(
         }
         return find(plant, id) ?: notFound("Compra ausente nesta fábrica")
     }
-
-    private fun effective(plant: PlantId) = markReversed(plant, purchases.all(plant)).filterNot { it.reversed }
 
     private fun find(plant: PlantId, id: UUID) = purchases.find(plant, id)?.let { markReversed(plant, listOf(it)).single() }
 }

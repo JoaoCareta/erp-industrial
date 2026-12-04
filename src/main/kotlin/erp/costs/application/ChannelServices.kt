@@ -23,6 +23,7 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Shown
 import erp.shared.kernel.ensure
 import erp.shared.kernel.notFound
 import org.springframework.context.ApplicationEventPublisher
@@ -142,6 +143,8 @@ class SalesChannelService(
         plants.lock(plant)
         val channel = list(plant, product).find { it.id == channelId } ?: missingChannel()
         val updated = channel.withListing(change)
+        if (updated == channel) return updated
+        // O canal inicial ainda sem linha gravada ganha a sua antes da condição do produto, que a referencia.
         channels.store(plant, channel)
         channels.storeListing(group, plant, product, updated)
         audit.record(actor, AuditedOperation.LISTING_CHANGE, "$plant/$product/$channelId", change.toString())
@@ -157,22 +160,26 @@ class BoardFinanceQuery(private val costs: InternalCostRepository, private val c
         val amounts = mutableMapOf<UUID, MutableList<BoardAmount>>()
         fun add(id: UUID, amount: BoardAmount) = amounts.getOrPut(id) { mutableListOf() }.add(amount)
         for ((id, value) in costs.estimates(plant, orders.keys)) {
-            add(id, BoardAmount(ProtectedField.COSTS, "Custo unitário estimado", currency(Money.of(value).amount)))
+            add(id, BoardAmount(ProtectedField.COSTS, "Custo unitário estimado", Shown.Reais(Money.of(value))))
         }
         val ordersByProduct = orders.entries.groupBy({ it.value }, { it.key })
         for (terms in channels.activeTerms(plant, ordersByProduct.keys)) {
             for (id in ordersByProduct.getValue(terms.product)) {
                 terms.referenceCents?.let {
-                    add(id, BoardAmount(ProtectedField.PRICES, "Preço de referência · " + terms.channel, currency(it.movePointLeft(2))))
+                    add(
+                        id,
+                        BoardAmount(
+                            ProtectedField.PRICES,
+                            "Preço de referência · " + terms.channel,
+                            Shown.Reais(Money.of(it.movePointLeft(2))),
+                        ),
+                    )
                 }
                 terms.commissionBp?.let {
-                    val percent = it.movePointLeft(2).stripTrailingZeros().toPlainString().replace('.', ',')
-                    add(id, BoardAmount(ProtectedField.MARGIN, "Comissão · " + terms.channel, "$percent%"))
+                    add(id, BoardAmount(ProtectedField.MARGIN, "Comissão · " + terms.channel, Shown.Percent(it.movePointLeft(2))))
                 }
             }
         }
         return amounts
     }
-
-    private fun currency(value: BigDecimal) = "R$ " + value.toPlainString().replace('.', ',')
 }

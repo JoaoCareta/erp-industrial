@@ -10,6 +10,7 @@ import erp.outsourcing.domain.Dispatch
 import erp.outsourcing.domain.ExternalLot
 import erp.outsourcing.domain.ReturnTarget
 import erp.outsourcing.domain.Supplement
+import erp.production.api.OrderLabel
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Money
 import erp.shared.kernel.Page
@@ -33,9 +34,11 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
         val where = StringBuilder()
         val args = mutableListOf<Any>()
         if (search != null) {
-            // Mesma busca da tela: OS (como OS-0007), lote, terceiro e peça ou produto do kit, gravados no envio.
+            // Mesma busca da tela: OS (rótulo de OrderLabel), lote, terceiro e peça ou produto do kit, gravados no envio.
+            // O `if` evita que o lpad corte um número com mais dígitos que o rótulo.
+            val digits = OrderLabel.DIGITS
             where.append(
-                """ and lower(concat_ws(' ',concat('OS-',if(s.order_number<1000,lpad(s.order_number,4,'0'),s.order_number)),
+                """ and lower(concat_ws(' ',concat('OS-',if(length(s.order_number)<$digits,lpad(s.order_number,$digits,'0'),s.order_number)),
                 s.plant_lot_number,s.partner,s.lot_name)) like ?""",
             )
             args.add(Search.contains(search.lowercase()))

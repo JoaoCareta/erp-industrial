@@ -114,8 +114,11 @@ class SalesService(
     fun correctOpening(group: GroupId, plant: PlantId, product: UUID, kits: Int, reason: Reason, actor: Actor): KitBalance {
         catalog.product(group, product)
         val before = stock.correctOpening(plant, product, kits)
-        audit.record(actor, Correction.KIT_OPENING, "$plant/$product/$before->$kits", reason)
-        events.publishEvent(KitStockOpened(plant, product, kits))
+        // Corrigir para o mesmo valor não muda o saldo: sem auditoria e sem fato.
+        if (before != kits.toLong()) {
+            audit.record(actor, Correction.KIT_OPENING, "$plant/$product/$before->$kits", reason)
+            events.publishEvent(KitStockOpened(plant, product, kits))
+        }
         return stock.balance(plant, product)
     }
 

@@ -25,7 +25,10 @@ data class ProductionSheet(
     val materials: List<PublishedRequirement>,
     val stageMinutes: Map<String, BigDecimal>,
     val output: PublishedOutput? = null,
-)
+) {
+    /** Etapas do roteiro sem repetição, na ordem em que aparecem nas peças. */
+    fun steps(): List<String> = pieces.flatMap { it.steps }.distinct()
+}
 
 /** Material e unidade de referência que o Estoque usa para abrir e movimentar contas. */
 data class MaterialReference(val id: UUID, val code: String, val name: String, val unitId: UUID, val unitCode: String)

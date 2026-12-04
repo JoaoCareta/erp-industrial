@@ -132,7 +132,7 @@ class OutsourcingService(
     private val receipts: KitReceiving,
     private val events: ApplicationEventPublisher,
 ) {
-    fun choices(plant: PlantId): List<DispatchOrder> = orders.list(plant).filter { it.status == OrderStatus.RELEASED }.map { order ->
+    fun choices(plant: PlantId): List<DispatchOrder> = orders.released(plant).map { order ->
         DispatchOrder(order.id, order.number, order.productName, order.pieces.map { DispatchPiece(it.name) })
     }
 
@@ -244,8 +244,9 @@ class OutsourcedKits(private val lots: ExternalLotRepository) : ExternalKitBackl
 @Service
 class PendingServiceQuery(private val lots: ExternalLotRepository, private val orders: ProductionOrders) : PendingServices {
     override fun groups(plant: PlantId): List<ServiceGroup> {
-        val numbers = orders.list(plant).associate { it.id to it.number }
-        return lots.pending(plant)
+        val pending = lots.pending(plant)
+        val numbers = orders.numbers(plant, pending.map { it.orderId }.toSet())
+        return pending
             .sortedWith(compareBy({ it.partner }, { it.unit.key }, { numbers[it.orderId] }, { it.shipmentId }))
             .groupBy({ it.partner to if (it.unit == ContractUnit.KIT) "kit" else "peça" }) {
                 PendingLot(it.shipmentId, it.lotNumber, it.orderId, numbers.getValue(it.orderId), it.quantity, it.pending)

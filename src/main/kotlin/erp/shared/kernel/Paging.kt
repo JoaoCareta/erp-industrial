@@ -42,3 +42,6 @@ object Search {
     /** Padrão `like` que acha [text] em qualquer posição, com `%`, `_` e `\` tratados como texto. */
     fun contains(text: String) = "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 }
+
+/** Ids por consulta num `in (...)` com parâmetros; não tem relação com o tamanho da página. */
+const val IN_CHUNK = 500

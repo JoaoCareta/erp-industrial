@@ -51,9 +51,11 @@ private fun BigDecimal.cents() = setScale(2, HALF_UP)
  * O custo final se distribui somente pelas unidades aprovadas; perdas sem nenhuma unidade aprovada viram valor de perda.
  */
 data class InternalCost(val estimate: BigDecimal, val source: String, val total: Money?) {
+    fun hasEstimate(unitCost: BigDecimal, source: String) = unitCost.compareTo(estimate) == 0 && source == this.source
+
     /** Uma estimativa já registrada só aceita a repetição idêntica. */
     fun requireSameEstimate(unitCost: BigDecimal, source: String) =
-        ensureNoConflict(unitCost.compareTo(estimate) == 0 && source == this.source) { "A OS já tem outra estimativa registrada" }
+        ensureNoConflict(hasEstimate(unitCost, source)) { "A OS já tem outra estimativa registrada" }
 
     /** Devolve falso quando o mesmo total já foi registrado. */
     fun finalizes(amount: Money, consumed: Boolean = false): Boolean {

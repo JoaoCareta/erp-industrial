@@ -82,7 +82,7 @@ class PortContractTest @Autowired constructor(
 
     /** A simulação de custos trata material sem compra como sem preço, nunca como zero. */
     @Test fun purchasePricesListOnlyBoughtMaterials() {
-        for (method in PriceMethod.entries) assertEquals(emptyMap<UUID, Any>(), prices.unitCosts(plant, method))
+        for (method in PriceMethod.entries) assertEquals(emptyMap<UUID, Any>(), prices.unitCosts(plant, method, setOf(UUID.randomUUID())))
     }
 
     @Test fun pendingServicesAreEmptyWithoutLots() = assertTrue(services.groups(plant).isEmpty())

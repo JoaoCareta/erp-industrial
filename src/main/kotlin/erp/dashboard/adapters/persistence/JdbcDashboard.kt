@@ -8,6 +8,7 @@ import erp.dashboard.domain.ManagementMetric
 import erp.dashboard.domain.ShiftEventKind
 import erp.dashboard.domain.ShiftPeriod
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.stored
 import org.springframework.jdbc.core.JdbcTemplate
@@ -99,7 +100,7 @@ class JdbcDashboard(private val db: JdbcTemplate, private val named: NamedParame
         row.getObject("event_date", LocalDate::class.java),
         row.getString("label"),
         row.getInt("quantity"),
-        row.getBigDecimal("unit_price").toPlainString(),
-        row.getBigDecimal("amount").toPlainString(),
+        Money.of(row.getBigDecimal("unit_price")),
+        Money.of(row.getBigDecimal("amount")),
     )
 }

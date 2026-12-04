@@ -11,8 +11,8 @@ import org.junit.jupiter.api.assertThrows
 class StageRatesTest {
     @Test fun keepsCentsAndRejectsMoreDecimalsOrInvalidNames() {
         assertEquals(
-            mapOf("Corte" to "10.00", "Limpeza" to "0.50", "Montagem" to "1234567890123.99"),
-            StageRates.validate(mapOf("Corte" to "10", "Limpeza" to "0.5", "Montagem" to "1234567890123.99"))
+            mapOf("Corte" to "10.00", "Limpeza" to "0.50", "Montagem" to "1000000000.00"),
+            StageRates.validate(mapOf("Corte" to "10", "Limpeza" to "0.5", "Montagem" to "1000000000"))
                 .mapValues { it.value.toPlainString() },
         )
         val tooMany = (0..StageRates.MAX).associate { "E$it" to "1" }
@@ -23,6 +23,7 @@ class StageRatesTest {
             mapOf("Corte" to "1,5"),
             mapOf("Corte" to "-1"),
             mapOf("Corte" to "12345678901234"),
+            mapOf("Corte" to "1000000000.01"),
             mapOf(" " to "1"),
             mapOf("x".repeat(StageRates.NAME_MAX + 1) to "1"),
         )) {
