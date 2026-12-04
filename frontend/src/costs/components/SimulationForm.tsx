@@ -4,7 +4,15 @@ import { useRead } from "../../shared/reads/useRead";
 import { useApi } from "../../shared/session/PlantSession";
 import { AmountInput } from "../../shared/ui/AmountInput";
 import { ReadError } from "../../shared/ui/ReadError";
-import { costPaths, saveStageRates, simulate, type CostedProduct, type Quote } from "../api";
+import {
+  costPaths,
+  saveMaterialPrices,
+  saveStageRates,
+  simulate,
+  type CostedProduct,
+  type Quote,
+  type SimulationMaterial,
+} from "../api";
 import { currency, type CostInputs } from "../domain/pricing";
 
 /** O custo calculado e os parâmetros que o geraram, reaproveitados na sugestão de preço por margem. */
@@ -36,26 +44,16 @@ export function ProductRoute({ product }: { product: CostedProduct }) {
 const amount = (value: string) => Number(value).toLocaleString("pt-BR", { maximumFractionDigits: 4 });
 
 function QuoteMemory({ quote }: { quote: Quote }) {
-  const unpriced = quote.materials.filter((m) => m.amount === null).map((m) => m.name);
-  // Sem a compra de algum material o servidor não fecha o total: mostra o que já se sabe e diz o que falta.
-  const known = [quote.labor, quote.external, ...quote.materials.map((m) => m.amount ?? "0")].reduce(
-    (sum, value) => sum + minorUnits(value),
-    0n,
-  );
   return (
     <section>
       <h2>Custo direto por kit</h2>
-      <strong className="price-result">{currency(quote.direct === null ? known : minorUnits(quote.direct))}</strong>
-      {unpriced.length > 0 && (
-        <p role="status">
-          Valor parcial, sem {unpriced.join(", ")}: esses materiais não têm compra registrada. Lance uma compra deles em
-          Compras para ver o custo completo.
-        </p>
-      )}
+      <strong className="price-result">
+        {quote.direct === null ? "Pendente" : currency(minorUnits(quote.direct))}
+      </strong>
       <ul>
         {quote.materials.map((m, i) => (
           <li key={i}>
-            {m.name} · {amount(m.quantity)} {m.unit} × {m.unitCost === null ? "sem compra" : money(m.unitCost)} ={" "}
+            {m.name} · {amount(m.quantity)} {m.unit} × {m.unitCost === null ? "sem preço" : money(m.unitCost)} ={" "}
             {m.amount === null ? "pendente" : money(m.amount)}
           </li>
         ))}
@@ -74,43 +72,72 @@ function QuoteMemory({ quote }: { quote: Quote }) {
   );
 }
 
-function inputsOf(form: HTMLFormElement, stages: string[]): CostInputs {
+function inputsOf(form: HTMLFormElement, stages: string[], materials: SimulationMaterial[]): CostInputs {
   const data = new FormData(form);
   return {
-    method: String(data.get("method")),
+    // O preço de cada material é digitado na tela; a compra só entra para material sem preço.
+    method: "last",
     external: moneyValue(String(data.get("external"))),
     stages: stages.map((name, i) => ({ name, rate: moneyValue(String(data.get("r" + i))) })),
+    materials: Object.fromEntries(materials.map((m, i) => [m.id, moneyValue(String(data.get("m" + i)))])),
   };
+}
+
+function MaterialFields({ materials }: { materials: SimulationMaterial[] }) {
+  if (materials.length === 0) return null;
+  return (
+    <fieldset>
+      <legend>Materiais</legend>
+      {materials.map((m, i) => (
+        <label key={m.id}>
+          {m.name}: R$ por {m.unit} ({amount(m.perKit)} {m.unit} por kit)
+          <AmountInput name={"m" + i} required defaultValue={m.price ? moneyText(m.price) : ""} />
+        </label>
+      ))}
+    </fieldset>
+  );
 }
 
 type Props = { product: CostedProduct; quote: Quote | null; onCost: (value: Costing | null) => void };
 
 /**
- * Qualquer alteração descarta o custo anterior: o resultado sempre corresponde aos campos visíveis.
- * O R$/hora calculado fica gravado na fábrica e volta preenchido em qualquer produto com a mesma etapa.
+ * Simulador do custo de produção: R$/hora das etapas, preço de cada material e serviço externo, todos digitados.
+ * Qualquer alteração descarta o custo anterior. As taxas e os preços digitados ficam gravados e voltam preenchidos.
  */
-export function CostForm({ product, quote, onCost }: Props) {
+/** Etapas, materiais e taxas gravadas; enquanto algo falta, `view` é o aviso de leitura. */
+function useCostSetup(product: CostedProduct, keepsRates: boolean) {
   const api = useApi();
   const stages = useStages(product);
-  // Sem custos visíveis o servidor não devolve nem aceita taxas: a simulação segue sem gravar.
-  const keepsRates = product.visibleFields?.costs !== false;
+  const materials = useRead<SimulationMaterial[]>(api, costPaths.materials(product.productId, String(product.version)));
   const saved = useRead<Record<string, string>>(api, keepsRates ? costPaths.stageRates : null);
+  if (stages.value === "error") return { view: <ReadError retry={stages.reload} message={routeError} /> };
+  if (materials.value === "error") return { view: <ReadError retry={materials.reload} message={routeError} /> };
+  if (!stages.value || !materials.value || (keepsRates && saved.value === null))
+    return { view: <p>Consultando roteiro…</p> };
+  // Uma falha ao ler as taxas gravadas só deixa os campos vazios, como antes.
+  const rates = saved.value && saved.value !== "error" ? saved.value : {};
+  return { names: stages.value, items: materials.value, rates };
+}
+
+export function CostForm({ product, quote, onCost }: Props) {
+  const api = useApi();
+  // Sem custos visíveis o servidor não devolve nem aceita taxas e preços: a simulação segue sem gravar.
+  const keepsRates = product.visibleFields?.costs !== false;
+  const setup = useCostSetup(product, keepsRates);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const revision = useRef(0);
-  if (stages.value === "error") return <ReadError retry={stages.reload} message={routeError} />;
-  if (!stages.value || (keepsRates && saved.value === null)) return <p>Consultando roteiro…</p>;
-  const names = stages.value;
-  // Uma falha ao ler as taxas gravadas só deixa os campos vazios, como antes.
-  const rates = saved.value && saved.value !== "error" ? saved.value : {};
+  if ("view" in setup) return setup.view;
+  const { names, items, rates } = setup;
   async function submit(form: HTMLFormElement) {
-    const inputs = inputsOf(form, names);
+    const inputs = inputsOf(form, names, items);
     const current = revision.current;
     setBusy(true);
     setError(false);
     onCost(null);
     try {
       if (keepsRates) await saveStageRates(api, Object.fromEntries(inputs.stages.map((s) => [s.name, s.rate])));
+      if (keepsRates && items.length > 0) await saveMaterialPrices(api, inputs.materials);
       const value = await simulate(api, product.productId, String(product.version), inputs);
       if (current === revision.current) onCost({ inputs, quote: value });
     } catch {
@@ -134,13 +161,7 @@ export function CostForm({ product, quote, onCost }: Props) {
       >
         <fieldset disabled={busy}>
           <legend>Custo por kit</legend>
-          <label>
-            Custo dos materiais
-            <select name="method">
-              <option value="average">Média ponderada</option>
-              <option value="last">Última compra</option>
-            </select>
-          </label>
+          <MaterialFields materials={items} />
           {names.map((name, i) => (
             <fieldset key={name}>
               <legend>{name}</legend>

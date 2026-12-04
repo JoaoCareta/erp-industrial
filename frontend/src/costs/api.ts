@@ -14,6 +14,8 @@ export type Quote = {
   direct: string | null;
   price: string | null;
 };
+/** Material da ficha na simulação, com o preço gravado pela fábrica (reais por unidade de referência). */
+export type SimulationMaterial = { id: string; name: string; unit: string; perKit: string; price?: string | null };
 export type Valuation = {
   estimatedUnitCost: string | null;
   estimateSource: string | null;
@@ -42,6 +44,8 @@ export const costPaths = {
   stageRates: "costs/stage-rates",
   basePrice: (productId: string) => urlPath("costs", "products", productId, "base-price"),
   stages: (productId: string, v: string) => version(productId, v) + "/stages",
+  materials: (productId: string, v: string) => version(productId, v) + "/materials",
+  materialPrices: "costs/material-prices",
   internalOrder,
   channels: (productId?: string) => "costs/channels" + (productId ? "?productId=" + encodeURIComponent(productId) : ""),
 };
@@ -49,6 +53,10 @@ export const costPaths = {
 /** R$/hora gravado por nome de etapa. */
 export const saveStageRates = (api: ApiClient, rates: Record<string, string>) =>
   api(costPaths.stageRates, "PUT", rates);
+
+/** Preço digitado por id de material. */
+export const saveMaterialPrices = (api: ApiClient, prices: Record<string, string>) =>
+  api(costPaths.materialPrices, "PUT", prices);
 
 /** Preço base em centavos; `null` apaga. */
 export const saveBasePrice = (api: ApiClient, productId: string, price: number | null) =>

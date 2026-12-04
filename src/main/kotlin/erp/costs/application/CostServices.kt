@@ -12,8 +12,10 @@ import erp.costs.domain.InternalCost
 import erp.costs.domain.InternalEstimate
 import erp.costs.domain.InternalValuation
 import erp.costs.domain.LotUse
+import erp.costs.domain.MaterialPrices
 import erp.costs.domain.Quote
 import erp.costs.domain.RoutedMaterial
+import erp.costs.domain.SimulationMaterial
 import erp.costs.domain.StageRates
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.PublishedProduct
@@ -28,6 +30,7 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
 import erp.shared.kernel.conflict
+import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.keyed
 import erp.shared.kernel.notFound
@@ -59,6 +62,11 @@ interface StageRateRepository {
 
     /** Grava ou substitui a taxa de cada etapa informada; as demais continuam como estão. */
     fun store(plant: PlantId, rates: Map<String, BigDecimal>)
+
+    fun materialPrices(plant: PlantId): Map<UUID, BigDecimal>
+
+    /** Grava ou substitui o preço de cada material informado; os demais continuam como estão. */
+    fun storeMaterialPrices(plant: PlantId, prices: Map<UUID, BigDecimal>)
 }
 
 /** Simulação de preço de um kit a partir da ficha publicada e das compras da fábrica. */
@@ -83,7 +91,34 @@ class CostingService(
         val method = keyed<PriceMethod>(input.method)
         // Sem custos visíveis a simulação não lê as compras: nenhum valor derivado delas chega à resposta.
         val unitCosts = method?.takeIf { visible.costs }?.let { prices.unitCosts(plant, it) }.orEmpty()
-        return CostSimulation.quote(materials, steps, sheet.stageMinutes, input, unitCosts, visible)
+        // O preço digitado na tela vale mais que a compra: a simulação é o custo que a fábrica quer estudar.
+        return CostSimulation.quote(
+            materials,
+            steps,
+            sheet.stageMinutes,
+            input,
+            unitCosts + MaterialPrices.validate(input.materials),
+            visible,
+        )
+    }
+
+    /** Materiais da ficha com o preço gravado; quem não vê custos recebe a lista sem preços. */
+    fun materials(group: GroupId, plant: PlantId, product: UUID, version: Int, showPrices: Boolean): List<SimulationMaterial> {
+        val stored = if (showPrices) rates.materialPrices(plant) else emptyMap()
+        return sheets.sheet(group, product, version).materials.map {
+            SimulationMaterial(it.materialId, it.name, it.unitCode, it.perKit.toPlainString(), stored[it.materialId]?.toPlainString())
+        }
+    }
+
+    /** Como as taxas: só grava e audita os preços que mudaram. */
+    @Transactional
+    fun saveMaterialPrices(plant: PlantId, input: Map<String, String>, actor: Actor) {
+        ensure(input.isNotEmpty()) { "Informe o preço de ao menos um material" }
+        val stored = rates.materialPrices(plant)
+        val changed = MaterialPrices.validate(input).filter { (material, price) -> stored[material] != price }
+        if (changed.isEmpty()) return
+        rates.storeMaterialPrices(plant, changed)
+        audit.record(actor, AuditedOperation.MATERIAL_PRICE_CHANGE, plant.value, changed.toString())
     }
 
     fun rates(plant: PlantId): Map<String, String> = rates.stored(plant).mapValues { it.value.toPlainString() }

@@ -92,8 +92,8 @@ erp.costs.domain.CostLine
   {"name":"name-a","quantity":"quantity-a","unit":"unit-a","unitCost":"unitCost-a","amount":"amount-a"}
   {"name":"name-b","quantity":"quantity-b","unit":"unit-b","unitCost":"unitCost-b","amount":"amount-b"}
 erp.costs.domain.Estimate
-  {"method":"method-a","stages":[{"name":"name-a","minutes":"minutes-a","rate":"rate-a"}],"external":"external-a","channel":"channel-a","commission":"commission-a","tax":"tax-a","margin":"margin-a","fixedFee":"fixedFee-a"}
-  {"method":"method-b","stages":[{"name":"name-b","minutes":"minutes-b","rate":"rate-b"}],"external":"external-b","channel":"channel-b","commission":"commission-b","tax":"tax-b","margin":"margin-b","fixedFee":"fixedFee-b"}
+  {"method":"method-a","stages":[{"name":"name-a","minutes":"minutes-a","rate":"rate-a"}],"external":"external-a","channel":"channel-a","commission":"commission-a","tax":"tax-a","margin":"margin-a","fixedFee":"fixedFee-a","materials":{"materials-a":"materials-a"}}
+  {"method":"method-b","stages":[{"name":"name-b","minutes":"minutes-b","rate":"rate-b"}],"external":"external-b","channel":"channel-b","commission":"commission-b","tax":"tax-b","margin":"margin-b","fixedFee":"fixedFee-b","materials":{"materials-b":"materials-b"}}
 erp.costs.domain.InternalCost
   {"estimate":7.25,"source":"source-a","total":"7.25"}
   {"estimate":3.50,"source":"source-b","total":"3.50"}
@@ -121,6 +121,9 @@ erp.costs.domain.Replacement
 erp.costs.domain.RoutedMaterial
   {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","name":"name-a","unitCode":"unitCode-a","perKit":"7.25"}
   {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","name":"name-b","unitCode":"unitCode-b","perKit":"3.5"}
+erp.costs.domain.SimulationMaterial
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","name":"name-a","unit":"unit-a","perKit":"perKit-a","price":"price-a"}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","unit":"unit-b","perKit":"perKit-b","price":"price-b"}
 erp.costs.domain.StageCost
   {"name":"name-a","minutes":"minutes-a","rate":"rate-a","amount":"amount-a"}
   {"name":"name-b","minutes":"minutes-b","rate":"rate-b","amount":"amount-b"}

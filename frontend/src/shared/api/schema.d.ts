@@ -6331,6 +6331,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/costs/products/{product}/versions/{version}/materials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Materiais da ficha para a simulação de custo, com o preço gravado; sem preço para quem não vê custos */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    product: string;
+                    version: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SimulationMaterial"][];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Registro ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/costs/material-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Gravar o preço digitado dos materiais informados; os demais continuam como estão */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica ou sem acesso aos custos */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/costs/stage-rates": {
         parameters: {
             query?: never;
@@ -8825,8 +8949,22 @@ export interface components {
             /** @description Reais com até duas casas decimais */
             rate: string;
         };
+        SimulationMaterial: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            unit: string;
+            /** @description Quantidade por kit na unidade de referência */
+            perKit: string;
+            /** @description Preço gravado em reais por unidade de referência */
+            price?: string | null;
+        };
         /** @description Para calcular somente o custo industrial, omita canal, comissão, imposto e margem. Para simular o preço pela margem desejada, informe o conjunto completo. */
         Estimate: {
+            /** @description Preço digitado por material (id → reais por unidade de referência); material ausente usa o custo das compras */
+            materials?: {
+                [key: string]: string;
+            };
             /** @description Taxa fixa por unidade em reais para a simulação de preço. Padrão zero. */
             fixedFee?: string;
             method: string;

@@ -129,6 +129,12 @@ class UnitFieldProjectionTest @Autowired constructor(
             contentType = MediaType.APPLICATION_JSON
             content = """{"Corte":"1"}"""
         }.andExpect { status { isForbidden() } }
+        mvc.get("/api/units/eduk/costs/products/$product/versions/$version/materials") { with(user) }.andExpect { status { isOk() } }
+        mvc.put("/api/units/eduk/costs/material-prices") {
+            with(user)
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"$part":"1"}"""
+        }.andExpect { status { isForbidden() } }
         simulate().andExpect {
             status { isOk() }
             jsonPath("$.direct") { doesNotExist() }

@@ -41,5 +41,6 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Preço de venda base | `BasePrice`, `product_base_price` | Costs | Um por produto na fábrica. Vale como preço de referência nos canais sem referência própria e preenche o preço unitário em Vendas. |
 | Condições de venda do canal | `SaleTerms`, `SaleChannelTerms` | Costs / Sales | Preço sugerido e taxas de cada canal habilitado, mostrados no registro da venda com o líquido por unidade. |
 | R$/hora da etapa | `StageRates`, `cost_stage_rate` | Costs | Gravado pela fábrica por nome da etapa ao calcular o custo; volta preenchido em qualquer produto com a mesma etapa. |
+| Preço do material na simulação | `MaterialPrices`, `cost_material_price` | Costs | Digitado pela fábrica por material ao calcular o custo, em reais por unidade de referência; vale mais que o custo das compras e volta preenchido. |
 | Foto do item | `PhotoContent`, `item_photo` | Engineering | PNG ou JPEG, até 512 KiB. |
 | Subproduto | `isSubproduct` | Engineering | Só materiais. |

@@ -18,7 +18,15 @@ class TableOwnershipTest {
             "team_member", "user_policy", "person_rule", "access_team", "access_team_member", "access_team_right",
             "access_profile", "access_profile_right", "account_display", "removed_record", "tenant",
         ),
-        "costs" to setOf("internal_order_cost", "sales_channel", "product_channel_price", "cost_stage_rate", "product_base_price"),
+        "costs" to
+            setOf(
+                "internal_order_cost",
+                "sales_channel",
+                "product_channel_price",
+                "cost_stage_rate",
+                "product_base_price",
+                "cost_material_price",
+            ),
         "dashboard" to setOf("management_posting", "shift_event"),
         "engineering" to setOf("draft", "item", "item_label", "item_photo", "publication"),
         "outsourcing" to setOf(
