@@ -453,48 +453,40 @@ test("resumo de reposição atualiza quando a primeira baixa sai da janela sem o
   await screen.findByText("Saldo suficiente");
   expect(reads).toBe(2);
 });
-test("custo simulado usa o preço digitado de cada material e grava o que foi digitado", async () => {
+test("custos exigem taxas por etapa e identificam material sem compra", async () => {
   let fail = true;
-  const fn = vi.fn(async (p: string, method?: string) =>
+  const fn = vi.fn(async (p: string) =>
     p === "costs/products"
       ? [product]
       : p.endsWith("stages")
         ? ["Corte"]
-        : p.endsWith("materials")
-          ? [{ id: "mdf", name: "MDF", unit: "PL", perKit: "0.25", price: "36.50" }]
-          : method === "PUT"
-            ? undefined
-            : fail
-              ? Promise.reject(Error())
-              : {
-                  channel: "",
-                  materials: [{ name: "MDF", quantity: "0.25", unit: "PL", unitCost: "40.00", amount: "10.00" }],
-                  stages: [{ name: "Corte", minutes: "6", rate: "60", amount: "6.00" }],
-                  external: "0",
-                  labor: "6.00",
-                  materialTotal: "10.00",
-                  direct: "16.00",
-                  price: null,
-                },
+        : fail
+          ? Promise.reject(Error())
+          : {
+              channel: "Loja",
+              materials: [{ name: "MDF", quantity: "1", unit: "PL", unitCost: null, amount: null }],
+              stages: [{ name: "Corte", minutes: "6", rate: "60", amount: "6.00" }],
+              external: "0",
+              labor: "6.00",
+              materialTotal: null,
+              direct: null,
+              price: null,
+            },
   );
   show(<PriceSimulation />, fn);
   await field("Produto e versão", "toy|1");
-  const mdf = await screen.findByLabelText("MDF: R$ por PL (0,25 PL por kit)");
-  expect((mdf as HTMLInputElement).value).toBe("36,50");
-  await field("MDF: R$ por PL (0,25 PL por kit)", "40");
   await field("R$/hora em Corte", "60");
   await field("Serviço externo por kit (R$)", "0");
   await send("Calcular custo");
   await screen.findByRole("alert");
   fail = false;
   await send("Calcular custo");
-  await screen.findByText("R$ 16,00", { exact: true });
-  expect(screen.getByText(/MDF · 0,25 PL × R\$ 40,00 = R\$ 10,00/)).toBeTruthy();
+  await screen.findByText(/MDF · 1 PL × sem compra = pendente/);
+  expect(screen.getByText("R$ 6,00", { exact: true })).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toContain("Valor parcial, sem MDF:");
   expect(screen.getByText(/Corte · 6 min × R\$ 60,00\/h ÷ 60 = R\$ 6,00/)).toBeTruthy();
-  expect(fn).toHaveBeenCalledWith("costs/material-prices", "PUT", { mdf: "40" });
-  const body = (fn.mock.calls as unknown[][]).find(([p, m]) => String(p).endsWith("simulation") && m === "POST")?.[2];
-  expect(body).toMatchObject({ method: "last", materials: { mdf: "40" } });
-  await field("R$/hora em Corte", "61");
+  expect(screen.getByText(/Materiais: pendente · Mão de obra: R\$ 6,00/)).toBeTruthy();
+  await field("Custo dos materiais", "last");
   expect(screen.queryByText("Custo direto por kit")).toBeNull();
 });
 test("painel filtra datas, abre origem e só exibe áreas autorizadas", async () => {

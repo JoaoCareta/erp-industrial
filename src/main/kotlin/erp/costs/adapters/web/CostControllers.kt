@@ -21,7 +21,6 @@ import erp.costs.domain.ListingChange
 import erp.costs.domain.Quote
 import erp.costs.domain.RatesChange
 import erp.costs.domain.Replacement
-import erp.costs.domain.SimulationMaterial
 import erp.engineering.api.PublishedProduct
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
@@ -94,22 +93,6 @@ class CostingController(private val costing: CostingService, private val authori
     fun saveRates(access: PlantAccess, @RequestBody rates: Map<String, String>) {
         if (!seesCosts(access)) forbidden()
         costing.saveRates(access.plant, rates, access.actor)
-    }
-
-    /** Materiais da ficha para digitar o preço na simulação; o preço gravado só para quem vê custos. */
-    @ScopedProjection
-    @GetMapping("/products/{product}/versions/{version}/materials")
-    @RequiresAction(Permission.COSTS_OPEN, Permission.COSTS_SIMULATE)
-    fun materials(access: PlantAccess, @PathVariable product: UUID, @PathVariable version: Int): List<SimulationMaterial> =
-        costing.materials(access.group, access.plant, product, version, seesCosts(access))
-
-    /** Quem simula com custos visíveis grava o preço que digitou para cada material, por id. */
-    @ScopedProjection
-    @PutMapping("/material-prices")
-    @RequiresAction(Permission.COSTS_OPEN, Permission.COSTS_SIMULATE)
-    fun saveMaterialPrices(access: PlantAccess, @RequestBody prices: Map<String, String>) {
-        if (!seesCosts(access)) forbidden()
-        costing.saveMaterialPrices(access.plant, prices, access.actor)
     }
 
     private fun seesCosts(access: PlantAccess) =

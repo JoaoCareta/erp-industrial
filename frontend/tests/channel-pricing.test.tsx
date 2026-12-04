@@ -46,7 +46,6 @@ function fixture(initial?: Channel[], canManage = true, canSell = true) {
     }
     if (path === "costs/products") return [{ productId: "p", name: "Relógio", version: 1 }];
     if (path.endsWith("/stages")) return ["Corte"];
-    if (path.endsWith("/materials")) return [];
     if (path.endsWith("/simulation"))
       return {
         materials: [],
@@ -88,10 +87,9 @@ test("um custo por ficha alimenta o desconto e o resultado do canal selecionado"
   await screen.findByText("R$ 6,16");
   expect(api).toHaveBeenCalledWith("costs/stage-rates", "PUT", { Corte: "10" });
   expect(api).toHaveBeenCalledWith("costs/products/p/versions/1/simulation", "POST", {
-    method: "last",
+    method: "average",
     external: "0",
     stages: [{ name: "Corte", rate: "10" }],
-    materials: {},
   });
   fireEvent.click(button("Preços por canal"));
   fireEvent.change(await screen.findByLabelText("Canal de venda"), { target: { value: "shopee" } });
@@ -242,10 +240,9 @@ test("sugere preço pela API com base industrial integral e soma fixa sem contam
   click("Calcular preço");
   await screen.findByText("R$ 26,05");
   expect(api).toHaveBeenCalledWith(endpoint, "POST", {
-    method: "last",
+    method: "average",
     stages: [{ name: "Corte", rate: "0" }],
     external: "0",
-    materials: {},
     channel: "Shopee",
     commission: "20.00",
     tax: "11.00",

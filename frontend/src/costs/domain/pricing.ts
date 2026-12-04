@@ -17,13 +17,7 @@ export type PreparedSale = {
   unitPrice: string;
   referencePrice: string | null;
 };
-export type CostInputs = {
-  method: string;
-  external: string;
-  stages: { name: string; rate: string }[];
-  /** Preço digitado por id de material; vale mais que o custo das compras. */
-  materials: Record<string, string>;
-};
+export type CostInputs = { method: string; external: string; stages: { name: string; rate: string }[] };
 /** Um ajuste da venda: preço final, desconto sobre a referência ou margem desejada. */
 export type Offer = {
   mode: "price" | "discount" | "margin";

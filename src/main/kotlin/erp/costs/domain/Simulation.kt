@@ -26,8 +26,6 @@ data class Estimate(
     val tax: String? = null,
     val margin: String? = null,
     val fixedFee: String = "0",
-    /** Preço digitado por material (id → reais por unidade de referência); material ausente usa o custo das compras. */
-    val materials: Map<String, String> = emptyMap(),
 )
 
 data class CostLine(val name: String, val quantity: String, val unit: String, val unitCost: String?, val amount: String?)
@@ -45,9 +43,6 @@ data class Quote(
     val direct: String?,
     val price: String?,
 )
-
-/** Material da ficha para a tela de simulação, com o preço gravado pela fábrica (nulo sem preço ou para quem não vê custos). */
-data class SimulationMaterial(val id: UUID, val name: String, val unit: String, val perKit: String, val price: String?)
 
 /** Material da ficha publicada, por kit, na unidade de referência. */
 data class RoutedMaterial(val materialId: UUID, val name: String, val unitCode: String, val perKit: Quantity)

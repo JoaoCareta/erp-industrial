@@ -237,7 +237,7 @@ describe("resultado", () => {
 });
 
 describe("negociação", () => {
-  const inputs = { method: "m", external: "1.00", stages: [], materials: {} };
+  const inputs = { method: "m", external: "1.00", stages: [] };
 
   test("modo preço parte da referência", () => {
     const state = negotiate(channel, { mode: "price" }, { inputs, direct: "5.00" }, null);

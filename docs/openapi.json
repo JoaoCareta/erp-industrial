@@ -4330,41 +4330,6 @@
         }
       }
     },
-    "/api/units/{plant}/costs/products/{product}/versions/{version}/materials": {
-      "get": {
-        "summary": "Materiais da ficha para a simulação de custo, com o preço gravado; sem preço para quem não vê custos",
-        "parameters": [
-          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
-          {"name": "product", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
-          {"name": "version", "in": "path", "required": true, "schema": {"type": "integer", "format": "int32"}}
-        ],
-        "responses": {
-          "200": {
-            "description": "Operação confirmada",
-            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/SimulationMaterial"}}}}
-          },
-          "401": {"description": "Credencial inválida"},
-          "403": {"description": "Sem concessão na fábrica"},
-          "404": {"description": "Registro ausente"}
-        }
-      }
-    },
-    "/api/units/{plant}/costs/material-prices": {
-      "put": {
-        "summary": "Gravar o preço digitado dos materiais informados; os demais continuam como estão",
-        "parameters": [{"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}}],
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"type": "object", "description": "Reais por unidade de referência, por id de material, com até duas casas decimais", "additionalProperties": {"type": "string"}}}}
-        },
-        "responses": {
-          "200": {"description": "Operação confirmada"},
-          "400": {"description": "Dados inválidos"},
-          "401": {"description": "Credencial inválida"},
-          "403": {"description": "Sem concessão na fábrica ou sem acesso aos custos"}
-        }
-      }
-    },
     "/api/units/{plant}/costs/stage-rates": {
       "get": {
         "summary": "R$/hora gravado de cada etapa do roteiro; vazio para quem não vê custos",
@@ -8551,26 +8516,10 @@
           "rate"
         ]
       },
-      "SimulationMaterial": {
-        "type": "object",
-        "required": ["id", "name", "unit", "perKit"],
-        "properties": {
-          "id": {"type": "string", "format": "uuid"},
-          "name": {"type": "string"},
-          "unit": {"type": "string"},
-          "perKit": {"type": "string", "description": "Quantidade por kit na unidade de referência"},
-          "price": {"type": "string", "nullable": true, "description": "Preço gravado em reais por unidade de referência"}
-        }
-      },
       "Estimate": {
         "type": "object",
         "description": "Para calcular somente o custo industrial, omita canal, comissão, imposto e margem. Para simular o preço pela margem desejada, informe o conjunto completo.",
         "properties": {
-          "materials": {
-            "type": "object",
-            "description": "Preço digitado por material (id → reais por unidade de referência); material ausente usa o custo das compras",
-            "additionalProperties": {"type": "string"}
-          },
           "fixedFee": {
             "type": "string",
             "description": "Taxa fixa por unidade em reais para a simulação de preço. Padrão zero."

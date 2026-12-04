@@ -8,7 +8,6 @@ test("alinha o cálculo industrial aos campos e permite a quebra de linha no cel
     }),
   );
   await page.route("**/costs/products/kit/versions/1/stages", (route) => route.fulfill({ json: ["Etiquetagem"] }));
-  await page.route("**/costs/products/kit/versions/1/materials", (route) => route.fulfill({ json: [] }));
   await loginToFactory(page);
   await page.getByRole("button", { name: "Custos e preços" }).click();
   await page.getByLabel("Produto e versão").selectOption("kit|1");
@@ -44,7 +43,6 @@ test("abre o editor imediatamente após a taxa acionada e devolve o foco ao fech
     route.fulfill({ json: [{ productId: "kit", name: "Kit", version: 1 }] }),
   );
   await page.route("**/costs/products/kit/versions/1/stages", (route) => route.fulfill({ json: [] }));
-  await page.route("**/costs/products/kit/versions/1/materials", (route) => route.fulfill({ json: [] }));
   await page.route(
     (url) => url.pathname.endsWith("/costs/channels"),
     (route) => route.fulfill({ json: [channel] }),
