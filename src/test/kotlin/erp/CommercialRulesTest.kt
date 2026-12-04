@@ -175,4 +175,11 @@ class CommercialRulesTest {
         invalid { ReturnRecord(ReturnKind.ADJUSTMENT, day, 1, 0, "") }
         invalid { ReturnRecord(ReturnKind.ADJUSTMENT, day, 1, 0, "m".repeat(501)) }
     }
+
+    /** Bons e avariados somam em Long: a soma que passa de Int.MAX_VALUE é recusada em vez de virar negativa. */
+    @Test fun inspectionRejectsTotalsOutsideTheIntRange() {
+        assertEquals(Int.MAX_VALUE, ReturnRecord.inspection(day, Int.MAX_VALUE - 1, 1, "Teto").quantity)
+        invalid { ReturnRecord.inspection(day, Int.MAX_VALUE, 1, "Estouro") }
+        invalid { ReturnRecord.inspection(day, 0, 0, "Vazia") }
+    }
 }

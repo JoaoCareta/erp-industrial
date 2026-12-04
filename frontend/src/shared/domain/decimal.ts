@@ -27,6 +27,4 @@ export class JsonDecimal {
  * Converte um número lido do contrato para o texto editável.
  * ponytail: `String(n)` é exato até 15 dígitos significativos; leitura com texto-fonte (JSON.parse com contexto) quando houver ficha maior.
  */
-export function decimalFromNumber(value: number): string {
-  return String(value);
-}
+export const decimalFromNumber: (value: number) => string = String;

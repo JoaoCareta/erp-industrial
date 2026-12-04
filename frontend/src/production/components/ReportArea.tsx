@@ -24,7 +24,7 @@ const sameStep = (intent: ReportIntent, target: WorkTarget) =>
  * Um apontamento pendente de outra etapa bloqueia novos apontamentos: a pessoa retoma o pendente
  * antes de registrar outro.
  */
-export function ReportArea({ work, target, available, command, send, resume }: Props) {
+export function ReportArea({ work, target, available, command, send, resume }: Readonly<Props>) {
   const { pending, busy } = command;
   if (pending && sameStep(pending, target))
     return (

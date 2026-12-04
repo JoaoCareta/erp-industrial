@@ -50,7 +50,8 @@ const outside: Record<string, string> = {
 };
 
 function place(kind: string, s: Side | null, part: { free: number } | undefined): string {
-  return s === null ? outside[kind] : sides[s] + (s === "free" && part ? " (" + part.free + ")" : "");
+  if (s === null) return outside[kind];
+  return sides[s] + (s === "free" && part ? " (" + part.free + ")" : "");
 }
 
 /** Onde as peças estão antes da operação, mostrado ao lado do campo Operação; vazio sem operação escolhida. */

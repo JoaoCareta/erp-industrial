@@ -56,9 +56,9 @@ class DomainJsonContractTest {
             val file = Path.of("src/test/resources/contract/domain-json.txt")
             Files.createDirectories(file.parent)
             Files.writeString(file, current + "\n")
-            fail<Unit>("Retrato criado em $file; revise e rode de novo")
+            fail<Nothing>("Retrato criado em $file; revise e rode de novo")
         }
-        assertEquals(recorded!!.replace("\r\n", "\n").trim(), current)
+        assertEquals(recorded.replace("\r\n", "\n").trim(), current)
     }
 
     /** Um exemplo que não monta é falha do teste, nunca uma linha do retrato: a classe ficaria sem contrato conferido. */

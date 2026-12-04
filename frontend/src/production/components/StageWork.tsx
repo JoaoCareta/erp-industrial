@@ -12,10 +12,11 @@ import type { WorkTarget } from "../domain/kanban";
 import { MaterialTotals, ProductionError } from "./common";
 import type { ReportCommand } from "./KanbanBoard";
 import { ReportArea } from "./ReportArea";
+import { StatusLine } from "../../shared/ui/StatusLine";
 
 type Props = { target: WorkTarget; canReport: boolean; back: () => void; command: ReportCommand; resume: () => void };
 
-function History({ work, target }: { work: Execution; target: WorkTarget }) {
+function History({ work, target }: Readonly<{ work: Execution; target: WorkTarget }>) {
   const timeZone = useTimeZone();
   const reports = work.reports.filter((r) => r.pieceIndex === target.pieceIndex && r.stepIndex === target.stepIndex);
   return (
@@ -37,7 +38,7 @@ function History({ work, target }: { work: Execution; target: WorkTarget }) {
   );
 }
 
-function Header({ work, target }: { work: Execution; target: WorkTarget }) {
+function Header({ work, target }: Readonly<{ work: Execution; target: WorkTarget }>) {
   const navigate = useNavigate();
   const canOpenOrder = useAllowed("orders.open", "production.read");
   const piece = work.pieces.find((p) => p.pieceIndex === target.pieceIndex);
@@ -133,7 +134,7 @@ function StepSection({
           <dd>{integerFormat.format(BigInt(step.completed))}</dd>
         </div>
       </dl>
-      {notice && <p role="status">{notice}</p>}
+      {notice && <StatusLine>{notice}</StatusLine>}
       {error && <p role="alert">{error}</p>}
       {canReport && step.canReport !== false && (
         <ReportArea
@@ -150,7 +151,7 @@ function StepSection({
 }
 
 /** Uma etapa de uma peça: saldo disponível, apontamento (ou reenvio do pendente) e histórico. */
-export function StageWork({ back, ...props }: Props) {
+export function StageWork({ back, ...props }: Readonly<Props>) {
   const api = useApi();
   const read = useRead<Execution>(api, productionPaths.execution(props.target.orderId) + "?view=board");
   const [feedback, setFeedback] = useState(quiet);
@@ -164,7 +165,7 @@ export function StageWork({ back, ...props }: Props) {
     return (
       <>
         {returnButton}
-        {work === null ? <p role="status">Consultando etapa…</p> : <ProductionError retry={read.reload} />}
+        {work === null ? <StatusLine>Consultando etapa…</StatusLine> : <ProductionError retry={read.reload} />}
       </>
     );
   const { pieceIndex, stepIndex } = props.target;
@@ -173,7 +174,7 @@ export function StageWork({ back, ...props }: Props) {
     return (
       <>
         {returnButton}
-        <p role="status">Esta etapa não está disponível.</p>
+        <StatusLine>Esta etapa não está disponível.</StatusLine>
       </>
     );
   return (

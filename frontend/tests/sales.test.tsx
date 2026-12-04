@@ -38,6 +38,8 @@ test("abre a expedição apontada pela Gestão quando uma venda tem duas saídas
     "second",
   );
   expect(screen.getByText("6 expedidos · 2 estornados · 0 inspecionados")).toBeTruthy();
+  fireEvent.change(screen.getByRole("combobox", { name: "Expedição" }), { target: { value: "first" } });
+  expect(await screen.findByText("4 expedidos · 0 estornados · 0 inspecionados")).toBeTruthy();
 });
 
 test("registra uma venda e consulta o total no histórico", async () => {

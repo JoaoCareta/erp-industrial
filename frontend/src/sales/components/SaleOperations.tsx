@@ -17,7 +17,7 @@ const count = (name: string, label: string, min = "0", max?: number): EntryField
 const date = (label: string): EntryField => ({ name: "date", label, kind: "date" });
 const reason = (label: string): EntryField => ({ name: "reason", label, maxLength: 500 });
 
-function DispatchOperations({ sale, dispatch, done }: { sale: Sale; dispatch: Dispatch; done: () => void }) {
+function DispatchOperations({ sale, dispatch, done }: Readonly<{ sale: Sale; dispatch: Dispatch; done: () => void }>) {
   const api = useApi();
   const { canSell, canOpen: canInspect } = useSalesAccess();
   return (
@@ -69,15 +69,15 @@ export function SaleOperations({
   sale,
   refresh,
   dispatchId,
-}: {
+}: Readonly<{
   sale: Sale;
   refresh: () => void;
   dispatchId?: string;
-}) {
+}>) {
   const api = useApi();
   const { canSell } = useSalesAccess();
   const shipments = useRead<Dispatch[]>(api, salesPaths.dispatches(sale.id));
-  const [active, select] = useState(dispatchId ?? "");
+  const [active, setActive] = useState(dispatchId ?? "");
   if (shipments.value === "error") return <ReadError retry={shipments.reload} />;
   if (!shipments.value) return <p>Consultando expedições…</p>;
   const dispatch = shipments.value.find((d) => d.id === active) ?? shipments.value[0];
@@ -113,8 +113,8 @@ export function SaleOperations({
       {dispatch && (
         <>
           <label>
-            Expedição
-            <select value={dispatch.id} onChange={(e) => select(e.target.value)}>
+            Expedição{" "}
+            <select value={dispatch.id} onChange={(e) => setActive(e.target.value)}>
               {shipments.value.map((d) => (
                 <option value={d.id} key={d.id}>
                   {formatDate(d.date)} · {d.quantity} kits · {d.id}

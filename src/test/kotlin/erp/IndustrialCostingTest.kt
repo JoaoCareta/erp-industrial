@@ -108,7 +108,7 @@ class IndustrialCostingTest @Autowired constructor(
 
         val original = quote(v1)
         assertEquals(listOf(StageCost("Corte Laser", "3.5", "60", "3.50"), StageCost("Pintura", "0.6", "50", "0.50")), original.stages)
-        assertEquals("13", original.materials.single().unitCost)
+        assertEquals("13.00", original.materials.single().unitCost)
         assertEquals("6.50", original.materialTotal)
         assertEquals("10.50", original.direct)
         assertEquals("13.13", original.price)
@@ -133,14 +133,14 @@ class IndustrialCostingTest @Autowired constructor(
         )) {
             assertThrows<DomainError.Invalid> { simulate(invalid) }
         }
-        assertEquals("14", quote(v1, "last").materials.single().unitCost)
+        assertEquals("14.00", quote(v1, "last").materials.single().unitCost)
         assertEquals("31.50", quote(v2).direct)
 
         purchases.reverse(GroupId(group), PlantId(plant), newest, admin)
         purchases.reverse(GroupId(group), PlantId(plant), newest, admin)
         for (method in listOf("average", "last")) {
             val corrected = quote(v1, method)
-            assertEquals("10", corrected.materials.single().unitCost)
+            assertEquals("10.00", corrected.materials.single().unitCost)
             assertEquals("5.00", corrected.materialTotal)
             assertEquals("4.00", corrected.labor)
             assertEquals("9.00", corrected.direct)

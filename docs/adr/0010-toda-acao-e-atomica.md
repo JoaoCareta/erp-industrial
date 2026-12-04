@@ -1,0 +1,26 @@
+# 0010: toda ação é atômica
+
+Data: 04/12/2026. Situação: aceita.
+
+## Contexto
+
+Em 04/12/2026 a fábrica decidiu que nenhuma ação do sistema corre junto com outra que decide sobre os mesmos dados. A revisão achou comandos que liam o banco, decidiam e só depois gravavam, sem trava: duas publicações de ficha de produtos diferentes podiam fechar um ciclo entre fichas; a troca de unidade de um material podia passar enquanto outra transação abria a conta de estoque na unidade antiga; dois estornos da mesma compra auditavam e publicavam duas vezes; taxas das etapas e preço base comparavam com um valor que outra transação já tinha mudado; decisões de acesso operacional travavam a fábrica enquanto a administração de pessoas trava o grupo; duas criações da mesma OS publicavam `OrderCreated` duas vezes.
+
+## Decisão
+
+- Todo comando (`@Transactional` que grava) toma a trava do que decide **antes da primeira leitura que decide**. As escritas rodam em READ COMMITTED (`application.properties`), então cada leitura depois da trava enxerga o último commit.
+- A trava é a do dono do dado, sempre a mesma para quem decide sobre ele:
+  - fábrica: `PlantLock.lock` (compras, canais, preço base, taxas das etapas, criação de OS);
+  - grupo, na administração de acesso: `AdministrationGate.lockedGroup` (pessoas, perfis, equipes, setores e decisões operacionais);
+  - catálogo do grupo, para publicar fichas: `SheetRepository.lockCatalog` (`catalog_lock`);
+  - item do catálogo, ao trocar o cadastro: `CatalogRepository.lock`; a abertura de conta de estoque espera por ele pela chave estrangeira `stock_account → item`;
+  - OS: `aggregate(..., lock = true)` / `ProductionOrders.lock`; conta de estoque, de peças e de acabados: o `lock` de cada uma.
+- Quando a trava ainda não tem linha, ela nasce travada numa instrução só (`insert ... on duplicate key update`); incluir e depois `for update` pode travar em ciclo.
+- Saldo que só pode descer até zero usa `update ... where saldo >= ?` e confere a contagem de linhas.
+- Uma repetição idempotente responde o que já foi gravado sem auditar nem publicar de novo (`FactDiscipline`).
+
+## Consequências
+
+- Comandos do mesmo dono correm um de cada vez; a espera é curta porque cada transação é curta.
+- `PublicationTest.publicationsOfTheSameGroupNeverRunTogether` prova a trava do catálogo; os ensaios concorrentes de estoque, OS e compras (`concurrent*`, `serializes*`) provam as demais.
+- Ainda não há teste de arquitetura para "trava antes da leitura": o nome do método não basta para reconhecer uma trava (`aggregate(lock = true)`). A revisão confere com a receita, passo 2.

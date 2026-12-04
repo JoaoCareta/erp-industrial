@@ -20,8 +20,45 @@ const kinds = { shipment: "Expedição", adjustment: "Estorno comercial", releas
 
 type Props = { metric: "sales" | "outsourcing"; query: string; refresh: number };
 
+type PostingsProps = {
+  value: { total: string; entries: Posting[] } | "error" | null;
+  sales: boolean;
+  open: (e: Posting) => void;
+  reload: () => void;
+};
+
+/** Total e lançamentos do indicador, a consulta em andamento ou a falha com nova tentativa. */
+function Postings({ value, sales, open, reload }: Readonly<PostingsProps>) {
+  if (value === "error")
+    return <ReadError retry={reload} message="Falha ao atualizar os lançamentos deste indicador." />;
+  if (!value) return <p>Consultando valores…</p>;
+  return (
+    <details>
+      <summary>Total líquido · {money(value.total)}</summary>
+      <p>
+        {sales
+          ? "Expedições pela data de saída e estornos pela data de reconhecimento."
+          : "Valor integral na data da entrega que completa o lote."}
+      </p>
+      {value.entries.length ? (
+        <ul>
+          {value.entries.map((e) => (
+            <li key={e.sourceId + e.dispatchId + e.kind + e.id}>
+              <time dateTime={e.date}>{e.date}</time> · {kinds[e.kind]} · {e.quantity} × {money(e.unitPrice)} ·{" "}
+              <strong>{money(e.amount)}</strong>
+              <button onClick={() => open(e)}>{e.label}</button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>Sem lançamentos no período.</p>
+      )}
+    </details>
+  );
+}
+
 /** Valor das vendas expedidas ou liberado a terceiros, com cada lançamento ligado à sua origem. */
-export function ManagementIndicator({ metric, query, refresh }: Props) {
+export function ManagementIndicator({ metric, query, refresh }: Readonly<Props>) {
   const api = useApi();
   const navigate = useNavigate();
   const result = useRead<{ total: string; entries: Posting[] }>(
@@ -36,33 +73,7 @@ export function ManagementIndicator({ metric, query, refresh }: Props) {
   return (
     <section className="shift-block" aria-label={title}>
       <h3>{title}</h3>
-      {result.value === "error" ? (
-        <ReadError retry={result.reload} message="Falha ao atualizar os lançamentos deste indicador." />
-      ) : !result.value ? (
-        <p>Consultando valores…</p>
-      ) : (
-        <details>
-          <summary>Total líquido · {money(result.value.total)}</summary>
-          <p>
-            {sales
-              ? "Expedições pela data de saída e estornos pela data de reconhecimento."
-              : "Valor integral na data da entrega que completa o lote."}
-          </p>
-          {result.value.entries.length ? (
-            <ul>
-              {result.value.entries.map((e) => (
-                <li key={e.sourceId + e.dispatchId + e.kind + e.id}>
-                  <time dateTime={e.date}>{e.date}</time> · {kinds[e.kind]} · {e.quantity} × {money(e.unitPrice)} ·{" "}
-                  <strong>{money(e.amount)}</strong>
-                  <button onClick={() => open(e)}>{e.label}</button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>Sem lançamentos no período.</p>
-          )}
-        </details>
-      )}
+      <Postings value={result.value} sales={sales} open={open} reload={result.reload} />
     </section>
   );
 }

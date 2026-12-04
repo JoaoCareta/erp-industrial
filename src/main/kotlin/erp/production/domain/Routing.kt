@@ -122,7 +122,7 @@ object RoutingProgress {
                     val cards = stages.getOrPut(step.name) { mutableListOf() }
                     if (step.available != "0") cards.add(card(step.stepIndex, step.available))
                 }
-                val completed = piece.steps.last().completed
+                val completed = piece.steps.lastOrNull()?.completed ?: "0"
                 if (completed != "0") finished.add(card(null, completed))
             }
         }

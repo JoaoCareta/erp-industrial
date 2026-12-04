@@ -56,14 +56,18 @@ class CatalogService(
 
     fun get(group: GroupId, id: UUID, kind: Kind): Item = items.find(group, id, kind) ?: notFound("Cadastro ausente: $kind")
 
-    /** Sem [photo], a foto gravada não muda; com `dataUrl` nulo, ela é removida. */
+    /**
+     * Sem [photo], a foto gravada não muda; com `dataUrl` nulo, ela é removida. Atômico: o item fica travado antes de
+     * conferir o estoque, então nenhuma conta abre com a unidade antiga enquanto a nova é gravada.
+     */
     @Transactional
     fun save(group: GroupId, kind: Kind, input: ItemInput, existing: UUID?, photo: ItemPhoto? = null): Item {
+        val current = existing?.let { items.lock(group, it, kind) ?: notFound("Cadastro ausente: $kind") }
         if (photo != null) CatalogRules.requirePhotoAllowed(kind)
         val content = photo?.dataUrl?.let(PhotoContent::decode)
         CatalogRules.validate(kind, input) { id, type -> get(group, id, type) }
-        if (existing != null && kind == Kind.MATERIAL) {
-            ensureNoConflict(get(group, existing, kind).value.unitId == input.unitId || !stocked.stocked(existing)) {
+        if (current != null && kind == Kind.MATERIAL) {
+            ensureNoConflict(current.value.unitId == input.unitId || !stocked.stocked(current.id)) {
                 "Este material já tem estoque lançado nesta unidade. Para usar outra unidade, cadastre um material novo"
             }
         }
@@ -111,7 +115,10 @@ class SheetService(
         return next
     }
 
-    /** O bloqueio do produto serializa a numeração de versões, inclusive para rascunhos distintos. */
+    /**
+     * Atômica no grupo: a trava do catálogo vem antes de qualquer leitura, então publicações do mesmo grupo correm uma
+     * de cada vez. Isso serializa a numeração de versões e a conferência de ciclos entre fichas de produtos diferentes.
+     */
     @Transactional
     fun publish(
         group: GroupId,
@@ -122,15 +129,15 @@ class SheetService(
         issuer: String? = null,
         authorName: String? = null,
     ): Int {
+        sheets.lockCatalog(group)
         catalog.get(group, product, Kind.PRODUCT)
         val draft = lockDraft(product, id)
         draft.requireRevision(revision)
         sheets.publishedVersion(id)?.let { return it }
-        sheets.lockProduct(product)
         val snapshot = snapshot(group, product, draft.sheet)
-        // ponytail: duas publicações simultâneas de produtos diferentes ainda podem fechar um ciclo; bloquear o grupo se acontecer.
-        val uses = materials.materialUses(group, null).filter { it.parent.id != product && it.output != null }
-            .groupBy({ it.input.id }) { it.output!!.id }.mapValues { it.value.toSet() }
+        val uses = materials.materialUses(group, null).filter { it.parent.id != product }
+            .mapNotNull { use -> use.output?.let { use.input.id to it.id } }
+            .groupBy({ it.first }) { it.second }.mapValues { it.value.toSet() }
         Composition.requireAcyclic(draft.sheet, uses)
         val version = sheets.nextVersion(product)
         sheets.publish(product, version, id, PublicationAuthor(actor, issuer, authorName), snapshot)

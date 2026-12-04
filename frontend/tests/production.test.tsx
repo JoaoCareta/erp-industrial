@@ -187,7 +187,7 @@ test("a fila de divergências abre a OS correspondente", async () => {
   await open();
   await screen.findByText("Conferir expedição");
   await click("Conferir divergência");
-  await screen.findByRole("heading", { name: product.name });
+  expect(await screen.findByRole("heading", { name: product.name })).toBeTruthy();
 });
 
 test("UI-OS criar e liberar a ordem de 100 kits confirma a reserva de 30 placas", async () => {
@@ -253,7 +253,7 @@ test("recupera a criação após perda de resposta usando a mesma chave e os mes
   expect(await screen.findByRole("heading", { name: product.name, level: 1 })).toBeTruthy();
   expect(attempts).toHaveLength(2);
   expect(attempts[1]).toEqual(attempts[0]);
-  expect(sessionStorage.length).toBe(0);
+  expect(sessionStorage).toHaveLength(0);
 });
 
 test("ordem consultada usa a ficha da criação e separa consulta, criação e liberação", async () => {
@@ -338,7 +338,7 @@ test("criação rejeitada libera a correção dos dados para uma nova tentativa"
   await newOrder();
   await click("Criar OS");
   expect((await screen.findByRole("alert")).textContent).toMatch(/ficha/i);
-  expect(sessionStorage.length).toBe(0);
+  expect(sessionStorage).toHaveLength(0);
   await enter("Produto", "barco");
   await enter("Versão da ficha", "1");
   await enter("Quantidade de kits", "20");

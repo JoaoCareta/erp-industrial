@@ -12,7 +12,7 @@ const iconPaths: Record<StockCategory, string> = {
 };
 
 /** Foto cadastrada na Engenharia ou o ícone da categoria quando o item não tem foto. */
-function ItemPhoto({ item, category }: { item: StockItem; category: StockCategory }) {
+function ItemPhoto({ item, category }: Readonly<{ item: StockItem; category: StockCategory }>) {
   const photo = useRead<{ dataUrl: string | null }>(useApi(), stockPaths.photo(item.id));
   if (photo.value === "error")
     return (
@@ -48,7 +48,7 @@ function ItemPhoto({ item, category }: { item: StockItem; category: StockCategor
 
 type Summary = { item: StockItem; category: StockCategory; physical: string; reserved: string; available: string };
 
-export function StockSummary({ item, category, physical, reserved, available }: Summary) {
+export function StockSummary({ item, category, physical, reserved, available }: Readonly<Summary>) {
   return (
     <div className="stock-summary">
       <ItemPhoto item={item} category={category} />
@@ -74,7 +74,7 @@ export function StockSummary({ item, category, physical, reserved, available }: 
   );
 }
 
-export function RelatedItems({ category, items }: { category: StockCategory; items: StockItem[] }) {
+export function RelatedItems({ category, items }: Readonly<{ category: StockCategory; items: StockItem[] }>) {
   const [title, emptyMessage] = relationLabels[category];
   return (
     <section className="stock-relations" aria-labelledby="stock-relations-title">

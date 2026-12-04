@@ -165,7 +165,7 @@ test("configura taxas por unidade, habilita canais e inclui um novo com um ident
   click("Voltar à ficha");
   await openProduct();
   await chooseChannel(rows[2].id);
-  expect(screen.queryByRole("option", { name: "Loja física" })).toBeTruthy();
+  expect(screen.getByRole("option", { name: "Loja física" })).toBeTruthy();
 });
 test("referência e taxa fixa específica pertencem ao produto; taxa em branco volta ao padrão", async () => {
   const { rows, prepare } = fixture([{ ...structuredClone(unconfigured), active: true }]);

@@ -15,6 +15,7 @@ import erp.purchasing.api.PurchasePrices
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.shared.web.TrustedIssuers
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -44,6 +45,7 @@ class PortContractTest @Autowired constructor(
     private val accounts: AccountNames,
     private val channels: SalesChannelDirectory,
     private val stocked: StockedMaterials,
+    private val issuers: TrustedIssuers,
 ) {
     private val plant = PlantId("contrato-" + UUID.randomUUID())
     private val order = UUID.randomUUID()
@@ -80,10 +82,13 @@ class PortContractTest @Autowired constructor(
 
     /** A simulação de custos trata material sem compra como sem preço, nunca como zero. */
     @Test fun purchasePricesListOnlyBoughtMaterials() {
-        for (method in PriceMethod.entries) assertEquals(emptyMap<UUID, Any>(), prices.unitCosts(plant, method))
+        for (method in PriceMethod.entries) assertEquals(emptyMap<UUID, Any>(), prices.unitCosts(plant, method, setOf(UUID.randomUUID())))
     }
 
     @Test fun pendingServicesAreEmptyWithoutLots() = assertTrue(services.groups(plant).isEmpty())
+
+    /** A segurança recusa o token de um emissor que não é cliente ativo: o provedor responde nulo, sem erro. */
+    @Test fun trustedIssuersIgnoreUnknownIssuers() = assertNull(issuers.jwks("https://desconhecido.example/realms/x"))
 
     @Test fun plantSectorsAreEmptyForANewPlant() = assertTrue(sectors.sectors(plant).isEmpty())
 

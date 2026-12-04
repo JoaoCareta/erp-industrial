@@ -1,6 +1,5 @@
 package erp.stock.application
 
-import erp.engineering.api.MaterialReference
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
@@ -11,6 +10,7 @@ import erp.stock.api.AssemblyStock
 import erp.stock.api.FinishedStock
 import erp.stock.api.InternalProductionStock
 import erp.stock.api.InternalReceipt
+import erp.stock.api.InternalReceiving
 import erp.stock.api.InternalUse
 import erp.stock.api.KitBalance
 import erp.stock.api.MovementKind
@@ -127,7 +127,7 @@ class FinishedStockService(private val accounts: FinishedAccounts) : FinishedSto
     override fun correctOpening(plant: PlantId, product: UUID, quantity: Int): Long {
         accounts.lock(plant, product)
         // O bloqueio cria a linha do produto; sem inventário inicial, a gravação abaixo recusa.
-        val current = accounts.balance(plant, product)!!
+        val current = balance(plant, product)
         val after = current.copy(opening = quantity.toLong())
         ensureNoConflict(after.physical - after.reserved - after.disputed >= 0) {
             "As vendas já comprometem mais kits do que a correção deixa"
@@ -181,30 +181,28 @@ class InternalStockService(private val accounts: MaterialAccounts, private val l
 
     /** Unidades aceitas entram no extrato como movimento interno; as perdas ficam só na conferência. */
     @Transactional(propagation = MANDATORY)
-    override fun receive(
-        plant: PlantId,
-        order: UUID,
-        request: UUID,
-        material: MaterialReference,
-        quantity: Int,
-        lost: Int,
-        actor: Actor,
-        actorName: String,
-    ) {
+    override fun receive(plant: PlantId, receiving: InternalReceiving, actor: Actor, actorName: String) {
         val now = LocalDateTime.now(clock)
-        val movement = if (quantity > 0) {
-            accounts.open(plant, material)
-            ensureNoConflict(accounts.lock(plant, material.id)?.unitId == material.unitId) {
+        val movement = if (receiving.quantity > 0) {
+            ensureNoConflict(accounts.open(plant, receiving.material).unitId == receiving.material.unitId) {
                 "A unidade de estoque difere da unidade da ficha publicada"
             }
             UUID.randomUUID().also {
                 accounts.append(
-                    NewMovement(plant, material.id, it, MovementKind.INTERNAL, quantity.toBigDecimal(), actor, occurredAt = now),
+                    NewMovement(
+                        plant,
+                        receiving.material.id,
+                        it,
+                        MovementKind.INTERNAL,
+                        receiving.quantity.toBigDecimal(),
+                        actor,
+                        occurredAt = now,
+                    ),
                 )
             }
         } else {
             null
         }
-        lots.record(plant, order, request, material, quantity, lost, movement, actor, actorName, now)
+        lots.record(plant, receiving, movement, actor, actorName, now)
     }
 }

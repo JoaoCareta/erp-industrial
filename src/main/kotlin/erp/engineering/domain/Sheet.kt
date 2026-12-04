@@ -1,5 +1,6 @@
 package erp.engineering.domain
 
+import erp.engineering.api.SHEET_LINES
 import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
@@ -78,7 +79,7 @@ data class StockOutput(val materialId: UUID, val unitId: UUID)
 
 /** Tetos da ficha (auditoria N4 e N9): acima deles o valor é erro de digitação ou abuso. */
 object SheetLimits {
-    const val LINES = 200
+    const val LINES = SHEET_LINES
     const val STEPS = 50
     const val STEP_NAME = 80
     const val PIECES_PER_KIT = 100_000

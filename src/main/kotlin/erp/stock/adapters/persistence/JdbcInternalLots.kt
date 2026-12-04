@@ -1,11 +1,12 @@
 package erp.stock.adapters.persistence
 
-import erp.engineering.api.MaterialReference
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.plain
 import erp.stock.api.InternalReceipt
+import erp.stock.api.InternalReceiving
 import erp.stock.api.InternalUse
 import erp.stock.api.Movement
 import erp.stock.api.MovementKind
@@ -45,7 +46,7 @@ class JdbcInternalLots(private val db: JdbcTemplate) : InternalLots {
         order,
     )
 
-    override fun available(plant: PlantId, material: UUID): BigDecimal = db.queryForObject(
+    override fun available(plant: PlantId, material: UUID): BigDecimal = db.one(
         """select (select coalesce(sum(quantity),0) from stock_movement where plant_id=? and material_id=?)
         - (select coalesce(sum(quantity-consumed-relinquished),0) from stock_reservation where plant_id=? and material_id=?)""",
         BigDecimal::class.java,
@@ -53,24 +54,14 @@ class JdbcInternalLots(private val db: JdbcTemplate) : InternalLots {
         material,
         plant.value,
         material,
-    )!!
+    )
 
-    override fun record(
-        plant: PlantId,
-        order: UUID,
-        request: UUID,
-        material: MaterialReference,
-        quantity: Int,
-        lost: Int,
-        movement: UUID?,
-        actor: Actor,
-        actorName: String,
-        at: LocalDateTime,
-    ) {
+    override fun record(plant: PlantId, receiving: InternalReceiving, movement: UUID?, actor: Actor, actorName: String, at: LocalDateTime) {
         db.update(
             """insert into internal_receipt(plant_id,order_id,request_id,material_id,unit_id,accepted,lost,movement_id,
             actor_name,actor_subject,actor_issuer,received_at) values(?,?,?,?,?,?,?,?,?,?,?,?)""",
-            plant.value, order, request, material.id, material.unitId, quantity, lost, movement, actorName, actor.subject, actor.issuer, at,
+            plant.value, receiving.order, receiving.request, receiving.material.id, receiving.material.unitId, receiving.quantity,
+            receiving.lost, movement, actorName, actor.subject, actor.issuer, at,
         )
     }
 

@@ -1,7 +1,7 @@
 import React from "react";
 import { currency, percent, rateKeys, rateLabels, type Channel } from "../domain/pricing";
 
-function Rates({ channel }: { channel: Channel }) {
+function Rates({ channel }: Readonly<{ channel: Channel }>) {
   return (
     <>
       {rateKeys.map((key) => {
@@ -26,7 +26,7 @@ function Rates({ channel }: { channel: Channel }) {
 }
 
 /** Canal parcialmente visível: só os valores liberados, sem resultado ou margem derivados de campos ocultos. */
-export function VisibleChannels({ channels }: { channels: Channel[] }) {
+export function VisibleChannels({ channels }: Readonly<{ channels: Channel[] }>) {
   const active = channels.filter((c) => c.active);
   return (
     <section>

@@ -8,34 +8,34 @@ type Value<T> = T | "error" | null;
  * desmontada são descartadas. `null` enquanto carrega, `"error"` quando falha.
  */
 export function useRead<T>(api: ApiClient, path: string | null, refreshKey = 0) {
-  const [result, store] = useState<{ path: string | null; value: Value<T> } | null>(null);
+  const [result, setResult] = useState<{ path: string | null; value: Value<T> } | null>(null);
   const value = result?.path === path && result ? result.value : null;
-  const [generation, bump] = useState(0);
-  const setValue = useCallback((next: Value<T>) => store({ path, value: next }), [path]);
+  const [generation, setGeneration] = useState(0);
+  const setValue = useCallback((next: Value<T>) => setResult({ path, value: next }), [path]);
   useEffect(() => {
     if (path === null) return;
     const controller = new AbortController();
     const { signal } = controller;
     api<T>(path, "GET", undefined, signal).then(
       (next) => {
-        if (!signal.aborted) store({ path, value: next });
+        if (!signal.aborted) setResult({ path, value: next });
       },
       () => {
-        if (!signal.aborted) store({ path, value: "error" });
+        if (!signal.aborted) setResult({ path, value: "error" });
       },
     );
     return () => controller.abort();
   }, [api, path, generation, refreshKey]);
   /** Volta ao estado de consulta (`null`) e lê de novo: para o botão Tentar novamente. */
   const reload = useCallback(() => {
-    store({ path, value: null });
-    bump((n) => n + 1);
+    setResult({ path, value: null });
+    setGeneration((n) => n + 1);
   }, [path]);
   /**
    * Lê de novo mantendo o valor atual na tela até a resposta chegar. Use depois de um comando:
    * a seção não volta a `Consultando…`, então não perde o foco nem a mensagem do resultado.
    */
-  const refresh = useCallback(() => bump((n) => n + 1), []);
+  const refresh = useCallback(() => setGeneration((n) => n + 1), []);
   return { value, setValue, reload, refresh };
 }
 

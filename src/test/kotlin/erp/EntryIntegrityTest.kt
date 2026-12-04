@@ -133,6 +133,11 @@ class EntryIntegrityTest @Autowired constructor(val mvc: MockMvc, val db: JdbcTe
         put("/sales/products/$product/opening/correction", mapOf("quantity" to 10, "reason" to " "), 400)
         val corrected = put("/sales/products/$product/opening/correction", mapOf("quantity" to 10, "reason" to "Digitei 1 milhão"))
         assertEquals(10, corrected["opening"].intValue())
+        // Corrigir para o mesmo valor não muda o saldo: nenhuma auditoria nova.
+        assertEquals(
+            10,
+            put("/sales/products/$product/opening/correction", mapOf("quantity" to 10, "reason" to "Repetida"))["opening"].intValue(),
+        )
         val audit = db.queryForList(
             "select target,reason from access_audit where action='stock.opening.correct' and target like ?",
             "$plant/$product/%",

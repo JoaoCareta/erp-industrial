@@ -1,5 +1,8 @@
 package erp
 
+import erp.engineering.api.ProductionSheet
+import erp.engineering.api.PublishedPiece
+import erp.engineering.api.PublishedProduct
 import erp.engineering.domain.CatalogRules
 import erp.engineering.domain.Draft
 import erp.engineering.domain.Item
@@ -120,5 +123,16 @@ class EngineeringRulesTest {
         }
         invalid { PublicationSnapshot.of(product.copy(value = product.value.copy(active = false)), sheet, ::lookup) }
         invalid { PublicationSnapshot.of(product, sheet.copy(pieces = emptyList()), ::lookup) }
+    }
+
+    /** A ficha publicada sem material de saída lista cada etapa uma vez, na ordem das peças. */
+    @Test fun publishedSheetListsStepsOnceInRouteOrder() {
+        val pieces = listOf(
+            PublishedPiece("Casinha", 1, listOf("Corte", "Pintura")),
+            PublishedPiece("Telhado", 2, listOf("Corte", "Montagem")),
+        )
+        val sheet = ProductionSheet(PublishedProduct(product.id, "VN1", "Vila", 1), pieces, emptyList(), emptyMap())
+        assertEquals(null, sheet.output)
+        assertEquals(listOf("Corte", "Pintura", "Montagem"), sheet.steps())
     }
 }

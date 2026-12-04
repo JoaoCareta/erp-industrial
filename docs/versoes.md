@@ -5,6 +5,7 @@ O Gradle valida as dependências resolvidas contra o lock durante o build. O npm
 | Componente | Versão | Consumidor e finalidade | Origem | Manual oficial | Versão publicada |
 |---|---|---|---|---|---|
 | pypdf | 7.2.0 | Testes / conteúdo e paginação da OS | scripts/pdf-requirements.txt | [API](https://pypdf.readthedocs.io/en/7.2.0/user/extract-text.html) | [Release](https://pypi.org/project/pypdf/7.2.0/) |
+| ruff | 0.17.6 | Scripts / lint Python no Fast e no CI (`ruff.toml`), as regras que o Sonar acusaria | scripts/lint-requirements.txt | [API](https://docs.astral.sh/ruff/) | [Release](https://pypi.org/project/ruff/0.17.6/) |
 | org.springframework.boot:spring-boot-dependencies | 4.0.10 | Backend / spring-boot-dependencies | gradle.lockfile | [API](https://docs.spring.io/spring-boot/4.0/) | [Release](https://github.com/spring-projects/spring-boot/tree/v4.0.10) |
 | org.springframework.boot:spring-boot-starter-webmvc | 4.0.10 | Backend / spring-boot-starter-webmvc | gradle.lockfile | [API](https://docs.spring.io/spring-boot/4.0/reference/web/) | [Release](https://github.com/spring-projects/spring-boot/tree/v4.0.10) |
 | org.springframework.boot:spring-boot-starter-jdbc | 4.0.10 | Backend / spring-boot-starter-jdbc | gradle.lockfile | [API](https://docs.spring.io/spring-boot/4.0/reference/data/sql.html) | [Release](https://github.com/spring-projects/spring-boot/tree/v4.0.10) |
@@ -28,6 +29,7 @@ O Gradle valida as dependências resolvidas contra o lock durante o build. O npm
 | keycloak-js | 26.2.0 | Frontend / keycloak-js | frontend/package-lock.json | [API](https://www.keycloak.org/securing-apps/javascript-adapter) | [Release](https://www.npmjs.com/package/keycloak-js/v/26.2.0) |
 | react | 19.2.4 | Frontend / react | frontend/package-lock.json | [API](https://react.dev/reference/react) | [Release](https://www.npmjs.com/package/react/v/19.2.4) |
 | react-dom | 19.2.4 | Frontend / react-dom | frontend/package-lock.json | [API](https://react.dev/reference/react-dom) | [Release](https://www.npmjs.com/package/react-dom/v/19.2.4) |
+| eslint-plugin-sonarjs | 4.2.3 | Frontend / regras do SonarCloud no lint de `src/` | frontend/package-lock.json | [API](https://github.com/SonarSource/SonarJS/blob/master/packages/jsts/src/rules/README.md) | [Release](https://www.npmjs.com/package/eslint-plugin-sonarjs/v/4.2.3) |
 | @playwright/test | 1.60.0 | Frontend / @playwright/test | frontend/package-lock.json | [API](https://playwright.dev/docs/intro) | [Release](https://www.npmjs.com/package/@playwright/test/v/1.60.0) |
 | @testing-library/react | 16.3.2 | Frontend / @testing-library/react | frontend/package-lock.json | [API](https://testing-library.com/docs/react-testing-library/intro/) | [Release](https://www.npmjs.com/package/@testing-library/react/v/16.3.2) |
 | @types/react | 19.2.14 | Frontend / @types/react | frontend/package-lock.json | [API](https://github.com/DefinitelyTyped/DefinitelyTyped) | [Release](https://www.npmjs.com/package/@types/react/v/19.2.14) |

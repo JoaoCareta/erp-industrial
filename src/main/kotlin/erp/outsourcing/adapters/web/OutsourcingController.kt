@@ -6,6 +6,8 @@ import erp.access.api.PlantAccess
 import erp.access.api.PlantDirectory
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
+import erp.access.api.UnitModule
+import erp.access.api.UnitRoutes
 import erp.outsourcing.application.DispatchOrder
 import erp.outsourcing.application.LotSummary
 import erp.outsourcing.application.OutsourcingService
@@ -49,6 +51,7 @@ data class SupplementInput(val date: LocalDate, val quantity: JsonNode, val note
 
 @RestController
 @RequestMapping("/api/units/{plant}/outsourcing")
+@UnitRoutes(UnitModule.OUTSOURCING)
 class OutsourcingController(
     private val outsourcing: OutsourcingService,
     private val authorizer: Authorizer,

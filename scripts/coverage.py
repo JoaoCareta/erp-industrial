@@ -60,7 +60,7 @@ def changes(base):
     if not base:
         return None
     # Só um nome de ref ou commit: um valor como "--output=x" viraria opção do git.
-    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_./-]*", base):
+    if not re.fullmatch(r"\w[\w./-]*", base, re.ASCII):
         raise SystemExit(f"--base inválido: {base!r}")
     diff = subprocess.check_output(["git", "diff", "--no-ext-diff", "--no-renames", "-U0",
                                     "--merge-base", base, "--", *MODULES.values()], text=True, encoding="utf8")
@@ -85,29 +85,39 @@ def executable(path):
     """Declarations (`.d.ts`) and barrels that only re-export produce no coverage records."""
     if path.endswith(".d.ts"):
         return False
-    lines = [l.strip() for l in Path(path).read_text(encoding="utf8").splitlines() if l.strip()]
-    return not all(l.startswith("export ") and " from " in l for l in lines)
+    lines = [text.strip() for text in Path(path).read_text(encoding="utf8").splitlines() if text.strip()]
+    return not all(text.startswith("export ") and " from " in text for text in lines)
+
+
+def module_files(data, root):
+    return [p for p in data if max((r for r in MODULES.values() if p.startswith(r)), key=len, default="") == root]
+
+
+def scope_metrics(data, files, changed):
+    """Soma linhas e branches dos arquivos; com [changed], só as linhas alteradas de cada arquivo."""
+    metrics = [0, 0, 0, 0]
+    missing = []
+    for path in files:
+        for line, counters in data[path].items():
+            if changed is not None and line not in changed[path]:
+                continue
+            metrics = [a+b for a, b in zip(metrics, counters, strict=True)]
+            if counters[0] < counters[1] or counters[2] < counters[3]:
+                missing.append(f"{path}:{line}")
+    return metrics, missing
 
 
 def evaluate(data, selected):
     result = {}
     errors = []
     for module, root in MODULES.items():
-        files = [p for p in data if max((r for r in MODULES.values() if p.startswith(r)), key=len, default="") == root]
+        files = module_files(data, root)
         if not files:
             errors.append("Relatório ausente: " + module)
         for scope in ["total", "alterado"]:
-            metrics = [0, 0, 0, 0]
-            missing = []
-            for path in files:
-                for line, counters in data[path].items():
-                    if scope == "alterado" and selected is not None and line not in selected[path]:
-                        continue
-                    metrics = [a+b for a, b in zip(metrics, counters)]
-                    if counters[0] < counters[1] or counters[2] < counters[3]:
-                        missing.append(f"{path}:{line}")
+            metrics, missing = scope_metrics(data, files, selected if scope == "alterado" else None)
             key = module + "/" + scope
-            result[key] = dict(lines=metrics[:2], branches=metrics[2:], gaps=missing)
+            result[key] = {"lines": metrics[:2], "branches": metrics[2:], "gaps": missing}
             for name, hit, total in [("linhas", *metrics[:2]), ("branches", *metrics[2:])]:
                 if hit * 100 < total * 90:
                     errors.append(f"{key} {name}: {hit}/{total}")
@@ -124,7 +134,7 @@ if __name__ == "__main__":
     result, errors = evaluate(data, changes(base))
     errors += ["Arquivo sem relatório: " + p for p in sources.difference(data) if executable(p)]
     Path("reports").mkdir(exist_ok=True)
-    Path("reports/coverage.json").write_text(json.dumps(dict(base=base,modules=result), indent=2))
+    Path("reports/coverage.json").write_text(json.dumps({"base": base, "modules": result}, indent=2))
     for key, summary in result.items():
         print(key, "linhas", summary["lines"], "branches", summary["branches"])
     if errors:

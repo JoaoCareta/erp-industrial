@@ -2,10 +2,14 @@ package erp.shared.web
 
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.Shown
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import tools.jackson.core.JsonGenerator
 import tools.jackson.core.StreamReadConstraints
+import tools.jackson.databind.SerializationContext
+import tools.jackson.databind.ValueSerializer
 import tools.jackson.databind.cfg.EnumFeature
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.module.SimpleModule
@@ -22,6 +26,7 @@ class ValueJson {
     fun kernelValues(): SimpleModule = SimpleModule("kernel-values")
         .addSerializer(Money::class.java, ToStringSerializer.instance)
         .addSerializer(Quantity::class.java, ToStringSerializer.instance)
+        .addSerializer(Shown::class.java, ShownText)
 
     @Bean
     fun keyedEnums() = JsonMapperBuilderCustomizer { it.keyedEnums() }
@@ -34,6 +39,19 @@ class ValueJson {
     fun readLimits(): JsonMapperBuilderCustomizer {
         StreamReadConstraints.overrideDefaultStreamReadConstraints(READ_LIMITS)
         return JsonMapperBuilderCustomizer { }
+    }
+}
+
+/** Escreve o campo mostrado em português: `R$ 12,50`, `12,5%` ou o próprio texto. */
+object ShownText : ValueSerializer<Shown>() {
+    fun text(value: Shown): String = when (value) {
+        is Shown.Reais -> "R$ " + value.money.amount.toPlainString().replace('.', ',')
+        is Shown.Percent -> value.points.stripTrailingZeros().toPlainString().replace('.', ',') + "%"
+        is Shown.Plain -> value.text
+    }
+
+    override fun serialize(value: Shown, gen: JsonGenerator, context: SerializationContext) {
+        gen.writeString(text(value))
     }
 }
 

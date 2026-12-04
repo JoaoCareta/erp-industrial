@@ -4,6 +4,8 @@ import erp.access.api.Permission
 import erp.access.api.PlantAccess
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
+import erp.access.api.UnitModule
+import erp.access.api.UnitRoutes
 import erp.access.application.AuthorizationService
 import erp.access.application.OperationalGrants
 import erp.access.application.TeamQuery
@@ -12,6 +14,7 @@ import erp.access.domain.GrantPage
 import erp.access.domain.TeamMember
 import erp.access.domain.WorkContext
 import erp.shared.kernel.PlantId
+import erp.shared.web.SignedInRoute
 import erp.shared.web.currentActor
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -79,6 +82,7 @@ class AccessWebConfiguration(private val authorization: AuthorizationService) : 
 @RestController
 @RequestMapping("/api")
 class AccountsController(private val contexts: WorkContextQuery, private val teams: TeamQuery) {
+    @SignedInRoute
     @GetMapping("/me/context")
     fun context(): WorkContext = contexts.context(currentActor())
 
@@ -93,6 +97,7 @@ data class GrantDecisionRequest(val enabled: Boolean, val reason: String, val re
 /** Ações operacionais das contas legadas; só o administrador da fábrica consulta e decide. */
 @RestController
 @RequestMapping("/api/units/{plant}/operational-access")
+@UnitRoutes(UnitModule.ADMINISTRATION)
 class OperationalAccessController(private val grants: OperationalGrants) {
     @GetMapping
     fun list(@PathVariable plant: String): GrantPage = grants.page(currentActor(), PlantId(plant))

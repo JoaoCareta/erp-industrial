@@ -1,6 +1,7 @@
 import js from "@eslint/js";
 import globals from "globals";
 import reactHooks from "eslint-plugin-react-hooks";
+import sonarjs from "eslint-plugin-sonarjs";
 import tseslint from "typescript-eslint";
 
 const contexts = [
@@ -41,6 +42,9 @@ export default tseslint.config(
   { ignores: ["dist", "coverage", "node_modules", "test-results", "src/shared/api/schema.d.ts"] },
   js.configs.recommended,
   ...tseslint.configs.strict,
+  // As mesmas regras do SonarCloud no código de produção: o smell aparece no Fast, não depois do merge.
+  // Testes ficam de fora (o Sonar aplica outro conjunto a eles); o CI ainda barra issue nova no PR.
+  { ...sonarjs.configs.recommended, files: ["src/**/*.{ts,tsx}"] },
   {
     files: ["**/*.{ts,tsx}"],
     languageOptions: { globals: { ...globals.browser } },

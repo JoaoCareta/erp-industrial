@@ -14,7 +14,7 @@ type RowProps = {
   fail: (message: string) => void;
 };
 
-function ChannelRow({ channel: c, prefix, opened, busy, write, toggle, close, fail }: RowProps) {
+function ChannelRow({ channel: c, prefix, opened, busy, write, toggle, close, fail }: Readonly<RowProps>) {
   const pending = rateKeys.some((key) => c.rates[key] === null);
   const controls = opened ? prefix + c.id : undefined;
   const expand = (e: React.MouseEvent<HTMLButtonElement>) => toggle(e.currentTarget);
@@ -80,9 +80,11 @@ type NewProps = {
 };
 
 /** O identificador nasce com o formulário: um reenvio após resposta perdida grava o mesmo canal. */
-function NewChannel({ id, channels, busy, add, cancel }: NewProps) {
+function NewChannel({ id, channels, busy, add, cancel }: Readonly<NewProps>) {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => input.current?.focus(), []);
   async function submit() {
     const trimmed = name.trim();
     const taken = channels.some((c) => c.name.toLocaleLowerCase("pt-BR") === trimmed.toLocaleLowerCase("pt-BR"));
@@ -106,7 +108,7 @@ function NewChannel({ id, channels, busy, add, cancel }: NewProps) {
     >
       <label htmlFor={id + "-name"}>Nome do canal</label>
       <input
-        autoFocus
+        ref={input}
         id={id + "-name"}
         maxLength={70}
         required
@@ -128,7 +130,7 @@ function NewChannel({ id, channels, busy, add, cancel }: NewProps) {
 }
 
 /** Canais da unidade: habilitação, taxas padrão e inclusão. O foco volta ao gatilho ao fechar um editor. */
-export function ChannelSettings({ channels, write, busy }: Props) {
+export function ChannelSettings({ channels, write, busy }: Readonly<Props>) {
   const [edit, setEdit] = useState("");
   const [error, setError] = useState("");
   const [newId, setNewId] = useState(() => crypto.randomUUID());

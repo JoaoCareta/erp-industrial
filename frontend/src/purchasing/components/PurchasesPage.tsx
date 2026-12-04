@@ -16,7 +16,7 @@ import {
   type PurchaseSummary,
 } from "../api";
 
-function PurchaseForm({ materials, done }: { materials: PurchaseMaterial[]; done: () => void }) {
+function PurchaseForm({ materials, done }: Readonly<{ materials: PurchaseMaterial[]; done: () => void }>) {
   const api = useApi();
   const options = materials
     .filter((m) => m.canReceive)
@@ -45,15 +45,15 @@ function Filters({
   filter,
   set,
   materials,
-}: {
+}: Readonly<{
   filter: PurchaseFilter;
   set: (f: PurchaseFilter) => void;
   materials: PurchaseMaterial[];
-}) {
+}>) {
   return (
     <>
       <label>
-        Material do resumo
+        Material do resumo{" "}
         <select value={filter.material} onChange={(e) => set({ ...filter, material: e.target.value })}>
           <option value="">Todos</option>
           {materials.map((m) => (
@@ -64,22 +64,22 @@ function Filters({
         </select>
       </label>
       <label>
-        Pesquisar fornecedor
+        Pesquisar fornecedor{" "}
         <input value={filter.supplier} onChange={(e) => set({ ...filter, supplier: e.target.value })} />
       </label>
       <label>
-        Data inicial
+        Data inicial{" "}
         <input type="date" value={filter.from} onChange={(e) => set({ ...filter, from: e.target.value })} />
       </label>
       <label>
-        Data final
+        Data final{" "}
         <input type="date" value={filter.until} onChange={(e) => set({ ...filter, until: e.target.value })} />
       </label>
     </>
   );
 }
 
-function Row({ purchase: p, name, done }: { purchase: Purchase; name?: string; done: () => void }) {
+function Row({ purchase: p, name, done }: Readonly<{ purchase: Purchase; name?: string; done: () => void }>) {
   const api = useApi();
   const canWrite = useAllowed("purchases.write.unit", "purchases.write");
   return (
@@ -105,7 +105,7 @@ function Row({ purchase: p, name, done }: { purchase: Purchase; name?: string; d
 }
 
 /** Resumo do material filtrado. Relido a cada mudança de filtro e a cada registro. */
-function Summary({ filter, revision }: { filter: PurchaseFilter; revision: number }) {
+function Summary({ filter, revision }: Readonly<{ filter: PurchaseFilter; revision: number }>) {
   const api = useApi();
   const summary = useRead<PurchaseSummary>(api, purchasePaths.summary(filter), revision);
   const s = summary.value;
@@ -125,18 +125,18 @@ function Summary({ filter, revision }: { filter: PurchaseFilter; revision: numbe
 }
 
 /** Compras de matéria-prima com resumo de preço por material e estorno único. */
-export function PurchasesPage({ purchaseId = "" }: { purchaseId?: string }) {
+export function PurchasesPage({ purchaseId = "" }: Readonly<{ purchaseId?: string }>) {
   const api = useApi();
   const canWrite = useAllowed("purchases.write.unit", "purchases.write");
-  const [selected, selectPurchase] = useState(purchaseId);
+  const [selected, setSelected] = useState(purchaseId);
   const materials = useRead<PurchaseMaterial[]>(api, purchasePaths.materials);
   const [filter, setFilter] = useState<PurchaseFilter>({ material: "", supplier: "", from: "", until: "" });
   const supplier = useDebounced(filter.supplier.trim());
   const history = usePagedRead<Purchase>(api, purchasePaths.purchases({ ...filter, supplier }, selected));
-  const [revision, bump] = useState(0);
+  const [revision, setRevision] = useState(0);
   const reload = () => {
     history.refresh();
-    bump((n) => n + 1);
+    setRevision((n) => n + 1);
   };
   if (materials.value === "error" || history.items === "error")
     return (
@@ -153,7 +153,7 @@ export function PurchasesPage({ purchaseId = "" }: { purchaseId?: string }) {
     <>
       {canWrite && <PurchaseForm materials={all} done={reload} />}
       <h2>Histórico de compras</h2>
-      {selected && <button onClick={() => selectPurchase("")}>Ver todas as compras</button>}
+      {selected && <button onClick={() => setSelected("")}>Ver todas as compras</button>}
       <Filters filter={filter} set={setFilter} materials={all} />
       {filter.material && <Summary filter={filter} revision={revision} />}
       <ul>

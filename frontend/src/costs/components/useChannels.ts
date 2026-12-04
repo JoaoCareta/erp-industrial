@@ -15,7 +15,7 @@ export function useChannels(productId: string | undefined, requested: boolean) {
   const locked = useRef(false);
   const list = Array.isArray(read.value) ? read.value : null;
   const write: WriteChannel = async (id, patch, productSetting = false) => {
-    if (locked.current || !list || (productSetting && productId === undefined)) throw Error("Canal indisponível");
+    if (locked.current || !list || (productSetting && productId === undefined)) throw new Error("Canal indisponível");
     locked.current = true;
     setBusy(true);
     try {

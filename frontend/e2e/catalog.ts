@@ -42,11 +42,19 @@ export async function countingUnit(request: APIRequestContext, authorization: st
 export async function finishRouting(request: APIRequestContext, authorization: string, path: string) {
   const headers = { authorization };
   const order = await (await request.get(path, { headers })).json();
-  for (const [pieceIndex, piece] of order.pieces.entries()) {
-    for (const stepIndex of piece.steps.keys()) {
-      const data = { pieceIndex, stepIndex, quantity: order.quantity * piece.perKit, consumption: null };
-      const report = await request.put(path + "/reports/" + randomUUID(), { headers, data });
-      expect(report.ok(), await report.text()).toBe(true);
-    }
-  }
+  type Piece = { perKit: number; steps: unknown[] };
+  const reports = (order.pieces as Piece[]).flatMap((piece, pieceIndex) =>
+    [...piece.steps.keys()].map((stepIndex) => ({
+      pieceIndex,
+      stepIndex,
+      quantity: order.quantity * piece.perKit,
+      consumption: null,
+    })),
+  );
+  // As etapas são apontadas em ordem: cada uma só aceita o que a anterior concluiu.
+  await reports.reduce(async (previous, data) => {
+    await previous;
+    const report = await request.put(path + "/reports/" + randomUUID(), { headers, data });
+    expect(report.ok(), await report.text()).toBe(true);
+  }, Promise.resolve());
 }

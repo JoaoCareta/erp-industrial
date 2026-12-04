@@ -35,7 +35,11 @@
   gap: 0.65rem;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
-  padding-bottom: 1rem;
+  margin: 0;
+  padding: 0 0 1rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   scrollbar-color: var(--control-edge) var(--bar);
 }
 .kanban-lane {
@@ -236,8 +240,8 @@
   .work-event {
     animation: station-panel-in 180ms var(--motion-enter);
   }
-  .work-detail [role="status"],
-  .work-board [role="status"],
+  .work-detail p:has(> output),
+  .work-board p:has(> output),
   .work-totals dd {
     animation: station-feedback-in 140ms ease-out;
   }

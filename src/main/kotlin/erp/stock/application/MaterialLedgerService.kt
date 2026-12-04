@@ -94,8 +94,7 @@ class MaterialLedgerService(
      */
     private fun post(group: GroupId, plant: PlantId, material: UUID, posting: Posting, actor: Actor): Balance {
         val active = catalog.lockForReceipt(group, material)
-        accounts.open(plant, active ?: accounts.find(plant, material)?.reference() ?: missing())
-        val account = accounts.lock(plant, material) ?: missing()
+        val account = accounts.open(plant, active ?: accounts.find(plant, material)?.reference() ?: missing())
         ensureNoConflict(!accounts.requestUsedByOtherMaterial(plant, posting.request, material)) {
             "Chave já utilizada para outro material"
         }
@@ -154,7 +153,7 @@ class MaterialLedgerService(
 
 @Service
 class MaterialWindowQuery(private val stock: MaterialStock, private val windows: MaterialWindows) : MaterialBalances {
-    /** O físico inclui todo o extrato. Somente as baixas reais no intervalo (início, fim] compõem o consumo. */
+    /** O físico inclui o extrato inteiro. Somente as baixas reais no intervalo (início, fim] compõem o consumo. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun between(group: GroupId, plant: PlantId, start: Instant, end: Instant): MaterialWindow {
         val ledger = windows.totals(plant, start, end)

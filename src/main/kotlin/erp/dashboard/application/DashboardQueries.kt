@@ -18,6 +18,7 @@ import erp.production.api.StageTotals
 import erp.shared.kernel.Actor
 import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Money
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.ensure
@@ -66,11 +67,11 @@ data class ManagementEntry(
     val date: LocalDate,
     val label: String,
     val quantity: Int,
-    val unitPrice: String,
-    val amount: String,
+    val unitPrice: Money,
+    val amount: Money,
 )
 
-data class ManagementPeriod(val total: String, val entries: List<ManagementEntry>)
+data class ManagementPeriod(val total: Money, val entries: List<ManagementEntry>)
 
 data class CurrentRows<T>(val asOf: Instant, val rows: List<T>)
 
@@ -170,7 +171,7 @@ class ManagementQuery(private val ledger: ManagementLedger) {
     fun period(plant: PlantId, metric: ManagementMetric, from: LocalDate, until: LocalDate): ManagementPeriod {
         ensure(from <= until) { "Confira o período" }
         val rows = ledger.postings(plant, metric, from, until)
-        return ManagementPeriod(rows.sumOf { it.amount.toBigDecimal() }.setScale(2).toPlainString(), rows)
+        return ManagementPeriod(rows.fold(Money.ZERO) { total, row -> total + row.amount }, rows)
     }
 }
 

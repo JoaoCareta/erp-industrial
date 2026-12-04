@@ -62,9 +62,9 @@ class JdbcSales(private val db: JdbcTemplate) : SaleRepository {
         sql.append(" order by sale_date desc,created_at desc,request_id desc limit ?")
         args += Page.SIZE + 1
         val rows = db.query(sql.toString(), { row, n ->
-            sale.mapRow(row, n)!! to row.getObject("created_at", LocalDateTime::class.java)
+            sale.mapRow(row, n) to row.getObject("created_at", LocalDateTime::class.java)
         }, *args.toTypedArray())
-        return Page.of(rows) { (sale, created) -> listOf(sale.date, created, sale.id) }.map { page -> page.map { it.first } }
+        return Page.ofKeyed(rows) { sale, created -> listOf(sale.date, created, sale.id) }
     }
 
     override fun find(plant: PlantId, id: UUID, lock: Boolean): Sale? = db.query(

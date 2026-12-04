@@ -14,7 +14,7 @@ import type { Administration } from "./useAdministration";
 
 type Props = { person?: Person; directory: Directory; open: (screen: Screen) => void };
 
-function AccessIcon({ denied }: { denied: boolean }) {
+function AccessIcon({ denied }: Readonly<{ denied: boolean }>) {
   return (
     <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
       {denied ? (
@@ -32,13 +32,13 @@ function AccessIcon({ denied }: { denied: boolean }) {
   );
 }
 
-function EffectiveAccess({ person, directory }: { person: Person; directory: Directory }) {
+function EffectiveAccess({ person, directory }: Readonly<{ person: Person; directory: Directory }>) {
   if (!person.effective) return <p>Resumo de acesso indisponível.</p>;
   if (!person.effective.length) return <p>Nenhuma permissão concedida.</p>;
   return (
     <dl className="ua-effective">
-      {person.effective.map((rule, index) => (
-        <div key={index}>
+      {person.effective.map((rule) => (
+        <div key={rule.moduleId + "|" + rule.scope}>
           <dt>{directory.modules.find((module) => module.id === rule.moduleId)?.name ?? rule.moduleId}</dt>
           <dd>
             <AccessIcon denied={rule.access === "Sem acesso"} />
@@ -53,7 +53,7 @@ function EffectiveAccess({ person, directory }: { person: Person; directory: Dir
   );
 }
 
-function PersonDetails({ person, directory, open }: Props & { person: Person }) {
+function PersonDetails({ person, directory, open }: Readonly<Props & { person: Person }>) {
   const can = directory.capabilities;
   return (
     <section className="ua-card ua-detail">
@@ -99,7 +99,7 @@ type ListProps = Props & {
 };
 
 /** Lista paginada de pessoas, com busca, ao lado do resumo de acesso calculado pelo servidor para a selecionada. */
-export function PeopleDirectory({ people, nav, search, setSearch, select, ...props }: ListProps) {
+export function PeopleDirectory({ people, nav, search, setSearch, select, ...props }: Readonly<ListProps>) {
   const { person, directory } = props;
   return (
     <div className="ua-directory">

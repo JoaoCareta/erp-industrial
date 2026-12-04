@@ -18,6 +18,7 @@ import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
 import erp.production.domain.StageCommand
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.plain
@@ -33,12 +34,12 @@ import java.util.UUID
 
 @Repository
 class JdbcKitReceipts(private val db: JdbcTemplate) : KitReceiptRepository {
-    override fun received(plant: PlantId, order: UUID): Int = db.queryForObject(
+    override fun received(plant: PlantId, order: UUID): Int = db.one(
         "select coalesce(sum(effective_quantity),0) from finished_kit_receipt where plant_id=? and order_id=?",
         Int::class.java,
         plant.value,
         order,
-    )!!
+    )
 
     override fun quantityOf(plant: PlantId, order: UUID, request: UUID): Int? = db.queryForList(
         "select quantity from finished_kit_receipt where plant_id=? and order_id=? and request_id=?",

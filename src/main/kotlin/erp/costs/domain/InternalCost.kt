@@ -4,9 +4,12 @@ import erp.shared.kernel.Caps
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.Text
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
+import erp.shared.kernel.isMoneyText
+import erp.shared.kernel.money
 import erp.shared.kernel.moneyText
 import erp.shared.kernel.plain
 import java.math.BigDecimal
@@ -42,8 +45,6 @@ data class InternalValuation(
 /** Uso de um lote interno por um apontamento de outra OS. */
 data class LotUse(val orderId: UUID, val reportId: UUID, val movementId: UUID, val quantity: Quantity)
 
-private val TOTAL = Regex("""\d{1,16}(\.\d{1,2})?""")
-
 private fun BigDecimal.cents() = setScale(2, HALF_UP)
 
 /**
@@ -51,9 +52,11 @@ private fun BigDecimal.cents() = setScale(2, HALF_UP)
  * O custo final se distribui somente pelas unidades aprovadas; perdas sem nenhuma unidade aprovada viram valor de perda.
  */
 data class InternalCost(val estimate: BigDecimal, val source: String, val total: Money?) {
+    fun hasEstimate(unitCost: BigDecimal, source: String) = unitCost.compareTo(estimate) == 0 && source == this.source
+
     /** Uma estimativa já registrada só aceita a repetição idêntica. */
     fun requireSameEstimate(unitCost: BigDecimal, source: String) =
-        ensureNoConflict(unitCost.compareTo(estimate) == 0 && source == this.source) { "A OS já tem outra estimativa registrada" }
+        ensureNoConflict(hasEstimate(unitCost, source)) { "A OS já tem outra estimativa registrada" }
 
     /** Devolve falso quando o mesmo total já foi registrado. */
     fun finalizes(amount: Money, consumed: Boolean = false): Boolean {
@@ -66,14 +69,14 @@ data class InternalCost(val estimate: BigDecimal, val source: String, val total:
     companion object {
         /** Custo total apurado em reais, com centavos. */
         fun total(text: String?): Money {
-            val valid = ensureNotNull(text?.takeIf { TOTAL.matches(it) && it.toBigDecimal() <= Caps.DOCUMENT }) {
+            val valid = ensureNotNull(text?.takeIf { isMoneyText(it, Caps.DOCUMENT) }) {
                 "Informe o custo total apurado da OS em reais, até R$ 100 bilhões"
             }
             return Money.of(valid.toBigDecimal())
         }
 
         fun estimate(input: InternalEstimate): Pair<BigDecimal, String> {
-            val source = input.source.trim()
+            val source = Text.clean(input.source)
             ensure(source.length in 1..Limits.NOTE) { "Informe a origem do custo provisório" }
             val unitCost = moneyText(input.unitCost, Caps.UNIT_PRICE) {
                 "Informe um custo provisório em reais com até duas casas decimais, até R$ 1 bilhão"
@@ -104,10 +107,10 @@ data class InternalCost(val estimate: BigDecimal, val source: String, val total:
             }
             val provisionalValue = provisional(quantity)
             return InternalValuation(
-                basis?.estimate?.plain(), basis?.source, final?.toPlainString(),
+                basis?.estimate?.money(), basis?.source, final?.toPlainString(),
                 final?.takeIf {
                     received > 0
-                }?.divide(quantity, Limits.LEDGER_SCALE, HALF_UP)?.plain(),
+                }?.divide(quantity, 2, HALF_UP)?.toPlainString(),
                 received, lost, provisionalValue.toPlainString(),
                 ((final ?: provisionalValue) - provisionalValue).toPlainString(), (quantity - issued).plain(),
                 (cost(quantity) - cost(issued)).toPlainString(), valued,

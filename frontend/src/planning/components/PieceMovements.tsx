@@ -14,7 +14,7 @@ import {
   type PieceMove,
 } from "../domain/pieceMovements";
 
-export function PieceMovementForm({ parts, done }: { parts: Part[]; done: () => void }) {
+export function PieceMovementForm({ parts, done }: Readonly<{ parts: Part[]; done: () => void }>) {
   const api = useApi();
   return (
     <EntryForm
@@ -49,7 +49,7 @@ export function PieceMovementForm({ parts, done }: { parts: Part[]; done: () => 
 }
 
 /** Movimentos de peças com estorno único e justificado. */
-export function PieceMovements(props: { revision: number; refresh: () => void; parts?: Part[] }) {
+export function PieceMovements(props: Readonly<{ revision: number; refresh: () => void; parts?: Part[] }>) {
   const { revision, refresh, parts } = props;
   const api = useApi();
   const canWrite = usePermission("planning.write");

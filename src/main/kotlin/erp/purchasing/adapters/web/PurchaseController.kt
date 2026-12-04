@@ -6,6 +6,8 @@ import erp.access.api.PlantAccess
 import erp.access.api.PlantDirectory
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
+import erp.access.api.UnitModule
+import erp.access.api.UnitRoutes
 import erp.purchasing.application.PurchaseQuery
 import erp.purchasing.application.PurchaseService
 import erp.purchasing.domain.Purchase
@@ -41,6 +43,7 @@ data class PurchaseInput(
 
 @RestController
 @RequestMapping("/api/units/{plant}/purchases")
+@UnitRoutes(UnitModule.PURCHASES)
 class PurchaseController(
     private val purchases: PurchaseService,
     private val authorizer: Authorizer,

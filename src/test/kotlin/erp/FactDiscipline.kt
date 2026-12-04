@@ -148,7 +148,7 @@ class FactRehearsal(private val events: ApplicationEventPublisher, private val d
 class FactDisciplineTest @Autowired constructor(private val rehearsal: FactRehearsal) {
     @Test fun factsNeedAWriteBeforeAndNoneAfter() {
         rehearsal.writeThenPublish()
-        assertTrue("sem gravar antes" in assertThrows<IllegalStateException> { rehearsal.publishWithoutWriting() }.message!!)
-        assertTrue("gravou depois" in assertThrows<IllegalStateException> { rehearsal.writeAfterPublishing() }.message!!)
+        assertTrue("sem gravar antes" in assertThrows<IllegalStateException> { rehearsal.publishWithoutWriting() }.message.orEmpty())
+        assertTrue("gravou depois" in assertThrows<IllegalStateException> { rehearsal.writeAfterPublishing() }.message.orEmpty())
     }
 }

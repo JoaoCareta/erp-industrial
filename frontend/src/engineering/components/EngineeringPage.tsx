@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { StatusLine } from "../../shared/ui/StatusLine";
 import { useApi } from "../../shared/session/PlantSession";
 import { loadCatalog, materialCatalogs, saveItem } from "../api";
 import { emptyCatalog, type Catalog, type ItemValue, type Kind, type PhotoChange } from "../domain/catalog";
@@ -37,7 +38,7 @@ export function EngineeringPage() {
   );
   return (
     <>
-      <p role="status">{notice && <span key={notice}>{notice}</span>}</p>
+      <StatusLine>{notice && <span key={notice}>{notice}</span>}</StatusLine>
       <fieldset className="engineering-workspace" disabled={notice === LOADING}>
         <MaterialPreview run={run} catalogs={() => materialCatalogs(api)} />
         <SheetPage

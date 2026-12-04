@@ -5,6 +5,8 @@ import { useIdempotentCommand } from "../commands/useIdempotentCommand";
 import { parseDecimal } from "../domain/decimal";
 import { usePlantSession } from "../session/PlantSession";
 import { EntryInput } from "./EntryInput";
+import { formText } from "./forms";
+import { StatusLine } from "./StatusLine";
 
 /**
  * Campo de formulário com a conversão central: `integer` vira número, `decimal` vira texto canônico
@@ -65,7 +67,7 @@ function parser(fields: EntryField[]) {
 
 function read(form: HTMLFormElement, fields: EntryField[]): Raw {
   const data = new FormData(form);
-  return Object.fromEntries(fields.map((f) => [f.name, String(data.get(f.name) ?? "")]));
+  return Object.fromEntries(fields.map((f) => [f.name, formText(data, f.name)]));
 }
 
 type Props = {
@@ -109,7 +111,7 @@ const refused = "Operação recusada. ";
 const refusedHint = "Confira os dados, o saldo e a permissão.";
 
 /** Mantém os campos enviados e a identidade do comando entre recargas até o servidor confirmar. */
-export function EntryForm(props: Props) {
+export function EntryForm(props: Readonly<Props>) {
   const { accountId, plant } = usePlantSession();
   return <EntryCommand {...props} storageKey={"erp.entry." + JSON.stringify([accountId, plant.id, props.command])} />;
 }
@@ -117,7 +119,7 @@ export function EntryForm(props: Props) {
 /** Só formulários com campos viram cartão; um comando de botão único fica solto na seção. */
 const formClass = (fields: unknown[]) => (fields.length > 0 ? "entry-form" : undefined);
 
-export function EntryCommand(props: Props & { storageKey: string }) {
+export function EntryCommand(props: Readonly<Props & { storageKey: string }>) {
   const { storageKey, label, fields, preview, shown, submit, done } = props;
   const command = useIdempotentCommand<Intent>(storageKey, parser(fields));
   const { pending, busy } = command;
@@ -177,7 +179,7 @@ export function EntryCommand(props: Props & { storageKey: string }) {
       <button type="submit" disabled={busy}>
         {pending ? "Reenviar " + label.toLowerCase() : label}
       </button>
-      {message && <p role="status">{message}</p>}
+      {message && <StatusLine>{message}</StatusLine>}
     </form>
   );
 }

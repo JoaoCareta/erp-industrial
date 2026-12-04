@@ -22,7 +22,7 @@ type Stage = { stage: string | null; cardCount: number; quantity: string };
 type Lot = { shipmentId: string; lotNumber: number; orderNumber: number; quantity: number; pending: number };
 type Service = { partner: string; unit: string; openLots: number; pending: number; lots: Lot[] };
 
-function Materials({ rows }: { rows: Material[] }) {
+function Materials({ rows }: Readonly<{ rows: Material[] }>) {
   const navigate = useNavigate();
   return (
     <DataTable
@@ -40,7 +40,7 @@ function Materials({ rows }: { rows: Material[] }) {
   );
 }
 
-function Stages({ rows }: { rows: Stage[] }) {
+function Stages({ rows }: Readonly<{ rows: Stage[] }>) {
   const navigate = useNavigate();
   return (
     <DataTable
@@ -59,7 +59,7 @@ function Stages({ rows }: { rows: Stage[] }) {
   );
 }
 
-function Services({ rows }: { rows: Service[] }) {
+function Services({ rows }: Readonly<{ rows: Service[] }>) {
   const navigate = useNavigate();
   return (
     <DataTable
@@ -91,7 +91,7 @@ function Services({ rows }: { rows: Service[] }) {
 }
 
 /** Situação atual da fábrica; cada bloco aparece só com as leituras que ele exige. */
-export function CurrentSituation({ refresh }: { refresh: number }) {
+export function CurrentSituation({ refresh }: Readonly<{ refresh: number }>) {
   const { plant } = usePlantSession();
   const can = dashboardAccess(plant).canRead;
   return (

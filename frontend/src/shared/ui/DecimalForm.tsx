@@ -7,18 +7,18 @@ export function DecimalForm({
   unit,
   action,
   submit,
-}: {
+}: Readonly<{
   label: string;
   unit: string;
   action: string;
   submit: (quantity: string) => void;
-}) {
-  const [input, change] = useState("");
-  const [error, showError] = useState(false);
+}>) {
+  const [input, setInput] = useState("");
+  const [error, setError] = useState(false);
   function save(e: React.FormEvent) {
     e.preventDefault();
     const decimal = parsePositiveDecimal(input);
-    if (decimal === null) return showError(true);
+    if (decimal === null) return setError(true);
     submit(decimal);
   }
   return (
@@ -32,8 +32,8 @@ export function DecimalForm({
           value={input}
           aria-invalid={error}
           onChange={(e) => {
-            change(e.target.value);
-            showError(false);
+            setInput(e.target.value);
+            setError(false);
           }}
         />
       </label>

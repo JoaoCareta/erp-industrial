@@ -15,11 +15,10 @@ const activeOptions = (items: Item[]) =>
 type TextInputProps = { label: string; value: string; max: number; set: (text: string) => void };
 
 /** Os tetos repetem os do servidor (`CatalogRules`). */
-export function TextInput({ label, value, max, set }: TextInputProps) {
+export function TextInput({ label, value, max, set }: Readonly<TextInputProps>) {
   return (
     <label>
-      {label}
-      <input required pattern=".*\S.*" maxLength={max} value={value} onChange={(e) => set(e.target.value)} />
+      {label} <input required pattern=".*\S.*" maxLength={max} value={value} onChange={(e) => set(e.target.value)} />
     </label>
   );
 }
@@ -29,13 +28,13 @@ export function ReferenceSelects({
   value,
   set,
   saveUnit,
-}: {
+}: Readonly<{
   all: Catalog;
   value: ItemValue;
   set: (value: ItemValue) => void;
   /** Grava a unidade do cadastro rápido aberto pelo "+". */
   saveUnit: (unit: ItemValue) => Promise<Item>;
-}) {
+}>) {
   const [newUnit, setNewUnit] = useState(false);
   return (
     <>
@@ -43,7 +42,7 @@ export function ReferenceSelects({
       {/* O botão fica fora do rótulo para o nome do campo continuar "Unidade de referência". */}
       <span className="unit-field">
         <label>
-          Unidade de referência
+          Unidade de referência{" "}
           <select required value={value.unitId || ""} onChange={(e) => set({ ...value, unitId: e.target.value })}>
             <option value="">Selecione</option>
             {activeOptions(all.unit)}
@@ -88,12 +87,12 @@ export function NewUnitDialog({
   save,
   chosen,
   close,
-}: {
+}: Readonly<{
   units: Item[];
   save: (value: ItemValue) => Promise<Item>;
   chosen: (unit: Item) => void;
   close: () => void;
-}) {
+}>) {
   const ref = useRef<HTMLDialogElement>(null);
   const [value, setValue] = useState<ItemValue>({ ...blankValue(), dimension: dimensions[0] });
   const { feedback, saving, send } = useSaveFeedback();
@@ -118,7 +117,7 @@ export function NewUnitDialog({
         <TextInput label="Código" value={value.code} max={40} set={(code) => setValue({ ...value, code })} />
         <TextInput label="Descrição" value={value.name} max={160} set={(name) => setValue({ ...value, name })} />
         <label>
-          Dimensão
+          Dimensão{" "}
           <select value={value.dimension} onChange={(e) => setValue({ ...value, dimension: e.target.value })}>
             {dimensions.map((d) => (
               <option key={d} value={d}>
@@ -142,7 +141,7 @@ export function NewUnitDialog({
 /** Resultado do último envio do cadastro: confirmação (`status`) ou erro do servidor (`alert`). */
 export type Feedback = { role: "status" | "alert"; text: string } | null;
 
-export function SaveFeedback({ feedback }: { feedback: Feedback }) {
+export function SaveFeedback({ feedback }: Readonly<{ feedback: Feedback }>) {
   if (!feedback) return null;
   return (
     <p role={feedback.role} className="catalog-feedback">
@@ -174,7 +173,7 @@ export function useSaveFeedback() {
   return { feedback, saving, send };
 }
 
-export function CatalogEntry({ item, selected, open }: { item: Item; selected: boolean; open: () => void }) {
+export function CatalogEntry({ item, selected, open }: Readonly<{ item: Item; selected: boolean; open: () => void }>) {
   return (
     <li>
       <button aria-pressed={selected} onClick={open}>
@@ -184,10 +183,10 @@ export function CatalogEntry({ item, selected, open }: { item: Item; selected: b
   );
 }
 
-export function ActiveCheckbox({ value, set }: { value: ItemValue; set: (value: ItemValue) => void }) {
+export function ActiveCheckbox({ value, set }: Readonly<{ value: ItemValue; set: (value: ItemValue) => void }>) {
   return (
     <label>
-      Ativo
+      Ativo{" "}
       <input type="checkbox" checked={value.active} onChange={(e) => set({ ...value, active: e.target.checked })} />
     </label>
   );

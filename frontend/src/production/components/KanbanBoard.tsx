@@ -14,17 +14,17 @@ export type ReportCommand = ReturnType<typeof useIdempotentCommand<ReportIntent>
  * Quadro e etapa compartilham o apontamento pendente: ele sobrevive à navegação e à recarga e só
  * sai da fila quando o servidor confirma ou recusa.
  */
-export function KanbanBoard({ orderId = "", stage = "" }: { orderId?: string; stage?: string }) {
+export function KanbanBoard({ orderId = "", stage = "" }: Readonly<{ orderId?: string; stage?: string }>) {
   const canReport = useAllowed("board.report", "production.report");
   const canAudit = usePermission("access.operations");
   const command = useIdempotentCommand(useCommandKey("production.report"), parseReport);
-  const [target, select] = useState<WorkTarget | null>(null);
-  const [order, filterOrder] = useState(orderId);
-  const [lane, filterStage] = useState(stage);
+  const [target, setTarget] = useState<WorkTarget | null>(null);
+  const [order, setOrder] = useState(orderId);
+  const [lane, setLane] = useState(stage);
   const { pending } = command;
   function resume() {
     if (pending)
-      select({ orderId: pending.orderId, pieceIndex: pending.data.pieceIndex, stepIndex: pending.data.stepIndex });
+      setTarget({ orderId: pending.orderId, pieceIndex: pending.data.pieceIndex, stepIndex: pending.data.stepIndex });
   }
   if (target)
     return (
@@ -32,7 +32,7 @@ export function KanbanBoard({ orderId = "", stage = "" }: { orderId?: string; st
         key={JSON.stringify(target)}
         target={target}
         canReport={canReport}
-        back={() => select(null)}
+        back={() => setTarget(null)}
         command={command}
         resume={resume}
       />
@@ -40,13 +40,13 @@ export function KanbanBoard({ orderId = "", stage = "" }: { orderId?: string; st
   return (
     <>
       <Board
-        select={select}
+        select={setTarget}
         orderId={order}
         stage={lane}
-        filterStage={filterStage}
+        filterStage={setLane}
         filterOrder={(id) => {
-          filterOrder(id);
-          filterStage("");
+          setOrder(id);
+          setLane("");
         }}
         resume={canReport && pending ? resume : undefined}
       />

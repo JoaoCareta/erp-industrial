@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { StatusLine } from "../../shared/ui/StatusLine";
 import { useRead } from "../../shared/reads/useRead";
 import { useLiveRefresh } from "../../shared/reads/useLiveRefresh";
 import { usePlantSession } from "../../shared/session/PlantSession";
@@ -11,7 +12,7 @@ type Sector = { id: string; name: string };
 /** Pessoas de todos os setores liberados para quem consulta; o setor é só um filtro. Relida ao voltar para a aba. */
 export function TeamRoster() {
   const { sectors } = usePlantSession().plant;
-  const [id, select] = useState("");
+  const [id, setId] = useState("");
   if (!sectors.length)
     return (
       <div className="team-query">
@@ -24,8 +25,8 @@ export function TeamRoster() {
       {sectors.length > 1 && (
         <div className="team-query">
           <label>
-            Setor
-            <select value={id} onChange={(e) => select(e.target.value)}>
+            {"Setor"}
+            <select value={id} onChange={(e) => setId(e.target.value)}>
               <option value="">Todos os setores</option>
               {sectors.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -52,8 +53,8 @@ function SectorTeam({ sector }: Readonly<{ sector: Sector }>) {
     <section className="team-sector" aria-label={"Equipe de " + sector.name}>
       <h2>Equipe de {sector.name}</h2>
       {members === null && (
-        <p role="status" className="team-loading">
-          Carregando equipe…
+        <p className="team-loading">
+          <output>Carregando equipe…</output>
         </p>
       )}
       {members === "error" && (
@@ -68,7 +69,7 @@ function SectorTeam({ sector }: Readonly<{ sector: Sector }>) {
 }
 
 function Members({ members }: Readonly<{ members: TeamMember[] }>) {
-  if (!members.length) return <p role="status">Equipe vazia</p>;
+  if (!members.length) return <StatusLine>Equipe vazia</StatusLine>;
   return (
     <>
       <p className="team-count">{counted(members.length, "pessoa", "pessoas")}</p>

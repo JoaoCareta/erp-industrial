@@ -3,7 +3,7 @@ import { categoryLabels, nextCategory, stockCategories } from "../domain/categor
 import type { StockCategory } from "../domain/movements";
 
 /** Abas de categoria com navegação por setas, Home e End (padrão ARIA de abas). */
-export function StockTabs({ tab, choose }: { tab: StockCategory; choose: (next: StockCategory) => void }) {
+export function StockTabs({ tab, choose }: Readonly<{ tab: StockCategory; choose: (next: StockCategory) => void }>) {
   const buttons = useRef(new Map<StockCategory, HTMLButtonElement>());
   function navigate(event: React.KeyboardEvent<HTMLButtonElement>) {
     const next = nextCategory(tab, event.key);

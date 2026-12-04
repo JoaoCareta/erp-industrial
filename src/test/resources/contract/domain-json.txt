@@ -28,6 +28,9 @@ erp.access.domain.EffectiveModule
 erp.access.domain.GrantPage
   {"actions":["actions-a"],"accounts":[{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","name":"name-a","actions":["actions-a"]}]}
   {"actions":["actions-b"],"accounts":[{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","actions":["actions-b"]}]}
+erp.access.domain.MembershipChange
+  {"removed":["d88e4b0d-d2ee-39dd-b25d-40137ae4a2fc"],"added":["631ed373-7e9f-30bb-ae0e-20d3df7feae2"],"changed":["d88e4b0d-d2ee-39dd-b25d-40137ae4a2fc","631ed373-7e9f-30bb-ae0e-20d3df7feae2"]}
+  {"removed":["def392fd-560d-35e9-a84b-bce960ab31d2"],"added":["d6793c2e-2b8f-3fad-a7ca-df671cc5edad"],"changed":["def392fd-560d-35e9-a84b-bce960ab31d2","d6793c2e-2b8f-3fad-a7ca-df671cc5edad"]}
 erp.access.domain.OperationalGrantDecision
   {"requestId":"97cc535a-1e08-3913-9c1a-c9d89f565754","account":"6e33980c-2ef8-3249-aa91-5e53f2c4e0a7","action":"action-a","enabled":true,"reason":"text-a"}
   {"requestId":"7426e609-42e0-3268-a30c-6cfbecdb4ef3","account":"0d4e0272-e00e-368c-bc33-945ae8eb7e44","action":"action-b","enabled":false,"reason":"text-b"}
@@ -67,9 +70,15 @@ erp.access.domain.TeamInput
 erp.access.domain.TeamMember
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","name":"name-a","role":"role-a"}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","role":"role-b"}
+erp.access.domain.TenantAddress
+  {"host":"host-a","login":{"name":"name-a","realm":"realm-a","clientId":"clientId-a"}}
+  {"host":"host-b","login":{"name":"name-b","realm":"realm-b","clientId":"clientId-b"}}
 erp.access.domain.TenantLogin
   {"name":"name-a","realm":"realm-a","clientId":"clientId-a"}
   {"name":"name-b","realm":"realm-b","clientId":"clientId-b"}
+erp.access.domain.TenantRealm
+  {"group":"value-a","realm":"realm-a","directoryClient":"directoryClient-a"}
+  {"group":"value-b","realm":"realm-b","directoryClient":"directoryClient-b"}
 erp.access.domain.WorkContext
   {"accountId":"169ba6e8-bfb6-3f58-8285-609c1ece2f48","units":[{"id":"id-a","name":"name-a","groupName":"groupName-a","actions":["actions-a"],"sectors":[{"id":"id-a","name":"name-a"}],"timeZone":"timeZone-a","managed":true,"accessRevision":"accessRevision-a"}]}
   {"accountId":"9b74a53c-59b1-3c12-8538-60962ef8c7c0","units":[{"id":"id-b","name":"name-b","groupName":"groupName-b","actions":["actions-b"],"sectors":[{"id":"id-b","name":"name-b"}],"timeZone":"timeZone-b","managed":false,"accessRevision":"accessRevision-b"}]}
@@ -244,6 +253,15 @@ erp.shared.kernel.CatalogChanged
 erp.shared.kernel.Page
   {"items":["items-a"],"next":"next-a"}
   {"items":["items-b"],"next":"next-b"}
+erp.shared.kernel.Shown.Percent
+  "7,25%"
+  "3,5%"
+erp.shared.kernel.Shown.Plain
+  "text-a"
+  "text-b"
+erp.shared.kernel.Shown.Reais
+  "R$ 7,25"
+  "R$ 3,50"
 erp.stock.domain.InternalLot
   {"movement":"d0d39376-6825-39df-a67a-14cb7aa3b356","remainder":"7.25"}
   {"movement":"68ca2fa9-c94f-3d44-a917-99a0dae99fd4","remainder":"3.5"}

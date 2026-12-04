@@ -3,7 +3,7 @@ import React, { type ReactNode } from "react";
 export type TableRow = { id: string; cells: ReactNode[] };
 
 /** Tabela que vira lista rotulada em telas estreitas (`data-label`). */
-export function DataTable({ columns, rows }: { columns: string[]; rows: TableRow[] }) {
+export function DataTable({ columns, rows }: Readonly<{ columns: string[]; rows: TableRow[] }>) {
   return (
     <div className="shift-table-scroll">
       <table className="shift-table">

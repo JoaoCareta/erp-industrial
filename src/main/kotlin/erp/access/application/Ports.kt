@@ -11,27 +11,26 @@ import erp.access.domain.PersonRecord
 import erp.access.domain.PersonRule
 import erp.access.domain.PlantUnit
 import erp.access.domain.ProfileInput
+import erp.access.domain.RevisionFacts
 import erp.access.domain.Sector
 import erp.access.domain.TeamMember
-import erp.access.domain.TenantLogin
+import erp.access.domain.TenantAddress
+import erp.access.domain.TenantRealm
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import java.util.UUID
 
-/** Realm do cliente que emite os tokens de um emissor, com o cliente de serviço do diretório nele. */
-data class TenantRealm(val group: GroupId, val realm: String, val directoryClient: String)
-
 interface TenantRepository {
     /** Realm do cliente ativo do emissor, ou nulo para emissor desconhecido ou cliente suspenso. */
     fun realm(issuer: String): TenantRealm?
 
-    /**
-     * Login do cliente ativo do endereço. Numa instalação com um cliente só, qualquer endereço leva a ele: não há
-     * outro a revelar, e um proxy que reescreva o endereço não derruba o login.
-     */
-    fun login(host: String): TenantLogin?
+    /** Endereços dos clientes ativos; a escolha fica em [erp.access.domain.TenantLogins]. */
+    fun addresses(): List<TenantAddress>
+
+    /** Clientes da instalação, inclusive os suspensos. */
+    fun count(): Int
 }
 
 /** Políticas de acesso por fábrica: contas, setores, regras pessoais, equipes e ações legadas. */
@@ -50,7 +49,7 @@ interface PolicyRepository {
     fun load(account: UUID, plant: PlantId, knownSectors: List<Sector>? = null): Authority?
 
     /** Equipes (com setor, revisão e direitos) da conta gerenciada, ou setores da escala legada, em ordem estável. */
-    fun memberships(plant: PlantId, authority: Authority): List<Any?>
+    fun memberships(plant: PlantId, authority: Authority): RevisionFacts
 
     /** Fábricas em que a conta participa. */
     fun plantsOf(account: UUID): List<PlantId>
@@ -89,7 +88,7 @@ interface OperationalGrantRepository {
 
 /** Contas do grupo: cadastro, login e o bloqueio que serializa as escritas da administração. */
 interface AccountRepository {
-    /** Bloqueia o grupo dono da fábrica; todo escritor do grupo passa por aqui. Nulo quando a fábrica não existe. */
+    /** Bloqueia o grupo dono da fábrica; cada escritor do grupo passa por aqui. Nulo quando a fábrica não existe. */
     fun lockGroup(plant: PlantId): GroupId?
 
     /** Pessoas ativas do grupo com acesso à fábrica, por nome; [search] acha nome ou login. */

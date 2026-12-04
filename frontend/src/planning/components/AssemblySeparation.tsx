@@ -10,13 +10,16 @@ import { limitingParts, missingText, shortages, type AssemblyOrder, type Capacit
 import { ComponentTable } from "./ComponentTable";
 import { Separations } from "./Separations";
 import "../planning.css";
+import { StatusLine } from "../../shared/ui/StatusLine";
 
 type Props = { productId: string; version: string; capacity: Capacity; refresh: () => void };
 
-function SimulationResult(props: { capacity: Capacity; simulated: number; order?: AssemblyOrder; clear: () => void }) {
+function SimulationResult(
+  props: Readonly<{ capacity: Capacity; simulated: number; order?: AssemblyOrder; clear: () => void }>,
+) {
   const { capacity, simulated, order, clear } = props;
   return (
-    <div role="status">
+    <output>
       <strong>{kits(Math.max(0, capacity.kits - simulated))} após separar</strong>
       {shortages(capacity, simulated).map(({ part, missing }) => (
         <p key={part.partId}>
@@ -25,26 +28,26 @@ function SimulationResult(props: { capacity: Capacity; simulated: number; order?
       ))}
       {order && simulated > order.remaining && <p>A OS permite separar até {kits(order.remaining)}.</p>}
       <button onClick={clear}>Limpar simulação</button>
-    </div>
+    </output>
   );
 }
 
 /** A simulação usa os saldos da ficha. Só a confirmação compromete peças e identifica a OS no estoque. */
-export function AssemblySeparation({ productId, version, capacity, refresh }: Props) {
+export function AssemblySeparation({ productId, version, capacity, refresh }: Readonly<Props>) {
   const api = useApi();
   const navigate = useNavigate();
   const canOpenOrder = useAllowed("orders.open", "production.read");
   const orders = useRead<AssemblyOrder[]>(api, planningPaths.orders(productId, version));
-  const [selected, select] = useState("");
+  const [selected, setSelected] = useState("");
   const [count, setCount] = useState("");
-  const [simulated, simulate] = useState(0);
-  const [notice, notify] = useState("");
+  const [simulated, setSimulated] = useState(0);
+  const [notice, setNotice] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const order = orders.value && orders.value !== "error" ? orders.value.find((o) => o.orderId === selected) : undefined;
   const clear = (message?: string) => {
-    simulate(0);
+    setSimulated(0);
     setCount("");
-    if (message) notify(message);
+    if (message) setNotice(message);
     input.current?.focus();
   };
   return (
@@ -62,10 +65,10 @@ export function AssemblySeparation({ productId, version, capacity, refresh }: Pr
                 <select
                   value={selected}
                   onChange={(e) => {
-                    select(e.target.value);
-                    simulate(0);
+                    setSelected(e.target.value);
+                    setSimulated(0);
                     setCount("");
-                    notify("");
+                    setNotice("");
                   }}
                 >
                   <option value="">Selecione</option>
@@ -82,11 +85,11 @@ export function AssemblySeparation({ productId, version, capacity, refresh }: Pr
             className="assembly-simulation"
             onSubmit={(e) => {
               e.preventDefault();
-              simulate(Number(count));
+              setSimulated(Number(count));
             }}
           >
             <label>
-              Kits para simular
+              Kits para simular{" "}
               <input
                 ref={input}
                 type="number"
@@ -98,7 +101,7 @@ export function AssemblySeparation({ productId, version, capacity, refresh }: Pr
                 value={count}
                 onChange={(e) => {
                   setCount(e.target.value);
-                  simulate(0);
+                  setSimulated(0);
                 }}
               />
             </label>
@@ -122,7 +125,7 @@ export function AssemblySeparation({ productId, version, capacity, refresh }: Pr
           simulated={simulated <= capacity.kits ? simulated : 0}
           separated={() => clear("Separação confirmada para " + orderNumber(order.orderNumber) + ".")}
           cancelled={() => {
-            notify("Saldo da separação liberado para montagem.");
+            setNotice("Saldo da separação liberado para montagem.");
             input.current?.focus();
           }}
           done={() => {
@@ -131,7 +134,7 @@ export function AssemblySeparation({ productId, version, capacity, refresh }: Pr
           }}
         />
       )}
-      {notice && <p role="status">{notice}</p>}
+      {notice && <StatusLine>{notice}</StatusLine>}
     </section>
   );
 }

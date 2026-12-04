@@ -21,7 +21,9 @@ import erp.production.api.BoardFinances
 import erp.production.api.ProtectedField
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Shown
 import erp.shared.kernel.ensure
 import erp.shared.kernel.notFound
 import org.springframework.context.ApplicationEventPublisher
@@ -90,7 +92,7 @@ class SalesChannelService(
     /** A referência do canal prevalece; sem ela, vale o preço base do produto. */
     override fun referencePrice(plant: PlantId, product: UUID, channelId: String): BigDecimal? =
         (channels.stored(plant, product).find { it.id == channelId }?.ref ?: channels.basePrice(plant, product))
-            ?.let { BigDecimal.valueOf(it, 2) }
+            ?.let { Money.ofCents(it).amount }
 
     /** Canais habilitados com o preço sugerido (referência do canal ou preço base) e as taxas que valem para o produto. */
     override fun terms(plant: PlantId, product: UUID): List<SaleTerms> {
@@ -99,7 +101,7 @@ class SalesChannelService(
             SaleTerms(
                 it.id,
                 it.name,
-                (it.ref ?: base)?.let { cents -> BigDecimal.valueOf(cents, 2) },
+                (it.ref ?: base)?.let { cents -> Money.ofCents(cents).amount },
                 it.rates.commission,
                 it.fixedOverride ?: it.rates.fixed,
                 it.rates.payment,
@@ -113,10 +115,12 @@ class SalesChannelService(
         return channels.basePrice(plant, product)
     }
 
+    /** Como [change]: o bloqueio da fábrica vem antes de comparar com o preço gravado. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun changeBasePrice(group: GroupId, plant: PlantId, product: UUID, cents: Long?, actor: Actor): Long? {
         catalog.product(group, product)
         ensure(cents == null || cents in 1..MAX_CENTS) { "Informe um preço base positivo com até duas casas decimais" }
+        plants.lock(plant)
         if (channels.basePrice(plant, product) == cents) return cents
         channels.storeBasePrice(group, plant, product, cents)
         audit.record(actor, AuditedOperation.BASE_PRICE_CHANGE, "$plant/$product", cents.toString())
@@ -141,6 +145,8 @@ class SalesChannelService(
         plants.lock(plant)
         val channel = list(plant, product).find { it.id == channelId } ?: missingChannel()
         val updated = channel.withListing(change)
+        if (updated == channel) return updated
+        // O canal inicial ainda sem linha gravada ganha a sua antes da condição do produto, que a referencia.
         channels.store(plant, channel)
         channels.storeListing(group, plant, product, updated)
         audit.record(actor, AuditedOperation.LISTING_CHANGE, "$plant/$product/$channelId", change.toString())
@@ -156,25 +162,26 @@ class BoardFinanceQuery(private val costs: InternalCostRepository, private val c
         val amounts = mutableMapOf<UUID, MutableList<BoardAmount>>()
         fun add(id: UUID, amount: BoardAmount) = amounts.getOrPut(id) { mutableListOf() }.add(amount)
         for ((id, value) in costs.estimates(plant, orders.keys)) {
-            add(id, BoardAmount(ProtectedField.COSTS, "Custo unitário estimado", currency(atLeastCents(value))))
+            add(id, BoardAmount(ProtectedField.COSTS, "Custo unitário estimado", Shown.Reais(Money.of(value))))
         }
         val ordersByProduct = orders.entries.groupBy({ it.value }, { it.key })
         for (terms in channels.activeTerms(plant, ordersByProduct.keys)) {
             for (id in ordersByProduct.getValue(terms.product)) {
                 terms.referenceCents?.let {
-                    add(id, BoardAmount(ProtectedField.PRICES, "Preço de referência · " + terms.channel, currency(it.movePointLeft(2))))
+                    add(
+                        id,
+                        BoardAmount(
+                            ProtectedField.PRICES,
+                            "Preço de referência · " + terms.channel,
+                            Shown.Reais(Money.of(it.movePointLeft(2))),
+                        ),
+                    )
                 }
                 terms.commissionBp?.let {
-                    val percent = it.movePointLeft(2).stripTrailingZeros().toPlainString().replace('.', ',')
-                    add(id, BoardAmount(ProtectedField.MARGIN, "Comissão · " + terms.channel, "$percent%"))
+                    add(id, BoardAmount(ProtectedField.MARGIN, "Comissão · " + terms.channel, Shown.Percent(it.movePointLeft(2))))
                 }
             }
         }
         return amounts
     }
-
-    private fun currency(value: BigDecimal) = "R$ " + value.toPlainString().replace('.', ',')
-
-    /** Mostra os centavos e conserva as casas além deles que a estimativa unitária tiver. */
-    private fun atLeastCents(value: BigDecimal) = value.stripTrailingZeros().let { if (it.scale() < 2) it.setScale(2) else it }
 }

@@ -6,6 +6,8 @@ import erp.access.api.PlantAccess
 import erp.access.api.PlantDirectory
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
+import erp.access.api.UnitModule
+import erp.access.api.UnitRoutes
 import erp.costs.api.ActiveSalesChannel
 import erp.costs.api.SalesChannelDirectory
 import erp.sales.application.ProductBalance
@@ -66,12 +68,8 @@ private fun JsonNode.kits(minimum: Int) = integerAtLeast(minimum, "Informe de $m
 
 @RestController
 @RequestMapping("/api/units/{plant}/sales")
-class SalesController(
-    private val sales: SalesService,
-    private val channels: SalesChannelDirectory,
-    private val authorizer: Authorizer,
-    private val calendar: PlantDirectory,
-) {
+@UnitRoutes(UnitModule.SALES)
+class SalesController(private val sales: SalesService, private val authorizer: Authorizer, private val calendar: PlantDirectory) {
     private fun PlantAccess.day(date: LocalDate) = BusinessDate.of(date, calendar.today(plant))
 
     @ScopedProjection
@@ -93,7 +91,7 @@ class SalesController(
     @ScopedProjection
     @GetMapping("/channels")
     @RequiresAction(Permission.SALES_OPEN)
-    fun channels(access: PlantAccess): List<ActiveSalesChannel> = channels.active(access.plant)
+    fun channels(access: PlantAccess): List<ActiveSalesChannel> = sales.channels(access.plant)
 
     /** Preço sugerido e taxas de cada produto por canal habilitado; sem preços de Vendas não há preço, sem margem não há taxas. */
     @ScopedProjection
@@ -101,8 +99,8 @@ class SalesController(
     @RequiresAction(Permission.SALES_OPEN)
     fun terms(access: PlantAccess): List<ProductChannelTerms> {
         val scope = authorizer.unitScope(access.actor, Permission.SALES_OPEN, access.plant)
-        val prices = scope.legacy || scope.allowsField(Permission.SALES_PRICES)
-        val margin = scope.legacy || scope.allowsField(Permission.SALES_MARGIN)
+        val prices = scope.shows(Permission.SALES_PRICES)
+        val margin = scope.shows(Permission.SALES_MARGIN)
         return sales.terms(access.group, access.plant).map { (product, channels) ->
             ProductChannelTerms(
                 product,
@@ -173,7 +171,7 @@ class SalesController(
         @PathVariable event: UUID,
         @RequestBody input: AdjustmentInput,
     ): Sale {
-        val record = ReturnRecord(ReturnKind.ADJUSTMENT, access.day(input.date), input.quantity.kits(1), 0, Text.clean(input.reason))
+        val record = ReturnRecord.adjustment(access.day(input.date), input.quantity.kits(1), input.reason)
         return sales.recordReturn(access.plant, id, dispatch, event, record, access.actor)
     }
 
@@ -187,11 +185,7 @@ class SalesController(
         @PathVariable event: UUID,
         @RequestBody input: InspectionInput,
     ): Sale {
-        val good = input.good.kits(0)
-        val damaged = input.damaged.kits(0)
-        val quantity = good.toLong() + damaged
-        ensure(quantity in 1..Int.MAX_VALUE.toLong()) { "Quantidade devolvida inválida" }
-        val record = ReturnRecord(ReturnKind.INSPECTION, access.day(input.date), quantity.toInt(), damaged, Text.clean(input.reason))
+        val record = ReturnRecord.inspection(access.day(input.date), input.good.kits(0), input.damaged.kits(0), input.reason)
         return sales.recordReturn(access.plant, id, dispatch, event, record, access.actor)
     }
 }

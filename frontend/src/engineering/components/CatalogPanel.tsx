@@ -36,12 +36,12 @@ type Props = {
 };
 
 /** Cadastros de categorias, unidades, matérias-primas, subprodutos, produtos e peças. */
-export function CatalogPanel({ all, initialKind, save, close }: Props) {
+export function CatalogPanel({ all, initialKind, save, close }: Readonly<Props>) {
   const canEdit = usePermission("engineering.edit");
   const [kind, setKind] = useState<FormKind>(initialKind);
   const [value, setValue] = useState<ItemValue>(blankValue);
   const [id, setId] = useState("");
-  const [query, filter] = useState("");
+  const [query, setQuery] = useState("");
   const [photo, setPhoto] = useState<PhotoChange>();
   // A chave remonta o campo de foto, descartando leitura e erro do arquivo anterior.
   const [photoEditor, setPhotoEditor] = useState(0);
@@ -54,7 +54,7 @@ export function CatalogPanel({ all, initialKind, save, close }: Props) {
     resetPhoto();
     setValue(blankValue());
     setId("");
-    filter("");
+    setQuery("");
   };
   const stored = storedKind(kind);
   const items = itemsOf(all, kind);
@@ -72,7 +72,7 @@ export function CatalogPanel({ all, initialKind, save, close }: Props) {
         }}
       >
         <label>
-          Tipo
+          Tipo{" "}
           <select
             value={kind}
             onChange={(e) => {
@@ -114,8 +114,10 @@ export function CatalogPanel({ all, initialKind, save, close }: Props) {
             )}
             <ActiveCheckbox value={value} set={setValue} />
             {editing && (
-              <p role="status" className="catalog-editing">
-                Editando {editing.value.code} · {editing.value.name}. Para cadastrar um item novo, use Limpar campos.
+              <p className="catalog-editing">
+                <output>
+                  Editando {editing.value.code} · {editing.value.name}. Para cadastrar um item novo, use Limpar campos.
+                </output>
               </p>
             )}
             <button type="submit" disabled={saving}>
@@ -134,8 +136,8 @@ export function CatalogPanel({ all, initialKind, save, close }: Props) {
       <h3>Itens cadastrados · {formLabels[kind]}</h3>
       <p>Clique em um item para editá-lo.</p>
       <label>
-        Filtrar itens cadastrados
-        <input value={query} placeholder="Código ou descrição" onChange={(e) => filter(e.target.value)} />
+        Filtrar itens cadastrados{" "}
+        <input value={query} placeholder="Código ou descrição" onChange={(e) => setQuery(e.target.value)} />
       </label>
       <ul>
         {items

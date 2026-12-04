@@ -5,7 +5,7 @@ import { useApi, useTimeZone } from "../../shared/session/PlantSession";
 import { ReadError } from "../../shared/ui/ReadError";
 import { planningPaths, type ReplenishmentResult } from "../api";
 
-function Result({ value }: { value: ReplenishmentResult }) {
+function Result({ value }: Readonly<{ value: ReplenishmentResult }>) {
   return (
     <p>
       Consumo no período: {value.consumed} {value.unit} · Físico: {value.physical} · Disponível: {value.available} ·{" "}
@@ -28,13 +28,15 @@ export function ReplenishmentSimulator() {
         className="replenishment-form"
         onSubmit={(e) => {
           e.preventDefault();
-          const query = new URLSearchParams(Array.from(new FormData(e.currentTarget), ([k, v]) => [k, String(v)]));
+          const query = new URLSearchParams(
+            Array.from(new FormData(e.currentTarget), ([k, v]) => [k, typeof v === "string" ? v : ""]),
+          );
           if (!query.get("threshold")) query.delete("threshold");
           setPath(planningPaths.replenishment(query));
         }}
       >
         <label>
-          Material
+          Material{" "}
           <select name="material" required>
             <option value="">Selecione</option>
             {materials.value &&
@@ -47,22 +49,20 @@ export function ReplenishmentSimulator() {
           </select>
         </label>
         <label>
-          De
-          <input name="from" defaultValue={week.from} type="date" required />
+          De <input name="from" defaultValue={week.from} type="date" required />
         </label>
         <label>
-          Até
-          <input name="until" defaultValue={week.until} type="date" required />
+          Até <input name="until" defaultValue={week.until} type="date" required />
         </label>
         <label>
-          Saldo de referência
+          Saldo de referência{" "}
           <select name="basis" defaultValue="physical">
             <option value="available">Disponível</option>
             <option value="physical">Físico</option>
           </select>
         </label>
         <label>
-          Limite na unidade do material
+          Limite na unidade do material{" "}
           <input name="threshold" type="number" step="any" min="0" placeholder="Consumo do período" />
         </label>
         <button type="submit">Simular reposição</button>
