@@ -469,6 +469,50 @@ select {
   border-radius: 0.4rem;
   background: var(--panel);
 }
+/* O "+" encosta na lista de unidades, com a altura dos campos e o sinal no centro. */
+.unit-field {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 0.35rem;
+}
+.new-unit-button {
+  display: inline-grid;
+  place-items: center;
+  width: 2.65rem;
+  height: 2.65rem;
+  padding: 0;
+}
+.unit-dialog {
+  width: min(40rem, 92vw);
+  padding: 0;
+  border: 0;
+  color: var(--text);
+  background: transparent;
+}
+.unit-dialog form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.7rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--control-edge);
+  border-radius: 0.4rem;
+  background: var(--panel);
+}
+.unit-dialog label {
+  margin: 0;
+}
+.unit-dialog::backdrop {
+  background: rgb(11 25 39 / 80%);
+}
+.unit-dialog :is(h3, .unit-dialog-existing) {
+  flex-basis: 100%;
+  margin: 0;
+}
+.unit-dialog-existing {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
 .catalog-panel li + li {
   margin-top: 0.35rem;
 }

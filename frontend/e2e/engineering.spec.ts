@@ -6,7 +6,7 @@ test("publica V1 e V2 e preserva a composição e o roteiro", async ({ page }) =
   await page.locator("#kc-login").click();
   const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
   const field = (label: string) =>
-    ["Tipo", "Produto pai", "Categoria de referência", "Unidade de referência"].includes(label)
+    ["Tipo", "Produto pai", "Família do material", "Unidade de referência"].includes(label)
       ? page.getByRole("combobox", { name: label, exact: true })
       : page.getByLabel(label, { exact: true });
   for (const reducedMotion of ["reduce", "no-preference"] as const) {
@@ -42,7 +42,7 @@ test("publica V1 e V2 e preserva a composição e o roteiro", async ({ page }) =
     await field("Descrição").fill(name);
     if (kind === "unit") await field("Dimensão").fill("contagem");
     if (kind === "material") {
-      await field("Categoria de referência").selectOption({ label: "Madeira" });
+      await field("Família do material").selectOption({ label: "Madeira" });
       await field("Unidade de referência").selectOption({ label: "Placa" });
     }
     await click("Salvar cadastro");
