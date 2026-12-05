@@ -9,7 +9,7 @@ import {
   unitLabels,
   unregisteredPieces,
   type Shipment,
-} from "../src/outsourcing/domain/lots";
+} from "../packages/outsourcing/src/domain/lots";
 import { limitingParts, missingText, separationState, shortages, type Part } from "../src/planning/domain/assembly";
 import {
   canReverse,

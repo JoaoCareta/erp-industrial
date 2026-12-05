@@ -4,7 +4,7 @@ import { expect, test, vi } from "vitest";
 import { AppShell } from "../src/app/AppShell";
 import { PriceSimulation } from "../packages/costs/src";
 import { ShiftDashboard } from "../packages/dashboard/src";
-import { OutsourcingPage } from "../src/outsourcing";
+import { OutsourcingPage } from "../packages/outsourcing/src";
 import { PlanningPage } from "../src/planning";
 import { IntermediateReceipt } from "../packages/production/src/components/IntermediateReceipt";
 import { KitRecount } from "../packages/production/src/components/KitRecount";

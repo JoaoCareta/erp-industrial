@@ -2,7 +2,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { AppShell as Workspace } from "../src/app/AppShell";
-import { OutsourcingPage } from "../src/outsourcing";
+import { OutsourcingPage } from "../packages/outsourcing/src";
 import { PurchasesPage } from "../src/purchasing";
 import { renderWithPlant } from "./support/renderWithPlant";
 

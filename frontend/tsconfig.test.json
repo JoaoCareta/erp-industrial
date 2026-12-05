@@ -18,6 +18,9 @@
       "path": "packages/engineering"
     },
     {
+      "path": "packages/outsourcing"
+    },
+    {
       "path": "packages/production"
     },
     {

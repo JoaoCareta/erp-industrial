@@ -3,7 +3,7 @@ import { TeamRoster, UserAdministration } from "@erp/access";
 import { PriceSimulation, type PreparedSale } from "@erp/costs";
 import { ShiftDashboard } from "@erp/dashboard";
 import { EngineeringPage } from "@erp/engineering";
-import { OutsourcingPage } from "../outsourcing";
+import { OutsourcingPage } from "@erp/outsourcing";
 import { PlanningPage } from "../planning";
 import { KanbanBoard, NewOrder, OrderDetail, OrderList } from "@erp/production";
 import { PurchasesPage } from "../purchasing";
