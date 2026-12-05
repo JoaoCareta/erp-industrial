@@ -2168,7 +2168,7 @@ class ProductionOrderTest @Autowired constructor(
         val sum = "$path/summary?materialId=$material"
         assertEquals("140.00", get("$sum&from=2026-11-27&until=2026-11-27&supplier=Sul")["amount"].stringValue())
         // B7: o resumo limpa o fornecedor como o histórico (Search.of): espaço e invisível sobrando não mudam o resultado.
-        assertEquals("140.00", get("$sum&from=2026-11-27&until=2026-11-27&supplier=%20Sul%E2%80%8B%20")["amount"].stringValue())
+        assertEquals("140.00", get("$sum&from=2026-11-27&until=2026-11-27&supplier= Sul\u200B ")["amount"].stringValue())
         get("$sum&supplier=${"x".repeat(101)}", 400)
         for (filter in listOf("from=2026-11-28", "until=2026-11-26", "supplier=Nenhum")) assertTrue(get("$sum&$filter")["average"].isNull)
         get("$sum&from=2026-11-28&until=2026-11-27", 400)
