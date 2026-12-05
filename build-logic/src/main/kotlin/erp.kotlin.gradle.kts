@@ -18,7 +18,12 @@ tasks.withType<JavaCompile>().configureEach { options.release.set(21) }
 dependencyLocking { lockAllConfigurations() }
 base.archivesName.set("erp-" + project.name)
 
+val libs = the<VersionCatalogsExtension>().named("libs")
 dependencies {
+    // Todo módulo testa com o JUnit; nos módulos com Spring, o BOM do Spring Boot fixa a mesma versão.
+    "testImplementation"(platform(libs.findLibrary("junit-bom").get()))
+    "testImplementation"("org.junit.jupiter:junit-jupiter")
+    "testRuntimeOnly"("org.junit.platform:junit-platform-launcher")
     // ADR 0007: filtro do Pitest para a checagem de nulo que o compilador Kotlin insere em retornos de código Java.
     "pitest"(project(":tools:mutation-filter"))
 }

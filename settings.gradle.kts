@@ -2,4 +2,5 @@
 pluginManagement { includeBuild("build-logic") }
 rootProject.name = "erp-industrial"
 include(":erp:app")
+include(":platform:kernel")
 include(":tools:mutation-filter")

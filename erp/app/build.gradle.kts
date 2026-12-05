@@ -1,6 +1,7 @@
 plugins { id("erp.app") }
 
 dependencies {
+    implementation(project(":platform:kernel"))
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
@@ -12,5 +13,4 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.security:spring-security-test")
     testImplementation(libs.archunit)
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
