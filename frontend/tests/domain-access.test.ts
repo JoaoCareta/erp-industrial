@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { actionLabel } from "../src/access/domain/actionLabels";
+import { actionLabel } from "../packages/access/src/domain/actionLabels";
 import {
   administrationError,
   applyRule,
@@ -15,8 +15,8 @@ import {
   type Profile,
   type Rule,
   type Team,
-} from "../src/access/domain/administration";
-import { initials } from "../src/access/domain/initials";
+} from "../packages/access/src/domain/administration";
+import { initials } from "../packages/access/src/domain/initials";
 
 const person = (id: string, patch: Partial<Person> = {}): Person => ({
   id,

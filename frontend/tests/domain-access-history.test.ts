@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "vitest";
-import type { AccessModule } from "../src/access/domain/administration";
-import { historyLabel, historyResult } from "../src/access/domain/history";
+import type { AccessModule } from "../packages/access/src/domain/administration";
+import { historyLabel, historyResult } from "../packages/access/src/domain/history";
 
 /** Chaves que o servidor grava em `access_audit.action`: as enums do Acesso com chave pontuada. */
 function auditedActions() {

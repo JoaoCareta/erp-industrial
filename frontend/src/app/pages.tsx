@@ -1,5 +1,5 @@
 import React, { type ReactNode } from "react";
-import { TeamRoster, UserAdministration } from "../access";
+import { TeamRoster, UserAdministration } from "@erp/access";
 import { PriceSimulation, type PreparedSale } from "@erp/costs";
 import { ShiftDashboard } from "../dashboard";
 import { EngineeringPage } from "@erp/engineering";
