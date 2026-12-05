@@ -140,3 +140,21 @@ O site local (`erp-corte-local`, porta 18080) subiu sobre uma cópia do `corte`,
 O rótulo " (Removido)" aparece em produção, no Kanban, nos apontamentos e na execução da OS nº 2, em três apontamentos de uma conta antiga do João que já foi removida. No local o rótulo some, porque o ajuste de login trocou o emissor das contas. Na cópia fiel (`corte`), o apontamento aponta para essa conta removida, como em produção.
 
 **Nenhum dado diferente entre a produção e o banco migrado.**
+
+## Janela em produção (04/12, 21:40–21:55)
+
+**Antes da janela (incidente).** O Deploy ERP do merge (#38) foi aprovado às 21:27, antes do corte. A execução foi cancelada às 21:28:25, mas o servidor já tinha puxado o pacote às 21:28:18. A API nova recusou o banco antigo (sem `flyway_history_platform`), como previsto no ADR 0011, e o `deploy_release.py` devolveu a release anterior às 21:30:19. **API fora do ar por cerca de 2 minutos; nenhum dado alterado:** nenhuma tabela criada, o `flyway_schema_history` com o último registro às 16:09, as mesmas 17 contas.
+
+| Passo | Hora | Resultado |
+|---|---|---|
+| Banco novo | 21:35 | `mundoluf_bd02` criado no CWP, `utf8mb4_nopad_bin`. Privilégios iguais aos do `mundoluf_bd01` (`show grants`): `mundoluf_u01` completo; `mundoluf_app` com SELECT, INSERT, UPDATE, DELETE, CREATE TEMPORARY TABLES, LOCK TABLES e EXECUTE. O CWP omitiu alguns privilégios ao associar as contas; a tela de edição de privilégios os gravou. |
+| 1. API parada | 21:40:40 | `/api/ready` 503 |
+| 2. Pull | 21:41 | servidor antigo ≡ `producao`: 55 tabelas, contagem e CHECKSUM iguais |
+| 3. Cut | 21:44 | `producao` × `corte`: 0 diferença de esquema, 0 de dados |
+| 4. Reads | 21:46 | `RecentUpgradeTest` (modo `check`): históricos em dia, contagens da produção, leitura de cada unidade |
+| 5. Ship | 21:47 | `corte` ≡ `mundoluf_bd02`: 56 tabelas (as 55 menos `flyway_schema_history`, mais os dois históricos novos), contagem e CHECKSUM iguais. Com a conta de dados: 43 gatilhos, 18 visões, 17 contas, 1 tenant, como no banco antigo |
+| 6. `api.env` | 21:47 | `diff` com o backup (`api.env.bak-20261204214727`): só `DB_URL` → `mundoluf_bd02` e a remoção de `SPRING_FLYWAY_LOCATIONS` |
+| 7. Deploy ERP | 21:49:58 | nova tentativa da execução cancelada (#153), aprovada pelo dono; release `59da086` ativa, 0 reinícios, `ready: true`. O Flyway só validou: a última escrita no banco novo é a do Ship (21:47) |
+| 8. Login e leituras | 21:52 | login do dono com a conta e a senha de sempre, sem troca de senha, na tela de sempre. `/api/ready/detail`: 7 migrações (plataforma 3, ERP 4 com a linha de base V0). 168 GET da varredura da auditoria: 164 com 200; os 4 com 404 são combinações que a varredura monta e a regra recusa (custo de intermediário de OS que não abastece intermediário; um produto consultado como material) |
+
+O `mundoluf_bd01` ficou intocado e é o caminho de volta; fica guardado pelo prazo combinado, junto do dump da janela em `.erp-local/replica/`.
