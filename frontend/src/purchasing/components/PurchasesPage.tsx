@@ -117,7 +117,8 @@ function Summary({ filter, revision }: Readonly<{ filter: PurchaseFilter; revisi
       {s.amount != null && (
         <>
           {" "}
-          · Gasto: {money(s.amount)} · Último preço: {s.last ?? "—"} · Custo médio: {s.average ?? "—"}
+          · Gasto: {money(s.amount)} · Último preço: {s.last == null ? "—" : money(s.last)} · Custo médio:{" "}
+          {s.average == null ? "—" : money(s.average)}
         </>
       )}
     </p>

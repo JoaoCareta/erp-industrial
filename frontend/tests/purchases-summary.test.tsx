@@ -31,3 +31,9 @@ test("o resumo de compras espera a digitação do fornecedor, como a lista", asy
   await waitFor(() => expect(summaries(fn)).toContain("purchases/summary?materialId=mdf&supplier=Serr"));
   expect(summaries(fn).filter((path) => !path.endsWith("supplier=") && !path.endsWith("supplier=Serr"))).toEqual([]);
 });
+
+test("o resumo de compras mostra último preço e custo médio em reais", async () => {
+  renderWithPlant(<PurchasesPage />, { api: api() });
+  await field("Material do resumo", "mdf");
+  expect(await screen.findByText("Último preço: R$ 14,00 · Custo médio: R$ 12,50", { exact: false })).toBeTruthy();
+});

@@ -12,7 +12,7 @@ Compras de matéria-prima por fábrica: cada compra gera uma entrada no estoque,
 | Compras › Registrar compra | Preenche "Matéria-prima" (só materiais que aceitam entrada), "Fornecedor", "Data da compra", "Quantidade comprada", "Valor total (R$)" e clica "Registrar compra" | `PUT /api/units/{plant}/purchases/{id}` | `purchases.write` (interface: `purchases.write.unit` ou legado `purchases.write`) | `industrial.test.tsx › compras filtram período e fornecedor e estornam pela origem` |
 | Compras › Registrar compra | "Reenviar registrar compra" após resposta perdida (mesma chave) | `PUT /api/units/{plant}/purchases/{id}` | `purchases.write` | **sem prova** |
 | Compras › Histórico de compras | Filtros "Material do resumo", "Pesquisar fornecedor", "Data inicial", "Data final" | `GET /api/units/{plant}/purchases` com `materialId`, `supplier`, `from`, `until` | `purchases.open` | `industrial.test.tsx › compras filtram período e fornecedor e estornam pela origem` |
-| Compras › Histórico de compras | Escolhe "Material do resumo": mostra Quantidade e, com preços, Gasto, Último preço e Custo médio | `GET /api/units/{plant}/purchases/summary` | `purchases.open` (valores só com `purchases.data.prices`) | `industrial.test.tsx › compras filtram período e fornecedor e estornam pela origem`; `unit-field-projections.test.tsx › compras exibe fornecedores, materiais e quantidades quando o gasto está oculto` |
+| Compras › Histórico de compras | Escolhe "Material do resumo": mostra Quantidade e, com preços, Gasto, Último preço e Custo médio em reais | `GET /api/units/{plant}/purchases/summary` | `purchases.open` (valores só com `purchases.data.prices`) | `industrial.test.tsx › compras filtram período e fornecedor e estornam pela origem`; `purchases-summary.test.tsx › o resumo de compras mostra último preço e custo médio em reais`; `unit-field-projections.test.tsx › compras exibe fornecedores, materiais e quantidades quando o gasto está oculto` |
 | Compras › Histórico de compras | "Tentar novamente" quando o resumo falha | `GET /api/units/{plant}/purchases/summary` | `purchases.open` | `shift-navigation.test.tsx › compra aberta pelo painel mantém a origem, permite voltar ao histórico e repetir o resumo` |
 | Compras › Histórico de compras | "Estornar compra" e "Confirmar estorno" numa compra não estornada | `PUT /api/units/{plant}/purchases/{id}/reversal` | `purchases.write` | `industrial.test.tsx › compras filtram período e fornecedor e estornam pela origem` |
 | Compras › Histórico de compras | "Mais antigos" / "Mais recentes" | `GET /api/units/{plant}/purchases` com `after` | `purchases.open` | **sem prova** |
@@ -69,7 +69,7 @@ Tabela: `material_purchase` (gatilhos `material_purchase_append_only_delete` e `
 - **estranho:** o módulo Compras declara o campo `purchases.data.people`, mas nenhuma rota de compras o consulta e a compra não expõe autor.
 - O filtro `supplier` do resumo passa por `Search.of`, como o do histórico, e a tela manda o resumo com o mesmo atraso de digitação da lista (`purchases-summary.test.tsx › o resumo de compras espera a digitação do fornecedor, como a lista`).
 - **estranho:** o filtro "Material do resumo" também filtra o histórico (`materialId`), embora o rótulo fale só do resumo.
-- **estranho:** no resumo, "Gasto" sai formatado em reais, mas "Último preço" e "Custo médio" aparecem no texto cru do servidor.
+- No resumo, "Gasto", "Último preço" e "Custo médio" saem em reais com `money` (`purchases-summary.test.tsx › o resumo de compras mostra último preço e custo médio em reais`).
 
 ## Lacunas
 

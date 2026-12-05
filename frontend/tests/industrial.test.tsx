@@ -78,7 +78,7 @@ test("compras filtram período e fornecedor e estornam pela origem", async () =>
   await field("Pesquisar fornecedor", "Serr");
   await field("Data inicial", "2026-11-26");
   await field("Data final", "2026-11-28");
-  await screen.findByText(/Custo médio: 14/);
+  await screen.findByText(/Custo médio: R\$ 14,00/);
   await send("Confirmar estorno");
   await waitFor(() => expect(m.fn).toHaveBeenCalledWith("purchases/p1/reversal", "PUT"));
   await field("Pesquisar fornecedor", "outra");
