@@ -104,6 +104,16 @@ class CostRulesTest {
         assertEquals(reais, invalid { quote(shop.copy(stages = shop.stages.map { it.copy(rate = "10.555") })) }.message)
     }
 
+    @Test fun channelPercentagesTakeUpToSixDecimals() {
+        quote(shop.copy(commission = "1.123456", tax = "0.000001", margin = "0"))
+        val six = "Informe valores com até seis casas decimais"
+        for (wrong in listOf("1.1234567", "-1", "1,5", "", "1e2")) {
+            assertEquals(six, invalid { quote(shop.copy(commission = wrong)) }.message, wrong)
+            assertEquals(six, invalid { quote(shop.copy(tax = wrong)) }.message, wrong)
+            assertEquals(six, invalid { quote(shop.copy(margin = wrong)) }.message, wrong)
+        }
+    }
+
     @Test fun internalEstimateKeepsTheTrimmedSourceAndOnlyAcceptsTheSameRepetition() {
         val source = "F".repeat(Limits.NOTE)
         assertEquals(BigDecimal("1.25") to source, InternalCost.estimate(InternalEstimate("1.25", " $source ")))

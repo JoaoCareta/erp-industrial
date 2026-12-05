@@ -9,7 +9,7 @@ Venda de kits acabados: confirmação com reserva do saldo de acabados, expediç
 | Vendas › "Estoque de acabados" | Abre a tela: tabela Produto / Inicial / Produzido líquido / Expedido / Devolvido aproveitável / Físico / Reservado à venda / Disponível | `GET /api/units/{plant}/sales/products` | `sales.open` | `sales.test.tsx › registra uma venda e consulta o total no histórico` |
 | Vendas › "Histórico de vendas" | Abre a tela: lista paginada das vendas | `GET /api/units/{plant}/sales` | `sales.open` | `sales.test.tsx › registra uma venda e consulta o total no histórico` |
 | Vendas › "Histórico de vendas" | Digita em "Filtrar por produto, canal ou data" (busca no servidor) | `GET /api/units/{plant}/sales?q=` | `sales.open` | `industrial.test.tsx › vendas abre inventário inicial e filtra o histórico` |
-| Vendas › "Histórico de vendas" | "Mais antigos" / "Mais recentes" | `GET /api/units/{plant}/sales?after=` | `sales.open` | **sem prova** |
+| Vendas › "Histórico de vendas" | "Mais antigos" / "Mais recentes" | `GET /api/units/{plant}/sales?after=` | `sales.open` | `sales.test.tsx › histórico anda para as vendas mais antigas e volta às mais recentes` |
 | Vendas › "Registrar venda" | Abre o formulário: "Canal" lista os canais habilitados em Custos | `GET /api/units/{plant}/sales/channels` | `sales.open` (formulário só com `sales.write` e `sales.read`) | `sales.test.tsx › histórico segue acessível quando falha a consulta de canais e canal desativado não preenche venda nova` |
 | Vendas › "Registrar venda" | Escolher "Produto" e "Canal" preenche "Preço unitário (R$)" com o preço sugerido e mostra o resumo das taxas e o líquido | `GET /api/units/{plant}/sales/channel-terms` | `sales.open` (+ `sales.data.prices` para o preço, `sales.data.margin` para as taxas) | `sales.test.tsx › escolher produto e canal já traz o preço sugerido e calcula as taxas, e o preço continua editável`; `sale-terms.test.ts › resume só as taxas configuradas e o líquido, arredondando cada percentual ao centavo` |
 | Vendas › "Registrar venda" | Preenche "Produto", "Data", "Canal", "Quantidade", "Preço unitário (R$)" e clica "Registrar venda" (reenvio usa a mesma chave: "Reenviar registrar venda") | `PUT /api/units/{plant}/sales/{id}` | `sales.open` + `sales.write` | `financial.spec.ts › a Gestão abre os lançamentos da expedição e do estorno que somam R$ 320`; `sales.test.tsx › registra uma venda e consulta o total no histórico`; `sales.test.tsx › leva a negociação a Vendas e reenvia a mesma intenção após perder a resposta e desabilitar o canal` |
@@ -68,18 +68,18 @@ Venda de kits acabados: confirmação com reserva do saldo de acabados, expediç
 | Inventário inicial uma vez por produto; correção só por administrador, com motivo, sem ficar abaixo do comprometido | 409 / 403 / 400 "Informe um motivo de até 500 caracteres" | `EntryIntegrityTest#onlyAnAdministratorCorrectsTheOpeningAndTheReasonIsAudited()`; `ProductionOrderTest#finishedInventoryAndCompetingSalesNeverOverdraw()` |
 | Estorno exige `sales.write` e não `stock.write`; inspeção exige `stock.write` e não `sales.write`; ambos exigem `sales.open` | 403 | `ProductionOrderTest#inspectionAndCommercialAdjustmentEnforceIndependentPlantGrants()` |
 | Sem `sales.data.prices` a venda segue sem preço unitário, referência e total | — | `CommercialRulesTest#saleNormalizesPricesAndKeepsTheChannelSnapshot()`; `UnitFieldProjectionTest#pricesCommissionsAndSimulationUseIndependentPermissions()` |
-| Vendas, expedições e devoluções só aceitam inclusão (gatilhos); da venda só mudam expedido, estornado, inspecionado e cancelamento | "Lançamento só aceita inclusão; corrija por estorno" | `AuditTrailTest#historyAndLedgersOnlyAcceptNewRows()` (existência dos gatilhos; a mensagem **sem prova**) |
+| Vendas, expedições e devoluções só aceitam inclusão (gatilhos); da venda só mudam expedido, estornado, inspecionado e cancelamento | "Lançamento só aceita inclusão; corrija por estorno" | `AuditTrailTest#historyAndLedgersOnlyAcceptNewRows()`; `ProductionOrderTest#salesLedgersOnlyAcceptNewRowsWithTheCorrectionMessage()` |
 
 ## Fatos publicados
 
 | Fato | Quando | Quem consome | Prova |
 |---|---|---|---|
 | `SaleConfirmed` | Venda confirmada pela primeira vez | Painel (`PlantChangeRelay`, após o commit) | `ProductionOrderTest#saleReducesOnlyFinishedStockAndReplayIsSafe()` |
-| `SaleDispatched` | Expedição gravada | Painel (`PlantChangeRelay`) | **sem prova** |
+| `SaleDispatched` | Expedição gravada | Painel (`PlantChangeRelay`) | `ProductionOrderTest#validatesPartialShipmentsDatesQuantitiesAndConflictingRetries()` |
 | `KitStockOpened` | Inventário inicial lançado (com o saldo lançado) | Painel (`PlantChangeRelay`) | `DashboardChangesTest#changesWakeOnlyTheFactoryAfterCommittedWrites()`; `EntryIntegrityTest#onlyAnAdministratorCorrectsTheOpeningAndTheReasonIsAudited()` |
 | `KitStockCorrected` | Inventário inicial corrigido para outro valor (`before` e `after`, em kits) | Painel (`PlantChangeRelay`) | `EntryIntegrityTest#onlyAnAdministratorCorrectsTheOpeningAndTheReasonIsAudited()` |
-| `SaleCancelled` | Cancelamento gravado | Painel (`PlantChangeRelay`) | **sem prova** |
-| `SaleReturned` | Estorno ou inspeção gravados | Painel (`PlantChangeRelay`) | **sem prova** |
+| `SaleCancelled` | Cancelamento gravado | Painel (`PlantChangeRelay`) | `ProductionOrderTest#validatesPartialShipmentsDatesQuantitiesAndConflictingRetries()` |
+| `SaleReturned` | Estorno ou inspeção gravados | Painel (`PlantChangeRelay`) | `ProductionOrderTest#validatesPartialShipmentsDatesQuantitiesAndConflictingRetries()` |
 
 ## Dados
 
@@ -98,6 +98,4 @@ Venda de kits acabados: confirmação com reserva do saldo de acabados, expediç
 
 ## Lacunas
 
-- Paginação "Mais antigos"/"Mais recentes" na tela.
-- Mensagem dos gatilhos de só inclusão das tabelas de venda (a existência é provada).
-- Fatos `SaleDispatched`, `SaleCancelled`, `SaleReturned`.
+Nenhuma.

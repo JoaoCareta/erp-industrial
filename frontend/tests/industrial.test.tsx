@@ -467,6 +467,24 @@ test("resumo de reposição atualiza quando a primeira baixa sai da janela sem o
   await screen.findByText("Saldo suficiente");
   expect(reads).toBe(2);
 });
+test("atualizar resumo relê o consumo da semana", async () => {
+  let reads = 0;
+  const m = mock((path) => {
+    if (path !== "planning/weekly") return [];
+    reads++;
+    const row = { materialId: "m", name: "Placa", unit: "PL", physical: "50", reserved: "0", available: "50" };
+    return {
+      asOf: "2026-11-28T12:00:00Z",
+      expiresAt: null,
+      rows: [{ ...row, consumed: String(reads * 10), reorder: false }],
+    };
+  });
+  show(<PlanningPage />, m.fn, ["stock.read"]);
+  await screen.findByText("10 PL");
+  fireEvent.click(screen.getByRole("button", { name: "Atualizar resumo" }));
+  await screen.findByText("20 PL");
+  expect(reads).toBe(2);
+});
 test("custos exigem taxas por etapa e identificam material sem compra", async () => {
   let fail = true;
   const fn = vi.fn(async (p: string) =>

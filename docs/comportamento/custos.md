@@ -34,7 +34,7 @@ Ficha de custo do kit (simulação a partir da versão publicada), R$/hora por e
 | Rota | Autorização | O que faz e regras | Prova |
 |---|---|---|---|
 | `GET /api/units/{plant}/costs/products` | `costs.open` (projeção por registro) | Produtos com versão publicada do grupo; `visibleFields` só para conta com política gerenciada. | `UnitFieldProjectionTest#pricesCommissionsAndSimulationUseIndependentPermissions()` |
-| `GET /api/units/{plant}/costs/products/{product}/versions/{version}/stages` | `costs.open` (projeção) | Nomes das etapas do roteiro publicado da versão. | **sem prova** |
+| `GET /api/units/{plant}/costs/products/{product}/versions/{version}/stages` | `costs.open` (projeção) | Nomes das etapas do roteiro publicado da versão; versão não publicada → 404. | `ProductionOrderTest#costingReadsTheRoutingStagesAndValuesOnlyOrdersThatSupplyAnIntermediate()` |
 | `POST /api/units/{plant}/costs/products/{product}/versions/{version}/simulation` | `costs.open` + `costs.simulate` (projeção) | Simula o kit: materiais pelo custo de compra (método `average`/`last`) ou, sem compra, pelo custo do inventário inicial; mão de obra = minutos publicados × R$/hora ÷ 60; serviço externo. Com canal, preço = (custo direto + taxa fixa) ÷ (1 − comissão − imposto − margem). Sem `costs.data.costs` não lê compras nem estoque e devolve só o roteiro; o preço só sai com custos, preços e margem visíveis. Leitura em REPEATABLE READ. | `ProductionOrderTest#costsApplyEachStageRateAndChannelPercentages()`; `ProductionOrderTest#costsUsePublishedTimesAndRoundAfterSumming()`; `UnitFieldProjectionTest#pricesCommissionsAndSimulationUseIndependentPermissions()`; `WorkbookCommercialTest#openingCostPricesAMaterialUntilItsFirstPurchase()`; `WorkbookCommercialTest#costOfIntermediateAndChannelPricesUseAllPricedMaterials()`; `IndustrialCostingTest#quotesFrozenVersionsUsingEffectiveWeightedPurchases()` |
 | `GET /api/units/{plant}/costs/stage-rates` | `costs.open` + `costs.simulate` (projeção) | R$/hora gravado por nome de etapa; mapa vazio para quem não vê `costs.data.costs`. | `StageRateSettingsTest#savesOnlyChangedRatesAndKeepsTheOthers()`; `SalesChannelSettingsTest#salesTermsBasePriceAndStageRatesHideWhatThePersonCannotSee()` |
 | `PUT /api/units/{plant}/costs/stage-rates` | `costs.open` + `costs.write` (módulo inteiro para perfil) | Configuração da gestão: bloqueia a fábrica, grava só as taxas que mudaram, audita `costs.stage-rate.change` e publica `StageRatesChanged`; as demais etapas ficam como estão. Quem só simula, mesmo vendo custos, recebe 403 e nada muda. | `StageRateSettingsTest#savesOnlyChangedRatesAndKeepsTheOthers()`; `StageRateSettingsTest#onlyWhoWritesCostsSavesTheRates()`; `UnitFieldProjectionTest#pricesCommissionsAndSimulationUseIndependentPermissions()` |
@@ -57,7 +57,7 @@ Ficha de custo do kit (simulação a partir da versão publicada), R$/hora por e
 | Taxa fixa da simulação em reais válidos | 400 "Taxa fixa inválida" | `CostRulesTest#inputsAreChecked()` |
 | Canal digitado na simulação com 1 a 120 caracteres | 400 "Informe o canal de venda" | `CostRulesTest#inputsAreChecked()`; `CostRulesTest#priceDividesDirectCostPlusFeeByWhatTheChannelLeaves()` |
 | Com canal, comissão, imposto e margem são obrigatórios; sem canal, nenhum deles nem taxa fixa | 400 "Informe o canal e suas condições comerciais" | `CostRulesTest#withoutChannelTheSimulationIsOnlyIndustrial()`; `IndustrialCostingTest#quotesFrozenVersionsUsingEffectiveWeightedPurchases()` |
-| Comissão, imposto e margem: decimal não negativo com ponto, até 12 inteiros e 6 casas (`DecimalText`) | 400 "Informe valores com até seis casas decimais" | **sem prova** |
+| Comissão, imposto e margem: decimal não negativo com ponto, até 12 inteiros e 6 casas (`DecimalText`) | 400 "Informe valores com até seis casas decimais" | `CostRulesTest#channelPercentagesTakeUpToSixDecimals()` |
 | Deduções do canal abaixo de 100% | 400 "As deduções do canal devem ficar abaixo de 100%" | `CostRulesTest#inputsAreChecked()`; `ProductionOrderTest#costsApplyEachStageRateAndChannelPercentages()` |
 | Material sem compra nem custo de inventário fica sem preço (nunca zero) e deixa custo direto e preço indeterminados; compra prevalece sobre o custo do inventário | — | `DomainRulesTest#quoteLeavesThePriceOpenWithoutPurchasesAndRejectsFullDeductions()`; `DomainRulesTest#aPurchasePricesTheMaterialBeforeItsOpeningCost()`; `WorkbookCommercialTest#openingCostPricesAMaterialUntilItsFirstPurchase()` |
 | Arredonda só na apresentação (soma antes de arredondar) | — | `ProductionOrderTest#costsUsePublishedTimesAndRoundAfterSumming()` |
@@ -77,7 +77,7 @@ Ficha de custo do kit (simulação a partir da versão publicada), R$/hora por e
 | Estimativa interna: origem de 1 a 500 caracteres; custo com até 2 casas até R$ 1 bilhão | 400 "Informe a origem do custo provisório" / "Informe um custo provisório em reais com até duas casas decimais, até R$ 1 bilhão" | `CostRulesTest#internalEstimateKeepsTheTrimmedSourceAndOnlyAcceptsTheSameRepetition()`; `ProductionOrderTest#checksPartialInternalProductionAndReconcilesTheConsumedPlatesAtClosure()` |
 | Estimativa registrada só aceita repetição idêntica | 409 "A OS já tem outra estimativa registrada" | `CostRulesTest#internalEstimateKeepsTheTrimmedSourceAndOnlyAcceptsTheSameRepetition()`; `DomainRulesTest#internalCostSpreadsTheFinalTotalOverApprovedUnits()` |
 | Estimativa e correção só com a OS aberta; correção só depois da estimativa | 409 "A OS está encerrada" / "Registre a estimativa antes de corrigi-la" | `ProductionOrderTest#internalLotsRetainTheirPhysicalOriginAndTheStockedUnitStaysFixed()` |
-| OS sem intermediário de saída não tem custeio | 404 "A OS não abastece um intermediário" | **sem prova** |
+| OS sem intermediário de saída não tem custeio | 404 "A OS não abastece um intermediário" | `ProductionOrderTest#costingReadsTheRoutingStagesAndValuesOnlyOrdersThatSupplyAnIntermediate()` |
 | Conferência do intermediário exige estimativa (consultado pela Produção) | 409 "Registre a estimativa de custo e sua origem antes da conferência" | `PortContractTest#internalCostGateRefusesOrdersWithoutEstimate()`; `ProductionOrderTest#checksPartialInternalProductionAndReconcilesTheConsumedPlatesAtClosure()` |
 | Encerramento exige estimativa e custo total válido até R$ 100 bilhões; zero só sem consumo; outro total já registrado conflita | 409 "Registre a estimativa antes de encerrar esta OS" / 400 "Informe o custo total apurado da OS em reais, até R$ 100 bilhões" / 400 "O intermediário já foi consumido: informe o custo total apurado" / 409 "O encerramento já registrou outro custo total" | `ProductionOrderTest#internalLotsRetainTheirPhysicalOriginAndTheStockedUnitStaysFixed()`; `PortContractTest#internalCostGateRefusesOrdersWithoutEstimate()`; `CostRulesTest#internalEstimateKeepsTheTrimmedSourceAndOnlyAcceptsTheSameRepetition()`; `DomainRulesTest#internalCostSpreadsTheFinalTotalOverApprovedUnits()` |
 | Custo final se distribui pelas unidades aprovadas; consumos recebem o ajuste; sem aprovadas, tudo vira custo de perda | — | `DomainRulesTest#internalCostSpreadsTheFinalTotalOverApprovedUnits()`; `CostRulesTest#valuationReportsEstimateFinalCostAndRemainder()`; `internal.spec.ts › 58 placas aprovadas abastecem outra OS e recebem custo final de cinco reais` |
@@ -87,9 +87,9 @@ Ficha de custo do kit (simulação a partir da versão publicada), R$/hora por e
 
 | Fato | Quando | Quem consome | Prova |
 |---|---|---|---|
-| `ChannelChanged` | `PATCH .../costs/channels/{channelId}` gravado | Painel (`PlantChangeRelay` → revisão da fábrica, após o commit) | **sem prova** |
-| `ListingChanged` | `PATCH .../costs/products/{productId}/channels/{channelId}` com mudança | Painel (`PlantChangeRelay`) | **sem prova** |
-| `InternalCostEstimated` | Primeira estimativa ou correção com valor diferente | Painel (`PlantChangeRelay`) | **sem prova** |
+| `ChannelChanged` | `PATCH .../costs/channels/{channelId}` gravado, mesmo sem mudança (**estranho**, ver Rotas) | Painel (`PlantChangeRelay` → revisão da fábrica, após o commit) | `SalesChannelSettingsTest#storesDefaultsAndPartialRatesInThePlantAndListingValuesPerProduct()` |
+| `ListingChanged` | `PATCH .../costs/products/{productId}/channels/{channelId}` com mudança | Painel (`PlantChangeRelay`) | `SalesChannelSettingsTest#storesDefaultsAndPartialRatesInThePlantAndListingValuesPerProduct()` |
+| `InternalCostEstimated` | Primeira estimativa ou correção com valor diferente | Painel (`PlantChangeRelay`) | `ProductionOrderTest#internalLotsRetainTheirPhysicalOriginAndTheStockedUnitStaysFixed()` |
 | `BasePriceChanged(plant, productId)` | `PUT .../costs/products/{productId}/base-price` com valor diferente do gravado (também ao apagar) | Painel (`PlantChangeRelay`) | `SalesChannelSettingsTest#basePriceFillsChannelsWithoutTheirOwnReferenceAndReachesSales()` |
 | `StageRatesChanged(plant, stages)` | `PUT .../costs/stage-rates` com alguma taxa diferente; `stages` traz só as etapas que mudaram | Painel (`PlantChangeRelay`) | `StageRateSettingsTest#savesOnlyChangedRatesAndKeepsTheOthers()` |
 
@@ -109,8 +109,4 @@ Ficha de custo do kit (simulação a partir da versão publicada), R$/hora por e
 
 ## Lacunas
 
-- `GET /api/units/{plant}/costs/products/{product}/versions/{version}/stages` sem teste de servidor.
-- Regra "Informe valores com até seis casas decimais" (percentuais da simulação).
-- Regra "A OS não abastece um intermediário" (404).
-- 403 de não administrador em `PUT .../estimate/correction`.
-- Fatos `ChannelChanged`, `ListingChanged`, `InternalCostEstimated` e o aviso ao painel.
+Nenhuma. O 403 de quem encerra OS sem ser administrador em `PUT .../estimate/correction` é provado por `ProductionOrderTest#internalLotsRetainTheirPhysicalOriginAndTheStockedUnitStaysFixed()`.

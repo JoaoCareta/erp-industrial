@@ -1,6 +1,8 @@
 package erp
 
 import erp.costs.api.BasePriceChanged
+import erp.costs.api.ChannelChanged
+import erp.costs.api.ListingChanged
 import erp.costs.application.SalesChannelService
 import erp.costs.domain.ChannelChange
 import erp.costs.domain.ChannelRates
@@ -95,7 +97,7 @@ class SalesChannelSettingsTest @Autowired constructor(
     private fun product(group: String = "mundo-eduk") =
         catalog.save(GroupId(group), Kind.PRODUCT, ItemInput(UUID.randomUUID().toString(), "Relógio"), null).id
 
-    @Test fun storesDefaultsAndPartialRatesInThePlantAndListingValuesPerProduct() {
+    @Test fun storesDefaultsAndPartialRatesInThePlantAndListingValuesPerProduct(events: ApplicationEvents) {
         val p = product()
         val otherProduct = product()
         val initial = list(p)
@@ -133,6 +135,12 @@ class SalesChannelSettingsTest @Autowired constructor(
         assertEquals(listOf(custom), sales())
         assertThrows<DomainError.Invalid> { channels.activeName(PlantId(plant), "ml") }
         assertThrows<DomainError.NotFound> { channels.activeName(PlantId(plant), "missing") }
+        // Caracterização (Fase 0): o canal publica a cada PATCH, mesmo o que repete os valores gravados; a condição do
+        // produto só publica quando muda. Estranheza registrada, não corrigida aqui.
+        assertEquals(listOf(custom, custom, "ml", "ml", "ml"), events.stream(ChannelChanged::class.java).map { it.channelId }.toList())
+        assertEquals(listOf("ml", "ml", "whatsapp", "ml"), events.stream(ListingChanged::class.java).map { it.channelId }.toList())
+        val audited = "select count(*) from access_audit where action='costs.channel.change' and target=?"
+        assertEquals(2, db.queryForObject(audited, Int::class.java, "$plant/$custom"))
     }
 
     @Test fun validatesAllChangesBeforeWritingAndRejectsDuplicateNames() {

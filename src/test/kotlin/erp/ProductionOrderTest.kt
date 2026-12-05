@@ -1,5 +1,6 @@
 package erp
 
+import erp.costs.api.InternalCostEstimated
 import erp.engineering.application.CatalogService
 import erp.engineering.application.SheetService
 import erp.engineering.domain.ItemInput
@@ -8,6 +9,12 @@ import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
+import erp.outsourcing.api.LotDispatched
+import erp.outsourcing.api.LotReturned
+import erp.outsourcing.api.LotSupplemented
+import erp.planning.api.KitsSeparated
+import erp.planning.api.PartMoved
+import erp.planning.api.SeparationCancelled
 import erp.production.api.KitsReceived
 import erp.production.api.OrderClosed
 import erp.production.api.OrderCreated
@@ -17,7 +24,10 @@ import erp.production.api.RecountResolved
 import erp.production.api.StageReported
 import erp.purchasing.api.PurchaseRecorded
 import erp.purchasing.api.PurchaseReversed
+import erp.sales.api.SaleCancelled
 import erp.sales.api.SaleConfirmed
+import erp.sales.api.SaleDispatched
+import erp.sales.api.SaleReturned
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -28,6 +38,7 @@ import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.dao.DataAccessException
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
@@ -725,7 +736,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(3, get("$legacy/finished-receipts")["received"].intValue())
     }
 
-    @Test fun internalLotsRetainTheirPhysicalOriginAndTheStockedUnitStaysFixed() {
+    @Test fun internalLotsRetainTheirPhysicalOriginAndTheStockedUnitStaysFixed(events: ApplicationEvents) {
         val material = plate()
         val opening = UUID.randomUUID()
         put("${stock(material)}/opening/$opening", mapOf("quantity" to "5", "unitId" to unit))
@@ -801,6 +812,9 @@ class ProductionOrderTest @Autowired constructor(
         consume(8)
         put("$second/closure", mapOf("reason" to "Custo real", "totalCost" to "3.33"))
         put(correction(second), fixed, 409)
+        // Uma estimativa por OS e a correção efetiva; recusas não publicam.
+        val estimated = listOf(first, second, first).map { UUID.fromString(it.substringAfterLast('/')) }
+        assertEquals(estimated, events.stream(InternalCostEstimated::class.java).map { it.orderId }.toList())
         val valuation = get("/api/units/$plant/costs/internal-orders/" + second.substringAfterLast('/'))
         assertEquals("1.67", valuation["consumptions"].single()["value"].stringValue())
         assertEquals("1.66", valuation["remainingValue"].stringValue())
@@ -1117,7 +1131,7 @@ class ProductionOrderTest @Autowired constructor(
         )
     }
 
-    @Test fun returnsToSupplierLedgerLeaveFortyPiecesOutstanding() {
+    @Test fun returnsToSupplierLedgerLeaveFortyPiecesOutstanding(events: ApplicationEvents) {
         val intermediate = item(Kind.MATERIAL, "Roda", category, unit)
         open(intermediate, "10")
         publish()
@@ -1161,6 +1175,10 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(0, final["pending"].intValue())
         assertEquals("2026-11-28", final["releasedOn"].stringValue())
         balances(intermediate, "110", "0", "110")
+        // Fatos só quando grava: repetições e recusas não publicam.
+        assertEquals(listOf(100), events.stream(LotDispatched::class.java).map { it.quantity }.toList())
+        assertEquals(listOf(60 to 0, 35 to 5, 5 to 0), events.stream(LotReturned::class.java).map { it.returned to it.lost }.toList())
+        assertEquals(listOf(5), events.stream(LotSupplemented::class.java).map { it.quantity }.toList())
     }
 
     @Test fun currentDashboardExplainsStagesAndRollingMaterialShortages() {
@@ -1289,7 +1307,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("0", stages.single { it["stage"].isNull }["quantity"].stringValue())
     }
 
-    @Test fun separationMovesSharedCapacityAndReceiptConsumesItOnce() {
+    @Test fun separationMovesSharedCapacityAndReceiptConsumesItOnce(events: ApplicationEvents) {
         val roof = item(Kind.PART, "Telhado")
         val other = item(Kind.PRODUCT, "Outra casa")
         val piece = PieceLine(wheel, 2, listOf("Corte"))
@@ -1336,6 +1354,16 @@ class ProductionOrderTest @Autowired constructor(
         put("$path/cancellation")
         put("$path/cancellation")
         assertEquals(listOf(5, 5), capacities())
+        // Fatos e auditoria só quando grava: a repetição da separação e do cancelamento não publica de novo.
+        assertEquals(listOf(wheel, roof), events.stream(PartMoved::class.java).map { it.partId }.toList())
+        assertEquals(listOf(1), events.stream(KitsSeparated::class.java).map { it.kits }.toList())
+        assertEquals(listOf(id), events.stream(SeparationCancelled::class.java).map { it.orderId }.toList())
+        val cancelled = db.queryForList(
+            "select reason from access_audit where action='planning.separation.cancel' and target like ?",
+            String::class.java,
+            "%/$id/%",
+        )
+        assertEquals(listOf("1 kits"), cancelled)
         // Uma OS liberada de outro produto não aparece entre as escolhas; outra versão do mesmo produto também não.
         val foreign = UUID.randomUUID()
         put("$base/$foreign", command(10) + ("productId" to other))
@@ -2113,7 +2141,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("12.00", get("/api/units/$plant/dashboard/management/sales?from=$day&until=$day")["total"].stringValue())
     }
 
-    @Test fun validatesPartialShipmentsDatesQuantitiesAndConflictingRetries() {
+    @Test fun validatesPartialShipmentsDatesQuantitiesAndConflictingRetries(events: ApplicationEvents) {
         val sales = "/api/units/$plant/sales"
         val sale = "$sales/${UUID.randomUUID()}"
         val ship = "$sale/dispatches/${UUID.randomUUID()}"
@@ -2146,6 +2174,10 @@ class ProductionOrderTest @Autowired constructor(
         put("$other/cancellation", mapOf("date" to "2026-11-25"))
         put("$other/cancellation", mapOf("date" to "2026-11-26"), 409)
         get("/api/units/$plant/dashboard/management/unknown?from=2026-11-24&until=2026-11-24", 400)
+        // Fatos só quando grava: recusas não publicam; estorno e inspeção publicam o mesmo fato.
+        assertEquals(listOf(2, 8), events.stream(SaleDispatched::class.java).map { it.quantity }.toList())
+        assertEquals(listOf(2, 1), events.stream(SaleReturned::class.java).map { it.quantity }.toList())
+        assertEquals(listOf(other.substringAfterLast('/')), events.stream(SaleCancelled::class.java).map { it.saleId.toString() }.toList())
     }
 
     @Test fun channelNegotiationReservesOnceAndKeepsHistoricalTermsOnRetry() {
@@ -2425,6 +2457,93 @@ class ProductionOrderTest @Autowired constructor(
         }
         put("$moves/${UUID.randomUUID()}", command + ("reason" to ""), 400)
         assertEquals(7, get(moves)["items"].size())
+    }
+
+    /**
+     * Caracterização (Fase 0): o motivo do movimento de peças só passa por `trim`, não por `Reason.of`; um motivo feito só de
+     * caracteres invisíveis é gravado e aparece vazio no histórico. Estranheza registrada, não corrigida aqui.
+     */
+    @Test fun pieceMoveAcceptsAReasonMadeOnlyOfInvisibleCharacters() {
+        publish()
+        val moves = "/api/units/$plant/planning/movements"
+        val invisible = "​⁠"
+        val body = mapOf("partId" to wheel, "kind" to "opening", "quantity" to 1, "reason" to invisible)
+        assertEquals(invisible, put("$moves/${UUID.randomUUID()}", body)["reason"].stringValue())
+        assertEquals(invisible, get(moves)["items"].single()["reason"].stringValue())
+        put("$moves/${UUID.randomUUID()}", body + mapOf("kind" to "reserve", "reason" to " "), 400)
+    }
+
+    @Test fun costingReadsTheRoutingStagesAndValuesOnlyOrdersThatSupplyAnIntermediate() {
+        publish()
+        val costs = "/api/units/$plant/costs"
+        assertEquals(listOf("Corte", "Montagem"), get("$costs/products/$product/versions/1/stages").toList().map { it.stringValue() })
+        get("$costs/products/$product/versions/2/stages", 404)
+        val id = UUID.randomUUID()
+        put("$base/$id", command())
+        val notIntermediate = "A OS não abastece um intermediário"
+        assertEquals(notIntermediate, get("$costs/internal-orders/$id", 404)["error"].stringValue())
+        val estimate = mapOf("unitCost" to "1.00", "source" to "Ensaio")
+        assertEquals(notIntermediate, put("$costs/internal-orders/$id/estimate", estimate, 404)["error"].stringValue())
+    }
+
+    /** Sem `@ScopedProjection`, as gravações de Terceiros exigem da conta gerenciada a unidade inteira com todos os campos. */
+    @Test fun managedOutsourcingWritesNeedTheWholeUnitWithEveryOutsourcingField() {
+        publish()
+        val order = UUID.randomUUID()
+        put("$base/$order", command(2))
+        put("$base/$order/release")
+        val clerk = UUID.randomUUID()
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
+            clerk,
+            group,
+            System.getenv("OIDC_ISSUER"),
+            clerk.toString(),
+            "Expedição de terceiros",
+        )
+        db.update("insert into user_policy(plant_id,account_id) values(?,?)", plant, clerk)
+        fun allow(key: String) =
+            db.update("insert into person_rule(plant_id,account_id,permission_key,decision) values(?,?,?,'allow')", plant, clerk, key)
+        allow("outsourcing.open")
+        allow("outsourcing.write")
+        val lot = "/api/units/$plant/outsourcing/${UUID.randomUUID()}"
+        val dispatch = mapOf(
+            "orderId" to order,
+            "contractUnit" to "kit",
+            "date" to "2026-11-27",
+            "quantity" to 1,
+            "partner" to "Pintura",
+            "unitPrice" to "2.00",
+        )
+        put(lot, dispatch, 403, user(clerk))
+        allow("outsourcing.data.costs")
+        put(lot, dispatch, 403, user(clerk))
+        allow("outsourcing.data.prices")
+        assertEquals(1, put(lot, dispatch, actor = user(clerk))["quantity"].intValue())
+    }
+
+    @Test fun salesLedgersOnlyAcceptNewRowsWithTheCorrectionMessage() {
+        val sales = "/api/units/$plant/sales"
+        val id = UUID.randomUUID()
+        put("$sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 2))
+        put("$sales/$id", saleOf("date" to "2026-11-27", "productId" to product, "quantity" to 2, "channel" to "Loja", "unitPrice" to "1"))
+        val dispatch = UUID.randomUUID()
+        put("$sales/$id/dispatches/$dispatch", mapOf("date" to "2026-11-27", "quantity" to 1))
+        val credit = mapOf("date" to "2026-11-27", "quantity" to 1, "reason" to "Acordo")
+        put("$sales/$id/dispatches/$dispatch/adjustments/${UUID.randomUUID()}", credit)
+        for (sql in listOf(
+            "update product_sale set quantity=3 where request_id=?",
+            "delete from product_sale where request_id=?",
+            "update sale_dispatch set quantity=2 where sale_id=?",
+            "delete from sale_dispatch where sale_id=?",
+            "update sale_return_event set quantity=2 where sale_id=?",
+            "delete from sale_return_event where sale_id=?",
+        )) {
+            val refused = assertThrows<DataAccessException>(sql) { db.update(sql, id) }
+            assertTrue(refused.mostSpecificCause.message.orEmpty().contains("Lançamento só aceita inclusão; corrija por estorno"), sql)
+        }
+        // Da venda, só os totais e o cancelamento mudam.
+        db.update("update product_sale set adjusted=adjusted where request_id=?", id)
     }
 
     @Test fun returnedIntermediateCreditsSixExactlyOnceAndLossCreditsNothing() {

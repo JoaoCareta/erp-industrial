@@ -21,7 +21,7 @@ A interface testa `planning.write` e, para a reposição, `stock.unit` (conta ge
 | Planejamento (Reposição de matéria-prima) | Carrega o seletor **Material** (rota do contexto Estoque) | `GET /api/units/{plant}/stock/materials` (ver [estoque](estoque.md)) | `stock.open` | `industrial.test.tsx › planejamento mostra o gargalo, movimenta peças, estorna e simula reposição` |
 | Planejamento (Reposição de matéria-prima) | **Material**, **De**, **Até**, **Saldo de referência** (Disponível/Físico), **Limite na unidade do material** → **Simular reposição** ("Repor" ou "Acima do limite") | `GET /api/units/{plant}/planning/replenishment` | `planning.open` + `stock.open` | `industrial.test.tsx › planejamento mostra o gargalo, movimenta peças, estorna e simula reposição`; `industrial.test.tsx › reposição recupera a consulta e mostra saldo acima do consumo` |
 | Planejamento (Resumo semanal de reposição) | Tabela Material/Físico/Reservado/Livre/Consumo das últimas 168 horas, relida a cada minuto, no foco e quando a primeira baixa sai da janela | `GET /api/units/{plant}/planning/weekly` | `planning.open` + `stock.open` | `industrial.test.tsx › resumo de reposição atualiza quando a primeira baixa sai da janela sem outra operação` |
-| Planejamento (Resumo semanal de reposição) | **Atualizar resumo** | `GET /api/units/{plant}/planning/weekly` | `planning.open` + `stock.open` | **sem prova** |
+| Planejamento (Resumo semanal de reposição) | **Atualizar resumo** | `GET /api/units/{plant}/planning/weekly` | `planning.open` + `stock.open` | `industrial.test.tsx › atualizar resumo relê o consumo da semana` |
 
 ## Rotas
 
@@ -42,7 +42,7 @@ A interface testa `planning.write` e, para a reposição, `stock.unit` (conta ge
 | Regra | Erro e mensagem | Prova |
 |---|---|---|
 | Tipo de movimento é uma das chaves `opening`, `reserve`, `release`, `loss`, `assembly`, `assembleReserved`, `reversal` | 400 "Tipo de movimento inválido" | `PlanningAndGrantRulesTest#movesApplyTheirEffectWithinFreeAndManualReserve()`; `ProductionOrderTest#pieceMovementsProtectHeldStockAndTraceReversals()` |
-| Quantidade inteira ≥ 1; motivo de 1 a `Limits.NOTE` caracteres depois de `trim`. **estranho:** o motivo não passa por `Reason.of` (`Text.clean`), então um motivo só de caracteres invisíveis é aceito e aparece vazio no histórico (Fase 0, [estranhezas](../qa/modularizacao/estranhezas.md)) | 400 "Informe um motivo de até … caracteres" | `ProductionOrderTest#pieceMovementsProtectHeldStockAndTraceReversals()` |
+| Quantidade inteira ≥ 1; motivo de 1 a `Limits.NOTE` caracteres depois de `trim`. **estranho:** o motivo não passa por `Reason.of` (`Text.clean`), então um motivo só de caracteres invisíveis é aceito e aparece vazio no histórico (Fase 0, [estranhezas](../qa/modularizacao/estranhezas.md)) | 400 "Informe um motivo de até … caracteres" | `ProductionOrderTest#pieceMovementsProtectHeldStockAndTraceReversals()`; `ProductionOrderTest#pieceMoveAcceptsAReasonMadeOnlyOfInvisibleCharacters()` |
 | Inventário inicial uma única vez por peça | 409 "O inventário inicial desta peça já foi registrado" | `DomainRulesTest#pieceMovesExplainWhichBalanceIsMissing()`; `ProductionOrderTest#pieceMovementsProtectHeldStockAndTraceReversals()` |
 | O livre nunca fica negativo | 409 "Saldo livre insuficiente: N livres, M pedidas" | `PlanningAndGrantRulesTest#movesApplyTheirEffectWithinFreeAndManualReserve()`; `DomainRulesTest#pieceMovesExplainWhichBalanceIsMissing()` |
 | A reserva manual nunca fica negativa | 409 "Reserva manual insuficiente: N reservadas, M pedidas" | `PlanningAndGrantRulesTest#movesApplyTheirEffectWithinFreeAndManualReserve()`; `DomainRulesTest#pieceMovesExplainWhichBalanceIsMissing()` |
@@ -64,9 +64,9 @@ O único ouvinte é `PlantChangeRelay` (Painel), `@TransactionalEventListener(AF
 
 | Fato | Quando | Quem consome | Prova |
 |---|---|---|---|
-| `PartMoved(plant, partId)` | Movimento manual novo | `PlantChangeRelay` | **sem prova** |
-| `KitsSeparated(plant, orderId, kits)` | Separação nova | `PlantChangeRelay` | **sem prova** |
-| `SeparationCancelled(plant, orderId)` | Cancelamento efetivo de separação | `PlantChangeRelay` | **sem prova** |
+| `PartMoved(plant, partId)` | Movimento manual novo | `PlantChangeRelay` | `ProductionOrderTest#separationMovesSharedCapacityAndReceiptConsumesItOnce()` |
+| `KitsSeparated(plant, orderId, kits)` | Separação nova (a repetição não publica) | `PlantChangeRelay` | `ProductionOrderTest#separationMovesSharedCapacityAndReceiptConsumesItOnce()` |
+| `SeparationCancelled(plant, orderId)` | Cancelamento efetivo de separação | `PlantChangeRelay` | `ProductionOrderTest#separationMovesSharedCapacityAndReceiptConsumesItOnce()` |
 
 ## Dados
 
@@ -85,8 +85,4 @@ O único ouvinte é `PlantChangeRelay` (Painel), `@TransactionalEventListener(AF
 
 ## Lacunas
 
-- Botão **Atualizar resumo**: sem teste que o acione.
-- Fato `PartMoved`: publicação não verificada por teste.
-- Fato `KitsSeparated`: publicação não verificada por teste.
-- Fato `SeparationCancelled`: publicação não verificada por teste.
-- Auditoria `SEPARATION_CANCEL`: nenhum teste lê o registro.
+Nenhuma. A auditoria `planning.separation.cancel` é lida por `ProductionOrderTest#separationMovesSharedCapacityAndReceiptConsumesItOnce()`.

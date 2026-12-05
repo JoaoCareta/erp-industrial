@@ -26,7 +26,7 @@ A interface libera os formulários com `outsourcing.write.unit` (conta gerenciad
 | `GET /api/units/{plant}/outsourcing` | escopo `outsourcing.open` | Página de lotes do envio mais recente para o mais antigo; busca `q` por OS (rótulo `OS-0000`), número do lote, peça/produto ou terceiro gravados no envio; cursor `after` (inválido → 400); sem `outsourcing.data.costs` e `outsourcing.data.prices` juntos, `unitPrice` e `serviceOnReturned` vêm nulos | `ProductionOrderTest#legacyPieceContractClosesPhysicalBalanceWithoutIssuingACompletionPayment()`; `ProductionOrderTest#externalShipmentRejectsExcessAndConflictingReplays()`; `UnitFieldProjectionTest#receiptAndVendorLotKeepQuantitiesWhenTheirFinancialFieldsAreHidden()`; `TenantIsolationTest#aTokenOfOneClientReachesNoPlantOfTheOther()` |
 | `GET /api/units/{plant}/outsourcing/{key}` | escopo `outsourcing.open` | Um lote pelo id, com a mesma projeção de valores; ausente → 404 "Lote não encontrado" | `ProductionOrderTest#legacyPieceContractClosesPhysicalBalanceWithoutIssuingACompletionPayment()` |
 | `GET /api/units/{plant}/outsourcing/summary` | `outsourcing.open` | Totais de todos os lotes por unidade de contrato (lotes, planejado, entregue, pendente, perdas), sem valores | `ProductionOrderTest#legacyPieceContractClosesPhysicalBalanceWithoutIssuingACompletionPayment()` |
-| `PUT /api/units/{plant}/outsourcing/{key}` | `outsourcing.open` + `outsourcing.write`; sem projeção: unidade inteira com `outsourcing.data.costs` e `outsourcing.data.prices` | Registra a remessa de peças (`contractUnit=piece`, com `pieceIndex`) ou kits (`kit`) da OS; bloqueia a OS; fixa o material homônimo que recebe as peças devolvidas (sem ele, 409); repetição só com os mesmos dados; publica `LotDispatched` | `ProductionOrderTest#externalShipmentRejectsExcessAndConflictingReplays()`; `ProductionOrderTest#returnsToSupplierLedgerLeaveFortyPiecesOutstanding()`; `ProductionOrderTest#kitServiceReleasesFullContractOnlyAfterTheLastDelivery()`; `WorkbookCommercialTest#partialExternalServiceHasAValueWhileTheContractAwaitsCompletion()` |
+| `PUT /api/units/{plant}/outsourcing/{key}` | `outsourcing.open` + `outsourcing.write`; sem projeção: unidade inteira com `outsourcing.data.costs` e `outsourcing.data.prices` | Registra a remessa de peças (`contractUnit=piece`, com `pieceIndex`) ou kits (`kit`) da OS; bloqueia a OS; fixa o material homônimo que recebe as peças devolvidas (sem ele, 409); repetição só com os mesmos dados; publica `LotDispatched` | `ProductionOrderTest#externalShipmentRejectsExcessAndConflictingReplays()`; `ProductionOrderTest#returnsToSupplierLedgerLeaveFortyPiecesOutstanding()`; `ProductionOrderTest#kitServiceReleasesFullContractOnlyAfterTheLastDelivery()`; `WorkbookCommercialTest#partialExternalServiceHasAValueWhileTheContractAwaitsCompletion()`; `ProductionOrderTest#managedOutsourcingWritesNeedTheWholeUnitWithEveryOutsourcingField()` |
 | `PUT /api/units/{plant}/outsourcing/{key}/returns/{event}` | `outsourcing.open` + `outsourcing.write`; sem projeção: unidade inteira com todos os campos | Registra devolução e perda; peças devolvidas entram no estoque do material fixado (`MaterialStock.receive`); kits devolvidos entram como conferência externa da OS (`KitReceiving.receiveExternal`); a última devolução de contrato por conclusão grava a data de liberação; repetição idêntica não grava; o lote devolvido traz o saldo com o terceiro só em `withPartner`; publica `LotReturned` | `ProductionOrderTest#returnsToSupplierLedgerLeaveFortyPiecesOutstanding()`; `ProductionOrderTest#kitServiceReleasesFullContractOnlyAfterTheLastDelivery()`; `ProductionOrderTest#backdatedKitDeliveryReconcilesDailySupplierStockBeforeRecognizingTheWholeLot()`; `ProductionOrderTest#returnedIntermediateCreditsSixExactlyOnceAndLossCreditsNothing()`; `ProductionOrderTest#simultaneousFinalDeliveriesAndDispatchCancellationUseEachBalanceOnce()` |
 | `PUT /api/units/{plant}/outsourcing/{key}/supplements/{event}` | `outsourcing.open` + `outsourcing.write`; sem projeção: unidade inteira com todos os campos | Envia complemento que repõe perdas de lote com contrato por conclusão; repetição idêntica não grava; publica `LotSupplemented` | `ProductionOrderTest#returnsToSupplierLedgerLeaveFortyPiecesOutstanding()`; `ProductionOrderTest#migratedPieceLotsRetainTheirOriginalLossAndSettlementMethod()`; `ProductionOrderTest#legacyPieceContractClosesPhysicalBalanceWithoutIssuingACompletionPayment()` |
 
@@ -57,9 +57,9 @@ O único ouvinte é `PlantChangeRelay` (Painel), `@TransactionalEventListener(AF
 
 | Fato | Quando | Quem consome | Prova |
 |---|---|---|---|
-| `LotDispatched(plant, shipmentId, orderId, quantity)` | Remessa nova | `PlantChangeRelay` | **sem prova** |
-| `LotReturned(plant, shipmentId, returned, lost)` | Devolução ou perda nova (também a de kits, que não publica `KitsReceived`) | `PlantChangeRelay` | **sem prova** |
-| `LotSupplemented(plant, shipmentId, quantity)` | Complemento novo | `PlantChangeRelay` | **sem prova** |
+| `LotDispatched(plant, shipmentId, orderId, quantity)` | Remessa nova | `PlantChangeRelay` | `ProductionOrderTest#returnsToSupplierLedgerLeaveFortyPiecesOutstanding()` |
+| `LotReturned(plant, shipmentId, returned, lost)` | Devolução ou perda nova (também a de kits, que não publica `KitsReceived`) | `PlantChangeRelay` | `ProductionOrderTest#returnsToSupplierLedgerLeaveFortyPiecesOutstanding()` |
+| `LotSupplemented(plant, shipmentId, quantity)` | Complemento novo | `PlantChangeRelay` | `ProductionOrderTest#returnsToSupplierLedgerLeaveFortyPiecesOutstanding()` |
 
 ## Dados
 
@@ -78,7 +78,4 @@ O único ouvinte é `PlantChangeRelay` (Painel), `@TransactionalEventListener(AF
 
 ## Lacunas
 
-- Fato `LotDispatched`: publicação não verificada por teste.
-- Fato `LotReturned`: publicação não verificada por teste.
-- Fato `LotSupplemented`: publicação não verificada por teste.
-- Exigência dos campos de `outsourcing` nas gravações para conta gerenciada sem esses campos: sem teste.
+Nenhuma. A exigência dos campos de `outsourcing` nas gravações de conta gerenciada é provada por `ProductionOrderTest#managedOutsourcingWritesNeedTheWholeUnitWithEveryOutsourcingField()`.

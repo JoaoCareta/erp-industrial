@@ -210,6 +210,32 @@ test("histórico segue acessível quando falha a consulta de canais e canal desa
   ).toBe(false);
 });
 
+test("histórico anda para as vendas mais antigas e volta às mais recentes", async () => {
+  const sale = (id: string, channel: string) => ({
+    id,
+    date: "2026-11-27",
+    productId: "p",
+    channel,
+    quantity: 1,
+    shipped: 0,
+    status: "confirmed",
+  });
+  const api = vi.fn(async (path: string) => {
+    if (path === "sales/products") return [{ productId: "p", name: "Vila", balance: { available: 1 } }];
+    if (path === "sales?after=c1") return { items: [sale("old", "Feira")], next: null };
+    return path === "sales" ? { items: [sale("new", "Loja")], next: "c1" } : [];
+  });
+  renderWithPlant(<SalesPage />, { api });
+  expect(await screen.findByRole("button", { name: /Loja/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Mais antigos" }));
+  expect(await screen.findByRole("button", { name: /Feira/ })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Loja/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Mais antigos" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Mais recentes" }));
+  expect(await screen.findByRole("button", { name: /Loja/ })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Mais recentes" })).toBeNull();
+});
+
 test("seleciona a venda, expede e registra estorno e inspeção independentes", async () => {
   const row = {
     id: "sale",
