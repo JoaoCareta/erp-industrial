@@ -386,14 +386,14 @@ Um teste que importa só a `api` de outro contexto fica no consumidor e não pre
 ### Tarefa 1.6: Inventário de testes
 
 **Arquivos:**
-- Criar: `scripts/test_inventory.py`, `scripts/test_test_inventory.py`
+- Criar: `scripts/inventory.py`, `scripts/test_inventory.py`
 - Criar (gerado): `docs/qa/modularizacao/testes.txt`, com uma linha `<suíte>|<Classe>#<método>` por teste aprovado (JUnit de todas as suítes, Playwright do E2E e de Operações).
-- Modificar: `scripts/verify.ps1`: no estágio All, `python scripts/test_inventory.py --check` roda depois de `behavior_map.py`.
+- Modificar: `scripts/verify.ps1`: no estágio All, `python scripts/inventory.py --check` roda depois de `behavior_map.py`.
 
 **Interfaces:**
-- Produz: `test_inventory.py`. `--write` grava o arquivo. `--check` reprova se faltar algum teste do arquivo, se algum aparecer como `skipped` ou se a execução não tiver nenhum XML. Teste novo não reprova, mas é listado na saída.
+- Produz: `inventory.py`. `--write` grava o arquivo. `--check` reprova se faltar algum teste do arquivo, se algum aparecer como `skipped` ou se a execução não tiver nenhum XML. Teste novo não reprova, mas é listado na saída.
 
-- [ ] **Passo 1:** escrever `test_test_inventory.py`, com os casos: falta um teste, um teste `skipped`, zero XML, e teste novo (que passa e é listado).
+- [ ] **Passo 1:** escrever `test_inventory.py`, com os casos: falta um teste, um teste `skipped`, zero XML, e teste novo (que passa e é listado).
 - [ ] **Passo 2:** implementar.
 - [ ] **Passo 3:** rodar os quatro estágios, um de cada vez, e depois `--write`. Revisar o total: tem de bater com a soma dos relatórios.
 - [ ] **Passo 4:** commit `Inventário dos testes aprovados antes da divisão em módulos`.
@@ -526,7 +526,7 @@ O `package.json` de cada contexto expõe só `"exports": { ".": "./src/index.ts"
 - [ ] **Passo 1:** escrever `frontend/tests/package-graph.test.ts`, que confere D1 a D5 no front: um contexto não depende de `app`; dependência declarada é igual à importada; só `app` depende de todos. Os casos negativos usam um `package.json` temporário.
 - [ ] **Passo 2:** mover um contexto por commit, na ordem das dependências: `shared`, `engineering`, `costs`, `production`, os demais, e `app` por último. Ajustar `tsconfig` (referências de projeto), Vite, Vitest (`projects`), Stryker (`mutate` por pacote, piso de 90%), ESLint, Prettier e o `api:types`, que passa a gravar em `packages/shared/src/api/schema.d.ts`.
 - [ ] **Passo 3:** o build gera o mesmo `dist/`: a lista de arquivos pode mudar de hash, mas os chunks e as rotas são os mesmos. O retrato das telas (0.4) fica idêntico e a mutação por pacote não cai.
-- [ ] **Passo 4:** ajustar `coverage.py` (as pastas `frontend/...` do `MODULES`), `behavior_map.py` e `test_inventory.py` (caminhos dos relatórios do Vitest), Sonar, `verify.yml`, a pasta `frontend/dist` montada pelo Compose e as regras de `AGENTS.md` (front: arquivo até 200 linhas; outro contexto só pelo pacote).
+- [ ] **Passo 4:** ajustar `coverage.py` (as pastas `frontend/...` do `MODULES`), `behavior_map.py` e `inventory.py` (caminhos dos relatórios do Vitest), Sonar, `verify.yml`, a pasta `frontend/dist` montada pelo Compose e as regras de `AGENTS.md` (front: arquivo até 200 linhas; outro contexto só pelo pacote).
 - [ ] **Passo 5:** `-Stage Fast` e `-Stage E2E` verdes (E2E no painel de Terminal). Um commit por pacote movido, e por último `Front em pacotes por contexto`.
 
 ## Fase 3 — Prova de equivalência (antes de abrir o PR)
@@ -542,7 +542,7 @@ O `package.json` de cada contexto expõe só `"exports": { ".": "./src/index.ts"
 
 Todos os passos precisam passar. Qualquer diferença para tudo e vai para o usuário com a explicação antes de seguir.
 
-- [ ] **E1. Inventário de testes:** depois dos quatro estágios, `python scripts/test_inventory.py --check` sem falta e sem `skipped`.
+- [ ] **E1. Inventário de testes:** depois dos quatro estágios, `python scripts/inventory.py --check` sem falta e sem `skipped`.
 - [ ] **E2. Retrato do sistema** idêntico ao da base. Diferenças só nas linhas `class|` e `bean|` da Tarefa 2.3, já revisadas.
 - [ ] **E3. Retrato HTTP** idêntico, byte a byte.
 - [ ] **E4. Retrato das telas** idêntico.
@@ -567,7 +567,7 @@ Todos os passos precisam passar. Qualquer diferença para tudo e vai para o usu�
 - Modificar: `AGENTS.md`:
   - os caminhos (`<módulo>/src/main/kotlin`);
   - o item 1 do padrão 10/10 (o compilador e o `ModuleGraphTest` guardam as fronteiras);
-  - a lista de testes do harness (`ModuleGraphTest`, `HarnessSelfTest`, `RepoFiles`, retratos, `behavior_map.py`, `test_inventory.py`);
+  - a lista de testes do harness (`ModuleGraphTest`, `HarnessSelfTest`, `RepoFiles`, retratos, `behavior_map.py`, `inventory.py`);
   - uma regra nova: **toda feature atualiza `docs/comportamento/` e os retratos no mesmo PR**;
   - como rodar um módulo (`./gradlew :erp:stock:test`);
   - no front: um pacote por contexto em `frontend/packages/`, outro contexto só pelo `index.ts` do pacote dele, e o `package-graph.test.ts` no lugar da regra `no-restricted-imports` do ESLint (retirar a regra, que fica redundante).

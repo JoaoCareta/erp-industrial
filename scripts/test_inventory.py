@@ -1,81 +1,88 @@
-"""Inventário dos testes aprovados (docs/qa/modularizacao/testes.txt): uma linha `<suíte>|<Classe>#<método>` por teste.
-
-A suíte não depende de qual execução gerou o XML, para o inventário valer em qualquer estágio:
-- testes do Gradle, pela tag da classe, como o filtro -PtestSuite: unit, architecture, portrait; sem essas, integration
-  (vale também para as cópias em reports/portrait e do ensaio de upgrade);
-- Vitest (reports/ui.xml): ui; Playwright de Operações (reports/operations.xml): operations; demais Playwright: e2e.
-Um teste pulado numa execução e aprovado em outra conta como aprovado, como no mapa de comportamento.
-"""
-import argparse
-import re
-import sys
+"""Conferência do inventário de testes contra os relatórios JUnit da execução."""
+import tempfile
+import unittest
 from pathlib import Path
 
-from behavior_map import junit_cases, report_files
-from modules import modules
+from inventory import check
 
-INVENTORY = Path("docs/qa/modularizacao/testes.txt")
-TAG = re.compile(r'@Tag\("(\w+)"\)\s*(?:@\w+(?:\([^)]*\))?\s*)*(?:\w+\s+)*class\s+(\w+)')
-GRADLE_SUITES = {"unit", "architecture", "portrait"}
-FRONTEND = re.compile(r"\.(?:spec|test)\.tsx?$")
-
-
-def tags(root):
-    """Nome simples da classe de teste → tag do JUnit, lida do código dos testes de cada módulo."""
-    return {name: tag for module in modules(root) for source in (module / "src/test/kotlin").rglob("*.kt")
-            for tag, name in TAG.findall(source.read_text(encoding="utf-8"))}
-
-
-def results(root):
-    """Linha do inventário → resultado: falhou > aprovada > pulada, somando todas as execuções."""
-    by_class, found = tags(root), {}
-    for xml in report_files(root):
-        for owner, name, outcome in junit_cases(xml):
-            if FRONTEND.search(owner):
-                suite = {"ui": "ui", "operations": "operations"}.get(xml.stem, "e2e")
-                line = f"{suite}|{owner.replace(chr(92), '/')}#{name}"
-            else:
-                tag = by_class.get(owner.split("$")[0].rsplit(".", 1)[-1])
-                line = f"{tag if tag in GRADLE_SUITES else 'integration'}|{owner}#{name.split('(')[0]}"
-            found.setdefault(line, set()).add(outcome)
-    return {line: next(o for o in ("falhou", "aprovada", "pulada") if o in outcomes) for line, outcomes in found.items()}
+GRADLE = """\
+<testsuite name="erp.stock.StockTest">
+  <testcase name="lists()" classname="erp.stock.StockTest"/>
+  <testcase name="rejects(String)[1]" classname="erp.stock.StockTest"/>
+  <testcase name="rejects(String)[2]" classname="erp.stock.StockTest"/>
+  <testcase name="saves()" classname="erp.stock.StoreTest"/>
+</testsuite>
+"""
+SOURCE = '@Tag("unit")\n@Suppress("x")\ninternal class StockTest {\n}\n'
+PLAYWRIGHT = """\
+<testsuites><testsuite name="stock.spec.ts">
+  <testcase name="inventário" classname="stock.spec.ts"/>
+</testsuite></testsuites>
+"""
+INVENTORY = """\
+e2e|stock.spec.ts#inventário
+integration|erp.stock.StoreTest#saves
+operations|stock.spec.ts#inventário
+unit|erp.stock.StockTest#lists
+unit|erp.stock.StockTest#rejects
+"""
 
 
-def check(root):
-    """(problemas, testes novos) da execução atual contra o inventário."""
-    path = root / INVENTORY
-    if not path.is_file():
-        raise SystemExit(f"Inventário de testes ausente: {INVENTORY}. Gere-o com --write depois dos quatro estágios.")
-    expected = set(path.read_text(encoding="utf-8").splitlines()) - {""}
-    found = results(root)
-    problems = [f"{'pulado' if found.get(line) == 'pulada' else found.get(line, 'ausente')}: {line}"
-                for line in sorted(expected) if found.get(line) != "aprovada"]
-    new = sorted(line for line, outcome in found.items() if outcome == "aprovada" and line not in expected)
-    return problems, new
+class TestInventoryTest(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.files = {
+            "settings.gradle.kts": 'rootProject.name = "erp-industrial"',
+            "src/test/kotlin/erp/stock/StockTest.kt": SOURCE,
+            "build/test-results/test/TEST-erp.stock.StockTest.xml": GRADLE,
+            "reports/journeys.xml": PLAYWRIGHT,
+            "reports/operations.xml": PLAYWRIGHT,
+            "docs/qa/modularizacao/testes.txt": INVENTORY,
+        }
 
+    def check(self):
+        for name, text in self.files.items():
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        return check(self.root)
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
-    action = parser.add_mutually_exclusive_group(required=True)
-    action.add_argument("--write", action="store_true")
-    action.add_argument("--check", action="store_true")
-    args = parser.parse_args()
-    if args.write:
-        lines = sorted(line for line, outcome in results(args.root).items() if outcome == "aprovada")
-        (args.root / INVENTORY).parent.mkdir(parents=True, exist_ok=True)
-        (args.root / INVENTORY).write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
-        print(f"{len(lines)} testes aprovados gravados em {INVENTORY}")
-        return
-    problems, new = check(args.root)
-    for line in new:
-        print(f"Teste novo: {line}")
-    for problem in problems:
-        print(problem)
-    if problems:
-        sys.exit(f"{len(problems)} testes do inventário não foram aprovados nesta execução")
-    print("Inventário de testes completo")
+    def test_same_tests_pass(self):
+        self.assertEqual(self.check(), ([], []))
+
+    def test_missing_test_fails(self):
+        self.files["reports/operations.xml"] = "<testsuites/>"
+        self.assertEqual(self.check()[0], ["ausente: operations|stock.spec.ts#inventário"])
+
+    def test_skipped_test_fails(self):
+        self.files["reports/journeys.xml"] = PLAYWRIGHT.replace('classname="stock.spec.ts"/>', 'classname="stock.spec.ts"><skipped/></testcase>')
+        self.assertEqual(self.check()[0], ["pulado: e2e|stock.spec.ts#inventário"])
+
+    def test_without_reports_fails(self):
+        del self.files["build/test-results/test/TEST-erp.stock.StockTest.xml"]
+        del self.files["reports/journeys.xml"]
+        del self.files["reports/operations.xml"]
+        with self.assertRaises(SystemExit):
+            self.check()
+
+    def test_without_inventory_fails(self):
+        del self.files["docs/qa/modularizacao/testes.txt"]
+        with self.assertRaisesRegex(SystemExit, "Inventário de testes ausente"):
+            self.check()
+
+    def test_new_test_passes_and_is_listed(self):
+        self.files["reports/ui.xml"] = PLAYWRIGHT.replace("stock.spec.ts", "src/stock.test.tsx")
+        self.assertEqual(self.check(), ([], ["ui|src/stock.test.tsx#inventário"]))
+
+    def test_skipped_in_one_run_and_passed_in_another_passes(self):
+        # O ensaio de upgrade copia para reports/ o XML do teste que a suíte inteira pula depois.
+        self.files["reports/upgrade-recent.xml"] = GRADLE
+        self.files["build/test-results/test/TEST-erp.stock.StockTest.xml"] = GRADLE.replace(
+            'classname="erp.stock.StoreTest"/>', 'classname="erp.stock.StoreTest"><skipped/></testcase>')
+        self.assertEqual(self.check(), ([], []))
 
 
 if __name__ == "__main__":
-    main()
+    unittest.main()
