@@ -47,6 +47,13 @@ class StageProjectionTest {
         assertNull(filter.execution(work.copy(pieces = listOf(piece.copy(steps = listOf(cut))))))
     }
 
+    @Test fun inSectorNeedsAResolvedSectorThatPassesTheCheck() {
+        val filter = StageProjection(labels, true, { true }, { _, _ -> true })
+        assertTrue(filter.inSector("Pintura") { it == "paint" })
+        assertFalse(filter.inSector("Pintura") { it == "cut" })
+        assertFalse(filter.inSector("Sem setor correspondente") { true })
+    }
+
     @Test fun removesUnknownAndAmbiguousStepsAndOrphanReports() {
         val scoped = StageProjection(labels, false, { it == "paint" }, { _, _ -> true }) { false }
         val unknown = work.copy(pieces = listOf(piece.copy(steps = listOf(paint.copy(name = "Sem setor correspondente")))))
