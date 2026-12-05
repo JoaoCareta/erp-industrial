@@ -285,6 +285,7 @@ integration|erp.UserAdministrationTest#firstTeamMembershipContinuesTheRevisionOf
 integration|erp.UserAdministrationTest#historyShowsOnlyThisPlantAndTheGroupNewestFirstInPages
 integration|erp.UserAdministrationTest#legacyAccountCanBeRenamedAndItsPasswordResetWithoutEnteringItsLogin
 integration|erp.UserAdministrationTest#managementRequiresAnAdministratorInTheSelectedPlant
+integration|erp.UserAdministrationTest#onlyProductionSectorsAreOfferedAsRouteSteps
 integration|erp.UserAdministrationTest#peopleListIsPagedSearchedAndEachPersonIsReadAlone
 integration|erp.UserAdministrationTest#readyProfilesGrantWorkBySectorOrTheWholeUnitAndFollowEveryEdit
 integration|erp.UserAdministrationTest#sectorsAreCreatedAndRemovedOnlyWhileNoTeamUsesThem
@@ -491,11 +492,13 @@ ui|tests/domain-production.test.ts#ordem de produção > título da liberação
 ui|tests/engineering-draft.test.tsx#o rascunho esquecido pode ser excluído depois de confirmar
 ui|tests/engineering-draft.test.tsx#o rascunho salvo volta depois de recarregar e continua na mesma revisão
 ui|tests/engineering-draft.test.tsx#quem não edita fichas não consulta o rascunho
+ui|tests/engineering-editor.test.tsx#Cadastrar peça traz o painel de cadastros até quem clicou, já no tipo peça
 ui|tests/engineering-editor.test.tsx#adiciona o item ao fim da composição mista e permite trocar seu tipo no lugar
 ui|tests/engineering-editor.test.tsx#cancelar Novo fecha o cadastro e mantém as alterações da composição
 ui|tests/engineering-editor.test.tsx#cancelar a composição volta à publicação e preserva somente o rascunho salvo
 ui|tests/engineering-editor.test.tsx#cancelar a primeira composição permite recomeçar no mesmo produto
 ui|tests/engineering-editor.test.tsx#classifica um material já cadastrado como subproduto
+ui|tests/engineering-editor.test.tsx#o roteiro oferece os setores-etapa da fábrica e inclui etapa nova sem enviar a ficha
 ui|tests/factory-dashboard.test.tsx#etapa formata a quantidade inteira das três ordens sem arredondar as últimas peças
 ui|tests/factory-dashboard.test.tsx#operador vê etapas e uma falha pode ser recuperada sem apresentar saldo zero
 ui|tests/factory-dashboard.test.tsx#reabre expedição, liberação e compra estornada e recupera a consulta da Gestão

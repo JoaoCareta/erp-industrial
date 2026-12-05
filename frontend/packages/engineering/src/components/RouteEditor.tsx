@@ -1,5 +1,6 @@
-import React, { useRef, useState } from "react";
-import { standardSteps } from "../domain/sheet";
+import React, { useContext, useRef, useState } from "react";
+import { standardSteps, stepChoices, STEP_NAME_MAX } from "../domain/sheet";
+import { SectorSteps } from "./SectorSteps";
 
 /** Inclui a etapa respeitando a ordem da lista de escolhas. */
 function insertStep(steps: string[], choices: string[], step: string): string[] {
@@ -10,8 +11,48 @@ function insertStep(steps: string[], choices: string[], step: string): string[] 
   return next;
 }
 
+/** Etapa digitada; Enter inclui sem enviar a ficha. */
+function NewStep({ add }: Readonly<{ add: (step: string) => void }>) {
+  const [name, setName] = useState("");
+  const include = () => {
+    const step = name.normalize("NFKC").replaceAll(/\s+/g, " ").trim();
+    if (step) add(step);
+    setName("");
+  };
+  return (
+    <div className="row route-new-step">
+      <label>
+        Nova etapa{" "}
+        <input
+          maxLength={STEP_NAME_MAX}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            include();
+          }}
+        />
+      </label>
+      <button type="button" onClick={include}>
+        Incluir etapa
+      </button>
+    </div>
+  );
+}
+
 export function RouteEditor({ steps, update }: Readonly<{ steps: string[]; update: (steps: string[]) => void }>) {
-  const [choices] = useState(() => Array.from(new Set([...standardSteps, ...steps])));
+  const sectors = useContext(SectorSteps);
+  // As etapas gravadas entram uma vez: desmarcar uma etapa antiga não a tira da lista.
+  const [saved] = useState(steps);
+  const [added, setAdded] = useState<string[]>([]);
+  const choices = stepChoices(standardSteps, sectors, saved, added);
+  function add(step: string) {
+    const known = choices.find((c) => c.toLocaleLowerCase("pt-BR") === step.toLocaleLowerCase("pt-BR"));
+    if (!known) setAdded([...added, step]);
+    const choice = known ?? step;
+    if (!steps.includes(choice)) update(insertStep(steps, [...choices, step], choice));
+  }
   const dragged = useRef<number | null>(null);
   function move(from: number, to: number) {
     if (to < 0 || to >= steps.length || from === to) return;
@@ -36,6 +77,8 @@ export function RouteEditor({ steps, update }: Readonly<{ steps: string[]; updat
           </label>
         ))}
       </div>
+      <NewStep add={add} />
+      <p>Com o nome de um setor, a etapa aparece para a equipe dele no painel.</p>
       <strong>Prévia do roteiro</strong>
       <p>Arraste as etapas para alterar a ordem.</p>
       <ul className="route-preview" aria-label="Prévia do roteiro">
