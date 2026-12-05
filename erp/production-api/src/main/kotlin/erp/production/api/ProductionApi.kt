@@ -188,6 +188,9 @@ class StageSectors(sectors: List<Pair<String, String>>) {
         .mapValues { (_, ids) -> ids.distinct().singleOrNull() }
 
     fun resolve(stage: String): String? = matches[stage.trim().lowercase(Locale.ROOT)]
+
+    /** A etapa tem setor resolvido e ele passa em [allowed]. */
+    fun allows(stage: String, allowed: (String) -> Boolean): Boolean = resolve(stage)?.let(allowed) == true
 }
 
 /** Situa etapas e apontamentos nos setores da fábrica, para leituras recortadas por setor. */

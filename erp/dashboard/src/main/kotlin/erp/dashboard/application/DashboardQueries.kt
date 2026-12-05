@@ -198,7 +198,7 @@ class CurrentSituation(
         val rows = stages.rows(plant)
         if (panel.unrestricted && source.unrestricted) return CurrentRows(clock.instant(), rows)
         val sectors = locator.sectors(plant)
-        fun RecordScope.permits(stage: String) = unrestricted || sectors.resolve(stage)?.let(::allows) == true
+        fun RecordScope.permits(stage: String) = unrestricted || sectors.allows(stage, ::allows)
         return CurrentRows(clock.instant(), rows.filter { row -> row.stage?.let { panel.permits(it) && source.permits(it) } == true })
     }
 

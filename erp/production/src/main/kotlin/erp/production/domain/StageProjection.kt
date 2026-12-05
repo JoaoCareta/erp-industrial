@@ -18,11 +18,14 @@ class StageProjection(
     private val field: (ProtectedField, String?) -> Boolean,
     private val mayReport: ((String?) -> Boolean)? = null,
 ) {
-    fun sector(stage: String) = sectors.resolve(stage)
+    fun sector(stage: String): String? = sectors.resolve(stage)
+
+    /** A etapa tem setor resolvido e ele passa em [check]. */
+    fun inSector(stage: String, check: (String) -> Boolean) = sectors.allows(stage, check)
 
     fun allowsField(key: ProtectedField, stage: String) = field(key, sector(stage))
 
-    fun permits(stage: String) = unrestricted || sector(stage)?.let(allowed) == true
+    fun permits(stage: String) = unrestricted || sectors.allows(stage, allowed)
 
     /** Visão setorial guarda só as etapas permitidas; materiais, encerramento e intermediário valem para a OS inteira. */
     fun order(order: OrderView): OrderView? {
