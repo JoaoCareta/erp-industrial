@@ -60,6 +60,10 @@ export const simulate = (api: ApiClient, productId: string, v: string, body: unk
 export const estimateInternalCost = (api: ApiClient, orderId: string, body: unknown) =>
   api(internalOrder(orderId) + "/estimate", "PUT", body);
 
+/** Só administrador, com a OS aberta e já estimada: troca a estimativa, com motivo. */
+export const correctInternalEstimate = (api: ApiClient, orderId: string, body: unknown) =>
+  api(internalOrder(orderId) + "/estimate/correction", "PUT", body);
+
 /** Padrões da unidade em `costs/channels/{id}`; referência e taxa fixa do produto em `costs/products/{id}/channels/{id}`. */
 export const saveChannel = (api: ApiClient, id: string, patch: ChannelPatch, productId?: string) =>
   api<Channel>(

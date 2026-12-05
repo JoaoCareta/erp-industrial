@@ -761,6 +761,21 @@ class ProductionOrderTest @Autowired constructor(
         val fixed = mapOf("unitCost" to "0.05", "source" to "Ensaio refeito", "reason" to "Digitei 0,03")
         put(correction(first), fixed + ("reason" to " "), 400)
         put(correction(first), fixed + ("unitCost" to "2000000000"), 400)
+        // Quem encerra OS mas não é administrador não corrige a estimativa (C6).
+        val closer = UUID.randomUUID()
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
+            closer,
+            group,
+            System.getenv("OIDC_ISSUER"),
+            closer.toString(),
+            "Encarregada",
+        )
+        db.update("insert into user_policy(plant_id,account_id) values(?,?)", plant, closer)
+        for (key in listOf("orders.open", "orders.close", "orders.data.costs", "costs.open")) {
+            db.update("insert into person_rule(plant_id,account_id,permission_key,decision) values(?,?,?,'allow')", plant, closer, key)
+        }
+        put(correction(first), fixed, 403, user(closer))
         put(correction(first), fixed)
         val audited = db.queryForList(
             "select target,reason from access_audit where action='costs.estimate.correct' and target like ?",

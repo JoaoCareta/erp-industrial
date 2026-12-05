@@ -3,12 +3,35 @@ import { StatusLine } from "../../shared/ui/StatusLine";
 import { minorUnits, money } from "../../shared/format/money";
 import { displayQuantity } from "../../shared/format/quantity";
 import { useRead } from "../../shared/reads/useRead";
-import { useApi } from "../../shared/session/PlantSession";
+import { useApi, usePermission } from "../../shared/session/PlantSession";
 import { EntryForm } from "../../shared/ui/EntryForm";
 import { ReadError } from "../../shared/ui/ReadError";
-import { costPaths, estimateInternalCost, type Valuation } from "../api";
+import { correctInternalEstimate, costPaths, estimateInternalCost, type Valuation } from "../api";
 
 type Props = { orderId: string; unitCode: string; canEstimate: boolean; revision: number };
+type Result = ReturnType<typeof useRead<Valuation>>;
+
+/** Correção da estimativa, só do administrador e só com a OS aberta: o motivo vai para a auditoria. */
+function EstimateCorrection({ orderId, result }: Readonly<{ orderId: string; result: Result }>) {
+  const api = useApi();
+  if (!usePermission("admin.open")) return null;
+  return (
+    <details>
+      <summary>Corrigir estimativa de custo</summary>
+      <EntryForm
+        command={"costs.estimate.correction:" + orderId}
+        label="Corrigir estimativa"
+        fields={[
+          { name: "unitCost", label: "Custo correto por unidade (R$)", kind: "money" },
+          { name: "source", label: "Origem da correção", maxLength: 500 },
+          { name: "reason", label: "Motivo da correção", maxLength: 500 },
+        ]}
+        submit={(_, v) => correctInternalEstimate(api, orderId, v)}
+        done={result.refresh}
+      />
+    </details>
+  );
+}
 
 function Closing({ cost, unitCode }: Readonly<{ cost: Valuation; unitCode: string }>) {
   if (cost.finalTotal === null) return null;
@@ -82,19 +105,19 @@ function Costed({ cost, unitCode }: Readonly<{ cost: Valuation & { estimatedUnit
   );
 }
 
-function CostBody({
-  orderId,
-  unitCode,
-  canEstimate,
-  result,
-}: Readonly<Omit<Props, "revision"> & { result: ReturnType<typeof useRead<Valuation>> }>) {
+function CostBody({ orderId, unitCode, canEstimate, result }: Readonly<Omit<Props, "revision"> & { result: Result }>) {
   const api = useApi();
   const cost = result.value;
   if (cost === "error")
     return <ReadError retry={result.reload} message="Não foi possível carregar os dados da produção." />;
   if (!cost) return <StatusLine>Consultando custos…</StatusLine>;
   if (cost.estimatedUnitCost !== null)
-    return <Costed cost={{ ...cost, estimatedUnitCost: cost.estimatedUnitCost }} unitCode={unitCode} />;
+    return (
+      <>
+        <Costed cost={{ ...cost, estimatedUnitCost: cost.estimatedUnitCost }} unitCode={unitCode} />
+        {cost.finalTotal === null && <EstimateCorrection orderId={orderId} result={result} />}
+      </>
+    );
   return (
     <>
       <p>Estimativa aguardando registro.</p>
