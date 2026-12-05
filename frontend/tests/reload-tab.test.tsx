@@ -1,7 +1,7 @@
 import React, { StrictMode } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { AppShell } from "../src/app/AppShell";
+import { AppShell } from "../packages/app/src/AppShell";
 import { ConfirmDialog } from "../packages/shared/src/ui/ConfirmDialog";
 
 const plant = {

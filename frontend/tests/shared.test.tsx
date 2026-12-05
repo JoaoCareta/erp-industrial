@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import { actionLabels } from "../packages/access/src/domain/actionLabels";
-import { fromSearch, toSearch } from "../src/app/navigation";
+import { fromSearch, toSearch } from "../packages/app/src/navigation";
 import { ApiError, apiUrl, createHttpClient } from "../packages/shared/src/api/http";
 import { forgetAllCommands, useIdempotentCommand } from "../packages/shared/src/commands/useIdempotentCommand";
 import { parseDecimal, parsePositiveDecimal } from "../packages/shared/src/domain/decimal";

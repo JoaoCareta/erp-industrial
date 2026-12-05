@@ -1,7 +1,7 @@
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { AppShell as Workspace } from "../src/app/AppShell";
+import { AppShell as Workspace } from "../packages/app/src/AppShell";
 
 const plant = { id: "eduk", name: "Fábrica", groupName: "Grupo", sectors: [{ id: "corte", name: "Corte" }] };
 const initial = {

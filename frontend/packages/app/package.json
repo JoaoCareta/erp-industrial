@@ -1,0 +1,19 @@
+{
+  "name": "@erp/app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@erp/access": "*",
+    "@erp/costs": "*",
+    "@erp/dashboard": "*",
+    "@erp/engineering": "*",
+    "@erp/outsourcing": "*",
+    "@erp/planning": "*",
+    "@erp/production": "*",
+    "@erp/purchasing": "*",
+    "@erp/sales": "*",
+    "@erp/shared": "*",
+    "@erp/stock": "*"
+  }
+}

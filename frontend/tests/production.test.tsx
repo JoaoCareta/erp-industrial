@@ -1,7 +1,7 @@
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { AppShell as Workspace } from "../src/app/AppShell";
+import { AppShell as Workspace } from "../packages/app/src/AppShell";
 
 const grants = ["production.read", "production.create", "production.release"];
 const product = { productId: "toy", code: "CAR", name: "Carrinho de madeira", version: 1 };

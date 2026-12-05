@@ -73,7 +73,7 @@ class BehaviorMapTest(unittest.TestCase):
         self.files = {
             "settings.gradle.kts": 'rootProject.name = "erp-industrial"',
             "erp/app/src/test/resources/contract/system-portrait.txt": PORTRAIT,
-            "frontend/src/app/menu.ts": MENU,
+            "frontend/packages/app/src/menu.ts": MENU,
             "docs/comportamento/estoque.md": STOCK,
             "docs/comportamento/acesso.md": ACCESS,
             "docs/comportamento/README.md": "`GET /api/units/{plant}/stock/materials` **sem prova**",
@@ -133,7 +133,7 @@ class BehaviorMapTest(unittest.TestCase):
 
     def test_permission_fact_and_page_must_be_mapped(self):
         self.files["erp/app/src/test/resources/contract/system-portrait.txt"] += "permission|stock.write\nevent|OpeningCostChanged\n"
-        self.files["frontend/src/app/menu.ts"] = MENU.replace("];", '  { page: "kanban", label: "Kanban" },\n];')
+        self.files["frontend/packages/app/src/menu.ts"] = MENU.replace("];", '  { page: "kanban", label: "Kanban" },\n];')
         self.assertEqual(self.gaps(), [
             "fato OpeningCostChanged: em nenhum arquivo do mapa",
             "permissão stock.write: em nenhum arquivo do mapa",

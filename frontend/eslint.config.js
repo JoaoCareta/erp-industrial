@@ -83,7 +83,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["packages/shared/src/commands/**", "src/app/plantPreference.ts"],
+    files: ["packages/shared/src/commands/**", "packages/app/src/plantPreference.ts"],
     rules: { "no-restricted-globals": "off" },
   },
   ...boundaries,

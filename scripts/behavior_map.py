@@ -142,7 +142,7 @@ def coverage_gaps(expected, found):
 def check(root=ROOT):
     root = Path(root)
     expected = portrait(root / "erp/app/src/test/resources/contract/system-portrait.txt")
-    menu = (root / "frontend/src/app/menu.ts").read_text(encoding="utf-8")
+    menu = (root / "frontend/packages/app/src/menu.ts").read_text(encoding="utf-8")
     pages = {label: f"{page} ({label})" for page, label in re.findall(r'page:\s*"(\w+)",\s*label:\s*"([^"]+)"', menu)}
     expected["página"] = set(pages.values())
     cases = test_cases(root)

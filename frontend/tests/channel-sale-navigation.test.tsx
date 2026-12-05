@@ -1,7 +1,7 @@
 import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { AppShell as Workspace } from "../src/app/AppShell";
+import { AppShell as Workspace } from "../packages/app/src/AppShell";
 
 const offer = {
   productId: "produto",

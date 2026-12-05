@@ -1,8 +1,8 @@
 import React from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { AppShell as Workspace } from "../src/app/AppShell";
-import { visibleMenu } from "../src/app/menu";
+import { AppShell as Workspace } from "../packages/app/src/AppShell";
+import { visibleMenu } from "../packages/app/src/menu";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -327,7 +327,7 @@ test("inicialização OIDC, renovação e saída", async () => {
   document.body.innerHTML = '<div id="root"></div>';
   useFetch(() => []);
   await act(async () => {
-    await import("../src/app/main");
+    await import("../packages/app/src/main");
   });
   await screen.findByText("Equipe vazia");
   await click("Sair");
@@ -344,7 +344,7 @@ test("login indisponível", async () => {
   }));
   document.body.innerHTML = '<div id="root"></div>';
   await act(async () => {
-    await import("../src/app/main");
+    await import("../packages/app/src/main");
   });
   await waitFor(() => expect(screen.getByText(/Login indisponível/)).toBeTruthy());
 });

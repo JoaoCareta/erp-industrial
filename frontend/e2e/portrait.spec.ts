@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { test, expect, type Page } from "@playwright/test";
-import { menu } from "../src/app/menu";
+import { menu } from "../packages/app/src/menu";
 
 type Screen = { headings: string[]; buttons: string[]; columns: string[]; fields: string[] };
 type Portrait = Record<string, { menu: string[]; pages: Record<string, Screen> }>;
