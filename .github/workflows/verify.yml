@@ -93,8 +93,8 @@ jobs:
         with:
           name: unit-evidence
           path: |
-            build/jacoco/test.exec
-            build/test-results/test/*.xml
+            erp/app/build/jacoco/test.exec
+            erp/app/build/test-results/test/*.xml
           if-no-files-found: error
 
   backend-quality:
@@ -106,13 +106,13 @@ jobs:
       - *maven-mirror
       - run: ./gradlew ktlintCheck detekt distTar test -PtestSuite=architecture
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with: {name: api, path: build/distributions/*.tar, if-no-files-found: error}
+        with: {name: api, path: erp/app/build/distributions/*.tar, if-no-files-found: error}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: architecture-evidence
           path: |
-            build/jacoco/test.exec
-            build/test-results/test/*.xml
+            erp/app/build/jacoco/test.exec
+            erp/app/build/test-results/test/*.xml
           if-no-files-found: error
       - run: python scripts/advisories.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -139,7 +139,7 @@ jobs:
       # Roda -PtestSuite=portrait (retratos do sistema e HTTP) no banco recém-semeado e só depois -PtestSuite=integration.
       - shell: pwsh
         run: ./scripts/verify.ps1 -Stage Integration
-      - run: cp incoming/architecture/test-results/test/*.xml incoming/unit/test-results/test/*.xml build/test-results/test/
+      - run: cp incoming/architecture/test-results/test/*.xml incoming/unit/test-results/test/*.xml erp/app/build/test-results/test/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: {name: upgrade-evidence, path: reports/upgrade-*.xml, if-no-files-found: error}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -150,8 +150,8 @@ jobs:
         with:
           name: backend-evidence
           path: |
-            build/reports/jacoco/
-            build/test-results/test/*.xml
+            erp/app/build/reports/jacoco/
+            erp/app/build/test-results/test/*.xml
           if-no-files-found: error
 
   e2e:
@@ -176,8 +176,8 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: {name: web, path: frontend/dist}
       - run: |
-          mkdir -p build/install
-          tar xf incoming/*.tar -C build/install
+          mkdir -p erp/app/build/install
+          tar xf incoming/*.tar -C erp/app/build/install
       - shell: pwsh
         run: ./scripts/verify.ps1 -Stage ${{ matrix.stage }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -199,7 +199,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: {name: ui-evidence}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with: {name: backend-evidence, path: build}
+        with: {name: backend-evidence, path: erp/app/build}
       - shell: pwsh
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -224,10 +224,10 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: {name: ui-evidence}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with: {name: backend-evidence, path: build}
+        with: {name: backend-evidence, path: erp/app/build}
       - name: Prepare coverage from both test suites
         run: |
-          test -s build/reports/jacoco/test/jacocoTestReport.xml
+          test -s erp/app/build/reports/jacoco/test/jacocoTestReport.xml
           test -s frontend/coverage/lcov.info
           sed -i 's|^SF:src/|SF:frontend/src/|' frontend/coverage/lcov.info
           grep -q '^SF:frontend/src/' frontend/coverage/lcov.info
@@ -262,7 +262,7 @@ jobs:
           curl --fail --retry 3 --silent --show-error --get https://sonarcloud.io/api/issues/search \
             --data-urlencode componentKeys=JoaoCareta_erp-industrial --data-urlencode "pullRequest=$PR_NUMBER" \
             --data-urlencode resolved=false --data-urlencode ps=500 -o sonar-issues.json
-          jq -r '.issues[] | select(.component | test(":src/main/resources/db/") | not)
+          jq -r '.issues[] | select(.component | test("/src/main/resources/db/") | not)
             | "\(.component | sub("^[^:]*:"; "")):\(.line // "-") [\(.severity) \(.rule)] \(.message)"' sonar-issues.json > sonar-new-issues.txt
           if [ -s sonar-new-issues.txt ]; then
             { echo "### Issues novas do Sonar neste PR"; echo '```'; cat sonar-new-issues.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -283,7 +283,7 @@ jobs:
         run: exit 1
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with: {name: backend-evidence, path: build}
+        with: {name: backend-evidence, path: erp/app/build}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: {name: ui-evidence}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
