@@ -122,6 +122,46 @@ class ReleaseBundleTest(unittest.TestCase):
                          [["directory-check"], ["restart-api-only"], ["restart-api-only"]] * 2)
         self.assertTrue(all(call.kwargs["cwd"] == str(Path.home()) for call in restart.call_args_list))
 
+    def module_release(self, modules):
+        """Pacote como o installDist dos módulos: erp-industrial.jar, um erp-<nome>.jar por módulo e terceiros."""
+        lib = {"erp-industrial.jar": b"app", "mariadb-java-client-3.jar": b"driver"}
+        lib.update({"erp-" + name + ".jar": name.encode() for name in modules})
+        self.archive({"web/index.html": b"new index", "web/assets/current-abcd.js": b"new bundle",
+                      "api/bin/erp-industrial": b"launcher", **{"api/lib/" + jar: data for jar, data in lib.items()}})
+        return lib
+
+    @patch("deploy_release.wait_ready")
+    @patch("subprocess.run")
+    def test_release_with_module_jars_installs_and_reverts_the_whole_lib(self, run, health):
+        _, previous = self.deployment()
+        def contents(lib):
+            return {jar.name: jar.read_bytes() for jar in lib.iterdir()}
+
+        original = contents(previous)
+        modules = self.module_release(("kernel", "stock", "stock-api"))
+        # A primeira release com módulos que falha volta ao lib de jar único, sem sobrar jar de módulo.
+        health.side_effect = [RuntimeError("API unavailable"), None]
+        with self.assertRaises(RuntimeError):
+            promote("a" * 40, 23, self.bundle, self.config, self.store)
+        self.assertEqual(self.active(), previous)
+        self.assertEqual(contents(previous), original)
+        health.side_effect = None
+        promote("a" * 40, 23, self.bundle, self.config, self.store)
+        self.assertEqual(contents(self.active()), modules)
+        # Uma release com um módulo a menos não herda o jar velho no lib.
+        fewer = self.module_release(("kernel", "stock"))
+        promote("b" * 40, 24, self.bundle, self.config, self.store)
+        installed = self.active()
+        self.assertEqual(contents(installed), fewer)
+        # A reversão de uma release com mais módulos restaura o lib anterior inteiro.
+        self.module_release(("kernel", "stock", "stock-api", "purchasing"))
+        health.side_effect = [None, RuntimeError("stale HTML"), None]
+        with self.assertRaises(RuntimeError):
+            promote("c" * 40, 25, self.bundle, self.config, self.store)
+        self.assertEqual(self.active(), installed)
+        self.assertEqual(contents(installed), fewer)
+        self.assertEqual(json.loads((self.store / "active.json").read_text()), {"sha": "b" * 40, "run": 24})
+
     def test_asset_below_a_linked_directory_cannot_escape_the_document_root(self):
         source, web, outside = (self.root / name for name in ("build", "www", "outside"))
         relative = Path("assets/images/logo.svg")
