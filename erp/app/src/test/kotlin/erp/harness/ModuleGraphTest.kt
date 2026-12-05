@@ -77,15 +77,20 @@ class ModuleGraphTest {
             }
         }
 
-        /** D5: os módulos dos `import erp.*` (main e test) são exatamente os declarados; nem sobra, nem falta. */
+        /**
+         * D5: os módulos dos `import erp.*` (main e test) são exatamente os declarados; nem sobra, nem falta. O `erp:app`
+         * junta todo módulo de implementação para o Spring achar os beans, mesmo o que nenhum código dele importa (Terceiros).
+         */
         fun declaredDependenciesAreTheImportedOnes(graph: List<Module>): List<String> {
             val owners = graph.filterNot(Module::tool)
+            val assembled = owners.filter(Module::implementation).map(Module::path).toSet()
             return owners.flatMap { module ->
                 val used = sources(module).flatMap { file -> import.findAll(file.readText()).map { it.groupValues[1] } }
                     .map { ownerOf(it, owners) }.toSet() - module.path
                 val declared = module.dependencies.filterNot { it.startsWith(":tools:") }.toSet()
+                val unused = declared - used - if (module.path == APP) assembled else emptySet()
                 (used - declared).map { "${module.path} importa $it sem declarar" } +
-                    (declared - used).map { "${module.path} declara $it sem importar" }
+                    unused.map { "${module.path} declara $it sem importar" }
             }
         }
 

@@ -184,6 +184,14 @@ class HarnessSelfTest {
         ),
     )
 
+    @Test fun declaredDependenciesAreTheImportedOnes() {
+        val app = "dependencies { implementation(project(\":erp:outsourcing\")); implementation(project(\":erp:costs-api\")) }\n"
+        val violations = ModuleGraphTest.declaredDependenciesAreTheImportedOnes(
+            graph(":erp:app" to app, ":erp:outsourcing" to "", ":erp:costs-api" to ""),
+        )
+        assertEquals(listOf(":erp:app declara :erp:costs-api sem importar"), violations)
+    }
+
     @Test fun everyPermissionLiteralIsInTheCatalog() = assertCites(
         "orders.clsoe",
         PermissionKeysTest.everyPermissionLiteralIsInTheCatalog(listOf(file("KeyFixture.ts", "const key = \"orders.clsoe\";\n"))),
