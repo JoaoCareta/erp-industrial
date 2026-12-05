@@ -565,7 +565,7 @@ ui|tests/production.test.tsx#UI-OS recupera a consulta e atualiza o saldo após 
 ui|tests/production.test.tsx#a correção da conferência e a fila de divergências só aparecem a quem corrige na unidade inteira
 ui|tests/production.test.tsx#a fila de divergências abre a OS correspondente
 ui|tests/production.test.tsx#a impressão de uma OS setorial usa apenas seu roteiro e omite os totais de materiais da unidade
-ui|tests/production.test.tsx#confere 58 placas, registra a avaria e consulta a diferença do custeio no encerramento
+ui|tests/production.test.tsx#consulta a diferença do custeio no encerramento da produção conferida
 ui|tests/production.test.tsx#criação rejeitada libera a correção dos dados para uma nova tentativa
 ui|tests/production.test.tsx#dois acionamentos antes da resposta enviam uma só criação e liberação
 ui|tests/production.test.tsx#encerramento preserva recebimentos e permite consultar o motivo
@@ -575,6 +575,7 @@ ui|tests/production.test.tsx#listas e detalhe permitem tentar novamente, incluin
 ui|tests/production.test.tsx#ordem consultada usa a ficha da criação e separa consulta, criação e liberação
 ui|tests/production.test.tsx#ordem sem matéria-prima informa que a ficha dispensa reserva
 ui|tests/production.test.tsx#recupera a criação após perda de resposta usando a mesma chave e os mesmos dados
+ui|tests/production.test.tsx#registra a estimativa do custeio, confere 58 placas e registra a avaria
 ui|tests/purchases-summary.test.tsx#o resumo de compras espera a digitação do fornecedor, como a lista
 ui|tests/purchases-summary.test.tsx#o resumo de compras mostra último preço e custo médio em reais
 ui|tests/purchases.test.tsx#a compra com resposta perdida é reenviada com a mesma chave e os mesmos dados
