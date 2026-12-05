@@ -16,7 +16,7 @@ Os doze passos passaram. As diferenças encontradas estão explicadas em [Exceç
 | E6. Mutação | `./gradlew pitest -PmutationThreshold=90` e `npm run mutation`, sozinhos na máquina | todos os módulos ≥ 90% e iguais à nota da Tarefa 1.5 | [Mutação](#mutação) |
 | E7. Cobertura | `coverage.py`, no All | todos os contextos ≥ 90% de linhas e ramos; queda de proporção em 3 contextos, sem ramo novo descoberto | [Cobertura](#cobertura) |
 | E8. Banco | `database_compare.py snapshot schema` na pilha nova e `diff` contra `base/schema.json`; upgrade de `origin/master` no All | "0 diferença(s)"; upgrade verde (pilha `restore-db`/`restored-api`) | [E8 e E9](#e8-e9-e-e10) |
-| E9. Artefato | `python scripts/compare_install.py --base base/jar-entries.txt --base-libs base/lib-jars.txt --accept …` sobre `installDist`; API subida por `/app/bin/erp-industrial` | 0 divergência além das 3 entradas aceitas; `/api/ready` 200 | [E8 e E9](#e8-e9-e-e10) |
+| E9. Artefato | `python scripts/compare_install.py --accept …` sobre `installDist`; API subida por `/app/bin/erp-industrial` | 0 divergência além das 3 entradas aceitas; `/api/ready` 200 | [E8 e E9](#e8-e9-e-e10) |
 | E10. Partida e memória | 10 partidas pareadas, base e ponta alternadas | ponta 0,6% mais rápida e 0,6% mais leve na mediana | [E10](#e8-e9-e-e10) |
 | E11. Sonar | `scripts/ncloc.py` nos arquivos versionados da base e da ponta; quality gate do PR | +21 linhas de Kotlin e +1 de TypeScript, todas revisadas; gate aprovado com 0 issue nova e 98,3% de cobertura no código novo | [Sonar](#sonar) |
 | E12. Ensaio manual | navegador do app na pilha local com a demonstração | todas as telas abrem para cada perfil; uma escrita por contexto confirmada | [Ensaio manual](#ensaio-manual) |
