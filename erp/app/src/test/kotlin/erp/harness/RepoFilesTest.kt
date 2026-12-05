@@ -25,6 +25,11 @@ class RepoFilesTest {
         assertTrue(RepoFiles.resource("db/erp").isDirectory)
     }
 
+    @Test fun resourcesFailInsteadOfReturningNothing(@TempDir root: File) {
+        root.resolve("settings.gradle.kts").writeText("include(\":erp:stock\")\n")
+        assertThrows<IllegalStateException> { RepoFiles.resources("db", root) }
+    }
+
     @Test fun packageComesFromThePackageLine() {
         assertEquals("erp.harness", RepoFiles.packageOf(RepoFiles.kotlinTest().first { it.name == "RepoFiles.kt" }))
     }

@@ -79,7 +79,7 @@ class TableOwnershipTest {
             "purchasing_shift_event", "sales_management_posting", "outsourcing_management_posting",
         )
 
-        private val SQL = RepoFiles.resource("db").walk().filter { it.extension == "sql" }.toList()
+        private val SQL = RepoFiles.resources("db").flatMap { db -> db.walk().filter { it.extension == "sql" } }
         private val MODULES = listOf("db/platform", "db/erp").map(RepoFiles::resource)
         private val schema by lazy { schema(SQL) }
 

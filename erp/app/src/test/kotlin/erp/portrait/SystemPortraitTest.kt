@@ -7,7 +7,6 @@ import erp.access.api.RequiresAction
 import erp.access.api.UnitRoutes
 import erp.harness.RepoFiles
 import erp.shared.adapters.persistence.Migrations
-import erp.shared.adapters.persistence.SchemaModule
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.PlantEvent
 import erp.shared.web.ErrorHandler
@@ -122,7 +121,7 @@ class SystemPortraitTest @Autowired constructor(
     /** Uma linha por migração de cada módulo, na ordem em que sobem; o checksum do Flyway ignora o fim de linha. */
     private fun flyway() = migrations.modules.flatMapIndexed { order, module ->
         val table = module.configuration.table
-        val key = SchemaModule.entries.single { it.history == table }.key
+        val key = migrations.schemas.single { it.history == table }.key
         val locations = module.configuration.locations.joinToString(",") { it.descriptor }
         module.info().all().map { "flyway|${order + 1}|$key|$locations|$table|${it.version}|${it.script}|${it.checksum}" }
     }

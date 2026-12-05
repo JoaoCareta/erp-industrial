@@ -1,5 +1,6 @@
 package erp
 
+import erp.access.adapters.persistence.PlatformSchema
 import erp.shared.adapters.persistence.SchemaModule
 import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.Tag
@@ -59,10 +60,7 @@ class CutoverTest {
     fun completesTheBaselines() = core("latest")
 
     private fun core(target: String) {
-        for (module in listOf(
-            SchemaModule.PLATFORM,
-            SchemaModule.ERP,
-        )) {
+        for (module in listOf(PlatformSchema().platformSchemaModule(), ErpSchema().erpSchemaModule())) {
             module.configure(base, SchemaModule.CLASSPATH).target(target).load().migrate()
         }
     }

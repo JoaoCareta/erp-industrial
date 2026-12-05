@@ -52,6 +52,7 @@ architecture|erp.harness.RepoFilesTest#aModuleWithoutSourceFailsInsteadOfPassing
 architecture|erp.harness.RepoFilesTest#kotlinMainFindsTheApplication
 architecture|erp.harness.RepoFilesTest#packageComesFromThePackageLine
 architecture|erp.harness.RepoFilesTest#resourceFindsASingleFolder
+architecture|erp.harness.RepoFilesTest#resourcesFailInsteadOfReturningNothing
 e2e|access.spec.ts#funcionário sem concessão
 e2e|access.spec.ts#regional escolhe e retoma a unidade
 e2e|access.spec.ts#setor e suspensão com o mesmo token
@@ -738,6 +739,7 @@ unit|erp.EngineeringRulesTest#photosAbove4MegapixelsAreRefused
 unit|erp.EngineeringRulesTest#publishedSheetListsStepsOnceInRouteOrder
 unit|erp.EngineeringRulesTest#snapshotCopiesActiveRegistrationsAndSumsStageMinutes
 unit|erp.EngineeringRulesTest#staleDraftRevisionConflicts
+unit|erp.ErpSchemaTest#demoOnlyWhenEnabled
 unit|erp.FactoryChangesLimitTest#eachPersonKeepsAtMostTenWaits
 unit|erp.FactoryChangesLimitTest#theFactoryKeepsAtMostTwoHundredWaits
 unit|erp.FoundationRulesTest#applicationClockIsUtc
@@ -763,8 +765,8 @@ unit|erp.KernelValuesTest#moneyKeepsCentsAndComparesByValue
 unit|erp.KernelValuesTest#quantityIsExactAndPlain
 unit|erp.KernelValuesTest#reasonDropsInvisibleCharacters
 unit|erp.KernelValuesTest#reasonRefusalNamesTheLimit
-unit|erp.MigrationsTest#demoOnlyWhenEnabled
 unit|erp.MigrationsTest#platformFirstAndOnlyItRefusesAnUnknownDatabase
+unit|erp.MigrationsTest#twoModulesWithTheSameKeyAreRefused
 unit|erp.OutsourcingRulesTest#aRepeatedDispatchMustCarryTheSameData
 unit|erp.OutsourcingRulesTest#balancesFollowReturnsLossesAndSupplements
 unit|erp.OutsourcingRulesTest#completionUsesTheLatestOfAllEarlierReturns

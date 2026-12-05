@@ -34,10 +34,16 @@ object RepoFiles {
 
     /** O caminho dentro de `src/main/resources` de exatamente um módulo. */
     fun resource(path: String, root: File = this.root): File {
-        val found = modules(root).map { it.resolve("src/main/resources/$path") }.filter { it.exists() }
+        val found = resourcesOf(path, root)
         check(found.size == 1) { "$path deveria estar em um só src/main/resources; achei ${found.size}: $found" }
         return found.single()
     }
+
+    /** O caminho dentro de `src/main/resources` de cada módulo que o tem (`db` fica dividido entre os donos). */
+    fun resources(path: String, root: File = this.root): List<File> =
+        resourcesOf(path, root).also { check(it.isNotEmpty()) { "$path em nenhum src/main/resources" } }
+
+    private fun resourcesOf(path: String, root: File) = modules(root).map { it.resolve("src/main/resources/$path") }.filter { it.exists() }
 
     fun doc(path: String): File = root.resolve("docs/$path").also { check(it.exists()) { "Documento ausente: $it" } }
 

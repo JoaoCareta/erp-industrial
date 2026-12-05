@@ -18,7 +18,7 @@ class MigrationLayoutTest {
     }
 
     @Test fun theCollationCallbackIsTheOnlyFileOutsideTheModules() {
-        assertEquals(emptyList<String>(), theCollationCallbackIsTheOnlyFileOutsideTheModules(RepoFiles.resource("db")))
+        assertEquals(emptyList<String>(), theCollationCallbackIsTheOnlyFileOutsideTheModules(RepoFiles.resources("db")))
     }
 
     companion object {
@@ -32,11 +32,11 @@ class MigrationLayoutTest {
                 if (versions == (1..versions.size).toList()) emptyList() else listOf("Numeração de $module: $versions")
         }
 
-        /** Recebe a pasta `db`: nela só ficam as pastas dos módulos e o callback da collation. */
-        fun theCollationCallbackIsTheOnlyFileOutsideTheModules(db: File): List<String> {
-            val loose = db.listFiles().orEmpty().filter { it.isFile }.map { "Arquivo solto em $db: ${it.name}" }
-            val callback = db.resolve("callback").list().orEmpty().toList()
-            return loose + if (callback == listOf("beforeEachMigrate.sql")) emptyList() else listOf("Callbacks em $db: $callback")
+        /** Recebe as pastas `db` de cada módulo: nelas só ficam as pastas dos módulos e um só callback, o da collation. */
+        fun theCollationCallbackIsTheOnlyFileOutsideTheModules(dbs: List<File>): List<String> {
+            val loose = dbs.flatMap { db -> db.listFiles().orEmpty().filter { it.isFile }.map { "Arquivo solto em $db: ${it.name}" } }
+            val callback = dbs.flatMap { db -> db.resolve("callback").list().orEmpty().toList() }
+            return loose + if (callback == listOf("beforeEachMigrate.sql")) emptyList() else listOf("Callbacks em $dbs: $callback")
         }
     }
 }

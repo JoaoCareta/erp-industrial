@@ -158,7 +158,7 @@ class HarnessSelfTest {
     @Test fun theCollationCallbackIsTheOnlyFileOutsideTheModules() {
         file("db/loose_fixture.sql", "select 1;\n")
         file("db/callback/afterMigrate.sql", "select 1;\n")
-        val violations = MigrationLayoutTest.theCollationCallbackIsTheOnlyFileOutsideTheModules(dir.resolve("db"))
+        val violations = MigrationLayoutTest.theCollationCallbackIsTheOnlyFileOutsideTheModules(listOf(dir.resolve("db")))
         assertCites("loose_fixture.sql", violations)
         assertCites("afterMigrate.sql", violations)
     }

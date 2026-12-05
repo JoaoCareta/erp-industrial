@@ -79,7 +79,7 @@ A plataforma não tem tela. A interface não consulta `GET /api/ready` nem `GET 
 
 | Regra | Erro e mensagem | Prova |
 |---|---|---|
-| Um Flyway por módulo, em ordem: `platform` (`db/platform`, histórico `flyway_history_platform`), `erp` (`db/erp`, `flyway_history_erp`) e, só com `ERP_DEMO=true`, `demo` (`seed/demo`, `flyway_history_demo`). Todos incluem `db/callback`. | — | `MigrationsTest#platformFirstAndOnlyItRefusesAnUnknownDatabase()`, `MigrationsTest#demoOnlyWhenEnabled()` |
+| Um Flyway por módulo, em ordem: `platform` (`db/platform`, histórico `flyway_history_platform`), `erp` (`db/erp`, `flyway_history_erp`) e, só com `ERP_DEMO=true`, `demo` (`seed/demo`, `flyway_history_demo`). Todos incluem `db/callback`. | — | `MigrationsTest#platformFirstAndOnlyItRefusesAnUnknownDatabase()`, `ErpSchemaTest#demoOnlyWhenEnabled()`, `MigrationsTest#twoModulesWithTheSameKeyAreRefused()` |
 | Só a plataforma sobe sem `baselineOnMigrate`: diante de um banco com tabelas e sem o histórico dela, a API recusa subir. `erp` e `demo` começam numa linha de base V0. | falha na partida | `MigrationsTest#platformFirstAndOnlyItRefusesAnUnknownDatabase()` |
 | A estratégia de migração do Spring roda os módulos em ordem antes de liberar o banco; ao subir, nenhum módulo fica com migração pendente. | — | `RecentUpgradeTest#migratesTheRecentInstallationToTheCurrentSchema()`, `ServerCollationTest#migratesADatabaseCreatedWithTheServerDefaultCollation()` |
 | `ERP_MIGRATIONS_ROOT` troca a raiz (`filesystem:` de outra revisão) só para o ensaio de upgrade. | — | `RecentUpgradeTest#migratesTheRecentInstallationToTheCurrentSchema()` |

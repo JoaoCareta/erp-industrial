@@ -131,8 +131,11 @@ bean|currentDashboardController|erp.dashboard.adapters.web.CurrentDashboardContr
 bean|currentSituation|erp.dashboard.application.CurrentSituation
 bean|dashboardController|erp.dashboard.adapters.web.DashboardController
 bean|dataSource|javax.sql.DataSource
+bean|demoSchemaModule|erp.shared.adapters.persistence.SchemaModule
 bean|denialAudit|erp.access.application.DenialAudit
 bean|directorySettings|erp.access.adapters.directory.DirectorySettings
+bean|erpSchemaModule|erp.shared.adapters.persistence.SchemaModule
+bean|erpSchema|erp.ErpSchema
 bean|errorHandler|erp.shared.web.ErrorHandler
 bean|executionController|erp.production.adapters.web.ExecutionController
 bean|executionService|erp.production.application.ExecutionService
@@ -202,6 +205,8 @@ bean|planningController|erp.planning.adapters.web.PlanningController
 bean|plantChangeRelay|erp.dashboard.application.PlantChangeRelay
 bean|plantDirectoryService|erp.access.application.PlantDirectoryService
 bean|plantLocks|erp.access.application.PlantLocks
+bean|platformSchemaModule|erp.shared.adapters.persistence.SchemaModule
+bean|platformSchema|erp.access.adapters.persistence.PlatformSchema
 bean|productStockController|erp.stock.adapters.web.ProductStockController
 bean|productionOrderController|erp.production.adapters.web.ProductionOrderController
 bean|productionVisibility|erp.production.application.ProductionVisibility
@@ -349,6 +354,7 @@ property|spring.flyway.url=${DB_URL}
 property|spring.flyway.user=${DB_MIGRATE_USER:${DB_USER}}
 class|erp.Application
 class|erp.ApplicationKt
+class|erp.ErpSchema
 class|erp.access.adapters.OwnInstallation
 class|erp.access.adapters.directory.DirectorySettings
 class|erp.access.adapters.directory.KeycloakDirectory
@@ -368,6 +374,7 @@ class|erp.access.adapters.persistence.JdbcPolicyRepository$memberships$2
 class|erp.access.adapters.persistence.JdbcProfiles
 class|erp.access.adapters.persistence.JdbcTeams
 class|erp.access.adapters.persistence.JdbcTenants
+class|erp.access.adapters.persistence.PlatformSchema
 class|erp.access.adapters.web.AccessWebConfiguration
 class|erp.access.adapters.web.AccessWebConfiguration$addArgumentResolvers$1
 class|erp.access.adapters.web.AccessWebConfiguration$addInterceptors$1
@@ -836,6 +843,7 @@ class|erp.sales.domain.SaleKt
 class|erp.sales.domain.SaleStatus
 class|erp.shared.adapters.persistence.JdbcKt
 class|erp.shared.adapters.persistence.Migrations
+class|erp.shared.adapters.persistence.Migrations$special$$inlined$sortedBy$1
 class|erp.shared.adapters.persistence.SchemaModule
 class|erp.shared.adapters.persistence.SchemaModule$Companion
 class|erp.shared.kernel.Actor
