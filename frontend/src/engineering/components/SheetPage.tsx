@@ -1,5 +1,5 @@
 import React from "react";
-import { usePermission } from "../../shared/session/PlantSession";
+import { usePermission } from "@erp/shared/session/PlantSession";
 import type { Catalog, Item, Kind } from "../domain/catalog";
 import { DiscardDraft } from "./DiscardDraft";
 import { PublishedSheet } from "./PublishedSheet";

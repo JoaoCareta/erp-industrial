@@ -1,7 +1,7 @@
 import React, { useState } from "react";
-import { formatDateTime } from "../../shared/format/dates";
-import { useRead } from "../../shared/reads/useRead";
-import { useApi, useTimeZone } from "../../shared/session/PlantSession";
+import { formatDateTime } from "@erp/shared/format/dates";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
 import { administrationPaths, type AuditPage } from "../api";
 import type { AccessModule } from "../domain/administration";
 import { historyLabel, historyResult } from "../domain/history";

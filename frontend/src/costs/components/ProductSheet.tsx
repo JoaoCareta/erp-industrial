@@ -1,5 +1,5 @@
 import React, { useState, type ReactNode } from "react";
-import { ReadError } from "../../shared/ui/ReadError";
+import { ReadError } from "@erp/shared/ui/ReadError";
 import type { CostedProduct } from "../api";
 import type { Channel, PreparedSale } from "../domain/pricing";
 import { BasePrice } from "./BasePrice";

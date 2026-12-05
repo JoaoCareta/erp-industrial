@@ -1,4 +1,4 @@
-import { counted } from "../../shared/domain/plural";
+import { counted } from "@erp/shared/domain/plural";
 
 export type PieceMove = {
   id: string;

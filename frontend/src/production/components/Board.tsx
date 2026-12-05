@@ -1,12 +1,12 @@
 import React from "react";
-import { integerFormat } from "../../shared/format/quantity";
-import { useRead } from "../../shared/reads/useRead";
-import { useApi } from "../../shared/session/PlantSession";
+import { integerFormat } from "@erp/shared/format/quantity";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi } from "@erp/shared/session/PlantSession";
 import { productionPaths } from "../api";
 import { orderNumber, stepPercent, type Execution } from "../domain/execution";
 import { finishedLabel, laneKey, lanesFor, type Card, type Lane, type WorkTarget } from "../domain/kanban";
 import { ProductionError } from "./common";
-import { StatusLine } from "../../shared/ui/StatusLine";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
 
 type Props = {
   select: (target: WorkTarget) => void;

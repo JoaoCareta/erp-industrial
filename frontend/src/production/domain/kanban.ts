@@ -1,4 +1,4 @@
-import { stageFilter } from "../../shared/navigation/routes";
+import { stageFilter } from "@erp/shared/navigation/routes";
 import type { Execution, PieceProgress, StepProgress } from "./execution";
 
 export type WorkTarget = { orderId: string; pieceIndex: number; stepIndex: number; finished?: boolean };

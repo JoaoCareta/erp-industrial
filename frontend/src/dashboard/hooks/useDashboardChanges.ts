@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ApiError, type ApiClient } from "../../shared/api/http";
+import { ApiError, type ApiClient } from "@erp/shared/api/http";
 
 /** Intervalo de atualização da tela que passou do limite de esperas: o mesmo da releitura periódica do painel. */
 const CROWDED_RETRY_MS = 30_000;

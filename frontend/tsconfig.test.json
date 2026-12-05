@@ -1,5 +1,6 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "types": ["node"] },
-  "include": ["src", "tests", "e2e", "operations", "*.config.ts"]
+  "include": ["src", "tests", "e2e", "operations", "*.config.ts"],
+  "references": [{ "path": "packages/shared" }]
 }

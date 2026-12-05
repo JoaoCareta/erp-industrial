@@ -27,7 +27,7 @@ import {
   toSheet,
   withSteps,
 } from "../src/engineering/domain/sheet";
-import { JsonDecimal } from "../src/shared/domain/decimal";
+import { JsonDecimal } from "../packages/shared/src/domain/decimal";
 
 const item = (id: string, kind: Kind, value: Partial<ItemValue>): Item => ({
   id,

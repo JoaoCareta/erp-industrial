@@ -1,7 +1,7 @@
 import React, { useState } from "react";
-import { moneyDraft, moneyText } from "../../shared/format/money";
-import { AmountInput } from "../../shared/ui/AmountInput";
-import { useApi } from "../../shared/session/PlantSession";
+import { moneyDraft, moneyText } from "@erp/shared/format/money";
+import { AmountInput } from "@erp/shared/ui/AmountInput";
+import { useApi } from "@erp/shared/session/PlantSession";
 import { simulate } from "../api";
 import {
   asUnits,

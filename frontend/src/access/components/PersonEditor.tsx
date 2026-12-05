@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { toggledIds, type Directory, type Person, type PersonInput } from "../domain/administration";
 import { EditorActions, PersonField, Rules, type EditorProps } from "./EditorParts";
-import { formText } from "../../shared/ui/forms";
+import { formText } from "@erp/shared/ui/forms";
 
 function Credentials({ person }: Readonly<{ person?: Person }>) {
   const preserveLogin = person?.login === "";

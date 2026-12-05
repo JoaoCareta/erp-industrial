@@ -1,4 +1,4 @@
-import { isDecimal, isInteger, isKey, isRecord, isText } from "../../shared/commands/intent";
+import { isDecimal, isInteger, isKey, isRecord, isText } from "@erp/shared/commands/intent";
 import type { ReportData } from "./execution";
 import type { CreateOrder } from "./order";
 

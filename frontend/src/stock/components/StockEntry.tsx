@@ -1,7 +1,7 @@
 import React from "react";
-import { displayQuantity as display } from "../../shared/format/quantity";
-import { DecimalForm } from "../../shared/ui/DecimalForm";
-import { focusOnMount } from "../../shared/ui/forms";
+import { displayQuantity as display } from "@erp/shared/format/quantity";
+import { DecimalForm } from "@erp/shared/ui/DecimalForm";
+import { focusOnMount } from "@erp/shared/ui/forms";
 import { movementTitles, type Movement, type Operation, type StockIntent } from "../domain/movements";
 
 type Props = {

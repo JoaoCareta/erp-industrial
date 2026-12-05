@@ -1,4 +1,4 @@
-import type { components } from "../../shared/api/schema";
+import type { components } from "@erp/shared/api/schema";
 
 export const kindLabels = {
   category: "Família do material",

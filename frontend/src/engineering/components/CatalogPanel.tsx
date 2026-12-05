@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { usePermission } from "../../shared/session/PlantSession";
+import { usePermission } from "@erp/shared/session/PlantSession";
 import { itemPhotoPath } from "../api";
 import "../engineering.css";
 import {

@@ -10,29 +10,29 @@ from xml.etree import ElementTree as ET
 from modules import ROOT, main_roots, modules
 
 # Contexto do backend → (pacote em src/main/kotlin enquanto o código mora no erp:app, pastas dos módulos dele depois
-# da divisão). Contexto do front → pasta.
+# da divisão). Contexto do front → pastas (frontend/src/<pasta> ou, depois da divisão, o pacote frontend/packages/<pasta>).
 CONTEXTS = {
     "backend/vendas": ("erp/sales/", ["erp/sales", "erp/sales-api"]),
-    "frontend/vendas": "frontend/src/sales/",
+    "frontend/vendas": ["sales"],
     "backend/compras": ("erp/purchasing/", ["erp/purchasing", "erp/purchasing-api"]),
-    "frontend/compras": "frontend/src/purchasing/",
+    "frontend/compras": ["purchasing"],
     "backend/terceiros": ("erp/outsourcing/", ["erp/outsourcing", "erp/outsourcing-api"]),
-    "frontend/terceiros": "frontend/src/outsourcing/",
+    "frontend/terceiros": ["outsourcing"],
     "backend/planejamento": ("erp/planning/", ["erp/planning", "erp/planning-api"]),
-    "frontend/planejamento": "frontend/src/planning/",
+    "frontend/planejamento": ["planning"],
     "backend/custos": ("erp/costs/", ["erp/costs", "erp/costs-api"]),
-    "frontend/custos": "frontend/src/costs/",
+    "frontend/custos": ["costs"],
     "backend/painel": ("erp/dashboard/", ["erp/dashboard"]),
-    "frontend/painel": "frontend/src/dashboard/",
+    "frontend/painel": ["dashboard"],
     "backend/fundacao": ("erp/", ["platform/kernel", "platform/persistence", "platform/web", "erp/app"]),
     "backend/acesso": ("erp/access/", ["platform/access", "platform/access-api"]),
     "backend/engenharia": ("erp/engineering/", ["erp/engineering", "erp/engineering-api"]),
     "backend/estoque": ("erp/stock/", ["erp/stock", "erp/stock-api"]),
     "backend/producao": ("erp/production/", ["erp/production", "erp/production-api"]),
-    "frontend/acesso": "frontend/src/",
-    "frontend/engenharia": "frontend/src/engineering/",
-    "frontend/estoque": "frontend/src/stock/",
-    "frontend/producao": "frontend/src/production/",
+    "frontend/acesso": ["access", "app", "shared"],
+    "frontend/engenharia": ["engineering"],
+    "frontend/estoque": ["stock"],
+    "frontend/producao": ["production"],
 }
 
 
@@ -43,8 +43,9 @@ def relative(path):
 def roots(context):
     """Prefixos dos arquivos do contexto: as pastas que já são módulo do settings ou, antes disso, o pacote no erp:app
     (ou na raiz, sem erp:app)."""
-    if isinstance(context, str):
-        return [context]
+    if isinstance(context, list):
+        return [f"frontend/packages/{name}/src/" if (ROOT / "frontend/packages" / name).is_dir() else f"frontend/src/{name}/"
+                for name in context]
     package, folders = context
     present = {relative(m) for m in modules()}
     home = "erp/app/" if "erp/app" in present else ""
@@ -159,7 +160,7 @@ if __name__ == "__main__":
     parser.add_argument("--base")
     base = parser.parse_args().base
     data = observations()
-    sources = {relative(p) for folder, ext in [*((r, "*.kt") for r in main_roots()), (ROOT / "frontend/src", "*.ts*")]
+    sources = {relative(p) for folder, ext in [*((r, "*.kt") for r in main_roots()), (ROOT / "frontend/src", "*.ts*"), (ROOT / "frontend/packages", "*.ts*")]
                for p in folder.rglob(ext)}
     result, errors = evaluate(data, changes(base))
     errors += ["Arquivo sem relatório: " + p for p in sources.difference(data) if executable(p)]

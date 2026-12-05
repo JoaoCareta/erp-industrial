@@ -2,10 +2,10 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import Keycloak from "keycloak-js";
 import { AppShell } from "./AppShell";
-import { loadTenant, type Tenant } from "../shared/api/http";
-import { forgetAllCommands } from "../shared/commands/useIdempotentCommand";
-import "../shared/ui/base.css";
-import "../shared/ui/motion.css";
+import { loadTenant, type Tenant } from "@erp/shared/api/http";
+import { forgetAllCommands } from "@erp/shared/commands/useIdempotentCommand";
+import "@erp/shared/ui/base.css";
+import "@erp/shared/ui/motion.css";
 
 const element = document.getElementById("root");
 if (!element) throw new Error("Elemento #root ausente");

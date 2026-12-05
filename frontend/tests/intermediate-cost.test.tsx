@@ -2,7 +2,7 @@ import React from "react";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { IntermediateCost } from "../src/costs";
-import type { Action } from "../src/shared/session/PlantSession";
+import type { Action } from "../packages/shared/src/session/PlantSession";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 afterEach(cleanup);

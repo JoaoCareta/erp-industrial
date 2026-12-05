@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Page, Route } from "../shared/navigation/routes";
+import type { Page, Route } from "@erp/shared/navigation/routes";
 
 /**
  * Rotas na query string (`?page=order&orderId=...`). O caminho continua `/`, então recarregar a tela

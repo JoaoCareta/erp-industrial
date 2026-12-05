@@ -1,8 +1,8 @@
 import React, { useState } from "react";
-import { useRead } from "../../shared/reads/useRead";
+import { useRead } from "@erp/shared/reads/useRead";
 import { CatalogRegistration } from "../../engineering";
-import { useApi, usePermission } from "../../shared/session/PlantSession";
-import { ReadError } from "../../shared/ui/ReadError";
+import { useApi, usePermission } from "@erp/shared/session/PlantSession";
+import { ReadError } from "@erp/shared/ui/ReadError";
 import { stockPaths } from "../api";
 import { categoryList, categoryLabels, itemLabels } from "../domain/categories";
 import { STOCK_READ_ERROR, type StockCategory, type StockItem, type StockMaterial } from "../domain/movements";
@@ -10,7 +10,7 @@ import "../stock.css";
 import { MaterialStock } from "./MaterialStock";
 import { ProductStock } from "./ProductStock";
 import { StockTabs } from "./StockTabs";
-import { StatusLine } from "../../shared/ui/StatusLine";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
 
 type Picker = {
   tab: StockCategory;

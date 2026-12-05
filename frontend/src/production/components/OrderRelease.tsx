@@ -1,10 +1,10 @@
 import React, { useRef, useState } from "react";
-import { ApiError, refusalDetail } from "../../shared/api/http";
-import { formatDateTime } from "../../shared/format/dates";
-import { integerFormat } from "../../shared/format/quantity";
-import { routes } from "../../shared/navigation/routes";
-import { useAllowed, useApi, useNavigate, usePermission, useTimeZone } from "../../shared/session/PlantSession";
-import { focusOnMount } from "../../shared/ui/forms";
+import { ApiError, refusalDetail } from "@erp/shared/api/http";
+import { formatDateTime } from "@erp/shared/format/dates";
+import { integerFormat } from "@erp/shared/format/quantity";
+import { routes } from "@erp/shared/navigation/routes";
+import { useAllowed, useApi, useNavigate, usePermission, useTimeZone } from "@erp/shared/session/PlantSession";
+import { focusOnMount } from "@erp/shared/ui/forms";
 import { releaseOrder } from "../api";
 import { lotUnit, releaseHeading, releaseText, type Order } from "../domain/order";
 

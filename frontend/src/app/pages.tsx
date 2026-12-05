@@ -9,8 +9,8 @@ import { KanbanBoard, NewOrder, OrderDetail, OrderList } from "../production";
 import { PurchasesPage } from "../purchasing";
 import { SalesPage } from "../sales";
 import { StockPage } from "../stock";
-import type { Page, Route } from "../shared/navigation/routes";
-import { allows, usePlantSession } from "../shared/session/PlantSession";
+import type { Page, Route } from "@erp/shared/navigation/routes";
+import { allows, usePlantSession } from "@erp/shared/session/PlantSession";
 
 /** Venda preparada em Custos e preços: `prepare` abre Vendas com ela, `consume` a descarta após o registro. */
 export type SaleDraft = {

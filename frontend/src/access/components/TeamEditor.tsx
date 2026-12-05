@@ -1,7 +1,7 @@
 import React, { useState } from "react";
-import { counted } from "../../shared/domain/plural";
-import { byName, useDebounced, usePagedRead } from "../../shared/reads/usePagedRead";
-import { useApi } from "../../shared/session/PlantSession";
+import { counted } from "@erp/shared/domain/plural";
+import { byName, useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
+import { useApi } from "@erp/shared/session/PlantSession";
 import { administrationPaths } from "../api";
 import {
   profileName,
@@ -12,7 +12,7 @@ import {
   type TeamInput,
 } from "../domain/administration";
 import { EditorActions, RightsPicker, type EditorProps } from "./EditorParts";
-import { formText } from "../../shared/ui/forms";
+import { formText } from "@erp/shared/ui/forms";
 
 /** Integrantes escolhidos na lista paginada; quem está fora da página continua marcado. */
 function MemberPicker({

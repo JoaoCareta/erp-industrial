@@ -1,5 +1,5 @@
-import type { Page, Route } from "../shared/navigation/routes";
-import type { Action, Plant } from "../shared/session/PlantSession";
+import type { Page, Route } from "@erp/shared/navigation/routes";
+import type { Action, Plant } from "@erp/shared/session/PlantSession";
 
 /**
  * Entrada do menu: rótulo da tela, a concessão operacional exigida (`action`) e, numa unidade com

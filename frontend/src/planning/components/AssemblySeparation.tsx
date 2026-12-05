@@ -1,16 +1,16 @@
 import React, { useRef, useState } from "react";
 import { orderNumber } from "../../production";
-import { kits } from "../../shared/format/quantity";
-import { routes } from "../../shared/navigation/routes";
-import { useRead } from "../../shared/reads/useRead";
-import { useApi, useNavigate, useAllowed } from "../../shared/session/PlantSession";
-import { ReadError } from "../../shared/ui/ReadError";
+import { kits } from "@erp/shared/format/quantity";
+import { routes } from "@erp/shared/navigation/routes";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi, useNavigate, useAllowed } from "@erp/shared/session/PlantSession";
+import { ReadError } from "@erp/shared/ui/ReadError";
 import { planningPaths } from "../api";
 import { limitingParts, missingText, shortages, type AssemblyOrder, type Capacity } from "../domain/assembly";
 import { ComponentTable } from "./ComponentTable";
 import { Separations } from "./Separations";
 import "../planning.css";
-import { StatusLine } from "../../shared/ui/StatusLine";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
 
 type Props = { productId: string; version: string; capacity: Capacity; refresh: () => void };
 

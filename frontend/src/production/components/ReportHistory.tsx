@@ -1,12 +1,12 @@
 import React, { useState } from "react";
-import type { components } from "../../shared/api/schema";
-import { formatDateTime } from "../../shared/format/dates";
-import { useRead } from "../../shared/reads/useRead";
-import { useApi, useTimeZone } from "../../shared/session/PlantSession";
+import type { components } from "@erp/shared/api/schema";
+import { formatDateTime } from "@erp/shared/format/dates";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
 import { productionPaths } from "../api";
 import { orderNumber } from "../domain/execution";
 import { ProductionError } from "./common";
-import { StatusLine } from "../../shared/ui/StatusLine";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
 
 type Entry = components["schemas"]["StageReportEntry"];
 

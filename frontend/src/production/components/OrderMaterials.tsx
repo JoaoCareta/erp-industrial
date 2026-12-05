@@ -1,9 +1,9 @@
 import React from "react";
-import { displayQuantity } from "../../shared/format/quantity";
+import { displayQuantity } from "@erp/shared/format/quantity";
 import type { Execution } from "../domain/execution";
 import type { Order } from "../domain/order";
 import { MaterialTotals, ProductionError } from "./common";
-import { StatusLine } from "../../shared/ui/StatusLine";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
 
 type Progress = { value: Execution | "error" | null; reload: () => void };
 

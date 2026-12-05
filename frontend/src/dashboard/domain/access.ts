@@ -1,4 +1,4 @@
-import type { Action, Plant } from "../../shared/session/PlantSession";
+import type { Action, Plant } from "@erp/shared/session/PlantSession";
 import { eventGroups } from "./indicators";
 
 type Access = Pick<Plant, "actions" | "managed">;

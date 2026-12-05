@@ -1,11 +1,11 @@
 import React, { useState } from "react";
-import { refusalDetail } from "../../shared/api/http";
-import { useIdempotentCommand } from "../../shared/commands/useIdempotentCommand";
-import { useRead } from "../../shared/reads/useRead";
-import { useApi, useCommandKey } from "../../shared/session/PlantSession";
+import { refusalDetail } from "@erp/shared/api/http";
+import { useIdempotentCommand } from "@erp/shared/commands/useIdempotentCommand";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi, useCommandKey } from "@erp/shared/session/PlantSession";
 import { productionPaths, receiveKits, type FinishedBalance } from "../api";
 import { parseReceipt, type ReceiptIntent } from "../domain/intents";
-import { focusOnMount } from "../../shared/ui/forms";
+import { focusOnMount } from "@erp/shared/ui/forms";
 import { ProductionError } from "./common";
 
 type Props = { orderId: string; canReceive: boolean; closed?: boolean; onReceived?: () => void };

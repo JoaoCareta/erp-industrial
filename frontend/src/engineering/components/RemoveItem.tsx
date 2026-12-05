@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { createPortal } from "react-dom";
-import { usePermission } from "../../shared/session/PlantSession";
-import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
+import { usePermission } from "@erp/shared/session/PlantSession";
+import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
 import type { Item } from "../domain/catalog";
 
 /**

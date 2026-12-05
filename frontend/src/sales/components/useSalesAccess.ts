@@ -1,4 +1,4 @@
-import { useAllowed, usePermission } from "../../shared/session/PlantSession";
+import { useAllowed, usePermission } from "@erp/shared/session/PlantSession";
 
 /**
  * Vender exige escrita e leitura de vendas; inventário inicial e inspeção física pedem o estoque de acabados; corrigir o

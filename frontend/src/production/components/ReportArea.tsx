@@ -1,5 +1,5 @@
 import React from "react";
-import { integerFormat } from "../../shared/format/quantity";
+import { integerFormat } from "@erp/shared/format/quantity";
 import { consumptionLabel, type Execution } from "../domain/execution";
 import type { ReportIntent } from "../domain/intents";
 import type { WorkTarget } from "../domain/kanban";

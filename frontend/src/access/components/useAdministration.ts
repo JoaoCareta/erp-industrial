@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ApiError, type ApiClient } from "../../shared/api/http";
+import { ApiError, type ApiClient } from "@erp/shared/api/http";
 import { saveDirectoryEntry } from "../api";
 import {
   administrationError,

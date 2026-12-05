@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { loadTenant } from "../src/shared/api/http";
+import { loadTenant } from "../packages/shared/src/api/http";
 
 const reply = (status: number, body?: unknown) =>
   vi.fn(async () => new Response(body === undefined ? null : JSON.stringify(body), { status }));

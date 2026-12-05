@@ -1,10 +1,10 @@
 import React from "react";
-import { formatDateTime } from "../../shared/format/dates";
-import { displayQuantity } from "../../shared/format/quantity";
-import { useLiveRefresh } from "../../shared/reads/useLiveRefresh";
-import { useRead, useSnapshotExpiry } from "../../shared/reads/useRead";
-import { useApi, useTimeZone } from "../../shared/session/PlantSession";
-import { ReadError } from "../../shared/ui/ReadError";
+import { formatDateTime } from "@erp/shared/format/dates";
+import { displayQuantity } from "@erp/shared/format/quantity";
+import { useLiveRefresh } from "@erp/shared/reads/useLiveRefresh";
+import { useRead, useSnapshotExpiry } from "@erp/shared/reads/useRead";
+import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
+import { ReadError } from "@erp/shared/ui/ReadError";
 import { planningPaths, type WeeklySnapshot } from "../api";
 
 const columns = ["Material", "Físico", "Reservado", "Livre", "Consumo"];

@@ -1,14 +1,14 @@
 import React, { useState } from "react";
-import { useRead } from "../../shared/reads/useRead";
-import { useApi, useAllowed, usePermission } from "../../shared/session/PlantSession";
-import { ReadError } from "../../shared/ui/ReadError";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi, useAllowed, usePermission } from "@erp/shared/session/PlantSession";
+import { ReadError } from "@erp/shared/ui/ReadError";
 import { planningPaths } from "../api";
 import type { Capacity, PublishedSheet } from "../domain/assembly";
 import { AssemblySeparation } from "./AssemblySeparation";
 import { PieceMovements, PieceMovementForm } from "./PieceMovements";
 import { ReplenishmentSimulator } from "./ReplenishmentSimulator";
 import { WeeklyReplenishment } from "./WeeklyReplenishment";
-import { StatusLine } from "../../shared/ui/StatusLine";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
 
 type Props = { sheet?: { productId: string; version: number } };
 

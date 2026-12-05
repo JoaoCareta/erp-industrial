@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
+import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
 
 /** Exclui o rascunho em aberto da ficha, depois de confirmar. A versão publicada não muda. */
 export function DiscardDraft({ discard }: Readonly<{ discard: () => void }>) {

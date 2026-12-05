@@ -1,7 +1,7 @@
 import React from "react";
-import { StatusLine } from "../../shared/ui/StatusLine";
-import { useRead } from "../../shared/reads/useRead";
-import { useApi } from "../../shared/session/PlantSession";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi } from "@erp/shared/session/PlantSession";
 import { administrationPaths } from "../api";
 import type { Person, Preview } from "../domain/administration";
 

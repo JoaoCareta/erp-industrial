@@ -1,9 +1,9 @@
 import React from "react";
 import { orderNumber } from "../../production";
-import { displayInteger, displayQuantity } from "../../shared/format/quantity";
-import { routes, stageFilter } from "../../shared/navigation/routes";
-import { useNavigate, usePlantSession } from "../../shared/session/PlantSession";
-import { DataTable } from "../../shared/ui/DataTable";
+import { displayInteger, displayQuantity } from "@erp/shared/format/quantity";
+import { routes, stageFilter } from "@erp/shared/navigation/routes";
+import { useNavigate, usePlantSession } from "@erp/shared/session/PlantSession";
+import { DataTable } from "@erp/shared/ui/DataTable";
 import { dashboardAccess } from "../domain/access";
 import { plural } from "../domain/indicators";
 import { AssemblyProduct, type AssemblyCapacity } from "./AssemblyProduct";

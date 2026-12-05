@@ -1,9 +1,9 @@
 import React from "react";
 import { orderNumber } from "../../production";
-import { formatDate, isoWeek } from "../../shared/format/dates";
-import { money } from "../../shared/format/money";
-import { useApi, useAllowed } from "../../shared/session/PlantSession";
-import { EntryForm } from "../../shared/ui/EntryForm";
+import { formatDate, isoWeek } from "@erp/shared/format/dates";
+import { money } from "@erp/shared/format/money";
+import { useApi, useAllowed } from "@erp/shared/session/PlantSession";
+import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { registerReturn, registerSupplement } from "../api";
 import { completion, lost, paymentText, unitLabels, type Shipment } from "../domain/lots";
 

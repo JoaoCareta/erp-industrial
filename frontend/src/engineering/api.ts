@@ -1,4 +1,4 @@
-import { urlPath, type ApiClient } from "../shared/api/http";
+import { urlPath, type ApiClient } from "@erp/shared/api/http";
 import { kinds, type Catalog, type Item, type ItemValue, type Kind, type PhotoChange } from "./domain/catalog";
 import { toSheet, type EditableSheet, type PublishedSheet, type Snapshot } from "./domain/sheet";
 import type { Reference } from "./domain/materialFile";

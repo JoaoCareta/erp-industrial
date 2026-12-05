@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import { IntermediateCost } from "../../costs";
-import { integerFormat } from "../../shared/format/quantity";
-import { useRead } from "../../shared/reads/useRead";
-import { useApi, useAllowed, usePermission } from "../../shared/session/PlantSession";
-import { EntryForm, type EntryField } from "../../shared/ui/EntryForm";
+import { integerFormat } from "@erp/shared/format/quantity";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi, useAllowed, usePermission } from "@erp/shared/session/PlantSession";
+import { EntryForm, type EntryField } from "@erp/shared/ui/EntryForm";
 import { closeOrder, productionPaths } from "../api";
 import { orderNumber, type Execution } from "../domain/execution";
 import { lotUnit, statusLabels, type Order } from "../domain/order";
@@ -14,7 +14,7 @@ import { KitRecount } from "./KitRecount";
 import { OrderMaterials } from "./OrderMaterials";
 import { OrderPieces } from "./OrderPieces";
 import { OrderRelease } from "./OrderRelease";
-import { StatusLine } from "../../shared/ui/StatusLine";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
 
 function Summary({ order }: Readonly<{ order: Order }>) {
   return (

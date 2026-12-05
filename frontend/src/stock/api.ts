@@ -1,4 +1,4 @@
-import { urlPath, type ApiClient } from "../shared/api/http";
+import { urlPath, type ApiClient } from "@erp/shared/api/http";
 import type { Balance, StockIntent } from "./domain/movements";
 
 export const stockPaths = {

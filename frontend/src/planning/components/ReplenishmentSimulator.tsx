@@ -1,8 +1,8 @@
 import React, { useState } from "react";
-import { currentWeek } from "../../shared/format/dates";
-import { useRead } from "../../shared/reads/useRead";
-import { useApi, useTimeZone } from "../../shared/session/PlantSession";
-import { ReadError } from "../../shared/ui/ReadError";
+import { currentWeek } from "@erp/shared/format/dates";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
+import { ReadError } from "@erp/shared/ui/ReadError";
 import { planningPaths, type ReplenishmentResult } from "../api";
 
 function Result({ value }: Readonly<{ value: ReplenishmentResult }>) {

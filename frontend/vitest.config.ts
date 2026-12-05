@@ -8,7 +8,7 @@ export default defineConfig({
     setupFiles: ["tests/support/setup.ts"],
     coverage: {
       provider: "v8",
-      include: ["src/**/*.{ts,tsx}"],
+      include: ["{src,packages/*/src}/**/*.{ts,tsx}"],
       reporter: ["lcov", "text", "json-summary"],
     },
   },

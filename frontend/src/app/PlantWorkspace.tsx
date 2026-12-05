@@ -1,8 +1,8 @@
 import React, { useCallback, useMemo, useState } from "react";
 import type { PreparedSale } from "../costs";
-import { plantClient } from "../shared/api/http";
-import type { Route } from "../shared/navigation/routes";
-import { PlantSessionContext, type PlantSession } from "../shared/session/PlantSession";
+import { plantClient } from "@erp/shared/api/http";
+import type { Route } from "@erp/shared/navigation/routes";
+import { PlantSessionContext, type PlantSession } from "@erp/shared/session/PlantSession";
 import { allowedRoute, menu, menuPage, visibleMenu } from "./menu";
 import { PageContent } from "./pages";
 import { UnsavedDialog, useUnsavedEdits } from "./ReloadGuard";

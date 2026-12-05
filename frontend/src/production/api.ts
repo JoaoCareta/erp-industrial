@@ -1,4 +1,4 @@
-import { urlPath, type ApiClient } from "../shared/api/http";
+import { urlPath, type ApiClient } from "@erp/shared/api/http";
 import type { Execution } from "./domain/execution";
 import type { CreateIntent, ReceiptIntent, ReportIntent } from "./domain/intents";
 import type { Correction, Order } from "./domain/order";

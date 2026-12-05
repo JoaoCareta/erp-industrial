@@ -1,8 +1,8 @@
 import React, { useState } from "react";
-import { money, moneyText, moneyValue } from "../../shared/format/money";
-import { useApi, usePermission } from "../../shared/session/PlantSession";
-import { AmountInput } from "../../shared/ui/AmountInput";
-import { formText } from "../../shared/ui/forms";
+import { money, moneyText, moneyValue } from "@erp/shared/format/money";
+import { useApi, usePermission } from "@erp/shared/session/PlantSession";
+import { AmountInput } from "@erp/shared/ui/AmountInput";
+import { formText } from "@erp/shared/ui/forms";
 import { saveOpeningCost } from "../api";
 import type { Balance } from "../domain/movements";
 

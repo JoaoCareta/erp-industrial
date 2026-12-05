@@ -1,4 +1,4 @@
-import { urlPath, type ApiClient } from "../shared/api/http";
+import { urlPath, type ApiClient } from "@erp/shared/api/http";
 
 const sheet = (productId: string, version: string) => urlPath("planning", "products", productId, "versions", version);
 

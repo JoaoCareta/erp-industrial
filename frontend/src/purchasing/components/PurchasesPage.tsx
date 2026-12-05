@@ -1,11 +1,11 @@
 import React, { useState } from "react";
-import { formatDate } from "../../shared/format/dates";
-import { money } from "../../shared/format/money";
-import { useDebounced, usePagedRead } from "../../shared/reads/usePagedRead";
-import { useRead } from "../../shared/reads/useRead";
-import { useApi, useAllowed } from "../../shared/session/PlantSession";
-import { EntryForm } from "../../shared/ui/EntryForm";
-import { ReadError } from "../../shared/ui/ReadError";
+import { formatDate } from "@erp/shared/format/dates";
+import { money } from "@erp/shared/format/money";
+import { useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi, useAllowed } from "@erp/shared/session/PlantSession";
+import { EntryForm } from "@erp/shared/ui/EntryForm";
+import { ReadError } from "@erp/shared/ui/ReadError";
 import {
   purchasePaths,
   registerPurchase,

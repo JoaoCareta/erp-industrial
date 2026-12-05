@@ -1,11 +1,11 @@
 import React from "react";
-import { StatusLine } from "../../shared/ui/StatusLine";
-import { minorUnits, money } from "../../shared/format/money";
-import { displayQuantity } from "../../shared/format/quantity";
-import { useRead } from "../../shared/reads/useRead";
-import { useApi, usePermission } from "../../shared/session/PlantSession";
-import { EntryForm } from "../../shared/ui/EntryForm";
-import { ReadError } from "../../shared/ui/ReadError";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { minorUnits, money } from "@erp/shared/format/money";
+import { displayQuantity } from "@erp/shared/format/quantity";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi, usePermission } from "@erp/shared/session/PlantSession";
+import { EntryForm } from "@erp/shared/ui/EntryForm";
+import { ReadError } from "@erp/shared/ui/ReadError";
 import { correctInternalEstimate, costPaths, estimateInternalCost, type Valuation } from "../api";
 
 type Props = { orderId: string; unitCode: string; canEstimate: boolean; revision: number };

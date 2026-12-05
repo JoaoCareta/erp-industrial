@@ -1,15 +1,15 @@
 import React, { useState } from "react";
-import { refusalDetail } from "../../shared/api/http";
-import { useIdempotentCommand } from "../../shared/commands/useIdempotentCommand";
-import { integerFormat } from "../../shared/format/quantity";
-import { routes } from "../../shared/navigation/routes";
-import { useRead } from "../../shared/reads/useRead";
-import { useApi, useCommandKey, useNavigate } from "../../shared/session/PlantSession";
+import { refusalDetail } from "@erp/shared/api/http";
+import { useIdempotentCommand } from "@erp/shared/commands/useIdempotentCommand";
+import { integerFormat } from "@erp/shared/format/quantity";
+import { routes } from "@erp/shared/navigation/routes";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi, useCommandKey, useNavigate } from "@erp/shared/session/PlantSession";
 import { createOrder, productionPaths } from "../api";
 import { parseCreate, type CreateIntent } from "../domain/intents";
 import { publishedChoices, type CreateOrder, type PublishedProduct } from "../domain/order";
 import { BackToOrders, ProductionError } from "./common";
-import { StatusLine } from "../../shared/ui/StatusLine";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
 
 /** Criação idempotente da OS: o identificador nasce no navegador e sobrevive a recarga até a confirmação. */
 export function NewOrder() {

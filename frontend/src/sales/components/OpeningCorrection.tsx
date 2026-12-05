@@ -1,6 +1,6 @@
 import React from "react";
-import { useApi } from "../../shared/session/PlantSession";
-import { EntryForm } from "../../shared/ui/EntryForm";
+import { useApi } from "@erp/shared/session/PlantSession";
+import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { correctOpening } from "../api";
 
 type Props = { options: { value: string; label: string }[]; refresh: () => void };

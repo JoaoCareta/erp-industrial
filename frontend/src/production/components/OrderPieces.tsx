@@ -1,6 +1,6 @@
 import React from "react";
-import { displayInteger, integerFormat } from "../../shared/format/quantity";
-import { keyed } from "../../shared/ui/keyed";
+import { displayInteger, integerFormat } from "@erp/shared/format/quantity";
+import { keyed } from "@erp/shared/ui/keyed";
 import { orderNumber, piecesInLot } from "../domain/execution";
 import type { Order } from "../domain/order";
 

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
-import { useRead } from "../../shared/reads/useRead";
-import { useApi } from "../../shared/session/PlantSession";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi } from "@erp/shared/session/PlantSession";
 import { costPaths, saveChannel } from "../api";
 import { isPartial, type Channel, type WriteChannel } from "../domain/pricing";
 

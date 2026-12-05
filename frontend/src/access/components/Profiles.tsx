@@ -8,9 +8,9 @@ import {
 } from "../domain/administration";
 import { DeleteConfirmation } from "./DeleteConfirmation";
 import { EditorActions, RightsPicker, type EditorProps } from "./EditorParts";
-import { formText } from "../../shared/ui/forms";
+import { formText } from "@erp/shared/ui/forms";
 import type { Administration } from "./useAdministration";
-import { counted } from "../../shared/domain/plural";
+import { counted } from "@erp/shared/domain/plural";
 
 type ScreenProps = { directory: Directory; admin: Administration };
 

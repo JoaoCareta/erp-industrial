@@ -1,11 +1,11 @@
 import React, { useState } from "react";
-import { StatusLine } from "../../shared/ui/StatusLine";
-import { useRead } from "../../shared/reads/useRead";
-import { useLiveRefresh } from "../../shared/reads/useLiveRefresh";
-import { usePlantSession } from "../../shared/session/PlantSession";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useLiveRefresh } from "@erp/shared/reads/useLiveRefresh";
+import { usePlantSession } from "@erp/shared/session/PlantSession";
 import { accessPaths, type TeamMember } from "../api";
 import { initials } from "../domain/initials";
-import { counted } from "../../shared/domain/plural";
+import { counted } from "@erp/shared/domain/plural";
 
 type Sector = { id: string; name: string };
 

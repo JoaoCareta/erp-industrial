@@ -8,7 +8,7 @@ import {
   plural,
   type ShiftEvent,
 } from "../src/dashboard/domain/indicators";
-import type { Action } from "../src/shared/session/PlantSession";
+import type { Action } from "../packages/shared/src/session/PlantSession";
 
 const reads: Action[] = ["production.read", "planning.read", "stock.read", "outsourcing.read", "sales.read"];
 const readable = (canRead: (action: Action) => boolean) => reads.filter(canRead);

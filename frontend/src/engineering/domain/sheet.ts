@@ -1,4 +1,4 @@
-import { decimalFromNumber, JsonDecimal, parsePositiveDecimal } from "../../shared/domain/decimal";
+import { decimalFromNumber, JsonDecimal, parsePositiveDecimal } from "@erp/shared/domain/decimal";
 import type { Item } from "./catalog";
 
 export type Piece = {

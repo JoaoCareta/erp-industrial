@@ -22,7 +22,8 @@ import java.util.UUID
 @Tag("architecture")
 class PermissionKeysTest {
     @Test fun everyPermissionLiteralIsInTheCatalog() {
-        val files = RepoFiles.kotlinMain() + RepoFiles.root.resolve("frontend/src").walk()
+        val front = RepoFiles.root.resolve("frontend/src").walk() + RepoFiles.root.resolve("frontend/packages").walk()
+        val files = RepoFiles.kotlinMain() + front
         val found = literals(files)
         assertTrue(found.size > 100, "a busca não achou as chaves: ${found.size}")
         assertEquals(emptyList<String>(), everyPermissionLiteralIsInTheCatalog(files))

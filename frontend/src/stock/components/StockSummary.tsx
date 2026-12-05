@@ -1,6 +1,6 @@
 import React from "react";
-import { useRead } from "../../shared/reads/useRead";
-import { useApi } from "../../shared/session/PlantSession";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi } from "@erp/shared/session/PlantSession";
 import { stockPaths } from "../api";
 import { relationLabels } from "../domain/categories";
 import type { StockCategory, StockItem } from "../domain/movements";

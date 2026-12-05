@@ -49,7 +49,7 @@ jobs:
       - name: schema.d.ts acompanha o openapi.json
         run: |
           npm run api:types
-          git diff --exit-code -- src/shared/api/schema.d.ts
+          git diff --exit-code -- packages/shared/src/api/schema.d.ts
         working-directory: frontend
       - name: Workflows só com scripts do npm e Actions fixadas por SHA
         run: |
@@ -229,8 +229,8 @@ jobs:
         run: |
           test -s erp/app/build/reports/jacoco/test/jacocoTestReport.xml
           test -s frontend/coverage/lcov.info
-          sed -i 's|^SF:src/|SF:frontend/src/|' frontend/coverage/lcov.info
-          grep -q '^SF:frontend/src/' frontend/coverage/lcov.info
+          sed -i 's|^SF:|SF:frontend/|' frontend/coverage/lcov.info
+          grep -q '^SF:frontend/packages/' frontend/coverage/lcov.info
       - *maven-mirror
       - uses: SonarSource/sonarqube-auth-action@a0aa643acde4162396015b4f12536c1b9c4aab82
         with: {project-key: JoaoCareta_erp-industrial}

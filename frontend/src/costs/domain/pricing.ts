@@ -1,5 +1,5 @@
-import type { components } from "../../shared/api/schema";
-import { formatCents, minorUnits } from "../../shared/format/money";
+import type { components } from "@erp/shared/api/schema";
+import { formatCents, minorUnits } from "@erp/shared/format/money";
 
 export const rateLabels = { commission: "Comissão", fixed: "Taxa fixa", payment: "Meio de pagamento", tax: "Imposto" };
 export type RateKey = keyof typeof rateLabels;

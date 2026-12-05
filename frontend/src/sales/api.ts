@@ -1,6 +1,6 @@
-import { urlPath, type ApiClient } from "../shared/api/http";
-import type { components } from "../shared/api/schema";
-import type { EntryValues } from "../shared/ui/EntryForm";
+import { urlPath, type ApiClient } from "@erp/shared/api/http";
+import type { components } from "@erp/shared/api/schema";
+import type { EntryValues } from "@erp/shared/ui/EntryForm";
 
 export type FinishedProduct = {
   productId: string;

@@ -1,6 +1,6 @@
-import { formatCents, minorUnits } from "../../shared/format/money";
-import type { Action } from "../../shared/session/PlantSession";
-import { counted } from "../../shared/domain/plural";
+import { formatCents, minorUnits } from "@erp/shared/format/money";
+import type { Action } from "@erp/shared/session/PlantSession";
+import { counted } from "@erp/shared/domain/plural";
 
 export type ShiftEvent = {
   kind: string;

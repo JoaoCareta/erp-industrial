@@ -1,9 +1,9 @@
 import React, { useState } from "react";
-import { formatDate } from "../../shared/format/dates";
-import { useRead } from "../../shared/reads/useRead";
-import { useApi } from "../../shared/session/PlantSession";
-import { EntryForm, type EntryField } from "../../shared/ui/EntryForm";
-import { ReadError } from "../../shared/ui/ReadError";
+import { formatDate } from "@erp/shared/format/dates";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi } from "@erp/shared/session/PlantSession";
+import { EntryForm, type EntryField } from "@erp/shared/ui/EntryForm";
+import { ReadError } from "@erp/shared/ui/ReadError";
 import { adjust, cancelSale, inspect, salesPaths, ship, type Dispatch, type Sale } from "../api";
 import { useSalesAccess } from "./useSalesAccess";
 

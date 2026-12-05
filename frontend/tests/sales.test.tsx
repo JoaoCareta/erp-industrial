@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { SalesPage } from "../src/sales";
 import { renderWithPlant } from "./support/renderWithPlant";
-import type { Action } from "../src/shared/session/PlantSession";
+import type { Action } from "../packages/shared/src/session/PlantSession";
 
 const seller: Action[] = ["sales.read", "sales.write"];
 const shipper: Action[] = ["sales.read", "sales.write", "stock.write"];

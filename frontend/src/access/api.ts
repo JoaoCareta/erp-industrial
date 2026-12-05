@@ -1,5 +1,5 @@
-import { urlPath, type ApiClient } from "../shared/api/http";
-import type { components } from "../shared/api/schema";
+import { urlPath, type ApiClient } from "@erp/shared/api/http";
+import type { components } from "@erp/shared/api/schema";
 
 export type TeamMember = { id: string; name: string; role: string | null };
 export type AuditPage = components["schemas"]["AuditPage"];

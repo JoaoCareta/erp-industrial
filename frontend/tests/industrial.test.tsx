@@ -10,10 +10,10 @@ import { IntermediateReceipt } from "../src/production/components/IntermediateRe
 import { KitRecount } from "../src/production/components/KitRecount";
 import { PurchasesPage } from "../src/purchasing";
 import { SalesPage } from "../src/sales";
-import { ApiError } from "../src/shared/api/http";
-import { EntryForm } from "../src/shared/ui/EntryForm";
+import { ApiError } from "../packages/shared/src/api/http";
+import { EntryForm } from "../packages/shared/src/ui/EntryForm";
 import { renderWithPlant } from "./support/renderWithPlant";
-import type { Action } from "../src/shared/session/PlantSession";
+import type { Action } from "../packages/shared/src/session/PlantSession";
 
 const key = "7f480b4c-bde2-4585-8ad8-369ba08c3300";
 const product = { productId: "toy", name: "Kit", version: 1 };

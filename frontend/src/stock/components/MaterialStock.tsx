@@ -1,10 +1,10 @@
 import React, { useState } from "react";
-import { formatDateTime } from "../../shared/format/dates";
-import { displayQuantity as display } from "../../shared/format/quantity";
-import { PageNav, withCursor } from "../../shared/reads/usePagedRead";
-import { useRead } from "../../shared/reads/useRead";
-import { useAllowed, useApi, useTimeZone } from "../../shared/session/PlantSession";
-import { ReadError } from "../../shared/ui/ReadError";
+import { formatDateTime } from "@erp/shared/format/dates";
+import { displayQuantity as display } from "@erp/shared/format/quantity";
+import { PageNav, withCursor } from "@erp/shared/reads/usePagedRead";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useAllowed, useApi, useTimeZone } from "@erp/shared/session/PlantSession";
+import { ReadError } from "@erp/shared/ui/ReadError";
 import { stockPaths } from "../api";
 import { relatedItems } from "../domain/categories";
 import { originLabels as labelsOf, STOCK_READ_ERROR, type Balance, type StockMaterial } from "../domain/movements";
@@ -13,7 +13,7 @@ import { OpeningCost } from "./OpeningCost";
 import { StockEntry } from "./StockEntry";
 import { RelatedItems, StockSummary } from "./StockSummary";
 import { useStockCommand } from "./useStockCommand";
-import { StatusLine } from "../../shared/ui/StatusLine";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
 
 function Releases({ balance }: Readonly<{ balance: Balance }>) {
   if (!balance.releases?.length) return null;

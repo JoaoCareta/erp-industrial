@@ -1,4 +1,4 @@
-import { displayQuantity } from "../../shared/format/quantity";
+import { displayQuantity } from "@erp/shared/format/quantity";
 
 /** Campos da etapa liberados pelo perfil (`fields`) e se o setor pode apontá-la (`canReport`). */
 export type StepProgress = {

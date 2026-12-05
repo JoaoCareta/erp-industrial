@@ -1,11 +1,11 @@
 import React from "react";
 import type { PreparedSale } from "../../costs";
-import { parseDecimal } from "../../shared/domain/decimal";
-import { money, moneyText } from "../../shared/format/money";
-import { useRead } from "../../shared/reads/useRead";
-import { useApi } from "../../shared/session/PlantSession";
-import { EntryForm } from "../../shared/ui/EntryForm";
-import { ReadError } from "../../shared/ui/ReadError";
+import { parseDecimal } from "@erp/shared/domain/decimal";
+import { money, moneyText } from "@erp/shared/format/money";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi } from "@erp/shared/session/PlantSession";
+import { EntryForm } from "@erp/shared/ui/EntryForm";
+import { ReadError } from "@erp/shared/ui/ReadError";
 import { registerSale, salesPaths, type ProductChannelTerms, type SalesChannel } from "../api";
 import { feeSummary, termsOf } from "../domain/terms";
 

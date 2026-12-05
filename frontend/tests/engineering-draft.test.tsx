@@ -2,9 +2,9 @@ import React from "react";
 import { act, fireEvent, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { EngineeringPage } from "../src/engineering";
-import { toJson } from "../src/shared/api/http";
+import { toJson } from "../packages/shared/src/api/http";
 import { renderWithPlant } from "./support/renderWithPlant";
-import type { Action } from "../src/shared/session/PlantSession";
+import type { Action } from "../packages/shared/src/session/PlantSession";
 
 const product = { id: "kit", value: { code: "KIT", name: "Kit", active: true } };
 const material = { id: "mdf", value: { code: "MDF", name: "Madeira", active: true, unitId: "pl" } };

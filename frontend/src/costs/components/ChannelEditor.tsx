@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from "react";
-import { moneyText, moneyValue } from "../../shared/format/money";
-import { AmountInput } from "../../shared/ui/AmountInput";
+import { moneyText, moneyValue } from "@erp/shared/format/money";
+import { AmountInput } from "@erp/shared/ui/AmountInput";
 import {
   decimal,
   isPercent,
@@ -14,7 +14,7 @@ import {
   type SingleSetting,
   type WriteChannel,
 } from "../domain/pricing";
-import { formText } from "../../shared/ui/forms";
+import { formText } from "@erp/shared/ui/forms";
 
 const labels = {
   ...rateLabels,

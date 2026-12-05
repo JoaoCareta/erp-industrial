@@ -1,8 +1,8 @@
 import React from "react";
-import { usePagedRead } from "../../shared/reads/usePagedRead";
-import { useApi, usePermission } from "../../shared/session/PlantSession";
-import { EntryForm } from "../../shared/ui/EntryForm";
-import { ReadError } from "../../shared/ui/ReadError";
+import { usePagedRead } from "@erp/shared/reads/usePagedRead";
+import { useApi, usePermission } from "@erp/shared/session/PlantSession";
+import { EntryForm } from "@erp/shared/ui/EntryForm";
+import { ReadError } from "@erp/shared/ui/ReadError";
 import { movePieces, planningPaths } from "../api";
 import type { Part } from "../domain/assembly";
 import {

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useApi, usePermission } from "../../shared/session/PlantSession";
+import { useApi, usePermission } from "@erp/shared/session/PlantSession";
 import {
   openDraft,
   productVersion,

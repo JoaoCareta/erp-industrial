@@ -1,4 +1,4 @@
-import { urlPath, type ApiClient } from "../shared/api/http";
+import { urlPath, type ApiClient } from "@erp/shared/api/http";
 import type { Channel, ChannelPatch, CostFields } from "./domain/pricing";
 
 /** `visibleFields` ausente: a unidade não restringe campos financeiros. */

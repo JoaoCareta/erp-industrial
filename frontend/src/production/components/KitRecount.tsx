@@ -1,9 +1,9 @@
 import React from "react";
-import { formatDateTime } from "../../shared/format/dates";
-import { usePagedRead } from "../../shared/reads/usePagedRead";
-import { useRead } from "../../shared/reads/useRead";
-import { useApi, useTimeZone } from "../../shared/session/PlantSession";
-import { EntryForm } from "../../shared/ui/EntryForm";
+import { formatDateTime } from "@erp/shared/format/dates";
+import { usePagedRead } from "@erp/shared/reads/usePagedRead";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
+import { EntryForm } from "@erp/shared/ui/EntryForm";
 import {
   productionPaths,
   recount,

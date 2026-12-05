@@ -1,7 +1,7 @@
 import React from "react";
-import { kits } from "../../shared/format/quantity";
-import { useApi, usePermission } from "../../shared/session/PlantSession";
-import { EntryForm } from "../../shared/ui/EntryForm";
+import { kits } from "@erp/shared/format/quantity";
+import { useApi, usePermission } from "@erp/shared/session/PlantSession";
+import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { cancelSeparation, separate } from "../api";
 import { separationState, type AssemblyOrder } from "../domain/assembly";
 

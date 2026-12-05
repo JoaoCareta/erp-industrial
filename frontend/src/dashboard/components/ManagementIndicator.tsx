@@ -1,9 +1,9 @@
 import React from "react";
-import { money } from "../../shared/format/money";
-import { routes } from "../../shared/navigation/routes";
-import { useRead } from "../../shared/reads/useRead";
-import { useApi, useNavigate } from "../../shared/session/PlantSession";
-import { ReadError } from "../../shared/ui/ReadError";
+import { money } from "@erp/shared/format/money";
+import { routes } from "@erp/shared/navigation/routes";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi, useNavigate } from "@erp/shared/session/PlantSession";
+import { ReadError } from "@erp/shared/ui/ReadError";
 
 type Posting = {
   id: string;

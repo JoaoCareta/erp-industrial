@@ -1,6 +1,6 @@
 import React, { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import { createHttpClient } from "../shared/api/http";
-import type { Plant } from "../shared/session/PlantSession";
+import { createHttpClient } from "@erp/shared/api/http";
+import type { Plant } from "@erp/shared/session/PlantSession";
 import { forgetPlant, rememberPlant, rememberedPlant } from "./plantPreference";
 import { PlantWorkspace, StationHeader } from "./PlantWorkspace";
 import { useRoute } from "./navigation";

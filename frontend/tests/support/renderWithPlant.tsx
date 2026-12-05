@@ -1,8 +1,8 @@
 import React, { type ReactElement } from "react";
 import { render } from "@testing-library/react";
 import { vi } from "vitest";
-import type { ApiClient } from "../../src/shared/api/http";
-import { PlantSessionContext, type Action, type PlantSession } from "../../src/shared/session/PlantSession";
+import type { ApiClient } from "../../packages/shared/src/api/http";
+import { PlantSessionContext, type Action, type PlantSession } from "../../packages/shared/src/session/PlantSession";
 
 type Options = {
   api: ApiClient | ((path: string, method?: string, body?: unknown, signal?: AbortSignal) => Promise<unknown>);

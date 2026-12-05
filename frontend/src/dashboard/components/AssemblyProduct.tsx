@@ -1,7 +1,7 @@
 import React from "react";
-import { kits } from "../../shared/format/quantity";
-import { routes } from "../../shared/navigation/routes";
-import { useNavigate } from "../../shared/session/PlantSession";
+import { kits } from "@erp/shared/format/quantity";
+import { routes } from "@erp/shared/navigation/routes";
+import { useNavigate } from "@erp/shared/session/PlantSession";
 import { isFinalAssembly, partColor } from "../domain/indicators";
 
 export type AssemblyCapacity = {

@@ -1,5 +1,5 @@
 import React from "react";
-import { ItemSearch } from "../../shared/ui/ItemSearch";
+import { ItemSearch } from "@erp/shared/ui/ItemSearch";
 import type { Catalog, Kind } from "../domain/catalog";
 import { blankMaterial, blankPiece, isPiece, type MaterialLine, type Piece } from "../domain/sheet";
 import "../engineering.css";

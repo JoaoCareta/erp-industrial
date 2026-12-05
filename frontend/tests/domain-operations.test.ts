@@ -1,4 +1,4 @@
-import { counted } from "../src/shared/domain/plural";
+import { counted } from "../packages/shared/src/domain/plural";
 import { describe, expect, test } from "vitest";
 import {
   completion,
@@ -20,7 +20,7 @@ import {
   moveLabels,
   type PieceMove,
 } from "../src/planning/domain/pieceMovements";
-import { DECIMAL, JsonDecimal, parseDecimal, parsePositiveDecimal } from "../src/shared/domain/decimal";
+import { DECIMAL, JsonDecimal, parseDecimal, parsePositiveDecimal } from "../packages/shared/src/domain/decimal";
 import {
   canReverse as canReverseStock,
   movementTitles,

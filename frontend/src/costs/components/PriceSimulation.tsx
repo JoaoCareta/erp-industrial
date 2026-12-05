@@ -1,7 +1,7 @@
 import React, { useState } from "react";
-import { useRead } from "../../shared/reads/useRead";
-import { useApi } from "../../shared/session/PlantSession";
-import { ReadError } from "../../shared/ui/ReadError";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi } from "@erp/shared/session/PlantSession";
+import { ReadError } from "@erp/shared/ui/ReadError";
 import { costPaths, type CostedProduct } from "../api";
 import type { PreparedSale } from "../domain/pricing";
 import { ProductSheet } from "./ProductSheet";

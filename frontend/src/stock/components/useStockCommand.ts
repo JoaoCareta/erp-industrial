@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { useIdempotentCommand, type Outcome } from "../../shared/commands/useIdempotentCommand";
-import { useApi, useCommandKey } from "../../shared/session/PlantSession";
+import { useIdempotentCommand, type Outcome } from "@erp/shared/commands/useIdempotentCommand";
+import { useApi, useCommandKey } from "@erp/shared/session/PlantSession";
 import { sendStockIntent } from "../api";
 import { parseStockIntent, type Balance, type Movement, type Operation } from "../domain/movements";
 

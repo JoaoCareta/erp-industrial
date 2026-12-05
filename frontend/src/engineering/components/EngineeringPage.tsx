@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { StatusLine } from "../../shared/ui/StatusLine";
-import { useApi } from "../../shared/session/PlantSession";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { useApi } from "@erp/shared/session/PlantSession";
 import { loadCatalog, materialCatalogs, removeItem, saveItem } from "../api";
 import { emptyCatalog, type Catalog, type ItemValue, type Kind, type PhotoChange } from "../domain/catalog";
 import { CatalogPanel } from "./CatalogPanel";

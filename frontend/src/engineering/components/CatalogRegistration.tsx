@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { useApi } from "../../shared/session/PlantSession";
-import { ReadError } from "../../shared/ui/ReadError";
+import { useApi } from "@erp/shared/session/PlantSession";
+import { ReadError } from "@erp/shared/ui/ReadError";
 import { loadCatalog, removeItem, saveItem } from "../api";
 import type { Catalog, FormKind, Item, ItemValue, Kind, PhotoChange } from "../domain/catalog";
 import { CatalogPanel } from "./CatalogPanel";

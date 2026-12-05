@@ -1,13 +1,13 @@
 import React from "react";
-import { formatDateTime } from "../../shared/format/dates";
-import { displayQuantity } from "../../shared/format/quantity";
-import { useRead } from "../../shared/reads/useRead";
-import { useApi, useTimeZone } from "../../shared/session/PlantSession";
-import { EntryForm } from "../../shared/ui/EntryForm";
+import { formatDateTime } from "@erp/shared/format/dates";
+import { displayQuantity } from "@erp/shared/format/quantity";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
+import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { productionPaths, receiveIntermediate, type InternalBalance, type ReceiptLine } from "../api";
 import type { OutputMaterial } from "../domain/order";
 import { ProductionError } from "./common";
-import { StatusLine } from "../../shared/ui/StatusLine";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
 
 type Props = { orderId: string; output: OutputMaterial; canReceive: boolean; refresh: () => void };
 

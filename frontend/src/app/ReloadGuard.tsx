@@ -1,5 +1,5 @@
 import React, { useRef } from "react";
-import { ConfirmDialog } from "../shared/ui/ConfirmDialog";
+import { ConfirmDialog } from "@erp/shared/ui/ConfirmDialog";
 
 /**
  * Formulários da tela com algo digitado depois do último envio. Um formulário que saiu da tela (Cancelar, Fechar

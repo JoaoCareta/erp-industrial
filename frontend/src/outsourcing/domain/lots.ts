@@ -1,5 +1,5 @@
-import { formatDate } from "../../shared/format/dates";
-import { formatCents, minorUnits } from "../../shared/format/money";
+import { formatDate } from "@erp/shared/format/dates";
+import { formatCents, minorUnits } from "@erp/shared/format/money";
 
 /** `registered`: a peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros. */
 export type SourceOrder = {

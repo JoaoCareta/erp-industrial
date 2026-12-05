@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import type { Directory } from "../domain/administration";
 import type { Administration } from "./useAdministration";
-import { counted } from "../../shared/domain/plural";
+import { counted } from "@erp/shared/domain/plural";
 
 /** Setores da unidade, cadastrados na própria tela de equipes; só sai o setor que nenhuma equipe usa. */
 export function SectorManager({ directory, admin }: Readonly<{ directory: Directory; admin: Administration }>) {

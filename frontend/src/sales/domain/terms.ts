@@ -1,4 +1,4 @@
-import { formatCents, minorUnits } from "../../shared/format/money";
+import { formatCents, minorUnits } from "@erp/shared/format/money";
 import type { ProductChannelTerms, SaleChannelTerms } from "../api";
 
 export function termsOf(

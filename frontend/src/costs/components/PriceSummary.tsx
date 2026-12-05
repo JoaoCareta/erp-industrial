@@ -1,5 +1,5 @@
 import React from "react";
-import { minorUnits } from "../../shared/format/money";
+import { minorUnits } from "@erp/shared/format/money";
 import { currency, percent, rateKeys, rateLabels, type Channel, type outcome } from "../domain/pricing";
 import type { EditorSlots } from "./ChannelEditor";
 

@@ -16,7 +16,7 @@ if ($Stage -eq 'Fast') {
     Frontend @('run','typecheck')
     Frontend @('test')
     Frontend @('run','api:types')
-    git diff --exit-code -- frontend/src/shared/api/schema.d.ts
+    git diff --exit-code -- frontend/packages/shared/src/api/schema.d.ts
     return
 }
 $project = 'erp-check-' + [guid]::NewGuid().ToString('N')

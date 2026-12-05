@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { byName, useDebounced, usePagedRead } from "../../shared/reads/usePagedRead";
-import { useApi } from "../../shared/session/PlantSession";
+import { byName, useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
+import { useApi } from "@erp/shared/session/PlantSession";
 import { administrationPaths } from "../api";
 import {
   profileName,

@@ -1,9 +1,9 @@
 import React, { type ReactNode } from "react";
-import { formatDateTime } from "../../shared/format/dates";
-import { useRead, useSnapshotExpiry } from "../../shared/reads/useRead";
-import { useApi, useTimeZone } from "../../shared/session/PlantSession";
-import { ReadError } from "../../shared/ui/ReadError";
-import { StatusLine } from "../../shared/ui/StatusLine";
+import { formatDateTime } from "@erp/shared/format/dates";
+import { useRead, useSnapshotExpiry } from "@erp/shared/reads/useRead";
+import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
+import { ReadError } from "@erp/shared/ui/ReadError";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
 
 type Snapshot<T> = { asOf: string; expiresAt?: string | null; rows: T[] };
 type Props<T> = { title: string; source: string; empty: string; refresh: number; children: (rows: T[]) => ReactNode };

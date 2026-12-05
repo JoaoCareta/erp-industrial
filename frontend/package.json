@@ -3,15 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc -b && vite build",
     "test": "vitest run --coverage",
     "e2e": "playwright test",
-    "api:types": "openapi-typescript ../docs/openapi.json -o src/shared/api/schema.d.ts",
+    "api:types": "openapi-typescript ../docs/openapi.json -o packages/shared/src/api/schema.d.ts",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "typecheck": "tsc -b tsconfig.test.json",
     "mutation": "stryker run"
   },
   "dependencies": {

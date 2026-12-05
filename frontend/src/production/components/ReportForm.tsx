@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { parsePositiveDecimal } from "../../shared/domain/decimal";
+import { parsePositiveDecimal } from "@erp/shared/domain/decimal";
 import type { MaterialUse, ReportData } from "../domain/execution";
 
 type Props = {

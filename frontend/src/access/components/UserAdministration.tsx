@@ -1,7 +1,7 @@
 import React, { useState } from "react";
-import { StatusLine } from "../../shared/ui/StatusLine";
-import { loaded, useRead } from "../../shared/reads/useRead";
-import { useApi } from "../../shared/session/PlantSession";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { loaded, useRead } from "@erp/shared/reads/useRead";
+import { useApi } from "@erp/shared/session/PlantSession";
 import { administrationPaths } from "../api";
 import { AccessHistory } from "./AccessHistory";
 import type { Directory, Person, Team } from "../domain/administration";

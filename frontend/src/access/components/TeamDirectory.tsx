@@ -1,6 +1,6 @@
 import React from "react";
 import { type Directory, type Team } from "../domain/administration";
-import { counted } from "../../shared/domain/plural";
+import { counted } from "@erp/shared/domain/plural";
 import { SectorManager } from "./Sectors";
 import type { Administration } from "./useAdministration";
 

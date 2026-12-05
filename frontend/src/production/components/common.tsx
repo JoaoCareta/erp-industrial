@@ -1,7 +1,7 @@
 import React from "react";
-import { displayQuantity } from "../../shared/format/quantity";
-import { useNavigate } from "../../shared/session/PlantSession";
-import { ReadError } from "../../shared/ui/ReadError";
+import { displayQuantity } from "@erp/shared/format/quantity";
+import { useNavigate } from "@erp/shared/session/PlantSession";
+import { ReadError } from "@erp/shared/ui/ReadError";
 import type { MaterialUse } from "../domain/execution";
 import "../production.css";
 

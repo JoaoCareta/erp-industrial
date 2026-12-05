@@ -5,6 +5,7 @@ build/
 /frontend/dist/
 /frontend/coverage/
 /frontend/test-results/
+/frontend/*.tsbuildinfo
 /reports/
 /.env
 *.log

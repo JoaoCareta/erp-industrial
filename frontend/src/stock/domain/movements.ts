@@ -1,4 +1,4 @@
-import { isDecimal, isKey, isRecord } from "../../shared/commands/intent";
+import { isDecimal, isKey, isRecord } from "@erp/shared/commands/intent";
 
 export type StockItem = { id: string; code: string; name: string };
 export type StockCategory = "raw" | "subproduct" | "product";

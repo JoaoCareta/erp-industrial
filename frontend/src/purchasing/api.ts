@@ -1,4 +1,4 @@
-import { urlPath, type ApiClient } from "../shared/api/http";
+import { urlPath, type ApiClient } from "@erp/shared/api/http";
 
 export type PurchaseMaterial = { id: string; name: string; unitId: string; unitCode: string; canReceive: boolean };
 export type Purchase = {

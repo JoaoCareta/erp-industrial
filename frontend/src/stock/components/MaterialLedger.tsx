@@ -1,5 +1,5 @@
 import React from "react";
-import { displayQuantity as display } from "../../shared/format/quantity";
+import { displayQuantity as display } from "@erp/shared/format/quantity";
 import { canReverse, movementTitles, type Movement } from "../domain/movements";
 
 type Props = {

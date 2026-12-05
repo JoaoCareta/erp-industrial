@@ -1,10 +1,10 @@
 import React, { useRef, useState } from "react";
 import { orderNumber } from "../../production";
-import { useDebounced, usePagedRead } from "../../shared/reads/usePagedRead";
-import { useRead } from "../../shared/reads/useRead";
-import { useApi, useAllowed } from "../../shared/session/PlantSession";
-import { EntryForm } from "../../shared/ui/EntryForm";
-import { ReadError } from "../../shared/ui/ReadError";
+import { useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi, useAllowed } from "@erp/shared/session/PlantSession";
+import { EntryForm } from "@erp/shared/ui/EntryForm";
+import { ReadError } from "@erp/shared/ui/ReadError";
 import { dispatchLot, outsourcingPaths } from "../api";
 import {
   serviceOf,
@@ -17,7 +17,7 @@ import {
 } from "../domain/lots";
 import { LotDetail, LotQuantities } from "./LotDetail";
 import "../lots.css";
-import { StatusLine } from "../../shared/ui/StatusLine";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
 
 /** Totais de todos os lotes, somados pelo servidor: a lista ao lado mostra só uma página. */
 function Overview({ summary }: Readonly<{ summary: LotSummary[] }>) {

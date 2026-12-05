@@ -1,9 +1,9 @@
 import React, { useState } from "react";
-import { todayIn, withinYear } from "../../shared/format/dates";
-import { useLiveRefresh } from "../../shared/reads/useLiveRefresh";
-import { useRead } from "../../shared/reads/useRead";
-import { useApi, usePlantSession, useTimeZone } from "../../shared/session/PlantSession";
-import { ReadError } from "../../shared/ui/ReadError";
+import { todayIn, withinYear } from "@erp/shared/format/dates";
+import { useLiveRefresh } from "@erp/shared/reads/useLiveRefresh";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi, usePlantSession, useTimeZone } from "@erp/shared/session/PlantSession";
+import { ReadError } from "@erp/shared/ui/ReadError";
 import { dashboardAccess } from "../domain/access";
 import type { ShiftEvent } from "../domain/indicators";
 import { useDashboardChanges } from "../hooks/useDashboardChanges";

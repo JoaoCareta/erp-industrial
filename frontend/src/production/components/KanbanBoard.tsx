@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { useIdempotentCommand } from "../../shared/commands/useIdempotentCommand";
-import { useAllowed, useCommandKey, usePermission } from "../../shared/session/PlantSession";
+import { useIdempotentCommand } from "@erp/shared/commands/useIdempotentCommand";
+import { useAllowed, useCommandKey, usePermission } from "@erp/shared/session/PlantSession";
 import { parseReport, type ReportIntent } from "../domain/intents";
 import type { WorkTarget } from "../domain/kanban";
 import { Board } from "./Board";

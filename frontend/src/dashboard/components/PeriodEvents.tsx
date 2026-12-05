@@ -1,7 +1,7 @@
 import React from "react";
-import { formatDateTime } from "../../shared/format/dates";
-import { routes } from "../../shared/navigation/routes";
-import { usePlantSession, useTimeZone } from "../../shared/session/PlantSession";
+import { formatDateTime } from "@erp/shared/format/dates";
+import { routes } from "@erp/shared/navigation/routes";
+import { usePlantSession, useTimeZone } from "@erp/shared/session/PlantSession";
 import { dashboardAccess } from "../domain/access";
 import { eventGroups, eventTotal, type ShiftEvent } from "../domain/indicators";
 

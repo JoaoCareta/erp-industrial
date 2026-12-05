@@ -1,12 +1,12 @@
 import React from "react";
-import { displayQuantity as display } from "../../shared/format/quantity";
-import { useRead } from "../../shared/reads/useRead";
-import { useApi } from "../../shared/session/PlantSession";
-import { ReadError } from "../../shared/ui/ReadError";
+import { displayQuantity as display } from "@erp/shared/format/quantity";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi } from "@erp/shared/session/PlantSession";
+import { ReadError } from "@erp/shared/ui/ReadError";
 import { stockPaths } from "../api";
 import { STOCK_READ_ERROR, type ProductBalance, type StockItem } from "../domain/movements";
 import { RelatedItems, StockSummary } from "./StockSummary";
-import { StatusLine } from "../../shared/ui/StatusLine";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
 
 const kits = (amount: number) => display(String(amount), amount === 1 ? "kit" : "kits");
 

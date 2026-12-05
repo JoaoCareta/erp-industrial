@@ -1,10 +1,10 @@
 import React, { useState } from "react";
-import { refusalDetail } from "../../shared/api/http";
-import { formatDateTime } from "../../shared/format/dates";
-import { integerFormat } from "../../shared/format/quantity";
-import { routes } from "../../shared/navigation/routes";
-import { useRead } from "../../shared/reads/useRead";
-import { useAllowed, useApi, useNavigate, useTimeZone } from "../../shared/session/PlantSession";
+import { refusalDetail } from "@erp/shared/api/http";
+import { formatDateTime } from "@erp/shared/format/dates";
+import { integerFormat } from "@erp/shared/format/quantity";
+import { routes } from "@erp/shared/navigation/routes";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useAllowed, useApi, useNavigate, useTimeZone } from "@erp/shared/session/PlantSession";
 import { productionPaths, reportStage } from "../api";
 import { consumptionLabel, orderNumber, type Execution, type StepProgress } from "../domain/execution";
 import type { ReportIntent } from "../domain/intents";
@@ -12,7 +12,7 @@ import type { WorkTarget } from "../domain/kanban";
 import { MaterialTotals, ProductionError } from "./common";
 import type { ReportCommand } from "./KanbanBoard";
 import { ReportArea } from "./ReportArea";
-import { StatusLine } from "../../shared/ui/StatusLine";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
 
 type Props = { target: WorkTarget; canReport: boolean; back: () => void; command: ReportCommand; resume: () => void };
 

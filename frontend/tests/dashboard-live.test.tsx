@@ -3,7 +3,7 @@ import { act, cleanup, renderHook, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { ShiftDashboard } from "../src/dashboard";
 import { useDashboardChanges } from "../src/dashboard/hooks/useDashboardChanges";
-import { ApiError, type ApiClient } from "../src/shared/api/http";
+import { ApiError, type ApiClient } from "../packages/shared/src/api/http";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 afterEach(() => {
