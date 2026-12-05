@@ -98,7 +98,11 @@ async function newOrder() {
   await enter("Quantidade de kits", "100");
 }
 
-test("confere 58 placas, registra a avaria e consulta a diferença do custeio no encerramento", async () => {
+/**
+ * Produção interna custeada: o servidor guarda estimativa, conferência e encerramento; [start] diz o que já aconteceu.
+ * A jornada fica em dois testes para que cada um caiba no tempo de um teste mesmo com a máquina carregada.
+ */
+async function costedOrder(start: { estimated: boolean; checked: boolean }) {
   const order = {
     ...released,
     output: {
@@ -109,8 +113,7 @@ test("confere 58 placas, registra a avaria e consulta a diferença do custeio no
       unitCode: "PL",
     },
   };
-  let checked = false;
-  let estimated = false;
+  let { checked, estimated } = start;
   let closed = false;
   const view = () => ({
     estimateSource: estimated ? "Ensaio de corte" : null,
@@ -159,6 +162,10 @@ test("confere 58 placas, registra a avaria e consulta a diferença do custeio no
   );
   await open();
   await click(/Carrinho de madeira/);
+}
+
+test("registra a estimativa do custeio, confere 58 placas e registra a avaria", async () => {
+  await costedOrder({ estimated: false, checked: false });
   await enter("Custo provisório por unidade (R$)", "4");
   await enter("Origem da estimativa", "Ensaio de corte");
   await click("Registrar estimativa");
@@ -170,6 +177,10 @@ test("confere 58 placas, registra a avaria e consulta a diferença do custeio no
     expect(screen.getByText("Aprovadas", { selector: "dt" }).nextElementSibling?.textContent).toBe("58 PL");
     expect(screen.getByText("Perdas", { selector: "dt" }).nextElementSibling?.textContent).toBe("2 PL");
   });
+});
+
+test("consulta a diferença do custeio no encerramento da produção conferida", async () => {
+  await costedOrder({ estimated: true, checked: true });
   await enter("Motivo do encerramento", "Fim do lote");
   await enter("Custo total apurado (R$)", "290");
   await click("Confirmar encerramento");
