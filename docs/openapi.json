@@ -4436,7 +4436,7 @@
         }
       },
       "put": {
-        "summary": "Gravar o R$/hora das etapas informadas; as demais continuam como estão",
+        "summary": "Gravar o R$/hora das etapas informadas (configuração da gestão, costs.write); as demais continuam como estão",
         "parameters": [
           {
             "name": "plant",

@@ -85,13 +85,45 @@ function inputsOf(form: HTMLFormElement, stages: string[]): CostInputs {
   };
 }
 
-type Props = { product: CostedProduct; quote: Quote | null; onCost: (value: Costing | null) => void };
+/** Salva na fábrica o R$/hora do formulário; só para quem configura Custos e vê os custos. */
+function SaveRates({ names, shown }: Readonly<{ names: string[]; shown: boolean }>) {
+  const api = useApi();
+  const [saved, setSaved] = useState<boolean | null>(null);
+  if (!shown) return null;
+  async function save(form: HTMLFormElement) {
+    const inputs = inputsOf(form, names);
+    setSaved(null);
+    try {
+      await saveStageRates(api, Object.fromEntries(inputs.stages.map((s) => [s.name, s.rate])));
+      setSaved(true);
+    } catch {
+      setSaved(false);
+    }
+  }
+  return (
+    <>
+      <button type="button" onClick={(e) => e.currentTarget.form && void save(e.currentTarget.form)}>
+        Salvar R$/hora
+      </button>
+      {saved === true && <output>R$/hora salvo para a fábrica.</output>}
+      {saved === false && <p role="alert">Não foi possível salvar o R$/hora. Confira os valores e tente novamente.</p>}
+    </>
+  );
+}
+
+type Props = {
+  product: CostedProduct;
+  quote: Quote | null;
+  onCost: (value: Costing | null) => void;
+  /** Configura Custos: só assim o R$/hora pode ser salvo na fábrica. */
+  canManage: boolean;
+};
 
 /**
- * Qualquer alteração descarta o custo anterior: o resultado sempre corresponde aos campos visíveis.
- * O R$/hora calculado fica gravado na fábrica e volta preenchido em qualquer produto com a mesma etapa.
+ * Qualquer alteração descarta o custo anterior. Calcular nunca grava: o R$/hora é configuração da gestão, salvo por
+ * quem configura Custos, e volta preenchido em qualquer produto com a mesma etapa.
  */
-export function CostForm({ product, quote, onCost }: Readonly<Props>) {
+export function CostForm({ product, quote, onCost, canManage }: Readonly<Props>) {
   const api = useApi();
   const stages = useStages(product);
   // Sem custos visíveis o servidor não devolve nem aceita taxas: a simulação segue sem gravar.
@@ -112,7 +144,6 @@ export function CostForm({ product, quote, onCost }: Readonly<Props>) {
     setError(false);
     onCost(null);
     try {
-      if (keepsRates) await saveStageRates(api, Object.fromEntries(inputs.stages.map((s) => [s.name, s.rate])));
       const value = await simulate(api, product.productId, String(product.version), inputs);
       if (current === revision.current) onCost({ inputs, quote: value });
     } catch {
@@ -158,6 +189,7 @@ export function CostForm({ product, quote, onCost }: Readonly<Props>) {
               <AmountInput name="external" defaultValue="0" required />
             </label>
             <button type="submit">Calcular custo</button>
+            <SaveRates names={names} shown={canManage} />
           </div>
         </fieldset>
       </form>

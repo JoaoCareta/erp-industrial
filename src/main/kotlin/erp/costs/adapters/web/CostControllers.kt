@@ -89,14 +89,10 @@ class CostingController(private val costing: CostingService, private val authori
     @RequiresAction(Permission.COSTS_OPEN, Permission.COSTS_SIMULATE)
     fun rates(access: PlantAccess): Map<String, String> = if (seesCosts(access)) costing.rates(access.plant) else emptyMap()
 
-    /** Quem simula com custos visíveis grava as taxas que digitou, por nome da etapa. */
-    @ScopedProjection
+    /** A taxa por hora é configuração da gestão: grava quem configura Custos, por nome da etapa. Simular não grava. */
     @PutMapping("/stage-rates")
-    @RequiresAction(Permission.COSTS_OPEN, Permission.COSTS_SIMULATE)
-    fun saveRates(access: PlantAccess, @RequestBody rates: Map<String, String>) {
-        if (!seesCosts(access)) forbidden()
-        costing.saveRates(access.plant, rates, access.actor)
-    }
+    @RequiresAction(Permission.COSTS_OPEN, Permission.COSTS_WRITE)
+    fun saveRates(access: PlantAccess, @RequestBody rates: Map<String, String>) = costing.saveRates(access.plant, rates, access.actor)
 
     private fun seesCosts(access: PlantAccess) =
         CostFields.of(authorizer.unitScope(access.actor, Permission.COSTS_OPEN, access.plant)).costs

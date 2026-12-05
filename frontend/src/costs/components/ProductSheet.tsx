@@ -60,7 +60,7 @@ function Sheet({ product, canManage, canSimulate, onPrepareSale, channels, open 
       />
       <div hidden={tab !== "cost"}>
         {canSeeCosts && canSimulate ? (
-          <CostForm product={product} quote={cost?.quote ?? null} onCost={setCost} />
+          <CostForm product={product} quote={cost?.quote ?? null} onCost={setCost} canManage={canManage} />
         ) : (
           <ProductRoute product={product} />
         )}

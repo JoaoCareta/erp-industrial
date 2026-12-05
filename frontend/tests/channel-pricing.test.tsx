@@ -85,7 +85,7 @@ test("um custo por ficha alimenta o desconto e o resultado do canal selecionado"
   fireEvent.change(screen.getByLabelText("R$/hora em Corte"), { target: { value: "10" } });
   fireEvent.click(button("Calcular custo"));
   await screen.findByText("R$ 6,16");
-  expect(api).toHaveBeenCalledWith("costs/stage-rates", "PUT", { Corte: "10" });
+  expect(api).not.toHaveBeenCalledWith("costs/stage-rates", "PUT", expect.anything());
   expect(api).toHaveBeenCalledWith("costs/products/p/versions/1/simulation", "POST", {
     method: "average",
     external: "0",
@@ -328,7 +328,7 @@ test("editores ficam abaixo da linha escolhida e o preço negociado sobrevive à
   expect((screen.getByLabelText("Preço final (R$)") as HTMLInputElement).value).toBe("17");
 });
 
-test("o R$/hora gravado volta preenchido ao reabrir o produto e o ponto vira vírgula com duas casas", async () => {
+test("a gestão salva o R$/hora, que volta preenchido ao reabrir o produto com o ponto virando vírgula", async () => {
   const { api } = fixture();
   await openProduct();
   const rate = screen.getByLabelText("R$/hora em Corte") as HTMLInputElement;
@@ -336,10 +336,23 @@ test("o R$/hora gravado volta preenchido ao reabrir o produto e o ponto vira ví
   expect(rate.value).toBe("12,34");
   fireEvent.click(button("Calcular custo"));
   await screen.findByText("R$ 6,16");
+  expect(api).not.toHaveBeenCalledWith("costs/stage-rates", "PUT", expect.anything());
+  fireEvent.click(button("Salvar R$/hora"));
+  await screen.findByText("R$/hora salvo para a fábrica.");
   expect(api).toHaveBeenCalledWith("costs/stage-rates", "PUT", { Corte: "12.34" });
   fireEvent.change(screen.getByLabelText("Produto e versão"), { target: { value: "" } });
   fireEvent.change(screen.getByLabelText("Produto e versão"), { target: { value: "p|1" } });
   expect(((await screen.findByLabelText("R$/hora em Corte")) as HTMLInputElement).value).toBe("12,34");
+});
+
+test("quem só simula calcula o custo sem salvar o R$/hora da fábrica", async () => {
+  const { api } = fixture(undefined, false);
+  await openProduct();
+  fireEvent.change(screen.getByLabelText("R$/hora em Corte"), { target: { value: "10" } });
+  fireEvent.click(button("Calcular custo"));
+  await screen.findByText("R$ 6,16");
+  expect(screen.queryByRole("button", { name: "Salvar R$/hora" })).toBeNull();
+  expect(api).not.toHaveBeenCalledWith("costs/stage-rates", "PUT", expect.anything());
 });
 
 test("o preço base salvo no custo volta preenchido, avisa o resultado e pode ser apagado", async () => {

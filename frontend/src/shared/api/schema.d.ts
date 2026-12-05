@@ -6572,7 +6572,7 @@ export interface paths {
                 };
             };
         };
-        /** Gravar o R$/hora das etapas informadas; as demais continuam como estão */
+        /** Gravar o R$/hora das etapas informadas (configuração da gestão, costs.write); as demais continuam como estão */
         put: {
             parameters: {
                 query?: never;

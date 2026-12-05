@@ -12,10 +12,12 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.put
+import org.springframework.test.web.servlet.request.RequestPostProcessor
 import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.ObjectMapper
+import java.util.UUID
 
-/** O R$/hora digitado na simulação volta preenchido na próxima abertura do produto. */
+/** O R$/hora gravado pela gestão volta preenchido na próxima simulação do produto. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -33,8 +35,8 @@ class StageRateSettingsTest @Autowired constructor(
         return json.readTree(response.contentAsString).properties().associate { it.key to it.value.stringValue() }
     }
 
-    private fun save(body: String) = mvc.put(path) {
-        with(admin)
+    private fun save(body: String, actor: RequestPostProcessor = admin) = mvc.put(path) {
+        with(actor)
         contentType = MediaType.APPLICATION_JSON
         content = body
     }.andReturn().response.status
@@ -56,5 +58,28 @@ class StageRateSettingsTest @Autowired constructor(
             assertEquals(400, save(body), body)
         }
         assertEquals(mapOf("Corte Laser" to "10.50", "Limpeza" to "0.00"), read())
+    }
+
+    /** C5: a taxa por hora é configuração da gestão; quem só simula, mesmo vendo os custos, não altera nada. */
+    @Test fun onlyWhoWritesCostsSavesTheRates() {
+        val id = UUID.randomUUID()
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values (?,'mundo-eduk',?,?,'Orçamentista')",
+            id,
+            System.getenv("OIDC_ISSUER"),
+            id.toString(),
+        )
+        db.update("insert into user_policy(plant_id,account_id) values ('eduk',?)", id)
+        fun allow(key: String) =
+            db.update("insert into person_rule(plant_id,account_id,permission_key,decision) values ('eduk',?,?,'allow')", id, key)
+        listOf("costs.open", "costs.simulate", "costs.data.costs", "costs.data.prices", "costs.data.margin").forEach(::allow)
+        val person = jwt().jwt { it.subject(id.toString()).issuer(System.getenv("OIDC_ISSUER")) }
+        val before = audits()
+        assertEquals(403, save("""{"Corte":"10"}""", person))
+        assertEquals(emptyMap<String, String>(), read())
+        assertEquals(before, audits())
+        allow("costs.write")
+        assertEquals(200, save("""{"Corte":"10"}""", person))
+        assertEquals(mapOf("Corte" to "10.00"), read())
     }
 }
