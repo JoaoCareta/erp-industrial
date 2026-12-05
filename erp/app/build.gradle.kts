@@ -8,6 +8,8 @@ dependencies {
     implementation(project(":platform:access"))
     implementation(project(":erp:engineering-api"))
     implementation(project(":erp:engineering"))
+    implementation(project(":erp:stock-api"))
+    implementation(project(":erp:stock"))
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
