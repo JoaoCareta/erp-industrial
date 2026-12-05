@@ -129,16 +129,21 @@ class SalesChannelService(
         return cents
     }
 
-    /** O bloqueio da fábrica serializa as alterações, inclusive o primeiro uso de um canal inicial ainda sem linha gravada. */
+    /**
+     * O bloqueio da fábrica serializa as alterações, inclusive o primeiro uso de um canal inicial ainda sem linha gravada.
+     * Sem mudança, devolve o canal sem gravar, auditar nem publicar (ADR 0010), como [changeBasePrice] e [listing].
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun change(plant: PlantId, id: String, change: ChannelChange, actor: Actor): ChannelSettings {
         SalesChannels.requireValidId(id)
         plants.lock(plant)
-        return SalesChannels.change(id, list(plant), change).also {
-            channels.store(plant, it)
-            audit.record(actor, AuditedOperation.CHANNEL_CHANGE, "$plant/$id", change.toString())
-            events.publishEvent(ChannelChanged(plant, id))
-        }
+        val current = list(plant)
+        val updated = SalesChannels.change(id, current, change)
+        if (updated == current.find { it.id == id }) return updated
+        channels.store(plant, updated)
+        audit.record(actor, AuditedOperation.CHANNEL_CHANGE, "$plant/$id", change.toString())
+        events.publishEvent(ChannelChanged(plant, id))
+        return updated
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
