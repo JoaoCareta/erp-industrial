@@ -15,7 +15,8 @@ export type DirectoryCommand = {
   mode: "create" | "edit" | "delete";
   /** Sem `revision` (setor), a exclusão vai sem revisão. */
   item?: { id: string; revision?: number };
-  data?: PersonInput | TeamInput | ProfileInput | { name: string };
+  data?:
+    PersonInput | TeamInput | ProfileInput | { name: string; productionStep: boolean } | { productionStep: boolean };
 };
 
 type Entry = { id: string; body?: object; revision?: number };

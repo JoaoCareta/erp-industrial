@@ -41,8 +41,8 @@ class JdbcPolicyRepository(private val db: JdbcTemplate) : PolicyRepository {
     ) > 0
 
     override fun sectors(plant: PlantId): List<Sector> = db.query(
-        "select id,name from sector where plant_id=? order by name,id",
-        { row, _ -> Sector(row.getString(1), row.getString(2)) },
+        "select id,name,production_step from sector where plant_id=? order by name,id",
+        { row, _ -> Sector(row.getString(1), row.getString(2), row.getBoolean(3)) },
         plant.value,
     )
 

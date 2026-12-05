@@ -40,7 +40,8 @@ export type Directory = {
   capabilities: Capability[];
   teams: Team[];
   profiles: Profile[];
-  sectors: Named[];
+  /** `productionStep` falso: setor administrativo, fora das etapas do roteiro da Engenharia. */
+  sectors: (Named & { productionStep: boolean })[];
   modules: AccessModule[];
 };
 export type PersonInput = Pick<Person, "name" | "login" | "administrator" | "teamIds" | "rules"> & {

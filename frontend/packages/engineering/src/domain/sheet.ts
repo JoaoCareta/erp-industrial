@@ -35,6 +35,22 @@ type SheetRequest = {
 };
 
 export const standardSteps = ["corte", "lixamento", "pintura", "montagem"];
+/** Limite de caracteres do nome da etapa, o mesmo do servidor. */
+export const STEP_NAME_MAX = 80;
+
+/**
+ * Etapas oferecidas no roteiro, na ordem das listas: o servidor casa etapa e setor sem diferenciar maiúsculas, então
+ * "Pintura" do setor e "pintura" padrão são a mesma escolha e fica a primeira grafia.
+ */
+export function stepChoices(...lists: string[][]): string[] {
+  const seen = new Set<string>();
+  return lists.flat().filter((step) => {
+    const key = step.toLocaleLowerCase("pt-BR");
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 export const blankPiece = (): Piece => ({ partId: "", quantity: 1, steps: [] });
 export const blankMaterial = (): MaterialLine => ({ materialId: "", quantity: "1", unitId: "" });
 export const firstSheet = (): EditableSheet => ({ lines: [{ key: 1, item: blankPiece() }] });

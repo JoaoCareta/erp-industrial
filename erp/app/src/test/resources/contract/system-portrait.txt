@@ -4,7 +4,7 @@ route|DELETE /api/units/{plant}/catalog/{kind}/{id}|erp.engineering.adapters.web
 route|DELETE /api/units/{plant}/products/{product}/drafts/{id}|erp.engineering.adapters.web.SheetController#removeDraft|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|DELETE /api/units/{plant}/user-administration/people/{id}|erp.access.adapters.web.UserAdministrationController#deletePerson|auth=Authorizer|unit=administration
 route|DELETE /api/units/{plant}/user-administration/profiles/{id}|erp.access.adapters.web.UserAdministrationController#deleteProfile|auth=Authorizer|unit=administration
-route|DELETE /api/units/{plant}/user-administration/sectors/{id}|erp.access.adapters.web.UserAdministrationController#deleteSector|auth=Authorizer|unit=administration
+route|DELETE /api/units/{plant}/user-administration/sectors/{id}|erp.access.adapters.web.SectorAdministrationController#deleteSector|auth=Authorizer|unit=administration
 route|DELETE /api/units/{plant}/user-administration/teams/{id}|erp.access.adapters.web.UserAdministrationController#deleteTeam|auth=Authorizer|unit=administration
 route|GET /api/me/context|erp.access.adapters.web.AccountsController#context|auth=SignedInRoute|unit=-
 route|GET /api/ready/detail|erp.shared.web.Readiness#detail|auth=SignedInRoute|unit=-
@@ -50,6 +50,7 @@ route|GET /api/units/{plant}/products/{product}/versions|erp.engineering.adapter
 route|GET /api/units/{plant}/purchases/materials|erp.purchasing.adapters.web.PurchaseController#materials|auth=RequiresAction:purchases.open|unit=purchases
 route|GET /api/units/{plant}/purchases/summary|erp.purchasing.adapters.web.PurchaseController#summary|auth=RequiresAction:purchases.open|unit=purchases
 route|GET /api/units/{plant}/purchases|erp.purchasing.adapters.web.PurchaseController#history|auth=RequiresAction:purchases.open|unit=purchases
+route|GET /api/units/{plant}/route-steps|erp.engineering.adapters.web.RouteStepController#list|auth=RequiresAction:engineering.open|unit=engineering
 route|GET /api/units/{plant}/sales/channel-terms|erp.sales.adapters.web.SalesController#terms|auth=RequiresAction:sales.open|unit=sales
 route|GET /api/units/{plant}/sales/channels|erp.sales.adapters.web.SalesController#channels|auth=RequiresAction:sales.open|unit=sales
 route|GET /api/units/{plant}/sales/products|erp.sales.adapters.web.SalesController#products|auth=RequiresAction:sales.open|unit=sales
@@ -75,7 +76,7 @@ route|POST /api/units/{plant}/products/{product}/drafts/{id}/publication|erp.eng
 route|POST /api/units/{plant}/products/{product}/drafts|erp.engineering.adapters.web.SheetController#create|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|POST /api/units/{plant}/user-administration/people|erp.access.adapters.web.UserAdministrationController#createPerson|auth=Authorizer|unit=administration
 route|POST /api/units/{plant}/user-administration/profiles|erp.access.adapters.web.UserAdministrationController#createProfile|auth=Authorizer|unit=administration
-route|POST /api/units/{plant}/user-administration/sectors|erp.access.adapters.web.UserAdministrationController#createSector|auth=Authorizer|unit=administration
+route|POST /api/units/{plant}/user-administration/sectors|erp.access.adapters.web.SectorAdministrationController#createSector|auth=Authorizer|unit=administration
 route|POST /api/units/{plant}/user-administration/teams|erp.access.adapters.web.UserAdministrationController#createTeam|auth=Authorizer|unit=administration
 route|PUT /api/units/{plant}/catalog/{kind}/{id}|erp.engineering.adapters.web.CatalogController#update|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|PUT /api/units/{plant}/costs/internal-orders/{id}/estimate/correction|erp.costs.adapters.web.InternalCostController#correctEstimate|auth=RequiresAction:orders.close+admin.open|unit=costs
@@ -111,6 +112,7 @@ route|PUT /api/units/{plant}/stock/materials/{materialId}/receipts/{requestId}|e
 route|PUT /api/units/{plant}/stock/materials/{materialId}/reversals/{requestId}|erp.stock.adapters.web.StockController#reverse|auth=RequiresAction:stock.open+stock.write|unit=stock
 route|PUT /api/units/{plant}/user-administration/people/{id}|erp.access.adapters.web.UserAdministrationController#updatePerson|auth=Authorizer|unit=administration
 route|PUT /api/units/{plant}/user-administration/profiles/{id}|erp.access.adapters.web.UserAdministrationController#updateProfile|auth=Authorizer|unit=administration
+route|PUT /api/units/{plant}/user-administration/sectors/{id}|erp.access.adapters.web.SectorAdministrationController#markSector|auth=Authorizer|unit=administration
 route|PUT /api/units/{plant}/user-administration/teams/{id}|erp.access.adapters.web.UserAdministrationController#updateTeam|auth=Authorizer|unit=administration
 bean|accessWebConfiguration|erp.access.adapters.web.AccessWebConfiguration
 bean|accountsController|erp.access.adapters.web.AccountsController
@@ -220,9 +222,12 @@ bean|receiptService|erp.production.application.ReceiptService
 bean|recountService|erp.production.application.RecountService
 bean|replenishment|erp.planning.application.Replenishment
 bean|reservationService|erp.stock.application.ReservationService
+bean|routeStepController|erp.engineering.adapters.web.RouteStepController
+bean|routeSteps|erp.engineering.application.RouteSteps
 bean|salesChannelService|erp.costs.application.SalesChannelService
 bean|salesController|erp.sales.adapters.web.SalesController
 bean|salesService|erp.sales.application.SalesService
+bean|sectorAdministrationController|erp.access.adapters.web.SectorAdministrationController
 bean|security|erp.shared.web.Security
 bean|separationService|erp.planning.application.SeparationService
 bean|sheetController|erp.engineering.adapters.web.SheetController
@@ -328,6 +333,7 @@ flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_pla
 flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|3|V3__platform_baseline_triggers.sql|-257718848
 flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|4|V4__access_remove_orders_report.sql|218925906
 flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|5|V5__access_remove_people_fields.sql|-10456804
+flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|6|V6__access_add_sector_production_step.sql|-1445541730
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|0|<< Flyway Baseline >>|null
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|1|V1__erp_baseline_tables.sql|591002255
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|2|V2__erp_baseline_views.sql|-839194888
@@ -381,6 +387,7 @@ class|erp.access.adapters.web.AccessWebConfiguration$addArgumentResolvers$1
 class|erp.access.adapters.web.AccessWebConfiguration$addInterceptors$1
 class|erp.access.adapters.web.AccessWebKt
 class|erp.access.adapters.web.AccountsController
+class|erp.access.adapters.web.SectorAdministrationController
 class|erp.access.adapters.web.TenantController
 class|erp.access.adapters.web.UnitProjectionGuard
 class|erp.access.adapters.web.UserAdministrationController
@@ -468,6 +475,7 @@ class|erp.access.domain.ProfileInput
 class|erp.access.domain.ProfileScope
 class|erp.access.domain.ProfileScope$Companion
 class|erp.access.domain.Sector
+class|erp.access.domain.SectorChange
 class|erp.access.domain.SectorInput
 class|erp.access.domain.TeamInput
 class|erp.access.domain.TeamMember
@@ -577,6 +585,7 @@ class|erp.engineering.adapters.web.ItemRequest
 class|erp.engineering.adapters.web.OpenDraft
 class|erp.engineering.adapters.web.PhotoRequest
 class|erp.engineering.adapters.web.RevisionRequest
+class|erp.engineering.adapters.web.RouteStepController
 class|erp.engineering.adapters.web.SheetController
 class|erp.engineering.api.CatalogEntry
 class|erp.engineering.api.CatalogLookup
@@ -606,6 +615,7 @@ class|erp.engineering.application.PublicationRecord
 class|erp.engineering.application.PublishedProductRow
 class|erp.engineering.application.PublishedSheets
 class|erp.engineering.application.PublishedVersion
+class|erp.engineering.application.RouteSteps
 class|erp.engineering.application.SheetRepository
 class|erp.engineering.application.SheetService
 class|erp.engineering.application.StoredPhoto
@@ -983,6 +993,7 @@ resource|db/platform/V2__platform_baseline_views.sql|e05595a9e53c7fc91b1bd3ff7ff
 resource|db/platform/V3__platform_baseline_triggers.sql|dde55d12abc959baad415aea312f3bae550a9809890c6dc9ae6d8474836d7419
 resource|db/platform/V4__access_remove_orders_report.sql|21d31faa5b5e28290ac4b9d66e0b79f9983670edb677014a9c734958d433c233
 resource|db/platform/V5__access_remove_people_fields.sql|58ec88b8d8ab4c41495dae28df4d5fcfc5acf8c32774d788f2ce41b3bfc6e415
+resource|db/platform/V6__access_add_sector_production_step.sql|8604685b63a320df0e6364016307f21d0bd26bfb7ecaa372aead949c038a0b67
 resource|seed/demo/V1__demo.sql|2c546877464648cbfc481f3d709a624808793269c34151345b0459376df9c467
 resource|seed/demo/V2__demo_remove_orders_report.sql|4a3059cb271f0c894ad743c7f9a0fd14e6451375feab18e20aed3b2642706825
 resource|seed/demo/V3__demo_remove_people_fields.sql|2b4f9050a2443b5f4663f32bf25fb82d01804c9a15a719a5a06e6105e55b8927

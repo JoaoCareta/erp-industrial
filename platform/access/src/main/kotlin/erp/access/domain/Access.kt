@@ -5,7 +5,8 @@ import java.util.UUID
 /** Fuso usado quando a fábrica ainda não tem calendário próprio. */
 const val DEFAULT_TIME_ZONE = "America/Sao_Paulo"
 
-data class Sector(val id: String, val name: String)
+/** Setor da unidade; o que não é etapa da produção (administrativo, comercial) fica fora do roteiro da Engenharia. */
+data class Sector(val id: String, val name: String, val productionStep: Boolean = true)
 
 data class WorkUnit(
     val id: String,

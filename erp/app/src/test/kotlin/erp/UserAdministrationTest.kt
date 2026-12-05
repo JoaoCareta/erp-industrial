@@ -288,6 +288,50 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         }
     }
 
+    /** Setor administrativo fica fora das etapas que a Engenharia oferece no roteiro; a marca pode mudar depois. */
+    @Test fun onlyProductionSectorsAreOfferedAsRouteSteps(events: ApplicationEvents) {
+        fun steps() = mvc.get("/api/units/eduk/route-steps") { with(principal(admin)) }
+        fun mark(id: String, step: Boolean) = mvc.put("$path/sectors/$id") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = """{"productionStep":$step}"""
+        }
+        repeat(2) {
+            mvc.post("$path/sectors") {
+                with(principal(admin))
+                contentType = APPLICATION_JSON
+                content = """{"name":"Financeiro","productionStep":false}"""
+            }.andExpect { jsonPath("$.productionStep") { value(false) } }
+        }
+        mvc.post("$path/sectors") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = """{"name":"Estampa"}"""
+        }.andExpect { jsonPath("$.productionStep") { value(true) } }
+        steps().andExpect {
+            status { isOk() }
+            jsonPath("$[?(@ == 'Estampa')]") { exists() }
+            jsonPath("$[?(@ == 'Financeiro')]") { doesNotExist() }
+        }
+        mvc.get(path) { with(principal(admin)) }.andExpect {
+            jsonPath("$.sectors[?(@.id == 'financeiro')].productionStep") { value(false) }
+        }
+        repeat(2) { mark("estampa", false).andExpect { jsonPath("$.productionStep") { value(false) } } }
+        mark("financeiro", true).andExpect { status { isOk() } }
+        mark("inexistente", true).andExpect { status { isNotFound() } }
+        mvc.put("$path/sectors/financeiro") {
+            with(principal(leader))
+            contentType = APPLICATION_JSON
+            content = """{"productionStep":false}"""
+        }.andExpect { status { isForbidden() } }
+        steps().andExpect {
+            jsonPath("$[?(@ == 'Estampa')]") { doesNotExist() }
+            jsonPath("$[?(@ == 'Financeiro')]") { exists() }
+        }
+        // Setor criado duas vezes, marcado duas vezes: a repetição não publica.
+        assertEquals(4, events.stream(AdministrationChanged::class.java).count())
+    }
+
     @Test fun readyProfilesGrantWorkBySectorOrTheWholeUnitAndFollowEveryEdit() {
         fun profile(name: String) = db.one("select id from access_profile where plant_id='eduk' and name=?", UUID::class.java, name)
         mvc.get(path) { with(principal(admin)) }.andExpect {

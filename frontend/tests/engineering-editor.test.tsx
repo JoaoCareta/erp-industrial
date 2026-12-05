@@ -19,6 +19,7 @@ async function openProduct(published = true) {
     "catalog/product": [product],
     "catalog/material": [material],
     "catalog/unit": [unit],
+    "route-steps": ["Pintura", "Estampa"],
     "products/kit/versions": published ? [1] : [],
     "products/kit/versions/1": {
       version: 1,
@@ -129,5 +130,40 @@ test("cancelar a primeira composição permite recomeçar no mesmo produto", asy
   expect(screen.getByLabelText<HTMLSelectElement>("Produto pai").value).toBe("kit");
   fireEvent.click(button("Criar composição"));
   expect(screen.getByLabelText<HTMLInputElement>("Quantidade por kit").value).toBe("1");
+  expect(write).not.toHaveBeenCalled();
+});
+
+test("Cadastrar peça traz o painel de cadastros até quem clicou, já no tipo peça", async () => {
+  await openProduct();
+  fireEvent.click(button("Adicionar item"));
+  const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+  fireEvent.click(button("Cadastrar peça"));
+  const panel = document.querySelector(".catalog-panel");
+  expect(scroll.mock.contexts).toEqual([panel]);
+  expect(document.activeElement).toBe(screen.getByLabelText("Tipo", { exact: true }));
+  expect((document.activeElement as HTMLSelectElement).value).toBe("part");
+  scroll.mockRestore();
+});
+
+test("o roteiro oferece os setores-etapa da fábrica e inclui etapa nova sem enviar a ficha", async () => {
+  const write = await openProduct();
+  fireEvent.click(button("Adicionar item"));
+  const choices = () => [...document.querySelectorAll(".route-choices label")].map((l) => l.textContent);
+  expect(choices()).toEqual(["corte", "lixamento", "pintura", "montagem", "Estampa"]);
+  const newStep = () => screen.getByLabelText("Nova etapa");
+  fireEvent.change(newStep(), { target: { value: "  Serigrafia   manual " } });
+  fireEvent.keyDown(newStep(), { key: "Enter" });
+  fireEvent.change(newStep(), { target: { value: "ESTAMPA" } });
+  fireEvent.click(button("Incluir etapa"));
+  fireEvent.change(newStep(), { target: { value: "estampa" } });
+  fireEvent.keyDown(newStep(), { key: "a" });
+  fireEvent.keyDown(newStep(), { key: "Enter" });
+  fireEvent.change(newStep(), { target: { value: "   " } });
+  fireEvent.click(button("Incluir etapa"));
+  expect(choices()).toEqual(["corte", "lixamento", "pintura", "montagem", "Estampa", "Serigrafia manual"]);
+  expect(document.querySelector(".route-preview")?.textContent).toBe("EstampaSerigrafia manual");
+  fireEvent.click(screen.getByRole("checkbox", { name: "Serigrafia manual" }));
+  expect(choices()).toContain("Serigrafia manual");
+  expect(document.querySelector(".route-preview")?.textContent).toBe("Estampa");
   expect(write).not.toHaveBeenCalled();
 });

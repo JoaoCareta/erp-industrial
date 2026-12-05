@@ -11,6 +11,7 @@ import erp.access.api.UnitRoutes
 import erp.engineering.api.ItemPhoto
 import erp.engineering.application.CatalogService
 import erp.engineering.application.PublishedVersion
+import erp.engineering.application.RouteSteps
 import erp.engineering.application.SheetService
 import erp.engineering.domain.Draft
 import erp.engineering.domain.Item
@@ -157,4 +158,13 @@ class SheetController(private val sheets: SheetService, private val authorizer: 
         val scope = authorizer.unitScope(access.actor, Permission.ENGINEERING_OPEN, access.plant)
         return json.publishedVersion(sheets.publishedVersion(scope, product, version))
     }
+}
+
+@RestController
+@RequestMapping("/api/units/{plant}/route-steps")
+@UnitRoutes(UnitModule.ENGINEERING)
+class RouteStepController(private val steps: RouteSteps) {
+    @GetMapping
+    @RequiresAction(Permission.ENGINEERING_OPEN)
+    fun list(access: PlantAccess): List<String> = steps.sectorSteps(access.plant)
 }

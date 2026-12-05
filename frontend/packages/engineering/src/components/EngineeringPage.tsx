@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { useApi } from "@erp/shared/session/PlantSession";
-import { loadCatalog, materialCatalogs, removeItem, saveItem } from "../api";
+import { loadCatalog, loadSectorSteps, materialCatalogs, removeItem, saveItem } from "../api";
 import { emptyCatalog, type Catalog, type ItemValue, type Kind, type PhotoChange } from "../domain/catalog";
 import { CatalogPanel } from "./CatalogPanel";
 import { MaterialPreview } from "./MaterialPreview";
+import { SectorSteps } from "./SectorSteps";
 import { SheetPage } from "./SheetPage";
 import { LOADING, useRun } from "./useRun";
 
@@ -16,7 +17,12 @@ export function EngineeringPage() {
   // A chave remonta o painel a cada abertura, com o tipo pedido e campos limpos.
   const [catalog, setCatalog] = useState<{ kind: Kind; key: number } | null>(null);
   const [createdProduct, setCreatedProduct] = useState("");
-  const reload = async () => setAll(await loadCatalog(api));
+  const [sectorSteps, setSectorSteps] = useState<string[]>([]);
+  const reload = async () => {
+    const [catalog, steps] = await Promise.all([loadCatalog(api), loadSectorSteps(api)]);
+    setAll(catalog);
+    setSectorSteps(steps);
+  };
   useEffect(() => {
     void run(reload);
     // Recarrega só quando o cliente da unidade muda.
@@ -48,7 +54,7 @@ export function EngineeringPage() {
     />
   );
   return (
-    <>
+    <SectorSteps.Provider value={sectorSteps}>
       <StatusLine>{notice && <span key={notice}>{notice}</span>}</StatusLine>
       <fieldset className="engineering-workspace" disabled={notice === LOADING}>
         <MaterialPreview run={run} catalogs={() => materialCatalogs(api)} />
@@ -61,6 +67,6 @@ export function EngineeringPage() {
           onCatalog={(kind) => setCatalog({ kind, key: Date.now() })}
         />
       </fieldset>
-    </>
+    </SectorSteps.Provider>
   );
 }

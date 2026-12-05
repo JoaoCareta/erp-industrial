@@ -18,6 +18,7 @@ enum class AuditAction(override val key: String) : Keyed {
     TEAM_REMOVE("team.remove"),
     SECTOR_CREATE("sector.create"),
     SECTOR_REMOVE("sector.remove"),
+    SECTOR_UPDATE("sector.update"),
     ACCESS_RULE("access.rule"),
     ACCESS_PROFILE("access.profile"),
     ACCESS_GRANT("access.grant"),

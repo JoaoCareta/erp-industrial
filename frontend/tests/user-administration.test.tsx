@@ -45,7 +45,7 @@ const directory = {
       members: 0,
     },
   ],
-  sectors: [{ id: "s1", name: "Pintura" }],
+  sectors: [{ id: "s1", name: "Pintura", productionStep: true }],
   modules: [
     {
       id: "board",
@@ -511,8 +511,8 @@ test("edita um perfil em uso avisando quantos o usam e o exclui pela revisão", 
 
 test("cadastra e exclui setores na tela de equipes e mostra o perfil de cada integrante", async () => {
   const sectors = [
-    { id: "s1", name: "Pintura" },
-    { id: "s2", name: "Corte" },
+    { id: "s1", name: "Pintura", productionStep: true },
+    { id: "s2", name: "Corte", productionStep: true },
   ];
   const api = server(() => ({ ...directory, sectors }));
   renderWithPlant(<UserAdministration />, { api: api });
@@ -525,8 +525,29 @@ test("cadastra e exclui setores na tela de equipes e mostra o perfil de cada int
   expect(api.mock.calls.find(([, m]) => m === "POST")?.slice(0, 3)).toEqual([
     "user-administration/sectors",
     "POST",
-    expect.objectContaining({ name: "Montagem" }),
+    expect.objectContaining({ name: "Montagem", productionStep: true }),
   ]);
+  await screen.findByRole("heading", { name: "Equipes da unidade" });
+  fireEvent.change(screen.getByLabelText("Novo setor"), { target: { value: "Financeiro" } });
+  fireEvent.click(screen.getByRole("checkbox", { name: "Não é uma etapa da produção" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cadastrar setor" }));
+  await waitFor(() =>
+    expect(api.mock.calls.filter(([, m]) => m === "POST").at(-1)?.[2]).toEqual(
+      expect.objectContaining({ name: "Financeiro", productionStep: false }),
+    ),
+  );
+  await screen.findByRole("heading", { name: "Equipes da unidade" });
+  expect((screen.getByRole("checkbox", { name: "Não é uma etapa da produção" }) as HTMLInputElement).checked).toBe(
+    false,
+  );
+  fireEvent.click(screen.getByRole("checkbox", { name: "Corte não é uma etapa da produção" }));
+  await waitFor(() =>
+    expect(api.mock.calls.find(([, m]) => m === "PUT")).toEqual([
+      "user-administration/sectors/s2",
+      "PUT",
+      { productionStep: false },
+    ]),
+  );
   await screen.findByRole("heading", { name: "Equipes da unidade" });
   fireEvent.click(screen.getByRole("button", { name: "Excluir setor Corte" }));
   await waitFor(() =>
@@ -638,7 +659,7 @@ test("a lista de pessoas, em ordem de nome, pagina por Próximos e Anteriores", 
 });
 
 test("o setor ainda usado por regra pessoal ou função não sai, e a tela diz por quê", async () => {
-  const sectors = [...directory.sectors, { id: "s2", name: "Corte" }];
+  const sectors = [...directory.sectors, { id: "s2", name: "Corte", productionStep: true }];
   const api = server((_path, method) => {
     if (method === "DELETE") throw new ApiError(409);
     return { ...directory, sectors };

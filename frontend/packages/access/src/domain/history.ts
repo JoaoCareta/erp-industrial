@@ -20,6 +20,7 @@ const historyLabels: Record<string, string> = {
   "team.remove": "Removeu equipe",
   "sector.create": "Criou setor",
   "sector.remove": "Removeu setor",
+  "sector.update": "Alterou setor",
   "access.rule": "Alterou regra de acesso",
   "access.profile": "Trocou o perfil",
   "access.grant": "Concedeu permissão",

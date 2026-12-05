@@ -6,6 +6,7 @@ import erp.access.domain.AdminTeam
 import erp.access.domain.PersonRecord
 import erp.access.domain.PersonRule
 import erp.access.domain.ProfileInput
+import erp.access.domain.Sector
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
@@ -85,8 +86,18 @@ class JdbcTeams(private val db: JdbcTemplate) : TeamRepository {
         db.update("delete from access_team where plant_id=? and id=?", plant.value, id)
     }
 
-    override fun createSector(plant: PlantId, id: String, name: String) {
-        db.update("insert into sector(plant_id,id,name) values(?,?,?)", plant.value, id, name)
+    override fun createSector(plant: PlantId, sector: Sector) {
+        db.update(
+            "insert into sector(plant_id,id,name,production_step) values(?,?,?,?)",
+            plant.value,
+            sector.id,
+            sector.name,
+            sector.productionStep,
+        )
+    }
+
+    override fun markSector(plant: PlantId, id: String, productionStep: Boolean) {
+        db.update("update sector set production_step=? where plant_id=? and id=?", productionStep, plant.value, id)
     }
 
     override fun sectorInUse(plant: PlantId, id: String) = db.one(

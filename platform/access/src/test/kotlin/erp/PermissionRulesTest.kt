@@ -189,8 +189,10 @@ class PermissionRulesTest {
             WorkUnit("p1", "Fábrica 1", "Grupo", listOf("orders.open", null), listOf(Sector("a", "A")), "America/Sao_Paulo", true, "r1")
         assertEquals(
             """{"accountId":"$account","units":[{"id":"p1","name":"Fábrica 1","groupName":"Grupo","actions":["orders.open",null],""" +
-                """"sectors":[{"id":"a","name":"A"}],"timeZone":"America/Sao_Paulo","managed":true,"accessRevision":"r1"},""" +
-                """{"id":"p1","name":"Fábrica 1","groupName":"Grupo","actions":["orders.open",null],"sectors":[{"id":"a","name":"A"}],""" +
+                """"sectors":[{"id":"a","name":"A","productionStep":true}],""" +
+                """"timeZone":"America/Sao_Paulo","managed":true,"accessRevision":"r1"},""" +
+                """{"id":"p1","name":"Fábrica 1","groupName":"Grupo","actions":["orders.open",null],""" +
+                """"sectors":[{"id":"a","name":"A","productionStep":true}],""" +
                 """"timeZone":"America/Sao_Paulo","managed":false,"accessRevision":"r1"}]}""",
             json.writeValueAsString(WorkContext(account, listOf(unit, unit.copy(managed = false)))),
         )

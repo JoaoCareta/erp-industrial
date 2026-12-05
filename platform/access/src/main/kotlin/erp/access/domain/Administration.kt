@@ -222,7 +222,7 @@ fun ruleChanges(before: List<PersonRule>, after: List<PersonRule>): List<Pair<St
 }
 
 /** Setor da unidade. Com o mesmo nome da etapa do roteiro, ele reconhece os apontamentos dessa etapa. */
-data class SectorInput(val name: String) {
+data class SectorInput(val name: String, val productionStep: Boolean = true) {
     val trimmedName get() = name.trim()
 
     /** Código estável: o nome sem acentos, em minúsculas e com hífens. */
@@ -231,6 +231,9 @@ data class SectorInput(val name: String) {
 
     fun validate() = ensure(trimmedName.length in 1..NAME_MAX && id.isNotEmpty()) { "Informe o nome do setor" }
 }
+
+/** Troca da marca "etapa da produção" de um setor já cadastrado. */
+data class SectorChange(val productionStep: Boolean)
 
 /** Diferença entre dois conjuntos de integrantes (contas de uma equipe ou equipes de uma conta), dos dois lados da relação. */
 data class MembershipChange(val removed: Set<UUID>, val added: Set<UUID>) {
