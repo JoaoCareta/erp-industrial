@@ -1,0 +1,5 @@
+# Listas geradas e conferidas por teste: muitas linhas, nenhum conceito para o grafo.
+docs/qa/modularizacao/base/
+docs/qa/modularizacao/testes.txt
+erp/app/src/test/resources/contract/
+scripts/*requirements.txt
