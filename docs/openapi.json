@@ -3583,7 +3583,7 @@
               "minimum": -1080,
               "maximum": 1080
             },
-            "description": "Deslocamento de simulação em minutos. A fábrica usa America/Sao_Paulo por padrão."
+            "description": "Deslocamento de simulação em minutos. Sem ele, vale o calendário da fábrica (America/Sao_Paulo por padrão)."
           }
         ],
         "responses": {
@@ -4090,7 +4090,7 @@
               "minimum": -1080,
               "maximum": 1080
             },
-            "description": "Deslocamento de simulação em minutos. A fábrica usa America/Sao_Paulo por padrão."
+            "description": "Deslocamento de simulação em minutos. Sem ele, vale o calendário da fábrica (America/Sao_Paulo por padrão)."
           }
         ],
         "responses": {

@@ -36,7 +36,6 @@ import org.springframework.web.bind.annotation.RestController
 import tools.jackson.databind.JsonNode
 import java.math.BigDecimal
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.UUID
 
@@ -46,9 +45,6 @@ private const val MAX_OFFSET_MINUTES = 1080
 data class PieceMove(val partId: UUID, val kind: String, val quantity: JsonNode, val reason: String, val origin: UUID? = null)
 
 data class SeparateKits(val quantity: JsonNode)
-
-/** Fuso usado quando a interface não informa o deslocamento do navegador. */
-private val FACTORY_ZONE: ZoneId = ZoneId.of("America/Sao_Paulo")
 
 @RestController
 @RequestMapping("/api/units/{plant}/planning")
@@ -113,7 +109,7 @@ class PlanningController(
                 (offset == null || offset in -MAX_OFFSET_MINUTES..MAX_OFFSET_MINUTES),
         ) { "Confira o período, a base e o limite da reposição" }
         BusinessDate.period(from, until)
-        val zone = offset?.let { ZoneOffset.ofTotalSeconds(it * 60) } ?: FACTORY_ZONE
+        val zone = offset?.let { ZoneOffset.ofTotalSeconds(it * 60) }
         return replenishment.check(access.group, access.plant, material, from..until, zone, basis == "available", threshold)
     }
 

@@ -5391,7 +5391,7 @@ export interface paths {
                     material: string;
                     /** @description Omitir para comparar com o consumo do período, inclusive na igualdade. */
                     threshold?: number;
-                    /** @description Deslocamento de simulação em minutos. A fábrica usa America/Sao_Paulo por padrão. */
+                    /** @description Deslocamento de simulação em minutos. Sem ele, vale o calendário da fábrica (America/Sao_Paulo por padrão). */
                     offset?: number;
                 };
                 header?: never;
@@ -6039,7 +6039,7 @@ export interface paths {
                 query: {
                     from: string;
                     until: string;
-                    /** @description Deslocamento de simulação em minutos. A fábrica usa America/Sao_Paulo por padrão. */
+                    /** @description Deslocamento de simulação em minutos. Sem ele, vale o calendário da fábrica (America/Sao_Paulo por padrão). */
                     offset?: number;
                 };
                 header?: never;

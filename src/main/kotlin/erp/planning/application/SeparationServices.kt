@@ -2,6 +2,7 @@ package erp.planning.application
 
 import erp.access.api.AuditedOperation
 import erp.access.api.OperationAudit
+import erp.access.api.PlantDirectory
 import erp.engineering.api.ProductionCatalog
 import erp.planning.api.KitsSeparated
 import erp.planning.api.SeparationCancelled
@@ -101,19 +102,23 @@ data class Restock(
     val reorder: Boolean,
 )
 
-/** Reposição de um material: compara o saldo físico ou disponível com o consumo do período ou com um limite informado. */
+/**
+ * Reposição de um material: compara o saldo físico ou disponível com o consumo do período ou com um limite informado.
+ * Sem fuso informado, os dias do período são os do calendário da fábrica, como no Painel.
+ */
 @Service
-class Replenishment(private val windows: MaterialBalances) {
+class Replenishment(private val windows: MaterialBalances, private val directory: PlantDirectory) {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun check(
         group: GroupId,
         plant: PlantId,
         material: UUID,
         period: ClosedRange<LocalDate>,
-        zone: ZoneId,
+        offset: ZoneId?,
         useAvailable: Boolean,
         threshold: BigDecimal?,
     ): Restock {
+        val zone = offset ?: directory.timeZone(plant)
         // P5.1: o consumo do período é somado no banco; a janela (início, fim] recua 1 µs para incluir os dois dias inteiros.
         val start = period.start.atStartOfDay(zone).toInstant().minusNanos(1_000)
         val end = period.endInclusive.plusDays(1).atStartOfDay(zone).toInstant().minusNanos(1_000)

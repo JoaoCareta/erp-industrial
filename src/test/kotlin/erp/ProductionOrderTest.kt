@@ -2494,6 +2494,25 @@ class ProductionOrderTest @Autowired constructor(
         check(date.plusDays(1), date, 400)
     }
 
+    @Test fun replenishmentWithoutOffsetUsesTheFactoryCalendar() {
+        db.update("insert into plant_calendar(plant_id,time_zone) values(?,?)", plant, "UTC")
+        val material = plate()
+        open(material)
+        publish(material to "0.3")
+        val id = UUID.randomUUID()
+        val path = "$base/$id"
+        put(path, command())
+        put("$path/release")
+        put("$path/reports/${UUID.randomUUID()}", work(quantity = 10, material = material, used = "12"))
+        db.rewritingLedger("stock_movement", "production_stage_report") {
+            db.update("update stock_movement set occurred_at='2026-11-02 01:00:00' where plant_id=? and kind='consumption'", plant)
+        }
+        fun consumed(day: String) =
+            get("/api/units/$plant/planning/replenishment?from=$day&until=$day&material=$material")["consumed"].stringValue()
+        assertEquals("0", consumed("2026-11-01"))
+        assertEquals("12", consumed("2026-11-02"))
+    }
+
     @Test fun capacityUsesEveryMandatoryPartIncludingAnEmptyBin() {
         val frame = item(Kind.PART, "Base")
         val cap = item(Kind.PART, "Tampa")
