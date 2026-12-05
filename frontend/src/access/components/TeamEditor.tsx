@@ -83,7 +83,7 @@ export function TeamEditor({
         <div className="ua-grid">
           <label>
             {"Nome da equipe"}
-            <input required name="name" pattern=".*\S.*" maxLength={64} defaultValue={team?.name} />
+            <input required name="name" pattern=".*\S.*" maxLength={128} defaultValue={team?.name} />
           </label>
           <label>
             {"Setor"}

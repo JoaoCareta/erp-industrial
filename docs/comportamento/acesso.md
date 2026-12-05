@@ -70,7 +70,7 @@ A tela Permissões mostra a administração de usuários quando a unidade anunci
 | Excluir perfil | Clica em "Excluir perfil", lê "Quem usa este perfil perderá os acessos dele. Suas contas e seus registros serão preservados." e clica em "Confirmar exclusão". | `DELETE /api/units/{plant}/user-administration/profiles/{id}` | `admin.open` (`profiles.delete`) | `user-administration.test.tsx › edita um perfil em uso avisando quantos o usam e o exclui pela revisão` |
 | Qualquer tela da administração | Clica em "Recarregar cadastros" depois de uma recusa: volta à lista e relê o diretório. | `GET /api/units/{plant}/user-administration` | `admin.open` | `user-administration.test.tsx › informa recusa %s sem atualizar os dados localmente` |
 
-**estranho:** os campos "Nome da equipe" e "Nome do perfil" aceitam 64 caracteres na tela; o servidor aceita 128.
+Os campos "Nome da equipe" e "Nome do perfil" aceitam até 128 caracteres, o mesmo limite do servidor (`user-administration.test.tsx › edita integrantes e acessos de equipe, cria e confirma a exclusão separadamente`, `user-administration.test.tsx › cria e edita perfis com alcance, descrição e acessos`).
 
 ### Permissões: concessões operacionais (`access/components/OperationalGrants.tsx`)
 

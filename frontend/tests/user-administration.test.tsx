@@ -192,6 +192,7 @@ test("edita integrantes e acessos de equipe, cria e confirma a exclusão separad
     },
   ]);
   fireEvent.click(screen.getByRole("button", { name: "Criar equipe" }));
+  expect(screen.getByLabelText<HTMLInputElement>("Nome da equipe").maxLength).toBe(128);
   fireEvent.change(screen.getByLabelText("Nome da equipe"), { target: { value: "Pintura 2" } });
   fireEvent.change(screen.getByLabelText("Setor"), { target: { value: "s1" } });
   fireEvent.click(await screen.findByLabelText("Maria"));
@@ -461,6 +462,7 @@ test("cria e edita perfis com alcance, descrição e acessos", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Gerenciar perfis" }));
   expect(screen.getByRole("heading", { name: "Produção" })).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Criar perfil" }));
+  expect(screen.getByLabelText<HTMLInputElement>("Nome do perfil").maxLength).toBe(128);
   fireEvent.change(screen.getByLabelText("Nome do perfil"), { target: { value: "Vendas" } });
   fireEvent.change(screen.getByLabelText("Onde vale"), { target: { value: "unit" } });
   fireEvent.change(screen.getByLabelText("Descrição"), { target: { value: "Sem custos" } });

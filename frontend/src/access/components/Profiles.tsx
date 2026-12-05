@@ -78,7 +78,7 @@ export function ProfileEditor({
         <div className="ua-grid">
           <label>
             {"Nome do perfil"}
-            <input required name="name" pattern=".*\S.*" maxLength={64} defaultValue={profile?.name} />
+            <input required name="name" pattern=".*\S.*" maxLength={128} defaultValue={profile?.name} />
           </label>
           <label>
             {"Onde vale"}
