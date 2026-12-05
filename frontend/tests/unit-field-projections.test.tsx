@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { AppShell as Workspace } from "../src/app/AppShell";
 import { OutsourcingPage } from "../packages/outsourcing/src";
-import { PurchasesPage } from "../src/purchasing";
+import { PurchasesPage } from "../packages/purchasing/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 // Os casos de vendas e custos com campos ocultos estão em channel-visibility.test.tsx.

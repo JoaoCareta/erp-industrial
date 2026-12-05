@@ -6,7 +6,7 @@ import { EngineeringPage } from "@erp/engineering";
 import { OutsourcingPage } from "@erp/outsourcing";
 import { PlanningPage } from "@erp/planning";
 import { KanbanBoard, NewOrder, OrderDetail, OrderList } from "@erp/production";
-import { PurchasesPage } from "../purchasing";
+import { PurchasesPage } from "@erp/purchasing";
 import { SalesPage } from "../sales";
 import { StockPage } from "../stock";
 import type { Page, Route } from "@erp/shared/navigation/routes";

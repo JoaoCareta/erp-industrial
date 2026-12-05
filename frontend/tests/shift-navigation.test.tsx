@@ -2,7 +2,7 @@ import React from "react";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { ShiftDashboard } from "../packages/dashboard/src";
-import { PurchasesPage } from "../src/purchasing";
+import { PurchasesPage } from "../packages/purchasing/src";
 import { StockPage } from "../src/stock";
 import { renderWithPlant } from "./support/renderWithPlant";
 

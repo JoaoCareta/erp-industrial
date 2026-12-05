@@ -1,7 +1,7 @@
 import React from "react";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { PurchasesPage } from "../src/purchasing";
+import { PurchasesPage } from "../packages/purchasing/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 const material = { id: "mdf", name: "Placa", unitId: "un", unitCode: "PL", canReceive: true };

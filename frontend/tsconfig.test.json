@@ -27,6 +27,9 @@
       "path": "packages/production"
     },
     {
+      "path": "packages/purchasing"
+    },
+    {
       "path": "packages/shared"
     }
   ]
