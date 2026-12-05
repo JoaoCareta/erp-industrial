@@ -3,13 +3,13 @@ import unittest
 from collections import defaultdict
 import subprocess
 from unittest import mock
-from coverage import MODULES, changes, evaluate
+from coverage import CONTEXTS, MODULES, ROOT, changes, evaluate, roots
 
 
 class CoverageGateTest(unittest.TestCase):
     def test_new_lines_threshold_is_inclusive_even_for_small_changes(self):
-        data = {root+"Example": {1: [1,1,0,0]} for root in MODULES.values()}
-        path = MODULES["frontend/engenharia"]+"Example"
+        data = {roots[0]+"Example": {1: [1,1,0,0]} for roots in MODULES.values()}
+        path = MODULES["frontend/engenharia"][0]+"Example"
         data[path] = {n: [int(n != 10),1,0,0] for n in range(1, 101)}
         selected = defaultdict(set, {path: set(range(1, 11))})
         self.assertEqual(evaluate(data, selected)[1], [])
@@ -17,8 +17,8 @@ class CoverageGateTest(unittest.TestCase):
         self.assertEqual(evaluate(data, selected)[1], ["frontend/engenharia/alterado linhas: 8/10"])
 
     def test_single_module_and_diff(self):
-        data = {p+"Example": {1: [100,100,100,100], 2: [1,1,1,1]} for p in MODULES.values()}
-        target = MODULES["backend/acesso"]+"Example"
+        data = {p[0]+"Example": {1: [100,100,100,100], 2: [1,1,1,1]} for p in MODULES.values()}
+        target = MODULES["backend/acesso"][0]+"Example"
         selected = defaultdict(set, {target: {2}})
         data[target][2] = [0,1,0,1]
         _, errors = evaluate(data,selected)
@@ -28,6 +28,16 @@ class CoverageGateTest(unittest.TestCase):
         self.assertIn("backend/acesso/total branches: 80/101",evaluate(data,selected)[1])
         del data[target]
         self.assertIn("Relatório ausente: backend/acesso",evaluate(data,selected)[1])
+
+    def test_no_report_fails_every_module(self):
+        errors = evaluate({}, None)[1]
+        self.assertEqual(errors, ["Relatório ausente: " + module for module in MODULES])
+
+    def test_context_follows_its_modules_once_split(self):
+        self.assertEqual(roots(CONTEXTS["backend/estoque"]), ["src/main/kotlin/erp/stock/"])
+        with mock.patch("coverage.modules", return_value=[ROOT / "erp/stock-api", ROOT / "erp/stock"]):
+            self.assertEqual(roots(CONTEXTS["backend/estoque"]), ["erp/stock/src/main/kotlin/", "erp/stock-api/src/main/kotlin/"])
+            self.assertEqual(roots(CONTEXTS["backend/fundacao"]), ["src/main/kotlin/erp/"])
 
     def test_deleted_files_add_no_changed_lines(self):
         diff = "\n".join(["diff --git a/old.kt b/old.kt", "--- a/old.kt", "+++ /dev/null", "@@ -1,2 +0,0 @@",

@@ -87,7 +87,7 @@ jobs:
         name: Configure Maven Central mirror for Gradle builds
         run: install -Dm644 .github/gradle/central.gradle ~/.gradle/init.d/central.gradle
       - run: ./gradlew test -PtestSuite=unit
-      - run: python scripts/check_test_results.py build/test-results/test/TEST-*.xml
+      - run: python scripts/check_test_results.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

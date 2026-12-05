@@ -6,7 +6,7 @@ Cada rota, permissão, fato e página do menu tem um lugar só no mapa:
 - permissão: colunas Ações ou Campos protegidos (o catálogo de permissões);
 - página: coluna Tela de `## Telas e ações`, pelo rótulo do menu.ts antes de " › " ou " (".
 Toda linha de tabela com coluna Prova cita ao menos uma prova, e cada prova passou nos XML JUnit de
-reports/ (Vitest e Playwright) e build/test-results (Gradle) da execução atual.
+reports/ (Vitest e Playwright) e build/test-results/test de cada módulo (Gradle) da execução atual.
 """
 import argparse
 import re
@@ -14,6 +14,8 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 from xml.etree import ElementTree
+
+from modules import junit_reports
 
 SECTIONS = ("## Telas e ações", "## Rotas", "## Regras de negócio", "## Fatos publicados")
 OUTSIDE = {"README.md", "telas-producao.md"}
@@ -63,12 +65,11 @@ def portrait(path):
 def test_cases(root):
     """(classe ou arquivo, nome, resultado) de todos os casos dos relatórios JUnit."""
     cases = []
-    for folder in ("reports", "build/test-results"):
-        for xml in sorted((root / folder).rglob("*.xml")):
-            for case in ElementTree.parse(xml).iter("testcase"):
-                outcome = ("falhou" if case.find("failure") is not None or case.find("error") is not None
-                           else "pulada" if case.find("skipped") is not None else "aprovada")
-                cases.append((case.get("classname", ""), case.get("name", ""), outcome))
+    for xml in sorted((root / "reports").rglob("*.xml")) + junit_reports(root):
+        for case in ElementTree.parse(xml).iter("testcase"):
+            outcome = ("falhou" if case.find("failure") is not None or case.find("error") is not None
+                       else "pulada" if case.find("skipped") is not None else "aprovada")
+            cases.append((case.get("classname", ""), case.get("name", ""), outcome))
     return cases
 
 

@@ -71,6 +71,7 @@ class BehaviorMapTest(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         self.files = {
+            "settings.gradle.kts": 'rootProject.name = "erp-industrial"',
             "src/test/resources/contract/system-portrait.txt": PORTRAIT,
             "frontend/src/app/menu.ts": MENU,
             "docs/comportamento/estoque.md": STOCK,
@@ -142,6 +143,11 @@ class BehaviorMapTest(unittest.TestCase):
     def test_missing_portrait_is_reported(self):
         del self.files["src/test/resources/contract/system-portrait.txt"]
         with self.assertRaisesRegex(SystemExit, "system-portrait.txt"):
+            self.gaps()
+
+    def test_no_gradle_report_fails(self):
+        del self.files["build/test-results/test/TEST-erp.stock.StockTest.xml"]
+        with self.assertRaisesRegex(SystemExit, "JUnit"):
             self.gaps()
 
 

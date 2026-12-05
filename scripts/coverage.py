@@ -7,24 +7,28 @@ from collections import defaultdict
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-MODULES = {
-    "backend/vendas": "src/main/kotlin/erp/sales/",
+from modules import ROOT, main_roots, modules
+
+# Contexto do backend → (pacote em src/main/kotlin enquanto a raiz é o único módulo, pastas dos módulos dele depois
+# da divisão). Contexto do front → pasta.
+CONTEXTS = {
+    "backend/vendas": ("erp/sales/", ["erp/sales", "erp/sales-api"]),
     "frontend/vendas": "frontend/src/sales/",
-    "backend/compras": "src/main/kotlin/erp/purchasing/",
+    "backend/compras": ("erp/purchasing/", ["erp/purchasing", "erp/purchasing-api"]),
     "frontend/compras": "frontend/src/purchasing/",
-    "backend/terceiros": "src/main/kotlin/erp/outsourcing/",
+    "backend/terceiros": ("erp/outsourcing/", ["erp/outsourcing", "erp/outsourcing-api"]),
     "frontend/terceiros": "frontend/src/outsourcing/",
-    "backend/planejamento": "src/main/kotlin/erp/planning/",
+    "backend/planejamento": ("erp/planning/", ["erp/planning", "erp/planning-api"]),
     "frontend/planejamento": "frontend/src/planning/",
-    "backend/custos": "src/main/kotlin/erp/costs/",
+    "backend/custos": ("erp/costs/", ["erp/costs", "erp/costs-api"]),
     "frontend/custos": "frontend/src/costs/",
-    "backend/painel": "src/main/kotlin/erp/dashboard/",
+    "backend/painel": ("erp/dashboard/", ["erp/dashboard"]),
     "frontend/painel": "frontend/src/dashboard/",
-    "backend/fundacao": "src/main/kotlin/erp/",
-    "backend/acesso": "src/main/kotlin/erp/access/",
-    "backend/engenharia": "src/main/kotlin/erp/engineering/",
-    "backend/estoque": "src/main/kotlin/erp/stock/",
-    "backend/producao": "src/main/kotlin/erp/production/",
+    "backend/fundacao": ("erp/", ["platform/kernel", "platform/persistence", "platform/web", "erp/app"]),
+    "backend/acesso": ("erp/access/", ["platform/access", "platform/access-api"]),
+    "backend/engenharia": ("erp/engineering/", ["erp/engineering", "erp/engineering-api"]),
+    "backend/estoque": ("erp/stock/", ["erp/stock", "erp/stock-api"]),
+    "backend/producao": ("erp/production/", ["erp/production", "erp/production-api"]),
     "frontend/acesso": "frontend/src/",
     "frontend/engenharia": "frontend/src/engineering/",
     "frontend/estoque": "frontend/src/stock/",
@@ -32,13 +36,37 @@ MODULES = {
 }
 
 
+def relative(path):
+    return path.relative_to(ROOT).as_posix()
+
+
+def roots(context):
+    """Prefixos dos arquivos do contexto: as pastas que já são módulo do settings ou, antes disso, o pacote na raiz."""
+    if isinstance(context, str):
+        return [context]
+    package, folders = context
+    split = {relative(m) for m in modules()} & set(folders)
+    return [f"{f}/src/main/kotlin/" for f in folders if f in split] or [f"src/main/kotlin/{package}"]
+
+
+MODULES = {name: roots(context) for name, context in CONTEXTS.items()}
+ROOTS = [root for prefixes in MODULES.values() for root in prefixes]
+
+
+def source(mains, package, name):
+    """Caminho do arquivo do relatório JaCoCo: o main_root de algum módulo que tem `package/name`."""
+    paths = [r / package / name for r in mains]
+    return relative(next((p for p in paths if p.is_file()), paths[0]))
+
+
 def observations():
     data = defaultdict(dict)
     report = ET.parse("build/reports/jacoco/test/jacocoTestReport.xml")
+    mains = main_roots()
     for package in report.findall("package"):
-        for source in package.findall("sourcefile"):
-            path = "src/main/kotlin/{}/{}".format(package.get("name"), source.get("name"))
-            for line in source.findall("line"):
+        for sourcefile in package.findall("sourcefile"):
+            path = source(mains, package.get("name"), sourcefile.get("name"))
+            for line in sourcefile.findall("line"):
                 cb, mb = int(line.get("cb")), int(line.get("mb"))
                 data[path][int(line.get("nr"))] = [int(int(line.get("ci")) > 0), 1, cb, cb + mb]
     for record in Path("frontend/coverage/lcov.info").read_text().splitlines():
@@ -63,7 +91,7 @@ def changes(base):
     if not re.fullmatch(r"\w[\w./-]*", base, re.ASCII):
         raise SystemExit(f"--base inválido: {base!r}")
     diff = subprocess.check_output(["git", "diff", "--no-ext-diff", "--no-renames", "-U0",
-                                    "--merge-base", base, "--", *MODULES.values()], text=True, encoding="utf8")
+                                    "--merge-base", base, "--", *ROOTS], text=True, encoding="utf8")
     selected = defaultdict(set)
     path = None
     for line in diff.splitlines():
@@ -73,7 +101,7 @@ def changes(base):
         elif line.startswith("@@") and path:
             start, count = re.search(r"\+(\d+)(?:,(\d+))? @@", line).groups()
             selected[path].update(range(int(start), int(start) + int(count or 1)))
-    untracked = subprocess.check_output(["git", "ls-files", "--others", "--exclude-standard", "--", *MODULES.values()],
+    untracked = subprocess.check_output(["git", "ls-files", "--others", "--exclude-standard", "--", *ROOTS],
                                         text=True, encoding="utf8")
     for path in untracked.splitlines():
         if path.endswith((".kt", ".ts", ".tsx")):
@@ -89,8 +117,8 @@ def executable(path):
     return not all(text.startswith("export ") and " from " in text for text in lines)
 
 
-def module_files(data, root):
-    return [p for p in data if max((r for r in MODULES.values() if p.startswith(r)), key=len, default="") == root]
+def module_files(data, prefixes):
+    return [p for p in data if max((r for r in ROOTS if p.startswith(r)), key=len, default="") in prefixes]
 
 
 def scope_metrics(data, files, changed):
@@ -110,8 +138,8 @@ def scope_metrics(data, files, changed):
 def evaluate(data, selected):
     result = {}
     errors = []
-    for module, root in MODULES.items():
-        files = module_files(data, root)
+    for module, prefixes in MODULES.items():
+        files = module_files(data, prefixes)
         if not files:
             errors.append("Relatório ausente: " + module)
         for scope in ["total", "alterado"]:
@@ -129,8 +157,8 @@ if __name__ == "__main__":
     parser.add_argument("--base")
     base = parser.parse_args().base
     data = observations()
-    sources = {p.as_posix() for root, ext in [("src/main/kotlin", "*.kt"), ("frontend/src", "*.ts*")]
-               for p in Path(root).rglob(ext)}
+    sources = {relative(p) for folder, ext in [*((r, "*.kt") for r in main_roots()), (ROOT / "frontend/src", "*.ts*")]
+               for p in folder.rglob(ext)}
     result, errors = evaluate(data, changes(base))
     errors += ["Arquivo sem relatório: " + p for p in sources.difference(data) if executable(p)]
     Path("reports").mkdir(exist_ok=True)
