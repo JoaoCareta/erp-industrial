@@ -94,6 +94,11 @@ class KernelValuesTest {
         assertEquals("fábrica" to "grupo", (PlantId("fábrica") as Any).toString() to (GroupId("grupo") as Any).toString())
     }
 
+    @Test fun reasonDropsInvisibleCharacters() {
+        assertThrows<DomainError.Invalid> { Reason.of("​‎") }
+        assertEquals("Turno encerrado", Reason.of("​Turno encerrado‎").text)
+    }
+
     @Test fun storedKeysResolveAndAnUnknownOneIsCorruptData() {
         assertEquals(Decision.DENY, stored<Decision>("deny"))
         assertEquals(null, keyed<Decision>("DENY"))

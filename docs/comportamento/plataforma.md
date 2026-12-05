@@ -56,7 +56,7 @@ A plataforma não tem tela. A interface não consulta `GET /api/ready` nem `GET 
 | `integerAtLeast`: inteiro JSON estrito (sem texto nem fração) entre mínimo e `Caps.UNITS`. | 400 "Informe um número inteiro a partir de N" | `KernelInputsTest#integersHaveACeiling()` |
 | `DecimalText`: até 12 inteiros e 6 casas, sem arredondamento; `parsePositive` recusa zero. | 400 com a mensagem do chamador | `FoundationRulesTest#positiveDecimalsRejectZero()`, `KernelValuesTest#decimalHelpersAndReason()` |
 | `Quantity` exata, igual pelo valor, texto sem zeros à direita; `fitsMaterialLedger` aceita só positivos < 10¹² com até 6 casas. | — | `KernelValuesTest#quantityIsExactAndPlain()`, `KernelValuesTest#decimalHelpersAndReason()` |
-| `Reason.of`: motivo aparado de 1 a 500 caracteres. **estranho:** usa `trim()`, não `Text.clean`, então caracteres invisíveis passam. | 400 "Informe um motivo de até 500 caracteres" | `KernelValuesTest#decimalHelpersAndReason()` |
+| `Reason.of`: motivo limpo por `Text.clean` (NFKC, sem caracteres invisíveis, aparado) de 1 a 500 caracteres; motivo só de invisíveis é recusado. | 400 "Informe um motivo de até 500 caracteres" | `KernelValuesTest#decimalHelpersAndReason()`, `KernelValuesTest#reasonDropsInvisibleCharacters()` |
 | `stored`: chave desconhecida lida do banco é dado corrompido (`error`), não erro de validação. | 500 "Chave desconhecida: …" | `KernelValuesTest#storedKeysResolveAndAnUnknownOneIsCorruptData()` |
 
 ### Paginação e busca (`Paging.kt`)
