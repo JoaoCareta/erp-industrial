@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { expect, test, vi } from "vitest";
 import { AppShell } from "../src/app/AppShell";
 import { PriceSimulation } from "../packages/costs/src";
-import { ShiftDashboard } from "../src/dashboard";
+import { ShiftDashboard } from "../packages/dashboard/src";
 import { OutsourcingPage } from "../src/outsourcing";
 import { PlanningPage } from "../src/planning";
 import { IntermediateReceipt } from "../packages/production/src/components/IntermediateReceipt";

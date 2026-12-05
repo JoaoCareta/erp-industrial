@@ -18,6 +18,9 @@
       "path": "packages/costs"
     },
     {
+      "path": "packages/dashboard"
+    },
+    {
       "path": "packages/engineering"
     },
     {

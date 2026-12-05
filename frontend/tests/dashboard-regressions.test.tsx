@@ -2,7 +2,7 @@ import React from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { AppShell } from "../src/app/AppShell";
-import { ShiftDashboard } from "../src/dashboard";
+import { ShiftDashboard } from "../packages/dashboard/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 function deferred<T>() {

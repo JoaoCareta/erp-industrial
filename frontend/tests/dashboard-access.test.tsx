@@ -2,7 +2,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { AppShell as Workspace } from "../src/app/AppShell";
-import { ShiftDashboard } from "../src/dashboard";
+import { ShiftDashboard } from "../packages/dashboard/src";
 import type { ApiClient } from "../packages/shared/src/api/http";
 import { PlantSessionContext, type Action, type PlantSession } from "../packages/shared/src/session/PlantSession";
 
