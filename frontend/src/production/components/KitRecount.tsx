@@ -1,7 +1,8 @@
 import React from "react";
+import { formatDateTime } from "../../shared/format/dates";
 import { usePagedRead } from "../../shared/reads/usePagedRead";
 import { useRead } from "../../shared/reads/useRead";
-import { useApi } from "../../shared/session/PlantSession";
+import { useApi, useTimeZone } from "../../shared/session/PlantSession";
 import { EntryForm } from "../../shared/ui/EntryForm";
 import {
   productionPaths,
@@ -30,6 +31,7 @@ export function recountPreview(receipts: ReceiptLine[], available: number, recei
 /** Recontagem de uma conferência de kits. Saldo insuficiente abre divergência para conciliar. */
 export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; refresh: () => void }>) {
   const api = useApi();
+  const timeZone = useTimeZone();
   const lines = useRead<ReceiptLine[]>(api, productionPaths.receiptLines(orderId));
   const history = usePagedRead<Adjustment>(api, productionPaths.corrections + "?order=" + encodeURIComponent(orderId));
   const balance = useRead<FinishedBalance>(api, productionPaths.finishedReceipts(orderId));
@@ -56,7 +58,9 @@ export function KitRecount({ orderId, refresh }: Readonly<{ orderId: string; ref
             label: "Conferência original",
             options: receipts.map((l) => ({
               value: l.id + "|" + l.revision,
-              label: l.id + " · " + l.effective + " kits",
+              label: [formatDateTime(l.receivedAt, timeZone), l.actor, l.effective + " kits"]
+                .filter(Boolean)
+                .join(" · "),
             })),
           },
           { name: "counted", label: "Quantidade recontada", kind: "integer", min: "0" },

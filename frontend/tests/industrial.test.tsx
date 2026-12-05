@@ -7,6 +7,7 @@ import { PriceSimulation } from "../src/costs";
 import { ShiftDashboard } from "../src/dashboard";
 import { OutsourcingPage } from "../src/outsourcing";
 import { PlanningPage } from "../src/planning";
+import { IntermediateReceipt } from "../src/production/components/IntermediateReceipt";
 import { KitRecount } from "../src/production/components/KitRecount";
 import { PurchasesPage } from "../src/purchasing";
 import { SalesPage } from "../src/sales";
@@ -553,10 +554,10 @@ test("acesso individual distingue concessão e revogação", async () => {
     });
   }
 });
-test("correção informa saldo projetado e envia revisão e justificativa", async () => {
+test("correção identifica a conferência por data, conferente e quantidade e envia revisão e justificativa", async () => {
   const m = mock((p) =>
     p.endsWith("receipt-lines")
-      ? [{ id: "rec", quantity: 30, effective: 30, revision: 0 }]
+      ? [{ id: "rec", quantity: 30, effective: 30, revision: 0, actor: "Ana", receivedAt: "2026-11-27T12:30:00Z" }]
       : p.endsWith("finished-receipts")
         ? { stock: 1 }
         : page([
@@ -583,6 +584,8 @@ test("correção informa saldo projetado e envia revisão e justificativa", asyn
           ]),
   );
   show(<KitRecount orderId="os" refresh={() => {}} />, m.fn);
+  expect(await screen.findByRole("option", { name: "27/11/2026, 09:30 · Ana · 30 kits" })).toBeTruthy();
+  expect(screen.queryByRole("option", { name: /rec/ })).toBeNull();
   await field("Conferência original", "rec|0");
   await field("Quantidade recontada", "29");
   await screen.findByText(/Saldo projetado: 0/);
@@ -594,6 +597,28 @@ test("correção informa saldo projetado e envia revisão e justificativa", asyn
   await field("Movimento que regularizou o saldo", "Entrada extra");
   await send("Conciliar divergência");
   await sent(m.fn, "a/resolution", { reason: "Entrada extra" });
+});
+test("conferências do intermediário mostram data, conferente e quantidades, sem o código interno", async () => {
+  const m = mock((p) =>
+    p.endsWith("receipt-lines")
+      ? [
+          {
+            id: "c3f2a",
+            quantity: 58,
+            effective: 58,
+            revision: 0,
+            lost: 2,
+            actor: "Ana",
+            receivedAt: "2026-11-27T12:30:00Z",
+          },
+        ]
+      : { received: 58, lost: 2, stock: 58, remaining: 40 },
+  );
+  const output = { materialId: "mdf", materialCode: "MDF", materialName: "Placa", unitId: "un", unitCode: "PL" };
+  show(<IntermediateReceipt orderId="os" output={output} canReceive={false} refresh={() => {}} />, m.fn);
+  const line = (await screen.findByText(/58 aprovadas/)).closest("li");
+  expect(line?.textContent).toBe("27/11/2026, 09:30 · Ana · 58 aprovadas · 2 perdas");
+  expect(screen.queryByText(/c3f2a/)).toBeNull();
 });
 test("lançamento retoma a mesma chave após perder resposta e descarta rejeição definitiva", async () => {
   const submit = vi.fn().mockRejectedValueOnce(Error()).mockRejectedValueOnce(new ApiError(409)).mockResolvedValue({});

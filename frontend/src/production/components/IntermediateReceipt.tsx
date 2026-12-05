@@ -91,7 +91,7 @@ export function IntermediateReceipt({ orderId, output, canReceive, refresh }: Re
                 {ready.l.map((l) => (
                   <li key={l.id}>
                     <time dateTime={l.receivedAt}>{formatDateTime(l.receivedAt, timeZone)}</time> · {l.actor} ·{" "}
-                    {l.quantity} aprovadas · {l.lost} perdas · {l.id}
+                    {l.quantity} aprovadas · {l.lost} perdas
                   </li>
                 ))}
               </ul>
