@@ -618,3 +618,19 @@ test("a busca de pessoas vai ao servidor e avisa quando a lista falha", async ()
   await screen.findByText("Lista de pessoas indisponível.");
   expect(api.mock.calls.map(([path]) => path)).toContain("user-administration/people?q=Ana%20Paula");
 });
+
+test("a lista de pessoas, em ordem de nome, pagina por Próximos e Anteriores", async () => {
+  const joao = { ...directory.people[0], id: "p2", name: "João" };
+  const api = vi.fn(async (path: string) => {
+    if (path === "user-administration/people") return { items: [directory.people[0]], next: "c1" };
+    if (path === "user-administration/people?after=c1") return { items: [joao], next: null };
+    if (path.startsWith("user-administration/people/")) return path.endsWith("p2") ? joao : directory.people[0];
+    return directory;
+  });
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Próximos" }));
+  await screen.findByRole("button", { name: /João/ });
+  expect(screen.queryByRole("button", { name: "Mais antigos" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Anteriores" }));
+  await screen.findByRole("button", { name: "Próximos" });
+});

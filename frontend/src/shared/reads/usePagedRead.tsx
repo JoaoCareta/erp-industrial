@@ -11,26 +11,36 @@ export function withCursor(path: string, cursor: string | undefined) {
   return path + separator + "after=" + encodeURIComponent(cursor);
 }
 
-/** Navegação entre páginas: a pilha de cursores volta às páginas mais recentes. */
+/** Rótulos dos botões de página: voltar (`back`) e avançar (`forward`). */
+export type PageLabels = { back: string; forward: string };
+
+/** Lista da mais nova para a mais antiga (o padrão). */
+const byDate: PageLabels = { back: "Mais recentes", forward: "Mais antigos" };
+/** Lista em ordem de nome. */
+export const byName: PageLabels = { back: "Anteriores", forward: "Próximos" };
+
+/** Navegação entre páginas: a pilha de cursores volta às páginas anteriores. */
 export function PageNav({
   cursors,
   next,
   go,
+  labels = byDate,
 }: Readonly<{
   cursors: string[];
   next: string | null;
   go: (cursors: string[]) => void;
+  labels?: PageLabels;
 }>) {
   return (
     <div className="page-nav">
       {cursors.length > 0 && (
         <button type="button" onClick={() => go(cursors.slice(0, -1))}>
-          Mais recentes
+          {labels.back}
         </button>
       )}
       {next !== null && (
         <button type="button" onClick={() => go([...cursors, next])}>
-          Mais antigos
+          {labels.forward}
         </button>
       )}
     </div>
@@ -40,7 +50,7 @@ export function PageNav({
 const isPage = <T,>(value: Page<T> | "error" | null): value is Page<T> => value !== null && value !== "error";
 
 /** Lê uma lista paginada por cursor. A pilha de cursores permite voltar às páginas mais recentes. */
-export function usePagedRead<T>(api: ApiClient, path: string | null, refreshKey = 0) {
+export function usePagedRead<T>(api: ApiClient, path: string | null, refreshKey = 0, labels?: PageLabels) {
   const [state, setState] = useState<{ path: string | null; cursors: string[] }>({ path, cursors: [] });
   // Outra lista (filtro novo) começa da primeira página.
   const cursors = state.path === path ? state.cursors : [];
@@ -50,7 +60,9 @@ export function usePagedRead<T>(api: ApiClient, path: string | null, refreshKey 
   if (isPage(read.value) && read.value !== shown) setShown(read.value);
   const value = read.value ?? (path === null ? null : shown);
   const page = isPage(value) ? value : null;
-  const nav = <PageNav cursors={cursors} next={page?.next ?? null} go={(c) => setState({ path, cursors: c })} />;
+  const nav = (
+    <PageNav cursors={cursors} next={page?.next ?? null} go={(c) => setState({ path, cursors: c })} labels={labels} />
+  );
   return { ...read, items: page ? page.items : (value as null | "error"), nav };
 }
 

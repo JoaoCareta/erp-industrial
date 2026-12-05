@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { counted } from "../../shared/domain/plural";
-import { useDebounced, usePagedRead } from "../../shared/reads/usePagedRead";
+import { byName, useDebounced, usePagedRead } from "../../shared/reads/usePagedRead";
 import { useApi } from "../../shared/session/PlantSession";
 import { administrationPaths } from "../api";
 import {
@@ -25,7 +25,7 @@ function MemberPicker({
   change: (members: string[]) => void;
 }>) {
   const [search, setSearch] = useState("");
-  const people = usePagedRead<PersonEntry>(useApi(), administrationPaths.people(useDebounced(search)));
+  const people = usePagedRead<PersonEntry>(useApi(), administrationPaths.people(useDebounced(search)), 0, byName);
   return (
     <fieldset className="ua-block">
       <legend>Integrantes · {counted(members.length, "pessoa", "pessoas")}</legend>

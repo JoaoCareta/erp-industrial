@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useDebounced, usePagedRead } from "../../shared/reads/usePagedRead";
+import { byName, useDebounced, usePagedRead } from "../../shared/reads/usePagedRead";
 import { useApi } from "../../shared/session/PlantSession";
 import { administrationPaths } from "../api";
 import {
@@ -147,7 +147,7 @@ export function PeopleOverview({
 }>) {
   const api = useApi();
   const [search, setSearch] = useState("");
-  const list = usePagedRead<PersonEntry>(api, administrationPaths.people(useDebounced(search)), version);
+  const list = usePagedRead<PersonEntry>(api, administrationPaths.people(useDebounced(search)), version, byName);
   const first = Array.isArray(list.items) ? list.items[0]?.id : undefined;
   const { personId, setPerson } = admin;
   // Sem pessoa escolhida, a primeira da lista aparece no detalhe.
