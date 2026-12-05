@@ -32,7 +32,7 @@ export function SectorManager({ directory, admin }: Readonly<{ directory: Direct
                 className="ua-danger"
                 disabled={admin.busy}
                 aria-label={`Excluir setor ${s.name}`}
-                onClick={() => void admin.submit({ kind: "sectors", mode: "delete", item: { id: s.id, revision: 0 } })}
+                onClick={() => void admin.submit({ kind: "sectors", mode: "delete", item: { id: s.id } })}
               >
                 Excluir
               </button>

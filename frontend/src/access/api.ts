@@ -36,10 +36,12 @@ export function saveDirectoryEntry(
     kind: "people" | "teams" | "profiles" | "sectors";
     mode: "create" | "edit" | "delete";
     id: string;
-    body: object;
+    body?: object;
   },
 ) {
   const { kind, mode, id, body } = command;
   if (mode === "create") return api(urlPath(administration, kind), "POST", { ...body, id });
-  return api(urlPath(administration, kind, id), mode === "delete" ? "DELETE" : "PUT", body);
+  const path = urlPath(administration, kind, id);
+  if (body === undefined) return api(path, "DELETE");
+  return api(path, mode === "delete" ? "DELETE" : "PUT", body);
 }

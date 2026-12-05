@@ -137,9 +137,12 @@ function decisionOf(allowed: boolean) {
   return allowed ? "allow" : "deny";
 }
 
-export function administrationError(status: number | undefined, kind: DirectoryKind) {
+export function administrationError(status: number | undefined, kind: DirectoryKind, mode?: "delete") {
   if (status === 503 && kind === "people")
     return "O servidor não confirmou a operação. Confira o cadastro antes de tentar novamente. Se o problema persistir, peça à administração para verificar o serviço de identidades.";
+  // A tela só oferece excluir o setor sem equipe; o servidor ainda barra o que regra pessoal ou função usa.
+  if (status === 409 && kind === "sectors" && mode === "delete")
+    return "Setor em uso: ainda há regra pessoal ou função ligada a ele.";
   if (status === 409)
     return "Os dados mudaram ou já existe um cadastro com essas informações. Confira a ficha atual antes de salvar novamente.";
   if (status === 400) return "Confira os dados informados e tente novamente.";

@@ -13,14 +13,15 @@ import {
 export type DirectoryCommand = {
   kind: DirectoryKind;
   mode: "create" | "edit" | "delete";
-  item?: { id: string; revision: number };
+  /** Sem `revision` (setor), a exclusão vai sem revisão. */
+  item?: { id: string; revision?: number };
   data?: PersonInput | TeamInput | ProfileInput | { name: string };
 };
 
 /** New entries use the client id; edits and deletions send the revision the screen showed. */
 function commandEntry({ mode, item, data }: DirectoryCommand, createId: string) {
   if (mode === "create") return { id: createId, body: { ...data } };
-  return item && { id: item.id, body: { ...data, revision: item.revision } };
+  return item && { id: item.id, body: item.revision === undefined ? undefined : { ...data, revision: item.revision } };
 }
 
 /** Screen navigation and directory commands; each command waits for the server and rereads the directory. */
@@ -65,7 +66,8 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
       refresh();
     } catch (error) {
       setFault(true);
-      setMessage(administrationError(error instanceof ApiError ? error.status : undefined, kind));
+      const status = error instanceof ApiError ? error.status : undefined;
+      setMessage(administrationError(status, kind, mode === "delete" ? mode : undefined));
     } finally {
       pending.current = false;
       setBusy(false);

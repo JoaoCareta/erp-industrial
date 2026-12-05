@@ -525,10 +525,7 @@ test("cadastra e exclui setores na tela de equipes e mostra o perfil de cada int
   await screen.findByRole("heading", { name: "Equipes da unidade" });
   fireEvent.click(screen.getByRole("button", { name: "Excluir setor Corte" }));
   await waitFor(() =>
-    expect(api.mock.calls.find(([, m]) => m === "DELETE")?.slice(0, 2)).toEqual([
-      "user-administration/sectors/s2",
-      "DELETE",
-    ]),
+    expect(api.mock.calls.find(([, m]) => m === "DELETE")).toEqual(["user-administration/sectors/s2", "DELETE"]),
   );
   fireEvent.click(await screen.findByRole("button", { name: "Editar equipe" }));
   expect(await screen.findByText("Sem perfil", { selector: ".ua-member small" })).toBeDefined();
@@ -633,4 +630,18 @@ test("a lista de pessoas, em ordem de nome, pagina por Próximos e Anteriores", 
   expect(screen.queryByRole("button", { name: "Mais antigos" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Anteriores" }));
   await screen.findByRole("button", { name: "Próximos" });
+});
+
+test("o setor ainda usado por regra pessoal ou função não sai, e a tela diz por quê", async () => {
+  const sectors = [...directory.sectors, { id: "s2", name: "Corte" }];
+  const api = server((_path, method) => {
+    if (method === "DELETE") throw new ApiError(409);
+    return { ...directory, sectors };
+  });
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  fireEvent.click(screen.getByRole("button", { name: "Excluir setor Corte" }));
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Setor em uso: ainda há regra pessoal ou função ligada a ele.",
+  );
 });
