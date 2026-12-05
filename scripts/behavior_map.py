@@ -62,15 +62,22 @@ def portrait(path):
     return items
 
 
+def report_files(root):
+    """XML JUnit da execução: reports/ (Vitest, Playwright, retratos e ensaio de upgrade) e o Gradle de cada módulo."""
+    return sorted((root / "reports").rglob("*.xml")) + junit_reports(root)
+
+
+def junit_cases(xml):
+    """(classe ou arquivo, nome, resultado) dos casos de um relatório JUnit."""
+    for case in ElementTree.parse(xml).iter("testcase"):
+        outcome = ("falhou" if case.find("failure") is not None or case.find("error") is not None
+                   else "pulada" if case.find("skipped") is not None else "aprovada")
+        yield case.get("classname", ""), case.get("name", ""), outcome
+
+
 def test_cases(root):
     """(classe ou arquivo, nome, resultado) de todos os casos dos relatórios JUnit."""
-    cases = []
-    for xml in sorted((root / "reports").rglob("*.xml")) + junit_reports(root):
-        for case in ElementTree.parse(xml).iter("testcase"):
-            outcome = ("falhou" if case.find("failure") is not None or case.find("error") is not None
-                       else "pulada" if case.find("skipped") is not None else "aprovada")
-            cases.append((case.get("classname", ""), case.get("name", ""), outcome))
-    return cases
+    return [case for xml in report_files(root) for case in junit_cases(xml)]
 
 
 def outcome(proof, cases):
