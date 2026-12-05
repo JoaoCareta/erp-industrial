@@ -155,7 +155,7 @@ export function PurchasesPage({ purchaseId = "" }: Readonly<{ purchaseId?: strin
       <h2>Histórico de compras</h2>
       {selected && <button onClick={() => setSelected("")}>Ver todas as compras</button>}
       <Filters filter={filter} set={setFilter} materials={all} />
-      {filter.material && <Summary filter={filter} revision={revision} />}
+      {filter.material && <Summary filter={{ ...filter, supplier }} revision={revision} />}
       <ul>
         {history.items.map((p) => (
           <Row key={p.id} purchase={p} name={all.find((m) => m.id === p.materialId)?.name} done={reload} />

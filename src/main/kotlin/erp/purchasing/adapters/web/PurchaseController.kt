@@ -89,7 +89,7 @@ class PurchaseController(
         val end = until ?: from?.plusYears(1)?.coerceAtMost(calendar.today(access.plant)) ?: calendar.today(access.plant)
         val start = from ?: end.minusYears(1)
         BusinessDate.period(start, end)
-        return purchases.summary(access.plant, materialId, start, end, supplier, scope(access))
+        return purchases.summary(access.plant, materialId, start, end, Search.of(supplier), scope(access))
     }
 
     @PutMapping("/{id}")
