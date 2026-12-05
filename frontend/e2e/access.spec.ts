@@ -124,7 +124,9 @@ test("setor e suspensão com o mesmo token", async ({ page, browser }) => {
     ).status(),
   ).toBe(403);
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(page.getByText("Acesso negado")).toBeVisible();
+  // O AppShell relê o contexto no foco e, de todo modo, a cada 10 s. No Docker do Windows, a resposta do foco às vezes
+  // fica retida no repasse da porta (o nginx já respondeu 403 e a API está ociosa); a releitura seguinte resolve.
+  await expect(page.getByText("Acesso negado")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("Ana", { exact: true })).toHaveCount(0);
   await admin.close();
 });
