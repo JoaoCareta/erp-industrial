@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { ShiftDashboard } from "../packages/dashboard/src";
 import { PurchasesPage } from "../packages/purchasing/src";
-import { StockPage } from "../src/stock";
+import { StockPage } from "../packages/stock/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 afterEach(() => vi.restoreAllMocks());

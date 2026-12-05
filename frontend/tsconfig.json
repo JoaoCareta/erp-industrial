@@ -40,6 +40,9 @@
     },
     {
       "path": "packages/shared"
+    },
+    {
+      "path": "packages/stock"
     }
   ]
 }

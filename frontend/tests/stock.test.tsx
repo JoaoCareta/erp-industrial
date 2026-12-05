@@ -2,8 +2,8 @@ import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { AppShell as Workspace } from "../src/app/AppShell";
-import { StockPage } from "../src/stock";
-import { registeredTab } from "../src/stock/components/StockPage";
+import { StockPage } from "../packages/stock/src";
+import { registeredTab } from "../packages/stock/src/components/StockPage";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 const material = {

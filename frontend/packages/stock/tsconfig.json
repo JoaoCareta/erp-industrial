@@ -1,0 +1,18 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "outDir": "../../node_modules/.tsc/stock"
+  },
+  "include": ["src"],
+  "references": [
+    {
+      "path": "../engineering"
+    },
+    {
+      "path": "../shared"
+    }
+  ]
+}

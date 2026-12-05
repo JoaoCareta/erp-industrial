@@ -34,7 +34,7 @@ import {
   parseStockIntent,
   STOCK_READ_ERROR,
   type Movement,
-} from "../src/stock/domain/movements";
+} from "../packages/stock/src/domain/movements";
 
 describe("montagem", () => {
   const part = (name: string, perKit: number, free: number, kits: number): Part => ({
