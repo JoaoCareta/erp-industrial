@@ -153,6 +153,3 @@ interface PlantDirectory {
 
 /** Um administrador alterou pessoas, equipes ou perfis da fábrica. */
 data class AdministrationChanged(override val plant: PlantId) : PlantEvent
-
-/** Um administrador concedeu ou revogou uma ação operacional para uma conta. */
-data class OperationalAccessDecided(override val plant: PlantId, val account: UUID, val action: String, val enabled: Boolean) : PlantEvent

@@ -274,20 +274,13 @@ class UnitFieldProjectionTest @Autowired constructor(
         }
         db.update("insert into assignment(group_id,account_id,role_id,plant_id) values (?,?,?,'eduk')", group, id, role)
         val user = jwt().jwt { it.issuer(issuer).subject(id.toString()) }
-        val route = "/api/units/eduk/operational-access"
         val view = mvc.get("/api/me/context") { with(user) }.andExpect { status { isOk() } }.andReturn().response.contentAsByteArray
         val actions = json.readTree(view)["units"][0]["actions"].values().map { it.stringValue() }
         assertTrue("stock.read" in actions)
         assertTrue("access.operations" !in actions && "admin.open" !in actions)
-        mvc.get(route) { with(user) }.andExpect { status { isForbidden() } }
-        mvc.put("$route/00000000-0000-4000-8000-000000000001/sales.read") {
-            with(user)
-            contentType = MediaType.APPLICATION_JSON
-            content = """{"requestId":"${UUID.randomUUID()}","enabled":true,"reason":"Teste de papéis legados"}"""
-        }.andExpect { status { isForbidden() } }
         mvc.get("/api/units/eduk/user-administration") { with(user) }.andExpect { status { isForbidden() } }
         val admin = jwt().jwt { it.issuer(issuer).subject("00000000-0000-4000-8000-000000000002") }
-        mvc.get(route) { with(admin) }.andExpect { status { isOk() } }
+        mvc.get("/api/units/eduk/user-administration") { with(admin) }.andExpect { status { isOk() } }
     }
 
     @Test fun operationalReadsRemainAvailableWithoutMoneyAndSectorGrantsDoNotExposePlantWideRecords() {

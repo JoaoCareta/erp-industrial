@@ -4,8 +4,6 @@ import erp.access.domain.AdminProfile
 import erp.access.domain.AdminTeam
 import erp.access.domain.AuditEntry
 import erp.access.domain.Authority
-import erp.access.domain.GrantPage
-import erp.access.domain.OperationalGrantDecision
 import erp.access.domain.PersonEntry
 import erp.access.domain.PersonRecord
 import erp.access.domain.PersonRule
@@ -71,19 +69,9 @@ interface AccountReader {
     fun plants(group: GroupId): List<PlantId>
 }
 
-interface OperationalGrantRepository {
-    fun catalog(): List<String>
-
-    /** Conta legada da fábrica, sem política gerenciada, que não é administradora nem o próprio solicitante. */
-    fun isEligibleTarget(plant: PlantId, account: UUID, requester: Actor): Boolean
-
+/** Trava da fábrica para os comandos dos outros contextos ([erp.access.api.PlantLock]). */
+interface PlantLockRepository {
     fun lockPlant(plant: PlantId)
-
-    fun decision(plant: PlantId, requestId: UUID): OperationalGrantDecision?
-
-    fun save(group: GroupId, plant: PlantId, decision: OperationalGrantDecision)
-
-    fun page(plant: PlantId): GrantPage
 }
 
 /** Contas do grupo: cadastro, login e o bloqueio que serializa as escritas da administração. */

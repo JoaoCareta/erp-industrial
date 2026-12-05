@@ -1,6 +1,3 @@
-erp.access.domain.AccountGrant
-  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","name":"name-a","actions":["actions-a"]}
-  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","actions":["actions-b"]}
 erp.access.domain.AdminPerson
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","name":"name-a","login":"login-a","administrator":true,"revision":7,"teamIds":["603d461e-e364-3483-9917-7bd7a6281409"],"rules":[{"key":"key-a","sectorId":"sectorId-a","decision":"allow"}],"effective":[{"moduleId":"moduleId-a","access":"access-a","scope":"scope-a"}],"profileId":"b1f6c5c6-3712-36e6-89fb-19c2fa1cffd6","email":"email-a"}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","login":"login-b","administrator":false,"revision":3,"teamIds":["4b1f4827-d605-3aef-bb69-6a8580f699dd"],"rules":[{"key":"key-b","sectorId":"sectorId-b","decision":"deny"}],"effective":[{"moduleId":"moduleId-b","access":"access-b","scope":"scope-b"}],"profileId":"39fc45c3-68cc-33a5-a1a7-e3d6d331ae8a","email":"email-b"}
@@ -25,15 +22,9 @@ erp.access.domain.DirectoryView
 erp.access.domain.EffectiveModule
   {"moduleId":"moduleId-a","access":"access-a","scope":"scope-a"}
   {"moduleId":"moduleId-b","access":"access-b","scope":"scope-b"}
-erp.access.domain.GrantPage
-  {"actions":["actions-a"],"accounts":[{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","name":"name-a","actions":["actions-a"]}]}
-  {"actions":["actions-b"],"accounts":[{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","actions":["actions-b"]}]}
 erp.access.domain.MembershipChange
   {"removed":["d88e4b0d-d2ee-39dd-b25d-40137ae4a2fc"],"added":["631ed373-7e9f-30bb-ae0e-20d3df7feae2"],"changed":["d88e4b0d-d2ee-39dd-b25d-40137ae4a2fc","631ed373-7e9f-30bb-ae0e-20d3df7feae2"]}
   {"removed":["def392fd-560d-35e9-a84b-bce960ab31d2"],"added":["d6793c2e-2b8f-3fad-a7ca-df671cc5edad"],"changed":["def392fd-560d-35e9-a84b-bce960ab31d2","d6793c2e-2b8f-3fad-a7ca-df671cc5edad"]}
-erp.access.domain.OperationalGrantDecision
-  {"requestId":"97cc535a-1e08-3913-9c1a-c9d89f565754","account":"6e33980c-2ef8-3249-aa91-5e53f2c4e0a7","action":"action-a","enabled":true,"reason":"text-a"}
-  {"requestId":"7426e609-42e0-3268-a30c-6cfbecdb4ef3","account":"0d4e0272-e00e-368c-bc33-945ae8eb7e44","action":"action-b","enabled":false,"reason":"text-b"}
 erp.access.domain.PermissionModule
   {"id":"id-a","name":"name-a","actions":[{"key":"orders.open","label":"label-a"}],"fields":[{"key":"orders.open","label":"label-a"}]}
   {"id":"id-b","name":"name-b","actions":[{"key":"admin.delegate","label":"label-b"}],"fields":[{"key":"admin.delegate","label":"label-b"}]}

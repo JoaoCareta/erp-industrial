@@ -1,5 +1,5 @@
 import React, { type ReactNode } from "react";
-import { OperationalGrants, TeamRoster, UserAdministration } from "../access";
+import { TeamRoster, UserAdministration } from "../access";
 import { PriceSimulation, type PreparedSale } from "../costs";
 import { ShiftDashboard } from "../dashboard";
 import { EngineeringPage } from "../engineering";
@@ -21,12 +21,6 @@ export type SaleDraft = {
 
 type Screens = { [P in Page]: (route: Extract<Route, { page: P }>, sale: SaleDraft) => ReactNode };
 
-/** Com administração de usuários, `admin.open` troca as concessões operacionais pelo cadastro de pessoas e equipes. */
-function AccessPage() {
-  const { plant } = usePlantSession();
-  return plant.actions.includes("admin.open") ? <UserAdministration /> : <OperationalGrants />;
-}
-
 /** Simular exige `costs.simulate.unit` só com perfil; preparar a venda exige registrar e consultar vendas. */
 function CostsPage({ sale }: Readonly<{ sale: SaleDraft }>) {
   const { plant } = usePlantSession();
@@ -47,7 +41,7 @@ const screens: Screens = {
       <TeamRoster />
     </section>
   ),
-  access: () => <AccessPage />,
+  access: () => <UserAdministration />,
   dashboard: () => <ShiftDashboard />,
   costs: (_, sale) => <CostsPage sale={sale} />,
   planning: ({ productId, version }) => (

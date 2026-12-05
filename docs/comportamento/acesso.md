@@ -1,6 +1,6 @@
 # Acesso
 
-Contas, login por cliente, unidades, permissões, equipes, perfis, setores, concessões operacionais legadas e trilha de auditoria. Backend em `src/main/kotlin/erp/access/**` (api, domain, application, adapters: `KeycloakDirectory`, `AccessWebConfiguration`, `UnitProjectionGuard`, controllers e repositórios JDBC). Frontend em `frontend/src/access/**` (Equipe e Permissões) e `frontend/src/app/**` (login, estação, escolha de unidade, menu). A rota `GET /api/units/{plant}/user-administration/people/{id}/preview` fica sob a administração de usuários, mas é implementada na Produção (`BoardPreviewController`).
+Contas, login por cliente, unidades, permissões, equipes, perfis, setores e trilha de auditoria (as concessões operacionais legadas ainda valem, mas não se editam mais). Backend em `src/main/kotlin/erp/access/**` (api, domain, application, adapters: `KeycloakDirectory`, `AccessWebConfiguration`, `UnitProjectionGuard`, controllers e repositórios JDBC). Frontend em `frontend/src/access/**` (Equipe e Permissões) e `frontend/src/app/**` (login, estação, escolha de unidade, menu). A rota `GET /api/units/{plant}/user-administration/people/{id}/preview` fica sob a administração de usuários, mas é implementada na Produção (`BoardPreviewController`).
 
 ## Telas e ações
 
@@ -44,7 +44,7 @@ Unidade legada (`managed` falso) exige a ação operacional (`action`); unidade 
 
 ### Permissões: administração de usuários (`access/components/UserAdministration.tsx` e vizinhos)
 
-A tela Permissões mostra a administração de usuários quando a unidade anuncia `admin.open`; senão, as concessões operacionais. Os botões de escrita aparecem conforme as `capabilities` devolvidas pelo servidor.
+A tela Permissões mostra a administração de usuários (só o administrador anuncia `access.operations` e `admin.open`). Os botões de escrita aparecem conforme as `capabilities` devolvidas pelo servidor.
 
 | Tela | Ação (o que a pessoa faz) | Rota | Permissão | Prova |
 |---|---|---|---|---|
@@ -71,15 +71,6 @@ A tela Permissões mostra a administração de usuários quando a unidade anunci
 | Qualquer tela da administração | Clica em "Recarregar cadastros" depois de uma recusa: volta à lista e relê o diretório. | `GET /api/units/{plant}/user-administration` | `admin.open` | `user-administration.test.tsx › informa recusa %s sem atualizar os dados localmente` |
 
 Os campos "Nome da equipe" e "Nome do perfil" aceitam até 128 caracteres, o mesmo limite do servidor (`user-administration.test.tsx › edita integrantes e acessos de equipe, cria e confirma a exclusão separadamente`, `user-administration.test.tsx › cria e edita perfis com alcance, descrição e acessos`).
-
-### Permissões: concessões operacionais (`access/components/OperationalGrants.tsx`)
-
-| Tela | Ação (o que a pessoa faz) | Rota | Permissão | Prova |
-|---|---|---|---|---|
-| Permissões (legado) | Abre a tela: cada pessoa com suas ações operacionais ou "Sem ações operacionais"; falha com "Tentar novamente". | `GET /api/units/{plant}/operational-access` | administrador da unidade | `industrial.test.tsx › %s permite repetir uma consulta indisponível` |
-| Permissões (legado) | Escolhe "Pessoa", "Ação", "Decisão" ("Conceder"/"Revogar"), digita "Justificativa" (até 500) e clica em "Atualizar permissão". | `PUT /api/units/{plant}/operational-access/{id}/{action}` | administrador da unidade | `industrial.test.tsx › acesso individual distingue concessão e revogação` |
-
-**estranho:** a tela de concessões operacionais não é alcançável pelo menu. Só quem anuncia `access.operations` vê Permissões, e o servidor só anuncia `access.operations` junto com `admin.open` (administrador legado recebe os dois; o gerenciado recebe `admin.open` e o legado dele), que leva à administração de usuários.
 
 ## Rotas
 
@@ -198,15 +189,11 @@ Nomes dos campos na tela: costs "Custos de produção e materiais", prices "Pre�
 | Histórico só para o administrador: linhas da unidade e do grupo sem unidade; 50 por página. | 403 | `UserAdministrationTest#historyShowsOnlyThisPlantAndTheGroupNewestFirstInPages()` |
 | Cada linha da auditoria grava quem (assunto, emissor, nome), grupo, unidade e IP; sem unidade no alvo, o grupo vem da conta. O histórico e `removed_record` só aceitam linhas novas. | erro do banco | `AuditTrailTest#eachEntryNamesWhoWhereAndInWhichGroup()`, `AuditTrailTest#historyAndLedgersOnlyAcceptNewRows()`, `AccessSchemaTest#auditPreservesUtcMicrosecondsAfter2038()` |
 
-### Concessões operacionais (`OperationalGrants`, `OperationalGrantDecision`)
+### Concessões operacionais legadas
 
 | Regra | Erro e mensagem | Prova |
 |---|---|---|
-| A ação precisa estar no catálogo operacional (`operational_action`) e não ser `access.operations`. | 400 "Ação operacional desconhecida" | `PlanningAndGrantRulesTest#operationalGrantsNeedAKnownActionAReasonAndAnEligibleTarget()`, `ProductionOrderTest#plantGrantsCanBeChangedWithoutReplacingTheSession()` |
-| Motivo de 1 a 500. | 400 "Informe um motivo de até 500 caracteres" | `ProductionOrderTest#filtersShiftPeriodsAndRejectsInvalidPermissionDecisions()` |
-| Alvo: conta legada da unidade, sem política gerenciada, não administradora e não o próprio solicitante. | 403 | `PlanningAndGrantRulesTest#operationalGrantsNeedAKnownActionAReasonAndAnEligibleTarget()`, `ProductionOrderTest#plantGrantsCanBeChangedWithoutReplacingTheSession()` |
-| A mesma chave (`requestId`) só confirma a mesma decisão. | 409 "Chave utilizada com outra decisão" | `ProductionOrderTest#plantGrantsCanBeChangedWithoutReplacingTheSession()` |
-| Conceder e revogar valem no mesmo token. | — | `ProductionOrderTest#plantGrantsCanBeChangedWithoutReplacingTheSession()`, `ProductionOrderTest#inspectionAndCommercialAdjustmentEnforceIndependentPlantGrants()` |
+| As concessões operacionais já gravadas (`operational_grant`) continuam valendo para a conta legada, no mesmo token, mas não há mais tela nem rota para editá-las: `…/operational-access` responde 404. | 404 | `ProductionOrderTest#plantGrantsCanBeChangedWithoutReplacingTheSession()`, `ProductionOrderTest#inspectionAndCommercialAdjustmentEnforceIndependentPlantGrants()` |
 
 ### Diretório de identidades (`KeycloakDirectory`, `DirectorySettings`)
 
@@ -222,7 +209,6 @@ Nomes dos campos na tela: costs "Custos de produção e materiais", prices "Pre�
 | Fato | Quando | Quem consome | Prova |
 |---|---|---|---|
 | `AdministrationChanged(plant)` | Pessoa, equipe, perfil ou setor criado, alterado ou removido (`AdministrationGate.done`); reenvios e recusas não publicam. | `PlantChangeRelay.on(PlantEvent)` do Painel (`AFTER_COMMIT`): avisa o Painel da unidade. | `UserAdministrationTest#sectorsAreCreatedAndRemovedOnlyWhileNoTeamUsesThem()` (publicação); consumo **sem prova** |
-| `OperationalAccessDecided(plant, account, action, enabled)` | Concessão ou revogação operacional gravada. | `PlantChangeRelay.on(PlantEvent)` do Painel (`AFTER_COMMIT`). | **sem prova** |
 
 ## Dados
 
@@ -246,5 +232,4 @@ Donos no `TableOwnershipTest` (criados em `db/platform`):
 - Regra: unidade inexistente numa escrita da administração ("Unidade não encontrada"): **sem prova**.
 - Regra: login já cadastrado por outra conta do mesmo emissor ("Login já cadastrado"): **sem prova**.
 - Fato `AdministrationChanged`: consumo pelo `PlantChangeRelay` do Painel: **sem prova**.
-- Fato `OperationalAccessDecided`: publicação e consumo: **sem prova**.
 - Regra: fuso padrão `America/Sao_Paulo` sem calendário da unidade: **sem prova**.

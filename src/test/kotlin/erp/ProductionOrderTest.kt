@@ -1459,19 +1459,25 @@ class ProductionOrderTest @Autowired constructor(
         )
         db.update("insert into assignment(group_id,account_id,role_id,plant_id) values(?,?,'leader',?)", group, reader, plant)
         val leader = user(reader)
-        val grants = "/api/units/$plant/operational-access"
-        assertTrue(get(grants)["accounts"].any { it["id"].stringValue() == reader.toString() })
+        // A tela e a rota de concessões operacionais saíram (C1); as concessões gravadas continuam valendo no mesmo token.
+        get("/api/units/$plant/operational-access", 404)
         get(base, 403, leader)
-        val original = mapOf("requestId" to UUID.randomUUID(), "enabled" to true, "reason" to "Responsável pelo turno")
-        put("$grants/$reader/production.read", original)
+        grantOperation(reader, "production.read", true)
         get(base, actor = leader)
-        put("$grants/$reader/production.read", mapOf("requestId" to UUID.randomUUID(), "enabled" to false, "reason" to "Fim do turno"))
+        grantOperation(reader, "production.read", false)
         get(base, 403, leader)
-        put("$grants/$reader/production.read", original)
-        get(base, 403, leader)
-        put("$grants/$reader/production.read", original + ("reason" to "Motivo diferente"), 409)
-        put("$grants/$reader/access.operations", mapOf("requestId" to UUID.randomUUID(), "enabled" to true, "reason" to "Inválido"), 400)
-        put("$grants/$account/production.read", mapOf("requestId" to UUID.randomUUID(), "enabled" to false, "reason" to "Inválido"), 403)
+    }
+
+    private fun grantOperation(account: UUID, action: String, enabled: Boolean) {
+        db.update(
+            """insert into operational_grant(group_id,plant_id,account_id,action,enabled) values(?,?,?,?,?)
+                on duplicate key update enabled=values(enabled)""",
+            group,
+            plant,
+            account,
+            action,
+            enabled,
+        )
     }
 
     @Test fun managementRecognizesShipmentAndCommercialAdjustmentOnTheirOwnDates() {
@@ -1937,12 +1943,7 @@ class ProductionOrderTest @Autowired constructor(
         )
         db.update("insert into assignment(group_id,account_id,role_id,plant_id) values(?,?,'leader',?)", group, operator, plant)
         val session = user(operator)
-        fun grant(action: String, enabled: Boolean) {
-            put(
-                "/api/units/$plant/operational-access/$operator/$action",
-                mapOf("requestId" to UUID.randomUUID(), "enabled" to enabled, "reason" to "Distribuição das tarefas"),
-            )
-        }
+        fun grant(action: String, enabled: Boolean) = grantOperation(operator, action, enabled)
         val sales = "/api/units/$plant/sales"
         val sale = "$sales/${UUID.randomUUID()}"
         val dispatch = "$sale/dispatches/${UUID.randomUUID()}"
@@ -2460,7 +2461,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("0.50", simulate(body, 200)["direct"].stringValue())
     }
 
-    @Test fun filtersShiftPeriodsAndRejectsInvalidPermissionDecisions() {
+    @Test fun filtersShiftPeriodsAndRejectsInvalidOnes() {
         val sales = "/api/units/$plant/sales"
         put("$sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 30))
         put(
@@ -2479,13 +2480,6 @@ class ProductionOrderTest @Autowired constructor(
         assertTrue(get("$dash?from=2026-11-28&until=2026-11-28").isEmpty)
         get("$dash?from=2026-11-28&until=2026-11-27", 400)
         for (offset in listOf(-1081, 1081)) get("$dash?from=2026-11-27&until=2026-11-27&offset=$offset", 400)
-        val grants = "/api/units/$plant/operational-access/$account/dashboard.read"
-        for (reason in listOf(
-            "",
-            "a".repeat(501),
-        )) {
-            put(grants, mapOf("requestId" to UUID.randomUUID(), "enabled" to false, "reason" to reason), 400)
-        }
     }
 
     @Test fun legacyOrderRecoversPieceIdentityFromFrozenVersion() {

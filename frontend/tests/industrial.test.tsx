@@ -1,7 +1,6 @@
 import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { OperationalGrants } from "../src/access";
 import { AppShell } from "../src/app/AppShell";
 import { PriceSimulation } from "../src/costs";
 import { ShiftDashboard } from "../src/dashboard";
@@ -532,28 +531,6 @@ test("painel filtra datas, abre origem e só exibe áreas autorizadas", async ()
   await field("Fim do período", "2026-11-27");
   await screen.findByText(/Kits conferidos líquidos · 30/);
 });
-test("acesso individual distingue concessão e revogação", async () => {
-  const m = mock(() => ({
-    actions: ["production.release"],
-    accounts: [
-      { id: "lead", name: "Líder", actions: ["production.release"] },
-      { id: "two", name: "Outro", actions: [] },
-    ],
-  }));
-  show(<OperationalGrants />, m.fn);
-  for (const decision of ["allow", "deny"]) {
-    await field("Pessoa", "lead");
-    await field("Ação", "production.release");
-    await field("Decisão", decision);
-    await field("Justificativa", "Turno");
-    await send("Atualizar permissão");
-    await sent(m.fn, "operational-access/lead/production.release", {
-      requestId: expect.any(String),
-      enabled: decision === "allow",
-      reason: "Turno",
-    });
-  }
-});
 test("correção identifica a conferência por data, conferente e quantidade e envia revisão e justificativa", async () => {
   const m = mock((p) =>
     p.endsWith("receipt-lines")
@@ -698,7 +675,7 @@ test("vendas abre inventário inicial e filtra o histórico", async () => {
   expect(m.fn).toHaveBeenCalledWith("sales?q=Inexistente", "GET", undefined, expect.anything());
 });
 
-test.each(["Vendas", "Compras", "Terceiros", "Planejamento", "Custos", "Permissões", "Painel", "Correções"])(
+test.each(["Vendas", "Compras", "Terceiros", "Planejamento", "Custos", "Painel", "Correções"])(
   "%s permite repetir uma consulta indisponível",
   async (name) => {
     const fn = vi.fn(async () => {
@@ -710,7 +687,6 @@ test.each(["Vendas", "Compras", "Terceiros", "Planejamento", "Custos", "Permiss�
       Terceiros: <OutsourcingPage />,
       Planejamento: <PlanningPage />,
       Custos: <PriceSimulation />,
-      Permissões: <OperationalGrants />,
       Painel: <ShiftDashboard />,
       Correções: <KitRecount orderId="os" refresh={() => {}} />,
     };
@@ -724,6 +700,7 @@ test.each(["Vendas", "Compras", "Terceiros", "Planejamento", "Custos", "Permiss�
 test("mostra módulos liberados no menu do posto", async () => {
   const actions: Action[] = [
     "access.operations",
+    "admin.open",
     "dashboard.read",
     "costs.read",
     "planning.read",
@@ -739,11 +716,13 @@ test("mostra módulos liberados no menu do posto", async () => {
           JSON.stringify(
             url.endsWith("me/context")
               ? { accountId: "a", units: [{ id: "f", name: "Fábrica", groupName: "Grupo", actions, sectors: [] }] }
-              : url.endsWith("operational-access")
-                ? { accounts: [], actions: [] }
-                : url.includes("dashboard/current/")
-                  ? { asOf: "2026-11-27T12:00:00Z", rows: [] }
-                  : [],
+              : url.endsWith("user-administration")
+                ? { capabilities: [], teams: [], profiles: [], sectors: [], modules: [] }
+                : url.includes("user-administration/people")
+                  ? { items: [], next: null }
+                  : url.includes("dashboard/current/")
+                    ? { asOf: "2026-11-27T12:00:00Z", rows: [] }
+                    : [],
           ),
         ),
     ),

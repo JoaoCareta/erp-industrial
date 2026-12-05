@@ -1,6 +1,6 @@
 /**
- * Rótulos das ações operacionais concedidas por pessoa. O catálogo vem de `operational_action`
- * (migrações V29 e V43); um teste confere que toda ação do catálogo tem rótulo.
+ * Rótulos das ações operacionais antigas (`operational_action`), que o histórico de acessos ainda mostra; um teste
+ * confere que toda ação do catálogo tem rótulo.
  */
 export const actionLabels: Record<string, string> = {
   "production.read": "Consultar produção",
