@@ -9,9 +9,7 @@ import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
 import erp.engineering.api.ItemPhoto
 import erp.engineering.api.StockItemReference
-import erp.shared.kernel.PlantId
 import erp.shared.kernel.forbidden
-import erp.shared.web.currentActor
 import erp.shared.web.decimalText
 import erp.shared.web.materialQuantity
 import erp.stock.api.Balance
@@ -56,13 +54,9 @@ class StockController(
 
     @ScopedProjection
     @GetMapping("/{materialId}")
-    fun balance(@PathVariable plant: String, @PathVariable materialId: UUID, @RequestParam(required = false) after: String?): Balance =
-        inventory.balance(
-            authorizer.unitScope(currentActor(), Permission.STOCK_OPEN, PlantId(plant)),
-            PlantId(plant),
-            materialId,
-            after,
-        )
+    @RequiresAction(Permission.STOCK_OPEN)
+    fun balance(access: PlantAccess, @PathVariable materialId: UUID, @RequestParam(required = false) after: String?): Balance =
+        inventory.balance(authorizer.unitScope(access.actor, Permission.STOCK_OPEN, access.plant), access.plant, materialId, after)
 
     @PutMapping("/{materialId}/opening/{requestId}")
     @RequiresAction(Permission.STOCK_OPEN, Permission.STOCK_WRITE)
