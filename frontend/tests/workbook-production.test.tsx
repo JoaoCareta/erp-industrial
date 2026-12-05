@@ -7,7 +7,9 @@ import { LaserPlanner } from "../src/engineering/components/LaserPlanner";
 import { OrderDetail } from "../src/production";
 import { renderWithPlant } from "./support/renderWithPlant";
 
-const source = JSON.parse(readFileSync(resolve(__dirname, "../../src/test/resources/workbook-oracle.json"), "utf8"));
+const source = JSON.parse(
+  readFileSync(resolve(__dirname, "../../erp/app/src/test/resources/workbook-oracle.json"), "utf8"),
+);
 const cells: Record<string, number> = source.scenarios.original.cells;
 function numberAt(sheet: number, cell: string): number {
   const address = sheet + "!" + cell;

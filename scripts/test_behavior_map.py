@@ -72,7 +72,7 @@ class BehaviorMapTest(unittest.TestCase):
         self.root = Path(temporary.name)
         self.files = {
             "settings.gradle.kts": 'rootProject.name = "erp-industrial"',
-            "src/test/resources/contract/system-portrait.txt": PORTRAIT,
+            "erp/app/src/test/resources/contract/system-portrait.txt": PORTRAIT,
             "frontend/src/app/menu.ts": MENU,
             "docs/comportamento/estoque.md": STOCK,
             "docs/comportamento/acesso.md": ACCESS,
@@ -94,7 +94,7 @@ class BehaviorMapTest(unittest.TestCase):
         self.assertEqual(self.gaps(), [])
 
     def test_route_without_a_row_fails(self):
-        self.files["src/test/resources/contract/system-portrait.txt"] += (
+        self.files["erp/app/src/test/resources/contract/system-portrait.txt"] += (
             "route|PUT /api/units/{plant}/stock/materials/{materialId}/receipts/{requestId}|x.C#m|auth=-|unit=-\n")
         self.assertEqual(self.gaps(), [
             "rota PUT /api/units/{plant}/stock/materials/{materialId}/receipts/{requestId}: em nenhum arquivo do mapa"])
@@ -132,7 +132,7 @@ class BehaviorMapTest(unittest.TestCase):
         ])
 
     def test_permission_fact_and_page_must_be_mapped(self):
-        self.files["src/test/resources/contract/system-portrait.txt"] += "permission|stock.write\nevent|OpeningCostChanged\n"
+        self.files["erp/app/src/test/resources/contract/system-portrait.txt"] += "permission|stock.write\nevent|OpeningCostChanged\n"
         self.files["frontend/src/app/menu.ts"] = MENU.replace("];", '  { page: "kanban", label: "Kanban" },\n];')
         self.assertEqual(self.gaps(), [
             "fato OpeningCostChanged: em nenhum arquivo do mapa",
@@ -141,7 +141,7 @@ class BehaviorMapTest(unittest.TestCase):
         ])
 
     def test_missing_portrait_is_reported(self):
-        del self.files["src/test/resources/contract/system-portrait.txt"]
+        del self.files["erp/app/src/test/resources/contract/system-portrait.txt"]
         with self.assertRaisesRegex(SystemExit, "system-portrait.txt"):
             self.gaps()
 

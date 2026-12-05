@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 import urllib.request
 
+from modules import lockfiles
+
 
 def fetch(url, body=None):
     payload = json.dumps(body).encode() if body else None
@@ -30,8 +32,9 @@ def inspect(advisory):
     return advisory, level
 
 
-coordinates = [s.split("=")[0] for s in Path("gradle.lockfile").read_text().splitlines()
-               if s and not s.startswith("#") and ":" in s]
+# Os locks dos módulos; o do build-logic (classpath dos plugins do Gradle) fica fora, como antes da divisão.
+coordinates = sorted({s.split("=")[0] for path in lockfiles() if path.parent.name != "build-logic"
+                      for s in path.read_text().splitlines() if s and not s.startswith("#") and ":" in s})
 packages = [c.rsplit(":", 1) for c in coordinates]
 queries = [{"package": {"ecosystem": "Maven", "name": name}, "version": version} for name, version in packages]
 matches = fetch("https://api.osv.dev/v1/querybatch", {"queries": queries})["results"]

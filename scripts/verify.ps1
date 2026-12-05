@@ -51,14 +51,14 @@ function Use-DataAccount([scriptblock]$Run) {
     }
 }
 # Os retratos (contract/system-portrait.txt e http-portrait.txt) leem o banco recém-semeado, antes de qualquer teste que
-# grave; o resultado fica em reports/portrait, porque a rodada seguinte do Gradle apaga build/test-results. Se um retrato
-# diverge, o atual (build/portrait) vai junto, para comparar com o comitado.
+# grave; o resultado fica em reports/portrait, porque a rodada seguinte do Gradle apaga erp/app/build/test-results. Se um retrato
+# diverge, o atual (erp/app/build/portrait) vai junto, para comparar com o comitado.
 function Invoke-Portrait {
-    Remove-Item build/portrait, reports/portrait -Recurse -ErrorAction Ignore
+    Remove-Item erp/app/build/portrait, reports/portrait -Recurse -ErrorAction Ignore
     try { & $Gradle test --rerun '-PtestSuite=portrait' }
     finally {
         New-Item -ItemType Directory -Force reports/portrait | Out-Null
-        Copy-Item build/test-results/test/TEST-erp.portrait.*.xml, build/portrait/*.txt reports/portrait/ -ErrorAction Ignore
+        Copy-Item erp/app/build/test-results/test/TEST-erp.portrait.*.xml, erp/app/build/portrait/*.txt reports/portrait/ -ErrorAction Ignore
     }
 }
 $originalExtraCa = $env:NODE_EXTRA_CA_CERTS
@@ -84,7 +84,7 @@ try {
         Frontend @('audit','--audit-level=high')
         python scripts/advisories.py
     }
-    # The containers mount build/install and frontend/dist: rebuild them so a stage never tests a stale build.
+    # The containers mount erp/app/build/install and frontend/dist: rebuild them so a stage never tests a stale build.
     if ($Stage -in 'E2E','Operations') { Build-Erp }
     Start-Erp $project $WebPort
     Frontend @('exec','--','playwright','install','chromium')

@@ -34,7 +34,8 @@ class CoverageGateTest(unittest.TestCase):
         self.assertEqual(errors, ["Relatório ausente: " + module for module in MODULES])
 
     def test_context_follows_its_modules_once_split(self):
-        self.assertEqual(roots(CONTEXTS["backend/estoque"]), ["src/main/kotlin/erp/stock/"])
+        self.assertEqual(roots(CONTEXTS["backend/estoque"]), ["erp/app/src/main/kotlin/erp/stock/"])
+        self.assertEqual(roots(CONTEXTS["backend/fundacao"]), ["erp/app/src/main/kotlin/"])
         with mock.patch("coverage.modules", return_value=[ROOT / "erp/stock-api", ROOT / "erp/stock"]):
             self.assertEqual(roots(CONTEXTS["backend/estoque"]), ["erp/stock/src/main/kotlin/", "erp/stock-api/src/main/kotlin/"])
             self.assertEqual(roots(CONTEXTS["backend/fundacao"]), ["src/main/kotlin/erp/"])

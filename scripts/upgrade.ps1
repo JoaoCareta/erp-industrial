@@ -55,8 +55,8 @@ try {
     # Banco novo com a collation padrão do servidor de produção, que o compose não usa: a instalação do zero.
     New-Database erp_server_default 'utf8mb4_uca1400_ai_ci'
     $env:ERP_SERVER_DEFAULT_COLLATION = 'check'
-    & $Gradle test --rerun --tests erp.ServerCollationTest
-    Copy-Item build/test-results/test/TEST-erp.ServerCollationTest.xml reports/server-collation.xml
+    & $Gradle :erp:app:test --rerun --tests erp.ServerCollationTest
+    Copy-Item erp/app/build/test-results/test/TEST-erp.ServerCollationTest.xml reports/server-collation.xml
     $env:ERP_SERVER_DEFAULT_COLLATION = $null
     $fresh = Save-Schema erp_server_default
 
@@ -65,15 +65,15 @@ try {
     if (Test-Path "$resources/db/migration") {
         $env:ERP_CUTOVER = 'legacy'
         $env:ERP_LEGACY_LOCATIONS = "filesystem:$resources/db/migration,filesystem:$resources/db/demo"
-        & $Gradle test --rerun --tests erp.CutoverTest
+        & $Gradle :erp:app:test --rerun --tests erp.CutoverTest
         $legacy = Save-Schema erp_upgrade_recent
         New-Database erp_upgrade_cut
         $env:ERP_CUTOVER = 'schema'
-        & $Gradle test --rerun --tests erp.CutoverTest
+        & $Gradle :erp:app:test --rerun --tests erp.CutoverTest
         Invoke-Python @('scripts/cutover.py','--source-port',$env:DB_PORT,'--source-user','erp','--source-database','erp_upgrade_recent',
             '--target-port',$env:DB_PORT,'--target-user','erp','--target-database','erp_upgrade_cut')
         $env:ERP_CUTOVER = 'triggers'
-        & $Gradle test --rerun --tests erp.CutoverTest
+        & $Gradle :erp:app:test --rerun --tests erp.CutoverTest
         $upgraded = Save-Schema erp_upgrade_cut
         Compare-Schema $legacy $upgraded
         # A demonstração veio copiada do legado; em produção o módulo também fica desligado.
@@ -81,12 +81,12 @@ try {
     } else {
         $env:ERP_MIGRATIONS_ROOT = "filesystem:$resources/"
         $env:ERP_RECENT_UPGRADE = 'install'
-        & $Gradle test --rerun --tests erp.RecentUpgradeTest
+        & $Gradle :erp:app:test --rerun --tests erp.RecentUpgradeTest
         $env:ERP_MIGRATIONS_ROOT = $null
     }
     $env:ERP_RECENT_UPGRADE = 'check'
-    & $Gradle test --rerun --tests erp.RecentUpgradeTest
-    Copy-Item build/test-results/test/TEST-erp.RecentUpgradeTest.xml reports/upgrade-recent.xml
+    & $Gradle :erp:app:test --rerun --tests erp.RecentUpgradeTest
+    Copy-Item erp/app/build/test-results/test/TEST-erp.RecentUpgradeTest.xml reports/upgrade-recent.xml
     if (-not $upgraded) { $upgraded = Save-Schema erp_upgrade_recent }
     # ADR 0011 (M9): o banco que sobe de versão e o instalado do zero têm o mesmo esquema.
     Compare-Schema $fresh $upgraded

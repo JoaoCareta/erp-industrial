@@ -53,7 +53,7 @@ class DomainJsonContractTest {
         }
         val recorded = javaClass.getResource("/contract/domain-json.txt")?.readText()
         if (recorded == null) {
-            val file = RepoFiles.root.resolve("src/test/resources/contract/domain-json.txt").toPath()
+            val file = RepoFiles.root.resolve("erp/app/src/test/resources/contract/domain-json.txt").toPath()
             Files.createDirectories(file.parent)
             Files.writeString(file, current + "\n")
             fail<Nothing>("Retrato criado em $file; revise e rode de novo")

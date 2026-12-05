@@ -9,7 +9,7 @@ from xml.etree import ElementTree as ET
 
 from modules import ROOT, main_roots, modules
 
-# Contexto do backend → (pacote em src/main/kotlin enquanto a raiz é o único módulo, pastas dos módulos dele depois
+# Contexto do backend → (pacote em src/main/kotlin enquanto o código mora no erp:app, pastas dos módulos dele depois
 # da divisão). Contexto do front → pasta.
 CONTEXTS = {
     "backend/vendas": ("erp/sales/", ["erp/sales", "erp/sales-api"]),
@@ -41,12 +41,14 @@ def relative(path):
 
 
 def roots(context):
-    """Prefixos dos arquivos do contexto: as pastas que já são módulo do settings ou, antes disso, o pacote na raiz."""
+    """Prefixos dos arquivos do contexto: as pastas que já são módulo do settings ou, antes disso, o pacote no erp:app
+    (ou na raiz, sem erp:app)."""
     if isinstance(context, str):
         return [context]
     package, folders = context
-    split = {relative(m) for m in modules()} & set(folders)
-    return [f"{f}/src/main/kotlin/" for f in folders if f in split] or [f"src/main/kotlin/{package}"]
+    present = {relative(m) for m in modules()}
+    home = "erp/app/" if "erp/app" in present else ""
+    return [f"{f}/src/main/kotlin/" for f in folders if f in present] or [f"{home}src/main/kotlin/{package}"]
 
 
 MODULES = {name: roots(context) for name, context in CONTEXTS.items()}
@@ -61,7 +63,7 @@ def source(mains, package, name):
 
 def observations():
     data = defaultdict(dict)
-    report = ET.parse("build/reports/jacoco/test/jacocoTestReport.xml")
+    report = ET.parse("erp/app/build/reports/jacoco/test/jacocoTestReport.xml")
     mains = main_roots()
     for package in report.findall("package"):
         for sourcefile in package.findall("sourcefile"):

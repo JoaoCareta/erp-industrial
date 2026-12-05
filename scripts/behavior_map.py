@@ -100,7 +100,7 @@ def outcome(proof, cases):
 
 def check(root):
     root = Path(root)
-    expected = portrait(root / "src/test/resources/contract/system-portrait.txt")
+    expected = portrait(root / "erp/app/src/test/resources/contract/system-portrait.txt")
     menu = (root / "frontend/src/app/menu.ts").read_text(encoding="utf-8")
     pages = {label: f"{page} ({label})" for page, label in re.findall(r'page:\s*"(\w+)",\s*label:\s*"([^"]+)"', menu)}
     expected["página"] = set(pages.values())

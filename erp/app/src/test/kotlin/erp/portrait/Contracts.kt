@@ -15,7 +15,7 @@ import java.util.HexFormat
 fun assertMatchesContract(name: String, current: String) {
     val recorded = Persona::class.java.getResource("/contract/$name")?.readText()
     if (recorded == null) {
-        val file = RepoFiles.root.resolve("src/test/resources/contract/$name").toPath()
+        val file = RepoFiles.root.resolve("erp/app/src/test/resources/contract/$name").toPath()
         Files.createDirectories(file.parent)
         Files.writeString(file, current + "\n")
         fail<Nothing>("Retrato criado em $file; revise e rode de novo")

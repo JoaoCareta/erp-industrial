@@ -142,10 +142,11 @@ class SystemPortraitTest @Autowired constructor(
 
     /**
      * Cada arquivo de `src/main/resources`, lido do classpath: um recurso que o build deixou de empacotar reprova aqui.
-     * O hash é do texto com fim de linha `\n`, igual no Windows (checkout com CRLF) e no CI.
+     * O hash é do texto com fim de linha `\n`, igual no Windows (checkout com CRLF) e no CI. `tools/` não entra no produto.
      */
     private fun resources(): List<String> {
-        val roots = RepoFiles.modules().map { it.resolve("src/main/resources") }.filter { it.isDirectory }
+        val roots = RepoFiles.modules().filterNot { it.relativeTo(RepoFiles.root).invariantSeparatorsPath.startsWith("tools/") }
+            .map { it.resolve("src/main/resources") }.filter { it.isDirectory }
         return roots.flatMap { root -> root.walk().filter { it.isFile }.map { it.relativeTo(root).invariantSeparatorsPath } }
             .map { path ->
                 val bytes = checkNotNull(javaClass.getResourceAsStream("/$path")) { "$path fora do classpath" }.use { it.readBytes() }

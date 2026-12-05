@@ -107,11 +107,11 @@ rm -f /tmp/producao.sql.gz
             Set-Replica-Env
             Invoke-Replica 'm -e "drop database if exists $db; create database $db character set utf8mb4 collate utf8mb4_uca1400_ai_ci"' @($Target)
             $env:ERP_CUTOVER = 'schema'
-            & $Gradle test --rerun --tests erp.CutoverTest
+            & $Gradle :erp:app:test --rerun --tests erp.CutoverTest
             & $python scripts/cutover.py --source-port 55434 --source-user replica_admin --source-database producao `
                 --target-port 55434 --target-user replica_admin --target-database $Target > "$evidence/copia.tsv"
             $env:ERP_CUTOVER = 'triggers'
-            & $Gradle test --rerun --tests erp.CutoverTest
+            & $Gradle :erp:app:test --rerun --tests erp.CutoverTest
             foreach ($db in 'producao', $Target) {
                 foreach ($kind in 'schema', 'data') {
                     & $python scripts/database_compare.py snapshot $kind --port 55434 --user replica_admin --database $db |
@@ -128,8 +128,8 @@ rm -f /tmp/producao.sql.gz
             & $python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf8'))['data']; open(sys.argv[2],'w').write('\n'.join(f'{t}={v[""rows""]}' for t,v in sorted(d.items())))" `
                 "$evidence/producao-data.json" "$evidence/producao-counts.txt"
             $env:ERP_DEMO = 'false'; $env:ERP_RECENT_UPGRADE = 'check'; $env:ERP_RECENT_COUNTS = "$evidence/producao-counts.txt"
-            & $Gradle test --rerun --tests erp.RecentUpgradeTest
-            Copy-Item build/test-results/test/TEST-erp.RecentUpgradeTest.xml "$evidence/leituras.xml"
+            & $Gradle :erp:app:test --rerun --tests erp.RecentUpgradeTest
+            Copy-Item erp/app/build/test-results/test/TEST-erp.RecentUpgradeTest.xml "$evidence/leituras.xml"
         }
         'Ship' {
             if ($NewDatabase -notmatch '^\w+$') { throw 'Informe -NewDatabase com o nome do banco novo criado no CWP' }

@@ -167,6 +167,27 @@ class HarnessSelfTest {
         assertCites("afterMigrate.sql", violations)
     }
 
+    /** Um repositório de mentira: o `settings.gradle.kts` inclui cada módulo, e cada um ganha o `build.gradle.kts` dado. */
+    private fun graph(vararg modules: Pair<String, String>): List<ModuleGraphTest.Module> {
+        file("settings.gradle.kts", modules.joinToString("") { "include(\"${it.first}\")\n" })
+        modules.forEach { (path, build) -> file(path.trim(':').replace(':', '/') + "/build.gradle.kts", build) }
+        return ModuleGraphTest.graph(dir)
+    }
+
+    @Test fun platformNeverDependsOnErp() = assertCites(
+        ":platform:x depende de :erp:stock",
+        ModuleGraphTest.platformNeverDependsOnErp(
+            graph(":platform:x" to "dependencies { implementation(project(\":erp:stock\")) }\n", ":erp:stock" to ""),
+        ),
+    )
+
+    @Test fun contextsMeetOnlyThroughTheirApi() = assertCites(
+        ":erp:sales depende de :erp:costs",
+        ModuleGraphTest.contextsMeetOnlyThroughTheirApi(
+            graph(":erp:sales" to "dependencies { implementation(project(\":erp:costs\")) }\n", ":erp:costs" to ""),
+        ),
+    )
+
     @Test fun everyPermissionLiteralIsInTheCatalog() = assertCites(
         "orders.clsoe",
         PermissionKeysTest.everyPermissionLiteralIsInTheCatalog(listOf(file("KeyFixture.ts", "const key = \"orders.clsoe\";\n"))),
