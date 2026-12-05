@@ -74,9 +74,13 @@ try {
         $env:ERP_PDF_PYTHON = Join-Path $pdfVenv $(if ($IsWindows) { 'Scripts/python.exe' } else { 'bin/python' })
         if (-not (Test-Path -LiteralPath $env:ERP_PDF_PYTHON)) { python -m venv $pdfVenv }
         & $env:ERP_PDF_PYTHON -m pip install --disable-pip-version-check --require-hashes --only-binary=:all: -r scripts/pdf-requirements.txt
+        # The screen portrait reads the untouched demonstration, before any journey writes to it.
+        $env:PLAYWRIGHT_JUNIT_OUTPUT_NAME = '../reports/portrait.xml'
+        Frontend @('run','e2e','--','portrait.spec.ts')
         $env:PLAYWRIGHT_JUNIT_OUTPUT_NAME = '../reports/journeys.xml'
         # The history journey reads data left by Engineering after the API restarts.
-        Frontend @('run','e2e','--','--grep-invert','history\.spec\.ts')
+        # The tag excludes both standalone specs: a regex alternation ('|') would be a pipe to npm.cmd on Windows.
+        Frontend @('run','e2e','--','--grep-invert','@sozinho')
         docker compose -p $project restart api
         Wait-Endpoint "$env:WEB_ORIGIN/api/ready"
         $env:PLAYWRIGHT_JUNIT_OUTPUT_NAME = '../reports/history.xml'
