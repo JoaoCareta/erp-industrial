@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { OperationalGrants } from "../src/access";
 import { AppShell } from "../src/app/AppShell";
@@ -651,6 +651,20 @@ test("lançamento retoma a mesma chave após perder resposta e descarta rejeiç�
   await screen.findByText(/Operação recusada/);
   expect(submit.mock.calls[0]).toEqual(submit.mock.calls[1]);
   expect(sessionStorage.getItem(storageKey)).toBeNull();
+});
+test("só o administrador corrige o inventário inicial de kits, com motivo", async () => {
+  const m = mock((p) => (p === "sales/products" ? [{ ...product, balance }] : page([])));
+  show(<SalesPage />, m.fn, ["stock.write"]);
+  expect(await screen.findByText("Inventário inicial de acabados")).toBeTruthy();
+  expect(screen.queryByText("Corrigir inventário inicial")).toBeNull();
+  cleanup();
+  show(<SalesPage />, m.fn, ["stock.write", "admin.open"]);
+  fireEvent.click(await screen.findByText("Corrigir inventário inicial"));
+  await field("Produto da correção", "toy");
+  await field("Saldo inicial correto", "10");
+  await field("Motivo da correção", "Digitação");
+  await send("Corrigir inventário");
+  await sent(m.fn, "sales/products/toy/opening/correction", { quantity: 10, reason: "Digitação" });
 });
 test("vendas abre inventário inicial e filtra o histórico", async () => {
   const m = mock((p) =>

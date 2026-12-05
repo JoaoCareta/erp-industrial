@@ -7,6 +7,7 @@ import { useApi } from "../../shared/session/PlantSession";
 import { EntryForm } from "../../shared/ui/EntryForm";
 import { ReadError } from "../../shared/ui/ReadError";
 import { registerOpening, salesPaths, type FinishedProduct, type Sale, type SaleStatus } from "../api";
+import { OpeningCorrection } from "./OpeningCorrection";
 import { RegisterSale, type DraftProps } from "./RegisterSale";
 import { SaleOperations } from "./SaleOperations";
 import { useSalesAccess } from "./useSalesAccess";
@@ -59,7 +60,7 @@ type FormsProps = DraftProps & { products: FinishedProduct[]; refresh: () => voi
 
 function SaleForms({ products, refresh, initialDraft, onDraftConsumed }: Readonly<FormsProps>) {
   const api = useApi();
-  const { canSell, canOpen } = useSalesAccess();
+  const { canSell, canOpen, canCorrectOpening } = useSalesAccess();
   const options = products.map((p) => ({ value: p.productId, label: p.name }));
   return (
     <>
@@ -86,6 +87,7 @@ function SaleForms({ products, refresh, initialDraft, onDraftConsumed }: Readonl
           />
         </details>
       )}
+      {canCorrectOpening && <OpeningCorrection options={options} refresh={refresh} />}
     </>
   );
 }
