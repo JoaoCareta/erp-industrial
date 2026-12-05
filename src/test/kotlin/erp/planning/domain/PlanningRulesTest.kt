@@ -1,12 +1,16 @@
 package erp.planning.domain
 
 import erp.shared.kernel.DomainError
+import erp.shared.web.ValueJson
+import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.module.kotlin.KotlinModule
 import java.util.UUID
 
 /** Movimentos manuais de peças e capacidade de montagem, sem banco. */
@@ -14,6 +18,8 @@ import java.util.UUID
 class PlanningRulesTest {
     private fun id() = UUID.randomUUID()
     private val part = UUID.randomUUID()
+    private val json = JsonMapper.builder().addModule(KotlinModule.Builder().build()).addModule(ValueJson().kernelValues())
+        .keyedEnums().build()
 
     private fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block)
 
@@ -98,7 +104,21 @@ class PlanningRulesTest {
         assertEquals(3L, result.kits)
         assertEquals(listOf(4L, 3L), result.parts.map { it.kits })
         assertEquals(listOf(8L, 13L), result.parts.map { it.free })
+        assertEquals(listOf<Any>("Casinha", 2, 9L, 1L), result.parts.first().let { listOf(it.name, it.perKit, it.ready, it.reserved) })
         assertEquals(0L, capacity(parts, mapOf(part to PartBalance(9, 1))).kits)
+    }
+
+    @Test fun partHistoryTravelsWithEachEffectAndTheReversalMark() {
+        val key = UUID.fromString("00000000-0000-0000-0000-000000000001")
+        val loss = PartEntry(key, key, PartMoveKind.LOSS, 3, -3, 0, "Quebra", null, true)
+        val reversal = PartEntry(key, key, PartMoveKind.REVERSAL, 3, 3, -1, "Estorno", key, false)
+        assertEquals(
+            """[{"id":"$key","partId":"$key","kind":"loss","quantity":3,"physical":-3,"reserved":0,"reason":"Quebra",""" +
+                """"origin":null,"reversed":true},{"id":"$key","partId":"$key","kind":"reversal","quantity":3,"physical":3,""" +
+                """"reserved":-1,"reason":"Estorno","origin":"$key","reversed":false}]""",
+            json.writeValueAsString(listOf(loss, reversal)),
+        )
+        assertEquals("assembleReserved", PartMoveKind.ASSEMBLE_RESERVED.toString())
     }
 
     @Test fun pieceMovesExplainWhichBalanceIsMissing() {

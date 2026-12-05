@@ -9,6 +9,8 @@ import erp.outsourcing.domain.Supplement
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
+import erp.shared.web.ValueJson
+import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -16,6 +18,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.module.kotlin.KotlinModule
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
@@ -25,6 +29,8 @@ import java.util.UUID
 class OutsourcingRulesTest {
     private fun id() = UUID.randomUUID()
     private val lotDay = LocalDate.parse("2026-11-02")
+    private val json = JsonMapper.builder().addModule(KotlinModule.Builder().build()).addModule(ValueJson().kernelValues())
+        .keyedEnums().build()
 
     private fun externalLot(
         quantity: Int,
@@ -41,6 +47,34 @@ class OutsourcingRulesTest {
     private val kits = Dispatch.of(UUID.randomUUID(), ContractUnit.KIT, null, "Montagem Lima", day, 5, "3")
 
     private fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block)
+
+    @Test fun lotsTravelWithTheirReturnsSupplementsAndBalances() {
+        val key = UUID.fromString("00000000-0000-0000-0000-000000000001")
+        val delivery = Delivery(key, LocalDate.parse("2026-11-10"), 6, 1, "Primeira volta", key)
+        val supplement = Supplement(key, LocalDate.parse("2026-11-12"), 1, "Reposição")
+        val completion = ExternalLot(
+            key, key, 1, "Pintora", lotDay, 10, Money.of("1.5".toBigDecimal()), ContractUnit.PIECE, LocalDate.parse("2026-11-20"),
+            listOf(delivery), listOf(supplement), 3, true, ReturnTarget(key, key),
+        )
+        val head = """{"id":"$key","orderId":"$key","pieceIndex":1,"partner":"Pintora","date":"2026-11-02","quantity":10,""" +
+            """"unitPrice":"1.50","unit":"piece","""
+        val returned = """"deliveries":[{"id":"$key","date":"2026-11-10","returned":6,"lost":1,"note":"Primeira volta",""" +
+            """"kitReceiptId":"$key"}],"""
+        assertEquals(
+            head + """"releasedOn":"2026-11-20",""" + returned +
+                """"supplements":[{"id":"$key","date":"2026-11-12","quantity":1,"note":"Reposição"}],"lotNumber":3,""" +
+                """"releaseOnCompletion":true,"target":{"material":"$key","unit":"$key"},""" +
+                """"delivered":6,"pending":4,"serviceOnReturned":"9.00","withPartner":4}""",
+            json.writeValueAsString(completion),
+        )
+        val physical = completion.copy(releasedOn = null, supplements = emptyList(), releaseOnCompletion = false, target = null)
+        assertEquals(
+            head + """"releasedOn":null,""" + returned + """"supplements":[],"lotNumber":3,"releaseOnCompletion":false,"target":null,""" +
+                """"delivered":6,"pending":3,"serviceOnReturned":"9.00","withPartner":3}""",
+            json.writeValueAsString(physical),
+        )
+        assertEquals("kit", ContractUnit.KIT.toString())
+    }
 
     @Test fun dispatchFitsTheReleasedOrderCapacity() {
         pieces.requireFits(released = true, producesIntermediate = false, capacity = 5)

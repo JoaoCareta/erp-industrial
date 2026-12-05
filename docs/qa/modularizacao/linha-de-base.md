@@ -13,6 +13,33 @@ Os arquivos brutos estão em [base/](base/).
 
 A nota por pacote está em [pitest-por-pacote.csv](base/pitest-por-pacote.csv), e a nota por contexto do front, em [stryker-por-contexto.csv](base/stryker-por-contexto.csv). A Tarefa 1.5 leva os dois itens abaixo de 90% a pelo menos 90%.
 
+## Mutação por módulo futuro
+
+Tarefa 1.5: cada módulo com `domain` medido sozinho, só com os testes unitários que vão morar nele (Fase 2), com `./gradlew pitest -PmutationThreshold=0 -PpitTargets=<alvos> -PpitTests=<testes>`. "Antes" é a medição em `d0414bd`; "depois", com os testes acrescentados. O piso de cada módulo é 90% e nunca abaixo da nota do pacote em [pitest-por-pacote.csv](base/pitest-por-pacote.csv).
+
+| Módulo | Alvos | Testes | Antes | Depois |
+|---|---|---|---|---|
+| kernel | `erp.shared.kernel.*` | `KernelInputsTest`, `KernelValuesTest` | 75,00% (81/108) | 94,44% (102/108) |
+| access | `erp.access.domain.*` | `AdministrationRulesTest`, `AuthorityTest`, `DirectoryIdentityTest`, `PermissionRulesTest`, `TenantLoginsTest`, `UnitProjectionGuardTest` | 74,79% (264/353) | 99,43% (351/353) |
+| engineering | `erp.engineering.domain.*` | `EngineeringRulesTest`, `SheetTest`, `PhotoContentTest`, `PublishedBodyTest` | 88,26% (203/230) | 95,65% (220/230) |
+| stock | `erp.stock.domain.*` | `StockDomainTest` | 92,96% (66/71) | 94,37% (67/71) |
+| production | `erp.production.domain.*` | `ProductionRulesTest`, `RoutingRulesTest`, `StageProjectionTest` | 91,91% (216/235) | 97,87% (230/235) |
+| purchasing | `erp.purchasing.domain.*` | `PurchasingRulesTest` | 93,10% (27/29) | 100% (29/29) |
+| planning | `erp.planning.domain.*` | `PlanningRulesTest` | 80,43% (74/92) | 96,74% (89/92) |
+| outsourcing | `erp.outsourcing.domain.*` | `OutsourcingRulesTest` | 87,68% (121/138) | 98,55% (136/138) |
+| costs | `erp.costs.domain.*` | `CostRulesTest`, `StageRatesTest` | 90,16% (229/254) | 95,28% (242/254) |
+| sales | `erp.sales.domain.*` | `SalesRulesTest` | 85,90% (67/78) | 100% (78/78) |
+| dashboard | `erp.dashboard.domain.*` | `DashboardRulesTest`, `FactoryChangesLimitTest`, `QueryLimitsTest` | 100% (25/25) | 100% (25/25) |
+
+A maior parte da lacuna eram propriedades de classes de dados que só o `DomainJsonContractTest` lia, e ele fica no `erp:app`. Cada módulo passou a conferir no próprio teste o JSON dos registros que entrega à tela. O Pitest agregado foi de 1549/1613 para 1571/1613.
+
+Os mutantes que sobram são equivalentes ou inalcançáveis a partir de Kotlin:
+- corpos fora de linha de funções `inline` (`ensure`, `ensureNotNull`, `ensureNoConflict`): Kotlin sempre copia o corpo em quem chama;
+- `getValue`/`getText` de `PlantId`, `GroupId` e `Reason` (classes `value`): Kotlin lê o valor sem o getter;
+- desvios gerados por `all`, `any`, `none`, `firstOrNull` e `minOf`/`maxOfOrNull` em linha (a checagem `is Collection` e `>` contra `>=` entre valores iguais), `throwIndexOverflow` de `forEachIndexed`/`mapIndexed` e `Intrinsics.checkNotNull` sobre valores que nunca são nulos;
+- `dispose` e `closeFinally` na leitura de foto, sem efeito observável no resultado;
+- um limite de `CatalogRules.validate` (linha 62), `PartLedger.effect`, `allocateAssembly` (`delta < 0` com `delta` zero), `MaterialLedger.reversal`, `RoutingProgress.accepts`, `SalesChannels.change`, `StageRate.minutes` e `StockAccount.unitCode`, que já sobreviviam na base agregada ou não pesam no piso.
+
 ## Cobertura (linhas e ramos cobertos/total)
 
 | Módulo | Linhas | Ramos |

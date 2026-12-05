@@ -117,6 +117,21 @@ class AuthorityTest {
         assertFalse(admin.scope("typo").unrestricted)
     }
 
+    @Test fun authorityKeepsTheFactsItWasBuiltFrom() {
+        val legacy = base.copy(
+            managed = false,
+            administrator = true,
+            inherited = setOf("orders.open" to "a"),
+            old = setOf("stock.read" to null),
+        )
+        assertEquals(
+            listOf(GroupId("group"), false, true, setOf("orders.open" to "a"), setOf("stock.read" to null)),
+            listOf(legacy.group, legacy.managed, legacy.administrator, legacy.inherited, legacy.old),
+        )
+        assertEquals(true to false, base.managed to base.administrator)
+        assertEquals(listOf(Sector("a", "A"), Sector("b", "B")), base.sectors)
+    }
+
     @Test fun storedKeysResolveAndAnUnknownOneIsCorruptData() {
         assertEquals(Decision.DENY, stored<Decision>("deny"))
         assertEquals(null, keyed<Decision>("DENY"))

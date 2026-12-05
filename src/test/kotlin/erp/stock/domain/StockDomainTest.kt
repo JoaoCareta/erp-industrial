@@ -98,7 +98,7 @@ class StockDomainTest {
         assertEquals(Money.ZERO, OpeningCost.change(null, "0"))
         assertNull(OpeningCost.change("35.90".toBigDecimal(), "35.9"))
         for (text in listOf("35.901", "-1", "", "1e3", "1000000000.01")) {
-            assertThrows<DomainError>(text) { OpeningCost.change(null, text) }
+            assertEquals(OpeningCost.INVALID, assertThrows<DomainError.Invalid>(text) { OpeningCost.change(null, text) }.message)
         }
     }
 }

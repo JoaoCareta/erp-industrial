@@ -2,6 +2,7 @@ package erp
 
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Caps
+import erp.shared.kernel.DecimalText
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.Login
@@ -47,6 +48,23 @@ class KernelInputsTest {
         assertThrows<DomainError.Invalid> { BusinessDate.period(today, LocalDate.MAX) }
     }
 
+    @Test fun queryPeriodsMayTouchBothEndsOfTheSupportedRange() {
+        BusinessDate.period(BusinessDate.FIRST, BusinessDate.FIRST)
+        BusinessDate.period(BusinessDate.LAST_QUERY, BusinessDate.LAST_QUERY)
+        for ((from, until) in listOf(
+            BusinessDate.FIRST.minusDays(1) to BusinessDate.FIRST,
+            BusinessDate.FIRST to BusinessDate.FIRST.minusDays(1),
+            BusinessDate.LAST_QUERY.plusDays(1) to BusinessDate.LAST_QUERY,
+            BusinessDate.LAST_QUERY to BusinessDate.LAST_QUERY.plusDays(1),
+        )) {
+            assertEquals(
+                "Informe um período entre 2000 e 2100",
+                assertThrows<DomainError.Invalid> { BusinessDate.period(from, until) }.message,
+                "$from..$until",
+            )
+        }
+    }
+
     @Test fun textDropsControlAndInvisibleCharactersAndLimitsLength() {
         assertEquals("CAT", Text.clean(" C\u0000A\u200BT "))
         assertEquals("Ficha 2", Text.clean("Ficha\u00A02"))
@@ -56,6 +74,15 @@ class KernelInputsTest {
         val tooLong = "a".repeat(10_000)
         assertEquals("Nome longo", assertThrows<DomainError.Invalid> { Text.of(tooLong, 160) { "Nome longo" } }.message)
         assertThrows<DomainError.Invalid> { Text.of("\u200B ", 160) { "Vazio" } }
+        assertEquals("a", Text.of(" a ", 1) { "x" })
+        assertEquals("cafe ficha", Text.key(" Caf\u00E9 FICHA\u200B "))
+    }
+
+    @Test fun positiveDecimalsRejectZeroAndMalformedText() {
+        assertEquals("0.000001".toBigDecimal(), DecimalText.parsePositive("0.000001") { "Positivo" })
+        for (bad in listOf("0", "0.000000", "-1", "abc")) {
+            assertEquals("Positivo", assertThrows<DomainError.Invalid> { DecimalText.parsePositive(bad) { "Positivo" } }.message, bad)
+        }
     }
 
     @Test fun loginsAreLowercaseAsciiOnly() {

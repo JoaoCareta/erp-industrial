@@ -56,8 +56,11 @@ ktlint { version.set("1.7.1") }
 pitest {
     pitestVersion.set("1.30.2")
     junit5PluginVersion.set("1.2.3")
-    targetClasses.set(listOf("erp.*.domain.*", "erp.shared.kernel.*"))
-    targetTests.set(listOf("erp.*"))
+    // Tarefa 1.5 da modularização: -PpitTargets e -PpitTests (lista separada por vírgula) simulam um módulo só.
+    fun listProperty(name: String, default: List<String>) =
+        providers.gradleProperty(name).map { it.split(",").map(String::trim).filter(String::isNotEmpty) }.orElse(default)
+    targetClasses.set(listProperty("pitTargets", listOf("erp.*.domain.*", "erp.shared.kernel.*")))
+    targetTests.set(listProperty("pitTests", listOf("erp.*")))
     includedGroups.set(listOf("unit"))
     threads.set(Runtime.getRuntime().availableProcessors())
     outputFormats.set(listOf("HTML", "XML"))

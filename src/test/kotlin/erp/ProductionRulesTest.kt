@@ -47,6 +47,8 @@ class ProductionRulesTest {
         assertFalse(released.producesIntermediate)
         assertTrue(intermediate.producesIntermediate)
         assertEquals(OrderStatus.RELEASED, released.view().status)
+        val closed = intermediate.copy(closedAt = now, closureReason = "Lote concluído")
+        assertEquals(listOf("VN1", "Lote concluído", output), listOf(closed.productCode, closed.closureReason, closed.output))
     }
 
     @Test fun creationKeyRepeatsOnlyWithTheSameProductVersionAndBatch() {
@@ -75,8 +77,12 @@ class ProductionRulesTest {
         )
         val line = ProductionOrder.materials(needs, 4).single()
         assertEquals("0.75" to "3", line.perKit to line.required)
+        assertEquals("MDF" to "PL", line.name to line.unitCode)
         val tooPrecise = listOf(MaterialNeed(material, "MDF", unit, "PL", Quantity.of("0.0000001".toBigDecimal())))
-        conflict { ProductionOrder.materials(tooPrecise, 1) }
+        assertEquals(
+            "A necessidade de MDF excede a precisão do estoque. Revise a ficha ou o lote.",
+            conflict { ProductionOrder.materials(tooPrecise, 1) }.message,
+        )
         assertEquals(output.materialId, intermediate.partOf(0) { listOf(output.materialId) }.let { output.materialId })
         val part = UUID.randomUUID()
         assertEquals(part, released.partOf(0) { listOf(part) })
@@ -117,6 +123,9 @@ class ProductionRulesTest {
         val assembled = cutOnly + report(0, 1, 7) + report(0, 1, 2)
         assertEquals(4L, RoutingProgress.finished(twoSteps, assembled))
         assertEquals(3L, RoutingProgress.finished(twoSteps, assembled.filterNot { it.pieceIndex == 1 } + report(1, 0, 3)))
+        // A peça de duas por kit vem depois: o concluído dela também é dividido, e não só o da primeira peça.
+        val roofFirst = released.copy(pieces = twoSteps.pieces.reversed())
+        assertEquals(4L, RoutingProgress.finished(roofFirst, listOf(report(0, 0, 10), report(1, 0, 20), report(1, 1, 9))))
         // Peça sem etapa ou sem quantidade por kit não limita; sem nenhuma etapa no roteiro, vale o lote inteiro.
         val loose = twoSteps.copy(
             pieces =
@@ -159,6 +168,11 @@ class ProductionRulesTest {
         val line = ReceiptRevision(UUID.randomUUID(), 10, 8, 2)
         val raised = KitRecount.open(line, 2, 9, "Achados", receivedTotal = 8, capacity = 10, available = 0)
         assertEquals(KitRecount(line.id, 2, 8, 9, "Achados", RecountState.APPLIED, null), raised)
+        assertEquals(
+            listOf<Any?>(2, 8, 9, "Achados", null),
+            listOf(raised.revision, raised.prior, raised.counted, raised.reason, raised.resolution),
+        )
+        assertEquals(10, line.quantity)
         assertEquals(1, raised.delta)
         val held = KitRecount.open(line, 2, 5, "Quebra", receivedTotal = 8, capacity = 10, available = 2)
         assertEquals(RecountState.PENDING, held.state)
@@ -177,6 +191,9 @@ class ProductionRulesTest {
         assertTrue(held.resolves("Baixa", unreserved = 3))
         conflict { held.resolves("Baixa", unreserved = 2) }
         val applied = held.copy(state = RecountState.APPLIED, resolution = "Baixa")
+        assertEquals("Baixa", applied.resolution)
+        assertEquals(listOf("pending", "applied"), RecountState.entries.map { it.key })
+        assertEquals("pending", RecountState.PENDING.toString())
         assertFalse(applied.resolves("Baixa", 0))
         conflict { applied.resolves("Outra", 0) }
         conflict { recountConflict() }

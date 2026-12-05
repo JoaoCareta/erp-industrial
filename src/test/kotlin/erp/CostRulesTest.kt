@@ -19,10 +19,13 @@ import erp.costs.domain.RoutedMaterial
 import erp.costs.domain.SalesChannels
 import erp.costs.domain.StageCost
 import erp.costs.domain.StageRate
+import erp.shared.kernel.Caps
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
+import erp.shared.web.ValueJson
+import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -30,6 +33,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.module.kotlin.KotlinModule
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -37,6 +42,8 @@ import java.util.UUID
 @Tag("unit")
 class CostRulesTest {
     private fun id() = UUID.randomUUID()
+    private val json = JsonMapper.builder().addModule(KotlinModule.Builder().build()).addModule(ValueJson().kernelValues())
+        .keyedEnums().build()
     private val custom = "0f8fad5b-d9cb-469f-a165-70867728950e"
     private fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block)
     private val mdf = RoutedMaterial(UUID.randomUUID(), "MDF", "PL", Quantity.of(BigDecimal("0.5")))
@@ -71,6 +78,17 @@ class CostRulesTest {
         assertEquals("120000.00", quote(shop.copy(commission = "50", tax = "25", margin = "24.99")).price)
         assertEquals(" x ", quote(shop.copy(channel = " x ")).channel)
         quote(shop.copy(channel = "x".repeat(120)))
+    }
+
+    @Test fun quoteTravelsWithEachMaterialLineAndStageCost() {
+        assertEquals(
+            """{"materials":[{"name":"MDF","quantity":"0.5","unit":"PL","unitCost":"10.00","amount":"5.00"},""" +
+                """{"name":"Cola","quantity":"0.25","unit":"g","unitCost":"4.00","amount":"1.00"}],""" +
+                """"stages":[{"name":"Corte","minutes":"3","rate":"60","amount":"3.00"},""" +
+                """{"name":"Pintura","minutes":"1.5","rate":"40","amount":"1.00"}],""" +
+                """"method":"average","external":"1.00","channel":"Loja","materialTotal":"6.00","labor":"4.00","direct":"11.00","price":"15.00"}""",
+            json.writeValueAsString(quote()),
+        )
     }
 
     @Test fun legacyAccountsSeeEveryFieldAndManagedOnesOnlyTheirGrants() {
@@ -134,7 +152,10 @@ class CostRulesTest {
         invalid { InternalCost.estimate(InternalEstimate("1.25", source + "F")) }
         invalid { InternalCost.estimate(InternalEstimate("1.25", "  ")) }
         assertEquals("F", InternalCost.estimate(InternalEstimate("1.25", "F")).second)
-        invalid { InternalCost.estimate(InternalEstimate("1.234", "Ficha")) }
+        assertEquals(
+            "Informe um custo provisório em reais com até duas casas decimais, até R$ 1 bilhão",
+            invalid { InternalCost.estimate(InternalEstimate("1.234", "Ficha")) }.message,
+        )
         // Auditoria N6: tetos de negócio na estimativa e no custo total; zero só sem consumo.
         InternalCost.estimate(InternalEstimate("1000000000", "Ficha"))
         invalid { InternalCost.estimate(InternalEstimate("1000000000.01", "Ficha")) }
@@ -174,6 +195,7 @@ class CostRulesTest {
         val provisional = InternalCost.value(basis, 10, 2, uses)
         assertEquals("12.50", provisional.provisionalValue)
         assertEquals("3.75", provisional.consumptions.single().value)
+        assertEquals("3", provisional.consumptions.single().quantity)
         assertEquals("8.75", provisional.remainingValue)
 
         val closed = InternalCost.value(basis.copy(total = Money.of("20".toBigDecimal())), 10, 2, uses)
@@ -268,6 +290,8 @@ class CostRulesTest {
         assertEquals("Comissão, pagamento e imposto somam no máximo 100%", over.message)
         conflict { SalesChannels.change(custom, stored, ChannelChange(name = "Sho\u200Bpee")) }
         invalid { SalesChannels.change("shopee", stored, ChannelChange(rates = RatesChange(fixed = Replacement(MAX_CENTS + 1)))) }
+        val ceiling = SalesChannels.change("shopee", stored, ChannelChange(rates = RatesChange(fixed = Replacement(Caps.UNIT_PRICE_CENTS))))
+        assertEquals(Caps.UNIT_PRICE_CENTS, ceiling.rates.fixed)
     }
 
     @Test fun listingKeepsAbsentFieldsAndHidesWhatTheReaderCannotSee() {

@@ -119,6 +119,8 @@ class SheetTest {
             assertEquals("Peça 1: confira espessura, minutos por corte e peças por placa", problem(one(line)))
         }
         assertEquals("Peça 1: confira a quantidade e use de 1 a 50 etapas", problem(one(wheel.copy(quantity = 100_001))))
+        one(wheel.copy(piecesPerPlate = 100_000)).validate()
+        assertEquals("Peça 1: use nomes de etapa com até 80 caracteres", problem(one(wheel.copy(steps = listOf("corte", "")))))
         val material = MaterialLine(UUID.randomUUID(), UUID.randomUUID(), "1".toBigDecimal())
         assertEquals("Material repetido", problem(one(wheel, listOf(material, material.copy(quantity = "2".toBigDecimal())))))
         assertEquals(

@@ -5,15 +5,23 @@ import erp.access.domain.Decision
 import erp.access.domain.EffectiveModule
 import erp.access.domain.PermissionCatalog
 import erp.access.domain.PersonRule
+import erp.access.domain.PlantUnit
 import erp.access.domain.Sector
+import erp.access.domain.TeamMember
+import erp.access.domain.WorkContext
+import erp.access.domain.WorkUnit
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.shared.web.ValueJson
+import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.module.kotlin.KotlinModule
 import java.util.UUID
 
 /** Catálogo de permissões, ações anunciadas à interface, resumo da ficha e revisão do acesso, sem banco. */
@@ -31,6 +39,9 @@ class PermissionRulesTest {
     )
 
     private fun on(key: String, sector: String? = null) = PersonRule(key, sector, Decision.ALLOW)
+
+    private val json = JsonMapper.builder().addModule(KotlinModule.Builder().build()).addModule(ValueJson().kernelValues())
+        .keyedEnums().build()
 
     @Test fun oldActionsTranslateToTheCatalogAndBack() {
         val canonical = mapOf(
@@ -164,6 +175,30 @@ class PermissionRulesTest {
         assertEquals(EffectiveModule("orders", "Consultar", "A, B"), summary["orders"])
         assertEquals(EffectiveModule("stock", "Sem acesso", ""), summary["stock"])
         assertEquals(PermissionCatalog.modules.map { it.id }, actor.summary().map { it.moduleId })
+    }
+
+    @Test fun summaryNamesEachModuleAndItsGrantedActions() {
+        assertEquals("Planejamento", PermissionCatalog.modules.single { it.id == "planning" }.name)
+        val actor = managed.copy(personal = listOf(on("sales.open"), on("sales.write")))
+        assertEquals("Consultar, Registrar vendas", actor.summary().single { it.moduleId == "sales" }.access)
+    }
+
+    @Test fun workContextTravelsWithEachUnitItsMenuAndItsRevision() {
+        val account = UUID.fromString("00000000-0000-0000-0000-000000000001")
+        val unit =
+            WorkUnit("p1", "Fábrica 1", "Grupo", listOf("orders.open", null), listOf(Sector("a", "A")), "America/Sao_Paulo", true, "r1")
+        assertEquals(
+            """{"accountId":"$account","units":[{"id":"p1","name":"Fábrica 1","groupName":"Grupo","actions":["orders.open",null],""" +
+                """"sectors":[{"id":"a","name":"A"}],"timeZone":"America/Sao_Paulo","managed":true,"accessRevision":"r1"},""" +
+                """{"id":"p1","name":"Fábrica 1","groupName":"Grupo","actions":["orders.open",null],"sectors":[{"id":"a","name":"A"}],""" +
+                """"timeZone":"America/Sao_Paulo","managed":false,"accessRevision":"r1"}]}""",
+            json.writeValueAsString(WorkContext(account, listOf(unit, unit.copy(managed = false)))),
+        )
+        assertEquals(
+            """{"id":"p2","name":"Fábrica 2","groupName":"Grupo","timeZone":"America/Manaus"}""",
+            json.writeValueAsString(PlantUnit("p2", "Fábrica 2", "Grupo", "America/Manaus")),
+        )
+        assertEquals("""{"id":"$account","name":"Ana","role":"Líder"}""", json.writeValueAsString(TeamMember(account, "Ana", "Líder")))
     }
 
     @Test fun legacyRulesAreMaterializedForTheFirstEdit() {

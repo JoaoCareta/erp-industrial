@@ -1,22 +1,38 @@
 package erp
 
+import erp.shared.kernel.Actor
+import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.DecimalText
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Keyed
 import erp.shared.kernel.Money
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
+import erp.shared.kernel.Shown
+import erp.shared.kernel.ensure
+import erp.shared.kernel.ensureNoConflict
+import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.fitsMaterialLedger
+import erp.shared.kernel.keyed
 import erp.shared.kernel.money
 import erp.shared.kernel.plain
+import erp.shared.kernel.stored
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+
+private enum class Shift(override val key: String) : Keyed {
+    MORNING("manha"),
+    NIGHT("noite"),
+}
 
 /** Valores do núcleo: igualdade pelo valor, arredondamento e forma no contrato. */
 @Tag("unit")
@@ -75,6 +91,43 @@ class KernelValuesTest {
         assertThrows<DomainError.Invalid> { Reason.of("r".repeat(501)) }
         assertEquals("fábrica" to "grupo", PlantId("fábrica").toString() to GroupId("grupo").toString())
         assertEquals("fábrica" to "grupo", (PlantId("fábrica") as Any).toString() to (GroupId("grupo") as Any).toString())
+    }
+
+    @Test fun reasonRefusalNamesTheLimit() {
+        assertEquals("Informe um motivo de até 500 caracteres", assertThrows<DomainError.Invalid> { Reason.of("") }.message)
+    }
+
+    @Test fun keyedEntriesAreFoundByTheirStableKey() {
+        assertEquals(Shift.NIGHT, stored<Shift>("noite"))
+        assertEquals(Shift.MORNING, stored<Shift>("manha"))
+        assertEquals(Shift.NIGHT, keyed<Shift>("noite"))
+        assertNull(keyed<Shift>("NIGHT"))
+        assertEquals("Chave desconhecida: tarde", assertThrows<IllegalStateException> { stored<Shift>("tarde") }.message)
+        assertThrows<IllegalStateException> { stored<Shift>(null) }
+    }
+
+    @Test fun keyedPageDropsTheSortColumnButKeepsItInTheCursor() {
+        val rows = (1..Page.SIZE + 1).map { "item$it" to it * 10 }
+        val page = Page.ofKeyed(rows) { item, sort -> listOf(sort, item) }
+        assertEquals((1..Page.SIZE).map { "item$it" }, page.items)
+        assertEquals("${Page.SIZE * 10}~item${Page.SIZE}", page.next)
+        assertEquals(Page(listOf("a"), null), Page.ofKeyed(listOf("a" to 1)) { item, sort -> listOf(sort, item) })
+    }
+
+    @Test fun guardsRaiseInvalidOrConflictWithTheGivenMessage() {
+        ensure(true) { "nunca" }
+        ensureNoConflict(true) { "nunca" }
+        assertEquals("ok", ensureNotNull("ok") { "nunca" })
+        assertEquals("Inválido", assertThrows<DomainError.Invalid> { ensure(false) { "Inválido" } }.message)
+        assertEquals("Ausente", assertThrows<DomainError.Invalid> { ensureNotNull(null as String?) { "Ausente" } }.message)
+        assertEquals("Em uso", assertThrows<DomainError.Conflict> { ensureNoConflict(false) { "Em uso" } }.message)
+    }
+
+    @Test fun eventsAndShownValuesCarryWhatTheyWereBuiltWith() {
+        val actor = Actor("https://idp/realms/industrial", "conta-1")
+        assertEquals("https://idp/realms/industrial" to "conta-1", actor.issuer to actor.subject)
+        assertEquals(GroupId("grupo"), CatalogChanged(GroupId("grupo")).group)
+        assertEquals("Sem custo", Shown.Plain("Sem custo").text)
     }
 
     @Test fun reasonDropsInvisibleCharacters() {

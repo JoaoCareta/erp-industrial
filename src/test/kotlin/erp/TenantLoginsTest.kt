@@ -27,4 +27,6 @@ class TenantLoginsTest {
     }
 
     @Test fun theWebClientIsTheSameInEveryRealm() = assertEquals("erp-web", acme.login.clientId)
+
+    @Test fun theLoginCarriesTheShownNameAndTheRealm() = assertEquals("Mundo Eduk" to "industrial", eduk.login.name to eduk.login.realm)
 }

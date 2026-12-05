@@ -2,6 +2,8 @@ package erp.sales.domain
 
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Money
+import erp.shared.web.ValueJson
+import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -9,6 +11,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.module.kotlin.KotlinModule
 import java.time.LocalDate
 import java.util.UUID
 
@@ -16,6 +20,8 @@ import java.util.UUID
 @Tag("unit")
 class SalesRulesTest {
     private val day = LocalDate.parse("2026-11-20")
+    private val json = JsonMapper.builder().addModule(KotlinModule.Builder().build()).addModule(ValueJson().kernelValues())
+        .keyedEnums().build()
 
     private fun invalid(block: () -> Unit) = assertThrows<DomainError.Invalid>(block)
 
@@ -32,7 +38,10 @@ class SalesRulesTest {
         assertNull(sale.withoutPrices().referencePrice)
         invalid { Sale.confirm(sale.id, product, day, " ", 1, "1", "ml") }
         invalid { Sale.confirm(sale.id, product, day, "C".repeat(121), 1, "1", "ml") }
-        invalid { Sale.confirm(sale.id, product, day, "Loja", 1, "1.234", "ml") }
+        assertEquals(
+            "Informe um preço com até duas casas decimais, até R$ 1 bilhão",
+            invalid { Sale.confirm(sale.id, product, day, "Loja", 1, "1.234", "ml") }.message,
+        )
         invalid { Sale.confirm(sale.id, product, day, "Loja", 1, "-1", "ml") }
         invalid { Sale.confirm(sale.id, product, day, "Loja", 1, "1000000000.01", "ml") }
         Sale.confirm(sale.id, product, day, "Loja", 1, "1000000000", "ml")
@@ -46,6 +55,21 @@ class SalesRulesTest {
         val replay = viaChannel.ofChannel(viaChannel.copy(channel = "ML antigo"), { error("não consulta") }) { error("não consulta") }
         assertEquals("ML antigo", replay.channel)
         assertNull(replay.referencePrice)
+    }
+
+    @Test fun salesAndReturnsTravelWithTheirShipmentProgress() {
+        val key = UUID.fromString("00000000-0000-0000-0000-000000000001")
+        val sale = Sale(key, key, day, "Loja", 10, Money.of("12.5".toBigDecimal()), SaleStatus.SHIPPED, 10, 2, 3, "ml", null)
+        assertEquals(
+            """{"id":"$key","productId":"$key","date":"2026-11-20","channel":"Loja","quantity":10,"unitPrice":"12.50",""" +
+                """"status":"shipped","shipped":10,"adjusted":2,"inspected":3,"channelId":"ml","referencePrice":null,"total":"125.00"}""",
+            json.writeValueAsString(sale),
+        )
+        assertEquals(
+            """{"kind":"inspection","date":"2026-11-20","quantity":4,"damaged":1,"reason":"Avaria","good":3}""",
+            json.writeValueAsString(ReturnRecord.inspection(day, 3, 1, " Avaria ")),
+        )
+        assertEquals("shipped" to "adjustment", SaleStatus.SHIPPED.toString() to ReturnKind.ADJUSTMENT.toString())
     }
 
     @Test fun aSaleAlwaysComesFromARegisteredChannel() {
@@ -110,5 +134,6 @@ class SalesRulesTest {
         assertEquals(Int.MAX_VALUE, ReturnRecord.inspection(day, Int.MAX_VALUE - 1, 1, "Teto").quantity)
         invalid { ReturnRecord.inspection(day, Int.MAX_VALUE, 1, "Estouro") }
         invalid { ReturnRecord.inspection(day, 0, 0, "Vazia") }
+        assertEquals(1, ReturnRecord.inspection(day, 0, 1, "Avaria").quantity)
     }
 }

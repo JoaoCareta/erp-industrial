@@ -4,11 +4,15 @@ import erp.purchasing.api.PriceMethod
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
+import erp.shared.web.ValueJson
+import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.module.kotlin.KotlinModule
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
@@ -18,6 +22,8 @@ import java.util.UUID
 class PurchasingRulesTest {
     private fun id() = UUID.randomUUID()
     private val day = LocalDate.parse("2026-11-02")
+    private val json = JsonMapper.builder().addModule(KotlinModule.Builder().build()).addModule(ValueJson().kernelValues())
+        .keyedEnums().build()
 
     @Test fun purchasePricesUseTheNewestOrTheWeightedAverage() {
         val material = id()
@@ -47,5 +53,14 @@ class PurchasingRulesTest {
             assertEquals(size, PurchaseOrder.of(id(), material, id(), BigDecimal.ONE, "1", day, "X".repeat(size)).supplier.length)
         }
         assertThrows<DomainError.Invalid> { PurchaseOrder.of(id(), material, id(), BigDecimal.ONE, "1", day, "X".repeat(161)) }
+    }
+
+    @Test fun purchaseHistoryTravelsWithItsAmountsAndTheReversalMark() {
+        val key = UUID.fromString("00000000-0000-0000-0000-000000000001")
+        val purchase =
+            Purchase(key, key, key, Quantity.of("6.0".toBigDecimal()), Money.of("84".toBigDecimal()), day, "Madeireira", key, key, false)
+        val row = """{"id":"$key","materialId":"$key","unitId":"$key","quantity":"6","amount":"84.00","date":"2026-11-02",""" +
+            """"supplier":"Madeireira","movementId":"$key","reversalId":"$key","reversed":"""
+        assertEquals("[${row}false},${row}true}]", json.writeValueAsString(listOf(purchase, purchase.copy(reversed = true))))
     }
 }

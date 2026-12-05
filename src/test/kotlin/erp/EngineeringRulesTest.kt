@@ -16,11 +16,15 @@ import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
 import erp.shared.kernel.DomainError
+import erp.shared.web.ValueJson
+import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.module.kotlin.KotlinModule
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.util.Base64
@@ -40,6 +44,9 @@ class EngineeringRulesTest {
     private val items = listOf(category, unit, material, cut, glue, part, product).associateBy { it.id }
 
     private fun lookup(id: UUID, kind: Kind) = items.getValue(id).also { assertEquals(kind, it.kind) }
+
+    private val json = JsonMapper.builder().addModule(KotlinModule.Builder().build()).addModule(ValueJson().kernelValues())
+        .keyedEnums().build()
 
     private fun invalid(block: () -> Unit) = assertThrows<DomainError.Invalid>(block)
 
@@ -75,6 +82,9 @@ class EngineeringRulesTest {
         invalid { CatalogRules.validate(Kind.PART, ItemInput("C".repeat(CatalogRules.CODE_MAX + 1), "Peça"), ::lookup) }
         invalid { CatalogRules.validate(Kind.PART, ItemInput("P", "N".repeat(10_000)), ::lookup) }
         invalid { CatalogRules.validate(Kind.UNIT, ItemInput("UN", "Unidade", "D".repeat(CatalogRules.DIMENSION_MAX + 1)), ::lookup) }
+        CatalogRules.validate(Kind.PART, ItemInput("P", "N"), ::lookup)
+        CatalogRules.validate(Kind.UNIT, ItemInput("UN", "Unidade", "D".repeat(CatalogRules.DIMENSION_MAX)), ::lookup)
+        assertEquals("part", Kind.PART.toString())
         invalid { CatalogRules.validate(Kind.PART, ItemInput("\u200B", "Peça"), ::lookup) }
         CatalogRules.requirePhotoAllowed(Kind.MATERIAL)
         CatalogRules.requirePhotoAllowed(Kind.PRODUCT)
@@ -86,6 +96,7 @@ class EngineeringRulesTest {
         val draft = Draft(UUID.randomUUID(), 3, sheet)
         val next = sheet.copy(pieces = listOf(PieceLine(part.id, 3, listOf("Corte"))))
         assertEquals(Draft(draft.id, 4, next), draft.edit(3, published = false, next))
+        assertEquals(4, draft.edit(3, published = false, next).revision)
         assertThrows<DomainError.Conflict> { draft.edit(2, false, next) }
         assertThrows<DomainError.Conflict> { draft.edit(3, true, next) }
         draft.requireRevision(3)
@@ -119,6 +130,7 @@ class EngineeringRulesTest {
         assertEquals(listOf(part), snapshot.parts)
         assertEquals(Triple(material, unit, category), snapshot.materials.single().let { Triple(it.material, it.unit, it.category) })
         assertEquals(OutputMaterial(cut.id, "MDF-C", "MDF cortado", unit.id, "PL"), snapshot.output)
+        assertEquals(listOf("MDF-C", "MDF cortado", "PL"), snapshot.output?.let { listOf(it.materialCode, it.materialName, it.unitCode) })
         assertEquals(0, "1.5".toBigDecimal().compareTo(snapshot.stageMinutes().getValue("Corte")))
         assertEquals(0, "2".toBigDecimal().compareTo(snapshot.stageMinutes().getValue("Pintura")))
         assertEquals(null, PublicationSnapshot.of(product, sheet.copy(output = null), ::lookup).output)
@@ -147,6 +159,25 @@ class EngineeringRulesTest {
         }
         invalid { PublicationSnapshot.of(product.copy(value = product.value.copy(active = false)), sheet, ::lookup) }
         invalid { PublicationSnapshot.of(product, sheet.copy(pieces = emptyList()), ::lookup) }
+    }
+
+    @Test fun draftTravelsWithEveryPieceAndItsCuttingParameters() {
+        val id = UUID.fromString("00000000-0000-0000-0000-000000000001")
+        val piece = PieceLine(
+            id,
+            2,
+            listOf("Corte", "Pintura"),
+            "3".toBigDecimal(),
+            4,
+            8,
+            "1.5".toBigDecimal(),
+            mapOf("Pintura" to "2".toBigDecimal()),
+        )
+        assertEquals(
+            """{"id":"$id","revision":3,"sheet":{"pieces":[{"partId":"$id","quantity":2,"steps":["Corte","Pintura"],"thicknessMm":3,""" +
+                """"piecesPerPlate":4,"piecesPerCut":8,"minutesPerCut":1.5,"stageMinutes":{"Pintura":2}}],"materials":[],"output":null}}""",
+            json.writeValueAsString(Draft(id, 3, Sheet(listOf(piece), emptyList()))),
+        )
     }
 
     /** A ficha publicada sem material de saída lista cada etapa uma vez, na ordem das peças. */
