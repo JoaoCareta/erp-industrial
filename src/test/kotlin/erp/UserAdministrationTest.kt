@@ -387,7 +387,7 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         val base = """{"id":"$key","login":"a.test","name":"A","temporaryPassword":"long-password-local","teamIds":[],"rules":[]}"""
         attempt(leader, base, 403)
         attempt(admin, base.replace("long-password-local", "curta"), 400)
-        attempt(admin, base.replace("\"rules\":[]", """ "rules":[{"key":"admin.delegate","decision":"allow"}]"""), 400)
+        attempt(admin, base.replace("\"rules\":[]", """ "rules":[{"key":"admin.open","decision":"allow"}]"""), 400)
         attempt(admin, base.replace("\"rules\":[]", """ "rules":[{"key":"board.open","sectorId":"inexistente","decision":"allow"}]"""), 400)
         attempt(admin, base.replace("\"rules\":[]", """ "rules":[{"key":"board.open","decision":"maybe"}]"""), 400)
         attempt(admin, base.replace("\"teamIds\":[]", """ "teamIds":["${UUID.randomUUID()}"]"""), 404)

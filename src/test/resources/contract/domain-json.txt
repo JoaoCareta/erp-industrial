@@ -18,7 +18,7 @@ erp.access.domain.Authority
   {"accountId":"9b74a53c-59b1-3c12-8538-60962ef8c7c0","group":"value-b","managed":false,"administrator":false,"sectors":[{"id":"id-b","name":"name-b"}],"personal":[{"key":"key-b","sectorId":"sectorId-b","decision":"deny"}],"inherited":[{"first":"inherited-b","second":"inherited-b"}],"old":[{"first":"old-b","second":"old-b"}],"unitWide":["unitWide-b"]}
 erp.access.domain.DirectoryView
   {"capabilities":["people.write"],"teams":[{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","name":"name-a","sectorId":"sectorId-a","rights":["rights-a"],"memberIds":["e65ef46d-2ec5-39ed-a3f7-804a81d1fe50"],"revision":7}],"sectors":[{"id":"id-a","name":"name-a"}],"modules":[{"id":"id-a","name":"name-a","actions":[{"key":"orders.open","label":"label-a"}],"fields":[{"key":"orders.open","label":"label-a"}]}],"profiles":[{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","name":"name-a","description":"description-a","scope":"scope-a","rights":["rights-a"],"revision":7,"members":7}]}
-  {"capabilities":["sectors.write"],"teams":[{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","sectorId":"sectorId-b","rights":["rights-b"],"memberIds":["0ab6fb8d-e14f-3e1a-b381-2a2d9fbe75c3"],"revision":3}],"sectors":[{"id":"id-b","name":"name-b"}],"modules":[{"id":"id-b","name":"name-b","actions":[{"key":"admin.delegate","label":"label-b"}],"fields":[{"key":"admin.delegate","label":"label-b"}]}],"profiles":[{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","description":"description-b","scope":"scope-b","rights":["rights-b"],"revision":3,"members":3}]}
+  {"capabilities":["sectors.write"],"teams":[{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","sectorId":"sectorId-b","rights":["rights-b"],"memberIds":["0ab6fb8d-e14f-3e1a-b381-2a2d9fbe75c3"],"revision":3}],"sectors":[{"id":"id-b","name":"name-b"}],"modules":[{"id":"id-b","name":"name-b","actions":[{"key":"admin.open","label":"label-b"}],"fields":[{"key":"admin.open","label":"label-b"}]}],"profiles":[{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","description":"description-b","scope":"scope-b","rights":["rights-b"],"revision":3,"members":3}]}
 erp.access.domain.EffectiveModule
   {"moduleId":"moduleId-a","access":"access-a","scope":"scope-a"}
   {"moduleId":"moduleId-b","access":"access-b","scope":"scope-b"}
@@ -27,10 +27,10 @@ erp.access.domain.MembershipChange
   {"removed":["def392fd-560d-35e9-a84b-bce960ab31d2"],"added":["d6793c2e-2b8f-3fad-a7ca-df671cc5edad"],"changed":["def392fd-560d-35e9-a84b-bce960ab31d2","d6793c2e-2b8f-3fad-a7ca-df671cc5edad"]}
 erp.access.domain.PermissionModule
   {"id":"id-a","name":"name-a","actions":[{"key":"orders.open","label":"label-a"}],"fields":[{"key":"orders.open","label":"label-a"}]}
-  {"id":"id-b","name":"name-b","actions":[{"key":"admin.delegate","label":"label-b"}],"fields":[{"key":"admin.delegate","label":"label-b"}]}
+  {"id":"id-b","name":"name-b","actions":[{"key":"admin.open","label":"label-b"}],"fields":[{"key":"admin.open","label":"label-b"}]}
 erp.access.domain.PermissionOption
   {"key":"orders.open","label":"label-a"}
-  {"key":"admin.delegate","label":"label-b"}
+  {"key":"admin.open","label":"label-b"}
 erp.access.domain.PersonEntry
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","name":"name-a","login":"login-a","administrator":true,"teamIds":["603d461e-e364-3483-9917-7bd7a6281409"],"profileId":"b1f6c5c6-3712-36e6-89fb-19c2fa1cffd6"}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","login":"login-b","administrator":false,"teamIds":["4b1f4827-d605-3aef-bb69-6a8580f699dd"],"profileId":"39fc45c3-68cc-33a5-a1a7-e3d6d331ae8a"}

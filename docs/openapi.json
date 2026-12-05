@@ -5720,10 +5720,7 @@
         "description": "Ação anunciada pela unidade: chave do catálogo, nome antigo da concessão operacional ou sufixo `.unit` (vale na fábrica inteira).",
         "enum": [
           "access.operations",
-          "admin.delegate",
-          "admin.grants",
           "admin.open",
-          "admin.teams",
           "admin.unit",
           "board.open",
           "board.report",
@@ -5850,10 +5847,7 @@
           "stock.write",
           "stock.data.costs",
           "stock.data.people",
-          "admin.open",
-          "admin.teams",
-          "admin.grants",
-          "admin.delegate"
+          "admin.open"
         ]
       },
       "Capability": {

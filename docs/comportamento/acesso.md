@@ -118,7 +118,7 @@ Ação: `<módulo>.<ação>`; campo protegido: `<módulo>.data.<campo>`. Rótulo
 | Vendas | `sales.open` Consultar, `sales.write` Registrar vendas | `sales.data.prices`, `sales.data.margin`, `sales.data.people` |
 | Engenharia | `engineering.open` Consultar, `engineering.edit` Editar fichas e cadastros, `engineering.publish` Publicar ficha e roteiro | `engineering.data.people` |
 | Estoque | `stock.open` Consultar, `stock.write` Lançar estoque | `stock.data.costs`, `stock.data.people` |
-| Permissões | `admin.open` Administrar usuários, `admin.teams` Administrar equipes, `admin.grants` Conceder e revogar acessos, `admin.delegate` Conceder o perfil Administrador | — |
+| Permissões | `admin.open` Administrar usuários | — |
 
 Nomes dos campos na tela: costs "Custos de produção e materiais", prices "Preços e valores comerciais", margin "Margens e comissões", people "Nomes dos responsáveis", management "Valores de gestão". Capacidades da tela: `people.write`, `people.delete`, `people.preview`, `people.delegate`, `teams.write`, `teams.delete`, `profiles.write`, `profiles.delete`, `sectors.write`.
 
@@ -126,7 +126,7 @@ Nomes dos campos na tela: costs "Custos de produção e materiais", prices "Pre�
 |---|---|---|
 | Toda chave de permissão citada no código existe no catálogo; os tipos do frontend listam toda chave que o backend envia. | falha de arquitetura | `PermissionKeysTest#everyPermissionLiteralIsInTheCatalog()`, `PermissionKeysTest#theFrontTypesListEveryKeyTheBackSends()`, `PermissionKeysTest#aTypoIsCaught()` |
 | `admin.*` só vem do papel Administrador, nunca de regra, equipe ou perfil. | 400 "Permissão inválida" | `UserAdministrationTest#anOperatorCannotGiveAdministrativePrivilegesOrClaimForeignTeams()`, `UserAdministrationTest#readyProfilesGrantWorkBySectorOrTheWholeUnitAndFollowEveryEdit()` |
-| Todo administrador recebe as 9 capacidades. **estranho:** `admin.teams`, `admin.grants` e `admin.delegate` nunca são verificadas separadamente; `people.delegate` vale para qualquer administrador. | — | `UserAdministrationTest#sectorsAreCreatedAndRemovedOnlyWhileNoTeamUsesThem()` |
+| Todo administrador recebe as 9 capacidades, inclusive `people.delegate`: o administrador alcança tudo (ADR 0003), e a administração tem uma chave só no catálogo, `admin.open`. | — | `UserAdministrationTest#sectorsAreCreatedAndRemovedOnlyWhileNoTeamUsesThem()`, `PermissionRulesTest#theCatalogOnlyListsKeysThatSomethingChecks()` |
 | As ações antigas (`production.read`, `costs.read`, `access.operations`, `dashboard.management`…) são traduzidas para o catálogo e de volta. | — | `PermissionRulesTest#oldActionsTranslateToTheCatalogAndBack()` |
 
 ### Autoridade e verificação (`AuthorizationService`, `Authority`, `AccessWebConfiguration`, `UnitProjectionGuard`)

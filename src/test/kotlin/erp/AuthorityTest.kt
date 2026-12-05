@@ -106,10 +106,10 @@ class AuthorityTest {
         assertFalse(legacy.scope("team.open").allows("b"))
         assertTrue(legacy.editableRules().contains(on("team.open", "a")))
         val admin = base.copy(administrator = true)
-        assertTrue(admin.scope("admin.delegate").unrestricted)
+        assertTrue(admin.scope("admin.open").unrestricted)
         assertTrue(admin.scope("board.open").allowsField(Permission.BOARD_COSTS))
         assertTrue(admin.copy(managed = false).editableRules().isEmpty())
-        val operator = base.copy(personal = listOf(on("admin.open"), on("admin.delegate")))
+        val operator = base.copy(personal = listOf(on("admin.open")))
         assertFalse(operator.scope("admin.open").unrestricted)
         assertFalse(admin.scope("typo").unrestricted)
     }

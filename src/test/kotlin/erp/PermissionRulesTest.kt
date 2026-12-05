@@ -44,13 +44,22 @@ class PermissionRulesTest {
         )
         canonical.forEach { (old, key) -> assertEquals(key, PermissionCatalog.canonical(old), old) }
         val legacy = mapOf(
-            "admin.teams" to "access.operations", "dashboard.data.management" to "dashboard.management",
+            "admin.open" to "access.operations", "dashboard.data.management" to "dashboard.management",
             "orders.data.costs" to "costs.read",
             "board.data.prices" to "costs.read", "board.data.margin" to "costs.read", "orders.data.people" to "production.read",
             "sales.data.margin" to "sales.read", "board.report" to "production.report", "board.open" to "production.read",
             "costs.simulate" to "costs.read", "stock.open" to "stock.read", "stock.write" to "stock.write",
         )
         legacy.forEach { (key, old) -> assertEquals(old, PermissionCatalog.legacy(key), key) }
+    }
+
+    /** Só fica no catálogo a chave que alguém confere: o administrador alcança tudo, então a administração é uma chave só. */
+    @Test fun theCatalogOnlyListsKeysThatSomethingChecks() {
+        val administration = PermissionCatalog.modules.single { it.id == "admin" }
+        assertEquals(listOf("admin.open"), administration.actions.map { it.key.key })
+        for (removed in listOf("admin.teams", "admin.grants", "admin.delegate")) {
+            assertFalse(removed in PermissionCatalog.keys, removed)
+        }
     }
 
     @Test fun unitSuffixesNeedTheWholeUnitAndEveryFieldOfFullRecordModules() {

@@ -73,9 +73,6 @@ enum class Permission(override val key: String) : Keyed {
     STOCK_PEOPLE("stock.data.people"),
 
     ADMIN_OPEN("admin.open"),
-    ADMIN_TEAMS("admin.teams"),
-    ADMIN_GRANTS("admin.grants"),
-    ADMIN_DELEGATE("admin.delegate"),
     ;
 
     /** Módulo dono da chave (`orders`, `costs`...). */

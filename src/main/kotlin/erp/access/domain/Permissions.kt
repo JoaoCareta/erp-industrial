@@ -119,10 +119,8 @@ object PermissionCatalog {
         module(
             "Permissões",
             emptyList(),
+            // O administrador alcança tudo (ADR 0003): equipes, concessões e o papel de administrador não têm chave própria.
             Permission.ADMIN_OPEN to "Administrar usuários",
-            Permission.ADMIN_TEAMS to "Administrar equipes",
-            Permission.ADMIN_GRANTS to "Conceder e revogar acessos",
-            Permission.ADMIN_DELEGATE to "Conceder o perfil Administrador",
         ),
     )
 
