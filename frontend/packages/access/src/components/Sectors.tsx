@@ -68,7 +68,7 @@ export function SectorManager({ directory, admin }: Readonly<{ directory: Direct
           </label>
           <label>
             <input type="checkbox" checked={office} onChange={(e) => setOffice(e.target.checked)} />
-            Não é uma etapa da produção
+            <span>Não é uma etapa da produção</span>
           </label>
           <button type="submit" className="ua-primary" disabled={admin.busy}>
             Cadastrar setor
