@@ -4,6 +4,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 INCLUDE = re.compile(r"\binclude\(([^)]*)\)")
+KOTLIN_MAIN = "src/main/kotlin"
+BUILD_SCRIPT = "*.gradle.kts"
 
 
 def present(found, what):
@@ -25,7 +27,7 @@ def modules(root=ROOT):
 
 
 def main_roots(root=ROOT):
-    return present([m / "src/main/kotlin" for m in modules(root) if (m / "src/main/kotlin").is_dir()], "src/main/kotlin")
+    return present([m / KOTLIN_MAIN for m in modules(root) if (m / KOTLIN_MAIN).is_dir()], KOTLIN_MAIN)
 
 
 def junit_reports(root=ROOT):
@@ -34,9 +36,9 @@ def junit_reports(root=ROOT):
 
 
 def build_files(root=ROOT):
-    logic = [p for p in (root / "build-logic").rglob("*.gradle.kts") if "build" not in p.relative_to(root).parts[1:]]
-    files = [p for folder in (root, *modules(root)) for p in sorted(folder.glob("*.gradle.kts"))] + sorted(logic)
-    return present(list(dict.fromkeys(files)), "*.gradle.kts")
+    logic = [p for p in (root / "build-logic").rglob(BUILD_SCRIPT) if "build" not in p.relative_to(root).parts[1:]]
+    files = [p for folder in (root, *modules(root)) for p in sorted(folder.glob(BUILD_SCRIPT))] + sorted(logic)
+    return present(list(dict.fromkeys(files)), BUILD_SCRIPT)
 
 
 def lockfiles(root=ROOT):

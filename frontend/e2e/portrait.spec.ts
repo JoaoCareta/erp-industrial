@@ -74,17 +74,18 @@ async function readScreen(page: Page): Promise<Screen & { loading: boolean }> {
   };
 }
 
-/** Espera a tela terminar de consultar e ficar igual em duas leituras seguidas. */
+/** Espera a tela terminar de consultar e ficar igual em duas leituras seguidas, com 400 ms entre elas. */
 async function stableScreen(page: Page): Promise<Screen> {
+  let previous: Screen | undefined;
   let screen: Screen | undefined;
   await expect(async () => {
-    const { loading: before, ...first } = await readScreen(page);
-    await page.waitForTimeout(400);
-    const { loading, ...second } = await readScreen(page);
-    expect(before || loading).toBe(false);
-    expect(second).toEqual(first);
-    screen = second;
-  }).toPass({ timeout: 20_000 });
+    const { loading, ...current } = await readScreen(page);
+    const before = previous;
+    previous = loading ? undefined : current;
+    expect(loading).toBe(false);
+    expect(current).toEqual(before);
+    screen = current;
+  }).toPass({ intervals: [400], timeout: 20_000 });
   return checkNotNull(screen);
 }
 

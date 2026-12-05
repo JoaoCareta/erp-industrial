@@ -70,7 +70,7 @@ interface AccountReader {
 }
 
 /** Trava da fábrica para os comandos dos outros contextos ([erp.access.api.PlantLock]). */
-interface PlantLockRepository {
+fun interface PlantLockRepository {
     fun lockPlant(plant: PlantId)
 }
 

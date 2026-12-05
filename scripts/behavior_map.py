@@ -15,7 +15,7 @@ from collections import defaultdict
 from pathlib import Path
 from xml.etree import ElementTree
 
-from modules import junit_reports
+from modules import ROOT, junit_reports
 
 SECTIONS = ("## Telas e ações", "## Rotas", "## Regras de negócio", "## Fatos publicados")
 OUTSIDE = {"README.md", "telas-producao.md"}
@@ -70,9 +70,15 @@ def report_files(root):
 def junit_cases(xml):
     """(classe ou arquivo, nome, resultado) dos casos de um relatório JUnit."""
     for case in ElementTree.parse(xml).iter("testcase"):
-        outcome = ("falhou" if case.find("failure") is not None or case.find("error") is not None
-                   else "pulada" if case.find("skipped") is not None else "aprovada")
-        yield case.get("classname", ""), case.get("name", ""), outcome
+        yield case.get("classname", ""), case.get("name", ""), case_outcome(case)
+
+
+def case_outcome(case):
+    if case.find("failure") is not None or case.find("error") is not None:
+        return "falhou"
+    if case.find("skipped") is not None:
+        return "pulada"
+    return "aprovada"
 
 
 def test_cases(root):
@@ -98,7 +104,42 @@ def outcome(proof, cases):
     return "aprovada" if "aprovada" in found else "pulada"
 
 
-def check(root):
+def places(section, row, pages):
+    """Onde a linha do mapa põe cada rota, fato, permissão e página."""
+    routes = [" ".join(code.split()).split("?")[0] for code in CODE.findall(row.get("Rota", ""))]
+    label = re.split(r" › | \(", row.get("Tela", ""))[0].strip()
+    return {
+        "rota": [key for key in routes if ROUTE.fullmatch(key)] if section == "## Rotas" else [],
+        "fato": [simple(code) for code in CODE.findall(row.get("Fato", ""))[:1]] if section == "## Fatos publicados" else [],
+        "permissão": CODE.findall(row.get("Ações", "") + row.get("Campos protegidos", "")),
+        "página": [pages[label]] if section == "## Telas e ações" and label in pages else [],
+    }
+
+
+def proof_gaps(path, number, row, cases):
+    """Lacunas da coluna Prova: nenhuma prova citada, ou prova que não passou nesta execução."""
+    if "Prova" not in row:
+        return []
+    proofs = [code for code in CODE.findall(row["Prova"]) if JUNIT.fullmatch(code) or SCREEN.fullmatch(code)]
+    if not proofs:
+        return [f"{path.name}:{number}: item sem prova: {next(iter(row.values())).replace('`', '')}"]
+    results = ((proof, outcome(proof, cases)) for proof in proofs)
+    return [f"{path.name}:{number}: prova não aprovada ({result}): {proof}" for proof, result in results if result != "aprovada"]
+
+
+def coverage_gaps(expected, found):
+    """Cada item do retrato e do menu aparece em exatamente um arquivo do mapa."""
+    gaps = []
+    for kind, keys in expected.items():
+        for key in keys:
+            files = sorted(found[kind][key])
+            if len(files) != 1:
+                where = f"em mais de um arquivo ({', '.join(files)})" if files else "em nenhum arquivo do mapa"
+                gaps.append(f"{kind} {key}: {where}")
+    return sorted(gaps)
+
+
+def check(root=ROOT):
     root = Path(root)
     expected = portrait(root / "erp/app/src/test/resources/contract/system-portrait.txt")
     menu = (root / "frontend/src/app/menu.ts").read_text(encoding="utf-8")
@@ -110,42 +151,16 @@ def check(root):
         if path.name in OUTSIDE:
             continue
         for number, section, row in rows(path):
-            places = {
-                "rota": [" ".join(code.split()).split("?")[0] for code in CODE.findall(row.get("Rota", ""))]
-                if section == "## Rotas" else [],
-                "fato": [simple(code) for code in CODE.findall(row.get("Fato", ""))[:1]]
-                if section == "## Fatos publicados" else [],
-                "permissão": CODE.findall(row.get("Ações", "") + row.get("Campos protegidos", "")),
-                "página": [pages[label] for label in [re.split(r" › | \(", row.get("Tela", ""))[0].strip()]
-                           if label in pages] if section == "## Telas e ações" else [],
-            }
-            for kind, keys in places.items():
+            for kind, keys in places(section, row, pages).items():
                 for key in keys:
-                    if kind != "rota" or ROUTE.fullmatch(key):
-                        found[kind][key].add(path.name)
-            if "Prova" not in row:
-                continue
-            proofs = [code for code in CODE.findall(row["Prova"]) if JUNIT.fullmatch(code) or SCREEN.fullmatch(code)]
-            if not proofs:
-                gaps.append(f"{path.name}:{number}: item sem prova: {next(iter(row.values())).replace('`', '')}")
-            for proof in proofs:
-                result = outcome(proof, cases)
-                if result != "aprovada":
-                    gaps.append(f"{path.name}:{number}: prova não aprovada ({result}): {proof}")
-    coverage = []
-    for kind, keys in expected.items():
-        for key in keys:
-            files = sorted(found[kind][key])
-            if len(files) != 1:
-                where = f"em mais de um arquivo ({', '.join(files)})" if files else "em nenhum arquivo do mapa"
-                coverage.append(f"{kind} {key}: {where}")
-    return sorted(coverage) + gaps
+                    found[kind][key].add(path.name)
+            gaps += proof_gaps(path, number, row, cases)
+    return coverage_gaps(expected, found) + gaps
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
-    gaps = check(parser.parse_args().root)
+    argparse.ArgumentParser(description=__doc__.splitlines()[0]).parse_args()
+    gaps = check()
     for gap in gaps:
         print(gap)
     if gaps:

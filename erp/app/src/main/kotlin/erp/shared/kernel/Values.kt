@@ -24,7 +24,7 @@ value class Reason private constructor(val text: String) {
     companion object {
         const val MAX_LENGTH = 500
 
-        /** Limpa como todo texto digitado ([Text.clean]): motivo feito só de caracteres invisíveis é recusado. */
+        /** Limpa como qualquer texto digitado ([Text.clean]): motivo feito só de caracteres invisíveis é recusado. */
         fun of(text: String): Reason = Reason(Text.of(text, MAX_LENGTH) { "Informe um motivo de até $MAX_LENGTH caracteres" })
     }
 }

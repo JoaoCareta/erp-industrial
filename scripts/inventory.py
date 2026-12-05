@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 from behavior_map import junit_cases, report_files
-from modules import modules
+from modules import ROOT, modules
 
 INVENTORY = Path("docs/qa/modularizacao/testes.txt")
 TAG = re.compile(r'@Tag\("(\w+)"\)\s*(?:@\w+(?:\([^)]*\))?\s*)*(?:\w+\s+)*class\s+(\w+)')
@@ -56,18 +56,17 @@ def check(root):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--write", action="store_true")
     action.add_argument("--check", action="store_true")
     args = parser.parse_args()
     if args.write:
-        lines = sorted(line for line, outcome in results(args.root).items() if outcome == "aprovada")
-        (args.root / INVENTORY).parent.mkdir(parents=True, exist_ok=True)
-        (args.root / INVENTORY).write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+        lines = sorted(line for line, outcome in results(ROOT).items() if outcome == "aprovada")
+        (ROOT / INVENTORY).parent.mkdir(parents=True, exist_ok=True)
+        (ROOT / INVENTORY).write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
         print(f"{len(lines)} testes aprovados gravados em {INVENTORY}")
         return
-    problems, new = check(args.root)
+    problems, new = check(ROOT)
     for line in new:
         print(f"Teste novo: {line}")
     for problem in problems:

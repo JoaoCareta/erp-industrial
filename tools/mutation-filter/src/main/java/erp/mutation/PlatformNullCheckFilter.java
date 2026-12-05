@@ -1,7 +1,6 @@
 package erp.mutation;
 
 import java.util.Collection;
-import java.util.stream.Collectors;
 import org.pitest.bytecode.analysis.ClassTree;
 import org.pitest.mutationtest.build.InterceptorParameters;
 import org.pitest.mutationtest.build.InterceptorType;
@@ -47,7 +46,7 @@ public final class PlatformNullCheckFilter implements MutationInterceptorFactory
 
     @Override
     public Collection<MutationDetails> intercept(Collection<MutationDetails> mutations, Mutater mutater) {
-        return mutations.stream().filter(m -> !m.getDescription().equals(CHECK)).collect(Collectors.toList());
+        return mutations.stream().filter(m -> !m.getDescription().equals(CHECK)).toList();
     }
 
     @Override
