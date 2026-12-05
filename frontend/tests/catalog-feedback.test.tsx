@@ -1,7 +1,7 @@
 import React from "react";
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { EngineeringPage } from "../src/engineering";
+import { EngineeringPage } from "../packages/engineering/src";
 import { StockPage } from "../src/stock";
 import { renderWithPlant } from "./support/renderWithPlant";
 

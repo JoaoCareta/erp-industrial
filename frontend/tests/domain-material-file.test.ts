@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { compareFile, parseCsv, type Reference } from "../src/engineering/domain/materialFile";
+import { compareFile, parseCsv, type Reference } from "../packages/engineering/src/domain/materialFile";
 
 const ref = (id: string, code: string, name: string, active = true, unitId?: string): Reference => ({
   id,

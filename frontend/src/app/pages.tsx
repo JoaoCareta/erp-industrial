@@ -2,7 +2,7 @@ import React, { type ReactNode } from "react";
 import { TeamRoster, UserAdministration } from "../access";
 import { PriceSimulation, type PreparedSale } from "../costs";
 import { ShiftDashboard } from "../dashboard";
-import { EngineeringPage } from "../engineering";
+import { EngineeringPage } from "@erp/engineering";
 import { OutsourcingPage } from "../outsourcing";
 import { PlanningPage } from "../planning";
 import { KanbanBoard, NewOrder, OrderDetail, OrderList } from "../production";

@@ -1,9 +1,9 @@
 import React, { StrictMode } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { NewUnitDialog } from "../src/engineering/components/CatalogFields";
-import { FamilySelect } from "../src/engineering/components/FamilySelect";
-import { blankValue } from "../src/engineering/domain/catalog";
+import { NewUnitDialog } from "../packages/engineering/src/components/CatalogFields";
+import { FamilySelect } from "../packages/engineering/src/components/FamilySelect";
+import { blankValue } from "../packages/engineering/src/domain/catalog";
 
 test("no modo estrito a janela abre uma vez só e, sem unidades, diz que não há nenhuma", () => {
   const showModal = vi.spyOn(HTMLDialogElement.prototype, "showModal");

@@ -1,7 +1,7 @@
 import React from "react";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { EngineeringPage } from "../src/engineering";
+import { EngineeringPage } from "../packages/engineering/src";
 import { toJson } from "../packages/shared/src/api/http";
 import { renderWithPlant } from "./support/renderWithPlant";
 

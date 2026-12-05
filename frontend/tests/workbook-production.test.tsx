@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { LaserPlanner } from "../src/engineering/components/LaserPlanner";
+import { LaserPlanner } from "../packages/engineering/src/components/LaserPlanner";
 import { OrderDetail } from "../src/production";
 import { renderWithPlant } from "./support/renderWithPlant";
 

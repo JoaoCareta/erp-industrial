@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useRead } from "@erp/shared/reads/useRead";
-import { CatalogRegistration } from "../../engineering";
+import { CatalogRegistration } from "@erp/engineering";
 import { useApi, usePermission } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { stockPaths } from "../api";

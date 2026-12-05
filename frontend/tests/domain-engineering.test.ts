@@ -15,9 +15,20 @@ import {
   type Item,
   type ItemValue,
   type Kind,
-} from "../src/engineering/domain/catalog";
-import { cutCapacity, cuttingMinutesPerKit, cuttingStep, isCuttingName } from "../src/engineering/domain/cutting";
-import { cuttingPieces, laserRows, totalMinutes, validLot, type LaserPiece } from "../src/engineering/domain/laserPlan";
+} from "../packages/engineering/src/domain/catalog";
+import {
+  cutCapacity,
+  cuttingMinutesPerKit,
+  cuttingStep,
+  isCuttingName,
+} from "../packages/engineering/src/domain/cutting";
+import {
+  cuttingPieces,
+  laserRows,
+  totalMinutes,
+  validLot,
+  type LaserPiece,
+} from "../packages/engineering/src/domain/laserPlan";
 import {
   blankMaterial,
   blankPiece,
@@ -26,7 +37,7 @@ import {
   standardSteps,
   toSheet,
   withSteps,
-} from "../src/engineering/domain/sheet";
+} from "../packages/engineering/src/domain/sheet";
 import { JsonDecimal } from "../packages/shared/src/domain/decimal";
 
 const item = (id: string, kind: Kind, value: Partial<ItemValue>): Item => ({

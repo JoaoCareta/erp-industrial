@@ -1,7 +1,7 @@
 import React from "react";
 import { render, screen, within, fireEvent } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { LaserPlanner } from "../src/engineering/components/LaserPlanner";
+import { LaserPlanner } from "../packages/engineering/src/components/LaserPlanner";
 
 it("arredonda cada peça para cortes inteiros antes de somar os minutos", () => {
   render(

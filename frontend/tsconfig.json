@@ -10,5 +10,12 @@
     "noEmit": true
   },
   "include": ["src"],
-  "references": [{ "path": "packages/shared" }]
+  "references": [
+    {
+      "path": "packages/engineering"
+    },
+    {
+      "path": "packages/shared"
+    }
+  ]
 }
