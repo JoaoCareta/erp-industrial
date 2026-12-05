@@ -63,10 +63,10 @@ class ContractTest @Autowired constructor(
             paths["/api/units/{plant}/user-administration/people/{id}/preview"]["get"]["responses"]["200"]
                 ["content"]["application/json"]["schema"]["\$ref"].stringValue().substringAfterLast('/'),
         )
-        assertEquals(
-            "board",
+        // O apontamento só existe no Kanban: a rota não escolhe tela (C2).
+        assertFalse(
             paths["/api/units/{plant}/production-orders/{id}/reports/{requestId}"]["put"]["parameters"]
-                .single { it["name"].stringValue() == "view" }["schema"]["default"].stringValue(),
+                .any { it["name"].stringValue() == "view" },
         )
     }
 }

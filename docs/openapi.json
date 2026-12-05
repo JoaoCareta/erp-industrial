@@ -482,7 +482,7 @@
     },
     "/api/units/{plant}/production-orders/{id}/reports/{requestId}": {
       "put": {
-        "summary": "Apontar peças e consumo opcional, com production.read e production.report. Reenviar a mesma chave com os mesmos dados preserva peças e saldos.",
+        "summary": "Apontar peças no Kanban e consumo opcional, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa. Reenviar a mesma chave com os mesmos dados preserva peças e saldos.",
         "parameters": [
           {
             "name": "plant",
@@ -509,20 +509,6 @@
               "type": "string",
               "format": "uuid"
             }
-          },
-          {
-            "name": "view",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "board",
-                "orders"
-              ],
-              "default": "board"
-            },
-            "description": "Tela de origem. A API verifica a ação, o setor e os campos concedidos para essa tela."
           }
         ],
         "requestBody": {
@@ -5751,7 +5737,6 @@
           "orders.open",
           "orders.receive",
           "orders.release",
-          "orders.report",
           "orders.unit",
           "outsourcing.open",
           "outsourcing.read",
@@ -5797,7 +5782,6 @@
           "orders.open",
           "orders.create",
           "orders.release",
-          "orders.report",
           "orders.receive",
           "orders.correct",
           "orders.close",

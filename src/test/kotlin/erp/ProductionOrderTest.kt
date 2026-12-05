@@ -450,20 +450,18 @@ class ProductionOrderTest @Autowired constructor(
             )
         }
         val event = "$path/reports/" + UUID.randomUUID()
-        fun report(step: Int = 0, view: String = "board", code: Int, consume: Boolean = false) {
+        fun report(step: Int = 0, code: Int, consume: Boolean = false) {
             val body = mutableMapOf<String, Any>("pieceIndex" to 0, "stepIndex" to step, "quantity" to 1)
             if (consume) body["consumption"] = mapOf("materialId" to UUID.randomUUID(), "quantity" to "1")
-            put("$event?view=$view", body, code, operator)
+            put(event, body, code, operator)
         }
         allow("board.open", "paint")
         allow("board.report", "paint")
         allow("orders.open", "paint")
-        allow("orders.report", "paint")
         get(path, 404, operator)
         get("$path/execution?view=board", 404, operator)
-        report(view = "orders", code = 404)
+        report(code = 404)
         get("$path/execution?view=estoque", 400, operator)
-        report(view = "estoque", code = 400)
         allow("board.open", "cut")
         allow("board.report", "cut")
         get("$path/execution?view=board", actor = operator)
@@ -478,9 +476,9 @@ class ProductionOrderTest @Autowired constructor(
         allow("board.report")
         report(step = 99, code = 400)
         allow("orders.open")
-        allow("orders.report")
-        report(view = "orders", code = 200)
-        get("$path/execution?view=orders", actor = operator)
+        report(code = 200)
+        // O apontamento só existe no Kanban (C2): a tela de Ordens não calcula mais onde a pessoa aponta.
+        assertFalse(get("$path/execution?view=orders", actor = operator).at("/pieces/0/steps/0").has("canReport"))
     }
 
     @Test fun operatorScopeProtectsKanbanReportsOrderAndPrintableRouting() {

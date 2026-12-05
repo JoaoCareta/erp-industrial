@@ -55,7 +55,6 @@ object PermissionCatalog {
             Permission.ORDERS_OPEN to "Consultar",
             Permission.ORDERS_CREATE to "Criar OS",
             Permission.ORDERS_RELEASE to "Liberar OS",
-            Permission.ORDERS_REPORT to "Apontar produção",
             Permission.ORDERS_RECEIVE to "Conferir kits",
             Permission.ORDERS_CORRECT to "Corrigir conferência",
             Permission.ORDERS_CLOSE to "Encerrar OS",
@@ -134,6 +133,8 @@ object PermissionCatalog {
         key in keys -> key
         key == OPERATIONS_ADMINISTRATION -> Permission.ADMIN_OPEN.key
         key == LEGACY_MANAGEMENT -> Permission.DASHBOARD_MANAGEMENT.key
+        // O apontamento só existe no Kanban.
+        key == "production.report" -> Permission.BOARD_REPORT.key
         key.startsWith("production.") -> "orders." + key.substringAfter('.').let { if (it == "read") "open" else it }
         key.endsWith(".read") -> key.substringBeforeLast('.') + ".open"
         else -> key

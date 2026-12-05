@@ -37,17 +37,20 @@ data class PreviewLane(val name: String, val cards: List<PreviewCard>)
 
 data class PreviewCard(val order: String, val label: String, val fields: List<PreviewField>)
 
-/** Tela de produção: a chave da rota, as permissões de consultar e apontar e os campos protegidos que ela tem. */
+/**
+ * Tela de produção: a chave da rota, as permissões de consultar e apontar e os campos protegidos que ela tem. O apontamento
+ * só existe no Kanban: a tela de Ordens não tem permissão de apontar.
+ */
 enum class ProductionView(
     override val key: String,
     val open: Permission,
-    val report: Permission,
+    val report: Permission?,
     val fields: Map<ProtectedField, Permission>,
 ) : Keyed {
     ORDERS(
         "orders",
         Permission.ORDERS_OPEN,
-        Permission.ORDERS_REPORT,
+        null,
         mapOf(ProtectedField.COSTS to Permission.ORDERS_COSTS, ProtectedField.PEOPLE to Permission.ORDERS_PEOPLE),
     ),
     BOARD(
@@ -118,16 +121,16 @@ class ProductionVisibility(
     fun execution(actor: Actor, plant: PlantId, id: UUID, screen: String): Execution {
         val view = ProductionView.parse(screen)
         val reading = authorizer.scope(actor, view.open, plant)
-        val filter = projection(plant, reading, view, authorizer.availableScope(actor, view.report, plant))
+        val filter = projection(plant, reading, view, view.report?.let { authorizer.availableScope(actor, it, plant) })
         if (filter.order(orders.get(plant, id)) == null) unavailableOrder()
         return execution(plant, filter, view, execution.detail(plant, id)) ?: unavailableOrder()
     }
 
     /** Quem alcança só alguns setores aponta somente nas etapas desses setores, sem consumo de material da OS inteira. */
-    fun report(actor: Actor, plant: PlantId, id: UUID, request: UUID, command: StageCommand, screen: String): Execution {
-        val view = ProductionView.parse(screen)
+    fun report(actor: Actor, plant: PlantId, id: UUID, request: UUID, command: StageCommand): Execution {
+        val view = ProductionView.BOARD
         val reading = authorizer.scope(actor, view.open, plant)
-        val writing = authorizer.scope(actor, view.report, plant)
+        val writing = authorizer.scope(actor, Permission.BOARD_REPORT, plant)
         val filter = projection(plant, reading, view, writing)
         val order = orders.get(plant, id)
         if (filter.order(order) == null) unavailableOrder()
@@ -138,7 +141,7 @@ class ProductionVisibility(
         val outsideSector = !writing.unrestricted && (sector == null || !writing.allows(sector))
         if (!filter.permits(stage) || outsideSector) forbidden()
         if (command.consumption != null && !whole) forbidden()
-        val actorName = authorizer.require(actor, view.report, plant, sector).actorName
+        val actorName = authorizer.require(actor, Permission.BOARD_REPORT, plant, sector).actorName
         val result = execution.report(plant, id, request, command, actor, actorName)
         return execution(plant, filter, view, result) ?: unavailableOrder()
     }

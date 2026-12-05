@@ -39,6 +39,7 @@ class PermissionRulesTest {
             "dashboard.management" to "dashboard.data.management",
             "production.read" to "orders.open",
             "production.release" to "orders.release",
+            "production.report" to "board.report",
             "stock.read" to "stock.open",
             "outro" to "outro",
         )
@@ -57,7 +58,9 @@ class PermissionRulesTest {
     @Test fun theCatalogOnlyListsKeysThatSomethingChecks() {
         val administration = PermissionCatalog.modules.single { it.id == "admin" }
         assertEquals(listOf("admin.open"), administration.actions.map { it.key.key })
-        for (removed in listOf("admin.teams", "admin.grants", "admin.delegate")) {
+        val orders = PermissionCatalog.modules.single { it.id == "orders" }
+        assertFalse("orders.report" in orders.actions.map { it.key.key }, "o apontamento só existe no Kanban")
+        for (removed in listOf("admin.teams", "admin.grants", "admin.delegate", "orders.report")) {
             assertFalse(removed in PermissionCatalog.keys, removed)
         }
     }
@@ -123,7 +126,7 @@ class PermissionRulesTest {
         val old = setOf("stock.read" to null, "production.report" to "a", "access.operations" to null)
         assertEquals(emptyList<PersonRule>(), managed.copy(managed = false, administrator = true, old = old).editableRules())
         assertEquals(
-            listOf(on("orders.report", "a"), on("board.report", "a"), on("stock.open"), on("stock.data.people")),
+            listOf(on("board.report", "a"), on("stock.open"), on("stock.data.people")),
             managed.copy(managed = false, old = old).editableRules(),
         )
     }

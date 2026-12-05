@@ -1,5 +1,6 @@
 package erp
 
+import erp.access.domain.PermissionCatalog
 import erp.production.application.ExecutionService
 import erp.shared.adapters.persistence.Migrations
 import erp.shared.adapters.persistence.one
@@ -19,6 +20,8 @@ import java.io.File
  * Ensaio de upgrade.ps1: `install` cria o banco com as migrações da versão em produção e anota quantos registros há
  * em cada tabela; `check` sobe a versão atual sobre o mesmo banco (ou, no corte do ADR 0011, sobre o banco novo para
  * onde os dados foram copiados) e confere esquema, registros e leituras. Os históricos do Flyway ficam fora da contagem.
+ * Nas tabelas de direitos só contam as chaves do catálogo: a chave que sai dele sai também do banco, numa correção de
+ * dados própria (ADR 0011, M6), e as demais linhas não podem mudar.
  */
 @SpringBootTest
 @EnabledIfEnvironmentVariable(named = "ERP_RECENT_UPGRADE", matches = "install|check")
@@ -34,7 +37,13 @@ class RecentUpgradeTest @Autowired constructor(
         "select table_name from information_schema.tables where table_schema = database() and table_type = 'BASE TABLE' " +
             "and table_name not like 'flyway\\_%'",
         String::class.java,
-    ).filterNotNull().associateWith { db.one("select count(*) from `$it`", Long::class.java) }
+    ).filterNotNull().associateWith { table ->
+        if (table in RIGHTS) {
+            db.queryForList("select permission_key from `$table`", String::class.java).count { it in PermissionCatalog.keys }.toLong()
+        } else {
+            db.one("select count(*) from `$table`", Long::class.java)
+        }
+    }
 
     @Test
     @EnabledIfEnvironmentVariable(named = "ERP_RECENT_UPGRADE", matches = "install")
@@ -72,5 +81,10 @@ class RecentUpgradeTest @Autowired constructor(
             execution.board(PlantId(id))
             ledger.list(GroupId(plant["group_id"] as String), PlantId(id))
         }
+    }
+
+    private companion object {
+        /** Tabelas que guardam chaves de permissão. */
+        val RIGHTS = setOf("person_rule", "access_team_right", "access_profile_right")
     }
 }

@@ -107,7 +107,7 @@ Ação: `<módulo>.<ação>`; campo protegido: `<módulo>.data.<campo>`. Rótulo
 
 | Módulo | Ações | Campos protegidos |
 |---|---|---|
-| Ordens de produção | `orders.open` Consultar, `orders.create` Criar OS, `orders.release` Liberar OS, `orders.report` Apontar produção, `orders.receive` Conferir kits, `orders.correct` Corrigir conferência, `orders.close` Encerrar OS | `orders.data.costs`, `orders.data.people` |
+| Ordens de produção | `orders.open` Consultar, `orders.create` Criar OS, `orders.release` Liberar OS, `orders.receive` Conferir kits, `orders.correct` Corrigir conferência, `orders.close` Encerrar OS | `orders.data.costs`, `orders.data.people` |
 | Kanban | `board.open` Consultar, `board.report` Apontar produção | `board.data.costs`, `board.data.prices`, `board.data.margin`, `board.data.people` |
 | Custos e preços | `costs.open` Consultar, `costs.simulate` Simular custos e preços, `costs.write` Editar canais, taxas e preços | `costs.data.costs`, `costs.data.prices`, `costs.data.margin` |
 | Equipe | `team.open` Consultar integrantes | `team.data.people` |

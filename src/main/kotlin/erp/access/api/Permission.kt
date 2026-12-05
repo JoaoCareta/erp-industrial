@@ -11,7 +11,6 @@ enum class Permission(override val key: String) : Keyed {
     ORDERS_OPEN("orders.open"),
     ORDERS_CREATE("orders.create"),
     ORDERS_RELEASE("orders.release"),
-    ORDERS_REPORT("orders.report"),
     ORDERS_RECEIVE("orders.receive"),
     ORDERS_CORRECT("orders.correct"),
     ORDERS_CLOSE("orders.close"),

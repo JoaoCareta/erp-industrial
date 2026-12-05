@@ -158,7 +158,6 @@ class ExecutionController(private val visibility: ProductionVisibility, private 
         @PathVariable id: UUID,
         @PathVariable requestId: UUID,
         @RequestBody input: ReportInput,
-        @RequestParam(defaultValue = "board") view: String,
     ): Execution {
         val consumption = input.consumption?.let { Consumption(it.materialId, it.quantity.consumed().plain()) }
         val command = StageCommand(
@@ -168,7 +167,7 @@ class ExecutionController(private val visibility: ProductionVisibility, private 
             consumption,
             input.lost?.integerAtLeast(0) ?: 0,
         )
-        return visibility.report(currentActor(), PlantId(plant), id, requestId, command, view)
+        return visibility.report(currentActor(), PlantId(plant), id, requestId, command)
     }
 
     private fun JsonNode.consumed() = positiveDecimal("Informe o consumo em até seis casas decimais", "Informe um consumo positivo")
