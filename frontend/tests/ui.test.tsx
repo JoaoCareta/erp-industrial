@@ -187,6 +187,7 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
       published.set(productId, drafts.get(productId));
       return 1;
     }
+    if (path.endsWith("/draft")) return { draft: null };
     if (path.endsWith("versions")) return published.has(productId) ? [1] : [];
     if (path.endsWith("versions/1"))
       return {
