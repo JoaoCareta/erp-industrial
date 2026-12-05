@@ -38,7 +38,7 @@ Os mutantes que sobram são equivalentes ou inalcançáveis a partir de Kotlin:
 - `getValue`/`getText` de `PlantId`, `GroupId` e `Reason` (classes `value`): Kotlin lê o valor sem o getter;
 - desvios gerados por `all`, `any`, `none`, `firstOrNull` e `minOf`/`maxOfOrNull` em linha (a checagem `is Collection` e `>` contra `>=` entre valores iguais), `throwIndexOverflow` de `forEachIndexed`/`mapIndexed` e `Intrinsics.checkNotNull` sobre valores que nunca são nulos;
 - `dispose` e `closeFinally` na leitura de foto, sem efeito observável no resultado;
-- um limite de `CatalogRules.validate` (linha 62), `PartLedger.effect`, `allocateAssembly` (`delta < 0` com `delta` zero), `MaterialLedger.reversal`, `RoutingProgress.accepts`, `SalesChannels.change`, `StageRate.minutes` e `StockAccount.unitCode`, que já sobreviviam na base agregada ou não pesam no piso.
+- e mais estes, que não foram analisados um a um porque o módulo já passa do piso: um limite de `CatalogRules.validate` (linha 62), `PartLedger.effect`, `allocateAssembly` (`delta < 0` com `delta` zero), `MaterialLedger.reversal`, `RoutingProgress.accepts`, `SalesChannels.change`, `StageRate.minutes` e `StockAccount.unitCode`.
 
 ## Cobertura (linhas e ramos cobertos/total)
 
