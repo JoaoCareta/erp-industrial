@@ -1,6 +1,8 @@
 package erp
 
+import erp.costs.api.StageRatesChanged
 import erp.shared.adapters.persistence.one
+import erp.shared.kernel.PlantId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -9,6 +11,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.context.event.ApplicationEvents
+import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.put
@@ -21,6 +25,7 @@ import java.util.UUID
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@RecordApplicationEvents
 class StageRateSettingsTest @Autowired constructor(
     private val mvc: MockMvc,
     private val json: ObjectMapper,
@@ -43,7 +48,7 @@ class StageRateSettingsTest @Autowired constructor(
 
     private fun audits() = db.one("select count(*) from access_audit where action='costs.stage-rate.change'", Int::class.java)
 
-    @Test fun savesOnlyChangedRatesAndKeepsTheOthers() {
+    @Test fun savesOnlyChangedRatesAndKeepsTheOthers(events: ApplicationEvents) {
         assertEquals(emptyMap<String, String>(), read())
         val before = audits()
         assertEquals(200, save("""{"Corte Laser":"10.5","Limpeza":"20"}"""))
@@ -58,6 +63,12 @@ class StageRateSettingsTest @Autowired constructor(
             assertEquals(400, save(body), body)
         }
         assertEquals(mapOf("Corte Laser" to "10.50", "Limpeza" to "0.00"), read())
+        // O fato sai só quando alguma taxa muda e traz só as etapas alteradas (C9).
+        val eduk = PlantId("eduk")
+        assertEquals(
+            listOf(StageRatesChanged(eduk, setOf("Corte Laser", "Limpeza")), StageRatesChanged(eduk, setOf("Limpeza"))),
+            events.stream(StageRatesChanged::class.java).toList(),
+        )
     }
 
     /** C5: a taxa por hora é configuração da gestão; quem só simula, mesmo vendo os custos, não altera nada. */

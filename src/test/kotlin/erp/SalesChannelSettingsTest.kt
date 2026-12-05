@@ -1,5 +1,6 @@
 package erp
 
+import erp.costs.api.BasePriceChanged
 import erp.costs.application.SalesChannelService
 import erp.costs.domain.ChannelChange
 import erp.costs.domain.ChannelRates
@@ -24,6 +25,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.context.event.ApplicationEvents
+import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.patch
@@ -41,6 +44,7 @@ import java.util.concurrent.TimeUnit
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@RecordApplicationEvents
 class SalesChannelSettingsTest @Autowired constructor(
     private val mvc: MockMvc,
     private val channels: SalesChannelService,
@@ -214,7 +218,7 @@ class SalesChannelSettingsTest @Autowired constructor(
     private fun saleTerms(product: UUID) =
         get("$plant/sales/channel-terms").toList().single { it["productId"].stringValue() == product.toString() }["channels"].toList()
 
-    @Test fun basePriceFillsChannelsWithoutTheirOwnReferenceAndReachesSales() {
+    @Test fun basePriceFillsChannelsWithoutTheirOwnReferenceAndReachesSales(events: ApplicationEvents) {
         val p = product()
         assertTrue(get("$plant/costs/products/$p/base-price")["price"].isNull)
         update("ml", """{"active":true,"rates":{"commission":1500,"fixed":400}}""")
@@ -239,6 +243,9 @@ class SalesChannelSettingsTest @Autowired constructor(
         assertTrue(basePrice(p, """{"price":null}""")["price"].isNull)
         assertTrue(saleTerms(p).single { it["id"].stringValue() == "site" }["price"].isNull)
         assertNull(channels.referencePrice(PlantId(plant), p, "site"))
+        // Gravar e apagar publicam o fato; repetir o mesmo preço ou recusar não publica (C9).
+        val changed = BasePriceChanged(PlantId(plant), p)
+        assertEquals(listOf(changed, changed), events.stream(BasePriceChanged::class.java).toList())
     }
 
     @Test fun salesTermsBasePriceAndStageRatesHideWhatThePersonCannotSee() {

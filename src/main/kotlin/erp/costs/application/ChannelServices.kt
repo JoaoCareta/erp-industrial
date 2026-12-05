@@ -5,6 +5,7 @@ import erp.access.api.OperationAudit
 import erp.access.api.PlantLock
 import erp.access.api.RecordScope
 import erp.costs.api.ActiveSalesChannel
+import erp.costs.api.BasePriceChanged
 import erp.costs.api.ChannelChanged
 import erp.costs.api.ListingChanged
 import erp.costs.api.SaleTerms
@@ -124,6 +125,7 @@ class SalesChannelService(
         if (channels.basePrice(plant, product) == cents) return cents
         channels.storeBasePrice(group, plant, product, cents)
         audit.record(actor, AuditedOperation.BASE_PRICE_CHANGE, "$plant/$product", cents.toString())
+        events.publishEvent(BasePriceChanged(plant, product))
         return cents
     }
 

@@ -48,5 +48,11 @@ data class ChannelChanged(override val plant: PlantId, val channelId: String) : 
 /** O anúncio de um produto num canal mudou. */
 data class ListingChanged(override val plant: PlantId, val productId: UUID, val channelId: String) : PlantEvent
 
+/** O preço base de venda de um produto mudou (gravado ou apagado). */
+data class BasePriceChanged(override val plant: PlantId, val productId: UUID) : PlantEvent
+
+/** O R$/hora de etapas da fábrica mudou; [stages] traz só as etapas alteradas. */
+data class StageRatesChanged(override val plant: PlantId, val stages: Set<String>) : PlantEvent
+
 /** A OS de intermediário recebeu a estimativa de custo unitário. */
 data class InternalCostEstimated(override val plant: PlantId, val orderId: UUID) : PlantEvent

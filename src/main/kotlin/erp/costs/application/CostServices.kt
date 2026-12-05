@@ -6,6 +6,7 @@ import erp.access.api.CorrectionAudit
 import erp.access.api.OperationAudit
 import erp.access.api.PlantLock
 import erp.costs.api.InternalCostEstimated
+import erp.costs.api.StageRatesChanged
 import erp.costs.domain.CostFields
 import erp.costs.domain.CostSimulation
 import erp.costs.domain.Estimate
@@ -72,6 +73,7 @@ class CostingService(
     private val rates: StageRateRepository,
     private val audit: OperationAudit,
     private val plants: PlantLock,
+    private val events: ApplicationEventPublisher,
 ) {
     fun products(group: GroupId): List<PublishedProduct> = sheets.products(group)
 
@@ -104,6 +106,7 @@ class CostingService(
         if (changed.isEmpty()) return
         rates.store(plant, changed)
         audit.record(actor, AuditedOperation.STAGE_RATE_CHANGE, plant.value, changed.toString())
+        events.publishEvent(StageRatesChanged(plant, changed.keys))
     }
 }
 
