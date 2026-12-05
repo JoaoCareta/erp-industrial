@@ -74,7 +74,7 @@ A plataforma não tem tela. A interface não consulta `GET /api/ready` nem `GET 
 |---|---|---|
 | `Money` e `Quantity` trafegam como texto decimal (`"10.00"`, `"0.5"`). | — | `KernelValuesTest#valuesTravelAsDecimalText()` |
 | Enums trafegam pelo `toString` (chave `Keyed`), na leitura e na escrita. | — | `DomainJsonContractTest#domainJsonMatchesTheRecordedContract()` |
-| `Shown` é escrito em português: `Reais` → `R$ 12,50`, `Percent` → `12,5%`, `Plain` → o texto. **estranho:** `R$` sai sem separador de milhar (`R$ 1234,50`). | — | `ProductionOrderTest#checksPartialInternalProductionAndReconcilesTheConsumedPlatesAtClosure()` |
+| `Shown` é escrito em português: `Reais` → `R$ 1.234,50` (pt-BR, `#,##0.00`), `Percent` → `12,5%`, `Plain` → o texto. | — | `KernelValuesTest#shownMoneyIsWrittenInBrazilianPortugueseWithThousands()`; `ProductionOrderTest#checksPartialInternalProductionAndReconcilesTheConsumedPlatesAtClosure()` |
 | Limites de leitura (auditoria 2.13): documento 4 MiB, texto 1 MiB, número 40 dígitos, aninhamento 64, nome 256. | 400 "Dados inválidos" | `KernelInputsTest#jsonReadingHasLimits()` |
 | Corpo recusado não é lido além de 1 MB (`server.tomcat.max-swallow-size`, auditoria 4.5). | — | **sem prova** |
 

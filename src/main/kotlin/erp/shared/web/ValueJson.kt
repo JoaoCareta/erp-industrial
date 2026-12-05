@@ -14,6 +14,9 @@ import tools.jackson.databind.cfg.EnumFeature
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.module.SimpleModule
 import tools.jackson.databind.ser.std.ToStringSerializer
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 
 /**
  * `Money` e `Quantity` trafegam como texto decimal, para não perder precisão no navegador. Enums trafegam pelo
@@ -42,10 +45,13 @@ class ValueJson {
     }
 }
 
-/** Escreve o campo mostrado em português: `R$ 12,50`, `12,5%` ou o próprio texto. */
+private const val REAIS = "#,##0.00"
+private val PT_BR: Locale = Locale.forLanguageTag("pt-BR")
+
+/** Escreve o campo mostrado em português: `R$ 1.234,50`, `12,5%` ou o próprio texto. */
 object ShownText : ValueSerializer<Shown>() {
     fun text(value: Shown): String = when (value) {
-        is Shown.Reais -> "R$ " + value.money.amount.toPlainString().replace('.', ',')
+        is Shown.Reais -> "R$ " + DecimalFormat(REAIS, DecimalFormatSymbols(PT_BR)).format(value.money.amount)
         is Shown.Percent -> value.points.stripTrailingZeros().toPlainString().replace('.', ',') + "%"
         is Shown.Plain -> value.text
     }
