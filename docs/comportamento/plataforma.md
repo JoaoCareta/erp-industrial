@@ -6,16 +6,13 @@ Núcleo compartilhado por todos os contextos: `src/main/kotlin/erp/Application.k
 
 A plataforma não tem tela. A interface não consulta `GET /api/ready` nem `GET /api/ready/detail`; elas servem ao deploy.
 
-| Tela | Ação (o que a pessoa faz) | Rota | Permissão | Prova |
-|---|---|---|---|---|
-| — | — | — | — | — |
-
 ## Rotas
 
 | Rota | Autorização | O que faz e regras | Prova |
 |---|---|---|---|
 | `GET /api/ready` | pública (`@PublicRoute`, em `PUBLIC_ROUTES`, `permitAll`) | Responde `{"ready": true}` com 200 quando todo módulo do Flyway carregado (plataforma, ERP e, com `ERP_DEMO=true`, demonstração) tem ao menos uma migração aplicada e nenhuma falhada **e** o diretório de identidades está configurado (`ERP_DIRECTORY_BASE`, `ERP_DIRECTORY_CLIENT` e `ERP_DIRECTORY_SECRET` não vazios, sem contatar o Keycloak); senão `{"ready": false}` com 503. Não detalha o estado interno. | `ContractTest#declaredResponsesAreTheOnesTheRoutesProduce()`, `ReadinessTest#readyOnlyWithMigrationsAndDirectory()`, `ReadinessTest#notReadyWithoutAppliedMigrationsOrDirectory()`, `ReadinessTest#notReadyWithAFailedMigration()`, `ReadinessTest#notReadyWhileAnyModuleLacksMigrations()`, `EngineeringTest#httpErrorsAndReadiness()` |
 | `GET /api/ready/detail` | conta autenticada (`@SignedInRoute`); sem token 401 | Devolve `{"migrations": <total de migrações aplicadas sem falha em todos os módulos>, "directoryConfigured": <bool>}`. | `ContractTest#declaredResponsesAreTheOnesTheRoutesProduce()`, `ReadinessTest#readyOnlyWithMigrationsAndDirectory()`, `EngineeringTest#httpErrorsAndReadiness()` |
+| `* /error` | conta autenticada (fora de `PUBLIC_ROUTES`); sem token 401 | Rota do Spring (`BasicErrorController`) para onde o servidor desvia um erro não tratado: responde com o status do erro e sem a mensagem da exceção (`server.error.include-message=never`). Nenhuma tela a chama. | **sem prova** |
 
 ## Regras de negócio
 
