@@ -1,15 +1,21 @@
 import React from "react";
 
+const consequences = {
+  teams:
+    "Os integrantes perderão os acessos concedidos por esta equipe. Suas contas e seus registros serão preservados.",
+  profiles: "Quem usa este perfil perderá os acessos dele. Suas contas e seus registros serão preservados.",
+};
+
 /** Deletion only happens after this explicit confirmation; people keep authorship as "(Removido)". */
 export function DeleteConfirmation({
   name,
-  person,
+  kind,
   busy,
   confirm,
   cancel,
 }: Readonly<{
   name: string;
-  person: boolean;
+  kind: "people" | "teams" | "profiles";
   busy: boolean;
   confirm: () => void;
   cancel: () => void;
@@ -17,7 +23,7 @@ export function DeleteConfirmation({
   return (
     <section className="ua-card ua-detail">
       <h2>Excluir {name}?</h2>
-      {person ? (
+      {kind === "people" && (
         <>
           <p>A conta perderá o acesso ao ERP. Seus registros manterão a autoria.</p>
           <div>
@@ -27,11 +33,8 @@ export function DeleteConfirmation({
             </p>
           </div>
         </>
-      ) : (
-        <p>
-          Os integrantes perderão os acessos concedidos por esta equipe. Suas contas e seus registros serão preservados.
-        </p>
       )}
+      {kind !== "people" && <p>{consequences[kind]}</p>}
       <div className="ua-tools">
         <button className="ua-danger" disabled={busy} onClick={confirm}>
           Confirmar exclusão

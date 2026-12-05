@@ -494,6 +494,8 @@ test("edita um perfil em uso avisando quantos o usam e o exclui pela revisão", 
     expect.objectContaining({ name: "Produção", revision: 1 }),
   ]);
   fireEvent.click(await screen.findByRole("button", { name: "Excluir perfil" }));
+  expect(screen.getByText(/Quem usa este perfil perderá os acessos dele/)).toBeDefined();
+  expect(screen.queryByText(/concedidos por esta equipe/)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Confirmar exclusão" }));
   await waitFor(() =>
     expect(api.mock.calls.find(([, m]) => m === "DELETE")?.slice(0, 3)).toEqual([

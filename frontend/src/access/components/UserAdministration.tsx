@@ -51,7 +51,7 @@ function personScreen({ directory, admin, person }: ScreenProps & { person?: Per
     return (
       <DeleteConfirmation
         name={person.name}
-        person
+        kind="people"
         busy={busy}
         confirm={() => void submit({ kind: "people", mode: "delete", item: person })}
         cancel={cancel}
@@ -90,7 +90,7 @@ function teamScreen({ directory, admin, team }: ScreenProps & { team?: Team }) {
     return (
       <DeleteConfirmation
         name={team.name}
-        person={false}
+        kind="teams"
         busy={busy}
         confirm={() => void submit({ kind: "teams", mode: "delete", item: team })}
         cancel={cancel}

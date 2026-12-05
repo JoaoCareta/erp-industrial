@@ -139,7 +139,7 @@ export function profileScreen({ directory, admin, profile }: ScreenProps & { pro
     return (
       <DeleteConfirmation
         name={profile.name}
-        person={false}
+        kind="profiles"
         busy={busy}
         confirm={() => void submit({ kind: "profiles", mode: "delete", item: profile })}
         cancel={cancel}
