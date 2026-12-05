@@ -9,7 +9,7 @@ import { PlanningPage } from "../packages/planning/src";
 import { IntermediateReceipt } from "../packages/production/src/components/IntermediateReceipt";
 import { KitRecount } from "../packages/production/src/components/KitRecount";
 import { PurchasesPage } from "../packages/purchasing/src";
-import { SalesPage } from "../src/sales";
+import { SalesPage } from "../packages/sales/src";
 import { ApiError } from "../packages/shared/src/api/http";
 import { EntryForm } from "../packages/shared/src/ui/EntryForm";
 import { renderWithPlant } from "./support/renderWithPlant";

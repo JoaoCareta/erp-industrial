@@ -1,7 +1,7 @@
 import React from "react";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { SalesPage } from "../src/sales";
+import { SalesPage } from "../packages/sales/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 import type { Action } from "../packages/shared/src/session/PlantSession";
 

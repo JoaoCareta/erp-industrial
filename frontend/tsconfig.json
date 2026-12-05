@@ -36,6 +36,9 @@
       "path": "packages/purchasing"
     },
     {
+      "path": "packages/sales"
+    },
+    {
       "path": "packages/shared"
     }
   ]

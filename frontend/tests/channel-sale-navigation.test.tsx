@@ -25,7 +25,7 @@ vi.mock("../packages/costs/src", async (original) => ({
     </>
   ),
 }));
-vi.mock("../src/sales", () => ({
+vi.mock("../packages/sales/src", () => ({
   SalesPage: ({ initialDraft }: { initialDraft?: typeof offer }) => (
     <output>{initialDraft ? JSON.stringify(initialDraft) : "Venda em branco"}</output>
   ),
