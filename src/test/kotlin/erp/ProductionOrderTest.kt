@@ -2337,6 +2337,13 @@ class ProductionOrderTest @Autowired constructor(
         )) {
             put(first, input + edit, 400)
         }
+        // C4: a peça só vai ao terceiro depois de cadastrada como material, que recebe as peças devolvidas.
+        assertEquals(
+            "Cadastre o material Roda antes de enviar a peça ao terceiro: é ele que recebe as peças devolvidas",
+            put(first, input, 409)["error"].stringValue(),
+        )
+        assertTrue(get(root)["items"].isEmpty)
+        item(Kind.MATERIAL, "Roda", category, unit)
         put(first, input)
         for (edit in listOf(
             mapOf("quantity" to 7),
@@ -2361,7 +2368,6 @@ class ProductionOrderTest @Autowired constructor(
         val number = "OS-" + get("$base/$id")["number"].longValue().toString().padStart(4, '0')
         assertEquals(lot, get("$root?q=$number")["items"].single())
         assertEquals(lot, get("$root?q=" + lot["piece"].stringValue().uppercase())["items"].single())
-        item(Kind.MATERIAL, "Roda", category, unit)
         item(Kind.MATERIAL, "RODA", category, unit)
         put("$root/${UUID.randomUUID()}", input, 409)
     }
@@ -2381,6 +2387,7 @@ class ProductionOrderTest @Autowired constructor(
             "partner" to "Oficina",
             "unitPrice" to "2",
         )
+        item(Kind.MATERIAL, "Roda", category, unit)
         put(lot, input)
         db.rewritingLedger("external_shipment") {
             db.update("update external_shipment set release_on_completion=false where plant_id=? and id=?", plant, key)

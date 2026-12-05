@@ -147,7 +147,12 @@ class OutsourcingRulesTest {
         val wheel = ReturnTarget(UUID.randomUUID(), UUID.randomUUID())
         val materials = listOf("Roda" to wheel, "Eixo" to ReturnTarget(UUID.randomUUID(), UUID.randomUUID()))
         assertEquals(wheel, ReturnTarget.forPiece("RODA", materials))
-        assertNull(ReturnTarget.forPiece("Casinha", materials))
+        // C4: só vai a terceiros a peça cadastrada como material, que recebe as peças devolvidas.
+        val missing = conflict { ReturnTarget.forPiece("Casinha", materials) }
+        assertEquals(
+            "Cadastre o material Casinha antes de enviar a peça ao terceiro: é ele que recebe as peças devolvidas",
+            missing.message,
+        )
         conflict { ReturnTarget.forPiece("Roda", materials + ("roda" to ReturnTarget(UUID.randomUUID(), UUID.randomUUID()))) }
     }
 }

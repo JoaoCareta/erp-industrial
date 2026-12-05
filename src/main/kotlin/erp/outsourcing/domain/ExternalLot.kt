@@ -83,12 +83,14 @@ data class ReturnTarget(val material: UUID, val unit: UUID) {
     companion object {
         /**
          * Destino das peças devolvidas: o material de mesmo nome da peça, sem distinguir maiúsculas. Fica fixado no envio,
-         * para que renomear o catálogo não troque o destino. Sem homônimo, as peças voltam sem entrar no estoque.
+         * para que renomear o catálogo não troque o destino. Só vai a terceiros a peça cadastrada como material: sem
+         * homônimo, o envio é recusado, e nenhuma peça volta sem entrar no estoque.
          */
-        fun forPiece(piece: String, materials: List<Pair<String, ReturnTarget>>): ReturnTarget? {
+        fun forPiece(piece: String, materials: List<Pair<String, ReturnTarget>>): ReturnTarget {
             val matches = materials.filter { (name, _) -> name.equals(piece, ignoreCase = true) }
             if (matches.size > 1) conflict("Há materiais homônimos para esta peça")
             return matches.singleOrNull()?.second
+                ?: conflict("Cadastre o material $piece antes de enviar a peça ao terceiro: é ele que recebe as peças devolvidas")
         }
     }
 }
