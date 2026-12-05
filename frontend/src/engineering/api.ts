@@ -1,6 +1,6 @@
 import { urlPath, type ApiClient } from "../shared/api/http";
 import { kinds, type Catalog, type Item, type ItemValue, type Kind, type PhotoChange } from "./domain/catalog";
-import { toSheet, type EditableSheet, type Snapshot } from "./domain/sheet";
+import { toSheet, type EditableSheet, type PublishedSheet, type Snapshot } from "./domain/sheet";
 import type { Reference } from "./domain/materialFile";
 
 export type DraftRef = { id: string; revision: number };
@@ -41,6 +41,13 @@ export function saveDraft(api: ApiClient, product: string, draft: DraftRef | nul
     ? api<DraftRef>(urlPath("products", product, "drafts", draft.id), "PUT", { revision: draft.revision, sheet })
     : api<DraftRef>(urlPath("products", product, "drafts"), "POST", sheet);
 }
+
+/** Rascunho em aberto mais recente do produto, gravado no servidor: sobrevive a recarregar a página. */
+export const openDraft = (api: ApiClient, product: string) =>
+  api<{ draft: (DraftRef & { sheet: PublishedSheet }) | null }>(urlPath("products", product, "draft"));
+
+export const removeDraft = (api: ApiClient, product: string, draft: DraftRef) =>
+  api(urlPath("products", product, "drafts", draft.id) + "?revision=" + draft.revision, "DELETE");
 
 export const publishDraft = (api: ApiClient, product: string, draft: DraftRef) =>
   api(urlPath("products", product, "drafts", draft.id, "publication"), "POST", { revision: draft.revision });

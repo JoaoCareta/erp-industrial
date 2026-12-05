@@ -161,6 +161,33 @@ class EngineeringTest @Autowired constructor(
         }
     }
 
+    /** C11: o rascunho em aberto mais recente volta depois de recarregar e pode ser excluído; o publicado não. */
+    @Test fun theOpenDraftIsReadBackAndCanBeRemoved() {
+        val part = item(Kind.PART)
+        val product = item(Kind.PRODUCT)
+        val path = "products/${product.id}"
+        fun sheet(pieces: Int) = Sheet(listOf(PieceLine(part.id, pieces, listOf("corte"))), emptyList())
+        fun current() = json.readTree(
+            mvc.get("/api/units/eduk/$path/draft") { with(actor) }.andExpect { status { isOk() } }.andReturn().response.contentAsString,
+        )["draft"]
+        fun remove(id: UUID, revision: Int) = mvc.delete("/api/units/eduk/$path/drafts/$id?revision=$revision") { with(actor) }
+        assertTrue(current().isNull)
+        val first: Draft = json.readValue(post("$path/drafts", sheet(1)))
+        put("$path/drafts/${first.id}", EditRequest(1, sheet(2)))
+        assertEquals(Draft(first.id, 2, sheet(2)), json.treeToValue(current(), Draft::class.java))
+        val second: Draft = json.readValue(post("$path/drafts", sheet(3)))
+        assertEquals(second.id.toString(), current()["id"].stringValue())
+        remove(second.id, 9).andExpect { status { isConflict() } }
+        remove(second.id, 1).andExpect { status { isNoContent() } }
+        remove(second.id, 1).andExpect { status { isNotFound() } }
+        assertEquals(first.id.toString(), current()["id"].stringValue())
+        assertEquals("1", post("$path/drafts/${first.id}/publication", RevisionRequest(2)))
+        assertTrue(current().isNull)
+        remove(first.id, 2).andExpect { status { isConflict() } }
+        mvc.get("/api/units/birigui/$path/draft") { with(actor) }.andExpect { status { isForbidden() } }
+        mvc.delete("/api/units/birigui/$path/drafts/${first.id}?revision=2") { with(actor) }.andExpect { status { isForbidden() } }
+    }
+
     @Test fun stockReadsRequestedVersion() {
         val category = item(Kind.CATEGORY)
         val unit = item(Kind.UNIT, ItemInput("PL", "Placa", "contagem"))

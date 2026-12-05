@@ -91,8 +91,13 @@ object CatalogRules {
 /** Rascunho editável de uma ficha. A revisão impede que duas edições concorrentes se sobreponham. */
 data class Draft(val id: UUID, val revision: Int, val sheet: Sheet) {
     fun edit(expectedRevision: Int, published: Boolean, next: Sheet): Draft {
-        if (revision != expectedRevision || published) throw DomainError.Conflict("O rascunho foi alterado ou já publicado")
+        requireChangeable(expectedRevision, published)
         return Draft(id, revision + 1, next)
+    }
+
+    /** Editar ou excluir pede a revisão que a pessoa viu e um rascunho ainda não publicado (a publicação o referencia). */
+    fun requireChangeable(expectedRevision: Int, published: Boolean) {
+        if (revision != expectedRevision || published) throw DomainError.Conflict("O rascunho foi alterado ou já publicado")
     }
 
     fun requireRevision(expected: Int) {

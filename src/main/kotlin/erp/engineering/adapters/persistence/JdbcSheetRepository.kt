@@ -61,7 +61,24 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
     ).firstOrNull()
 
     override fun updateDraft(draft: Draft) {
-        db.update("update draft set revision=?,body=? where id=?", draft.revision, json.writeValueAsString(draft.sheet), draft.id)
+        db.update(
+            "update draft set revision=?,body=?,saved_at=utc_timestamp(6) where id=?",
+            draft.revision,
+            json.writeValueAsString(draft.sheet),
+            draft.id,
+        )
+    }
+
+    override fun openDraft(product: UUID): Draft? = db.query(
+        """select d.id,d.revision,d.body from draft d
+           where d.product_id=? and not exists(select 1 from publication p where p.draft_id=d.id)
+           order by d.saved_at desc,d.id desc limit 1""",
+        { row, _ -> Draft(row.getObject("id", UUID::class.java), row.getInt("revision"), json.readValue<Sheet>(row.getString("body"))) },
+        product,
+    ).firstOrNull()
+
+    override fun deleteDraft(id: UUID) {
+        db.update("delete from draft where id=?", id)
     }
 
     override fun publishedVersion(draft: UUID): Int? =

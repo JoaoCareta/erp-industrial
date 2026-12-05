@@ -138,6 +138,20 @@ class SheetService(
         return next
     }
 
+    /** Rascunho em aberto mais recente do produto, para a tela retomar a edição depois de recarregar (C11). */
+    fun openDraft(group: GroupId, product: UUID): Draft? {
+        catalog.get(group, product, Kind.PRODUCT)
+        return sheets.openDraft(product)
+    }
+
+    /** Exclui um rascunho esquecido. A trava do rascunho vem antes da conferência: a publicação concorrente o referencia. */
+    @Transactional
+    fun removeDraft(group: GroupId, product: UUID, id: UUID, revision: Int) {
+        catalog.get(group, product, Kind.PRODUCT)
+        lockDraft(product, id).requireChangeable(revision, sheets.publishedVersion(id) != null)
+        sheets.deleteDraft(id)
+    }
+
     /**
      * Atômica no grupo: a trava do catálogo vem antes de qualquer leitura, então publicações do mesmo grupo correm uma
      * de cada vez. Isso serializa a numeração de versões e a conferência de ciclos entre fichas de produtos diferentes.

@@ -87,6 +87,15 @@ class EngineeringRulesTest {
         assertThrows<DomainError.Conflict> { draft.requireRevision(4) }
     }
 
+    /** C11: excluir o rascunho exige a revisão atual e rascunho não publicado, como a edição. */
+    @Test fun onlyTheCurrentUnpublishedDraftIsRemoved() {
+        val draft = Draft(UUID.randomUUID(), 3, Sheet(listOf(PieceLine(part.id, 2, listOf("Corte"))), emptyList()))
+        draft.requireChangeable(3, published = false)
+        val stale = assertThrows<DomainError.Conflict> { draft.requireChangeable(2, published = false) }
+        assertEquals("O rascunho foi alterado ou já publicado", stale.message)
+        assertThrows<DomainError.Conflict> { draft.requireChangeable(3, published = true) }
+    }
+
     @Test fun snapshotCopiesActiveRegistrationsAndSumsStageMinutes() {
         val pieces = listOf(
             PieceLine(

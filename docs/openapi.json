@@ -1567,6 +1567,32 @@
         }
       }
     },
+    "/api/units/{plant}/products/{product}/draft": {
+      "get": {
+        "summary": "Ler o rascunho em aberto mais recente do produto, para retomar a edição",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "product", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Rascunho ainda não publicado gravado por último, ou nulo sem rascunho em aberto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["draft"],
+                  "properties": {"draft": {"allOf": [{"$ref": "#/components/schemas/Draft"}], "nullable": true}}
+                }
+              }
+            }
+          },
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Sem permissão de editar fichas em todas as unidades do grupo"},
+          "404": {"description": "Produto ausente"}
+        }
+      }
+    },
     "/api/units/{plant}/products/{product}/drafts": {
       "post": {
         "summary": "Criar rascunho",
@@ -1707,6 +1733,23 @@
               }
             }
           }
+        }
+      },
+      "delete": {
+        "summary": "Excluir o rascunho ainda não publicado, na revisão informada",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "product", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "revision", "in": "query", "required": true, "schema": {"type": "integer"}, "description": "Revisão que a pessoa viu."}
+        ],
+        "responses": {
+          "204": {"description": "Rascunho excluído"},
+          "400": {"description": "Revisão ausente ou inválida"},
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Sem permissão de editar fichas em todas as unidades do grupo"},
+          "404": {"description": "Produto ou rascunho ausente"},
+          "409": {"description": "O rascunho foi alterado ou já publicado"}
         }
       }
     },

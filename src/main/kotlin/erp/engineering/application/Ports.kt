@@ -51,6 +51,11 @@ interface SheetRepository {
 
     fun updateDraft(draft: Draft)
 
+    /** Rascunho ainda não publicado gravado por último no produto; nulo sem rascunho em aberto. */
+    fun openDraft(product: UUID): Draft?
+
+    fun deleteDraft(id: UUID)
+
     fun publishedVersion(draft: UUID): Int?
 
     /**

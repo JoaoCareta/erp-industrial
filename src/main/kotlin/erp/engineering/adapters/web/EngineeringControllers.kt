@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import tools.jackson.databind.DeserializationFeature
@@ -92,6 +93,9 @@ data class RevisionRequest(val revision: Int)
 
 data class EditRequest(val revision: Int, val sheet: Sheet)
 
+/** Rascunho em aberto do produto; nulo quando não há. */
+data class OpenDraft(val draft: Draft?)
+
 /**
  * Versão publicada com autoria e instante. O corpo sai como foi gravado na publicação, sem reserializar,
  * para que versões publicadas por releases anteriores continuem idênticas. Sem acesso a
@@ -122,6 +126,18 @@ class SheetController(private val sheets: SheetService, private val authorizer: 
     @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
     fun edit(access: PlantAccess, @PathVariable product: UUID, @PathVariable id: UUID, @RequestBody edit: EditRequest): Draft =
         sheets.edit(access.group, product, id, edit.revision, edit.sheet)
+
+    @ScopedProjection
+    @GetMapping("/draft")
+    @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
+    fun openDraft(access: PlantAccess, @PathVariable product: UUID): OpenDraft = OpenDraft(sheets.openDraft(access.group, product))
+
+    @ScopedProjection
+    @DeleteMapping("/drafts/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
+    fun removeDraft(access: PlantAccess, @PathVariable product: UUID, @PathVariable id: UUID, @RequestParam revision: Int) =
+        sheets.removeDraft(access.group, product, id, revision)
 
     @ScopedProjection
     @PostMapping("/drafts/{id}/publication")

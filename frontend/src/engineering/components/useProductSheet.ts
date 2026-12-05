@@ -1,6 +1,14 @@
 import { useState } from "react";
-import { useApi } from "../../shared/session/PlantSession";
-import { productVersion, productVersions, publishDraft, saveDraft, type DraftRef } from "../api";
+import { useApi, usePermission } from "../../shared/session/PlantSession";
+import {
+  openDraft,
+  productVersion,
+  productVersions,
+  publishDraft,
+  removeDraft,
+  saveDraft,
+  type DraftRef,
+} from "../api";
 import { editPublishedSheet, firstSheet, type EditableSheet, type Snapshot } from "../domain/sheet";
 import type { Run } from "./useRun";
 
@@ -8,10 +16,12 @@ type Draft = DraftRef & { saved: EditableSheet; baseVersion?: number };
 
 /**
  * Estado da ficha de um produto: versões publicadas, versão em consulta e rascunho em edição.
- * O rascunho salvo só é retomado sobre a mesma versão publicada que o originou.
+ * O rascunho salvo só é retomado sobre a mesma versão publicada que o originou. O rascunho gravado no servidor
+ * volta ao escolher o produto, sobre a versão mais recente, e pode ser excluído.
  */
 export function useProductSheet(initialProduct: string, run: Run) {
   const api = useApi();
+  const canEdit = usePermission("engineering.edit");
   const [product, setProduct] = useState(initialProduct);
   const [sheet, setSheet] = useState<EditableSheet | null>(() => (initialProduct ? firstSheet() : null));
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -31,6 +41,15 @@ export function useProductSheet(initialProduct: string, run: Run) {
     setDraft({ ...next, saved: editor, baseVersion: view?.version });
     return next;
   };
+  /** Rascunho em aberto do servidor, retomável sobre [base]; quem não edita fichas não o consulta. */
+  const loadDraft = async (id: string, base?: number) => {
+    const open = canEdit ? (await openDraft(api, id)).draft : null;
+    const loaded = open
+      ? { id: open.id, revision: open.revision, saved: editPublishedSheet(open.sheet), baseVersion: base }
+      : null;
+    setDraft(loaded);
+    return loaded;
+  };
   const choose = (id: string) => {
     setProduct(id);
     setSheet(null);
@@ -39,9 +58,17 @@ export function useProductSheet(initialProduct: string, run: Run) {
     setVersions(null);
     if (id)
       void run(async () => {
-        if (!(await showLatest(id)).length) setSheet(firstSheet());
+        const list = await showLatest(id);
+        const loaded = await loadDraft(id, list.length ? Math.max(...list) : undefined);
+        if (!list.length) setSheet(loaded?.saved ?? firstSheet());
       });
   };
+  const discard = () =>
+    void run(async () => {
+      if (!resumable) return;
+      await removeDraft(api, product, resumable);
+      await loadDraft(product, resumable.baseVersion);
+    });
   const submit = (publish: boolean) =>
     void run(async () => {
       if (!sheet) return;
@@ -65,5 +92,19 @@ export function useProductSheet(initialProduct: string, run: Run) {
   if (resumable) editLabel = "Retomar rascunho";
   else if (view) editLabel = "Editar composição";
   const canStartEditing = !sheet && (!!view || versions?.length === 0);
-  return { product, sheet, versions, view, setSheet, choose, submit, consult, edit, editLabel, canStartEditing };
+  return {
+    product,
+    sheet,
+    versions,
+    view,
+    setSheet,
+    choose,
+    submit,
+    consult,
+    edit,
+    editLabel,
+    canStartEditing,
+    resumable: Boolean(resumable),
+    discard,
+  };
 }

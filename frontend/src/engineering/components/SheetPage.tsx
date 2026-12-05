@@ -1,6 +1,7 @@
 import React from "react";
 import { usePermission } from "../../shared/session/PlantSession";
 import type { Catalog, Item, Kind } from "../domain/catalog";
+import { DiscardDraft } from "./DiscardDraft";
 import { PublishedSheet } from "./PublishedSheet";
 import { SheetEditor } from "./SheetEditor";
 import { useProductSheet } from "./useProductSheet";
@@ -46,6 +47,7 @@ function ProductSheet({
           {state.editLabel}
         </button>
       )}
+      {canEdit && state.canStartEditing && state.resumable && <DiscardDraft discard={state.discard} />}
       {canEdit && sheet && (
         <SheetEditor
           sheet={sheet}
