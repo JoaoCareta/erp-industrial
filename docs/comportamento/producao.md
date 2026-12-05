@@ -29,7 +29,6 @@ A interface testa ações antigas que o servidor traduz para as chaves do catál
 | OS (intermediário) | Lê **Conferência do intermediário** (Aprovadas, Perdas, Restantes no lote, Disponível na fábrica) e **Conferências registradas** (data e hora, conferente, aprovadas e perdas; autor só com `orders.data.people`) | `GET /api/units/{plant}/production-orders/{id}/finished-receipts`; `GET /api/units/{plant}/production-orders/{id}/receipt-lines` | `orders.open` | `production.test.tsx › confere 58 placas, registra a avaria e consulta a diferença do custeio no encerramento`; `industrial.test.tsx › conferências do intermediário mostram data, conferente e quantidades, sem o código interno`; `ProductionOrderTest#internalOrderValuationAndReceiptAuthorsHaveIndependentFieldGrants()` |
 | OS (intermediário) | **Unidades aprovadas**, **Unidades com avaria** → **Confirmar conferência** | `PUT /api/units/{plant}/production-orders/{id}/finished-receipts/{requestId}` | `orders.open` + `orders.receive` | `internal.spec.ts › 58 placas aprovadas abastecem outra OS e recebem custo final de cinco reais`; `production.test.tsx › confere 58 placas, registra a avaria e consulta a diferença do custeio no encerramento` |
 | OS | **Encerrar OS** → **Motivo do encerramento** (e **Custo total apurado (R$)** no intermediário) → **Confirmar encerramento** | `PUT /api/units/{plant}/production-orders/{id}/closure` | `orders.open` na unidade inteira + `orders.close` (+ `orders.data.costs` no intermediário) | `production.spec.ts › conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta`; `internal.spec.ts › 58 placas aprovadas abastecem outra OS e recebem custo final de cinco reais`; `production.test.tsx › encerramento preserva recebimentos e permite consultar o motivo` |
-| OS (intermediário) | Bloco de custo do intermediário (estimativa e custo final) — rotas do contexto Custos, ver [custos](custos.md) | — | — | — |
 | Kanban | Abre o quadro (raias por etapa e **Concluído**) | `GET /api/units/{plant}/production-orders/kanban` | `board.open` (recorte por setor; campos `board.data.*` por setor) | `kanban.test.tsx › consulta permite filtrar o quadro e abrir o histórico das peças concluídas`; `ProductionOrderTest#reportsOnlyAvailablePiecesInTheirPublishedRoute()` |
 | Kanban | **Atualizar quadro** | `GET /api/units/{plant}/production-orders/kanban` | `board.open` | `kanban.test.tsx › ausência de ordem liberada e falha da consulta permitem atualizar o quadro` |
 | Kanban | **Filtrar por OS** / **Filtrar por etapa** (filtro local) | — | `board.open` | `kanban.test.tsx › consulta permite filtrar o quadro e abrir o histórico das peças concluídas` |
@@ -39,6 +38,8 @@ A interface testa ações antigas que o servidor traduz para as chaves do catál
 | Etapa da peça | **Abrir OS** (link "OS-0000 ›", visível com `orders.open`) / **Voltar ao Kanban** | — | `orders.open` | `kanban.test.tsx › ligação entre OS e quadro preserva a seleção e mostra as reservas após consumo` |
 | Kanban | **Histórico de apontamentos** (Quando, Pessoa, OS, Peça, Etapa, Concluídas, Perdidas), visível para quem administra | `GET /api/units/{plant}/production-orders/reports` | `admin.open` | `kanban.test.tsx › quem administra os acessos consulta o histórico de apontamentos com pessoa e perdas`; `kanban.test.tsx › o histórico de apontamentos fica oculto para quem só aponta` |
 | Administração de usuários (tela do contexto Acesso) | **Ver Kanban como {nome}** | `GET /api/units/{plant}/user-administration/people/{id}/preview` | administrador da fábrica (`admin.open`) | `user-administration.test.tsx › carrega a visão do operador do servidor e confirma exclusão com o nome histórico`; `user-administration.test.tsx › a prévia pode falhar e ser consultada novamente, com campos retornados pelo servidor` |
+
+O bloco de custo do intermediário na OS (estimativa e custo final) usa rotas do contexto Custos e está em [custos](custos.md).
 
 Ações sem rota: **‹ Ordens de produção** (volta da OS e da Nova ordem de produção para a lista). O menu leva "Kanban" ao quadro e "Ordens de produção" à lista; as telas de OS pertencem a "Ordens de produção" (`menuPage`).
 
@@ -88,7 +89,7 @@ Ações sem rota: **‹ Ordens de produção** (volta da OS e da Nova ordem de p
 | Colunas do Kanban seguem o roteiro e a coluna final reúne o que passou pela última etapa | — | `RoutingRulesTest#kanbanColumnsFollowTheRouteAndCollectFinishedPieces()`; `ProductionOrderTest#stageTotalsPreserveEveryPieceAtTheCeilings()` |
 | Conferência de kits: OS liberada, de kits, quantidade ≥ 1 e ≤ saldo; não ocupa o saldo dos kits com terceiros | 409 "Confira a liberação, o saldo da OS e o lote informado" | `ProductionRulesTest#kitReceiptsStayWithinTheBatchAndLeaveRoomForPartners()`; `ProductionOrderTest#kitServiceReleasesFullContractOnlyAfterTheLastDelivery()` |
 | Conferência interna de kits não passa do que a última etapa terminou mais o que a separação montou (auditoria N1) | 409 "A conferência passa do que a última etapa do roteiro concluiu" | `ProductionRulesTest#kitReceiptsStopAtWhatTheLastStepFinished()`; `ProductionOrderTest#mixedKitLotsAndLocalReceiptsConsumeSeparatedPartsOnce()` |
-| OS de kits não aceita perdas na conferência; quantidade ≥ 1 | 400 "Perdas nesta conferência exigem um intermediário na ficha"; 400 "Informe um número inteiro a partir de 1" | `ProductionOrderTest#fullyDamagedInternalLotLeavesPhysicalStockAndLegacyKitReceiptsIntact()` (perdas); quantidade zero **sem prova** |
+| OS de kits não aceita perdas na conferência; quantidade ≥ 1 | 400 "Perdas nesta conferência exigem um intermediário na ficha"; 400 "Informe um número inteiro a partir de 1" | `ProductionOrderTest#fullyDamagedInternalLotLeavesPhysicalStockAndLegacyKitReceiptsIntact()` (perdas); `ProductionOrderTest#kitReceiptNeedsAtLeastOneKit()` (quantidade zero) |
 | Intermediário: aprovadas + perdas > 0, somadas ≤ lote e ≤ o que o roteiro terminou; exige estimativa de custo | 400 "Informe a quantidade aprovada ou a perda da conferência"; 409 mensagens acima; 409 de Custos sem estimativa | `ProductionRulesTest#intermediateChecksAddUpToTheBatch()`; `ProductionRulesTest#kitReceiptsStopAtWhatTheLastStepFinished()`; `ProductionOrderTest#internalLotsRetainTheirPhysicalOriginAndTheStockedUnitStaysFixed()` |
 | Recontagem na revisão vista, com diferença ≠ 0 e total ≤ lote − kits com terceiros; retida se o disponível ficar negativo | 409 "Confira a revisão, a pendência e o saldo"; conferência ausente → 404 "Registro ausente nesta fábrica" | `ProductionRulesTest#recountIsAppliedOrHeldByTheAvailableBalance()`; `ProductionOrderTest#recountPreservesQuantityReceivedBeforeTheFirstSeparation()` |
 | Conciliação só quando o saldo não reservado cobre a redução; repetição só com o mesmo motivo | 409 "Confira a revisão, a pendência e o saldo" | `ProductionRulesTest#recountIsAppliedOrHeldByTheAvailableBalance()`; `ProductionOrderTest#reconcilesShortageAndClosesUnusedReservation()` |
@@ -104,13 +105,13 @@ Todos os fatos implementam `PlantEvent`. O único ouvinte é `PlantChangeRelay` 
 
 | Fato | Quando | Quem consome | Prova |
 |---|---|---|---|
-| `OrderCreated(plant, orderId)` | Primeira criação da OS (repetição não publica) | `PlantChangeRelay` | **sem prova** |
-| `OrderReleased(plant, orderId)` | Liberação com reserva | `PlantChangeRelay` | `ProductionOrderTest#stageLossLeavesTheStepAndAppearsInTheReportHistory()`; `dashboard-live.spec.ts › a reserva e a entrada em outro posto atualizam os materiais no painel aberto` |
-| `OrderClosed(plant, orderId)` | Encerramento efetivo | `PlantChangeRelay` | **sem prova** |
+| `OrderCreated(plant, orderId)` | Primeira criação da OS (repetição não publica) | `PlantChangeRelay` | `ProductionOrderTest#orderCommandsPublishEachFactOnceAndAuditReleaseAndClosure()` |
+| `OrderReleased(plant, orderId)` | Liberação com reserva | `PlantChangeRelay` | `ProductionOrderTest#stageLossLeavesTheStepAndAppearsInTheReportHistory()`; `ProductionOrderTest#orderCommandsPublishEachFactOnceAndAuditReleaseAndClosure()`; `dashboard-live.spec.ts › a reserva e a entrada em outro posto atualizam os materiais no painel aberto` |
+| `OrderClosed(plant, orderId)` | Encerramento efetivo (repetição com o mesmo motivo não publica) | `PlantChangeRelay` | `ProductionOrderTest#orderCommandsPublishEachFactOnceAndAuditReleaseAndClosure()` |
 | `StageReported(plant, orderId, pieceIndex, stepIndex, quantity, lost)` | Apontamento novo | `PlantChangeRelay` | `ProductionOrderTest#stageLossLeavesTheStepAndAppearsInTheReportHistory()` |
-| `KitsReceived(plant, orderId, quantity, lost)` | Conferência interna de kits ou de intermediário (não na entrega de kits por terceiros, que publica `LotReturned`) | `PlantChangeRelay` | **sem prova** |
-| `ReceiptRecounted(plant, orderId, receiptId, counted)` | Recontagem nova | `PlantChangeRelay` | **sem prova** |
-| `RecountResolved(plant, orderId)` | Conciliação de recontagem pendente | `PlantChangeRelay` | **sem prova** |
+| `KitsReceived(plant, orderId, quantity, lost)` | Conferência interna de kits ou de intermediário (não na entrega de kits por terceiros, que publica `LotReturned`); repetição não publica | `PlantChangeRelay` | `ProductionOrderTest#orderCommandsPublishEachFactOnceAndAuditReleaseAndClosure()` |
+| `ReceiptRecounted(plant, orderId, receiptId, counted)` | Recontagem nova (também a retida; repetição não publica) | `PlantChangeRelay` | `ProductionOrderTest#orderCommandsPublishEachFactOnceAndAuditReleaseAndClosure()` |
+| `RecountResolved(plant, orderId)` | Conciliação de recontagem pendente (repetição não publica) | `PlantChangeRelay` | `ProductionOrderTest#orderCommandsPublishEachFactOnceAndAuditReleaseAndClosure()` |
 
 ## Dados
 
@@ -126,7 +127,7 @@ Todos os fatos implementam `PlantEvent`. O único ouvinte é `PlantChangeRelay` 
 - Custos: `BoardFinances` (valores do cartão do Kanban) e `InternalCostGate` (estimativa e custo final do intermediário).
 - Terceiros: `ExternalKitBacklog` (kits com terceiros e devolvidos prontos); a Produção expõe `KitReceiving` e `ProductionOrders` a Terceiros, Planejamento e Custos.
 - Painel: `StageTotals` (colunas do Kanban) e `StageLocator` (setor de etapas e apontamentos).
-- Acesso: `Authorizer`, `PersonScopes` (prévia), `PlantSectors`, `OperationAudit` (`ORDER_RELEASE`, `ORDER_CLOSE`), `PlantLock` (criação).
+- Acesso: `Authorizer`, `PersonScopes` (prévia), `PlantSectors`, `OperationAudit` (`ORDER_RELEASE` grava `production.release` e `ORDER_CLOSE` grava `production.close` em `access_audit`, alvo `{plant}/{id}`, uma vez cada; `ProductionOrderTest#orderCommandsPublishEachFactOnceAndAuditReleaseAndClosure()`), `PlantLock` (criação).
 - `HISTORY_LIMIT = 500` apontamentos no histórico; `Page.SIZE` por página de OS; `Caps.KITS` limita o lote.
 - Impressão da OS: só CSS de impressão no navegador (`.print-routing`, `.print-materials`, `.no-print`); não existe rota de PDF.
 - As rotas de correção (`GET …/corrections`, `PUT …/corrections/{key}`, `…/resolution`) não têm `@ScopedProjection`: conta gerenciada não administradora precisa de `orders.open` na unidade inteira com `orders.data.costs` e `orders.data.people`, e de `orders.correct` na unidade inteira. A interface recebe isso como `orders.correct.unit` e só então mostra **Divergências abertas** e **Corrigir conferência** (`PermissionRulesTest#ordersCorrectUnitFollowsTheCorrectionRoutes()`).
@@ -134,10 +135,4 @@ Todos os fatos implementam `PlantEvent`. O único ouvinte é `PlantChangeRelay` 
 
 ## Lacunas
 
-- Fato `OrderCreated`: publicação não verificada por teste.
-- Fato `OrderClosed`: publicação não verificada por teste.
-- Fato `KitsReceived`: publicação não verificada por teste.
-- Fato `ReceiptRecounted`: publicação não verificada por teste.
-- Fato `RecountResolved`: publicação não verificada por teste.
-- Regra: conferência de kits com quantidade zero (400 "Informe um número inteiro a partir de 1") sem teste HTTP.
-- Auditoria `ORDER_RELEASE` e `ORDER_CLOSE`: nenhum teste lê o registro.
+Nenhuma: as lacunas do rascunho ganharam teste de caracterização na Tarefa 0.6.

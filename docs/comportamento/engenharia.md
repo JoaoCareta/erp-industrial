@@ -19,7 +19,7 @@ Cadastros do grupo (famílias, unidades, materiais, produtos e peças), fotos de
 | Engenharia › Cadastros | "Salvar cadastro" (Tipo, Código, Descrição, Dimensão, Família do material, Unidade de referência, Foto do item, Ativo); relê os cadastros | `POST /api/units/{plant}/catalog/{kind}`; `GET /api/units/{plant}/catalog/{kind}` | `engineering.edit` | `catalog-feedback.test.tsx › confirma o cadastro novo e a alteração dentro do painel`; `catalog-feedback.test.tsx › mostra o erro do servidor no painel e mantém o que foi digitado`; `catalog-feedback.test.tsx › avisa na página o produto novo depois de fechar o painel`; `engineering.spec.ts › publica V1 e V2 e preserva a composição e o roteiro` |
 | Engenharia › Cadastros | Clica um item em "Itens cadastrados" e "Salvar alterações"; trocar Tipo entre Matéria-prima e Subproduto reclassifica | `PUT /api/units/{plant}/catalog/{kind}/{id}` | `engineering.edit` | `catalog-feedback.test.tsx › confirma o cadastro novo e a alteração dentro do painel`; `engineering-editor.test.tsx › classifica um material já cadastrado como subproduto` |
 | Engenharia › Cadastros | Abre um material ou produto em "Itens cadastrados": o campo "Foto do item" lê a foto salva | `GET /api/units/{plant}/catalog/{kind}/{id}/photo` | `engineering.open` | `item-photo.test.tsx › mostra a foto, preserva ao salvar dados e remove somente por ação explícita`; `stock-item-photo.spec.ts › a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque` |
-| Engenharia › Cadastros | "Tentar novamente" quando a foto salva não carrega | `GET /api/units/{plant}/catalog/{kind}/{id}/photo` | `engineering.open` | **sem prova** |
+| Engenharia › Cadastros | "Tentar novamente" quando a foto salva não carrega | `GET /api/units/{plant}/catalog/{kind}/{id}/photo` | `engineering.open` | `item-photo.test.tsx › a foto salva que não carrega oferece Tentar novamente e aparece na nova consulta` |
 | Engenharia › Cadastros | Escolhe arquivo em "Foto do item" (PNG/JPEG até 512 KiB, conferido no navegador) e salva o cadastro | `POST /api/units/{plant}/catalog/{kind}` ou `PUT /api/units/{plant}/catalog/{kind}/{id}` com `photo.dataUrl` | `engineering.edit` | `item-photo.test.tsx › valida formato e tamanho e envia a nova foto junto com o cadastro`; `item-photo.test.tsx › descarta a leitura com erro sem reenviar a seleção anterior` |
 | Engenharia › Cadastros | "Remover foto" e "Salvar alterações" (envia `photo.dataUrl` nulo) | `PUT /api/units/{plant}/catalog/{kind}/{id}` | `engineering.edit` | `item-photo.test.tsx › mostra a foto, preserva ao salvar dados e remove somente por ação explícita`; `stock-item-photo.spec.ts › a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque` |
 | Engenharia › Cadastros | "+" (Cadastrar nova unidade) ao lado de "Unidade de referência" e "Salvar e usar" | `POST /api/units/{plant}/catalog/{kind}` (unit) | `engineering.edit` | `catalog-feedback.test.tsx › o + ao lado da unidade cadastra a unidade nova e já a escolhe no material`; `new-unit-dialog.test.tsx › o erro do servidor fica na janela e Cancelar fecha sem escolher unidade` |
@@ -83,7 +83,7 @@ Ações sem rota: "Novo", "Cadastrar peça", "Cadastrar matéria-prima" (abrem o
 
 | Fato | Quando | Quem consome | Prova |
 |---|---|---|---|
-| `CatalogChanged(group)` (`erp.shared.kernel`, não é `PlantEvent`) | Após salvar cadastro (POST/PUT), excluir cadastro e publicar ficha | `PlantChangeRelay` (painel), depois do commit: avisa todas as fábricas do grupo | **sem prova** |
+| `CatalogChanged(group)` (`erp.shared.kernel`, não é `PlantEvent`) | Após salvar cadastro (POST/PUT), excluir cadastro e publicar ficha; rascunho, recusa e republicação do mesmo rascunho não publicam | `PlantChangeRelay` (painel), depois do commit: avisa todas as fábricas do grupo | `EngineeringTest#catalogChangesPublishOneFactPerRecordedChange()` |
 
 ## Dados
 
@@ -98,5 +98,4 @@ Tabelas: `catalog_lock`, `draft`, `item`, `item_photo`, `publication`. Visão pu
 
 ## Lacunas
 
-- Tela: "Tentar novamente" da foto do cadastro.
-- Fato `CatalogChanged`: nenhum teste confere a publicação nem o aviso do painel.
+Nenhuma: as lacunas do rascunho ganharam teste de caracterização na Tarefa 0.6.

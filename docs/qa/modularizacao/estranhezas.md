@@ -102,3 +102,11 @@ Detalhe e evidência de cada item: o relatório completo da conferência, por it
 - **A6 e C12:** a revisão dos `DELETE` (pessoa, equipe e perfil) vai na URL (`?revision=`), não no corpo.
 - **B3:** criar a ação `orders.correct.unit`, calculada com a mesma régua do servidor, e a tela só mostra a correção a quem a tiver.
 - **B12:** a tela que passar do limite não para: atualiza a cada 30 s e mostra o aviso discreto "atualizando a cada 30 s". O limite por pessoa sobe de 3 para 10, e o da fábrica continua 200.
+
+## Achados da Fase 0
+
+Comportamentos estranhos achados na caracterização das lacunas (Tarefa 0.6). Ficam como estão, presos pelo teste citado, até a decisão do usuário.
+
+| Item | Rota | O que acontece | O que se esperaria | Teste |
+|---|---|---|---|---|
+| F0-B1 | `PUT /api/units/{plant}/purchases/{id}` (o mesmo `materialQuantity` lê a quantidade de `PUT …/stock/materials/{materialId}/opening/{requestId}` e `…/receipts/{requestId}`) | Quantidade negativa (`"-1"`) responde 400 "Informe uma quantidade com até seis casas decimais": o `DecimalText` não aceita sinal, e a mensagem de formato vem antes da de quantidade positiva. Zero responde "Informe uma quantidade positiva". | Negativo responder "Informe uma quantidade positiva", como o zero. | `ProductionOrderTest#purchaseQuantityIsAPositiveDecimalWithUpToSixPlaces()` |

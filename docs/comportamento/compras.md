@@ -10,12 +10,12 @@ Compras de matéria-prima por fábrica: cada compra gera uma entrada no estoque,
 | Compras | Abre uma compra pelo painel (link com a compra): histórico só dela | `GET /api/units/{plant}/purchases` com `id` | `purchases.open` | `industrial.test.tsx › a origem de um estorno no painel abre a compra correspondente`; `shift-navigation.test.tsx › compra aberta pelo painel mantém a origem, permite voltar ao histórico e repetir o resumo` |
 | Compras | "Ver todas as compras" | `GET /api/units/{plant}/purchases` | `purchases.open` | `industrial.test.tsx › a origem de um estorno no painel abre a compra correspondente`; `shift-navigation.test.tsx › compra aberta pelo painel mantém a origem, permite voltar ao histórico e repetir o resumo` |
 | Compras › Registrar compra | Preenche "Matéria-prima" (só materiais que aceitam entrada), "Fornecedor", "Data da compra", "Quantidade comprada", "Valor total (R$)" e clica "Registrar compra" | `PUT /api/units/{plant}/purchases/{id}` | `purchases.write` (interface: `purchases.write.unit` ou legado `purchases.write`) | `industrial.test.tsx › compras filtram período e fornecedor e estornam pela origem` |
-| Compras › Registrar compra | "Reenviar registrar compra" após resposta perdida (mesma chave) | `PUT /api/units/{plant}/purchases/{id}` | `purchases.write` | **sem prova** |
+| Compras › Registrar compra | "Reenviar registrar compra" após resposta perdida (mesma chave) | `PUT /api/units/{plant}/purchases/{id}` | `purchases.write` | `purchases.test.tsx › a compra com resposta perdida é reenviada com a mesma chave e os mesmos dados` |
 | Compras › Histórico de compras | Filtros "Material", "Pesquisar fornecedor", "Data inicial", "Data final" | `GET /api/units/{plant}/purchases` com `materialId`, `supplier`, `from`, `until` | `purchases.open` | `industrial.test.tsx › compras filtram período e fornecedor e estornam pela origem` |
 | Compras › Histórico de compras | Escolhe "Material": mostra Quantidade e, com preços, Gasto, Último preço e Custo médio em reais | `GET /api/units/{plant}/purchases/summary` | `purchases.open` (valores só com `purchases.data.prices`) | `industrial.test.tsx › compras filtram período e fornecedor e estornam pela origem`; `purchases-summary.test.tsx › o resumo de compras mostra último preço e custo médio em reais`; `unit-field-projections.test.tsx › compras exibe fornecedores, materiais e quantidades quando o gasto está oculto` |
 | Compras › Histórico de compras | "Tentar novamente" quando o resumo falha | `GET /api/units/{plant}/purchases/summary` | `purchases.open` | `shift-navigation.test.tsx › compra aberta pelo painel mantém a origem, permite voltar ao histórico e repetir o resumo` |
 | Compras › Histórico de compras | "Estornar compra" e "Confirmar estorno" numa compra não estornada | `PUT /api/units/{plant}/purchases/{id}/reversal` | `purchases.write` | `industrial.test.tsx › compras filtram período e fornecedor e estornam pela origem` |
-| Compras › Histórico de compras | "Mais antigos" / "Mais recentes" | `GET /api/units/{plant}/purchases` com `after` | `purchases.open` | **sem prova** |
+| Compras › Histórico de compras | "Mais antigos" / "Mais recentes" | `GET /api/units/{plant}/purchases` com `after` | `purchases.open` | `purchases.test.tsx › o histórico de compras anda para as mais antigas pelo cursor e volta às mais recentes` |
 | Compras | "Tentar novamente" quando materiais ou histórico não carregam | `GET /api/units/{plant}/purchases/materials`; `GET /api/units/{plant}/purchases` | `purchases.open` | `industrial.test.tsx › %s permite repetir uma consulta indisponível` |
 
 Sem `purchases.write` a tela não mostra o formulário nem "Estornar compra" (`shift-navigation.test.tsx › compra aberta pelo painel mantém a origem, permite voltar ao histórico e repetir o resumo`).
@@ -36,14 +36,14 @@ Sem `purchases.write` a tela não mostra o formulário nem "Estornar compra" (`s
 |---|---|---|
 | Fornecedor obrigatório até 160 caracteres e valor em reais com até 2 casas, até R$ 100 bilhões | 400 "Confira o fornecedor e o valor da compra (até R$ 100 bilhões)" | `DomainRulesTest#purchasePricesUseTheNewestOrTheWeightedAverage()`; `ProductionOrderTest#filtersPurchasesAndCalculatesReplenishmentFromActualMovements()` |
 | Data da compra entre 01/01/2000 e hoje da fábrica | 400 "Informe uma data entre 01/01/2000 e hoje" | `EntryIntegrityTest#absurdValuesAreRefusedWithAClearMessage()`; `KernelInputsTest#businessDatesStayBetween2000AndToday()` |
-| Quantidade em texto decimal positiva com até 6 casas | 400 "Informe uma quantidade com até seis casas decimais" / "Informe uma quantidade positiva" | **sem prova** |
+| Quantidade em texto decimal positiva com até 6 casas | 400 "Informe uma quantidade com até seis casas decimais" / "Informe uma quantidade positiva"; número JSON recusado (400); **estranho:** negativo recebe a mensagem de formato (F0-B1) | `ProductionOrderTest#purchaseQuantityIsAPositiveDecimalWithUpToSixPlaces()` |
 | Chave da compra só se repete com os mesmos dados (material, unidade, quantidade, valor, data, fornecedor) | 409 "Chave de compra já utilizada" | `ProductionOrderTest#filtersPurchasesAndCalculatesReplenishmentFromActualMovements()`; `DomainRulesTest#purchasePricesUseTheNewestOrTheWeightedAverage()` |
 | A entrada segue as regras do Estoque (material ativo na unidade da conta, unidade igual) | 409/400 com as mensagens do Estoque | `ProductionOrderTest#purchasesRemainLinkedToPhysicalReceiptsAndReversals()` |
 | Estorno só de compra da fábrica | 404 "Compra ausente nesta fábrica" | `ProductionOrderTest#filtersPurchasesAndCalculatesReplenishmentFromActualMovements()` |
-| Estorno não deixa o disponível do material negativo | 409 "Saldo disponível insuficiente" (do Estoque) | **sem prova** |
+| Estorno não deixa o disponível do material negativo | 409 "Saldo disponível insuficiente" (do Estoque); a compra continua sem estorno | `ProductionOrderTest#purchaseReversalCannotTakeStockAlreadyReservedForAnOrder()` |
 | Período de consulta com início até o fim | 400 "Confira o período" | `ProductionOrderTest#filtersPurchasesAndCalculatesReplenishmentFromActualMovements()` |
 | Resumo em período de até 1 ano, entre 2000 e 2100 | 400 "O período máximo é de 1 ano" / "Informe um período entre 2000 e 2100" | `KernelInputsTest#businessDatesStayBetween2000AndToday()` |
-| Busca de fornecedor no histórico com até 100 caracteres | 400 "Busque com até 100 caracteres" | **sem prova** |
+| Busca de fornecedor no histórico com até 100 caracteres | 400 "Busque com até 100 caracteres" | `ProductionOrderTest#purchaseHistorySearchesSuppliersWithUpTo100Characters()` |
 | Preço médio ponderado = gasto total / quantidade; último preço = compra mais recente; compras estornadas ficam fora | — | `DomainRulesTest#purchasePricesUseTheNewestOrTheWeightedAverage()`; `ProductionOrderTest#purchasesRemainLinkedToPhysicalReceiptsAndReversals()` |
 | Custo unitário para Custos pela última compra ou pela média, só com compras efetivas | — | `DomainRulesTest#purchasePricesUseTheNewestOrTheWeightedAverage()`; `IndustrialCostingTest#quotesFrozenVersionsUsingEffectiveWeightedPurchases()`; `ProductionOrderTest#costsApplyEachStageRateAndChannelPercentages()` |
 | Sem `purchases.data.prices` a compra sai sem `amount` e o resumo só com a quantidade | — | `UnitFieldProjectionTest#receiptAndVendorLotKeepQuantitiesWhenTheirFinancialFieldsAreHidden()`; `UnitFieldProjectionTest#operationalReadsRemainAvailableWithoutMoneyAndSectorGrantsDoNotExposePlantWideRecords()` |
@@ -72,8 +72,4 @@ Tabela: `material_purchase` (gatilhos `material_purchase_append_only_delete` e `
 
 ## Lacunas
 
-- Tela: "Reenviar registrar compra".
-- Tela: paginação "Mais antigos" / "Mais recentes" do histórico.
-- Regra: formato da quantidade da compra.
-- Regra: estorno recusado por saldo disponível insuficiente.
-- Regra: teto de 100 caracteres na busca de fornecedor.
+Nenhuma: as lacunas do rascunho ganharam teste de caracterização na Tarefa 0.6. Estranho novo: F0-B1 (quantidade negativa recebe a mensagem de formato), em [estranhezas](../qa/modularizacao/estranhezas.md).

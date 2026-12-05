@@ -12,6 +12,7 @@ import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.shared.adapters.persistence.one
+import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import org.junit.jupiter.api.Assertions.*
@@ -23,6 +24,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.context.event.ApplicationEvents
+import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.test.web.servlet.*
 import org.springframework.test.web.servlet.request.RequestPostProcessor
 import org.springframework.transaction.annotation.Transactional
@@ -34,6 +37,7 @@ import java.util.UUID
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@RecordApplicationEvents
 class EngineeringTest @Autowired constructor(
     val mvc: MockMvc,
     val json: ObjectMapper,
@@ -82,6 +86,25 @@ class EngineeringTest @Autowired constructor(
         val group = GroupId("mundo-eduk")
         assertEquals(pair.id, catalog.save(group, Kind.MATERIAL, input.copy(unitId = pair.id), material.id).value.unitId)
         assertThrows<DomainError.NotFound> { catalog.save(group, Kind.MATERIAL, input, UUID.randomUUID()) }
+    }
+
+    /** Caracterização (0.6): salvar, publicar e excluir avisam o grupo; rascunho, recusa e repetição não avisam. */
+    @Test fun catalogChangesPublishOneFactPerRecordedChange(events: ApplicationEvents) {
+        val part = item(Kind.PART)
+        put("catalog/part/${part.id}", part.value.copy(name = "renomeada"))
+        val product = item(Kind.PRODUCT)
+        val path = "products/${product.id}"
+        val draft: Draft = json.readValue(post("$path/drafts", Sheet(listOf(PieceLine(part.id, 1, listOf("corte"))), emptyList())))
+        mvc.post("/api/units/eduk/catalog/part") {
+            with(actor)
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"code":"","name":"recusada"}"""
+        }.andExpect { status { isBadRequest() } }
+        assertEquals(3, events.stream(CatalogChanged::class.java).count())
+        repeat(2) { assertEquals("1", post("$path/drafts/${draft.id}/publication", RevisionRequest(1))) }
+        val spare = item(Kind.PART, ItemInput("SOBRA-FATO", "Peça sem uso"))
+        mvc.delete("/api/units/eduk/catalog/part/${spare.id}") { with(actor) }.andExpect { status { isNoContent() } }
+        assertEquals(List(6) { GroupId("mundo-eduk") }, events.stream(CatalogChanged::class.java).map { it.group }.toList())
     }
 
     /** Só o administrador do grupo exclui, e só o que nada usa: ficha, estoque ou outro cadastro barram com 409. */

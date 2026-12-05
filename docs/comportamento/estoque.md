@@ -69,7 +69,7 @@ Sem `stock.write` a tela mostra saldo e extrato sem lançamentos nem "Estornar" 
 | Separação para montagem: acréscimo ocupa as separações mais antigas, redução devolve das mais recentes | — | `StockDomainTest#assemblyAllocationFillsOldestAndReturnsNewestFirst()`; `StockLedgerRegressionTest#assemblyUsesFrozenPartsAndOnlyOutstandingKitsOfAReleasedFinishedOrder()` |
 | Inventário inicial de kits uma única vez por produto (comando em Vendas) | 409 "Inventário inicial já registrado" | `EntryIntegrityTest#onlyAnAdministratorCorrectsTheOpeningAndTheReasonIsAudited()` |
 | Correção do inventário de kits exige inventário e não deixa vendas sem saldo | 409 "Registre o inventário inicial antes de corrigi-lo" / "As vendas já comprometem mais kits do que a correção deixa" | `EntryIntegrityTest#onlyAnAdministratorCorrectsTheOpeningAndTheReasonIsAudited()` |
-| Reserva e expedição de venda respeitam o saldo de acabados | 409 "Saldo de acabados insuficiente" / "Saldo físico comprometido pela recontagem" | **sem prova** |
+| Reserva e expedição de venda respeitam o saldo de acabados | 409 "Saldo de acabados insuficiente" / "Saldo físico comprometido pela recontagem" | `ProductionOrderTest#finishedStockRefusesSalesAndDispatchesBeyondTheBalance()` |
 | Janela de consumo (planejamento): consumo real no intervalo (início, fim] e repor quando disponível < consumo | — | `StockLedgerRegressionTest#rollingReplenishmentUsesTheLast168HoursAtTheEvaluationInstant()` |
 | Extrato reconcilia após cada commit e repetição | — | `StockLedgerRegressionTest#generatedStockCommandsReconcileAfterEveryCommitAndReplay()` |
 
@@ -94,4 +94,4 @@ Tabelas: `assembly_component`, `assembly_receipt`, `assembly_separation`, `finis
 
 ## Lacunas
 
-- Regra: "Saldo de acabados insuficiente" e "Saldo físico comprometido pela recontagem" (reserva e expedição de venda) sem teste lido neste contexto.
+Nenhuma: as lacunas do rascunho ganharam teste de caracterização na Tarefa 0.6.

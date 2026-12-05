@@ -8,7 +8,12 @@ import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
+import erp.production.api.KitsReceived
+import erp.production.api.OrderClosed
+import erp.production.api.OrderCreated
 import erp.production.api.OrderReleased
+import erp.production.api.ReceiptRecounted
+import erp.production.api.RecountResolved
 import erp.production.api.StageReported
 import erp.purchasing.api.PurchaseRecorded
 import erp.purchasing.api.PurchaseReversed
@@ -989,6 +994,127 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("10.00", get("$path/summary?materialId=$material")["average"].stringValue())
         assertEquals(2, events.stream(PurchaseRecorded::class.java).count())
         assertEquals(1, events.stream(PurchaseReversed::class.java).count())
+    }
+
+    /** Caracterização (0.6): quantidade da compra em texto decimal positivo com até seis casas. */
+    @Test fun purchaseQuantityIsAPositiveDecimalWithUpToSixPlaces() {
+        val material = plate()
+        val path = "/api/units/$plant/purchases"
+        val row = mapOf(
+            "materialId" to material,
+            "unitId" to unit,
+            "amount" to "10.00",
+            "date" to "2026-11-27",
+            "supplier" to "Madeireira",
+        )
+        for ((quantity, error) in listOf(
+            "1.1234567" to "Informe uma quantidade com até seis casas decimais",
+            "0" to "Informe uma quantidade positiva",
+            // Estranho F0-B1: o negativo cai na mensagem de formato, não na de quantidade positiva.
+            "-1" to "Informe uma quantidade com até seis casas decimais",
+        )) {
+            assertEquals(error, put("$path/${UUID.randomUUID()}", row + ("quantity" to quantity), 400)["error"].stringValue(), quantity)
+        }
+        put("$path/${UUID.randomUUID()}", row + ("quantity" to 1), 400)
+        put("$path/${UUID.randomUUID()}", row + ("quantity" to "1.123456"))
+        balances(material, "1.123456", "0", "1.123456")
+    }
+
+    /** Caracterização (0.6): o estorno da compra não deixa o disponível do material negativo; a compra segue ativa. */
+    @Test fun purchaseReversalCannotTakeStockAlreadyReservedForAnOrder() {
+        val material = plate()
+        publish(material to "0.30")
+        val path = "/api/units/$plant/purchases"
+        val purchase = "$path/${UUID.randomUUID()}"
+        put(
+            purchase,
+            mapOf(
+                "materialId" to material,
+                "unitId" to unit,
+                "quantity" to "10",
+                "amount" to "100.00",
+                "date" to "2026-11-27",
+                "supplier" to "Madeireira",
+            ),
+        )
+        val order = "$base/${UUID.randomUUID()}"
+        put(order, command(kits = 10))
+        put("$order/release")
+        assertEquals("Saldo disponível insuficiente", put("$purchase/reversal", status = 409)["error"].stringValue())
+        balances(material, "10", "3", "7")
+        assertFalse(get(path)["items"].single()["reversed"].booleanValue())
+    }
+
+    /** Caracterização (0.6): a busca de fornecedor do histórico aceita até 100 caracteres. */
+    @Test fun purchaseHistorySearchesSuppliersWithUpTo100Characters() {
+        val path = "/api/units/$plant/purchases"
+        assertTrue(get("$path?supplier=${"x".repeat(100)}")["items"].isEmpty)
+        assertEquals("Busque com até 100 caracteres", get("$path?supplier=${"x".repeat(101)}", 400)["error"].stringValue())
+    }
+
+    /** OS de kits com 30 conferidos, 29 vendidos e uma recontagem para 28 retida por falta de saldo. */
+    private fun pendingRecount(): Triple<UUID, UUID, String> {
+        publish()
+        val id = UUID.randomUUID()
+        val order = "$base/$id"
+        repeat(2) { put(order, command()) }
+        put("$order/release")
+        finishRouting(order)
+        val receipt = UUID.randomUUID()
+        repeat(2) { put("$order/finished-receipts/$receipt", mapOf("quantity" to 30)) }
+        put(
+            "/api/units/$plant/sales/${UUID.randomUUID()}",
+            saleOf("date" to "2026-11-27", "productId" to product, "quantity" to 29, "unitPrice" to "10", "channel" to "Loja"),
+        )
+        val correction = "$order/corrections/${UUID.randomUUID()}"
+        val recount = mapOf("receiptId" to receipt, "revision" to 0, "counted" to 28, "reason" to "Recontagem física")
+        repeat(2) { assertEquals("pending", put(correction, recount)["state"].stringValue()) }
+        return Triple(id, receipt, correction)
+    }
+
+    /** Caracterização (0.6): cada comando da OS publica o seu fato uma vez; a repetição não publica de novo. */
+    @Test fun orderCommandsPublishEachFactOnceAndAuditReleaseAndClosure(events: ApplicationEvents) {
+        val (id, receipt, correction) = pendingRecount()
+        val order = "$base/$id"
+        put("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 1))
+        repeat(2) { put("$correction/resolution", mapOf("reason" to "Conferência complementar")) }
+        repeat(2) { put("$order/closure", mapOf("reason" to "Lote encerrado")) }
+        assertEquals(listOf(id), events.stream(OrderCreated::class.java).map { it.orderId }.toList())
+        assertEquals(listOf(id), events.stream(OrderReleased::class.java).map { it.orderId }.toList())
+        assertEquals(listOf(30 to 0, 1 to 0), events.stream(KitsReceived::class.java).map { it.quantity to it.lost }.toList())
+        assertEquals(listOf(receipt to 28), events.stream(ReceiptRecounted::class.java).map { it.receiptId to it.counted }.toList())
+        assertEquals(listOf(id), events.stream(RecountResolved::class.java).map { it.orderId }.toList())
+        assertEquals(listOf(id), events.stream(OrderClosed::class.java).map { it.orderId }.toList())
+        assertEquals(
+            listOf("production.release", "production.close"),
+            db.queryForList("select action from access_audit where target=? order by id", String::class.java, "$plant/$id"),
+        )
+    }
+
+    /** Caracterização (0.6): venda e expedição de kits respeitam o saldo de acabados e a recontagem retida. */
+    @Test fun finishedStockRefusesSalesAndDispatchesBeyondTheBalance() {
+        pendingRecount()
+        val sales = "/api/units/$plant/sales"
+        val sale = saleOf("date" to "2026-11-27", "productId" to product, "quantity" to 1, "unitPrice" to "10", "channel" to "Loja")
+        assertEquals("Saldo de acabados insuficiente", put("$sales/${UUID.randomUUID()}", sale, 409)["error"].stringValue())
+        val committed = get(sales)["items"].single()["id"].stringValue()
+        assertEquals(
+            "Saldo físico comprometido pela recontagem",
+            put("$sales/$committed/dispatches/${UUID.randomUUID()}", mapOf("date" to "2026-11-27", "quantity" to 29), 409)["error"]
+                .stringValue(),
+        )
+    }
+
+    /** Caracterização (0.6): a OS de kits não aceita conferência de zero kits. */
+    @Test fun kitReceiptNeedsAtLeastOneKit() {
+        publish()
+        val order = "$base/${UUID.randomUUID()}"
+        put(order, command(kits = 10))
+        put("$order/release")
+        assertEquals(
+            "Informe um número inteiro a partir de 1",
+            put("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 0), 400)["error"].stringValue(),
+        )
     }
 
     @Test fun returnsToSupplierLedgerLeaveFortyPiecesOutstanding() {
