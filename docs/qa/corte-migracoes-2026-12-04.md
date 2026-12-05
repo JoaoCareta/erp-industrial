@@ -157,4 +157,4 @@ O rótulo " (Removido)" aparece em produção, no Kanban, nos apontamentos e na 
 | 7. Deploy ERP | 21:49:58 | nova tentativa da execução cancelada (#153), aprovada pelo dono; release `59da086` ativa, 0 reinícios, `ready: true`. O Flyway só validou: a última escrita no banco novo é a do Ship (21:47) |
 | 8. Login e leituras | 21:52 | login do dono com a conta e a senha de sempre, sem troca de senha, na tela de sempre. `/api/ready/detail`: 7 migrações (plataforma 3, ERP 4 com a linha de base V0). 168 GET da varredura da auditoria: 164 com 200; os 4 com 404 são combinações que a varredura monta e a regra recusa (custo de intermediário de OS que não abastece intermediário; um produto consultado como material) |
 
-O `mundoluf_bd01` ficou intocado e é o caminho de volta; fica guardado pelo prazo combinado, junto do dump da janela em `.erp-local/replica/`.
+O `mundoluf_bd01` ficou intocado e é o caminho de volta; fica guardado por 1 semana, até 11/12/2026, junto do dump da janela em `.erp-local/replica/`; depois é apagado no CWP.
