@@ -93,8 +93,8 @@ jobs:
         with:
           name: unit-evidence
           path: |
-            erp/app/build/jacoco/test.exec
-            erp/app/build/test-results/test/*.xml
+            **/build/jacoco/test.exec
+            **/build/test-results/test/*.xml
           if-no-files-found: error
 
   backend-quality:
@@ -111,7 +111,7 @@ jobs:
         with:
           name: architecture-evidence
           path: |
-            erp/app/build/jacoco/test.exec
+            **/build/jacoco/test.exec
             erp/app/build/test-results/test/*.xml
           if-no-files-found: error
       - run: python scripts/advisories.py
@@ -133,13 +133,16 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: {name: architecture-evidence, path: incoming/architecture}
       - run: |
-          mkdir -p reports
-          cp incoming/unit/jacoco/test.exec reports/unit.exec
-          cp incoming/architecture/jacoco/test.exec reports/architecture.exec
+          # Uma execução por módulo; o relatório agregado do erp:app soma reports/unit e reports/architecture.
+          for suite in unit architecture; do
+            mkdir -p "reports/$suite"
+            n=0; for f in $(find "incoming/$suite" -name '*.exec'); do n=$((n+1)); cp "$f" "reports/$suite/$n.exec"; done
+            test "$n" -gt 0
+          done
       # Roda -PtestSuite=portrait (retratos do sistema e HTTP) no banco recém-semeado e só depois -PtestSuite=integration.
       - shell: pwsh
         run: ./scripts/verify.ps1 -Stage Integration
-      - run: cp incoming/architecture/test-results/test/*.xml incoming/unit/test-results/test/*.xml erp/app/build/test-results/test/
+      - run: find incoming -path '*test-results/test/*.xml' -exec cp {} erp/app/build/test-results/test/ \;
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: {name: upgrade-evidence, path: reports/upgrade-*.xml, if-no-files-found: error}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

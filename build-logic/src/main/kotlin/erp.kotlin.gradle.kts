@@ -62,6 +62,8 @@ pitest {
     threads.set(Runtime.getRuntime().availableProcessors())
     outputFormats.set(listOf("HTML", "XML"))
     timestampedReports.set(false)
+    // Módulo sem domínio nem kernel (persistence, web, -api) não tem o que mutar e não reprova por isso.
+    failWhenNoMutations.set(false)
     mutationThreshold.set(providers.gradleProperty("mutationThreshold").map(String::toInt).orElse(0))
 }
 detekt {
@@ -71,8 +73,10 @@ detekt {
 }
 tasks.jacocoTestReport {
     dependsOn(tasks.test)
+    // A suíte de integração soma as execuções das suítes unitária e de arquitetura de todos os módulos, que o CI
+    // traz de outros jobs para reports/unit e reports/architecture.
     if (testSuite == "integration") {
-        executionData(files(rootDir.resolve("reports/unit.exec"), rootDir.resolve("reports/architecture.exec")))
+        executionData(fileTree(rootDir.resolve("reports")) { include("unit/**/*.exec", "architecture/**/*.exec") })
     }
     reports {
         xml.required.set(true)
