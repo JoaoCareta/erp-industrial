@@ -76,7 +76,8 @@ interface ExternalLotRepository {
     fun insert(plant: PlantId, shipment: UUID, supplement: Supplement, actor: Actor)
 }
 
-data class DispatchPiece(val name: String)
+/** [registered]: a peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros. */
+data class DispatchPiece(val name: String, val registered: Boolean)
 
 data class DispatchOrder(val id: UUID, val number: Long, val productName: String, val pieces: List<DispatchPiece>)
 
@@ -148,7 +149,7 @@ class OutsourcingService(
     private val events: ApplicationEventPublisher,
 ) {
     fun choices(plant: PlantId): List<DispatchOrder> = orders.released(plant).map { order ->
-        DispatchOrder(order.id, order.number, order.productName, order.pieces.map { DispatchPiece(it.name) })
+        DispatchOrder(order.id, order.number, order.productName, order.pieces.map { DispatchPiece(it.name, it.partId != null) })
     }
 
     /** O preço unitário e o serviço reconhecido revelam um ao outro pela quantidade: aparecem juntos ou nenhum aparece. */
@@ -193,6 +194,7 @@ class OutsourcingService(
         val target = piece?.let {
             ReturnTarget.forPiece(
                 it.name,
+                it.partId,
                 catalog.list(group).map { item ->
                     item.name to
                         ReturnTarget(item.id, item.unitId)

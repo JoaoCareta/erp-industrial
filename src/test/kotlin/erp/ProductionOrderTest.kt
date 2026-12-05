@@ -2343,6 +2343,17 @@ class ProductionOrderTest @Autowired constructor(
         )
         assertTrue(get(root)["items"].isEmpty)
         item(Kind.MATERIAL, "Roda", category, unit)
+        // C4: peça da OS sem vínculo com o cadastro (OS antiga) não vai ao terceiro e fica fora das escolhas.
+        val linked = db.queryForObject("select pieces from production_order where id=?", String::class.java, id)
+        db.update("update production_order set pieces=json_remove(pieces,'$[0].partId') where id=?", id)
+        assertEquals(
+            "A peça Roda desta OS não está ligada a uma peça cadastrada: só peças do cadastro vão a terceiros",
+            put(first, input, 409)["error"].stringValue(),
+        )
+        fun registered() = get("$root/orders").single { it["id"].stringValue() == id.toString() }["pieces"][0]["registered"].booleanValue()
+        assertFalse(registered())
+        db.update("update production_order set pieces=? where id=?", linked, id)
+        assertTrue(registered())
         put(first, input)
         for (edit in listOf(
             mapOf("quantity" to 7),

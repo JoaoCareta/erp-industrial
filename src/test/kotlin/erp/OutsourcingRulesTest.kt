@@ -146,13 +146,23 @@ class OutsourcingRulesTest {
     @Test fun returnedPiecesGoToTheSingleHomonymMaterial() {
         val wheel = ReturnTarget(UUID.randomUUID(), UUID.randomUUID())
         val materials = listOf("Roda" to wheel, "Eixo" to ReturnTarget(UUID.randomUUID(), UUID.randomUUID()))
-        assertEquals(wheel, ReturnTarget.forPiece("RODA", materials))
+        val part = UUID.randomUUID()
+        assertEquals(wheel, ReturnTarget.forPiece("RODA", part, materials))
         // C4: só vai a terceiros a peça cadastrada como material, que recebe as peças devolvidas.
-        val missing = conflict { ReturnTarget.forPiece("Casinha", materials) }
+        val missing = conflict { ReturnTarget.forPiece("Casinha", part, materials) }
         assertEquals(
             "Cadastre o material Casinha antes de enviar a peça ao terceiro: é ele que recebe as peças devolvidas",
             missing.message,
         )
-        conflict { ReturnTarget.forPiece("Roda", materials + ("roda" to ReturnTarget(UUID.randomUUID(), UUID.randomUUID()))) }
+        conflict { ReturnTarget.forPiece("Roda", part, materials + ("roda" to ReturnTarget(UUID.randomUUID(), UUID.randomUUID()))) }
+    }
+
+    @Test fun onlyAnOrderPieceLinkedToTheCatalogGoesToAPartner() {
+        // C4: a peça da OS precisa estar ligada a uma peça cadastrada, mesmo havendo material homônimo.
+        val materials = listOf("Roda" to ReturnTarget(UUID.randomUUID(), UUID.randomUUID()))
+        assertEquals(
+            "A peça Roda desta OS não está ligada a uma peça cadastrada: só peças do cadastro vão a terceiros",
+            conflict { ReturnTarget.forPiece("Roda", null, materials) }.message,
+        )
     }
 }

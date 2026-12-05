@@ -1,7 +1,13 @@
 import { formatDate } from "../../shared/format/dates";
 import { formatCents, minorUnits } from "../../shared/format/money";
 
-export type SourceOrder = { id: string; number: number; productName: string; pieces: { name: string }[] };
+/** `registered`: a peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros. */
+export type SourceOrder = {
+  id: string;
+  number: number;
+  productName: string;
+  pieces: { name: string; registered: boolean }[];
+};
 export type ContractUnit = "piece" | "kit";
 export type Shipment = {
   id: string;
@@ -35,9 +41,16 @@ export function serviceOptions(orders: SourceOrder[], label: (number: number) =>
     const order = label(o.number) + " · " + o.productName;
     return [
       { value: o.id + "|kit", label: order + " · Montagem por kit" },
-      ...o.pieces.map((p, i) => ({ value: o.id + "|" + i, label: order + " · " + p.name + " por peça" })),
+      ...o.pieces.flatMap((p, i) =>
+        p.registered ? [{ value: o.id + "|" + i, label: order + " · " + p.name + " por peça" }] : [],
+      ),
     ];
   });
+}
+
+/** Peças das OS sem vínculo com o cadastro, fora das escolhas da remessa. */
+export function unregisteredPieces(orders: SourceOrder[], label: (number: number) => string) {
+  return orders.flatMap((o) => o.pieces.filter((p) => !p.registered).map((p) => label(o.number) + " · " + p.name));
 }
 
 export function serviceOf(choice: string): { orderId: string; contractUnit?: "kit"; pieceIndex?: number } {

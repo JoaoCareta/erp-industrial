@@ -8644,11 +8644,16 @@
       "DispatchPiece": {
         "type": "object",
         "required": [
-          "name"
+          "name",
+          "registered"
         ],
         "properties": {
           "name": {
             "type": "string"
+          },
+          "registered": {
+            "type": "boolean",
+            "description": "A peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros."
           }
         }
       },

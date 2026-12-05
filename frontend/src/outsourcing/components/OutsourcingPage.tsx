@@ -10,6 +10,7 @@ import {
   serviceOf,
   serviceOptions,
   unitLabels,
+  unregisteredPieces,
   type LotSummary,
   type Shipment,
   type SourceOrder,
@@ -66,6 +67,13 @@ function useLots(lotId: string | undefined) {
       single.refresh();
     },
   };
+}
+
+/** Aviso das peças que ficam fora da remessa por não estarem ligadas ao cadastro. */
+function Unregistered({ orders }: Readonly<{ orders: SourceOrder[] }>) {
+  const pieces = unregisteredPieces(orders, orderNumber);
+  if (pieces.length === 0) return null;
+  return <p>Peças da OS sem vínculo com o cadastro não vão a terceiros: {pieces.join(", ")}.</p>;
 }
 
 /** Lotes enviados a terceiros, com remessa, retorno, perda e complemento idempotentes. */
@@ -133,6 +141,7 @@ export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
       {canWrite && (
         <details>
           <summary>Nova remessa</summary>
+          <Unregistered orders={orders.value ?? []} />
           <EntryForm
             command="outsourcing.dispatch"
             label="Registrar remessa"

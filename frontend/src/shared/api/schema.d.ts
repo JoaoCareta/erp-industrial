@@ -8921,6 +8921,8 @@ export interface components {
         };
         DispatchPiece: {
             name: string;
+            /** @description A peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros. */
+            registered: boolean;
         };
         DispatchOrder: {
             /** Format: uuid */

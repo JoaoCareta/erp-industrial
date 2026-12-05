@@ -136,7 +136,18 @@ test("terceiros exibem remessa parcial e lançam o retorno", async () => {
   };
   const m = mock((p) =>
     p === "outsourcing/orders"
-      ? [{ id: "os", number: 7, productName: "Kit", status: "released", pieces: [{ name: "Roda" }] }]
+      ? [
+          {
+            id: "os",
+            number: 7,
+            productName: "Kit",
+            status: "released",
+            pieces: [
+              { name: "Roda", registered: true },
+              { name: "Eixo", registered: false },
+            ],
+          },
+        ]
       : p === "outsourcing/summary"
         ? [{ contractUnit: "piece", lots: 2, planned: 200, delivered: 120, pending: 40, lost: 0 }]
         : p.startsWith("outsourcing?q=")
@@ -146,6 +157,10 @@ test("terceiros exibem remessa parcial e lançam o retorno", async () => {
             : s,
   );
   show(<OutsourcingPage />, m.fn, ["outsourcing.write"]);
+  expect(
+    await screen.findByText(/Peças da OS sem vínculo com o cadastro não vão a terceiros: OS-0007 · Eixo/),
+  ).toBeTruthy();
+  expect(screen.queryByRole("option", { name: /Eixo/ })).toBeNull();
   await field("OS e serviço", "os|0");
   await field("Terceiro", "Oficina");
   await field("Data de envio", "2026-11-27");
