@@ -52,6 +52,9 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
 
     /** P4.7: o administrador lê o histórico da própria fábrica e dos acessos sem fábrica do grupo, do mais novo ao mais antigo. */
     @Test fun historyShowsOnlyThisPlantAndTheGroupNewestFirstInPages() {
+        // A negação grava em transação própria e só soma à linha de igual teor do último minuto; fora dessa janela abre
+        // uma linha nova. Negada antes das linhas do teste, ela fica abaixo delas no histórico nos dois casos.
+        mvc.get("$path/history") { with(principal(leader)) }.andExpect { status { isForbidden() } }
         val mark = UUID.randomUUID().toString()
         fun audit(group: String, plant: String?, target: String) = db.update(
             """insert into access_audit(actor,issuer,actor_name,group_id,plant_id,action,target,result,reason,ip,correlation)
@@ -69,7 +72,6 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         audit("grupo-demo", "birigui", "birigui/$mark")
         audit("grupo-demo", null, "login-other-$mark")
 
-        mvc.get("$path/history") { with(principal(leader)) }.andExpect { status { isForbidden() } }
         val first = mvc.get("$path/history") { with(principal(admin)) }.andExpect {
             status { isOk() }
             jsonPath("$.entries.length()") { value(50) }
