@@ -237,7 +237,9 @@ jobs:
       - *maven-mirror
       - uses: SonarSource/sonarqube-auth-action@a0aa643acde4162396015b4f12536c1b9c4aab82
         with: {project-key: JoaoCareta_erp-industrial}
+      # Cada módulo do Gradle vira um módulo no Sonar, que lê caminho relativo a partir da pasta do módulo: só o absoluto acha o relatório.
       - uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16
+        with: {args: "-Dsonar.coverage.jacoco.xmlReportPaths=${{ github.workspace }}/erp/app/build/reports/jacoco/test/jacocoTestReport.xml"}
       - name: Record SonarCloud coverage
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
