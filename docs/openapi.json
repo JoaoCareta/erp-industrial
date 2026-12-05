@@ -1234,21 +1234,6 @@
               }
             }
           },
-          "400": {
-            "description": "Dados inválidos"
-          },
-          "401": {
-            "description": "Credencial inválida"
-          },
-          "403": {
-            "description": "Sem acesso efetivo"
-          },
-          "404": {
-            "description": "Registro ausente"
-          },
-          "409": {
-            "description": "Conflito de código ou revisão"
-          },
           "503": {
             "description": "API ainda não pronta",
             "content": {
@@ -1299,20 +1284,8 @@
               }
             }
           },
-          "400": {
-            "description": "Dados inválidos"
-          },
           "401": {
             "description": "Credencial inválida"
-          },
-          "403": {
-            "description": "Sem acesso efetivo"
-          },
-          "404": {
-            "description": "Registro ausente"
-          },
-          "409": {
-            "description": "Conflito de código ou revisão"
           }
         }
       }
@@ -1371,20 +1344,11 @@
               }
             }
           },
-          "400": {
-            "description": "Dados inválidos"
-          },
           "401": {
             "description": "Credencial inválida"
           },
           "403": {
             "description": "Sem acesso efetivo"
-          },
-          "404": {
-            "description": "Registro ausente"
-          },
-          "409": {
-            "description": "Conflito de código ou revisão"
           }
         }
       }
@@ -2022,6 +1986,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Credencial inválida"
           },
           "403": {
             "description": "Conta sem acesso"

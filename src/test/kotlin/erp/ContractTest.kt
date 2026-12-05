@@ -33,6 +33,16 @@ class ContractTest @Autowired constructor(
         assertEquals(expected, actual)
     }
 
+    /** B19 a B22: estas rotas declaram só as respostas que produzem. */
+    @Test fun declaredResponsesAreTheOnesTheRoutesProduce() {
+        val paths = json.readTree(File("docs/openapi.json"))["paths"]
+        fun codes(path: String) = paths[path]["get"]["responses"].propertyNames().toSet()
+        assertEquals(setOf("200", "401", "403"), codes("/api/me/context"))
+        assertEquals(setOf("200", "401", "403"), codes("/api/units/{plant}/sectors/{sector}/team"))
+        assertEquals(setOf("200", "503"), codes("/api/ready"))
+        assertEquals(setOf("200", "401"), codes("/api/ready/detail"))
+    }
+
     @Test fun directoryRequestsAndProjectedResponsesRemainDistinct() {
         val contract = json.readTree(File("docs/openapi.json"))
         val schemas = contract["components"]["schemas"]

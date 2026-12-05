@@ -2403,41 +2403,6 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Dados inválidos */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Credencial inválida */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Sem acesso efetivo */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Registro ausente */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Conflito de código ou revisão */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
                 /** @description API ainda não pronta */
                 503: {
                     headers: {
@@ -2489,36 +2454,8 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Dados inválidos */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
                 /** @description Credencial inválida */
                 401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Sem acesso efetivo */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Registro ausente */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Conflito de código ou revisão */
-                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2569,13 +2506,6 @@ export interface paths {
                         }[];
                     };
                 };
-                /** @description Dados inválidos */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
                 /** @description Credencial inválida */
                 401: {
                     headers: {
@@ -2585,20 +2515,6 @@ export interface paths {
                 };
                 /** @description Sem acesso efetivo */
                 403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Registro ausente */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Conflito de código ou revisão */
-                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3388,6 +3304,13 @@ export interface paths {
                             }[];
                         };
                     };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
                 /** @description Conta sem acesso */
                 403: {
