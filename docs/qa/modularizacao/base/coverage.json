@@ -1,0 +1,718 @@
+{
+  "base": "59da086",
+  "modules": {
+    "backend/vendas/total": {
+      "lines": [
+        309,
+        309
+      ],
+      "branches": [
+        113,
+        116
+      ],
+      "gaps": [
+        "src/main/kotlin/erp/sales/domain/Sale.kt:73",
+        "src/main/kotlin/erp/sales/adapters/persistence/JdbcSales.kt:29",
+        "src/main/kotlin/erp/sales/adapters/persistence/JdbcSales.kt:84"
+      ]
+    },
+    "backend/vendas/alterado": {
+      "lines": [
+        7,
+        7
+      ],
+      "branches": [
+        15,
+        16
+      ],
+      "gaps": [
+        "src/main/kotlin/erp/sales/domain/Sale.kt:73"
+      ]
+    },
+    "frontend/vendas/total": {
+      "lines": [
+        120,
+        120
+      ],
+      "branches": [
+        102,
+        104
+      ],
+      "gaps": [
+        "frontend/src/sales/components/RegisterSale.tsx:78",
+        "frontend/src/sales/components/SalesPage.tsx:135"
+      ]
+    },
+    "frontend/vendas/alterado": {
+      "lines": [
+        7,
+        7
+      ],
+      "branches": [
+        4,
+        4
+      ],
+      "gaps": []
+    },
+    "backend/compras/total": {
+      "lines": [
+        191,
+        195
+      ],
+      "branches": [
+        66,
+        68
+      ],
+      "gaps": [
+        "src/main/kotlin/erp/purchasing/api/PurchasingApi.kt:14",
+        "src/main/kotlin/erp/purchasing/application/PurchaseService.kt:39",
+        "src/main/kotlin/erp/purchasing/application/PurchaseService.kt:68",
+        "src/main/kotlin/erp/purchasing/adapters/persistence/JdbcPurchases.kt:63",
+        "src/main/kotlin/erp/purchasing/adapters/persistence/JdbcPurchases.kt:64",
+        "src/main/kotlin/erp/purchasing/adapters/persistence/JdbcPurchases.kt:65"
+      ]
+    },
+    "backend/compras/alterado": {
+      "lines": [
+        1,
+        1
+      ],
+      "branches": [
+        0,
+        0
+      ],
+      "gaps": []
+    },
+    "frontend/compras/total": {
+      "lines": [
+        58,
+        58
+      ],
+      "branches": [
+        47,
+        47
+      ],
+      "gaps": []
+    },
+    "frontend/compras/alterado": {
+      "lines": [
+        0,
+        0
+      ],
+      "branches": [
+        6,
+        6
+      ],
+      "gaps": []
+    },
+    "backend/terceiros/total": {
+      "lines": [
+        396,
+        398
+      ],
+      "branches": [
+        193,
+        198
+      ],
+      "gaps": [
+        "src/main/kotlin/erp/outsourcing/domain/ExternalLot.kt:140",
+        "src/main/kotlin/erp/outsourcing/domain/ExternalLot.kt:156",
+        "src/main/kotlin/erp/outsourcing/domain/ExternalLot.kt:165",
+        "src/main/kotlin/erp/outsourcing/application/OutsourcingService.kt:52",
+        "src/main/kotlin/erp/outsourcing/application/OutsourcingService.kt:193",
+        "src/main/kotlin/erp/outsourcing/adapters/persistence/JdbcExternalLots.kt:31",
+        "src/main/kotlin/erp/outsourcing/adapters/persistence/JdbcExternalLots.kt:115"
+      ]
+    },
+    "backend/terceiros/alterado": {
+      "lines": [
+        5,
+        5
+      ],
+      "branches": [
+        4,
+        4
+      ],
+      "gaps": []
+    },
+    "frontend/terceiros/total": {
+      "lines": [
+        84,
+        84
+      ],
+      "branches": [
+        74,
+        76
+      ],
+      "gaps": [
+        "frontend/src/outsourcing/api.ts:8",
+        "frontend/src/outsourcing/components/OutsourcingPage.tsx:33"
+      ]
+    },
+    "frontend/terceiros/alterado": {
+      "lines": [
+        6,
+        6
+      ],
+      "branches": [
+        6,
+        6
+      ],
+      "gaps": []
+    },
+    "backend/planejamento/total": {
+      "lines": [
+        275,
+        275
+      ],
+      "branches": [
+        157,
+        161
+      ],
+      "gaps": [
+        "src/main/kotlin/erp/planning/application/SeparationServices.kt:71",
+        "src/main/kotlin/erp/planning/application/PlanningServices.kt:96",
+        "src/main/kotlin/erp/planning/domain/Parts.kt:104",
+        "src/main/kotlin/erp/planning/domain/Parts.kt:134"
+      ]
+    },
+    "backend/planejamento/alterado": {
+      "lines": [
+        3,
+        3
+      ],
+      "branches": [
+        4,
+        4
+      ],
+      "gaps": []
+    },
+    "frontend/planejamento/total": {
+      "lines": [
+        152,
+        152
+      ],
+      "branches": [
+        125,
+        127
+      ],
+      "gaps": [
+        "frontend/src/planning/components/PlanningPage.tsx:55",
+        "frontend/src/planning/components/ReplenishmentSimulator.tsx:32"
+      ]
+    },
+    "frontend/planejamento/alterado": {
+      "lines": [
+        0,
+        0
+      ],
+      "branches": [
+        0,
+        0
+      ],
+      "gaps": []
+    },
+    "backend/custos/total": {
+      "lines": [
+        536,
+        537
+      ],
+      "branches": [
+        318,
+        326
+      ],
+      "gaps": [
+        "src/main/kotlin/erp/costs/application/ChannelServices.kt:88",
+        "src/main/kotlin/erp/costs/application/ChannelServices.kt:123",
+        "src/main/kotlin/erp/costs/application/ChannelServices.kt:148",
+        "src/main/kotlin/erp/costs/application/ChannelServices.kt:150",
+        "src/main/kotlin/erp/costs/application/ChannelServices.kt:172",
+        "src/main/kotlin/erp/costs/application/ChannelServices.kt:182",
+        "src/main/kotlin/erp/costs/application/CostServices.kt:156",
+        "src/main/kotlin/erp/costs/application/CostServices.kt:171",
+        "src/main/kotlin/erp/costs/adapters/web/CostControllers.kt:161"
+      ]
+    },
+    "backend/custos/alterado": {
+      "lines": [
+        6,
+        6
+      ],
+      "branches": [
+        0,
+        0
+      ],
+      "gaps": []
+    },
+    "frontend/custos/total": {
+      "lines": [
+        366,
+        370
+      ],
+      "branches": [
+        396,
+        409
+      ],
+      "gaps": [
+        "frontend/src/costs/components/BasePrice.tsx:19",
+        "frontend/src/costs/components/BasePrice.tsx:20",
+        "frontend/src/costs/components/BasePrice.tsx:35",
+        "frontend/src/costs/components/ChannelEditor.tsx:143",
+        "frontend/src/costs/components/IntermediateCost.tsx:91",
+        "frontend/src/costs/components/IntermediateCost.tsx:111",
+        "frontend/src/costs/components/IntermediateCost.tsx:112",
+        "frontend/src/costs/components/IntermediateCost.tsx:54",
+        "frontend/src/costs/components/IntermediateCost.tsx:86",
+        "frontend/src/costs/components/Negotiation.tsx:98",
+        "frontend/src/costs/components/SimulationForm.tsx:100",
+        "frontend/src/costs/components/SimulationForm.tsx:131",
+        "frontend/src/costs/components/SimulationForm.tsx:135",
+        "frontend/src/costs/components/SimulationForm.tsx:148",
+        "frontend/src/costs/components/SimulationForm.tsx:109",
+        "frontend/src/costs/components/useChannels.ts:18",
+        "frontend/src/costs/domain/pricing.ts:105"
+      ]
+    },
+    "frontend/custos/alterado": {
+      "lines": [
+        17,
+        18
+      ],
+      "branches": [
+        13,
+        14
+      ],
+      "gaps": [
+        "frontend/src/costs/components/SimulationForm.tsx:100",
+        "frontend/src/costs/components/SimulationForm.tsx:109"
+      ]
+    },
+    "backend/painel/total": {
+      "lines": [
+        218,
+        218
+      ],
+      "branches": [
+        93,
+        96
+      ],
+      "gaps": [
+        "src/main/kotlin/erp/dashboard/adapters/persistence/JdbcDashboard.kt:60",
+        "src/main/kotlin/erp/dashboard/application/DashboardQueries.kt:142",
+        "src/main/kotlin/erp/dashboard/application/DashboardQueries.kt:160"
+      ]
+    },
+    "backend/painel/alterado": {
+      "lines": [
+        0,
+        0
+      ],
+      "branches": [
+        0,
+        0
+      ],
+      "gaps": []
+    },
+    "frontend/painel/total": {
+      "lines": [
+        146,
+        146
+      ],
+      "branches": [
+        125,
+        127
+      ],
+      "gaps": [
+        "frontend/src/dashboard/components/ManagementIndicator.tsx:72",
+        "frontend/src/dashboard/hooks/useDashboardChanges.ts:45"
+      ]
+    },
+    "frontend/painel/alterado": {
+      "lines": [
+        9,
+        9
+      ],
+      "branches": [
+        9,
+        9
+      ],
+      "gaps": []
+    },
+    "backend/fundacao/total": {
+      "lines": [
+        191,
+        193
+      ],
+      "branches": [
+        134,
+        136
+      ],
+      "gaps": [
+        "src/main/kotlin/erp/shared/kernel/Inputs.kt:40",
+        "src/main/kotlin/erp/Application.kt:16",
+        "src/main/kotlin/erp/Application.kt:17"
+      ]
+    },
+    "backend/fundacao/alterado": {
+      "lines": [
+        5,
+        5
+      ],
+      "branches": [
+        10,
+        10
+      ],
+      "gaps": []
+    },
+    "backend/acesso/total": {
+      "lines": [
+        1420,
+        1437
+      ],
+      "branches": [
+        763,
+        797
+      ],
+      "gaps": [
+        "src/main/kotlin/erp/access/adapters/directory/KeycloakDirectory.kt:66",
+        "src/main/kotlin/erp/access/adapters/directory/KeycloakDirectory.kt:75",
+        "src/main/kotlin/erp/access/adapters/directory/KeycloakDirectory.kt:84",
+        "src/main/kotlin/erp/access/adapters/directory/KeycloakDirectory.kt:87",
+        "src/main/kotlin/erp/access/adapters/directory/KeycloakDirectory.kt:104",
+        "src/main/kotlin/erp/access/adapters/web/AccessWeb.kt:68",
+        "src/main/kotlin/erp/access/adapters/web/AccessWeb.kt:69",
+        "src/main/kotlin/erp/access/adapters/web/UnitProjectionGuard.kt:34",
+        "src/main/kotlin/erp/access/domain/Administration.kt:175",
+        "src/main/kotlin/erp/access/domain/AuditAction.kt:30",
+        "src/main/kotlin/erp/access/domain/Permissions.kt:238",
+        "src/main/kotlin/erp/access/adapters/persistence/JdbcPolicies.kt:75",
+        "src/main/kotlin/erp/access/adapters/persistence/JdbcPolicies.kt:145",
+        "src/main/kotlin/erp/access/adapters/persistence/JdbcTenants.kt:28",
+        "src/main/kotlin/erp/access/adapters/persistence/JdbcTenants.kt:29",
+        "src/main/kotlin/erp/access/adapters/persistence/JdbcTenants.kt:30",
+        "src/main/kotlin/erp/access/adapters/persistence/JdbcTenants.kt:31",
+        "src/main/kotlin/erp/access/adapters/persistence/JdbcTenants.kt:32",
+        "src/main/kotlin/erp/access/adapters/persistence/JdbcAccountNames.kt:18",
+        "src/main/kotlin/erp/access/adapters/persistence/JdbcAccess.kt:22",
+        "src/main/kotlin/erp/access/adapters/persistence/JdbcAccess.kt:68",
+        "src/main/kotlin/erp/access/adapters/persistence/JdbcAccounts.kt:73",
+        "src/main/kotlin/erp/access/api/Authorization.kt:107",
+        "src/main/kotlin/erp/access/application/AuthorizationService.kt:113",
+        "src/main/kotlin/erp/access/application/WorkContextQuery.kt:50",
+        "src/main/kotlin/erp/access/application/WorkContextQuery.kt:80",
+        "src/main/kotlin/erp/access/application/AdministrationQuery.kt:31",
+        "src/main/kotlin/erp/access/application/AdministrationQuery.kt:58",
+        "src/main/kotlin/erp/access/application/PersonIdentity.kt:34",
+        "src/main/kotlin/erp/access/application/PersonIdentity.kt:36",
+        "src/main/kotlin/erp/access/application/PersonIdentity.kt:37",
+        "src/main/kotlin/erp/access/application/PersonIdentity.kt:51",
+        "src/main/kotlin/erp/access/application/PersonIdentity.kt:64",
+        "src/main/kotlin/erp/access/application/PersonAdministrationService.kt:36",
+        "src/main/kotlin/erp/access/application/PersonAdministrationService.kt:42",
+        "src/main/kotlin/erp/access/application/PersonAdministrationService.kt:43",
+        "src/main/kotlin/erp/access/application/AdministrationGate.kt:41",
+        "src/main/kotlin/erp/access/application/AdministrationGate.kt:42",
+        "src/main/kotlin/erp/access/application/TeamAdministrationService.kt:41",
+        "src/main/kotlin/erp/access/application/TeamAdministrationService.kt:42",
+        "src/main/kotlin/erp/access/application/TeamAdministrationService.kt:74",
+        "src/main/kotlin/erp/access/application/TeamAdministrationService.kt:104",
+        "src/main/kotlin/erp/access/application/TeamAdministrationService.kt:114",
+        "src/main/kotlin/erp/access/application/ProfileAdministrationService.kt:31",
+        "src/main/kotlin/erp/access/application/ProfileAdministrationService.kt:32",
+        "src/main/kotlin/erp/access/application/ProfileAdministrationService.kt:68"
+      ]
+    },
+    "backend/acesso/alterado": {
+      "lines": [
+        14,
+        14
+      ],
+      "branches": [
+        12,
+        12
+      ],
+      "gaps": []
+    },
+    "backend/engenharia/total": {
+      "lines": [
+        533,
+        534
+      ],
+      "branches": [
+        249,
+        254
+      ],
+      "gaps": [
+        "src/main/kotlin/erp/engineering/application/EngineeringServices.kt:205",
+        "src/main/kotlin/erp/engineering/domain/PhotoContent.kt:49",
+        "src/main/kotlin/erp/engineering/domain/Publication.kt:40",
+        "src/main/kotlin/erp/engineering/api/EngineeringApi.kt:74"
+      ]
+    },
+    "backend/engenharia/alterado": {
+      "lines": [
+        28,
+        28
+      ],
+      "branches": [
+        14,
+        14
+      ],
+      "gaps": []
+    },
+    "backend/estoque/total": {
+      "lines": [
+        764,
+        764
+      ],
+      "branches": [
+        186,
+        190
+      ],
+      "gaps": [
+        "src/main/kotlin/erp/stock/application/MaterialLedgerService.kt:80",
+        "src/main/kotlin/erp/stock/application/MaterialLedgerService.kt:129",
+        "src/main/kotlin/erp/stock/adapters/web/StockController.kt:103",
+        "src/main/kotlin/erp/stock/domain/Ledger.kt:75"
+      ]
+    },
+    "backend/estoque/alterado": {
+      "lines": [
+        5,
+        5
+      ],
+      "branches": [
+        4,
+        4
+      ],
+      "gaps": []
+    },
+    "backend/producao/total": {
+      "lines": [
+        994,
+        996
+      ],
+      "branches": [
+        384,
+        400
+      ],
+      "gaps": [
+        "src/main/kotlin/erp/production/adapters/persistence/JdbcStageReports.kt:72",
+        "src/main/kotlin/erp/production/adapters/persistence/JdbcStageReports.kt:108",
+        "src/main/kotlin/erp/production/application/ReceiptServices.kt:182",
+        "src/main/kotlin/erp/production/application/ReceiptServices.kt:195",
+        "src/main/kotlin/erp/production/application/ProductionVisibility.kt:69",
+        "src/main/kotlin/erp/production/application/ProductionVisibility.kt:96",
+        "src/main/kotlin/erp/production/application/ProductionVisibility.kt:97",
+        "src/main/kotlin/erp/production/application/ProductionVisibility.kt:113",
+        "src/main/kotlin/erp/production/application/ProductionVisibility.kt:125",
+        "src/main/kotlin/erp/production/application/ProductionVisibility.kt:126",
+        "src/main/kotlin/erp/production/application/ProductionVisibility.kt:136",
+        "src/main/kotlin/erp/production/application/ProductionVisibility.kt:146",
+        "src/main/kotlin/erp/production/api/ProductionApi.kt:222",
+        "src/main/kotlin/erp/production/domain/ProductionOrder.kt:72",
+        "src/main/kotlin/erp/production/domain/Receipts.kt:54"
+      ]
+    },
+    "backend/producao/alterado": {
+      "lines": [
+        7,
+        7
+      ],
+      "branches": [
+        2,
+        2
+      ],
+      "gaps": []
+    },
+    "frontend/acesso/total": {
+      "lines": [
+        866,
+        879
+      ],
+      "branches": [
+        777,
+        828
+      ],
+      "gaps": [
+        "frontend/src/access/components/EditorParts.tsx:46",
+        "frontend/src/access/components/EditorParts.tsx:90",
+        "frontend/src/access/components/EditorParts.tsx:165",
+        "frontend/src/access/components/OperatorPreview.tsx:13",
+        "frontend/src/access/components/PeopleDirectory.tsx:42",
+        "frontend/src/access/components/PeopleDirectory.tsx:20",
+        "frontend/src/access/components/PeopleDirectory.tsx:117",
+        "frontend/src/access/components/PersonEditor.tsx:112",
+        "frontend/src/access/components/Profiles.tsx:164",
+        "frontend/src/access/components/Profiles.tsx:49",
+        "frontend/src/access/components/TeamDirectory.tsx:22",
+        "frontend/src/access/components/TeamEditor.tsx:37",
+        "frontend/src/access/components/TeamEditor.tsx:39",
+        "frontend/src/access/components/TeamEditor.tsx:53",
+        "frontend/src/access/components/TeamRoster.tsx:16",
+        "frontend/src/access/components/TeamRoster.tsx:17",
+        "frontend/src/access/components/UserAdministration.tsx:114",
+        "frontend/src/access/components/useAdministration.ts:42",
+        "frontend/src/access/components/useAdministration.ts:54",
+        "frontend/src/access/components/useAdministration.ts:56",
+        "frontend/src/access/components/useAdministration.ts:72",
+        "frontend/src/app/AppShell.tsx:34",
+        "frontend/src/app/AppShell.tsx:44",
+        "frontend/src/app/AppShell.tsx:52",
+        "frontend/src/app/AppShell.tsx:68",
+        "frontend/src/app/main.tsx:11",
+        "frontend/src/app/main.tsx:25",
+        "frontend/src/app/main.tsx:42",
+        "frontend/src/app/main.tsx:43",
+        "frontend/src/app/navigation.ts:26",
+        "frontend/src/app/navigation.ts:27",
+        "frontend/src/app/navigation.ts:28",
+        "frontend/src/app/navigation.ts:30",
+        "frontend/src/app/navigation.ts:31",
+        "frontend/src/app/navigation.ts:33",
+        "frontend/src/app/navigation.ts:43",
+        "frontend/src/app/pages.tsx:48",
+        "frontend/src/app/pages.tsx:31",
+        "frontend/src/app/plantPreference.ts:17",
+        "frontend/src/shared/api/http.ts:108",
+        "frontend/src/shared/commands/useIdempotentCommand.ts:28",
+        "frontend/src/shared/commands/useIdempotentCommand.ts:73",
+        "frontend/src/shared/format/dates.ts:48",
+        "frontend/src/shared/navigation/routes.ts:38",
+        "frontend/src/shared/reads/usePagedRead.tsx:10",
+        "frontend/src/shared/reads/usePagedRead.tsx:57",
+        "frontend/src/shared/reads/usePagedRead.tsx:61",
+        "frontend/src/shared/reads/useRead.ts:44",
+        "frontend/src/shared/session/PlantSession.tsx:41",
+        "frontend/src/shared/ui/EntryForm.tsx:41",
+        "frontend/src/shared/ui/EntryForm.tsx:45",
+        "frontend/src/shared/ui/EntryForm.tsx:101",
+        "frontend/src/shared/ui/EntryForm.tsx:102",
+        "frontend/src/shared/ui/EntryForm.tsx:106",
+        "frontend/src/shared/ui/EntryForm.tsx:138",
+        "frontend/src/shared/ui/EntryForm.tsx:141",
+        "frontend/src/shared/ui/EntryForm.tsx:147",
+        "frontend/src/shared/ui/ItemSearch.tsx:33",
+        "frontend/src/shared/ui/ItemSearch.tsx:44",
+        "frontend/src/shared/ui/ItemSearch.tsx:50",
+        "frontend/src/shared/ui/forms.ts:4"
+      ]
+    },
+    "frontend/acesso/alterado": {
+      "lines": [
+        27,
+        27
+      ],
+      "branches": [
+        35,
+        36
+      ],
+      "gaps": [
+        "frontend/src/access/components/useAdministration.ts:72"
+      ]
+    },
+    "frontend/engenharia/total": {
+      "lines": [
+        504,
+        508
+      ],
+      "branches": [
+        359,
+        371
+      ],
+      "gaps": [
+        "frontend/src/engineering/api.ts:28",
+        "frontend/src/engineering/components/EngineeringPage.tsx:54",
+        "frontend/src/engineering/components/ItemPhotoField.tsx:37",
+        "frontend/src/engineering/components/ItemPhotoField.tsx:49",
+        "frontend/src/engineering/components/PublishedSheet.tsx:11",
+        "frontend/src/engineering/components/RouteEditor.tsx:55",
+        "frontend/src/engineering/components/RouteEditor.tsx:62",
+        "frontend/src/engineering/components/SheetEditor.tsx:23",
+        "frontend/src/engineering/components/SheetEditor.tsx:24",
+        "frontend/src/engineering/components/SheetEditor.tsx:26",
+        "frontend/src/engineering/components/SheetLineFields.tsx:74",
+        "frontend/src/engineering/components/useProductSheet.ts:68",
+        "frontend/src/engineering/components/useProductSheet.ts:74",
+        "frontend/src/engineering/domain/laserPlan.ts:35",
+        "frontend/src/engineering/domain/materialFile.ts:85"
+      ]
+    },
+    "frontend/engenharia/alterado": {
+      "lines": [
+        23,
+        23
+      ],
+      "branches": [
+        17,
+        18
+      ],
+      "gaps": [
+        "frontend/src/engineering/components/useProductSheet.ts:68"
+      ]
+    },
+    "frontend/estoque/total": {
+      "lines": [
+        179,
+        180
+      ],
+      "branches": [
+        185,
+        186
+      ],
+      "gaps": [
+        "frontend/src/stock/components/useStockCommand.ts:8",
+        "frontend/src/stock/components/useStockCommand.ts:19"
+      ]
+    },
+    "frontend/estoque/alterado": {
+      "lines": [
+        0,
+        0
+      ],
+      "branches": [
+        0,
+        0
+      ],
+      "gaps": []
+    },
+    "frontend/producao/total": {
+      "lines": [
+        424,
+        426
+      ],
+      "branches": [
+        391,
+        405
+      ],
+      "gaps": [
+        "frontend/src/production/components/FinishedKitReceipt.tsx:108",
+        "frontend/src/production/components/IntermediateReceipt.tsx:35",
+        "frontend/src/production/components/IntermediateReceipt.tsx:50",
+        "frontend/src/production/components/KanbanBoard.tsx:26",
+        "frontend/src/production/components/NewOrder.tsx:81",
+        "frontend/src/production/components/NewOrder.tsx:119",
+        "frontend/src/production/components/OrderDetail.tsx:127",
+        "frontend/src/production/components/OrderList.tsx:17",
+        "frontend/src/production/components/OrderRelease.tsx:14",
+        "frontend/src/production/components/OrderRelease.tsx:15",
+        "frontend/src/production/components/OrderRelease.tsx:30",
+        "frontend/src/production/components/ReportArea.tsx:43",
+        "frontend/src/production/components/ReportHistory.tsx:17",
+        "frontend/src/production/components/ReportHistory.tsx:18",
+        "frontend/src/production/components/StageWork.tsx:68"
+      ]
+    },
+    "frontend/producao/alterado": {
+      "lines": [
+        3,
+        3
+      ],
+      "branches": [
+        0,
+        0
+      ],
+      "gaps": []
+    }
+  }
+}

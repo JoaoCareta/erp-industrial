@@ -1,0 +1,8791 @@
+{
+ "schema": {
+  "events": 0,
+  "routines": 0,
+  "tables": {
+   "access_audit": {
+    "checks": {},
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "id",
+      "bigint(20)",
+      "NO",
+      null,
+      null,
+      "auto_increment",
+      null,
+      ""
+     ],
+     [
+      "occurred_at",
+      "datetime(6)",
+      "NO",
+      "utc_timestamp(6)",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "issuer",
+      "longtext",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_name",
+      "varchar(160)",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "group_id",
+      "varchar(255)",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "plant_id",
+      "varchar(255)",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "action",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "target",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "result",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "reason",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "ip",
+      "varchar(45)",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "occurrences",
+      "int(11)",
+      "NO",
+      "1",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "last_at",
+      "datetime(6)",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "correlation",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {},
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "access_audit_group": [
+      [
+       1,
+       "group_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "occurred_at",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "access_audit_plant": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "occurred_at",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "access_audit_time": [
+      [
+       1,
+       "occurred_at",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "access_profile": {
+    "checks": {},
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "name",
+      "varchar(128)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "description",
+      "varchar(255)",
+      "NO",
+      "''",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "scope",
+      "enum('unit','sectors')",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "revision",
+      "int(11)",
+      "NO",
+      "1",
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "access_profile_ibfk_1": {
+      "columns": [
+       "plant_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "plant"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id_2": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "name",
+       0,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "access_profile_right": {
+    "checks": {},
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "profile_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "permission_key",
+      "varchar(80)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      "''",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "access_profile_right_ibfk_1": {
+      "columns": [
+       "profile_id"
+      ],
+      "on_delete": "CASCADE",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "access_profile"
+     },
+     "access_profile_right_plant": {
+      "columns": [
+       "plant_id",
+       "profile_id"
+      ],
+      "on_delete": "CASCADE",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "id"
+      ],
+      "references": "access_profile"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "profile_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "permission_key",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "access_profile_right_plant": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "profile_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "access_team": {
+    "checks": {},
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "sector_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "name",
+      "varchar(128)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "revision",
+      "int(11)",
+      "NO",
+      "1",
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "access_team_ibfk_1": {
+      "columns": [
+       "plant_id",
+       "sector_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "id"
+      ],
+      "references": "sector"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id_2": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "sector_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "name",
+       0,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "access_team_member": {
+    "checks": {},
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "team_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "account_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "access_team_member_ibfk_1": {
+      "columns": [
+       "plant_id",
+       "team_id"
+      ],
+      "on_delete": "CASCADE",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "id"
+      ],
+      "references": "access_team"
+     },
+     "access_team_member_ibfk_2": {
+      "columns": [
+       "plant_id",
+       "account_id"
+      ],
+      "on_delete": "CASCADE",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "account_id"
+      ],
+      "references": "user_policy"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "team_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "account_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "account_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "access_team_right": {
+    "checks": {},
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "team_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "permission_key",
+      "varchar(80)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "access_team_right_ibfk_1": {
+      "columns": [
+       "team_id"
+      ],
+      "on_delete": "CASCADE",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "access_team"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "team_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "permission_key",
+       0,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "account": {
+    "checks": {
+     "active": "`active` in (0,1)"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "group_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "issuer",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "subject",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "name",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "active",
+      "tinyint(1)",
+      "NO",
+      "1",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "directory_login",
+      "varchar(128)",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "removed_at",
+      "datetime(6)",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "email",
+      "varchar(254)",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "account_ibfk_1": {
+      "columns": [
+       "group_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "business_group"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "account_directory_login": [
+      [
+       1,
+       "issuer",
+       0,
+       null,
+       "HASH"
+      ],
+      [
+       2,
+       "directory_login",
+       0,
+       null,
+       "HASH"
+      ]
+     ],
+     "group_id": [
+      [
+       1,
+       "group_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "issuer": [
+      [
+       1,
+       "issuer",
+       0,
+       null,
+       "HASH"
+      ],
+      [
+       2,
+       "subject",
+       0,
+       null,
+       "HASH"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "assembly_component": {
+    "checks": {
+     "per_kit": "`per_kit` > 0"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "order_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "separation_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "part_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "per_kit",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "assembly_component_ibfk_1": {
+      "columns": [
+       "plant_id",
+       "order_id",
+       "separation_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "order_id",
+       "id"
+      ],
+      "references": "assembly_separation"
+     },
+     "assembly_component_ibfk_2": {
+      "columns": [
+       "plant_id",
+       "part_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "part_id"
+      ],
+      "references": "piece_account"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "order_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "separation_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       4,
+       "part_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "part_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "assembly_receipt": {
+    "checks": {
+     "quantity": "`quantity` >= 0"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "order_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "separation_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "receipt_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "quantity",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "assembly_receipt_ibfk_1": {
+      "columns": [
+       "plant_id",
+       "order_id",
+       "separation_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "order_id",
+       "id"
+      ],
+      "references": "assembly_separation"
+     },
+     "assembly_receipt_ibfk_2": {
+      "columns": [
+       "plant_id",
+       "order_id",
+       "receipt_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "order_id",
+       "request_id"
+      ],
+      "references": "finished_kit_receipt"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "order_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "separation_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       4,
+       "receipt_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "order_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "receipt_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "assembly_separation": {
+    "checks": {
+     "quantity": "`quantity` > 0"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "order_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "quantity",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "cancelled",
+      "tinyint(1)",
+      "NO",
+      "0",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "created_at",
+      "datetime(6)",
+      "NO",
+      "utc_timestamp(6)",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_issuer",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_subject",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "cancelled_at",
+      "datetime(6)",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "cancelled_by",
+      "longtext",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "cancelled_issuer",
+      "longtext",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "assembly_separation_ibfk_1": {
+      "columns": [
+       "plant_id",
+       "order_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "id"
+      ],
+      "references": "production_order"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "order_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "assignment": {
+    "checks": {
+     "CONSTRAINT_1": "`sector_id` is null or `plant_id` is not null"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "group_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "account_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "role_id",
+      "varchar(191)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "plant_id",
+      "varchar(255)",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "sector_id",
+      "varchar(255)",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "plant_scope",
+      "varchar(256)",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "STORED GENERATED",
+      "if(`plant_id` is null,'0',concat('1',`plant_id`))",
+      ""
+     ],
+     [
+      "sector_scope",
+      "varchar(256)",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "STORED GENERATED",
+      "if(`sector_id` is null,'0',concat('1',`sector_id`))",
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "assignment_ibfk_1": {
+      "columns": [
+       "role_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "job_role"
+     },
+     "assignment_ibfk_2": {
+      "columns": [
+       "group_id",
+       "account_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "group_id",
+       "id"
+      ],
+      "references": "account"
+     },
+     "assignment_ibfk_3": {
+      "columns": [
+       "group_id",
+       "plant_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "group_id",
+       "id"
+      ],
+      "references": "plant"
+     },
+     "assignment_ibfk_4": {
+      "columns": [
+       "plant_id",
+       "sector_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "id"
+      ],
+      "references": "sector"
+     }
+    },
+    "indexes": {
+     "account_id": [
+      [
+       1,
+       "account_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "role_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "plant_scope",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       4,
+       "sector_scope",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "group_id": [
+      [
+       1,
+       "group_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "account_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "group_id_2": [
+      [
+       1,
+       "group_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "sector_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "role_id": [
+      [
+       1,
+       "role_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "business_group": {
+    "checks": {},
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "name",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {},
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "catalog_lock": {
+    "checks": {},
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "group_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "catalog_lock_ibfk_1": {
+      "columns": [
+       "group_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "business_group"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "group_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "cost_stage_rate": {
+    "checks": {
+     "rate": "`rate` >= 0"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "stage",
+      "varchar(80)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "rate",
+      "decimal(15,2)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "cost_stage_rate_ibfk_1": {
+      "columns": [
+       "plant_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "plant"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "stage",
+       0,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "draft": {
+    "checks": {
+     "body": "json_valid(`body`)"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "product_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "revision",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "body",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "saved_at",
+      "datetime(6)",
+      "NO",
+      "utc_timestamp(6)",
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "draft_ibfk_1": {
+      "columns": [
+       "product_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "item"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "ix_draft_product_saved_at": [
+      [
+       1,
+       "product_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "saved_at",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "product_id": [
+      [
+       1,
+       "product_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "external_return": {
+    "checks": {
+     "lost": "`lost` >= 0",
+     "returned": "`returned` >= 0"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "shipment_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "received",
+      "date",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "returned",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "lost",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "note",
+      "varchar(500)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_subject",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_issuer",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "stock_movement_id",
+      "uuid",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "kit_order_id",
+      "uuid",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "kit_receipt_id",
+      "uuid",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "external_return_ibfk_1": {
+      "columns": [
+       "plant_id",
+       "shipment_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "id"
+      ],
+      "references": "external_shipment"
+     },
+     "external_return_ibfk_2": {
+      "columns": [
+       "plant_id",
+       "stock_movement_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "request_id"
+      ],
+      "references": "stock_movement"
+     },
+     "external_return_ibfk_3": {
+      "columns": [
+       "plant_id",
+       "kit_order_id",
+       "kit_receipt_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "order_id",
+       "request_id"
+      ],
+      "references": "finished_kit_receipt"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "shipment_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "stock_movement_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id_2": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "kit_order_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "kit_receipt_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "external_shipment": {
+    "checks": {
+     "contract_unit": "`contract_unit` in ('piece','kit')",
+     "quantity": "`quantity` > 0"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "order_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "piece_index",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "partner",
+      "varchar(160)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "shipped",
+      "date",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "quantity",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "unit_price",
+      "decimal(15,2)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_subject",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_issuer",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "material_id",
+      "uuid",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "material_unit",
+      "uuid",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "lot_number",
+      "bigint(20)",
+      "NO",
+      null,
+      null,
+      "auto_increment",
+      null,
+      ""
+     ],
+     [
+      "contract_unit",
+      "varchar(5)",
+      "NO",
+      "'piece'",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "release_on_completion",
+      "tinyint(1)",
+      "NO",
+      "1",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "release_date",
+      "date",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "release_event",
+      "uuid",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "order_number",
+      "bigint(20)",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "lot_name",
+      "varchar(500)",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "plant_lot_number",
+      "bigint(20)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "external_shipment_ibfk_1": {
+      "columns": [
+       "plant_id",
+       "order_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "id"
+      ],
+      "references": "production_order"
+     },
+     "external_shipment_ibfk_2": {
+      "columns": [
+       "material_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "item"
+     },
+     "external_shipment_ibfk_3": {
+      "columns": [
+       "material_unit"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "item"
+     },
+     "external_shipment_ibfk_4": {
+      "columns": [
+       "plant_id",
+       "id",
+       "release_event"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "shipment_id",
+       "id"
+      ],
+      "references": "external_return"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "external_shipment_plant_lot_number": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "plant_lot_number",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "external_shipment_plant_page": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "shipped",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "plant_lot_number",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "lot_number": [
+      [
+       1,
+       "lot_number",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "material_id": [
+      [
+       1,
+       "material_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "material_unit": [
+      [
+       1,
+       "material_unit",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "order_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id_2": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "release_event",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "external_supplement": {
+    "checks": {
+     "quantity": "`quantity` > 0"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "shipment_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "supplied",
+      "date",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "quantity",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "note",
+      "varchar(500)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_subject",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_issuer",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "external_supplement_ibfk_1": {
+      "columns": [
+       "plant_id",
+       "shipment_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "id"
+      ],
+      "references": "external_shipment"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "shipment_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "finished_kit_receipt": {
+    "checks": {
+     "effective_quantity": "`effective_quantity` >= 0",
+     "quantity": "`quantity` > 0"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "order_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "request_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "quantity",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_name",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_subject",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_issuer",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "received_at",
+      "datetime(6)",
+      "NO",
+      "utc_timestamp(6)",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "effective_quantity",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "revision",
+      "int(11)",
+      "NO",
+      "0",
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "finished_kit_receipt_ibfk_1": {
+      "columns": [
+       "plant_id",
+       "order_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "id"
+      ],
+      "references": "production_order"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "order_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "request_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "finished_stock": {
+    "checks": {
+     "CONSTRAINT_1": "`opening` >= 0 and `produced` >= 0 and `sold` >= 0 and `sold` <= `opening` + `produced`",
+     "disputed": "`disputed` >= 0",
+     "sale_reserved": "`sale_reserved` >= 0",
+     "sale_returned": "`sale_returned` >= 0"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "product_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "opening",
+      "bigint(20)",
+      "NO",
+      "0",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "produced",
+      "bigint(20)",
+      "NO",
+      "0",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "sold",
+      "bigint(20)",
+      "NO",
+      "0",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "opening_request",
+      "uuid",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "opening_actor",
+      "longtext",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "opening_issuer",
+      "longtext",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "opened_at",
+      "datetime(6)",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "disputed",
+      "bigint(20)",
+      "NO",
+      "0",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "sale_reserved",
+      "bigint(20)",
+      "NO",
+      "0",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "sale_returned",
+      "bigint(20)",
+      "NO",
+      "0",
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "finished_stock_ibfk_1": {
+      "columns": [
+       "plant_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "plant"
+     },
+     "finished_stock_ibfk_2": {
+      "columns": [
+       "product_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "item"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "product_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "opening_request",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "product_id": [
+      [
+       1,
+       "product_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "internal_consumption": {
+    "checks": {
+     "quantity": "`quantity` > 0"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "receipt_movement",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "consumption_movement",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "quantity",
+      "decimal(18,6)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "internal_consumption_ibfk_1": {
+      "columns": [
+       "plant_id",
+       "receipt_movement"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "movement_id"
+      ],
+      "references": "internal_receipt"
+     },
+     "internal_consumption_ibfk_2": {
+      "columns": [
+       "plant_id",
+       "consumption_movement"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "request_id"
+      ],
+      "references": "stock_movement"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "receipt_movement",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "consumption_movement",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "consumption_movement",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "internal_order_cost": {
+    "checks": {
+     "estimated_unit_cost": "`estimated_unit_cost` >= 0",
+     "final_total": "`final_total` >= 0"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "order_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "estimated_unit_cost",
+      "decimal(18,6)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "estimate_source",
+      "varchar(500)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "estimated_by",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "estimated_issuer",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "estimated_at",
+      "datetime(6)",
+      "NO",
+      "utc_timestamp(6)",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "final_total",
+      "decimal(18,2)",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "internal_order_cost_ibfk_1": {
+      "columns": [
+       "plant_id",
+       "order_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "id"
+      ],
+      "references": "production_order"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "order_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "internal_receipt": {
+    "checks": {
+     "CONSTRAINT_1": "`accepted` >= 0 and `lost` >= 0 and (`accepted` > 0 or `lost` > 0)",
+     "CONSTRAINT_2": "`accepted` > 0 = (`movement_id` is not null)"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "order_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "request_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "material_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "unit_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "accepted",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "lost",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "movement_id",
+      "uuid",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_name",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_subject",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_issuer",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "received_at",
+      "datetime(6)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "internal_receipt_ibfk_1": {
+      "columns": [
+       "plant_id",
+       "order_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "order_id"
+      ],
+      "references": "internal_order_cost"
+     },
+     "internal_receipt_ibfk_2": {
+      "columns": [
+       "plant_id",
+       "material_id",
+       "movement_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "material_id",
+       "request_id"
+      ],
+      "references": "stock_movement"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "order_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "request_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "movement_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id_2": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "material_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "movement_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "item": {
+    "checks": {
+     "active": "`active` in (0,1)",
+     "kind": "`kind` in ('category','unit','material','product','part')",
+     "material_subproduct_only": "`is_subproduct` = 0 or `kind` = 'material'"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "group_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "kind",
+      "varchar(16)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "code",
+      "varchar(40)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "name",
+      "varchar(160)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "dimension",
+      "varchar(80)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "active",
+      "tinyint(1)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "category_id",
+      "uuid",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "unit_id",
+      "uuid",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "is_subproduct",
+      "tinyint(1)",
+      "NO",
+      "0",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "code_key",
+      "varchar(40)",
+      "YES",
+      "NULL",
+      "utf8mb4_unicode_ci",
+      "STORED GENERATED",
+      "`code`",
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "item_ibfk_1": {
+      "columns": [
+       "group_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "business_group"
+     },
+     "item_ibfk_2": {
+      "columns": [
+       "group_id",
+       "category_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "group_id",
+       "id"
+      ],
+      "references": "item"
+     },
+     "item_ibfk_3": {
+      "columns": [
+       "group_id",
+       "unit_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "group_id",
+       "id"
+      ],
+      "references": "item"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "group_id": [
+      [
+       1,
+       "group_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "kind",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "code",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "group_id_2": [
+      [
+       1,
+       "group_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "group_id_3": [
+      [
+       1,
+       "group_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "category_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "group_id_4": [
+      [
+       1,
+       "group_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "unit_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "item_code_key": [
+      [
+       1,
+       "group_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "kind",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "code_key",
+       0,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "item_photo": {
+    "checks": {
+     "media_type": "`media_type` in ('image/png','image/jpeg')"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "item_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "media_type",
+      "varchar(16)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "image_data",
+      "mediumblob",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "group_id",
+      "varchar(255)",
+      "NO",
+      "''",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "item_photo_ibfk_1": {
+      "columns": [
+       "item_id"
+      ],
+      "on_delete": "CASCADE",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "item"
+     },
+     "item_photo_item_group": {
+      "columns": [
+       "group_id",
+       "item_id"
+      ],
+      "on_delete": "CASCADE",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "group_id",
+       "id"
+      ],
+      "references": "item"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "item_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "item_photo_item_group": [
+      [
+       1,
+       "group_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "item_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "job_role": {
+    "checks": {},
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "id",
+      "varchar(191)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "name",
+      "varchar(128)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {},
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "kit_correction": {
+    "checks": {
+     "state": "`state` in ('pending','applied')"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "order_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "receipt_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "revision",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "prior",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "counted",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "reason",
+      "varchar(500)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_subject",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_issuer",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "created_at",
+      "datetime(6)",
+      "NO",
+      "utc_timestamp(6)",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "state",
+      "varchar(8)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "resolution",
+      "varchar(500)",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "resolved_at",
+      "datetime(6)",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "resolved_by",
+      "longtext",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "resolved_issuer",
+      "longtext",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "kit_correction_ibfk_1": {
+      "columns": [
+       "plant_id",
+       "order_id",
+       "receipt_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "order_id",
+       "request_id"
+      ],
+      "references": "finished_kit_receipt"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "order_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "kit_correction_page": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "created_at",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "kit_correction_state_page": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "state",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "created_at",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       4,
+       "id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "order_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "receipt_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       4,
+       "revision",
+       0,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "material_purchase": {
+    "checks": {
+     "amount": "`amount` >= 0",
+     "quantity": "`quantity` > 0"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "material_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "unit_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "movement_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "reversal_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "purchase_date",
+      "date",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "supplier",
+      "varchar(160)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "quantity",
+      "decimal(18,6)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "amount",
+      "decimal(18,2)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_subject",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_issuer",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "created_at",
+      "datetime(6)",
+      "NO",
+      "utc_timestamp(6)",
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "material_purchase_ibfk_1": {
+      "columns": [
+       "plant_id",
+       "material_id",
+       "movement_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "material_id",
+       "request_id"
+      ],
+      "references": "stock_movement"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "material_purchase_page": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "purchase_date",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "created_at",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       4,
+       "id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "movement_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id_2": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "material_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "movement_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "operational_action": {
+    "checks": {},
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "action",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {},
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "action",
+       0,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "operational_decision": {
+    "checks": {},
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "request_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "account_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "action",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "enabled",
+      "tinyint(1)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "reason",
+      "varchar(500)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "operational_decision_ibfk_1": {
+      "columns": [
+       "plant_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "plant"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "request_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "operational_grant": {
+    "checks": {},
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "group_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "account_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "action",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "enabled",
+      "tinyint(1)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "operational_grant_ibfk_1": {
+      "columns": [
+       "group_id",
+       "plant_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "group_id",
+       "id"
+      ],
+      "references": "plant"
+     },
+     "operational_grant_ibfk_2": {
+      "columns": [
+       "group_id",
+       "account_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "group_id",
+       "id"
+      ],
+      "references": "account"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "account_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "action",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "group_id": [
+      [
+       1,
+       "group_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "group_id_2": [
+      [
+       1,
+       "group_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "account_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "person_rule": {
+    "checks": {},
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "account_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "permission_key",
+      "varchar(80)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "sector_id",
+      "varchar(255)",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "decision",
+      "enum('allow','deny')",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "sector_scope",
+      "varchar(256)",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "STORED GENERATED",
+      "if(`sector_id` is null,'0',concat('1',`sector_id`))",
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "person_rule_ibfk_1": {
+      "columns": [
+       "plant_id",
+       "account_id"
+      ],
+      "on_delete": "CASCADE",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "account_id"
+      ],
+      "references": "user_policy"
+     },
+     "person_rule_ibfk_2": {
+      "columns": [
+       "plant_id",
+       "sector_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "id"
+      ],
+      "references": "sector"
+     }
+    },
+    "indexes": {
+     "plant_id": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "account_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "permission_key",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       4,
+       "sector_scope",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id_2": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "sector_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "piece_account": {
+    "checks": {},
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "part_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "piece_account_ibfk_1": {
+      "columns": [
+       "plant_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "plant"
+     },
+     "piece_account_ibfk_2": {
+      "columns": [
+       "part_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "item"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "part_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "part_id": [
+      [
+       1,
+       "part_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "piece_movement": {
+    "checks": {
+     "quantity": "`quantity` > 0"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "part_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "kind",
+      "varchar(20)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "quantity",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "physical_delta",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "reserved_delta",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "reason",
+      "varchar(500)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "origin",
+      "uuid",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_subject",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_issuer",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "created_at",
+      "datetime(6)",
+      "NO",
+      "utc_timestamp(6)",
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "piece_movement_ibfk_1": {
+      "columns": [
+       "plant_id",
+       "part_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "part_id"
+      ],
+      "references": "piece_account"
+     },
+     "piece_movement_ibfk_2": {
+      "columns": [
+       "plant_id",
+       "origin"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "id"
+      ],
+      "references": "piece_movement"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "piece_movement_page": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "created_at",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "piece_movement_part_page": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "part_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "created_at",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       4,
+       "id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "origin",
+       0,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "plant": {
+    "checks": {},
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "group_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "name",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "plant_ibfk_1": {
+      "columns": [
+       "group_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "business_group"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "group_id": [
+      [
+       1,
+       "group_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "group_id_2": [
+      [
+       1,
+       "group_id",
+       0,
+       null,
+       "HASH"
+      ],
+      [
+       2,
+       "name",
+       0,
+       null,
+       "HASH"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "plant_calendar": {
+    "checks": {},
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "time_zone",
+      "varchar(100)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "plant_calendar_ibfk_1": {
+      "columns": [
+       "plant_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "plant"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "product_base_price": {
+    "checks": {
+     "price_cents": "`price_cents` between 1 and 999999999999999"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "group_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "product_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "price_cents",
+      "bigint(20)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "product_base_price_ibfk_1": {
+      "columns": [
+       "group_id",
+       "plant_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "group_id",
+       "id"
+      ],
+      "references": "plant"
+     },
+     "product_base_price_ibfk_2": {
+      "columns": [
+       "group_id",
+       "product_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "group_id",
+       "id"
+      ],
+      "references": "item"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "product_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "group_id": [
+      [
+       1,
+       "group_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "group_id_2": [
+      [
+       1,
+       "group_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "product_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "product_channel_price": {
+    "checks": {
+     "fixed_override_cents": "`fixed_override_cents` between 0 and 999999999999999",
+     "reference_cents": "`reference_cents` between 1 and 999999999999999"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "group_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "product_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "channel_id",
+      "varchar(36)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "reference_cents",
+      "bigint(20)",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "fixed_override_cents",
+      "bigint(20)",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "product_channel_price_ibfk_1": {
+      "columns": [
+       "group_id",
+       "plant_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "group_id",
+       "id"
+      ],
+      "references": "plant"
+     },
+     "product_channel_price_ibfk_2": {
+      "columns": [
+       "group_id",
+       "product_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "group_id",
+       "id"
+      ],
+      "references": "item"
+     },
+     "product_channel_price_ibfk_3": {
+      "columns": [
+       "plant_id",
+       "channel_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "channel_id"
+      ],
+      "references": "sales_channel"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "product_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "channel_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "group_id": [
+      [
+       1,
+       "group_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "group_id_2": [
+      [
+       1,
+       "group_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "product_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "channel_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "product_sale": {
+    "checks": {
+     "CONSTRAINT_1": "`shipped` between 0 and `quantity` and `adjusted` between 0 and `shipped` and `inspected` between 0 and `shipped`",
+     "quantity": "`quantity` > 0",
+     "reference_price": "`reference_price` >= 0",
+     "unit_price": "`unit_price` >= 0"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "request_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "product_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "sale_date",
+      "date",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "channel",
+      "varchar(120)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "quantity",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "unit_price",
+      "decimal(15,2)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_subject",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_issuer",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "created_at",
+      "datetime(6)",
+      "NO",
+      "utc_timestamp(6)",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "legacy",
+      "tinyint(1)",
+      "NO",
+      "0",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "shipped",
+      "int(11)",
+      "NO",
+      "0",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "adjusted",
+      "int(11)",
+      "NO",
+      "0",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "inspected",
+      "int(11)",
+      "NO",
+      "0",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "cancelled_on",
+      "date",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "cancelled_by",
+      "longtext",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "cancelled_issuer",
+      "longtext",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "channel_id",
+      "varchar(120)",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "reference_price",
+      "decimal(15,2)",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "product_sale_ibfk_1": {
+      "columns": [
+       "plant_id",
+       "product_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "product_id"
+      ],
+      "references": "finished_stock"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "request_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "product_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "product_sale_page": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "sale_date",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "created_at",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       4,
+       "request_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "production_order": {
+    "checks": {
+     "CONSTRAINT_1": "`released_at` is null = (`released_by` is null) and `released_at` is null = (`released_issuer` is null)",
+     "materials": "json_valid(`materials`)",
+     "pieces": "json_valid(`pieces`)",
+     "quantity": "`quantity` > 0",
+     "stock_output": "json_valid(`stock_output`)"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "number",
+      "bigint(20)",
+      "NO",
+      null,
+      null,
+      "auto_increment",
+      null,
+      ""
+     ],
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "product_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "version",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "quantity",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "product_code",
+      "varchar(40)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "product_name",
+      "varchar(160)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "materials",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "pieces",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "created_at",
+      "datetime(6)",
+      "NO",
+      "utc_timestamp(6)",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "created_by",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "created_issuer",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "released_at",
+      "datetime(6)",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "released_by",
+      "longtext",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "released_issuer",
+      "longtext",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "closed_at",
+      "datetime(6)",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "closed_by",
+      "longtext",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "closed_issuer",
+      "longtext",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "closure_reason",
+      "varchar(500)",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "stock_output",
+      "longtext",
+      "YES",
+      "NULL",
+      "utf8mb4_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "plant_number",
+      "bigint(20)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "group_id",
+      "varchar(255)",
+      "NO",
+      "''",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "production_order_ibfk_1": {
+      "columns": [
+       "plant_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "plant"
+     },
+     "production_order_ibfk_2": {
+      "columns": [
+       "product_id",
+       "version"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "product_id",
+       "version"
+      ],
+      "references": "publication"
+     },
+     "production_order_plant_group": {
+      "columns": [
+       "group_id",
+       "plant_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "group_id",
+       "id"
+      ],
+      "references": "plant"
+     },
+     "production_order_product_group": {
+      "columns": [
+       "group_id",
+       "product_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "group_id",
+       "id"
+      ],
+      "references": "item"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "number",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "product_id": [
+      [
+       1,
+       "product_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "version",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "production_order_page": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "number",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "production_order_plant_group": [
+      [
+       1,
+       "group_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "production_order_plant_number": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "plant_number",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "production_order_product_group": [
+      [
+       1,
+       "group_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "product_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "production_stage_report": {
+    "checks": {
+     "CONSTRAINT_1": "`material_id` is null and `consumed` is null or `material_id` is not null and `consumed` is not null and `consumed` > 0",
+     "lost": "`lost` >= 0",
+     "piece_index": "`piece_index` >= 0",
+     "quantity": "`quantity` >= 0",
+     "stage_report_amount": "`quantity` > 0 or `lost` > 0",
+     "step_index": "`step_index` >= 0"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "sequence_id",
+      "bigint(20)",
+      "NO",
+      null,
+      null,
+      "auto_increment",
+      null,
+      ""
+     ],
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "order_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "request_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "piece_index",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "step_index",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "quantity",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "material_id",
+      "uuid",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "consumed",
+      "decimal(18,6)",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_name",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_issuer",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_subject",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "occurred_at",
+      "datetime(6)",
+      "NO",
+      "utc_timestamp(6)",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "lost",
+      "int(11)",
+      "NO",
+      "0",
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "production_stage_report_ibfk_1": {
+      "columns": [
+       "plant_id",
+       "order_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "id"
+      ],
+      "references": "production_order"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "sequence_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "order_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "request_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "report_history": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "order_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "sequence_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "publication": {
+    "checks": {
+     "body": "json_valid(`body`)"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "product_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "version",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "draft_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "published_at",
+      "datetime(6)",
+      "NO",
+      "utc_timestamp(6)",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "body",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_issuer",
+      "varchar(512)",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_snapshot",
+      "longtext",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "publication_ibfk_1": {
+      "columns": [
+       "product_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "item"
+     },
+     "publication_ibfk_2": {
+      "columns": [
+       "draft_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "draft"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "product_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "version",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "draft_id": [
+      [
+       1,
+       "draft_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "removed_record": {
+    "checks": {
+     "snapshot": "json_valid(`snapshot`)"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "sequence_id",
+      "bigint(20)",
+      "NO",
+      null,
+      null,
+      "auto_increment",
+      null,
+      ""
+     ],
+     [
+      "kind",
+      "enum('account','team','profile')",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "plant_id",
+      "varchar(255)",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "record_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "removed_at",
+      "datetime(6)",
+      "NO",
+      "utc_timestamp(6)",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "snapshot",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_bin",
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {},
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "sequence_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "removed_record_lookup": [
+      [
+       1,
+       "kind",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "record_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "role_action": {
+    "checks": {},
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "role_id",
+      "varchar(191)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "action",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "role_action_ibfk_1": {
+      "columns": [
+       "role_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "job_role"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "role_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "action",
+       0,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "sale_dispatch": {
+    "checks": {
+     "quantity": "`quantity` > 0"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "sale_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "event_date",
+      "date",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "quantity",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_subject",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_issuer",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "sale_dispatch_ibfk_1": {
+      "columns": [
+       "plant_id",
+       "sale_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "request_id"
+      ],
+      "references": "product_sale"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "sale_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "event_date",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "sale_return_event": {
+    "checks": {
+     "CONSTRAINT_1": "`kind` in ('adjustment','inspection') and `damaged` between 0 and `quantity` and (`kind` = 'inspection' or `damaged` = 0)",
+     "quantity": "`quantity` > 0"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "sale_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "dispatch_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "kind",
+      "varchar(12)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "event_date",
+      "date",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "quantity",
+      "int(11)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "damaged",
+      "int(11)",
+      "NO",
+      "0",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "reason",
+      "varchar(500)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_subject",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_issuer",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "sale_return_event_ibfk_1": {
+      "columns": [
+       "plant_id",
+       "sale_id",
+       "dispatch_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "sale_id",
+       "id"
+      ],
+      "references": "sale_dispatch"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "sale_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "dispatch_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       4,
+       "kind",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       5,
+       "id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "event_date",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "sales_channel": {
+    "checks": {
+     "active": "`active` in (0,1)",
+     "commission_bp": "`commission_bp` between 0 and 10000",
+     "fixed_cents": "`fixed_cents` between 0 and 999999999999999",
+     "payment_bp": "`payment_bp` between 0 and 10000",
+     "tax_bp": "`tax_bp` between 0 and 10000"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "channel_id",
+      "varchar(36)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "name",
+      "varchar(70)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "name_key",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "active",
+      "tinyint(1)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "commission_bp",
+      "int(11)",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "fixed_cents",
+      "bigint(20)",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "payment_bp",
+      "int(11)",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "tax_bp",
+      "int(11)",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "sales_channel_ibfk_1": {
+      "columns": [
+       "plant_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "plant"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "channel_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "name_key",
+       0,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "sector": {
+    "checks": {},
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "name",
+      "varchar(128)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "sector_ibfk_1": {
+      "columns": [
+       "plant_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "plant"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "stock_account": {
+    "checks": {
+     "opening_cost": "`opening_cost` >= 0"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "material_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "material_code",
+      "varchar(40)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "material_name",
+      "varchar(160)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "unit_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "unit_code",
+      "varchar(40)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "group_id",
+      "varchar(255)",
+      "NO",
+      "''",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "opening_cost",
+      "decimal(15,2)",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "stock_account_ibfk_1": {
+      "columns": [
+       "plant_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "plant"
+     },
+     "stock_account_material_group": {
+      "columns": [
+       "group_id",
+       "material_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "group_id",
+       "id"
+      ],
+      "references": "item"
+     },
+     "stock_account_plant_group": {
+      "columns": [
+       "group_id",
+       "plant_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "group_id",
+       "id"
+      ],
+      "references": "plant"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "material_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "stock_account_material_group": [
+      [
+       1,
+       "group_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "material_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "stock_account_plant_group": [
+      [
+       1,
+       "group_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "stock_movement": {
+    "checks": {
+     "stock_movement_kind": "`kind` in ('opening','receipt','internal') and `quantity` > 0 and `source_id` is null and `order_id` is null and `report_id` is null or `kind` = 'reversal' and `quantity` < 0 and `source_id` is not null and `order_id` is null and `report_id` is null or `kind` = 'consumption' and `quantity` < 0 and `source_id` is null and `order_id` is not null and `report_id` is not null"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "sequence_id",
+      "bigint(20)",
+      "NO",
+      null,
+      null,
+      "auto_increment",
+      null,
+      ""
+     ],
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "material_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "request_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "kind",
+      "varchar(16)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "quantity",
+      "decimal(18,6)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "source_id",
+      "uuid",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_issuer",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "actor_subject",
+      "longtext",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "occurred_at",
+      "datetime(6)",
+      "NO",
+      "utc_timestamp(6)",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "order_id",
+      "uuid",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "report_id",
+      "uuid",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "stock_consumption_reservation": {
+      "columns": [
+       "plant_id",
+       "material_id",
+       "order_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "material_id",
+       "order_id"
+      ],
+      "references": "stock_reservation"
+     },
+     "stock_movement_ibfk_1": {
+      "columns": [
+       "plant_id",
+       "material_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "material_id"
+      ],
+      "references": "stock_account"
+     },
+     "stock_movement_ibfk_2": {
+      "columns": [
+       "plant_id",
+       "material_id",
+       "source_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "material_id",
+       "request_id"
+      ],
+      "references": "stock_movement"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "sequence_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "request_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id_2": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "material_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "request_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "plant_id_3": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "material_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "source_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "stock_consumption_reservation": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "material_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "order_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "stock_movement_page": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "material_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "sequence_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "stock_report_movement": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "order_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "report_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "stock_reservation": {
+    "checks": {
+     "CONSTRAINT_1": "`relinquished` >= 0 and `relinquished` + `consumed` <= `quantity`",
+     "quantity": "`quantity` > 0",
+     "stock_reservation_consumed": "`consumed` >= 0 and `consumed` <= `quantity`"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "material_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "order_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "quantity",
+      "decimal(18,6)",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "consumed",
+      "decimal(18,6)",
+      "NO",
+      "0.000000",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "relinquished",
+      "decimal(18,6)",
+      "NO",
+      "0.000000",
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "stock_reservation_ibfk_1": {
+      "columns": [
+       "plant_id",
+       "material_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "material_id"
+      ],
+      "references": "stock_account"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "material_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "order_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "team_member": {
+    "checks": {},
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "group_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "sector_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "account_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "team_member_ibfk_1": {
+      "columns": [
+       "group_id",
+       "plant_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "group_id",
+       "id"
+      ],
+      "references": "plant"
+     },
+     "team_member_ibfk_2": {
+      "columns": [
+       "plant_id",
+       "sector_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "id"
+      ],
+      "references": "sector"
+     },
+     "team_member_ibfk_3": {
+      "columns": [
+       "group_id",
+       "account_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "group_id",
+       "id"
+      ],
+      "references": "account"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "sector_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       3,
+       "account_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "group_id": [
+      [
+       1,
+       "group_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "group_id_2": [
+      [
+       1,
+       "group_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "account_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "tenant": {
+    "checks": {
+     "CONSTRAINT_1": "`active` = 1 = (`suspended_at` is null)",
+     "active": "`active` in (0,1)"
+    },
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "group_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "issuer",
+      "varchar(512)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "jwks_uri",
+      "varchar(1024)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "realm",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "web_host",
+      "varchar(255)",
+      "YES",
+      "NULL",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "directory_client",
+      "varchar(255)",
+      "NO",
+      "'erp-directory'",
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "active",
+      "tinyint(1)",
+      "NO",
+      "1",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "suspended_at",
+      "datetime(6)",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "tenant_ibfk_1": {
+      "columns": [
+       "group_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "business_group"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "group_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "tenant_issuer": [
+      [
+       1,
+       "issuer",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "active",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "web_host": [
+      [
+       1,
+       "web_host",
+       0,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   },
+   "user_policy": {
+    "checks": {},
+    "collation": "utf8mb4_nopad_bin",
+    "columns": [
+     [
+      "plant_id",
+      "varchar(255)",
+      "NO",
+      null,
+      "utf8mb4_nopad_bin",
+      "",
+      null,
+      ""
+     ],
+     [
+      "account_id",
+      "uuid",
+      "NO",
+      null,
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "administrator",
+      "tinyint(1)",
+      "NO",
+      "0",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "revision",
+      "int(11)",
+      "NO",
+      "1",
+      null,
+      "",
+      null,
+      ""
+     ],
+     [
+      "profile_id",
+      "uuid",
+      "YES",
+      "NULL",
+      null,
+      "",
+      null,
+      ""
+     ]
+    ],
+    "comment": "",
+    "engine": "InnoDB",
+    "foreign_keys": {
+     "user_policy_ibfk_1": {
+      "columns": [
+       "plant_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "plant"
+     },
+     "user_policy_ibfk_2": {
+      "columns": [
+       "account_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "id"
+      ],
+      "references": "account"
+     },
+     "user_policy_profile": {
+      "columns": [
+       "plant_id",
+       "profile_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "referenced": [
+       "plant_id",
+       "id"
+      ],
+      "references": "access_profile"
+     }
+    },
+    "indexes": {
+     "PRIMARY": [
+      [
+       1,
+       "plant_id",
+       0,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "account_id",
+       0,
+       null,
+       "BTREE"
+      ]
+     ],
+     "account_id": [
+      [
+       1,
+       "account_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ],
+     "user_policy_profile": [
+      [
+       1,
+       "plant_id",
+       1,
+       null,
+       "BTREE"
+      ],
+      [
+       2,
+       "profile_id",
+       1,
+       null,
+       "BTREE"
+      ]
+     ]
+    },
+    "row_format": "Dynamic"
+   }
+  },
+  "triggers": {
+   "access_audit_append_only_delete": {
+    "event": "DELETE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "access_audit",
+    "timing": "BEFORE"
+   },
+   "access_audit_append_only_update": {
+    "event": "UPDATE",
+    "order": 1,
+    "statement": "begin if not (old.result = 'denied' and old.id <=> new.id and old.occurred_at <=> new.occurred_at and old.actor <=> new.actor and old.issuer <=> new.issuer and old.actor_name <=> new.actor_name and old.group_id <=> new.group_id and old.plant_id <=> new.plant_id and old.action <=> new.action and old.target <=> new.target and old.result <=> new.result and old.reason <=> new.reason and old.ip <=> new.ip and old.correlation <=> new.correlation) then signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'; end if; end",
+    "table": "access_audit",
+    "timing": "BEFORE"
+   },
+   "access_profile_right_plant": {
+    "event": "INSERT",
+    "order": 1,
+    "statement": "set new.plant_id = (select plant_id from access_profile where id = new.profile_id)",
+    "table": "access_profile_right",
+    "timing": "BEFORE"
+   },
+   "assembly_receipt_append_only_delete": {
+    "event": "DELETE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "assembly_receipt",
+    "timing": "BEFORE"
+   },
+   "assembly_receipt_append_only_update": {
+    "event": "UPDATE",
+    "order": 1,
+    "statement": "begin if not (old.plant_id <=> new.plant_id and old.order_id <=> new.order_id and old.separation_id <=> new.separation_id and old.receipt_id <=> new.receipt_id) then signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'; end if; end",
+    "table": "assembly_receipt",
+    "timing": "BEFORE"
+   },
+   "assembly_separation_append_only_delete": {
+    "event": "DELETE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "assembly_separation",
+    "timing": "BEFORE"
+   },
+   "assembly_separation_append_only_update": {
+    "event": "UPDATE",
+    "order": 1,
+    "statement": "begin if not (old.plant_id <=> new.plant_id and old.order_id <=> new.order_id and old.id <=> new.id and old.quantity <=> new.quantity and old.created_at <=> new.created_at and old.actor_issuer <=> new.actor_issuer and old.actor_subject <=> new.actor_subject) then signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'; end if; end",
+    "table": "assembly_separation",
+    "timing": "BEFORE"
+   },
+   "external_return_append_only_delete": {
+    "event": "DELETE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "external_return",
+    "timing": "BEFORE"
+   },
+   "external_return_append_only_update": {
+    "event": "UPDATE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "external_return",
+    "timing": "BEFORE"
+   },
+   "external_shipment_append_only_delete": {
+    "event": "DELETE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "external_shipment",
+    "timing": "BEFORE"
+   },
+   "external_shipment_append_only_update": {
+    "event": "UPDATE",
+    "order": 1,
+    "statement": "begin if not (old.plant_id <=> new.plant_id and old.id <=> new.id and old.order_id <=> new.order_id and old.piece_index <=> new.piece_index and old.partner <=> new.partner and old.shipped <=> new.shipped and old.quantity <=> new.quantity and old.unit_price <=> new.unit_price and old.actor_subject <=> new.actor_subject and old.actor_issuer <=> new.actor_issuer and old.material_id <=> new.material_id and old.material_unit <=> new.material_unit and old.lot_number <=> new.lot_number and old.plant_lot_number <=> new.plant_lot_number and old.order_number <=> new.order_number and old.contract_unit <=> new.contract_unit and old.release_on_completion <=> new.release_on_completion) then signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'; end if; end",
+    "table": "external_shipment",
+    "timing": "BEFORE"
+   },
+   "external_shipment_plant_lot_number": {
+    "event": "INSERT",
+    "order": 1,
+    "statement": "begin declare locked varchar(255); select id into locked from plant where id = new.plant_id for update; set new.plant_lot_number = (select coalesce(max(plant_lot_number), 0) + 1 from external_shipment where plant_id = new.plant_id); end",
+    "table": "external_shipment",
+    "timing": "BEFORE"
+   },
+   "external_supplement_append_only_delete": {
+    "event": "DELETE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "external_supplement",
+    "timing": "BEFORE"
+   },
+   "external_supplement_append_only_update": {
+    "event": "UPDATE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "external_supplement",
+    "timing": "BEFORE"
+   },
+   "finished_kit_receipt_append_only_delete": {
+    "event": "DELETE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "finished_kit_receipt",
+    "timing": "BEFORE"
+   },
+   "finished_kit_receipt_append_only_update": {
+    "event": "UPDATE",
+    "order": 1,
+    "statement": "begin if not (old.plant_id <=> new.plant_id and old.order_id <=> new.order_id and old.request_id <=> new.request_id and old.quantity <=> new.quantity and old.actor_name <=> new.actor_name and old.actor_subject <=> new.actor_subject and old.actor_issuer <=> new.actor_issuer and old.received_at <=> new.received_at) then signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'; end if; end",
+    "table": "finished_kit_receipt",
+    "timing": "BEFORE"
+   },
+   "immutable_publication_delete": {
+    "event": "DELETE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Publica\u00e7\u00f5es s\u00e3o imut\u00e1veis'",
+    "table": "publication",
+    "timing": "BEFORE"
+   },
+   "immutable_publication_update": {
+    "event": "UPDATE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Publica\u00e7\u00f5es s\u00e3o imut\u00e1veis'",
+    "table": "publication",
+    "timing": "BEFORE"
+   },
+   "internal_consumption_append_only_delete": {
+    "event": "DELETE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "internal_consumption",
+    "timing": "BEFORE"
+   },
+   "internal_consumption_append_only_update": {
+    "event": "UPDATE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "internal_consumption",
+    "timing": "BEFORE"
+   },
+   "internal_receipt_append_only_delete": {
+    "event": "DELETE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "internal_receipt",
+    "timing": "BEFORE"
+   },
+   "internal_receipt_append_only_update": {
+    "event": "UPDATE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "internal_receipt",
+    "timing": "BEFORE"
+   },
+   "item_photo_group": {
+    "event": "INSERT",
+    "order": 1,
+    "statement": "set new.group_id = (select group_id from item where id = new.item_id)",
+    "table": "item_photo",
+    "timing": "BEFORE"
+   },
+   "kit_correction_append_only_delete": {
+    "event": "DELETE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "kit_correction",
+    "timing": "BEFORE"
+   },
+   "kit_correction_append_only_update": {
+    "event": "UPDATE",
+    "order": 1,
+    "statement": "begin if not (old.plant_id <=> new.plant_id and old.order_id <=> new.order_id and old.id <=> new.id and old.receipt_id <=> new.receipt_id and old.revision <=> new.revision and old.prior <=> new.prior and old.counted <=> new.counted and old.reason <=> new.reason and old.actor_subject <=> new.actor_subject and old.actor_issuer <=> new.actor_issuer and old.created_at <=> new.created_at) then signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'; end if; end",
+    "table": "kit_correction",
+    "timing": "BEFORE"
+   },
+   "material_purchase_append_only_delete": {
+    "event": "DELETE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "material_purchase",
+    "timing": "BEFORE"
+   },
+   "material_purchase_append_only_update": {
+    "event": "UPDATE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "material_purchase",
+    "timing": "BEFORE"
+   },
+   "piece_movement_append_only_delete": {
+    "event": "DELETE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "piece_movement",
+    "timing": "BEFORE"
+   },
+   "piece_movement_append_only_update": {
+    "event": "UPDATE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "piece_movement",
+    "timing": "BEFORE"
+   },
+   "product_sale_append_only_delete": {
+    "event": "DELETE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "product_sale",
+    "timing": "BEFORE"
+   },
+   "product_sale_append_only_update": {
+    "event": "UPDATE",
+    "order": 1,
+    "statement": "begin if not (old.plant_id <=> new.plant_id and old.request_id <=> new.request_id and old.product_id <=> new.product_id and old.sale_date <=> new.sale_date and old.channel <=> new.channel and old.quantity <=> new.quantity and old.unit_price <=> new.unit_price and old.actor_subject <=> new.actor_subject and old.actor_issuer <=> new.actor_issuer and old.created_at <=> new.created_at and old.legacy <=> new.legacy and old.channel_id <=> new.channel_id and old.reference_price <=> new.reference_price) then signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'; end if; end",
+    "table": "product_sale",
+    "timing": "BEFORE"
+   },
+   "production_order_plant_number": {
+    "event": "INSERT",
+    "order": 1,
+    "statement": "begin declare locked varchar(255); declare grp varchar(255); select id, group_id into locked, grp from plant where id = new.plant_id for update; set new.group_id = grp; set new.plant_number = (select coalesce(max(plant_number), 0) + 1 from production_order where plant_id = new.plant_id); end",
+    "table": "production_order",
+    "timing": "BEFORE"
+   },
+   "production_stage_report_append_only_delete": {
+    "event": "DELETE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "production_stage_report",
+    "timing": "BEFORE"
+   },
+   "production_stage_report_append_only_update": {
+    "event": "UPDATE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "production_stage_report",
+    "timing": "BEFORE"
+   },
+   "removed_record_append_only_delete": {
+    "event": "DELETE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "removed_record",
+    "timing": "BEFORE"
+   },
+   "removed_record_append_only_update": {
+    "event": "UPDATE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "removed_record",
+    "timing": "BEFORE"
+   },
+   "sale_dispatch_append_only_delete": {
+    "event": "DELETE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "sale_dispatch",
+    "timing": "BEFORE"
+   },
+   "sale_dispatch_append_only_update": {
+    "event": "UPDATE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "sale_dispatch",
+    "timing": "BEFORE"
+   },
+   "sale_return_event_append_only_delete": {
+    "event": "DELETE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "sale_return_event",
+    "timing": "BEFORE"
+   },
+   "sale_return_event_append_only_update": {
+    "event": "UPDATE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "sale_return_event",
+    "timing": "BEFORE"
+   },
+   "stock_account_group": {
+    "event": "INSERT",
+    "order": 1,
+    "statement": "set new.group_id = (select group_id from plant where id = new.plant_id)",
+    "table": "stock_account",
+    "timing": "BEFORE"
+   },
+   "stock_movement_append_only_delete": {
+    "event": "DELETE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "stock_movement",
+    "timing": "BEFORE"
+   },
+   "stock_movement_append_only_update": {
+    "event": "UPDATE",
+    "order": 1,
+    "statement": "signal sqlstate '45000' set message_text = 'Lan\u00e7amento s\u00f3 aceita inclus\u00e3o; corrija por estorno'",
+    "table": "stock_movement",
+    "timing": "BEFORE"
+   }
+  },
+  "views": {
+   "account_display": {
+    "check_option": "NONE",
+    "definition": "select `account`.`issuer` AS `issuer`,`account`.`subject` AS `subject`,`account`.`name` AS `name`,`account`.`removed_at` is not null AS `removed` from `account`",
+    "security": "DEFINER"
+   },
+   "assembly_separation_balance": {
+    "check_option": "NONE",
+    "definition": "select `s`.`plant_id` AS `plant_id`,`s`.`order_id` AS `order_id`,`s`.`id` AS `id`,`s`.`quantity` AS `quantity`,`s`.`cancelled` AS `cancelled`,`s`.`created_at` AS `created_at`,coalesce(sum(`a`.`quantity`),0) AS `consumed` from (`assembly_separation` `s` left join `assembly_receipt` `a` on(`a`.`plant_id` = `s`.`plant_id` and `a`.`order_id` = `s`.`order_id` and `a`.`separation_id` = `s`.`id`)) group by `s`.`plant_id`,`s`.`order_id`,`s`.`id`,`s`.`quantity`,`s`.`cancelled`,`s`.`created_at`",
+    "security": "DEFINER"
+   },
+   "effective_action": {
+    "check_option": "NONE",
+    "definition": "select `r`.`account_id` AS `account_id`,`r`.`issuer` AS `issuer`,`r`.`subject` AS `subject`,`r`.`group_id` AS `group_id`,`r`.`plant_id` AS `plant_id`,`r`.`sector_id` AS `sector_id`,`r`.`role_id` AS `role_id`,`r`.`group_wide` AS `group_wide`,`ra`.`action` AS `action` from (`effective_role` `r` join `role_action` `ra` on(`ra`.`role_id` = `r`.`role_id`)) where (`ra`.`action` not in ('engineering.edit','engineering.publish','account.suspend') or `r`.`group_wide` <> 0) and !exists(select 1 from `operational_grant` `g` where `g`.`plant_id` = `r`.`plant_id` and `g`.`account_id` = `r`.`account_id` and `g`.`action` = `ra`.`action` and `g`.`enabled` = 0 limit 1) union select `r`.`account_id` AS `account_id`,`r`.`issuer` AS `issuer`,`r`.`subject` AS `subject`,`r`.`group_id` AS `group_id`,`r`.`plant_id` AS `plant_id`,NULL AS `NULL`,`r`.`role_id` AS `role_id`,0 AS `FALSE`,`g`.`action` AS `action` from (`effective_role` `r` join `operational_grant` `g` on(`g`.`account_id` = `r`.`account_id` and `g`.`plant_id` = `r`.`plant_id`)) where `g`.`enabled` is true union select `r`.`account_id` AS `account_id`,`r`.`issuer` AS `issuer`,`r`.`subject` AS `subject`,`r`.`group_id` AS `group_id`,`r`.`plant_id` AS `plant_id`,`r`.`sector_id` AS `sector_id`,`r`.`role_id` AS `role_id`,`r`.`group_wide` AS `group_wide`,`op`.`action` AS `action` from (`effective_role` `r` join `operational_action` `op`) where `r`.`role_id` = 'admin' and `r`.`sector_id` is null",
+    "security": "DEFINER"
+   },
+   "effective_role": {
+    "check_option": "NONE",
+    "definition": "select `a`.`id` AS `account_id`,`a`.`issuer` AS `issuer`,`a`.`subject` AS `subject`,`p`.`group_id` AS `group_id`,`p`.`id` AS `plant_id`,`b`.`sector_id` AS `sector_id`,`b`.`role_id` AS `role_id`,`b`.`plant_id` is null AS `group_wide` from ((`account` `a` join `assignment` `b` on(`b`.`account_id` = `a`.`id`)) join `plant` `p` on(`p`.`group_id` = `b`.`group_id` and (`b`.`plant_id` is null or `b`.`plant_id` = `p`.`id`))) where `a`.`active` is true",
+    "security": "DEFINER"
+   },
+   "external_lot_balance": {
+    "check_option": "NONE",
+    "definition": "select `s`.`plant_id` AS `plant_id`,`s`.`id` AS `id`,`s`.`order_id` AS `order_id`,`s`.`plant_lot_number` AS `lot_number`,`s`.`partner` AS `partner`,`s`.`contract_unit` AS `contract_unit`,`s`.`quantity` AS `quantity`,coalesce(`r`.`delivered`,0) AS `delivered`,coalesce(`r`.`lost`,0) AS `lost`,`s`.`quantity` - coalesce(`r`.`delivered`,0) - if(`s`.`release_on_completion`,0,coalesce(`r`.`lost`,0)) AS `pending` from (`external_shipment` `s` left join (select `external_return`.`plant_id` AS `plant_id`,`external_return`.`shipment_id` AS `shipment_id`,sum(`external_return`.`returned`) AS `delivered`,sum(`external_return`.`lost`) AS `lost` from `external_return` group by `external_return`.`plant_id`,`external_return`.`shipment_id`) `r` on(`r`.`plant_id` = `s`.`plant_id` and `r`.`shipment_id` = `s`.`id`))",
+    "security": "DEFINER"
+   },
+   "internal_receipt_author": {
+    "check_option": "NONE",
+    "definition": "select `r`.`plant_id` AS `plant_id`,`r`.`order_id` AS `order_id`,`r`.`request_id` AS `request_id`,`r`.`material_id` AS `material_id`,`r`.`unit_id` AS `unit_id`,`r`.`accepted` AS `accepted`,`r`.`lost` AS `lost`,`r`.`movement_id` AS `movement_id`,`r`.`actor_name` AS `actor_name`,`r`.`actor_subject` AS `actor_subject`,`r`.`actor_issuer` AS `actor_issuer`,`r`.`received_at` AS `received_at`,case when coalesce(`a`.`removed`,0) then concat(`r`.`actor_name`,' (Removido)') else `r`.`actor_name` end AS `display_actor` from (`internal_receipt` `r` left join `account_display` `a` on(`a`.`issuer` = `r`.`actor_issuer` and `a`.`subject` = `r`.`actor_subject`))",
+    "security": "DEFINER"
+   },
+   "item_label": {
+    "check_option": "NONE",
+    "definition": "select `item`.`id` AS `id`,`item`.`name` AS `name` from `item`",
+    "security": "DEFINER"
+   },
+   "kit_correction_author": {
+    "check_option": "NONE",
+    "definition": "select `c`.`plant_id` AS `plant_id`,`c`.`order_id` AS `order_id`,`c`.`id` AS `id`,`c`.`receipt_id` AS `receipt_id`,`c`.`revision` AS `revision`,`c`.`prior` AS `prior`,`c`.`counted` AS `counted`,`c`.`reason` AS `reason`,`c`.`actor_subject` AS `actor_subject`,`c`.`actor_issuer` AS `actor_issuer`,`c`.`created_at` AS `created_at`,`c`.`state` AS `state`,`c`.`resolution` AS `resolution`,`c`.`resolved_at` AS `resolved_at`,`c`.`resolved_by` AS `resolved_by`,`c`.`resolved_issuer` AS `resolved_issuer`,case when coalesce(`a`.`removed`,0) then concat(`a`.`name`,' (Removido)') else coalesce(`a`.`name`,`c`.`actor_subject`) end AS `display_actor` from (`kit_correction` `c` left join `account_display` `a` on(`a`.`issuer` = `c`.`actor_issuer` and `a`.`subject` = `c`.`actor_subject`))",
+    "security": "DEFINER"
+   },
+   "management_posting": {
+    "check_option": "NONE",
+    "definition": "select `sales_management_posting`.`plant_id` AS `plant_id`,`sales_management_posting`.`metric` AS `metric`,`sales_management_posting`.`id` AS `id`,`sales_management_posting`.`source_id` AS `source_id`,`sales_management_posting`.`dispatch_id` AS `dispatch_id`,`sales_management_posting`.`kind` AS `kind`,`sales_management_posting`.`event_date` AS `event_date`,`sales_management_posting`.`label` AS `label`,`sales_management_posting`.`quantity` AS `quantity`,`sales_management_posting`.`unit_price` AS `unit_price`,`sales_management_posting`.`amount` AS `amount` from `sales_management_posting` union all select `outsourcing_management_posting`.`plant_id` AS `plant_id`,`outsourcing_management_posting`.`metric` AS `metric`,`outsourcing_management_posting`.`id` AS `id`,`outsourcing_management_posting`.`source_id` AS `source_id`,`outsourcing_management_posting`.`dispatch_id` AS `dispatch_id`,`outsourcing_management_posting`.`kind` AS `kind`,`outsourcing_management_posting`.`event_date` AS `event_date`,`outsourcing_management_posting`.`label` AS `label`,`outsourcing_management_posting`.`quantity` AS `quantity`,`outsourcing_management_posting`.`unit_price` AS `unit_price`,`outsourcing_management_posting`.`amount` AS `amount` from `outsourcing_management_posting`",
+    "security": "DEFINER"
+   },
+   "order_label": {
+    "check_option": "NONE",
+    "definition": "select `production_order`.`plant_id` AS `plant_id`,`production_order`.`id` AS `id`,`production_order`.`plant_number` AS `number`,`production_order`.`product_name` AS `product_name` from `production_order`",
+    "security": "DEFINER"
+   },
+   "outsourcing_management_posting": {
+    "check_option": "NONE",
+    "definition": "select `s`.`plant_id` AS `plant_id`,'outsourcing' AS `metric`,`s`.`release_event` AS `id`,`s`.`id` AS `source_id`,cast(NULL as uuid) AS `dispatch_id`,'release' AS `kind`,`s`.`release_date` AS `event_date`,concat(`s`.`partner`,' \u00b7 OS ',`o`.`number`) AS `label`,`s`.`quantity` AS `quantity`,`s`.`unit_price` AS `unit_price`,`s`.`quantity` * `s`.`unit_price` AS `amount` from (`external_shipment` `s` join `order_label` `o` on(`o`.`plant_id` = `s`.`plant_id` and `o`.`id` = `s`.`order_id`)) where `s`.`release_event` is not null",
+    "security": "DEFINER"
+   },
+   "production_shift_event": {
+    "check_option": "NONE",
+    "definition": "select `production_order`.`plant_id` AS `plant_id`,'production.read' AS `grant_name`,'order' AS `kind`,`production_order`.`id` AS `source_id`,`production_order`.`id` AS `order_id`,`production_order`.`product_name` AS `label`,`production_order`.`created_at` AS `occurred_at`,1 AS `quantity`,'OS' AS `unit`,cast(NULL as date) AS `commercial_date`,`production_order`.`id` AS `record_id` from `production_order` union all select `r`.`plant_id` AS `plant_id`,'production.read' AS `production.read`,'stage' AS `stage`,`r`.`request_id` AS `request_id`,`r`.`order_id` AS `order_id`,concat(`o`.`product_name`,' \u00b7 ',json_unquote(json_extract(`o`.`pieces`,concat('$[',`r`.`piece_index`,'].name'))),' \u00b7 ',json_unquote(json_extract(`o`.`pieces`,concat('$[',`r`.`piece_index`,'].steps[',`r`.`step_index`,']')))) AS `Name_exp_6`,`r`.`occurred_at` AS `occurred_at`,`r`.`quantity` AS `quantity`,'pe\u00e7as' AS `pe\u00e7as`,NULL AS `NULL`,`r`.`order_id` AS `order_id` from (`production_stage_report` `r` join `production_order` `o` on(`o`.`plant_id` = `r`.`plant_id` and `o`.`id` = `r`.`order_id`)) union all select `r`.`plant_id` AS `plant_id`,'production.read' AS `production.read`,'finished' AS `finished`,`r`.`request_id` AS `request_id`,`r`.`order_id` AS `order_id`,`o`.`product_name` AS `product_name`,`r`.`received_at` AS `received_at`,`r`.`quantity` AS `quantity`,'kits' AS `kits`,NULL AS `NULL`,`r`.`order_id` AS `order_id` from (`finished_kit_receipt` `r` join `production_order` `o` on(`o`.`plant_id` = `r`.`plant_id` and `o`.`id` = `r`.`order_id`)) union all select `c`.`plant_id` AS `plant_id`,'production.read' AS `production.read`,'finished' AS `finished`,`c`.`id` AS `id`,`c`.`order_id` AS `order_id`,concat(`o`.`product_name`,' \u00b7 ',`c`.`reason`) AS `concat(o.product_name,' \u00b7 ',c.reason)`,coalesce(`c`.`resolved_at`,`c`.`created_at`) AS `coalesce(c.resolved_at,c.created_at)`,`c`.`counted` - `c`.`prior` AS `c.counted-c.prior`,'kits' AS `kits`,NULL AS `NULL`,`c`.`order_id` AS `order_id` from (`kit_correction` `c` join `production_order` `o` on(`o`.`plant_id` = `c`.`plant_id` and `o`.`id` = `c`.`order_id`)) where `c`.`state` = 'applied'",
+    "security": "DEFINER"
+   },
+   "purchasing_shift_event": {
+    "check_option": "NONE",
+    "definition": "select `p`.`plant_id` AS `plant_id`,'purchases.read' AS `grant_name`,'purchase' AS `kind`,`p`.`id` AS `source_id`,cast(NULL as uuid) AS `order_id`,concat(`i`.`name`,' \u00b7 ',`p`.`supplier`) AS `label`,`p`.`created_at` AS `occurred_at`,`p`.`amount` AS `quantity`,'R$' AS `unit`,`p`.`purchase_date` AS `commercial_date`,`p`.`id` AS `record_id` from (`material_purchase` `p` join `item_label` `i` on(`i`.`id` = `p`.`material_id`)) union all select `p`.`plant_id` AS `plant_id`,'purchases.read' AS `purchases.read`,'purchase' AS `purchase`,`s`.`request_id` AS `request_id`,NULL AS `NULL`,concat('Estorno \u00b7 ',`i`.`name`,' \u00b7 ',`p`.`supplier`) AS `concat('Estorno \u00b7 ',i.name,' \u00b7 ',p.supplier)`,`s`.`occurred_at` AS `occurred_at`,-`p`.`amount` AS `-p.amount`,'R$' AS `R$`,NULL AS `NULL`,`p`.`id` AS `id` from ((`material_purchase` `p` join `item_label` `i` on(`i`.`id` = `p`.`material_id`)) join `stock_reversal` `s` on(`s`.`plant_id` = `p`.`plant_id` and `s`.`source_id` = `p`.`movement_id`))",
+    "security": "DEFINER"
+   },
+   "sales_management_posting": {
+    "check_option": "NONE",
+    "definition": "select `d`.`plant_id` AS `plant_id`,'sales' AS `metric`,`d`.`id` AS `id`,`d`.`sale_id` AS `source_id`,`d`.`id` AS `dispatch_id`,'shipment' AS `kind`,`d`.`event_date` AS `event_date`,concat(`i`.`name`,' \u00b7 ',`s`.`channel`) AS `label`,`d`.`quantity` AS `quantity`,`s`.`unit_price` AS `unit_price`,`d`.`quantity` * `s`.`unit_price` AS `amount` from ((`sale_dispatch` `d` join `product_sale` `s` on(`s`.`plant_id` = `d`.`plant_id` and `s`.`request_id` = `d`.`sale_id`)) join `item_label` `i` on(`i`.`id` = `s`.`product_id`)) union all select `e`.`plant_id` AS `plant_id`,'sales' AS `sales`,`e`.`id` AS `id`,`e`.`sale_id` AS `sale_id`,`e`.`dispatch_id` AS `dispatch_id`,'adjustment' AS `adjustment`,`e`.`event_date` AS `event_date`,concat(`i`.`name`,' \u00b7 ',`e`.`reason`) AS `concat(i.name,' \u00b7 ',e.reason)`,-`e`.`quantity` AS `-e.quantity`,`s`.`unit_price` AS `unit_price`,-`e`.`quantity` * `s`.`unit_price` AS `-e.quantity*s.unit_price` from ((`sale_return_event` `e` join `product_sale` `s` on(`s`.`plant_id` = `e`.`plant_id` and `s`.`request_id` = `e`.`sale_id`)) join `item_label` `i` on(`i`.`id` = `s`.`product_id`)) where `e`.`kind` = 'adjustment'",
+    "security": "DEFINER"
+   },
+   "sales_shift_event": {
+    "check_option": "NONE",
+    "definition": "select `s`.`plant_id` AS `plant_id`,'sales.read' AS `grant_name`,'sale' AS `kind`,`s`.`request_id` AS `source_id`,cast(NULL as uuid) AS `order_id`,concat(`i`.`name`,' \u00b7 ',`s`.`channel`) AS `label`,`s`.`created_at` AS `occurred_at`,`s`.`quantity` AS `quantity`,'kits' AS `unit`,`s`.`sale_date` AS `commercial_date`,`s`.`request_id` AS `record_id` from (`product_sale` `s` join `item_label` `i` on(`i`.`id` = `s`.`product_id`))",
+    "security": "DEFINER"
+   },
+   "shift_event": {
+    "check_option": "NONE",
+    "definition": "select `production_shift_event`.`plant_id` AS `plant_id`,`production_shift_event`.`grant_name` AS `grant_name`,`production_shift_event`.`kind` AS `kind`,`production_shift_event`.`source_id` AS `source_id`,`production_shift_event`.`order_id` AS `order_id`,`production_shift_event`.`label` AS `label`,`production_shift_event`.`occurred_at` AS `occurred_at`,`production_shift_event`.`quantity` AS `quantity`,`production_shift_event`.`unit` AS `unit`,`production_shift_event`.`commercial_date` AS `commercial_date`,`production_shift_event`.`record_id` AS `record_id` from `production_shift_event` union all select `sales_shift_event`.`plant_id` AS `plant_id`,`sales_shift_event`.`grant_name` AS `grant_name`,`sales_shift_event`.`kind` AS `kind`,`sales_shift_event`.`source_id` AS `source_id`,`sales_shift_event`.`order_id` AS `order_id`,`sales_shift_event`.`label` AS `label`,`sales_shift_event`.`occurred_at` AS `occurred_at`,`sales_shift_event`.`quantity` AS `quantity`,`sales_shift_event`.`unit` AS `unit`,`sales_shift_event`.`commercial_date` AS `commercial_date`,`sales_shift_event`.`record_id` AS `record_id` from `sales_shift_event` union all select `purchasing_shift_event`.`plant_id` AS `plant_id`,`purchasing_shift_event`.`grant_name` AS `grant_name`,`purchasing_shift_event`.`kind` AS `kind`,`purchasing_shift_event`.`source_id` AS `source_id`,`purchasing_shift_event`.`order_id` AS `order_id`,`purchasing_shift_event`.`label` AS `label`,`purchasing_shift_event`.`occurred_at` AS `occurred_at`,`purchasing_shift_event`.`quantity` AS `quantity`,`purchasing_shift_event`.`unit` AS `unit`,`purchasing_shift_event`.`commercial_date` AS `commercial_date`,`purchasing_shift_event`.`record_id` AS `record_id` from `purchasing_shift_event`",
+    "security": "DEFINER"
+   },
+   "stage_report_author": {
+    "check_option": "NONE",
+    "definition": "select `r`.`sequence_id` AS `sequence_id`,`r`.`plant_id` AS `plant_id`,`r`.`order_id` AS `order_id`,`r`.`request_id` AS `request_id`,`r`.`piece_index` AS `piece_index`,`r`.`step_index` AS `step_index`,`r`.`quantity` AS `quantity`,`r`.`material_id` AS `material_id`,`r`.`consumed` AS `consumed`,`r`.`actor_name` AS `actor_name`,`r`.`actor_issuer` AS `actor_issuer`,`r`.`actor_subject` AS `actor_subject`,`r`.`occurred_at` AS `occurred_at`,`r`.`lost` AS `lost`,case when coalesce(`a`.`removed`,0) then concat(`r`.`actor_name`,' (Removido)') else `r`.`actor_name` end AS `display_actor` from (`production_stage_report` `r` left join `account_display` `a` on(`a`.`issuer` = `r`.`actor_issuer` and `a`.`subject` = `r`.`actor_subject`))",
+    "security": "DEFINER"
+   },
+   "stock_reversal": {
+    "check_option": "NONE",
+    "definition": "select `stock_movement`.`plant_id` AS `plant_id`,`stock_movement`.`source_id` AS `source_id`,`stock_movement`.`request_id` AS `request_id`,`stock_movement`.`occurred_at` AS `occurred_at` from `stock_movement` where `stock_movement`.`source_id` is not null",
+    "security": "DEFINER"
+   }
+  }
+ }
+}
