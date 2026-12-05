@@ -31,7 +31,7 @@ export function ShiftDashboard() {
   const [until, setUntil] = useState(() => todayIn(timeZone));
   const { revision: refresh, refresh: update } = useLiveRefresh(30_000);
   const { whole, metrics: visible } = dashboardAccess(plant);
-  useDashboardChanges(api, update, whole);
+  const crowded = useDashboardChanges(api, update, whole);
   const ordered = Boolean(from && until && from <= until);
   const valid = ordered && withinYear(from, until);
   const query = new URLSearchParams({ from, until }).toString();
@@ -40,6 +40,7 @@ export function ShiftDashboard() {
     <div className="shift-dashboard">
       <div className="shift-title">
         <h2>Situação atual</h2>
+        {crowded && <span className="shift-note">atualizando a cada 30 s</span>}
         <button onClick={update}>Atualizar painel</button>
       </div>
       <CurrentSituation refresh={refresh} />

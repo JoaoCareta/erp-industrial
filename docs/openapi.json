@@ -340,7 +340,8 @@
           "200":{"description":"Revisão atual da fábrica","content":{"application/json":{"schema":{"type":"object","required":["revision"],"properties":{"revision":{"type":"string","format":"uuid"}}}}}},
           "400":{"description":"Cursor inválido"},
           "401":{"description":"Autenticação necessária"},
-          "403":{"description":"Painel indisponível nesta fábrica"}
+          "403":{"description":"Painel indisponível nesta fábrica"},
+          "409":{"description":"Painel aberto em telas demais (10 esperas por pessoa, 200 por fábrica); a tela relê a cada 30 s"}
         }
       }
     },

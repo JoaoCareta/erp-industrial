@@ -17,7 +17,9 @@ class FactoryChangesLimitTest {
     private val changes = FactoryChanges()
     private val revision = (changes.listen(plant, null, Actor("i", "x")).result as FactoryRevision).revision
 
-    @Test fun eachPersonKeepsAtMostThreeWaits() {
+    /** B12: o painel pode ficar aberto em várias telas; a que passa do limite segue atualizando a cada 30 s. */
+    @Test fun eachPersonKeepsAtMostTenWaits() {
+        assertEquals(10, FactoryChanges.MAX_PER_PERSON)
         val ana = Actor("i", "ana")
         repeat(FactoryChanges.MAX_PER_PERSON) { changes.listen(plant, revision, ana) }
         assertThrows(DomainError.Conflict::class.java) { changes.listen(plant, revision, ana) }
@@ -28,6 +30,7 @@ class FactoryChangesLimitTest {
     }
 
     @Test fun theFactoryKeepsAtMostTwoHundredWaits() {
+        assertEquals(200, FactoryChanges.MAX_PER_PLANT)
         repeat(FactoryChanges.MAX_PER_PLANT) { changes.listen(plant, revision, Actor("i", "p$it")) }
         val error = assertThrows(DomainError.Conflict::class.java) { changes.listen(plant, revision, Actor("i", "late")) }
         assertEquals("Painel aberto em telas demais; feche uma delas", error.message)

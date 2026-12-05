@@ -1102,6 +1102,13 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description Painel aberto em telas demais (10 esperas por pessoa, 200 por fábrica); a tela relê a cada 30 s */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
             };
         };
         put?: never;

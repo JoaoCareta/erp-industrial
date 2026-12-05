@@ -1,7 +1,10 @@
-import { act, cleanup, renderHook } from "@testing-library/react";
+import React from "react";
+import { act, cleanup, renderHook, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import { ShiftDashboard } from "../src/dashboard";
 import { useDashboardChanges } from "../src/dashboard/hooks/useDashboardChanges";
-import type { ApiClient } from "../src/shared/api/http";
+import { ApiError, type ApiClient } from "../src/shared/api/http";
+import { renderWithPlant } from "./support/renderWithPlant";
 
 afterEach(() => {
   cleanup();
@@ -59,4 +62,38 @@ test("o cursor cobre alterações entre consultas, falha temporária e saída do
   const count = api.mock.calls.length;
   await vi.advanceTimersByTimeAsync(30_000);
   expect(api.mock.calls).toHaveLength(count);
+});
+
+const crowded = () => new ApiError(409, "Painel aberto em telas demais; feche uma delas");
+
+test("além do limite de telas, a espera tenta de novo a cada 30 s e avisa até voltar", async () => {
+  vi.useFakeTimers();
+  let limited = true;
+  const api = vi.fn(async () => {
+    if (limited) throw crowded();
+    return { revision: "one" };
+  });
+  const update = vi.fn();
+  const view = renderHook(() => useDashboardChanges(api as ApiClient, update));
+  await act(async () => {});
+  expect(view.result.current).toBe(true);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(29_999);
+  });
+  expect(api).toHaveBeenCalledTimes(1);
+  limited = false;
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1);
+  });
+  expect(api).toHaveBeenCalledTimes(2);
+  expect(view.result.current).toBe(false);
+});
+
+test("o painel além do limite de telas mostra o aviso discreto", async () => {
+  const api = vi.fn(async (path: string) => {
+    if (path.startsWith("dashboard/changes")) throw crowded();
+    return [];
+  });
+  renderWithPlant(<ShiftDashboard />, { api, actions: ["dashboard.read"] });
+  expect(await screen.findByText("atualizando a cada 30 s")).toBeTruthy();
 });

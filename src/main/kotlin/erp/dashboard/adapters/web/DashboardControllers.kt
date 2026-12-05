@@ -41,7 +41,7 @@ data class FactoryRevision(val revision: UUID = UUID.randomUUID())
 /**
  * Revisão opaca por fábrica consultada nesta instância. A espera longa deixa livres a conexão JDBC e a thread do servidor.
  * Cada pessoa mantém no máximo [MAX_PER_PERSON] esperas e a fábrica [MAX_PER_PLANT]; a excedente volta com 409 e a tela
- * tenta de novo mais tarde (plano da auditoria, P2.3).
+ * segue com a releitura de 30 s, avisando "atualizando a cada 30 s" (plano da auditoria, P2.3; decisão B12).
  * ponytail: memória local da instância; com mais de uma instância, trocar por um canal compartilhado (por exemplo, LISTEN do banco).
  */
 @Component
@@ -82,7 +82,7 @@ class FactoryChanges : ChangeNotifier {
 
     companion object {
         private const val WAIT_MILLIS = 25_000L
-        const val MAX_PER_PERSON = 3
+        const val MAX_PER_PERSON = 10
         const val MAX_PER_PLANT = 200
     }
 }
