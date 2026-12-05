@@ -339,6 +339,7 @@ flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|1|V1__erp
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|2|V2__erp_baseline_views.sql|-839194888
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|3|V3__erp_baseline_triggers.sql|1030428122
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|4|V4__engineering_add_draft_saved_at.sql|-2035180220
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|5|V5__sales_shift_event_without_cancelled_sales.sql|-1454823158
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|-1468979332
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|2|V2__demo_remove_orders_report.sql|-1356965143
@@ -986,6 +987,7 @@ resource|db/erp/V1__erp_baseline_tables.sql|a84df6a9523b1597b395783a5ab504d0881b
 resource|db/erp/V2__erp_baseline_views.sql|b5c74b745837ff39b9408ad322655b6362191cc89a808d839b3e0cf10b2e9f70
 resource|db/erp/V3__erp_baseline_triggers.sql|b0e7f6cdaa8a87d3c4e991266021edcebfdb2e0ba323b828ca1dfd9088c68003
 resource|db/erp/V4__engineering_add_draft_saved_at.sql|a173fca445fcc8a7317a220222162075822cdb12cc830e63ec538a42126b2164
+resource|db/erp/V5__sales_shift_event_without_cancelled_sales.sql|bbdb9c7967ff4e37790bae6a7a9fdebea6dabb016e68c0f3a9837311b5c027c0
 resource|db/platform/V1__platform_baseline_tables.sql|6ac6eb890aa8c08fb080e9ac7925fa404cd6af154f2889f96fe96193adbb49a4
 resource|db/platform/V2__platform_baseline_views.sql|e05595a9e53c7fc91b1bd3ff7ff940bf89ce4fd7459146ceaef6d920a7e3994d
 resource|db/platform/V3__platform_baseline_triggers.sql|dde55d12abc959baad415aea312f3bae550a9809890c6dc9ae6d8474836d7419

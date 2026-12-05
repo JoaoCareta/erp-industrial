@@ -276,9 +276,9 @@
     "semantic_hash": "abf117c47a470933f5c8d6a53c4dc179"
   },
   "frontend/tests/engineering-editor.test.tsx": {
-    "mtime": 1796481000.8351293,
-    "seen": 1796481554.2053723,
-    "ast_hash": "d438eea04abd7d96d0aeed743ef5ea5b",
+    "mtime": 1796483157.7322223,
+    "seen": 1796484288.477569,
+    "ast_hash": "de8f2f710e558929adb91589b04c2357",
     "semantic_hash": ""
   },
   "frontend/tests/factory-dashboard.test.tsx": {
@@ -1104,9 +1104,9 @@
     "semantic_hash": ""
   },
   "docs/comportamento/painel.md": {
-    "mtime": 1796480497.1019278,
-    "seen": 1796481554.205705,
-    "ast_hash": "31d1ce7924d64d73b275041fa3eeb261",
+    "mtime": 1796484263.1886191,
+    "seen": 1796484288.5191529,
+    "ast_hash": "b3660287a57543312488f648f378e647",
     "semantic_hash": ""
   },
   "docs/comportamento/planejamento.md": {
@@ -1152,10 +1152,10 @@
     "semantic_hash": "c73f43669143b40cffbbf24f9c21b4dc"
   },
   "docs/qa/modularizacao/estranhezas.md": {
-    "mtime": 1796480497.2642348,
-    "seen": 1796481554.2057595,
-    "ast_hash": "19ae4e9b450cd66b1ffc39af7b4f92d7",
-    "semantic_hash": "19ae4e9b450cd66b1ffc39af7b4f92d7"
+    "mtime": 1796484263.2180703,
+    "seen": 1796484288.5257552,
+    "ast_hash": "56bab50e67cc4c9aebb54eea965faeff",
+    "semantic_hash": ""
   },
   "build-logic/build.gradle.kts": {
     "mtime": 1796480497.0869274,
@@ -1374,10 +1374,10 @@
     "semantic_hash": "5aa33e8fd1f641f05948cc7afbb86357"
   },
   "erp/app/src/test/kotlin/erp/ProductionOrderTest.kt": {
-    "mtime": 1796480497.336091,
-    "seen": 1796481554.2046776,
-    "ast_hash": "d3f67500b2b68e4feb4e389b1a828913",
-    "semantic_hash": "d3f67500b2b68e4feb4e389b1a828913"
+    "mtime": 1796484263.2220697,
+    "seen": 1796484288.3891068,
+    "ast_hash": "e5b0eee76b70704ee117c4e90cdf4b07",
+    "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/PublicationTest.kt": {
     "mtime": 1796480497.3370879,
@@ -3240,8 +3240,8 @@
     "semantic_hash": "3f5651ee43272884f0df738117930293"
   },
   "frontend/packages/shared/src/api/schema.d.ts": {
-    "mtime": 1796481036.0952094,
-    "seen": 1796481554.205274,
+    "mtime": 1796483404.1357234,
+    "seen": 1796484288.4649901,
     "ast_hash": "0797b79a9518e23c86c0233425a930b7",
     "semantic_hash": ""
   },
