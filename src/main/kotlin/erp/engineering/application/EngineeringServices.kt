@@ -100,9 +100,12 @@ class CatalogService(
         events.publishEvent(CatalogChanged(group))
     }
 
-    /** Foto de um material ou produto, restrita a [kind] quando informado. */
-    fun photo(group: GroupId, item: UUID, kind: Kind? = null): ItemPhoto =
-        ItemPhoto((photos.find(group, item, kind) ?: notFound("Item de estoque ausente")).content?.dataUrl())
+    /** Foto de um material ou produto do tipo [kind]. */
+    fun photo(group: GroupId, item: UUID, kind: Kind): ItemPhoto = photoOrNull(group, item, kind) ?: notFound("Cadastro ausente")
+
+    /** Foto de um material ou produto, restrita a [kind] quando informado; nula para outro cadastro. */
+    fun photoOrNull(group: GroupId, item: UUID, kind: Kind? = null): ItemPhoto? =
+        photos.find(group, item, kind)?.let { ItemPhoto(it.content?.dataUrl()) }
 }
 
 /** Rascunhos e publicações de fichas técnicas. Uma publicação é imutável e recebe a próxima versão do produto. */
@@ -230,5 +233,5 @@ class MaterialReferences(private val materials: MaterialReferenceRepository, pri
     override fun finishedProducts(group: GroupId, accounts: Set<UUID>, product: UUID?): List<StockItemReference> =
         materials.finishedCandidates(group, product).filter { (item, eligible) -> eligible || item.id in accounts }.map { it.first }
 
-    override fun photo(group: GroupId, item: UUID): ItemPhoto = catalog.photo(group, item)
+    override fun photo(group: GroupId, item: UUID): ItemPhoto = catalog.photoOrNull(group, item) ?: notFound("Item de estoque ausente")
 }
