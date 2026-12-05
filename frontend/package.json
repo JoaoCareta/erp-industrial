@@ -15,7 +15,7 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "tsc -b tsconfig.test.json",
-    "mutation": "stryker run"
+    "mutation": "node mutation.mjs"
   },
   "dependencies": {
     "keycloak-js": "26.2.0",

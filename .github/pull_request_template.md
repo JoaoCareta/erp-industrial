@@ -12,7 +12,7 @@ Marque o que se aplica; risque o que não se aplica. Receita completa em [docs/c
 
 - [ ] Termo novo ou renomeado está em `docs/glossario.md`.
 - [ ] Dependência nova ou atualizada está em `docs/versoes.md`.
-- [ ] Rota nova ou alterada está em `docs/openapi.json`, e `frontend/src/shared/api/schema.d.ts` foi regenerado (`npm run api:types`).
+- [ ] Rota nova ou alterada está em `docs/openapi.json`, e `frontend/packages/shared/src/api/schema.d.ts` foi regenerado (`npm run api:types`).
 - [ ] Regras não óbvias têm KDoc/TSDoc.
 - [ ] Decisão de arquitetura tem ADR em `docs/adr/`.
 - [ ] Migração nova: no módulo dono (`db/platform` ou `db/erp`), próximo número do módulo, compatível com a versão anterior da API (ADR 0011).

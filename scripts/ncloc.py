@@ -20,6 +20,6 @@ def count(root: Path, globs: list[str]) -> tuple[int, int]:
 if __name__ == "__main__":
     root = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
     for name, globs in (("kotlin", ["src/main/**/*.kt", "**/src/main/**/*.kt"]),
-                        ("typescript", ["frontend/src/**/*.ts", "frontend/src/**/*.tsx", "frontend/*/src/**/*.ts", "frontend/*/src/**/*.tsx"])):
+                        ("typescript", ["frontend/packages/*/src/**/*.ts", "frontend/packages/*/src/**/*.tsx"])):
         files, lines = count(root, globs)
         print(f"{name}: {files} arquivos, ncloc {lines}")

@@ -10,7 +10,7 @@ from xml.etree import ElementTree as ET
 from modules import ROOT, main_roots, modules
 
 # Contexto do backend → (pacote em src/main/kotlin enquanto o código mora no erp:app, pastas dos módulos dele depois
-# da divisão). Contexto do front → pastas (frontend/src/<pasta> ou, depois da divisão, o pacote frontend/packages/<pasta>).
+# da divisão). Contexto do front → pacotes em frontend/packages.
 CONTEXTS = {
     "backend/vendas": ("erp/sales/", ["erp/sales", "erp/sales-api"]),
     "frontend/vendas": ["sales"],
@@ -44,8 +44,7 @@ def roots(context):
     """Prefixos dos arquivos do contexto: as pastas que já são módulo do settings ou, antes disso, o pacote no erp:app
     (ou na raiz, sem erp:app)."""
     if isinstance(context, list):
-        return [f"frontend/packages/{name}/src/" if (ROOT / "frontend/packages" / name).is_dir() else f"frontend/src/{name}/"
-                for name in context]
+        return [f"frontend/packages/{name}/src/" for name in context]
     package, folders = context
     present = {relative(m) for m in modules()}
     home = "erp/app/" if "erp/app" in present else ""
@@ -160,7 +159,7 @@ if __name__ == "__main__":
     parser.add_argument("--base")
     base = parser.parse_args().base
     data = observations()
-    sources = {relative(p) for folder, ext in [*((r, "*.kt") for r in main_roots()), (ROOT / "frontend/src", "*.ts*"), (ROOT / "frontend/packages", "*.ts*")]
+    sources = {relative(p) for folder, ext in [*((r, "*.kt") for r in main_roots()), (ROOT / "frontend/packages", "*.ts*")]
                for p in folder.rglob(ext)}
     result, errors = evaluate(data, changes(base))
     errors += ["Arquivo sem relatório: " + p for p in sources.difference(data) if executable(p)]

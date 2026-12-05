@@ -2,7 +2,7 @@
   "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
   "testRunner": "vitest",
   "vitest": { "configFile": "vitest.config.ts" },
-  "mutate": ["src/*/domain/**/*.ts", "packages/*/src/domain/**/*.ts"],
+  "mutate": ["packages/*/src/domain/**/*.ts"],
   "reporters": ["html", "json", "clear-text"],
   "htmlReporter": { "fileName": "../reports/mutation/ui.html" },
   "jsonReporter": { "fileName": "../reports/mutation/ui.json" },
