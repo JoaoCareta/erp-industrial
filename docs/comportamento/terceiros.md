@@ -2,7 +2,7 @@
 
 Envio de peças ou kits de uma OS a terceiros (remessa/lote), devoluções e perdas, complementos que repõem perdas, saldo com o terceiro e o valor do serviço reconhecido. Código: `src/main/kotlin/erp/outsourcing/**` e `frontend/src/outsourcing/**`.
 
-A interface libera os formulários com `outsourcing.write.unit` (conta gerenciada, ação anunciada quando a escrita vale na unidade inteira) ou `outsourcing.write` (concessão antiga). O preço unitário e o serviço reconhecido só aparecem com `outsourcing.data.costs` e `outsourcing.data.prices` juntos.
+A interface libera os formulários com `outsourcing.write.unit` (conta gerenciada, ação anunciada quando a escrita vale na unidade inteira e a conta vê todos os campos do módulo; `PermissionRulesTest#outsourcingWriteUnitNeedsTheWholeUnitAndEveryOutsourcingField()`) ou `outsourcing.write` (concessão antiga). O preço unitário e o serviço reconhecido só aparecem com `outsourcing.data.costs` e `outsourcing.data.prices` juntos.
 
 ## Telas e ações
 
@@ -74,7 +74,7 @@ O único ouvinte é `PlantChangeRelay` (Painel), `@TransactionalEventListener(AF
 - Estoque: `MaterialStock.receive` (entrada das peças devolvidas).
 - Painel: `PendingServices` (`PendingServiceQuery`, lotes pendentes por terceiro e unidade) e a visão `outsourcing_management_posting`.
 - Acesso: `Authorizer.unitScope` (projeção de valores), `PlantDirectory.today` (data de negócio das remessas, devoluções e complementos).
-- **estranho:** as três gravações (`PUT …/outsourcing/{key}`, `…/returns/{event}`, `…/supplements/{event}`) não têm `@ScopedProjection`; para conta gerenciada não administradora o `UnitProjectionGuard` exige `outsourcing.data.costs` e `outsourcing.data.prices`, mas a tela mostra os formulários a quem tem só a escrita.
+- As três gravações (`PUT …/outsourcing/{key}`, `…/returns/{event}`, `…/supplements/{event}`) não têm `@ScopedProjection`: para conta gerenciada não administradora o `UnitProjectionGuard` exige `outsourcing.open` na unidade inteira com `outsourcing.data.costs` e `outsourcing.data.prices`. A tela usa a mesma régua: só mostra os formulários com `outsourcing.write.unit` (`PermissionRulesTest#outsourcingWriteUnitNeedsTheWholeUnitAndEveryOutsourcingField()`).
 
 ## Lacunas
 

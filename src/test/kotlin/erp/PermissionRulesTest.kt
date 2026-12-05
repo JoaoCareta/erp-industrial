@@ -96,6 +96,21 @@ class PermissionRulesTest {
         assertFalse("orders.correct.unit" in sectorOnly.advertised())
     }
 
+    /** Os formulários de Terceiros usam `outsourcing.write.unit`, a mesma régua das gravações sem projeção (A4). */
+    @Test fun outsourcingWriteUnitNeedsTheWholeUnitAndEveryOutsourcingField() {
+        val shipper = managed.copy(
+            unitWide = setOf("outsourcing.open", "outsourcing.write", "outsourcing.data.costs", "outsourcing.data.prices"),
+        )
+        assertTrue("outsourcing.write.unit" in shipper.advertised())
+        for (field in listOf("outsourcing.data.costs", "outsourcing.data.prices")) {
+            val missing = shipper.copy(unitWide = shipper.unitWide - field).advertised()
+            assertTrue("outsourcing.write" in missing && "outsourcing.unit" in missing, field)
+            assertFalse("outsourcing.write.unit" in missing, field)
+        }
+        val sectorWriter = shipper.copy(personal = listOf(PersonRule("outsourcing.write", "b", Decision.DENY)))
+        assertFalse("outsourcing.write.unit" in sectorWriter.advertised())
+    }
+
     @Test fun unitSuffixesNeedTheWholeUnitAndEveryFieldOfFullRecordModules() {
         val seller = managed.copy(
             unitWide = setOf(
