@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { orderNumber } from "../../production";
+import { orderNumber } from "@erp/production";
 import { useDebounced, usePagedRead } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useAllowed } from "@erp/shared/session/PlantSession";

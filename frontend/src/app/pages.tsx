@@ -5,7 +5,7 @@ import { ShiftDashboard } from "../dashboard";
 import { EngineeringPage } from "@erp/engineering";
 import { OutsourcingPage } from "../outsourcing";
 import { PlanningPage } from "../planning";
-import { KanbanBoard, NewOrder, OrderDetail, OrderList } from "../production";
+import { KanbanBoard, NewOrder, OrderDetail, OrderList } from "@erp/production";
 import { PurchasesPage } from "../purchasing";
 import { SalesPage } from "../sales";
 import { StockPage } from "../stock";

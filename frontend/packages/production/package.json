@@ -1,0 +1,13 @@
+{
+  "name": "@erp/production",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@erp/costs": "*",
+    "@erp/shared": "*"
+  }
+}

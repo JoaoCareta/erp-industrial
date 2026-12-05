@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { parseReport } from "../src/production/domain/intents";
+import { parseReport } from "../packages/production/src/domain/intents";
 
 const intent = (data: Record<string, unknown>) => ({
   orderId: "o1",

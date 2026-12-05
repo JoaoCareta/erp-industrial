@@ -1,5 +1,5 @@
 import React from "react";
-import { orderNumber } from "../../production";
+import { orderNumber } from "@erp/production";
 import { displayInteger, displayQuantity } from "@erp/shared/format/quantity";
 import { routes, stageFilter } from "@erp/shared/navigation/routes";
 import { useNavigate, usePlantSession } from "@erp/shared/session/PlantSession";

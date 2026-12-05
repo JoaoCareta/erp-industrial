@@ -1,5 +1,5 @@
 import React from "react";
-import { orderNumber } from "../../production";
+import { orderNumber } from "@erp/production";
 import { formatDate, isoWeek } from "@erp/shared/format/dates";
 import { money } from "@erp/shared/format/money";
 import { useApi, useAllowed } from "@erp/shared/session/PlantSession";

@@ -1,0 +1,18 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "outDir": "../../node_modules/.tsc/production"
+  },
+  "include": ["src"],
+  "references": [
+    {
+      "path": "../costs"
+    },
+    {
+      "path": "../shared"
+    }
+  ]
+}

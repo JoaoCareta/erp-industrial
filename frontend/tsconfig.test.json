@@ -12,6 +12,9 @@
       "path": "packages/engineering"
     },
     {
+      "path": "packages/production"
+    },
+    {
       "path": "packages/shared"
     }
   ]

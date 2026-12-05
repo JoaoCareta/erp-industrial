@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { LaserPlanner } from "../packages/engineering/src/components/LaserPlanner";
-import { OrderDetail } from "../src/production";
+import { OrderDetail } from "../packages/production/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 const source = JSON.parse(

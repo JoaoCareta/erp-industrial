@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { orderNumber } from "../../production";
+import { orderNumber } from "@erp/production";
 import { kits } from "@erp/shared/format/quantity";
 import { routes } from "@erp/shared/navigation/routes";
 import { useRead } from "@erp/shared/reads/useRead";
