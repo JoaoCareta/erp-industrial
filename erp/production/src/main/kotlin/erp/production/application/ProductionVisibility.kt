@@ -138,7 +138,7 @@ class ProductionVisibility(
         val stage = order.pieces.getOrNull(command.pieceIndex)?.steps?.getOrNull(command.stepIndex)
             ?: if (whole) throw DomainError.Invalid("Etapa ausente no roteiro da peça") else forbidden()
         val sector = filter.sector(stage)
-        val outsideSector = !writing.unrestricted && !filter.inSector(stage, writing::allows)
+        val outsideSector = !writing.unrestricted && !filter.inSector(stage) { writing.allows(it) }
         if (!filter.permits(stage) || outsideSector) forbidden()
         if (command.consumption != null && !whole) forbidden()
         val actorName = authorizer.require(actor, Permission.BOARD_REPORT, plant, sector).actorName
