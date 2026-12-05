@@ -4,4 +4,5 @@ rootProject.name = "erp-industrial"
 include(":erp:app")
 include(":platform:kernel")
 include(":platform:persistence")
+include(":platform:web")
 include(":tools:mutation-filter")

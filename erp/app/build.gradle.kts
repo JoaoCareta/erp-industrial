@@ -3,6 +3,7 @@ plugins { id("erp.app") }
 dependencies {
     implementation(project(":platform:kernel"))
     implementation(project(":platform:persistence"))
+    implementation(project(":platform:web"))
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
