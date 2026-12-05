@@ -37,6 +37,19 @@ $env:ERP_DEMO = 'true'
 $env:ERP_DIRECTORY_SECRET = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 $env:ERP_DEMO_ADMIN_PASSWORD = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 $env:ERP_DIRECTORY_ENABLED = 'true'
+# The Gradle tests run as the data-only account; migrations and the ledger test helper use the schema owner.
+# The stack started afterwards keeps the schema owner, as before.
+function Use-DataAccount([scriptblock]$Run) {
+    $owner = $env:DB_USER, $env:DB_PASSWORD
+    $env:DB_MIGRATE_USER, $env:DB_MIGRATE_PASSWORD = $owner
+    $env:DB_USER, $env:DB_PASSWORD = 'erp_app', $env:ERP_APP_PASSWORD
+    try { & $Run }
+    finally {
+        $env:DB_USER, $env:DB_PASSWORD = $owner
+        $env:DB_MIGRATE_USER = $null
+        $env:DB_MIGRATE_PASSWORD = $null
+    }
+}
 # Os retratos (contract/system-portrait.txt e http-portrait.txt) leem o banco recém-semeado, antes de qualquer teste que
 # grave; o resultado fica em reports/portrait, porque a rodada seguinte do Gradle apaga build/test-results. Se um retrato
 # diverge, o atual (build/portrait) vai junto, para comparar com o comitado.
@@ -59,18 +72,11 @@ try {
     docker compose -p $project up -d --wait db
     if ($Stage -in 'All','Integration') { & "$PSScriptRoot/upgrade.ps1" -Project $project }
     if ($Stage -eq 'Integration') {
-        # The tests run as the data-only account; migrations and the ledger test helper use the schema owner.
-        $env:DB_MIGRATE_USER = $env:DB_USER
-        $env:DB_MIGRATE_PASSWORD = $env:DB_PASSWORD
-        $env:DB_USER = 'erp_app'
-        $env:DB_PASSWORD = $env:ERP_APP_PASSWORD
-        Invoke-Portrait
-        & $Gradle test --rerun jacocoTestReport '-PtestSuite=integration'
+        Use-DataAccount { Invoke-Portrait; & $Gradle test --rerun jacocoTestReport '-PtestSuite=integration' }
         return
     }
     if ($Stage -eq 'All') {
-        Invoke-Portrait
-        & $Gradle ktlintCheck test --rerun jacocoTestReport installDist
+        Use-DataAccount { Invoke-Portrait; & $Gradle ktlintCheck test --rerun jacocoTestReport installDist }
         Frontend @('run','lint')
         Frontend @('run','typecheck')
         Frontend @('run','build')
