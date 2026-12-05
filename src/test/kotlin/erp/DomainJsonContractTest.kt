@@ -2,6 +2,7 @@ package erp
 
 import com.tngtech.archunit.core.importer.ClassFileImporter
 import com.tngtech.archunit.core.importer.ImportOption
+import erp.harness.RepoFiles
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.web.ValueJson
@@ -17,7 +18,6 @@ import tools.jackson.module.kotlin.KotlinModule
 import java.lang.reflect.InvocationTargetException
 import java.math.BigDecimal
 import java.nio.file.Files
-import java.nio.file.Path
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -53,7 +53,7 @@ class DomainJsonContractTest {
         }
         val recorded = javaClass.getResource("/contract/domain-json.txt")?.readText()
         if (recorded == null) {
-            val file = Path.of("src/test/resources/contract/domain-json.txt")
+            val file = RepoFiles.root.resolve("src/test/resources/contract/domain-json.txt").toPath()
             Files.createDirectories(file.parent)
             Files.writeString(file, current + "\n")
             fail<Nothing>("Retrato criado em $file; revise e rode de novo")

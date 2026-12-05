@@ -5,6 +5,7 @@ import com.tngtech.archunit.core.importer.ImportOption
 import erp.access.api.Permission
 import erp.access.api.RequiresAction
 import erp.access.api.UnitRoutes
+import erp.harness.RepoFiles
 import erp.shared.adapters.persistence.Migrations
 import erp.shared.adapters.persistence.SchemaModule
 import erp.shared.kernel.DomainError
@@ -25,11 +26,8 @@ import org.springframework.security.web.SecurityFilterChain
 import org.springframework.util.ClassUtils
 import org.springframework.web.method.HandlerMethod
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
-import java.nio.file.Files
-import java.nio.file.Path
 import java.util.Properties
 import javax.sql.DataSource
-import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.reflect.full.primaryConstructor
 
 /** Uma operação HTTP mapeada: o método (`*` quando o mapeamento aceita todos), o caminho e o handler. */
@@ -147,9 +145,8 @@ class SystemPortraitTest @Autowired constructor(
      * O hash é do texto com fim de linha `\n`, igual no Windows (checkout com CRLF) e no CI.
      */
     private fun resources(): List<String> {
-        val root = Path.of("src/main/resources")
-        val files = Files.walk(root).use { paths -> paths.filter(Files::isRegularFile).toList() }
-        return files.map { root.relativize(it).invariantSeparatorsPathString }
+        val roots = RepoFiles.modules().map { it.resolve("src/main/resources") }.filter { it.isDirectory }
+        return roots.flatMap { root -> root.walk().filter { it.isFile }.map { it.relativeTo(root).invariantSeparatorsPath } }
             .map { path ->
                 val bytes = checkNotNull(javaClass.getResourceAsStream("/$path")) { "$path fora do classpath" }.use { it.readBytes() }
                 "resource|$path|${sha256(String(bytes, Charsets.UTF_8).replace("\r\n", "\n").toByteArray(Charsets.UTF_8))}"

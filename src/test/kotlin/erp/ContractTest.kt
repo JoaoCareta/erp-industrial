@@ -1,5 +1,6 @@
 package erp
 
+import erp.harness.RepoFiles
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
@@ -8,7 +9,6 @@ import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
 import tools.jackson.databind.ObjectMapper
-import java.io.File
 
 @SpringBootTest
 class ContractTest @Autowired constructor(
@@ -16,7 +16,7 @@ class ContractTest @Autowired constructor(
     val json: ObjectMapper,
 ) {
     @Test fun openApiMatchesHandlers() {
-        val contract = json.readTree(File("docs/openapi.json"))
+        val contract = json.readTree(RepoFiles.doc("openapi.json"))
         for (ref in contract.findValues("\$ref")) {
             val target = ref.stringValue()
             if (target.startsWith("#/")) {
@@ -35,7 +35,7 @@ class ContractTest @Autowired constructor(
 
     /** B19 a B22: estas rotas declaram só as respostas que produzem. */
     @Test fun declaredResponsesAreTheOnesTheRoutesProduce() {
-        val paths = json.readTree(File("docs/openapi.json"))["paths"]
+        val paths = json.readTree(RepoFiles.doc("openapi.json"))["paths"]
         fun codes(path: String) = paths[path]["get"]["responses"].propertyNames().toSet()
         assertEquals(setOf("200", "401", "403"), codes("/api/me/context"))
         assertEquals(setOf("200", "401", "403"), codes("/api/units/{plant}/sectors/{sector}/team"))
@@ -44,7 +44,7 @@ class ContractTest @Autowired constructor(
     }
 
     @Test fun directoryRequestsAndProjectedResponsesRemainDistinct() {
-        val contract = json.readTree(File("docs/openapi.json"))
+        val contract = json.readTree(RepoFiles.doc("openapi.json"))
         val schemas = contract["components"]["schemas"]
         assertEquals(true, schemas["CreateDirectoryPerson"]["properties"]["temporaryPassword"]["writeOnly"].booleanValue())
         val update = schemas["UpdateDirectoryPerson"]

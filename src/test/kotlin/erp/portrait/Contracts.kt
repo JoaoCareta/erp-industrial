@@ -1,5 +1,6 @@
 package erp.portrait
 
+import erp.harness.RepoFiles
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.fail
 import java.nio.file.Files
@@ -14,7 +15,7 @@ import java.util.HexFormat
 fun assertMatchesContract(name: String, current: String) {
     val recorded = Persona::class.java.getResource("/contract/$name")?.readText()
     if (recorded == null) {
-        val file = Path.of("src/test/resources/contract/$name")
+        val file = RepoFiles.root.resolve("src/test/resources/contract/$name").toPath()
         Files.createDirectories(file.parent)
         Files.writeString(file, current + "\n")
         fail<Nothing>("Retrato criado em $file; revise e rode de novo")

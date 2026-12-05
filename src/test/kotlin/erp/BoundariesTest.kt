@@ -21,6 +21,7 @@ import erp.access.api.UnitRoutes
 import erp.access.application.AdministrationGate
 import erp.access.application.AuthorizationService
 import erp.access.domain.PermissionCatalog
+import erp.harness.RepoFiles
 import erp.shared.kernel.Keyed
 import erp.shared.web.PUBLIC_ROUTES
 import erp.shared.web.PublicRoute
@@ -39,7 +40,6 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
-import java.io.File
 
 /**
  * Regras da arquitetura: cada contexto tem `api` (linguagem publicada), `domain`, `application` (casos de uso e portas) e
@@ -222,7 +222,7 @@ class BoundariesTest {
     /** A fábrica trafega como `PlantId`. O texto só existe no `@PathVariable` do adaptador web e no parâmetro do SQL. */
     @Test fun plantTravelsAsPlantId() {
         val loose = Regex("""(?<!@PathVariable )\bplant: String\b""")
-        val violations = File("src/main/kotlin/erp").walk().filter { it.isFile && it.extension == "kt" }.flatMap { file ->
+        val violations = RepoFiles.kotlinMain().flatMap { file ->
             file.readLines().withIndex().filter { loose.containsMatchIn(it.value) }.map { "${file.name}:${it.index + 1}" }
         }.toList()
         assertEquals(emptyList<String>(), violations)
@@ -231,7 +231,7 @@ class BoundariesTest {
     /** Dinheiro digitado tem duas casas e passa por `isMoneyText`/`moneyText` do kernel; uma cópia do regex diverge no teto. */
     @Test fun moneyTextLivesInTheKernel() {
         val copy = Regex("""\\d\{1,2\}\)\?""")
-        val violations = File("src/main/kotlin/erp").walk().filter { it.isFile && it.extension == "kt" && it.name != "Inputs.kt" }
+        val violations = RepoFiles.kotlinMain().filter { it.name != "Inputs.kt" }
             .filter { copy.containsMatchIn(it.readText()) }.map { it.name }.toList()
         assertEquals(emptyList<String>(), violations)
     }
@@ -239,17 +239,15 @@ class BoundariesTest {
     /** O projeto não usa `!!`: nulo impossível vira `checkNotNull` com mensagem, ou `one(...)` nas consultas JDBC. */
     @Test fun noNotNullAssertion() {
         val bang = Regex("""[\w)\]]""" + "!".repeat(2))
-        val violations = listOf("src/main/kotlin", "src/test/kotlin").flatMap { root ->
-            File(root).walk().filter { it.isFile && it.extension == "kt" }.flatMap { file ->
-                file.readLines().withIndex().filter { bang.containsMatchIn(it.value) }.map { "${file.name}:${it.index + 1}" }
-            }.toList()
+        val violations = (RepoFiles.kotlinMain() + RepoFiles.kotlinTest()).flatMap { file ->
+            file.readLines().withIndex().filter { bang.containsMatchIn(it.value) }.map { "${file.name}:${it.index + 1}" }
         }
         assertEquals(emptyList<String>(), violations)
     }
 
     /** Teste sem contexto Spring roda na suíte unitária e entra na mutação; esquecer a tag o esconde de ambas. */
     @Test fun springFreeTestsAreTagged() {
-        val untagged = File("src/test/kotlin/erp").walk().filter { it.isFile && it.extension == "kt" }.filter { file ->
+        val untagged = RepoFiles.kotlinTest().filter { file ->
             val text = file.readText()
             "@Test" in text && "@SpringBootTest" !in text && "@Tag(" !in text
         }.map { it.name }.toList()

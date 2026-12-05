@@ -36,6 +36,8 @@ dependencies {
 }
 val testSuite = providers.gradleProperty("testSuite").getOrElse("all")
 tasks.test {
+    // RepoFiles (src/test/kotlin/erp/harness) lê os arquivos do repositório a partir daqui.
+    systemProperty("erp.root", rootDir.path)
     useJUnitPlatform {
         when (testSuite) {
             "unit" -> includeTags("unit")

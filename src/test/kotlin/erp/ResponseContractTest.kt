@@ -3,6 +3,7 @@ package erp
 import erp.engineering.application.CatalogService
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.harness.RepoFiles
 import erp.shared.kernel.GroupId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -20,7 +21,6 @@ import org.springframework.test.web.servlet.put
 import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
-import java.io.File
 import java.util.UUID
 
 @SpringBootTest
@@ -32,7 +32,7 @@ class ResponseContractTest @Autowired constructor(
     private val json: ObjectMapper,
     private val catalog: CatalogService,
 ) {
-    private val contract = json.readTree(File("docs/openapi.json"))
+    private val contract = json.readTree(RepoFiles.doc("openapi.json"))
     private val stockPath = "/api/units/{plant}/stock/materials/{materialId}"
     private val dashboardPath = "/api/units/{plant}/dashboard"
     private val managementPath = "$dashboardPath/management/{metric}"

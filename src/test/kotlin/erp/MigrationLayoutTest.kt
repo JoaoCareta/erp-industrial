@@ -1,9 +1,9 @@
 package erp
 
+import erp.harness.RepoFiles
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
-import java.io.File
 
 /**
  * ADR 0011 (M2, M3): cada módulo numera as próprias migrações de 1 em diante, sem repetir e sem pular, e o nome segue
@@ -11,7 +11,7 @@ import java.io.File
  */
 @Tag("architecture")
 class MigrationLayoutTest {
-    private val modules = listOf("db/platform", "db/erp", "seed/demo").map { File("src/main/resources/$it") }
+    private val modules = listOf("db/platform", "db/erp", "seed/demo").map(RepoFiles::resource)
     private val name = Regex("""V([1-9]\d*)__[a-z][a-z0-9]*(?:_[a-z0-9]+)*\.sql""")
 
     @Test fun everyModuleNumbersItsMigrationsWithoutGapsOrRepeats() {
@@ -24,8 +24,8 @@ class MigrationLayoutTest {
     }
 
     @Test fun theCollationCallbackIsTheOnlyFileOutsideTheModules() {
-        val loose = File("src/main/resources/db").listFiles().orEmpty().filter { it.isFile }.map { it.name }
+        val loose = RepoFiles.resource("db").listFiles().orEmpty().filter { it.isFile }.map { it.name }
         assertEquals(emptyList<String>(), loose)
-        assertEquals(listOf("beforeEachMigrate.sql"), File("src/main/resources/db/callback").list().orEmpty().toList())
+        assertEquals(listOf("beforeEachMigrate.sql"), RepoFiles.resource("db/callback").list().orEmpty().toList())
     }
 }

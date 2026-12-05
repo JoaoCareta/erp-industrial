@@ -1,9 +1,9 @@
 package erp
 
+import erp.harness.RepoFiles
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
-import java.io.File
 
 /**
  * Cada tabela (ou visão de leitura) pertence a um contexto, e só o adaptador de persistência desse contexto a cita em SQL.
@@ -57,7 +57,7 @@ class TableOwnershipTest {
         "purchasing_shift_event", "sales_management_posting", "outsourcing_management_posting",
     )
 
-    private val schema = File("src/main/resources/db").walk().filter { it.extension == "sql" }
+    private val schema = RepoFiles.resource("db").walk().filter { it.extension == "sql" }
         .flatMap {
             Regex("""create\s+(?:or\s+replace\s+)?(?:table|view)\s+(?:if\s+not\s+exists\s+)?`?(\w+)`?""", RegexOption.IGNORE_CASE)
                 .findAll(it.readText()).map { match -> match.groupValues[1].lowercase() }
@@ -71,10 +71,10 @@ class TableOwnershipTest {
     }
 
     @Test fun onlyTheOwnerQueriesItsTables() {
-        val violations = File("src/main/kotlin/erp").walk().filter {
-            it.isFile && it.extension == "kt" && "adapters" in it.path
-        }.flatMap { file ->
-            val context = file.relativeTo(File("src/main/kotlin/erp")).path.replace('\\', '/').substringBefore('/')
+        val violations = RepoFiles.kotlinMain().map { it to RepoFiles.packageOf(it) }.filter { (_, pkg) ->
+            ".adapters" in pkg
+        }.flatMap { (file, pkg) ->
+            val context = pkg.split('.')[1]
             val sql = Regex("\"\"\"[\\s\\S]*?\"\"\"|\"(?:[^\"\\\\]|\\\\.)*\"").findAll(file.readText()).joinToString(" ") { it.value }
             schema.filter { table ->
                 Regex("""(?i)\b(from|join|into|update|exists)\s+$table\b""").containsMatchIn(sql) &&
@@ -92,13 +92,13 @@ class TableOwnershipTest {
     @Test fun eachModuleCreatesOnlyItsOwnTables() {
         val created = Regex("""create\s+(?:or\s+replace\s+)?(?:table|view)\s+`?(\w+)`?""", RegexOption.IGNORE_CASE)
         val violations = MODULES.flatMap { module ->
-            File(module).listFiles().orEmpty().filter { it.extension == "sql" }.flatMap { file ->
+            module.listFiles().orEmpty().filter { it.extension == "sql" }.flatMap { file ->
                 created.findAll(file.readText()).map { it.groupValues[1].lowercase() }
-                    .filter { (it in owners.getValue("access")) != module.endsWith("platform") }
+                    .filter { (it in owners.getValue("access")) != (module.name == "platform") }
                     .map { "${file.name} cria $it" }
             }
         }
-        val platformReferences = File(MODULES[0]).listFiles().orEmpty().flatMap { file ->
+        val platformReferences = MODULES[0].listFiles().orEmpty().flatMap { file ->
             Regex("""(?i)references\s+`?(\w+)`?""").findAll(file.readText()).map { it.groupValues[1].lowercase() }
                 .filter { it !in owners.getValue("access") }.map { "${file.name} aponta FK para $it" }
         }
@@ -109,7 +109,7 @@ class TableOwnershipTest {
     @Test fun viewsReadOtherContextsOnlyThroughPublishedViews() {
         val definition = Regex("""create\s+(?:or\s+replace\s+)?view\s+(\w+)\s+as([\s\S]*?);""", RegexOption.IGNORE_CASE)
         val views = MODULES.flatMap { module ->
-            File(module).listFiles().orEmpty().filter { it.name.startsWith("V") }
+            module.listFiles().orEmpty().filter { it.name.startsWith("V") }
                 .sortedBy { it.name.substringAfter('V').substringBefore("__").toInt() }
         }
             .flatMap { file -> definition.findAll(file.readText()).map { it.groupValues[1].lowercase() to it.groupValues[2] } }
@@ -124,6 +124,6 @@ class TableOwnershipTest {
     }
 
     private companion object {
-        val MODULES = listOf("src/main/resources/db/platform", "src/main/resources/db/erp")
+        val MODULES = listOf("db/platform", "db/erp").map(RepoFiles::resource)
     }
 }
