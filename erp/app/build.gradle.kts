@@ -20,6 +20,8 @@ dependencies {
     implementation(project(":erp:outsourcing"))
     implementation(project(":erp:costs-api"))
     implementation(project(":erp:costs"))
+    implementation(project(":erp:sales-api"))
+    implementation(project(":erp:sales"))
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
