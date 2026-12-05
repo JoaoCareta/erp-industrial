@@ -304,12 +304,14 @@ class BoundariesTest {
         fun noNotNullAssertion(files: List<File>): List<String> = lines(files, Regex("""[\w)\]]""" + "!".repeat(2)))
 
         /**
-         * Teste sem contexto Spring roda na suíte unitária e entra na mutação; esquecer a tag o esconde de ambas. A busca é
-         * por texto: `@TestConfiguration` também contém `@Test` (ver `HarnessSelfTest`).
+         * Teste sem contexto Spring roda na suíte unitária e entra na mutação; esquecer a tag o esconde de ambas. Casa a
+         * anotação inteira: `@TestConfiguration` não é teste (ver `HarnessSelfTest`).
          */
         fun springFreeTestsAreTagged(files: List<File>): List<String> = files.filter { file ->
             val text = file.readText()
-            "@Test" in text && "@SpringBootTest" !in text && "@Tag(" !in text
+            junitTest.containsMatchIn(text) && "@SpringBootTest" !in text && "@Tag(" !in text
         }.map { it.name }
+
+        private val junitTest = Regex("""@Test\b""")
     }
 }

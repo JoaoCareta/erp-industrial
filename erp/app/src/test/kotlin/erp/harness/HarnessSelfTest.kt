@@ -113,13 +113,9 @@ class HarnessSelfTest {
         ),
     )
 
-    /**
-     * Achado da Fase 0, preso como está: a regra procura o texto `@Test`, que também começa `@TestConfiguration`. Uma
-     * configuração de teste do Spring sem nenhum teste reprova como teste sem tag (por isso o `PortraitClock` escreve a
-     * anotação com o pacote). Corrigir pede mudar a regra (casar a anotação inteira); quando mudar, este caso inverte.
-     */
-    @Test fun springFreeTestsAreTaggedTakesATestConfigurationForATest() = assertEquals(
-        listOf("ConfigFixture.kt"),
+    /** A regra casa a anotação inteira: uma configuração de teste do Spring sem nenhum teste não é teste sem tag. */
+    @Test fun springFreeTestsAreTaggedIgnoresATestConfiguration() = assertEquals(
+        emptyList<String>(),
         BoundariesTest.springFreeTestsAreTagged(listOf(file("ConfigFixture.kt", "@TestConfiguration\nclass ConfigFixture\n"))),
     )
 
