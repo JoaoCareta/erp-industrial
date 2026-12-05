@@ -42,7 +42,7 @@ A interface testa `planning.write` e, para a reposição, `stock.unit` (conta ge
 | Regra | Erro e mensagem | Prova |
 |---|---|---|
 | Tipo de movimento é uma das chaves `opening`, `reserve`, `release`, `loss`, `assembly`, `assembleReserved`, `reversal` | 400 "Tipo de movimento inválido" | `PlanningAndGrantRulesTest#movesApplyTheirEffectWithinFreeAndManualReserve()`; `ProductionOrderTest#pieceMovementsProtectHeldStockAndTraceReversals()` |
-| Quantidade inteira ≥ 1; motivo de 1 a `Limits.NOTE` caracteres | 400 "Informe um motivo de até … caracteres" | `ProductionOrderTest#pieceMovementsProtectHeldStockAndTraceReversals()` |
+| Quantidade inteira ≥ 1; motivo de 1 a `Limits.NOTE` caracteres depois de `trim`. **estranho:** o motivo não passa por `Reason.of` (`Text.clean`), então um motivo só de caracteres invisíveis é aceito e aparece vazio no histórico (Fase 0, [estranhezas](../qa/modularizacao/estranhezas.md)) | 400 "Informe um motivo de até … caracteres" | `ProductionOrderTest#pieceMovementsProtectHeldStockAndTraceReversals()` |
 | Inventário inicial uma única vez por peça | 409 "O inventário inicial desta peça já foi registrado" | `DomainRulesTest#pieceMovesExplainWhichBalanceIsMissing()`; `ProductionOrderTest#pieceMovementsProtectHeldStockAndTraceReversals()` |
 | O livre nunca fica negativo | 409 "Saldo livre insuficiente: N livres, M pedidas" | `PlanningAndGrantRulesTest#movesApplyTheirEffectWithinFreeAndManualReserve()`; `DomainRulesTest#pieceMovesExplainWhichBalanceIsMissing()` |
 | A reserva manual nunca fica negativa | 409 "Reserva manual insuficiente: N reservadas, M pedidas" | `PlanningAndGrantRulesTest#movesApplyTheirEffectWithinFreeAndManualReserve()`; `DomainRulesTest#pieceMovesExplainWhichBalanceIsMissing()` |
