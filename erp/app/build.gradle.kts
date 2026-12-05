@@ -4,6 +4,8 @@ dependencies {
     implementation(project(":platform:kernel"))
     implementation(project(":platform:persistence"))
     implementation(project(":platform:web"))
+    implementation(project(":platform:access-api"))
+    implementation(project(":platform:access"))
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")

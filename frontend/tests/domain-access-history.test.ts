@@ -6,8 +6,11 @@ import { historyLabel, historyResult } from "../packages/access/src/domain/histo
 
 /** Chaves que o servidor grava em `access_audit.action`: as enums do Acesso com chave pontuada. */
 function auditedActions() {
-  return ["access/domain/AuditAction.kt", "access/api/Authorization.kt"]
-    .map((file) => readFileSync(resolve(__dirname, "../../erp/app/src/main/kotlin/erp", file), "utf8"))
+  return [
+    "platform/access/src/main/kotlin/erp/access/domain/AuditAction.kt",
+    "platform/access-api/src/main/kotlin/erp/access/api/Authorization.kt",
+  ]
+    .map((file) => readFileSync(resolve(__dirname, "../..", file), "utf8"))
     .flatMap((kotlin) => [...kotlin.matchAll(/^\s+[A-Z_]+\("([a-z-]+(?:\.[a-z-]+)+)"\),\r?$/gm)].map((m) => m[1]));
 }
 
