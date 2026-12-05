@@ -138,6 +138,12 @@ test("mensagens de erro da administração", () => {
   expect(administrationError(409, "profiles")).toBe(
     "Os dados mudaram ou já existe um cadastro com essas informações. Confira a ficha atual antes de salvar novamente.",
   );
+  expect(administrationError(409, "sectors", "delete")).toBe(
+    "Setor em uso: ainda há regra pessoal ou função ligada a ele.",
+  );
+  expect(administrationError(409, "sectors")).toMatch(/^Os dados mudaram/);
+  expect(administrationError(409, "teams", "delete")).toMatch(/^Os dados mudaram/);
+  expect(administrationError(400, "sectors", "delete")).toBe("Confira os dados informados e tente novamente.");
   expect(administrationError(400, "people")).toBe("Confira os dados informados e tente novamente.");
   expect(administrationError(401, "people")).toBe("Acesso negado.");
   expect(administrationError(403, "teams")).toBe("Acesso negado.");

@@ -40,6 +40,17 @@ Os mutantes que sobram são equivalentes ou inalcançáveis a partir de Kotlin:
 - `dispose` e `closeFinally` na leitura de foto, sem efeito observável no resultado;
 - e mais estes, que não foram analisados um a um porque o módulo já passa do piso: um limite de `CatalogRules.validate` (linha 62), `PartLedger.effect`, `allocateAssembly` (`delta < 0` com `delta` zero), `MaterialLedger.reversal`, `RoutingProgress.accepts`, `SalesChannels.change`, `StageRate.minutes` e `StockAccount.unitCode`.
 
+### Stryker do acesso
+
+Medido com `npx stryker run --mutate "src/access/domain/**/*.ts"`, o mesmo alcance do `stryker.config.json`.
+
+| | Mortos/total | Nota |
+|---|---|---|
+| Antes | 206/244 (base: 205/244) | 84,43% (base: 84,02%) |
+| Depois | 243/244 | 99,59% |
+
+Os sobreviventes eram os rótulos do histórico (`history.ts`), o resultado "Negado (n vezes)" e a mensagem de setor em uso. Os testes novos estão em `frontend/tests/domain-access-history.test.ts` e no teste das mensagens de `frontend/tests/domain-access.test.ts`. O teste dos rótulos lê as ações auditadas nas enums do back (`AuditAction`, `Correction`, `AuditedOperation`). O sobrevivente que resta é equivalente: em `setAllowed`, trocar `""` por outro texto não muda nada, porque `applyRule` trata qualquer valor diferente de `allow`/`deny` como herdar.
+
 ## Cobertura (linhas e ramos cobertos/total)
 
 | Módulo | Linhas | Ramos |
