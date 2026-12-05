@@ -1,6 +1,6 @@
 services:
   db:
-    image: mariadb:11.4.13@sha256:a8992b5e5404d11e03c54a31d0c1bdea3fd116d283aa6d1a627551f29045309b
+    image: mariadb:11.8.10@sha256:f9c8e1499321d4fef75cd16828bfa6e64a108710ab50c27a27e27812f22afc24
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_nopad_bin", "--default-time-zone=+00:00"]
     environment:
       MARIADB_DATABASE: erp
@@ -8,6 +8,7 @@ services:
       MARIADB_PASSWORD: local-demo
       MARIADB_ROOT_HOST: localhost
       MARIADB_RANDOM_ROOT_PASSWORD: "1"
+      MARIADB_AUTO_UPGRADE: "1"
     ports: ["127.0.0.1:${DB_PORT:-55432}:3306"]
     volumes: ["mariadb-data:/var/lib/mysql"]
     healthcheck:
@@ -43,7 +44,7 @@ services:
       ERP_DIRECTORY_BASE: http://identity:8080/auth
       ERP_DIRECTORY_SECRET: ${ERP_DIRECTORY_SECRET:-}
       OIDC_JWKS: http://identity:8080/auth/realms/industrial/protocol/openid-connect/certs
-      SPRING_FLYWAY_LOCATIONS: ${ERP_FLYWAY_LOCATIONS:-classpath:db/migration}
+      ERP_DEMO: ${ERP_DEMO:-false}
     depends_on:
       db: {condition: service_healthy}
   web:

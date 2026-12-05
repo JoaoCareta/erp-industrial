@@ -15,7 +15,7 @@ Marque o que se aplica; risque o que não se aplica. Receita completa em [docs/c
 - [ ] Rota nova ou alterada está em `docs/openapi.json`, e `frontend/src/shared/api/schema.d.ts` foi regenerado (`npm run api:types`).
 - [ ] Regras não óbvias têm KDoc/TSDoc.
 - [ ] Decisão de arquitetura tem ADR em `docs/adr/`.
-- [ ] Migração nova: versão acrescentada a `TARGET_CORE_VERSIONS` em `scripts/migrate_database.py`.
+- [ ] Migração nova: no módulo dono (`db/platform` ou `db/erp`), próximo número do módulo, compatível com a versão anterior da API (ADR 0011).
 - [ ] Tabela ou visão nova: registrada no contexto dono em `src/test/kotlin/erp/TableOwnershipTest.kt`.
 - [ ] Porta nova em `*.api`: contrato em `src/test/kotlin/erp/PortContractTest.kt`.
 - [ ] Comando novo publica o seu fato depois de gravar e não publica na repetição; há teste de integração que o exercita (`FactDiscipline` confere a ordem).

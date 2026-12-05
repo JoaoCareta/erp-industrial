@@ -19,7 +19,7 @@ Começar pelo PR 1 porque ele verifica a compatibilidade das migrações já alt
 
 **Aceite.** Pela API candidata, o líder recupera a equipe esperada em Corte e recebe negativa fora do seu alcance. A V1 preserva identificadores, peças por kit, materiais por produto, unidades, ordem das etapas, autor e instante. O administrador do grupo fica com as concessões previstas no checkout. Repetir a subida mantém uma publicação e os mesmos vínculos. Exercitar também a instalação limpa e validar a sequência de migrações com e sem os dados de demonstração. Registrar o SHA de origem separadamente da base usada para medir a cobertura do PR.
 
-Pontos de entrada do ensaio. [Migrações](../src/main/resources/db/migration/) · [Dados sintéticos](../src/main/resources/db/demo/) · [Verificação atual](../scripts/verify.ps1)
+Pontos de entrada do ensaio. [Migrações](../src/main/resources/db/erp/) · [Dados sintéticos](../src/main/resources/seed/demo/) · [Verificação atual](../scripts/verify.ps1)
 
 ## 2. Trocar de operador no mesmo posto
 

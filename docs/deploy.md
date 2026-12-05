@@ -4,14 +4,7 @@ O site usa SSH na porta 55, Apache para a interface, uma API Java e Keycloak. Os
 
 ## Primeiro deploy com MariaDB
 
-1. Após a aprovação do PR da migração e o merge na branch padrão (`master`), identifique o SHA integrado. Na execução de **Verificação do ERP** desse SHA, confira o resultado dos testes, inclusive os dois ensaios de atualização. Baixe os artefatos `api` e `web` da mesma execução. O tar de `api` contém a distribuição JVM com `bin/` e `lib/`. O artefato `web` contém `index.html` e `assets/`.
-2. Na conta de hospedagem, identifique a configuração efetiva da API, a porta do PostgreSQL, o diretório da distribuição carregada, o document root do domínio e o comando que reinicia somente a API. Registre o destino atual da API e guarde uma cópia do frontend para retorno. Provisione um banco MariaDB vazio e um usuário com acesso a esse banco. Confira a versão da hospedagem contra a versão exercitada pela pipeline e ensaie as migrações antes da janela de corte.
-3. Interrompa as escritas do ERP e faça um backup final de `erp` com `pg_dump -Fc`. Confira a restauração em uma base separada. Mantenha PostgreSQL, o banco `identity`, o Keycloak e os arquivos de configuração da conta em operação. Na cópia restaurada, aplique a atualização de grupos e unidades se a instalação for anterior a essa divisão. [Procedimento de transferência](migracao-mariadb.md)
-4. Prepare o MariaDB vazio executando a distribuição candidata com a URL `jdbc:mariadb://HOST:PORTA/BANCO`, as credenciais do novo banco e `SPRING_FLYWAY_LOCATIONS=classpath:db/migration`. Para essa inicialização, mantenha a API fora do tráfego público e use uma porta local livre. Após o Flyway aplicar V1, V2 e V5, pare a instância de preparação.
-5. Instale as dependências de `scripts/migration-requirements.txt` em um ambiente Python 3.10–3.14 com acesso aos dois servidores. Execute `scripts/migrate_database.py` com os hosts, portas, usuários e nomes de banco da instalação. As senhas vêm de `ERP_SOURCE_PASSWORD` e `ERP_TARGET_PASSWORD`. Repita o comando com as escritas ainda suspensas e confira as 12 contagens e hashes. Guarde o relatório junto ao backup.
-6. Instale a distribuição aprovada fora do document root. Faça o caminho de bibliotecas usado pelo lançador Java apontar, por link simbólico, para a `lib/` dessa distribuição. Preserve o alvo anterior para recuperação. Atualize a configuração **da API** com as credenciais MariaDB e o perfil Flyway principal. Reinicie a API e publique a interface preservando `.htaccess` e o encaminhamento de `/api/` e `/auth/`. Valide a prontidão, o login, a equipe e uma ficha publicada antes de reabrir as escritas. O retorno após a primeira nova escrita exige reconciliação dos registros posteriores ao corte.
-
-Inclua o MariaDB no backup diário e confira uma restauração. O backup anterior do PostgreSQL continua necessário para o banco de identidade.
+A transferência do PostgreSQL para o MariaDB foi feita em 26/11/2026 e está registrada em [migracao-mariadb.md](migracao-mariadb.md). Uma instalação nova aplica as baselines de `db/platform` e `db/erp` na primeira subida da API, com a conta de migração.
 
 ## Deploys seguintes pelo GitHub Actions
 
@@ -43,25 +36,35 @@ Cada registro da auditoria também sai no log `erp.audit` da API, uma linha por 
 
 O administrador vê o histórico em **Pessoas e acessos → Histórico de acessos**: quem fez, o quê, quando, de qual IP e o resultado, só da fábrica dele e dos acessos sem fábrica do próprio grupo, 50 por página. Atrás do Cloudflare, o IP registrado é o da borda até o Apache repassar o IP do visitante (`mod_remoteip`), junto com os ajustes do Cloudflare.
 
-### Instalações que já executaram V19 ou V43 durante o piloto
+## Corte das migrações (ADR 0011)
 
-A V19 inicializa `effective_quantity` nas conferências que ainda têm esse campo nulo. A V43 inicializa `shipped` nas vendas legadas com expedição zero. Logo após a criação das colunas, os registros preexistentes atendem a esses critérios. A quantidade inicial gravada é a mesma dos scripts publicados no commit `7367749`. O novo texto altera dois checksums validados pelo Flyway.
+A release que troca `db/migration` pelas baselines por módulo não sobe sobre o banco atual: a API nova recusa um banco sem `flyway_history_platform`, e a antiga recusa um banco sem `flyway_schema_history`. O corte é feito na máquina local, sobre uma réplica da produção, e chega ao servidor por restauração num banco novo. O banco atual fica intacto e é o caminho de volta. Os dados do cliente ficam só em `.erp-local/` (fora do git); os relatórios em `.erp-local/replica/ensaio/` têm só contagens e hashes. [ADR 0011](adr/0011-migracoes-por-modulo.md) · [Ferramenta](../scripts/cutover.ps1)
 
-| Versão | Checksum do piloto | Checksum corrigido |
-| --- | ---: | ---: |
-| V19 | `-33288567` | `2005329121` |
-| V43 | `1393876311` | `1759403579` |
+**O que não muda.** O corte só troca o banco do ERP. O Keycloak de produção (realm, tema da tela de login, usuários e senhas) não é tocado: o deploy troca a `lib` da API e a interface e reinicia só a API. Ninguém refaz login com senha provisória nem troca senha; a tabela `account` vai para o banco novo com o mesmo emissor e o mesmo sujeito de cada pessoa (CHECKSUM conferido no passo 5). A senha provisória e o tema "Estação de turno" são só do Keycloak local (`infra/realm.json`), que nunca é importado em produção.
 
-Antes da primeira ativação dessa distribuição sobre um MariaDB do piloto, confira o banco selecionado e consulte os registros com a API parada. Guarde a saída com o backup da instalação.
+**Antes da janela.**
 
-```sql
-select database(), installed_rank, version, type, script, checksum, success
-from flyway_schema_history where version in ('19','43') order by installed_rank;
-```
+1. No CWP, o dono da hospedagem cria um banco novo vazio e concede tudo nele à conta de migração (`DB_MIGRATE_USER`); à conta de dados (`DB_USER`), só os privilégios da seção anterior. Por SSH, `show grants` das duas contas confere.
+2. `./scripts/cutover.ps1 -Step Replica` sobe a réplica local (MariaDB 11.8.10, a mesma collation, `sql_mode` e fuso da hospedagem) e o Python do corte. Um ensaio completo (`Pull`, `Cut`, `Reads`) sem parar a API mostra que tudo bate antes do dia.
+3. Merge do PR com a verificação verde. O job **Deploy ERP** fica esperando a aprovação do ambiente `production`; nenhum outro merge até o fim da janela.
 
-Para os registros SQL concluídos com o checksum do piloto, execute o arquivo abaixo uma vez na mesma base, pelo cliente MariaDB. Ele altera apenas os checksums que coincidirem com a versão, o nome do script e o valor antigo publicados. Confira a consulta novamente e inicie a API para que o Flyway valide o histórico completo. Uma versão ainda pendente será aplicada pelo Flyway na inicialização. Instalações novas ou já atualizadas seguem o deploy normal. Investigue qualquer valor desconhecido antes de ativar a distribuição. [SQL de compatibilidade](../scripts/upgrade/pilot-checksums.sql) · [Validação do Flyway](https://documentation.red-gate.com/flyway/reference/commands/validate)
+**Durante a janela.**
 
-Se precisar voltar a um binário que contém os scripts anteriores, com a API parada, use o registro guardado para restabelecer somente os checksums que esse binário espera. Aplique a restituição apenas onde versão, nome do script e checksum atual corresponderem ao par da tabela. Para auditoria, conserve o resultado das consultas e o SHA das duas distribuições.
+| Passo | Ação | Conferência |
+|---|---|---|
+| 1 | `systemctl --user stop erp-api` (o Keycloak continua) | `/api/ready` deixa de responder |
+| 2 | `cutover.ps1 -Step Pull`: dump do banco em uso para `producao` na réplica | contagem e `CHECKSUM TABLE … EXTENDED` iguais, tabela a tabela |
+| 3 | `cutover.ps1 -Step Cut`: `corte` com as baselines até as visões, `scripts/cutover.py`, gatilhos | `database_compare.py`: 0 diferença de esquema e de dados entre `producao` e `corte` |
+| 4 | `cutover.ps1 -Step Reads`: esta revisão sobe no `corte` | `RecentUpgradeTest`: históricos em dia, contagens da produção, leitura de cada unidade |
+| 5 | `cutover.ps1 -Step Ship -NewDatabase <banco novo>`: dump do `corte` sem `DEFINER`, restauração no banco novo (recusa se não estiver vazio) | contagem e `CHECKSUM` do banco novo iguais aos do `corte` |
+| 6 | Backup do `api.env` (`api.env.bak-<data>`); `DB_URL` aponta para o banco novo; sai `SPRING_FLYWAY_LOCATIONS` | `diff` com o backup mostra só essas linhas |
+| 7 | O dono aprova o **Deploy ERP**. O servidor puxa o pacote, troca a `lib` e reinicia a API; o Flyway só valida | o job confere a prova, a prontidão e o emissor |
+| 8 | Login real com a conta e a senha de sempre (sem troca de senha), extratos, OS, vendas e saldos | `/api/ready/detail` conta as migrações dos dois históricos; QA em `docs/qa/` |
+| 9 | Reabrir para o cliente | a partir daqui a volta deixa de ser trivial |
+
+**Volta atrás.** Até o passo 6: devolver o `DB_URL`, se já trocado, e `systemctl --user start erp-api`; a release antiga sobe no banco antigo. Se o passo 7 falhar, o `deploy_release.py` devolve a `lib` antiga, que recusa o banco novo: cancelar a execução do Deploy ERP no GitHub (o `pull_release.py` tenta de novo a cada 30 s enquanto ela está em andamento), devolver o `DB_URL` e reiniciar a API. A nova tentativa usa **Re-run failed jobs**. Depois do passo 9, as escritas novas existem só no banco novo: a correção é para frente.
+
+**Depois.** O banco antigo fica sem acesso da conta de dados pelo prazo combinado e depois é apagado, mantendo o dump da janela. A réplica local e os dumps em `.erp-local/replica/` também.
 
 ## Cliente novo e saída de cliente
 

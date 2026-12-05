@@ -13,7 +13,7 @@ if (-not $env:ERP_DIRECTORY_SECRET) { $env:ERP_DIRECTORY_SECRET = LocalRealmSecr
 if (-not $env:ERP_DEMO_ADMIN_PASSWORD) { $env:ERP_DEMO_ADMIN_PASSWORD = LocalRealmSecret 'demo-first-login' }
 $env:ERP_DIRECTORY_ENABLED = 'true'
 # Ambiente local de desenvolvimento: o Compose só carrega a demonstração quando pedido.
-if (-not $env:ERP_FLYWAY_LOCATIONS) { $env:ERP_FLYWAY_LOCATIONS = 'classpath:db/migration,classpath:db/demo' }
+if (-not $env:ERP_DEMO) { $env:ERP_DEMO = 'true' }
 Build-Erp
 Start-Erp 'erp-industrial-dev' 18080
 Write-Host 'ERP Industrial disponível em http://localhost:18080'

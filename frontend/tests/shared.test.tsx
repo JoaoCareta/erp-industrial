@@ -120,7 +120,7 @@ describe("comando idempotente", () => {
 });
 
 test("toda ação operacional do catálogo do banco tem rótulo", () => {
-  const dir = resolve(__dirname, "../../src/main/resources/db/migration");
+  const dir = resolve(__dirname, "../../src/main/resources/db/platform");
   const catalog = readdirSync(dir)
     .map((file) => readFileSync(resolve(dir, file), "utf8"))
     .flatMap((sql) => [...sql.matchAll(/insert into operational_action\(action\) values([^;]*);/gi)])

@@ -25,10 +25,9 @@ Comece pelo teste que demonstra o comportamento (regra do [AGENTS.md](../AGENTS.
 ## 3. Repositório JDBC e migração Flyway
 
 - Repositório: `src/main/kotlin/erp/<contexto>/adapters/persistence/`. O argumento SQL da fábrica é `plant.value`. Enum grava a `.key` e é lido com `stored<E>(texto)`, que falha numa chave desconhecida (dado corrompido, não entrada inválida). Leitura que sempre devolve um valor (`count`, `coalesce`) usa `queryForObject(...)!!`, sem ramo de nulo para cobrir.
-- Migração: `src/main/resources/db/migration/V<n>__<nome>.sql`, na sintaxe do MariaDB.
+- Migração: `src/main/resources/db/<módulo>/V<n>__<contexto>_<o_que_muda>.sql`, na sintaxe do MariaDB, no módulo dono da tabela (`access` em `db/platform`, o resto em `db/erp`) e com o próximo número desse módulo. Ela não é editada depois do merge e precisa funcionar com a versão anterior da API ainda no ar. [ADR 0011](adr/0011-migracoes-por-modulo.md)
 - **Tabela nova entra em `owners` no `src/test/kotlin/erp/TableOwnershipTest.kt`**, no contexto dono. Sem isso, `everyTableHasExactlyOneOwner` e `onlyTheOwnerQueriesItsTables` falham.
-- **Versão nova entra em `TARGET_CORE_VERSIONS`** em `scripts/migrate_database.py` (e rode `python scripts/test_migrate_database.py`).
-- Exemplo: `V57__access_profiles.sql`, `JdbcProfiles`, `JdbcPolicies`.
+- Exemplo: o próximo arquivo de `db/platform` seria `V4__access_<o_que_muda>.sql`; repositórios `JdbcProfiles`, `JdbcPolicies`.
 
 ## 4. Controller
 

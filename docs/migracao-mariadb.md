@@ -1,5 +1,7 @@
 # Transferir uma instalação existente para MariaDB
 
+> **Registro histórico.** Esta transferência foi feita em 26/11/2026. Depois do corte do [ADR 0011](adr/0011-migracoes-por-modulo.md), `scripts/migrate_database.py`, `db/migration` e `ERP_FLYWAY_LOCATIONS` não existem mais; os comandos abaixo só funcionam num checkout anterior ao corte.
+
 O comando de transferência copia as 12 tabelas de negócio do ERP. Isso inclui os vínculos de acesso, os rascunhos, o histórico publicado e a auditoria. Os UUIDs, as referências entre itens, as quantidades no JSON e os instantes UTC com microssegundos acompanham os registros. O Flyway cria e controla seu próprio histórico em cada motor. O Keycloak continua no volume da identidade e as contas conservam o emissor e o sujeito OIDC da origem.
 
 Para uma instalação nova, use diretamente a [subida normal do ERP](../README.md).

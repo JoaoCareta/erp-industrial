@@ -30,10 +30,10 @@
     "semantic_hash": ""
   },
   "compose.yaml": {
-    "mtime": 1796338388.697075,
-    "seen": 1796407932.2648616,
-    "ast_hash": "01c59859bc42846f390b2e5942e5a55a",
-    "semantic_hash": "01c59859bc42846f390b2e5942e5a55a"
+    "mtime": 1796420324.0385747,
+    "seen": 1796424755.2818048,
+    "ast_hash": "164ac8623cdd2689045de67c623ac8f2",
+    "semantic_hash": ""
   },
   "detekt.yml": {
     "mtime": 1796396854.0769782,
@@ -936,8 +936,8 @@
     "semantic_hash": "3f5651ee43272884f0df738117930293"
   },
   "frontend/src/shared/api/schema.d.ts": {
-    "mtime": 1796409022.067319,
-    "seen": 1796409039.1448278,
+    "mtime": 1796423308.807952,
+    "seen": 1796424755.3341458,
     "ast_hash": "b5d5657075a82e58a512ad32fa48595b",
     "semantic_hash": ""
   },
@@ -1296,9 +1296,9 @@
     "semantic_hash": ""
   },
   "frontend/tests/shared.test.tsx": {
-    "mtime": 1796397653.6174006,
-    "seen": 1796407932.2652316,
-    "ast_hash": "167df221cf9688d3a59de12f361bb18d",
+    "mtime": 1796420360.7534764,
+    "seen": 1796424755.3548045,
+    "ast_hash": "b5dd95139a2b665006162626891f5c4d",
     "semantic_hash": ""
   },
   "frontend/tests/shift-navigation.test.tsx": {
@@ -1487,12 +1487,6 @@
     "ast_hash": "cd60f4d8f794c2ba54d28c97848b61a1",
     "semantic_hash": "cd60f4d8f794c2ba54d28c97848b61a1"
   },
-  "scripts/migrate_database.py": {
-    "mtime": 1796408903.4753313,
-    "seen": 1796409039.1662045,
-    "ast_hash": "466c6e080fd0b8b82732e2045adbb870",
-    "semantic_hash": ""
-  },
   "scripts/offboard_tenant.py": {
     "mtime": 1796338389.289692,
     "seen": 1796407932.2652898,
@@ -1518,9 +1512,9 @@
     "semantic_hash": ""
   },
   "scripts/restore_test_database.py": {
-    "mtime": 1796397653.6553595,
-    "seen": 1796407932.2652962,
-    "ast_hash": "a83d7526cfb75ed56b8fea2d83fa372c",
+    "mtime": 1796420364.5575764,
+    "seen": 1796424755.365893,
+    "ast_hash": "fc0c67d1afb33524d134ae5179304601",
     "semantic_hash": ""
   },
   "scripts/rotate_secrets.py": {
@@ -1559,12 +1553,6 @@
     "ast_hash": "1f6f02e81f5386ce07bdb5b8a87f61a5",
     "semantic_hash": "1f6f02e81f5386ce07bdb5b8a87f61a5"
   },
-  "scripts/test_migrate_database.py": {
-    "mtime": 1796397653.6558652,
-    "seen": 1796407932.2653098,
-    "ast_hash": "f15b91c055a87d7ab1654e62e233eaa0",
-    "semantic_hash": ""
-  },
   "scripts/test_public_release.py": {
     "mtime": 1796323911.286728,
     "seen": 1796407932.2653112,
@@ -1596,21 +1584,15 @@
     "semantic_hash": "cdd4e7f2ab469e72295bfa0c3a493ddc"
   },
   "scripts/up.ps1": {
-    "mtime": 1796397653.6568718,
-    "seen": 1796407932.2653189,
-    "ast_hash": "9eb32a4997508445bb4978352aaa4d64",
+    "mtime": 1796420324.0395744,
+    "seen": 1796424755.3700147,
+    "ast_hash": "ccd9b3dbf1ac79bc20cb679d2461d4cd",
     "semantic_hash": ""
   },
   "scripts/upgrade.ps1": {
-    "mtime": 1796397653.6578722,
-    "seen": 1796407932.2653208,
-    "ast_hash": "e88e92855162faf4d125ea25d9afebbe",
-    "semantic_hash": ""
-  },
-  "scripts/upgrade/pilot-checksums.sql": {
-    "mtime": 1796381203.0539746,
-    "seen": 1796385683.3642254,
-    "ast_hash": "",
+    "mtime": 1796420349.5408418,
+    "seen": 1796424755.370018,
+    "ast_hash": "586ffb8ee48d6e9dccba746dbab108ab",
     "semantic_hash": ""
   },
   "scripts/upload_release.py": {
@@ -1620,9 +1602,9 @@
     "semantic_hash": ""
   },
   "scripts/verify.ps1": {
-    "mtime": 1796397653.6616335,
-    "seen": 1796407932.2653246,
-    "ast_hash": "953d578e3f8b9fb6c34395db6f61bacd",
+    "mtime": 1796420324.0430899,
+    "seen": 1796424755.370379,
+    "ast_hash": "0e70394c100055d9f92a6efd9d755804",
     "semantic_hash": ""
   },
   "settings.gradle.kts": {
@@ -1638,9 +1620,9 @@
     "semantic_hash": ""
   },
   "src/main/kotlin/erp/access/adapters/OwnInstallation.kt": {
-    "mtime": 1796397653.664145,
-    "seen": 1796407932.2653291,
-    "ast_hash": "c770ad4edd63422491376e336d0b39dc",
+    "mtime": 1796420088.7205386,
+    "seen": 1796424755.3710365,
+    "ast_hash": "7302a26e22ccc5d34552042f83d85ec9",
     "semantic_hash": ""
   },
   "src/main/kotlin/erp/access/adapters/directory/KeycloakDirectory.kt": {
@@ -2310,10 +2292,10 @@
     "semantic_hash": "b2062c4bceccc16db490e6e70123a712"
   },
   "src/main/kotlin/erp/shared/web/Readiness.kt": {
-    "mtime": 1796397653.7261426,
-    "seen": 1796407932.2655437,
-    "ast_hash": "c05da34e0f1ba36fc84de95927d0109c",
-    "semantic_hash": "c05da34e0f1ba36fc84de95927d0109c"
+    "mtime": 1796419428.2246082,
+    "seen": 1796424755.4154243,
+    "ast_hash": "580399f405e77b0e8c0652afc9cc5a82",
+    "semantic_hash": ""
   },
   "src/main/kotlin/erp/shared/web/Routes.kt": {
     "mtime": 1796397653.7261426,
@@ -2427,330 +2409,6 @@
     "mtime": 1796408903.4819932,
     "seen": 1796409039.2009091,
     "ast_hash": "47259c5bfbfe22b58aa7b3ae8849105b",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/demo/V11__synthetic_production_roles.sql": {
-    "mtime": 1796381203.1597865,
-    "seen": 1796385683.3644266,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/demo/V14__synthetic_reporting_role.sql": {
-    "mtime": 1796381203.1597865,
-    "seen": 1796385683.364428,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/demo/V16__synthetic_finished_receipt_role.sql": {
-    "mtime": 1796381203.1607876,
-    "seen": 1796385683.3644292,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/demo/V3__synthetic_accounts.sql": {
-    "mtime": 1796381203.1607876,
-    "seen": 1796385683.3644304,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/demo/V46__management_in_birigui.sql": {
-    "mtime": 1796381203.1607876,
-    "seen": 1796385683.3644319,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/demo/V4__rename_mundo_eduk_plant.sql": {
-    "mtime": 1796381203.161787,
-    "seen": 1796385683.3644328,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/demo/V52__example_directory_administrators.sql": {
-    "mtime": 1796381203.161787,
-    "seen": 1796385683.3644342,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/demo/V54__example_production_sectors.sql": {
-    "mtime": 1796381203.161787,
-    "seen": 1796385683.3644354,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/demo/V70__demo_tenant_host.sql": {
-    "mtime": 1796381203.162786,
-    "seen": 1796385683.3644366,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/demo/V8__synthetic_stock_roles.sql": {
-    "mtime": 1796381203.1632924,
-    "seen": 1796385683.364438,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V10__stock_reservations.sql": {
-    "mtime": 1796381203.1632924,
-    "seen": 1796385683.3644395,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V12__reserved_material_consumption.sql": {
-    "mtime": 1796381203.1632924,
-    "seen": 1796385683.364441,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V13__production_stage_reports.sql": {
-    "mtime": 1796381203.164294,
-    "seen": 1796385683.364442,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V15__finished_kit_receipts.sql": {
-    "mtime": 1796381203.164294,
-    "seen": 1796385683.3644435,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V17__finished_stock_and_sales.sql": {
-    "mtime": 1796381203.1652951,
-    "seen": 1796385683.3644452,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V19__recount_and_closure.sql": {
-    "mtime": 1796381203.1652951,
-    "seen": 1796385683.3644462,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V1__identity.sql": {
-    "mtime": 1796381203.1652951,
-    "seen": 1796385683.3644476,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V21__material_purchases.sql": {
-    "mtime": 1796381203.166295,
-    "seen": 1796385683.364449,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V23__external_production.sql": {
-    "mtime": 1796381203.166295,
-    "seen": 1796385683.36445,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V25__piece_movements.sql": {
-    "mtime": 1796381203.166295,
-    "seen": 1796385683.3644514,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V27__shift_events.sql": {
-    "mtime": 1796381203.166295,
-    "seen": 1796385683.3644526,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V29__operational_grants.sql": {
-    "mtime": 1796381203.1672947,
-    "seen": 1796385683.3644538,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V2__engineering.sql": {
-    "mtime": 1796381203.167799,
-    "seen": 1796385683.3644552,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V31__external_return_stock.sql": {
-    "mtime": 1796381203.167799,
-    "seen": 1796385683.3644562,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V42__internal_production.sql": {
-    "mtime": 1796381203.167799,
-    "seen": 1796385683.3644574,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V43__shipment_and_lot_recognition.sql": {
-    "mtime": 1796381203.168553,
-    "seen": 1796385683.364459,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V44__assembly_separations.sql": {
-    "mtime": 1796381203.16906,
-    "seen": 1796385683.3644602,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V45__plant_calendar.sql": {
-    "mtime": 1796381203.16906,
-    "seen": 1796385683.3644617,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V47__sales_channel_configuration.sql": {
-    "mtime": 1796381203.16906,
-    "seen": 1796385683.3644629,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V48__sale_channel_reference.sql": {
-    "mtime": 1796381203.170061,
-    "seen": 1796385683.3644643,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V49__item_photo.sql": {
-    "mtime": 1796381203.170061,
-    "seen": 1796385683.3644655,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V50__material_subproduct_classification.sql": {
-    "mtime": 1796381203.1710658,
-    "seen": 1796385683.3644667,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V51__user_administration.sql": {
-    "mtime": 1796381203.1710658,
-    "seen": 1796385683.3644679,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V53__historical_author_display.sql": {
-    "mtime": 1796381203.1710658,
-    "seen": 1796385683.3644693,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V55__shift_event_record.sql": {
-    "mtime": 1796381203.1720634,
-    "seen": 1796385683.3644702,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V56__production_stage_loss.sql": {
-    "mtime": 1796381203.1720634,
-    "seen": 1796385683.364472,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V57__access_profiles.sql": {
-    "mtime": 1796381203.1720634,
-    "seen": 1796385683.3644753,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V58__published_views.sql": {
-    "mtime": 1796381203.1730628,
-    "seen": 1796385683.3644764,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V59__account_email.sql": {
-    "mtime": 1796381203.1730628,
-    "seen": 1796385683.3644776,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V5__remove_tenant_suspension.sql": {
-    "mtime": 1796381203.1730628,
-    "seen": 1796385683.3644788,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V60__catalog_text_limits.sql": {
-    "mtime": 1796381203.1740623,
-    "seen": 1796385683.3644803,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V61__audit_context.sql": {
-    "mtime": 1796381203.1740623,
-    "seen": 1796385683.3644814,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V62__append_only_ledgers.sql": {
-    "mtime": 1796381203.1750624,
-    "seen": 1796385683.3644829,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V63__removed_records.sql": {
-    "mtime": 1796381203.1750624,
-    "seen": 1796385683.364484,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V64__stage_rates_and_base_price.sql": {
-    "mtime": 1796381203.1750624,
-    "seen": 1796385683.3644853,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V65__list_page_indexes.sql": {
-    "mtime": 1796381203.1760623,
-    "seen": 1796385683.3644867,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V66__more_page_indexes.sql": {
-    "mtime": 1796381203.1760623,
-    "seen": 1796385683.364488,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V67__plant_numbering.sql": {
-    "mtime": 1796381203.1770618,
-    "seen": 1796385683.3644893,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V68__group_foreign_keys.sql": {
-    "mtime": 1796381203.1775658,
-    "seen": 1796385683.3644905,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V69__tenants.sql": {
-    "mtime": 1796381203.1780696,
-    "seen": 1796385683.3644917,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V71__catalog_lock.sql": {
-    "mtime": 1796384146.070806,
-    "seen": 1796385683.3644931,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V7__stock_movements.sql": {
-    "mtime": 1796381203.1780696,
-    "seen": 1796385683.3644943,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/V9__production_orders.sql": {
-    "mtime": 1796381203.1780696,
-    "seen": 1796385683.3644955,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
-  "src/main/resources/db/migration/beforeEachMigrate.sql": {
-    "mtime": 1796381203.1790738,
-    "seen": 1796385683.364497,
-    "ast_hash": "",
     "semantic_hash": ""
   },
   "src/mutationFilter/java/erp/mutation/PlatformNullCheckFilter.java": {
@@ -2976,15 +2634,15 @@
     "semantic_hash": "e284d130cad0eab18da5b6a6132590e5"
   },
   "src/test/kotlin/erp/ReadinessTest.kt": {
-    "mtime": 1796323911.4037209,
-    "seen": 1796407932.2656384,
-    "ast_hash": "b62afa8c8179c087862524d45122597a",
-    "semantic_hash": "b62afa8c8179c087862524d45122597a"
+    "mtime": 1796420127.4048634,
+    "seen": 1796424755.4330947,
+    "ast_hash": "9516d6f668f11732f8999eaa074a63f6",
+    "semantic_hash": ""
   },
   "src/test/kotlin/erp/RecentUpgradeTest.kt": {
-    "mtime": 1796397653.7860098,
-    "seen": 1796407932.26564,
-    "ast_hash": "bee53f36558a878f87c4f2e612a39095",
+    "mtime": 1796420245.0971196,
+    "seen": 1796424755.4330988,
+    "ast_hash": "bb843425831f7b0e675b2499a40df297",
     "semantic_hash": ""
   },
   "src/test/kotlin/erp/ResponseContractTest.kt": {
@@ -3006,10 +2664,10 @@
     "semantic_hash": "87846a4926efe1b9a5d039e38a63c399"
   },
   "src/test/kotlin/erp/ServerCollationTest.kt": {
-    "mtime": 1796380608.3809915,
-    "seen": 1796407932.2656457,
-    "ast_hash": "3afa24a043c90f0e0ab2b85882e6ea0c",
-    "semantic_hash": "3afa24a043c90f0e0ab2b85882e6ea0c"
+    "mtime": 1796420247.138011,
+    "seen": 1796424755.434006,
+    "ast_hash": "2c797cbbb10c527bdc43e3fde3e0982b",
+    "semantic_hash": ""
   },
   "src/test/kotlin/erp/SheetTest.kt": {
     "mtime": 1796323911.4125936,
@@ -3054,10 +2712,10 @@
     "semantic_hash": ""
   },
   "src/test/kotlin/erp/TableOwnershipTest.kt": {
-    "mtime": 1796397653.7880104,
-    "seen": 1796407932.26566,
-    "ast_hash": "cb42401e3d5efab66c2daf7adc19ca97",
-    "semantic_hash": "cb42401e3d5efab66c2daf7adc19ca97"
+    "mtime": 1796420110.1654198,
+    "seen": 1796424755.4361362,
+    "ast_hash": "894052d2d29b194466cc9688743e0f51",
+    "semantic_hash": ""
   },
   "src/test/kotlin/erp/TenantIsolationTest.kt": {
     "mtime": 1796397653.789516,
@@ -3138,15 +2796,15 @@
     "semantic_hash": ""
   },
   ".github/pull_request_template.md": {
-    "mtime": 1796397653.48506,
-    "seen": 1796407932.265682,
-    "ast_hash": "f3c8b76e254da9182630f2a82f768748",
-    "semantic_hash": "f3c8b76e254da9182630f2a82f768748"
+    "mtime": 1796421937.6928759,
+    "seen": 1796424755.439398,
+    "ast_hash": "5fdf04f50a5b4a9bbc1faa00a0d216aa",
+    "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1796397653.4870603,
-    "seen": 1796407932.2656834,
-    "ast_hash": "bbf36858aa1bd41f9345b5dcdce39732",
+    "mtime": 1796421937.6923752,
+    "seen": 1796424755.439401,
+    "ast_hash": "b64de8f4ec038e1851f7393d370e100e",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
@@ -3156,10 +2814,10 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1796338388.680827,
-    "seen": 1796407932.265687,
-    "ast_hash": "911abcff1f85ab81af9300afc8effa98",
-    "semantic_hash": "911abcff1f85ab81af9300afc8effa98"
+    "mtime": 1796421937.699393,
+    "seen": 1796424755.439637,
+    "ast_hash": "de77e9b2cd9d2bb915be683b1d6cf0f7",
+    "semantic_hash": ""
   },
   "docs/README.md": {
     "mtime": 1796323911.1432452,
@@ -3234,16 +2892,16 @@
     "semantic_hash": ""
   },
   "docs/adr/README.md": {
-    "mtime": 1796397653.4880602,
-    "seen": 1796407932.2657077,
-    "ast_hash": "6ef04bd2b62f238ea6f68a8db3250b7a",
-    "semantic_hash": "6ef04bd2b62f238ea6f68a8db3250b7a"
+    "mtime": 1796421937.7009044,
+    "seen": 1796424755.4424503,
+    "ast_hash": "99ff90cc0e94a3bcad62a65358551f13",
+    "semantic_hash": ""
   },
   "docs/como-criar-feature.md": {
-    "mtime": 1796397653.4895647,
-    "seen": 1796407932.2657094,
-    "ast_hash": "6d076331815724f528351000cca8347b",
-    "semantic_hash": "6d076331815724f528351000cca8347b"
+    "mtime": 1796421937.6963837,
+    "seen": 1796424755.4424527,
+    "ast_hash": "a07080c59136eb50145f33e8ae1e16c0",
+    "semantic_hash": ""
   },
   "docs/conferencia-planilha-comercial.md": {
     "mtime": 1795909114.0939412,
@@ -3264,10 +2922,10 @@
     "semantic_hash": ""
   },
   "docs/deploy.md": {
-    "mtime": 1796338388.7488403,
-    "seen": 1796407932.265716,
-    "ast_hash": "90e2c174b8e2be577e00c77b3cd1cf89",
-    "semantic_hash": "90e2c174b8e2be577e00c77b3cd1cf89"
+    "mtime": 1796424150.7166176,
+    "seen": 1796424755.4430947,
+    "ast_hash": "c7e79a7a5a0f16ee56d26b82bccc253c",
+    "semantic_hash": ""
   },
   "docs/glossario.md": {
     "mtime": 1796408904.1157496,
@@ -3276,10 +2934,10 @@
     "semantic_hash": ""
   },
   "docs/migracao-mariadb.md": {
-    "mtime": 1795816183.4112463,
-    "seen": 1796407932.2657194,
-    "ast_hash": "809e55b0352d4d35c185e522d70b8a7f",
-    "semantic_hash": "809e55b0352d4d35c185e522d70b8a7f"
+    "mtime": 1796421937.701404,
+    "seen": 1796424755.443312,
+    "ast_hash": "af21bf16105541e298d8ce8aa0dad907",
+    "semantic_hash": ""
   },
   "docs/plano-arquitetura-alvo.md": {
     "mtime": 1796323911.1592379,
@@ -3300,9 +2958,9 @@
     "semantic_hash": "05adf119831d9e489bcb8d33181cd8dc"
   },
   "docs/plano-painel-geral-fabrica.md": {
-    "mtime": 1795899370.2872713,
-    "seen": 1796407932.2657256,
-    "ast_hash": "4d45652bbc540f8ea6998ce9f8afcee4",
+    "mtime": 1796421937.699393,
+    "seen": 1796424755.443984,
+    "ast_hash": "e0a09e42857f53c529f6747ca1ccb66d",
     "semantic_hash": ""
   },
   "docs/plano-paridade-industrial.md": {
@@ -3318,10 +2976,10 @@
     "semantic_hash": "c8988a39d7ed8c9c8f47c77275502650"
   },
   "docs/plano-quatro-entregas.md": {
-    "mtime": 1795699120.1922593,
-    "seen": 1796407932.2657304,
-    "ast_hash": "f39f2a625b4326b6f767ecbb32f406fc",
-    "semantic_hash": "f39f2a625b4326b6f767ecbb32f406fc"
+    "mtime": 1796421937.7003982,
+    "seen": 1796424755.444416,
+    "ast_hash": "56047995c79657f848c4b04449b6e51b",
+    "semantic_hash": ""
   },
   "docs/plano-regras-e-paineis-industriais.md": {
     "mtime": 1795893510.3921776,
@@ -3396,9 +3054,9 @@
     "semantic_hash": ""
   },
   "docs/versoes.md": {
-    "mtime": 1796397653.4980862,
-    "seen": 1796407932.265755,
-    "ast_hash": "5fd626c42521ec615205c58deddc223f",
+    "mtime": 1796420360.7524743,
+    "seen": 1796424755.4473467,
+    "ast_hash": "19c30e24959a91462a2ae6f75f46263c",
     "semantic_hash": ""
   },
   "frontend/index.html": {
@@ -3420,10 +3078,10 @@
     "semantic_hash": ""
   },
   "scripts/migration-requirements.txt": {
-    "mtime": 1795779671.2406864,
-    "seen": 1796407932.265786,
-    "ast_hash": "be145a552840ec76127b4b0a0f659f24",
-    "semantic_hash": "be145a552840ec76127b4b0a0f659f24"
+    "mtime": 1796420360.6177685,
+    "seen": 1796424755.4514956,
+    "ast_hash": "fd291738594ed6c50279eb2989516f00",
+    "semantic_hash": ""
   },
   "scripts/pdf-requirements.txt": {
     "mtime": 1795898531.209965,
@@ -3801,6 +3459,390 @@
     "mtime": 1795558448.4017227,
     "seen": 1796407932.2658396,
     "ast_hash": "afce622dc439c7f93ed8c610969a6b41",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/acceptance.json": {
+    "mtime": 1796236605.7253125,
+    "seen": 1796424755.360517,
+    "ast_hash": "0fe39e28dc6a781f506d7c3259c71ae7",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/coverage.json": {
+    "mtime": 1796237450.697864,
+    "seen": 1796424755.3605196,
+    "ast_hash": "6a0ef6b0171344f8a7fd43555e0fb0eb",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/maven-advisories.json": {
+    "mtime": 1796236113.323752,
+    "seen": 1796424755.360522,
+    "ast_hash": "e2464672ebaa7e4ac251050d4e9f8e11",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/shift-load.json": {
+    "mtime": 1796236427.6804779,
+    "seen": 1796424755.360524,
+    "ast_hash": "a69f0b2dc0eee5b4d85c14e0fe41ecd6",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/zz-manual.spec.ts": {
+    "mtime": 1796245309.6311197,
+    "seen": 1796424755.360526,
+    "ast_hash": "811ac75d5941ba8470c2ba1039434076",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/zz-relatorio.spec.ts": {
+    "mtime": 1796234813.4492054,
+    "seen": 1796424755.3605285,
+    "ast_hash": "8adcc97e84e5232ce9919ed4ca51e3d9",
+    "semantic_hash": ""
+  },
+  "scripts/cutover.ps1": {
+    "mtime": 1796421410.909438,
+    "seen": 1796424755.3636575,
+    "ast_hash": "d67706ab977734d448be4aedbe161af4",
+    "semantic_hash": ""
+  },
+  "scripts/cutover.py": {
+    "mtime": 1796420399.0203967,
+    "seen": 1796424755.3636606,
+    "ast_hash": "c3555890f0e8f8f5e6b61e068eb63034",
+    "semantic_hash": ""
+  },
+  "scripts/database_compare.py": {
+    "mtime": 1796419938.6580946,
+    "seen": 1796424755.3636622,
+    "ast_hash": "d88477faa56f3aabb9fbf6f5134d9a84",
+    "semantic_hash": ""
+  },
+  "scripts/test_cutover.py": {
+    "mtime": 1796420391.663882,
+    "seen": 1796424755.3670602,
+    "ast_hash": "88a4e01c78f4eb29df1bccc8076f20e6",
+    "semantic_hash": ""
+  },
+  "scripts/test_database_compare.py": {
+    "mtime": 1796420383.3242795,
+    "seen": 1796424755.3670628,
+    "ast_hash": "7fbf4dcb96d379c2bb5874eb24dc1334",
+    "semantic_hash": ""
+  },
+  "src/main/kotlin/erp/shared/adapters/persistence/Migrations.kt": {
+    "mtime": 1796420658.7216172,
+    "seen": 1796424755.412447,
+    "ast_hash": "4e139d938281ea3c8b2cc19799b5dbbd",
+    "semantic_hash": ""
+  },
+  "src/test/kotlin/erp/CutoverTest.kt": {
+    "mtime": 1796420556.7184052,
+    "seen": 1796424755.4237804,
+    "ast_hash": "d169e245d1ec71c609dba0556b321f11",
+    "semantic_hash": ""
+  },
+  "src/test/kotlin/erp/MigrationLayoutTest.kt": {
+    "mtime": 1796420116.4769387,
+    "seen": 1796424755.4291828,
+    "ast_hash": "18dec3fa5d0a84d4e11065d1b98f87cd",
+    "semantic_hash": ""
+  },
+  "docs/adr/0011-migracoes-por-modulo.md": {
+    "mtime": 1796421206.1405635,
+    "seen": 1796424755.4424472,
+    "ast_hash": "7b0022d8d2e4ae9b7698bccd6e652dea",
+    "semantic_hash": ""
+  },
+  "docs/qa/corte-migracoes-2026-12-04.md": {
+    "mtime": 1796423594.7723036,
+    "seen": 1796424755.4461248,
+    "ast_hash": "2bc9337ba8408bb02d16c6c310af7156",
+    "semantic_hash": ""
+  },
+  "output/corte-migracoes/e0-inventario-2026-12-04.md": {
+    "mtime": 1796417475.586276,
+    "seen": 1796424755.4483283,
+    "ast_hash": "41ef689be732a01cc57eb0214a00231d",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/os-v1.pdf": {
+    "mtime": 1796236280.068071,
+    "seen": 1796424755.454218,
+    "ast_hash": "dd0df8d268d0a1d19dd141f992a1f425",
+    "semantic_hash": ""
+  },
+  "output/demo-custo-inventario/7-prod-campo.jpg": {
+    "mtime": 1796411505.6401737,
+    "seen": 1796424755.457039,
+    "ast_hash": "8db63bc8e12383122f21cb50603ed2bd",
+    "semantic_hash": ""
+  },
+  "output/demo-custo-inventario/8-prod-aviso-trocar-aba.jpg": {
+    "mtime": 1796411505.6747258,
+    "seen": 1796424755.4570417,
+    "ast_hash": "b9acc80285e112fa46d979a8a72a10ab",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/estoque-inventario-100.png": {
+    "mtime": 1796236296.0109034,
+    "seen": 1796424755.4594798,
+    "ast_hash": "44a6bfe926501703827431e4fac3754b",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/estoque-inventario-mobile.png": {
+    "mtime": 1796236295.944134,
+    "seen": 1796424755.459482,
+    "ast_hash": "ad70266fba61faf19968107fdb0cd010",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/manual/01-permissoes.png": {
+    "mtime": 1796245314.5487218,
+    "seen": 1796424755.4594839,
+    "ast_hash": "3d55d075a62cd5503e6ffca0aa2bae04",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/manual/02-equipes.png": {
+    "mtime": 1796245314.6948836,
+    "seen": 1796424755.4594858,
+    "ast_hash": "21f84a69275b1b0f8cd0281181922661",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/manual/03-novo-setor.png": {
+    "mtime": 1796245314.7990208,
+    "seen": 1796424755.4594874,
+    "ast_hash": "ad666c0fa247cdfc95d214d311abae3d",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/manual/04-setor-cadastrado.png": {
+    "mtime": 1796245315.0829062,
+    "seen": 1796424755.4594893,
+    "ast_hash": "c5e0e25ed5a63074134c8fe5c506b560",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/manual/05-nova-equipe.png": {
+    "mtime": 1796245315.2461357,
+    "seen": 1796424755.4594913,
+    "ast_hash": "4151e19315b49da7fb4f64d81030c37d",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/manual/06-equipe-criada.png": {
+    "mtime": 1796245315.538165,
+    "seen": 1796424755.4594932,
+    "ast_hash": "b044b10b407a3f80b8d156ce2e8d45e4",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/manual/07-novo-usuario.png": {
+    "mtime": 1796245315.8633468,
+    "seen": 1796424755.4594944,
+    "ast_hash": "4326a0741bb34f3b9d421df5880fe5a3",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/manual/08-acessos-marcados.png": {
+    "mtime": 1796245316.049681,
+    "seen": 1796424755.459496,
+    "ast_hash": "880304aab495f1ccc4219026d6d1d75c",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/manual/09-usuario-criado.png": {
+    "mtime": 1796245317.0838656,
+    "seen": 1796424755.4594975,
+    "ast_hash": "03683b323e8105d3de0af6c339569257",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/manual/10-integrantes.png": {
+    "mtime": 1796245317.30574,
+    "seen": 1796424755.4594991,
+    "ast_hash": "7ece9ffd15232bd8eaef65b5229eecd9",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/manual/11-aba-equipe.png": {
+    "mtime": 1796245324.4164827,
+    "seen": 1796424755.4595006,
+    "ast_hash": "db29d9a09b45433f15ba08d9de6c4192",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/montagem-simulacao-1024.png": {
+    "mtime": 1796236229.933426,
+    "seen": 1796424755.459502,
+    "ast_hash": "fde54adc55d708d52b972eab9cd5d63c",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/montagem-simulacao-320.png": {
+    "mtime": 1796236229.6456268,
+    "seen": 1796424755.4595034,
+    "ast_hash": "730355204257d87236ba7985dc4ee546",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/montagem-simulacao-768.png": {
+    "mtime": 1796236229.7965033,
+    "seen": 1796424755.4595046,
+    "ast_hash": "9e72f58c4b56ef5ecfe5c12c64317ce6",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/os-vila-natalina-mobile.png": {
+    "mtime": 1796236281.6239505,
+    "seen": 1796424755.4595068,
+    "ast_hash": "3bc46339ded1c3c201a6ee8e1ff39eaf",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/os-vila-natalina.png": {
+    "mtime": 1796236281.5063825,
+    "seen": 1796424755.4595087,
+    "ast_hash": "00f5e1d23c69ce35a367ec9be0d94971",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/painel-fabrica-1024.png": {
+    "mtime": 1796236241.8998117,
+    "seen": 1796424755.4595103,
+    "ast_hash": "0e7e41ee9f968d3f5d1db8114f240c87",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/painel-fabrica-320.png": {
+    "mtime": 1796236241.757645,
+    "seen": 1796424755.4595118,
+    "ast_hash": "e3c2f1a41d73b108332256d8c1a8a56c",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/painel-fabrica-768.png": {
+    "mtime": 1796236241.829235,
+    "seen": 1796424755.4595134,
+    "ast_hash": "1ef6a571f960f62c42ae6ee138c20e94",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/relatorio/01-engenharia-previa-materiais.png": {
+    "mtime": 1796236385.0603044,
+    "seen": 1796424755.4595149,
+    "ast_hash": "b220937770179938fadf82fb5dcf9f83",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/relatorio/02-engenharia-tipo-subproduto.png": {
+    "mtime": 1796236385.5167074,
+    "seen": 1796424755.4595165,
+    "ast_hash": "f33583b2030b444e2a97bbeeff8a6e47",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/relatorio/03-engenharia-subproduto-listado.png": {
+    "mtime": 1796236385.7270858,
+    "seen": 1796424755.459518,
+    "ast_hash": "558520fe497b0ced2fb12bb9dbf4a2be",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/relatorio/04-engenharia-modo-edicao.png": {
+    "mtime": 1796236385.84964,
+    "seen": 1796424755.4595194,
+    "ast_hash": "91a8973205877fada1be32781b6739ff",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/relatorio/05-estoque-subproduto.png": {
+    "mtime": 1796236386.237624,
+    "seen": 1796424755.459521,
+    "ast_hash": "cee61fbdf218720c343addd3538a5c9c",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/relatorio/06-kanban-campo-perdas.png": {
+    "mtime": 1796236388.1931343,
+    "seen": 1796424755.4595225,
+    "ast_hash": "795d66e772e57b5d0343eff2dec5327a",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/relatorio/07-kanban-apontamento-com-perda.png": {
+    "mtime": 1796236388.321356,
+    "seen": 1796424755.459524,
+    "ast_hash": "5d282f68e5efdbc8701dcf5aa40cc014",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/relatorio/08-kanban-historico-admin.png": {
+    "mtime": 1796236388.735355,
+    "seen": 1796424755.459525,
+    "ast_hash": "a40fb10c7efb784890b9a120ddf59d03",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/relatorio/09-planejamento-simular-sem-os.png": {
+    "mtime": 1796236390.8002286,
+    "seen": 1796424755.459527,
+    "ast_hash": "96df2f91c3241be7673cc2f593070eaf",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/relatorio/10-planejamento-livres-uma-linha.png": {
+    "mtime": 1796236390.9897957,
+    "seen": 1796424755.4595284,
+    "ast_hash": "4b30f92dd2a9540b58c35619c483d684",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/relatorio/11-planejamento-reposicao-antes-do-resumo.png": {
+    "mtime": 1796236391.1611264,
+    "seen": 1796424755.4595306,
+    "ast_hash": "29af8e288e65f2537d9c21687e7e2500",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/relatorio/12-planejamento-movimento-de-para.png": {
+    "mtime": 1796236391.3314936,
+    "seen": 1796424755.4595323,
+    "ast_hash": "c8296a92852437303315d4af5ea029b7",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/relatorio/13-planejamento-movimento-sem-saldo.png": {
+    "mtime": 1796236391.5340562,
+    "seen": 1796424755.4595344,
+    "ast_hash": "9f303c239d1270d9a45fd7294f8fb426",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/relatorio/14-terceiros-remessa-de-hoje.png": {
+    "mtime": 1796236393.7047794,
+    "seen": 1796424755.4595356,
+    "ast_hash": "94dbef3b8d1157ed26d5d6048873ad60",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/relatorio/15-terceiros-perdas-registradas.png": {
+    "mtime": 1796236393.810467,
+    "seen": 1796424755.4595373,
+    "ast_hash": "e232d32755cf368fbb3595f2977f43f0",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/relatorio/16-vendas-feedback-de-erro.png": {
+    "mtime": 1796236395.7348857,
+    "seen": 1796424755.459539,
+    "ast_hash": "fd5b32790d50b62c457d3daffde0908e",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/relatorio/17-custos-botao-alinhado.png": {
+    "mtime": 1796236395.904068,
+    "seen": 1796424755.4595404,
+    "ast_hash": "ff58a6dd7750c711a43c5dd0abfc4418",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/relatorio/18-permissoes-checkboxes.png": {
+    "mtime": 1796236396.6075075,
+    "seen": 1796424755.459542,
+    "ast_hash": "88757148613266d4eede780366c9b088",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/relatorio/19-permissoes-marcar-todos.png": {
+    "mtime": 1796236396.7453232,
+    "seen": 1796424755.4595435,
+    "ast_hash": "9e18707e43f84b594af19b761d6eca30",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/relatorio/20-permissoes-equipe-como-perfil.png": {
+    "mtime": 1796236397.2687798,
+    "seen": 1796424755.4595459,
+    "ast_hash": "6b76ac94346be81d051d86c9c1907c36",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/relatorio/21-perfis-na-ficha-da-pessoa.png": {
+    "mtime": 1796236396.8185527,
+    "seen": 1796424755.4595478,
+    "ast_hash": "a04903fadabfe6cf5d8bece45efded60",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/relatorio/22-perfis-prontos.png": {
+    "mtime": 1796236396.9675233,
+    "seen": 1796424755.4595492,
+    "ast_hash": "a4f76d77832f8271f3a591b8aaf7b97e",
+    "semantic_hash": ""
+  },
+  "output/sobras-erp-feedback/reports/relatorio/23-perfil-editavel.png": {
+    "mtime": 1796236397.066497,
+    "seen": 1796424755.4595506,
+    "ast_hash": "85657f284f80f6f463115d5e5b944c61",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

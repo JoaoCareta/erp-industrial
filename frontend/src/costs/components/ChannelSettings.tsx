@@ -136,23 +136,32 @@ export function ChannelSettings({ channels, write, busy }: Readonly<Props>) {
   const [newId, setNewId] = useState(() => crypto.randomUUID());
   const prefix = useId();
   const opener = useRef<{ button: HTMLButtonElement | null; fallback: string } | null>(null);
+  // Só um fechamento devolve o foco: um efeito atrasado da montagem não pode consumi-lo ao abrir o editor.
+  const restore = useRef(false);
+  function close() {
+    restore.current = true;
+    setEdit("");
+  }
   function toggle(id: string, button: HTMLButtonElement) {
     opener.current = { button, fallback: prefix + id + "-trigger" };
-    setEdit(edit === id ? "" : id);
     setError("");
+    if (edit === id) return close();
+    restore.current = false;
+    setEdit(id);
   }
   useEffect(() => {
     // Um botão desabilitado não recebe foco: espera a gravação terminar.
-    if (edit || busy || !opener.current) return;
+    if (!restore.current || edit || busy || !opener.current) return;
     const { button, fallback } = opener.current;
     (button?.isConnected ? button : document.getElementById(fallback))?.focus();
     opener.current = null;
+    restore.current = false;
   }, [edit, busy]);
   async function add(name: string) {
     await write(newId, { name, active: true });
     opener.current = { button: null, fallback: prefix + newId + "-trigger" };
     setNewId(crypto.randomUUID());
-    setEdit("");
+    close();
   }
   return (
     <>
@@ -168,7 +177,7 @@ export function ChannelSettings({ channels, write, busy }: Readonly<Props>) {
             busy={busy}
             write={write}
             toggle={(button) => toggle(c.id, button)}
-            close={() => setEdit("")}
+            close={close}
             fail={setError}
           />
         ))}
@@ -182,9 +191,7 @@ export function ChannelSettings({ channels, write, busy }: Readonly<Props>) {
       >
         Adicionar canal
       </button>
-      {edit === "new" && (
-        <NewChannel id={prefix + "-new"} channels={channels} busy={busy} add={add} cancel={() => setEdit("")} />
-      )}
+      {edit === "new" && <NewChannel id={prefix + "-new"} channels={channels} busy={busy} add={add} cancel={close} />}
       {error && <p role="alert">{error}</p>}
     </>
   );
