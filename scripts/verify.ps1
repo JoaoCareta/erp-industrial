@@ -114,6 +114,7 @@ try {
     Frontend @('run','e2e','--','--config','operations/playwright.config.ts')
     if ($Stage -eq 'Operations') { return }
     python scripts/acceptance.py
+    python scripts/behavior_map.py
     python scripts/catalog.py
     python scripts/test_coverage.py
     if ($Base) { python scripts/coverage.py --base $Base } else { python scripts/coverage.py }

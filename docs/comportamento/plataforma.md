@@ -82,11 +82,12 @@ A plataforma não tem tela. A interface não consulta `GET /api/ready` nem `GET 
 | Um Flyway por módulo, em ordem: `platform` (`db/platform`, histórico `flyway_history_platform`), `erp` (`db/erp`, `flyway_history_erp`) e, só com `ERP_DEMO=true`, `demo` (`seed/demo`, `flyway_history_demo`). Todos incluem `db/callback`. | — | `MigrationsTest#platformFirstAndOnlyItRefusesAnUnknownDatabase()`, `MigrationsTest#demoOnlyWhenEnabled()` |
 | Só a plataforma sobe sem `baselineOnMigrate`: diante de um banco com tabelas e sem o histórico dela, a API recusa subir. `erp` e `demo` começam numa linha de base V0. | falha na partida | `MigrationsTest#platformFirstAndOnlyItRefusesAnUnknownDatabase()` |
 | A estratégia de migração do Spring roda os módulos em ordem antes de liberar o banco; ao subir, nenhum módulo fica com migração pendente. | — | `RecentUpgradeTest#migratesTheRecentInstallationToTheCurrentSchema()`, `ServerCollationTest#migratesADatabaseCreatedWithTheServerDefaultCollation()` |
-| O corte (ADR 0011) aplica as linhas de base da plataforma e do ERP sobre o banco legado, até as visões e depois até os gatilhos. | — | `CutoverTest#appliesTheBaselinesUpToTheViews()`, `CutoverTest#completesTheBaselines()` |
 | `ERP_MIGRATIONS_ROOT` troca a raiz (`filesystem:` de outra revisão) só para o ensaio de upgrade. | — | `RecentUpgradeTest#migratesTheRecentInstallationToTheCurrentSchema()` |
 | Cada módulo numera `V1..Vn` sem lacunas nem repetições, no padrão `V<n>__nome.sql`. | falha de arquitetura | `MigrationLayoutTest#everyModuleNumbersItsMigrationsWithoutGapsOrRepeats()` |
 | A plataforma cria só tabelas do Acesso e nunca aponta FK para tabela do ERP; o ERP não cria tabela do Acesso. | falha de arquitetura | `TableOwnershipTest#eachModuleCreatesOnlyItsOwnTables()` |
 | As migrações usam `DB_MIGRATE_USER`/`DB_MIGRATE_PASSWORD` quando definidos (auditoria P4.1); a conta da API não altera o esquema nem derruba os gatilhos. | erro do banco | `AuditTrailTest#theApiAccountCannotChangeTheSchemaOrDropTheGuards()` |
+
+O corte do ADR 0011 (linhas de base da plataforma e do ERP aplicadas sobre o banco legado, até as visões e depois até os gatilhos) já foi feito em produção. O `CutoverTest` só roda pelo `scripts/cutover.ps1`, contra um banco com as migrações antigas, que a base atual não tem; por isso fica fora da conferência deste mapa.
 
 ### Collation
 

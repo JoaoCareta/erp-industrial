@@ -84,7 +84,10 @@ def outcome(proof, cases):
                  if owner.replace("\\", "/").rsplit("/", 1)[-1] == file and title.fullmatch(name)]
     if not found:
         return "ausente"
-    return next((bad for bad in ("falhou", "pulada") if bad in found), "aprovada")
+    # Pulada só conta quando nenhuma execução aprovou: o ensaio de upgrade roda o que a suíte inteira pula.
+    if "falhou" in found:
+        return "falhou"
+    return "aprovada" if "aprovada" in found else "pulada"
 
 
 def check(root):

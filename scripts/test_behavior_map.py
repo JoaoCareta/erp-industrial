@@ -114,6 +114,14 @@ class BehaviorMapTest(unittest.TestCase):
         self.files["reports/journeys.xml"] = PLAYWRIGHT.replace('classname="stock.spec.ts"/>', 'classname="stock.spec.ts"><skipped/></testcase>')
         self.assertEqual(self.gaps(), ["estoque.md:13: prova não aprovada (pulada): stock.spec.ts › inventário"])
 
+    def test_proof_skipped_in_one_run_and_passed_in_another_passes(self):
+        # O ensaio de upgrade roda o teste com o banco preparado; a suíte inteira o pula depois.
+        self.files["build/test-results/test/TEST-erp.stock.StockTest.xml"] = GRADLE.replace(
+            '"rejects()" classname="erp.stock.StockTest"/>',
+            '"rejects()" classname="erp.stock.StockTest"><skipped/></testcase>')
+        self.files["reports/upgrade.xml"] = GRADLE
+        self.assertEqual(self.gaps(), [])
+
     def test_missing_proof_fails(self):
         self.files["docs/comportamento/estoque.md"] = STOCK.replace("`StockTest#rejects()`", "**sem prova**").replace(
             "`stock.test.tsx › as três abas`", "`stock.test.tsx › outra coisa`")
