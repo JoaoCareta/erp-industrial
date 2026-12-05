@@ -18,7 +18,8 @@ from xml.etree import ElementTree
 SECTIONS = ("## Telas e ações", "## Rotas", "## Regras de negócio", "## Fatos publicados")
 OUTSIDE = {"README.md", "telas-producao.md"}
 CODE = re.compile(r"`([^`]+)`")
-ROUTE = re.compile(r"(GET|POST|PUT|PATCH|DELETE) (/\S+)")
+# `*` é a rota de erro do Spring (`* /error`), que aceita todo método.
+ROUTE = re.compile(r"(GET|POST|PUT|PATCH|DELETE|\*) (/\S+)")
 JUNIT = re.compile(r"([\w$.]+)#(\w+)\(\)")
 SCREEN = re.compile(r"(\S+\.(?:spec|test)\.tsx?) › (.+)")
 
