@@ -81,6 +81,7 @@ export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
   const api = useApi();
   const canWrite = useAllowed("outsourcing.write.unit", "outsourcing.write");
   const orders = useRead<SourceOrder[]>(api, canWrite ? outsourcingPaths.orders : null);
+  const sourceOrders = Array.isArray(orders.value) ? orders.value : [];
   const { summary, shipments, rows, query, search, select, lot, refresh } = useLots(lotId);
   const [confirmation, setConfirmation] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -141,12 +142,12 @@ export function OutsourcingPage({ lotId }: Readonly<{ lotId?: string }>) {
       {canWrite && (
         <details>
           <summary>Nova remessa</summary>
-          <Unregistered orders={orders.value ?? []} />
+          <Unregistered orders={sourceOrders} />
           <EntryForm
             command="outsourcing.dispatch"
             label="Registrar remessa"
             fields={[
-              { name: "piece", label: "OS e serviço", options: serviceOptions(orders.value ?? [], orderNumber) },
+              { name: "piece", label: "OS e serviço", options: serviceOptions(sourceOrders, orderNumber) },
               { name: "partner", label: "Terceiro", maxLength: 160 },
               { name: "date", label: "Data de envio", kind: "date" },
               { name: "quantity", label: "Quantidade enviada", kind: "integer", min: "1" },
