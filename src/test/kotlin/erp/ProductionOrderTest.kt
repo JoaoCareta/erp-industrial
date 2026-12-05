@@ -986,8 +986,8 @@ class ProductionOrderTest @Autowired constructor(
         put(path, dispatch)
         val first = "$path/returns/${UUID.randomUUID()}"
         val body = mapOf("date" to "2026-11-27", "returned" to 60, "lost" to 0, "note" to "Entrega parcial")
-        assertEquals(40, put(first, body)["remaining"].intValue())
-        assertEquals(40, put(first, body)["remaining"].intValue())
+        assertEquals(40, put(first, body)["withPartner"].intValue())
+        assertEquals(40, put(first, body)["withPartner"].intValue())
         val openService = get("/api/units/$plant/dashboard/current/outsourcing")["rows"].single()
         assertEquals("peça", openService["unit"].stringValue())
         assertEquals(40, openService["pending"].intValue())
@@ -996,7 +996,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(2, get(stock(intermediate))["movements"].size())
         put("$path/returns/${UUID.randomUUID()}", body, 409)
         val partial = put("$path/returns/${UUID.randomUUID()}", body + mapOf("returned" to 35, "lost" to 5))
-        assertEquals(0, partial["remaining"].intValue())
+        assertEquals(0, partial["withPartner"].intValue())
         assertEquals(5, partial["pending"].intValue())
         balances(intermediate, "105", "0", "105")
         val replacement = "$path/supplements/${UUID.randomUUID()}"
@@ -1580,6 +1580,7 @@ class ProductionOrderTest @Autowired constructor(
         val loss = deliver("2026-11-26", 0, 2)
         assertEquals(10, loss["pending"].intValue())
         assertEquals(8, loss["withPartner"].intValue())
+        assertFalse(loss.has("remaining"), "o saldo com o terceiro sai só em withPartner")
         assertEquals(0, get("$base/$order/finished-receipts")["received"].intValue())
 
         val first = "$shipment/supplements/${UUID.randomUUID()}"

@@ -124,7 +124,6 @@ test("terceiros exibem remessa parcial e lançam o retorno", async () => {
     partner: "Oficina",
     date: "2026-11-27",
     quantity: 100,
-    remaining: 40,
     lotNumber: 104,
     contractUnit: "piece",
     delivered: 60,
@@ -143,7 +142,7 @@ test("terceiros exibem remessa parcial e lançam o retorno", async () => {
         : p.startsWith("outsourcing?q=")
           ? page([])
           : p === "outsourcing"
-            ? page([s, { ...s, id: "done", remaining: 0 }])
+            ? page([s, { ...s, id: "done" }])
             : s,
   );
   show(<OutsourcingPage />, m.fn, ["outsourcing.write"]);

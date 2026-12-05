@@ -8941,8 +8941,6 @@ export interface components {
             quantity: number;
             unitPrice: string | null;
             deliveries: components["schemas"]["Delivery"][];
-            /** Format: int32 */
-            remaining: number;
             serviceOnReturned: string | null;
             /** @enum {string} */
             contractUnit?: "kit" | "piece";

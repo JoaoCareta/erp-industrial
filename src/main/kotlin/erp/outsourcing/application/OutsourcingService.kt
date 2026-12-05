@@ -107,7 +107,6 @@ data class Shipment(
     val delivered: Int,
     val withPartner: Long,
     val pending: Long,
-    val remaining: Long,
     val serviceOnReturned: String?,
 ) {
     companion object {
@@ -132,8 +131,6 @@ data class Shipment(
                 delivered = delivered,
                 withPartner = withPartner,
                 pending = pending,
-                // Mesmo saldo de `withPartner`, mantido no contrato com o nome antigo; a tela não o lê.
-                remaining = withPartner,
                 serviceOnReturned = serviceOnReturned.toString(),
             )
         }

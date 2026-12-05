@@ -8339,10 +8339,6 @@
               "$ref": "#/components/schemas/Delivery"
             }
           },
-          "remaining": {
-            "type": "integer",
-            "format": "int32"
-          },
           "serviceOnReturned": {
             "type": "string",
             "nullable": true
@@ -8396,7 +8392,6 @@
           "quantity",
           "unitPrice",
           "deliveries",
-          "remaining",
           "serviceOnReturned"
         ]
       },
