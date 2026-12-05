@@ -162,15 +162,6 @@ def differences(left, right, path=""):
                                      f"!= {json.dumps(right, ensure_ascii=False, default=str)}"]
 
 
-def local_path(value):
-    """Os retratos ficam dentro do repositório (build/, .erp-local/)."""
-    base = os.path.realpath(os.getcwd())
-    path = os.path.realpath(value)
-    if os.path.commonpath([base, path]) != base:
-        raise ValueError(f"fora do repositório: {value}")
-    return path
-
-
 def connect(args):
     host, user, database = args.host, args.user, args.database
     if not (NAME.fullmatch(host) and NAME.fullmatch(user) and NAME.fullmatch(database)):
@@ -193,26 +184,21 @@ def snapshot(connection, kind):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
-    take = commands.add_parser("snapshot", help="grava o retrato de um banco (senha em ERP_COMPARE_PASSWORD)")
+    take = commands.add_parser("snapshot", help="escreve na saída o retrato de um banco (senha em ERP_COMPARE_PASSWORD)")
     take.add_argument("kind", choices=["schema", "data"])
     take.add_argument("--host", default="127.0.0.1")
     take.add_argument("--port", type=int, default=3306)
     take.add_argument("--user", required=True)
     take.add_argument("--database", required=True)
-    take.add_argument("--out", required=True)
-    compare = commands.add_parser("diff", help="compara dois retratos; sai com 1 se divergirem")
-    compare.add_argument("left")
-    compare.add_argument("right")
+    commands.add_parser("diff", help="lê da entrada [retrato1, retrato2] e compara; sai com 1 se divergirem")
     args = parser.parse_args(argv)
+    # Sem caminhos na linha de comando: quem chama grava a saída e monta a entrada (S8707).
     if args.command == "snapshot":
-        out = local_path(args.out)
         with connect(args) as connection:
-            result = snapshot(connection, args.kind)
-        with open(out, "w", encoding="utf8") as output:
-            json.dump(result, output, ensure_ascii=False, indent=1, sort_keys=True, default=str)
+            json.dump(snapshot(connection, args.kind), sys.stdout, indent=1, sort_keys=True, default=str)
         return 0
-    with open(local_path(args.left), encoding="utf8") as left, open(local_path(args.right), encoding="utf8") as right:
-        found = differences(json.load(left), json.load(right))
+    left, right = json.load(sys.stdin)
+    found = differences(left, right)
     for line in found:
         print(line)
     print(f"{len(found)} diferença(s)")

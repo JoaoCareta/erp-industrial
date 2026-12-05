@@ -1,11 +1,13 @@
 """Comparador de bancos do ADR 0011 sem servidor: normalização, assinatura dos dados e diferenças."""
 from datetime import datetime
 from decimal import Decimal
-import os
+import io
+import json
 from types import SimpleNamespace
 import unittest
+from unittest import mock
 
-from database_compare import connect, differences, is_history, local_path, normalize, signature
+from database_compare import connect, differences, is_history, main, normalize, signature
 
 
 class DatabaseCompareTest(unittest.TestCase):
@@ -36,13 +38,19 @@ class DatabaseCompareTest(unittest.TestCase):
                          differences(left, right))
         self.assertEqual([], differences(left, left))
 
-    def test_arguments_refuse_injection_and_paths_outside_the_repository(self):
+    def test_connection_refuses_injection(self):
         for bad in ["a;b", "x' or '1", "a b", ""]:
             with self.assertRaises(ValueError):
                 connect(SimpleNamespace(host="127.0.0.1", port=3306, user=bad, database="producao_2"))
-        self.assertTrue(os.path.isabs(local_path("build/x.json")))
-        with self.assertRaises(ValueError):
-            local_path("../fora.json")
+
+    def test_diff_reads_both_snapshots_from_stdin(self):
+        same = json.dumps([{"a": 1}, {"a": 1}])
+        other = json.dumps([{"a": 1}, {"a": 2}])
+        with mock.patch("sys.stdin", io.StringIO(same)), mock.patch("sys.stdout", io.StringIO()):
+            self.assertEqual(0, main(["diff"]))
+        with mock.patch("sys.stdin", io.StringIO(other)), mock.patch("sys.stdout", io.StringIO()) as out:
+            self.assertEqual(1, main(["diff"]))
+        self.assertIn("/a: 1 != 2", out.getvalue())
 
 if __name__ == "__main__":
     unittest.main()

@@ -114,10 +114,14 @@ rm -f /tmp/producao.sql.gz
             & $Gradle test --rerun --tests erp.CutoverTest
             foreach ($db in 'producao', $Target) {
                 foreach ($kind in 'schema', 'data') {
-                    & $python scripts/database_compare.py snapshot $kind --port 55434 --user replica_admin --database $db --out "$evidence/$db-$kind.json"
+                    & $python scripts/database_compare.py snapshot $kind --port 55434 --user replica_admin --database $db |
+                        Set-Content -Encoding utf8NoBOM "$evidence/$db-$kind.json"
                 }
             }
-            foreach ($kind in 'schema', 'data') { & $python scripts/database_compare.py diff "$evidence/producao-$kind.json" "$evidence/$Target-$kind.json" }
+            foreach ($kind in 'schema', 'data') {
+                "[$(Get-Content -Raw "$evidence/producao-$kind.json"),$(Get-Content -Raw "$evidence/$Target-$kind.json")]" |
+                    & $python scripts/database_compare.py diff
+            }
         }
         'Reads' {
             Set-Replica-Env

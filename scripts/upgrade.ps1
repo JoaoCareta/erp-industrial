@@ -23,12 +23,16 @@ function New-Database([string]$Name, [string]$Collation = 'utf8mb4_nopad_bin') {
 }
 function Invoke-Python([string[]]$Arguments) {
     $env:ERP_COMPARE_PASSWORD = $env:ERP_SOURCE_PASSWORD = $env:ERP_TARGET_PASSWORD = $env:DB_PASSWORD
-    try { & $python @Arguments; if ($LASTEXITCODE -ne 0) { throw "python $($Arguments[0]) falhou" } }
+    try { $input | & $python @Arguments; if ($LASTEXITCODE -ne 0) { throw "python $($Arguments[0]) falhou" } }
     finally { $env:ERP_COMPARE_PASSWORD = $env:ERP_SOURCE_PASSWORD = $env:ERP_TARGET_PASSWORD = $null }
 }
 function Save-Schema([string]$Database) {
-    Invoke-Python @('scripts/database_compare.py','snapshot','schema','--port',$env:DB_PORT,'--user','erp','--database',$Database,'--out',"$workspace/$Database.json")
+    Invoke-Python @('scripts/database_compare.py','snapshot','schema','--port',$env:DB_PORT,'--user','erp','--database',$Database) |
+        Set-Content -Encoding utf8NoBOM "$workspace/$Database.json"
     return "$workspace/$Database.json"
+}
+function Compare-Schema([string]$Left, [string]$Right) {
+    "[$(Get-Content -Raw $Left),$(Get-Content -Raw $Right)]" | Invoke-Python @('scripts/database_compare.py','diff')
 }
 
 $venv = Join-Path (Get-Location).Path 'build/migration-python'
@@ -59,7 +63,7 @@ try {
         $env:ERP_CUTOVER = 'triggers'
         & $Gradle test --rerun --tests erp.CutoverTest
         $upgraded = Save-Schema erp_upgrade_cut
-        Invoke-Python @('scripts/database_compare.py','diff',$legacy,$upgraded)
+        Compare-Schema $legacy $upgraded
         # A demonstração veio copiada do legado; em produção o módulo também fica desligado.
         $env:ERP_DEMO = 'false'
     } else {
@@ -73,7 +77,7 @@ try {
     Copy-Item build/test-results/test/TEST-erp.RecentUpgradeTest.xml reports/upgrade-recent.xml
     if (-not $upgraded) { $upgraded = Save-Schema erp_upgrade_recent }
     # ADR 0011 (M9): o banco que sobe de versão e o instalado do zero têm o mesmo esquema.
-    Invoke-Python @('scripts/database_compare.py','diff',$fresh,$upgraded)
+    Compare-Schema $fresh $upgraded
 } finally {
     foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
 }
