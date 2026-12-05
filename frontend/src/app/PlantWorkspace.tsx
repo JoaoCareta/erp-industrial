@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from "react";
-import type { PreparedSale } from "../costs";
+import type { PreparedSale } from "@erp/costs";
 import { plantClient } from "@erp/shared/api/http";
 import type { Route } from "@erp/shared/navigation/routes";
 import { PlantSessionContext, type PlantSession } from "@erp/shared/session/PlantSession";

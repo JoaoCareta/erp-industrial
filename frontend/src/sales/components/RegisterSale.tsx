@@ -1,5 +1,5 @@
 import React from "react";
-import type { PreparedSale } from "../../costs";
+import type { PreparedSale } from "@erp/costs";
 import { parseDecimal } from "@erp/shared/domain/decimal";
 import { money, moneyText } from "@erp/shared/format/money";
 import { useRead } from "@erp/shared/reads/useRead";

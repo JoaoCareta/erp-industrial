@@ -1,8 +1,8 @@
 import React from "react";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { PriceSimulation } from "../src/costs";
-import { asUnits, type Channel } from "../src/costs/domain/pricing";
+import { PriceSimulation } from "../packages/costs/src";
+import { asUnits, type Channel } from "../packages/costs/src/domain/pricing";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 afterEach(cleanup);

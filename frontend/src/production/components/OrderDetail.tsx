@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { IntermediateCost } from "../../costs";
+import { IntermediateCost } from "@erp/costs";
 import { integerFormat } from "@erp/shared/format/quantity";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useAllowed, usePermission } from "@erp/shared/session/PlantSession";

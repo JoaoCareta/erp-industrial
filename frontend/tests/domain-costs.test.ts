@@ -21,7 +21,7 @@ import {
   switchMode,
   targetTerms,
   type Channel,
-} from "../src/costs/domain/pricing";
+} from "../packages/costs/src/domain/pricing";
 
 const channel: Channel = {
   id: "shopee",

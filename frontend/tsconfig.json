@@ -12,6 +12,9 @@
   "include": ["src"],
   "references": [
     {
+      "path": "packages/costs"
+    },
+    {
       "path": "packages/engineering"
     },
     {

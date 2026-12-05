@@ -10,8 +10,8 @@ const offer = {
   unitPrice: "53.00",
   referencePrice: "60.00",
 };
-vi.mock("../src/costs", async (original) => ({
-  ...(await original<typeof import("../src/costs")>()),
+vi.mock("../packages/costs/src", async (original) => ({
+  ...(await original<typeof import("../packages/costs/src")>()),
   PriceSimulation: ({
     canManage,
     onPrepareSale,
