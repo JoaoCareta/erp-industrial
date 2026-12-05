@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mockito.doReturn
 import org.mockito.Mockito.mock
 
-/** P0.12: a API só se declara pronta com migrações aplicadas em cada módulo (ADR 0011) e o diretório configurado. */
+/** P0.12: a API só se declara pronta com migrações aplicadas em cada módulo (ADR 0011), nenhuma falhada, e o diretório configurado. */
 @Tag("unit")
 class ReadinessTest {
     private fun module(vararg states: MigrationState): Flyway {
@@ -36,7 +36,7 @@ class ReadinessTest {
     }
 
     @Test fun readyOnlyWithMigrationsAndDirectory() {
-        val ready = readiness(true, MigrationState.SUCCESS, MigrationState.FAILED).ready()
+        val ready = readiness(true, MigrationState.SUCCESS, MigrationState.SUCCESS).ready()
         assertEquals(200, ready.statusCode.value())
         assertEquals(mapOf("ready" to true), ready.body)
         assertEquals(mapOf("migrations" to 2, "directoryConfigured" to true), readiness(true, MigrationState.SUCCESS).detail())
@@ -47,6 +47,12 @@ class ReadinessTest {
         assertEquals(503, noMigrations.statusCode.value())
         assertEquals(mapOf("ready" to false), noMigrations.body)
         assertEquals(503, readiness(false, MigrationState.SUCCESS).ready().statusCode.value())
+    }
+
+    @Test fun notReadyWithAFailedMigration() {
+        val ready = readiness(true, MigrationState.SUCCESS, MigrationState.FAILED).ready()
+        assertEquals(503, ready.statusCode.value())
+        assertEquals(mapOf("ready" to false), ready.body)
     }
 
     @Test fun notReadyWhileAnyModuleLacksMigrations() {

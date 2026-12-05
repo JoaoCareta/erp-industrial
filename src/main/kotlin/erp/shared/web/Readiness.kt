@@ -21,7 +21,7 @@ class Readiness(private val migrations: Migrations, private val directory: Direc
     @PublicRoute
     @GetMapping("/api/ready")
     fun ready(): ResponseEntity<Map<String, Boolean>> {
-        val ready = migrations.modules.all { applied(it) > 0 } && directory.configured
+        val ready = migrations.modules.all { applied(it) > 0 && failed(it) == 0 } && directory.configured
         return ResponseEntity.status(if (ready) HttpStatus.OK else HttpStatus.SERVICE_UNAVAILABLE).body(mapOf("ready" to ready))
     }
 
@@ -31,6 +31,8 @@ class Readiness(private val migrations: Migrations, private val directory: Direc
 
     private fun appliedTotal() = migrations.modules.sumOf(::applied)
 
-    /** Cada módulo (plataforma, ERP e, se ligada, a demonstração) precisa de migrações aplicadas sem falha. */
+    /** Cada módulo (plataforma, ERP e, se ligada, a demonstração) precisa de migrações aplicadas e de nenhuma falhada. */
     private fun applied(module: Flyway) = module.info().applied().count { it.state.isApplied && !it.state.isFailed }
+
+    private fun failed(module: Flyway) = module.info().applied().count { it.state.isFailed }
 }
