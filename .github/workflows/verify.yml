@@ -245,7 +245,10 @@ jobs:
             --data-urlencode component=JoaoCareta_erp-industrial --data-urlencode "$query" \
             --data-urlencode "metricKeys=$metric,lines_to_cover,new_lines_to_cover,uncovered_lines,new_uncovered_lines,line_coverage,new_line_coverage,branch_coverage,new_branch_coverage" -o sonar-coverage.json
           jq -er --arg key "$metric" '.component.measures[] | select(.metric==$key) | (.value // .period.value // .periods[0].value) + "%"' sonar-coverage.json >> "$GITHUB_STEP_SUMMARY" || {
-            jq -e --arg key new_lines_to_cover 'any(.component.measures[]; .metric==$key and (.period.value // .periods[0].value // .value)=="0")' sonar-coverage.json
+            # Sem linhas novas: a medida vem "0" ou, num PR só de documentação, nem vem.
+            jq -e --arg key new_lines_to_cover --arg pr "$PR_NUMBER" \
+              'any(.component.measures[]; .metric==$key and (.period.value // .periods[0].value // .value)=="0")
+               or ($pr != "" and all(.component.measures[]; .metric != $key))' sonar-coverage.json
             echo "Sem linhas novas aplicáveis à cobertura." >> "$GITHUB_STEP_SUMMARY"
           }
       # O PR não entra com issue nova do Sonar, de qualquer severidade: o quality gate julga só a nota, e as issues
