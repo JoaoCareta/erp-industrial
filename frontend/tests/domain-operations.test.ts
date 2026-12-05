@@ -10,7 +10,13 @@ import {
   unregisteredPieces,
   type Shipment,
 } from "../packages/outsourcing/src/domain/lots";
-import { limitingParts, missingText, separationState, shortages, type Part } from "../src/planning/domain/assembly";
+import {
+  limitingParts,
+  missingText,
+  separationState,
+  shortages,
+  type Part,
+} from "../packages/planning/src/domain/assembly";
 import {
   canReverse,
   currentPlace,
@@ -19,7 +25,7 @@ import {
   moveFlow,
   moveLabels,
   type PieceMove,
-} from "../src/planning/domain/pieceMovements";
+} from "../packages/planning/src/domain/pieceMovements";
 import { DECIMAL, JsonDecimal, parseDecimal, parsePositiveDecimal } from "../packages/shared/src/domain/decimal";
 import {
   canReverse as canReverseStock,

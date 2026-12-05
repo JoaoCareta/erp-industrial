@@ -1,0 +1,18 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "outDir": "../../node_modules/.tsc/planning"
+  },
+  "include": ["src"],
+  "references": [
+    {
+      "path": "../production"
+    },
+    {
+      "path": "../shared"
+    }
+  ]
+}

@@ -27,6 +27,9 @@
       "path": "packages/outsourcing"
     },
     {
+      "path": "packages/planning"
+    },
+    {
       "path": "packages/production"
     },
     {

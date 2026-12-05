@@ -4,7 +4,7 @@ import { PriceSimulation, type PreparedSale } from "@erp/costs";
 import { ShiftDashboard } from "@erp/dashboard";
 import { EngineeringPage } from "@erp/engineering";
 import { OutsourcingPage } from "@erp/outsourcing";
-import { PlanningPage } from "../planning";
+import { PlanningPage } from "@erp/planning";
 import { KanbanBoard, NewOrder, OrderDetail, OrderList } from "@erp/production";
 import { PurchasesPage } from "../purchasing";
 import { SalesPage } from "../sales";

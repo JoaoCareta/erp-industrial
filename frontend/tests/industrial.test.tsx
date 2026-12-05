@@ -5,7 +5,7 @@ import { AppShell } from "../src/app/AppShell";
 import { PriceSimulation } from "../packages/costs/src";
 import { ShiftDashboard } from "../packages/dashboard/src";
 import { OutsourcingPage } from "../packages/outsourcing/src";
-import { PlanningPage } from "../src/planning";
+import { PlanningPage } from "../packages/planning/src";
 import { IntermediateReceipt } from "../packages/production/src/components/IntermediateReceipt";
 import { KitRecount } from "../packages/production/src/components/KitRecount";
 import { PurchasesPage } from "../src/purchasing";
