@@ -1010,7 +1010,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(1, events.stream(PurchaseReversed::class.java).count())
     }
 
-    /** Caracterização (0.6): quantidade da compra em texto decimal positivo com até seis casas. */
+    /** Quantidade da compra em texto decimal positivo com até seis casas; negativo e zero recebem a mesma mensagem (F0-B1). */
     @Test fun purchaseQuantityIsAPositiveDecimalWithUpToSixPlaces() {
         val material = plate()
         val path = "/api/units/$plant/purchases"
@@ -1024,8 +1024,8 @@ class ProductionOrderTest @Autowired constructor(
         for ((quantity, error) in listOf(
             "1.1234567" to "Informe uma quantidade com até seis casas decimais",
             "0" to "Informe uma quantidade positiva",
-            // Estranho F0-B1: o negativo cai na mensagem de formato, não na de quantidade positiva.
-            "-1" to "Informe uma quantidade com até seis casas decimais",
+            "-1" to "Informe uma quantidade positiva",
+            "-1.1234567" to "Informe uma quantidade com até seis casas decimais",
         )) {
             assertEquals(error, put("$path/${UUID.randomUUID()}", row + ("quantity" to quantity), 400)["error"].stringValue(), quantity)
         }

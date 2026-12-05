@@ -70,9 +70,11 @@ fun JsonNode.decimalText(message: String): String {
     return stringValue()
 }
 
-/** Decimal positivo enviado como texto com até 12 inteiros e seis casas. */
+/** Decimal positivo enviado como texto com até 12 inteiros e seis casas; negativo bem formado recebe [positive], como o zero. */
 fun JsonNode.positiveDecimal(format: String, positive: String): java.math.BigDecimal {
-    val value = erp.shared.kernel.DecimalText.parse(decimalText(format)) { format }
+    val text = decimalText(format)
+    ensure(!(text.startsWith("-") && erp.shared.kernel.DecimalText.matches(text.drop(1)))) { positive }
+    val value = erp.shared.kernel.DecimalText.parse(text) { format }
     ensure(value.signum() > 0) { positive }
     return value
 }

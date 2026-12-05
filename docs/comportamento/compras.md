@@ -36,7 +36,7 @@ Sem `purchases.write` a tela não mostra o formulário nem "Estornar compra" (`s
 |---|---|---|
 | Fornecedor obrigatório até 160 caracteres e valor em reais com até 2 casas, até R$ 100 bilhões | 400 "Confira o fornecedor e o valor da compra (até R$ 100 bilhões)" | `PurchasingRulesTest#purchasePricesUseTheNewestOrTheWeightedAverage()`; `ProductionOrderTest#filtersPurchasesAndCalculatesReplenishmentFromActualMovements()` |
 | Data da compra entre 01/01/2000 e hoje da fábrica | 400 "Informe uma data entre 01/01/2000 e hoje" | `EntryIntegrityTest#absurdValuesAreRefusedWithAClearMessage()`; `KernelInputsTest#businessDatesStayBetween2000AndToday()` |
-| Quantidade em texto decimal positiva com até 6 casas | 400 "Informe uma quantidade com até seis casas decimais" / "Informe uma quantidade positiva"; número JSON recusado (400); **estranho:** negativo recebe a mensagem de formato (F0-B1) | `ProductionOrderTest#purchaseQuantityIsAPositiveDecimalWithUpToSixPlaces()` |
+| Quantidade em texto decimal positiva com até 6 casas | 400 "Informe uma quantidade com até seis casas decimais" / "Informe uma quantidade positiva" (zero ou negativo; corrigido F0-B1); número JSON recusado (400) | `ProductionOrderTest#purchaseQuantityIsAPositiveDecimalWithUpToSixPlaces()` |
 | Chave da compra só se repete com os mesmos dados (material, unidade, quantidade, valor, data, fornecedor) | 409 "Chave de compra já utilizada" | `ProductionOrderTest#filtersPurchasesAndCalculatesReplenishmentFromActualMovements()`; `PurchasingRulesTest#purchasePricesUseTheNewestOrTheWeightedAverage()` |
 | A entrada segue as regras do Estoque (material ativo na unidade da conta, unidade igual) | 409/400 com as mensagens do Estoque | `ProductionOrderTest#purchasesRemainLinkedToPhysicalReceiptsAndReversals()` |
 | Estorno só de compra da fábrica | 404 "Compra ausente nesta fábrica" | `ProductionOrderTest#filtersPurchasesAndCalculatesReplenishmentFromActualMovements()` |
@@ -72,4 +72,4 @@ Tabela: `material_purchase` (gatilhos `material_purchase_append_only_delete` e `
 
 ## Lacunas
 
-Nenhuma: as lacunas do rascunho ganharam teste de caracterização na Tarefa 0.6. Estranho novo: F0-B1 (quantidade negativa recebe a mensagem de formato), em [estranhezas](../qa/modularizacao/estranhezas.md).
+Nenhuma: as lacunas do rascunho ganharam teste de caracterização na Tarefa 0.6. O estranho F0-B1 (quantidade negativa recebia a mensagem de formato) foi corrigido; ver [estranhezas](../qa/modularizacao/estranhezas.md).
