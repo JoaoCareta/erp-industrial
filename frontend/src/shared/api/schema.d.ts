@@ -8790,8 +8790,8 @@ export interface components {
             inspected?: number;
         };
         SaleInput: {
-            /** @description O canal precisa estar habilitado para uma nova venda pelo cadastro. Reenvios preservam a venda original. */
-            channelId?: string | null;
+            /** @description Canal cadastrado em Custos, obrigatório: precisa estar habilitado para uma nova venda. Reenvios preservam a venda original. */
+            channelId: string;
             /** Format: uuid */
             productId: string;
             /** Format: date */

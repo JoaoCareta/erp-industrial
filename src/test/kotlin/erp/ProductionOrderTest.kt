@@ -111,6 +111,17 @@ class ProductionOrderTest @Autowired constructor(
         put("${stock(material)}/opening/${UUID.randomUUID()}", mapOf("unitId" to unit, "quantity" to quantity))
     private fun command(kits: Int = 100, version: Int = 1) = mapOf("productId" to product, "version" to version, "quantity" to kits)
 
+    /** Toda venda sai de um canal cadastrado e habilitado (C8); aqui, o WhatsApp da fábrica de teste. */
+    private val channel by lazy {
+        mvc.patch("/api/units/$plant/costs/channels/whatsapp") {
+            with(admin)
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"active":true}"""
+        }.andExpect { status { isOk() } }
+        "whatsapp"
+    }
+    private fun saleOf(vararg fields: Pair<String, Any>) = mapOf(*fields, "channelId" to channel)
+
     @Test fun dashboardAggregatesOnlyTheStagesVisibleInBothModules() {
         publish()
         val order = UUID.randomUUID()
@@ -882,6 +893,7 @@ class ProductionOrderTest @Autowired constructor(
             "quantity" to 10,
             "unitPrice" to "12.50",
             "channel" to "Loja física",
+            "channelId" to channel,
             "date" to "2026-11-27",
         )
         assertEquals("125.00", put(url, sale)["total"].stringValue())
@@ -916,6 +928,7 @@ class ProductionOrderTest @Autowired constructor(
                 "quantity" to 29,
                 "unitPrice" to "10",
                 "channel" to "Loja",
+                "channelId" to channel,
             ),
         )
         val adjustment = "$order/corrections/${UUID.randomUUID()}"
@@ -1451,7 +1464,8 @@ class ProductionOrderTest @Autowired constructor(
         val sale = "$sales/${UUID.randomUUID()}"
         val dispatch = "$sale/dispatches/${UUID.randomUUID()}"
         val dashboard = "/api/units/$plant/dashboard/management/sales"
-        val confirmation = mapOf("date" to "2026-11-23", "productId" to product, "quantity" to 10, "channel" to "Loja", "unitPrice" to "40")
+        val confirmation =
+            saleOf("date" to "2026-11-23", "productId" to product, "quantity" to 10, "channel" to "Loja", "unitPrice" to "40")
         fun totals(date: String, end: String = date) = get("$dashboard?from=$date&until=$end")
         fun stock(expected: List<Int>) {
             val b = get("$sales/products").single()["balance"]
@@ -1766,7 +1780,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(listOf(200, 409), compete(List(2) { "$shipment/returns/${UUID.randomUUID()}" to final }).sorted())
         val sales = "/api/units/$plant/sales"
         val sale = "$sales/${UUID.randomUUID()}"
-        val confirm = mapOf("date" to "2026-11-27", "productId" to product, "quantity" to 5, "channel" to "Loja", "unitPrice" to "40")
+        val confirm = saleOf("date" to "2026-11-27", "productId" to product, "quantity" to 5, "channel" to "Loja", "unitPrice" to "40")
         put(sale, confirm)
         val shipping = mapOf("date" to "2026-11-27", "quantity" to 5)
         assertEquals(
@@ -1869,7 +1883,7 @@ class ProductionOrderTest @Autowired constructor(
         val sale = "$sales/${UUID.randomUUID()}"
         val day = "2026-11-27"
         val next = "2026-11-28"
-        val confirmation = mapOf("date" to day, "quantity" to 5, "productId" to product, "channel" to "Loja", "unitPrice" to "10")
+        val confirmation = saleOf("date" to day, "quantity" to 5, "productId" to product, "channel" to "Loja", "unitPrice" to "10")
         put("$sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 5))
         put(sale, confirmation)
         val first = UUID.randomUUID().toString()
@@ -1919,7 +1933,7 @@ class ProductionOrderTest @Autowired constructor(
         val dispatch = "$sale/dispatches/${UUID.randomUUID()}"
         val day = "2026-11-27"
         put("$sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 2))
-        put(sale, mapOf("date" to day, "quantity" to 2, "productId" to product, "channel" to "Loja", "unitPrice" to "12"))
+        put(sale, saleOf("date" to day, "quantity" to 2, "productId" to product, "channel" to "Loja", "unitPrice" to "12"))
         put(dispatch, mapOf("date" to day, "quantity" to 2))
         val inspect = mapOf("date" to day, "good" to 1, "damaged" to 0, "reason" to "Conferência")
         val credit = mapOf("date" to day, "quantity" to 1, "reason" to "Estorno")
@@ -1951,7 +1965,7 @@ class ProductionOrderTest @Autowired constructor(
         val inspect = mapOf("date" to "2026-11-25", "good" to 1, "damaged" to 0, "reason" to "Inspeção")
         get("$sale/dispatches", 404)
         put("$sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 10))
-        val confirm = mapOf("date" to "2026-11-23", "productId" to product, "quantity" to 10, "channel" to "Loja", "unitPrice" to "1")
+        val confirm = saleOf("date" to "2026-11-23", "productId" to product, "quantity" to 10, "channel" to "Loja", "unitPrice" to "1")
         put(sale, confirm)
         put("$sale/cancellation", mapOf("date" to "2026-11-22"), 409)
         put(ship, input + ("date" to "2026-11-22"), 409)
@@ -2034,7 +2048,7 @@ class ProductionOrderTest @Autowired constructor(
         put(opening, mapOf("quantity" to 1))
         put(opening, mapOf("quantity" to 2), 409)
         put(opening, mapOf("quantity" to "1"), 400)
-        val sale = mapOf("productId" to product, "quantity" to 1, "date" to "2026-11-27", "channel" to "Loja", "unitPrice" to "2")
+        val sale = saleOf("productId" to product, "quantity" to 1, "date" to "2026-11-27", "channel" to "Loja", "unitPrice" to "2")
         val barrier = CyclicBarrier(2)
         val pool = Executors.newFixedThreadPool(2)
         try {
@@ -2072,7 +2086,7 @@ class ProductionOrderTest @Autowired constructor(
         for (different in listOf(
             mapOf("quantity" to 2),
             mapOf("date" to "2026-11-26"),
-            mapOf("channel" to "Site"),
+            mapOf("channelId" to "ml"),
             mapOf("unitPrice" to "3"),
         )) {
             put("$sales/${row["id"].stringValue()}", sale + different, 409)
@@ -2097,6 +2111,7 @@ class ProductionOrderTest @Autowired constructor(
                 "quantity" to 10,
                 "unitPrice" to "2.50",
                 "channel" to "Site",
+                "channelId" to channel,
             ),
         )
         val body = mapOf("receiptId" to receipt, "revision" to 0, "counted" to 28, "reason" to "Recontagem")
@@ -2433,6 +2448,7 @@ class ProductionOrderTest @Autowired constructor(
                 "quantity" to 10,
                 "unitPrice" to "3.20",
                 "channel" to "Loja",
+                "channelId" to channel,
                 "productId" to product,
             ),
         )

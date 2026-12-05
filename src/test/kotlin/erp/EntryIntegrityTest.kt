@@ -73,13 +73,31 @@ class EntryIntegrityTest @Autowired constructor(val mvc: MockMvc, val db: JdbcTe
     private fun put(path: String, body: Any?, status: Int = 200, actor: RequestPostProcessor = admin) =
         send("put", path, body, status, actor)
 
+    /** Toda venda sai de um canal cadastrado e habilitado (C8). */
+    private val channel by lazy {
+        send("patch", "/costs/channels/whatsapp", mapOf("active" to true), 200)
+        "whatsapp"
+    }
+
     private fun sale(date: Any = today.toString(), price: String = "10", quantity: Int = 1) = mapOf(
         "productId" to product,
         "date" to date,
         "channel" to "Loja",
+        "channelId" to channel,
         "quantity" to quantity,
         "unitPrice" to price,
     )
+
+    @Test fun aSaleComesOnlyFromARegisteredAndEnabledChannel() {
+        put("/sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 5))
+        val error = put("/sales/${UUID.randomUUID()}", sale() - "channelId", 400)
+        assertEquals("Escolha um canal de venda cadastrado", error["error"].stringValue())
+        fun refused(channelId: String, status: Int) = put("/sales/${UUID.randomUUID()}", sale() + ("channelId" to channelId), status)
+        assertEquals("Canal não encontrado", refused("inventado", 404)["error"].stringValue())
+        assertEquals("Canal de venda desabilitado", refused("shopee", 400)["error"].stringValue())
+        refused(" ", 400)
+        assertEquals("WhatsApp", put("/sales/${UUID.randomUUID()}", sale())["channel"].stringValue())
+    }
 
     @Test fun absurdValuesAreRefusedWithAClearMessage() {
         put("/sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 2_000_000_000), 400)

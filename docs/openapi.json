@@ -7893,8 +7893,7 @@
           "channelId": {
             "type": "string",
             "maxLength": 120,
-            "nullable": true,
-            "description": "O canal precisa estar habilitado para uma nova venda pelo cadastro. Reenvios preservam a venda original."
+            "description": "Canal cadastrado em Custos, obrigatório: precisa estar habilitado para uma nova venda. Reenvios preservam a venda original."
           },
           "productId": {
             "type": "string",
@@ -7918,6 +7917,7 @@
           "productId",
           "date",
           "channel",
+          "channelId",
           "quantity",
           "unitPrice"
         ]

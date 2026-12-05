@@ -101,19 +101,19 @@ class CommercialRulesTest {
 
     @Test fun saleNormalizesPricesAndKeepsTheChannelSnapshot() {
         val product = UUID.randomUUID()
-        val sale = Sale.confirm(UUID.randomUUID(), product, day, " Loja ", 10, "12.5")
+        val sale = Sale.confirm(UUID.randomUUID(), product, day, " Loja ", 10, "12.5", "ml")
         assertEquals("Loja", sale.channel)
         assertEquals("12.50", sale.unitPrice.toString())
         assertNull(sale.referencePrice)
         assertEquals(Money.of("125".toBigDecimal()), sale.total)
         assertNull(sale.withoutPrices().total)
         assertNull(sale.withoutPrices().referencePrice)
-        invalid { Sale.confirm(sale.id, product, day, " ", 1, "1") }
-        invalid { Sale.confirm(sale.id, product, day, "C".repeat(121), 1, "1") }
-        invalid { Sale.confirm(sale.id, product, day, "Loja", 1, "1.234") }
-        invalid { Sale.confirm(sale.id, product, day, "Loja", 1, "-1") }
-        invalid { Sale.confirm(sale.id, product, day, "Loja", 1, "1000000000.01") }
-        Sale.confirm(sale.id, product, day, "Loja", 1, "1000000000")
+        invalid { Sale.confirm(sale.id, product, day, " ", 1, "1", "ml") }
+        invalid { Sale.confirm(sale.id, product, day, "C".repeat(121), 1, "1", "ml") }
+        invalid { Sale.confirm(sale.id, product, day, "Loja", 1, "1.234", "ml") }
+        invalid { Sale.confirm(sale.id, product, day, "Loja", 1, "-1", "ml") }
+        invalid { Sale.confirm(sale.id, product, day, "Loja", 1, "1000000000.01", "ml") }
+        Sale.confirm(sale.id, product, day, "Loja", 1, "1000000000", "ml")
 
         // Auditoria 1.7: a referência vem de Custos pelo canal; a repetição conserva a referência gravada.
         val viaChannel = Sale.confirm(sale.id, product, day, "-", 1, "1", channelId = "ml")
@@ -124,19 +124,26 @@ class CommercialRulesTest {
         val replay = viaChannel.ofChannel(viaChannel.copy(channel = "ML antigo"), { error("não consulta") }) { error("não consulta") }
         assertEquals("ML antigo", replay.channel)
         assertNull(replay.referencePrice)
-        assertEquals(sale, sale.ofChannel(null, { error("sem canal") }) { error("sem canal") })
+    }
+
+    @Test fun aSaleAlwaysComesFromARegisteredChannel() {
+        for (missing in listOf(null, "", " ")) {
+            val error = invalid { Sale.confirm(UUID.randomUUID(), UUID.randomUUID(), day, "Loja", 1, "1", missing) }
+            assertEquals("Escolha um canal de venda cadastrado", error.message, missing.toString())
+        }
+        assertEquals("ml", Sale.confirm(UUID.randomUUID(), UUID.randomUUID(), day, "Loja", 1, "1", "ml").channelId)
     }
 
     @Test fun saleKeyRepeatsOnlyWithTheSameConfirmation() {
-        val sale = Sale.confirm(UUID.randomUUID(), UUID.randomUUID(), day, "Loja", 10, "12.50")
+        val sale = Sale.confirm(UUID.randomUUID(), UUID.randomUUID(), day, "Loja", 10, "12.50", "ml")
         sale.copy(status = SaleStatus.SHIPPED, shipped = 10, adjusted = 1, inspected = 1).requireSameAs(sale)
-        sale.requireSameAs(Sale.confirm(sale.id, sale.productId, day, "Loja", 10, "12.5"))
+        sale.requireSameAs(Sale.confirm(sale.id, sale.productId, day, "Loja", 10, "12.5", "ml"))
         conflict { sale.requireSameAs(sale.copy(quantity = 9)) }
         conflict { sale.requireSameAs(sale.copy(unitPrice = Money.of("12.51".toBigDecimal()))) }
     }
 
     @Test fun dispatchAndCancellationFollowTheSaleState() {
-        val sale = Sale.confirm(UUID.randomUUID(), UUID.randomUUID(), day, "Loja", 10, "1").copy(shipped = 4)
+        val sale = Sale.confirm(UUID.randomUUID(), UUID.randomUUID(), day, "Loja", 10, "1", "ml").copy(shipped = 4)
         sale.requireDispatchable(day, 6)
         conflict { sale.requireDispatchable(day, 7) }
         conflict { sale.requireDispatchable(day.minusDays(1), 1) }

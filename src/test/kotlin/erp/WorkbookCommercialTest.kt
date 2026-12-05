@@ -117,6 +117,7 @@ class WorkbookCommercialTest @Autowired constructor(
         val quantity = workbookNumber("10!D15").intValueExact()
         val opening = workbookNumber("11!B4").intValueExact()
         put("sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to opening))
+        call(HttpMethod.PATCH, "costs/channels/whatsapp", mapOf("active" to true))
         val saleId = UUID.randomUUID()
         val sale = put(
             "sales/$saleId",
@@ -124,6 +125,7 @@ class WorkbookCommercialTest @Autowired constructor(
                 "productId" to product,
                 "date" to date,
                 "channel" to "Canal de teste",
+                "channelId" to "whatsapp",
                 "quantity" to quantity,
                 "unitPrice" to amount("10!E15"),
             ),

@@ -69,20 +69,18 @@ data class Sale(
     }
 
     /** Uma confirmação já gravada conserva o nome original do canal e continua repetível depois que o canal é desabilitado. */
-    fun ofChannel(previous: Sale?, currentName: (channelId: String) -> String, reference: (channelId: String) -> BigDecimal?): Sale =
-        if (channelId == null) {
-            this
-        } else {
-            copy(
-                channel = previous?.channel ?: currentName(channelId),
-                referencePrice = if (previous != null) previous.referencePrice else reference(channelId)?.let(Money::of),
-            )
-        }
+    fun ofChannel(previous: Sale?, currentName: (channelId: String) -> String, reference: (channelId: String) -> BigDecimal?): Sale {
+        val id = checkNotNull(channelId) { "A confirmação sempre traz o canal" }
+        return copy(
+            channel = previous?.channel ?: currentName(id),
+            referencePrice = if (previous != null) previous.referencePrice else reference(id)?.let(Money::of),
+        )
+    }
 
     companion object {
         /**
-         * Pedido de venda com o nome do canal informado. Com [channelId], a venda é de um canal configurado em Custos e
-         * guarda o nome vigente dele (veja [ofChannel]).
+         * Pedido de venda de um canal cadastrado em Custos ([channelId], obrigatório): a venda guarda o nome vigente dele
+         * (veja [ofChannel]). Vendas antigas, de antes do cadastro de canais, ficam sem [channelId].
          */
         fun confirm(
             id: UUID,
@@ -91,10 +89,11 @@ data class Sale(
             channel: String,
             quantity: Int,
             unitPrice: String,
-            channelId: String? = null,
+            channelId: String?,
         ): Sale {
             val name = Text.clean(channel)
             ensure(name.length in 1..CHANNEL_NAME_MAX) { "Confira o canal" }
+            ensure(!channelId.isNullOrBlank()) { "Escolha um canal de venda cadastrado" }
             return Sale(
                 id,
                 productId,
