@@ -1,4 +1,7 @@
-from compare_install import check
+import argparse
+
+from compare_install import check, inside_repository
+from modules import ROOT
 
 BASE = {"erp/", "erp/A.class", "erp/B.class", "META-INF/", "META-INF/erp-industrial.kotlin_module"}
 LIBS = {"kotlin-stdlib-2.2.jar"}
@@ -25,4 +28,10 @@ assert check(BASE, LIBS, with_jar("erp-kernel.jar", ["META-INF/erp-kernel.kotlin
 assert check(BASE, LIBS, with_jar("erp-kernel.jar", ["erp/B.class"])) == ["erp-kernel.jar: 0 índices kotlin_module"]
 assert check(BASE, LIBS, with_jar("jackson-2.21.jar", [])) == ["biblioteca nova: jackson-2.21.jar"]
 assert check(BASE, LIBS | {"old.jar"}, SPLIT) == ["biblioteca ausente: old.jar"]
+assert inside_repository("docs/qa") == ROOT / "docs" / "qa"
+try:
+    inside_repository("../fora")
+    raise AssertionError("caminho fora do repositório aceito")
+except argparse.ArgumentTypeError:
+    pass
 print("compare_install: ok")

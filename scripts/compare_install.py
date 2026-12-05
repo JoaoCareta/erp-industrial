@@ -11,6 +11,8 @@ import zipfile
 from collections import defaultdict
 from pathlib import Path
 
+from modules import ROOT
+
 MANIFEST = "META-INF/MANIFEST.MF"
 KOTLIN_MODULE = re.compile(r"^META-INF/[^/]+\.kotlin_module$")
 
@@ -43,16 +45,24 @@ def check(base: set[str], base_libs: set[str], jars: dict[str, list[str]], accep
     return problems
 
 
+def inside_repository(text: str) -> Path:
+    """Caminho da linha de comando, aceito só dentro do repositório: a base e o installDist moram nele."""
+    path = (ROOT / text).resolve()
+    if not path.is_relative_to(ROOT):
+        raise argparse.ArgumentTypeError(f"fora do repositório: {text}")
+    return path
+
+
 def read_lines(path: Path) -> set[str]:
     return {line for line in path.read_text(encoding="utf-8").splitlines() if line}
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--base", type=Path, required=True)
-    parser.add_argument("--base-libs", type=Path, required=True)
+    parser.add_argument("--base", type=inside_repository, required=True)
+    parser.add_argument("--base-libs", type=inside_repository, required=True)
     parser.add_argument("--accept", action="append", default=[], help="entrada nova já revisada (repetível)")
-    parser.add_argument("install", type=Path)
+    parser.add_argument("install", type=inside_repository)
     args = parser.parse_args()
     jars = {}
     for jar in sorted((args.install / "lib").glob("*.jar")):
