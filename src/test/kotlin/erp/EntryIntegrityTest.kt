@@ -1,6 +1,9 @@
 package erp
 
 import erp.access.domain.DEFAULT_TIME_ZONE
+import erp.sales.api.KitStockCorrected
+import erp.sales.api.KitStockOpened
+import erp.shared.kernel.PlantId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -10,6 +13,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.context.event.ApplicationEvents
+import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.patch
@@ -28,6 +33,7 @@ import java.util.UUID
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@RecordApplicationEvents
 class EntryIntegrityTest @Autowired constructor(val mvc: MockMvc, val db: JdbcTemplate, val json: ObjectMapper) {
     private val group = UUID.randomUUID().toString()
     private val plant = "integridade-$group"
@@ -139,7 +145,7 @@ class EntryIntegrityTest @Autowired constructor(val mvc: MockMvc, val db: JdbcTe
         )
     }
 
-    @Test fun onlyAnAdministratorCorrectsTheOpeningAndTheReasonIsAudited() {
+    @Test fun onlyAnAdministratorCorrectsTheOpeningAndTheReasonIsAudited(events: ApplicationEvents) {
         put("/sales/products/$product/opening/correction", mapOf("quantity" to 5, "reason" to "Digitação"), 409)
         put("/sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 1_000_000))
         val role = "vendas-$group"
@@ -161,6 +167,10 @@ class EntryIntegrityTest @Autowired constructor(val mvc: MockMvc, val db: JdbcTe
             "$plant/$product/%",
         )
         assertEquals(listOf("$plant/$product/1000000->10" to "Digitei 1 milhão"), audit.map { it["target"] to it["reason"] })
+        // A correção tem fato próprio, com o saldo inicial antes e depois; a abertura publica só o lançamento original.
+        val corrections = events.stream(KitStockCorrected::class.java).toList()
+        assertEquals(listOf(KitStockCorrected(PlantId(plant), product, 1_000_000, 10)), corrections)
+        assertEquals(listOf(1_000_000), events.stream(KitStockOpened::class.java).map { it.kits }.toList())
         put("/sales/${UUID.randomUUID()}", sale(quantity = 8))
         val error = put("/sales/products/$product/opening/correction", mapOf("quantity" to 7, "reason" to "Recontagem"), 409)
         assertTrue(error["error"].stringValue().contains("comprometem"))

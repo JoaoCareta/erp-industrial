@@ -10,6 +10,7 @@ import erp.costs.api.ActiveSalesChannel
 import erp.costs.api.SaleTerms
 import erp.costs.api.SalesChannelDirectory
 import erp.engineering.api.CatalogLookup
+import erp.sales.api.KitStockCorrected
 import erp.sales.api.KitStockOpened
 import erp.sales.api.SaleCancelled
 import erp.sales.api.SaleConfirmed
@@ -120,7 +121,7 @@ class SalesService(
         // Corrigir para o mesmo valor não muda o saldo: sem auditoria e sem fato.
         if (before != kits.toLong()) {
             audit.record(actor, Correction.KIT_OPENING, "$plant/$product/$before->$kits", reason)
-            events.publishEvent(KitStockOpened(plant, product, kits))
+            events.publishEvent(KitStockCorrected(plant, product, before, kits.toLong()))
         }
         return stock.balance(plant, product)
     }

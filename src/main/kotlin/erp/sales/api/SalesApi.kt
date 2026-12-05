@@ -13,6 +13,9 @@ data class SaleDispatched(override val plant: PlantId, val saleId: UUID, val qua
 /** O estoque inicial de kits prontos de um produto foi lançado. */
 data class KitStockOpened(override val plant: PlantId, val productId: UUID, val kits: Int) : PlantEvent
 
+/** O administrador corrigiu o estoque inicial de kits de um produto: de [before] para [after] kits. */
+data class KitStockCorrected(override val plant: PlantId, val productId: UUID, val before: Long, val after: Long) : PlantEvent
+
 /** Uma venda foi cancelada. */
 data class SaleCancelled(override val plant: PlantId, val saleId: UUID) : PlantEvent
 
