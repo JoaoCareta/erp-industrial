@@ -277,7 +277,10 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 128}},
+                "properties": {
+                  "name": {"type": "string", "minLength": 1, "maxLength": 128},
+                  "productionStep": {"type": "boolean", "default": true}
+                },
                 "required": ["name"]
               }
             }
@@ -286,6 +289,35 @@
       }
     },
     "/api/units/{plant}/user-administration/sectors/{id}": {
+      "put": {
+        "summary": "Marcar se o setor é etapa da produção; o que não é fica fora do roteiro da Engenharia",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectorySector"}}}
+          },
+          "400": {"description": "Dados inválidos"},
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Exige administrador da unidade"},
+          "404": {"description": "Cadastro não encontrado na unidade"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {"productionStep": {"type": "boolean"}},
+                "required": ["productionStep"]
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "summary": "Excluir setor sem equipes nem regras pessoais",
         "parameters": [
@@ -1862,6 +1894,20 @@
         }
       }
     },
+    "/api/units/{plant}/route-steps": {
+      "get": {
+        "summary": "Listar os setores da fábrica que são etapa da produção, para o roteiro da peça",
+        "parameters": [{"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "Operação concluída",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"type": "string"}}}}
+          },
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Sem acesso efetivo"}
+        }
+      }
+    },
     "/api/units/{plant}/products/{product}/versions/{version}": {
       "get": {
         "summary": "Consultar composição e roteiro históricos",
@@ -1975,7 +2021,8 @@
                               "type": "object",
                               "required": [
                                 "id",
-                                "name"
+                                "name",
+                                "productionStep"
                               ],
                               "properties": {
                                 "id": {
@@ -1983,6 +2030,9 @@
                                 },
                                 "name": {
                                   "type": "string"
+                                },
+                                "productionStep": {
+                                  "type": "boolean"
                                 }
                               }
                             }
@@ -6026,8 +6076,12 @@
       },
       "DirectorySector": {
         "type": "object",
-        "properties": {"id": {"type": "string"}, "name": {"type": "string"}},
-        "required": ["id", "name"]
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "productionStep": {"type": "boolean", "description": "Falso: setor administrativo, fora das etapas do roteiro."}
+        },
+        "required": ["id", "name", "productionStep"]
       },
       "PartEntry": {
         "type": "object",

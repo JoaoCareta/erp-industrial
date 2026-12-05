@@ -7,6 +7,7 @@ import erp.access.domain.Decision
 import erp.access.domain.MembershipChange
 import erp.access.domain.PersonRule
 import erp.access.domain.Sector
+import erp.access.domain.SectorChange
 import erp.access.domain.SectorInput
 import erp.access.domain.TeamInput
 import erp.access.domain.requireRevision
@@ -70,13 +71,24 @@ class TeamAdministrationService(
         gate.lockedGroup(actor, plant)
         input.validate()
         val sectors = policies.sectors(plant)
-        sectors.find { it.id == input.id && it.name == input.trimmedName }?.let { return it }
+        val sector = Sector(input.id, input.trimmedName, input.productionStep)
+        if (sector in sectors) return sector
         ensureNoConflict(sectors.none { it.id == input.id || it.name.equals(input.trimmedName, ignoreCase = true) }) {
             "Já existe um setor com esse nome"
         }
-        teams.createSector(plant, input.id, input.trimmedName)
+        teams.createSector(plant, sector)
         gate.done(actor, AuditAction.SECTOR_CREATE, plant, input.id, input.trimmedName)
-        return Sector(input.id, input.trimmedName)
+        return sector
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun markSector(actor: Actor, plant: PlantId, id: String, change: SectorChange): Sector {
+        gate.lockedGroup(actor, plant)
+        val sector = policies.sectors(plant).find { it.id == id } ?: throw DomainError.NotFound("Setor não encontrado")
+        if (sector.productionStep == change.productionStep) return sector
+        teams.markSector(plant, id, change.productionStep)
+        gate.done(actor, AuditAction.SECTOR_UPDATE, plant, id, "productionStep=${change.productionStep}")
+        return sector.copy(productionStep = change.productionStep)
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

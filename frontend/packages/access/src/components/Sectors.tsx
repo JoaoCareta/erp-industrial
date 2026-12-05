@@ -6,19 +6,21 @@ import { counted } from "@erp/shared/domain/plural";
 /** Setores da unidade, cadastrados na própria tela de equipes; só sai o setor que nenhuma equipe usa. */
 export function SectorManager({ directory, admin }: Readonly<{ directory: Directory; admin: Administration }>) {
   const [name, setName] = useState("");
+  const [office, setOffice] = useState(false);
   const writable = directory.capabilities.includes("sectors.write");
   const teams = (sector: string) => directory.teams.filter((t) => t.sectorId === sector).length;
   function create(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    void admin.submit({ kind: "sectors", mode: "create", data: { name: name.trim() } });
+    void admin.submit({ kind: "sectors", mode: "create", data: { name: name.trim(), productionStep: !office } });
     setName("");
+    setOffice(false);
   }
   return (
     <section className="ua-block">
       <h3>Setores</h3>
       <p className="ua-hint">
         Use o mesmo nome da etapa no roteiro (por exemplo, Pintura). Assim quem trabalha no setor vê e aponta essa
-        etapa.
+        etapa. Setor administrativo fica marcado como &quot;Não é uma etapa da produção&quot; e não aparece no roteiro.
       </p>
       <ul className="ua-sectors">
         {directory.sectors.map((s) => (
@@ -26,6 +28,23 @@ export function SectorManager({ directory, admin }: Readonly<{ directory: Direct
             <span>
               {s.name} · {counted(teams(s.id), "equipe", "equipes")}
             </span>
+            <label>
+              <input
+                type="checkbox"
+                aria-label={`${s.name} não é uma etapa da produção`}
+                checked={!s.productionStep}
+                disabled={!writable || admin.busy}
+                onChange={(e) =>
+                  void admin.submit({
+                    kind: "sectors",
+                    mode: "edit",
+                    item: { id: s.id },
+                    data: { productionStep: !e.target.checked },
+                  })
+                }
+              />
+              <span aria-hidden="true">Não é uma etapa da produção</span>
+            </label>
             {writable && !teams(s.id) && (
               <button
                 type="button"
@@ -46,6 +65,10 @@ export function SectorManager({ directory, admin }: Readonly<{ directory: Direct
           <label>
             <span>Novo setor</span>
             <input required pattern=".*\S.*" maxLength={128} value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <label>
+            <input type="checkbox" checked={office} onChange={(e) => setOffice(e.target.checked)} />
+            Não é uma etapa da produção
           </label>
           <button type="submit" className="ua-primary" disabled={admin.busy}>
             Cadastrar setor

@@ -247,7 +247,7 @@ class AdministrationRulesTest {
         assertEquals(
             """{"capabilities":["people.write"],""" +
                 """"teams":[{"id":"${uuid(1)}","name":"Corte A","sectorId":"corte","rights":["planning.open"],""" +
-                """"memberIds":["${uuid(2)}"],"revision":3}],"sectors":[{"id":"corte","name":"Corte"}],""" +
+                """"memberIds":["${uuid(2)}"],"revision":3}],"sectors":[{"id":"corte","name":"Corte","productionStep":true}],""" +
                 """"modules":[{"id":"planning","name":"Planejamento","actions":[{"key":"planning.open","label":"Consultar"},""" +
                 """{"key":"planning.write","label":"Movimentar peças"}],"fields":[]}],""" +
                 """"profiles":[{"id":"${uuid(3)}","name":"Líder","description":"Turno","scope":"unit","rights":["planning.open"],""" +
