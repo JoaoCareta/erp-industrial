@@ -155,6 +155,9 @@ test("o roteiro oferece os setores-etapa da fábrica e inclui etapa nova sem env
   fireEvent.keyDown(newStep(), { key: "Enter" });
   fireEvent.change(newStep(), { target: { value: "ESTAMPA" } });
   fireEvent.click(button("Incluir etapa"));
+  fireEvent.change(newStep(), { target: { value: "estampa" } });
+  fireEvent.keyDown(newStep(), { key: "a" });
+  fireEvent.keyDown(newStep(), { key: "Enter" });
   fireEvent.change(newStep(), { target: { value: "   " } });
   fireEvent.click(button("Incluir etapa"));
   expect(choices()).toEqual(["corte", "lixamento", "pintura", "montagem", "Estampa", "Serigrafia manual"]);
