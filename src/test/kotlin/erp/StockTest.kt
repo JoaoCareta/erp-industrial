@@ -455,8 +455,13 @@ class StockTest @Autowired constructor(
         assertEquals(2, costAudits(id))
         assertEquals(2, events.stream(OpeningCostChanged::class.java).filter { it.materialId == id }.count())
         for (body in listOf(mapOf("unitCost" to "1.001"), mapOf("unitCost" to "-1"), mapOf("unitCost" to 40))) put(cost, body, 400)
-        put("${path(UUID.randomUUID())}/opening-cost", mapOf("unitCost" to "1"), 409)
         assertEquals("40.00", get(path(id))["openingCost"].stringValue())
+    }
+
+    /** B8: o material que não existe responde 404 antes de pedir o inventário inicial. */
+    @Test fun openingCostOfAMissingMaterialIsNotFound() {
+        val missing = put("${path(UUID.randomUUID())}/opening-cost", mapOf("unitCost" to "1"), 404)
+        assertEquals("Material ausente", missing["error"].stringValue())
     }
 
     /** Ver o custo pede o campo `stock.data.costs`; alterar, além disso, só o administrador. */

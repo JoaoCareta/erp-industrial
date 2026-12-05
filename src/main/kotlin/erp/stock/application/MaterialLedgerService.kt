@@ -99,11 +99,15 @@ class MaterialLedgerService(
 
     /**
      * Grava o custo do inventário inicial sob o bloqueio da conta, que nasce no primeiro lançamento: sem ele não há estoque a
-     * valorizar. Repetir o custo gravado não grava, não audita e não publica.
+     * valorizar. Sem conta, o material fora do cadastro do grupo é ausente (404), não um inventário por registrar.
+     * Repetir o custo gravado não grava, não audita e não publica.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun setOpeningCost(plant: PlantId, material: UUID, text: String, actor: Actor) {
-        if (accounts.lock(plant, material) == null) conflict("Registre o inventário inicial antes de informar o custo")
+    fun setOpeningCost(group: GroupId, plant: PlantId, material: UUID, text: String, actor: Actor) {
+        if (accounts.lock(plant, material) == null) {
+            if (catalog.find(group, material) == null) notFound("Material ausente")
+            conflict("Registre o inventário inicial antes de informar o custo")
+        }
         val current = costs.stored(plant, listOf(material))[material]
         val cost = OpeningCost.change(current, text) ?: return
         costs.store(plant, material, cost.amount)

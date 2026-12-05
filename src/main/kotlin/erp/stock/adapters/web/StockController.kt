@@ -107,7 +107,7 @@ class StockController(
     fun openingCost(access: PlantAccess, @PathVariable materialId: UUID, @RequestBody input: OpeningCostInput): Balance {
         val scope = authorizer.unitScope(access.actor, Permission.STOCK_OPEN, access.plant)
         if (!scope.shows(Permission.STOCK_COSTS)) forbidden()
-        stock.setOpeningCost(access.plant, materialId, input.unitCost.decimalText(OpeningCost.INVALID), access.actor)
+        stock.setOpeningCost(access.group, access.plant, materialId, input.unitCost.decimalText(OpeningCost.INVALID), access.actor)
         return inventory.balance(scope, access.plant, materialId)
     }
 

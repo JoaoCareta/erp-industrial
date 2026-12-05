@@ -2143,6 +2143,13 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description Material ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
                 /** @description O material ainda não tem lançamento nesta unidade */
                 409: {
                     headers: {

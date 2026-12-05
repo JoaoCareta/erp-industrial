@@ -1035,6 +1035,7 @@
           },
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Sem permissão de lançar estoque ou sem acesso aos custos do Estoque"},
+          "404": {"description": "Material ausente"},
           "409": {"description": "O material ainda não tem lançamento nesta unidade"}
         }
       }
