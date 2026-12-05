@@ -2,17 +2,17 @@ import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
-import { actionLabels } from "../src/access/domain/actionLabels";
-import { fromSearch, toSearch } from "../src/app/navigation";
-import { ApiError, apiUrl, createHttpClient } from "../src/shared/api/http";
-import { forgetAllCommands, useIdempotentCommand } from "../src/shared/commands/useIdempotentCommand";
-import { parseDecimal, parsePositiveDecimal } from "../src/shared/domain/decimal";
-import { currentWeek, isoWeek, todayIn, withinYear } from "../src/shared/format/dates";
-import { money } from "../src/shared/format/money";
-import { displayQuantity } from "../src/shared/format/quantity";
-import { useRead } from "../src/shared/reads/useRead";
-import type { Route } from "../src/shared/navigation/routes";
-import { keyed } from "../src/shared/ui/keyed";
+import { actionLabels } from "../packages/access/src/domain/actionLabels";
+import { fromSearch, toSearch } from "../packages/app/src/navigation";
+import { ApiError, apiUrl, createHttpClient } from "../packages/shared/src/api/http";
+import { forgetAllCommands, useIdempotentCommand } from "../packages/shared/src/commands/useIdempotentCommand";
+import { parseDecimal, parsePositiveDecimal } from "../packages/shared/src/domain/decimal";
+import { currentWeek, isoWeek, todayIn, withinYear } from "../packages/shared/src/format/dates";
+import { money } from "../packages/shared/src/format/money";
+import { displayQuantity } from "../packages/shared/src/format/quantity";
+import { useRead } from "../packages/shared/src/reads/useRead";
+import type { Route } from "../packages/shared/src/navigation/routes";
+import { keyed } from "../packages/shared/src/ui/keyed";
 
 describe("decimal", () => {
   test("aceita vírgula, devolve o texto canônico e respeita 12 inteiros e 6 casas", () => {
@@ -120,7 +120,7 @@ describe("comando idempotente", () => {
 });
 
 test("toda ação operacional do catálogo do banco tem rótulo", () => {
-  const dir = resolve(__dirname, "../../src/main/resources/db/platform");
+  const dir = resolve(__dirname, "../../platform/access/src/main/resources/db/platform");
   const catalog = readdirSync(dir)
     .map((file) => readFileSync(resolve(dir, file), "utf8"))
     .flatMap((sql) => [...sql.matchAll(/insert into operational_action\(action\) values([^;]*);/gi)])

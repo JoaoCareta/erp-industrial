@@ -1,0 +1,99 @@
+import React from "react";
+import type { PreparedSale } from "@erp/costs";
+import { parseDecimal } from "@erp/shared/domain/decimal";
+import { money, moneyText } from "@erp/shared/format/money";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi } from "@erp/shared/session/PlantSession";
+import { EntryForm } from "@erp/shared/ui/EntryForm";
+import { ReadError } from "@erp/shared/ui/ReadError";
+import { registerSale, salesPaths, type ProductChannelTerms, type SalesChannel } from "../api";
+import { feeSummary, termsOf } from "../domain/terms";
+
+type Option = { value: string; label: string };
+type Values = Record<string, string>;
+export type DraftProps = { initialDraft?: PreparedSale; onDraftConsumed?: () => void };
+type Props = DraftProps & { products: Option[]; refresh: () => void };
+
+/** O rascunho só preenche a venda quando produto e canal ainda estão disponíveis. */
+function usableDraft(draft: PreparedSale | undefined, products: Option[], channels: SalesChannel[]) {
+  return draft && products.some((p) => p.value === draft.productId) && channels.some((c) => c.id === draft.channelId)
+    ? draft
+    : undefined;
+}
+
+/** A referência negociada só vale para o mesmo produto e canal do rascunho. */
+function referenceFor(draft: PreparedSale | undefined, values: Values) {
+  if (!draft) return null;
+  const same =
+    (values.productId ?? draft.productId) === draft.productId &&
+    (values.channel ?? draft.channelId) === draft.channelId;
+  return same ? draft.referencePrice : null;
+}
+
+const draftKeyOf = (draft?: PreparedSale) =>
+  draft && JSON.stringify([draft.productId, draft.channelId, draft.unitPrice, draft.referencePrice]);
+
+/**
+ * Congela o canal e o preço de referência quando o operador confirma. Os reenvios repetem essa carga
+ * mesmo depois de o canal ser alterado ou desabilitado.
+ */
+export function RegisterSale({ products, initialDraft, onDraftConsumed, refresh }: Props) {
+  const api = useApi();
+  const channels = useRead<SalesChannel[]>(api, salesPaths.channels);
+  // Sem as condições (falha de leitura) a venda segue como antes: preço digitado e sem resumo de taxas.
+  const read = useRead<ProductChannelTerms[]>(api, salesPaths.terms);
+  const terms = Array.isArray(read.value) ? read.value : [];
+  if (channels.value === "error")
+    return <ReadError message="Não foi possível carregar os canais de venda." retry={channels.reload} />;
+  if (!channels.value) return <p>Consultando canais de venda…</p>;
+  const active = channels.value;
+  const draft = usableDraft(initialDraft, products, active);
+  return (
+    <>
+      {!active.length && <p>Habilite um canal de venda em Custos e preços para registrar novas vendas.</p>}
+      <EntryForm
+        command="sales.sale"
+        label="Registrar venda"
+        fields={[
+          { name: "productId", label: "Produto", options: products, defaultValue: draft?.productId },
+          { name: "date", label: "Data", kind: "date" },
+          {
+            name: "channel",
+            label: "Canal",
+            options: active.map((c) => ({ value: c.id, label: c.name })),
+            defaultValue: draft?.channelId,
+          },
+          { name: "quantity", label: "Quantidade", kind: "integer", min: "1" },
+          {
+            name: "unitPrice",
+            label: "Preço unitário (R$)",
+            kind: "money",
+            defaultValue: draft?.unitPrice,
+            clearWhen: ["productId", "channel"],
+            fill: (values) => moneyText(termsOf(terms, values.productId, values.channel)?.price ?? ""),
+          },
+        ]}
+        capture={(values) => {
+          const channel = active.find((c) => c.id === values.channel);
+          if (!channel) return null;
+          // O servidor grava a referência do canal; a tela só a mostra.
+          return { ...values, channel: channel.name, channelId: channel.id };
+        }}
+        preview={(values) => {
+          const reference = referenceFor(draft, values);
+          const fees = feeSummary(
+            termsOf(terms, values.productId, values.channel),
+            parseDecimal(values.unitPrice ?? ""),
+          );
+          return [reference == null ? null : "Preço de referência por unidade " + money(reference), fees]
+            .filter(Boolean)
+            .join(" · ");
+        }}
+        submit={(id, v) => registerSale(api, id, v)}
+        draftKey={draftKeyOf(initialDraft)}
+        onDraftConfirmed={onDraftConsumed}
+        done={refresh}
+      />
+    </>
+  );
+}

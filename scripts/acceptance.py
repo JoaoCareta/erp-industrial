@@ -2,17 +2,19 @@
 from pathlib import Path
 from xml.etree import ElementTree as ET
 import json
+from modules import ROOT, junit_reports
 
 JOURNEYS = "reports/journeys.xml"
 UI = "reports/ui.xml"
-JUNIT = "build/test-results/test/TEST-*.xml"
+# Os XML do Gradle vêm de todos os módulos (junit_reports); o padrão filtra pelo nome do arquivo.
+JUNIT = "TEST-*.xml"
 
 suites = {
     "ciclo-de-acesso": (JOURNEYS, [
         "a sessão da conta nova acompanha concessão, retirada do preço e revogação do Kanban",
         "a sessão da conta existente acompanha concessão, retirada do preço e revogação do Kanban",
         "um administrador cadastra outro administrador, que entra, e revoga seu perfil"]),
-    "gabarito-excel-api": ("build/test-results/test/TEST-erp.Workbook*Test.xml", [
+    "gabarito-excel-api": ("TEST-erp.Workbook*Test.xml", [
         "comparesReleasedRequirementsAndKanbanVolumesWithTheSelectedOrder()",
         "sourceOrderReconcilesRequirementsAndAllTwelveRouteCards()",
         "suppliedPurchaseMatchesStockAndZeroBinsDistinguishTheApprovedAlertRule()",
@@ -30,7 +32,7 @@ suites = {
         "factoryCalendarIncludesLocalMidnightAndPreservesExplicitLegacyOffset()",
         "currentDashboardExplainsStagesAndRollingMaterialShortages()",
         "stageTotalsPreserveEveryPieceAtTheCeilings()",
-        "separationMovesSharedCapacityAndReceiptConsumesItOnce()",
+        "separationMovesSharedCapacityAndReceiptConsumesItOnce(ApplicationEvents)",
         "managementRecognizesShipmentAndCommercialAdjustmentOnTheirOwnDates()",
         "kitServiceReleasesFullContractOnlyAfterTheLastDelivery()",
         "managementTotalsAndRowsRequireBothCurrentPlantGrants()",
@@ -76,7 +78,7 @@ suites = {
         "inspectionAndCommercialAdjustmentEnforceIndependentPlantGrants()",
         "saleReducesOnlyFinishedStockAndReplayIsSafe(ApplicationEvents)", "finishedInventoryAndCompetingSalesNeverOverdraw()",
         "repeatedRecountsUseTheEffectiveRevisionAndPreserveHistory()", "reconcilesShortageAndClosesUnusedReservation()",
-        "purchasesRemainLinkedToPhysicalReceiptsAndReversals(ApplicationEvents)", "returnsToSupplierLedgerLeaveFortyPiecesOutstanding()",
+        "purchasesRemainLinkedToPhysicalReceiptsAndReversals(ApplicationEvents)", "returnsToSupplierLedgerLeaveFortyPiecesOutstanding(ApplicationEvents)",
         "capacityUsesFreePartsAndIgnoresReplayedAssembly()", "costsApplyEachStageRateAndChannelPercentages()",
         "shiftDashboardTracesReceivedKitsToTheirOrder()", "plantGrantsCanBeChangedWithoutReplacingTheSession()",
         "scopedRoles()", "sectorAndSuspension()", "preservesPublishedVersions()", "rejectsInvalidCatalogsAndDrafts()",
@@ -98,7 +100,7 @@ suites = {
     "interface": (UI, ["arredonda cada peça para cortes inteiros antes de somar os minutos",
         "recalcula cortes inteiros por peça nos limites de fichas atuais e antigas",
         "registra uma venda e consulta o total no histórico", "planejamento mostra o gargalo, movimenta peças, estorna e simula reposição",
-        "custos exigem taxas por etapa e identificam material sem compra", "correção informa saldo projetado e envia revisão e justificativa",
+        "custos exigem taxas por etapa e identificam material sem compra", "correção identifica a conferência por data, conferente e quantidade e envia revisão e justificativa",
         "prévia de materiais por linha", "abre e corrige o arquivo de prévia", "UI-A1 carregamento, equipe, lista vazia, erro e saída",
         "seleção de unidade, setores e revogação", "entrada indisponível e conta suspensa",
         "UI-E2 cadastros, rascunho e histórico consultável", "inicialização OIDC, renovação e saída", "login indisponível",
@@ -114,14 +116,28 @@ suites = {
         "conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta",
         "o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza"]),
 }
-report = {}
-for suite, (pattern, expected) in suites.items():
-    passed = {case.attrib["name"] for path in Path(".").glob(pattern)
-              for case in ET.parse(path).iter("testcase")
-              if all(case.find(tag) is None for tag in ("failure", "error", "skipped"))}
-    missing = sorted(set(expected) - passed)
-    report[suite] = {"passed":len(expected)-len(missing),"total":len(expected),"missing":missing}
-print(json.dumps(report, indent=2, ensure_ascii=False))
-Path("reports/acceptance.json").write_text(json.dumps(report, indent=2))
-if any(s["missing"] for s in report.values()):
-    raise SystemExit("Cenário obrigatório sem teste aprovado")
+
+
+def files(root, pattern):
+    if pattern.startswith("TEST-"):
+        return [path for path in junit_reports(root) if path.match(pattern)]
+    return sorted(root.glob(pattern))
+
+
+def reconcile(root=ROOT):
+    report = {}
+    for suite, (pattern, expected) in suites.items():
+        passed = {case.attrib["name"] for path in files(root, pattern)
+                  for case in ET.parse(path).iter("testcase")
+                  if all(case.find(tag) is None for tag in ("failure", "error", "skipped"))}
+        missing = sorted(set(expected) - passed)
+        report[suite] = {"passed": len(expected)-len(missing), "total": len(expected), "missing": missing}
+    return report
+
+
+if __name__ == "__main__":
+    report = reconcile()
+    print(json.dumps(report, indent=2, ensure_ascii=False))
+    Path("reports/acceptance.json").write_text(json.dumps(report, indent=2))
+    if any(s["missing"] for s in report.values()):
+        raise SystemExit("Cenário obrigatório sem teste aprovado")

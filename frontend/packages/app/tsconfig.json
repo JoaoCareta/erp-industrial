@@ -1,0 +1,45 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "outDir": "../../node_modules/.tsc/app"
+  },
+  "include": ["src"],
+  "references": [
+    {
+      "path": "../access"
+    },
+    {
+      "path": "../costs"
+    },
+    {
+      "path": "../dashboard"
+    },
+    {
+      "path": "../engineering"
+    },
+    {
+      "path": "../outsourcing"
+    },
+    {
+      "path": "../planning"
+    },
+    {
+      "path": "../production"
+    },
+    {
+      "path": "../purchasing"
+    },
+    {
+      "path": "../sales"
+    },
+    {
+      "path": "../shared"
+    },
+    {
+      "path": "../stock"
+    }
+  ]
+}

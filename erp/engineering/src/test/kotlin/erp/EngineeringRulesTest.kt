@@ -1,0 +1,208 @@
+package erp
+
+import erp.engineering.api.ProductionSheet
+import erp.engineering.api.PublishedPiece
+import erp.engineering.api.PublishedProduct
+import erp.engineering.domain.CatalogRules
+import erp.engineering.domain.Draft
+import erp.engineering.domain.Item
+import erp.engineering.domain.ItemInput
+import erp.engineering.domain.Kind
+import erp.engineering.domain.MaterialLine
+import erp.engineering.domain.OutputMaterial
+import erp.engineering.domain.PhotoContent
+import erp.engineering.domain.PieceLine
+import erp.engineering.domain.PublicationSnapshot
+import erp.engineering.domain.Sheet
+import erp.engineering.domain.StockOutput
+import erp.shared.kernel.DomainError
+import erp.shared.web.ValueJson
+import erp.shared.web.keyedEnums
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.module.kotlin.KotlinModule
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
+import java.util.Base64
+import java.util.UUID
+import javax.imageio.ImageIO
+
+/** Cadastro, rascunho e cópia publicada da ficha, sem banco. */
+@Tag("unit")
+class EngineeringRulesTest {
+    private val category = Item(UUID.randomUUID(), Kind.CATEGORY, ItemInput("MAD", "Madeira"))
+    private val unit = Item(UUID.randomUUID(), Kind.UNIT, ItemInput("PL", "Placa", dimension = "1x1"))
+    private val material = Item(UUID.randomUUID(), Kind.MATERIAL, ItemInput("MDF", "MDF 3mm", categoryId = category.id, unitId = unit.id))
+    private val cut = Item(UUID.randomUUID(), Kind.MATERIAL, ItemInput("MDF-C", "MDF cortado", categoryId = category.id, unitId = unit.id))
+    private val glue = Item(UUID.randomUUID(), Kind.MATERIAL, ItemInput("COLA", "Cola", categoryId = category.id, unitId = unit.id))
+    private val part = Item(UUID.randomUUID(), Kind.PART, ItemInput("CAS", "Casinha"))
+    private val product = Item(UUID.randomUUID(), Kind.PRODUCT, ItemInput("VN1", "Vila"))
+    private val items = listOf(category, unit, material, cut, glue, part, product).associateBy { it.id }
+
+    private fun lookup(id: UUID, kind: Kind) = items.getValue(id).also { assertEquals(kind, it.kind) }
+
+    private val json = JsonMapper.builder().addModule(KotlinModule.Builder().build()).addModule(ValueJson().kernelValues())
+        .keyedEnums().build()
+
+    private fun invalid(block: () -> Unit) = assertThrows<DomainError.Invalid>(block)
+
+    /** Cadastro em ficha ou em outro registro não é excluído; a mensagem orienta a desativar. */
+    @Test fun onlyUnusedItemsAreRemoved() {
+        CatalogRules.requireRemovable(material, inSheets = false)
+        CatalogRules.requireDeleted(material, deleted = true)
+        val inSheet = assertThrows<DomainError.Conflict> { CatalogRules.requireRemovable(material, inSheets = true) }
+        assertEquals("MDF está em uma ficha técnica. Desative o cadastro em vez de excluí-lo", inSheet.message)
+        val used = assertThrows<DomainError.Conflict> { CatalogRules.requireDeleted(material, deleted = false) }
+        assertEquals("MDF já foi usado em outros registros. Desative o cadastro em vez de excluí-lo", used.message)
+    }
+
+    @Test fun catalogRulesDependOnTheKind() {
+        assertEquals(Kind.PART, Kind.parse("part"))
+        invalid { Kind.parse("PART") }
+        CatalogRules.validate(Kind.MATERIAL, material.value, ::lookup)
+        CatalogRules.validate(Kind.UNIT, unit.value, ::lookup)
+        CatalogRules.validate(Kind.PRODUCT, product.value, ::lookup)
+        CatalogRules.validate(Kind.MATERIAL, material.value.copy(isSubproduct = true), ::lookup)
+        invalid { CatalogRules.validate(Kind.PART, ItemInput(" ", "Peça"), ::lookup) }
+        invalid { CatalogRules.validate(Kind.PART, ItemInput("P", " "), ::lookup) }
+        invalid { CatalogRules.validate(Kind.PART, ItemInput("P", "Peça", isSubproduct = true), ::lookup) }
+        invalid { CatalogRules.validate(Kind.UNIT, ItemInput("UN", "Unidade"), ::lookup) }
+        invalid { CatalogRules.validate(Kind.MATERIAL, material.value.copy(categoryId = null), ::lookup) }
+        invalid { CatalogRules.validate(Kind.MATERIAL, material.value.copy(unitId = null), ::lookup) }
+        invalid { CatalogRules.validate(Kind.PART, ItemInput("P", "Peça", unitId = unit.id), ::lookup) }
+        invalid { CatalogRules.validate(Kind.PART, ItemInput("P", "Peça", categoryId = category.id), ::lookup) }
+        val inactiveCategory = category.copy(value = category.value.copy(active = false))
+        invalid { CatalogRules.validate(Kind.MATERIAL, material.value) { _, _ -> inactiveCategory } }
+        assertEquals(ItemInput("P", "Peça"), CatalogRules.normalized(ItemInput(" P ", " Pe\u200Bça ")))
+        CatalogRules.validate(Kind.PART, ItemInput("C".repeat(CatalogRules.CODE_MAX), "N".repeat(CatalogRules.NAME_MAX)), ::lookup)
+        invalid { CatalogRules.validate(Kind.PART, ItemInput("C".repeat(CatalogRules.CODE_MAX + 1), "Peça"), ::lookup) }
+        invalid { CatalogRules.validate(Kind.PART, ItemInput("P", "N".repeat(10_000)), ::lookup) }
+        invalid { CatalogRules.validate(Kind.UNIT, ItemInput("UN", "Unidade", "D".repeat(CatalogRules.DIMENSION_MAX + 1)), ::lookup) }
+        CatalogRules.validate(Kind.PART, ItemInput("P", "N"), ::lookup)
+        CatalogRules.validate(Kind.UNIT, ItemInput("UN", "Unidade", "D".repeat(CatalogRules.DIMENSION_MAX)), ::lookup)
+        assertEquals("part", Kind.PART.toString())
+        invalid { CatalogRules.validate(Kind.PART, ItemInput("\u200B", "Peça"), ::lookup) }
+        CatalogRules.requirePhotoAllowed(Kind.MATERIAL)
+        CatalogRules.requirePhotoAllowed(Kind.PRODUCT)
+        invalid { CatalogRules.requirePhotoAllowed(Kind.PART) }
+    }
+
+    @Test fun draftEditsAdvanceTheRevisionUntilPublished() {
+        val sheet = Sheet(listOf(PieceLine(part.id, 2, listOf("Corte"))), emptyList())
+        val draft = Draft(UUID.randomUUID(), 3, sheet)
+        val next = sheet.copy(pieces = listOf(PieceLine(part.id, 3, listOf("Corte"))))
+        assertEquals(Draft(draft.id, 4, next), draft.edit(3, published = false, next))
+        assertEquals(4, draft.edit(3, published = false, next).revision)
+        assertThrows<DomainError.Conflict> { draft.edit(2, false, next) }
+        assertThrows<DomainError.Conflict> { draft.edit(3, true, next) }
+        draft.requireRevision(3)
+        assertThrows<DomainError.Conflict> { draft.requireRevision(4) }
+    }
+
+    /** C11: excluir o rascunho exige a revisão atual e rascunho não publicado, como a edição. */
+    @Test fun onlyTheCurrentUnpublishedDraftIsRemoved() {
+        val draft = Draft(UUID.randomUUID(), 3, Sheet(listOf(PieceLine(part.id, 2, listOf("Corte"))), emptyList()))
+        draft.requireChangeable(3, published = false)
+        val stale = assertThrows<DomainError.Conflict> { draft.requireChangeable(2, published = false) }
+        assertEquals("O rascunho foi alterado ou já publicado", stale.message)
+        assertThrows<DomainError.Conflict> { draft.requireChangeable(3, published = true) }
+    }
+
+    @Test fun snapshotCopiesActiveRegistrationsAndSumsStageMinutes() {
+        val pieces = listOf(
+            PieceLine(
+                part.id,
+                2,
+                listOf("Corte", "Pintura"),
+                stageMinutes = mapOf(
+                    "Corte" to "1.5".toBigDecimal(),
+                    "Pintura" to "2".toBigDecimal(),
+                ),
+            ),
+        )
+        val sheet = Sheet(pieces, listOf(MaterialLine(material.id, unit.id, "0.5".toBigDecimal())), StockOutput(cut.id, unit.id))
+        val snapshot = PublicationSnapshot.of(product, sheet, ::lookup)
+        assertSame(product, snapshot.product)
+        assertEquals(listOf(part), snapshot.parts)
+        assertEquals(Triple(material, unit, category), snapshot.materials.single().let { Triple(it.material, it.unit, it.category) })
+        assertEquals(OutputMaterial(cut.id, "MDF-C", "MDF cortado", unit.id, "PL"), snapshot.output)
+        assertEquals(listOf("MDF-C", "MDF cortado", "PL"), snapshot.output?.let { listOf(it.materialCode, it.materialName, it.unitCode) })
+        assertEquals(0, "1.5".toBigDecimal().compareTo(snapshot.stageMinutes().getValue("Corte")))
+        assertEquals(0, "2".toBigDecimal().compareTo(snapshot.stageMinutes().getValue("Pintura")))
+        assertEquals(null, PublicationSnapshot.of(product, sheet.copy(output = null), ::lookup).output)
+
+        val otherUnit = Item(UUID.randomUUID(), Kind.UNIT, ItemInput("KG", "Quilo", dimension = "kg"))
+        val withOther = items + (otherUnit.id to otherUnit)
+        val wrongUnit = sheet.copy(materials = listOf(MaterialLine(material.id, otherUnit.id, "0.5".toBigDecimal())))
+        invalid { PublicationSnapshot.of(product, wrongUnit) { id, _ -> withOther.getValue(id) } }
+        val secondWrong = sheet.copy(materials = sheet.materials + MaterialLine(glue.id, otherUnit.id, "1".toBigDecimal()))
+        val second = invalid { PublicationSnapshot.of(product, secondWrong) { id, _ -> withOther.getValue(id) } }
+        assertEquals("Material 2: confira a unidade", second.message)
+
+        // Duas peças na mesma etapa somam os minutos por kit.
+        val roof = Item(UUID.randomUUID(), Kind.PART, ItemInput("TEL", "Telhado"))
+        val withRoof = items + (roof.id to roof)
+        val shared = sheet.copy(
+            pieces =
+            pieces + PieceLine(roof.id, 1, listOf("Corte"), stageMinutes = mapOf("Corte" to "2".toBigDecimal())),
+        )
+        val summed = PublicationSnapshot.of(product, shared) { id, _ -> withRoof.getValue(id) }.stageMinutes()
+        assertEquals(0, "3.5".toBigDecimal().compareTo(summed.getValue("Corte")))
+        val nothing = sheet.copy(materials = listOf(MaterialLine(material.id, unit.id, "0".toBigDecimal())))
+        invalid { PublicationSnapshot.of(product, nothing, ::lookup) }
+        invalid {
+            PublicationSnapshot.of(product, sheet.copy(output = StockOutput(cut.id, otherUnit.id))) { id, _ -> withOther.getValue(id) }
+        }
+        invalid { PublicationSnapshot.of(product.copy(value = product.value.copy(active = false)), sheet, ::lookup) }
+        invalid { PublicationSnapshot.of(product, sheet.copy(pieces = emptyList()), ::lookup) }
+    }
+
+    @Test fun draftTravelsWithEveryPieceAndItsCuttingParameters() {
+        val id = UUID.fromString("00000000-0000-0000-0000-000000000001")
+        val piece = PieceLine(
+            id,
+            2,
+            listOf("Corte", "Pintura"),
+            "3".toBigDecimal(),
+            4,
+            8,
+            "1.5".toBigDecimal(),
+            mapOf("Pintura" to "2".toBigDecimal()),
+        )
+        assertEquals(
+            """{"id":"$id","revision":3,"sheet":{"pieces":[{"partId":"$id","quantity":2,"steps":["Corte","Pintura"],"thicknessMm":3,""" +
+                """"piecesPerPlate":4,"piecesPerCut":8,"minutesPerCut":1.5,"stageMinutes":{"Pintura":2}}],"materials":[],"output":null}}""",
+            json.writeValueAsString(Draft(id, 3, Sheet(listOf(piece), emptyList()))),
+        )
+    }
+
+    /** A ficha publicada sem material de saída lista cada etapa uma vez, na ordem das peças. */
+    @Test fun publishedSheetListsStepsOnceInRouteOrder() {
+        val pieces = listOf(
+            PublishedPiece("Casinha", 1, listOf("Corte", "Pintura")),
+            PublishedPiece("Telhado", 2, listOf("Corte", "Montagem")),
+        )
+        val sheet = ProductionSheet(PublishedProduct(product.id, "VN1", "Vila", 1), pieces, emptyList(), emptyMap())
+        assertEquals(null, sheet.output)
+        assertEquals(listOf("Corte", "Pintura", "Montagem"), sheet.steps())
+    }
+
+    @Test fun staleDraftRevisionConflicts() {
+        val draft = Draft(UUID.randomUUID(), 2, Sheet(emptyList(), emptyList()))
+        draft.requireRevision(2)
+        assertThrows<DomainError.Conflict> { draft.requireRevision(1) }
+    }
+
+    @Test fun photosAbove4MegapixelsAreRefused() {
+        val image = BufferedImage(2048, 2049, BufferedImage.TYPE_BYTE_BINARY)
+        val png = ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
+        val error = assertThrows<DomainError.Invalid> {
+            PhotoContent.decode("data:image/png;base64," + Base64.getEncoder().encodeToString(png))
+        }
+        assertEquals("A foto deve ter até 4 megapixels", error.message)
+    }
+}

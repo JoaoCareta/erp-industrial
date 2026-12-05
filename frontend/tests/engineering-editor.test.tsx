@@ -1,8 +1,8 @@
 import React from "react";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { EngineeringPage } from "../src/engineering";
-import { toJson } from "../src/shared/api/http";
+import { EngineeringPage } from "../packages/engineering/src";
+import { toJson } from "../packages/shared/src/api/http";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 const product = { id: "kit", value: { code: "KIT", name: "Kit", active: true } };

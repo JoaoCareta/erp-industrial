@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-test("histórico após reiniciar a API", async ({ page }) => {
+test("histórico após reiniciar a API", { tag: "@sozinho" }, async ({ page }) => {
   await page.goto("/");
   await page.locator("#username").fill("admin");
   await page.locator("#password").fill("demo-industrial");

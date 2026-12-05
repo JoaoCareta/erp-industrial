@@ -1,0 +1,229 @@
+package erp
+
+import erp.production.api.OrderOutput
+import erp.production.api.OrderPiece
+import erp.production.api.OrderStatus
+import erp.production.api.StageReport
+import erp.production.domain.IntermediateCheck
+import erp.production.domain.KitRecount
+import erp.production.domain.MaterialNeed
+import erp.production.domain.ProductionOrder
+import erp.production.domain.ReceiptPolicy
+import erp.production.domain.ReceiptRevision
+import erp.production.domain.RecountState
+import erp.production.domain.RoutingProgress
+import erp.production.domain.StageCommand
+import erp.production.domain.recountConflict
+import erp.shared.kernel.DomainError
+import erp.shared.kernel.Quantity
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import java.time.Instant
+import java.util.UUID
+
+/** Ciclo da OS, conferência de kits e de intermediários e recontagem, sem banco. */
+@Tag("unit")
+class ProductionRulesTest {
+    private fun id() = UUID.randomUUID()
+    private val now = Instant.parse("2026-12-02T12:00:00Z")
+    private val output = OrderOutput(UUID.randomUUID(), "MDF-C", "MDF cortado", UUID.randomUUID(), "UN")
+    private val draft = ProductionOrder(
+        UUID.randomUUID(), 7, UUID.randomUUID(), "VN1", "Vila", 1, 10, now, null,
+        listOf(OrderPiece("Casinha", 2, listOf("Corte"))), emptyList(),
+    )
+    private val released = draft.copy(releasedAt = now)
+    private val intermediate = released.copy(output = output)
+
+    private fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block)
+
+    @Test fun statusFollowsReleaseAndClosure() {
+        assertEquals(OrderStatus.DRAFT, draft.status)
+        assertEquals(OrderStatus.RELEASED, released.status)
+        assertEquals(OrderStatus.CLOSED, released.copy(closedAt = now).status)
+        assertFalse(released.producesIntermediate)
+        assertTrue(intermediate.producesIntermediate)
+        assertEquals(OrderStatus.RELEASED, released.view().status)
+        val closed = intermediate.copy(closedAt = now, closureReason = "Lote concluído")
+        assertEquals(listOf("VN1", "Lote concluído", output), listOf(closed.productCode, closed.closureReason, closed.output))
+    }
+
+    @Test fun creationKeyRepeatsOnlyWithTheSameProductVersionAndBatch() {
+        released.requireCreatedWith(released.productId, 1, 10)
+        conflict { released.requireCreatedWith(UUID.randomUUID(), 1, 10) }
+        conflict { released.requireCreatedWith(released.productId, 2, 10) }
+        conflict { released.requireCreatedWith(released.productId, 1, 11) }
+    }
+
+    @Test fun closingNeedsAReleasedOrderWithNothingAtPartners() {
+        assertTrue(released.close("Lote concluído", null, 0))
+        assertFalse(released.copy(closedAt = now, closureReason = "Lote concluído").close("Lote concluído", null, 0))
+        conflict { released.copy(closedAt = now, closureReason = "Outro").close("Lote concluído", null, 0) }
+        conflict { draft.close("Lote concluído", null, 0) }
+        conflict { released.close("Lote concluído", null, 1) }
+        assertThrows<DomainError.Invalid> { released.close("Lote concluído", "10.00", 0) }
+        assertTrue(intermediate.close("Lote concluído", "10.00", 0))
+    }
+
+    @Test fun materialsSumRepeatedLinesWithinLedgerPrecision() {
+        val material = UUID.randomUUID()
+        val unit = UUID.randomUUID()
+        val needs = listOf(
+            MaterialNeed(material, "MDF", unit, "PL", Quantity.of("0.25".toBigDecimal())),
+            MaterialNeed(material, "MDF", unit, "PL", Quantity.of("0.5".toBigDecimal())),
+        )
+        val line = ProductionOrder.materials(needs, 4).single()
+        assertEquals("0.75" to "3", line.perKit to line.required)
+        assertEquals("MDF" to "PL", line.name to line.unitCode)
+        val tooPrecise = listOf(MaterialNeed(material, "MDF", unit, "PL", Quantity.of("0.0000001".toBigDecimal())))
+        assertEquals(
+            "A necessidade de MDF excede a precisão do estoque. Revise a ficha ou o lote.",
+            conflict { ProductionOrder.materials(tooPrecise, 1) }.message,
+        )
+        assertEquals(output.materialId, intermediate.partOf(0) { listOf(output.materialId) }.let { output.materialId })
+        val part = UUID.randomUUID()
+        assertEquals(part, released.partOf(0) { listOf(part) })
+        assertEquals(part, released.copy(pieces = listOf(released.pieces[0].copy(partId = part))).partOf(0) { error("não consulta") })
+    }
+
+    @Test fun kitReceiptsStayWithinTheBatchAndLeaveRoomForPartners() {
+        fun accepts(
+            order: ProductionOrder = released,
+            quantity: Int = 3,
+            previous: Int? = null,
+            partners: Long = 0,
+            external: Boolean = false,
+        ) = ReceiptPolicy.acceptsKits(order, quantity, previous, remaining = 10, withPartners = { partners }, external = external)
+        assertTrue(accepts())
+        assertTrue(accepts(quantity = 10))
+        assertTrue(accepts(quantity = 1))
+        assertFalse(accepts(previous = 3))
+        conflict { accepts(previous = 2) }
+        conflict { accepts(quantity = 0) }
+        conflict { accepts(quantity = 11) }
+        conflict { accepts(order = draft) }
+        conflict { accepts(order = intermediate) }
+        conflict { accepts(quantity = 8, partners = 3) }
+        assertTrue(accepts(quantity = 7, partners = 3))
+        assertTrue(accepts(quantity = 8, partners = 3, external = true))
+    }
+
+    /** Auditoria N1: a conferência interna não passa do que a última etapa de cada peça concluiu. */
+    @Test fun kitReceiptsStopAtWhatTheLastStepFinished() {
+        val twoSteps = released.copy(
+            pieces = listOf(OrderPiece("Casinha", 2, listOf("Corte", "Montagem")), OrderPiece("Teto", 1, listOf("Corte"))),
+        )
+        fun report(piece: Int, step: Int, quantity: Int) = StageReport(UUID.randomUUID(), piece, step, quantity, null, null, now)
+        assertEquals(0L, RoutingProgress.finished(twoSteps, emptyList()))
+        val cutOnly = listOf(report(0, 0, 20), report(1, 0, 10))
+        assertEquals(0L, RoutingProgress.finished(twoSteps, cutOnly))
+        val assembled = cutOnly + report(0, 1, 7) + report(0, 1, 2)
+        assertEquals(4L, RoutingProgress.finished(twoSteps, assembled))
+        assertEquals(3L, RoutingProgress.finished(twoSteps, assembled.filterNot { it.pieceIndex == 1 } + report(1, 0, 3)))
+        // A peça de duas por kit vem depois: o concluído dela também é dividido, e não só o da primeira peça.
+        val roofFirst = released.copy(pieces = twoSteps.pieces.reversed())
+        assertEquals(4L, RoutingProgress.finished(roofFirst, listOf(report(0, 0, 10), report(1, 0, 20), report(1, 1, 9))))
+        // Peça sem etapa ou sem quantidade por kit não limita; sem nenhuma etapa no roteiro, vale o lote inteiro.
+        val loose = twoSteps.copy(
+            pieces =
+            twoSteps.pieces + OrderPiece("Adesivo", 1, emptyList()) + OrderPiece("Brinde", 0, listOf("Corte")),
+        )
+        assertEquals(4L, RoutingProgress.finished(loose, assembled))
+        val noRouting = released.copy(pieces = listOf(OrderPiece("Adesivo", 1, emptyList())))
+        assertEquals(noRouting.quantity.toLong(), RoutingProgress.finished(noRouting, emptyList()))
+        fun accepts(quantity: Int, unchecked: Long, external: Boolean = false) = ReceiptPolicy.acceptsKits(
+            released,
+            quantity,
+            null,
+            remaining = 10,
+            withPartners = { 0 },
+            external = external,
+            unchecked = { unchecked },
+        )
+        assertTrue(accepts(4, unchecked = 4))
+        assertEquals("A conferência passa do que a última etapa do roteiro concluiu", conflict { accepts(5, unchecked = 4) }.message)
+        conflict { accepts(1, unchecked = 0) }
+        assertTrue(accepts(5, unchecked = 0, external = true))
+        val checks = listOf(IntermediateCheck(UUID.randomUUID(), 2, 1))
+        assertTrue(ReceiptPolicy.acceptsIntermediate(intermediate, UUID.randomUUID(), 1, 1, checks, finished = 5))
+        conflict { ReceiptPolicy.acceptsIntermediate(intermediate, UUID.randomUUID(), 2, 1, checks, finished = 5) }
+    }
+
+    @Test fun intermediateChecksAddUpToTheBatch() {
+        val request = UUID.randomUUID()
+        val entries = listOf(IntermediateCheck(UUID.randomUUID(), 4, 1), IntermediateCheck(request, 2, 0))
+        assertTrue(ReceiptPolicy.acceptsIntermediate(intermediate, UUID.randomUUID(), 3, 0, entries))
+        assertTrue(ReceiptPolicy.acceptsIntermediate(intermediate, UUID.randomUUID(), 0, 3, entries))
+        conflict { ReceiptPolicy.acceptsIntermediate(intermediate, UUID.randomUUID(), 3, 1, entries) }
+        assertFalse(ReceiptPolicy.acceptsIntermediate(intermediate, request, 2, 0, entries))
+        conflict { ReceiptPolicy.acceptsIntermediate(intermediate, request, 2, 1, entries) }
+        assertThrows<DomainError.Invalid> { ReceiptPolicy.acceptsIntermediate(intermediate, UUID.randomUUID(), 0, 0, entries) }
+        conflict { ReceiptPolicy.acceptsIntermediate(intermediate.copy(closedAt = now), UUID.randomUUID(), 1, 0, emptyList()) }
+    }
+
+    @Test fun recountIsAppliedOrHeldByTheAvailableBalance() {
+        val line = ReceiptRevision(UUID.randomUUID(), 10, 8, 2)
+        val raised = KitRecount.open(line, 2, 9, "Achados", receivedTotal = 8, capacity = 10, available = 0)
+        assertEquals(KitRecount(line.id, 2, 8, 9, "Achados", RecountState.APPLIED, null), raised)
+        assertEquals(
+            listOf<Any?>(2, 8, 9, "Achados", null),
+            listOf(raised.revision, raised.prior, raised.counted, raised.reason, raised.resolution),
+        )
+        assertEquals(10, line.quantity)
+        assertEquals(1, raised.delta)
+        val held = KitRecount.open(line, 2, 5, "Quebra", receivedTotal = 8, capacity = 10, available = 2)
+        assertEquals(RecountState.PENDING, held.state)
+        assertEquals(RecountState.APPLIED, KitRecount.open(line, 2, 6, "Quebra", 8, 10, available = 2).state)
+        conflict { KitRecount.open(line, 1, 9, "Achados", 8, 10, 0) }
+        conflict { KitRecount.open(line, 2, 8, "Igual", 8, 10, 0) }
+        conflict { KitRecount.open(line, 2, 11, "Acima", 8, 10, 0) }
+        assertEquals(2, KitRecount.open(line, 2, 10, "No limite", 8, 10, 0).delta)
+
+        held.requireSameRequest(line.id, 2, 5, "Quebra")
+        conflict { held.requireSameRequest(UUID.randomUUID(), 2, 5, "Quebra") }
+        conflict { held.requireSameRequest(line.id, 3, 5, "Quebra") }
+        conflict { held.requireSameRequest(line.id, 2, 4, "Quebra") }
+        conflict { held.requireSameRequest(line.id, 2, 5, "Outra") }
+
+        assertTrue(held.resolves("Baixa", unreserved = 3))
+        conflict { held.resolves("Baixa", unreserved = 2) }
+        val applied = held.copy(state = RecountState.APPLIED, resolution = "Baixa")
+        assertEquals("Baixa", applied.resolution)
+        assertEquals(listOf("pending", "applied"), RecountState.entries.map { it.key })
+        assertEquals("pending", RecountState.PENDING.toString())
+        assertFalse(applied.resolves("Baixa", 0))
+        conflict { applied.resolves("Outra", 0) }
+        conflict { recountConflict() }
+    }
+
+    @Test fun stageLossLeavesTheStepWithoutReachingTheNextOne() {
+        val now = Instant.parse("2026-12-02T12:00:00Z")
+        val order = ProductionOrder(
+            id(), 2, id(), "VN1", "Vila", 1, 150, now, now,
+            listOf(OrderPiece("Casinha Branca", 2, listOf("Corte Laser", "Limpeza"))), emptyList(),
+        )
+        val cut = StageReport(id(), 0, 0, 60, null, "Operador", now, lost = 4)
+        val execution = RoutingProgress.of(order, listOf(cut))
+        val (laser, cleaning) = execution.pieces.single().steps
+        assertEquals("236", laser.available)
+        assertEquals("4", laser.lost)
+        assertEquals("60", cleaning.available)
+        assertTrue(RoutingProgress.accepts(order, execution, id(), StageCommand(0, 1, 0, null, lost = 60)))
+        val over = assertThrows<DomainError.Conflict> {
+            RoutingProgress.accepts(order, execution, id(), StageCommand(0, 1, 50, null, lost = 11))
+        }
+        assertEquals("Peças concluídas e perdidas acima do saldo disponível nesta etapa (60)", over.message)
+        for (bad in listOf(StageCommand(0, 1, 0, null), StageCommand(0, 1, -1, null, lost = 2), StageCommand(0, 1, 2, null, lost = -1))) {
+            assertThrows<DomainError.Invalid> { RoutingProgress.accepts(order, execution, id(), bad) }
+        }
+        for (missing in listOf(StageCommand(1, 0, 1, null), StageCommand(0, 2, 1, null))) {
+            assertThrows<DomainError> { RoutingProgress.accepts(order, execution, id(), missing) }
+        }
+        assertThrows<DomainError.Conflict> {
+            RoutingProgress.accepts(order, execution, cut.requestId, StageCommand(0, 0, 60, null, lost = 0))
+        }
+    }
+}

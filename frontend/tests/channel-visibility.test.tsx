@@ -1,8 +1,8 @@
 import React from "react";
 import { fireEvent, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { PriceSimulation } from "../src/costs";
-import { SalesPage } from "../src/sales";
+import { PriceSimulation } from "../packages/costs/src";
+import { SalesPage } from "../packages/sales/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 function reading(values: Record<string, unknown>) {

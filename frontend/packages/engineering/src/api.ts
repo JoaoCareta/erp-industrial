@@ -1,0 +1,53 @@
+import { urlPath, type ApiClient } from "@erp/shared/api/http";
+import { kinds, type Catalog, type Item, type ItemValue, type Kind, type PhotoChange } from "./domain/catalog";
+import { toSheet, type EditableSheet, type PublishedSheet, type Snapshot } from "./domain/sheet";
+import type { Reference } from "./domain/materialFile";
+
+export type DraftRef = { id: string; revision: number };
+
+export async function loadCatalog(api: ApiClient): Promise<Catalog> {
+  const lists = await Promise.all(kinds.map((k) => api<Item[]>(urlPath("catalog", k))));
+  return Object.fromEntries(kinds.map((k, i) => [k, lists[i]])) as Catalog;
+}
+
+/** Sem `photo`, o servidor preserva a foto salva. */
+export function saveItem(api: ApiClient, kind: Kind, id: string, value: ItemValue & { photo?: PhotoChange }) {
+  return id
+    ? api<Item>(urlPath("catalog", kind, id), "PUT", value)
+    : api<Item>(urlPath("catalog", kind), "POST", value);
+}
+
+/** Exclusão definitiva, só para administrador; cadastro em uso volta 409 com a orientação de desativar. */
+export async function removeItem(api: ApiClient, kind: Kind, id: string): Promise<void> {
+  await api(urlPath("catalog", kind, id), "DELETE");
+}
+
+export const itemPhotoPath = (kind: Kind, id: string) => urlPath("catalog", kind, id, "photo");
+
+export function materialCatalogs(api: ApiClient): Promise<[Reference[], Reference[]]> {
+  return Promise.all([api<Reference[]>("catalog/material"), api<Reference[]>("catalog/unit")]);
+}
+
+export const productVersions = (api: ApiClient, product: string) =>
+  api<number[]>(urlPath("products", product, "versions"));
+
+export const productVersion = (api: ApiClient, product: string, version: number) =>
+  api<Snapshot>(urlPath("products", product, "versions", version));
+
+/** Cria o rascunho ou grava nova revisão dele. A revisão evita sobrescrever edição concorrente. */
+export function saveDraft(api: ApiClient, product: string, draft: DraftRef | null, editor: EditableSheet) {
+  const sheet = toSheet(editor);
+  return draft
+    ? api<DraftRef>(urlPath("products", product, "drafts", draft.id), "PUT", { revision: draft.revision, sheet })
+    : api<DraftRef>(urlPath("products", product, "drafts"), "POST", sheet);
+}
+
+/** Rascunho em aberto mais recente do produto, gravado no servidor: sobrevive a recarregar a página. */
+export const openDraft = (api: ApiClient, product: string) =>
+  api<{ draft: (DraftRef & { sheet: PublishedSheet }) | null }>(urlPath("products", product, "draft"));
+
+export const removeDraft = (api: ApiClient, product: string, draft: DraftRef) =>
+  api(urlPath("products", product, "drafts", draft.id) + "?revision=" + draft.revision, "DELETE");
+
+export const publishDraft = (api: ApiClient, product: string, draft: DraftRef) =>
+  api(urlPath("products", product, "drafts", draft.id, "publication"), "POST", { revision: draft.revision });

@@ -1,9 +1,9 @@
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { AppShell as Workspace } from "../src/app/AppShell";
+import { AppShell as Workspace } from "../packages/app/src/AppShell";
 
-const plant = { id: "eduk", name: "Fábrica", groupName: "Grupo", sectors: [] };
+const plant = { id: "eduk", name: "Fábrica", groupName: "Grupo", sectors: [{ id: "corte", name: "Corte" }] };
 const initial = {
   orderId: "vila",
   number: 1,
@@ -59,7 +59,9 @@ function portal(handler: Handler, actions = ["production.read", "production.repo
       const result =
         url === "/api/me/context"
           ? { accountId: "ana", units: [{ ...plant, actions, managed }] }
-          : await handler(url.replace("/api/units/eduk/", ""), init.method!, init.body as string);
+          : url.endsWith("/team")
+            ? []
+            : await handler(url.replace("/api/units/eduk/", ""), init.method!, init.body as string);
       return result instanceof Response ? result : new Response(JSON.stringify(result));
     }),
   );

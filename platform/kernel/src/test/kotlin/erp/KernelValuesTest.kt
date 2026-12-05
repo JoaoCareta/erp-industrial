@@ -1,0 +1,137 @@
+package erp
+
+import erp.shared.kernel.Actor
+import erp.shared.kernel.CatalogChanged
+import erp.shared.kernel.DecimalText
+import erp.shared.kernel.DomainError
+import erp.shared.kernel.GroupId
+import erp.shared.kernel.Keyed
+import erp.shared.kernel.Money
+import erp.shared.kernel.Page
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
+import erp.shared.kernel.Reason
+import erp.shared.kernel.Shown
+import erp.shared.kernel.ensure
+import erp.shared.kernel.ensureNoConflict
+import erp.shared.kernel.ensureNotNull
+import erp.shared.kernel.fitsMaterialLedger
+import erp.shared.kernel.keyed
+import erp.shared.kernel.money
+import erp.shared.kernel.plain
+import erp.shared.kernel.stored
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+
+private enum class Shift(override val key: String) : Keyed {
+    MORNING("manha"),
+    NIGHT("noite"),
+}
+
+/** Valores do núcleo: igualdade pelo valor, arredondamento e forma no contrato. */
+@Tag("unit")
+class KernelValuesTest {
+    private fun d(text: String) = text.toBigDecimal()
+
+    @Test fun moneyKeepsCentsAndComparesByValue() {
+        assertEquals("12.35", Money.of(d("12.345")).toString())
+        assertEquals("12.34", Money.of(d("12.344")).toString())
+        assertEquals("10.00", Money.of(d("10")).toString())
+        assertEquals(Money.of(d("10")), Money.of(d("10.000")))
+        assertEquals(Money.of(d("10")).hashCode(), Money.of(d("10.00")).hashCode())
+        assertEquals(d("1E+1").hashCode(), Money.of(d("10")).hashCode())
+        assertNotEquals(Money.of(d("10")), Money.of(d("10.01")))
+        assertFalse(Money.of(d("10")).equals(Quantity.of(d("10"))))
+        assertEquals("30.00", (Money.of(d("12.50")) + Money.of(d("17.5"))).toString())
+        assertEquals("125.00", (Money.of(d("12.50")) * 10).toString())
+        assertEquals("0.00", Money.ZERO.toString())
+        assertTrue(Money.of(d("1")) < Money.of(d("1.01")))
+        assertEquals(d("3.33"), Money.of(d("10")).per(Quantity.of(d("3"))))
+        assertEquals(d("3.3333"), Money.of(d("10")).per(Quantity.of(d("3")), 4))
+        assertEquals(d("6.67"), Money.of(d("20")).per(Quantity.of(d("3"))))
+    }
+
+    @Test fun quantityIsExactAndPlain() {
+        assertEquals("1.5", Quantity.of(d("1.500000")).toString())
+        assertEquals("1000", Quantity.of(d("1E+3")).toString())
+        assertEquals(Quantity.of(d("2")), Quantity.of(d("2.0")))
+        assertEquals(Quantity.of(d("2")).hashCode(), Quantity.of(d("2.000")).hashCode())
+        assertEquals(d("2").hashCode(), Quantity.of(d("2.000")).hashCode())
+        assertNotEquals(Quantity.of(d("2")), Quantity.of(d("2.000001")))
+        assertEquals(Quantity.of(d("3.25")), Quantity.of(d("1.25")) + Quantity.of(d("2")))
+        assertEquals("0", Quantity.ZERO.toString())
+        assertTrue(Quantity.of(d("0.000")).isZero)
+        assertFalse(Quantity.of(d("0.001")).isZero)
+        assertFalse(Quantity.of(d("10")).equals(Money.of(d("10"))))
+        assertTrue(Quantity.of(d("0.1")) < Quantity.of(d("0.2")))
+    }
+
+    @Test fun decimalHelpersAndReason() {
+        assertEquals("1.5", d("1.500").plain())
+        assertEquals("100", d("1E+2").plain())
+        assertEquals("1.01", d("1.005").money())
+        assertTrue(d("999999999999.999999").fitsMaterialLedger())
+        assertFalse(d("1000000000000").fitsMaterialLedger())
+        assertFalse(d("0.0000001").fitsMaterialLedger())
+        assertFalse(d("0").fitsMaterialLedger())
+        assertTrue(DecimalText.matches("123456789012.123456"))
+        assertFalse(DecimalText.matches("1234567890123"))
+        assertFalse(DecimalText.matches("1.1234567"))
+        assertEquals(d("0"), DecimalText.parse("0") { "x" })
+        assertThrows<DomainError.Invalid> { DecimalText.parse("-1") { "x" } }
+        assertEquals("Turno encerrado", Reason.of("  Turno encerrado ").text)
+        assertEquals(500, Reason.of("r".repeat(500)).text.length)
+        assertThrows<DomainError.Invalid> { Reason.of("   ") }
+        assertThrows<DomainError.Invalid> { Reason.of("r".repeat(501)) }
+        assertEquals("fábrica" to "grupo", PlantId("fábrica").toString() to GroupId("grupo").toString())
+        assertEquals("fábrica" to "grupo", (PlantId("fábrica") as Any).toString() to (GroupId("grupo") as Any).toString())
+    }
+
+    @Test fun reasonRefusalNamesTheLimit() {
+        assertEquals("Informe um motivo de até 500 caracteres", assertThrows<DomainError.Invalid> { Reason.of("") }.message)
+    }
+
+    @Test fun keyedEntriesAreFoundByTheirStableKey() {
+        assertEquals(Shift.NIGHT, stored<Shift>("noite"))
+        assertEquals(Shift.MORNING, stored<Shift>("manha"))
+        assertEquals(Shift.NIGHT, keyed<Shift>("noite"))
+        assertNull(keyed<Shift>("NIGHT"))
+        assertEquals("Chave desconhecida: tarde", assertThrows<IllegalStateException> { stored<Shift>("tarde") }.message)
+        assertThrows<IllegalStateException> { stored<Shift>(null) }
+    }
+
+    @Test fun keyedPageDropsTheSortColumnButKeepsItInTheCursor() {
+        val rows = (1..Page.SIZE + 1).map { "item$it" to it * 10 }
+        val page = Page.ofKeyed(rows) { item, sort -> listOf(sort, item) }
+        assertEquals((1..Page.SIZE).map { "item$it" }, page.items)
+        assertEquals("${Page.SIZE * 10}~item${Page.SIZE}", page.next)
+        assertEquals(Page(listOf("a"), null), Page.ofKeyed(listOf("a" to 1)) { item, sort -> listOf(sort, item) })
+    }
+
+    @Test fun guardsRaiseInvalidOrConflictWithTheGivenMessage() {
+        ensure(true) { "nunca" }
+        ensureNoConflict(true) { "nunca" }
+        assertEquals("ok", ensureNotNull("ok") { "nunca" })
+        assertEquals("Inválido", assertThrows<DomainError.Invalid> { ensure(false) { "Inválido" } }.message)
+        assertEquals("Ausente", assertThrows<DomainError.Invalid> { ensureNotNull(null as String?) { "Ausente" } }.message)
+        assertEquals("Em uso", assertThrows<DomainError.Conflict> { ensureNoConflict(false) { "Em uso" } }.message)
+    }
+
+    @Test fun eventsAndShownValuesCarryWhatTheyWereBuiltWith() {
+        val actor = Actor("https://idp/realms/industrial", "conta-1")
+        assertEquals("https://idp/realms/industrial" to "conta-1", actor.issuer to actor.subject)
+        assertEquals(GroupId("grupo"), CatalogChanged(GroupId("grupo")).group)
+        assertEquals("Sem custo", Shown.Plain("Sem custo").text)
+    }
+
+    @Test fun reasonDropsInvisibleCharacters() {
+        assertThrows<DomainError.Invalid> { Reason.of("​‎") }
+        assertEquals("Turno encerrado", Reason.of("​Turno encerrado‎").text)
+    }
+}

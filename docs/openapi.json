@@ -123,7 +123,8 @@
         "summary": "Excluir usuário e preservar a autoria histórica",
         "parameters": [
           {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
-          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "revision", "in": "query", "required": true, "description": "Revisão lida do cadastro. Vai na URL, não no corpo, que um proxy pode descartar num DELETE.", "schema": {"type": "integer", "minimum": 0}}
         ],
         "responses": {
           "204": {"description": "Exclusão confirmada"},
@@ -133,10 +134,6 @@
           "404": {"description": "Cadastro não encontrado na unidade"},
           "409": {"description": "Revisão desatualizada ou cadastro conflitante"},
           "503": {"description": "Diretório de identidade indisponível"}
-        },
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryRevision"}}}
         }
       }
     },
@@ -187,7 +184,8 @@
         "summary": "Excluir a equipe e suas concessões",
         "parameters": [
           {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
-          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "revision", "in": "query", "required": true, "description": "Revisão lida do cadastro. Vai na URL, não no corpo, que um proxy pode descartar num DELETE.", "schema": {"type": "integer", "minimum": 0}}
         ],
         "responses": {
           "204": {"description": "Exclusão confirmada"},
@@ -196,10 +194,6 @@
           "403": {"description": "Exige administrador da unidade"},
           "404": {"description": "Cadastro não encontrado na unidade"},
           "409": {"description": "Revisão desatualizada ou cadastro conflitante"}
-        },
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryRevision"}}}
         }
       }
     },
@@ -250,7 +244,8 @@
         "summary": "Excluir o perfil; quem o usava fica sem perfil",
         "parameters": [
           {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
-          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "revision", "in": "query", "required": true, "description": "Revisão lida do cadastro. Vai na URL, não no corpo, que um proxy pode descartar num DELETE.", "schema": {"type": "integer", "minimum": 0}}
         ],
         "responses": {
           "204": {"description": "Exclusão confirmada"},
@@ -259,10 +254,6 @@
           "403": {"description": "Exige administrador da unidade"},
           "404": {"description": "Cadastro não encontrado na unidade"},
           "409": {"description": "Revisão desatualizada ou cadastro conflitante"}
-        },
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryRevision"}}}
         }
       }
     },
@@ -340,7 +331,8 @@
           "200":{"description":"Revisão atual da fábrica","content":{"application/json":{"schema":{"type":"object","required":["revision"],"properties":{"revision":{"type":"string","format":"uuid"}}}}}},
           "400":{"description":"Cursor inválido"},
           "401":{"description":"Autenticação necessária"},
-          "403":{"description":"Painel indisponível nesta fábrica"}
+          "403":{"description":"Painel indisponível nesta fábrica"},
+          "409":{"description":"Painel aberto em telas demais (10 esperas por pessoa, 200 por fábrica); a tela relê a cada 30 s"}
         }
       }
     },
@@ -481,7 +473,7 @@
     },
     "/api/units/{plant}/production-orders/{id}/reports/{requestId}": {
       "put": {
-        "summary": "Apontar peças e consumo opcional, com production.read e production.report. Reenviar a mesma chave com os mesmos dados preserva peças e saldos.",
+        "summary": "Apontar peças no Kanban e consumo opcional, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa. Reenviar a mesma chave com os mesmos dados preserva peças e saldos.",
         "parameters": [
           {
             "name": "plant",
@@ -508,20 +500,6 @@
               "type": "string",
               "format": "uuid"
             }
-          },
-          {
-            "name": "view",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "board",
-                "orders"
-              ],
-              "default": "board"
-            },
-            "description": "Tela de origem. A API verifica a ação, o setor e os campos concedidos para essa tela."
           }
         ],
         "requestBody": {
@@ -1035,6 +1013,7 @@
           },
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Sem permissão de lançar estoque ou sem acesso aos custos do Estoque"},
+          "404": {"description": "Material ausente"},
           "409": {"description": "O material ainda não tem lançamento nesta unidade"}
         }
       }
@@ -1233,21 +1212,6 @@
               }
             }
           },
-          "400": {
-            "description": "Dados inválidos"
-          },
-          "401": {
-            "description": "Credencial inválida"
-          },
-          "403": {
-            "description": "Sem acesso efetivo"
-          },
-          "404": {
-            "description": "Registro ausente"
-          },
-          "409": {
-            "description": "Conflito de código ou revisão"
-          },
           "503": {
             "description": "API ainda não pronta",
             "content": {
@@ -1298,20 +1262,8 @@
               }
             }
           },
-          "400": {
-            "description": "Dados inválidos"
-          },
           "401": {
             "description": "Credencial inválida"
-          },
-          "403": {
-            "description": "Sem acesso efetivo"
-          },
-          "404": {
-            "description": "Registro ausente"
-          },
-          "409": {
-            "description": "Conflito de código ou revisão"
           }
         }
       }
@@ -1370,20 +1322,11 @@
               }
             }
           },
-          "400": {
-            "description": "Dados inválidos"
-          },
           "401": {
             "description": "Credencial inválida"
           },
           "403": {
             "description": "Sem acesso efetivo"
-          },
-          "404": {
-            "description": "Registro ausente"
-          },
-          "409": {
-            "description": "Conflito de código ou revisão"
           }
         }
       }
@@ -1601,6 +1544,32 @@
         }
       }
     },
+    "/api/units/{plant}/products/{product}/draft": {
+      "get": {
+        "summary": "Ler o rascunho em aberto mais recente do produto, para retomar a edição",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "product", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Rascunho ainda não publicado gravado por último, ou nulo sem rascunho em aberto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["draft"],
+                  "properties": {"draft": {"allOf": [{"$ref": "#/components/schemas/Draft"}], "nullable": true}}
+                }
+              }
+            }
+          },
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Sem permissão de editar fichas em todas as unidades do grupo"},
+          "404": {"description": "Produto ausente"}
+        }
+      }
+    },
     "/api/units/{plant}/products/{product}/drafts": {
       "post": {
         "summary": "Criar rascunho",
@@ -1741,6 +1710,23 @@
               }
             }
           }
+        }
+      },
+      "delete": {
+        "summary": "Excluir o rascunho ainda não publicado, na revisão informada",
+        "parameters": [
+          {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "product", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "revision", "in": "query", "required": true, "schema": {"type": "integer"}, "description": "Revisão que a pessoa viu."}
+        ],
+        "responses": {
+          "204": {"description": "Rascunho excluído"},
+          "400": {"description": "Revisão ausente ou inválida"},
+          "401": {"description": "Credencial inválida"},
+          "403": {"description": "Sem permissão de editar fichas em todas as unidades do grupo"},
+          "404": {"description": "Produto ou rascunho ausente"},
+          "409": {"description": "O rascunho foi alterado ou já publicado"}
         }
       }
     },
@@ -2021,6 +2007,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Credencial inválida"
           },
           "403": {
             "description": "Conta sem acesso"
@@ -3583,7 +3572,7 @@
               "minimum": -1080,
               "maximum": 1080
             },
-            "description": "Deslocamento de simulação em minutos. A fábrica usa America/Sao_Paulo por padrão."
+            "description": "Deslocamento de simulação em minutos. Sem ele, vale o calendário da fábrica (America/Sao_Paulo por padrão)."
           }
         ],
         "responses": {
@@ -4090,7 +4079,7 @@
               "minimum": -1080,
               "maximum": 1080
             },
-            "description": "Deslocamento de simulação em minutos. A fábrica usa America/Sao_Paulo por padrão."
+            "description": "Deslocamento de simulação em minutos. Sem ele, vale o calendário da fábrica (America/Sao_Paulo por padrão)."
           }
         ],
         "responses": {
@@ -4121,117 +4110,6 @@
           },
           "409": {
             "description": "Conflito de saldo, chave ou revisão"
-          }
-        }
-      }
-    },
-    "/api/units/{plant}/operational-access": {
-      "get": {
-        "summary": "Consultar permissões operacionais",
-        "parameters": [
-          {
-            "name": "plant",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Operação confirmada",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GrantPage"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Dados inválidos"
-          },
-          "401": {
-            "description": "Identidade inválida"
-          },
-          "403": {
-            "description": "Sem concessão na fábrica"
-          },
-          "404": {
-            "description": "Registro ausente"
-          },
-          "409": {
-            "description": "Conflito de saldo, chave ou revisão"
-          }
-        }
-      }
-    },
-    "/api/units/{plant}/operational-access/{id}/{action}": {
-      "put": {
-        "summary": "Atribuir ou revogar permissão",
-        "parameters": [
-          {
-            "name": "plant",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "action",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Operação confirmada",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GrantPage"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Dados inválidos"
-          },
-          "401": {
-            "description": "Identidade inválida"
-          },
-          "403": {
-            "description": "Sem concessão na fábrica"
-          },
-          "404": {
-            "description": "Registro ausente"
-          },
-          "409": {
-            "description": "Conflito de saldo, chave ou revisão"
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GrantDecision"
-              }
-            }
           }
         }
       }
@@ -4424,7 +4302,7 @@
         }
       },
       "put": {
-        "summary": "Gravar o R$/hora das etapas informadas; as demais continuam como estão",
+        "summary": "Gravar o R$/hora das etapas informadas (configuração da gestão, costs.write); as demais continuam como estão",
         "parameters": [
           {
             "name": "plant",
@@ -5819,10 +5697,7 @@
         "description": "Ação anunciada pela unidade: chave do catálogo, nome antigo da concessão operacional ou sufixo `.unit` (vale na fábrica inteira).",
         "enum": [
           "access.operations",
-          "admin.delegate",
-          "admin.grants",
           "admin.open",
-          "admin.teams",
           "admin.unit",
           "board.open",
           "board.report",
@@ -5848,12 +5723,12 @@
           "engineering.unit",
           "orders.close",
           "orders.correct",
+          "orders.correct.unit",
           "orders.create",
           "orders.data.costs",
           "orders.open",
           "orders.receive",
           "orders.release",
-          "orders.report",
           "orders.unit",
           "outsourcing.open",
           "outsourcing.read",
@@ -5899,7 +5774,6 @@
           "orders.open",
           "orders.create",
           "orders.release",
-          "orders.report",
           "orders.receive",
           "orders.correct",
           "orders.close",
@@ -5926,16 +5800,13 @@
           "dashboard.data.people",
           "planning.open",
           "planning.write",
-          "planning.data.people",
           "outsourcing.open",
           "outsourcing.write",
           "outsourcing.data.costs",
           "outsourcing.data.prices",
-          "outsourcing.data.people",
           "purchases.open",
           "purchases.write",
           "purchases.data.prices",
-          "purchases.data.people",
           "sales.open",
           "sales.write",
           "sales.data.prices",
@@ -5949,10 +5820,7 @@
           "stock.write",
           "stock.data.costs",
           "stock.data.people",
-          "admin.open",
-          "admin.teams",
-          "admin.grants",
-          "admin.delegate"
+          "admin.open"
         ]
       },
       "Capability": {
@@ -6155,11 +6023,6 @@
           "revision": {"type": "integer", "minimum": 0}
         },
         "required": ["name", "scope", "revision"]
-      },
-      "DirectoryRevision": {
-        "type": "object",
-        "properties": {"revision": {"type": "integer", "minimum": 0}},
-        "required": ["revision"]
       },
       "DirectorySector": {
         "type": "object",
@@ -7881,8 +7744,7 @@
           "channelId": {
             "type": "string",
             "maxLength": 120,
-            "nullable": true,
-            "description": "O canal precisa estar habilitado para uma nova venda pelo cadastro. Reenvios preservam a venda original."
+            "description": "Canal cadastrado em Custos, obrigatório: precisa estar habilitado para uma nova venda. Reenvios preservam a venda original."
           },
           "productId": {
             "type": "string",
@@ -7906,6 +7768,7 @@
           "productId",
           "date",
           "channel",
+          "channelId",
           "quantity",
           "unitPrice"
         ]
@@ -8327,10 +8190,6 @@
               "$ref": "#/components/schemas/Delivery"
             }
           },
-          "remaining": {
-            "type": "integer",
-            "format": "int32"
-          },
           "serviceOnReturned": {
             "type": "string",
             "nullable": true
@@ -8384,7 +8243,6 @@
           "quantity",
           "unitPrice",
           "deliveries",
-          "remaining",
           "serviceOnReturned"
         ]
       },
@@ -8767,70 +8625,6 @@
           "recordId"
         ]
       },
-      "AccountGrant": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "actions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "actions"
-        ]
-      },
-      "GrantPage": {
-        "type": "object",
-        "properties": {
-          "actions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "accounts": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AccountGrant"
-            }
-          }
-        },
-        "required": [
-          "actions",
-          "accounts"
-        ]
-      },
-      "GrantDecision": {
-        "type": "object",
-        "properties": {
-          "enabled": {
-            "type": "boolean"
-          },
-          "reason": {
-            "type": "string"
-          },
-          "requestId": {
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "required": [
-          "enabled",
-          "reason",
-          "requestId"
-        ]
-      },
       "ReservationRelease": {
         "type": "object",
         "required": [
@@ -8850,11 +8644,16 @@
       "DispatchPiece": {
         "type": "object",
         "required": [
-          "name"
+          "name",
+          "registered"
         ],
         "properties": {
           "name": {
             "type": "string"
+          },
+          "registered": {
+            "type": "boolean",
+            "description": "A peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros."
           }
         }
       },

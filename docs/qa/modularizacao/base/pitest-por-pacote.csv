@@ -1,0 +1,12 @@
+pacote,mortos,total,nota
+erp.access.domain,348,353,98.58
+erp.costs.domain,241,254,94.88
+erp.dashboard.domain,25,25,100.00
+erp.engineering.domain,215,230,93.48
+erp.outsourcing.domain,136,138,98.55
+erp.planning.domain,89,92,96.74
+erp.production.domain,229,235,97.45
+erp.purchasing.domain,29,29,100.00
+erp.sales.domain,76,78,97.44
+erp.shared.kernel,94,108,87.04
+erp.stock.domain,67,71,94.37

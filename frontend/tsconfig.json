@@ -9,5 +9,19 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src"]
+  "files": [],
+  "references": [
+    { "path": "packages/access" },
+    { "path": "packages/app" },
+    { "path": "packages/costs" },
+    { "path": "packages/dashboard" },
+    { "path": "packages/engineering" },
+    { "path": "packages/outsourcing" },
+    { "path": "packages/planning" },
+    { "path": "packages/production" },
+    { "path": "packages/purchasing" },
+    { "path": "packages/sales" },
+    { "path": "packages/shared" },
+    { "path": "packages/stock" }
+  ]
 }

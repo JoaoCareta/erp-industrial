@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { fireEvent, render, waitFor } from "@testing-library/react";
-import { MaterialPreview } from "../src/engineering/components/MaterialPreview";
-import { compareFile } from "../src/engineering/domain/materialFile";
+import { MaterialPreview } from "../packages/engineering/src/components/MaterialPreview";
+import { compareFile } from "../packages/engineering/src/domain/materialFile";
 import React from "react";
 
 const unit = (id: string, code: string) => ({ id, value: { code, name: code, active: true } });

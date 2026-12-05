@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { feeSummary, termsOf } from "../src/sales/domain/terms";
+import { feeSummary, termsOf } from "../packages/sales/src/domain/terms";
 
 const channel = (
   rates: { commission: number | null; fixed: number | null; payment: number | null; tax: number | null } | null,

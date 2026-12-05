@@ -1,0 +1,152 @@
+# Plataforma
+
+Núcleo compartilhado por todos os contextos: `erp/app/src/main/kotlin/erp/Application.kt` e `platform/kernel`, `platform/web` e `platform/persistence` (pacote `erp.shared`), mais a configuração em `erp/app/src/main/resources/application.properties` e as migrações em `db/platform`, `db/erp`, `db/callback` e `seed/demo`. A plataforma não tem permissões próprias: suas rotas são públicas (`@PublicRoute`) ou de qualquer conta autenticada (`@SignedInRoute`). A rota pública `GET /api/tenant` e `GET /api/me/context` pertencem ao Acesso ([acesso](acesso.md)).
+
+## Telas e ações
+
+A plataforma não tem tela. A interface não consulta `GET /api/ready` nem `GET /api/ready/detail`; elas servem ao deploy.
+
+## Rotas
+
+| Rota | Autorização | O que faz e regras | Prova |
+|---|---|---|---|
+| `GET /api/ready` | pública (`@PublicRoute`, em `PUBLIC_ROUTES`, `permitAll`) | Responde `{"ready": true}` com 200 quando todo módulo do Flyway carregado (plataforma, ERP e, com `ERP_DEMO=true`, demonstração) tem ao menos uma migração aplicada e nenhuma falhada **e** o diretório de identidades está configurado (`ERP_DIRECTORY_BASE`, `ERP_DIRECTORY_CLIENT` e `ERP_DIRECTORY_SECRET` não vazios, sem contatar o Keycloak); senão `{"ready": false}` com 503. Não detalha o estado interno. | `ContractTest#declaredResponsesAreTheOnesTheRoutesProduce()`, `ReadinessTest#readyOnlyWithMigrationsAndDirectory()`, `ReadinessTest#notReadyWithoutAppliedMigrationsOrDirectory()`, `ReadinessTest#notReadyWithAFailedMigration()`, `ReadinessTest#notReadyWhileAnyModuleLacksMigrations()`, `EngineeringTest#httpErrorsAndReadiness()` |
+| `GET /api/ready/detail` | conta autenticada (`@SignedInRoute`); sem token 401 | Devolve `{"migrations": <total de migrações aplicadas sem falha em todos os módulos>, "directoryConfigured": <bool>}`. | `ContractTest#declaredResponsesAreTheOnesTheRoutesProduce()`, `ReadinessTest#readyOnlyWithMigrationsAndDirectory()`, `EngineeringTest#httpErrorsAndReadiness()` |
+| `* /error` | conta autenticada (fora de `PUBLIC_ROUTES`); sem token 401 | Rota do Spring (`BasicErrorController`) para onde o servidor desvia um erro não tratado: responde com o status do erro e sem a mensagem da exceção (`server.error.include-message=never`). Nenhuma tela a chama. | `PlatformCharacterizationTest#unhandledErrorsAnswerWithTheirStatusAndWithoutTheExceptionMessage()` |
+
+## Regras de negócio
+
+### Segurança HTTP (`shared/web/Security.kt`, `Routes.kt`, `Web.kt`)
+
+| Regra | Erro e mensagem | Prova |
+|---|---|---|
+| API sem sessão, sem CSRF; só `PUBLIC_ROUTES` (`/api/ready`, `/api/tenant`) abrem sem token; o resto exige JWT. | 401 sem corpo | `EngineeringTest#httpErrorsAndReadiness()`, `DashboardChangesTest#changesWakeOnlyTheFactoryAfterCommittedWrites()` |
+| O 401 responde só `WWW-Authenticate: Bearer`, sem o endereço de metadados do host interno (auditoria P2.5). | 401, cabeçalho `Bearer` | `DashboardChangesTest#changesWakeOnlyTheFactoryAfterCommittedWrites()` |
+| Toda rota declara a autorização (`@RequiresAction`, chamada ao `Authorizer`, `@SignedInRoute` ou `@PublicRoute`); as rotas `@PublicRoute` são exatamente `PUBLIC_ROUTES`. | falha de arquitetura | `BoundariesTest#everyRouteDeclaresItsAuthorization()` |
+| O emissor do token escolhe o validador a cada requisição (`TenantAuthentication`): emissor desconhecido ou de cliente suspenso é recusado antes da assinatura. | 401 (`InvalidBearerTokenException` "Emissor não aceito") | `TenantIsolationTest#onlyIssuersOfActiveClientsAreAccepted()` |
+| O validador exige o emissor exato, a assinatura do JWKS daquele realm e a audiência `erp-api`; token sem audiência é recusado. | 401 | `TenantIsolationTest#onlyTokensIssuedForTheErpApiAreAccepted()` |
+| Os validadores ficam em cache por par (emissor, JWKS); trocar o JWKS cria outro validador. | — | `TenantIsolationTest#onlyIssuersOfActiveClientsAreAccepted()` |
+| `currentActor()` exige principal JWT; sem ele, `DomainError.Forbidden`. O ator é (emissor, assunto). | 403 | `FoundationRulesTest#requestsWithoutTokenAreForbidden()` |
+
+### Erros do domínio → HTTP (`ErrorHandler`)
+
+| Regra | Erro e mensagem | Prova |
+|---|---|---|
+| `DomainError.Invalid` (também `ensure`, `ensureNotNull`) vira 400 com `{"error": mensagem}`. | 400 + mensagem do domínio | `UserAdministrationTest#anOperatorCannotGiveAdministrativePrivilegesOrClaimForeignTeams()` |
+| `DomainError.NotFound` (`notFound`) vira 404 com a mensagem. | 404 | `TenantIsolationTest#theLoginPageFindsTheClientByItsAddressAndRevealsNoOther()` |
+| `DomainError.Conflict` (`conflict`, `ensureNoConflict`) vira 409 com a mensagem. | 409 | `UserAdministrationTest#anAdministratorCannotResetAnotherAdministratorsPassword()` |
+| `DomainError.Unavailable` vira 503 com a mensagem. | 503 | `FoundationRulesTest#unavailableDependencyAnswers503WithMessage()` |
+| `DomainError.Forbidden` vira 403 **sem corpo**: a negativa não revela se a unidade, o recurso ou a ação existem. | 403 vazio | `JourneyTest#sectorAndSuspension()` |
+| `IllegalArgumentException`, `HttpMessageNotReadableException` e `MethodArgumentTypeMismatchException` viram 400 com a mensagem fixa, sem o texto da biblioteca (auditoria 2.16 e 3.7). | 400 "Dados inválidos" | `WebErrorsTest#malformedInputGetsAFixedMessage()` |
+| `server.error.include-message=never`: erros não tratados não expõem a mensagem. | 500 sem mensagem | `PlatformCharacterizationTest#unhandledErrorsAnswerWithTheirStatusAndWithoutTheExceptionMessage()` |
+
+### Entradas e valores do kernel (`shared/kernel`)
+
+| Regra | Erro e mensagem | Prova |
+|---|---|---|
+| `Text.clean`: NFKC, remove controle e invisíveis (`\p{Cc}\p{Cf}`), apara as pontas; `Text.of` exige 1..max; `Text.key` compara sem caixa e sem acento. | 400 com a mensagem do chamador | `KernelInputsTest#textDropsControlAndInvisibleCharactersAndLimitsLength()` |
+| `Login`: `[a-z0-9._-]{3,64}`. | — (mensagem do chamador) | `KernelInputsTest#loginsAreLowercaseAsciiOnly()` |
+| `BusinessDate.of`: data entre 01/01/2000 e hoje no fuso da fábrica. | 400 "Informe uma data entre 01/01/2000 e hoje" | `KernelInputsTest#businessDatesStayBetween2000AndToday()` |
+| `BusinessDate.period`: período entre 2000 e 2100 e de no máximo 1 ano. | 400 "Informe um período entre 2000 e 2100" / "O período máximo é de 1 ano" | `KernelInputsTest#businessDatesStayBetween2000AndToday()` |
+| Dinheiro digitado (`isMoneyText`/`moneyText`): `\d{1,13}(\.\d{1,2})?`, de zero até o teto; `Money` sempre com 2 casas, arredondado meio para cima; `cents` exato. | 400 com a mensagem do chamador | `KernelInputsTest#moneyHasTwoPlacesAndACeiling()`, `KernelInputsTest#centsAreExactAndShareTheUnitPriceCeiling()`, `KernelValuesTest#moneyKeepsCentsAndComparesByValue()` |
+| Tetos (`Caps`): kits 1.000.000; unidades 100.000.000; preço unitário R$ 1.000.000.000; documento R$ 100.000.000.000. | 400 | `ValueJsonTest#integersHaveACeiling()`, `KernelInputsTest#moneyHasTwoPlacesAndACeiling()` |
+| `integerAtLeast`: inteiro JSON estrito (sem texto nem fração) entre mínimo e `Caps.UNITS`. | 400 "Informe um número inteiro a partir de N" | `ValueJsonTest#integersHaveACeiling()` |
+| `DecimalText`: até 12 inteiros e 6 casas, sem arredondamento; `parsePositive` recusa zero. | 400 com a mensagem do chamador | `FoundationRulesTest#positiveDecimalsRejectZero()`, `KernelValuesTest#decimalHelpersAndReason()` |
+| `Quantity` exata, igual pelo valor, texto sem zeros à direita; `fitsMaterialLedger` aceita só positivos < 10¹² com até 6 casas. | — | `KernelValuesTest#quantityIsExactAndPlain()`, `KernelValuesTest#decimalHelpersAndReason()` |
+| `Reason.of`: motivo limpo por `Text.clean` (NFKC, sem caracteres invisíveis, aparado) de 1 a 500 caracteres; motivo só de invisíveis é recusado. | 400 "Informe um motivo de até 500 caracteres" | `KernelValuesTest#decimalHelpersAndReason()`, `KernelValuesTest#reasonDropsInvisibleCharacters()` |
+| `stored`: chave desconhecida lida do banco é dado corrompido (`error`), não erro de validação. | 500 "Chave desconhecida: …" | `AuthorityTest#storedKeysResolveAndAnUnknownOneIsCorruptData()` |
+
+### Paginação e busca (`Paging.kt`)
+
+| Regra | Erro e mensagem | Prova |
+|---|---|---|
+| Página de no máximo 100 itens; `next` é o cursor da última linha mostrada (chaves separadas por `~`) e é nulo na última página. | — | `KernelInputsTest#pageCarriesTheCursorOfTheLastShownRowOnlyWhenAnotherPageExists()` |
+| `pageCursor`: cursor com outro número de partes ou que não converte. | 400 "Página inválida" | `KernelInputsTest#pageCarriesTheCursorOfTheLastShownRowOnlyWhenAnotherPageExists()`, `UserAdministrationTest#peopleListIsPagedSearchedAndEachPersonIsReadAlone()` |
+| `Search.of`: texto limpo, vazio vira nulo, até 100 caracteres; `Search.contains` escapa `%`, `_` e `\`. | 400 "Busque com até 100 caracteres" | `KernelInputsTest#searchIsCleanBoundedAndMatchesLikeWildcardsLiterally()` |
+| `IN_CHUNK`: listas `in (...)` em lotes de 500 parâmetros. | — | `KernelInputsTest#searchIsCleanBoundedAndMatchesLikeWildcardsLiterally()` |
+
+### JSON (`ValueJson.kt`, `Shown.kt`)
+
+| Regra | Erro e mensagem | Prova |
+|---|---|---|
+| `Money` e `Quantity` trafegam como texto decimal (`"10.00"`, `"0.5"`). | — | `ValueJsonTest#valuesTravelAsDecimalText()` |
+| Enums trafegam pelo `toString` (chave `Keyed`), na leitura e na escrita. | — | `DomainJsonContractTest#domainJsonMatchesTheRecordedContract()` |
+| `Shown` é escrito em português: `Reais` → `R$ 1.234,50` (pt-BR, `#,##0.00`), `Percent` → `12,5%`, `Plain` → o texto. | — | `ValueJsonTest#shownMoneyIsWrittenInBrazilianPortugueseWithThousands()`; `ProductionOrderTest#checksPartialInternalProductionAndReconcilesTheConsumedPlatesAtClosure()` |
+| Limites de leitura (auditoria 2.13): documento 4 MiB, texto 1 MiB, número 40 dígitos, aninhamento 64, nome 256. | 400 "Dados inválidos" | `ValueJsonTest#jsonReadingHasLimits()` |
+| Corpo recusado não é lido além de 1 MB (`server.tomcat.max-swallow-size`, auditoria 4.5). O teste fixa a configuração: o MockMvc não passa pelo Tomcat. | — | `PlatformCharacterizationTest#theServerSwallowsAtMostOneMegabyteAndTrustsTheLocalProxyHeaders()` |
+
+### Migrações (`Migrations.kt`, ADR 0011)
+
+| Regra | Erro e mensagem | Prova |
+|---|---|---|
+| Um Flyway por módulo, em ordem: `platform` (`db/platform`, histórico `flyway_history_platform`), `erp` (`db/erp`, `flyway_history_erp`) e, só com `ERP_DEMO=true`, `demo` (`seed/demo`, `flyway_history_demo`). Todos incluem `db/callback`. | — | `MigrationsTest#platformFirstAndOnlyItRefusesAnUnknownDatabase()`, `ErpSchemaTest#demoOnlyWhenEnabled()`, `MigrationsTest#twoModulesWithTheSameKeyAreRefused()` |
+| Só a plataforma sobe sem `baselineOnMigrate`: diante de um banco com tabelas e sem o histórico dela, a API recusa subir. `erp` e `demo` começam numa linha de base V0. | falha na partida | `MigrationsTest#platformFirstAndOnlyItRefusesAnUnknownDatabase()` |
+| A estratégia de migração do Spring roda os módulos em ordem antes de liberar o banco; ao subir, nenhum módulo fica com migração pendente. | — | `RecentUpgradeTest#migratesTheRecentInstallationToTheCurrentSchema()`, `ServerCollationTest#migratesADatabaseCreatedWithTheServerDefaultCollation()` |
+| `ERP_MIGRATIONS_ROOT` troca a raiz (`filesystem:` de outra revisão) só para o ensaio de upgrade. | — | `RecentUpgradeTest#migratesTheRecentInstallationToTheCurrentSchema()` |
+| Cada módulo numera `V1..Vn` sem lacunas nem repetições, no padrão `V<n>__nome.sql`. | falha de arquitetura | `MigrationLayoutTest#everyModuleNumbersItsMigrationsWithoutGapsOrRepeats()` |
+| A plataforma cria só tabelas do Acesso e nunca aponta FK para tabela do ERP; o ERP não cria tabela do Acesso. | falha de arquitetura | `TableOwnershipTest#eachModuleCreatesOnlyItsOwnTables()` |
+| As migrações usam `DB_MIGRATE_USER`/`DB_MIGRATE_PASSWORD` quando definidos (auditoria P4.1); a conta da API não altera o esquema nem derruba os gatilhos. | erro do banco | `AuditTrailTest#theApiAccountCannotChangeTheSchemaOrDropTheGuards()` |
+
+O corte do ADR 0011 (linhas de base da plataforma e do ERP aplicadas sobre o banco legado, até as visões e depois até os gatilhos) já foi feito em produção. O `CutoverTest` só roda pelo `scripts/cutover.ps1`, contra um banco com as migrações antigas, que a base atual não tem; por isso fica fora da conferência deste mapa.
+
+### Collation
+
+| Regra | Erro e mensagem | Prova |
+|---|---|---|
+| O callback `db/callback/beforeEachMigrate.sql` roda antes de cada migração, em todo módulo: `alter database character set utf8mb4 collate utf8mb4_nopad_bin` (o servidor de produção cria bancos em `utf8mb4_uca1400_ai_ci`). | — | `ServerCollationTest#migratesADatabaseCreatedWithTheServerDefaultCollation()`, `MigrationLayoutTest#theCollationCallbackIsTheOnlyFileOutsideTheModules()` |
+| Toda tabela base termina em `utf8mb4_nopad_bin`. | — | `ServerCollationTest#migratesADatabaseCreatedWithTheServerDefaultCollation()` |
+
+### Banco e transações
+
+| Regra | Erro e mensagem | Prova |
+|---|---|---|
+| Nenhuma consulta passa de 30 s (`connection-init-sql=set session max_statement_time=30`, auditoria P5.3). | erro do banco | `QueryLimitsTest#everyConnectionStopsAQueryAfterThirtySeconds()` |
+| Pool de 10 conexões (`hikari.maximum-pool-size`); o Painel usa no máximo 3. | 503 "Painel ocupado; tente de novo em instantes" | `ReportGateTest#reportsBeyondTheSlotsWaitAndThenGiveUp()` |
+| Isolamento padrão `READ_COMMITTED`: quem esperou uma trava vê o commit anterior. | — | `PlatformCharacterizationTest#everyPooledConnectionReadsCommittedData()` |
+| `one(...)` exige exatamente um valor/linha; nulo é invariante quebrada (o projeto não usa `!!`). | 500 "Consulta sem valor: …" (`IllegalStateException`); com o `RowMapper`, nenhuma ou mais de uma linha também falha | `PlatformCharacterizationTest#oneDemandsExactlyOneValueOrRow()` |
+| `Clock` da aplicação em UTC (`Application.clock()`), substituível nos testes. | — | `FoundationRulesTest#applicationClockIsUtc()` |
+| `ClientAddress.current()`: IP do pedido em curso para a auditoria, até 45 caracteres; atrás do proxy vale o `X-Forwarded-For` (`server.forward-headers-strategy=native`); fora de um pedido, nulo. | — | `FoundationRulesTest#clientAddressIsTheCurrentRequestAddressUpTo45Characters()`, `PlatformCharacterizationTest#theServerSwallowsAtMostOneMegabyteAndTrustsTheLocalProxyHeaders()` |
+
+## Fatos publicados
+
+O kernel define o contrato dos fatos; quem publica cada fato concreto é o contexto dono (ver os demais arquivos).
+
+| Fato | Quando | Quem consome | Prova |
+|---|---|---|---|
+| `PlantEvent` (interface: todo fato de fábrica) | Publicado na transação do comando de cada contexto; só depois de gravar e por último. | `PlantChangeRelay.on(PlantEvent)` do Painel, `@TransactionalEventListener(AFTER_COMMIT)`: avisa o Painel da fábrica. | `DashboardChangesTest#changesWakeOnlyTheFactoryAfterCommittedWrites()` |
+| `CatalogChanged(group)` | Engenharia muda o catálogo do grupo (`EngineeringServices`). | `PlantChangeRelay.on(CatalogChanged)`, `AFTER_COMMIT`: avisa todas as fábricas do grupo. | `DashboardChangesTest#catalogChangesWakeEveryFactoryOfTheGroupAndAdministrationChangesOnlyItsPlant()` |
+
+## Dados
+
+A plataforma não é dona de tabela no `TableOwnershipTest`. Ela define os históricos do Flyway, fora do mapa de donos: `flyway_history_platform`, `flyway_history_erp` e `flyway_history_demo`. Os arquivos de migração são:
+
+- `db/platform`: `V1__platform_baseline_tables.sql`, `V2__platform_baseline_views.sql`, `V3__platform_baseline_triggers.sql` (tabelas do Acesso, ver [acesso](acesso.md)).
+- `db/erp`: `V1__erp_baseline_tables.sql`, `V2__erp_baseline_views.sql`, `V3__erp_baseline_triggers.sql`.
+- `db/callback/beforeEachMigrate.sql` (collation).
+- `seed/demo/V1__demo.sql` (só com `ERP_DEMO=true`).
+
+## Integrações e configuração
+
+Chaves de `application.properties` e variáveis lidas pela plataforma:
+
+| Chave | Valor / origem | Efeito |
+|---|---|---|
+| `spring.datasource.url`, `.username`, `.password` | `DB_URL`, `DB_USER`, `DB_PASSWORD` | Conexão da API. |
+| `spring.datasource.hikari.transaction-isolation` | `TRANSACTION_READ_COMMITTED` | Isolamento padrão. |
+| `spring.datasource.hikari.maximum-pool-size` | `10` | Tamanho do pool. |
+| `spring.datasource.hikari.connection-init-sql` | `set session max_statement_time=30` | Teto de 30 s por consulta. |
+| `spring.flyway.locations` | `classpath:db/platform` | Base da configuração; `Migrations` deriva um Flyway por módulo. |
+| `spring.flyway.placeholders.issuer`, `.jwks` | `OIDC_ISSUER`, `OIDC_JWKS` | Linhas de `tenant` gravadas pela demonstração. |
+| `spring.flyway.url`, `.user`, `.password` | `DB_URL`, `DB_MIGRATE_USER:${DB_USER}`, `DB_MIGRATE_PASSWORD:${DB_PASSWORD}` | Conta separada das migrações (P4.1). |
+| `server.error.include-message` | `never` | Sem mensagem em erros não tratados. |
+| `server.tomcat.max-swallow-size` | `1MB` | Corpo recusado não é lido além disto. |
+| `server.forward-headers-strategy` | `native` | IP do cliente pelo `X-Forwarded-For` do proxy local. |
+| `ERP_DEMO` | `false` por padrão | Liga o módulo `demo` das migrações. |
+| `ERP_MIGRATIONS_ROOT` | `classpath:` por padrão | Raiz das migrações no ensaio de upgrade. |
+| `ERP_DIRECTORY_BASE`, `ERP_DIRECTORY_CLIENT`, `ERP_DIRECTORY_SECRET` | lidas pelo Acesso (`DirectorySettings`) | Compõem `directoryConfigured` da prontidão (`DirectoryStatus`). |
+
+Integrações: Spring Security como resource server OAuth2 (JWT do Keycloak, um realm por cliente; os emissores aceitos vêm de `TrustedIssuers`, implementado pelo Acesso em `JdbcTenants`); Flyway; MariaDB.
+
+## Lacunas
+
+Nenhuma. As do rascunho ganharam teste de caracterização na Tarefa 0.6.

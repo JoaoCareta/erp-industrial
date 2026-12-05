@@ -1,0 +1,3 @@
+partidas (s): 6,546, 6,123, 6,201
+mediana (s): 6.201
+memória da API após cada partida: 283.6MiB, 291.8MiB, 289.7MiB

@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory)][string]$Workbook,
-    [string]$Fixture = (Join-Path $PSScriptRoot '../src/test/resources/workbook-oracle.json'),
+    [string]$Fixture = (Join-Path $PSScriptRoot '../erp/app/src/test/resources/workbook-oracle.json'),
     [string]$Report = (Join-Path $PSScriptRoot '../reports/workbook-oracle.json')
 )
 # Compare industrial cells with desktop Excel, including formulas that cannot be evaluated from saved caches.

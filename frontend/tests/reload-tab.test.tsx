@@ -1,15 +1,15 @@
 import React, { StrictMode } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { AppShell } from "../src/app/AppShell";
-import { ConfirmDialog } from "../src/shared/ui/ConfirmDialog";
+import { AppShell } from "../packages/app/src/AppShell";
+import { ConfirmDialog } from "../packages/shared/src/ui/ConfirmDialog";
 
 const plant = {
   id: "eduk",
   name: "Fábrica",
   groupName: "Mundo Eduk",
   actions: ["engineering.edit", "engineering.read", "team.read"],
-  sectors: [],
+  sectors: [{ id: "corte", name: "Corte" }],
 };
 
 /** Conta as leituras do catálogo: cada recarga da Engenharia relê as listas. */

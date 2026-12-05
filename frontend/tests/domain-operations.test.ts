@@ -1,4 +1,4 @@
-import { counted } from "../src/shared/domain/plural";
+import { counted } from "../packages/shared/src/domain/plural";
 import { describe, expect, test } from "vitest";
 import {
   completion,
@@ -7,9 +7,16 @@ import {
   serviceOf,
   serviceOptions,
   unitLabels,
+  unregisteredPieces,
   type Shipment,
-} from "../src/outsourcing/domain/lots";
-import { limitingParts, missingText, separationState, shortages, type Part } from "../src/planning/domain/assembly";
+} from "../packages/outsourcing/src/domain/lots";
+import {
+  limitingParts,
+  missingText,
+  separationState,
+  shortages,
+  type Part,
+} from "../packages/planning/src/domain/assembly";
 import {
   canReverse,
   currentPlace,
@@ -18,8 +25,8 @@ import {
   moveFlow,
   moveLabels,
   type PieceMove,
-} from "../src/planning/domain/pieceMovements";
-import { DECIMAL, JsonDecimal, parseDecimal, parsePositiveDecimal } from "../src/shared/domain/decimal";
+} from "../packages/planning/src/domain/pieceMovements";
+import { DECIMAL, JsonDecimal, parseDecimal, parsePositiveDecimal } from "../packages/shared/src/domain/decimal";
 import {
   canReverse as canReverseStock,
   movementTitles,
@@ -27,7 +34,7 @@ import {
   parseStockIntent,
   STOCK_READ_ERROR,
   type Movement,
-} from "../src/stock/domain/movements";
+} from "../packages/stock/src/domain/movements";
 
 describe("montagem", () => {
   const part = (name: string, perKit: number, free: number, kits: number): Part => ({
@@ -171,12 +178,19 @@ describe("remessas", () => {
 
   test("rótulos e serviços", () => {
     expect(unitLabels).toEqual({ piece: "peças", kit: "kits" });
-    const orders = [{ id: "o1", number: 7, productName: "Kit", pieces: [{ name: "Lateral" }, { name: "Tampo" }] }];
+    const pieces = [
+      { name: "Lateral", registered: true },
+      { name: "Fundo", registered: false },
+      { name: "Tampo", registered: true },
+    ];
+    const orders = [{ id: "o1", number: 7, productName: "Kit", pieces }];
+    // C4: a peça da OS sem vínculo com o cadastro sai das escolhas, sem mudar o índice das demais.
     expect(serviceOptions(orders, (n) => "OS-" + n)).toEqual([
       { value: "o1|kit", label: "OS-7 · Kit · Montagem por kit" },
       { value: "o1|0", label: "OS-7 · Kit · Lateral por peça" },
-      { value: "o1|1", label: "OS-7 · Kit · Tampo por peça" },
+      { value: "o1|2", label: "OS-7 · Kit · Tampo por peça" },
     ]);
+    expect(unregisteredPieces(orders, (n) => "OS-" + n)).toEqual(["OS-7 · Fundo"]);
     expect(serviceOf("o1|kit")).toStrictEqual({ orderId: "o1", contractUnit: "kit" });
     expect(serviceOf("o1|2")).toStrictEqual({ orderId: "o1", pieceIndex: 2 });
   });

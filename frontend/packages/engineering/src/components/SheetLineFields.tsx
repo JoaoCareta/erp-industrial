@@ -1,0 +1,93 @@
+import React from "react";
+import { ItemSearch } from "@erp/shared/ui/ItemSearch";
+import type { Catalog, Kind } from "../domain/catalog";
+import { blankMaterial, blankPiece, isPiece, type MaterialLine, type Piece } from "../domain/sheet";
+import "../engineering.css";
+import { PieceRouteFields } from "./PieceRouteFields";
+
+type Props = {
+  item: Piece | MaterialLine;
+  legend: string;
+  all: Catalog;
+  focus: (select: HTMLSelectElement | null) => void;
+  replace: (item: Piece | MaterialLine) => void;
+  remove: () => void;
+  onCatalog: (kind: Kind) => void;
+};
+
+function QuantityInput({ item, replace }: Readonly<Pick<Props, "item" | "replace">>) {
+  if (isPiece(item))
+    return (
+      <label>
+        Quantidade por kit{" "}
+        <input
+          type="number"
+          min={1}
+          step={1}
+          required
+          value={item.quantity}
+          onChange={(e) => replace({ ...item, quantity: Number(e.target.value) })}
+        />
+      </label>
+    );
+  return (
+    <label>
+      Quantidade por produto{" "}
+      <input
+        type="number"
+        min={0.000001}
+        step={0.000001}
+        required
+        value={item.quantity}
+        onChange={(e) => replace({ ...item, quantity: e.target.value })}
+      />
+    </label>
+  );
+}
+
+/** Uma linha da composição: peça com roteiro ou matéria-prima com quantidade decimal. */
+export function SheetLineFields({ item, legend, all, focus, replace, remove, onCatalog }: Readonly<Props>) {
+  const piece = isPiece(item);
+  return (
+    <fieldset>
+      <legend>{legend}</legend>
+      <label>
+        Tipo de item{" "}
+        <select
+          value={piece ? "part" : "material"}
+          ref={focus}
+          onChange={(e) => replace(e.target.value === "part" ? blankPiece() : blankMaterial())}
+        >
+          <option value="part">Peça</option>
+          <option value="material">Matéria-prima</option>
+        </select>
+      </label>
+      <ItemSearch
+        key={piece ? "part:" + item.partId : "material:" + item.materialId}
+        label={piece ? "Peça do kit" : "Matéria-prima do produto"}
+        items={piece ? all.part : all.material}
+        id={piece ? item.partId : item.materialId}
+        choose={(id) =>
+          replace(
+            piece
+              ? { ...item, partId: id }
+              : { ...item, materialId: id, unitId: all.material.find((m) => m.id === id)?.value.unitId || "" },
+          )
+        }
+        create={{
+          label: piece ? "Cadastrar peça" : "Cadastrar matéria-prima",
+          open: () => onCatalog(piece ? "part" : "material"),
+        }}
+      />
+      <QuantityInput item={item} replace={replace} />
+      {piece ? (
+        <PieceRouteFields piece={item} update={replace} />
+      ) : (
+        <span className="sheet-line-unit">{all.unit.find((u) => u.id === item.unitId)?.value.code}</span>
+      )}
+      <button type="button" className="sheet-line-remove" onClick={remove}>
+        {piece ? "Remover peça" : "Remover material"}
+      </button>
+    </fieldset>
+  );
+}

@@ -16,7 +16,7 @@ if ($Stage -eq 'Fast') {
     Frontend @('run','typecheck')
     Frontend @('test')
     Frontend @('run','api:types')
-    git diff --exit-code -- frontend/src/shared/api/schema.d.ts
+    git diff --exit-code -- frontend/packages/shared/src/api/schema.d.ts
     return
 }
 $project = 'erp-check-' + [guid]::NewGuid().ToString('N')
@@ -37,6 +37,30 @@ $env:ERP_DEMO = 'true'
 $env:ERP_DIRECTORY_SECRET = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 $env:ERP_DEMO_ADMIN_PASSWORD = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 $env:ERP_DIRECTORY_ENABLED = 'true'
+# The Gradle tests run as the data-only account; migrations and the ledger test helper use the schema owner.
+# The stack started afterwards keeps the schema owner, as before.
+function Use-DataAccount([scriptblock]$Run) {
+    $owner = $env:DB_USER, $env:DB_PASSWORD
+    $env:DB_MIGRATE_USER, $env:DB_MIGRATE_PASSWORD = $owner
+    $env:DB_USER, $env:DB_PASSWORD = 'erp_app', $env:ERP_APP_PASSWORD
+    try { & $Run }
+    finally {
+        $env:DB_USER, $env:DB_PASSWORD = $owner
+        $env:DB_MIGRATE_USER = $null
+        $env:DB_MIGRATE_PASSWORD = $null
+    }
+}
+# Os retratos (contract/system-portrait.txt e http-portrait.txt) leem o banco recém-semeado, antes de qualquer teste que
+# grave; o resultado fica em reports/portrait, porque a rodada seguinte do Gradle apaga erp/app/build/test-results. Se um retrato
+# diverge, o atual (erp/app/build/portrait) vai junto, para comparar com o comitado.
+function Invoke-Portrait {
+    Remove-Item erp/app/build/portrait, reports/portrait -Recurse -ErrorAction Ignore
+    try { & $Gradle test --rerun '-PtestSuite=portrait' }
+    finally {
+        New-Item -ItemType Directory -Force reports/portrait | Out-Null
+        Copy-Item erp/app/build/test-results/test/TEST-erp.portrait.*.xml, erp/app/build/portrait/*.txt reports/portrait/ -ErrorAction Ignore
+    }
+}
 $originalExtraCa = $env:NODE_EXTRA_CA_CERTS
 $recoveryTls = $null
 try {
@@ -48,16 +72,11 @@ try {
     docker compose -p $project up -d --wait db
     if ($Stage -in 'All','Integration') { & "$PSScriptRoot/upgrade.ps1" -Project $project }
     if ($Stage -eq 'Integration') {
-        # The tests run as the data-only account; migrations and the ledger test helper use the schema owner.
-        $env:DB_MIGRATE_USER = $env:DB_USER
-        $env:DB_MIGRATE_PASSWORD = $env:DB_PASSWORD
-        $env:DB_USER = 'erp_app'
-        $env:DB_PASSWORD = $env:ERP_APP_PASSWORD
-        & $Gradle test --rerun jacocoTestReport '-PtestSuite=integration'
+        Use-DataAccount { Invoke-Portrait; & $Gradle test --rerun jacocoTestReport '-PtestSuite=integration' }
         return
     }
     if ($Stage -eq 'All') {
-        & $Gradle ktlintCheck test --rerun jacocoTestReport installDist
+        Use-DataAccount { Invoke-Portrait; & $Gradle ktlintCheck test --rerun jacocoTestReport installDist }
         Frontend @('run','lint')
         Frontend @('run','typecheck')
         Frontend @('run','build')
@@ -65,7 +84,7 @@ try {
         Frontend @('audit','--audit-level=high')
         python scripts/advisories.py
     }
-    # The containers mount build/install and frontend/dist: rebuild them so a stage never tests a stale build.
+    # The containers mount erp/app/build/install and frontend/dist: rebuild them so a stage never tests a stale build.
     if ($Stage -in 'E2E','Operations') { Build-Erp }
     Start-Erp $project $WebPort
     Frontend @('exec','--','playwright','install','chromium')
@@ -74,9 +93,13 @@ try {
         $env:ERP_PDF_PYTHON = Join-Path $pdfVenv $(if ($IsWindows) { 'Scripts/python.exe' } else { 'bin/python' })
         if (-not (Test-Path -LiteralPath $env:ERP_PDF_PYTHON)) { python -m venv $pdfVenv }
         & $env:ERP_PDF_PYTHON -m pip install --disable-pip-version-check --require-hashes --only-binary=:all: -r scripts/pdf-requirements.txt
+        # The screen portrait reads the untouched demonstration, before any journey writes to it.
+        $env:PLAYWRIGHT_JUNIT_OUTPUT_NAME = '../reports/portrait.xml'
+        Frontend @('run','e2e','--','portrait.spec.ts')
         $env:PLAYWRIGHT_JUNIT_OUTPUT_NAME = '../reports/journeys.xml'
         # The history journey reads data left by Engineering after the API restarts.
-        Frontend @('run','e2e','--','--grep-invert','history\.spec\.ts')
+        # The tag excludes both standalone specs: a regex alternation ('|') would be a pipe to npm.cmd on Windows.
+        Frontend @('run','e2e','--','--grep-invert','@sozinho')
         docker compose -p $project restart api
         Wait-Endpoint "$env:WEB_ORIGIN/api/ready"
         $env:PLAYWRIGHT_JUNIT_OUTPUT_NAME = '../reports/history.xml'
@@ -97,6 +120,8 @@ try {
     Frontend @('run','e2e','--','--config','operations/playwright.config.ts')
     if ($Stage -eq 'Operations') { return }
     python scripts/acceptance.py
+    python scripts/behavior_map.py
+    python scripts/inventory.py --check
     python scripts/catalog.py
     python scripts/test_coverage.py
     if ($Base) { python scripts/coverage.py --base $Base } else { python scripts/coverage.py }

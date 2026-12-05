@@ -1,0 +1,56 @@
+package erp.shared.web
+
+import erp.shared.kernel.Caps
+import erp.shared.kernel.DomainError
+import erp.shared.kernel.Money
+import erp.shared.kernel.Quantity
+import erp.shared.kernel.Shown
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import tools.jackson.core.exc.StreamConstraintsException
+import tools.jackson.core.json.JsonFactory
+import tools.jackson.databind.json.JsonMapper
+
+/** Valores do núcleo no JSON e no texto mostrado, e os limites da leitura do JSON. */
+@Tag("unit")
+class ValueJsonTest {
+    private fun d(text: String) = text.toBigDecimal()
+
+    @Test fun valuesTravelAsDecimalText() {
+        val json = JsonMapper.builder().addModule(ValueJson().kernelValues()).build()
+        assertEquals(
+            """{"amount":"10.00","quantity":"0.5"}""",
+            json.writeValueAsString(
+                mapOf(
+                    "amount" to Money.of(d("10")),
+                    "quantity" to Quantity.of(d("0.50")),
+                ),
+            ),
+        )
+    }
+
+    @Test fun shownMoneyIsWrittenInBrazilianPortugueseWithThousands() {
+        assertEquals("R$ 1.234,50", ShownText.text(Shown.Reais(Money.of(d("1234.5")))))
+        assertEquals("R$ 1.234.567,00", ShownText.text(Shown.Reais(Money.of(d("1234567")))))
+        assertEquals("R$ 0,05", ShownText.text(Shown.Reais(Money.of(d("0.05")))))
+        assertEquals("R$ -1.000,00", ShownText.text(Shown.Reais(Money.of(d("-1000")))))
+        assertEquals("12,5%", ShownText.text(Shown.Percent(d("12.50"))))
+        assertEquals("texto", ShownText.text(Shown.Plain("texto")))
+    }
+
+    @Test fun integersHaveACeiling() {
+        val json = JsonMapper.builder().build()
+        assertEquals(Caps.KITS, json.readTree("${Caps.KITS}").integerAtLeast(1, "Kits", Caps.KITS))
+        for (bad in listOf("0", "-1", "${Caps.KITS + 1}", "1.5", "\"7\"", "1e18", "2147483648")) {
+            assertEquals("Kits", assertThrows<DomainError.Invalid> { json.readTree(bad).integerAtLeast(1, "Kits", Caps.KITS) }.message, bad)
+        }
+    }
+
+    @Test fun jsonReadingHasLimits() {
+        val mapper = JsonMapper.builder(JsonFactory.builder().streamReadConstraints(READ_LIMITS).build()).build()
+        assertThrows<StreamConstraintsException> { mapper.readTree("[".repeat(65) + "]".repeat(65)) }
+        assertThrows<StreamConstraintsException> { mapper.readTree("1" + "0".repeat(40)) }
+    }
+}

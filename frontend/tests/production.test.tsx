@@ -1,7 +1,7 @@
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { AppShell as Workspace } from "../src/app/AppShell";
+import { AppShell as Workspace } from "../packages/app/src/AppShell";
 
 const grants = ["production.read", "production.create", "production.release"];
 const product = { productId: "toy", code: "CAR", name: "Carrinho de madeira", version: 1 };
@@ -31,13 +31,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function portal(handler: Handler, actions = grants) {
-  const units = [{ id: "eduk", groupName: "Grupo", name: "Fábrica", sectors: [], actions }];
+function portal(handler: Handler, actions = grants, managed = false) {
+  const units = [
+    { id: "eduk", groupName: "Grupo", name: "Fábrica", sectors: [{ id: "corte", name: "Corte" }], actions, managed },
+  ];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: RequestInit) => {
       if (!actions.includes("production.receive") && url.endsWith("/finished-receipts"))
         return new Response(JSON.stringify({ received: 0, remaining: 100, stock: 0 }));
+      if (url.endsWith("/team")) return new Response("[]");
       if (url.endsWith("/execution"))
         return new Response(
           JSON.stringify({
@@ -95,7 +98,11 @@ async function newOrder() {
   await enter("Quantidade de kits", "100");
 }
 
-test("confere 58 placas, registra a avaria e consulta a diferença do custeio no encerramento", async () => {
+/**
+ * Produção interna custeada: o servidor guarda estimativa, conferência e encerramento; [start] diz o que já aconteceu.
+ * A jornada fica em dois testes para que cada um caiba no tempo de um teste mesmo com a máquina carregada.
+ */
+async function costedOrder(start: { estimated: boolean; checked: boolean }) {
   const order = {
     ...released,
     output: {
@@ -106,8 +113,7 @@ test("confere 58 placas, registra a avaria e consulta a diferença do custeio no
       unitCode: "PL",
     },
   };
-  let checked = false;
-  let estimated = false;
+  let { checked, estimated } = start;
   let closed = false;
   const view = () => ({
     estimateSource: estimated ? "Ensaio de corte" : null,
@@ -156,6 +162,10 @@ test("confere 58 placas, registra a avaria e consulta a diferença do custeio no
   );
   await open();
   await click(/Carrinho de madeira/);
+}
+
+test("registra a estimativa do custeio, confere 58 placas e registra a avaria", async () => {
+  await costedOrder({ estimated: false, checked: false });
   await enter("Custo provisório por unidade (R$)", "4");
   await enter("Origem da estimativa", "Ensaio de corte");
   await click("Registrar estimativa");
@@ -167,6 +177,10 @@ test("confere 58 placas, registra a avaria e consulta a diferença do custeio no
     expect(screen.getByText("Aprovadas", { selector: "dt" }).nextElementSibling?.textContent).toBe("58 PL");
     expect(screen.getByText("Perdas", { selector: "dt" }).nextElementSibling?.textContent).toBe("2 PL");
   });
+});
+
+test("consulta a diferença do custeio no encerramento da produção conferida", async () => {
+  await costedOrder({ estimated: true, checked: true });
   await enter("Motivo do encerramento", "Fim do lote");
   await enter("Custo total apurado (R$)", "290");
   await click("Confirmar encerramento");
@@ -483,6 +497,40 @@ test("encerramento preserva recebimentos e permite consultar o motivo", async ()
   expect(await screen.findByText("Encerrada", { exact: true })).toBeTruthy();
   expect(await screen.findByText("Fim do turno")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Confirmar encerramento" })).toBeNull();
+});
+
+test("a correção da conferência e a fila de divergências só aparecem a quem corrige na unidade inteira", async () => {
+  const handler: Handler = (path) =>
+    path === base
+      ? page([released])
+      : path.endsWith("/receipt-lines")
+        ? []
+        : path.includes("/corrections?")
+          ? page([{ id: "question", orderId: released.id, state: "pending", reason: "Conferir expedição" }])
+          : released;
+  const sector = [
+    "orders.open",
+    "orders.unit",
+    "board.open",
+    "orders.correct",
+    "production.read",
+    "production.correct",
+  ];
+  portal(handler, sector, true);
+  await open();
+  await click(/OS-0019/);
+  await screen.findByRole("heading", { name: "Conferência de kits" });
+  expect(screen.queryByText("Consultando conferências…") ?? screen.queryByText("Corrigir conferência")).toBeNull();
+  await open();
+  await screen.findByText("OS-0019");
+  expect(screen.queryByText("Conferir expedição")).toBeNull();
+  cleanup();
+  sessionStorage.clear();
+  portal(handler, [...sector, "orders.correct.unit"], true);
+  await open();
+  expect(await screen.findByText("Conferir expedição")).toBeTruthy();
+  await click(/OS-0019/);
+  expect(await screen.findByText("Corrigir conferência")).toBeTruthy();
 });
 
 test("lista de OS anda pelas páginas pelo cursor do servidor e volta às mais recentes", async () => {

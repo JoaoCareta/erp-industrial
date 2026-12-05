@@ -19,7 +19,7 @@ Começar pelo PR 1 porque ele verifica a compatibilidade das migrações já alt
 
 **Aceite.** Pela API candidata, o líder recupera a equipe esperada em Corte e recebe negativa fora do seu alcance. A V1 preserva identificadores, peças por kit, materiais por produto, unidades, ordem das etapas, autor e instante. O administrador do grupo fica com as concessões previstas no checkout. Repetir a subida mantém uma publicação e os mesmos vínculos. Exercitar também a instalação limpa e validar a sequência de migrações com e sem os dados de demonstração. Registrar o SHA de origem separadamente da base usada para medir a cobertura do PR.
 
-Pontos de entrada do ensaio. [Migrações](../src/main/resources/db/erp/) · [Dados sintéticos](../src/main/resources/seed/demo/) · [Verificação atual](../scripts/verify.ps1)
+Pontos de entrada do ensaio. [Migrações](../erp/app/src/main/resources/db/erp/) · [Dados sintéticos](../erp/app/src/main/resources/seed/demo/) · [Verificação atual](../scripts/verify.ps1)
 
 ## 2. Trocar de operador no mesmo posto
 
@@ -29,7 +29,7 @@ Pontos de entrada do ensaio. [Migrações](../src/main/resources/db/erp/) · [Da
 
 **Aceite.** Voltar e recarregar a página após a troca mantém a equipe anterior inacessível. Consultar a equipe de Araçatuba com a credencial do operador recebe 403 e não expõe os membros. Em novo login do regional, a unidade lembrada só abre se a conta ainda tiver autorização para ela.
 
-Pontos de entrada da jornada. [Login e saída](../frontend/src/main.tsx) · [Seleção de unidade](../frontend/src/Workspace.tsx) · [Testes de acesso no navegador](../frontend/e2e/access.spec.ts)
+Pontos de entrada da jornada. [Login e saída](../frontend/packages/app/src/main.tsx) · [Seleção de unidade](../frontend/packages/app/src/PlantWorkspace.tsx) · [Testes de acesso no navegador](../frontend/e2e/access.spec.ts)
 
 ## 3. Conferir materiais antes de importar
 
@@ -48,7 +48,7 @@ Em um segundo arquivo, uma linha isolada com `MAD-01` e `KG` deve indicar diverg
 
 **Aceite.** Reprocessar o arquivo sobre o mesmo catálogo produz o mesmo relatório e mantém os registros originais. Códigos iguais em outro grupo não participam da comparação. Uma conta sem leitura do catálogo não consegue consultar os resultados relativos àquele grupo. O usuário consegue identificar cada linha a corrigir sem gravar cadastros.
 
-Pontos de entrada da prévia. [Catálogo de Engenharia](../src/main/kotlin/erp/engineering/Catalog.kt) · [Interface de Engenharia](../frontend/src/engineering/Engineering.tsx) · [Contrato HTTP](openapi.json)
+Pontos de entrada da prévia. [Catálogo de Engenharia](../erp/engineering/src/main/kotlin/erp/engineering/domain/Catalog.kt) · [Interface de Engenharia](../frontend/packages/engineering/src/) · [Contrato HTTP](openapi.json)
 
 ## 4. Ensaiar o consumo da ficha por Estoque
 
@@ -58,7 +58,7 @@ Pontos de entrada da prévia. [Catálogo de Engenharia](../src/main/kotlin/erp/e
 
 **Aceite.** Cada versão retorna sua própria quantidade com a mesma base por produto. Renomear ou inativar o cadastro mantém a V1 legível com a descrição e a unidade históricas. Uma versão inexistente ou um produto de outro grupo consultado pela unidade própria retorna 404. Uma unidade sem autorização retorna 403. O consumidor permanece um teste e dispensa tabelas de Estoque, saldo, reserva ou OS para esta entrega.
 
-Pontos de entrada do contrato. [Publicação e consulta](../src/main/kotlin/erp/engineering/Sheets.kt) · [Cenários de publicação](../src/test/kotlin/erp/PublicationTest.kt) · [Teste de contrato atual](../src/test/kotlin/erp/ContractTest.kt)
+Pontos de entrada do contrato. [Publicação e consulta](../erp/engineering/src/main/kotlin/erp/engineering/) · [Cenários de publicação](../erp/app/src/test/kotlin/erp/PublicationTest.kt) · [Teste de contrato atual](../erp/app/src/test/kotlin/erp/ContractTest.kt)
 
 ## Revisão e retomada
 

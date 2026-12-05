@@ -4,47 +4,15 @@ import reactHooks from "eslint-plugin-react-hooks";
 import sonarjs from "eslint-plugin-sonarjs";
 import tseslint from "typescript-eslint";
 
-const contexts = [
-  "access",
-  "costs",
-  "dashboard",
-  "engineering",
-  "outsourcing",
-  "planning",
-  "production",
-  "purchasing",
-  "sales",
-  "stock",
-];
-
-/** Cada contexto conversa com os outros só pelo `index.ts` público e usa `shared/` para o resto. */
-const boundaries = contexts.map((context) => ({
-  files: [`src/${context}/**/*.{ts,tsx}`],
-  rules: {
-    "no-restricted-imports": [
-      "error",
-      {
-        patterns: [
-          { group: ["**/app/**", "../app", "../../app"], message: "Contextos não dependem do shell da aplicação." },
-          ...contexts
-            .filter((other) => other !== context)
-            .map((other) => ({
-              group: [`**/${other}/*`, `!**/${other}/index`],
-              message: `Use o contrato público de ${other} (${other}/index.ts).`,
-            })),
-        ],
-      },
-    ],
-  },
-}));
-
+// As fronteiras entre contextos não são regra de lint: cada pacote de packages/ exporta só o index.ts, e o
+// tests/package-graph.test.ts confere a dependência declarada contra a importada (D1 a D5).
 export default tseslint.config(
-  { ignores: ["dist", "coverage", "node_modules", "test-results", "src/shared/api/schema.d.ts"] },
+  { ignores: ["dist", "coverage", "node_modules", "test-results", "packages/shared/src/api/schema.d.ts"] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   // As mesmas regras do SonarCloud no código de produção: o smell aparece no Fast, não depois do merge.
   // Testes ficam de fora (o Sonar aplica outro conjunto a eles); o CI ainda barra issue nova no PR.
-  { ...sonarjs.configs.recommended, files: ["src/**/*.{ts,tsx}"] },
+  { ...sonarjs.configs.recommended, files: ["packages/*/src/**/*.{ts,tsx}"] },
   {
     files: ["**/*.{ts,tsx}"],
     languageOptions: { globals: { ...globals.browser } },
@@ -60,7 +28,7 @@ export default tseslint.config(
   },
   {
     // Regras que dependem dos tipos, iguais às que o SonarCloud aplica (typescript:S6582).
-    files: ["src/**/*.{ts,tsx}"],
+    files: ["packages/*/src/**/*.{ts,tsx}"],
     languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
     rules: {
       "@typescript-eslint/prefer-optional-chain": "error",
@@ -71,8 +39,8 @@ export default tseslint.config(
     },
   },
   {
-    files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/shared/api/**"],
+    files: ["packages/*/src/**/*.{ts,tsx}"],
+    ignores: ["packages/shared/src/api/**"],
     rules: {
       "no-restricted-globals": [
         "error",
@@ -83,26 +51,13 @@ export default tseslint.config(
     },
   },
   {
-    files: ["src/shared/commands/**", "src/app/plantPreference.ts"],
+    files: ["packages/shared/src/commands/**", "packages/app/src/plantPreference.ts"],
     rules: { "no-restricted-globals": "off" },
   },
   {
-    files: ["src/shared/**/*.{ts,tsx}"],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              group: contexts.map((c) => `**/${c}/**`).concat("**/app/**"),
-              message: "shared/ não depende de contextos nem do shell.",
-            },
-          ],
-        },
-      ],
-    },
+    files: ["*.mjs"],
+    languageOptions: { globals: { ...globals.node } },
   },
-  ...boundaries,
   {
     files: ["tests/**", "e2e/**", "operations/**"],
     languageOptions: { globals: { ...globals.browser, ...globals.node } },

@@ -1,0 +1,126 @@
+package erp.harness
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import java.io.File
+
+/**
+ * As regras D1 a D6 do grafo de módulos (docs/plano-modularizacao.md). As dependências vêm dos `project(":…")` do
+ * `build.gradle.kts` de cada módulo do settings; o uso vem dos `import erp.*` do código do módulo. `tools/` não é código
+ * do produto e fica fora de D2 a D6.
+ */
+@Tag("architecture")
+class ModuleGraphTest {
+    private val graph = graph(RepoFiles.root)
+
+    @Test fun platformNeverDependsOnErp() = assertEquals(emptyList<String>(), platformNeverDependsOnErp(graph))
+
+    @Test fun contextsMeetOnlyThroughTheirApi() = assertEquals(emptyList<String>(), contextsMeetOnlyThroughTheirApi(graph))
+
+    @Test fun apiModulesStayPlain() = assertEquals(emptyList<String>(), apiModulesStayPlain(graph))
+
+    @Test fun onlyTheAppDependsOnImplementations() = assertEquals(emptyList<String>(), onlyTheAppDependsOnImplementations(graph))
+
+    @Test fun declaredDependenciesAreTheImportedOnes() = assertEquals(emptyList<String>(), declaredDependenciesAreTheImportedOnes(graph))
+
+    @Test fun everyModuleHoldsCodeOfItsOwnPackages() = assertEquals(emptyList<String>(), everyModuleHoldsCodeOfItsOwnPackages(graph))
+
+    /** Um projeto Gradle: `path` como `:erp:stock`, a pasta e os projetos que o `build.gradle.kts` dele declara. */
+    data class Module(val path: String, val dir: File, val dependencies: Set<String>) {
+        val tool get() = path.startsWith(":tools:")
+        val api get() = path.endsWith("-api")
+        val platformBase get() = path in PLATFORM
+        val implementation get() = !tool && !api && !platformBase && path != APP
+    }
+
+    companion object {
+        const val APP = ":erp:app"
+
+        /** kernel, persistence e web: a "plataforma" que todo módulo pode usar. */
+        val PLATFORM = setOf(":platform:kernel", ":platform:persistence", ":platform:web")
+        private val projectDependency = Regex("""project\("(:[^"]+)"\)""")
+        private val import = Regex("""^import (erp\.[\w.]+)""", RegexOption.MULTILINE)
+
+        fun graph(root: File): List<Module> = RepoFiles.modules(root).map { dir ->
+            val path = ":" + dir.relativeTo(root).invariantSeparatorsPath.replace('/', ':')
+            val build = dir.resolve("build.gradle.kts")
+            check(build.isFile) { "Módulo sem build.gradle.kts: $dir" }
+            Module(path, dir, projectDependency.findAll(build.readText()).map { it.groupValues[1] }.toSet())
+        }
+
+        /** D1. */
+        fun platformNeverDependsOnErp(graph: List<Module>): List<String> = graph.filter { it.path.startsWith(":platform:") }
+            .flatMap { module -> module.dependencies.filter { it.startsWith(":erp:") }.map { "${module.path} depende de $it" } }
+
+        /** D2: fora a plataforma, um módulo de implementação só alcança outro contexto pelo `-api` dele. */
+        fun contextsMeetOnlyThroughTheirApi(graph: List<Module>): List<String> = graph.filter(Module::implementation)
+            .flatMap { module ->
+                module.dependencies.filterNot { it.endsWith("-api") || it in PLATFORM }.map { "${module.path} depende de $it" }
+            }
+
+        /** D3: um `-api` depende só do kernel e de outros `-api`, e não conhece o Spring. */
+        fun apiModulesStayPlain(graph: List<Module>): List<String> = graph.filter(Module::api).flatMap { module ->
+            val build = module.dir.resolve("build.gradle.kts").readText()
+            val spring = "erp.spring" in build || "erp.app" in build
+            val springImports = sources(module).filter { "import org.springframework" in it.readText() }
+            module.dependencies.filterNot { it.endsWith("-api") || it == ":platform:kernel" }.map { "${module.path} depende de $it" } +
+                listOfNotNull("${module.path} aplica Spring no build".takeIf { spring }) +
+                springImports.map { "${module.path} importa Spring em ${it.name}" }
+        }
+
+        /** D4. */
+        fun onlyTheAppDependsOnImplementations(graph: List<Module>): List<String> {
+            val implementations = graph.filter(Module::implementation).map(Module::path).toSet()
+            return graph.filter { it.path != APP }.flatMap { module ->
+                module.dependencies.filter { it in implementations }.map { "${module.path} depende da implementação $it" }
+            }
+        }
+
+        /**
+         * D5: os módulos dos `import erp.*` (main e test) são exatamente os declarados; nem sobra, nem falta. O `erp:app`
+         * junta todo módulo de implementação para o Spring achar os beans, mesmo o que nenhum código dele importa (Terceiros).
+         */
+        fun declaredDependenciesAreTheImportedOnes(graph: List<Module>): List<String> {
+            val owners = graph.filterNot(Module::tool)
+            val assembled = owners.filter(Module::implementation).map(Module::path).toSet()
+            return owners.flatMap { module ->
+                val used = sources(module).flatMap { file -> import.findAll(file.readText()).map { it.groupValues[1] } }
+                    .map { ownerOf(it, owners) }.toSet() - module.path
+                val declared = module.dependencies.filterNot { it.startsWith(":tools:") }.toSet()
+                val unused = declared - used - if (module.path == APP) assembled else emptySet()
+                (used - declared).map { "${module.path} importa $it sem declarar" } +
+                    unused.map { "${module.path} declara $it sem importar" }
+            }
+        }
+
+        /** D6: todo módulo tem código Kotlin, e só dos pacotes dele; o `erp:app` guarda o que ainda não tem módulo. */
+        fun everyModuleHoldsCodeOfItsOwnPackages(graph: List<Module>): List<String> {
+            val owners = graph.filterNot(Module::tool)
+            return owners.flatMap { module ->
+                val files = kotlinFiles(module.dir.resolve("src/main/kotlin"))
+                if (files.isEmpty()) return@flatMap listOf("${module.path} sem código em src/main/kotlin")
+                files.map { it to RepoFiles.packageOf(it) }.filter { (_, pkg) -> ownerOf(pkg, owners) != module.path }
+                    .map { (file, pkg) -> "${module.path} guarda $pkg (${file.name}), que é de ${ownerOf(pkg, owners)}" }
+            }
+        }
+
+        /** O pacote raiz de cada módulo; `null` para o `erp:app`, dono de tudo que nenhum outro módulo tem. */
+        fun packageOf(path: String): String? = when (path) {
+            APP -> null
+            ":platform:kernel" -> "erp.shared.kernel"
+            ":platform:persistence" -> "erp.shared.adapters.persistence"
+            ":platform:web" -> "erp.shared.web"
+            else -> path.substringAfterLast(':').let { if (it.endsWith("-api")) "erp.${it.removeSuffix("-api")}.api" else "erp.$it" }
+        }
+
+        /** O módulo do pacote mais longo que prefixa o nome; sem nenhum, o `erp:app`. */
+        private fun ownerOf(name: String, graph: List<Module>): String = graph
+            .mapNotNull { module -> packageOf(module.path)?.takeIf { name == it || name.startsWith("$it.") }?.let { it to module.path } }
+            .maxByOrNull { it.first.length }?.second ?: APP
+
+        private fun sources(module: Module) = listOf("src/main/kotlin", "src/test/kotlin").flatMap { kotlinFiles(module.dir.resolve(it)) }
+
+        private fun kotlinFiles(dir: File) = dir.walk().filter { it.isFile && it.extension == "kt" }.toList()
+    }
+}

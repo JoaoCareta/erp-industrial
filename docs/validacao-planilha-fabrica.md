@@ -2,7 +2,7 @@
 
 Rodada de 28/11/2026. A referência é a edição de `ERP_Fabrica_Master_Menus_Completos.xlsx` com SHA-256 `87d597c4057601240932a5390a90fbf0e70bd97986ab2649a8f207d0ade8127d`. O Excel 16.0, build 20726, recalculou as 19 abas. Nas onze execuções, o verificador abriu o original em modo de leitura, desabilitou macros e atualizações de vínculos externos e fechou a pasta descartando as simulações. O hash também foi conferido após a leitura.
 
-A referência guarda **294 resultados de células em 11 cenários**, incluindo números, situações textuais, células vazias e erros do Excel. São 237 resultados do original e 57 dos dez cenários com entradas identificadas. Os testes usam esses resultados para confrontar os saldos, as respostas das APIs e as telas do ERP. Há células de entrada e de diagnóstico nesse total. As contagens de células e de testes medem coisas diferentes. [Gabarito por cenário e célula](../src/test/resources/workbook-oracle.json) · [Verificador do Excel](../scripts/check_workbook.ps1)
+A referência guarda **294 resultados de células em 11 cenários**, incluindo números, situações textuais, células vazias e erros do Excel. São 237 resultados do original e 57 dos dez cenários com entradas identificadas. Os testes usam esses resultados para confrontar os saldos, as respostas das APIs e as telas do ERP. Há células de entrada e de diagnóstico nesse total. As contagens de células e de testes medem coisas diferentes. [Gabarito por cenário e célula](../erp/app/src/test/resources/workbook-oracle.json) · [Verificador do Excel](../scripts/check_workbook.ps1)
 
 ## Resultados industriais
 

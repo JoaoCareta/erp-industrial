@@ -1,0 +1,110 @@
+import { useState } from "react";
+import { useApi, usePermission } from "@erp/shared/session/PlantSession";
+import {
+  openDraft,
+  productVersion,
+  productVersions,
+  publishDraft,
+  removeDraft,
+  saveDraft,
+  type DraftRef,
+} from "../api";
+import { editPublishedSheet, firstSheet, type EditableSheet, type Snapshot } from "../domain/sheet";
+import type { Run } from "./useRun";
+
+type Draft = DraftRef & { saved: EditableSheet; baseVersion?: number };
+
+/**
+ * Estado da ficha de um produto: versões publicadas, versão em consulta e rascunho em edição.
+ * O rascunho salvo só é retomado sobre a mesma versão publicada que o originou. O rascunho gravado no servidor
+ * volta ao escolher o produto, sobre a versão mais recente, e pode ser excluído.
+ */
+export function useProductSheet(initialProduct: string, run: Run) {
+  const api = useApi();
+  const canEdit = usePermission("engineering.edit");
+  const [product, setProduct] = useState(initialProduct);
+  const [sheet, setSheet] = useState<EditableSheet | null>(() => (initialProduct ? firstSheet() : null));
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [versions, setVersions] = useState<number[] | null>(initialProduct ? [] : null);
+  const [view, setView] = useState<Snapshot | null>(null);
+  const resumable = draft && draft.baseVersion === view?.version ? draft : null;
+
+  const showLatest = async (id: string) => {
+    const list = await productVersions(api, id);
+    setVersions(list);
+    if (list.length) setView(await productVersion(api, id, Math.max(...list)));
+    return list;
+  };
+  const persist = async (editor: EditableSheet): Promise<DraftRef> => {
+    if (draft?.saved === editor) return draft;
+    const next = await saveDraft(api, product, draft, editor);
+    setDraft({ ...next, saved: editor, baseVersion: view?.version });
+    return next;
+  };
+  /** Rascunho em aberto do servidor, retomável sobre [base]; quem não edita fichas não o consulta. */
+  const loadDraft = async (id: string, base?: number) => {
+    const open = canEdit ? (await openDraft(api, id)).draft : null;
+    const loaded = open
+      ? { id: open.id, revision: open.revision, saved: editPublishedSheet(open.sheet), baseVersion: base }
+      : null;
+    setDraft(loaded);
+    return loaded;
+  };
+  const choose = (id: string) => {
+    setProduct(id);
+    setSheet(null);
+    setDraft(null);
+    setView(null);
+    setVersions(null);
+    if (id)
+      void run(async () => {
+        const list = await showLatest(id);
+        const loaded = await loadDraft(id, list.length ? Math.max(...list) : undefined);
+        if (!list.length) setSheet(loaded?.saved ?? firstSheet());
+      });
+  };
+  const discard = () =>
+    void run(async () => {
+      if (!resumable) return;
+      await removeDraft(api, product, resumable);
+      await loadDraft(product, resumable.baseVersion);
+    });
+  const submit = (publish: boolean) =>
+    void run(async () => {
+      if (!sheet) return;
+      const next = await persist(sheet);
+      if (!publish) return;
+      await publishDraft(api, product, next);
+      setDraft(null);
+      setSheet(null);
+      await showLatest(product);
+    });
+  const consult = (version: number) =>
+    run(async () => {
+      setView(await productVersion(api, product, version));
+      setSheet(null);
+    });
+  const edit = () => {
+    setDraft(resumable);
+    setSheet(resumable?.saved ?? (view ? editPublishedSheet(view.sheet) : firstSheet()));
+  };
+  let editLabel = "Criar composição";
+  if (resumable) editLabel = "Retomar rascunho";
+  else if (view) editLabel = "Editar composição";
+  const canStartEditing = !sheet && (!!view || versions?.length === 0);
+  return {
+    product,
+    sheet,
+    versions,
+    view,
+    setSheet,
+    choose,
+    submit,
+    consult,
+    edit,
+    editLabel,
+    canStartEditing,
+    resumable: Boolean(resumable),
+    discard,
+  };
+}

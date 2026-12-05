@@ -1,6 +1,8 @@
-"""Exige pelo menos um caso unitário executado com sucesso nos relatórios JUnit."""
+"""Exige pelo menos um caso executado com sucesso nos relatórios JUnit (sem argumento, os do Gradle de todos os módulos)."""
 import sys
 from xml.etree import ElementTree
+
+from modules import junit_reports
 
 
 def passed(path):
@@ -8,8 +10,12 @@ def passed(path):
                for case in ElementTree.parse(path).iter("testcase"))
 
 
-if __name__ == "__main__":
-    count = sum(passed(path) for path in sys.argv[1:])
+def check(paths):
+    count = sum(passed(path) for path in paths)
     if not count:
-        raise SystemExit("Nenhum teste unitário aprovado")
-    print(f"{count} testes unitários aprovados")
+        raise SystemExit("Nenhum teste aprovado")
+    return count
+
+
+if __name__ == "__main__":
+    print(f"{check(sys.argv[1:] or junit_reports())} testes aprovados")

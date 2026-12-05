@@ -1,9 +1,9 @@
 import React from "react";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { SalesPage } from "../src/sales";
+import { SalesPage } from "../packages/sales/src";
 import { renderWithPlant } from "./support/renderWithPlant";
-import type { Action } from "../src/shared/session/PlantSession";
+import type { Action } from "../packages/shared/src/session/PlantSession";
 
 const seller: Action[] = ["sales.read", "sales.write"];
 const shipper: Action[] = ["sales.read", "sales.write", "stock.write"];
@@ -208,6 +208,32 @@ test("histórico segue acessível quando falha a consulta de canais e canal desa
         call[0].startsWith("sales/") && !["sales/products", "sales/channels", "sales/channel-terms"].includes(call[0]),
     ),
   ).toBe(false);
+});
+
+test("histórico anda para as vendas mais antigas e volta às mais recentes", async () => {
+  const sale = (id: string, channel: string) => ({
+    id,
+    date: "2026-11-27",
+    productId: "p",
+    channel,
+    quantity: 1,
+    shipped: 0,
+    status: "confirmed",
+  });
+  const api = vi.fn(async (path: string) => {
+    if (path === "sales/products") return [{ productId: "p", name: "Vila", balance: { available: 1 } }];
+    if (path === "sales?after=c1") return { items: [sale("old", "Feira")], next: null };
+    return path === "sales" ? { items: [sale("new", "Loja")], next: "c1" } : [];
+  });
+  renderWithPlant(<SalesPage />, { api });
+  expect(await screen.findByRole("button", { name: /Loja/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Mais antigos" }));
+  expect(await screen.findByRole("button", { name: /Feira/ })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Loja/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Mais antigos" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Mais recentes" }));
+  expect(await screen.findByRole("button", { name: /Loja/ })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Mais recentes" })).toBeNull();
 });
 
 test("seleciona a venda, expede e registra estorno e inspeção independentes", async () => {

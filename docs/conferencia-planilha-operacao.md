@@ -2,7 +2,7 @@
 
 A OS de 150 kits da planilha exige **2.250 peças em 12 cartões**. O ERP reproduz as quantidades por peça e por material. A liberação com os saldos originais encontra uma diferença de cadastro que precisa de decisão do Estoque. Na ficha, a chapa verde é UF. No inventário, é DF.
 
-A edição conferida de `ERP_Fabrica_Master_Menus_Completos.xlsx` tem SHA-256 `87d597c4057601240932a5390a90fbf0e70bd97986ab2649a8f207d0ade8127d`. Os endereços abaixo usam o número da aba no arquivo. A coluna de valores do ensaio vem do oráculo conferido no Excel. Os testes criam identificadores e nomes de cadastro sintéticos. [Células e cenários de referência](../src/test/resources/workbook-oracle.json) · [Testes das APIs operacionais](../src/test/kotlin/erp/WorkbookOperationsTest.kt)
+A edição conferida de `ERP_Fabrica_Master_Menus_Completos.xlsx` tem SHA-256 `87d597c4057601240932a5390a90fbf0e70bd97986ab2649a8f207d0ade8127d`. Os endereços abaixo usam o número da aba no arquivo. A coluna de valores do ensaio vem do oráculo conferido no Excel. Os testes criam identificadores e nomes de cadastro sintéticos. [Células e cenários de referência](../erp/app/src/test/resources/workbook-oracle.json) · [Testes das APIs operacionais](../erp/app/src/test/kotlin/erp/WorkbookOperationsTest.kt)
 
 ## Necessidade da OS e disponibilidade do estoque
 

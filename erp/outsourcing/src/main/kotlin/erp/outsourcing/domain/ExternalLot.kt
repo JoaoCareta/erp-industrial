@@ -1,0 +1,184 @@
+package erp.outsourcing.domain
+
+import erp.shared.kernel.Caps
+import erp.shared.kernel.Keyed
+import erp.shared.kernel.Limits
+import erp.shared.kernel.Money
+import erp.shared.kernel.Text
+import erp.shared.kernel.conflict
+import erp.shared.kernel.ensure
+import erp.shared.kernel.ensureNoConflict
+import erp.shared.kernel.ensureNotNull
+import erp.shared.kernel.isMoneyText
+import java.time.LocalDate
+import java.util.UUID
+
+/** Unidade em que o serviço foi contratado. Kits voltam como kits prontos; peças voltam ao estoque de material. */
+enum class ContractUnit(override val key: String) : Keyed {
+    PIECE("piece"),
+    KIT("kit"),
+    ;
+
+    override fun toString() = key
+}
+
+data class Delivery(val id: UUID, val date: LocalDate, val returned: Int, val lost: Int, val note: String, val kitReceiptId: UUID? = null) {
+    init {
+        ensure(note.length in 1..Limits.NOTE && returned >= 0 && lost >= 0 && returned.toLong() + lost > 0) {
+            "Informe a observação e a quantidade devolvida ou perdida"
+        }
+    }
+}
+
+data class Supplement(val id: UUID, val date: LocalDate, val quantity: Int, val note: String) {
+    init {
+        ensure(note.length in 1..Limits.NOTE && quantity >= 1) { "Informe a observação e a quantidade complementada" }
+    }
+}
+
+/** Pedido de envio a um terceiro. Em kits, `pieceIndex` é -1. */
+data class Dispatch(
+    val orderId: UUID,
+    val pieceIndex: Int,
+    val partner: String,
+    val date: LocalDate,
+    val quantity: Int,
+    val unitPrice: Money,
+    val unit: ContractUnit,
+) {
+    companion object {
+        fun of(
+            orderId: UUID,
+            unit: ContractUnit,
+            pieceIndex: Int?,
+            partner: String,
+            date: LocalDate,
+            quantity: Int,
+            unitPrice: String,
+        ): Dispatch {
+            val name = Text.clean(partner)
+            ensure(name.length in 1..Limits.PARTY_NAME && isMoneyText(unitPrice, Caps.UNIT_PRICE)) {
+                "Confira o terceiro e o preço unitário (até R$ 1 bilhão)"
+            }
+            val index = when (unit) {
+                ContractUnit.KIT -> -1
+                ContractUnit.PIECE -> ensureNotNull(pieceIndex?.takeIf { it >= 0 }) { "Selecione a peça" }
+            }
+            return Dispatch(orderId, index, name, date, quantity, Money.of(unitPrice.toBigDecimal()), unit)
+        }
+    }
+
+    /**
+     * Recusa o envio de OS não liberada, de kits de uma OS de intermediário (ela não produz kits) e acima de [capacity],
+     * o que a OS ainda pode mandar a terceiros descontado o que já está com eles.
+     */
+    fun requireFits(released: Boolean, producesIntermediate: Boolean, capacity: Long) {
+        val kitsOfIntermediate = unit == ContractUnit.KIT && producesIntermediate
+        ensureNoConflict(released && quantity <= capacity && !kitsOfIntermediate) { LOT_CONFLICT }
+    }
+}
+
+/** Material e unidade que recebem as peças devolvidas. */
+data class ReturnTarget(val material: UUID, val unit: UUID) {
+    companion object {
+        /**
+         * Destino das peças devolvidas: o material de mesmo nome da peça, sem distinguir maiúsculas. Fica fixado no envio,
+         * para que renomear o catálogo não troque o destino. Só vai a terceiros a peça da OS ligada a uma peça cadastrada
+         * ([part]) e cadastrada como material: sem vínculo ou sem homônimo, o envio é recusado, e nenhuma peça volta sem
+         * entrar no estoque.
+         */
+        fun forPiece(piece: String, part: UUID?, materials: List<Pair<String, ReturnTarget>>): ReturnTarget {
+            if (part == null) conflict("A peça $piece desta OS não está ligada a uma peça cadastrada: só peças do cadastro vão a terceiros")
+            val matches = materials.filter { (name, _) -> name.equals(piece, ignoreCase = true) }
+            if (matches.size > 1) conflict("Há materiais homônimos para esta peça")
+            return matches.singleOrNull()?.second
+                ?: conflict("Cadastre o material $piece antes de enviar a peça ao terceiro: é ele que recebe as peças devolvidas")
+        }
+    }
+}
+
+private const val LOT_CONFLICT = "Confira a remessa, a data e a quantidade pendente"
+
+fun lotConflict(): Nothing = conflict(LOT_CONFLICT)
+
+/**
+ * Lote enviado a um terceiro. O saldo físico acompanha perdas e complementos; nos contratos que se encerram pela
+ * conclusão, a obrigação termina quando todas as unidades contratadas voltam.
+ */
+data class ExternalLot(
+    val id: UUID,
+    val orderId: UUID,
+    val pieceIndex: Int,
+    val partner: String,
+    val date: LocalDate,
+    val quantity: Int,
+    val unitPrice: Money,
+    val unit: ContractUnit,
+    val releasedOn: LocalDate?,
+    val deliveries: List<Delivery>,
+    val supplements: List<Supplement>,
+    val lotNumber: Long,
+    val releaseOnCompletion: Boolean,
+    /** Material do catálogo que recebe as peças devolvidas, fixado no envio. */
+    val target: ReturnTarget? = null,
+) {
+    val delivered get() = deliveries.sumOf { it.returned }
+    val withPartner get() = quantity.toLong() - delivered - deliveries.sumOf { it.lost.toLong() } +
+        supplements.sumOf { it.quantity.toLong() }
+    val pending get() = if (releaseOnCompletion) quantity.toLong() - delivered else withPartner
+    val serviceOnReturned: Money get() = unitPrice * delivered
+
+    /** Uma repetição do envio só é aceita com os mesmos dados. */
+    fun requireSameAs(dispatch: Dispatch) = ensureNoConflict(
+        orderId == dispatch.orderId && pieceIndex == dispatch.pieceIndex && quantity == dispatch.quantity && date == dispatch.date &&
+            partner == dispatch.partner && unitPrice == dispatch.unitPrice && unit == dispatch.unit,
+    ) { "Confira a remessa, a data e a quantidade pendente" }
+
+    /** Devolve verdadeiro quando a devolução já foi registrada com os mesmos dados. */
+    fun hasRecorded(delivery: Delivery): Boolean {
+        val existing = deliveries.find { it.id == delivery.id } ?: return false
+        if (existing.copy(kitReceiptId = null) != delivery) lotConflict()
+        return true
+    }
+
+    fun requireAccepts(delivery: Delivery) {
+        if (delivery.date < date || !covers(delivery.date, delivery.returned.toLong() + delivery.lost, physical = true)) lotConflict()
+    }
+
+    /** Data de liberação quando esta devolução completa um contrato que se encerra pela conclusão. */
+    fun completionOn(delivery: Delivery): LocalDate? {
+        if (!releaseOnCompletion || delivered + delivery.returned != quantity) return null
+        return maxOf(delivery.date, deliveries.filter { it.returned > 0 }.maxOfOrNull { it.date } ?: delivery.date)
+    }
+
+    fun hasRecorded(supplement: Supplement): Boolean {
+        val existing = supplements.find { it.id == supplement.id } ?: return false
+        if (existing != supplement) lotConflict()
+        return true
+    }
+
+    /** Complementos repõem perdas, e só existem nos contratos que se encerram pela conclusão. */
+    fun requireAccepts(supplement: Supplement) {
+        if (!releaseOnCompletion || supplement.date < date ||
+            !covers(supplement.date, supplement.quantity.toLong(), physical = false)
+        ) {
+            lotConflict()
+        }
+    }
+
+    /** Um lançamento retroativo preserva, em cada dia, tanto o físico com o terceiro como as perdas ainda a repor. */
+    private fun covers(on: LocalDate, amount: Long, physical: Boolean): Boolean {
+        val changes = sortedMapOf<LocalDate, Long>()
+        fun add(day: LocalDate, delta: Long) {
+            changes.merge(day, delta, Long::plus)
+        }
+        deliveries.forEach { add(it.date, if (physical) -it.returned.toLong() - it.lost else it.lost.toLong()) }
+        supplements.forEach { add(it.date, if (physical) it.quantity.toLong() else -it.quantity.toLong()) }
+        add(on, -amount)
+        var balance = if (physical) quantity.toLong() else 0L
+        return changes.values.all { change ->
+            balance += change
+            balance >= 0
+        }
+    }
+}

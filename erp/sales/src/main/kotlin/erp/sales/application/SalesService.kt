@@ -1,0 +1,192 @@
+package erp.sales.application
+
+import erp.access.api.AuditedOperation
+import erp.access.api.Correction
+import erp.access.api.CorrectionAudit
+import erp.access.api.OperationAudit
+import erp.access.api.Permission
+import erp.access.api.RecordScope
+import erp.costs.api.ActiveSalesChannel
+import erp.costs.api.SaleTerms
+import erp.costs.api.SalesChannelDirectory
+import erp.engineering.api.CatalogLookup
+import erp.sales.api.KitStockCorrected
+import erp.sales.api.KitStockOpened
+import erp.sales.api.SaleCancelled
+import erp.sales.api.SaleConfirmed
+import erp.sales.api.SaleDispatched
+import erp.sales.api.SaleReturned
+import erp.sales.domain.ReturnKind
+import erp.sales.domain.ReturnRecord
+import erp.sales.domain.Sale
+import erp.sales.domain.SaleDispatch
+import erp.sales.domain.requireSameDispatch
+import erp.shared.kernel.Actor
+import erp.shared.kernel.GroupId
+import erp.shared.kernel.Page
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.Reason
+import erp.shared.kernel.Search
+import erp.shared.kernel.Text
+import erp.shared.kernel.notFound
+import erp.stock.api.FinishedStock
+import erp.stock.api.KitBalance
+import org.springframework.context.ApplicationEventPublisher
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Isolation
+import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDate
+import java.util.UUID
+
+/** Busca do histórico: [text] no canal ou na data (aaaa-mm-dd ou dd/mm/aaaa), ou um dos [products] cujo nome tem o texto. */
+data class SaleSearch(val text: String, val products: Set<UUID>)
+
+interface SaleRepository {
+    /** Vendas da mais recente para a mais antiga. Com [search], só as do canal, da data ou dos [products] buscados. */
+    fun page(plant: PlantId, search: SaleSearch?, cursor: String?): Page<Sale>
+
+    fun find(plant: PlantId, id: UUID, lock: Boolean = false): Sale?
+
+    fun cancelledOn(plant: PlantId, id: UUID): LocalDate?
+
+    fun insert(plant: PlantId, sale: Sale, actor: Actor)
+
+    fun addShipped(plant: PlantId, id: UUID, kits: Int)
+
+    fun cancel(plant: PlantId, id: UUID, on: LocalDate, actor: Actor)
+
+    fun dispatches(plant: PlantId, id: UUID): List<SaleDispatch>
+
+    fun insertDispatch(plant: PlantId, sale: UUID, id: UUID, on: LocalDate, kits: Int, actor: Actor)
+
+    fun returnEvent(plant: PlantId, sale: UUID, dispatch: UUID, kind: ReturnKind, id: UUID): ReturnRecord?
+
+    fun insertReturn(plant: PlantId, sale: UUID, dispatch: UUID, id: UUID, record: ReturnRecord, actor: Actor)
+}
+
+data class ProductBalance(val productId: UUID, val name: String, val balance: KitBalance)
+
+/** Vendas de kits acabados. A reserva existe da confirmação até a expedição ou o cancelamento. */
+@Service
+class SalesService(
+    private val sales: SaleRepository,
+    private val catalog: CatalogLookup,
+    private val stock: FinishedStock,
+    private val channels: SalesChannelDirectory,
+    private val audit: CorrectionAudit,
+    private val operations: OperationAudit,
+    private val events: ApplicationEventPublisher,
+) {
+    /** Sem o campo de preços de Vendas, o histórico segue sem os preços. */
+    fun history(group: GroupId, plant: PlantId, scope: RecordScope, text: String?, cursor: String?): Page<Sale> {
+        val search = Search.of(text)?.let { needle ->
+            val key = Text.key(needle)
+            SaleSearch(needle, catalog.products(group).filter { Text.key(it.name).contains(key) }.map { it.id }.toSet())
+        }
+        return sales.page(plant, search, cursor).map { page -> page.map { prices(scope, it) } }
+    }
+
+    /**
+     * Condições de venda de cada produto nos canais habilitados, para o registro já sugerir preço e taxas.
+     * ponytail: uma leitura por produto; uma consulta única se o catálogo passar de algumas centenas de produtos.
+     */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun terms(group: GroupId, plant: PlantId): Map<UUID, List<SaleTerms>> =
+        catalog.products(group).associate { it.id to channels.terms(plant, it.id) }
+
+    @Transactional(readOnly = true)
+    fun channels(plant: PlantId): List<ActiveSalesChannel> = channels.active(plant)
+
+    /** Uma venda, para o detalhe aberto por link mesmo fora da página consultada. */
+    fun sale(plant: PlantId, scope: RecordScope, id: UUID): Sale = prices(scope, sales.find(plant, id) ?: notFound("Venda não encontrada"))
+
+    private fun prices(scope: RecordScope, sale: Sale) = if (scope.shows(Permission.SALES_PRICES)) sale else sale.withoutPrices()
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun products(group: GroupId, plant: PlantId): List<ProductBalance> =
+        catalog.products(group).map { ProductBalance(it.id, it.name, stock.balance(plant, it.id)) }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun open(group: GroupId, plant: PlantId, product: UUID, request: UUID, kits: Int, actor: Actor): KitBalance {
+        catalog.product(group, product)
+        if (stock.open(plant, product, request, kits, actor)) events.publishEvent(KitStockOpened(plant, product, kits))
+        return stock.balance(plant, product)
+    }
+
+    /** Corrige um inventário inicial digitado errado; a auditoria guarda o valor anterior e o motivo. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun correctOpening(group: GroupId, plant: PlantId, product: UUID, kits: Int, reason: Reason, actor: Actor): KitBalance {
+        catalog.product(group, product)
+        val before = stock.correctOpening(plant, product, kits)
+        // Corrigir para o mesmo valor não muda o saldo: sem auditoria e sem fato.
+        if (before != kits.toLong()) {
+            audit.record(actor, Correction.KIT_OPENING, "$plant/$product/$before->$kits", reason)
+            events.publishEvent(KitStockCorrected(plant, product, before, kits.toLong()))
+        }
+        return stock.balance(plant, product)
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun sell(group: GroupId, plant: PlantId, request: Sale, actor: Actor): Sale {
+        catalog.product(group, request.productId)
+        stock.lock(plant, request.productId)
+        val previous = sales.find(plant, request.id)
+        val sale = request.ofChannel(previous, { channels.activeName(plant, it) }) {
+            channels.referencePrice(plant, request.productId, it)
+        }
+        previous?.let {
+            it.requireSameAs(sale)
+            return it
+        }
+        stock.reserveSale(plant, sale.productId, sale.quantity)
+        sales.insert(plant, sale, actor)
+        events.publishEvent(SaleConfirmed(plant, sale.id, sale.productId, sale.quantity))
+        return sale
+    }
+
+    fun dispatches(plant: PlantId, id: UUID): List<SaleDispatch> {
+        sale(plant, id)
+        return sales.dispatches(plant, id)
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun dispatch(plant: PlantId, id: UUID, event: UUID, on: LocalDate, kits: Int, actor: Actor): Sale {
+        val sale = sale(plant, id, lock = true)
+        sales.dispatches(plant, id).find { it.id == event }?.let {
+            requireSameDispatch(it, on, kits)
+            return sale
+        }
+        sale.requireDispatchable(on, kits)
+        stock.dispatchSale(plant, sale.productId, kits)
+        sales.insertDispatch(plant, id, event, on, kits, actor)
+        sales.addShipped(plant, id, kits)
+        events.publishEvent(SaleDispatched(plant, id, kits))
+        return sale(plant, id)
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun cancel(plant: PlantId, id: UUID, on: LocalDate, actor: Actor): Sale {
+        val sale = sale(plant, id, lock = true)
+        if (!sale.cancels(on, sales.cancelledOn(plant, id))) return sale
+        stock.cancelSale(plant, sale.productId, sale.quantity)
+        sales.cancel(plant, id, on, actor)
+        operations.record(actor, AuditedOperation.SALE_CANCEL, "$plant/$id", "${sale.quantity} kits em $on")
+        events.publishEvent(SaleCancelled(plant, id))
+        return sale(plant, id)
+    }
+
+    /** Ajustes não movimentam estoque; inspeções devolvem ao estoque somente os kits bons. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun recordReturn(plant: PlantId, id: UUID, dispatch: UUID, event: UUID, record: ReturnRecord, actor: Actor): Sale {
+        val sale = sale(plant, id, lock = true)
+        val shipment = sales.dispatches(plant, id).find { it.id == dispatch } ?: notFound("Expedição ausente nesta venda")
+        if (!record.accepts(shipment, sales.returnEvent(plant, id, dispatch, record.kind, event))) return sale
+        sales.insertReturn(plant, id, dispatch, event, record, actor)
+        if (record.kind == ReturnKind.INSPECTION) stock.inspectReturn(plant, sale.productId, record.good)
+        events.publishEvent(SaleReturned(plant, id, record.quantity))
+        return sale(plant, id)
+    }
+
+    private fun sale(plant: PlantId, id: UUID, lock: Boolean = false) =
+        sales.find(plant, id, lock) ?: notFound("Venda ausente nesta fábrica")
+}

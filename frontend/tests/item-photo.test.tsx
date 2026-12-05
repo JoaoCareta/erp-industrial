@@ -1,8 +1,8 @@
 import React from "react";
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { EngineeringPage } from "../src/engineering";
-import type { ApiClient } from "../src/shared/api/http";
+import { EngineeringPage } from "../packages/engineering/src";
+import type { ApiClient } from "../packages/shared/src/api/http";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 afterEach(cleanup);
@@ -86,4 +86,26 @@ test("descarta a leitura com erro sem reenviar a seleção anterior", async () =
   });
   expect(save.mock.lastCall?.[1]).not.toHaveProperty("photo");
   vi.restoreAllMocks();
+});
+
+test("a foto salva que não carrega oferece Tentar novamente e aparece na nova consulta", async () => {
+  let photoReads = 0;
+  const api: ApiClient = async <T,>(path: string) => {
+    if (path === "catalog/product/kit/photo") {
+      photoReads += 1;
+      if (photoReads === 1) throw new Error("rede");
+      return { dataUrl: png } as T;
+    }
+    return (path === "catalog/product" ? [product] : []) as T;
+  };
+  renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit"] });
+  await screen.findByRole("option", { name: "Kit" });
+  fireEvent.click(screen.getByRole("button", { name: "Novo" }));
+  fireEvent.click(screen.getByRole("button", { name: "KIT · Kit" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("Não foi possível consultar a foto.");
+  expect(screen.queryByRole("img", { name: "Foto do item" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
+  expect((await screen.findByRole<HTMLImageElement>("img", { name: "Foto do item" })).src).toBe(png);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(photoReads).toBe(2);
 });

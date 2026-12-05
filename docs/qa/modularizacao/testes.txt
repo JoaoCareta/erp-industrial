@@ -1,0 +1,872 @@
+architecture|erp.BoundariesTest#administrationCommandsCloseThroughTheGate
+architecture|erp.BoundariesTest#contextsHaveNoCycles
+architecture|erp.BoundariesTest#contextsSeeEachOtherOnlyThroughTheirApi
+architecture|erp.BoundariesTest#enumsCarryAStableKey
+architecture|erp.BoundariesTest#everyRouteDeclaresItsAuthorization
+architecture|erp.BoundariesTest#httpStaysInWebAdapters
+architecture|erp.BoundariesTest#layersPointInward
+architecture|erp.BoundariesTest#moneyTextLivesInTheKernel
+architecture|erp.BoundariesTest#noNotNullAssertion
+architecture|erp.BoundariesTest#onlyTheGatePublishesAccessFacts
+architecture|erp.BoundariesTest#plantTravelsAsPlantId
+architecture|erp.BoundariesTest#routesReceiveEnumKeysAsText
+architecture|erp.BoundariesTest#springFreeTestsAreTagged
+architecture|erp.BoundariesTest#sqlStaysInPersistenceAdapters
+architecture|erp.BoundariesTest#transactionsBelongToUseCases
+architecture|erp.BoundariesTest#unitRoutesDeclareTheirModule
+architecture|erp.MigrationLayoutTest#everyModuleNumbersItsMigrationsWithoutGapsOrRepeats
+architecture|erp.MigrationLayoutTest#theCollationCallbackIsTheOnlyFileOutsideTheModules
+architecture|erp.PermissionKeysTest#aTypoIsCaught
+architecture|erp.PermissionKeysTest#everyPermissionLiteralIsInTheCatalog
+architecture|erp.PermissionKeysTest#theFrontTypesListEveryKeyTheBackSends
+architecture|erp.TableOwnershipTest#eachModuleCreatesOnlyItsOwnTables
+architecture|erp.TableOwnershipTest#everyTableHasExactlyOneOwner
+architecture|erp.TableOwnershipTest#onlyTheOwnerQueriesItsTables
+architecture|erp.TableOwnershipTest#viewsReadOtherContextsOnlyThroughPublishedViews
+architecture|erp.harness.HarnessSelfTest#administrationCommandsCloseThroughTheGate
+architecture|erp.harness.HarnessSelfTest#contextsHaveNoCycles
+architecture|erp.harness.HarnessSelfTest#contextsSeeEachOtherOnlyThroughTheirApi
+architecture|erp.harness.HarnessSelfTest#eachModuleCreatesOnlyItsOwnTables
+architecture|erp.harness.HarnessSelfTest#enumsCarryAStableKey
+architecture|erp.harness.HarnessSelfTest#everyModuleNumbersItsMigrationsWithoutGapsOrRepeats
+architecture|erp.harness.HarnessSelfTest#everyPermissionLiteralIsInTheCatalog
+architecture|erp.harness.HarnessSelfTest#everyRouteDeclaresItsAuthorization
+architecture|erp.harness.HarnessSelfTest#everyTableHasExactlyOneOwner
+architecture|erp.harness.HarnessSelfTest#httpStaysInWebAdapters
+architecture|erp.harness.HarnessSelfTest#layersPointInward
+architecture|erp.harness.HarnessSelfTest#moneyTextLivesInTheKernel
+architecture|erp.harness.HarnessSelfTest#noNotNullAssertion
+architecture|erp.harness.HarnessSelfTest#onlyTheGatePublishesAccessFacts
+architecture|erp.harness.HarnessSelfTest#onlyTheOwnerQueriesItsTables
+architecture|erp.harness.HarnessSelfTest#plantTravelsAsPlantId
+architecture|erp.harness.HarnessSelfTest#routesReceiveEnumKeysAsText
+architecture|erp.harness.HarnessSelfTest#springFreeTestsAreTagged
+architecture|erp.harness.HarnessSelfTest#springFreeTestsAreTaggedIgnoresATestConfiguration
+architecture|erp.harness.HarnessSelfTest#sqlStaysInPersistenceAdapters
+architecture|erp.harness.HarnessSelfTest#theCollationCallbackIsTheOnlyFileOutsideTheModules
+architecture|erp.harness.HarnessSelfTest#theFrontTypesListEveryKeyTheBackSends
+architecture|erp.harness.HarnessSelfTest#transactionsBelongToUseCases
+architecture|erp.harness.HarnessSelfTest#unitRoutesDeclareTheirModule
+architecture|erp.harness.HarnessSelfTest#viewsReadOtherContextsOnlyThroughPublishedViews
+architecture|erp.harness.RepoFilesTest#aModuleWithoutSourceFailsInsteadOfPassingEmpty
+architecture|erp.harness.RepoFilesTest#kotlinMainFindsTheApplication
+architecture|erp.harness.RepoFilesTest#packageComesFromThePackageLine
+architecture|erp.harness.RepoFilesTest#resourceFindsASingleFolder
+architecture|erp.harness.RepoFilesTest#resourcesFailInsteadOfReturningNothing
+e2e|access.spec.ts#funcionário sem concessão
+e2e|access.spec.ts#regional escolhe e retoma a unidade
+e2e|access.spec.ts#setor e suspensão com o mesmo token
+e2e|access.spec.ts#troca de operador no mesmo posto
+e2e|assembly.spec.ts#painel abre a ficha de montagem, simula um kit e confirma a separação pela OS
+e2e|assembly.spec.ts#simulação de reposição mantém a ação à direita do formulário
+e2e|channel-pricing.spec.ts#salva a comissão na própria linha e leva o preço negociado ao rascunho da venda
+e2e|dashboard-layout.spec.ts#o painel alinha as etiquetas por coluna, preserva as palavras e reserva uma linha para terceiros
+e2e|dashboard-live.spec.ts#a reserva e a entrada em outro posto atualizam os materiais no painel aberto
+e2e|dashboard.spec.ts#o painel abre o extrato das 20 placas livres e o Kanban das quatro peças disponíveis
+e2e|engineering.spec.ts#publica V1 e V2 e preserva a composição e o roteiro
+e2e|financial.spec.ts#a Gestão abre os lançamentos da expedição e do estorno que somam R$ 320
+e2e|history.spec.ts#histórico após reiniciar a API
+e2e|internal.spec.ts#58 placas aprovadas abastecem outra OS e recebem custo final de cinco reais
+e2e|outsourcing.spec.ts#lote de 100 kits mantém cinco a entregar e libera R$ 200 uma única vez
+e2e|page-spacing.spec.ts#separa os formulários dos históricos de compras e vendas
+e2e|portrait.spec.ts#retrato das telas por perfil
+e2e|pricing-layout.spec.ts#abre o editor imediatamente após a taxa acionada e devolve o foco ao fechar
+e2e|pricing-layout.spec.ts#alinha o cálculo industrial aos campos e permite a quebra de linha no celular
+e2e|production.spec.ts#conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta
+e2e|production.spec.ts#liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disponíveis
+e2e|production.spec.ts#o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza
+e2e|stock-item-photo.spec.ts#a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque
+e2e|stock.spec.ts#inventário inicial preserva 100 placas após perder a resposta e reenviar
+e2e|user-administration.spec.ts#a sessão da conta existente acompanha concessão, retirada do preço e revogação do Kanban
+e2e|user-administration.spec.ts#a sessão da conta nova acompanha concessão, retirada do preço e revogação do Kanban
+e2e|user-administration.spec.ts#um administrador cadastra outro administrador, que entra, e revoga seu perfil
+integration|erp.AccessDecisionsTest#aggregateAndRecordReadsRequireDifferentScopeAndSensitiveFields
+integration|erp.AccessDecisionsTest#anOrphanOrForeignIdentityCannotProbeTheDirectory
+integration|erp.AccessDecisionsTest#contextRevisionTracksSectorFieldsAndInheritedChangesWithTheSameToken
+integration|erp.AccessDecisionsTest#unitWriteFlagsFollowTheSameActionsAndFieldsAsTheServer
+integration|erp.AccessSchemaTest#aStockAccountNeverPointsToAMaterialOfAnotherGroup
+integration|erp.AccessSchemaTest#auditPreservesUtcMicrosecondsAfter2038
+integration|erp.AccessSchemaTest#duplicateGrantsAreRejectedAtEveryScope
+integration|erp.AccessSchemaTest#oidcIdentityUsesExactStringComparison
+integration|erp.AuditTrailTest#eachEntryNamesWhoWhereAndInWhichGroup
+integration|erp.AuditTrailTest#historyAndLedgersOnlyAcceptNewRows
+integration|erp.AuditTrailTest#repeatedDenialsWithinAMinuteBecomeOneLineWithACounter
+integration|erp.AuditTrailTest#theApiAccountCannotChangeTheSchemaOrDropTheGuards
+integration|erp.ContractTest#declaredResponsesAreTheOnesTheRoutesProduce
+integration|erp.ContractTest#directoryRequestsAndProjectedResponsesRemainDistinct
+integration|erp.ContractTest#openApiMatchesHandlers
+integration|erp.DashboardChangesTest#catalogChangesWakeEveryFactoryOfTheGroupAndAdministrationChangesOnlyItsPlant
+integration|erp.DashboardChangesTest#changesWakeOnlyTheFactoryAfterCommittedWrites
+integration|erp.EngineeringTest#administratorRemovesOnlyUnusedItems
+integration|erp.EngineeringTest#catalogChangesPublishOneFactPerRecordedChange
+integration|erp.EngineeringTest#httpErrorsAndReadiness
+integration|erp.EngineeringTest#materialCanBeClassifiedBeforeItHasAProductionSheet
+integration|erp.EngineeringTest#materialWithoutStockChangesUnitAndUnknownIdIsNotFound
+integration|erp.EngineeringTest#preservesPublishedVersions
+integration|erp.EngineeringTest#rejectsInvalidCatalogsAndDrafts
+integration|erp.EngineeringTest#stockReadsRequestedVersion
+integration|erp.EngineeringTest#theGroupCatalogNeedsAuthorityInEveryPlantOfTheGroup
+integration|erp.EngineeringTest#theOpenDraftIsReadBackAndCanBeRemoved
+integration|erp.EntryIntegrityTest#aSaleComesOnlyFromARegisteredAndEnabledChannel
+integration|erp.EntryIntegrityTest#absurdValuesAreRefusedWithAClearMessage
+integration|erp.EntryIntegrityTest#catalogCodesHaveCeilingsAndIgnoreCaseAndAccents
+integration|erp.EntryIntegrityTest#malformedRequestsGetAFixedMessage
+integration|erp.EntryIntegrityTest#onlyAnAdministratorCorrectsTheOpeningAndTheReasonIsAudited
+integration|erp.EntryIntegrityTest#theReferencePriceComesFromTheChannelNotFromTheScreen
+integration|erp.FactDisciplineTest#factsNeedAWriteBeforeAndNoneAfter
+integration|erp.IndustrialCostingTest#quotesFrozenVersionsUsingEffectiveWeightedPurchases
+integration|erp.ItemPhotoTest#stockReadersCanViewThePhotoWithoutEngineeringAccess
+integration|erp.ItemPhotoTest#storesReplacesAndRemovesPhotosWithoutChangingPublishedOrListResponses
+integration|erp.ItemPhotoTest#validatesContentBeforeSavingAndRequiresAStockItem
+integration|erp.JourneyTest#aPlantWithoutCalendarUsesSaoPauloTime
+integration|erp.JourneyTest#scopedRoles
+integration|erp.JourneyTest#sectorAndSuspension
+integration|erp.JourneyTest#sectorGrantDoesNotAdvertisePlantManagement
+integration|erp.JourneyTest#teamWithoutThePeopleFieldIsEmpty
+integration|erp.PlatformCharacterizationTest#everyPooledConnectionReadsCommittedData
+integration|erp.PlatformCharacterizationTest#oneDemandsExactlyOneValueOrRow
+integration|erp.PlatformCharacterizationTest#theServerSwallowsAtMostOneMegabyteAndTrustsTheLocalProxyHeaders
+integration|erp.PlatformCharacterizationTest#unhandledErrorsAnswerWithTheirStatusAndWithoutTheExceptionMessage
+integration|erp.PortContractTest#aMaterialWithoutAccountIsNotStocked
+integration|erp.PortContractTest#accountNamesAnswerNullForUnknownAccounts
+integration|erp.PortContractTest#boardFinancesOmitOrdersWithoutValues
+integration|erp.PortContractTest#externalBacklogIsZeroWithoutShipments
+integration|erp.PortContractTest#internalCostGateRefusesOrdersWithoutEstimate
+integration|erp.PortContractTest#openingCostsListOnlyCostedMaterials
+integration|erp.PortContractTest#pendingServicesAreEmptyWithoutLots
+integration|erp.PortContractTest#plantSectorsAreEmptyForANewPlant
+integration|erp.PortContractTest#purchasePricesListOnlyBoughtMaterials
+integration|erp.PortContractTest#salesChannelsRefuseUnknownChannels
+integration|erp.PortContractTest#stageLocatorAnswersEmptyForUnknownReports
+integration|erp.PortContractTest#trustedIssuersIgnoreUnknownIssuers
+integration|erp.ProductionOrderTest#backdatedKitDeliveryReconcilesDailySupplierStockBeforeRecognizingTheWholeLot
+integration|erp.ProductionOrderTest#cancellingAPartialSeparationPreservesUsedPiecesUntilRecount
+integration|erp.ProductionOrderTest#capacityUsesEveryMandatoryPartIncludingAnEmptyBin
+integration|erp.ProductionOrderTest#capacityUsesFreePartsAndIgnoresReplayedAssembly
+integration|erp.ProductionOrderTest#channelNegotiationReservesOnceAndKeepsHistoricalTermsOnRetry
+integration|erp.ProductionOrderTest#checkingThirtyVillageKitsReceivesThemOnceAndKeepsOrderOpen
+integration|erp.ProductionOrderTest#checksPartialInternalProductionAndReconcilesTheConsumedPlatesAtClosure
+integration|erp.ProductionOrderTest#closingDuringConsumptionReleasesOnlyTheUnspentReservation
+integration|erp.ProductionOrderTest#competingStageReportsCannotOverdrawOrDuplicate
+integration|erp.ProductionOrderTest#concurrentAssemblyOrdersCannotSeparateTheLastKitTwice
+integration|erp.ProductionOrderTest#concurrentOrdersAndRetriesPreserveAvailableStock
+integration|erp.ProductionOrderTest#costingDistinguishesMissingPurchasesFromZeroCosts
+integration|erp.ProductionOrderTest#costingReadsTheRoutingStagesAndValuesOnlyOrdersThatSupplyAnIntermediate
+integration|erp.ProductionOrderTest#costsApplyEachStageRateAndChannelPercentages
+integration|erp.ProductionOrderTest#costsUsePublishedTimesAndRoundAfterSumming
+integration|erp.ProductionOrderTest#currentDashboardExplainsStagesAndRollingMaterialShortages
+integration|erp.ProductionOrderTest#cuttingTheVillageConsumesTwelveWhitePlatesOnce
+integration|erp.ProductionOrderTest#dashboardAggregatesOnlyTheStagesVisibleInBothModules
+integration|erp.ProductionOrderTest#externalShipmentRejectsExcessAndConflictingReplays
+integration|erp.ProductionOrderTest#factoryCalendarIncludesLocalMidnightAndPreservesExplicitLegacyOffset
+integration|erp.ProductionOrderTest#filtersPurchasesAndCalculatesReplenishmentFromActualMovements
+integration|erp.ProductionOrderTest#filtersShiftPeriodsAndRejectsInvalidOnes
+integration|erp.ProductionOrderTest#finishedInventoryAndCompetingSalesNeverOverdraw
+integration|erp.ProductionOrderTest#finishedStockRefusesSalesAndDispatchesBeyondTheBalance
+integration|erp.ProductionOrderTest#fullyDamagedInternalLotLeavesPhysicalStockAndLegacyKitReceiptsIntact
+integration|erp.ProductionOrderTest#inspectionAndCommercialAdjustmentEnforceIndependentPlantGrants
+integration|erp.ProductionOrderTest#insufficientSecondMaterialRollsBackReleaseAndAllReservations
+integration|erp.ProductionOrderTest#internalLotsRetainTheirPhysicalOriginAndTheStockedUnitStaysFixed
+integration|erp.ProductionOrderTest#internalOrderValuationAndReceiptAuthorsHaveIndependentFieldGrants
+integration|erp.ProductionOrderTest#internalReceiptRefusesAStockAccountOpenedInAnotherUnit
+integration|erp.ProductionOrderTest#kitReceiptNeedsAtLeastOneKit
+integration|erp.ProductionOrderTest#kitServiceReleasesFullContractOnlyAfterTheLastDelivery
+integration|erp.ProductionOrderTest#legacyOrderRecoversPieceIdentityFromFrozenVersion
+integration|erp.ProductionOrderTest#legacyPieceContractClosesPhysicalBalanceWithoutIssuingACompletionPayment
+integration|erp.ProductionOrderTest#limitsOrdersToFactoryAndRequiresSeparateGrants
+integration|erp.ProductionOrderTest#managedOutsourcingWritesNeedTheWholeUnitWithEveryOutsourcingField
+integration|erp.ProductionOrderTest#managedUnitDashboardAndPublishedAuthorRespondToChangesInTheSameSession
+integration|erp.ProductionOrderTest#managementRecognizesShipmentAndCommercialAdjustmentOnTheirOwnDates
+integration|erp.ProductionOrderTest#managementTotalsAndRowsRequireBothCurrentPlantGrants
+integration|erp.ProductionOrderTest#migratedPieceLotsRetainTheirOriginalLossAndSettlementMethod
+integration|erp.ProductionOrderTest#mixedKitLotsAndLocalReceiptsConsumeSeparatedPartsOnce
+integration|erp.ProductionOrderTest#operatorScopeProtectsKanbanReportsOrderAndPrintableRouting
+integration|erp.ProductionOrderTest#orderCommandsPublishEachFactOnceAndAuditReleaseAndClosure
+integration|erp.ProductionOrderTest#partHistoryIsPagedFilteredAndMarksReversals
+integration|erp.ProductionOrderTest#pieceMoveRefusesAReasonMadeOnlyOfInvisibleCharacters
+integration|erp.ProductionOrderTest#pieceMovementsProtectHeldStockAndTraceReversals
+integration|erp.ProductionOrderTest#plantGrantsCanBeChangedWithoutReplacingTheSession
+integration|erp.ProductionOrderTest#preservesSheetAndReplaysCreationAndRelease
+integration|erp.ProductionOrderTest#previewShowsVisibleAuthorsAndFinishedCardsOnlyAfterTheLastRealStep
+integration|erp.ProductionOrderTest#purchaseHistorySearchesSuppliersWithUpTo100Characters
+integration|erp.ProductionOrderTest#purchaseQuantityIsAPositiveDecimalWithUpToSixPlaces
+integration|erp.ProductionOrderTest#purchaseReversalCannotTakeStockAlreadyReservedForAnOrder
+integration|erp.ProductionOrderTest#purchasesRemainLinkedToPhysicalReceiptsAndReversals
+integration|erp.ProductionOrderTest#reconcilesShortageAndClosesUnusedReservation
+integration|erp.ProductionOrderTest#recountPreservesQuantityReceivedBeforeTheFirstSeparation
+integration|erp.ProductionOrderTest#rejectsInvalidConsumptionAndScopesStageReporting
+integration|erp.ProductionOrderTest#rejectsUnpublishedSheetsAndNonIntegralKitCounts
+integration|erp.ProductionOrderTest#rejectsUnrepresentableLotBeforeCreatingOrder
+integration|erp.ProductionOrderTest#releasesOneHundredKitsReservingThirtyOfOneHundredPlates
+integration|erp.ProductionOrderTest#removingAnAuthorMarksOnlyTheirOwnHistoricalReports
+integration|erp.ProductionOrderTest#repeatedRecountsUseTheEffectiveRevisionAndPreserveHistory
+integration|erp.ProductionOrderTest#replenishmentCountsActualConsumptionInTheSelectedInterval
+integration|erp.ProductionOrderTest#replenishmentWithoutOffsetUsesTheFactoryCalendar
+integration|erp.ProductionOrderTest#reportsOnlyAvailablePiecesInTheirPublishedRoute
+integration|erp.ProductionOrderTest#returnedIntermediateCreditsSixExactlyOnceAndLossCreditsNothing
+integration|erp.ProductionOrderTest#returnsStayWithinEachDispatchAndOnlyGoodKitsCanBeSoldAgain
+integration|erp.ProductionOrderTest#returnsToSupplierLedgerLeaveFortyPiecesOutstanding
+integration|erp.ProductionOrderTest#rollingWeekUsesExactInstantsAndTheCurrentReservation
+integration|erp.ProductionOrderTest#saleReducesOnlyFinishedStockAndReplayIsSafe
+integration|erp.ProductionOrderTest#salesLedgersOnlyAcceptNewRowsWithTheCorrectionMessage
+integration|erp.ProductionOrderTest#scopedReadersCannotActOnForeignOrdersOrConsumeUnitWideStock
+integration|erp.ProductionOrderTest#separationMovesSharedCapacityAndReceiptConsumesItOnce
+integration|erp.ProductionOrderTest#shiftDashboardStillCountsACancelledSaleAsSold
+integration|erp.ProductionOrderTest#shiftDashboardTracesReceivedKitsToTheirOrder
+integration|erp.ProductionOrderTest#simultaneousFinalDeliveriesAndDispatchCancellationUseEachBalanceOnce
+integration|erp.ProductionOrderTest#stageLossLeavesTheStepAndAppearsInTheReportHistory
+integration|erp.ProductionOrderTest#stageTotalsPreserveEveryPieceAtTheCeilings
+integration|erp.ProductionOrderTest#validatesPartialShipmentsDatesQuantitiesAndConflictingRetries
+integration|erp.PublicationTest#concurrentRetryAndImmutableHistory
+integration|erp.PublicationTest#publicationsOfTheSameGroupNeverRunTogether
+integration|erp.QueryLimitsTest#everyConnectionStopsAQueryAfterThirtySeconds
+integration|erp.RecentUpgradeTest#keepsEveryRecordOfTheRecentInstallation
+integration|erp.RecentUpgradeTest#migratesTheRecentInstallationToTheCurrentSchema
+integration|erp.RecentUpgradeTest#readsEveryPlantAfterTheUpgrade
+integration|erp.ResponseContractTest#dashboardResponsesRespectSchemasRolesAndPlantScope
+integration|erp.ResponseContractTest#inventoryTabsAndItemPhotosMatchTheirResponseSchemas
+integration|erp.ResponseContractTest#stockSuccessAndValidationErrorMatchResponseSchemas
+integration|erp.SalesChannelSettingsTest#basePriceFillsChannelsWithoutTheirOwnReferenceAndReachesSales
+integration|erp.SalesChannelSettingsTest#concurrentPartialChangesToANewPlantsChannelPreserveBothValues
+integration|erp.SalesChannelSettingsTest#salesTermsBasePriceAndStageRatesHideWhatThePersonCannotSee
+integration|erp.SalesChannelSettingsTest#storesDefaultsAndPartialRatesInThePlantAndListingValuesPerProduct
+integration|erp.SalesChannelSettingsTest#validatesAllChangesBeforeWritingAndRejectsDuplicateNames
+integration|erp.SalesChannelSettingsTest#validatesTheProductAgainstThePlantsGroupAndSeparatesSalesReadingAndPriceAdministration
+integration|erp.ServerCollationTest#migratesADatabaseCreatedWithTheServerDefaultCollation
+integration|erp.StageRateSettingsTest#onlyWhoWritesCostsSavesTheRates
+integration|erp.StageRateSettingsTest#savesOnlyChangedRatesAndKeepsTheOthers
+integration|erp.StockCategoriesTest#distinguishesAnIntermediateFromItsParentsAcrossPublications
+integration|erp.StockCategoriesTest#usesFinishedAccountsInTheSelectedPlantAndPreservesInactiveStock
+integration|erp.StockLedgerRegressionTest#assemblyUsesFrozenPartsAndOnlyOutstandingKitsOfAReleasedFinishedOrder
+integration|erp.StockLedgerRegressionTest#generatedStockCommandsReconcileAfterEveryCommitAndReplay
+integration|erp.StockLedgerRegressionTest#mismatchedOutputUnitRollsBackTheEntireInternalReceipt
+integration|erp.StockLedgerRegressionTest#protectedInternalLotsReconcileConsumptionAcrossTwoReceipts
+integration|erp.StockLedgerRegressionTest#rollingReplenishmentUsesTheLast168HoursAtTheEvaluationInstant
+integration|erp.StockTest#checksPrecisionUnitAndHistoricalCatalog
+integration|erp.StockTest#competingConsumptionCannotOverdrawTheOrderReservation
+integration|erp.StockTest#competingEqualOpeningCostsAuditOnce
+integration|erp.StockTest#consumesOnlyTheReservationOfTheReportingOrder
+integration|erp.StockTest#isolatesPlantsAndLimitsStockGrants
+integration|erp.StockTest#openingCostIsSetAfterTheInventoryAndAuditedOnlyWhenItChanges
+integration|erp.StockTest#openingCostIsShownWithTheCostsFieldAndChangedOnlyByAdministrators
+integration|erp.StockTest#openingCostOfAMissingMaterialIsNotFound
+integration|erp.StockTest#opensOneHundredPlatesOnce
+integration|erp.StockTest#postingsPublishOneFactAndReplaysPublishNone
+integration|erp.StockTest#protectsPhysicalStockAlreadyReservedForOrders
+integration|erp.StockTest#reconcilesReceiptsAndLinkedReversals
+integration|erp.StockTest#rejectsIncompatibleReservationsWithoutHoldingMaterial
+integration|erp.StockTest#serializesCompetingFirstMovements
+integration|erp.StockTest#serializesReservationAndReversalOfTheSameStock
+integration|erp.TenantIsolationTest#aSuspendedClientLosesAccessAtOnceAndComesBackWhenReactivated
+integration|erp.TenantIsolationTest#aTokenOfOneClientReachesNoPlantOfTheOther
+integration|erp.TenantIsolationTest#anAccountOnlyCountsWithTheIssuerOfItsOwnGroup
+integration|erp.TenantIsolationTest#anAdministratorOfOneClientAdministersNothingOfTheOther
+integration|erp.TenantIsolationTest#eachClientSecretComesFromItsOwnFileAndTheOriginalOneOnlyServesTheInstallationIssuer
+integration|erp.TenantIsolationTest#idsOfTheOtherClientAreNotFoundThroughOwnPlants
+integration|erp.TenantIsolationTest#onlyIssuersOfActiveClientsAreAccepted
+integration|erp.TenantIsolationTest#onlyTokensIssuedForTheErpApiAreAccepted
+integration|erp.TenantIsolationTest#theAddressComesFromTheProxyAndASingleClientAnswersAnyAddress
+integration|erp.TenantIsolationTest#theInstallationIssuerUsesTheKeysAddressOfTheRunningProcess
+integration|erp.TenantIsolationTest#theLoginPageFindsTheClientByItsAddressAndRevealsNoOther
+integration|erp.UnitFieldProjectionTest#aCustomLegacyGrantNeverMakesItsOwnerAnAdministrator
+integration|erp.UnitFieldProjectionTest#operationalReadsRemainAvailableWithoutMoneyAndSectorGrantsDoNotExposePlantWideRecords
+integration|erp.UnitFieldProjectionTest#pricesCommissionsAndSimulationUseIndependentPermissions
+integration|erp.UnitFieldProjectionTest#receiptAndVendorLotKeepQuantitiesWhenTheirFinancialFieldsAreHidden
+integration|erp.UserAdministrationTest#aLoginAlreadyUsedByAnotherAccountIsAConflict
+integration|erp.UserAdministrationTest#aWriteToAMissingPlantIsForbiddenByTheRouteAndNotFoundInTheService
+integration|erp.UserAdministrationTest#anAdministratorCanCreateATeamlessAccountAndUpdateItsLoginAndName
+integration|erp.UserAdministrationTest#anAdministratorCannotResetAnotherAdministratorsPassword
+integration|erp.UserAdministrationTest#anOperatorCannotGiveAdministrativePrivilegesOrClaimForeignTeams
+integration|erp.UserAdministrationTest#changingOrRemovingASharedLoginRequiresAuthorityInAllItsPlants
+integration|erp.UserAdministrationTest#changingTeamsAndPersonalOverridesTakesEffectOnTheSameToken
+integration|erp.UserAdministrationTest#competingSavesOfATeamHaveOneWinnerAndOneStaleRevision
+integration|erp.UserAdministrationTest#directoryRejectionRollsBackTheIdentityPolicyAndPasswordAudit
+integration|erp.UserAdministrationTest#firstTeamMembershipContinuesTheRevisionOfASharedLegacyAccount
+integration|erp.UserAdministrationTest#historyShowsOnlyThisPlantAndTheGroupNewestFirstInPages
+integration|erp.UserAdministrationTest#legacyAccountCanBeRenamedAndItsPasswordResetWithoutEnteringItsLogin
+integration|erp.UserAdministrationTest#managementRequiresAnAdministratorInTheSelectedPlant
+integration|erp.UserAdministrationTest#peopleListIsPagedSearchedAndEachPersonIsReadAlone
+integration|erp.UserAdministrationTest#readyProfilesGrantWorkBySectorOrTheWholeUnitAndFollowEveryEdit
+integration|erp.UserAdministrationTest#sectorsAreCreatedAndRemovedOnlyWhileNoTeamUsesThem
+integration|erp.UserAdministrationTest#staleDirectoryRequestsCannotOverwriteOrRecreateRecords
+integration|erp.UserAdministrationTest#stalePasswordResetFromAnotherLegacyPlantRequiresReloadingThePerson
+integration|erp.UserAdministrationTest#teamInheritanceIndividualDenialPromotionRevocationAndDeletionUseCurrentRules
+integration|erp.UserAdministrationTest#theEmailForPasswordRecoveryIsSavedChangedAndCleared
+integration|erp.UserAdministrationTest#theServerChoosesTheIdSoAKeyFromAnotherGroupRevealsNothing
+integration|erp.WorkbookCommercialTest#costOfIntermediateAndChannelPricesUseAllPricedMaterials
+integration|erp.WorkbookCommercialTest#laborUsesTheElevenLaserTimesOfTheUnassembledVariant
+integration|erp.WorkbookCommercialTest#lastSaleRowHasAValueAndEntersManagementOnDispatch
+integration|erp.WorkbookCommercialTest#openingCostPricesAMaterialUntilItsFirstPurchase
+integration|erp.WorkbookCommercialTest#partialExternalServiceHasAValueWhileTheContractAwaitsCompletion
+integration|erp.WorkbookCommercialTest#purchaseSummaryFilterAndWeightedCostMatchThePurchasedMaterial
+integration|erp.WorkbookOperationsTest#completingFiveSourceCardsMatchesTheRecalculatedBottleneckUntilASeparation
+integration|erp.WorkbookOperationsTest#materializedCapacityMatchesTheFiveZeroBinsInTheSource
+integration|erp.WorkbookOperationsTest#sourceOrderReconcilesRequirementsAndAllTwelveRouteCards
+integration|erp.WorkbookOperationsTest#suppliedPurchaseMatchesStockAndZeroBinsDistinguishTheApprovedAlertRule
+integration|erp.WorkbookProductionTest#comparesReleasedRequirementsAndKanbanVolumesWithTheSelectedOrder
+operations|shift.spec.ts#restaura a OS parcial em MariaDB vazio e retoma o consumo sem duplicação
+operations|shift.spec.ts#turno simultâneo reconcilia apontamentos e leituras do Kanban
+portrait|erp.portrait.HttpPortraitTest#everyRouteIsSweptOrExplicitlySkipped
+portrait|erp.portrait.HttpPortraitTest#readsAndDenialsMatchTheRecordedPortrait
+portrait|erp.portrait.PersonasTest#applicationRunsOnThePortraitClock
+portrait|erp.portrait.PersonasTest#everyPersonaReadsAStableContext
+portrait|erp.portrait.SystemPortraitTest#systemMatchesTheRecordedPortrait
+ui|tests/catalog-feedback.test.tsx#a aba Matéria-prima abre o cadastro da Engenharia com o tipo certo
+ui|tests/catalog-feedback.test.tsx#a aba Produtos abre o cadastro da Engenharia com o tipo certo
+ui|tests/catalog-feedback.test.tsx#a aba Subprodutos abre o cadastro da Engenharia com o tipo certo
+ui|tests/catalog-feedback.test.tsx#a falha ao ler o catálogo aparece no aviso da página, e Fechar cadastros recolhe o painel
+ui|tests/catalog-feedback.test.tsx#avisa na página o produto novo depois de fechar o painel
+ui|tests/catalog-feedback.test.tsx#cadastro em uso: a recusa do servidor aparece no painel e o item continua em edição
+ui|tests/catalog-feedback.test.tsx#confirma o cadastro novo e a alteração dentro do painel
+ui|tests/catalog-feedback.test.tsx#depois do cadastro o estoque abre a aba do item gravado ({ kind: 'material', value: [Object] })
+ui|tests/catalog-feedback.test.tsx#depois do cadastro o estoque abre a aba do item gravado ({ kind: 'product', value: {} })
+ui|tests/catalog-feedback.test.tsx#depois do cadastro o estoque abre a aba do item gravado ({ kind: 'unit', value: {} })
+ui|tests/catalog-feedback.test.tsx#excluído pelo cadastro do estoque, o material sai do menu de materiais
+ui|tests/catalog-feedback.test.tsx#mostra o erro do servidor no painel e mantém o que foi digitado
+ui|tests/catalog-feedback.test.tsx#o + ao lado da unidade cadastra a unidade nova e já a escolhe no material
+ui|tests/catalog-feedback.test.tsx#o administrador confirma a exclusão, e Manter cadastro desiste sem chamar o servidor
+ui|tests/catalog-feedback.test.tsx#o cadastro do estoque avisa quando o catálogo não carrega
+ui|tests/catalog-feedback.test.tsx#o estoque relê a lista e abre o material cadastrado
+ui|tests/catalog-feedback.test.tsx#quem só consulta o estoque não vê o botão de cadastro
+ui|tests/catalog-feedback.test.tsx#só o administrador vê Excluir cadastro
+ui|tests/channel-pricing.test.tsx#a gestão salva o R$/hora, que volta preenchido ao reabrir o produto com o ponto virando vírgula
+ui|tests/channel-pricing.test.tsx#cadastro com resposta perdida pode ser reenviado usando o mesmo ID
+ui|tests/channel-pricing.test.tsx#configura taxas por unidade, habilita canais e inclui um novo com um identificador estável
+ui|tests/channel-pricing.test.tsx#editores ficam abaixo da linha escolhida e o preço negociado sobrevive à alteração de taxa
+ui|tests/channel-pricing.test.tsx#interpreta limites decimais do contrato sem arredondar uma taxa inválida
+ui|tests/channel-pricing.test.tsx#o preço base salvo no custo volta preenchido, avisa o resultado e pode ser apagado
+ui|tests/channel-pricing.test.tsx#quem só simula calcula o custo sem salvar o R$/hora da fábrica
+ui|tests/channel-pricing.test.tsx#referência e taxa fixa específica pertencem ao produto; taxa em branco volta ao padrão
+ui|tests/channel-pricing.test.tsx#sem gestão consulta valores pendentes, sem canal habilitado e falha de leitura com recuperação
+ui|tests/channel-pricing.test.tsx#sugere preço pela API com base industrial integral e soma fixa sem contaminar o custo
+ui|tests/channel-pricing.test.tsx#trocar o modo preserva os centavos negociados quando o percentual exibido é aproximado
+ui|tests/channel-pricing.test.tsx#um custo por ficha alimenta o desconto e o resultado do canal selecionado
+ui|tests/channel-sale-navigation.test.tsx#consulta de custos ou de vendas sozinha não libera gravações
+ui|tests/channel-sale-navigation.test.tsx#leva a negociação a Vendas uma vez e mantém a edição sujeita à concessão da unidade
+ui|tests/channel-visibility.test.tsx#ao recarregar configurações com visibilidade parcial mostra a relação vazia dos canais ativos
+ui|tests/channel-visibility.test.tsx#margens e comissão autorizadas não exibem preço, custo nem canais inativos
+ui|tests/channel-visibility.test.tsx#preços liberados aparecem sem taxas, margens, custos ou resultado calculado
+ui|tests/channel-visibility.test.tsx#vendas preserva quantidade e expedição quando os preços foram ocultados
+ui|tests/dashboard-access.test.tsx#painel acompanha concessões de módulo, setor e valores financeiros
+ui|tests/dashboard-access.test.tsx#trocar a fábrica ou revogar Gestão em sessão aberta retira os valores exibidos
+ui|tests/dashboard-access.test.tsx#uma sessão aberta recebe e perde módulos e campos quando o administrador altera as permissões
+ui|tests/dashboard-live.test.tsx#além do limite de telas, a espera tenta de novo a cada 30 s e avisa até voltar
+ui|tests/dashboard-live.test.tsx#o cursor cobre alterações entre consultas, falha temporária e saída do posto
+ui|tests/dashboard-live.test.tsx#o painel além do limite de telas mostra o aviso discreto
+ui|tests/dashboard-regressions.test.tsx#a resposta negada da fábrica anterior preserva o painel e os valores da fábrica selecionada
+ui|tests/dashboard-regressions.test.tsx#o painel usa o dia da fábrica e descarta valores e movimentos de um período anterior
+ui|tests/dashboard-regressions.test.tsx#preenchimento automático aplica as duas datas e mantém o período ao atualizar
+ui|tests/dashboard-regressions.test.tsx#uma atualização do material substitui o vencimento anterior e cancela a consulta ao sair do painel
+ui|tests/domain-access-history.test.ts#resultado do histórico soma as negativas repetidas
+ui|tests/domain-access-history.test.ts#rótulo do histórico: próprio, do catálogo de permissões ou da ação antiga
+ui|tests/domain-access-history.test.ts#toda ação gravada no histórico de acessos tem rótulo legível, sem repetir
+ui|tests/domain-access.test.ts#cadastro > perfil e equipes da pessoa
+ui|tests/domain-access.test.ts#cadastro > rótulos do escopo
+ui|tests/domain-access.test.ts#cadastro > seleção de ids
+ui|tests/domain-access.test.ts#iniciais ignoram partículas depois do primeiro nome
+ui|tests/domain-access.test.ts#mensagens de erro da administração
+ui|tests/domain-access.test.ts#regras de acesso > acesso herdado de equipes e perfil
+ui|tests/domain-access.test.ts#regras de acesso > applyRule substitui só a regra do mesmo escopo
+ui|tests/domain-access.test.ts#regras de acesso > isAllowed usa a exceção da mesma permissão e setor, senão a base
+ui|tests/domain-access.test.ts#regras de acesso > setAllowed grava só a diferença para a base
+ui|tests/domain-access.test.ts#rótulo da ação ou a própria chave
+ui|tests/domain-costs.test.ts#arredondamento > percentageOf com resultados positivos, nulos e negativos
+ui|tests/domain-costs.test.ts#arredondamento > portion arredonda ao centavo mais próximo, meio centavo para cima
+ui|tests/domain-costs.test.ts#formatação e unidades > asUnits aceita até treze dígitos e duas casas, até o máximo
+ui|tests/domain-costs.test.ts#formatação e unidades > percentuais são comissão, pagamento e imposto
+ui|tests/domain-costs.test.ts#formatação e unidades > rótulos e chaves das taxas
+ui|tests/domain-costs.test.ts#formatação e unidades > valores em reais e percentuais
+ui|tests/domain-costs.test.ts#negociação > canal incompleto usa a taxa fixa do produto na chave
+ui|tests/domain-costs.test.ts#negociação > margem usa o preço sugerido só com a mesma chave
+ui|tests/domain-costs.test.ts#negociação > modo preço parte da referência
+ui|tests/domain-costs.test.ts#negociação > preço acima de 100,00 vale no modo preço e não no desconto
+ui|tests/domain-costs.test.ts#oferta > offerInput usa o texto digitado ou a referência no modo preço
+ui|tests/domain-costs.test.ts#oferta > offerPrice por modo
+ui|tests/domain-costs.test.ts#oferta > offerPrice preserva o preço convertido só para a mesma referência
+ui|tests/domain-costs.test.ts#oferta > switchMode para desconto converte o preço até a referência
+ui|tests/domain-costs.test.ts#oferta > switchMode para preço e margem
+ui|tests/domain-costs.test.ts#resultado > preço zero não tem margem
+ui|tests/domain-costs.test.ts#resultado > sem alguma taxa, custo, preço ou referência
+ui|tests/domain-costs.test.ts#resultado > taxas, líquido, margem e diferença para a referência
+ui|tests/domain-costs.test.ts#settingChanges > percentual acima de 100% ou texto inválido anula tudo
+ui|tests/domain-costs.test.ts#settingChanges > referência zero é inválida
+ui|tests/domain-costs.test.ts#settingChanges > só os campos alterados, inclusive taxa fixa zero e texto vazio
+ui|tests/domain-costs.test.ts#settingChanges > valores iguais não geram mudança
+ui|tests/domain-costs.test.ts#targetTerms > condições enviadas à simulação
+ui|tests/domain-costs.test.ts#targetTerms > sem commission não há condições
+ui|tests/domain-costs.test.ts#targetTerms > sem fixed não há condições
+ui|tests/domain-costs.test.ts#targetTerms > sem payment não há condições
+ui|tests/domain-costs.test.ts#targetTerms > sem tax não há condições
+ui|tests/domain-costs.test.ts#taxas do canal > a taxa fixa do produto substitui a do canal
+ui|tests/domain-costs.test.ts#taxas do canal > feeAt calcula percentuais sobre o preço e repete a taxa fixa
+ui|tests/domain-costs.test.ts#taxas do canal > settingValue lê referência, taxa fixa do produto e taxas
+ui|tests/domain-costs.test.ts#visão parcial quando algum campo financeiro está oculto
+ui|tests/domain-dashboard.test.ts#acesso ao painel > Gestão da unidade: preços para vendas e custos para remessas
+ui|tests/domain-dashboard.test.ts#acesso ao painel > compras e ordens dependem da concessão da unidade
+ui|tests/domain-dashboard.test.ts#acesso ao painel > sem administração de usuários valem as concessões operacionais
+ui|tests/domain-dashboard.test.ts#acesso ao painel > sem o painel da unidade restam os blocos do Kanban
+ui|tests/domain-dashboard.test.ts#acesso ao painel > unidade gerenciada com o painel inteiro
+ui|tests/domain-dashboard.test.ts#acesso ao painel > valores de Gestão exigem a leitura e a concessão de Gestão
+ui|tests/domain-dashboard.test.ts#indicadores > cor pela palavra inteira
+ui|tests/domain-dashboard.test.ts#indicadores > grupos de movimentos
+ui|tests/domain-dashboard.test.ts#indicadores > montagem final entre colchetes
+ui|tests/domain-dashboard.test.ts#indicadores > plural simples
+ui|tests/domain-dashboard.test.ts#indicadores > totais em centavos ou inteiros
+ui|tests/domain-engineering.test.ts#catálogo > a classificação só acompanha materiais
+ui|tests/domain-engineering.test.ts#catálogo > busca por código e nome sem diferenciar maiúsculas
+ui|tests/domain-engineering.test.ts#catálogo > destinos de produção exigem material ativo com unidade ativa
+ui|tests/domain-engineering.test.ts#catálogo > itens por tipo do formulário
+ui|tests/domain-engineering.test.ts#catálogo > rótulos, tipos e valores iniciais
+ui|tests/domain-engineering.test.ts#corte > capacidade do corte
+ui|tests/domain-engineering.test.ts#corte > etapa de corte pelo nome ou a primeira do roteiro
+ui|tests/domain-engineering.test.ts#corte > minutos por kit só na etapa de corte com rendimento e tempo
+ui|tests/domain-engineering.test.ts#ficha técnica > editor volta agrupado por tipo com decimais exatos
+ui|tests/domain-engineering.test.ts#ficha técnica > ficha publicada vira editor com peças por placa
+ui|tests/domain-engineering.test.ts#ficha técnica > trocar etapas descarta minutos de etapas removidas
+ui|tests/domain-engineering.test.ts#ficha técnica > valores iniciais
+ui|tests/domain-engineering.test.ts#plano do laser > cortes completos por peça e minutos totais
+ui|tests/domain-engineering.test.ts#plano do laser > lote válido entre 1 e o maior inteiro do contrato
+ui|tests/domain-engineering.test.ts#plano do laser > peças com corte no roteiro ou com parâmetros
+ui|tests/domain-material-file.test.ts#conferência do arquivo > cabeçalho e colunas obrigatórios
+ui|tests/domain-material-file.test.ts#conferência do arquivo > códigos repetidos apontam as linhas
+ui|tests/domain-material-file.test.ts#conferência do arquivo > resultado de cada linha
+ui|tests/domain-material-file.test.ts#leitura do CSV > BOM fora do início faz parte do campo
+ui|tests/domain-material-file.test.ts#leitura do CSV > BOM inicial e finais de linha do Windows e do Mac antigo
+ui|tests/domain-material-file.test.ts#leitura do CSV > aspas incompletas ou fora do lugar
+ui|tests/domain-material-file.test.ts#leitura do CSV > campos aparados, aspas escapadas e linha física de cada registro
+ui|tests/domain-material-file.test.ts#leitura do CSV > descrição entre aspas com quebra de linha mantém a contagem
+ui|tests/domain-operations.test.ts#decimal > JsonDecimal guarda o texto válido e recusa o inválido
+ui|tests/domain-operations.test.ts#decimal > formato aceito pelo backend
+ui|tests/domain-operations.test.ts#estoque > intenções de estoque guardadas
+ui|tests/domain-operations.test.ts#estoque > rótulo da origem de um estorno vem do servidor quando a origem está em outra página
+ui|tests/domain-operations.test.ts#estoque > só inventário inicial e entradas são estornáveis, uma vez
+ui|tests/domain-operations.test.ts#estoque > títulos e mensagem de leitura
+ui|tests/domain-operations.test.ts#montagem > componentes que limitam a capacidade
+ui|tests/domain-operations.test.ts#montagem > faltas para separar kits
+ui|tests/domain-operations.test.ts#montagem > textos de falta e de separação
+ui|tests/domain-operations.test.ts#movimentos de peças > descrição da operação
+ui|tests/domain-operations.test.ts#movimentos de peças > estorno uma única vez e nunca de estorno
+ui|tests/domain-operations.test.ts#movimentos de peças > lugar atual das peças
+ui|tests/domain-operations.test.ts#movimentos de peças > rótulos, operações manuais e fluxos
+ui|tests/domain-operations.test.ts#plural > singular só para um
+ui|tests/domain-operations.test.ts#remessas > rótulos e serviços
+ui|tests/domain-operations.test.ts#remessas > texto do pagamento
+ui|tests/domain-operations.test.ts#remessas > totais, perdas e conclusão
+ui|tests/domain-production.test.ts#execução > material consumido na unidade da reserva
+ui|tests/domain-production.test.ts#execução > número da OS e peças no lote
+ui|tests/domain-production.test.ts#execução > percentual truncado da etapa
+ui|tests/domain-production.test.ts#intenção de apontamento > perda e consumo voltam como foram guardados
+ui|tests/domain-production.test.ts#intenção de apontamento > rejeita consumo ausente
+ui|tests/domain-production.test.ts#intenção de apontamento > rejeita consumo em texto
+ui|tests/domain-production.test.ts#intenção de apontamento > rejeita consumo inválido
+ui|tests/domain-production.test.ts#intenção de apontamento > rejeita consumo sem material
+ui|tests/domain-production.test.ts#intenção de apontamento > rejeita dados ausentes
+ui|tests/domain-production.test.ts#intenção de apontamento > rejeita etapa negativa
+ui|tests/domain-production.test.ts#intenção de apontamento > rejeita id da OS inválido
+ui|tests/domain-production.test.ts#intenção de apontamento > rejeita nenhuma peça
+ui|tests/domain-production.test.ts#intenção de apontamento > rejeita nulo
+ui|tests/domain-production.test.ts#intenção de apontamento > rejeita perda fracionária
+ui|tests/domain-production.test.ts#intenção de apontamento > rejeita perda negativa
+ui|tests/domain-production.test.ts#intenção de apontamento > rejeita peça negativa
+ui|tests/domain-production.test.ts#intenção de apontamento > rejeita quantidade negativa
+ui|tests/domain-production.test.ts#intenção de apontamento > rejeita requisição inválida
+ui|tests/domain-production.test.ts#intenção de apontamento > sem perda, a perda não é enviada
+ui|tests/domain-production.test.ts#intenção de conferência
+ui|tests/domain-production.test.ts#intenção de criar OS > devolve só os campos aceitos
+ui|tests/domain-production.test.ts#intenção de criar OS > rejeita dados ausentes
+ui|tests/domain-production.test.ts#intenção de criar OS > rejeita id inválido
+ui|tests/domain-production.test.ts#intenção de criar OS > rejeita lista
+ui|tests/domain-production.test.ts#intenção de criar OS > rejeita nome ausente
+ui|tests/domain-production.test.ts#intenção de criar OS > rejeita nome longo
+ui|tests/domain-production.test.ts#intenção de criar OS > rejeita nulo
+ui|tests/domain-production.test.ts#intenção de criar OS > rejeita produto inválido
+ui|tests/domain-production.test.ts#intenção de criar OS > rejeita quantidade zero
+ui|tests/domain-production.test.ts#intenção de criar OS > rejeita versão zero
+ui|tests/domain-production.test.ts#kanban > chave da raia
+ui|tests/domain-production.test.ts#kanban > raias por etapa e concluídos pela última etapa do roteiro inteiro
+ui|tests/domain-production.test.ts#ordem de produção > produtos pela versão mais recente e revisões da mais nova para a mais antiga
+ui|tests/domain-production.test.ts#ordem de produção > rótulos e unidade do lote
+ui|tests/domain-production.test.ts#ordem de produção > texto da liberação
+ui|tests/domain-production.test.ts#ordem de produção > título da liberação
+ui|tests/engineering-draft.test.tsx#o rascunho esquecido pode ser excluído depois de confirmar
+ui|tests/engineering-draft.test.tsx#o rascunho salvo volta depois de recarregar e continua na mesma revisão
+ui|tests/engineering-draft.test.tsx#quem não edita fichas não consulta o rascunho
+ui|tests/engineering-editor.test.tsx#adiciona o item ao fim da composição mista e permite trocar seu tipo no lugar
+ui|tests/engineering-editor.test.tsx#cancelar Novo fecha o cadastro e mantém as alterações da composição
+ui|tests/engineering-editor.test.tsx#cancelar a composição volta à publicação e preserva somente o rascunho salvo
+ui|tests/engineering-editor.test.tsx#cancelar a primeira composição permite recomeçar no mesmo produto
+ui|tests/engineering-editor.test.tsx#classifica um material já cadastrado como subproduto
+ui|tests/factory-dashboard.test.tsx#etapa formata a quantidade inteira das três ordens sem arredondar as últimas peças
+ui|tests/factory-dashboard.test.tsx#operador vê etapas e uma falha pode ser recuperada sem apresentar saldo zero
+ui|tests/factory-dashboard.test.tsx#reabre expedição, liberação e compra estornada e recupera a consulta da Gestão
+ui|tests/factory-dashboard.test.tsx#reconsulta no foco e durante o turno e interrompe ao sair do painel
+ui|tests/factory-dashboard.test.tsx#saldos têm origem selecionada, datas só alteram movimentos e valores reconciliam
+ui|tests/factory-dashboard.test.tsx#uma baixa que completa 168 horas sai do alerta sem aguardar outra movimentação
+ui|tests/industrial.test.tsx#Compras permite repetir uma consulta indisponível
+ui|tests/industrial.test.tsx#Correções permite repetir uma consulta indisponível
+ui|tests/industrial.test.tsx#Custos permite repetir uma consulta indisponível
+ui|tests/industrial.test.tsx#Painel permite repetir uma consulta indisponível
+ui|tests/industrial.test.tsx#Planejamento permite repetir uma consulta indisponível
+ui|tests/industrial.test.tsx#Terceiros permite repetir uma consulta indisponível
+ui|tests/industrial.test.tsx#Vendas permite repetir uma consulta indisponível
+ui|tests/industrial.test.tsx#a origem de um estorno no painel abre a compra correspondente
+ui|tests/industrial.test.tsx#abre o lote indicado no painel, discrimina a unidade e repõe perdas antes da entrega final
+ui|tests/industrial.test.tsx#atualizar resumo relê o consumo da semana
+ui|tests/industrial.test.tsx#compras filtram período e fornecedor e estornam pela origem
+ui|tests/industrial.test.tsx#conferências do intermediário mostram data, conferente e quantidades, sem o código interno
+ui|tests/industrial.test.tsx#consulta de montagem recupera as OS e permite conferir uma separação cancelada em modo leitura
+ui|tests/industrial.test.tsx#correção identifica a conferência por data, conferente e quantidade e envia revisão e justificativa
+ui|tests/industrial.test.tsx#custos exigem taxas por etapa e identificam material sem compra
+ui|tests/industrial.test.tsx#ficha aberta pelo painel simula, separa componentes pela OS e libera o restante
+ui|tests/industrial.test.tsx#lançamento retoma a mesma chave após perder resposta e descarta rejeição definitiva
+ui|tests/industrial.test.tsx#mostra módulos liberados no menu do posto
+ui|tests/industrial.test.tsx#painel filtra datas, abre origem e só exibe áreas autorizadas
+ui|tests/industrial.test.tsx#planejamento exige OS para simular, explica o movimento e mostra a reposição antes do resumo
+ui|tests/industrial.test.tsx#planejamento mostra o gargalo, movimenta peças, estorna e simula reposição
+ui|tests/industrial.test.tsx#reposição recupera a consulta e mostra saldo acima do consumo
+ui|tests/industrial.test.tsx#resumo de reposição atualiza quando a primeira baixa sai da janela sem outra operação
+ui|tests/industrial.test.tsx#só o administrador corrige o inventário inicial de kits, com motivo
+ui|tests/industrial.test.tsx#terceiros exibem remessa parcial e lançam o retorno
+ui|tests/industrial.test.tsx#terceiros somam as perdas do lote e mostram datas no formato brasileiro
+ui|tests/industrial.test.tsx#vendas abre inventário inicial e filtra o histórico
+ui|tests/intermediate-cost.test.tsx#o administrador corrige a estimativa da OS aberta, com motivo
+ui|tests/intermediate-cost.test.tsx#sem administração, ou com a OS encerrada, a correção da estimativa não aparece
+ui|tests/item-photo.test.tsx#a foto salva que não carrega oferece Tentar novamente e aparece na nova consulta
+ui|tests/item-photo.test.tsx#descarta a leitura com erro sem reenviar a seleção anterior
+ui|tests/item-photo.test.tsx#mostra a foto, preserva ao salvar dados e remove somente por ação explícita
+ui|tests/item-photo.test.tsx#valida formato e tamanho e envia a nova foto junto com o cadastro
+ui|tests/kanban.test.tsx#UI-KAN corte da Casinha Branca consome 12 placas e libera peças para limpeza
+ui|tests/kanban.test.tsx#a perda de acesso à etapa entre a lista e o detalhe permite voltar ao quadro
+ui|tests/kanban.test.tsx#a perda de acesso à peça entre a lista e o detalhe permite voltar ao quadro
+ui|tests/kanban.test.tsx#apontamento registra só a perda da etapa e mostra as perdas no histórico
+ui|tests/kanban.test.tsx#ausência de ordem liberada e falha da consulta permitem atualizar o quadro
+ui|tests/kanban.test.tsx#bloqueia clique duplo e conserva um apontamento posterior no armazenamento
+ui|tests/kanban.test.tsx#campos liberados da etapa aparecem no cartão e no detalhe do operador sem acesso às ordens
+ui|tests/kanban.test.tsx#consulta permite filtrar o quadro e abrir o histórico das peças concluídas
+ui|tests/kanban.test.tsx#duas peças no mesmo corte compartilham a coluna e um envio pendente identifica a etapa original
+ui|tests/kanban.test.tsx#ligação entre OS e quadro preserva a seleção e mostra as reservas após consumo
+ui|tests/kanban.test.tsx#o histórico de apontamentos fica oculto para quem só aponta
+ui|tests/kanban.test.tsx#quem administra os acessos consulta o histórico de apontamentos com pessoa e perdas
+ui|tests/kanban.test.tsx#uma confirmação perdida pode ser recuperada após recarregar e reenviar a mesma chave
+ui|tests/kanban.test.tsx#valida quantidade e consumo, atualiza saldos recusados e registra uma etapa sem material
+ui|tests/laser.test.tsx#arredonda cada peça para cortes inteiros antes de somar os minutos
+ui|tests/laser.test.tsx#contabiliza somente as operações de corte do roteiro
+ui|tests/laser.test.tsx#explica parâmetros incompletos e lote inválido
+ui|tests/laser.test.tsx#recalcula cortes inteiros por peça nos limites de fichas atuais e antigas
+ui|tests/material-preview.test.tsx#abre e corrige o arquivo de prévia
+ui|tests/material-preview.test.tsx#prévia de materiais por linha
+ui|tests/new-unit-dialog.test.tsx#Esc tira o foco do ⓘ da família, e as outras teclas não
+ui|tests/new-unit-dialog.test.tsx#no modo estrito a janela abre uma vez só e, sem unidades, diz que não há nenhuma
+ui|tests/new-unit-dialog.test.tsx#o erro do servidor fica na janela e Cancelar fecha sem escolher unidade
+ui|tests/production-intents.test.ts#apontamento offline aceita só perda e recusa contagens vazias ou negativas
+ui|tests/production.test.tsx#UI-OS conferir 30 kits e retomar a entrada após perder a resposta
+ui|tests/production.test.tsx#UI-OS criar e liberar a ordem de 100 kits confirma a reserva de 30 placas
+ui|tests/production.test.tsx#UI-OS recupera a consulta e atualiza o saldo após recusar um lote
+ui|tests/production.test.tsx#a correção da conferência e a fila de divergências só aparecem a quem corrige na unidade inteira
+ui|tests/production.test.tsx#a fila de divergências abre a OS correspondente
+ui|tests/production.test.tsx#a impressão de uma OS setorial usa apenas seu roteiro e omite os totais de materiais da unidade
+ui|tests/production.test.tsx#consulta a diferença do custeio no encerramento da produção conferida
+ui|tests/production.test.tsx#criação rejeitada libera a correção dos dados para uma nova tentativa
+ui|tests/production.test.tsx#dois acionamentos antes da resposta enviam uma só criação e liberação
+ui|tests/production.test.tsx#encerramento preserva recebimentos e permite consultar o motivo
+ui|tests/production.test.tsx#liberação recusada preserva o rascunho e a mesma OS pode ser reenviada após falha de rede
+ui|tests/production.test.tsx#lista de OS anda pelas páginas pelo cursor do servidor e volta às mais recentes
+ui|tests/production.test.tsx#listas e detalhe permitem tentar novamente, incluindo uma unidade sem fichas
+ui|tests/production.test.tsx#ordem consultada usa a ficha da criação e separa consulta, criação e liberação
+ui|tests/production.test.tsx#ordem sem matéria-prima informa que a ficha dispensa reserva
+ui|tests/production.test.tsx#recupera a criação após perda de resposta usando a mesma chave e os mesmos dados
+ui|tests/production.test.tsx#registra a estimativa do custeio, confere 58 placas e registra a avaria
+ui|tests/purchases-summary.test.tsx#o resumo de compras espera a digitação do fornecedor, como a lista
+ui|tests/purchases-summary.test.tsx#o resumo de compras mostra último preço e custo médio em reais
+ui|tests/purchases.test.tsx#a compra com resposta perdida é reenviada com a mesma chave e os mesmos dados
+ui|tests/purchases.test.tsx#o histórico de compras anda para as mais antigas pelo cursor e volta às mais recentes
+ui|tests/reload-tab.test.tsx#clicar de novo na aba aberta recarrega a tela sem perguntar quando nada foi alterado
+ui|tests/reload-tab.test.tsx#com um cadastro alterado e não salvo, pergunta antes de recarregar e descarta só na confirmação
+ui|tests/reload-tab.test.tsx#com um cadastro alterado e não salvo, pergunta antes de trocar de aba e só sai na confirmação
+ui|tests/reload-tab.test.tsx#formulário enviado ou fechado não conta como alteração pendente
+ui|tests/reload-tab.test.tsx#no modo estrito a janela de confirmação abre uma vez só
+ui|tests/sale-terms.test.ts#resume só as taxas configuradas e o líquido, arredondando cada percentual ao centavo
+ui|tests/sales.test.tsx#abre a expedição apontada pela Gestão quando uma venda tem duas saídas
+ui|tests/sales.test.tsx#cancela uma reserva, recupera a leitura de expedições e explica o histórico legado
+ui|tests/sales.test.tsx#escolher produto e canal já traz o preço sugerido e calcula as taxas, e o preço continua editável
+ui|tests/sales.test.tsx#histórico anda para as vendas mais antigas e volta às mais recentes
+ui|tests/sales.test.tsx#histórico segue acessível quando falha a consulta de canais e canal desativado não preenche venda nova
+ui|tests/sales.test.tsx#leva a negociação a Vendas e reenvia a mesma intenção após perder a resposta e desabilitar o canal
+ui|tests/sales.test.tsx#reenvia venda textual legada mesmo quando o canal já não aparece e há outro rascunho
+ui|tests/sales.test.tsx#registra uma venda e consulta o total no histórico
+ui|tests/sales.test.tsx#seleciona a venda, expede e registra estorno e inspeção independentes
+ui|tests/sales.test.tsx#trocar Canal remove o preço negociado e a referência da venda
+ui|tests/sales.test.tsx#trocar Produto remove o preço negociado e a referência da venda
+ui|tests/shared.test.tsx#a mensagem do domínio vem só do corpo do contrato; o corpo padrão do servidor usa o texto da tela
+ui|tests/shared.test.tsx#comando idempotente > a intenção fica codificada no armazenamento e a gravada sem codificar ainda é lida
+ui|tests/shared.test.tsx#comando idempotente > intenção fora do formato não chega ao armazenamento nem ao servidor
+ui|tests/shared.test.tsx#comando idempotente > resposta perdida mantém a intenção; recusa a descarta; clique duplo envia uma vez
+ui|tests/shared.test.tsx#comando idempotente > sair apaga os comandos guardados e preserva o resto da aba
+ui|tests/shared.test.tsx#datas no fuso da fábrica > a semana vai do domingo até hoje no calendário da unidade
+ui|tests/shared.test.tsx#datas no fuso da fábrica > o dia civil depende do fuso, não do navegador
+ui|tests/shared.test.tsx#datas no fuso da fábrica > período de consulta vai até 1 ano
+ui|tests/shared.test.tsx#datas no fuso da fábrica > semana ISO pertence ao ano da quinta-feira
+ui|tests/shared.test.tsx#decimal > aceita vírgula, devolve o texto canônico e respeita 12 inteiros e 6 casas
+ui|tests/shared.test.tsx#decimal > positivo exige um dígito diferente de zero
+ui|tests/shared.test.tsx#dinheiro preserva centavos além do inteiro seguro
+ui|tests/shared.test.tsx#formatos e chaves > chave pelo conteúdo numera as repetições
+ui|tests/shared.test.tsx#formatos e chaves > quantidade agrupa milhares e corta zeros finais
+ui|tests/shared.test.tsx#o pedido nunca sai de /api/ na própria origem
+ui|tests/shared.test.tsx#refresh mantém o valor na tela até a nova leitura; reload volta a consultar
+ui|tests/shared.test.tsx#rotas na URL > ida e volta de { page: 'kanban', stage: '#finished' }
+ui|tests/shared.test.tsx#rotas na URL > ida e volta de { page: 'order', orderId: 'os/1' }
+ui|tests/shared.test.tsx#rotas na URL > ida e volta de { page: 'planning', …(2) }
+ui|tests/shared.test.tsx#rotas na URL > ida e volta de { page: 'sales', saleId: 's', …(1) }
+ui|tests/shared.test.tsx#rotas na URL > ida e volta de { page: 'stock', materialId: 'mdf' }
+ui|tests/shared.test.tsx#rotas na URL > parâmetros inválidos caem na página-base
+ui|tests/shared.test.tsx#toda ação operacional do catálogo do banco tem rótulo
+ui|tests/shift-navigation.test.tsx#compra aberta pelo painel mantém a origem, permite voltar ao histórico e repetir o resumo
+ui|tests/shift-navigation.test.tsx#painel com acesso parcial abre a compra histórica e distingue uma entrega singular
+ui|tests/shift-navigation.test.tsx#produção interna identifica a OS, a conferência e a pessoa no extrato do intermediário
+ui|tests/stock.test.tsx#UI-EST abrir 100 placas atualiza os saldos e o extrato do material
+ui|tests/stock.test.tsx#as três abas funcionam mesmo quando uma categoria está vazia ou indisponível
+ui|tests/stock.test.tsx#atalho para subproduto abre a aba correta, sua foto, um saldo e os produtos pai
+ui|tests/stock.test.tsx#conflito descarta a tentativa recusada e consulta o saldo atualizado
+ui|tests/stock.test.tsx#consulta sem concessão de escrita preserva casas decimais e ignora leitura atrasada
+ui|tests/stock.test.tsx#consumo no corte mostra a baixa e protege o vínculo com a OS
+ui|tests/stock.test.tsx#custo do inventário inicial mostra a recusa do servidor e, sem custo, 'não informado' para quem só consulta
+ui|tests/stock.test.tsx#custo do inventário inicial some sem o campo de custos e é só leitura para quem não é administrador
+ui|tests/stock.test.tsx#custo do inventário inicial é salvo em reais e volta com duas casas
+ui|tests/stock.test.tsx#encerramento identifica a OS e a quantidade liberada no extrato
+ui|tests/stock.test.tsx#entrada decimal e estorno confirmado conservam valor e origem
+ui|tests/stock.test.tsx#erro de consulta permite nova tentativa e trata lista vazia ou material inativo
+ui|tests/stock.test.tsx#extrato anda pelas páginas antigas e um lançamento volta para a mais recente
+ui|tests/stock.test.tsx#mostra a conferência, a OS e o responsável pela entrada de produção interna
+ui|tests/stock.test.tsx#o item recém-cadastrado abre na aba da sua categoria
+ui|tests/stock.test.tsx#permite reler separadamente o saldo do produto e sua foto
+ui|tests/stock.test.tsx#recuperação por extrato reconhece entrada já registrada pelo servidor
+ui|tests/stock.test.tsx#uma resposta antiga de abertura preserva o reenvio pendente de uma entrada posterior
+ui|tests/stock.test.tsx#uma resposta perdida conserva a intenção após recarregar, incluindo o estorno
+ui|tests/tenant.test.ts#endereço sem empresa não inicia login, e falha da API não vira empresa
+ui|tests/tenant.test.ts#o endereço leva à empresa e ao realm do seu login
+ui|tests/ui.test.tsx#Estoque e Ordens de produção seguem a ação antiga na unidade legada e a do perfil na gerenciada
+ui|tests/ui.test.tsx#UI-A1 carregamento, equipe, lista vazia, erro e saída
+ui|tests/ui.test.tsx#UI-E2 cadastros, rascunho e histórico consultável
+ui|tests/ui.test.tsx#entrada indisponível e conta suspensa
+ui|tests/ui.test.tsx#estação de turno identifica o portal e o módulo em uso
+ui|tests/ui.test.tsx#inicialização OIDC, renovação e saída
+ui|tests/ui.test.tsx#login indisponível
+ui|tests/ui.test.tsx#o item Equipe só aparece para quem tem algum setor para consultar
+ui|tests/ui.test.tsx#seleção de unidade, setores e revogação
+ui|tests/unit-field-projections.test.tsx#a navegação usa as ações de leitura e escrita válidas para a unidade
+ui|tests/unit-field-projections.test.tsx#compras exibe fornecedores, materiais e quantidades quando o gasto está oculto
+ui|tests/unit-field-projections.test.tsx#lote liberado mantém a data de liberação com preço oculto
+ui|tests/unit-field-projections.test.tsx#remessa sem valores conserva lotes e histórico físico
+ui|tests/user-administration.test.tsx#a busca de pessoas vai ao servidor e avisa quando a lista falha
+ui|tests/user-administration.test.tsx#a lista de pessoas, em ordem de nome, pagina por Próximos e Anteriores
+ui|tests/user-administration.test.tsx#a prévia pode falhar e ser consultada novamente, com campos retornados pelo servidor
+ui|tests/user-administration.test.tsx#cadastra e exclui setores na tela de equipes e mostra o perfil de cada integrante
+ui|tests/user-administration.test.tsx#carrega a visão do operador do servidor e confirma exclusão com o nome histórico
+ui|tests/user-administration.test.tsx#cria e edita perfis com alcance, descrição e acessos
+ui|tests/user-administration.test.tsx#distingue cadastro vazio de operação indisponível
+ui|tests/user-administration.test.tsx#edita integrantes e acessos de equipe, cria e confirma a exclusão separadamente
+ui|tests/user-administration.test.tsx#edita o e-mail de recuperação e avisa que a senha de um administrador é só dele
+ui|tests/user-administration.test.tsx#edita o nome de quem tem login em branco e preserva as credenciais
+ui|tests/user-administration.test.tsx#edita um perfil em uso avisando quantos o usam e o exclui pela revisão
+ui|tests/user-administration.test.tsx#envia a senha temporária digitada na edição e limpa o campo ao reabrir
+ui|tests/user-administration.test.tsx#indica o campo inválido e mantém o foco no aviso de uma edição recusada
+ui|tests/user-administration.test.tsx#informa recusa 400 sem atualizar os dados localmente
+ui|tests/user-administration.test.tsx#informa recusa 403 sem atualizar os dados localmente
+ui|tests/user-administration.test.tsx#informa recusa 500 sem atualizar os dados localmente
+ui|tests/user-administration.test.tsx#informa recusa 503 sem atualizar os dados localmente
+ui|tests/user-administration.test.tsx#não apresenta cadastros, prévias ou operações quando a leitura falha
+ui|tests/user-administration.test.tsx#o histórico de acessos mostra quem fez o quê, soma negativas e pagina para trás
+ui|tests/user-administration.test.tsx#o histórico indisponível oferece nova tentativa
+ui|tests/user-administration.test.tsx#o perfil escolhido já marca os acessos dele, e a ficha envia o perfil
+ui|tests/user-administration.test.tsx#o setor ainda usado por regra pessoal ou função não sai, e a tela diz por quê
+ui|tests/user-administration.test.tsx#preserva a edição do usuário e orienta como conferir a gravação após um 503
+ui|tests/user-administration.test.tsx#preserva o formulário na recusa e recarrega a ficha do servidor
+ui|tests/user-administration.test.tsx#remove a exceção de todos os setores sem descartar a regra específica
+ui|tests/user-administration.test.tsx#respeita as capacidades recebidas, exibe o resumo e usa o estado negativo da prévia
+ui|tests/user-administration.test.tsx#seleciona outro usuário e reflete o perfil e o resumo fornecidos
+ui|tests/user-administration.test.tsx#sem setores, a tela de equipes orienta a cadastrar o setor primeiro
+ui|tests/user-administration.test.tsx#sincroniza o perfil e o controle Administrador, preserva as regras por setor e espera confirmação
+ui|tests/user-administration.test.tsx#vem marcado o que a equipe concede e Marcar todos alterna o módulo inteiro
+ui|tests/workbook-production.test.tsx#confere lote, quantidades e roteiro impresso contra as doze linhas da ordem selecionada no Excel
+ui|tests/workbook-production.test.tsx#confere necessidade, rendimento, cortes, minutos por kit e carga das onze linhas de laser com o Excel
+unit|erp.AdministrationRulesTest#auditHistoryTravelsWithEveryColumnAndTheNextCursor
+unit|erp.AdministrationRulesTest#directoryTravelsWithTeamsSectorsModulesAndProfiles
+unit|erp.AdministrationRulesTest#emailIsOptionalButMustLookLikeAnAddress
+unit|erp.AdministrationRulesTest#membershipChangeListsWhoLeftWhoJoinedAndWhoseRevisionAdvances
+unit|erp.AdministrationRulesTest#peopleTravelWithTheirRoleTeamsAndEffectiveAccess
+unit|erp.AdministrationRulesTest#personCreationReplaysOnlyTheSameUntouchedRecord
+unit|erp.AdministrationRulesTest#personInputKeepsWhatArrivedAndScopesPrintTheirKey
+unit|erp.AdministrationRulesTest#personNameLoginAndPasswordHaveBounds
+unit|erp.AdministrationRulesTest#profileNeedsNameScopeAndKnownKeysAndReplaysOnlyAnUntouchedCopy
+unit|erp.AdministrationRulesTest#profileTeamAndSectorInputsKeepWhatArrived
+unit|erp.AdministrationRulesTest#profilesNeedANameAKnownScopeAndValidRights
+unit|erp.AdministrationRulesTest#ruleChangesListEachScopeThatChanged
+unit|erp.AdministrationRulesTest#rulesAreUniqueKnownAndDecided
+unit|erp.AdministrationRulesTest#sectorCodeComesFromTheNameWithoutAccentsOrSpaces
+unit|erp.AdministrationRulesTest#staleRevisionsAreConflicts
+unit|erp.AdministrationRulesTest#teamsBelongToASectorOfThePlant
+unit|erp.AuthorityTest#authorityKeepsTheFactsItWasBuiltFrom
+unit|erp.AuthorityTest#legacyAndAdministratorRulesKeepExistingAndNewPrivilegedFieldsSeparate
+unit|erp.AuthorityTest#openingAModuleAndGrantingFieldsAreIndependentAndScopedToTheSameRecord
+unit|erp.AuthorityTest#personalOverridesBeatTheTeamAndSectorOverridesBeatTheUnitDefault
+unit|erp.AuthorityTest#storedKeysResolveAndAnUnknownOneIsCorruptData
+unit|erp.AuthorityTest#unitFlagsDoNotAdvertiseDashboardFieldsHiddenInAnySector
+unit|erp.CostRulesTest#aPurchasePricesTheMaterialBeforeItsOpeningCost
+unit|erp.CostRulesTest#channelChangesValidateNameAndRatesBeforeSaving
+unit|erp.CostRulesTest#channelPercentagesTakeUpToSixDecimals
+unit|erp.CostRulesTest#hiddenFieldsLeaveOnlyTheRecipe
+unit|erp.CostRulesTest#inputsAreChecked
+unit|erp.CostRulesTest#internalCostSpreadsTheFinalTotalOverApprovedUnits
+unit|erp.CostRulesTest#internalEstimateKeepsTheTrimmedSourceAndOnlyAcceptsTheSameRepetition
+unit|erp.CostRulesTest#legacyAccountsSeeEveryFieldAndManagedOnesOnlyTheirGrants
+unit|erp.CostRulesTest#listingKeepsAbsentFieldsAndHidesWhatTheReaderCannotSee
+unit|erp.CostRulesTest#priceDividesDirectCostPlusFeeByWhatTheChannelLeaves
+unit|erp.CostRulesTest#quoteLeavesThePriceOpenWithoutPurchasesAndRejectsFullDeductions
+unit|erp.CostRulesTest#quoteTravelsWithEachMaterialLineAndStageCost
+unit|erp.CostRulesTest#storedChannelsReplaceDefaultsInPlaceAndCustomOnesFollow
+unit|erp.CostRulesTest#valuationReportsEstimateFinalCostAndRemainder
+unit|erp.CostRulesTest#withoutChannelTheSimulationIsOnlyIndustrial
+unit|erp.DirectoryIdentityTest#configurationReportsOnlyThePresenceOfServiceCredentials
+unit|erp.DirectoryIdentityTest#directoryFailuresKeepTheirMeaningAndNeverAcceptAnUncorrelatedSubject
+unit|erp.DirectoryIdentityTest#eachClientIsAdministeredInItsOwnRealmWithItsOwnSecret
+unit|erp.DirectoryIdentityTest#firstLoginRequiresAPasswordChangeAndRetriesDoNotClaimExistingUsers
+unit|erp.DomainJsonContractTest#domainJsonMatchesTheRecordedContract
+unit|erp.EngineeringRulesTest#catalogRulesDependOnTheKind
+unit|erp.EngineeringRulesTest#draftEditsAdvanceTheRevisionUntilPublished
+unit|erp.EngineeringRulesTest#draftTravelsWithEveryPieceAndItsCuttingParameters
+unit|erp.EngineeringRulesTest#onlyTheCurrentUnpublishedDraftIsRemoved
+unit|erp.EngineeringRulesTest#onlyUnusedItemsAreRemoved
+unit|erp.EngineeringRulesTest#photosAbove4MegapixelsAreRefused
+unit|erp.EngineeringRulesTest#publishedSheetListsStepsOnceInRouteOrder
+unit|erp.EngineeringRulesTest#snapshotCopiesActiveRegistrationsAndSumsStageMinutes
+unit|erp.EngineeringRulesTest#staleDraftRevisionConflicts
+unit|erp.ErpSchemaTest#demoOnlyWhenEnabled
+unit|erp.FactoryChangesLimitTest#eachPersonKeepsAtMostTenWaits
+unit|erp.FactoryChangesLimitTest#theFactoryKeepsAtMostTwoHundredWaits
+unit|erp.FoundationRulesTest#applicationClockIsUtc
+unit|erp.FoundationRulesTest#clientAddressIsTheCurrentRequestAddressUpTo45Characters
+unit|erp.FoundationRulesTest#positiveDecimalsRejectZero
+unit|erp.FoundationRulesTest#requestsWithoutTokenAreForbidden
+unit|erp.FoundationRulesTest#unavailableDependencyAnswers503WithMessage
+unit|erp.KernelInputsTest#businessDatesStayBetween2000AndToday
+unit|erp.KernelInputsTest#centsAreExactAndShareTheUnitPriceCeiling
+unit|erp.KernelInputsTest#loginsAreLowercaseAsciiOnly
+unit|erp.KernelInputsTest#moneyHasTwoPlacesAndACeiling
+unit|erp.KernelInputsTest#pageCarriesTheCursorOfTheLastShownRowOnlyWhenAnotherPageExists
+unit|erp.KernelInputsTest#positiveDecimalsRejectZeroAndMalformedText
+unit|erp.KernelInputsTest#queryPeriodsMayTouchBothEndsOfTheSupportedRange
+unit|erp.KernelInputsTest#searchIsCleanBoundedAndMatchesLikeWildcardsLiterally
+unit|erp.KernelInputsTest#textDropsControlAndInvisibleCharactersAndLimitsLength
+unit|erp.KernelValuesTest#decimalHelpersAndReason
+unit|erp.KernelValuesTest#eventsAndShownValuesCarryWhatTheyWereBuiltWith
+unit|erp.KernelValuesTest#guardsRaiseInvalidOrConflictWithTheGivenMessage
+unit|erp.KernelValuesTest#keyedEntriesAreFoundByTheirStableKey
+unit|erp.KernelValuesTest#keyedPageDropsTheSortColumnButKeepsItInTheCursor
+unit|erp.KernelValuesTest#moneyKeepsCentsAndComparesByValue
+unit|erp.KernelValuesTest#quantityIsExactAndPlain
+unit|erp.KernelValuesTest#reasonDropsInvisibleCharacters
+unit|erp.KernelValuesTest#reasonRefusalNamesTheLimit
+unit|erp.MigrationsTest#platformFirstAndOnlyItRefusesAnUnknownDatabase
+unit|erp.MigrationsTest#twoModulesWithTheSameKeyAreRefused
+unit|erp.OutsourcingRulesTest#aRepeatedDispatchMustCarryTheSameData
+unit|erp.OutsourcingRulesTest#balancesFollowReturnsLossesAndSupplements
+unit|erp.OutsourcingRulesTest#completionUsesTheLatestOfAllEarlierReturns
+unit|erp.OutsourcingRulesTest#deliveriesAndSupplementsNeedANoteAndAQuantity
+unit|erp.OutsourcingRulesTest#dispatchFitsTheReleasedOrderCapacity
+unit|erp.OutsourcingRulesTest#dispatchValidatesPartnerPriceAndPiece
+unit|erp.OutsourcingRulesTest#externalLotKeepsPhysicalBalanceOnEveryDayAndReleasesOnCompletion
+unit|erp.OutsourcingRulesTest#externalLotReplaysOnlyIdenticalRecords
+unit|erp.OutsourcingRulesTest#lotsTravelWithTheirReturnsSupplementsAndBalances
+unit|erp.OutsourcingRulesTest#onlyAnOrderPieceLinkedToTheCatalogGoesToAPartner
+unit|erp.OutsourcingRulesTest#pieceContractRequiresAnExistingPiece
+unit|erp.OutsourcingRulesTest#returnedPiecesGoToTheSingleHomonymMaterial
+unit|erp.OutsourcingRulesTest#returnsAndSupplementsNeedNoteAndQuantity
+unit|erp.OutsourcingRulesTest#returnsAreReplayedOrAcceptedWithinThePhysicalBalanceOfEachDay
+unit|erp.OutsourcingRulesTest#supplementsOnlyReplaceLossesOfCompletionContracts
+unit|erp.OutsourcingRulesTest#theLastReturnCompletesTheContractOnTheLatestReturnDate
+unit|erp.PermissionRulesTest#legacyRulesAreMaterializedForTheFirstEdit
+unit|erp.PermissionRulesTest#oldActionsTranslateToTheCatalogAndBack
+unit|erp.PermissionRulesTest#ordersCorrectUnitFollowsTheCorrectionRoutes
+unit|erp.PermissionRulesTest#outsourcingWriteUnitNeedsTheWholeUnitAndEveryOutsourcingField
+unit|erp.PermissionRulesTest#revisionHashesACanonicalTextOfEverythingThatDefinesTheAuthority
+unit|erp.PermissionRulesTest#summaryListsGrantedActionsAndWhereTheyHold
+unit|erp.PermissionRulesTest#summaryNamesEachModuleAndItsGrantedActions
+unit|erp.PermissionRulesTest#theCatalogOnlyListsKeysThatSomethingChecks
+unit|erp.PermissionRulesTest#unitSuffixesNeedTheWholeUnitAndEveryFieldOfFullRecordModules
+unit|erp.PermissionRulesTest#workContextTravelsWithEachUnitItsMenuAndItsRevision
+unit|erp.PermissionRulesTest#writeUnitIsOnlyForFullRecordModules
+unit|erp.PermissionRulesTest#writingPurchasesAndOutsourcingNeedsOnlyTheRemainingFields
+unit|erp.PhotoContentTest#acceptsPngAndJpegMatchingTheDeclaredFormat
+unit|erp.PhotoContentTest#pixelsAreLimitedTo4Megapixels
+unit|erp.PhotoContentTest#sizeIsLimitedTo512KiBIncludingTheLastByte
+unit|erp.PhotoContentTest#unreadableContentIsRejected
+unit|erp.ProductionRulesTest#closingNeedsAReleasedOrderWithNothingAtPartners
+unit|erp.ProductionRulesTest#creationKeyRepeatsOnlyWithTheSameProductVersionAndBatch
+unit|erp.ProductionRulesTest#intermediateChecksAddUpToTheBatch
+unit|erp.ProductionRulesTest#kitReceiptsStayWithinTheBatchAndLeaveRoomForPartners
+unit|erp.ProductionRulesTest#kitReceiptsStopAtWhatTheLastStepFinished
+unit|erp.ProductionRulesTest#materialsSumRepeatedLinesWithinLedgerPrecision
+unit|erp.ProductionRulesTest#recountIsAppliedOrHeldByTheAvailableBalance
+unit|erp.ProductionRulesTest#stageLossLeavesTheStepWithoutReachingTheNextOne
+unit|erp.ProductionRulesTest#statusFollowsReleaseAndClosure
+unit|erp.PublishedBodyTest#actorIsLeftOutWithoutPeopleAccess
+unit|erp.PublishedBodyTest#publishedBodyIsReturnedAsRecorded
+unit|erp.ReadinessTest#notReadyWhileAnyModuleLacksMigrations
+unit|erp.ReadinessTest#notReadyWithAFailedMigration
+unit|erp.ReadinessTest#notReadyWithoutAppliedMigrationsOrDirectory
+unit|erp.ReadinessTest#readyOnlyWithMigrationsAndDirectory
+unit|erp.ReportGateTest#reportsBeyondTheSlotsWaitAndThenGiveUp
+unit|erp.RoutingRulesTest#aRepeatedKeyIsAcceptedOnlyWithTheSameData
+unit|erp.RoutingRulesTest#eachStepReceivesWhatThePreviousOneCompleted
+unit|erp.RoutingRulesTest#kanbanColumnsFollowTheRouteAndCollectFinishedPieces
+unit|erp.RoutingRulesTest#reportsStayWithinTheStepBalance
+unit|erp.SheetTest#acceptsOrderedStepsAndPositiveQuantities
+unit|erp.SheetTest#limitsAreInclusiveAndErrorsNameThePosition
+unit|erp.SheetTest#materialPrecisionMatchesStock
+unit|erp.SheetTest#publishingRefusesACycleBetweenSheets
+unit|erp.SheetTest#rejectsBlankSteps
+unit|erp.SheetTest#rejectsDuplicateParts
+unit|erp.SheetTest#routingTimesUseTwoPlatesAndKeepOtherStages
+unit|erp.SheetTest#sheetsHaveCeilingsAndNoRepeatedOrSelfConsumedLines
+unit|erp.SheetTest#theFirstStepMentioningCutOrLaserTakesTheCuttingTime
+unit|erp.StageProjectionTest#keepsOnlyPermittedStepsAndReportsWithoutReindexingOrSharingOrderWideData
+unit|erp.StageProjectionTest#matchesOnlyOneKnownSectorAndKeepsUnmappedLegacyRoutesForUnrestrictedUsers
+unit|erp.StageProjectionTest#onlyTheWholeUnitSeesMaterialConsumption
+unit|erp.StageProjectionTest#removesUnknownAndAmbiguousStepsAndOrphanReports
+unit|erp.StageProjectionTest#sectorialOrdersKeepOnlyPermittedStepsAndLeaveOrderWideDataOut
+unit|erp.StageRatesTest#keepsCentsAndRejectsMoreDecimalsOrInvalidNames
+unit|erp.TenantLoginsTest#aSingleClientAnswersAnyAddressButNotWhenAnotherIsSuspended
+unit|erp.TenantLoginsTest#theAddressChoosesItsClientIgnoringCase
+unit|erp.TenantLoginsTest#theLoginCarriesTheShownNameAndTheRealm
+unit|erp.TenantLoginsTest#theWebClientIsTheSameInEveryRealm
+unit|erp.UnitProjectionGuardTest#administrationUsesItsOwnGuardAndUnmarkedManagedRoutesFailClosed
+unit|erp.UnitProjectionGuardTest#explicitProjectionsOwnTheirChecksAndMissingResourcesKeepTheirStatus
+unit|erp.UnitProjectionGuardTest#missingAuthenticationAndUnboundPlantFailBeforeDispatch
+unit|erp.UnitProjectionGuardTest#theControllerModuleUsesTheWholeUnitGuard
+unit|erp.WebErrorsTest#malformedInputGetsAFixedMessage
+unit|erp.dashboard.domain.DashboardRulesTest#shiftPeriodLastsAtMostOneYear
+unit|erp.dashboard.domain.DashboardRulesTest#shiftPeriodUsesThePlantCalendarOrALegacyOffset
+unit|erp.planning.domain.PlanningRulesTest#capacityIsLimitedByTheScarcestPart
+unit|erp.planning.domain.PlanningRulesTest#movesApplyTheirEffectWithinFreeAndManualReserve
+unit|erp.planning.domain.PlanningRulesTest#partHistoryTravelsWithEachEffectAndTheReversalMark
+unit|erp.planning.domain.PlanningRulesTest#pieceMovesExplainWhichBalanceIsMissing
+unit|erp.planning.domain.PlanningRulesTest#replaysAndReversalsAreExact
+unit|erp.purchasing.domain.PurchasingRulesTest#purchaseHistoryTravelsWithItsAmountsAndTheReversalMark
+unit|erp.purchasing.domain.PurchasingRulesTest#purchasePricesUseTheNewestOrTheWeightedAverage
+unit|erp.sales.domain.SalesRulesTest#aSaleAlwaysComesFromARegisteredChannel
+unit|erp.sales.domain.SalesRulesTest#dispatchAndCancellationFollowTheSaleState
+unit|erp.sales.domain.SalesRulesTest#inspectionRejectsTotalsOutsideTheIntRange
+unit|erp.sales.domain.SalesRulesTest#returnsStayWithinWhatEachShipmentDelivered
+unit|erp.sales.domain.SalesRulesTest#saleKeyRepeatsOnlyWithTheSameConfirmation
+unit|erp.sales.domain.SalesRulesTest#saleNormalizesPricesAndKeepsTheChannelSnapshot
+unit|erp.sales.domain.SalesRulesTest#salesAndReturnsTravelWithTheirShipmentProgress
+unit|erp.shared.web.ValueJsonTest#integersHaveACeiling
+unit|erp.shared.web.ValueJsonTest#jsonReadingHasLimits
+unit|erp.shared.web.ValueJsonTest#shownMoneyIsWrittenInBrazilianPortugueseWithThousands
+unit|erp.shared.web.ValueJsonTest#valuesTravelAsDecimalText
+unit|erp.stock.domain.StockDomainTest#assemblyAllocationFillsOldestAndReturnsNewestFirst
+unit|erp.stock.domain.StockDomainTest#incomingPostingsRespectUnitOpeningAndReplay
+unit|erp.stock.domain.StockDomainTest#lotsAreConsumedFirstInFirstOut
+unit|erp.stock.domain.StockDomainTest#openingCostKeepsCentsAndSkipsTheValueAlreadyStored
+unit|erp.stock.domain.StockDomainTest#reversalIsUniqueAndKeepsAvailableAndInternalUnits
+unit|erp.stock.domain.StockDomainTest#stockListKeepsTheBalanceUnitButShowsTheCurrentName

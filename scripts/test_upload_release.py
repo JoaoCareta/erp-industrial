@@ -29,6 +29,30 @@ class UploadReleaseTest(unittest.TestCase):
                 self.assertEqual(result.extractfile("api/lib/erp-industrial.jar").read(), b"api")
                 self.assertEqual(result.extractfile("web/index.html").read(), b"web")
 
+    def test_bundle_carries_every_module_jar_of_the_distribution(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            distribution = path / "erp-industrial"
+            (distribution / "bin").mkdir(parents=True)
+            (distribution / "bin/erp-industrial").write_bytes(b"launcher")
+            jars = ("erp-industrial.jar", "erp-kernel.jar", "erp-stock.jar", "erp-stock-api.jar",
+                    "mariadb-java-client-3.jar")
+            (distribution / "lib").mkdir()
+            for jar in jars:
+                (distribution / "lib" / jar).write_bytes(jar.encode())
+            web = path / "web"
+            web.mkdir()
+            (web / "index.html").write_bytes(b"web")
+            api = path / "api"
+            api.mkdir()
+            with tarfile.open(api / "api.tar", "w") as original:
+                original.add(distribution, arcname="erp-industrial")
+            with tarfile.open(build_bundle(api, web, path)) as result:
+                lib = {Path(name).name for name in result.getnames() if Path(name).parent == Path("api/lib")}
+                self.assertEqual(lib, set(jars))
+                for jar in jars:
+                    self.assertEqual(result.extractfile("api/lib/" + jar).read(), jar.encode())
+
     @patch("subprocess.run")
     @patch("subprocess.check_output", return_value=".erp-upload.a123456789\n")
     def test_upload_activates_exact_sha_and_cleans_only_its_staging_files(self, create, run):

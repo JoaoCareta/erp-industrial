@@ -1,5 +1,6 @@
 dist
 coverage
 test-results
-src/shared/api/schema.d.ts
+packages/shared/src/api/schema.d.ts
 package-lock.json
+e2e/portrait/ui-portrait.json

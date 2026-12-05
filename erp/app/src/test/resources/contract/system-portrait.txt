@@ -1,0 +1,986 @@
+route|* /error|org.springframework.boot.webmvc.autoconfigure.error.BasicErrorController#errorHtml|auth=-|unit=-
+route|* /error|org.springframework.boot.webmvc.autoconfigure.error.BasicErrorController#error|auth=-|unit=-
+route|DELETE /api/units/{plant}/catalog/{kind}/{id}|erp.engineering.adapters.web.CatalogController#remove|auth=RequiresAction:engineering.edit+admin.open/group|unit=engineering
+route|DELETE /api/units/{plant}/products/{product}/drafts/{id}|erp.engineering.adapters.web.SheetController#removeDraft|auth=RequiresAction:engineering.edit/group|unit=engineering
+route|DELETE /api/units/{plant}/user-administration/people/{id}|erp.access.adapters.web.UserAdministrationController#deletePerson|auth=Authorizer|unit=administration
+route|DELETE /api/units/{plant}/user-administration/profiles/{id}|erp.access.adapters.web.UserAdministrationController#deleteProfile|auth=Authorizer|unit=administration
+route|DELETE /api/units/{plant}/user-administration/sectors/{id}|erp.access.adapters.web.UserAdministrationController#deleteSector|auth=Authorizer|unit=administration
+route|DELETE /api/units/{plant}/user-administration/teams/{id}|erp.access.adapters.web.UserAdministrationController#deleteTeam|auth=Authorizer|unit=administration
+route|GET /api/me/context|erp.access.adapters.web.AccountsController#context|auth=SignedInRoute|unit=-
+route|GET /api/ready/detail|erp.shared.web.Readiness#detail|auth=SignedInRoute|unit=-
+route|GET /api/ready|erp.shared.web.Readiness#ready|auth=PublicRoute|unit=-
+route|GET /api/tenant|erp.access.adapters.web.TenantController#tenant|auth=PublicRoute|unit=-
+route|GET /api/units/{plant}/catalog/{kind}/{id}/photo|erp.engineering.adapters.web.CatalogController#photo|auth=RequiresAction:engineering.open|unit=engineering
+route|GET /api/units/{plant}/catalog/{kind}|erp.engineering.adapters.web.CatalogController#list|auth=RequiresAction:engineering.open|unit=engineering
+route|GET /api/units/{plant}/costs/channels|erp.costs.adapters.web.ChannelController#list|auth=RequiresAction:costs.open|unit=costs
+route|GET /api/units/{plant}/costs/internal-orders/{id}|erp.costs.adapters.web.InternalCostController#read|auth=Authorizer|unit=costs
+route|GET /api/units/{plant}/costs/products/{productId}/base-price|erp.costs.adapters.web.ChannelController#basePrice|auth=RequiresAction:costs.open|unit=costs
+route|GET /api/units/{plant}/costs/products/{product}/versions/{version}/stages|erp.costs.adapters.web.CostingController#stages|auth=RequiresAction:costs.open|unit=costs
+route|GET /api/units/{plant}/costs/products|erp.costs.adapters.web.CostingController#products|auth=RequiresAction:costs.open|unit=costs
+route|GET /api/units/{plant}/costs/stage-rates|erp.costs.adapters.web.CostingController#rates|auth=RequiresAction:costs.open+costs.simulate|unit=costs
+route|GET /api/units/{plant}/dashboard/changes|erp.dashboard.adapters.web.DashboardController#changes|auth=RequiresAction:dashboard.open|unit=dashboard
+route|GET /api/units/{plant}/dashboard/current/assembly|erp.dashboard.adapters.web.CurrentDashboardController#assembly|auth=RequiresAction:dashboard.open+planning.open|unit=dashboard
+route|GET /api/units/{plant}/dashboard/current/materials|erp.dashboard.adapters.web.CurrentDashboardController#materials|auth=RequiresAction:dashboard.open+planning.open+stock.open|unit=dashboard
+route|GET /api/units/{plant}/dashboard/current/outsourcing|erp.dashboard.adapters.web.CurrentDashboardController#outsourcing|auth=RequiresAction:dashboard.open+outsourcing.open|unit=dashboard
+route|GET /api/units/{plant}/dashboard/current/stages|erp.dashboard.adapters.web.CurrentDashboardController#stages|auth=Authorizer|unit=dashboard
+route|GET /api/units/{plant}/dashboard/management/{metric}|erp.dashboard.adapters.web.DashboardController#management|auth=RequiresAction:dashboard.open+dashboard.data.management|unit=dashboard
+route|GET /api/units/{plant}/dashboard|erp.dashboard.adapters.web.DashboardController#events|auth=Authorizer|unit=dashboard
+route|GET /api/units/{plant}/outsourcing/orders|erp.outsourcing.adapters.web.OutsourcingController#choices|auth=RequiresAction:outsourcing.open+outsourcing.write|unit=outsourcing
+route|GET /api/units/{plant}/outsourcing/summary|erp.outsourcing.adapters.web.OutsourcingController#summary|auth=RequiresAction:outsourcing.open|unit=outsourcing
+route|GET /api/units/{plant}/outsourcing/{key}|erp.outsourcing.adapters.web.OutsourcingController#shipment|auth=Authorizer|unit=outsourcing
+route|GET /api/units/{plant}/outsourcing|erp.outsourcing.adapters.web.OutsourcingController#list|auth=Authorizer|unit=outsourcing
+route|GET /api/units/{plant}/planning/movements|erp.planning.adapters.web.PlanningController#history|auth=RequiresAction:planning.open|unit=planning
+route|GET /api/units/{plant}/planning/products/{product}/versions/{version}/capacity|erp.planning.adapters.web.PlanningController#capacity|auth=RequiresAction:planning.open|unit=planning
+route|GET /api/units/{plant}/planning/products/{product}/versions/{version}/orders|erp.planning.adapters.web.PlanningController#choices|auth=RequiresAction:planning.open|unit=planning
+route|GET /api/units/{plant}/planning/products|erp.planning.adapters.web.PlanningController#products|auth=RequiresAction:planning.open|unit=planning
+route|GET /api/units/{plant}/planning/replenishment|erp.planning.adapters.web.PlanningController#replenishment|auth=RequiresAction:planning.open+stock.open|unit=planning
+route|GET /api/units/{plant}/planning/weekly|erp.planning.adapters.web.PlanningController#weekly|auth=RequiresAction:planning.open+stock.open|unit=planning
+route|GET /api/units/{plant}/production-orders/corrections|erp.production.adapters.web.ReceiptController#history|auth=RequiresAction:orders.open|unit=orders
+route|GET /api/units/{plant}/production-orders/kanban|erp.production.adapters.web.ExecutionController#board|auth=Authorizer|unit=orders
+route|GET /api/units/{plant}/production-orders/products|erp.production.adapters.web.ProductionOrderController#products|auth=RequiresAction:orders.open|unit=orders
+route|GET /api/units/{plant}/production-orders/reports|erp.production.adapters.web.ExecutionController#history|auth=RequiresAction:admin.open|unit=orders
+route|GET /api/units/{plant}/production-orders/{id}/execution|erp.production.adapters.web.ExecutionController#detail|auth=Authorizer|unit=orders
+route|GET /api/units/{plant}/production-orders/{id}/finished-receipts|erp.production.adapters.web.ReceiptController#balance|auth=RequiresAction:orders.open|unit=orders
+route|GET /api/units/{plant}/production-orders/{id}/receipt-lines|erp.production.adapters.web.ReceiptController#lines|auth=Authorizer|unit=orders
+route|GET /api/units/{plant}/production-orders/{id}|erp.production.adapters.web.ProductionOrderController#detail|auth=Authorizer|unit=orders
+route|GET /api/units/{plant}/production-orders|erp.production.adapters.web.ProductionOrderController#list|auth=Authorizer|unit=orders
+route|GET /api/units/{plant}/products/{product}/draft|erp.engineering.adapters.web.SheetController#openDraft|auth=RequiresAction:engineering.edit/group|unit=engineering
+route|GET /api/units/{plant}/products/{product}/versions/{version}|erp.engineering.adapters.web.SheetController#version|auth=RequiresAction:engineering.open|unit=engineering
+route|GET /api/units/{plant}/products/{product}/versions|erp.engineering.adapters.web.SheetController#versions|auth=RequiresAction:engineering.open|unit=engineering
+route|GET /api/units/{plant}/purchases/materials|erp.purchasing.adapters.web.PurchaseController#materials|auth=RequiresAction:purchases.open|unit=purchases
+route|GET /api/units/{plant}/purchases/summary|erp.purchasing.adapters.web.PurchaseController#summary|auth=RequiresAction:purchases.open|unit=purchases
+route|GET /api/units/{plant}/purchases|erp.purchasing.adapters.web.PurchaseController#history|auth=RequiresAction:purchases.open|unit=purchases
+route|GET /api/units/{plant}/sales/channel-terms|erp.sales.adapters.web.SalesController#terms|auth=RequiresAction:sales.open|unit=sales
+route|GET /api/units/{plant}/sales/channels|erp.sales.adapters.web.SalesController#channels|auth=RequiresAction:sales.open|unit=sales
+route|GET /api/units/{plant}/sales/products|erp.sales.adapters.web.SalesController#products|auth=RequiresAction:sales.open|unit=sales
+route|GET /api/units/{plant}/sales/{id}/dispatches|erp.sales.adapters.web.SalesController#dispatches|auth=RequiresAction:sales.open|unit=sales
+route|GET /api/units/{plant}/sales/{id}|erp.sales.adapters.web.SalesController#sale|auth=RequiresAction:sales.open|unit=sales
+route|GET /api/units/{plant}/sales|erp.sales.adapters.web.SalesController#history|auth=RequiresAction:sales.open|unit=sales
+route|GET /api/units/{plant}/sectors/{sector}/team|erp.access.adapters.web.AccountsController#team|auth=RequiresAction:team.open/sector|unit=-
+route|GET /api/units/{plant}/stock/items/{id}/photo|erp.stock.adapters.web.ProductStockController#photo|auth=RequiresAction:stock.open|unit=stock
+route|GET /api/units/{plant}/stock/materials/{materialId}|erp.stock.adapters.web.StockController#balance|auth=RequiresAction:stock.open|unit=stock
+route|GET /api/units/{plant}/stock/materials|erp.stock.adapters.web.StockController#materials|auth=RequiresAction:stock.open|unit=stock
+route|GET /api/units/{plant}/stock/products/{productId}|erp.stock.adapters.web.ProductStockController#balance|auth=RequiresAction:stock.open|unit=stock
+route|GET /api/units/{plant}/stock/products|erp.stock.adapters.web.ProductStockController#products|auth=RequiresAction:stock.open|unit=stock
+route|GET /api/units/{plant}/user-administration/history|erp.access.adapters.web.UserAdministrationController#history|auth=Authorizer|unit=administration
+route|GET /api/units/{plant}/user-administration/people/{id}/preview|erp.production.adapters.web.BoardPreviewController#preview|auth=Authorizer|unit=administration
+route|GET /api/units/{plant}/user-administration/people/{id}|erp.access.adapters.web.UserAdministrationController#person|auth=Authorizer|unit=administration
+route|GET /api/units/{plant}/user-administration/people|erp.access.adapters.web.UserAdministrationController#people|auth=Authorizer|unit=administration
+route|GET /api/units/{plant}/user-administration|erp.access.adapters.web.UserAdministrationController#view|auth=Authorizer|unit=administration
+route|PATCH /api/units/{plant}/costs/channels/{channelId}|erp.costs.adapters.web.ChannelController#change|auth=RequiresAction:costs.open+costs.write|unit=costs
+route|PATCH /api/units/{plant}/costs/products/{productId}/channels/{channelId}|erp.costs.adapters.web.ChannelController#listing|auth=RequiresAction:costs.open+costs.write|unit=costs
+route|POST /api/units/{plant}/catalog/{kind}|erp.engineering.adapters.web.CatalogController#create|auth=RequiresAction:engineering.edit/group|unit=engineering
+route|POST /api/units/{plant}/costs/products/{product}/versions/{version}/simulation|erp.costs.adapters.web.CostingController#simulate|auth=RequiresAction:costs.open+costs.simulate|unit=costs
+route|POST /api/units/{plant}/products/{product}/drafts/{id}/publication|erp.engineering.adapters.web.SheetController#publish|auth=RequiresAction:engineering.publish/group|unit=engineering
+route|POST /api/units/{plant}/products/{product}/drafts|erp.engineering.adapters.web.SheetController#create|auth=RequiresAction:engineering.edit/group|unit=engineering
+route|POST /api/units/{plant}/user-administration/people|erp.access.adapters.web.UserAdministrationController#createPerson|auth=Authorizer|unit=administration
+route|POST /api/units/{plant}/user-administration/profiles|erp.access.adapters.web.UserAdministrationController#createProfile|auth=Authorizer|unit=administration
+route|POST /api/units/{plant}/user-administration/sectors|erp.access.adapters.web.UserAdministrationController#createSector|auth=Authorizer|unit=administration
+route|POST /api/units/{plant}/user-administration/teams|erp.access.adapters.web.UserAdministrationController#createTeam|auth=Authorizer|unit=administration
+route|PUT /api/units/{plant}/catalog/{kind}/{id}|erp.engineering.adapters.web.CatalogController#update|auth=RequiresAction:engineering.edit/group|unit=engineering
+route|PUT /api/units/{plant}/costs/internal-orders/{id}/estimate/correction|erp.costs.adapters.web.InternalCostController#correctEstimate|auth=RequiresAction:orders.close+admin.open|unit=costs
+route|PUT /api/units/{plant}/costs/internal-orders/{id}/estimate|erp.costs.adapters.web.InternalCostController#estimate|auth=Authorizer|unit=costs
+route|PUT /api/units/{plant}/costs/products/{productId}/base-price|erp.costs.adapters.web.ChannelController#changeBasePrice|auth=RequiresAction:costs.open+costs.write|unit=costs
+route|PUT /api/units/{plant}/costs/stage-rates|erp.costs.adapters.web.CostingController#saveRates|auth=RequiresAction:costs.open+costs.write|unit=costs
+route|PUT /api/units/{plant}/outsourcing/{key}/returns/{event}|erp.outsourcing.adapters.web.OutsourcingController#receive|auth=RequiresAction:outsourcing.open+outsourcing.write|unit=outsourcing
+route|PUT /api/units/{plant}/outsourcing/{key}/supplements/{event}|erp.outsourcing.adapters.web.OutsourcingController#supplement|auth=RequiresAction:outsourcing.open+outsourcing.write|unit=outsourcing
+route|PUT /api/units/{plant}/outsourcing/{key}|erp.outsourcing.adapters.web.OutsourcingController#dispatch|auth=RequiresAction:outsourcing.open+outsourcing.write|unit=outsourcing
+route|PUT /api/units/{plant}/planning/movements/{key}|erp.planning.adapters.web.PlanningController#move|auth=RequiresAction:planning.open+planning.write|unit=planning
+route|PUT /api/units/{plant}/planning/orders/{id}/separations/{key}/cancellation|erp.planning.adapters.web.PlanningController#cancel|auth=RequiresAction:planning.open+planning.write|unit=planning
+route|PUT /api/units/{plant}/planning/orders/{id}/separations/{key}|erp.planning.adapters.web.PlanningController#separate|auth=RequiresAction:planning.open+planning.write|unit=planning
+route|PUT /api/units/{plant}/production-orders/{id}/closure|erp.production.adapters.web.ProductionOrderController#close|auth=Authorizer|unit=orders
+route|PUT /api/units/{plant}/production-orders/{id}/corrections/{key}/resolution|erp.production.adapters.web.ReceiptController#resolve|auth=RequiresAction:orders.open+orders.correct|unit=orders
+route|PUT /api/units/{plant}/production-orders/{id}/corrections/{key}|erp.production.adapters.web.ReceiptController#recount|auth=RequiresAction:orders.open+orders.correct|unit=orders
+route|PUT /api/units/{plant}/production-orders/{id}/finished-receipts/{requestId}|erp.production.adapters.web.ReceiptController#receive|auth=RequiresAction:orders.open+orders.receive|unit=orders
+route|PUT /api/units/{plant}/production-orders/{id}/release|erp.production.adapters.web.ProductionOrderController#release|auth=Authorizer|unit=orders
+route|PUT /api/units/{plant}/production-orders/{id}/reports/{requestId}|erp.production.adapters.web.ExecutionController#report|auth=Authorizer|unit=orders
+route|PUT /api/units/{plant}/production-orders/{id}|erp.production.adapters.web.ProductionOrderController#create|auth=Authorizer|unit=orders
+route|PUT /api/units/{plant}/products/{product}/drafts/{id}|erp.engineering.adapters.web.SheetController#edit|auth=RequiresAction:engineering.edit/group|unit=engineering
+route|PUT /api/units/{plant}/purchases/{id}/reversal|erp.purchasing.adapters.web.PurchaseController#reverse|auth=RequiresAction:purchases.open+purchases.write|unit=purchases
+route|PUT /api/units/{plant}/purchases/{id}|erp.purchasing.adapters.web.PurchaseController#record|auth=RequiresAction:purchases.open+purchases.write|unit=purchases
+route|PUT /api/units/{plant}/sales/products/{product}/opening/correction|erp.sales.adapters.web.SalesController#correctOpening|auth=RequiresAction:sales.open+stock.write+admin.open|unit=sales
+route|PUT /api/units/{plant}/sales/products/{product}/opening/{id}|erp.sales.adapters.web.SalesController#open|auth=RequiresAction:sales.open+stock.write|unit=sales
+route|PUT /api/units/{plant}/sales/{id}/cancellation|erp.sales.adapters.web.SalesController#cancel|auth=RequiresAction:sales.open+sales.write|unit=sales
+route|PUT /api/units/{plant}/sales/{id}/dispatches/{dispatch}/adjustments/{event}|erp.sales.adapters.web.SalesController#adjust|auth=RequiresAction:sales.open+sales.write|unit=sales
+route|PUT /api/units/{plant}/sales/{id}/dispatches/{dispatch}/inspections/{event}|erp.sales.adapters.web.SalesController#inspect|auth=RequiresAction:sales.open+stock.write|unit=sales
+route|PUT /api/units/{plant}/sales/{id}/dispatches/{event}|erp.sales.adapters.web.SalesController#dispatch|auth=RequiresAction:sales.open+sales.write|unit=sales
+route|PUT /api/units/{plant}/sales/{id}|erp.sales.adapters.web.SalesController#sell|auth=RequiresAction:sales.open+sales.write|unit=sales
+route|PUT /api/units/{plant}/stock/materials/{materialId}/opening-cost|erp.stock.adapters.web.StockController#openingCost|auth=RequiresAction:stock.open+stock.write+admin.open|unit=stock
+route|PUT /api/units/{plant}/stock/materials/{materialId}/opening/{requestId}|erp.stock.adapters.web.StockController#open|auth=RequiresAction:stock.open+stock.write|unit=stock
+route|PUT /api/units/{plant}/stock/materials/{materialId}/receipts/{requestId}|erp.stock.adapters.web.StockController#receipt|auth=RequiresAction:stock.open+stock.write|unit=stock
+route|PUT /api/units/{plant}/stock/materials/{materialId}/reversals/{requestId}|erp.stock.adapters.web.StockController#reverse|auth=RequiresAction:stock.open+stock.write|unit=stock
+route|PUT /api/units/{plant}/user-administration/people/{id}|erp.access.adapters.web.UserAdministrationController#updatePerson|auth=Authorizer|unit=administration
+route|PUT /api/units/{plant}/user-administration/profiles/{id}|erp.access.adapters.web.UserAdministrationController#updateProfile|auth=Authorizer|unit=administration
+route|PUT /api/units/{plant}/user-administration/teams/{id}|erp.access.adapters.web.UserAdministrationController#updateTeam|auth=Authorizer|unit=administration
+bean|accessWebConfiguration|erp.access.adapters.web.AccessWebConfiguration
+bean|accountsController|erp.access.adapters.web.AccountsController
+bean|administrationGate|erp.access.application.AdministrationGate
+bean|administrationQuery|erp.access.application.AdministrationQuery
+bean|application|erp.Application
+bean|assemblyStockService|erp.stock.application.AssemblyStockService
+bean|authorizationService|erp.access.application.AuthorizationService
+bean|boardFinanceQuery|erp.costs.application.BoardFinanceQuery
+bean|boardPreviewController|erp.production.adapters.web.BoardPreviewController
+bean|catalogController|erp.engineering.adapters.web.CatalogController
+bean|catalogService|erp.engineering.application.CatalogService
+bean|channelController|erp.costs.adapters.web.ChannelController
+bean|correctionAuditLog|erp.access.application.CorrectionAuditLog
+bean|costingController|erp.costs.adapters.web.CostingController
+bean|costingService|erp.costs.application.CostingService
+bean|currentDashboardController|erp.dashboard.adapters.web.CurrentDashboardController
+bean|currentSituation|erp.dashboard.application.CurrentSituation
+bean|dashboardController|erp.dashboard.adapters.web.DashboardController
+bean|dataSource|javax.sql.DataSource
+bean|demoSchemaModule|erp.shared.adapters.persistence.SchemaModule
+bean|denialAudit|erp.access.application.DenialAudit
+bean|directorySettings|erp.access.adapters.directory.DirectorySettings
+bean|erpSchemaModule|erp.shared.adapters.persistence.SchemaModule
+bean|erpSchema|erp.ErpSchema
+bean|errorHandler|erp.shared.web.ErrorHandler
+bean|executionController|erp.production.adapters.web.ExecutionController
+bean|executionService|erp.production.application.ExecutionService
+bean|factoryChanges|erp.dashboard.adapters.web.FactoryChanges
+bean|filterChain|org.springframework.security.web.SecurityFilterChain
+bean|finishedStockService|erp.stock.application.FinishedStockService
+bean|flyway|org.flywaydb.core.Flyway
+bean|intermediateReceipts|erp.production.application.IntermediateReceipts
+bean|internalCostController|erp.costs.adapters.web.InternalCostController
+bean|internalCostLedger|erp.costs.application.InternalCostLedger
+bean|internalCostService|erp.costs.application.InternalCostService
+bean|internalStockService|erp.stock.application.InternalStockService
+bean|jdbcAccountNames|erp.access.adapters.persistence.JdbcAccountNames
+bean|jdbcAccountReader|erp.access.adapters.persistence.JdbcAccountReader
+bean|jdbcAccounts|erp.access.adapters.persistence.JdbcAccounts
+bean|jdbcAuditLog|erp.access.adapters.persistence.JdbcAuditLog
+bean|jdbcCatalogRepository|erp.engineering.adapters.persistence.JdbcCatalogRepository
+bean|jdbcDashboard|erp.dashboard.adapters.persistence.JdbcDashboard
+bean|jdbcExternalLots|erp.outsourcing.adapters.persistence.JdbcExternalLots
+bean|jdbcFinishedAccounts|erp.stock.adapters.persistence.JdbcFinishedAccounts
+bean|jdbcInternalCosts|erp.costs.adapters.persistence.JdbcInternalCosts
+bean|jdbcInternalLots|erp.stock.adapters.persistence.JdbcInternalLots
+bean|jdbcItemPhotoRepository|erp.engineering.adapters.persistence.JdbcItemPhotoRepository
+bean|jdbcKitReceipts|erp.production.adapters.persistence.JdbcKitReceipts
+bean|jdbcMaterialAccounts|erp.stock.adapters.persistence.JdbcMaterialAccounts
+bean|jdbcMaterialReferenceRepository|erp.engineering.adapters.persistence.JdbcMaterialReferenceRepository
+bean|jdbcMaterialWindows|erp.stock.adapters.persistence.JdbcMaterialWindows
+bean|jdbcOpeningCosts|erp.stock.adapters.persistence.JdbcOpeningCosts
+bean|jdbcOrders|erp.production.adapters.persistence.JdbcOrders
+bean|jdbcPersonPolicies|erp.access.adapters.persistence.JdbcPersonPolicies
+bean|jdbcPieceMovements|erp.planning.adapters.persistence.JdbcPieceMovements
+bean|jdbcPlantLockRepository|erp.access.adapters.persistence.JdbcPlantLockRepository
+bean|jdbcPlantSectors|erp.access.adapters.persistence.JdbcPlantSectors
+bean|jdbcPolicyRepository|erp.access.adapters.persistence.JdbcPolicyRepository
+bean|jdbcProfiles|erp.access.adapters.persistence.JdbcProfiles
+bean|jdbcPurchases|erp.purchasing.adapters.persistence.JdbcPurchases
+bean|jdbcRecounts|erp.production.adapters.persistence.JdbcRecounts
+bean|jdbcReservations|erp.stock.adapters.persistence.JdbcReservations
+bean|jdbcSalesChannels|erp.costs.adapters.persistence.JdbcSalesChannels
+bean|jdbcSales|erp.sales.adapters.persistence.JdbcSales
+bean|jdbcSeparations|erp.stock.adapters.persistence.JdbcSeparations
+bean|jdbcSheetRepository|erp.engineering.adapters.persistence.JdbcSheetRepository
+bean|jdbcStageRates|erp.costs.adapters.persistence.JdbcStageRates
+bean|jdbcStageReports|erp.production.adapters.persistence.JdbcStageReports
+bean|jdbcTeams|erp.access.adapters.persistence.JdbcTeams
+bean|jdbcTenants|erp.access.adapters.persistence.JdbcTenants
+bean|keycloakDirectory|erp.access.adapters.directory.KeycloakDirectory
+bean|managementQuery|erp.dashboard.application.ManagementQuery
+bean|materialLedgerService|erp.stock.application.MaterialLedgerService
+bean|materialReferences|erp.engineering.application.MaterialReferences
+bean|materialWindowQuery|erp.stock.application.MaterialWindowQuery
+bean|migrations|erp.shared.adapters.persistence.Migrations
+bean|openedMaterialAccounts|erp.stock.application.OpenedMaterialAccounts
+bean|operationAuditLog|erp.access.application.OperationAuditLog
+bean|orderLifecycle|erp.production.application.OrderLifecycle
+bean|orderService|erp.production.application.OrderService
+bean|outsourcedKits|erp.outsourcing.application.OutsourcedKits
+bean|outsourcingController|erp.outsourcing.adapters.web.OutsourcingController
+bean|outsourcingService|erp.outsourcing.application.OutsourcingService
+bean|ownInstallation|erp.access.adapters.OwnInstallation
+bean|partMoveService|erp.planning.application.PartMoveService
+bean|partPlanning|erp.planning.application.PartPlanning
+bean|pendingServiceQuery|erp.outsourcing.application.PendingServiceQuery
+bean|personAdministrationService|erp.access.application.PersonAdministrationService
+bean|personIdentity|erp.access.application.PersonIdentity
+bean|planningController|erp.planning.adapters.web.PlanningController
+bean|plantChangeRelay|erp.dashboard.application.PlantChangeRelay
+bean|plantDirectoryService|erp.access.application.PlantDirectoryService
+bean|plantLocks|erp.access.application.PlantLocks
+bean|platformSchemaModule|erp.shared.adapters.persistence.SchemaModule
+bean|platformSchema|erp.access.adapters.persistence.PlatformSchema
+bean|productStockController|erp.stock.adapters.web.ProductStockController
+bean|productionOrderController|erp.production.adapters.web.ProductionOrderController
+bean|productionVisibility|erp.production.application.ProductionVisibility
+bean|profileAdministrationService|erp.access.application.ProfileAdministrationService
+bean|publishedSheets|erp.engineering.application.PublishedSheets
+bean|purchaseController|erp.purchasing.adapters.web.PurchaseController
+bean|purchaseService|erp.purchasing.application.PurchaseService
+bean|readiness|erp.shared.web.Readiness
+bean|receiptController|erp.production.adapters.web.ReceiptController
+bean|receiptService|erp.production.application.ReceiptService
+bean|recountService|erp.production.application.RecountService
+bean|replenishment|erp.planning.application.Replenishment
+bean|reservationService|erp.stock.application.ReservationService
+bean|salesChannelService|erp.costs.application.SalesChannelService
+bean|salesController|erp.sales.adapters.web.SalesController
+bean|salesService|erp.sales.application.SalesService
+bean|security|erp.shared.web.Security
+bean|separationService|erp.planning.application.SeparationService
+bean|sheetController|erp.engineering.adapters.web.SheetController
+bean|sheetService|erp.engineering.application.SheetService
+bean|shiftQuery|erp.dashboard.application.ShiftQuery
+bean|stockController|erp.stock.adapters.web.StockController
+bean|stockInventoryService|erp.stock.application.StockInventoryService
+bean|teamAdministrationService|erp.access.application.TeamAdministrationService
+bean|teamQuery|erp.access.application.TeamQuery
+bean|tenantController|erp.access.adapters.web.TenantController
+bean|tenantLoginQuery|erp.access.application.TenantLoginQuery
+bean|userAdministrationController|erp.access.adapters.web.UserAdministrationController
+bean|valueJson|erp.shared.web.ValueJson
+bean|workContextQuery|erp.access.application.WorkContextQuery
+permission|admin.open
+permission|board.data.costs
+permission|board.data.margin
+permission|board.data.people
+permission|board.data.prices
+permission|board.open
+permission|board.report
+permission|costs.data.costs
+permission|costs.data.margin
+permission|costs.data.prices
+permission|costs.open
+permission|costs.simulate
+permission|costs.write
+permission|dashboard.data.costs
+permission|dashboard.data.management
+permission|dashboard.data.people
+permission|dashboard.data.prices
+permission|dashboard.open
+permission|engineering.data.people
+permission|engineering.edit
+permission|engineering.open
+permission|engineering.publish
+permission|orders.close
+permission|orders.correct
+permission|orders.create
+permission|orders.data.costs
+permission|orders.data.people
+permission|orders.open
+permission|orders.receive
+permission|orders.release
+permission|outsourcing.data.costs
+permission|outsourcing.data.prices
+permission|outsourcing.open
+permission|outsourcing.write
+permission|planning.open
+permission|planning.write
+permission|purchases.data.prices
+permission|purchases.open
+permission|purchases.write
+permission|sales.data.margin
+permission|sales.data.people
+permission|sales.data.prices
+permission|sales.open
+permission|sales.write
+permission|stock.data.costs
+permission|stock.data.people
+permission|stock.open
+permission|stock.write
+permission|team.data.people
+permission|team.open
+event|erp.access.api.AdministrationChanged
+event|erp.costs.api.BasePriceChanged
+event|erp.costs.api.ChannelChanged
+event|erp.costs.api.InternalCostEstimated
+event|erp.costs.api.ListingChanged
+event|erp.costs.api.StageRatesChanged
+event|erp.outsourcing.api.LotDispatched
+event|erp.outsourcing.api.LotReturned
+event|erp.outsourcing.api.LotSupplemented
+event|erp.planning.api.KitsSeparated
+event|erp.planning.api.PartMoved
+event|erp.planning.api.SeparationCancelled
+event|erp.production.api.KitsReceived
+event|erp.production.api.OrderClosed
+event|erp.production.api.OrderCreated
+event|erp.production.api.OrderReleased
+event|erp.production.api.ReceiptRecounted
+event|erp.production.api.RecountResolved
+event|erp.production.api.StageReported
+event|erp.purchasing.api.PurchaseRecorded
+event|erp.purchasing.api.PurchaseReversed
+event|erp.sales.api.KitStockCorrected
+event|erp.sales.api.KitStockOpened
+event|erp.sales.api.SaleCancelled
+event|erp.sales.api.SaleConfirmed
+event|erp.sales.api.SaleDispatched
+event|erp.sales.api.SaleReturned
+event|erp.stock.api.MaterialPosted
+event|erp.stock.api.OpeningCostChanged
+listener|erp.shared.kernel.CatalogChanged|erp.dashboard.application.PlantChangeRelay#on
+listener|erp.shared.kernel.PlantEvent|erp.dashboard.application.PlantChangeRelay#on
+error|erp.shared.kernel.DomainError.Conflict|409
+error|erp.shared.kernel.DomainError.Forbidden|403
+error|erp.shared.kernel.DomainError.Invalid|400
+error|erp.shared.kernel.DomainError.NotFound|404
+error|erp.shared.kernel.DomainError.Unavailable|503
+flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|1|V1__platform_baseline_tables.sql|-702062571
+flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|2|V2__platform_baseline_views.sql|-901365069
+flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|3|V3__platform_baseline_triggers.sql|-257718848
+flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|4|V4__access_remove_orders_report.sql|218925906
+flyway|1|platform|classpath:db/callback,classpath:db/platform|flyway_history_platform|5|V5__access_remove_people_fields.sql|-10456804
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|0|<< Flyway Baseline >>|null
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|1|V1__erp_baseline_tables.sql|591002255
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|2|V2__erp_baseline_views.sql|-839194888
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|3|V3__erp_baseline_triggers.sql|1030428122
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|4|V4__engineering_add_draft_saved_at.sql|-2035180220
+flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
+flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|-1468979332
+flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|2|V2__demo_remove_orders_report.sql|-1356965143
+flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|3|V3__demo_remove_people_fields.sql|-780364442
+property|server.error.include-message=never
+property|server.forward-headers-strategy=native
+property|server.tomcat.max-swallow-size=1MB
+property|spring.datasource.hikari.connection-init-sql=set session max_statement_time=30
+property|spring.datasource.hikari.maximum-pool-size=10
+property|spring.datasource.hikari.transaction-isolation=TRANSACTION_READ_COMMITTED
+property|spring.datasource.password=***
+property|spring.datasource.url=${DB_URL}
+property|spring.datasource.username=${DB_USER}
+property|spring.flyway.locations=classpath:db/platform
+property|spring.flyway.password=***
+property|spring.flyway.placeholders.issuer=${OIDC_ISSUER}
+property|spring.flyway.placeholders.jwks=${OIDC_JWKS}
+property|spring.flyway.url=${DB_URL}
+property|spring.flyway.user=${DB_MIGRATE_USER:${DB_USER}}
+class|erp.Application
+class|erp.ApplicationKt
+class|erp.ErpSchema
+class|erp.access.adapters.OwnInstallation
+class|erp.access.adapters.directory.DirectorySettings
+class|erp.access.adapters.directory.KeycloakDirectory
+class|erp.access.adapters.directory.KeycloakDirectoryKt
+class|erp.access.adapters.persistence.JdbcAccessKt
+class|erp.access.adapters.persistence.JdbcAccountNames
+class|erp.access.adapters.persistence.JdbcAccountReader
+class|erp.access.adapters.persistence.JdbcAccounts
+class|erp.access.adapters.persistence.JdbcAuditLog
+class|erp.access.adapters.persistence.JdbcPersonPolicies
+class|erp.access.adapters.persistence.JdbcPlantLockRepository
+class|erp.access.adapters.persistence.JdbcPlantSectors
+class|erp.access.adapters.persistence.JdbcPoliciesKt
+class|erp.access.adapters.persistence.JdbcPolicyRepository
+class|erp.access.adapters.persistence.JdbcPolicyRepository$memberships$1
+class|erp.access.adapters.persistence.JdbcPolicyRepository$memberships$2
+class|erp.access.adapters.persistence.JdbcProfiles
+class|erp.access.adapters.persistence.JdbcTeams
+class|erp.access.adapters.persistence.JdbcTenants
+class|erp.access.adapters.persistence.PlatformSchema
+class|erp.access.adapters.web.AccessWebConfiguration
+class|erp.access.adapters.web.AccessWebConfiguration$addArgumentResolvers$1
+class|erp.access.adapters.web.AccessWebConfiguration$addInterceptors$1
+class|erp.access.adapters.web.AccessWebKt
+class|erp.access.adapters.web.AccountsController
+class|erp.access.adapters.web.TenantController
+class|erp.access.adapters.web.UnitProjectionGuard
+class|erp.access.adapters.web.UserAdministrationController
+class|erp.access.api.AccountName
+class|erp.access.api.AccountNames
+class|erp.access.api.AdministrationChanged
+class|erp.access.api.AuditedOperation
+class|erp.access.api.Authorizer
+class|erp.access.api.Authorizer$DefaultImpls
+class|erp.access.api.Correction
+class|erp.access.api.CorrectionAudit
+class|erp.access.api.OperationAudit
+class|erp.access.api.Permission
+class|erp.access.api.PersonScopes
+class|erp.access.api.PlantAccess
+class|erp.access.api.PlantDirectory
+class|erp.access.api.PlantLock
+class|erp.access.api.PlantSector
+class|erp.access.api.PlantSectors
+class|erp.access.api.RecordScope
+class|erp.access.api.RequiresAction
+class|erp.access.api.ScopedProjection
+class|erp.access.api.UnitModule
+class|erp.access.api.UnitRoutes
+class|erp.access.application.AccountReader
+class|erp.access.application.AccountRepository
+class|erp.access.application.AdministrationGate
+class|erp.access.application.AdministrationGateKt
+class|erp.access.application.AdministrationQuery
+class|erp.access.application.AdministrationQueryKt
+class|erp.access.application.AuditLog
+class|erp.access.application.AuthorizationService
+class|erp.access.application.CorrectionAuditLog
+class|erp.access.application.DenialAudit
+class|erp.access.application.DirectoryIdentity
+class|erp.access.application.DirectoryIdentity$DefaultImpls
+class|erp.access.application.OperationAuditLog
+class|erp.access.application.PersonAdministrationService
+class|erp.access.application.PersonIdentity
+class|erp.access.application.PersonIdentityKt
+class|erp.access.application.PersonPolicyRepository
+class|erp.access.application.PersonPolicyRepository$DefaultImpls
+class|erp.access.application.PlantDirectoryService
+class|erp.access.application.PlantLockRepository
+class|erp.access.application.PlantLocks
+class|erp.access.application.PolicyRepository
+class|erp.access.application.PolicyRepository$DefaultImpls
+class|erp.access.application.ProfileAdministrationService
+class|erp.access.application.ProfileAdministrationServiceKt
+class|erp.access.application.ProfileRepository
+class|erp.access.application.TeamAdministrationService
+class|erp.access.application.TeamAdministrationServiceKt
+class|erp.access.application.TeamQuery
+class|erp.access.application.TeamRepository
+class|erp.access.application.TenantLoginQuery
+class|erp.access.application.TenantRepository
+class|erp.access.application.WorkContextQuery
+class|erp.access.application.WorkContextQueryKt
+class|erp.access.domain.AccessKt
+class|erp.access.domain.AdminPerson
+class|erp.access.domain.AdminProfile
+class|erp.access.domain.AdminTeam
+class|erp.access.domain.AdministrationKt
+class|erp.access.domain.AuditAction
+class|erp.access.domain.AuditActionKt
+class|erp.access.domain.AuditEntry
+class|erp.access.domain.AuditPage
+class|erp.access.domain.Authority
+class|erp.access.domain.Capability
+class|erp.access.domain.Decision
+class|erp.access.domain.DirectoryView
+class|erp.access.domain.EffectiveModule
+class|erp.access.domain.MembershipChange
+class|erp.access.domain.MembershipChange$Companion
+class|erp.access.domain.PermissionCatalog
+class|erp.access.domain.PermissionModule
+class|erp.access.domain.PermissionOption
+class|erp.access.domain.PermissionsKt
+class|erp.access.domain.PersonEntry
+class|erp.access.domain.PersonInput
+class|erp.access.domain.PersonRecord
+class|erp.access.domain.PersonRule
+class|erp.access.domain.PlantUnit
+class|erp.access.domain.ProfileInput
+class|erp.access.domain.ProfileScope
+class|erp.access.domain.ProfileScope$Companion
+class|erp.access.domain.Sector
+class|erp.access.domain.SectorInput
+class|erp.access.domain.TeamInput
+class|erp.access.domain.TeamMember
+class|erp.access.domain.TenantAddress
+class|erp.access.domain.TenantLogin
+class|erp.access.domain.TenantLogin$Companion
+class|erp.access.domain.TenantLogins
+class|erp.access.domain.TenantRealm
+class|erp.access.domain.WorkContext
+class|erp.access.domain.WorkUnit
+class|erp.costs.adapters.persistence.JdbcInternalCosts
+class|erp.costs.adapters.persistence.JdbcSalesChannels
+class|erp.costs.adapters.persistence.JdbcSalesChannelsKt
+class|erp.costs.adapters.persistence.JdbcStageRates
+class|erp.costs.adapters.web.BasePrice
+class|erp.costs.adapters.web.ChannelController
+class|erp.costs.adapters.web.ChannelView
+class|erp.costs.adapters.web.CostControllersKt
+class|erp.costs.adapters.web.CostProduct
+class|erp.costs.adapters.web.CostingController
+class|erp.costs.adapters.web.EstimateCorrection
+class|erp.costs.adapters.web.InternalCostController
+class|erp.costs.api.ActiveSalesChannel
+class|erp.costs.api.BasePriceChanged
+class|erp.costs.api.ChannelChanged
+class|erp.costs.api.InternalCostEstimated
+class|erp.costs.api.ListingChanged
+class|erp.costs.api.SaleTerms
+class|erp.costs.api.SalesChannelDirectory
+class|erp.costs.api.StageRatesChanged
+class|erp.costs.application.BoardFinanceQuery
+class|erp.costs.application.ChannelServicesKt
+class|erp.costs.application.ChannelTerms
+class|erp.costs.application.CostingService
+class|erp.costs.application.InternalCostLedger
+class|erp.costs.application.InternalCostRepository
+class|erp.costs.application.InternalCostService
+class|erp.costs.application.SalesChannelRepository
+class|erp.costs.application.SalesChannelService
+class|erp.costs.application.StageRateRepository
+class|erp.costs.domain.ChannelChange
+class|erp.costs.domain.ChannelRates
+class|erp.costs.domain.ChannelSettings
+class|erp.costs.domain.CostFields
+class|erp.costs.domain.CostFields$Companion
+class|erp.costs.domain.CostLine
+class|erp.costs.domain.CostSimulation
+class|erp.costs.domain.Estimate
+class|erp.costs.domain.InternalCost
+class|erp.costs.domain.InternalCost$Companion
+class|erp.costs.domain.InternalCostKt
+class|erp.costs.domain.InternalEstimate
+class|erp.costs.domain.InternalValuation
+class|erp.costs.domain.ListingChange
+class|erp.costs.domain.LotUse
+class|erp.costs.domain.Quote
+class|erp.costs.domain.RatesChange
+class|erp.costs.domain.Replacement
+class|erp.costs.domain.RoutedMaterial
+class|erp.costs.domain.SalesChannelKt
+class|erp.costs.domain.SalesChannels
+class|erp.costs.domain.SimulationKt
+class|erp.costs.domain.StageCost
+class|erp.costs.domain.StageRate
+class|erp.costs.domain.StageRates
+class|erp.costs.domain.ValuedUse
+class|erp.dashboard.adapters.persistence.JdbcDashboard
+class|erp.dashboard.adapters.persistence.JdbcDashboardKt
+class|erp.dashboard.adapters.persistence.ReportGate
+class|erp.dashboard.adapters.web.CurrentDashboardController
+class|erp.dashboard.adapters.web.DashboardController
+class|erp.dashboard.adapters.web.FactoryChanges
+class|erp.dashboard.adapters.web.FactoryChanges$Channel
+class|erp.dashboard.adapters.web.FactoryChanges$Companion
+class|erp.dashboard.adapters.web.FactoryChanges$listen$channel$1
+class|erp.dashboard.adapters.web.FactoryRevision
+class|erp.dashboard.application.ChangeNotifier
+class|erp.dashboard.application.CurrentRows
+class|erp.dashboard.application.CurrentSituation
+class|erp.dashboard.application.ManagementEntry
+class|erp.dashboard.application.ManagementLedger
+class|erp.dashboard.application.ManagementPeriod
+class|erp.dashboard.application.ManagementQuery
+class|erp.dashboard.application.PlantChangeRelay
+class|erp.dashboard.application.ShiftEvent
+class|erp.dashboard.application.ShiftEventLog
+class|erp.dashboard.application.ShiftEventRow
+class|erp.dashboard.application.ShiftQuery
+class|erp.dashboard.domain.DashboardKt
+class|erp.dashboard.domain.ManagementMetric
+class|erp.dashboard.domain.ManagementMetric$Companion
+class|erp.dashboard.domain.ShiftEventKind
+class|erp.dashboard.domain.ShiftPeriod
+class|erp.dashboard.domain.ShiftPeriod$Companion
+class|erp.engineering.adapters.persistence.JdbcCatalogRepository
+class|erp.engineering.adapters.persistence.JdbcItemPhotoRepository
+class|erp.engineering.adapters.persistence.JdbcMaterialReferenceRepository
+class|erp.engineering.adapters.persistence.JdbcSheetRepository
+class|erp.engineering.adapters.persistence.JdbcSheetRepository$lockDraft$lambda$0$$inlined$readValue$1
+class|erp.engineering.adapters.persistence.JdbcSheetRepository$openDraft$lambda$0$$inlined$readValue$1
+class|erp.engineering.adapters.persistence.JdbcSheetRepository$publication_PC8cKqI$lambda$0$$inlined$readValue$1
+class|erp.engineering.adapters.persistence.JdbcSheetRepository$publications_gknS018$lambda$0$$inlined$readValue$1
+class|erp.engineering.adapters.web.CatalogController
+class|erp.engineering.adapters.web.EditRequest
+class|erp.engineering.adapters.web.EngineeringControllersKt
+class|erp.engineering.adapters.web.ItemRequest
+class|erp.engineering.adapters.web.OpenDraft
+class|erp.engineering.adapters.web.PhotoRequest
+class|erp.engineering.adapters.web.RevisionRequest
+class|erp.engineering.adapters.web.SheetController
+class|erp.engineering.api.CatalogEntry
+class|erp.engineering.api.CatalogLookup
+class|erp.engineering.api.EngineeringApiKt
+class|erp.engineering.api.ItemPhoto
+class|erp.engineering.api.MaterialReference
+class|erp.engineering.api.ProductionCatalog
+class|erp.engineering.api.ProductionSheet
+class|erp.engineering.api.PublishedOutput
+class|erp.engineering.api.PublishedPiece
+class|erp.engineering.api.PublishedProduct
+class|erp.engineering.api.PublishedRequirement
+class|erp.engineering.api.StockCatalog
+class|erp.engineering.api.StockCatalog$DefaultImpls
+class|erp.engineering.api.StockItemReference
+class|erp.engineering.api.StockMaterialUse
+class|erp.engineering.api.StockedMaterials
+class|erp.engineering.application.CatalogRepository
+class|erp.engineering.application.CatalogService
+class|erp.engineering.application.EngineeringServicesKt
+class|erp.engineering.application.ItemPhotoRepository
+class|erp.engineering.application.MaterialReferenceRepository
+class|erp.engineering.application.MaterialReferences
+class|erp.engineering.application.PortsKt
+class|erp.engineering.application.PublicationAuthor
+class|erp.engineering.application.PublicationRecord
+class|erp.engineering.application.PublishedProductRow
+class|erp.engineering.application.PublishedSheets
+class|erp.engineering.application.PublishedVersion
+class|erp.engineering.application.SheetRepository
+class|erp.engineering.application.SheetService
+class|erp.engineering.application.StoredPhoto
+class|erp.engineering.application.StoredPublication
+class|erp.engineering.domain.CatalogRules
+class|erp.engineering.domain.Composition
+class|erp.engineering.domain.Draft
+class|erp.engineering.domain.Item
+class|erp.engineering.domain.ItemInput
+class|erp.engineering.domain.Kind
+class|erp.engineering.domain.Kind$Companion
+class|erp.engineering.domain.MaterialLine
+class|erp.engineering.domain.MaterialNames
+class|erp.engineering.domain.OutputMaterial
+class|erp.engineering.domain.PhotoContent
+class|erp.engineering.domain.PhotoContent$Companion
+class|erp.engineering.domain.PieceLine
+class|erp.engineering.domain.PublicationSnapshot
+class|erp.engineering.domain.PublicationSnapshot$Companion
+class|erp.engineering.domain.PublicationSnapshot$stageMinutes$1$1$1
+class|erp.engineering.domain.Sheet
+class|erp.engineering.domain.SheetKt
+class|erp.engineering.domain.SheetLimits
+class|erp.engineering.domain.StockOutput
+class|erp.outsourcing.adapters.persistence.JdbcExternalLots
+class|erp.outsourcing.adapters.web.OutsourcingController
+class|erp.outsourcing.adapters.web.ReturnInput
+class|erp.outsourcing.adapters.web.ShipmentInput
+class|erp.outsourcing.adapters.web.SupplementInput
+class|erp.outsourcing.api.LotDispatched
+class|erp.outsourcing.api.LotReturned
+class|erp.outsourcing.api.LotSupplemented
+class|erp.outsourcing.api.PendingLot
+class|erp.outsourcing.api.PendingServices
+class|erp.outsourcing.api.ServiceGroup
+class|erp.outsourcing.application.DispatchOrder
+class|erp.outsourcing.application.DispatchPiece
+class|erp.outsourcing.application.ExternalLotRepository
+class|erp.outsourcing.application.ExternalLotRepository$DefaultImpls
+class|erp.outsourcing.application.LotLabel
+class|erp.outsourcing.application.LotSummary
+class|erp.outsourcing.application.OutsourcedKits
+class|erp.outsourcing.application.OutsourcingService
+class|erp.outsourcing.application.PendingBalance
+class|erp.outsourcing.application.PendingServiceQuery
+class|erp.outsourcing.application.Shipment
+class|erp.outsourcing.application.Shipment$Companion
+class|erp.outsourcing.domain.ContractUnit
+class|erp.outsourcing.domain.Delivery
+class|erp.outsourcing.domain.Dispatch
+class|erp.outsourcing.domain.Dispatch$Companion
+class|erp.outsourcing.domain.Dispatch$Companion$WhenMappings
+class|erp.outsourcing.domain.ExternalLot
+class|erp.outsourcing.domain.ExternalLot$covers$add$1
+class|erp.outsourcing.domain.ExternalLotKt
+class|erp.outsourcing.domain.ReturnTarget
+class|erp.outsourcing.domain.ReturnTarget$Companion
+class|erp.outsourcing.domain.Supplement
+class|erp.planning.adapters.persistence.JdbcPieceMovements
+class|erp.planning.adapters.persistence.JdbcPieceMovements$Companion
+class|erp.planning.adapters.web.PieceMove
+class|erp.planning.adapters.web.PlanningController
+class|erp.planning.adapters.web.PlanningControllerKt
+class|erp.planning.adapters.web.SeparateKits
+class|erp.planning.api.AssemblyOption
+class|erp.planning.api.KitsSeparated
+class|erp.planning.api.PartMoved
+class|erp.planning.api.PlanningQueries
+class|erp.planning.api.PlanningWeek
+class|erp.planning.api.SeparationCancelled
+class|erp.planning.application.AssemblyOrder
+class|erp.planning.application.PartMoveService
+class|erp.planning.application.PartPlanning
+class|erp.planning.application.PieceMovements
+class|erp.planning.application.PlanningServicesKt
+class|erp.planning.application.Replenishment
+class|erp.planning.application.Restock
+class|erp.planning.application.SeparationService
+class|erp.planning.application.SeparationServicesKt
+class|erp.planning.domain.Capacity
+class|erp.planning.domain.KitPart
+class|erp.planning.domain.PartBalance
+class|erp.planning.domain.PartCapacity
+class|erp.planning.domain.PartEntry
+class|erp.planning.domain.PartEvent
+class|erp.planning.domain.PartLedger
+class|erp.planning.domain.PartLedger$WhenMappings
+class|erp.planning.domain.PartMove
+class|erp.planning.domain.PartMoveKind
+class|erp.planning.domain.PartMoveKind$Companion
+class|erp.planning.domain.PartsKt
+class|erp.production.adapters.persistence.JdbcKitReceipts
+class|erp.production.adapters.persistence.JdbcOrders
+class|erp.production.adapters.persistence.JdbcOrders$order$lambda$0$$inlined$readValue$1
+class|erp.production.adapters.persistence.JdbcOrders$order$lambda$0$$inlined$readValue$2
+class|erp.production.adapters.persistence.JdbcOrders$order$lambda$0$0$$inlined$readValue$1
+class|erp.production.adapters.persistence.JdbcRecounts
+class|erp.production.adapters.persistence.JdbcStageReports
+class|erp.production.adapters.persistence.ProductionRowsKt
+class|erp.production.adapters.web.ActualMaterial
+class|erp.production.adapters.web.BoardPreviewController
+class|erp.production.adapters.web.CheckedKits
+class|erp.production.adapters.web.CloseOrder
+class|erp.production.adapters.web.CreateOrder
+class|erp.production.adapters.web.ExecutionController
+class|erp.production.adapters.web.ProductionOrderController
+class|erp.production.adapters.web.ReasonInput
+class|erp.production.adapters.web.ReceiptController
+class|erp.production.adapters.web.Recount
+class|erp.production.adapters.web.ReportInput
+class|erp.production.api.BoardAmount
+class|erp.production.api.BoardFinances
+class|erp.production.api.Consumption
+class|erp.production.api.Execution
+class|erp.production.api.ExternalKitBacklog
+class|erp.production.api.FinishedBalance
+class|erp.production.api.InternalCostGate
+class|erp.production.api.KitReceiving
+class|erp.production.api.KitsReceived
+class|erp.production.api.MaterialProgress
+class|erp.production.api.OrderClosed
+class|erp.production.api.OrderCreated
+class|erp.production.api.OrderLabel
+class|erp.production.api.OrderMaterial
+class|erp.production.api.OrderOutput
+class|erp.production.api.OrderPiece
+class|erp.production.api.OrderReleased
+class|erp.production.api.OrderStatus
+class|erp.production.api.OrderView
+class|erp.production.api.PieceProgress
+class|erp.production.api.PreviewField
+class|erp.production.api.ProductionOrders
+class|erp.production.api.ProtectedField
+class|erp.production.api.ReceiptRecounted
+class|erp.production.api.RecountResolved
+class|erp.production.api.StageCard
+class|erp.production.api.StageLocator
+class|erp.production.api.StageProgress
+class|erp.production.api.StageReport
+class|erp.production.api.StageReportEntry
+class|erp.production.api.StageReported
+class|erp.production.api.StageSectors
+class|erp.production.api.StageTotal
+class|erp.production.api.StageTotals
+class|erp.production.application.BoardPreview
+class|erp.production.application.Correction
+class|erp.production.application.ExecutionService
+class|erp.production.application.ExecutionServiceKt
+class|erp.production.application.IntermediateEntry
+class|erp.production.application.IntermediateReceipts
+class|erp.production.application.KitReceiptRepository
+class|erp.production.application.NewOrder
+class|erp.production.application.OrderLifecycle
+class|erp.production.application.OrderRepository
+class|erp.production.application.OrderRepository$DefaultImpls
+class|erp.production.application.OrderService
+class|erp.production.application.OrderService$completedParts$1
+class|erp.production.application.PreviewCard
+class|erp.production.application.PreviewLane
+class|erp.production.application.ProductionView
+class|erp.production.application.ProductionView$Companion
+class|erp.production.application.ProductionVisibility
+class|erp.production.application.ProductionVisibility$Companion
+class|erp.production.application.ProductionVisibility$projection$1
+class|erp.production.application.ReceiptLine
+class|erp.production.application.ReceiptService
+class|erp.production.application.RecountRepository
+class|erp.production.application.RecountRequest
+class|erp.production.application.RecountService
+class|erp.production.application.StageReports
+class|erp.production.application.StepTotal
+class|erp.production.application.StoredRecount
+class|erp.production.domain.IntermediateCheck
+class|erp.production.domain.KitRecount
+class|erp.production.domain.KitRecount$Companion
+class|erp.production.domain.MaterialNeed
+class|erp.production.domain.ProductionOrder
+class|erp.production.domain.ProductionOrder$Companion
+class|erp.production.domain.ReceiptPolicy
+class|erp.production.domain.ReceiptRevision
+class|erp.production.domain.ReceiptsKt
+class|erp.production.domain.RecountState
+class|erp.production.domain.RoutingProgress
+class|erp.production.domain.RoutingProgress$StepBalance
+class|erp.production.domain.StageCommand
+class|erp.production.domain.StageProjection
+class|erp.purchasing.adapters.persistence.JdbcPurchases
+class|erp.purchasing.adapters.web.PurchaseController
+class|erp.purchasing.adapters.web.PurchaseInput
+class|erp.purchasing.api.PriceMethod
+class|erp.purchasing.api.PurchasePrices
+class|erp.purchasing.api.PurchaseRecorded
+class|erp.purchasing.api.PurchaseReversed
+class|erp.purchasing.application.PurchaseQuery
+class|erp.purchasing.application.PurchaseRepository
+class|erp.purchasing.application.PurchaseService
+class|erp.purchasing.application.PurchaseServiceKt
+class|erp.purchasing.domain.Purchase
+class|erp.purchasing.domain.PurchaseMath
+class|erp.purchasing.domain.PurchaseMath$WhenMappings
+class|erp.purchasing.domain.PurchaseOrder
+class|erp.purchasing.domain.PurchaseOrder$Companion
+class|erp.purchasing.domain.PurchaseSummary
+class|erp.sales.adapters.persistence.JdbcSales
+class|erp.sales.adapters.persistence.JdbcSales$WhenMappings
+class|erp.sales.adapters.web.AdjustmentInput
+class|erp.sales.adapters.web.CancellationInput
+class|erp.sales.adapters.web.DispatchInput
+class|erp.sales.adapters.web.InspectionInput
+class|erp.sales.adapters.web.OpeningCorrectionInput
+class|erp.sales.adapters.web.OpeningInput
+class|erp.sales.adapters.web.ProductChannelTerms
+class|erp.sales.adapters.web.SaleChannelRates
+class|erp.sales.adapters.web.SaleChannelTerms
+class|erp.sales.adapters.web.SaleInput
+class|erp.sales.adapters.web.SalesController
+class|erp.sales.adapters.web.SalesControllerKt
+class|erp.sales.api.KitStockCorrected
+class|erp.sales.api.KitStockOpened
+class|erp.sales.api.SaleCancelled
+class|erp.sales.api.SaleConfirmed
+class|erp.sales.api.SaleDispatched
+class|erp.sales.api.SaleReturned
+class|erp.sales.application.ProductBalance
+class|erp.sales.application.SaleRepository
+class|erp.sales.application.SaleRepository$DefaultImpls
+class|erp.sales.application.SaleSearch
+class|erp.sales.application.SalesService
+class|erp.sales.domain.ReturnKind
+class|erp.sales.domain.ReturnRecord
+class|erp.sales.domain.ReturnRecord$Companion
+class|erp.sales.domain.Sale
+class|erp.sales.domain.Sale$Companion
+class|erp.sales.domain.SaleDispatch
+class|erp.sales.domain.SaleKt
+class|erp.sales.domain.SaleStatus
+class|erp.shared.adapters.persistence.JdbcKt
+class|erp.shared.adapters.persistence.Migrations
+class|erp.shared.adapters.persistence.Migrations$special$$inlined$sortedBy$1
+class|erp.shared.adapters.persistence.SchemaModule
+class|erp.shared.adapters.persistence.SchemaModule$Companion
+class|erp.shared.kernel.Actor
+class|erp.shared.kernel.BusinessDate
+class|erp.shared.kernel.Caps
+class|erp.shared.kernel.CatalogChanged
+class|erp.shared.kernel.DecimalText
+class|erp.shared.kernel.DomainError
+class|erp.shared.kernel.DomainError$Conflict
+class|erp.shared.kernel.DomainError$Forbidden
+class|erp.shared.kernel.DomainError$Invalid
+class|erp.shared.kernel.DomainError$NotFound
+class|erp.shared.kernel.DomainError$Unavailable
+class|erp.shared.kernel.DomainErrorKt
+class|erp.shared.kernel.GroupId
+class|erp.shared.kernel.InputsKt
+class|erp.shared.kernel.Keyed
+class|erp.shared.kernel.KeyedKt
+class|erp.shared.kernel.Limits
+class|erp.shared.kernel.Login
+class|erp.shared.kernel.Money
+class|erp.shared.kernel.Money$Companion
+class|erp.shared.kernel.Page
+class|erp.shared.kernel.Page$Companion
+class|erp.shared.kernel.PagingKt
+class|erp.shared.kernel.PlantEvent
+class|erp.shared.kernel.PlantId
+class|erp.shared.kernel.Quantity
+class|erp.shared.kernel.Quantity$Companion
+class|erp.shared.kernel.Reason
+class|erp.shared.kernel.Reason$Companion
+class|erp.shared.kernel.Search
+class|erp.shared.kernel.Shown
+class|erp.shared.kernel.Shown$Percent
+class|erp.shared.kernel.Shown$Plain
+class|erp.shared.kernel.Shown$Reais
+class|erp.shared.kernel.Text
+class|erp.shared.kernel.ValuesKt
+class|erp.shared.web.ClientAddress
+class|erp.shared.web.DirectoryStatus
+class|erp.shared.web.ErrorBody
+class|erp.shared.web.ErrorHandler
+class|erp.shared.web.ErrorHandler$Companion
+class|erp.shared.web.PublicRoute
+class|erp.shared.web.Readiness
+class|erp.shared.web.RoutesKt
+class|erp.shared.web.Security
+class|erp.shared.web.ShownText
+class|erp.shared.web.SignedInRoute
+class|erp.shared.web.TenantAuthentication
+class|erp.shared.web.TenantAuthentication$Companion
+class|erp.shared.web.TrustedIssuers
+class|erp.shared.web.ValueJson
+class|erp.shared.web.ValueJsonKt
+class|erp.shared.web.WebKt
+class|erp.stock.adapters.persistence.JdbcFinishedAccounts
+class|erp.stock.adapters.persistence.JdbcInternalLots
+class|erp.stock.adapters.persistence.JdbcMaterialAccounts
+class|erp.stock.adapters.persistence.JdbcMaterialWindows
+class|erp.stock.adapters.persistence.JdbcOpeningCosts
+class|erp.stock.adapters.persistence.JdbcReservations
+class|erp.stock.adapters.persistence.JdbcSeparations
+class|erp.stock.adapters.persistence.MaterialRowsKt
+class|erp.stock.adapters.web.IncomingStock
+class|erp.stock.adapters.web.OpeningCostInput
+class|erp.stock.adapters.web.ProductStockController
+class|erp.stock.adapters.web.ReverseStock
+class|erp.stock.adapters.web.StockController
+class|erp.stock.api.AssemblyEffect
+class|erp.stock.api.AssemblyStock
+class|erp.stock.api.AssemblyStock$DefaultImpls
+class|erp.stock.api.Balance
+class|erp.stock.api.FinishedStock
+class|erp.stock.api.InternalProductionStock
+class|erp.stock.api.InternalReceipt
+class|erp.stock.api.InternalReceiving
+class|erp.stock.api.InternalUse
+class|erp.stock.api.KitBalance
+class|erp.stock.api.MaterialBalance
+class|erp.stock.api.MaterialBalances
+class|erp.stock.api.MaterialPosted
+class|erp.stock.api.MaterialStock
+class|erp.stock.api.MaterialStock$DefaultImpls
+class|erp.stock.api.MaterialWindow
+class|erp.stock.api.Movement
+class|erp.stock.api.MovementKind
+class|erp.stock.api.OpeningCostChanged
+class|erp.stock.api.OpeningCosts
+class|erp.stock.api.ReservationLine
+class|erp.stock.api.ReservationRelease
+class|erp.stock.api.Separation
+class|erp.stock.api.StockMaterial
+class|erp.stock.api.StockReservations
+class|erp.stock.application.AssemblyStockService
+class|erp.stock.application.FinishedAccounts
+class|erp.stock.application.FinishedStockService
+class|erp.stock.application.InternalLots
+class|erp.stock.application.InternalStockService
+class|erp.stock.application.InventoryMaterial
+class|erp.stock.application.InventoryProduct
+class|erp.stock.application.LedgerTotals
+class|erp.stock.application.MaterialAccounts
+class|erp.stock.application.MaterialLedgerService
+class|erp.stock.application.MaterialLedgerServiceKt
+class|erp.stock.application.MaterialWindowQuery
+class|erp.stock.application.MaterialWindows
+class|erp.stock.application.NewMovement
+class|erp.stock.application.OpenedMaterialAccounts
+class|erp.stock.application.OpeningCostRepository
+class|erp.stock.application.ReservationService
+class|erp.stock.application.ReservationService$reserve-Bu12qUA$$inlined$sortedBy$1
+class|erp.stock.application.Reservations
+class|erp.stock.application.Separations
+class|erp.stock.application.StockCategory
+class|erp.stock.application.StockInventoryService
+class|erp.stock.application.StockInventoryService$materials_ikov0sw$lambda$1$$inlined$sortedBy$1
+class|erp.stock.domain.AllocationKt
+class|erp.stock.domain.InternalLot
+class|erp.stock.domain.LedgerEntry
+class|erp.stock.domain.LedgerKt
+class|erp.stock.domain.MaterialLedger
+class|erp.stock.domain.OpeningCost
+class|erp.stock.domain.Posting
+class|erp.stock.domain.Posting$Incoming
+class|erp.stock.domain.Posting$Reversal
+class|erp.stock.domain.StockAccount
+resource|application.properties|9d0cb91c093bda22835f7aed18ea0106fc05c4bed4be30b980cafb26519f907c
+resource|db/callback/beforeEachMigrate.sql|a9077d6db1b7f2e37fbd4be56dcbcdd988f595d47a5fe73442690897c70819b0
+resource|db/erp/V1__erp_baseline_tables.sql|a84df6a9523b1597b395783a5ab504d0881b493f3364dae472c181c0e26843ab
+resource|db/erp/V2__erp_baseline_views.sql|b5c74b745837ff39b9408ad322655b6362191cc89a808d839b3e0cf10b2e9f70
+resource|db/erp/V3__erp_baseline_triggers.sql|b0e7f6cdaa8a87d3c4e991266021edcebfdb2e0ba323b828ca1dfd9088c68003
+resource|db/erp/V4__engineering_add_draft_saved_at.sql|a173fca445fcc8a7317a220222162075822cdb12cc830e63ec538a42126b2164
+resource|db/platform/V1__platform_baseline_tables.sql|6ac6eb890aa8c08fb080e9ac7925fa404cd6af154f2889f96fe96193adbb49a4
+resource|db/platform/V2__platform_baseline_views.sql|e05595a9e53c7fc91b1bd3ff7ff940bf89ce4fd7459146ceaef6d920a7e3994d
+resource|db/platform/V3__platform_baseline_triggers.sql|dde55d12abc959baad415aea312f3bae550a9809890c6dc9ae6d8474836d7419
+resource|db/platform/V4__access_remove_orders_report.sql|21d31faa5b5e28290ac4b9d66e0b79f9983670edb677014a9c734958d433c233
+resource|db/platform/V5__access_remove_people_fields.sql|58ec88b8d8ab4c41495dae28df4d5fcfc5acf8c32774d788f2ce41b3bfc6e415
+resource|seed/demo/V1__demo.sql|2c546877464648cbfc481f3d709a624808793269c34151345b0459376df9c467
+resource|seed/demo/V2__demo_remove_orders_report.sql|4a3059cb271f0c894ad743c7f9a0fd14e6451375feab18e20aed3b2642706825
+resource|seed/demo/V3__demo_remove_people_fields.sql|2b4f9050a2443b5f4663f32bf25fb82d01804c9a15a719a5a06e6105e55b8927

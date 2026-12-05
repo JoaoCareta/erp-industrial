@@ -1,7 +1,8 @@
 import React from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { AppShell as Workspace } from "../src/app/AppShell";
+import { AppShell as Workspace } from "../packages/app/src/AppShell";
+import { visibleMenu } from "../packages/app/src/menu";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -187,6 +188,7 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
       published.set(productId, drafts.get(productId));
       return 1;
     }
+    if (path.endsWith("/draft")) return { draft: null };
     if (path.endsWith("versions")) return published.has(productId) ? [1] : [];
     if (path.endsWith("versions/1"))
       return {
@@ -325,7 +327,7 @@ test("inicialização OIDC, renovação e saída", async () => {
   document.body.innerHTML = '<div id="root"></div>';
   useFetch(() => []);
   await act(async () => {
-    await import("../src/app/main");
+    await import("../packages/app/src/main");
   });
   await screen.findByText("Equipe vazia");
   await click("Sair");
@@ -342,7 +344,23 @@ test("login indisponível", async () => {
   }));
   document.body.innerHTML = '<div id="root"></div>';
   await act(async () => {
-    await import("../src/app/main");
+    await import("../packages/app/src/main");
   });
   await waitFor(() => expect(screen.getByText(/Login indisponível/)).toBeTruthy());
+});
+test("o item Equipe só aparece para quem tem algum setor para consultar", () => {
+  const pages = (sectors: typeof plant.sectors, managed = false) =>
+    visibleMenu({ ...plant, sectors, managed, actions: ["engineering.read", "team.open"] }).map((e) => e.page);
+  expect(pages([])).toEqual(["engineering"]);
+  expect(pages([], true)).toEqual([]);
+  expect(pages(plant.sectors)).toEqual(["team", "engineering"]);
+  expect(pages(plant.sectors, true)).toEqual(["team"]);
+});
+test("Estoque e Ordens de produção seguem a ação antiga na unidade legada e a do perfil na gerenciada", () => {
+  const pages = (actions: Parameters<typeof visibleMenu>[0]["actions"], managed = false) =>
+    visibleMenu({ ...plant, sectors: [], managed, actions }).map((e) => e.page);
+  expect(pages(["stock.read", "production.read"])).toEqual(["stock", "kanban", "orders"]);
+  expect(pages(["stock.unit", "orders.open"])).toEqual([]);
+  expect(pages(["stock.unit", "orders.open"], true)).toEqual(["stock", "orders"]);
+  expect(pages(["stock.read", "stock.open", "production.read"], true)).toEqual([]);
 });

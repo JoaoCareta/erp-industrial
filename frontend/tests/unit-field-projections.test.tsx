@@ -1,9 +1,9 @@
 import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { AppShell as Workspace } from "../src/app/AppShell";
-import { OutsourcingPage } from "../src/outsourcing";
-import { PurchasesPage } from "../src/purchasing";
+import { AppShell as Workspace } from "../packages/app/src/AppShell";
+import { OutsourcingPage } from "../packages/outsourcing/src";
+import { PurchasesPage } from "../packages/purchasing/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 // Os casos de vendas e custos com campos ocultos estão em channel-visibility.test.tsx.
@@ -68,7 +68,7 @@ test("compras exibe fornecedores, materiais e quantidades quando o gasto está o
     "purchases/summary?materialId=m&supplier=": { quantity: "12", amount: null, average: null, last: null },
   });
   renderWithPlant(<PurchasesPage />, { api });
-  fireEvent.change(await screen.findByLabelText("Material do resumo"), { target: { value: "m" } });
+  fireEvent.change(await screen.findByLabelText("Material"), { target: { value: "m" } });
   await screen.findByText("Quantidade: 12");
   expect(await screen.findByText(/Metal · Chapa · 12/)).toBeTruthy();
   expect(screen.queryByText(/R\$|Gasto|Último preço/)).toBeNull();

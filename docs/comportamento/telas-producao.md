@@ -1,0 +1,25 @@
+# Telas em produção (04/12/2026)
+
+Levantamento feito com o perfil administrador, só lendo a tela e sem gravar nada. Registra a estrutura: seções, botões, campos e colunas. Nomes de pessoas, produtos e materiais do cliente ficam de fora. Cada linha é conferida contra o mapa de comportamento do contexto correspondente.
+
+A navegação fica na URL (`?page=<página>`, `?page=order&orderId=<id>`). O menu é igual ao `frontend/packages/app/src/menu.ts`.
+
+| Página | Seções | Ações (botões) | Campos e filtros | Colunas |
+|---|---|---|---|---|
+| Equipe (inicial) | Equipe; uma "Equipe de <setor>" por setor (6 setores) | — | Setor (Todos + 6) | — |
+| Permissões | Pessoas e acessos; Pessoas; Equipes; Acesso efetivo | Histórico de acessos; Gerenciar perfis; Gerenciar equipes; Cadastrar usuário; selecionar pessoa; Editar usuário; Ver Kanban como <pessoa>; Excluir usuário | — | — |
+| Painel do turno | Situação atual; Materiais a repor; Produção por etapa; Capacidade de montagem; Componentes limitantes; Serviços de terceiros; Movimentos do período; Gestão; Valor das vendas expedidas; Valor liberado a terceiros | Atualizar painel; uma etapa por botão (Corte Laser, Limpeza, Emb. Parcial, Checklist, Embalagem Final, Etiquetagem, Concluídas); abrir produto | Início do período; Fim do período | Etapa, Cartões, Peças; Terceiro e lotes, Lotes abertos, A entregar |
+| Custos e preços | Custo por kit; uma seção por etapa; Preço de venda base | Configurar canais; Custo do produto; Preços por canal; Calcular custo; Salvar preço base | Produto e versão; Custo dos materiais (Média ponderada / Última compra); R$/hora por etapa (6); Serviço externo por kit (R$); Preço base por kit (R$) | — |
+| Planejamento | Reposição de matéria-prima; Resumo semanal de reposição | Simular reposição; Atualizar resumo | Ficha publicada; De; Até; Material; Saldo de referência (Disponível / Físico); Limite na unidade do material | Material, Físico, Reservado, Livre, Consumo, e a situação por material ("Saldo suficiente") |
+| Terceiros | Serviços de terceiros; Detalhe do lote; Entregas recebidas; Registrar retorno ou perda | abrir lote; Registrar retorno ou perda | Pesquisar OS, peça ou terceiro; Data do retorno; Devolvidas; Perda confirmada; Observação | — |
+| Compras | Registrar compra; Histórico de compras | Registrar compra | Matéria-prima (com unidade); Fornecedor; Data da compra; Quantidade comprada; Valor total (R$); Pesquisar fornecedor; Data inicial; Data final; Material do resumo | — |
+| Vendas | Registrar venda; Histórico de vendas | Registrar venda | Produto; Data; Canal (Shopee, Mercado Livre, TikTok Shop, Site próprio); Quantidade; Preço unitário (R$); Filtrar por produto, canal ou data | Produto, Inicial, Produzido líquido, Expedido, Devolvido aproveitável, Físico, Reservado à venda, Disponível |
+| Engenharia | Ficha do produto e roteiro; versão escolhida | Novo; Consultar V<n>; Editar composição | Produto pai | — |
+| Estoque | abas Matéria-prima / Subprodutos / Produtos; material escolhido; Utilizada nos subprodutos; Inventário inicial | Cadastrar material; Registrar inventário | Material; Quantidade inicial | — |
+| Kanban | Kanban de produção; uma coluna por etapa (6 + Concluído) | Atualizar quadro | Filtrar por OS; Filtrar por etapa | — |
+| Ordens de produção | lista de OS; ao abrir: situação, Materiais da ordem, Conferência de kits, Peças e roteiro | Nova OS; ‹ Ordens de produção; Imprimir OS; Acompanhar etapas; Conferir kits | — | — |
+
+## Ainda não percorrido em produção
+
+- Os diálogos abertos por botões de cadastro e edição (Cadastrar usuário, Gerenciar perfis, Nova OS, Editar composição, Configurar canais e outros). Abri-los não grava nada, mas em produção só faço isso com a sua autorização.
+- Outros perfis (operador, líder, regional): exigem login com essas contas. Os mesmos perfis existem na demonstração local, e o retrato das telas (Tarefa 0.4) cobre todos eles.

@@ -1,7 +1,7 @@
 import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { AppShell as Workspace } from "../src/app/AppShell";
+import { AppShell as Workspace } from "../packages/app/src/AppShell";
 
 const offer = {
   productId: "produto",
@@ -10,8 +10,8 @@ const offer = {
   unitPrice: "53.00",
   referencePrice: "60.00",
 };
-vi.mock("../src/costs", async (original) => ({
-  ...(await original<typeof import("../src/costs")>()),
+vi.mock("../packages/costs/src", async (original) => ({
+  ...(await original<typeof import("../packages/costs/src")>()),
   PriceSimulation: ({
     canManage,
     onPrepareSale,
@@ -25,7 +25,7 @@ vi.mock("../src/costs", async (original) => ({
     </>
   ),
 }));
-vi.mock("../src/sales", () => ({
+vi.mock("../packages/sales/src", () => ({
   SalesPage: ({ initialDraft }: { initialDraft?: typeof offer }) => (
     <output>{initialDraft ? JSON.stringify(initialDraft) : "Venda em branco"}</output>
   ),
@@ -40,7 +40,15 @@ afterEach(() => {
 async function openCosts(actions: string[]) {
   const context = {
     accountId: "user",
-    units: [{ id: "fabrica", name: "Fábrica", groupName: "Grupo", actions: ["costs.read", ...actions], sectors: [] }],
+    units: [
+      {
+        id: "fabrica",
+        name: "Fábrica",
+        groupName: "Grupo",
+        actions: ["costs.read", ...actions],
+        sectors: [{ id: "corte", name: "Corte" }],
+      },
+    ],
   };
   vi.stubGlobal(
     "fetch",

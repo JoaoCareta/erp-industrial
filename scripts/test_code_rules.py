@@ -1,8 +1,11 @@
 """Regras do SonarCloud que nem o detekt nem o ESLint cobrem, checadas antes do push."""
 import ast
 import re
+import tempfile
 import unittest
 from pathlib import Path
+
+from modules import build_files
 
 ROOT = Path(__file__).resolve().parent.parent
 # python:S7494: dict()/list()/set() sobre um gerador vira compreensão.
@@ -37,7 +40,13 @@ class Rules(unittest.TestCase):
                 self.assertEqual([], generator_builders(path.read_text(encoding="utf-8")))
 
     def test_gradle_dependency_versions_live_in_the_catalog(self):
-        self.assertEqual([], pinned_versions((ROOT / "build.gradle.kts").read_text(encoding="utf-8")))
+        for path in build_files(ROOT):
+            with self.subTest(path=path.name):
+                self.assertEqual([], pinned_versions(path.read_text(encoding="utf-8")))
+
+    def test_no_build_file_fails(self):
+        with tempfile.TemporaryDirectory() as folder, self.assertRaises(SystemExit):
+            build_files(Path(folder))
 
 
 if __name__ == "__main__":

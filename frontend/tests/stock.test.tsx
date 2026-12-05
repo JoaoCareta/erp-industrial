@@ -1,9 +1,9 @@
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { AppShell as Workspace } from "../src/app/AppShell";
-import { StockPage } from "../src/stock";
-import { registeredTab } from "../src/stock/components/StockPage";
+import { AppShell as Workspace } from "../packages/app/src/AppShell";
+import { StockPage } from "../packages/stock/src";
+import { registeredTab } from "../packages/stock/src/components/StockPage";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 const material = {
@@ -481,16 +481,20 @@ test("erro de consulta permite nova tentativa e trata lista vazia ou material in
 });
 
 function portal(handler: (path: string, init: RequestInit) => unknown, actions = ["stock.read", "stock.write"]) {
-  const units = [{ id: "eduk", groupName: "Grupo", name: "Fábrica", sectors: [], actions }];
+  const units = [
+    { id: "eduk", groupName: "Grupo", name: "Fábrica", sectors: [{ id: "corte", name: "Corte" }], actions },
+  ];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (path: string, init: RequestInit) => {
       const result =
         path === "/api/me/context"
           ? { accountId: "test", units }
-          : path.endsWith("/photo")
-            ? { dataUrl: null }
-            : await handler(path.replace("/api/units/eduk/", ""), init);
+          : path.endsWith("/team")
+            ? []
+            : path.endsWith("/photo")
+              ? { dataUrl: null }
+              : await handler(path.replace("/api/units/eduk/", ""), init);
       return result instanceof Response ? result : new Response(JSON.stringify(result));
     }),
   );

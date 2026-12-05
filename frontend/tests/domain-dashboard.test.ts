@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { dashboardAccess } from "../src/dashboard/domain/access";
+import { dashboardAccess } from "../packages/dashboard/src/domain/access";
 import {
   eventGroups,
   eventTotal,
@@ -7,8 +7,8 @@ import {
   partColor,
   plural,
   type ShiftEvent,
-} from "../src/dashboard/domain/indicators";
-import type { Action } from "../src/shared/session/PlantSession";
+} from "../packages/dashboard/src/domain/indicators";
+import type { Action } from "../packages/shared/src/session/PlantSession";
 
 const reads: Action[] = ["production.read", "planning.read", "stock.read", "outsourcing.read", "sales.read"];
 const readable = (canRead: (action: Action) => boolean) => reads.filter(canRead);

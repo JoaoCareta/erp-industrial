@@ -1,19 +1,19 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { OperationalGrants } from "../src/access";
-import { AppShell } from "../src/app/AppShell";
-import { PriceSimulation } from "../src/costs";
-import { ShiftDashboard } from "../src/dashboard";
-import { OutsourcingPage } from "../src/outsourcing";
-import { PlanningPage } from "../src/planning";
-import { KitRecount } from "../src/production/components/KitRecount";
-import { PurchasesPage } from "../src/purchasing";
-import { SalesPage } from "../src/sales";
-import { ApiError } from "../src/shared/api/http";
-import { EntryForm } from "../src/shared/ui/EntryForm";
+import { AppShell } from "../packages/app/src/AppShell";
+import { PriceSimulation } from "../packages/costs/src";
+import { ShiftDashboard } from "../packages/dashboard/src";
+import { OutsourcingPage } from "../packages/outsourcing/src";
+import { PlanningPage } from "../packages/planning/src";
+import { IntermediateReceipt } from "../packages/production/src/components/IntermediateReceipt";
+import { KitRecount } from "../packages/production/src/components/KitRecount";
+import { PurchasesPage } from "../packages/purchasing/src";
+import { SalesPage } from "../packages/sales/src";
+import { ApiError } from "../packages/shared/src/api/http";
+import { EntryForm } from "../packages/shared/src/ui/EntryForm";
 import { renderWithPlant } from "./support/renderWithPlant";
-import type { Action } from "../src/shared/session/PlantSession";
+import type { Action } from "../packages/shared/src/session/PlantSession";
 
 const key = "7f480b4c-bde2-4585-8ad8-369ba08c3300";
 const product = { productId: "toy", name: "Kit", version: 1 };
@@ -74,11 +74,11 @@ test("compras filtram período e fornecedor e estornam pela origem", async () =>
     quantity: "10",
     amount: "140.56",
   });
-  await field("Material do resumo", "mdf");
+  await field("Material", "mdf");
   await field("Pesquisar fornecedor", "Serr");
   await field("Data inicial", "2026-11-26");
   await field("Data final", "2026-11-28");
-  await screen.findByText(/Custo médio: 14/);
+  await screen.findByText(/Custo médio: R\$ 14,00/);
   await send("Confirmar estorno");
   await waitFor(() => expect(m.fn).toHaveBeenCalledWith("purchases/p1/reversal", "PUT"));
   await field("Pesquisar fornecedor", "outra");
@@ -124,7 +124,6 @@ test("terceiros exibem remessa parcial e lançam o retorno", async () => {
     partner: "Oficina",
     date: "2026-11-27",
     quantity: 100,
-    remaining: 40,
     lotNumber: 104,
     contractUnit: "piece",
     delivered: 60,
@@ -137,16 +136,31 @@ test("terceiros exibem remessa parcial e lançam o retorno", async () => {
   };
   const m = mock((p) =>
     p === "outsourcing/orders"
-      ? [{ id: "os", number: 7, productName: "Kit", status: "released", pieces: [{ name: "Roda" }] }]
+      ? [
+          {
+            id: "os",
+            number: 7,
+            productName: "Kit",
+            status: "released",
+            pieces: [
+              { name: "Roda", registered: true },
+              { name: "Eixo", registered: false },
+            ],
+          },
+        ]
       : p === "outsourcing/summary"
         ? [{ contractUnit: "piece", lots: 2, planned: 200, delivered: 120, pending: 40, lost: 0 }]
         : p.startsWith("outsourcing?q=")
           ? page([])
           : p === "outsourcing"
-            ? page([s, { ...s, id: "done", remaining: 0 }])
+            ? page([s, { ...s, id: "done" }])
             : s,
   );
   show(<OutsourcingPage />, m.fn, ["outsourcing.write"]);
+  expect(
+    await screen.findByText(/Peças da OS sem vínculo com o cadastro não vão a terceiros: OS-0007 · Eixo/),
+  ).toBeTruthy();
+  expect(screen.queryByRole("option", { name: /Eixo/ })).toBeNull();
   await field("OS e serviço", "os|0");
   await field("Terceiro", "Oficina");
   await field("Data de envio", "2026-11-27");
@@ -453,6 +467,24 @@ test("resumo de reposição atualiza quando a primeira baixa sai da janela sem o
   await screen.findByText("Saldo suficiente");
   expect(reads).toBe(2);
 });
+test("atualizar resumo relê o consumo da semana", async () => {
+  let reads = 0;
+  const m = mock((path) => {
+    if (path !== "planning/weekly") return [];
+    reads++;
+    const row = { materialId: "m", name: "Placa", unit: "PL", physical: "50", reserved: "0", available: "50" };
+    return {
+      asOf: "2026-11-28T12:00:00Z",
+      expiresAt: null,
+      rows: [{ ...row, consumed: String(reads * 10), reorder: false }],
+    };
+  });
+  show(<PlanningPage />, m.fn, ["stock.read"]);
+  await screen.findByText("10 PL");
+  fireEvent.click(screen.getByRole("button", { name: "Atualizar resumo" }));
+  await screen.findByText("20 PL");
+  expect(reads).toBe(2);
+});
 test("custos exigem taxas por etapa e identificam material sem compra", async () => {
   let fail = true;
   const fn = vi.fn(async (p: string) =>
@@ -532,32 +564,10 @@ test("painel filtra datas, abre origem e só exibe áreas autorizadas", async ()
   await field("Fim do período", "2026-11-27");
   await screen.findByText(/Kits conferidos líquidos · 30/);
 });
-test("acesso individual distingue concessão e revogação", async () => {
-  const m = mock(() => ({
-    actions: ["production.release"],
-    accounts: [
-      { id: "lead", name: "Líder", actions: ["production.release"] },
-      { id: "two", name: "Outro", actions: [] },
-    ],
-  }));
-  show(<OperationalGrants />, m.fn);
-  for (const decision of ["allow", "deny"]) {
-    await field("Pessoa", "lead");
-    await field("Ação", "production.release");
-    await field("Decisão", decision);
-    await field("Justificativa", "Turno");
-    await send("Atualizar permissão");
-    await sent(m.fn, "operational-access/lead/production.release", {
-      requestId: expect.any(String),
-      enabled: decision === "allow",
-      reason: "Turno",
-    });
-  }
-});
-test("correção informa saldo projetado e envia revisão e justificativa", async () => {
+test("correção identifica a conferência por data, conferente e quantidade e envia revisão e justificativa", async () => {
   const m = mock((p) =>
     p.endsWith("receipt-lines")
-      ? [{ id: "rec", quantity: 30, effective: 30, revision: 0 }]
+      ? [{ id: "rec", quantity: 30, effective: 30, revision: 0, actor: "Ana", receivedAt: "2026-11-27T12:30:00Z" }]
       : p.endsWith("finished-receipts")
         ? { stock: 1 }
         : page([
@@ -584,6 +594,8 @@ test("correção informa saldo projetado e envia revisão e justificativa", asyn
           ]),
   );
   show(<KitRecount orderId="os" refresh={() => {}} />, m.fn);
+  expect(await screen.findByRole("option", { name: "27/11/2026, 09:30 · Ana · 30 kits" })).toBeTruthy();
+  expect(screen.queryByRole("option", { name: /rec/ })).toBeNull();
   await field("Conferência original", "rec|0");
   await field("Quantidade recontada", "29");
   await screen.findByText(/Saldo projetado: 0/);
@@ -595,6 +607,28 @@ test("correção informa saldo projetado e envia revisão e justificativa", asyn
   await field("Movimento que regularizou o saldo", "Entrada extra");
   await send("Conciliar divergência");
   await sent(m.fn, "a/resolution", { reason: "Entrada extra" });
+});
+test("conferências do intermediário mostram data, conferente e quantidades, sem o código interno", async () => {
+  const m = mock((p) =>
+    p.endsWith("receipt-lines")
+      ? [
+          {
+            id: "c3f2a",
+            quantity: 58,
+            effective: 58,
+            revision: 0,
+            lost: 2,
+            actor: "Ana",
+            receivedAt: "2026-11-27T12:30:00Z",
+          },
+        ]
+      : { received: 58, lost: 2, stock: 58, remaining: 40 },
+  );
+  const output = { materialId: "mdf", materialCode: "MDF", materialName: "Placa", unitId: "un", unitCode: "PL" };
+  show(<IntermediateReceipt orderId="os" output={output} canReceive={false} refresh={() => {}} />, m.fn);
+  const line = (await screen.findByText(/58 aprovadas/)).closest("li");
+  expect(line?.textContent).toBe("27/11/2026, 09:30 · Ana · 58 aprovadas · 2 perdas");
+  expect(screen.queryByText(/c3f2a/)).toBeNull();
 });
 test("lançamento retoma a mesma chave após perder resposta e descarta rejeição definitiva", async () => {
   const submit = vi.fn().mockRejectedValueOnce(Error()).mockRejectedValueOnce(new ApiError(409)).mockResolvedValue({});
@@ -628,6 +662,20 @@ test("lançamento retoma a mesma chave após perder resposta e descarta rejeiç�
   expect(submit.mock.calls[0]).toEqual(submit.mock.calls[1]);
   expect(sessionStorage.getItem(storageKey)).toBeNull();
 });
+test("só o administrador corrige o inventário inicial de kits, com motivo", async () => {
+  const m = mock((p) => (p === "sales/products" ? [{ ...product, balance }] : page([])));
+  show(<SalesPage />, m.fn, ["stock.write"]);
+  expect(await screen.findByText("Inventário inicial de acabados")).toBeTruthy();
+  expect(screen.queryByText("Corrigir inventário inicial")).toBeNull();
+  cleanup();
+  show(<SalesPage />, m.fn, ["stock.write", "admin.open"]);
+  fireEvent.click(await screen.findByText("Corrigir inventário inicial"));
+  await field("Produto da correção", "toy");
+  await field("Saldo inicial correto", "10");
+  await field("Motivo da correção", "Digitação");
+  await send("Corrigir inventário");
+  await sent(m.fn, "sales/products/toy/opening/correction", { quantity: 10, reason: "Digitação" });
+});
 test("vendas abre inventário inicial e filtra o histórico", async () => {
   const m = mock((p) =>
     p === "sales/products"
@@ -660,7 +708,7 @@ test("vendas abre inventário inicial e filtra o histórico", async () => {
   expect(m.fn).toHaveBeenCalledWith("sales?q=Inexistente", "GET", undefined, expect.anything());
 });
 
-test.each(["Vendas", "Compras", "Terceiros", "Planejamento", "Custos", "Permissões", "Painel", "Correções"])(
+test.each(["Vendas", "Compras", "Terceiros", "Planejamento", "Custos", "Painel", "Correções"])(
   "%s permite repetir uma consulta indisponível",
   async (name) => {
     const fn = vi.fn(async () => {
@@ -672,7 +720,6 @@ test.each(["Vendas", "Compras", "Terceiros", "Planejamento", "Custos", "Permiss�
       Terceiros: <OutsourcingPage />,
       Planejamento: <PlanningPage />,
       Custos: <PriceSimulation />,
-      Permissões: <OperationalGrants />,
       Painel: <ShiftDashboard />,
       Correções: <KitRecount orderId="os" refresh={() => {}} />,
     };
@@ -686,6 +733,7 @@ test.each(["Vendas", "Compras", "Terceiros", "Planejamento", "Custos", "Permiss�
 test("mostra módulos liberados no menu do posto", async () => {
   const actions: Action[] = [
     "access.operations",
+    "admin.open",
     "dashboard.read",
     "costs.read",
     "planning.read",
@@ -701,11 +749,13 @@ test("mostra módulos liberados no menu do posto", async () => {
           JSON.stringify(
             url.endsWith("me/context")
               ? { accountId: "a", units: [{ id: "f", name: "Fábrica", groupName: "Grupo", actions, sectors: [] }] }
-              : url.endsWith("operational-access")
-                ? { accounts: [], actions: [] }
-                : url.includes("dashboard/current/")
-                  ? { asOf: "2026-11-27T12:00:00Z", rows: [] }
-                  : [],
+              : url.endsWith("user-administration")
+                ? { capabilities: [], teams: [], profiles: [], sectors: [], modules: [] }
+                : url.includes("user-administration/people")
+                  ? { items: [], next: null }
+                  : url.includes("dashboard/current/")
+                    ? { asOf: "2026-11-27T12:00:00Z", rows: [] }
+                    : [],
           ),
         ),
     ),

@@ -1,0 +1,83 @@
+package erp.shared.web
+
+import erp.shared.kernel.Actor
+import erp.shared.kernel.Caps
+import erp.shared.kernel.DomainError
+import erp.shared.kernel.ensure
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.security.core.context.SecurityContextHolder
+import org.springframework.security.oauth2.jwt.Jwt
+import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
+import tools.jackson.databind.JsonNode
+
+/** Corpo de erro do contrato (`ValidationError`): a mensagem segue para a interface na língua da fábrica. */
+data class ErrorBody(val error: String?)
+
+/** Traduz as falhas do domínio para HTTP. O domínio não conhece status nem cabeçalhos. */
+@RestControllerAdvice
+class ErrorHandler {
+    @ExceptionHandler(DomainError::class)
+    fun domain(error: DomainError): ResponseEntity<ErrorBody> = when (error) {
+        is DomainError.Invalid -> ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ErrorBody(error.message))
+        is DomainError.NotFound -> ResponseEntity.status(HttpStatus.NOT_FOUND).body(ErrorBody(error.message))
+        is DomainError.Conflict -> ResponseEntity.status(HttpStatus.CONFLICT).body(ErrorBody(error.message))
+        is DomainError.Unavailable -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(ErrorBody(error.message))
+        // A negativa não revela se a unidade, o recurso ou a ação existem.
+        is DomainError.Forbidden -> ResponseEntity.status(HttpStatus.FORBIDDEN).build()
+    }
+
+    /**
+     * Entradas malformadas detectadas por bibliotecas, como uma conversão de texto em número. A mensagem é fixa: o texto
+     * da biblioteca (`No enum constant…`, `Invalid UUID string…`) expõe detalhes internos (auditoria 2.16 e 3.7).
+     */
+    @ExceptionHandler(
+        IllegalArgumentException::class,
+        HttpMessageNotReadableException::class,
+        MethodArgumentTypeMismatchException::class,
+    )
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    fun invalid() = ErrorBody(INVALID_INPUT)
+
+    private companion object {
+        const val INVALID_INPUT = "Dados inválidos"
+    }
+}
+
+/** Conta autenticada da requisição corrente. */
+fun currentActor(): Actor {
+    val jwt = SecurityContextHolder.getContext().authentication?.principal as? Jwt ?: throw DomainError.Forbidden()
+    return Actor(jwt.issuer.toString(), jwt.subject)
+}
+
+/** Lê um inteiro JSON estrito: rejeita texto, frações e valores fora de [minimum]..[maximum]. */
+fun JsonNode.integerAtLeast(
+    minimum: Int,
+    message: String = "Informe um número inteiro a partir de $minimum",
+    maximum: Int = Caps.UNITS,
+): Int {
+    ensure(isIntegralNumber && canConvertToInt() && intValue() in minimum..maximum) { message }
+    return intValue()
+}
+
+/** Lê um decimal enviado como texto JSON, como exige o contrato para quantidades e valores. */
+fun JsonNode.decimalText(message: String): String {
+    ensure(isString) { message }
+    return stringValue()
+}
+
+/** Decimal positivo enviado como texto com até 12 inteiros e seis casas; negativo bem formado recebe [positive], como o zero. */
+fun JsonNode.positiveDecimal(format: String, positive: String): java.math.BigDecimal {
+    val text = decimalText(format)
+    ensure(!(text.startsWith("-") && erp.shared.kernel.DecimalText.matches(text.drop(1)))) { positive }
+    val value = erp.shared.kernel.DecimalText.parse(text) { format }
+    ensure(value.signum() > 0) { positive }
+    return value
+}
+
+/** Quantidade de material de uma entrada no estoque. */
+fun JsonNode.materialQuantity() = positiveDecimal("Informe uma quantidade com até seis casas decimais", "Informe uma quantidade positiva")

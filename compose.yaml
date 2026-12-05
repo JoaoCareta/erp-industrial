@@ -35,7 +35,7 @@ services:
   api:
     image: eclipse-temurin:25-jre@sha256:4ed132f6832e9804b123e89a849a7b4502756ae64a4ee08ebab939d9d5d0a9fa
     command: ["java","-cp","/app/lib/*","erp.ApplicationKt"]
-    volumes: ["./build/install/erp-industrial:/app:ro"]
+    volumes: ["./erp/app/build/install/erp-industrial:/app:ro"]
     environment:
       DB_URL: jdbc:mariadb://db:3306/erp
       DB_USER: erp

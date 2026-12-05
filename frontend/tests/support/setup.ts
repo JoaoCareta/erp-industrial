@@ -1,5 +1,12 @@
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
+
+/**
+ * Nenhuma tela testada espera relógio: um findBy só aguarda trabalho de CPU (respostas simuladas, que resolvem na hora, e
+ * renderização), às vezes em cadeia, como a OS que só depois de aberta pede o custeio. Com a máquina carregada esse
+ * trabalho fica dez vezes mais lento e passa de 1 s, o padrão; 2 s cobre isso, e mais que isso já esbarra nos 5 s do teste.
+ */
+configure({ asyncUtilTimeout: 2000 });
 
 /** O jsdom ainda não abre `<dialog>` como janela modal. */
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {

@@ -1,0 +1,139 @@
+package erp.sales.domain
+
+import erp.shared.kernel.DomainError
+import erp.shared.kernel.Money
+import erp.shared.web.ValueJson
+import erp.shared.web.keyedEnums
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.module.kotlin.KotlinModule
+import java.time.LocalDate
+import java.util.UUID
+
+/** Vendas, expedição e devoluções, sem banco. */
+@Tag("unit")
+class SalesRulesTest {
+    private val day = LocalDate.parse("2026-11-20")
+    private val json = JsonMapper.builder().addModule(KotlinModule.Builder().build()).addModule(ValueJson().kernelValues())
+        .keyedEnums().build()
+
+    private fun invalid(block: () -> Unit) = assertThrows<DomainError.Invalid>(block)
+
+    private fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block)
+
+    @Test fun saleNormalizesPricesAndKeepsTheChannelSnapshot() {
+        val product = UUID.randomUUID()
+        val sale = Sale.confirm(UUID.randomUUID(), product, day, " Loja ", 10, "12.5", "ml")
+        assertEquals("Loja", sale.channel)
+        assertEquals("12.50", sale.unitPrice.toString())
+        assertNull(sale.referencePrice)
+        assertEquals(Money.of("125".toBigDecimal()), sale.total)
+        assertNull(sale.withoutPrices().total)
+        assertNull(sale.withoutPrices().referencePrice)
+        invalid { Sale.confirm(sale.id, product, day, " ", 1, "1", "ml") }
+        invalid { Sale.confirm(sale.id, product, day, "C".repeat(121), 1, "1", "ml") }
+        assertEquals(
+            "Informe um preço com até duas casas decimais, até R$ 1 bilhão",
+            invalid { Sale.confirm(sale.id, product, day, "Loja", 1, "1.234", "ml") }.message,
+        )
+        invalid { Sale.confirm(sale.id, product, day, "Loja", 1, "-1", "ml") }
+        invalid { Sale.confirm(sale.id, product, day, "Loja", 1, "1000000000.01", "ml") }
+        Sale.confirm(sale.id, product, day, "Loja", 1, "1000000000", "ml")
+
+        // Auditoria 1.7: a referência vem de Custos pelo canal; a repetição conserva a referência gravada.
+        val viaChannel = Sale.confirm(sale.id, product, day, "-", 1, "1", channelId = "ml")
+        val fresh = viaChannel.ofChannel(null, { mapOf("ml" to "Mercado Livre").getValue(it) }) { "15".toBigDecimal() }
+        assertEquals("Mercado Livre", fresh.channel)
+        assertEquals("15.00", fresh.referencePrice.toString())
+        assertNull(viaChannel.ofChannel(null, { "ML" }) { null }.referencePrice)
+        val replay = viaChannel.ofChannel(viaChannel.copy(channel = "ML antigo"), { error("não consulta") }) { error("não consulta") }
+        assertEquals("ML antigo", replay.channel)
+        assertNull(replay.referencePrice)
+    }
+
+    @Test fun salesAndReturnsTravelWithTheirShipmentProgress() {
+        val key = UUID.fromString("00000000-0000-0000-0000-000000000001")
+        val sale = Sale(key, key, day, "Loja", 10, Money.of("12.5".toBigDecimal()), SaleStatus.SHIPPED, 10, 2, 3, "ml", null)
+        assertEquals(
+            """{"id":"$key","productId":"$key","date":"2026-11-20","channel":"Loja","quantity":10,"unitPrice":"12.50",""" +
+                """"status":"shipped","shipped":10,"adjusted":2,"inspected":3,"channelId":"ml","referencePrice":null,"total":"125.00"}""",
+            json.writeValueAsString(sale),
+        )
+        assertEquals(
+            """{"kind":"inspection","date":"2026-11-20","quantity":4,"damaged":1,"reason":"Avaria","good":3}""",
+            json.writeValueAsString(ReturnRecord.inspection(day, 3, 1, " Avaria ")),
+        )
+        assertEquals("shipped" to "adjustment", SaleStatus.SHIPPED.toString() to ReturnKind.ADJUSTMENT.toString())
+    }
+
+    @Test fun aSaleAlwaysComesFromARegisteredChannel() {
+        for (missing in listOf(null, "", " ")) {
+            val error = invalid { Sale.confirm(UUID.randomUUID(), UUID.randomUUID(), day, "Loja", 1, "1", missing) }
+            assertEquals("Escolha um canal de venda cadastrado", error.message, missing.toString())
+        }
+        assertEquals("ml", Sale.confirm(UUID.randomUUID(), UUID.randomUUID(), day, "Loja", 1, "1", "ml").channelId)
+    }
+
+    @Test fun saleKeyRepeatsOnlyWithTheSameConfirmation() {
+        val sale = Sale.confirm(UUID.randomUUID(), UUID.randomUUID(), day, "Loja", 10, "12.50", "ml")
+        sale.copy(status = SaleStatus.SHIPPED, shipped = 10, adjusted = 1, inspected = 1).requireSameAs(sale)
+        sale.requireSameAs(Sale.confirm(sale.id, sale.productId, day, "Loja", 10, "12.5", "ml"))
+        conflict { sale.requireSameAs(sale.copy(quantity = 9)) }
+        conflict { sale.requireSameAs(sale.copy(unitPrice = Money.of("12.51".toBigDecimal()))) }
+    }
+
+    @Test fun dispatchAndCancellationFollowTheSaleState() {
+        val sale = Sale.confirm(UUID.randomUUID(), UUID.randomUUID(), day, "Loja", 10, "1", "ml").copy(shipped = 4)
+        sale.requireDispatchable(day, 6)
+        conflict { sale.requireDispatchable(day, 7) }
+        conflict { sale.requireDispatchable(day.minusDays(1), 1) }
+        conflict { sale.copy(status = SaleStatus.CANCELLED).requireDispatchable(day, 1) }
+
+        val open = sale.copy(shipped = 0)
+        assertTrue(open.cancels(day, null))
+        conflict { open.cancels(day.minusDays(1), null) }
+        conflict { sale.cancels(day, null) }
+        val cancelled = open.copy(status = SaleStatus.CANCELLED)
+        assertFalse(cancelled.cancels(day.plusDays(1), day.plusDays(1)))
+        conflict { cancelled.cancels(day.plusDays(2), day.plusDays(1)) }
+
+        val shipment = SaleDispatch(UUID.randomUUID(), day, 5, 0, 0)
+        requireSameDispatch(shipment, day, 5)
+        conflict { requireSameDispatch(shipment, day, 4) }
+        conflict { requireSameDispatch(shipment, day.plusDays(1), 5) }
+    }
+
+    @Test fun returnsStayWithinWhatEachShipmentDelivered() {
+        val shipment = SaleDispatch(UUID.randomUUID(), day, 5, adjusted = 2, inspected = 4)
+        val adjustment = ReturnRecord(ReturnKind.ADJUSTMENT, day, 3, 0, "Desconto")
+        for (size in listOf(1, 500)) assertEquals(size, adjustment.copy(reason = "m".repeat(size)).reason.length)
+        for (size in listOf(0, 501)) invalid { adjustment.copy(reason = "m".repeat(size)) }
+        assertTrue(adjustment.accepts(shipment, null))
+        conflict { adjustment.copy(quantity = 4).accepts(shipment, null) }
+        conflict { adjustment.copy(date = day.minusDays(1)).accepts(shipment, null) }
+        assertFalse(adjustment.accepts(shipment, adjustment))
+        conflict { adjustment.accepts(shipment, adjustment.copy(reason = "Outro")) }
+
+        val inspection = ReturnRecord(ReturnKind.INSPECTION, day, 1, 1, "Quebrado")
+        assertTrue(inspection.accepts(shipment, null))
+        conflict { inspection.copy(quantity = 2, damaged = 0).accepts(shipment, null) }
+        assertEquals(0, inspection.good)
+        assertEquals(2, ReturnRecord(ReturnKind.INSPECTION, day, 3, 1, "Ok").good)
+        invalid { ReturnRecord(ReturnKind.ADJUSTMENT, day, 1, 0, "") }
+        invalid { ReturnRecord(ReturnKind.ADJUSTMENT, day, 1, 0, "m".repeat(501)) }
+    }
+
+    /** Bons e avariados somam em Long: a soma que passa de Int.MAX_VALUE é recusada em vez de virar negativa. */
+    @Test fun inspectionRejectsTotalsOutsideTheIntRange() {
+        assertEquals(Int.MAX_VALUE, ReturnRecord.inspection(day, Int.MAX_VALUE - 1, 1, "Teto").quantity)
+        invalid { ReturnRecord.inspection(day, Int.MAX_VALUE, 1, "Estouro") }
+        invalid { ReturnRecord.inspection(day, 0, 0, "Vazia") }
+        assertEquals(1, ReturnRecord.inspection(day, 0, 1, "Avaria").quantity)
+    }
+}

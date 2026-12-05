@@ -1,8 +1,8 @@
 import React from "react";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { UserAdministration } from "../src/access";
-import { ApiError } from "../src/shared/api/http";
+import { UserAdministration } from "../packages/access/src";
+import { ApiError } from "../packages/shared/src/api/http";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 afterEach(cleanup);
@@ -167,7 +167,10 @@ test("carrega a visão do operador do servidor e confirma exclusão com o nome h
   fireEvent.click(screen.getByRole("button", { name: "Confirmar exclusão" }));
   await waitFor(() =>
     expect(
-      api.mock.calls.some(([path, method]) => path === "user-administration/people/p1" && method === "DELETE"),
+      api.mock.calls.some(
+        ([path, method, body]) =>
+          path === "user-administration/people/p1?revision=1" && method === "DELETE" && body === undefined,
+      ),
     ).toBe(true),
   );
 });
@@ -192,6 +195,7 @@ test("edita integrantes e acessos de equipe, cria e confirma a exclusão separad
     },
   ]);
   fireEvent.click(screen.getByRole("button", { name: "Criar equipe" }));
+  expect(screen.getByLabelText<HTMLInputElement>("Nome da equipe").maxLength).toBe(128);
   fireEvent.change(screen.getByLabelText("Nome da equipe"), { target: { value: "Pintura 2" } });
   fireEvent.change(screen.getByLabelText("Setor"), { target: { value: "s1" } });
   fireEvent.click(await screen.findByLabelText("Maria"));
@@ -208,10 +212,9 @@ test("edita integrantes e acessos de equipe, cria e confirma a exclusão separad
   fireEvent.click(screen.getByRole("button", { name: "Excluir equipe" }));
   fireEvent.click(screen.getByRole("button", { name: "Confirmar exclusão" }));
   await screen.findByRole("button", { name: "Voltar às pessoas" });
-  expect(api.mock.calls.find(([, method]) => method === "DELETE")?.slice(0, 3)).toEqual([
-    "user-administration/teams/t1",
+  expect(api.mock.calls.find(([, method]) => method === "DELETE")).toEqual([
+    "user-administration/teams/t1?revision=2",
     "DELETE",
-    { revision: 2 },
   ]);
 });
 
@@ -461,6 +464,7 @@ test("cria e edita perfis com alcance, descrição e acessos", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Gerenciar perfis" }));
   expect(screen.getByRole("heading", { name: "Produção" })).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Criar perfil" }));
+  expect(screen.getByLabelText<HTMLInputElement>("Nome do perfil").maxLength).toBe(128);
   fireEvent.change(screen.getByLabelText("Nome do perfil"), { target: { value: "Vendas" } });
   fireEvent.change(screen.getByLabelText("Onde vale"), { target: { value: "unit" } });
   fireEvent.change(screen.getByLabelText("Descrição"), { target: { value: "Sem custos" } });
@@ -494,12 +498,13 @@ test("edita um perfil em uso avisando quantos o usam e o exclui pela revisão", 
     expect.objectContaining({ name: "Produção", revision: 1 }),
   ]);
   fireEvent.click(await screen.findByRole("button", { name: "Excluir perfil" }));
+  expect(screen.getByText(/Quem usa este perfil perderá os acessos dele/)).toBeDefined();
+  expect(screen.queryByText(/concedidos por esta equipe/)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Confirmar exclusão" }));
   await waitFor(() =>
-    expect(api.mock.calls.find(([, m]) => m === "DELETE")?.slice(0, 3)).toEqual([
-      "user-administration/profiles/pr1",
+    expect(api.mock.calls.find(([, m]) => m === "DELETE")).toEqual([
+      "user-administration/profiles/pr1?revision=1",
       "DELETE",
-      { revision: 1 },
     ]),
   );
 });
@@ -525,10 +530,7 @@ test("cadastra e exclui setores na tela de equipes e mostra o perfil de cada int
   await screen.findByRole("heading", { name: "Equipes da unidade" });
   fireEvent.click(screen.getByRole("button", { name: "Excluir setor Corte" }));
   await waitFor(() =>
-    expect(api.mock.calls.find(([, m]) => m === "DELETE")?.slice(0, 2)).toEqual([
-      "user-administration/sectors/s2",
-      "DELETE",
-    ]),
+    expect(api.mock.calls.find(([, m]) => m === "DELETE")).toEqual(["user-administration/sectors/s2", "DELETE"]),
   );
   fireEvent.click(await screen.findByRole("button", { name: "Editar equipe" }));
   expect(await screen.findByText("Sem perfil", { selector: ".ua-member small" })).toBeDefined();
@@ -566,8 +568,10 @@ test("o histórico de acessos mostra quem fez o quê, soma negativas e pagina pa
     lastAt: "2026-12-03T12:00:40Z",
     ip: null,
   };
+  const login = { ...denied, id: 88, action: "context.read", occurrences: 1, lastAt: null };
+  const catalog = { ...denied, id: 87, action: "board.open", occurrences: 1, lastAt: null };
   const api = server((path) => {
-    if (path === "user-administration/history") return { entries: [entry, denied], next: 89 };
+    if (path === "user-administration/history") return { entries: [entry, denied, login, catalog], next: 89 };
     if (path === "user-administration/history?before=89")
       return { entries: [{ ...entry, id: 10, action: "custom.key" }], next: null };
     return directory;
@@ -576,7 +580,9 @@ test("o histórico de acessos mostra quem fez o quê, soma negativas e pagina pa
   fireEvent.click(await screen.findByRole("button", { name: "Histórico de acessos" }));
   expect(await screen.findByText("Tornou administrador")).toBeTruthy();
   expect(screen.getByText("Negado (12 vezes)")).toBeTruthy();
-  expect(screen.getByText("Conta desconhecida")).toBeTruthy();
+  expect(screen.getByText("Tentou entrar no ERP")).toBeTruthy();
+  expect(screen.getByText("Kanban · Consultar")).toBeTruthy();
+  expect(screen.getAllByText("Conta desconhecida")).toHaveLength(3);
   expect(screen.getByText("203.0.113.7")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Mais antigos" }));
   expect(await screen.findByText("custom.key")).toBeTruthy();
@@ -613,4 +619,34 @@ test("a busca de pessoas vai ao servidor e avisa quando a lista falha", async ()
   fireEvent.change(await screen.findByLabelText("Buscar pessoa"), { target: { value: "  Ana Paula " } });
   await screen.findByText("Lista de pessoas indisponível.");
   expect(api.mock.calls.map(([path]) => path)).toContain("user-administration/people?q=Ana%20Paula");
+});
+
+test("a lista de pessoas, em ordem de nome, pagina por Próximos e Anteriores", async () => {
+  const joao = { ...directory.people[0], id: "p2", name: "João" };
+  const api = vi.fn(async (path: string) => {
+    if (path === "user-administration/people") return { items: [directory.people[0]], next: "c1" };
+    if (path === "user-administration/people?after=c1") return { items: [joao], next: null };
+    if (path.startsWith("user-administration/people/")) return path.endsWith("p2") ? joao : directory.people[0];
+    return directory;
+  });
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Próximos" }));
+  await screen.findByRole("button", { name: /João/ });
+  expect(screen.queryByRole("button", { name: "Mais antigos" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Anteriores" }));
+  await screen.findByRole("button", { name: "Próximos" });
+});
+
+test("o setor ainda usado por regra pessoal ou função não sai, e a tela diz por quê", async () => {
+  const sectors = [...directory.sectors, { id: "s2", name: "Corte" }];
+  const api = server((_path, method) => {
+    if (method === "DELETE") throw new ApiError(409);
+    return { ...directory, sectors };
+  });
+  renderWithPlant(<UserAdministration />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Gerenciar equipes" }));
+  fireEvent.click(screen.getByRole("button", { name: "Excluir setor Corte" }));
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Setor em uso: ainda há regra pessoal ou função ligada a ele.",
+  );
 });

@@ -1,0 +1,227 @@
+package erp
+
+import erp.access.domain.Authority
+import erp.access.domain.Decision
+import erp.access.domain.EffectiveModule
+import erp.access.domain.PermissionCatalog
+import erp.access.domain.PersonRule
+import erp.access.domain.PlantUnit
+import erp.access.domain.Sector
+import erp.access.domain.TeamMember
+import erp.access.domain.WorkContext
+import erp.access.domain.WorkUnit
+import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
+import erp.shared.web.ValueJson
+import erp.shared.web.keyedEnums
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.module.kotlin.KotlinModule
+import java.util.UUID
+
+/** Catálogo de permissões, ações anunciadas à interface, resumo da ficha e revisão do acesso, sem banco. */
+@Tag("unit")
+class PermissionRulesTest {
+    private val managed = Authority(
+        UUID.fromString("00000000-0000-0000-0000-000000000001"),
+        GroupId("grupo"),
+        true,
+        false,
+        listOf(Sector("a", "A"), Sector("b", "B")),
+        emptyList(),
+        emptySet(),
+        emptySet(),
+    )
+
+    private fun on(key: String, sector: String? = null) = PersonRule(key, sector, Decision.ALLOW)
+
+    private val json = JsonMapper.builder().addModule(KotlinModule.Builder().build()).addModule(ValueJson().kernelValues())
+        .keyedEnums().build()
+
+    @Test fun oldActionsTranslateToTheCatalogAndBack() {
+        val canonical = mapOf(
+            "orders.release" to "orders.release",
+            "access.operations" to "admin.open",
+            "dashboard.management" to "dashboard.data.management",
+            "production.read" to "orders.open",
+            "production.release" to "orders.release",
+            "production.report" to "board.report",
+            "stock.read" to "stock.open",
+            "outro" to "outro",
+        )
+        canonical.forEach { (old, key) -> assertEquals(key, PermissionCatalog.canonical(old), old) }
+        val legacy = mapOf(
+            "admin.open" to "access.operations", "dashboard.data.management" to "dashboard.management",
+            "orders.data.costs" to "costs.read",
+            "board.data.prices" to "costs.read", "board.data.margin" to "costs.read", "orders.data.people" to "production.read",
+            "sales.data.margin" to "sales.read", "board.report" to "production.report", "board.open" to "production.read",
+            "costs.simulate" to "costs.read", "stock.open" to "stock.read", "stock.write" to "stock.write",
+        )
+        legacy.forEach { (key, old) -> assertEquals(old, PermissionCatalog.legacy(key), key) }
+    }
+
+    /** Só fica no catálogo a chave que alguém confere: o administrador alcança tudo, então a administração é uma chave só. */
+    @Test fun theCatalogOnlyListsKeysThatSomethingChecks() {
+        val administration = PermissionCatalog.modules.single { it.id == "admin" }
+        assertEquals(listOf("admin.open"), administration.actions.map { it.key.key })
+        val orders = PermissionCatalog.modules.single { it.id == "orders" }
+        assertFalse("orders.report" in orders.actions.map { it.key.key }, "o apontamento só existe no Kanban")
+        val gone = listOf("admin.teams", "admin.grants", "admin.delegate", "orders.report") +
+            listOf("planning.data.people", "outsourcing.data.people", "purchases.data.people")
+        for (removed in gone) {
+            assertFalse(removed in PermissionCatalog.keys, removed)
+        }
+    }
+
+    /**
+     * Compras e Terceiros não mostram autor, então "ver pessoas" saiu desses módulos (C3). Gravar na unidade inteira exige
+     * os campos que restam: preços em Compras; custos e preços em Terceiros.
+     */
+    @Test fun writingPurchasesAndOutsourcingNeedsOnlyTheRemainingFields() {
+        val buyer = managed.copy(unitWide = setOf("purchases.open", "purchases.write", "purchases.data.prices"))
+        assertTrue("purchases.write.unit" in buyer.advertised())
+        assertFalse("purchases.write.unit" in buyer.copy(unitWide = buyer.unitWide - "purchases.data.prices").advertised())
+        assertEquals(listOf("purchases.data.prices"), PermissionCatalog.modules.single { it.id == "purchases" }.fields.map { it.key.key })
+        assertEquals(
+            listOf("outsourcing.data.costs", "outsourcing.data.prices"),
+            PermissionCatalog.modules.single { it.id == "outsourcing" }.fields.map { it.key.key },
+        )
+        assertEquals(emptyList<Any>(), PermissionCatalog.modules.single { it.id == "planning" }.fields)
+    }
+
+    /**
+     * As rotas de correção não têm projeção por registro: exigem Ordens na unidade inteira, com todos os campos, e a correção
+     * na unidade inteira. `orders.correct.unit` anuncia exatamente isso (B3).
+     */
+    @Test fun ordersCorrectUnitFollowsTheCorrectionRoutes() {
+        val corrector = managed.copy(unitWide = setOf("orders.open", "orders.correct", "orders.data.costs", "orders.data.people"))
+        assertTrue("orders.correct.unit" in corrector.advertised())
+        assertFalse("orders.correct.unit" in corrector.copy(unitWide = corrector.unitWide - "orders.data.people").advertised())
+        val sectorOnly = corrector.copy(unitWide = corrector.unitWide - "orders.correct", personal = listOf(on("orders.correct", "a")))
+        assertTrue("orders.correct" in sectorOnly.advertised())
+        assertFalse("orders.correct.unit" in sectorOnly.advertised())
+    }
+
+    /** Os formulários de Terceiros usam `outsourcing.write.unit`, a mesma régua das gravações sem projeção (A4). */
+    @Test fun outsourcingWriteUnitNeedsTheWholeUnitAndEveryOutsourcingField() {
+        val shipper = managed.copy(
+            unitWide = setOf("outsourcing.open", "outsourcing.write", "outsourcing.data.costs", "outsourcing.data.prices"),
+        )
+        assertTrue("outsourcing.write.unit" in shipper.advertised())
+        for (field in listOf("outsourcing.data.costs", "outsourcing.data.prices")) {
+            val missing = shipper.copy(unitWide = shipper.unitWide - field).advertised()
+            assertTrue("outsourcing.write" in missing && "outsourcing.unit" in missing, field)
+            assertFalse("outsourcing.write.unit" in missing, field)
+        }
+        val sectorWriter = shipper.copy(personal = listOf(PersonRule("outsourcing.write", "b", Decision.DENY)))
+        assertFalse("outsourcing.write.unit" in sectorWriter.advertised())
+    }
+
+    @Test fun unitSuffixesNeedTheWholeUnitAndEveryFieldOfFullRecordModules() {
+        val seller = managed.copy(
+            unitWide = setOf(
+                "sales.open", "sales.write", "sales.data.prices", "sales.data.margin", "sales.data.people", "stock.open", "stock.write",
+                "costs.open", "costs.simulate", "dashboard.open", "dashboard.data.prices",
+            ),
+        )
+        val advertised = seller.advertised()
+        for (key in listOf("sales.unit", "sales.write.unit", "sales.stock.unit", "stock.unit", "costs.unit", "costs.simulate.unit")) {
+            assertTrue(key in advertised, key)
+        }
+        for (key in listOf("stock.write.unit", "costs.write.unit", "dashboard.data.costs", "dashboard.data.management")) {
+            assertFalse(key in advertised, key)
+        }
+        assertTrue("dashboard.data.prices" in advertised)
+        assertEquals(advertised.sorted(), advertised)
+
+        val partial = seller.copy(unitWide = seller.unitWide - "sales.data.people" - "costs.simulate").advertised()
+        assertTrue("sales.unit" in partial)
+        assertFalse("sales.write.unit" in partial || "sales.stock.unit" in partial || "costs.simulate.unit" in partial)
+        assertFalse("sales.stock.unit" in seller.copy(unitWide = seller.unitWide - "stock.write").advertised())
+
+        val local = seller.copy(
+            personal = listOf(PersonRule("sales.open", "b", Decision.DENY), PersonRule("dashboard.open", "b", Decision.DENY)),
+        )
+        assertFalse("sales.unit" in local.advertised() || "dashboard.data.prices" in local.advertised())
+        assertEquals(setOf("a"), local.scope("sales.open").sectors)
+    }
+
+    /** Só os módulos de registro completo anunciam `.write.unit`; o Planejamento, mesmo com tudo, não. */
+    @Test fun writeUnitIsOnlyForFullRecordModules() {
+        val planner = managed.copy(unitWide = setOf("planning.open", "planning.write"))
+        assertTrue("planning.unit" in planner.advertised())
+        assertFalse("planning.write.unit" in planner.advertised())
+        assertEquals(
+            listOf(
+                "people.write", "people.delete", "people.preview", "people.delegate", "teams.write", "teams.delete",
+                "profiles.write", "profiles.delete", "sectors.write",
+            ),
+            PermissionCatalog.capabilities.map { it.key },
+        )
+    }
+
+    @Test fun summaryListsGrantedActionsAndWhereTheyHold() {
+        val actor = managed.copy(
+            personal = listOf(on("sales.open"), on("sales.write"), on("orders.open", "a")),
+            inherited = setOf("orders.open" to "b"),
+        )
+        val summary = actor.summary().associateBy { it.moduleId }
+        assertEquals(EffectiveModule("sales", "Consultar, Registrar vendas", "Toda a unidade"), summary["sales"])
+        assertEquals(EffectiveModule("orders", "Consultar", "A, B"), summary["orders"])
+        assertEquals(EffectiveModule("stock", "Sem acesso", ""), summary["stock"])
+        assertEquals(PermissionCatalog.modules.map { it.id }, actor.summary().map { it.moduleId })
+    }
+
+    @Test fun summaryNamesEachModuleAndItsGrantedActions() {
+        assertEquals("Planejamento", PermissionCatalog.modules.single { it.id == "planning" }.name)
+        val actor = managed.copy(personal = listOf(on("sales.open"), on("sales.write")))
+        assertEquals("Consultar, Registrar vendas", actor.summary().single { it.moduleId == "sales" }.access)
+    }
+
+    @Test fun workContextTravelsWithEachUnitItsMenuAndItsRevision() {
+        val account = UUID.fromString("00000000-0000-0000-0000-000000000001")
+        val unit =
+            WorkUnit("p1", "Fábrica 1", "Grupo", listOf("orders.open", null), listOf(Sector("a", "A")), "America/Sao_Paulo", true, "r1")
+        assertEquals(
+            """{"accountId":"$account","units":[{"id":"p1","name":"Fábrica 1","groupName":"Grupo","actions":["orders.open",null],""" +
+                """"sectors":[{"id":"a","name":"A"}],"timeZone":"America/Sao_Paulo","managed":true,"accessRevision":"r1"},""" +
+                """{"id":"p1","name":"Fábrica 1","groupName":"Grupo","actions":["orders.open",null],"sectors":[{"id":"a","name":"A"}],""" +
+                """"timeZone":"America/Sao_Paulo","managed":false,"accessRevision":"r1"}]}""",
+            json.writeValueAsString(WorkContext(account, listOf(unit, unit.copy(managed = false)))),
+        )
+        assertEquals(
+            """{"id":"p2","name":"Fábrica 2","groupName":"Grupo","timeZone":"America/Manaus"}""",
+            json.writeValueAsString(PlantUnit("p2", "Fábrica 2", "Grupo", "America/Manaus")),
+        )
+        assertEquals("""{"id":"$account","name":"Ana","role":"Líder"}""", json.writeValueAsString(TeamMember(account, "Ana", "Líder")))
+    }
+
+    @Test fun legacyRulesAreMaterializedForTheFirstEdit() {
+        val rules = listOf(on("sales.open"))
+        assertEquals(rules, managed.copy(personal = rules).editableRules())
+        val old = setOf("stock.read" to null, "production.report" to "a", "access.operations" to null)
+        assertEquals(emptyList<PersonRule>(), managed.copy(managed = false, administrator = true, old = old).editableRules())
+        assertEquals(
+            listOf(on("board.report", "a"), on("stock.open"), on("stock.data.people")),
+            managed.copy(managed = false, old = old).editableRules(),
+        )
+    }
+
+    @Test fun revisionHashesACanonicalTextOfEverythingThatDefinesTheAuthority() {
+        val actor = managed.copy(
+            sectors = listOf(Sector("a", "A\"q")),
+            personal = listOf(PersonRule("k", null, Decision.ALLOW)),
+            old = setOf("b" to "s", "a" to "z", "a" to null),
+        )
+        val memberships = listOf("t\\1", null, 3)
+        val revision = actor.revision(PlantId("p"), memberships)
+        assertEquals("c63d20a8323b73d62d1d45ad93c1acd65f3e341b70bffea83c945b9cb91ec717", revision)
+        assertNotEquals(revision, actor.revision(PlantId("q"), memberships))
+        assertNotEquals(revision, actor.copy(administrator = true).revision(PlantId("p"), memberships))
+    }
+}

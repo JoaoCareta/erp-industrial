@@ -14,7 +14,7 @@ async function verticalGap(above: Locator, below: Locator) {
 test("separa os formulários dos históricos de compras e vendas", async ({ page }) => {
   await loginToFactory(page);
   for (const [area, action, history, filter] of [
-    ["Compras", "Registrar compra", "Histórico de compras", "Material do resumo"],
+    ["Compras", "Registrar compra", "Histórico de compras", "Material"],
     ["Vendas", "Registrar venda", "Histórico de vendas", "Filtrar por produto, canal ou data"],
   ]) {
     await page.getByRole("button", { name: area, exact: true }).click();

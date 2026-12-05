@@ -1,0 +1,141 @@
+package erp
+
+import erp.shared.kernel.BusinessDate
+import erp.shared.kernel.Caps
+import erp.shared.kernel.DecimalText
+import erp.shared.kernel.DomainError
+import erp.shared.kernel.IN_CHUNK
+import erp.shared.kernel.Login
+import erp.shared.kernel.Money
+import erp.shared.kernel.Page
+import erp.shared.kernel.Search
+import erp.shared.kernel.Text
+import erp.shared.kernel.isMoneyText
+import erp.shared.kernel.moneyText
+import erp.shared.kernel.pageCursor
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import java.time.LocalDate
+
+/** Auditoria 1.2: o que a auditoria tentou digitar é recusado pelos tipos do núcleo, com mensagem fixa. */
+@Tag("unit")
+class KernelInputsTest {
+    private val today = LocalDate.of(2026, 12, 3)
+
+    @Test fun businessDatesStayBetween2000AndToday() {
+        assertEquals(today, BusinessDate.of(today, today))
+        assertEquals(BusinessDate.FIRST, BusinessDate.of(BusinessDate.FIRST, today))
+        for (date in listOf(LocalDate.of(1900, 1, 1), LocalDate.of(1999, 12, 31), today.plusDays(1), LocalDate.of(9999, 12, 31))) {
+            assertEquals(
+                "Informe uma data entre 01/01/2000 e hoje",
+                assertThrows<DomainError.Invalid> {
+                    BusinessDate.of(date, today)
+                }.message,
+            )
+        }
+        BusinessDate.period(LocalDate.of(2025, 3, 10), LocalDate.of(2026, 3, 10))
+        assertEquals(
+            "O período máximo é de 1 ano",
+            assertThrows<DomainError.Invalid> { BusinessDate.period(LocalDate.of(2025, 3, 10), LocalDate.of(2026, 3, 11)) }.message,
+        )
+        assertThrows<DomainError.Invalid> { BusinessDate.period(BusinessDate.FIRST, BusinessDate.LAST_QUERY) }
+        assertThrows<DomainError.Invalid> { BusinessDate.period(LocalDate.MIN, today) }
+        assertThrows<DomainError.Invalid> { BusinessDate.period(today, LocalDate.MAX) }
+    }
+
+    @Test fun queryPeriodsMayTouchBothEndsOfTheSupportedRange() {
+        BusinessDate.period(BusinessDate.FIRST, BusinessDate.FIRST)
+        BusinessDate.period(BusinessDate.LAST_QUERY, BusinessDate.LAST_QUERY)
+        for ((from, until) in listOf(
+            BusinessDate.FIRST.minusDays(1) to BusinessDate.FIRST,
+            BusinessDate.FIRST to BusinessDate.FIRST.minusDays(1),
+            BusinessDate.LAST_QUERY.plusDays(1) to BusinessDate.LAST_QUERY,
+            BusinessDate.LAST_QUERY to BusinessDate.LAST_QUERY.plusDays(1),
+        )) {
+            assertEquals(
+                "Informe um período entre 2000 e 2100",
+                assertThrows<DomainError.Invalid> { BusinessDate.period(from, until) }.message,
+                "$from..$until",
+            )
+        }
+    }
+
+    @Test fun textDropsControlAndInvisibleCharactersAndLimitsLength() {
+        assertEquals("CAT", Text.clean(" C\u0000A\u200BT "))
+        assertEquals("Ficha 2", Text.clean("Ficha\u00A02"))
+        assertEquals("ABC", Text.of("ＡＢＣ", 3) { "x" })
+        assertEquals(Text.key("CAT"), Text.key("cát"))
+        assertEquals(Text.key("CAT"), Text.key("C\u200BAT"))
+        val tooLong = "a".repeat(10_000)
+        assertEquals("Nome longo", assertThrows<DomainError.Invalid> { Text.of(tooLong, 160) { "Nome longo" } }.message)
+        assertThrows<DomainError.Invalid> { Text.of("\u200B ", 160) { "Vazio" } }
+        assertEquals("a", Text.of(" a ", 1) { "x" })
+        assertEquals("cafe ficha", Text.key(" Caf\u00E9 FICHA\u200B "))
+    }
+
+    @Test fun positiveDecimalsRejectZeroAndMalformedText() {
+        assertEquals("0.000001".toBigDecimal(), DecimalText.parsePositive("0.000001") { "Positivo" })
+        for (bad in listOf("0", "0.000000", "-1", "abc")) {
+            assertEquals("Positivo", assertThrows<DomainError.Invalid> { DecimalText.parsePositive(bad) { "Positivo" } }.message, bad)
+        }
+    }
+
+    @Test fun loginsAreLowercaseAsciiOnly() {
+        for (ok in listOf("ana", "ana.silva", "op_01", "a-b", "x".repeat(Login.MAX))) assertTrue(Login.valid(ok), ok)
+        for (bad in listOf(
+            "ab",
+            "Ana",
+            "a\u200Bdmin",
+            "joão",
+            "ana silva",
+            "x".repeat(Login.MAX + 1),
+            "",
+        )) {
+            assertFalse(Login.valid(bad), bad)
+        }
+    }
+
+    @Test fun moneyHasTwoPlacesAndACeiling() {
+        assertEquals("0.00", moneyText("0", Caps.UNIT_PRICE) { "x" }.toString())
+        assertEquals("1000000000.00", moneyText("1000000000", Caps.UNIT_PRICE) { "x" }.toString())
+        for (bad in listOf("-1", "1.234", "1e18", "NaN", "abc", "1000000000.01", "9999999999999")) {
+            assertEquals("Preço", assertThrows<DomainError.Invalid> { moneyText(bad, Caps.UNIT_PRICE) { "Preço" } }.message, bad)
+        }
+    }
+
+    @Test fun centsAreExactAndShareTheUnitPriceCeiling() {
+        assertEquals("12.34", Money.ofCents(1234).toString())
+        assertEquals(1234L, Money.of("12.34".toBigDecimal()).cents)
+        assertEquals(Caps.UNIT_PRICE, Money.ofCents(Caps.UNIT_PRICE_CENTS).amount.stripTrailingZeros().toBigInteger().toBigDecimal())
+        assertTrue(isMoneyText("100000000000", Caps.DOCUMENT))
+        assertFalse(isMoneyText("100000000000.01", Caps.DOCUMENT))
+        assertFalse(isMoneyText("1.234", Caps.DOCUMENT))
+    }
+
+    @Test fun pageCarriesTheCursorOfTheLastShownRowOnlyWhenAnotherPageExists() {
+        val full = Page.of((1..Page.SIZE + 1).map { it to "x$it" }) { listOf(it.first, it.second) }
+        assertEquals(Page.SIZE, full.items.size)
+        assertEquals("${Page.SIZE}~x${Page.SIZE}", full.next)
+        assertEquals(null, Page.of((1..Page.SIZE).toList()) { listOf(it) }.next)
+        assertEquals(listOf(2, 4), Page.of(listOf(1, 2)) { listOf(it) }.map { it.map { n -> n * 2 } }.items)
+        assertEquals(7L to "a", pageCursor("7~a", 2) { it[0].toLong() to it[1] })
+        assertEquals(null, pageCursor(null, 1) { it })
+        for (bad in listOf("7", "x~a")) assertThrows<DomainError.Invalid> { pageCursor(bad, 2) { it[0].toLong() } }
+    }
+
+    /** Caracterização (Fase 0): a busca das listas é limpa, limitada e acha `%`, `_` e `\` como texto; `in (...)` vai em lotes de 500. */
+    @Test fun searchIsCleanBoundedAndMatchesLikeWildcardsLiterally() {
+        assertNull(Search.of(null))
+        assertNull(Search.of(" ​ "))
+        assertEquals("Ana", Search.of(" A\u0000na "))
+        assertEquals("x".repeat(Search.MAX), Search.of("x".repeat(Search.MAX)))
+        assertEquals("Busque com até 100 caracteres", assertThrows<DomainError.Invalid> { Search.of("x".repeat(Search.MAX + 1)) }.message)
+        assertEquals("%50\\% a\\_b c\\\\d%", Search.contains("50% a_b c\\d"))
+        assertEquals(500, IN_CHUNK)
+    }
+}

@@ -1,0 +1,79 @@
+import React from "react";
+import { act, fireEvent, screen } from "@testing-library/react";
+import { expect, test, vi } from "vitest";
+import { EngineeringPage } from "../packages/engineering/src";
+import { toJson } from "../packages/shared/src/api/http";
+import { renderWithPlant } from "./support/renderWithPlant";
+import type { Action } from "../packages/shared/src/session/PlantSession";
+
+const product = { id: "kit", value: { code: "KIT", name: "Kit", active: true } };
+const material = { id: "mdf", value: { code: "MDF", name: "Madeira", active: true, unitId: "pl" } };
+const unit = { id: "pl", value: { code: "PL", name: "Placa", active: true } };
+const published = { pieces: [], materials: [{ materialId: "mdf", quantity: 2, unitId: "pl" }] };
+const saved = {
+  id: "d1",
+  revision: 2,
+  sheet: { pieces: [], materials: [{ materialId: "mdf", quantity: 5, unitId: "pl" }] },
+};
+const button = (name: string) => screen.getByRole("button", { name });
+
+/** Abre a ficha do Kit com a V1 publicada e o rascunho [draft] guardado no servidor. */
+async function openProduct(draft: unknown, actions: Action[] = ["engineering.edit", "engineering.publish"]) {
+  const write = vi.fn();
+  let open = draft;
+  const reads: Record<string, unknown> = {
+    "catalog/product": [product],
+    "catalog/material": [material],
+    "catalog/unit": [unit],
+    "products/kit/versions": [1],
+    "products/kit/versions/1": { version: 1, product, sheet: published, parts: [], materials: [{ material, unit }] },
+  };
+  const api = vi.fn(async (path: string, method?: string, data?: unknown) => {
+    if (method === "DELETE") open = null;
+    if (method) {
+      write(path, method, data === undefined ? undefined : JSON.parse(toJson(data)));
+      return { id: "d1", revision: 3 };
+    }
+    return path === "products/kit/draft" ? { draft: open } : (reads[path] ?? []);
+  });
+  renderWithPlant(<EngineeringPage />, { actions, api });
+  await screen.findByRole("option", { name: "Kit" });
+  await act(async () => {
+    fireEvent.change(screen.getByLabelText("Produto pai", { exact: true }), { target: { value: "kit" } });
+  });
+  return { write, api };
+}
+
+test("o rascunho salvo volta depois de recarregar e continua na mesma revisão", async () => {
+  const { write } = await openProduct(saved);
+  fireEvent.click(button("Retomar rascunho"));
+  expect(screen.getByDisplayValue("5")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Quantidade por produto", { exact: true }), { target: { value: "6" } });
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  expect(write).toHaveBeenCalledWith("products/kit/drafts/d1", "PUT", {
+    revision: 2,
+    sheet: { pieces: [], materials: [{ materialId: "mdf", quantity: 6, unitId: "pl" }] },
+  });
+});
+
+test("o rascunho esquecido pode ser excluído depois de confirmar", async () => {
+  const { write } = await openProduct(saved);
+  fireEvent.click(button("Excluir rascunho"));
+  fireEvent.click(screen.getByRole("button", { name: "Manter rascunho" }));
+  expect(write).not.toHaveBeenCalled();
+  fireEvent.click(button("Excluir rascunho"));
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Excluir" }));
+  });
+  expect(write).toHaveBeenCalledWith("products/kit/drafts/d1?revision=2", "DELETE", undefined);
+  expect(await screen.findByRole("button", { name: "Editar composição" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Excluir rascunho" })).toBeNull();
+});
+
+test("quem não edita fichas não consulta o rascunho", async () => {
+  const { api } = await openProduct(saved, []);
+  expect(api.mock.calls.map(([path]) => path)).not.toContain("products/kit/draft");
+  expect(screen.queryByRole("button", { name: "Retomar rascunho" })).toBeNull();
+});

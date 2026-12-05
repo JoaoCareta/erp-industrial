@@ -6,9 +6,9 @@ import {
   stepPercent,
   type Execution,
   type MaterialUse,
-} from "../src/production/domain/execution";
-import { parseCreate, parseReceipt, parseReport } from "../src/production/domain/intents";
-import { finishedLabel, laneKey, lanesFor } from "../src/production/domain/kanban";
+} from "../packages/production/src/domain/execution";
+import { parseCreate, parseReceipt, parseReport } from "../packages/production/src/domain/intents";
+import { finishedLabel, laneKey, lanesFor } from "../packages/production/src/domain/kanban";
 import {
   lotUnit,
   publishedChoices,
@@ -16,7 +16,7 @@ import {
   releaseText,
   statusLabels,
   type Order,
-} from "../src/production/domain/order";
+} from "../packages/production/src/domain/order";
 
 describe("intenção de criar OS", () => {
   const valid = {

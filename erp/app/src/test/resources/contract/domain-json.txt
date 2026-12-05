@@ -1,0 +1,267 @@
+erp.access.domain.AdminPerson
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","name":"name-a","login":"login-a","administrator":true,"revision":7,"teamIds":["603d461e-e364-3483-9917-7bd7a6281409"],"rules":[{"key":"key-a","sectorId":"sectorId-a","decision":"allow"}],"effective":[{"moduleId":"moduleId-a","access":"access-a","scope":"scope-a"}],"profileId":"b1f6c5c6-3712-36e6-89fb-19c2fa1cffd6","email":"email-a"}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","login":"login-b","administrator":false,"revision":3,"teamIds":["4b1f4827-d605-3aef-bb69-6a8580f699dd"],"rules":[{"key":"key-b","sectorId":"sectorId-b","decision":"deny"}],"effective":[{"moduleId":"moduleId-b","access":"access-b","scope":"scope-b"}],"profileId":"39fc45c3-68cc-33a5-a1a7-e3d6d331ae8a","email":"email-b"}
+erp.access.domain.AdminProfile
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","name":"name-a","description":"description-a","scope":"scope-a","rights":["rights-a"],"revision":7,"members":7}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","description":"description-b","scope":"scope-b","rights":["rights-b"],"revision":3,"members":3}
+erp.access.domain.AdminTeam
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","name":"name-a","sectorId":"sectorId-a","rights":["rights-a"],"memberIds":["e65ef46d-2ec5-39ed-a3f7-804a81d1fe50"],"revision":7}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","sectorId":"sectorId-b","rights":["rights-b"],"memberIds":["0ab6fb8d-e14f-3e1a-b381-2a2d9fbe75c3"],"revision":3}
+erp.access.domain.AuditEntry
+  {"id":7,"at":"2026-11-20T11:30:00Z","actorName":"actorName-a","action":"action-a","target":"target-a","result":"result-a","reason":"reason-a","ip":"ip-a","occurrences":7,"lastAt":"2026-11-20T11:30:00Z"}
+  {"id":3,"at":"2026-11-21T11:30:00Z","actorName":"actorName-b","action":"action-b","target":"target-b","result":"result-b","reason":"reason-b","ip":"ip-b","occurrences":3,"lastAt":"2026-11-21T11:30:00Z"}
+erp.access.domain.AuditPage
+  {"entries":[{"id":7,"at":"2026-11-20T11:30:00Z","actorName":"actorName-a","action":"action-a","target":"target-a","result":"result-a","reason":"reason-a","ip":"ip-a","occurrences":7,"lastAt":"2026-11-20T11:30:00Z"}],"next":7}
+  {"entries":[{"id":3,"at":"2026-11-21T11:30:00Z","actorName":"actorName-b","action":"action-b","target":"target-b","result":"result-b","reason":"reason-b","ip":"ip-b","occurrences":3,"lastAt":"2026-11-21T11:30:00Z"}],"next":3}
+erp.access.domain.Authority
+  {"accountId":"169ba6e8-bfb6-3f58-8285-609c1ece2f48","group":"value-a","managed":true,"administrator":true,"sectors":[{"id":"id-a","name":"name-a"}],"personal":[{"key":"key-a","sectorId":"sectorId-a","decision":"allow"}],"inherited":[{"first":"inherited-a","second":"inherited-a"}],"old":[{"first":"old-a","second":"old-a"}],"unitWide":["unitWide-a"]}
+  {"accountId":"9b74a53c-59b1-3c12-8538-60962ef8c7c0","group":"value-b","managed":false,"administrator":false,"sectors":[{"id":"id-b","name":"name-b"}],"personal":[{"key":"key-b","sectorId":"sectorId-b","decision":"deny"}],"inherited":[{"first":"inherited-b","second":"inherited-b"}],"old":[{"first":"old-b","second":"old-b"}],"unitWide":["unitWide-b"]}
+erp.access.domain.DirectoryView
+  {"capabilities":["people.write"],"teams":[{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","name":"name-a","sectorId":"sectorId-a","rights":["rights-a"],"memberIds":["e65ef46d-2ec5-39ed-a3f7-804a81d1fe50"],"revision":7}],"sectors":[{"id":"id-a","name":"name-a"}],"modules":[{"id":"id-a","name":"name-a","actions":[{"key":"orders.open","label":"label-a"}],"fields":[{"key":"orders.open","label":"label-a"}]}],"profiles":[{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","name":"name-a","description":"description-a","scope":"scope-a","rights":["rights-a"],"revision":7,"members":7}]}
+  {"capabilities":["sectors.write"],"teams":[{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","sectorId":"sectorId-b","rights":["rights-b"],"memberIds":["0ab6fb8d-e14f-3e1a-b381-2a2d9fbe75c3"],"revision":3}],"sectors":[{"id":"id-b","name":"name-b"}],"modules":[{"id":"id-b","name":"name-b","actions":[{"key":"admin.open","label":"label-b"}],"fields":[{"key":"admin.open","label":"label-b"}]}],"profiles":[{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","description":"description-b","scope":"scope-b","rights":["rights-b"],"revision":3,"members":3}]}
+erp.access.domain.EffectiveModule
+  {"moduleId":"moduleId-a","access":"access-a","scope":"scope-a"}
+  {"moduleId":"moduleId-b","access":"access-b","scope":"scope-b"}
+erp.access.domain.MembershipChange
+  {"removed":["d88e4b0d-d2ee-39dd-b25d-40137ae4a2fc"],"added":["631ed373-7e9f-30bb-ae0e-20d3df7feae2"],"changed":["d88e4b0d-d2ee-39dd-b25d-40137ae4a2fc","631ed373-7e9f-30bb-ae0e-20d3df7feae2"]}
+  {"removed":["def392fd-560d-35e9-a84b-bce960ab31d2"],"added":["d6793c2e-2b8f-3fad-a7ca-df671cc5edad"],"changed":["def392fd-560d-35e9-a84b-bce960ab31d2","d6793c2e-2b8f-3fad-a7ca-df671cc5edad"]}
+erp.access.domain.PermissionModule
+  {"id":"id-a","name":"name-a","actions":[{"key":"orders.open","label":"label-a"}],"fields":[{"key":"orders.open","label":"label-a"}]}
+  {"id":"id-b","name":"name-b","actions":[{"key":"admin.open","label":"label-b"}],"fields":[{"key":"admin.open","label":"label-b"}]}
+erp.access.domain.PermissionOption
+  {"key":"orders.open","label":"label-a"}
+  {"key":"admin.open","label":"label-b"}
+erp.access.domain.PersonEntry
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","name":"name-a","login":"login-a","administrator":true,"teamIds":["603d461e-e364-3483-9917-7bd7a6281409"],"profileId":"b1f6c5c6-3712-36e6-89fb-19c2fa1cffd6"}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","login":"login-b","administrator":false,"teamIds":["4b1f4827-d605-3aef-bb69-6a8580f699dd"],"profileId":"39fc45c3-68cc-33a5-a1a7-e3d6d331ae8a"}
+erp.access.domain.PersonRecord
+  {"name":"name-a","login":"login-a","revision":7,"email":"email-a"}
+  {"name":"name-b","login":"login-b","revision":3,"email":"email-b"}
+erp.access.domain.PersonRule
+  {"key":"key-a","sectorId":"sectorId-a","decision":"allow"}
+  {"key":"key-b","sectorId":"sectorId-b","decision":"deny"}
+erp.access.domain.PlantUnit
+  {"id":"id-a","name":"name-a","groupName":"groupName-a","timeZone":"timeZone-a"}
+  {"id":"id-b","name":"name-b","groupName":"groupName-b","timeZone":"timeZone-b"}
+erp.access.domain.ProfileInput
+  {"name":"name-a","description":"description-a","scope":"scope-a","rights":["rights-a"],"revision":7,"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","trimmedDescription":"description-a","trimmedName":"name-a"}
+  {"name":"name-b","description":"description-b","scope":"scope-b","rights":["rights-b"],"revision":3,"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","trimmedDescription":"description-b","trimmedName":"name-b"}
+erp.access.domain.Sector
+  {"id":"id-a","name":"name-a"}
+  {"id":"id-b","name":"name-b"}
+erp.access.domain.SectorInput
+  {"name":"name-a","id":"name-a","trimmedName":"name-a"}
+  {"name":"name-b","id":"name-b","trimmedName":"name-b"}
+erp.access.domain.TeamInput
+  {"name":"name-a","sectorId":"sectorId-a","rights":["rights-a"],"memberIds":["e65ef46d-2ec5-39ed-a3f7-804a81d1fe50"],"revision":7,"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","trimmedName":"name-a"}
+  {"name":"name-b","sectorId":"sectorId-b","rights":["rights-b"],"memberIds":["0ab6fb8d-e14f-3e1a-b381-2a2d9fbe75c3"],"revision":3,"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","trimmedName":"name-b"}
+erp.access.domain.TeamMember
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","name":"name-a","role":"role-a"}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","name":"name-b","role":"role-b"}
+erp.access.domain.TenantAddress
+  {"host":"host-a","login":{"name":"name-a","realm":"realm-a","clientId":"clientId-a"}}
+  {"host":"host-b","login":{"name":"name-b","realm":"realm-b","clientId":"clientId-b"}}
+erp.access.domain.TenantLogin
+  {"name":"name-a","realm":"realm-a","clientId":"clientId-a"}
+  {"name":"name-b","realm":"realm-b","clientId":"clientId-b"}
+erp.access.domain.TenantRealm
+  {"group":"value-a","realm":"realm-a","directoryClient":"directoryClient-a"}
+  {"group":"value-b","realm":"realm-b","directoryClient":"directoryClient-b"}
+erp.access.domain.WorkContext
+  {"accountId":"169ba6e8-bfb6-3f58-8285-609c1ece2f48","units":[{"id":"id-a","name":"name-a","groupName":"groupName-a","actions":["actions-a"],"sectors":[{"id":"id-a","name":"name-a"}],"timeZone":"timeZone-a","managed":true,"accessRevision":"accessRevision-a"}]}
+  {"accountId":"9b74a53c-59b1-3c12-8538-60962ef8c7c0","units":[{"id":"id-b","name":"name-b","groupName":"groupName-b","actions":["actions-b"],"sectors":[{"id":"id-b","name":"name-b"}],"timeZone":"timeZone-b","managed":false,"accessRevision":"accessRevision-b"}]}
+erp.access.domain.WorkUnit
+  {"id":"id-a","name":"name-a","groupName":"groupName-a","actions":["actions-a"],"sectors":[{"id":"id-a","name":"name-a"}],"timeZone":"timeZone-a","managed":true,"accessRevision":"accessRevision-a"}
+  {"id":"id-b","name":"name-b","groupName":"groupName-b","actions":["actions-b"],"sectors":[{"id":"id-b","name":"name-b"}],"timeZone":"timeZone-b","managed":false,"accessRevision":"accessRevision-b"}
+erp.costs.domain.ChannelChange
+  {"name":"name-a","active":true,"rates":{"commission":{"value":7},"fixed":{"value":7},"payment":{"value":7},"tax":{"value":7}}}
+  {"name":"name-b","active":false,"rates":{"commission":{"value":3},"fixed":{"value":3},"payment":{"value":3},"tax":{"value":3}}}
+erp.costs.domain.ChannelRates
+  {"commission":7,"fixed":7,"payment":7,"tax":7}
+  {"commission":3,"fixed":3,"payment":3,"tax":3}
+erp.costs.domain.ChannelSettings
+  {"id":"id-a","name":"name-a","active":true,"rates":{"commission":7,"fixed":7,"payment":7,"tax":7},"ref":7,"fixedOverride":7}
+  {"id":"id-b","name":"name-b","active":false,"rates":{"commission":3,"fixed":3,"payment":3,"tax":3},"ref":3,"fixedOverride":3}
+erp.costs.domain.CostFields
+  {"costs":true,"prices":true,"margin":true}
+  {"costs":false,"prices":false,"margin":false}
+erp.costs.domain.CostLine
+  {"name":"name-a","quantity":"quantity-a","unit":"unit-a","unitCost":"unitCost-a","amount":"amount-a"}
+  {"name":"name-b","quantity":"quantity-b","unit":"unit-b","unitCost":"unitCost-b","amount":"amount-b"}
+erp.costs.domain.Estimate
+  {"method":"method-a","stages":[{"name":"name-a","minutes":"minutes-a","rate":"rate-a"}],"external":"external-a","channel":"channel-a","commission":"commission-a","tax":"tax-a","margin":"margin-a","fixedFee":"fixedFee-a"}
+  {"method":"method-b","stages":[{"name":"name-b","minutes":"minutes-b","rate":"rate-b"}],"external":"external-b","channel":"channel-b","commission":"commission-b","tax":"tax-b","margin":"margin-b","fixedFee":"fixedFee-b"}
+erp.costs.domain.InternalCost
+  {"estimate":7.25,"source":"source-a","total":"7.25"}
+  {"estimate":3.50,"source":"source-b","total":"3.50"}
+erp.costs.domain.InternalEstimate
+  {"unitCost":"unitCost-a","source":"source-a"}
+  {"unitCost":"unitCost-b","source":"source-b"}
+erp.costs.domain.InternalValuation
+  {"estimatedUnitCost":"estimatedUnitCost-a","estimateSource":"estimateSource-a","finalTotal":"finalTotal-a","finalUnitCost":"finalUnitCost-a","received":7,"lost":7,"provisionalValue":"provisionalValue-a","adjustment":"adjustment-a","remainingQuantity":"remainingQuantity-a","remainingValue":"remainingValue-a","consumptions":[{"orderId":"2b1b5b85-29e5-3060-a193-ca376a6457dd","reportId":"7465dca7-c542-3a0d-90c7-fd330c0090f2","movementId":"e0e4c5e9-d2b0-3cf3-b7ab-3b697ffe5bdd","quantity":"quantity-a","value":"value-a","adjustment":"adjustment-a"}],"lossValue":"lossValue-a"}
+  {"estimatedUnitCost":"estimatedUnitCost-b","estimateSource":"estimateSource-b","finalTotal":"finalTotal-b","finalUnitCost":"finalUnitCost-b","received":3,"lost":3,"provisionalValue":"provisionalValue-b","adjustment":"adjustment-b","remainingQuantity":"remainingQuantity-b","remainingValue":"remainingValue-b","consumptions":[{"orderId":"8d917831-3202-3edd-a543-211c39bdd804","reportId":"af40d309-b116-37c1-9954-eaf1a93e2fda","movementId":"84d3d9f4-eb28-35c6-aa32-44369f79fa1f","quantity":"quantity-b","value":"value-b","adjustment":"adjustment-b"}],"lossValue":"lossValue-b"}
+erp.costs.domain.ListingChange
+  {"ref":{"value":7},"fixedOverride":{"value":7}}
+  {"ref":{"value":3},"fixedOverride":{"value":3}}
+erp.costs.domain.LotUse
+  {"orderId":"2b1b5b85-29e5-3060-a193-ca376a6457dd","reportId":"7465dca7-c542-3a0d-90c7-fd330c0090f2","movementId":"e0e4c5e9-d2b0-3cf3-b7ab-3b697ffe5bdd","quantity":"7.25"}
+  {"orderId":"8d917831-3202-3edd-a543-211c39bdd804","reportId":"af40d309-b116-37c1-9954-eaf1a93e2fda","movementId":"84d3d9f4-eb28-35c6-aa32-44369f79fa1f","quantity":"3.5"}
+erp.costs.domain.Quote
+  {"materials":[{"name":"name-a","quantity":"quantity-a","unit":"unit-a","unitCost":"unitCost-a","amount":"amount-a"}],"stages":[{"name":"name-a","minutes":"minutes-a","rate":"rate-a","amount":"amount-a"}],"method":"method-a","external":"external-a","channel":"channel-a","materialTotal":"materialTotal-a","labor":"labor-a","direct":"direct-a","price":"price-a"}
+  {"materials":[{"name":"name-b","quantity":"quantity-b","unit":"unit-b","unitCost":"unitCost-b","amount":"amount-b"}],"stages":[{"name":"name-b","minutes":"minutes-b","rate":"rate-b","amount":"amount-b"}],"method":"method-b","external":"external-b","channel":"channel-b","materialTotal":"materialTotal-b","labor":"labor-b","direct":"direct-b","price":"price-b"}
+erp.costs.domain.RatesChange
+  {"commission":{"value":7},"fixed":{"value":7},"payment":{"value":7},"tax":{"value":7}}
+  {"commission":{"value":3},"fixed":{"value":3},"payment":{"value":3},"tax":{"value":3}}
+erp.costs.domain.Replacement
+  {"value":"value-a"}
+  {"value":"value-b"}
+erp.costs.domain.RoutedMaterial
+  {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","name":"name-a","unitCode":"unitCode-a","perKit":"7.25"}
+  {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","name":"name-b","unitCode":"unitCode-b","perKit":"3.5"}
+erp.costs.domain.StageCost
+  {"name":"name-a","minutes":"minutes-a","rate":"rate-a","amount":"amount-a"}
+  {"name":"name-b","minutes":"minutes-b","rate":"rate-b","amount":"amount-b"}
+erp.costs.domain.StageRate
+  {"name":"name-a","minutes":"minutes-a","rate":"rate-a"}
+  {"name":"name-b","minutes":"minutes-b","rate":"rate-b"}
+erp.costs.domain.ValuedUse
+  {"orderId":"2b1b5b85-29e5-3060-a193-ca376a6457dd","reportId":"7465dca7-c542-3a0d-90c7-fd330c0090f2","movementId":"e0e4c5e9-d2b0-3cf3-b7ab-3b697ffe5bdd","quantity":"quantity-a","value":"value-a","adjustment":"adjustment-a"}
+  {"orderId":"8d917831-3202-3edd-a543-211c39bdd804","reportId":"af40d309-b116-37c1-9954-eaf1a93e2fda","movementId":"84d3d9f4-eb28-35c6-aa32-44369f79fa1f","quantity":"quantity-b","value":"value-b","adjustment":"adjustment-b"}
+erp.dashboard.domain.ShiftPeriod
+  {"from":"2026-11-20","until":"2026-11-20","zone":"-03:00","end":"2026-11-21T03:00:00","start":"2026-11-20T03:00:00"}
+  {"from":"2026-11-21","until":"2026-11-21","zone":"Z","end":"2026-11-22T00:00:00","start":"2026-11-21T00:00:00"}
+erp.engineering.domain.Draft
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","revision":7,"sheet":{"pieces":[{"partId":"ca68d453-0f8d-3401-b731-8d01a1819751","quantity":7,"steps":["steps-a"],"thicknessMm":7.25,"piecesPerPlate":7,"piecesPerCut":7,"minutesPerCut":7.25,"stageMinutes":{"stageMinutes-a":7.25}}],"materials":[{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","quantity":7.25}],"output":{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc"}}}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","revision":3,"sheet":{"pieces":[{"partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","quantity":3,"steps":["steps-b"],"thicknessMm":3.50,"piecesPerPlate":3,"piecesPerCut":3,"minutesPerCut":3.50,"stageMinutes":{"stageMinutes-b":3.50}}],"materials":[{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","quantity":3.50}],"output":{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce"}}}
+erp.engineering.domain.Item
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","kind":"category","value":{"code":"code-a","name":"name-a","dimension":"dimension-a","active":true,"categoryId":"e1ac0dda-27e9-3f2d-8bfd-388fd1fbbce3","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","isSubproduct":true}}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","kind":"part","value":{"code":"code-b","name":"name-b","dimension":"dimension-b","active":false,"categoryId":"e49d69d0-7197-3b45-ad5e-865d4f8d9788","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","isSubproduct":false}}
+erp.engineering.domain.ItemInput
+  {"code":"code-a","name":"name-a","dimension":"dimension-a","active":true,"categoryId":"e1ac0dda-27e9-3f2d-8bfd-388fd1fbbce3","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","isSubproduct":true}
+  {"code":"code-b","name":"name-b","dimension":"dimension-b","active":false,"categoryId":"e49d69d0-7197-3b45-ad5e-865d4f8d9788","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","isSubproduct":false}
+erp.engineering.domain.MaterialLine
+  {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","quantity":7.25}
+  {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","quantity":3.50}
+erp.engineering.domain.MaterialNames
+  {"material":{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","kind":"category","value":{"code":"code-a","name":"name-a","dimension":"dimension-a","active":true,"categoryId":"e1ac0dda-27e9-3f2d-8bfd-388fd1fbbce3","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","isSubproduct":true}},"unit":{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","kind":"category","value":{"code":"code-a","name":"name-a","dimension":"dimension-a","active":true,"categoryId":"e1ac0dda-27e9-3f2d-8bfd-388fd1fbbce3","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","isSubproduct":true}},"category":{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","kind":"category","value":{"code":"code-a","name":"name-a","dimension":"dimension-a","active":true,"categoryId":"e1ac0dda-27e9-3f2d-8bfd-388fd1fbbce3","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","isSubproduct":true}}}
+  {"material":{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","kind":"part","value":{"code":"code-b","name":"name-b","dimension":"dimension-b","active":false,"categoryId":"e49d69d0-7197-3b45-ad5e-865d4f8d9788","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","isSubproduct":false}},"unit":{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","kind":"part","value":{"code":"code-b","name":"name-b","dimension":"dimension-b","active":false,"categoryId":"e49d69d0-7197-3b45-ad5e-865d4f8d9788","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","isSubproduct":false}},"category":{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","kind":"part","value":{"code":"code-b","name":"name-b","dimension":"dimension-b","active":false,"categoryId":"e49d69d0-7197-3b45-ad5e-865d4f8d9788","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","isSubproduct":false}}}
+erp.engineering.domain.OutputMaterial
+  {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","materialCode":"materialCode-a","materialName":"materialName-a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","unitCode":"unitCode-a"}
+  {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","materialCode":"materialCode-b","materialName":"materialName-b","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","unitCode":"unitCode-b"}
+erp.engineering.domain.PieceLine
+  {"partId":"ca68d453-0f8d-3401-b731-8d01a1819751","quantity":7,"steps":["steps-a"],"thicknessMm":7.25,"piecesPerPlate":7,"piecesPerCut":7,"minutesPerCut":7.25,"stageMinutes":{"stageMinutes-a":7.25}}
+  {"partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","quantity":3,"steps":["steps-b"],"thicknessMm":3.50,"piecesPerPlate":3,"piecesPerCut":3,"minutesPerCut":3.50,"stageMinutes":{"stageMinutes-b":3.50}}
+erp.engineering.domain.PublicationSnapshot
+  {"product":{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","kind":"category","value":{"code":"code-a","name":"name-a","dimension":"dimension-a","active":true,"categoryId":"e1ac0dda-27e9-3f2d-8bfd-388fd1fbbce3","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","isSubproduct":true}},"sheet":{"pieces":[{"partId":"ca68d453-0f8d-3401-b731-8d01a1819751","quantity":7,"steps":["steps-a"],"thicknessMm":7.25,"piecesPerPlate":7,"piecesPerCut":7,"minutesPerCut":7.25,"stageMinutes":{"stageMinutes-a":7.25}}],"materials":[{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","quantity":7.25}],"output":{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc"}},"parts":[{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","kind":"category","value":{"code":"code-a","name":"name-a","dimension":"dimension-a","active":true,"categoryId":"e1ac0dda-27e9-3f2d-8bfd-388fd1fbbce3","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","isSubproduct":true}}],"materials":[{"material":{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","kind":"category","value":{"code":"code-a","name":"name-a","dimension":"dimension-a","active":true,"categoryId":"e1ac0dda-27e9-3f2d-8bfd-388fd1fbbce3","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","isSubproduct":true}},"unit":{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","kind":"category","value":{"code":"code-a","name":"name-a","dimension":"dimension-a","active":true,"categoryId":"e1ac0dda-27e9-3f2d-8bfd-388fd1fbbce3","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","isSubproduct":true}},"category":{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","kind":"category","value":{"code":"code-a","name":"name-a","dimension":"dimension-a","active":true,"categoryId":"e1ac0dda-27e9-3f2d-8bfd-388fd1fbbce3","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","isSubproduct":true}}}],"output":{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","materialCode":"materialCode-a","materialName":"materialName-a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","unitCode":"unitCode-a"}}
+  {"product":{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","kind":"part","value":{"code":"code-b","name":"name-b","dimension":"dimension-b","active":false,"categoryId":"e49d69d0-7197-3b45-ad5e-865d4f8d9788","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","isSubproduct":false}},"sheet":{"pieces":[{"partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","quantity":3,"steps":["steps-b"],"thicknessMm":3.50,"piecesPerPlate":3,"piecesPerCut":3,"minutesPerCut":3.50,"stageMinutes":{"stageMinutes-b":3.50}}],"materials":[{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","quantity":3.50}],"output":{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce"}},"parts":[{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","kind":"part","value":{"code":"code-b","name":"name-b","dimension":"dimension-b","active":false,"categoryId":"e49d69d0-7197-3b45-ad5e-865d4f8d9788","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","isSubproduct":false}}],"materials":[{"material":{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","kind":"part","value":{"code":"code-b","name":"name-b","dimension":"dimension-b","active":false,"categoryId":"e49d69d0-7197-3b45-ad5e-865d4f8d9788","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","isSubproduct":false}},"unit":{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","kind":"part","value":{"code":"code-b","name":"name-b","dimension":"dimension-b","active":false,"categoryId":"e49d69d0-7197-3b45-ad5e-865d4f8d9788","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","isSubproduct":false}},"category":{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","kind":"part","value":{"code":"code-b","name":"name-b","dimension":"dimension-b","active":false,"categoryId":"e49d69d0-7197-3b45-ad5e-865d4f8d9788","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","isSubproduct":false}}}],"output":{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","materialCode":"materialCode-b","materialName":"materialName-b","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","unitCode":"unitCode-b"}}
+erp.engineering.domain.Sheet
+  {"pieces":[{"partId":"ca68d453-0f8d-3401-b731-8d01a1819751","quantity":7,"steps":["steps-a"],"thicknessMm":7.25,"piecesPerPlate":7,"piecesPerCut":7,"minutesPerCut":7.25,"stageMinutes":{"stageMinutes-a":7.25}}],"materials":[{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","quantity":7.25}],"output":{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc"}}
+  {"pieces":[{"partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","quantity":3,"steps":["steps-b"],"thicknessMm":3.50,"piecesPerPlate":3,"piecesPerCut":3,"minutesPerCut":3.50,"stageMinutes":{"stageMinutes-b":3.50}}],"materials":[{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","quantity":3.50}],"output":{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce"}}
+erp.engineering.domain.StockOutput
+  {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc"}
+  {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce"}
+erp.outsourcing.domain.Delivery
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","date":"2026-11-20","returned":7,"lost":7,"note":"note-a","kitReceiptId":"9fa2e833-4d3e-377b-b4e9-48a4a0f7cc17"}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","date":"2026-11-21","returned":3,"lost":3,"note":"note-b","kitReceiptId":"3df7f6b6-30f6-30e3-9104-9ce89cf96841"}
+erp.outsourcing.domain.Dispatch
+  {"orderId":"2b1b5b85-29e5-3060-a193-ca376a6457dd","pieceIndex":7,"partner":"partner-a","date":"2026-11-20","quantity":7,"unitPrice":"7.25","unit":"piece"}
+  {"orderId":"8d917831-3202-3edd-a543-211c39bdd804","pieceIndex":3,"partner":"partner-b","date":"2026-11-21","quantity":3,"unitPrice":"3.50","unit":"kit"}
+erp.outsourcing.domain.ExternalLot
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","orderId":"2b1b5b85-29e5-3060-a193-ca376a6457dd","pieceIndex":7,"partner":"partner-a","date":"2026-11-20","quantity":7,"unitPrice":"7.25","unit":"piece","releasedOn":"2026-11-20","deliveries":[{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","date":"2026-11-20","returned":7,"lost":7,"note":"note-a","kitReceiptId":"9fa2e833-4d3e-377b-b4e9-48a4a0f7cc17"}],"supplements":[{"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","date":"2026-11-20","quantity":7,"note":"note-a"}],"lotNumber":7,"releaseOnCompletion":true,"target":{"material":"68cb7ec4-c47f-3b3f-ad97-69eb2fe335f2","unit":"7b6a5caa-b5fe-3f54-a957-b7c897ccb4ec"},"delivered":7,"pending":0,"serviceOnReturned":"50.75","withPartner":0}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","orderId":"8d917831-3202-3edd-a543-211c39bdd804","pieceIndex":3,"partner":"partner-b","date":"2026-11-21","quantity":3,"unitPrice":"3.50","unit":"kit","releasedOn":"2026-11-21","deliveries":[{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","date":"2026-11-21","returned":3,"lost":3,"note":"note-b","kitReceiptId":"3df7f6b6-30f6-30e3-9104-9ce89cf96841"}],"supplements":[{"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","date":"2026-11-21","quantity":3,"note":"note-b"}],"lotNumber":3,"releaseOnCompletion":false,"target":{"material":"67c3aea1-20fa-356a-aae8-0a39067c0da3","unit":"65fbdff8-0a0b-3b58-8061-d8cc5acebeb8"},"delivered":3,"pending":0,"serviceOnReturned":"10.50","withPartner":0}
+erp.outsourcing.domain.ReturnTarget
+  {"material":"68cb7ec4-c47f-3b3f-ad97-69eb2fe335f2","unit":"7b6a5caa-b5fe-3f54-a957-b7c897ccb4ec"}
+  {"material":"67c3aea1-20fa-356a-aae8-0a39067c0da3","unit":"65fbdff8-0a0b-3b58-8061-d8cc5acebeb8"}
+erp.outsourcing.domain.Supplement
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","date":"2026-11-20","quantity":7,"note":"note-a"}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","date":"2026-11-21","quantity":3,"note":"note-b"}
+erp.planning.domain.Capacity
+  {"kits":7,"parts":[{"partId":"ca68d453-0f8d-3401-b731-8d01a1819751","name":"name-a","perKit":7,"ready":7,"reserved":7,"free":7,"kits":7}]}
+  {"kits":3,"parts":[{"partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","name":"name-b","perKit":3,"ready":3,"reserved":3,"free":3,"kits":3}]}
+erp.planning.domain.KitPart
+  {"partId":"ca68d453-0f8d-3401-b731-8d01a1819751","name":"name-a","perKit":7}
+  {"partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","name":"name-b","perKit":3}
+erp.planning.domain.PartBalance
+  {"physical":7,"reserved":7,"free":0}
+  {"physical":3,"reserved":3,"free":0}
+erp.planning.domain.PartCapacity
+  {"partId":"ca68d453-0f8d-3401-b731-8d01a1819751","name":"name-a","perKit":7,"ready":7,"reserved":7,"free":7,"kits":7}
+  {"partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","name":"name-b","perKit":3,"ready":3,"reserved":3,"free":3,"kits":3}
+erp.planning.domain.PartEntry
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","partId":"ca68d453-0f8d-3401-b731-8d01a1819751","kind":"opening","quantity":7,"physical":7,"reserved":7,"reason":"reason-a","origin":"8e0a77c6-54e3-3bcd-a543-36b8a6bb41ee","reversed":true}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","kind":"reversal","quantity":3,"physical":3,"reserved":3,"reason":"reason-b","origin":"2e60ee3c-ab26-395b-841a-648e2c7b6eb2","reversed":false}
+erp.planning.domain.PartEvent
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","partId":"ca68d453-0f8d-3401-b731-8d01a1819751","kind":"opening","quantity":7,"physical":7,"reserved":7,"reason":"reason-a","origin":"8e0a77c6-54e3-3bcd-a543-36b8a6bb41ee"}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","kind":"reversal","quantity":3,"physical":3,"reserved":3,"reason":"reason-b","origin":"2e60ee3c-ab26-395b-841a-648e2c7b6eb2"}
+erp.planning.domain.PartMove
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","partId":"ca68d453-0f8d-3401-b731-8d01a1819751","kind":"opening","quantity":7,"reason":"reason-a","origin":"8e0a77c6-54e3-3bcd-a543-36b8a6bb41ee"}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","kind":"reversal","quantity":3,"reason":"reason-b","origin":"2e60ee3c-ab26-395b-841a-648e2c7b6eb2"}
+erp.production.domain.IntermediateCheck
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","quantity":7,"lost":7}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","quantity":3,"lost":3}
+erp.production.domain.KitRecount
+  {"receiptId":"11d668a4-56ab-3bfa-9fe3-0c2c3ff2d9d6","revision":7,"prior":7,"counted":7,"reason":"reason-a","state":"pending","resolution":"resolution-a","delta":0}
+  {"receiptId":"e04b9fcc-9eed-3743-b612-91e020420108","revision":3,"prior":3,"counted":3,"reason":"reason-b","state":"applied","resolution":"resolution-b","delta":0}
+erp.production.domain.MaterialNeed
+  {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","name":"name-a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","unitCode":"unitCode-a","perKit":"7.25"}
+  {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","name":"name-b","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","unitCode":"unitCode-b","perKit":"3.5"}
+erp.production.domain.ProductionOrder
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","number":7,"productId":"1c3ca4e4-ba5d-3e90-9580-c78eb58a7b20","productCode":"productCode-a","productName":"productName-a","version":7,"quantity":7,"createdAt":"2026-11-20T11:30:00Z","releasedAt":"2026-11-20T11:30:00Z","pieces":[{"name":"name-a","perKit":7,"steps":["steps-a"],"partId":"ca68d453-0f8d-3401-b731-8d01a1819751"}],"materials":[{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","name":"name-a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","unitCode":"unitCode-a","perKit":"perKit-a","required":"required-a"}],"closedAt":"2026-11-20T11:30:00Z","closureReason":"closureReason-a","output":{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","materialCode":"materialCode-a","materialName":"materialName-a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","unitCode":"unitCode-a"},"producesIntermediate":true,"status":"closed"}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","number":3,"productId":"c9066187-9d09-399d-ab90-878af8d7670a","productCode":"productCode-b","productName":"productName-b","version":3,"quantity":3,"createdAt":"2026-11-21T11:30:00Z","releasedAt":"2026-11-21T11:30:00Z","pieces":[{"name":"name-b","perKit":3,"steps":["steps-b"],"partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca"}],"materials":[{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","name":"name-b","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","unitCode":"unitCode-b","perKit":"perKit-b","required":"required-b"}],"closedAt":"2026-11-21T11:30:00Z","closureReason":"closureReason-b","output":{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","materialCode":"materialCode-b","materialName":"materialName-b","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","unitCode":"unitCode-b"},"producesIntermediate":true,"status":"closed"}
+erp.production.domain.ReceiptRevision
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","quantity":7,"effective":7,"revision":7}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","quantity":3,"effective":3,"revision":3}
+erp.production.domain.StageCommand
+  {"pieceIndex":7,"stepIndex":7,"quantity":7,"consumption":{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","quantity":"quantity-a"},"lost":7}
+  {"pieceIndex":3,"stepIndex":3,"quantity":3,"consumption":{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","quantity":"quantity-b"},"lost":3}
+erp.purchasing.domain.Purchase
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","quantity":"7.25","amount":"7.25","date":"2026-11-20","supplier":"supplier-a","movementId":"e0e4c5e9-d2b0-3cf3-b7ab-3b697ffe5bdd","reversalId":"6acbec55-659c-3a54-ac49-59d926200c1f","reversed":true}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","quantity":"3.5","amount":"3.50","date":"2026-11-21","supplier":"supplier-b","movementId":"84d3d9f4-eb28-35c6-aa32-44369f79fa1f","reversalId":"25fe307a-79a3-3816-8b0d-4daa47325c14","reversed":false}
+erp.purchasing.domain.PurchaseOrder
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","quantity":"7.25","amount":"7.25","date":"2026-11-20","supplier":"supplier-a"}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","quantity":"3.5","amount":"3.50","date":"2026-11-21","supplier":"supplier-b"}
+erp.purchasing.domain.PurchaseSummary
+  {"quantity":"7.25","amount":"7.25","average":"7.25","last":"7.25"}
+  {"quantity":"3.5","amount":"3.50","average":"3.50","last":"3.50"}
+erp.sales.domain.ReturnRecord
+  {"kind":"adjustment","date":"2026-11-20","quantity":7,"damaged":7,"reason":"reason-a","good":0}
+  {"kind":"inspection","date":"2026-11-21","quantity":3,"damaged":3,"reason":"reason-b","good":0}
+erp.sales.domain.Sale
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","productId":"1c3ca4e4-ba5d-3e90-9580-c78eb58a7b20","date":"2026-11-20","channel":"channel-a","quantity":7,"unitPrice":"7.25","status":"confirmed","shipped":7,"adjusted":7,"inspected":7,"channelId":"channelId-a","referencePrice":"7.25","total":"50.75"}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","productId":"c9066187-9d09-399d-ab90-878af8d7670a","date":"2026-11-21","channel":"channel-b","quantity":3,"unitPrice":"3.50","status":"legacy","shipped":3,"adjusted":3,"inspected":3,"channelId":"channelId-b","referencePrice":"3.50","total":"10.50"}
+erp.sales.domain.SaleDispatch
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","date":"2026-11-20","quantity":7,"adjusted":7,"inspected":7}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","date":"2026-11-21","quantity":3,"adjusted":3,"inspected":3}
+erp.shared.kernel.Actor
+  {"issuer":"issuer-a","subject":"subject-a"}
+  {"issuer":"issuer-b","subject":"subject-b"}
+erp.shared.kernel.CatalogChanged
+  {"group":"value-a"}
+  {"group":"value-b"}
+erp.shared.kernel.Page
+  {"items":["items-a"],"next":"next-a"}
+  {"items":["items-b"],"next":"next-b"}
+erp.shared.kernel.Shown.Percent
+  "7,25%"
+  "3,5%"
+erp.shared.kernel.Shown.Plain
+  "text-a"
+  "text-b"
+erp.shared.kernel.Shown.Reais
+  "R$ 7,25"
+  "R$ 3,50"
+erp.stock.domain.InternalLot
+  {"movement":"d0d39376-6825-39df-a67a-14cb7aa3b356","remainder":"7.25"}
+  {"movement":"68ca2fa9-c94f-3d44-a917-99a0dae99fd4","remainder":"3.5"}
+erp.stock.domain.LedgerEntry
+  {"requestId":"97cc535a-1e08-3913-9c1a-c9d89f565754","kind":"opening","quantity":"7.25","sourceId":"5b88a593-6322-3727-aee4-c8328ca8354f"}
+  {"requestId":"7426e609-42e0-3268-a30c-6cfbecdb4ef3","kind":"internal","quantity":"3.5","sourceId":"71f3c1b3-bbd4-3253-9800-032b9b8ed0ba"}
+erp.stock.domain.Posting.Incoming
+  {"request":"1e68b6fd-d82f-3af6-9e04-7bde9f077891","kind":"opening","quantity":"7.25","unit":"7b6a5caa-b5fe-3f54-a957-b7c897ccb4ec"}
+  {"request":"12aed580-6235-3eb7-9440-a428470df5ab","kind":"receipt","quantity":"3.5","unit":"65fbdff8-0a0b-3b58-8061-d8cc5acebeb8"}
+erp.stock.domain.Posting.Reversal
+  {"request":"1e68b6fd-d82f-3af6-9e04-7bde9f077891","source":"3dbc3aff-2d82-381b-aee5-74e0d135953e"}
+  {"request":"12aed580-6235-3eb7-9440-a428470df5ab","source":"27b33daf-e19b-3b5a-bd96-e95953b9095d"}
+erp.stock.domain.StockAccount
+  {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","code":"code-a","name":"name-a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","unitCode":"unitCode-a"}
+  {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","code":"code-b","name":"name-b","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","unitCode":"unitCode-b"}

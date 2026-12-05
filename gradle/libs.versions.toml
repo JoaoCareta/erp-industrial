@@ -1,4 +1,18 @@
+[versions]
+kotlin = "2.3.20"
+
 [libraries]
 archunit = "com.tngtech.archunit:archunit:1.4.1"
+# As anotações do Jackson nos contratos sem Spring (production-api); a mesma versão que o BOM do Spring Boot resolve.
+jackson-annotations = "com.fasterxml.jackson.core:jackson-annotations:2.21"
+junit-bom = "org.junit:junit-bom:6.0.3"
 pitest-entry = "org.pitest:pitest-entry:1.30.2"
 spring-boot-dependencies = "org.springframework.boot:spring-boot-dependencies:4.0.10"
+
+# Plugins aplicados pelos plugins de convenção de build-logic (kotlin:S6624: versão só aqui).
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-spring = { id = "org.jetbrains.kotlin.plugin.spring", version.ref = "kotlin" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version = "13.1.0" }
+detekt = { id = "dev.detekt", version = "2.0.0-alpha.7" }
+pitest = { id = "info.solidsoft.pitest", version = "1.19.0" }

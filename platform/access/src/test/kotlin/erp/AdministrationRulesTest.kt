@@ -1,0 +1,338 @@
+package erp
+
+import erp.access.domain.AdminPerson
+import erp.access.domain.AdminProfile
+import erp.access.domain.AdminTeam
+import erp.access.domain.AuditAction
+import erp.access.domain.AuditEntry
+import erp.access.domain.AuditPage
+import erp.access.domain.Capability
+import erp.access.domain.Decision
+import erp.access.domain.DirectoryView
+import erp.access.domain.EffectiveModule
+import erp.access.domain.MembershipChange
+import erp.access.domain.PermissionCatalog
+import erp.access.domain.PersonEntry
+import erp.access.domain.PersonInput
+import erp.access.domain.PersonRecord
+import erp.access.domain.PersonRule
+import erp.access.domain.ProfileInput
+import erp.access.domain.ProfileScope
+import erp.access.domain.Sector
+import erp.access.domain.SectorInput
+import erp.access.domain.TeamInput
+import erp.access.domain.requireRevision
+import erp.access.domain.ruleChanges
+import erp.access.domain.staleRecord
+import erp.access.domain.validatePermissionKey
+import erp.access.domain.validateRules
+import erp.shared.kernel.DomainError
+import erp.shared.web.ValueJson
+import erp.shared.web.keyedEnums
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertDoesNotThrow
+import org.junit.jupiter.api.assertThrows
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.module.kotlin.KotlinModule
+import java.time.Instant
+import java.util.UUID
+
+/** Regras da ficha de administração, sem banco: validação, repetição idempotente e trilha de auditoria. */
+@Tag("unit")
+class AdministrationRulesTest {
+    private fun id() = UUID.randomUUID()
+    private val key = PermissionCatalog.keys.first { !it.startsWith("admin.") }
+    private val other = PermissionCatalog.keys.last { !it.startsWith("admin.") && it != key }
+    private val sectors = setOf("corte", "pintura")
+    private val team = UUID.randomUUID()
+
+    private val json = JsonMapper.builder().addModule(KotlinModule.Builder().build()).addModule(ValueJson().kernelValues())
+        .keyedEnums().build()
+
+    private fun uuid(n: Int) = UUID.fromString("00000000-0000-0000-0000-%012d".format(n))
+
+    private fun invalid(block: () -> Unit) = assertThrows<DomainError.Invalid>(block)
+
+    @Test fun personInputKeepsWhatArrivedAndScopesPrintTheirKey() {
+        val id = UUID.randomUUID()
+        val input = PersonInput(" Ana ", " ana ", revision = 3, id = id, temporaryPassword = "segredo-segredo")
+        assertEquals(listOf(" Ana ", " ana ", "segredo-segredo"), listOf(input.name, input.login, input.temporaryPassword))
+        assertEquals(3 to id, input.revision to input.id)
+        assertEquals(" ana@fabrica.example ", PersonInput("Ana", email = " ana@fabrica.example ").email)
+        assertEquals("unit", ProfileScope.UNIT.toString())
+    }
+
+    @Test fun personNameLoginAndPasswordHaveBounds() {
+        PersonInput(" Ana ", " ana ").validate(sectors)
+        PersonInput("A".repeat(128), "l".repeat(64), temporaryPassword = "x".repeat(12)).validate(sectors)
+        PersonInput("Ana", temporaryPassword = "x".repeat(128)).validate(sectors)
+        PersonInput("A", "a.b_c-1").validate(sectors)
+        assertEquals("Ana", PersonInput("A\u200Bna").trimmedName)
+        invalid { PersonInput("   ").validate(sectors) }
+        invalid { PersonInput("\u200B").validate(sectors) }
+        invalid { PersonInput("A".repeat(129)).validate(sectors) }
+        invalid { PersonInput("Ana", "l".repeat(65)).validate(sectors) }
+        invalid { PersonInput("Ana", "ab").validate(sectors) }
+        invalid { PersonInput("Ana", "Ana").validate(sectors) }
+        invalid { PersonInput("Ana", "a\u200Bdmin").validate(sectors) }
+        invalid { PersonInput("Ana", "ana silva").validate(sectors) }
+        invalid { PersonInput("Ana", "ana\u0007").validate(sectors) }
+        invalid { PersonInput("Ana", temporaryPassword = "x".repeat(11)).validate(sectors) }
+        invalid { PersonInput("Ana", temporaryPassword = "x".repeat(129)).validate(sectors) }
+        invalid { PersonInput("Ana", rules = listOf(PersonRule(key, "solda", Decision.ALLOW))).validate(sectors) }
+        assertEquals("", PersonInput("Ana").trimmedLogin)
+    }
+
+    @Test fun emailIsOptionalButMustLookLikeAnAddress() {
+        for (email in listOf(null, "", "  ", " ana@fabrica.example ", "a@b.co", "a".repeat(243) + "@fabrica.br")) {
+            PersonInput("Ana", email = email).validate(sectors)
+        }
+        for (email in listOf(
+            "ana",
+            "ana@",
+            "@fabrica.example",
+            "ana@fabrica",
+            "ana silva@fabrica.example",
+            "a".repeat(244) + "@fabrica.br",
+        )) {
+            invalid { PersonInput("Ana", email = email).validate(sectors) }
+        }
+        assertEquals("ana@fabrica.example", PersonInput("Ana", email = " ana@fabrica.example ").trimmedEmail)
+    }
+
+    @Test fun rulesAreUniqueKnownAndDecided() {
+        validateRules(listOf(PersonRule(key, null, Decision.ALLOW), PersonRule(key, "corte", Decision.DENY)), sectors)
+        invalid { validateRules(listOf(PersonRule(key, "corte", Decision.ALLOW), PersonRule(key, "corte", Decision.DENY)), sectors) }
+        invalid { validateRules(listOf(PersonRule("inexistente.open", null, Decision.ALLOW)), sectors) }
+        invalid { validatePermissionKey("admin.users") }
+        assertDoesNotThrow { validatePermissionKey(key) }
+    }
+
+    @Test fun personCreationReplaysOnlyTheSameUntouchedRecord() {
+        val rules = listOf(PersonRule(key, "corte", Decision.ALLOW), PersonRule(other, null, Decision.DENY))
+        val person = AdminPerson(UUID.randomUUID(), "Ana", "ana", false, 1, setOf(team), rules, emptyList())
+        val input = PersonInput(" Ana ", " ana ", false, setOf(team), rules.reversed())
+        assertTrue(person.replays(input, hasPolicy = true))
+        assertFalse(person.replays(input, hasPolicy = false))
+        assertFalse(person.copy(revision = 2).replays(input, true))
+        assertFalse(person.replays(PersonInput("Bia", "ana", false, setOf(team), rules), true))
+        assertFalse(person.replays(PersonInput("Ana", "bia", false, setOf(team), rules), true))
+        assertFalse(person.replays(PersonInput("Ana", "ana", true, setOf(team), rules), true))
+        assertFalse(person.replays(PersonInput("Ana", "ana", false, emptySet(), rules), true))
+        assertFalse(person.replays(PersonInput("Ana", "ana", false, setOf(team), rules.take(1)), true))
+        assertFalse(person.replays(PersonInput("Ana", "ana", false, setOf(team), rules, profileId = UUID.randomUUID()), true))
+        assertFalse(person.replays(PersonInput("Ana", "ana", false, setOf(team), rules, email = "ana@fabrica.example"), true))
+        assertTrue(
+            person.copy(
+                email = "ana@fabrica.example",
+            ).replays(PersonInput("Ana", "ana", false, setOf(team), rules, email = " ana@fabrica.example"), true),
+        )
+    }
+
+    @Test fun profilesNeedANameAKnownScopeAndValidRights() {
+        ProfileInput(" Líder ", " ", ProfileScope.UNIT.key, setOf(key)).validate()
+        ProfileInput("L", "d".repeat(255), ProfileScope.SECTORS.key).validate()
+        invalid { ProfileInput(" ", scope = "unit").validate() }
+        invalid { ProfileInput("N".repeat(129), scope = "unit").validate() }
+        invalid { ProfileInput("Líder", "d".repeat(256), "unit").validate() }
+        invalid { ProfileInput("Líder", scope = "planta").validate() }
+        invalid { ProfileInput("Líder", scope = "unit", rights = setOf("admin.users")).validate() }
+        assertTrue(ProfileScope.accepts("unit") && ProfileScope.accepts("sectors") && !ProfileScope.accepts("UNIT"))
+
+        val profile = AdminProfile(UUID.randomUUID(), "Líder", "Turno", "unit", setOf(key), 1)
+        assertTrue(profile.replays(ProfileInput(" Líder ", " Turno ", "unit", setOf(key))))
+        assertFalse(profile.copy(revision = 2).replays(ProfileInput("Líder", "Turno", "unit", setOf(key))))
+        assertFalse(profile.replays(ProfileInput("Outro", "Turno", "unit", setOf(key))))
+        assertFalse(profile.replays(ProfileInput("Líder", "Noite", "unit", setOf(key))))
+        assertFalse(profile.replays(ProfileInput("Líder", "Turno", "sectors", setOf(key))))
+        assertFalse(profile.replays(ProfileInput("Líder", "Turno", "unit", setOf(other))))
+    }
+
+    @Test fun teamsBelongToASectorOfThePlant() {
+        TeamInput(" Corte A ", "corte", setOf(key)).validate(sectors)
+        TeamInput("T", "corte").validate(sectors)
+        TeamInput("T".repeat(128), "corte").validate(sectors)
+        invalid { TeamInput(" ", "corte").validate(sectors) }
+        invalid { TeamInput("T".repeat(129), "corte").validate(sectors) }
+        invalid { TeamInput("Corte A", "solda").validate(sectors) }
+        invalid { TeamInput("Corte A", "corte", setOf("admin.users")).validate(sectors) }
+
+        val member = UUID.randomUUID()
+        val saved = AdminTeam(team, "Corte A", "corte", setOf(key), setOf(member), 1)
+        assertTrue(saved.replays(TeamInput(" Corte A ", "corte", setOf(key), setOf(member))))
+        assertFalse(saved.copy(revision = 2).replays(TeamInput("Corte A", "corte", setOf(key), setOf(member))))
+        assertFalse(saved.replays(TeamInput("Corte B", "corte", setOf(key), setOf(member))))
+        assertFalse(saved.replays(TeamInput("Corte A", "pintura", setOf(key), setOf(member))))
+        assertFalse(saved.replays(TeamInput("Corte A", "corte", setOf(other), setOf(member))))
+        assertFalse(saved.replays(TeamInput("Corte A", "corte", setOf(key), emptySet())))
+        assertEquals(listOf(PersonRule(key, "corte", Decision.ALLOW)), saved.asRules())
+    }
+
+    @Test fun staleRevisionsAreConflicts() {
+        requireRevision(3, 3)
+        assertThrows<DomainError.Conflict> { requireRevision(3, 2) }
+        assertThrows<DomainError.Conflict> { requireRevision(3, null) }
+        assertThrows<DomainError.Conflict> { staleRecord() }
+    }
+
+    @Test fun ruleChangesListEachScopeThatChanged() {
+        val before =
+            listOf(PersonRule(key, null, Decision.ALLOW), PersonRule(key, "corte", Decision.DENY), PersonRule(other, null, Decision.ALLOW))
+        val after =
+            listOf(
+                PersonRule(key, null, Decision.DENY),
+                PersonRule(other, null, Decision.ALLOW),
+                PersonRule(other, "pintura", Decision.ALLOW),
+            )
+        assertEquals(
+            listOf("$key/*" to "allow → deny", "$key/corte" to "deny → inherit", "$other/pintura" to "inherit → allow"),
+            ruleChanges(before, after),
+        )
+        assertEquals(emptyList<Pair<String, String>>(), ruleChanges(before, before.reversed()))
+    }
+
+    @Test fun membershipChangeListsWhoLeftWhoJoinedAndWhoseRevisionAdvances() {
+        val (a, b, c) = List(3) { UUID.randomUUID() }
+        val change = MembershipChange.between(setOf(a, b), setOf(b, c))
+        assertEquals(setOf(a), change.removed)
+        assertEquals(setOf(c), change.added)
+        assertEquals(setOf(a, c), change.changed)
+        assertEquals(emptySet<UUID>(), MembershipChange.between(setOf(a), setOf(a)).changed)
+    }
+
+    @Test fun profileNeedsNameScopeAndKnownKeysAndReplaysOnlyAnUntouchedCopy() {
+        val input = ProfileInput(" Vendas ", " Consulta ", "unit", setOf("orders.open"))
+        input.validate()
+        for (bad in listOf(
+            input.copy(name = " "),
+            input.copy(name = "x".repeat(129)),
+            input.copy(description = "x".repeat(256)),
+            input.copy(scope = "plant"),
+            input.copy(rights = setOf("admin.open")),
+        )) {
+            assertThrows<DomainError> { bad.validate() }
+        }
+        val stored = AdminProfile(id(), "Vendas", "Consulta", "unit", setOf("orders.open"), 1)
+        assertTrue(stored.replays(input))
+        assertFalse(stored.copy(revision = 2).replays(input))
+        assertFalse(stored.replays(input.copy(name = "Outro")))
+        assertFalse(stored.replays(input.copy(description = "Outra")))
+        assertFalse(stored.replays(input.copy(scope = "sectors")))
+        assertFalse(stored.replays(input.copy(rights = emptySet())))
+    }
+
+    @Test fun profileTeamAndSectorInputsKeepWhatArrived() {
+        val profile = ProfileInput(" Líder ", " Turno ", "unit", revision = 4, id = uuid(1))
+        assertEquals(
+            listOf<Any?>(" Líder ", " Turno ", 4, uuid(1)),
+            listOf(profile.name, profile.description, profile.revision, profile.id),
+        )
+        val team = TeamInput(" Corte A ", "corte", revision = 2, id = uuid(2))
+        assertEquals(listOf<Any?>(" Corte A ", 2, uuid(2)), listOf(team.name, team.revision, team.id))
+        assertEquals(" Pintura ", SectorInput(" Pintura ").name)
+    }
+
+    @Test fun directoryTravelsWithTeamsSectorsModulesAndProfiles() {
+        val view = DirectoryView(
+            listOf(Capability.PEOPLE_WRITE),
+            listOf(AdminTeam(uuid(1), "Corte A", "corte", setOf("planning.open"), setOf(uuid(2)), 3)),
+            listOf(Sector("corte", "Corte")),
+            PermissionCatalog.modules.filter { it.id == "planning" },
+            listOf(AdminProfile(uuid(3), "Líder", "Turno", "unit", setOf("planning.open"), 2, members = 5)),
+        )
+        assertEquals(
+            """{"capabilities":["people.write"],""" +
+                """"teams":[{"id":"${uuid(1)}","name":"Corte A","sectorId":"corte","rights":["planning.open"],""" +
+                """"memberIds":["${uuid(2)}"],"revision":3}],"sectors":[{"id":"corte","name":"Corte"}],""" +
+                """"modules":[{"id":"planning","name":"Planejamento","actions":[{"key":"planning.open","label":"Consultar"},""" +
+                """{"key":"planning.write","label":"Movimentar peças"}],"fields":[]}],""" +
+                """"profiles":[{"id":"${uuid(3)}","name":"Líder","description":"Turno","scope":"unit","rights":["planning.open"],""" +
+                """"revision":2,"members":5}]}""",
+            json.writeValueAsString(view),
+        )
+        assertEquals("people.write", Capability.PEOPLE_WRITE.toString())
+    }
+
+    @Test fun peopleTravelWithTheirRoleTeamsAndEffectiveAccess() {
+        val person = AdminPerson(
+            uuid(4),
+            "Ana",
+            "ana",
+            true,
+            2,
+            setOf(uuid(1)),
+            listOf(PersonRule("planning.open", "corte", Decision.ALLOW)),
+            listOf(EffectiveModule("planning", "Consultar", "Corte")),
+            uuid(3),
+            "ana@fabrica.example",
+        )
+        val plain = person.copy(
+            administrator = false,
+            teamIds = emptySet(),
+            rules = emptyList(),
+            effective = emptyList(),
+            profileId = null,
+            email = "",
+        )
+        assertEquals(
+            """[{"id":"${uuid(4)}","name":"Ana","login":"ana","administrator":true,"revision":2,"teamIds":["${uuid(1)}"],""" +
+                """"rules":[{"key":"planning.open","sectorId":"corte","decision":"allow"}],""" +
+                """"effective":[{"moduleId":"planning","access":"Consultar","scope":"Corte"}],"profileId":"${uuid(3)}",""" +
+                """"email":"ana@fabrica.example"},""" +
+                """{"id":"${uuid(4)}","name":"Ana","login":"ana","administrator":false,"revision":2,"teamIds":[],"rules":[],""" +
+                """"effective":[],"profileId":null,"email":""}]""",
+            json.writeValueAsString(listOf(person, plain)),
+        )
+        val entries =
+            listOf(
+                PersonEntry(uuid(5), "Bia", "bia", false, setOf(uuid(1)), null),
+                PersonEntry(uuid(6), "Caio", "caio", true, emptySet(), uuid(3)),
+            )
+        assertEquals(
+            """[{"id":"${uuid(5)}","name":"Bia","login":"bia","administrator":false,"teamIds":["${uuid(1)}"],"profileId":null},""" +
+                """{"id":"${uuid(6)}","name":"Caio","login":"caio","administrator":true,"teamIds":[],"profileId":"${uuid(3)}"}]""",
+            json.writeValueAsString(entries),
+        )
+        assertEquals(
+            """{"name":"Ana","login":"ana","revision":4,"email":"ana@fabrica.example"}""",
+            json.writeValueAsString(PersonRecord("Ana", "ana", 4, "ana@fabrica.example")),
+        )
+    }
+
+    @Test fun auditHistoryTravelsWithEveryColumnAndTheNextCursor() {
+        val entry = AuditEntry(
+            7,
+            Instant.parse("2026-12-03T11:30:00Z"),
+            "Ana",
+            AuditAction.ACCOUNT_CREATE.key,
+            "bia",
+            "allowed",
+            "Novo turno",
+            "10.0.0.1",
+            2,
+            Instant.parse("2026-12-03T11:31:00Z"),
+        )
+        assertEquals(
+            """{"entries":[{"id":7,"at":"2026-12-03T11:30:00Z","actorName":"Ana","action":"account.create","target":"bia",""" +
+                """"result":"allowed","reason":"Novo turno","ip":"10.0.0.1","occurrences":2,"lastAt":"2026-12-03T11:31:00Z"}],"next":6}""",
+            json.writeValueAsString(AuditPage(listOf(entry), 6)),
+        )
+        assertEquals("account.create", AuditAction.ACCOUNT_CREATE.toString())
+    }
+
+    @Test fun sectorCodeComesFromTheNameWithoutAccentsOrSpaces() {
+        assertEquals("corte-laser", SectorInput("  Corte Laser ").id)
+        assertEquals("producao-pintura", SectorInput("Produção / Pintura").id)
+        SectorInput("Pintura").validate()
+        SectorInput("P").validate()
+        SectorInput("p".repeat(128)).validate()
+        assertThrows<DomainError> { SectorInput("p".repeat(129)).validate() }
+        assertThrows<DomainError> { SectorInput(" ").validate() }
+        assertThrows<DomainError> { SectorInput("***").validate() }
+        assertThrows<DomainError> { SectorInput("a".repeat(129)).validate() }
+    }
+}
