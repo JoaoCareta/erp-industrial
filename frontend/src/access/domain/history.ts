@@ -1,6 +1,10 @@
 import { actionLabel } from "./actionLabels";
+import type { AccessModule } from "./administration";
 
-/** Rótulos do histórico de acessos (`access_audit.action`); o que não estiver aqui usa o rótulo da permissão. */
+/**
+ * Rótulos do histórico de acessos (`access_audit.action`); o que não estiver aqui usa o nome da permissão no catálogo
+ * ("Kanban · Consultar") e, por último, o rótulo da ação operacional antiga.
+ */
 const historyLabels: Record<string, string> = {
   "account.create": "Cadastrou usuário",
   "account.update": "Alterou usuário",
@@ -20,7 +24,7 @@ const historyLabels: Record<string, string> = {
   "access.profile": "Trocou o perfil",
   "access.grant": "Concedeu permissão",
   "access.revoke": "Revogou permissão",
-  "context.read": "Entrou no ERP",
+  "context.read": "Tentou entrar no ERP",
   "planning.separation.cancel": "Cancelou separação",
   "stock.reverse": "Estornou movimento de estoque",
   "stock.opening-cost.change": "Alterou custo do inventário inicial",
@@ -35,8 +39,16 @@ const historyLabels: Record<string, string> = {
   "costs.estimate.correct": "Corrigiu estimativa de custo",
 };
 
-export function historyLabel(action: string): string {
-  return historyLabels[action] ?? actionLabel(action);
+export function historyLabel(action: string, modules: AccessModule[]): string {
+  return historyLabels[action] ?? catalogLabel(action, modules) ?? actionLabel(action);
+}
+
+function catalogLabel(key: string, modules: AccessModule[]): string | undefined {
+  for (const module of modules) {
+    const permission = [...module.actions, ...module.fields].find((p) => p.key === key);
+    if (permission) return `${module.name} · ${permission.label}`;
+  }
+  return undefined;
 }
 
 /** Negativas iguais no mesmo minuto chegam somadas: "Negado (12 vezes)". */

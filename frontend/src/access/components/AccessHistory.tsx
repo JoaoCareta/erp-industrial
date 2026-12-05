@@ -3,10 +3,11 @@ import { formatDateTime } from "../../shared/format/dates";
 import { useRead } from "../../shared/reads/useRead";
 import { useApi, useTimeZone } from "../../shared/session/PlantSession";
 import { administrationPaths, type AuditPage } from "../api";
+import type { AccessModule } from "../domain/administration";
 import { historyLabel, historyResult } from "../domain/history";
 
 /** Histórico de acessos e operações da unidade, 50 linhas por página, da mais recente para a mais antiga. */
-export function AccessHistory({ back }: Readonly<{ back: () => void }>) {
+export function AccessHistory({ back, modules }: Readonly<{ back: () => void; modules: AccessModule[] }>) {
   const api = useApi();
   const zone = useTimeZone();
   const [cursors, setCursors] = useState<number[]>([]);
@@ -22,7 +23,7 @@ export function AccessHistory({ back }: Readonly<{ back: () => void }>) {
           <button onClick={back}>Voltar</button>
         </div>
       </div>
-      <HistoryTable page={value} reload={reload} zone={zone} />
+      <HistoryTable page={value} reload={reload} zone={zone} modules={modules} />
       <div className="ua-tools">
         {cursors.length > 0 && <button onClick={() => setCursors(cursors.slice(0, -1))}>Mais recentes</button>}
         {value && value !== "error" && value.next !== null && (
@@ -37,7 +38,8 @@ function HistoryTable({
   page,
   reload,
   zone,
-}: Readonly<{ page: AuditPage | "error" | null; reload: () => void; zone: string }>) {
+  modules,
+}: Readonly<{ page: AuditPage | "error" | null; reload: () => void; zone: string; modules: AccessModule[] }>) {
   if (page === "error")
     return (
       <p role="alert">
@@ -67,7 +69,7 @@ function HistoryTable({
               {entry.lastAt && <small> até {formatDateTime(entry.lastAt, zone, true)}</small>}
             </td>
             <td>{entry.actorName ?? "Conta desconhecida"}</td>
-            <td>{historyLabel(entry.action)}</td>
+            <td>{historyLabel(entry.action, modules)}</td>
             <td>
               <small>{entry.target}</small>
             </td>

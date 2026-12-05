@@ -566,8 +566,10 @@ test("o histórico de acessos mostra quem fez o quê, soma negativas e pagina pa
     lastAt: "2026-12-03T12:00:40Z",
     ip: null,
   };
+  const login = { ...denied, id: 88, action: "context.read", occurrences: 1, lastAt: null };
+  const catalog = { ...denied, id: 87, action: "board.open", occurrences: 1, lastAt: null };
   const api = server((path) => {
-    if (path === "user-administration/history") return { entries: [entry, denied], next: 89 };
+    if (path === "user-administration/history") return { entries: [entry, denied, login, catalog], next: 89 };
     if (path === "user-administration/history?before=89")
       return { entries: [{ ...entry, id: 10, action: "custom.key" }], next: null };
     return directory;
@@ -576,7 +578,9 @@ test("o histórico de acessos mostra quem fez o quê, soma negativas e pagina pa
   fireEvent.click(await screen.findByRole("button", { name: "Histórico de acessos" }));
   expect(await screen.findByText("Tornou administrador")).toBeTruthy();
   expect(screen.getByText("Negado (12 vezes)")).toBeTruthy();
-  expect(screen.getByText("Conta desconhecida")).toBeTruthy();
+  expect(screen.getByText("Tentou entrar no ERP")).toBeTruthy();
+  expect(screen.getByText("Kanban · Consultar")).toBeTruthy();
+  expect(screen.getAllByText("Conta desconhecida")).toHaveLength(3);
   expect(screen.getByText("203.0.113.7")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Mais antigos" }));
   expect(await screen.findByText("custom.key")).toBeTruthy();
