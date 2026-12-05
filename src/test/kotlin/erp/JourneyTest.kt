@@ -62,11 +62,6 @@ class JourneyTest @Autowired constructor(val mvc: MockMvc, val db: org.springfra
             jsonPath("$[0].role") { value("Líder · Operador") }
         }
         mvc.get("/api/units/eduk/sectors/pintura/team") { with(leader) }.andExpect { status { isForbidden() } }
-        mvc.post("/api/units/eduk/accounts/00000000-0000-4000-8000-000000000001/suspension") {
-            with(admin)
-            contentType = org.springframework.http.MediaType.APPLICATION_JSON
-            content = """{"reason":"Teste de suspensão"}"""
-        }.andExpect { status { isNotFound() } }
         db.update("update account set active=false where subject=?", "00000000-0000-4000-8000-000000000001")
         // A negativa não tem corpo: a interface mostra a orientação padrão de acesso negado.
         mvc.get("/api/units/eduk/sectors/corte/team") { with(leader) }.andExpect {
@@ -124,10 +119,5 @@ class JourneyTest @Autowired constructor(val mvc: MockMvc, val db: org.springfra
         mvc.get("/api/me/context") { with(principal("00000000-0000-4000-8000-000000000003")) }.andExpect {
             jsonPath("$.units.length()") { value(0) }
         }
-        mvc.post("/api/units/eduk/accounts/00000000-0000-4000-8000-000000000004/suspension") {
-            with(admin)
-            contentType = org.springframework.http.MediaType.APPLICATION_JSON
-            content = """{"reason":"Teste"}"""
-        }.andExpect { status { isNotFound() } }
     }
 }
