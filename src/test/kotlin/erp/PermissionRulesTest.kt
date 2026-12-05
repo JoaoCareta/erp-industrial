@@ -60,9 +60,27 @@ class PermissionRulesTest {
         assertEquals(listOf("admin.open"), administration.actions.map { it.key.key })
         val orders = PermissionCatalog.modules.single { it.id == "orders" }
         assertFalse("orders.report" in orders.actions.map { it.key.key }, "o apontamento só existe no Kanban")
-        for (removed in listOf("admin.teams", "admin.grants", "admin.delegate", "orders.report")) {
+        val gone = listOf("admin.teams", "admin.grants", "admin.delegate", "orders.report") +
+            listOf("planning.data.people", "outsourcing.data.people", "purchases.data.people")
+        for (removed in gone) {
             assertFalse(removed in PermissionCatalog.keys, removed)
         }
+    }
+
+    /**
+     * Compras e Terceiros não mostram autor, então "ver pessoas" saiu desses módulos (C3). Gravar na unidade inteira exige
+     * os campos que restam: preços em Compras; custos e preços em Terceiros.
+     */
+    @Test fun writingPurchasesAndOutsourcingNeedsOnlyTheRemainingFields() {
+        val buyer = managed.copy(unitWide = setOf("purchases.open", "purchases.write", "purchases.data.prices"))
+        assertTrue("purchases.write.unit" in buyer.advertised())
+        assertFalse("purchases.write.unit" in buyer.copy(unitWide = buyer.unitWide - "purchases.data.prices").advertised())
+        assertEquals(listOf("purchases.data.prices"), PermissionCatalog.modules.single { it.id == "purchases" }.fields.map { it.key.key })
+        assertEquals(
+            listOf("outsourcing.data.costs", "outsourcing.data.prices"),
+            PermissionCatalog.modules.single { it.id == "outsourcing" }.fields.map { it.key.key },
+        )
+        assertEquals(emptyList<Any>(), PermissionCatalog.modules.single { it.id == "planning" }.fields)
     }
 
     @Test fun unitSuffixesNeedTheWholeUnitAndEveryFieldOfFullRecordModules() {
@@ -96,7 +114,7 @@ class PermissionRulesTest {
 
     /** Só os módulos de registro completo anunciam `.write.unit`; o Planejamento, mesmo com tudo, não. */
     @Test fun writeUnitIsOnlyForFullRecordModules() {
-        val planner = managed.copy(unitWide = setOf("planning.open", "planning.write", "planning.data.people"))
+        val planner = managed.copy(unitWide = setOf("planning.open", "planning.write"))
         assertTrue("planning.unit" in planner.advertised())
         assertFalse("planning.write.unit" in planner.advertised())
         assertEquals(

@@ -65,8 +65,7 @@ Tabela: `material_purchase` (gatilhos `material_purchase_append_only_delete` e `
 
 - Publica `PurchasePrices` em `erp.purchasing.api`, usado por Custos.
 - Consome `MaterialStock` do Estoque (lista, entrada, estorno e marca de estornados), `PlantLock`, `PlantDirectory` (data de hoje da fábrica) e `OperationAudit` (`purchasing.reverse`).
-- Registrar e estornar não têm `@ScopedProjection`: conta gerenciada precisa de `purchases.open` na unidade inteira e todos os campos do módulo; a interface recebe isso como `purchases.write.unit`.
-- **estranho:** o módulo Compras declara o campo `purchases.data.people`, mas nenhuma rota de compras o consulta e a compra não expõe autor.
+- Registrar e estornar não têm `@ScopedProjection`: conta gerenciada precisa de `purchases.open` na unidade inteira e todos os campos do módulo (só `purchases.data.prices`); a interface recebe isso como `purchases.write.unit` (`PermissionRulesTest#writingPurchasesAndOutsourcingNeedsOnlyTheRemainingFields()`).
 - O filtro `supplier` do resumo passa por `Search.of`, como o do histórico, e a tela manda o resumo com o mesmo atraso de digitação da lista (`purchases-summary.test.tsx › o resumo de compras espera a digitação do fornecedor, como a lista`).
 - O filtro "Material" vale para o histórico (`materialId`) e para o resumo (`purchases-summary.test.tsx › o resumo de compras mostra último preço e custo médio em reais`).
 - No resumo, "Gasto", "Último preço" e "Custo médio" saem em reais com `money` (`purchases-summary.test.tsx › o resumo de compras mostra último preço e custo médio em reais`).

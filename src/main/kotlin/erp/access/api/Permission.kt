@@ -42,18 +42,15 @@ enum class Permission(override val key: String) : Keyed {
 
     PLANNING_OPEN("planning.open"),
     PLANNING_WRITE("planning.write"),
-    PLANNING_PEOPLE("planning.data.people"),
 
     OUTSOURCING_OPEN("outsourcing.open"),
     OUTSOURCING_WRITE("outsourcing.write"),
     OUTSOURCING_COSTS("outsourcing.data.costs"),
     OUTSOURCING_PRICES("outsourcing.data.prices"),
-    OUTSOURCING_PEOPLE("outsourcing.data.people"),
 
     PURCHASES_OPEN("purchases.open"),
     PURCHASES_WRITE("purchases.write"),
     PURCHASES_PRICES("purchases.data.prices"),
-    PURCHASES_PEOPLE("purchases.data.people"),
 
     SALES_OPEN("sales.open"),
     SALES_WRITE("sales.write"),

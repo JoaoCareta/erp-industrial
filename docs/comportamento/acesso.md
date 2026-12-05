@@ -112,9 +112,9 @@ Ação: `<módulo>.<ação>`; campo protegido: `<módulo>.data.<campo>`. Rótulo
 | Custos e preços | `costs.open` Consultar, `costs.simulate` Simular custos e preços, `costs.write` Editar canais, taxas e preços | `costs.data.costs`, `costs.data.prices`, `costs.data.margin` |
 | Equipe | `team.open` Consultar integrantes | `team.data.people` |
 | Painel do turno | `dashboard.open` Consultar painel | `dashboard.data.management`, `dashboard.data.costs`, `dashboard.data.prices`, `dashboard.data.people` |
-| Planejamento | `planning.open` Consultar, `planning.write` Movimentar peças | `planning.data.people` |
-| Terceiros | `outsourcing.open` Consultar remessas, `outsourcing.write` Movimentar remessas | `outsourcing.data.costs`, `outsourcing.data.prices`, `outsourcing.data.people` |
-| Compras | `purchases.open` Consultar, `purchases.write` Registrar compras | `purchases.data.prices`, `purchases.data.people` |
+| Planejamento | `planning.open` Consultar, `planning.write` Movimentar peças | — |
+| Terceiros | `outsourcing.open` Consultar remessas, `outsourcing.write` Movimentar remessas | `outsourcing.data.costs`, `outsourcing.data.prices` |
+| Compras | `purchases.open` Consultar, `purchases.write` Registrar compras | `purchases.data.prices` |
 | Vendas | `sales.open` Consultar, `sales.write` Registrar vendas | `sales.data.prices`, `sales.data.margin`, `sales.data.people` |
 | Engenharia | `engineering.open` Consultar, `engineering.edit` Editar fichas e cadastros, `engineering.publish` Publicar ficha e roteiro | `engineering.data.people` |
 | Estoque | `stock.open` Consultar, `stock.write` Lançar estoque | `stock.data.costs`, `stock.data.people` |

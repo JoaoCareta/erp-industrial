@@ -82,7 +82,6 @@ O único ouvinte é `PlantChangeRelay` (Painel), `@TransactionalEventListener(AF
 - Acesso: `OperationAudit` (`SEPARATION_CANCEL`).
 - Publica `PlanningQueries` (`week`, `assembly`) para o Painel.
 - Janela semanal fixa de 168 horas; sem `offset`, a reposição usa o fuso do calendário da fábrica (`plant_calendar`, padrão `America/Sao_Paulo`), o mesmo do Painel e do período padrão da tela; `MAX_OFFSET_MINUTES = 1080`.
-- **estranho:** o campo `planning.data.people` existe no catálogo do Planejamento, mas nenhuma rota do contexto o lê (todas têm `@ScopedProjection` e nenhuma devolve autor).
 
 ## Lacunas
 

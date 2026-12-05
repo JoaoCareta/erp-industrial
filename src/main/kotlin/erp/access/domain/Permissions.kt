@@ -80,19 +80,19 @@ object PermissionCatalog {
         ),
         module(
             "Planejamento",
-            listOf(Permission.PLANNING_PEOPLE),
+            emptyList(),
             Permission.PLANNING_OPEN to "Consultar",
             Permission.PLANNING_WRITE to "Movimentar peças",
         ),
         module(
             "Terceiros",
-            listOf(Permission.OUTSOURCING_COSTS, Permission.OUTSOURCING_PRICES, Permission.OUTSOURCING_PEOPLE),
+            listOf(Permission.OUTSOURCING_COSTS, Permission.OUTSOURCING_PRICES),
             Permission.OUTSOURCING_OPEN to "Consultar remessas",
             Permission.OUTSOURCING_WRITE to "Movimentar remessas",
         ),
         module(
             "Compras",
-            listOf(Permission.PURCHASES_PRICES, Permission.PURCHASES_PEOPLE),
+            listOf(Permission.PURCHASES_PRICES),
             Permission.PURCHASES_OPEN to "Consultar",
             Permission.PURCHASES_WRITE to "Registrar compras",
         ),
