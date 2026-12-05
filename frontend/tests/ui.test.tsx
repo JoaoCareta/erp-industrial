@@ -2,6 +2,7 @@ import React from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { AppShell as Workspace } from "../src/app/AppShell";
+import { visibleMenu } from "../src/app/menu";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -346,4 +347,12 @@ test("login indisponível", async () => {
     await import("../src/app/main");
   });
   await waitFor(() => expect(screen.getByText(/Login indisponível/)).toBeTruthy());
+});
+test("o item Equipe só aparece para quem tem algum setor para consultar", () => {
+  const pages = (sectors: typeof plant.sectors, managed = false) =>
+    visibleMenu({ ...plant, sectors, managed, actions: ["engineering.read", "team.open"] }).map((e) => e.page);
+  expect(pages([])).toEqual(["engineering"]);
+  expect(pages([], true)).toEqual([]);
+  expect(pages(plant.sectors)).toEqual(["team", "engineering"]);
+  expect(pages(plant.sectors, true)).toEqual(["team"]);
 });

@@ -32,12 +32,15 @@ afterEach(() => {
 });
 
 function portal(handler: Handler, actions = grants) {
-  const units = [{ id: "eduk", groupName: "Grupo", name: "Fábrica", sectors: [], actions }];
+  const units = [
+    { id: "eduk", groupName: "Grupo", name: "Fábrica", sectors: [{ id: "corte", name: "Corte" }], actions },
+  ];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: RequestInit) => {
       if (!actions.includes("production.receive") && url.endsWith("/finished-receipts"))
         return new Response(JSON.stringify({ received: 0, remaining: 100, stock: 0 }));
+      if (url.endsWith("/team")) return new Response("[]");
       if (url.endsWith("/execution"))
         return new Response(
           JSON.stringify({

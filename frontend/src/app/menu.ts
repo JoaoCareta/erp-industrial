@@ -3,12 +3,13 @@ import type { Action, Plant } from "../shared/session/PlantSession";
 
 /**
  * Entrada do menu: rótulo da tela, a concessão operacional exigida (`action`) e, numa unidade com
- * administração de usuários, a ação do perfil (`managed`). A ordem é a do menu.
+ * administração de usuários, a ação do perfil (`managed`). `sectors`: só aparece com algum setor para consultar.
+ * A ordem é a do menu.
  */
-type Entry = { page: Page; label: string; action?: Action; managed?: Action };
+type Entry = { page: Page; label: string; action?: Action; managed?: Action; sectors?: true };
 
 export const menu: Entry[] = [
-  { page: "team", label: "Equipe", managed: "team.open" },
+  { page: "team", label: "Equipe", managed: "team.open", sectors: true },
   { page: "access", label: "Permissões", action: "access.operations", managed: "access.operations" },
   { page: "dashboard", label: "Painel do turno", action: "dashboard.read", managed: "dashboard.read" },
   { page: "costs", label: "Custos e preços", action: "costs.read", managed: "costs.unit" },
@@ -28,6 +29,7 @@ export function menuPage(route: Route): Page {
 }
 
 function visible(entry: Entry, plant: Plant): boolean {
+  if (entry.sectors && plant.sectors.length === 0) return false;
   if (plant.managed) return !entry.managed || plant.actions.includes(entry.managed);
   return !entry.action || plant.actions.includes(entry.action);
 }

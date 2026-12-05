@@ -40,7 +40,15 @@ afterEach(() => {
 async function openCosts(actions: string[]) {
   const context = {
     accountId: "user",
-    units: [{ id: "fabrica", name: "Fábrica", groupName: "Grupo", actions: ["costs.read", ...actions], sectors: [] }],
+    units: [
+      {
+        id: "fabrica",
+        name: "Fábrica",
+        groupName: "Grupo",
+        actions: ["costs.read", ...actions],
+        sectors: [{ id: "corte", name: "Corte" }],
+      },
+    ],
   };
   vi.stubGlobal(
     "fetch",

@@ -9,7 +9,7 @@ const plant = {
   name: "Fábrica",
   groupName: "Mundo Eduk",
   actions: ["engineering.edit", "engineering.read", "team.read"],
-  sectors: [],
+  sectors: [{ id: "corte", name: "Corte" }],
 };
 
 /** Conta as leituras do catálogo: cada recarga da Engenharia relê as listas. */

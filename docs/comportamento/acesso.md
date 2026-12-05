@@ -17,11 +17,11 @@ Contas, login por cliente, unidades, permissões, equipes, perfis, setores, conc
 
 ### Regras do menu (`app/menu.ts`)
 
-Unidade legada (`managed` falso) exige a ação operacional (`action`); unidade gerenciada exige a ação anunciada pelo perfil (`managed`). Sem exigência, o item sempre aparece. A ordem é a do menu.
+Unidade legada (`managed` falso) exige a ação operacional (`action`); unidade gerenciada exige a ação anunciada pelo perfil (`managed`). Sem exigência, o item sempre aparece. Equipe também exige algum setor liberado para consulta. A ordem é a do menu.
 
 | Item | Legado | Gerenciada | Prova |
 |---|---|---|---|
-| Equipe | sempre | `team.open` | `ui.test.tsx › estação de turno identifica o portal e o módulo em uso` |
+| Equipe | algum setor | `team.open` e algum setor | `ui.test.tsx › estação de turno identifica o portal e o módulo em uso`, `ui.test.tsx › o item Equipe só aparece para quem tem algum setor para consultar` |
 | Permissões | `access.operations` | `access.operations` | `industrial.test.tsx › mostra módulos liberados no menu do posto`, `user-administration.spec.ts › um administrador cadastra outro administrador, que entra, e revoga seu perfil` |
 | Painel do turno | `dashboard.read` | `dashboard.read` | `industrial.test.tsx › mostra módulos liberados no menu do posto` |
 | Custos e preços | `costs.read` | `costs.unit` | `industrial.test.tsx › mostra módulos liberados no menu do posto` |
@@ -33,8 +33,6 @@ Unidade legada (`managed` falso) exige a ação operacional (`action`); unidade 
 | Estoque | `stock.read` | `stock.unit` | **sem prova** |
 | Kanban | `production.read` | `board.open` | `user-administration.spec.ts › a sessão da conta nova acompanha concessão, retirada do preço e revogação do Kanban` |
 | Ordens de produção | `production.read` | `orders.open` | **sem prova** |
-
-**estranho:** para a conta legada o item Equipe aparece sem nenhuma ação; a tela então mostra "Nenhum setor liberado para consulta".
 
 ### Equipe (`access/components/TeamRoster.tsx`)
 
