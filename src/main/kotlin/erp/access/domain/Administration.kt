@@ -174,8 +174,6 @@ data class DirectoryView(
     val profiles: List<AdminProfile> = emptyList(),
 )
 
-data class RevisionInput(val revision: Int)
-
 /** Linha do histórico de acessos. Negativas repetidas no mesmo minuto somam em [occurrences] até [lastAt]. */
 data class AuditEntry(
     val id: Long,

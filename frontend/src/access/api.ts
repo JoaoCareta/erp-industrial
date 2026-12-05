@@ -19,7 +19,10 @@ export const administrationPaths = {
   history: (before?: number) => urlPath(administration, "history") + (before === undefined ? "" : `?before=${before}`),
 };
 
-/** Creates (POST with the client id), updates (PUT) or deletes (DELETE) with the confirmed revision. */
+/**
+ * Creates (POST with the client id), updates (PUT with the revision in the body) or deletes (DELETE with the revision in
+ * the URL: a proxy may drop the body of a DELETE; a sector has no revision).
+ */
 export function saveDirectoryEntry(
   api: ApiClient,
   command: {
@@ -27,11 +30,12 @@ export function saveDirectoryEntry(
     mode: "create" | "edit" | "delete";
     id: string;
     body?: object;
+    revision?: number;
   },
 ) {
-  const { kind, mode, id, body } = command;
+  const { kind, mode, id, body, revision } = command;
   if (mode === "create") return api(urlPath(administration, kind), "POST", { ...body, id });
   const path = urlPath(administration, kind, id);
-  if (body === undefined) return api(path, "DELETE");
-  return api(path, mode === "delete" ? "DELETE" : "PUT", body);
+  if (mode === "delete") return api(revision === undefined ? path : `${path}?revision=${revision}`, "DELETE");
+  return api(path, "PUT", body);
 }

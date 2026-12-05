@@ -362,7 +362,10 @@ export interface paths {
         /** Excluir usuário e preservar a autoria histórica */
         delete: {
             parameters: {
-                query?: never;
+                query: {
+                    /** @description Revisão lida do cadastro. Vai na URL, não no corpo, que um proxy pode descartar num DELETE. */
+                    revision: number;
+                };
                 header?: never;
                 path: {
                     plant: string;
@@ -370,11 +373,7 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["DirectoryRevision"];
-                };
-            };
+            requestBody?: never;
             responses: {
                 /** @description Exclusão confirmada */
                 204: {
@@ -577,7 +576,10 @@ export interface paths {
         /** Excluir a equipe e suas concessões */
         delete: {
             parameters: {
-                query?: never;
+                query: {
+                    /** @description Revisão lida do cadastro. Vai na URL, não no corpo, que um proxy pode descartar num DELETE. */
+                    revision: number;
+                };
                 header?: never;
                 path: {
                     plant: string;
@@ -585,11 +587,7 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["DirectoryRevision"];
-                };
-            };
+            requestBody?: never;
             responses: {
                 /** @description Exclusão confirmada */
                 204: {
@@ -785,7 +783,10 @@ export interface paths {
         /** Excluir o perfil; quem o usava fica sem perfil */
         delete: {
             parameters: {
-                query?: never;
+                query: {
+                    /** @description Revisão lida do cadastro. Vai na URL, não no corpo, que um proxy pode descartar num DELETE. */
+                    revision: number;
+                };
                 header?: never;
                 path: {
                     plant: string;
@@ -793,11 +794,7 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["DirectoryRevision"];
-                };
-            };
+            requestBody?: never;
             responses: {
                 /** @description Exclusão confirmada */
                 204: {
@@ -7978,9 +7975,6 @@ export interface components {
              */
             scope: "unit" | "sectors";
             rights?: string[];
-            revision: number;
-        };
-        DirectoryRevision: {
             revision: number;
         };
         DirectorySector: {

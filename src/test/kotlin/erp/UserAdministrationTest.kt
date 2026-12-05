@@ -188,16 +188,12 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         }
             .andExpect { status { isOk() } }
         mvc.get(path) { with(principal(id.toString())) }.andExpect { status { isForbidden() } }
-        mvc.delete("$path/teams/$team") {
+        mvc.delete("$path/teams/$team?revision=2") {
             with(principal(admin))
-            contentType = APPLICATION_JSON
-            content = """{"revision":2}"""
         }
             .andExpect { status { isNoContent() } }
-        mvc.delete("$path/people/$id") {
+        mvc.delete("$path/people/$id?revision=4") {
             with(principal(admin))
-            contentType = APPLICATION_JSON
-            content = """{"revision":4}"""
         }
             .andExpect { status { isNoContent() } }
         mvc.get("/api/me/context") { with(principal(id.toString())) }.andExpect { status { isForbidden() } }
@@ -321,10 +317,14 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             contentType = APPLICATION_JSON
             content = """{"name":"Fiscal","scope":"unit","rights":["admin.open"]}"""
         }.andExpect { status { isBadRequest() } }
+        // A revisão vai na URL: um proxy pode descartar o corpo do DELETE, e o corpo sozinho não basta.
         mvc.delete("$path/profiles/$production") {
             with(principal(admin))
             contentType = APPLICATION_JSON
             content = """{"revision":2}"""
+        }.andExpect { status { isBadRequest() } }
+        mvc.delete("$path/profiles/$production?revision=2") {
+            with(principal(admin))
         }.andExpect { status { isNoContent() } }
         assertFalse(access.availableScope(maria, Permission.BOARD_REPORT, eduk).granted)
         assertEquals(
@@ -353,10 +353,8 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         }.andExpect { status { isNotFound() } }
         // Excluir perfil ou equipe inexistente é 404, não exclusão silenciosa.
         for (kind in listOf("profiles", "teams")) {
-            mvc.delete("$path/$kind/${UUID.randomUUID()}") {
+            mvc.delete("$path/$kind/${UUID.randomUUID()}?revision=1") {
                 with(principal(admin))
-                contentType = APPLICATION_JSON
-                content = """{"revision":1}"""
             }.andExpect { status { isNotFound() } }
         }
         for ((revision, chosen, expected) in listOf(
@@ -826,10 +824,8 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         edit("", "Nome novo", 403)
         edit("", "Gerência regional", 403, "temporaria-local-1234")
         edit("login.novo", "Nome novo", 403)
-        mvc.delete(target) {
+        mvc.delete("$target?revision=0") {
             with(principal(actor))
-            contentType = APPLICATION_JSON
-            content = """{"revision":0}"""
         }
             .andExpect { status { isForbidden() } }
         edit("", "Gerência regional", 200)

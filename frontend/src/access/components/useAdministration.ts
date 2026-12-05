@@ -18,10 +18,13 @@ export type DirectoryCommand = {
   data?: PersonInput | TeamInput | ProfileInput | { name: string };
 };
 
+type Entry = { id: string; body?: object; revision?: number };
+
 /** New entries use the client id; edits and deletions send the revision the screen showed. */
-function commandEntry({ mode, item, data }: DirectoryCommand, createId: string) {
+function commandEntry({ mode, item, data }: DirectoryCommand, createId: string): Entry | undefined {
   if (mode === "create") return { id: createId, body: { ...data } };
-  return item && { id: item.id, body: item.revision === undefined ? undefined : { ...data, revision: item.revision } };
+  if (mode === "delete") return item && { id: item.id, revision: item.revision };
+  return item && { id: item.id, body: { ...data, revision: item.revision } };
 }
 
 /** Screen navigation and directory commands; each command waits for the server and rereads the directory. */
@@ -51,13 +54,13 @@ export function useAdministration(api: ApiClient, refresh: () => void) {
     if (pending.current) return;
     const entry = commandEntry({ kind, mode, item, data }, createId.current);
     if (!entry) return;
-    const { id, body } = entry;
+    const { id, body, revision } = entry;
     pending.current = true;
     setBusy(true);
     setFault(false);
     setMessage("");
     try {
-      const saved = await saveDirectoryEntry(api, { kind, mode, id, body });
+      const saved = await saveDirectoryEntry(api, { kind, mode, id, body, revision });
       // Pessoa nova: o servidor escolhe o id; o enviado é só a chave de reenvio.
       if (kind === "people") setPersonId(mode === "delete" ? "" : ((saved as { id?: string } | undefined)?.id ?? id));
       setMessage(mode === "delete" ? "Exclusão confirmada." : "Alterações confirmadas.");

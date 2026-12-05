@@ -14,7 +14,6 @@ import erp.access.domain.DirectoryView
 import erp.access.domain.PersonEntry
 import erp.access.domain.PersonInput
 import erp.access.domain.ProfileInput
-import erp.access.domain.RevisionInput
 import erp.access.domain.Sector
 import erp.access.domain.SectorInput
 import erp.access.domain.TeamInput
@@ -34,6 +33,7 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
+/** As exclusões levam a revisão lida na URL (`?revision=`), não no corpo, que um proxy pode descartar num `DELETE`. */
 @RestController
 @RequestMapping("/api/units/{plant}/user-administration")
 @UnitRoutes(UnitModule.ADMINISTRATION)
@@ -70,8 +70,8 @@ class UserAdministrationController(
 
     @DeleteMapping("/people/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun deletePerson(@PathVariable plant: String, @PathVariable id: UUID, @RequestBody input: RevisionInput) =
-        people.deletePerson(currentActor(), PlantId(plant), id, input.revision)
+    fun deletePerson(@PathVariable plant: String, @PathVariable id: UUID, @RequestParam revision: Int) =
+        people.deletePerson(currentActor(), PlantId(plant), id, revision)
 
     @PostMapping("/teams")
     fun createTeam(@PathVariable plant: String, @RequestBody input: TeamInput): AdminTeam =
@@ -83,8 +83,8 @@ class UserAdministrationController(
 
     @DeleteMapping("/teams/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun deleteTeam(@PathVariable plant: String, @PathVariable id: UUID, @RequestBody input: RevisionInput) =
-        teams.deleteTeam(currentActor(), PlantId(plant), id, input.revision)
+    fun deleteTeam(@PathVariable plant: String, @PathVariable id: UUID, @RequestParam revision: Int) =
+        teams.deleteTeam(currentActor(), PlantId(plant), id, revision)
 
     @PostMapping("/profiles")
     fun createProfile(@PathVariable plant: String, @RequestBody input: ProfileInput): AdminProfile =
@@ -96,8 +96,8 @@ class UserAdministrationController(
 
     @DeleteMapping("/profiles/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun deleteProfile(@PathVariable plant: String, @PathVariable id: UUID, @RequestBody input: RevisionInput) =
-        profiles.deleteProfile(currentActor(), PlantId(plant), id, input.revision)
+    fun deleteProfile(@PathVariable plant: String, @PathVariable id: UUID, @RequestParam revision: Int) =
+        profiles.deleteProfile(currentActor(), PlantId(plant), id, revision)
 
     @PostMapping("/sectors")
     fun createSector(@PathVariable plant: String, @RequestBody input: SectorInput): Sector =

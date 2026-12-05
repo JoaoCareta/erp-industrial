@@ -167,7 +167,10 @@ test("carrega a visão do operador do servidor e confirma exclusão com o nome h
   fireEvent.click(screen.getByRole("button", { name: "Confirmar exclusão" }));
   await waitFor(() =>
     expect(
-      api.mock.calls.some(([path, method]) => path === "user-administration/people/p1" && method === "DELETE"),
+      api.mock.calls.some(
+        ([path, method, body]) =>
+          path === "user-administration/people/p1?revision=1" && method === "DELETE" && body === undefined,
+      ),
     ).toBe(true),
   );
 });
@@ -209,10 +212,9 @@ test("edita integrantes e acessos de equipe, cria e confirma a exclusão separad
   fireEvent.click(screen.getByRole("button", { name: "Excluir equipe" }));
   fireEvent.click(screen.getByRole("button", { name: "Confirmar exclusão" }));
   await screen.findByRole("button", { name: "Voltar às pessoas" });
-  expect(api.mock.calls.find(([, method]) => method === "DELETE")?.slice(0, 3)).toEqual([
-    "user-administration/teams/t1",
+  expect(api.mock.calls.find(([, method]) => method === "DELETE")).toEqual([
+    "user-administration/teams/t1?revision=2",
     "DELETE",
-    { revision: 2 },
   ]);
 });
 
@@ -500,10 +502,9 @@ test("edita um perfil em uso avisando quantos o usam e o exclui pela revisão", 
   expect(screen.queryByText(/concedidos por esta equipe/)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Confirmar exclusão" }));
   await waitFor(() =>
-    expect(api.mock.calls.find(([, m]) => m === "DELETE")?.slice(0, 3)).toEqual([
-      "user-administration/profiles/pr1",
+    expect(api.mock.calls.find(([, m]) => m === "DELETE")).toEqual([
+      "user-administration/profiles/pr1?revision=1",
       "DELETE",
-      { revision: 1 },
     ]),
   );
 });

@@ -46,9 +46,6 @@ erp.access.domain.PlantUnit
 erp.access.domain.ProfileInput
   {"name":"name-a","description":"description-a","scope":"scope-a","rights":["rights-a"],"revision":7,"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","trimmedDescription":"description-a","trimmedName":"name-a"}
   {"name":"name-b","description":"description-b","scope":"scope-b","rights":["rights-b"],"revision":3,"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","trimmedDescription":"description-b","trimmedName":"name-b"}
-erp.access.domain.RevisionInput
-  {"revision":7}
-  {"revision":3}
 erp.access.domain.Sector
   {"id":"id-a","name":"name-a"}
   {"id":"id-b","name":"name-b"}

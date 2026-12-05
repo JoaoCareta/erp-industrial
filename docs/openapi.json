@@ -123,7 +123,8 @@
         "summary": "Excluir usuário e preservar a autoria histórica",
         "parameters": [
           {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
-          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "revision", "in": "query", "required": true, "description": "Revisão lida do cadastro. Vai na URL, não no corpo, que um proxy pode descartar num DELETE.", "schema": {"type": "integer", "minimum": 0}}
         ],
         "responses": {
           "204": {"description": "Exclusão confirmada"},
@@ -133,10 +134,6 @@
           "404": {"description": "Cadastro não encontrado na unidade"},
           "409": {"description": "Revisão desatualizada ou cadastro conflitante"},
           "503": {"description": "Diretório de identidade indisponível"}
-        },
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryRevision"}}}
         }
       }
     },
@@ -187,7 +184,8 @@
         "summary": "Excluir a equipe e suas concessões",
         "parameters": [
           {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
-          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "revision", "in": "query", "required": true, "description": "Revisão lida do cadastro. Vai na URL, não no corpo, que um proxy pode descartar num DELETE.", "schema": {"type": "integer", "minimum": 0}}
         ],
         "responses": {
           "204": {"description": "Exclusão confirmada"},
@@ -196,10 +194,6 @@
           "403": {"description": "Exige administrador da unidade"},
           "404": {"description": "Cadastro não encontrado na unidade"},
           "409": {"description": "Revisão desatualizada ou cadastro conflitante"}
-        },
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryRevision"}}}
         }
       }
     },
@@ -250,7 +244,8 @@
         "summary": "Excluir o perfil; quem o usava fica sem perfil",
         "parameters": [
           {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
-          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "revision", "in": "query", "required": true, "description": "Revisão lida do cadastro. Vai na URL, não no corpo, que um proxy pode descartar num DELETE.", "schema": {"type": "integer", "minimum": 0}}
         ],
         "responses": {
           "204": {"description": "Exclusão confirmada"},
@@ -259,10 +254,6 @@
           "403": {"description": "Exige administrador da unidade"},
           "404": {"description": "Cadastro não encontrado na unidade"},
           "409": {"description": "Revisão desatualizada ou cadastro conflitante"}
-        },
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DirectoryRevision"}}}
         }
       }
     },
@@ -6032,11 +6023,6 @@
           "revision": {"type": "integer", "minimum": 0}
         },
         "required": ["name", "scope", "revision"]
-      },
-      "DirectoryRevision": {
-        "type": "object",
-        "properties": {"revision": {"type": "integer", "minimum": 0}},
-        "required": ["revision"]
       },
       "DirectorySector": {
         "type": "object",
