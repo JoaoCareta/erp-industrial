@@ -4,6 +4,7 @@ import erp.harness.RepoFiles
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import java.io.File
 
 /**
  * Cada tabela (ou visão de leitura) pertence a um contexto, e só o adaptador de persistência desse contexto a cita em SQL.
@@ -11,119 +12,134 @@ import org.junit.jupiter.api.Test
  */
 @Tag("architecture")
 class TableOwnershipTest {
-    private val owners = mapOf(
-        "access" to setOf(
-            "access_audit", "account", "assignment", "business_group", "effective_action", "effective_role", "job_role",
-            "operational_action", "operational_decision", "operational_grant", "plant", "plant_calendar", "role_action", "sector",
-            "team_member", "user_policy", "person_rule", "access_team", "access_team_member", "access_team_right",
-            "access_profile", "access_profile_right", "account_display", "removed_record", "tenant",
-        ),
-        "costs" to setOf("internal_order_cost", "sales_channel", "product_channel_price", "cost_stage_rate", "product_base_price"),
-        "dashboard" to setOf("management_posting", "shift_event"),
-        "engineering" to setOf("catalog_lock", "draft", "item", "item_label", "item_photo", "publication"),
-        "outsourcing" to setOf(
-            "external_lot_balance",
-            "external_return",
-            "external_shipment",
-            "external_supplement",
-            "outsourcing_management_posting",
-        ),
-        "planning" to setOf("piece_movement"),
-        "production" to setOf(
-            "finished_kit_receipt",
-            "kit_correction",
-            "kit_correction_author",
-            "order_label",
-            "production_order",
-            "production_shift_event",
-            "production_stage_report",
-            "stage_report_author",
-        ),
-        "purchasing" to setOf("material_purchase", "purchasing_shift_event"),
-        "sales" to setOf("product_sale", "sale_dispatch", "sale_return_event", "sales_management_posting", "sales_shift_event"),
-        "stock" to setOf(
-            "assembly_component", "assembly_receipt", "assembly_separation", "assembly_separation_balance", "finished_stock",
-            "internal_consumption", "internal_receipt", "internal_receipt_author", "piece_account", "stock_account", "stock_movement",
-            "stock_reservation", "stock_reversal",
-        ),
-    )
-
-    /**
-     * Visões publicadas: a linguagem que um contexto oferece ao banco dos outros, como a `api` faz no código.
-     * Uma visão de outro contexto pode ler estas, e nunca as tabelas do dono.
-     */
-    private val published = setOf(
-        "account_display", "item_label", "order_label", "stock_reversal", "production_shift_event", "sales_shift_event",
-        "purchasing_shift_event", "sales_management_posting", "outsourcing_management_posting",
-    )
-
-    private val schema = RepoFiles.resource("db").walk().filter { it.extension == "sql" }
-        .flatMap {
-            Regex("""create\s+(?:or\s+replace\s+)?(?:table|view)\s+(?:if\s+not\s+exists\s+)?`?(\w+)`?""", RegexOption.IGNORE_CASE)
-                .findAll(it.readText()).map { match -> match.groupValues[1].lowercase() }
-        }
-        .toSet()
-
     @Test fun everyTableHasExactlyOneOwner() {
-        val owned = owners.values.flatten()
-        assertEquals(owned.size, owned.toSet().size, "Tabela com mais de um dono")
-        assertEquals(schema, owned.toSet())
+        assertEquals(emptyList<String>(), everyTableHasExactlyOneOwner(SQL))
     }
 
     @Test fun onlyTheOwnerQueriesItsTables() {
-        val violations = RepoFiles.kotlinMain().map { it to RepoFiles.packageOf(it) }.filter { (_, pkg) ->
-            ".adapters" in pkg
-        }.flatMap { (file, pkg) ->
-            val context = pkg.split('.')[1]
-            val sql = Regex("\"\"\"[\\s\\S]*?\"\"\"|\"(?:[^\"\\\\]|\\\\.)*\"").findAll(file.readText()).joinToString(" ") { it.value }
-            schema.filter { table ->
-                Regex("""(?i)\b(from|join|into|update|exists)\s+$table\b""").containsMatchIn(sql) &&
-                    table !in owners[context].orEmpty()
-            }
-                .map { "${file.name} cita $it" }
-        }.toList()
-        assertEquals(emptyList<String>(), violations)
+        assertEquals(emptyList<String>(), onlyTheOwnerQueriesItsTables(RepoFiles.kotlinMain()))
     }
 
-    /**
-     * ADR 0011 (M1): cada módulo cria só as tabelas do seu dono — o acesso em `db/platform`, o resto em `db/erp` — e a
-     * plataforma nunca aponta FK para uma tabela do ERP.
-     */
     @Test fun eachModuleCreatesOnlyItsOwnTables() {
-        val created = Regex("""create\s+(?:or\s+replace\s+)?(?:table|view)\s+`?(\w+)`?""", RegexOption.IGNORE_CASE)
-        val violations = MODULES.flatMap { module ->
-            module.listFiles().orEmpty().filter { it.extension == "sql" }.flatMap { file ->
-                created.findAll(file.readText()).map { it.groupValues[1].lowercase() }
-                    .filter { (it in owners.getValue("access")) != (module.name == "platform") }
-                    .map { "${file.name} cria $it" }
-            }
-        }
-        val platformReferences = MODULES[0].listFiles().orEmpty().flatMap { file ->
-            Regex("""(?i)references\s+`?(\w+)`?""").findAll(file.readText()).map { it.groupValues[1].lowercase() }
-                .filter { it !in owners.getValue("access") }.map { "${file.name} aponta FK para $it" }
-        }
-        assertEquals(emptyList<String>(), violations + platformReferences)
+        assertEquals(emptyList<String>(), eachModuleCreatesOnlyItsOwnTables(MODULES.flatMap { it.listFiles().orEmpty().toList() }))
     }
 
-    /** Vale a definição mais recente de cada visão: migrações posteriores a substituem com `create or replace`. */
     @Test fun viewsReadOtherContextsOnlyThroughPublishedViews() {
-        val definition = Regex("""create\s+(?:or\s+replace\s+)?view\s+(\w+)\s+as([\s\S]*?);""", RegexOption.IGNORE_CASE)
-        val views = MODULES.flatMap { module ->
+        val migrations = MODULES.flatMap { module ->
             module.listFiles().orEmpty().filter { it.name.startsWith("V") }
                 .sortedBy { it.name.substringAfter('V').substringBefore("__").toInt() }
         }
-            .flatMap { file -> definition.findAll(file.readText()).map { it.groupValues[1].lowercase() to it.groupValues[2] } }
-            .toMap()
-        val ownerOf = owners.flatMap { (context, tables) -> tables.map { it to context } }.toMap()
-        val violations = views.flatMap { (view, body) ->
-            Regex("""(?i)\b(?:from|join)\s+(\w+)""").findAll(body).map { it.groupValues[1].lowercase() }
-                .filter { it in schema && ownerOf[it] != ownerOf[view] && it !in published }
-                .map { "$view lê $it" }.toSet()
-        }
-        assertEquals(emptyList<String>(), violations)
+        assertEquals(emptyList<String>(), viewsReadOtherContextsOnlyThroughPublishedViews(migrations))
     }
 
-    private companion object {
-        val MODULES = listOf("db/platform", "db/erp").map(RepoFiles::resource)
+    companion object {
+        private val owners = mapOf(
+            "access" to setOf(
+                "access_audit", "account", "assignment", "business_group", "effective_action", "effective_role", "job_role",
+                "operational_action", "operational_decision", "operational_grant", "plant", "plant_calendar", "role_action", "sector",
+                "team_member", "user_policy", "person_rule", "access_team", "access_team_member", "access_team_right",
+                "access_profile", "access_profile_right", "account_display", "removed_record", "tenant",
+            ),
+            "costs" to setOf("internal_order_cost", "sales_channel", "product_channel_price", "cost_stage_rate", "product_base_price"),
+            "dashboard" to setOf("management_posting", "shift_event"),
+            "engineering" to setOf("catalog_lock", "draft", "item", "item_label", "item_photo", "publication"),
+            "outsourcing" to setOf(
+                "external_lot_balance",
+                "external_return",
+                "external_shipment",
+                "external_supplement",
+                "outsourcing_management_posting",
+            ),
+            "planning" to setOf("piece_movement"),
+            "production" to setOf(
+                "finished_kit_receipt",
+                "kit_correction",
+                "kit_correction_author",
+                "order_label",
+                "production_order",
+                "production_shift_event",
+                "production_stage_report",
+                "stage_report_author",
+            ),
+            "purchasing" to setOf("material_purchase", "purchasing_shift_event"),
+            "sales" to setOf("product_sale", "sale_dispatch", "sale_return_event", "sales_management_posting", "sales_shift_event"),
+            "stock" to setOf(
+                "assembly_component", "assembly_receipt", "assembly_separation", "assembly_separation_balance", "finished_stock",
+                "internal_consumption", "internal_receipt", "internal_receipt_author", "piece_account", "stock_account", "stock_movement",
+                "stock_reservation", "stock_reversal",
+            ),
+        )
+
+        /**
+         * Visões publicadas: a linguagem que um contexto oferece ao banco dos outros, como a `api` faz no código.
+         * Uma visão de outro contexto pode ler estas, e nunca as tabelas do dono.
+         */
+        private val published = setOf(
+            "account_display", "item_label", "order_label", "stock_reversal", "production_shift_event", "sales_shift_event",
+            "purchasing_shift_event", "sales_management_posting", "outsourcing_management_posting",
+        )
+
+        private val SQL = RepoFiles.resource("db").walk().filter { it.extension == "sql" }.toList()
+        private val MODULES = listOf("db/platform", "db/erp").map(RepoFiles::resource)
+        private val schema by lazy { schema(SQL) }
+
+        private fun schema(files: List<File>) = files.flatMap {
+            Regex("""create\s+(?:or\s+replace\s+)?(?:table|view)\s+(?:if\s+not\s+exists\s+)?`?(\w+)`?""", RegexOption.IGNORE_CASE)
+                .findAll(it.readText()).map { match -> match.groupValues[1].lowercase() }
+        }.toSet()
+
+        fun everyTableHasExactlyOneOwner(files: List<File>): List<String> {
+            val owned = owners.values.flatten()
+            val tables = schema(files)
+            return owned.groupingBy { it }.eachCount().filterValues { it > 1 }.keys.map { "$it tem mais de um dono" } +
+                (tables - owned.toSet()).map { "$it sem dono" } + (owned.toSet() - tables).map { "$it tem dono e não existe" }
+        }
+
+        fun onlyTheOwnerQueriesItsTables(files: List<File>): List<String> = files.map { it to RepoFiles.packageOf(it) }
+            .filter { (_, pkg) -> ".adapters" in pkg }
+            .flatMap { (file, pkg) ->
+                val context = pkg.split('.')[1]
+                val sql = Regex("\"\"\"[\\s\\S]*?\"\"\"|\"(?:[^\"\\\\]|\\\\.)*\"").findAll(file.readText()).joinToString(" ") { it.value }
+                schema.filter { table ->
+                    Regex("""(?i)\b(from|join|into|update|exists)\s+$table\b""").containsMatchIn(sql) &&
+                        table !in owners[context].orEmpty()
+                }
+                    .map { "${file.name} cita $it" }
+            }
+
+        /**
+         * ADR 0011 (M1): cada módulo cria só as tabelas do seu dono — o acesso em `db/platform`, o resto em `db/erp` — e a
+         * plataforma nunca aponta FK para uma tabela do ERP. O módulo de cada arquivo é a pasta onde ele está.
+         */
+        fun eachModuleCreatesOnlyItsOwnTables(files: List<File>): List<String> {
+            val created = Regex("""create\s+(?:or\s+replace\s+)?(?:table|view)\s+`?(\w+)`?""", RegexOption.IGNORE_CASE)
+            val violations = files.filter { it.extension == "sql" }.flatMap { file ->
+                created.findAll(file.readText()).map { it.groupValues[1].lowercase() }
+                    .filter { (it in owners.getValue("access")) != (file.parentFile.name == "platform") }
+                    .map { "${file.name} cria $it" }
+            }
+            val platformReferences = files.filter { it.parentFile.name == "platform" }.flatMap { file ->
+                Regex("""(?i)references\s+`?(\w+)`?""").findAll(file.readText()).map { it.groupValues[1].lowercase() }
+                    .filter { it !in owners.getValue("access") }.map { "${file.name} aponta FK para $it" }
+            }
+            return violations + platformReferences
+        }
+
+        /**
+         * Vale a definição mais recente de cada visão: migrações posteriores a substituem com `create or replace`. Os arquivos
+         * chegam na ordem em que rodam.
+         */
+        fun viewsReadOtherContextsOnlyThroughPublishedViews(migrations: List<File>): List<String> {
+            val definition = Regex("""create\s+(?:or\s+replace\s+)?view\s+(\w+)\s+as([\s\S]*?);""", RegexOption.IGNORE_CASE)
+            val views = migrations
+                .flatMap { file -> definition.findAll(file.readText()).map { it.groupValues[1].lowercase() to it.groupValues[2] } }
+                .toMap()
+            val ownerOf = owners.flatMap { (context, tables) -> tables.map { it to context } }.toMap()
+            return views.flatMap { (view, body) ->
+                Regex("""(?i)\b(?:from|join)\s+(\w+)""").findAll(body).map { it.groupValues[1].lowercase() }
+                    .filter { it in schema && ownerOf[it] != ownerOf[view] && it !in published }
+                    .map { "$view lê $it" }.toSet()
+            }
+        }
     }
 }

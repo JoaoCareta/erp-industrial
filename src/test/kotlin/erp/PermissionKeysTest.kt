@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import tools.jackson.databind.json.JsonMapper
+import java.io.File
 import java.util.UUID
 
 /**
@@ -21,22 +22,14 @@ import java.util.UUID
 @Tag("architecture")
 class PermissionKeysTest {
     @Test fun everyPermissionLiteralIsInTheCatalog() {
-        val found = (RepoFiles.kotlinMain() + RepoFiles.root.resolve("frontend/src").walk())
-            .filter { it.extension in setOf("kt", "ts", "tsx") && ".test." !in it.name }
-            .flatMap { file -> LITERAL.findAll(file.readText()).map { file.name to it.groupValues[1] } }
-            .toList()
+        val files = RepoFiles.kotlinMain() + RepoFiles.root.resolve("frontend/src").walk()
+        val found = literals(files)
         assertTrue(found.size > 100, "a busca não achou as chaves: ${found.size}")
-        assertEquals(emptyList<Pair<String, String>>(), found.filterNot { (_, key) -> known(key) })
+        assertEquals(emptyList<String>(), everyPermissionLiteralIsInTheCatalog(files))
     }
 
-    /** O front tipa as chaves pelo `docs/openapi.json`; os enums de lá são exatamente o que o back pode mandar. */
     @Test fun theFrontTypesListEveryKeyTheBackSends() {
-        val schemas = JsonMapper.builder().build().readTree(RepoFiles.doc("openapi.json"))["components"]["schemas"]
-        fun enum(name: String) = schemas[name]["enum"].let { values -> (0 until values.size()).map { values[it].stringValue() } }.toSet()
-        val everything = Authority(UUID.randomUUID(), GroupId("g"), true, true, emptyList(), emptyList(), emptySet(), emptySet())
-        assertEquals(everything.advertised().toSet(), enum("WorkAction"))
-        assertEquals(PermissionCatalog.keys, enum("PermissionKey"))
-        assertEquals(PermissionCatalog.capabilities.map { it.key }.toSet(), enum("Capability"))
+        assertEquals(emptyList<String>(), theFrontTypesListEveryKeyTheBackSends(RepoFiles.doc("openapi.json")))
     }
 
     @Test fun aTypoIsCaught() {
@@ -45,26 +38,49 @@ class PermissionKeysTest {
         assertTrue(!known("orders.clsoe") && !known("orders.data.cots") && !known("sales.wirte.unit"))
     }
 
-    private fun known(key: String) = key.endsWith('.') || // prefixo de uma chave montada no código
-        PermissionCatalog.canonical(key) in PermissionCatalog.keys ||
-        PermissionCatalog.capabilities.any { it.key == key } ||
-        AuditAction.entries.any { it.key == key } ||
-        Correction.entries.any { it.key == key } || // ação gravada na auditoria, não permissão
-        AuditedOperation.entries.any { it.key == key } ||
-        key in NOT_PERMISSIONS ||
-        UNIT.matches(key) && key.substringBefore('.') in MODULES
+    companion object {
+        private fun literals(files: List<File>) = files.filter { it.extension in setOf("kt", "ts", "tsx") && ".test." !in it.name }
+            .flatMap { file -> LITERAL.findAll(file.readText()).map { file.name to it.groupValues[1] } }
 
-    private companion object {
-        val MODULES = PermissionCatalog.modules.map { it.id }
-        val LITERAL = Regex(
+        fun everyPermissionLiteralIsInTheCatalog(files: List<File>): List<String> =
+            literals(files).filterNot { (_, key) -> known(key) }.map { (file, key) -> "$file: $key" }
+
+        /** O front tipa as chaves pelo `docs/openapi.json`; os enums de lá são exatamente o que o back pode mandar. */
+        fun theFrontTypesListEveryKeyTheBackSends(openapi: File): List<String> {
+            val schemas = JsonMapper.builder().build().readTree(openapi)["components"]["schemas"]
+            fun enum(name: String) =
+                schemas[name]["enum"].let { values -> (0 until values.size()).map { values[it].stringValue() } }.toSet()
+            val everything = Authority(UUID.randomUUID(), GroupId("g"), true, true, emptyList(), emptyList(), emptySet(), emptySet())
+            val back = mapOf(
+                "WorkAction" to everything.advertised().toSet(),
+                "PermissionKey" to PermissionCatalog.keys,
+                "Capability" to PermissionCatalog.capabilities.map { it.key }.toSet(),
+            )
+            return back.flatMap { (name, keys) ->
+                val front = enum(name)
+                (keys - front).map { "$name: falta $it no front" } + (front - keys).map { "$name: o back não manda $it" }
+            }
+        }
+
+        private fun known(key: String) = key.endsWith('.') || // prefixo de uma chave montada no código
+            PermissionCatalog.canonical(key) in PermissionCatalog.keys ||
+            PermissionCatalog.capabilities.any { it.key == key } ||
+            AuditAction.entries.any { it.key == key } ||
+            Correction.entries.any { it.key == key } || // ação gravada na auditoria, não permissão
+            AuditedOperation.entries.any { it.key == key } ||
+            key in NOT_PERMISSIONS ||
+            UNIT.matches(key) && key.substringBefore('.') in MODULES
+
+        private val MODULES = PermissionCatalog.modules.map { it.id }
+        private val LITERAL = Regex(
             "[\"']((?:" + (MODULES + listOf("production", "access", "people", "teams", "profiles", "sectors")).joinToString("|") +
                 ")\\.[a-zA-Z.]*)[\"']",
         )
 
         /** Ações que a interface recebe para valer na fábrica toda (`Authority.advertised`). */
-        val UNIT = Regex("\\w+\\.(write\\.|stock\\.|simulate\\.|correct\\.)?unit")
+        private val UNIT = Regex("\\w+\\.(write\\.|stock\\.|simulate\\.|correct\\.)?unit")
 
         /** Textos com cara de chave que não são permissão: nomes dos comandos de envio do front (rascunho e reenvio). */
-        val NOT_PERMISSIONS = setOf("outsourcing.dispatch", "sales.sale", "sales.opening", "planning.pieces", "purchases.register")
+        private val NOT_PERMISSIONS = setOf("outsourcing.dispatch", "sales.sale", "sales.opening", "planning.pieces", "purchases.register")
     }
 }

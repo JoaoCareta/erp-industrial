@@ -1,0 +1,180 @@
+package erp.harness
+
+import com.tngtech.archunit.core.importer.ClassFileImporter
+import erp.BoundariesTest
+import erp.MigrationLayoutTest
+import erp.PermissionKeysTest
+import erp.TableOwnershipTest
+import erp.access.application.AdministrationFixture
+import erp.costs.api.CycleBackFixture
+import erp.stock.application.CycleFixture
+import erp.stock.application.JdbcFixture
+import erp.stock.application.LeakFixture
+import erp.stock.application.RouteFixture
+import erp.stock.domain.TransactionalFixture
+import erp.stock.domain.UnkeyedFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+
+/**
+ * Prova negativa de cada regra do harness: a regra recebe um exemplo ruim e precisa reprová-lo, citando o exemplo. Uma
+ * regra que passa calada sobre o que deveria barrar (filtro errado, pacote que mudou) aparece aqui, não em produção.
+ * As classes `*Fixture` ficam em `src/test`, fora da varredura do código real (`DoNotIncludeTests`).
+ */
+@Tag("architecture")
+class HarnessSelfTest {
+    @TempDir lateinit var dir: File
+
+    private fun classes(vararg types: Class<*>) = ClassFileImporter().importClasses(types.toList())
+
+    private fun file(name: String, text: String) = dir.resolve(name).apply {
+        parentFile.mkdirs()
+        writeText(text)
+    }
+
+    private fun assertCites(example: String, violations: List<String>) =
+        assertTrue(violations.any { example in it }, "A regra não citou $example: $violations")
+
+    @Test fun contextsSeeEachOtherOnlyThroughTheirApi() =
+        assertCites("LeakFixture", BoundariesTest.contextsSeeEachOtherOnlyThroughTheirApi(classes(LeakFixture::class.java)))
+
+    @Test fun contextsHaveNoCycles() = assertCites(
+        "CycleBackFixture",
+        BoundariesTest.contextsHaveNoCycles(classes(CycleFixture::class.java, CycleBackFixture::class.java)),
+    )
+
+    /** Cada camada entra com uma classe: a regra reprova quando o `that()` de uma camada não acha nenhuma (`failOnEmptyShould`). */
+    @Test fun layersPointInward() = assertCites(
+        "TransactionalFixture",
+        BoundariesTest.layersPointInward(
+            classes(TransactionalFixture::class.java, LeakFixture::class.java, CycleBackFixture::class.java),
+        ),
+    )
+
+    @Test fun transactionsBelongToUseCases() =
+        assertCites("TransactionalFixture", BoundariesTest.transactionsBelongToUseCases(classes(TransactionalFixture::class.java)))
+
+    @Test fun sqlStaysInPersistenceAdapters() =
+        assertCites("JdbcFixture", BoundariesTest.sqlStaysInPersistenceAdapters(classes(JdbcFixture::class.java)))
+
+    @Test fun httpStaysInWebAdapters() = assertCites(
+        "RouteFixture",
+        BoundariesTest.httpStaysInWebAdapters(classes(RouteFixture::class.java)),
+    )
+
+    @Test fun enumsCarryAStableKey() = assertCites(
+        "UnkeyedFixture",
+        BoundariesTest.enumsCarryAStableKey(classes(UnkeyedFixture::class.java)),
+    )
+
+    @Test fun routesReceiveEnumKeysAsText() =
+        assertCites("RouteFixture", BoundariesTest.routesReceiveEnumKeysAsText(classes(RouteFixture::class.java)))
+
+    @Test fun administrationCommandsCloseThroughTheGate() = assertCites(
+        "UngatedAdministrationService",
+        BoundariesTest.administrationCommandsCloseThroughTheGate(classes(AdministrationFixture.UngatedAdministrationService::class.java)),
+    )
+
+    @Test fun onlyTheGatePublishesAccessFacts() = assertCites(
+        "PublisherFixture",
+        BoundariesTest.onlyTheGatePublishesAccessFacts(classes(AdministrationFixture.PublisherFixture::class.java)),
+    )
+
+    @Test fun everyRouteDeclaresItsAuthorization() =
+        assertCites("RouteFixture", BoundariesTest.everyRouteDeclaresItsAuthorization(classes(RouteFixture::class.java)))
+
+    @Test fun unitRoutesDeclareTheirModule() =
+        assertCites("RouteFixture", BoundariesTest.unitRoutesDeclareTheirModule(classes(RouteFixture::class.java)))
+
+    @Test fun plantTravelsAsPlantId() = assertCites(
+        "PlantFixture.kt",
+        BoundariesTest.plantTravelsAsPlantId(listOf(file("PlantFixture.kt", "fun load(plant: String) = plant\n"))),
+    )
+
+    @Test fun moneyTextLivesInTheKernel() = assertCites(
+        "MoneyFixture.kt",
+        BoundariesTest.moneyTextLivesInTheKernel(listOf(file("MoneyFixture.kt", """val money = Regex("\\d+(\\.\\d{1,2})?")"""))),
+    )
+
+    /** O texto do exemplo é montado aqui: o próprio teste não pode conter o operador que a regra proíbe. */
+    @Test fun noNotNullAssertion() = assertCites(
+        "BangFixture.kt",
+        BoundariesTest.noNotNullAssertion(listOf(file("BangFixture.kt", "val y = x" + "!".repeat(2) + "\n"))),
+    )
+
+    @Test fun springFreeTestsAreTagged() = assertCites(
+        "UntaggedFixture.kt",
+        BoundariesTest.springFreeTestsAreTagged(
+            listOf(file("UntaggedFixture.kt", "class UntaggedFixture {\n    @Test fun x() = Unit\n}\n")),
+        ),
+    )
+
+    /**
+     * Achado da Fase 0, preso como está: a regra procura o texto `@Test`, que também começa `@TestConfiguration`. Uma
+     * configuração de teste do Spring sem nenhum teste reprova como teste sem tag (por isso o `PortraitClock` escreve a
+     * anotação com o pacote). Corrigir pede mudar a regra (casar a anotação inteira); quando mudar, este caso inverte.
+     */
+    @Test fun springFreeTestsAreTaggedTakesATestConfigurationForATest() = assertEquals(
+        listOf("ConfigFixture.kt"),
+        BoundariesTest.springFreeTestsAreTagged(listOf(file("ConfigFixture.kt", "@TestConfiguration\nclass ConfigFixture\n"))),
+    )
+
+    @Test fun everyTableHasExactlyOneOwner() = assertCites(
+        "orphan_fixture",
+        TableOwnershipTest.everyTableHasExactlyOneOwner(
+            listOf(file("V1__stock_orphan_fixture.sql", "create table orphan_fixture (id int);\n")),
+        ),
+    )
+
+    @Test fun onlyTheOwnerQueriesItsTables() = assertCites(
+        "QueryFixture.kt cita item",
+        TableOwnershipTest.onlyTheOwnerQueriesItsTables(
+            listOf(file("QueryFixture.kt", "package erp.stock.adapters.persistence\n\nval sql = \"select id from item\"\n")),
+        ),
+    )
+
+    @Test fun eachModuleCreatesOnlyItsOwnTables() = assertCites(
+        "cria stock_fixture",
+        TableOwnershipTest.eachModuleCreatesOnlyItsOwnTables(
+            listOf(file("platform/V1__access_fixture.sql", "create table stock_fixture (id int);\n")),
+        ),
+    )
+
+    @Test fun viewsReadOtherContextsOnlyThroughPublishedViews() = assertCites(
+        "stock_view_fixture lê item",
+        TableOwnershipTest.viewsReadOtherContextsOnlyThroughPublishedViews(
+            listOf(file("V1__stock_view_fixture.sql", "create view stock_view_fixture as select id from item;\n")),
+        ),
+    )
+
+    @Test fun everyModuleNumbersItsMigrationsWithoutGapsOrRepeats() {
+        val module = dir.resolve("erp")
+        listOf("V1__stock_first.sql", "V3__stock_third.sql", "v2-fixture.sql").forEach { file("erp/$it", "select 1;\n") }
+        val violations = MigrationLayoutTest.everyModuleNumbersItsMigrationsWithoutGapsOrRepeats(listOf(module))
+        assertCites("v2-fixture.sql", violations)
+        assertCites("Numeração de $module", violations)
+    }
+
+    @Test fun theCollationCallbackIsTheOnlyFileOutsideTheModules() {
+        file("db/loose_fixture.sql", "select 1;\n")
+        file("db/callback/afterMigrate.sql", "select 1;\n")
+        val violations = MigrationLayoutTest.theCollationCallbackIsTheOnlyFileOutsideTheModules(dir.resolve("db"))
+        assertCites("loose_fixture.sql", violations)
+        assertCites("afterMigrate.sql", violations)
+    }
+
+    @Test fun everyPermissionLiteralIsInTheCatalog() = assertCites(
+        "orders.clsoe",
+        PermissionKeysTest.everyPermissionLiteralIsInTheCatalog(listOf(file("KeyFixture.ts", "const key = \"orders.clsoe\";\n"))),
+    )
+
+    @Test fun theFrontTypesListEveryKeyTheBackSends() {
+        val enums = listOf("WorkAction", "PermissionKey", "Capability").joinToString(",") { """"$it":{"enum":["fixture.extra"]}""" }
+        val openapi = file("openapi.json", """{"components":{"schemas":{$enums}}}""")
+        assertCites("fixture.extra", PermissionKeysTest.theFrontTypesListEveryKeyTheBackSends(openapi))
+    }
+}

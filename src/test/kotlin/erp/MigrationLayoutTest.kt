@@ -4,6 +4,7 @@ import erp.harness.RepoFiles
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import java.io.File
 
 /**
  * ADR 0011 (M2, M3): cada módulo numera as próprias migrações de 1 em diante, sem repetir e sem pular, e o nome segue
@@ -11,21 +12,31 @@ import org.junit.jupiter.api.Test
  */
 @Tag("architecture")
 class MigrationLayoutTest {
-    private val modules = listOf("db/platform", "db/erp", "seed/demo").map(RepoFiles::resource)
-    private val name = Regex("""V([1-9]\d*)__[a-z][a-z0-9]*(?:_[a-z0-9]+)*\.sql""")
-
     @Test fun everyModuleNumbersItsMigrationsWithoutGapsOrRepeats() {
-        for (module in modules) {
-            val files = module.listFiles().orEmpty().map { it.name }.sorted()
-            assertEquals(emptyList<String>(), files.filterNot(name::matches), "Nome fora do padrão em $module")
-            val versions = files.map { checkNotNull(name.matchEntire(it)).groupValues[1].toInt() }.sorted()
-            assertEquals((1..versions.size).toList(), versions, "Numeração de $module")
-        }
+        val modules = listOf("db/platform", "db/erp", "seed/demo").map(RepoFiles::resource)
+        assertEquals(emptyList<String>(), everyModuleNumbersItsMigrationsWithoutGapsOrRepeats(modules))
     }
 
     @Test fun theCollationCallbackIsTheOnlyFileOutsideTheModules() {
-        val loose = RepoFiles.resource("db").listFiles().orEmpty().filter { it.isFile }.map { it.name }
-        assertEquals(emptyList<String>(), loose)
-        assertEquals(listOf("beforeEachMigrate.sql"), RepoFiles.resource("db/callback").list().orEmpty().toList())
+        assertEquals(emptyList<String>(), theCollationCallbackIsTheOnlyFileOutsideTheModules(RepoFiles.resource("db")))
+    }
+
+    companion object {
+        private val name = Regex("""V([1-9]\d*)__[a-z][a-z0-9]*(?:_[a-z0-9]+)*\.sql""")
+
+        /** Recebe as pastas dos módulos de migração. */
+        fun everyModuleNumbersItsMigrationsWithoutGapsOrRepeats(modules: List<File>): List<String> = modules.flatMap { module ->
+            val files = module.listFiles().orEmpty().map { it.name }.sorted()
+            val versions = files.mapNotNull { name.matchEntire(it)?.groupValues?.get(1)?.toInt() }.sorted()
+            files.filterNot(name::matches).map { "Nome fora do padrão em $module: $it" } +
+                if (versions == (1..versions.size).toList()) emptyList() else listOf("Numeração de $module: $versions")
+        }
+
+        /** Recebe a pasta `db`: nela só ficam as pastas dos módulos e o callback da collation. */
+        fun theCollationCallbackIsTheOnlyFileOutsideTheModules(db: File): List<String> {
+            val loose = db.listFiles().orEmpty().filter { it.isFile }.map { "Arquivo solto em $db: ${it.name}" }
+            val callback = db.resolve("callback").list().orEmpty().toList()
+            return loose + if (callback == listOf("beforeEachMigrate.sql")) emptyList() else listOf("Callbacks em $db: $callback")
+        }
     }
 }
