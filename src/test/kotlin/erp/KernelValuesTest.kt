@@ -1,6 +1,5 @@
 package erp
 
-import erp.access.domain.Decision
 import erp.shared.kernel.DecimalText
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
@@ -8,13 +7,9 @@ import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
-import erp.shared.kernel.Shown
 import erp.shared.kernel.fitsMaterialLedger
-import erp.shared.kernel.keyed
 import erp.shared.kernel.money
 import erp.shared.kernel.plain
-import erp.shared.kernel.stored
-import erp.shared.web.ShownText
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -22,7 +17,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import tools.jackson.databind.json.JsonMapper
 
 /** Valores do núcleo: igualdade pelo valor, arredondamento e forma no contrato. */
 @Tag("unit")
@@ -62,28 +56,6 @@ class KernelValuesTest {
         assertTrue(Quantity.of(d("0.1")) < Quantity.of(d("0.2")))
     }
 
-    @Test fun valuesTravelAsDecimalText() {
-        val json = JsonMapper.builder().addModule(erp.shared.web.ValueJson().kernelValues()).build()
-        assertEquals(
-            """{"amount":"10.00","quantity":"0.5"}""",
-            json.writeValueAsString(
-                mapOf(
-                    "amount" to Money.of(d("10")),
-                    "quantity" to Quantity.of(d("0.50")),
-                ),
-            ),
-        )
-    }
-
-    @Test fun shownMoneyIsWrittenInBrazilianPortugueseWithThousands() {
-        assertEquals("R$ 1.234,50", ShownText.text(Shown.Reais(Money.of(d("1234.5")))))
-        assertEquals("R$ 1.234.567,00", ShownText.text(Shown.Reais(Money.of(d("1234567")))))
-        assertEquals("R$ 0,05", ShownText.text(Shown.Reais(Money.of(d("0.05")))))
-        assertEquals("R$ -1.000,00", ShownText.text(Shown.Reais(Money.of(d("-1000")))))
-        assertEquals("12,5%", ShownText.text(Shown.Percent(d("12.50"))))
-        assertEquals("texto", ShownText.text(Shown.Plain("texto")))
-    }
-
     @Test fun decimalHelpersAndReason() {
         assertEquals("1.5", d("1.500").plain())
         assertEquals("100", d("1E+2").plain())
@@ -108,12 +80,5 @@ class KernelValuesTest {
     @Test fun reasonDropsInvisibleCharacters() {
         assertThrows<DomainError.Invalid> { Reason.of("​‎") }
         assertEquals("Turno encerrado", Reason.of("​Turno encerrado‎").text)
-    }
-
-    @Test fun storedKeysResolveAndAnUnknownOneIsCorruptData() {
-        assertEquals(Decision.DENY, stored<Decision>("deny"))
-        assertEquals(null, keyed<Decision>("DENY"))
-        assertEquals("Chave desconhecida: DENY", assertThrows<IllegalStateException> { stored<Decision>("DENY") }.message)
-        assertEquals("Chave desconhecida: null", assertThrows<IllegalStateException> { stored<Decision>(null) }.message)
     }
 }

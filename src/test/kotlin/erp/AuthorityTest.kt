@@ -6,9 +6,12 @@ import erp.access.domain.Decision
 import erp.access.domain.PersonRule
 import erp.access.domain.Sector
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.keyed
+import erp.shared.kernel.stored
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import java.util.UUID
 
 @Tag("unit")
@@ -112,5 +115,12 @@ class AuthorityTest {
         val operator = base.copy(personal = listOf(on("admin.open")))
         assertFalse(operator.scope("admin.open").unrestricted)
         assertFalse(admin.scope("typo").unrestricted)
+    }
+
+    @Test fun storedKeysResolveAndAnUnknownOneIsCorruptData() {
+        assertEquals(Decision.DENY, stored<Decision>("deny"))
+        assertEquals(null, keyed<Decision>("DENY"))
+        assertEquals("Chave desconhecida: DENY", assertThrows<IllegalStateException> { stored<Decision>("DENY") }.message)
+        assertEquals("Chave desconhecida: null", assertThrows<IllegalStateException> { stored<Decision>(null) }.message)
     }
 }

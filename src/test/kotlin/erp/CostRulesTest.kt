@@ -1,13 +1,22 @@
 package erp
 
+import erp.costs.domain.ChannelChange
+import erp.costs.domain.ChannelRates
+import erp.costs.domain.ChannelSettings
 import erp.costs.domain.CostFields
 import erp.costs.domain.CostLine
 import erp.costs.domain.CostSimulation
 import erp.costs.domain.Estimate
 import erp.costs.domain.InternalCost
 import erp.costs.domain.InternalEstimate
+import erp.costs.domain.ListingChange
+import erp.costs.domain.LotUse
+import erp.costs.domain.MAX_CENTS
 import erp.costs.domain.Quote
+import erp.costs.domain.RatesChange
+import erp.costs.domain.Replacement
 import erp.costs.domain.RoutedMaterial
+import erp.costs.domain.SalesChannels
 import erp.costs.domain.StageCost
 import erp.costs.domain.StageRate
 import erp.shared.kernel.DomainError
@@ -15,6 +24,8 @@ import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -25,6 +36,9 @@ import java.util.UUID
 /** Simulação de preço do kit e estimativa do custo interno, sem banco. */
 @Tag("unit")
 class CostRulesTest {
+    private fun id() = UUID.randomUUID()
+    private val custom = "0f8fad5b-d9cb-469f-a165-70867728950e"
+    private fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block)
     private val mdf = RoutedMaterial(UUID.randomUUID(), "MDF", "PL", Quantity.of(BigDecimal("0.5")))
     private val glue = RoutedMaterial(UUID.randomUUID(), "Cola", "g", Quantity.of(BigDecimal("0.25")))
     private val prices = mapOf(mdf.materialId to BigDecimal("10"), glue.materialId to BigDecimal("4"))
@@ -152,5 +166,125 @@ class CostRulesTest {
                 listOf(estimatedUnitCost, estimateSource, finalTotal, finalUnitCost, provisionalValue, lossValue),
             )
         }
+    }
+
+    @Test fun internalCostSpreadsTheFinalTotalOverApprovedUnits() {
+        val basis = InternalCost("1.25".toBigDecimal(), "Ensaio", null)
+        val uses = listOf(LotUse(id(), id(), id(), Quantity.of("3".toBigDecimal())))
+        val provisional = InternalCost.value(basis, 10, 2, uses)
+        assertEquals("12.50", provisional.provisionalValue)
+        assertEquals("3.75", provisional.consumptions.single().value)
+        assertEquals("8.75", provisional.remainingValue)
+
+        val closed = InternalCost.value(basis.copy(total = Money.of("20".toBigDecimal())), 10, 2, uses)
+        assertEquals("2.00", closed.finalUnitCost)
+        assertEquals("6.00", closed.consumptions.single().value)
+        assertEquals("2.25", closed.consumptions.single().adjustment)
+        assertEquals("0.00", closed.lossValue)
+        assertEquals("20.00", InternalCost.value(basis.copy(total = Money.of("20".toBigDecimal())), 0, 4, emptyList()).lossValue)
+
+        assertTrue(basis.finalizes(Money.of(BigDecimal.TEN)))
+        assertFalse(basis.copy(total = Money.of(BigDecimal.TEN)).finalizes(Money.of("10.0".toBigDecimal())))
+        assertThrows<DomainError.Conflict> { basis.copy(total = Money.of(BigDecimal.TEN)).finalizes(Money.of(BigDecimal.ONE)) }
+        assertThrows<DomainError.Invalid> { InternalCost.total("1.234") }
+        assertThrows<DomainError.Invalid> { InternalCost.total(null) }
+        assertThrows<DomainError.Conflict> { basis.requireSameEstimate("1.26".toBigDecimal(), "Ensaio") }
+    }
+
+    @Test fun quoteLeavesThePriceOpenWithoutPurchasesAndRejectsFullDeductions() {
+        val material = RoutedMaterial(id(), "MDF", "PL", Quantity.of("0.5".toBigDecimal()))
+        val estimate = Estimate("average", listOf(StageRate("Corte", rate = "60")), "1", "Loja", "10", "5", "5")
+        val minutes = mapOf("Corte" to "3".toBigDecimal())
+        val open = CostSimulation.quote(listOf(material), listOf("Corte"), minutes, estimate, emptyMap(), CostFields.ALL)
+        assertNull(open.price)
+        assertEquals("3.00", open.labor)
+        val priced = CostSimulation.quote(
+            listOf(material),
+            listOf("Corte"),
+            minutes,
+            estimate,
+            mapOf(material.materialId to BigDecimal.TEN),
+            CostFields.ALL,
+        )
+        assertEquals("9.00", priced.direct)
+        assertEquals("11.25", priced.price)
+        assertThrows<DomainError.Invalid> {
+            CostSimulation.quote(listOf(material), listOf("Corte", "Pintura"), minutes, estimate, emptyMap(), CostFields.ALL)
+        }
+        assertThrows<DomainError.Invalid> {
+            CostSimulation.quote(listOf(material), listOf("Corte"), minutes, estimate.copy(margin = "85"), emptyMap(), CostFields.ALL)
+        }
+    }
+
+    @Test fun aPurchasePricesTheMaterialBeforeItsOpeningCost() {
+        val (bought, opened, missing) = List(3) { id() }
+        val prices = CostSimulation.prices(
+            mapOf(bought to "14".toBigDecimal()),
+            mapOf(bought to "9.00".toBigDecimal(), opened to "35.90".toBigDecimal()),
+        )
+        assertEquals(mapOf(bought to "14".toBigDecimal(), opened to "35.90".toBigDecimal()), prices)
+        assertNull(prices[missing])
+    }
+
+    @Test fun storedChannelsReplaceDefaultsInPlaceAndCustomOnesFollow() {
+        val shopee = ChannelSettings("shopee", "Shopee BR", active = true)
+        val own = ChannelSettings(custom, "Feira")
+        val merged = SalesChannels.merge(listOf(own, shopee))
+        assertEquals(SalesChannels.DEFAULTS.keys.toList() + custom, merged.map { it.id })
+        assertEquals(shopee, merged.first())
+        assertFalse(merged[1].active)
+        assertEquals("sao joao", SalesChannels.nameKey("São JOÃO"))
+        SalesChannels.requireValidId("ml")
+        SalesChannels.requireValidId(custom)
+        invalid { SalesChannels.requireValidId("amazon") }
+        invalid { SalesChannels.requireValidId(custom.uppercase()) }
+    }
+
+    @Test fun channelChangesValidateNameAndRatesBeforeSaving() {
+        val stored = listOf(ChannelSettings("shopee", "Shopee", true, ChannelRates(commission = 1400, fixed = 300)))
+        val renamed = SalesChannels.change("shopee", stored, ChannelChange(name = " Shopee BR "))
+        assertEquals(ChannelSettings("shopee", "Shopee BR", true, ChannelRates(commission = 1400, fixed = 300)), renamed)
+
+        val rates = RatesChange(commission = Replacement(null), payment = Replacement(10_000), tax = Replacement(0))
+        val changed = SalesChannels.change("shopee", stored, ChannelChange(active = false, rates = rates))
+        assertEquals(ChannelSettings("shopee", "Shopee", false, ChannelRates(null, 300, 10_000, 0)), changed)
+
+        val created = SalesChannels.change(custom, stored, ChannelChange(name = "Feira"))
+        assertEquals(ChannelSettings(custom, "Feira"), created)
+        invalid { SalesChannels.change(custom, stored, ChannelChange()) }
+        invalid { SalesChannels.change(custom, stored, ChannelChange(name = "  ")) }
+        fun named(size: Int) = SalesChannels.change(custom, stored, ChannelChange(name = "F".repeat(size))).name.length
+        for (size in listOf(1, 70)) assertEquals(size, named(size))
+        invalid { named(71) }
+        invalid { SalesChannels.change(custom, stored, ChannelChange(name = "N".repeat(71))) }
+        SalesChannels.change(custom, stored, ChannelChange(name = "N".repeat(70)))
+        conflict { SalesChannels.change(custom, stored, ChannelChange(name = "shopée")) }
+        invalid { SalesChannels.change("shopee", stored, ChannelChange(rates = RatesChange(commission = Replacement(10_001)))) }
+        invalid { SalesChannels.change("shopee", stored, ChannelChange(rates = RatesChange(tax = Replacement(-1)))) }
+        // Auditoria N7: comissão, pagamento e imposto somados não passam de 100%.
+        val full = RatesChange(commission = Replacement(5_000), payment = Replacement(3_000), tax = Replacement(2_000))
+        SalesChannels.change("shopee", stored, ChannelChange(rates = full))
+        val over = invalid { SalesChannels.change("shopee", stored, ChannelChange(rates = full.copy(tax = Replacement(2_001)))) }
+        assertEquals("Comissão, pagamento e imposto somam no máximo 100%", over.message)
+        conflict { SalesChannels.change(custom, stored, ChannelChange(name = "Sho\u200Bpee")) }
+        invalid { SalesChannels.change("shopee", stored, ChannelChange(rates = RatesChange(fixed = Replacement(MAX_CENTS + 1)))) }
+    }
+
+    @Test fun listingKeepsAbsentFieldsAndHidesWhatTheReaderCannotSee() {
+        val channel = ChannelSettings("ml", "Mercado Livre", true, ChannelRates(1200, 500, 300, 600), ref = 4990, fixedOverride = 200)
+        assertEquals(channel, channel.withListing(ListingChange()))
+        assertEquals(channel.copy(ref = null), channel.withListing(ListingChange(ref = Replacement(null))))
+        assertEquals(channel.copy(fixedOverride = 0), channel.withListing(ListingChange(fixedOverride = Replacement(0))))
+        invalid { channel.withListing(ListingChange(ref = Replacement(0))) }
+        invalid { channel.withListing(ListingChange(fixedOverride = Replacement(-1))) }
+
+        assertEquals(channel, channel.visibleTo(CostFields.ALL))
+        val noPrices = channel.visibleTo(CostFields(costs = true, prices = false, margin = true))
+        assertNull(noPrices.ref)
+        assertEquals(channel.rates, noPrices.rates)
+        val noMargin = channel.visibleTo(CostFields(costs = true, prices = true, margin = false))
+        assertEquals(ChannelRates(), noMargin.rates)
+        assertNull(noMargin.fixedOverride)
+        assertEquals(4990L, noMargin.ref)
     }
 }

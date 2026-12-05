@@ -1,12 +1,5 @@
-package erp
+package erp.planning.domain
 
-import erp.planning.domain.KitPart
-import erp.planning.domain.PartBalance
-import erp.planning.domain.PartEvent
-import erp.planning.domain.PartLedger
-import erp.planning.domain.PartMove
-import erp.planning.domain.PartMoveKind
-import erp.planning.domain.capacity
 import erp.shared.kernel.DomainError
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -16,9 +9,10 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.util.UUID
 
-/** Movimentos manuais de peças, capacidade de montagem e concessão operacional, sem banco. */
+/** Movimentos manuais de peças e capacidade de montagem, sem banco. */
 @Tag("unit")
-class PlanningAndGrantRulesTest {
+class PlanningRulesTest {
+    private fun id() = UUID.randomUUID()
     private val part = UUID.randomUUID()
 
     private fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block)
@@ -105,5 +99,23 @@ class PlanningAndGrantRulesTest {
         assertEquals(listOf(4L, 3L), result.parts.map { it.kits })
         assertEquals(listOf(8L, 13L), result.parts.map { it.free })
         assertEquals(0L, capacity(parts, mapOf(part to PartBalance(9, 1))).kits)
+    }
+
+    @Test fun pieceMovesExplainWhichBalanceIsMissing() {
+        val part = id()
+        val ledger = PartLedger(emptyList())
+        val free = assertThrows<DomainError.Conflict> {
+            ledger.move(PartMove(id(), part, PartMoveKind.RESERVE, 20, "Separar", null), PartBalance(physical = 12))
+        }
+        assertEquals("Saldo livre insuficiente: 12 livres, 20 pedidas", free.message)
+        val held = assertThrows<DomainError.Conflict> {
+            ledger.move(PartMove(id(), part, PartMoveKind.RELEASE, 1, "Devolver", null), PartBalance(physical = 12))
+        }
+        assertEquals("Reserva manual insuficiente: 0 reservadas, 1 pedida", held.message)
+        val opening = PartEvent(id(), part, PartMoveKind.OPENING, 5, 5, 0, "Inventário", null)
+        val repeated = assertThrows<DomainError.Conflict> {
+            PartLedger(listOf(opening)).move(PartMove(id(), part, PartMoveKind.OPENING, 5, "De novo", null), PartBalance(5))
+        }
+        assertEquals("O inventário inicial desta peça já foi registrado", repeated.message)
     }
 }

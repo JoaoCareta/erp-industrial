@@ -10,6 +10,7 @@ import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.OutputMaterial
+import erp.engineering.domain.PhotoContent
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
@@ -20,7 +21,11 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
+import java.util.Base64
 import java.util.UUID
+import javax.imageio.ImageIO
 
 /** Cadastro, rascunho e cópia publicada da ficha, sem banco. */
 @Tag("unit")
@@ -153,5 +158,20 @@ class EngineeringRulesTest {
         val sheet = ProductionSheet(PublishedProduct(product.id, "VN1", "Vila", 1), pieces, emptyList(), emptyMap())
         assertEquals(null, sheet.output)
         assertEquals(listOf("Corte", "Pintura", "Montagem"), sheet.steps())
+    }
+
+    @Test fun staleDraftRevisionConflicts() {
+        val draft = Draft(UUID.randomUUID(), 2, Sheet(emptyList(), emptyList()))
+        draft.requireRevision(2)
+        assertThrows<DomainError.Conflict> { draft.requireRevision(1) }
+    }
+
+    @Test fun photosAbove4MegapixelsAreRefused() {
+        val image = BufferedImage(2048, 2049, BufferedImage.TYPE_BYTE_BINARY)
+        val png = ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
+        val error = assertThrows<DomainError.Invalid> {
+            PhotoContent.decode("data:image/png;base64," + Base64.getEncoder().encodeToString(png))
+        }
+        assertEquals("A foto deve ter até 4 megapixels", error.message)
     }
 }

@@ -12,6 +12,7 @@ import erp.production.domain.ReceiptPolicy
 import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
 import erp.production.domain.RoutingProgress
+import erp.production.domain.StageCommand
 import erp.production.domain.recountConflict
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Quantity
@@ -27,6 +28,7 @@ import java.util.UUID
 /** Ciclo da OS, conferência de kits e de intermediários e recontagem, sem banco. */
 @Tag("unit")
 class ProductionRulesTest {
+    private fun id() = UUID.randomUUID()
     private val now = Instant.parse("2026-12-02T12:00:00Z")
     private val output = OrderOutput(UUID.randomUUID(), "MDF-C", "MDF cortado", UUID.randomUUID(), "UN")
     private val draft = ProductionOrder(
@@ -178,5 +180,33 @@ class ProductionRulesTest {
         assertFalse(applied.resolves("Baixa", 0))
         conflict { applied.resolves("Outra", 0) }
         conflict { recountConflict() }
+    }
+
+    @Test fun stageLossLeavesTheStepWithoutReachingTheNextOne() {
+        val now = Instant.parse("2026-12-02T12:00:00Z")
+        val order = ProductionOrder(
+            id(), 2, id(), "VN1", "Vila", 1, 150, now, now,
+            listOf(OrderPiece("Casinha Branca", 2, listOf("Corte Laser", "Limpeza"))), emptyList(),
+        )
+        val cut = StageReport(id(), 0, 0, 60, null, "Operador", now, lost = 4)
+        val execution = RoutingProgress.of(order, listOf(cut))
+        val (laser, cleaning) = execution.pieces.single().steps
+        assertEquals("236", laser.available)
+        assertEquals("4", laser.lost)
+        assertEquals("60", cleaning.available)
+        assertTrue(RoutingProgress.accepts(order, execution, id(), StageCommand(0, 1, 0, null, lost = 60)))
+        val over = assertThrows<DomainError.Conflict> {
+            RoutingProgress.accepts(order, execution, id(), StageCommand(0, 1, 50, null, lost = 11))
+        }
+        assertEquals("Peças concluídas e perdidas acima do saldo disponível nesta etapa (60)", over.message)
+        for (bad in listOf(StageCommand(0, 1, 0, null), StageCommand(0, 1, -1, null, lost = 2), StageCommand(0, 1, 2, null, lost = -1))) {
+            assertThrows<DomainError.Invalid> { RoutingProgress.accepts(order, execution, id(), bad) }
+        }
+        for (missing in listOf(StageCommand(1, 0, 1, null), StageCommand(0, 2, 1, null))) {
+            assertThrows<DomainError> { RoutingProgress.accepts(order, execution, id(), missing) }
+        }
+        assertThrows<DomainError.Conflict> {
+            RoutingProgress.accepts(order, execution, cut.requestId, StageCommand(0, 0, 60, null, lost = 0))
+        }
     }
 }

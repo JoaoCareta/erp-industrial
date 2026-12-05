@@ -10,6 +10,7 @@ import erp.access.domain.PersonInput
 import erp.access.domain.PersonRule
 import erp.access.domain.ProfileInput
 import erp.access.domain.ProfileScope
+import erp.access.domain.SectorInput
 import erp.access.domain.TeamInput
 import erp.access.domain.requireRevision
 import erp.access.domain.ruleChanges
@@ -29,6 +30,7 @@ import java.util.UUID
 /** Regras da ficha de administração, sem banco: validação, repetição idempotente e trilha de auditoria. */
 @Tag("unit")
 class AdministrationRulesTest {
+    private fun id() = UUID.randomUUID()
     private val key = PermissionCatalog.keys.first { !it.startsWith("admin.") }
     private val other = PermissionCatalog.keys.last { !it.startsWith("admin.") && it != key }
     private val sectors = setOf("corte", "pintura")
@@ -180,5 +182,38 @@ class AdministrationRulesTest {
         assertEquals(setOf(c), change.added)
         assertEquals(setOf(a, c), change.changed)
         assertEquals(emptySet<UUID>(), MembershipChange.between(setOf(a), setOf(a)).changed)
+    }
+
+    @Test fun profileNeedsNameScopeAndKnownKeysAndReplaysOnlyAnUntouchedCopy() {
+        val input = ProfileInput(" Vendas ", " Consulta ", "unit", setOf("orders.open"))
+        input.validate()
+        for (bad in listOf(
+            input.copy(name = " "),
+            input.copy(name = "x".repeat(129)),
+            input.copy(description = "x".repeat(256)),
+            input.copy(scope = "plant"),
+            input.copy(rights = setOf("admin.open")),
+        )) {
+            assertThrows<DomainError> { bad.validate() }
+        }
+        val stored = AdminProfile(id(), "Vendas", "Consulta", "unit", setOf("orders.open"), 1)
+        assertTrue(stored.replays(input))
+        assertFalse(stored.copy(revision = 2).replays(input))
+        assertFalse(stored.replays(input.copy(name = "Outro")))
+        assertFalse(stored.replays(input.copy(description = "Outra")))
+        assertFalse(stored.replays(input.copy(scope = "sectors")))
+        assertFalse(stored.replays(input.copy(rights = emptySet())))
+    }
+
+    @Test fun sectorCodeComesFromTheNameWithoutAccentsOrSpaces() {
+        assertEquals("corte-laser", SectorInput("  Corte Laser ").id)
+        assertEquals("producao-pintura", SectorInput("Produção / Pintura").id)
+        SectorInput("Pintura").validate()
+        SectorInput("P").validate()
+        SectorInput("p".repeat(128)).validate()
+        assertThrows<DomainError> { SectorInput("p".repeat(129)).validate() }
+        assertThrows<DomainError> { SectorInput(" ").validate() }
+        assertThrows<DomainError> { SectorInput("***").validate() }
+        assertThrows<DomainError> { SectorInput("a".repeat(129)).validate() }
     }
 }

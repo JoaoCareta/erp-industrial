@@ -34,18 +34,18 @@ Sem `purchases.write` a tela não mostra o formulário nem "Estornar compra" (`s
 
 | Regra | Erro e mensagem | Prova |
 |---|---|---|
-| Fornecedor obrigatório até 160 caracteres e valor em reais com até 2 casas, até R$ 100 bilhões | 400 "Confira o fornecedor e o valor da compra (até R$ 100 bilhões)" | `DomainRulesTest#purchasePricesUseTheNewestOrTheWeightedAverage()`; `ProductionOrderTest#filtersPurchasesAndCalculatesReplenishmentFromActualMovements()` |
+| Fornecedor obrigatório até 160 caracteres e valor em reais com até 2 casas, até R$ 100 bilhões | 400 "Confira o fornecedor e o valor da compra (até R$ 100 bilhões)" | `PurchasingRulesTest#purchasePricesUseTheNewestOrTheWeightedAverage()`; `ProductionOrderTest#filtersPurchasesAndCalculatesReplenishmentFromActualMovements()` |
 | Data da compra entre 01/01/2000 e hoje da fábrica | 400 "Informe uma data entre 01/01/2000 e hoje" | `EntryIntegrityTest#absurdValuesAreRefusedWithAClearMessage()`; `KernelInputsTest#businessDatesStayBetween2000AndToday()` |
 | Quantidade em texto decimal positiva com até 6 casas | 400 "Informe uma quantidade com até seis casas decimais" / "Informe uma quantidade positiva"; número JSON recusado (400); **estranho:** negativo recebe a mensagem de formato (F0-B1) | `ProductionOrderTest#purchaseQuantityIsAPositiveDecimalWithUpToSixPlaces()` |
-| Chave da compra só se repete com os mesmos dados (material, unidade, quantidade, valor, data, fornecedor) | 409 "Chave de compra já utilizada" | `ProductionOrderTest#filtersPurchasesAndCalculatesReplenishmentFromActualMovements()`; `DomainRulesTest#purchasePricesUseTheNewestOrTheWeightedAverage()` |
+| Chave da compra só se repete com os mesmos dados (material, unidade, quantidade, valor, data, fornecedor) | 409 "Chave de compra já utilizada" | `ProductionOrderTest#filtersPurchasesAndCalculatesReplenishmentFromActualMovements()`; `PurchasingRulesTest#purchasePricesUseTheNewestOrTheWeightedAverage()` |
 | A entrada segue as regras do Estoque (material ativo na unidade da conta, unidade igual) | 409/400 com as mensagens do Estoque | `ProductionOrderTest#purchasesRemainLinkedToPhysicalReceiptsAndReversals()` |
 | Estorno só de compra da fábrica | 404 "Compra ausente nesta fábrica" | `ProductionOrderTest#filtersPurchasesAndCalculatesReplenishmentFromActualMovements()` |
 | Estorno não deixa o disponível do material negativo | 409 "Saldo disponível insuficiente" (do Estoque); a compra continua sem estorno | `ProductionOrderTest#purchaseReversalCannotTakeStockAlreadyReservedForAnOrder()` |
 | Período de consulta com início até o fim | 400 "Confira o período" | `ProductionOrderTest#filtersPurchasesAndCalculatesReplenishmentFromActualMovements()` |
 | Resumo em período de até 1 ano, entre 2000 e 2100 | 400 "O período máximo é de 1 ano" / "Informe um período entre 2000 e 2100" | `KernelInputsTest#businessDatesStayBetween2000AndToday()` |
 | Busca de fornecedor no histórico com até 100 caracteres | 400 "Busque com até 100 caracteres" | `ProductionOrderTest#purchaseHistorySearchesSuppliersWithUpTo100Characters()` |
-| Preço médio ponderado = gasto total / quantidade; último preço = compra mais recente; compras estornadas ficam fora | — | `DomainRulesTest#purchasePricesUseTheNewestOrTheWeightedAverage()`; `ProductionOrderTest#purchasesRemainLinkedToPhysicalReceiptsAndReversals()` |
-| Custo unitário para Custos pela última compra ou pela média, só com compras efetivas | — | `DomainRulesTest#purchasePricesUseTheNewestOrTheWeightedAverage()`; `IndustrialCostingTest#quotesFrozenVersionsUsingEffectiveWeightedPurchases()`; `ProductionOrderTest#costsApplyEachStageRateAndChannelPercentages()` |
+| Preço médio ponderado = gasto total / quantidade; último preço = compra mais recente; compras estornadas ficam fora | — | `PurchasingRulesTest#purchasePricesUseTheNewestOrTheWeightedAverage()`; `ProductionOrderTest#purchasesRemainLinkedToPhysicalReceiptsAndReversals()` |
+| Custo unitário para Custos pela última compra ou pela média, só com compras efetivas | — | `PurchasingRulesTest#purchasePricesUseTheNewestOrTheWeightedAverage()`; `IndustrialCostingTest#quotesFrozenVersionsUsingEffectiveWeightedPurchases()`; `ProductionOrderTest#costsApplyEachStageRateAndChannelPercentages()` |
 | Sem `purchases.data.prices` a compra sai sem `amount` e o resumo só com a quantidade | — | `UnitFieldProjectionTest#receiptAndVendorLotKeepQuantitiesWhenTheirFinancialFieldsAreHidden()`; `UnitFieldProjectionTest#operationalReadsRemainAvailableWithoutMoneyAndSectorGrantsDoNotExposePlantWideRecords()` |
 
 ## Fatos publicados

@@ -1,20 +1,5 @@
-package erp
+package erp.sales.domain
 
-import erp.costs.domain.ChannelChange
-import erp.costs.domain.ChannelRates
-import erp.costs.domain.ChannelSettings
-import erp.costs.domain.CostFields
-import erp.costs.domain.ListingChange
-import erp.costs.domain.MAX_CENTS
-import erp.costs.domain.RatesChange
-import erp.costs.domain.Replacement
-import erp.costs.domain.SalesChannels
-import erp.sales.domain.ReturnKind
-import erp.sales.domain.ReturnRecord
-import erp.sales.domain.Sale
-import erp.sales.domain.SaleDispatch
-import erp.sales.domain.SaleStatus
-import erp.sales.domain.requireSameDispatch
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Money
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -27,77 +12,14 @@ import org.junit.jupiter.api.assertThrows
 import java.time.LocalDate
 import java.util.UUID
 
-/** Canais de venda (Custos) e vendas, sem banco. */
+/** Vendas, expedição e devoluções, sem banco. */
 @Tag("unit")
-class CommercialRulesTest {
+class SalesRulesTest {
     private val day = LocalDate.parse("2026-11-20")
-    private val custom = "0f8fad5b-d9cb-469f-a165-70867728950e"
 
     private fun invalid(block: () -> Unit) = assertThrows<DomainError.Invalid>(block)
 
     private fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block)
-
-    @Test fun storedChannelsReplaceDefaultsInPlaceAndCustomOnesFollow() {
-        val shopee = ChannelSettings("shopee", "Shopee BR", active = true)
-        val own = ChannelSettings(custom, "Feira")
-        val merged = SalesChannels.merge(listOf(own, shopee))
-        assertEquals(SalesChannels.DEFAULTS.keys.toList() + custom, merged.map { it.id })
-        assertEquals(shopee, merged.first())
-        assertFalse(merged[1].active)
-        assertEquals("sao joao", SalesChannels.nameKey("São JOÃO"))
-        SalesChannels.requireValidId("ml")
-        SalesChannels.requireValidId(custom)
-        invalid { SalesChannels.requireValidId("amazon") }
-        invalid { SalesChannels.requireValidId(custom.uppercase()) }
-    }
-
-    @Test fun channelChangesValidateNameAndRatesBeforeSaving() {
-        val stored = listOf(ChannelSettings("shopee", "Shopee", true, ChannelRates(commission = 1400, fixed = 300)))
-        val renamed = SalesChannels.change("shopee", stored, ChannelChange(name = " Shopee BR "))
-        assertEquals(ChannelSettings("shopee", "Shopee BR", true, ChannelRates(commission = 1400, fixed = 300)), renamed)
-
-        val rates = RatesChange(commission = Replacement(null), payment = Replacement(10_000), tax = Replacement(0))
-        val changed = SalesChannels.change("shopee", stored, ChannelChange(active = false, rates = rates))
-        assertEquals(ChannelSettings("shopee", "Shopee", false, ChannelRates(null, 300, 10_000, 0)), changed)
-
-        val created = SalesChannels.change(custom, stored, ChannelChange(name = "Feira"))
-        assertEquals(ChannelSettings(custom, "Feira"), created)
-        invalid { SalesChannels.change(custom, stored, ChannelChange()) }
-        invalid { SalesChannels.change(custom, stored, ChannelChange(name = "  ")) }
-        fun named(size: Int) = SalesChannels.change(custom, stored, ChannelChange(name = "F".repeat(size))).name.length
-        for (size in listOf(1, 70)) assertEquals(size, named(size))
-        invalid { named(71) }
-        invalid { SalesChannels.change(custom, stored, ChannelChange(name = "N".repeat(71))) }
-        SalesChannels.change(custom, stored, ChannelChange(name = "N".repeat(70)))
-        conflict { SalesChannels.change(custom, stored, ChannelChange(name = "shopée")) }
-        invalid { SalesChannels.change("shopee", stored, ChannelChange(rates = RatesChange(commission = Replacement(10_001)))) }
-        invalid { SalesChannels.change("shopee", stored, ChannelChange(rates = RatesChange(tax = Replacement(-1)))) }
-        // Auditoria N7: comissão, pagamento e imposto somados não passam de 100%.
-        val full = RatesChange(commission = Replacement(5_000), payment = Replacement(3_000), tax = Replacement(2_000))
-        SalesChannels.change("shopee", stored, ChannelChange(rates = full))
-        val over = invalid { SalesChannels.change("shopee", stored, ChannelChange(rates = full.copy(tax = Replacement(2_001)))) }
-        assertEquals("Comissão, pagamento e imposto somam no máximo 100%", over.message)
-        conflict { SalesChannels.change(custom, stored, ChannelChange(name = "Sho\u200Bpee")) }
-        invalid { SalesChannels.change("shopee", stored, ChannelChange(rates = RatesChange(fixed = Replacement(MAX_CENTS + 1)))) }
-    }
-
-    @Test fun listingKeepsAbsentFieldsAndHidesWhatTheReaderCannotSee() {
-        val channel = ChannelSettings("ml", "Mercado Livre", true, ChannelRates(1200, 500, 300, 600), ref = 4990, fixedOverride = 200)
-        assertEquals(channel, channel.withListing(ListingChange()))
-        assertEquals(channel.copy(ref = null), channel.withListing(ListingChange(ref = Replacement(null))))
-        assertEquals(channel.copy(fixedOverride = 0), channel.withListing(ListingChange(fixedOverride = Replacement(0))))
-        invalid { channel.withListing(ListingChange(ref = Replacement(0))) }
-        invalid { channel.withListing(ListingChange(fixedOverride = Replacement(-1))) }
-
-        assertEquals(channel, channel.visibleTo(CostFields.ALL))
-        val noPrices = channel.visibleTo(CostFields(costs = true, prices = false, margin = true))
-        assertNull(noPrices.ref)
-        assertEquals(channel.rates, noPrices.rates)
-        val noMargin = channel.visibleTo(CostFields(costs = true, prices = true, margin = false))
-        assertEquals(ChannelRates(), noMargin.rates)
-        assertNull(noMargin.fixedOverride)
-        assertEquals(4990L, noMargin.ref)
-    }
 
     @Test fun saleNormalizesPricesAndKeepsTheChannelSnapshot() {
         val product = UUID.randomUUID()
@@ -117,7 +39,7 @@ class CommercialRulesTest {
 
         // Auditoria 1.7: a referência vem de Custos pelo canal; a repetição conserva a referência gravada.
         val viaChannel = Sale.confirm(sale.id, product, day, "-", 1, "1", channelId = "ml")
-        val fresh = viaChannel.ofChannel(null, { SalesChannels.DEFAULTS.getValue(it) }) { "15".toBigDecimal() }
+        val fresh = viaChannel.ofChannel(null, { mapOf("ml" to "Mercado Livre").getValue(it) }) { "15".toBigDecimal() }
         assertEquals("Mercado Livre", fresh.channel)
         assertEquals("15.00", fresh.referencePrice.toString())
         assertNull(viaChannel.ofChannel(null, { "ML" }) { null }.referencePrice)

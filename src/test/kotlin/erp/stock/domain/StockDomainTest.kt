@@ -1,6 +1,7 @@
 package erp.stock.domain
 
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.stock.api.MovementKind
 import erp.stock.api.Separation
@@ -78,5 +79,26 @@ class StockDomainTest {
         // Consumo atendido: as entradas seguintes ficam intactas.
         assertEquals(listOf(first.movement to q("2")), allocateLots(listOf(first, second), q("2")))
         assertEquals(emptyList<Pair<UUID, Quantity>>(), allocateLots(listOf(first), Quantity.ZERO))
+    }
+
+    @Test fun stockListKeepsTheBalanceUnitButShowsTheCurrentName() {
+        val material = id()
+        val (plate, box) = id() to id()
+        val renamed = StockAccount(material, "12345", "Subproduto", box, "CX")
+        val stored = StockAccount(material, "MP-001", "MDF Cru", plate, "PL")
+        val listed = listedAccounts(mapOf(material to renamed), mapOf(material to stored)).single()
+        assertEquals(StockAccount(material, "12345", "Subproduto", plate, "PL"), listed)
+        val removed = listedAccounts(emptyMap(), mapOf(material to stored)).single()
+        assertEquals(stored, removed)
+    }
+
+    @Test fun openingCostKeepsCentsAndSkipsTheValueAlreadyStored() {
+        assertEquals(Money.of("35.9".toBigDecimal()), OpeningCost.change(null, "35.9"))
+        assertEquals(Money.of("36".toBigDecimal()), OpeningCost.change("35.90".toBigDecimal(), "36"))
+        assertEquals(Money.ZERO, OpeningCost.change(null, "0"))
+        assertNull(OpeningCost.change("35.90".toBigDecimal(), "35.9"))
+        for (text in listOf("35.901", "-1", "", "1e3", "1000000000.01")) {
+            assertThrows<DomainError>(text) { OpeningCost.change(null, text) }
+        }
     }
 }

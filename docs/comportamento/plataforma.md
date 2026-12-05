@@ -49,12 +49,12 @@ A plataforma não tem tela. A interface não consulta `GET /api/ready` nem `GET 
 | `BusinessDate.of`: data entre 01/01/2000 e hoje no fuso da fábrica. | 400 "Informe uma data entre 01/01/2000 e hoje" | `KernelInputsTest#businessDatesStayBetween2000AndToday()` |
 | `BusinessDate.period`: período entre 2000 e 2100 e de no máximo 1 ano. | 400 "Informe um período entre 2000 e 2100" / "O período máximo é de 1 ano" | `KernelInputsTest#businessDatesStayBetween2000AndToday()` |
 | Dinheiro digitado (`isMoneyText`/`moneyText`): `\d{1,13}(\.\d{1,2})?`, de zero até o teto; `Money` sempre com 2 casas, arredondado meio para cima; `cents` exato. | 400 com a mensagem do chamador | `KernelInputsTest#moneyHasTwoPlacesAndACeiling()`, `KernelInputsTest#centsAreExactAndShareTheUnitPriceCeiling()`, `KernelValuesTest#moneyKeepsCentsAndComparesByValue()` |
-| Tetos (`Caps`): kits 1.000.000; unidades 100.000.000; preço unitário R$ 1.000.000.000; documento R$ 100.000.000.000. | 400 | `KernelInputsTest#integersHaveACeiling()`, `KernelInputsTest#moneyHasTwoPlacesAndACeiling()` |
-| `integerAtLeast`: inteiro JSON estrito (sem texto nem fração) entre mínimo e `Caps.UNITS`. | 400 "Informe um número inteiro a partir de N" | `KernelInputsTest#integersHaveACeiling()` |
+| Tetos (`Caps`): kits 1.000.000; unidades 100.000.000; preço unitário R$ 1.000.000.000; documento R$ 100.000.000.000. | 400 | `ValueJsonTest#integersHaveACeiling()`, `KernelInputsTest#moneyHasTwoPlacesAndACeiling()` |
+| `integerAtLeast`: inteiro JSON estrito (sem texto nem fração) entre mínimo e `Caps.UNITS`. | 400 "Informe um número inteiro a partir de N" | `ValueJsonTest#integersHaveACeiling()` |
 | `DecimalText`: até 12 inteiros e 6 casas, sem arredondamento; `parsePositive` recusa zero. | 400 com a mensagem do chamador | `FoundationRulesTest#positiveDecimalsRejectZero()`, `KernelValuesTest#decimalHelpersAndReason()` |
 | `Quantity` exata, igual pelo valor, texto sem zeros à direita; `fitsMaterialLedger` aceita só positivos < 10¹² com até 6 casas. | — | `KernelValuesTest#quantityIsExactAndPlain()`, `KernelValuesTest#decimalHelpersAndReason()` |
 | `Reason.of`: motivo limpo por `Text.clean` (NFKC, sem caracteres invisíveis, aparado) de 1 a 500 caracteres; motivo só de invisíveis é recusado. | 400 "Informe um motivo de até 500 caracteres" | `KernelValuesTest#decimalHelpersAndReason()`, `KernelValuesTest#reasonDropsInvisibleCharacters()` |
-| `stored`: chave desconhecida lida do banco é dado corrompido (`error`), não erro de validação. | 500 "Chave desconhecida: …" | `KernelValuesTest#storedKeysResolveAndAnUnknownOneIsCorruptData()` |
+| `stored`: chave desconhecida lida do banco é dado corrompido (`error`), não erro de validação. | 500 "Chave desconhecida: …" | `AuthorityTest#storedKeysResolveAndAnUnknownOneIsCorruptData()` |
 
 ### Paginação e busca (`Paging.kt`)
 
@@ -69,10 +69,10 @@ A plataforma não tem tela. A interface não consulta `GET /api/ready` nem `GET 
 
 | Regra | Erro e mensagem | Prova |
 |---|---|---|
-| `Money` e `Quantity` trafegam como texto decimal (`"10.00"`, `"0.5"`). | — | `KernelValuesTest#valuesTravelAsDecimalText()` |
+| `Money` e `Quantity` trafegam como texto decimal (`"10.00"`, `"0.5"`). | — | `ValueJsonTest#valuesTravelAsDecimalText()` |
 | Enums trafegam pelo `toString` (chave `Keyed`), na leitura e na escrita. | — | `DomainJsonContractTest#domainJsonMatchesTheRecordedContract()` |
-| `Shown` é escrito em português: `Reais` → `R$ 1.234,50` (pt-BR, `#,##0.00`), `Percent` → `12,5%`, `Plain` → o texto. | — | `KernelValuesTest#shownMoneyIsWrittenInBrazilianPortugueseWithThousands()`; `ProductionOrderTest#checksPartialInternalProductionAndReconcilesTheConsumedPlatesAtClosure()` |
-| Limites de leitura (auditoria 2.13): documento 4 MiB, texto 1 MiB, número 40 dígitos, aninhamento 64, nome 256. | 400 "Dados inválidos" | `KernelInputsTest#jsonReadingHasLimits()` |
+| `Shown` é escrito em português: `Reais` → `R$ 1.234,50` (pt-BR, `#,##0.00`), `Percent` → `12,5%`, `Plain` → o texto. | — | `ValueJsonTest#shownMoneyIsWrittenInBrazilianPortugueseWithThousands()`; `ProductionOrderTest#checksPartialInternalProductionAndReconcilesTheConsumedPlatesAtClosure()` |
+| Limites de leitura (auditoria 2.13): documento 4 MiB, texto 1 MiB, número 40 dígitos, aninhamento 64, nome 256. | 400 "Dados inválidos" | `ValueJsonTest#jsonReadingHasLimits()` |
 | Corpo recusado não é lido além de 1 MB (`server.tomcat.max-swallow-size`, auditoria 4.5). O teste fixa a configuração: o MockMvc não passa pelo Tomcat. | — | `PlatformCharacterizationTest#theServerSwallowsAtMostOneMegabyteAndTrustsTheLocalProxyHeaders()` |
 
 ### Migrações (`Migrations.kt`, ADR 0011)

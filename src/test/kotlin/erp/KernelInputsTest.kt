@@ -12,8 +12,6 @@ import erp.shared.kernel.Text
 import erp.shared.kernel.isMoneyText
 import erp.shared.kernel.moneyText
 import erp.shared.kernel.pageCursor
-import erp.shared.web.READ_LIMITS
-import erp.shared.web.integerAtLeast
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -21,9 +19,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import tools.jackson.core.exc.StreamConstraintsException
-import tools.jackson.core.json.JsonFactory
-import tools.jackson.databind.json.JsonMapper
 import java.time.LocalDate
 
 /** Auditoria 1.2: o que a auditoria tentou digitar é recusado pelos tipos do núcleo, com mensagem fixa. */
@@ -93,20 +88,6 @@ class KernelInputsTest {
         assertTrue(isMoneyText("100000000000", Caps.DOCUMENT))
         assertFalse(isMoneyText("100000000000.01", Caps.DOCUMENT))
         assertFalse(isMoneyText("1.234", Caps.DOCUMENT))
-    }
-
-    @Test fun integersHaveACeiling() {
-        val json = JsonMapper.builder().build()
-        assertEquals(Caps.KITS, json.readTree("${Caps.KITS}").integerAtLeast(1, "Kits", Caps.KITS))
-        for (bad in listOf("0", "-1", "${Caps.KITS + 1}", "1.5", "\"7\"", "1e18", "2147483648")) {
-            assertEquals("Kits", assertThrows<DomainError.Invalid> { json.readTree(bad).integerAtLeast(1, "Kits", Caps.KITS) }.message, bad)
-        }
-    }
-
-    @Test fun jsonReadingHasLimits() {
-        val mapper = JsonMapper.builder(JsonFactory.builder().streamReadConstraints(READ_LIMITS).build()).build()
-        assertThrows<StreamConstraintsException> { mapper.readTree("[".repeat(65) + "]".repeat(65)) }
-        assertThrows<StreamConstraintsException> { mapper.readTree("1" + "0".repeat(40)) }
     }
 
     @Test fun pageCarriesTheCursorOfTheLastShownRowOnlyWhenAnotherPageExists() {

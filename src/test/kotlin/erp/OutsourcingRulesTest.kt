@@ -23,6 +23,19 @@ import java.util.UUID
 /** Envio a terceiros: capacidade da OS e destino das peças devolvidas, sem banco. */
 @Tag("unit")
 class OutsourcingRulesTest {
+    private fun id() = UUID.randomUUID()
+    private val lotDay = LocalDate.parse("2026-11-02")
+
+    private fun externalLot(
+        quantity: Int,
+        completion: Boolean,
+        deliveries: List<Delivery> = emptyList(),
+        supplements: List<Supplement> = emptyList(),
+    ) = ExternalLot(
+        id = id(), orderId = id(), pieceIndex = 0, partner = "Pintora", date = lotDay, quantity = quantity,
+        unitPrice = Money.of("1.50".toBigDecimal()), unit = ContractUnit.PIECE, releasedOn = null, deliveries = deliveries,
+        supplements = supplements, lotNumber = 1, releaseOnCompletion = completion,
+    )
     private val day = LocalDate.parse("2026-11-20")
     private val pieces = Dispatch.of(UUID.randomUUID(), ContractUnit.PIECE, 0, "Pintura Silva", day, 5, "1.50")
     private val kits = Dispatch.of(UUID.randomUUID(), ContractUnit.KIT, null, "Montagem Lima", day, 5, "3")
@@ -164,5 +177,75 @@ class OutsourcingRulesTest {
             "A peça Roda desta OS não está ligada a uma peça cadastrada: só peças do cadastro vão a terceiros",
             conflict { ReturnTarget.forPiece("Roda", null, materials) }.message,
         )
+    }
+
+    @Test fun externalLotKeepsPhysicalBalanceOnEveryDayAndReleasesOnCompletion() {
+        val loss = Delivery(id(), lotDay.plusDays(2), 0, 2, "Quebra")
+        val open = externalLot(10, completion = true, listOf(Delivery(id(), lotDay.plusDays(1), 6, 0, "Parcial"), loss))
+        assertEquals(6, open.delivered)
+        assertEquals(4L, open.pending)
+        assertEquals(2L, open.withPartner)
+        assertEquals("9.00", open.serviceOnReturned.toString())
+        assertThrows<DomainError.Conflict> { open.requireAccepts(Delivery(id(), lotDay.plusDays(3), 3, 0, "Excesso")) }
+        assertThrows<DomainError.Conflict> { open.requireAccepts(Delivery(id(), lotDay.minusDays(1), 1, 0, "Antes do envio")) }
+
+        val supplement = Supplement(id(), lotDay.plusDays(3), 2, "Reposição")
+        open.requireAccepts(supplement)
+        assertThrows<DomainError.Conflict> { open.requireAccepts(supplement.copy(id = id(), quantity = 3)) }
+        assertThrows<DomainError.Conflict> { externalLot(10, completion = false).requireAccepts(supplement) }
+
+        val refilled = open.copy(supplements = listOf(supplement))
+        val last = Delivery(id(), lotDay.plusDays(4), 4, 0, "Final")
+        refilled.requireAccepts(last)
+        assertEquals(lotDay.plusDays(4), refilled.completionOn(last))
+        assertNull(externalLot(10, completion = false).completionOn(Delivery(id(), lotDay, 10, 0, "Tudo")))
+    }
+
+    @Test fun externalLotReplaysOnlyIdenticalRecords() {
+        val delivery = Delivery(id(), lotDay, 1, 0, "Volta")
+        val recorded = externalLot(5, completion = true, listOf(delivery.copy(kitReceiptId = id())))
+        assertTrue(recorded.hasRecorded(delivery))
+        assertFalse(recorded.hasRecorded(delivery.copy(id = id())))
+        assertThrows<DomainError.Conflict> { recorded.hasRecorded(delivery.copy(returned = 2)) }
+        assertThrows<DomainError.Invalid> { Delivery(id(), lotDay, 0, 0, "Nada") }
+        assertThrows<DomainError.Invalid> { Supplement(id(), lotDay, 1, "") }
+    }
+
+    @Test fun dispatchValidatesPartnerPriceAndPiece() {
+        val order = id()
+        val kit = Dispatch.of(order, ContractUnit.KIT, 3, " Montadora ", lotDay, 5, "2.5")
+        assertEquals(-1, kit.pieceIndex)
+        assertEquals("Montadora", kit.partner)
+        assertEquals("2.50", kit.unitPrice.toString())
+        assertThrows<DomainError.Invalid> { Dispatch.of(order, ContractUnit.PIECE, null, "Pintora", lotDay, 5, "1") }
+        fun partner(size: Int) = Dispatch.of(order, ContractUnit.KIT, 3, "M".repeat(size), lotDay, 5, "1").partner.length
+        for (size in listOf(1, 160)) assertEquals(size, partner(size))
+        assertThrows<DomainError.Invalid> { partner(161) }
+        assertThrows<DomainError.Invalid> { Dispatch.of(order, ContractUnit.PIECE, 0, "Pintora", lotDay, 5, "1.001") }
+        val piece = Dispatch.of(order, ContractUnit.PIECE, 0, "Pintora", lotDay, 5, "1.5")
+        val stored = externalLot(5, completion = true).copy(orderId = order)
+        stored.requireSameAs(piece)
+        assertThrows<DomainError.Conflict> { stored.requireSameAs(piece.copy(quantity = 6)) }
+    }
+
+    @Test fun pieceContractRequiresAnExistingPiece() {
+        assertThrows<DomainError.Invalid> {
+            Dispatch.of(UUID.randomUUID(), ContractUnit.PIECE, -1, "Pintora", LocalDate.parse("2026-11-02"), 5, "1")
+        }
+    }
+
+    @Test fun returnsAndSupplementsNeedNoteAndQuantity() {
+        val day = LocalDate.parse("2026-11-02")
+        val long = "x".repeat(501)
+        for (invalid in listOf(
+            { Delivery(UUID.randomUUID(), day, 1, 0, long) },
+            { Delivery(UUID.randomUUID(), day, -1, 2, "Retorno") },
+            { Delivery(UUID.randomUUID(), day, 2, -1, "Retorno") },
+            { Delivery(UUID.randomUUID(), day, 0, 0, "Retorno") },
+            { Supplement(UUID.randomUUID(), day, 1, long) },
+            { Supplement(UUID.randomUUID(), day, 0, "Complemento") },
+        )) {
+            assertThrows<DomainError.Invalid> { invalid() }
+        }
     }
 }
