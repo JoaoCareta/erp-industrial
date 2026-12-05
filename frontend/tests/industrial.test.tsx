@@ -74,7 +74,7 @@ test("compras filtram período e fornecedor e estornam pela origem", async () =>
     quantity: "10",
     amount: "140.56",
   });
-  await field("Material do resumo", "mdf");
+  await field("Material", "mdf");
   await field("Pesquisar fornecedor", "Serr");
   await field("Data inicial", "2026-11-26");
   await field("Data final", "2026-11-28");

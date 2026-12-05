@@ -37,7 +37,7 @@ test("compra aberta pelo painel mantém a origem, permite voltar ao histórico e
   fireEvent.click(screen.getByRole("button", { name: "Ver todas as compras" }));
   expect(await within(list).findByText(/Serraria A/)).toBeTruthy();
   expect(screen.queryByText("Estornar compra")).toBeNull();
-  fireEvent.change(screen.getByLabelText("Material do resumo"), { target: { value: plate.id } });
+  fireEvent.change(screen.getByLabelText("Material"), { target: { value: plate.id } });
   fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
   await screen.findByText(/Último preço: — · Custo médio: —/);
   expect(summaryAttempts).toBe(2);

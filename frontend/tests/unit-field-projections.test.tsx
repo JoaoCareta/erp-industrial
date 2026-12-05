@@ -68,7 +68,7 @@ test("compras exibe fornecedores, materiais e quantidades quando o gasto está o
     "purchases/summary?materialId=m&supplier=": { quantity: "12", amount: null, average: null, last: null },
   });
   renderWithPlant(<PurchasesPage />, { api });
-  fireEvent.change(await screen.findByLabelText("Material do resumo"), { target: { value: "m" } });
+  fireEvent.change(await screen.findByLabelText("Material"), { target: { value: "m" } });
   await screen.findByText("Quantidade: 12");
   expect(await screen.findByText(/Metal · Chapa · 12/)).toBeTruthy();
   expect(screen.queryByText(/R\$|Gasto|Último preço/)).toBeNull();

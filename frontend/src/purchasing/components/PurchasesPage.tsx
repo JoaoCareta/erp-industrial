@@ -53,7 +53,7 @@ function Filters({
   return (
     <>
       <label>
-        Material do resumo{" "}
+        Material{" "}
         <select value={filter.material} onChange={(e) => set({ ...filter, material: e.target.value })}>
           <option value="">Todos</option>
           {materials.map((m) => (

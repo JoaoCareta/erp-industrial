@@ -24,7 +24,7 @@ const summaries = (fn: ReturnType<typeof api>) =>
 test("o resumo de compras espera a digitação do fornecedor, como a lista", async () => {
   const fn = api();
   renderWithPlant(<PurchasesPage />, { api: fn });
-  await field("Material do resumo", "mdf");
+  await field("Material", "mdf");
   await field("Pesquisar fornecedor", " S");
   await field("Pesquisar fornecedor", " Se");
   await field("Pesquisar fornecedor", " Serr ");
@@ -34,6 +34,6 @@ test("o resumo de compras espera a digitação do fornecedor, como a lista", asy
 
 test("o resumo de compras mostra último preço e custo médio em reais", async () => {
   renderWithPlant(<PurchasesPage />, { api: api() });
-  await field("Material do resumo", "mdf");
+  await field("Material", "mdf");
   expect(await screen.findByText("Último preço: R$ 14,00 · Custo médio: R$ 12,50", { exact: false })).toBeTruthy();
 });
