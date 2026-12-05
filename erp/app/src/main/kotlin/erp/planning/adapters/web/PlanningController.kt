@@ -21,8 +21,8 @@ import erp.planning.domain.PartEvent
 import erp.planning.domain.PartMove
 import erp.planning.domain.PartMoveKind
 import erp.shared.kernel.BusinessDate
-import erp.shared.kernel.Limits
 import erp.shared.kernel.Page
+import erp.shared.kernel.Reason
 import erp.shared.kernel.ensure
 import erp.shared.web.integerAtLeast
 import erp.stock.api.Separation
@@ -81,9 +81,7 @@ class PlanningController(
     @RequiresAction(Permission.PLANNING_OPEN, Permission.PLANNING_WRITE)
     fun move(access: PlantAccess, @PathVariable key: UUID, @RequestBody input: PieceMove): PartEvent {
         val quantity = input.quantity.integerAtLeast(1)
-        val reason = input.reason.trim()
-        ensure(reason.length in 1..Limits.NOTE) { "Informe um motivo de até ${Limits.NOTE} caracteres" }
-        val move = PartMove(key, input.partId, PartMoveKind.parse(input.kind), quantity, reason, input.origin)
+        val move = PartMove(key, input.partId, PartMoveKind.parse(input.kind), quantity, Reason.of(input.reason).text, input.origin)
         return moves.move(access.group, access.plant, move, access.actor)
     }
 

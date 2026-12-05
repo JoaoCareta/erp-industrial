@@ -31,6 +31,7 @@ import erp.sales.api.SaleReturned
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Reason
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -2459,18 +2460,17 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(7, get(moves)["items"].size())
     }
 
-    /**
-     * Caracterização (Fase 0): o motivo do movimento de peças só passa por `trim`, não por `Reason.of`; um motivo feito só de
-     * caracteres invisíveis é gravado e aparece vazio no histórico. Estranheza registrada, não corrigida aqui.
-     */
-    @Test fun pieceMoveAcceptsAReasonMadeOnlyOfInvisibleCharacters() {
+    /** O motivo do movimento de peças passa por `Reason.of`, como os outros motivos: só caracteres invisíveis é recusado (FC1). */
+    @Test fun pieceMoveRefusesAReasonMadeOnlyOfInvisibleCharacters() {
         publish()
         val moves = "/api/units/$plant/planning/movements"
-        val invisible = "​⁠"
-        val body = mapOf("partId" to wheel, "kind" to "opening", "quantity" to 1, "reason" to invisible)
-        assertEquals(invisible, put("$moves/${UUID.randomUUID()}", body)["reason"].stringValue())
-        assertEquals(invisible, get(moves)["items"].single()["reason"].stringValue())
-        put("$moves/${UUID.randomUUID()}", body + mapOf("kind" to "reserve", "reason" to " "), 400)
+        val body = mapOf("partId" to wheel, "kind" to "opening", "quantity" to 1)
+        for (reason in listOf("​⁠", " ", "x".repeat(Reason.MAX_LENGTH + 1))) {
+            val error = put("$moves/${UUID.randomUUID()}", body + ("reason" to reason), 400)["error"].stringValue()
+            assertEquals("Informe um motivo de até ${Reason.MAX_LENGTH} caracteres", error)
+        }
+        assertEquals(0, get(moves)["items"].size())
+        assertEquals("Abertura", put("$moves/${UUID.randomUUID()}", body + ("reason" to "  Abertura​ "))["reason"].stringValue())
     }
 
     @Test fun costingReadsTheRoutingStagesAndValuesOnlyOrdersThatSupplyAnIntermediate() {
