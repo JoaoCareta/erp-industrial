@@ -40,7 +40,9 @@ const parsers: Record<Page, (text: Read) => Route> = {
 
 export function toSearch(route: Route): string {
   const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(route)) if (value !== undefined) params.set(key, String(value));
+  // Toda rota tem só textos e números (Route): nenhum valor vira "[object Object]".
+  const entries = Object.entries(route) as [string, string | number | undefined][];
+  for (const [key, value] of entries) if (value !== undefined) params.set(key, String(value));
   return "?" + params.toString();
 }
 
