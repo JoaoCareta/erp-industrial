@@ -3,9 +3,11 @@ package erp
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Caps
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.Login
 import erp.shared.kernel.Money
 import erp.shared.kernel.Page
+import erp.shared.kernel.Search
 import erp.shared.kernel.Text
 import erp.shared.kernel.isMoneyText
 import erp.shared.kernel.moneyText
@@ -14,6 +16,7 @@ import erp.shared.web.READ_LIMITS
 import erp.shared.web.integerAtLeast
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -115,5 +118,16 @@ class KernelInputsTest {
         assertEquals(7L to "a", pageCursor("7~a", 2) { it[0].toLong() to it[1] })
         assertEquals(null, pageCursor(null, 1) { it })
         for (bad in listOf("7", "x~a")) assertThrows<DomainError.Invalid> { pageCursor(bad, 2) { it[0].toLong() } }
+    }
+
+    /** Caracterização (Fase 0): a busca das listas é limpa, limitada e acha `%`, `_` e `\` como texto; `in (...)` vai em lotes de 500. */
+    @Test fun searchIsCleanBoundedAndMatchesLikeWildcardsLiterally() {
+        assertNull(Search.of(null))
+        assertNull(Search.of(" ​ "))
+        assertEquals("Ana", Search.of(" A\u0000na "))
+        assertEquals("x".repeat(Search.MAX), Search.of("x".repeat(Search.MAX)))
+        assertEquals("Busque com até 100 caracteres", assertThrows<DomainError.Invalid> { Search.of("x".repeat(Search.MAX + 1)) }.message)
+        assertEquals("%50\\% a\\_b c\\\\d%", Search.contains("50% a_b c\\d"))
+        assertEquals(500, IN_CHUNK)
     }
 }

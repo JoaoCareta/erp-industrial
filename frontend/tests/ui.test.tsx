@@ -356,3 +356,11 @@ test("o item Equipe só aparece para quem tem algum setor para consultar", () =>
   expect(pages(plant.sectors)).toEqual(["team", "engineering"]);
   expect(pages(plant.sectors, true)).toEqual(["team"]);
 });
+test("Estoque e Ordens de produção seguem a ação antiga na unidade legada e a do perfil na gerenciada", () => {
+  const pages = (actions: Parameters<typeof visibleMenu>[0]["actions"], managed = false) =>
+    visibleMenu({ ...plant, sectors: [], managed, actions }).map((e) => e.page);
+  expect(pages(["stock.read", "production.read"])).toEqual(["stock", "kanban", "orders"]);
+  expect(pages(["stock.unit", "orders.open"])).toEqual([]);
+  expect(pages(["stock.unit", "orders.open"], true)).toEqual(["stock", "orders"]);
+  expect(pages(["stock.read", "stock.open", "production.read"], true)).toEqual([]);
+});

@@ -137,6 +137,13 @@ class DomainRulesTest {
         assertEquals(ShiftEventKind.STAGE, stored<ShiftEventKind>(ShiftEventKind.STAGE.key))
     }
 
+    /** Caracterização (Fase 0): o servidor recusa o período do painel acima de 1 ano, como a tela. */
+    @Test fun shiftPeriodLastsAtMostOneYear() {
+        assertEquals(day.plusYears(1), ShiftPeriod.of(day, day.plusYears(1), null) { ZoneId.of("UTC") }.until)
+        val error = assertThrows<DomainError.Invalid> { ShiftPeriod.of(day, day.plusYears(1).plusDays(1), null) { ZoneId.of("UTC") } }
+        assertEquals("O período máximo é de 1 ano", error.message)
+    }
+
     @Test fun internalCostSpreadsTheFinalTotalOverApprovedUnits() {
         val basis = InternalCost("1.25".toBigDecimal(), "Ensaio", null)
         val uses = listOf(LotUse(id(), id(), id(), Quantity.of("3".toBigDecimal())))

@@ -28,6 +28,25 @@ class JourneyTest @Autowired constructor(val mvc: MockMvc, val db: org.springfra
         }
     }
 
+    /** Caracterização (Fase 0): a unidade sem calendário próprio anuncia o fuso de São Paulo. */
+    @Test fun aPlantWithoutCalendarUsesSaoPauloTime() {
+        val account = java.util.UUID.randomUUID()
+        db.update("insert into plant(id,group_id,name) values('sem-calendario','mundo-eduk','Sem calendário')")
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values(?,'mundo-eduk',?,?,'Sem calendário')",
+            account,
+            System.getenv("OIDC_ISSUER"),
+            account.toString(),
+        )
+        db.update("insert into user_policy(plant_id,account_id) values('sem-calendario',?)", account)
+        assertEquals(0, db.queryForObject("select count(*) from plant_calendar where plant_id='sem-calendario'", Int::class.java))
+        mvc.get("/api/me/context") { with(principal(account.toString())) }.andExpect {
+            status { isOk() }
+            jsonPath("$.units[0].id") { value("sem-calendario") }
+            jsonPath("$.units[0].timeZone") { value("America/Sao_Paulo") }
+        }
+    }
+
     /** Abrir a equipe do setor não basta para ver os nomes: sem `team.data.people`, a lista volta vazia. */
     @Test fun teamWithoutThePeopleFieldIsEmpty() {
         val account = java.util.UUID.randomUUID()

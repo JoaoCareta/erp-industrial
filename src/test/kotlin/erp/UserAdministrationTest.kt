@@ -4,6 +4,8 @@ import erp.access.api.AdministrationChanged
 import erp.access.api.Permission
 import erp.access.application.AuthorizationService
 import erp.access.application.DirectoryIdentity
+import erp.access.application.TeamAdministrationService
+import erp.access.domain.SectorInput
 import erp.access.domain.personId
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
@@ -38,6 +40,8 @@ import java.util.UUID
 @RecordApplicationEvents
 class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: JdbcTemplate, val access: AuthorizationService) {
     @MockitoBean lateinit var identity: DirectoryIdentity
+
+    @Autowired lateinit var teams: TeamAdministrationService
     val issuer = System.getenv("OIDC_ISSUER")
     val admin = "00000000-0000-4000-8000-000000000002"
     val leader = "00000000-0000-4000-8000-000000000001"
@@ -98,6 +102,39 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             jsonPath("$.items[?(@.name == 'Líder Birigui')]") { isEmpty() }
             jsonPath("$.items[?(@.name == 'Administrador' && @.administrator == true)]") { isNotEmpty() }
         }
+    }
+
+    /** Caracterização (Fase 0): pela rota, a unidade inexistente é negada antes do serviço; o serviço responde 404. */
+    @Test fun aWriteToAMissingPlantIsForbiddenByTheRouteAndNotFoundInTheService() {
+        mvc.post("/api/units/inexistente/user-administration/sectors") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = """{"name":"Pintura"}"""
+        }.andExpect { status { isForbidden() } }
+        val error = assertThrows(DomainError.NotFound::class.java) {
+            teams.createSector(actor(token(admin)), PlantId("inexistente"), SectorInput("Pintura"))
+        }
+        assertEquals("Unidade não encontrada", error.message)
+    }
+
+    /** Caracterização (Fase 0): o login de outra conta do mesmo emissor é recusado antes de chegar ao diretório. */
+    @Test fun aLoginAlreadyUsedByAnotherAccountIsAConflict() {
+        val taken = UUID.randomUUID()
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name,directory_login) values(?,'mundo-eduk',?,?,'Dona do login','Repetido')",
+            taken,
+            issuer,
+            taken.toString(),
+        )
+        mvc.post("$path/people") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = """{"id":"${UUID.randomUUID()}","name":"Outra","login":"repetido","temporaryPassword":"temporaria-repetida"}"""
+        }.andExpect {
+            status { isConflict() }
+            jsonPath("$.error") { value("Login já cadastrado") }
+        }
+        verifyNoInteractions(identity)
     }
 
     @Test fun peopleListIsPagedSearchedAndEachPersonIsReadAlone() {

@@ -12,7 +12,7 @@ A plataforma não tem tela. A interface não consulta `GET /api/ready` nem `GET 
 |---|---|---|---|
 | `GET /api/ready` | pública (`@PublicRoute`, em `PUBLIC_ROUTES`, `permitAll`) | Responde `{"ready": true}` com 200 quando todo módulo do Flyway carregado (plataforma, ERP e, com `ERP_DEMO=true`, demonstração) tem ao menos uma migração aplicada e nenhuma falhada **e** o diretório de identidades está configurado (`ERP_DIRECTORY_BASE`, `ERP_DIRECTORY_CLIENT` e `ERP_DIRECTORY_SECRET` não vazios, sem contatar o Keycloak); senão `{"ready": false}` com 503. Não detalha o estado interno. | `ContractTest#declaredResponsesAreTheOnesTheRoutesProduce()`, `ReadinessTest#readyOnlyWithMigrationsAndDirectory()`, `ReadinessTest#notReadyWithoutAppliedMigrationsOrDirectory()`, `ReadinessTest#notReadyWithAFailedMigration()`, `ReadinessTest#notReadyWhileAnyModuleLacksMigrations()`, `EngineeringTest#httpErrorsAndReadiness()` |
 | `GET /api/ready/detail` | conta autenticada (`@SignedInRoute`); sem token 401 | Devolve `{"migrations": <total de migrações aplicadas sem falha em todos os módulos>, "directoryConfigured": <bool>}`. | `ContractTest#declaredResponsesAreTheOnesTheRoutesProduce()`, `ReadinessTest#readyOnlyWithMigrationsAndDirectory()`, `EngineeringTest#httpErrorsAndReadiness()` |
-| `* /error` | conta autenticada (fora de `PUBLIC_ROUTES`); sem token 401 | Rota do Spring (`BasicErrorController`) para onde o servidor desvia um erro não tratado: responde com o status do erro e sem a mensagem da exceção (`server.error.include-message=never`). Nenhuma tela a chama. | **sem prova** |
+| `* /error` | conta autenticada (fora de `PUBLIC_ROUTES`); sem token 401 | Rota do Spring (`BasicErrorController`) para onde o servidor desvia um erro não tratado: responde com o status do erro e sem a mensagem da exceção (`server.error.include-message=never`). Nenhuma tela a chama. | `PlatformCharacterizationTest#unhandledErrorsAnswerWithTheirStatusAndWithoutTheExceptionMessage()` |
 
 ## Regras de negócio
 
@@ -38,7 +38,7 @@ A plataforma não tem tela. A interface não consulta `GET /api/ready` nem `GET 
 | `DomainError.Unavailable` vira 503 com a mensagem. | 503 | `FoundationRulesTest#unavailableDependencyAnswers503WithMessage()` |
 | `DomainError.Forbidden` vira 403 **sem corpo**: a negativa não revela se a unidade, o recurso ou a ação existem. | 403 vazio | `JourneyTest#sectorAndSuspension()` |
 | `IllegalArgumentException`, `HttpMessageNotReadableException` e `MethodArgumentTypeMismatchException` viram 400 com a mensagem fixa, sem o texto da biblioteca (auditoria 2.16 e 3.7). | 400 "Dados inválidos" | `WebErrorsTest#malformedInputGetsAFixedMessage()` |
-| `server.error.include-message=never`: erros não tratados não expõem a mensagem. | 500 sem mensagem | **sem prova** |
+| `server.error.include-message=never`: erros não tratados não expõem a mensagem. | 500 sem mensagem | `PlatformCharacterizationTest#unhandledErrorsAnswerWithTheirStatusAndWithoutTheExceptionMessage()` |
 
 ### Entradas e valores do kernel (`shared/kernel`)
 
@@ -62,8 +62,8 @@ A plataforma não tem tela. A interface não consulta `GET /api/ready` nem `GET 
 |---|---|---|
 | Página de no máximo 100 itens; `next` é o cursor da última linha mostrada (chaves separadas por `~`) e é nulo na última página. | — | `KernelInputsTest#pageCarriesTheCursorOfTheLastShownRowOnlyWhenAnotherPageExists()` |
 | `pageCursor`: cursor com outro número de partes ou que não converte. | 400 "Página inválida" | `KernelInputsTest#pageCarriesTheCursorOfTheLastShownRowOnlyWhenAnotherPageExists()`, `UserAdministrationTest#peopleListIsPagedSearchedAndEachPersonIsReadAlone()` |
-| `Search.of`: texto limpo, vazio vira nulo, até 100 caracteres; `Search.contains` escapa `%`, `_` e `\`. | 400 "Busque com até 100 caracteres" | **sem prova** |
-| `IN_CHUNK`: listas `in (...)` em lotes de 500 parâmetros. | — | **sem prova** |
+| `Search.of`: texto limpo, vazio vira nulo, até 100 caracteres; `Search.contains` escapa `%`, `_` e `\`. | 400 "Busque com até 100 caracteres" | `KernelInputsTest#searchIsCleanBoundedAndMatchesLikeWildcardsLiterally()` |
+| `IN_CHUNK`: listas `in (...)` em lotes de 500 parâmetros. | — | `KernelInputsTest#searchIsCleanBoundedAndMatchesLikeWildcardsLiterally()` |
 
 ### JSON (`ValueJson.kt`, `Shown.kt`)
 
@@ -73,7 +73,7 @@ A plataforma não tem tela. A interface não consulta `GET /api/ready` nem `GET 
 | Enums trafegam pelo `toString` (chave `Keyed`), na leitura e na escrita. | — | `DomainJsonContractTest#domainJsonMatchesTheRecordedContract()` |
 | `Shown` é escrito em português: `Reais` → `R$ 1.234,50` (pt-BR, `#,##0.00`), `Percent` → `12,5%`, `Plain` → o texto. | — | `KernelValuesTest#shownMoneyIsWrittenInBrazilianPortugueseWithThousands()`; `ProductionOrderTest#checksPartialInternalProductionAndReconcilesTheConsumedPlatesAtClosure()` |
 | Limites de leitura (auditoria 2.13): documento 4 MiB, texto 1 MiB, número 40 dígitos, aninhamento 64, nome 256. | 400 "Dados inválidos" | `KernelInputsTest#jsonReadingHasLimits()` |
-| Corpo recusado não é lido além de 1 MB (`server.tomcat.max-swallow-size`, auditoria 4.5). | — | **sem prova** |
+| Corpo recusado não é lido além de 1 MB (`server.tomcat.max-swallow-size`, auditoria 4.5). O teste fixa a configuração: o MockMvc não passa pelo Tomcat. | — | `PlatformCharacterizationTest#theServerSwallowsAtMostOneMegabyteAndTrustsTheLocalProxyHeaders()` |
 
 ### Migrações (`Migrations.kt`, ADR 0011)
 
@@ -101,10 +101,10 @@ A plataforma não tem tela. A interface não consulta `GET /api/ready` nem `GET 
 |---|---|---|
 | Nenhuma consulta passa de 30 s (`connection-init-sql=set session max_statement_time=30`, auditoria P5.3). | erro do banco | `QueryLimitsTest#everyConnectionStopsAQueryAfterThirtySeconds()` |
 | Pool de 10 conexões (`hikari.maximum-pool-size`); o Painel usa no máximo 3. | 503 "Painel ocupado; tente de novo em instantes" | `ReportGateTest#reportsBeyondTheSlotsWaitAndThenGiveUp()` |
-| Isolamento padrão `READ_COMMITTED`: quem esperou uma trava vê o commit anterior. | — | **sem prova** |
-| `one(...)` exige exatamente um valor/linha; nulo é invariante quebrada (o projeto não usa `!!`). | 500 "Consulta sem valor: …" | **sem prova** |
-| `Clock` da aplicação em UTC (`Application.clock()`), substituível nos testes. | — | **sem prova** |
-| `ClientAddress.current()`: IP do pedido em curso para a auditoria, até 45 caracteres; atrás do proxy vale o `X-Forwarded-For` (`server.forward-headers-strategy=native`). | — | **sem prova** |
+| Isolamento padrão `READ_COMMITTED`: quem esperou uma trava vê o commit anterior. | — | `PlatformCharacterizationTest#everyPooledConnectionReadsCommittedData()` |
+| `one(...)` exige exatamente um valor/linha; nulo é invariante quebrada (o projeto não usa `!!`). | 500 "Consulta sem valor: …" (`IllegalStateException`); com o `RowMapper`, nenhuma ou mais de uma linha também falha | `PlatformCharacterizationTest#oneDemandsExactlyOneValueOrRow()` |
+| `Clock` da aplicação em UTC (`Application.clock()`), substituível nos testes. | — | `FoundationRulesTest#applicationClockIsUtc()` |
+| `ClientAddress.current()`: IP do pedido em curso para a auditoria, até 45 caracteres; atrás do proxy vale o `X-Forwarded-For` (`server.forward-headers-strategy=native`); fora de um pedido, nulo. | — | `FoundationRulesTest#clientAddressIsTheCurrentRequestAddressUpTo45Characters()`, `PlatformCharacterizationTest#theServerSwallowsAtMostOneMegabyteAndTrustsTheLocalProxyHeaders()` |
 
 ## Fatos publicados
 
@@ -113,7 +113,7 @@ O kernel define o contrato dos fatos; quem publica cada fato concreto é o conte
 | Fato | Quando | Quem consome | Prova |
 |---|---|---|---|
 | `PlantEvent` (interface: todo fato de fábrica) | Publicado na transação do comando de cada contexto; só depois de gravar e por último. | `PlantChangeRelay.on(PlantEvent)` do Painel, `@TransactionalEventListener(AFTER_COMMIT)`: avisa o Painel da fábrica. | `DashboardChangesTest#changesWakeOnlyTheFactoryAfterCommittedWrites()` |
-| `CatalogChanged(group)` | Engenharia muda o catálogo do grupo (`EngineeringServices`). | `PlantChangeRelay.on(CatalogChanged)`, `AFTER_COMMIT`: avisa todas as fábricas do grupo. | **sem prova** |
+| `CatalogChanged(group)` | Engenharia muda o catálogo do grupo (`EngineeringServices`). | `PlantChangeRelay.on(CatalogChanged)`, `AFTER_COMMIT`: avisa todas as fábricas do grupo. | `DashboardChangesTest#catalogChangesWakeEveryFactoryOfTheGroupAndAdministrationChangesOnlyItsPlant()` |
 
 ## Dados
 
@@ -148,12 +148,4 @@ Integrações: Spring Security como resource server OAuth2 (JWT do Keycloak, um 
 
 ## Lacunas
 
-- `server.error.include-message=never` (500 sem mensagem): **sem prova**.
-- `Search.of` (limite de 100 caracteres) e `Search.contains` (escape do `like`): **sem prova**.
-- `IN_CHUNK` (lotes de 500): **sem prova**.
-- `server.tomcat.max-swallow-size=1MB`: **sem prova**.
-- Isolamento `READ_COMMITTED` do pool: **sem prova**.
-- `Clock` em UTC da aplicação: **sem prova**.
-- `one(...)` falhando com "Consulta sem valor": **sem prova** (`BoundariesTest#noNotNullAssertion()` só proíbe `!!`).
-- `ClientAddress` (IP pelo `X-Forwarded-For`, 45 caracteres): **sem prova**.
-- Fato `CatalogChanged` acordando o Painel de todas as fábricas do grupo: **sem prova**.
+Nenhuma. As do rascunho ganharam teste de caracterização na Tarefa 0.6.

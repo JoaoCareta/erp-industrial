@@ -1,14 +1,18 @@
 package erp
 
+import erp.access.api.AdministrationChanged
 import erp.dashboard.adapters.web.FactoryChanges
 import erp.dashboard.adapters.web.FactoryRevision
 import erp.shared.kernel.Actor
+import erp.shared.kernel.CatalogChanged
+import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
@@ -26,7 +30,35 @@ class DashboardChangesTest @Autowired constructor(
     val json: ObjectMapper,
     val signals: FactoryChanges,
     val transactions: TransactionTemplate,
+    val events: ApplicationEventPublisher,
 ) {
+    /** Caracterização (Fase 0): o catálogo acorda todas as fábricas do grupo, e a administração só a sua, depois do commit. */
+    @Test fun catalogChangesWakeEveryFactoryOfTheGroupAndAdministrationChangesOnlyItsPlant() {
+        val group = UUID.randomUUID().toString()
+        val outsider = UUID.randomUUID().toString()
+        val plants = listOf("first-$group", "second-$group")
+        val foreign = "foreign-$outsider"
+        db.createGroup(group)
+        db.createGroup(outsider)
+        for (p in plants) db.update("insert into plant(id,group_id,name) values(?,?,?)", p, group, p)
+        db.update("insert into plant(id,group_id,name) values(?,?,?)", foreign, outsider, foreign)
+        val someone = Actor(System.getenv("OIDC_ISSUER"), "someone")
+        fun revision(plant: String) = (signals.listen(PlantId(plant), null, someone).result as FactoryRevision).revision
+        fun revisions() = (plants + foreign).associateWith(::revision)
+        val before = revisions()
+        transactions.executeWithoutResult {
+            events.publishEvent(CatalogChanged(GroupId(group)))
+            assertEquals(before, revisions())
+        }
+        val catalog = revisions()
+        for (p in plants) assertNotEquals(before[p], catalog[p])
+        assertEquals(before[foreign], catalog[foreign])
+        transactions.executeWithoutResult { events.publishEvent(AdministrationChanged(PlantId(plants[0]))) }
+        val administration = revisions()
+        assertNotEquals(catalog[plants[0]], administration[plants[0]])
+        assertEquals(catalog - plants[0], administration - plants[0])
+    }
+
     @Test fun changesWakeOnlyTheFactoryAfterCommittedWrites() {
         val group = UUID.randomUUID().toString()
         val plant = "factory-$group"

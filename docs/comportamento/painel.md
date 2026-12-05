@@ -36,13 +36,13 @@ Painel do turno: situação atual da fábrica (materiais a repor, produção por
 |---|---|---|
 | Início do período não depois do fim | 400 "Confira o período" | `DomainRulesTest#shiftPeriodUsesThePlantCalendarOrALegacyOffset()`; `ProductionOrderTest#filtersShiftPeriodsAndRejectsInvalidOnes()`; `ProductionOrderTest#managementRecognizesShipmentAndCommercialAdjustmentOnTheirOwnDates()` |
 | Período entre 2000 e 2100 | 400 "Informe um período entre 2000 e 2100" | `EntryIntegrityTest#absurdValuesAreRefusedWithAClearMessage()` |
-| Período de no máximo 1 ano | 400 "O período máximo é de 1 ano" (a tela não consulta e mostra "O período máximo é de 1 ano.") | `industrial.test.tsx › painel filtra datas, abre origem e só exibe áreas autorizadas` (tela); servidor **sem prova** |
+| Período de no máximo 1 ano | 400 "O período máximo é de 1 ano" (a tela não consulta e mostra "O período máximo é de 1 ano.") | `industrial.test.tsx › painel filtra datas, abre origem e só exibe áreas autorizadas` (tela); `DomainRulesTest#shiftPeriodLastsAtMostOneYear()` (servidor) |
 | Deslocamento legado entre −1080 e 1080 minutos | 400 "Confira o deslocamento do fuso" | `DomainRulesTest#shiftPeriodUsesThePlantCalendarOrALegacyOffset()`; `ProductionOrderTest#filtersShiftPeriodsAndRejectsInvalidOnes()` |
 | Período no calendário (fuso) da fábrica; vendas e compras pela data de negócio | — | `ProductionOrderTest#factoryCalendarIncludesLocalMidnightAndPreservesExplicitLegacyOffset()`; `DomainRulesTest#shiftPeriodUsesThePlantCalendarOrALegacyOffset()`; `dashboard-regressions.test.tsx › o painel usa o dia da fábrica e descarta valores e movimentos de um período anterior` |
 | Métrica de Gestão só `sales` ou `outsourcing` | 400 "Métrica gerencial desconhecida" | `ProductionOrderTest#validatesPartialShipmentsDatesQuantitiesAndConflictingRetries()`; `DomainRulesTest#shiftPeriodUsesThePlantCalendarOrALegacyOffset()` |
 | Gestão exige o módulo da métrica e, com perfil, o campo financeiro do painel | 403 | `ProductionOrderTest#managementTotalsAndRowsRequireBothCurrentPlantGrants()`; `ProductionOrderTest#managedUnitDashboardAndPublishedAuthorRespondToChangesInTheSameSession()` |
 | Total da Gestão = soma das mesmas linhas listadas; inspeção não altera o valor, só o estorno comercial | — | `ProductionOrderTest#managementRecognizesShipmentAndCommercialAdjustmentOnTheirOwnDates()`; `ProductionOrderTest#returnsStayWithinEachDispatchAndOnlyGoodKitsCanBeSoldAgain()` |
-| Movimentos "Kits vendidos" somam a quantidade bruta dos pedidos pela data da venda, inclusive cancelados | — | **sem prova** |
+| Movimentos "Kits vendidos" somam a quantidade bruta dos pedidos pela data da venda, inclusive cancelados. **estranho:** a venda cancelada continua contando como vendida e o cancelamento não aparece (FA1 em [estranhezas](../qa/modularizacao/estranhezas.md)) | — | `ProductionOrderTest#shiftDashboardStillCountsACancelledSaleAsSold()` |
 | Apontamento de etapa só aparece com o setor no escopo do Kanban e do painel; escopo inteiro de um não amplia o parcial do outro | — | `ProductionOrderTest#dashboardAggregatesOnlyTheStagesVisibleInBothModules()` |
 | Até 10 esperas ao vivo por pessoa e 200 por fábrica | 409 "Painel aberto em telas demais; feche uma delas" | `FactoryChangesLimitTest#eachPersonKeepsAtMostTenWaits()`; `FactoryChangesLimitTest#theFactoryKeepsAtMostTwoHundredWaits()` |
 | A tela que passa do limite não para: segue com a releitura de 30 s, tenta a espera de novo a cada 30 s e mostra o aviso discreto "atualizando a cada 30 s" até voltar | — | `dashboard-live.test.tsx › além do limite de telas, a espera tenta de novo a cada 30 s e avisa até voltar`; `dashboard-live.test.tsx › o painel além do limite de telas mostra o aviso discreto` |
@@ -58,7 +58,7 @@ O Painel não publica fatos. Consome todos:
 | Fato | Quando | Quem consome | Prova |
 |---|---|---|---|
 | Qualquer `PlantEvent` (Custos, Vendas, Produção, Estoque, Compras, Planejamento, Terceiros) | Depois do commit da transação que o publicou | `PlantChangeRelay` → `FactoryChanges.changed(plant)`: nova revisão e acorda as esperas da fábrica | `DashboardChangesTest#changesWakeOnlyTheFactoryAfterCommittedWrites()` |
-| `CatalogChanged` (Engenharia) | Depois do commit | `PlantChangeRelay`: nova revisão em todas as fábricas do grupo | **sem prova** |
+| `CatalogChanged` (Engenharia) | Depois do commit | `PlantChangeRelay`: nova revisão em todas as fábricas do grupo, e só nelas | `DashboardChangesTest#catalogChangesWakeEveryFactoryOfTheGroupAndAdministrationChangesOnlyItsPlant()` |
 
 ## Dados
 
@@ -76,6 +76,4 @@ O Painel não publica fatos. Consome todos:
 
 ## Lacunas
 
-- Regra "O período máximo é de 1 ano" no servidor.
-- "Kits vendidos" contando pedidos cancelados.
-- Relay de `CatalogChanged` para todas as fábricas do grupo.
+Nenhuma. As do rascunho ganharam teste de caracterização na Tarefa 0.6.

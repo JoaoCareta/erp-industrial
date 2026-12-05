@@ -1655,6 +1655,23 @@ class ProductionOrderTest @Autowired constructor(
         get("$dashboard?from=2026-11-24&until=2026-11-23", 400)
     }
 
+    /** Caracterização (Fase 0): "Kits vendidos" conta o pedido inteiro na data da venda, mesmo depois de cancelado. */
+    @Test fun shiftDashboardStillCountsACancelledSaleAsSold() {
+        val sales = "/api/units/$plant/sales"
+        val sale = UUID.randomUUID()
+        put("$sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 30))
+        put(
+            "$sales/$sale",
+            saleOf("date" to "2026-11-23", "productId" to product, "quantity" to 10, "channel" to "Loja", "unitPrice" to "40"),
+        )
+        put("$sales/$sale/cancellation", mapOf("date" to "2026-11-23"))
+        val sold = get("/api/units/$plant/dashboard?from=2026-11-23&until=2026-11-23").filter { it["kind"].stringValue() == "sale" }
+        assertEquals(
+            listOf(listOf(sale.toString(), "10", "kits", "2026-11-23")),
+            sold.map { event -> listOf("sourceId", "quantity", "unit", "date").map { event[it].stringValue() } },
+        )
+    }
+
     @Test fun kitServiceReleasesFullContractOnlyAfterTheLastDelivery() {
         publish()
         val id = UUID.randomUUID()

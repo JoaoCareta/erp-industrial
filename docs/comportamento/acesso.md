@@ -30,9 +30,9 @@ Unidade legada (`managed` falso) exige a ação operacional (`action`); unidade 
 | Compras | `purchases.read` | `purchases.unit` | `industrial.test.tsx › mostra módulos liberados no menu do posto` |
 | Vendas | `sales.read` | `sales.unit` | `industrial.test.tsx › mostra módulos liberados no menu do posto` |
 | Engenharia | `engineering.read` | `engineering.unit` | `ui.test.tsx › estação de turno identifica o portal e o módulo em uso` |
-| Estoque | `stock.read` | `stock.unit` | **sem prova** |
+| Estoque | `stock.read` | `stock.unit` | `ui.test.tsx › Estoque e Ordens de produção seguem a ação antiga na unidade legada e a do perfil na gerenciada` |
 | Kanban | `production.read` | `board.open` | `user-administration.spec.ts › a sessão da conta nova acompanha concessão, retirada do preço e revogação do Kanban` |
-| Ordens de produção | `production.read` | `orders.open` | **sem prova** |
+| Ordens de produção | `production.read` | `orders.open` | `ui.test.tsx › Estoque e Ordens de produção seguem a ação antiga na unidade legada e a do perfil na gerenciada` |
 
 ### Equipe (`access/components/TeamRoster.tsx`)
 
@@ -143,7 +143,7 @@ Nomes dos campos na tela: costs "Custos de produção e materiais", prices "Pre�
 | Acesso efetivo por módulo na ficha: ações liberadas ("Sem acesso") e onde valem ("Toda a unidade" ou os setores). | — | `PermissionRulesTest#summaryListsGrantedActionsAndWhereTheyHold()` |
 | Papel legado (`assignment`) repetido para a mesma conta é recusado pelo banco no grupo, na unidade e no setor. | erro do banco | `AccessSchemaTest#duplicateGrantsAreRejectedAtEveryScope()` |
 | Fuso da unidade: o do calendário da fábrica (`plant_calendar`), anunciado no contexto. | — | `ProductionOrderTest#factoryCalendarIncludesLocalMidnightAndPreservesExplicitLegacyOffset()` |
-| Sem calendário, a unidade usa `America/Sao_Paulo`. | — | **sem prova** |
+| Sem calendário, a unidade usa `America/Sao_Paulo`. | — | `JourneyTest#aPlantWithoutCalendarUsesSaoPauloTime()` |
 
 ### Clientes e login (`TenantLogins`, `JdbcTenants`, `TenantAuthentication`)
 
@@ -160,7 +160,7 @@ Nomes dos campos na tela: costs "Custos de produção e materiais", prices "Pre�
 | Regra | Erro e mensagem | Prova |
 |---|---|---|
 | Toda escrita trava o grupo dono da unidade, exige administrador, valida, grava, audita e publica o fato por último; reenvio idempotente devolve antes e não audita nem publica. | — | `BoundariesTest#administrationCommandsCloseThroughTheGate()`, `BoundariesTest#onlyTheGatePublishesAccessFacts()`, `UserAdministrationTest#sectorsAreCreatedAndRemovedOnlyWhileNoTeamUsesThem()` |
-| Unidade inexistente numa escrita. | 404 "Unidade não encontrada" | **sem prova** |
+| Unidade inexistente numa escrita: pela rota, o `UnitProjectionGuard` nega antes do serviço, sem revelar se a unidade existe; o serviço chamado direto trava o grupo e não acha a unidade. | 403 pela rota; 404 "Unidade não encontrada" no serviço | `UserAdministrationTest#aWriteToAMissingPlantIsForbiddenByTheRouteAndNotFoundInTheService()` |
 | Leitura ou escrita sem ser administrador da unidade. | 403 (auditado `admin.open`) | `UserAdministrationTest#managementRequiresAnAdministratorInTheSelectedPlant()`, `UserAdministrationTest#anOperatorCannotGiveAdministrativePrivilegesOrClaimForeignTeams()` |
 | Pessoa nova: o id sai de (grupo, chave enviada); a mesma chave em outro grupo gera outro id. | — | `UserAdministrationTest#theServerChoosesTheIdSoAKeyFromAnotherGroupRevealsNothing()` |
 | Criação exige login e senha temporária. | 400 "Informe um login e uma senha temporária entre 12 e 128 caracteres" | `UserAdministrationTest#staleDirectoryRequestsCannotOverwriteOrRecreateRecords()` |
@@ -171,7 +171,7 @@ Nomes dos campos na tela: costs "Custos de produção e materiais", prices "Pre�
 | Regras pessoais sem repetição de (chave, setor), com chave do catálogo fora de `admin.*`, setor da unidade e decisão `allow`/`deny`. | 400 "Regra repetida" / "Permissão inválida" / "Setor inválido" / "Dados inválidos" | `AdministrationRulesTest#rulesAreUniqueKnownAndDecided()`, `UserAdministrationTest#anOperatorCannotGiveAdministrativePrivilegesOrClaimForeignTeams()` |
 | Equipe ou perfil da ficha inexistente na unidade. | 404 "Equipe não encontrada" / "Perfil não encontrado" | `UserAdministrationTest#anOperatorCannotGiveAdministrativePrivilegesOrClaimForeignTeams()`, `UserAdministrationTest#readyProfilesGrantWorkBySectorOrTheWholeUnitAndFollowEveryEdit()` |
 | Reenvio de criação só devolve o registro ainda intocado (revisão 1) e igual; qualquer diferença, conta existente ou revisão lida diferente é conflito. | 409 "O cadastro foi alterado. Atualize a ficha." | `AdministrationRulesTest#personCreationReplaysOnlyTheSameUntouchedRecord()`, `AdministrationRulesTest#staleRevisionsAreConflicts()`, `UserAdministrationTest#staleDirectoryRequestsCannotOverwriteOrRecreateRecords()`, `UserAdministrationTest#firstTeamMembershipContinuesTheRevisionOfASharedLegacyAccount()` |
-| Login já usado por outra conta do mesmo emissor. | 409 "Login já cadastrado" | **sem prova** |
+| Login já usado por outra conta do mesmo emissor, sem caixa; a recusa vem antes de chamar o diretório. | 409 "Login já cadastrado" | `UserAdministrationTest#aLoginAlreadyUsedByAnotherAccountIsAConflict()` |
 | Nome, login, e-mail e senha são da conta, compartilhados entre unidades: mudá-los ou excluir a pessoa exige administrador em todas as unidades dela, e a revisão avança nas outras unidades. | 403 / 409 | `UserAdministrationTest#changingOrRemovingASharedLoginRequiresAuthorityInAllItsPlants()`, `UserAdministrationTest#stalePasswordResetFromAnotherLegacyPlantRequiresReloadingThePerson()` |
 | Só o próprio titular redefine a senha de quem é administrador em qualquer unidade. | 409 "Um administrador não redefine a senha de outro administrador" | `UserAdministrationTest#anAdministratorCannotResetAnotherAdministratorsPassword()` |
 | A senha temporária nunca volta na resposta nem entra na auditoria (`account.password.reset`). | — | `UserAdministrationTest#legacyAccountCanBeRenamedAndItsPasswordResetWithoutEnteringItsLogin()` |
@@ -206,7 +206,7 @@ Nomes dos campos na tela: costs "Custos de produção e materiais", prices "Pre�
 
 | Fato | Quando | Quem consome | Prova |
 |---|---|---|---|
-| `AdministrationChanged(plant)` | Pessoa, equipe, perfil ou setor criado, alterado ou removido (`AdministrationGate.done`); reenvios e recusas não publicam. | `PlantChangeRelay.on(PlantEvent)` do Painel (`AFTER_COMMIT`): avisa o Painel da unidade. | `UserAdministrationTest#sectorsAreCreatedAndRemovedOnlyWhileNoTeamUsesThem()` (publicação); consumo **sem prova** |
+| `AdministrationChanged(plant)` | Pessoa, equipe, perfil ou setor criado, alterado ou removido (`AdministrationGate.done`); reenvios e recusas não publicam. | `PlantChangeRelay.on(PlantEvent)` do Painel (`AFTER_COMMIT`): avisa o Painel da unidade. | `UserAdministrationTest#sectorsAreCreatedAndRemovedOnlyWhileNoTeamUsesThem()` (publicação); `DashboardChangesTest#catalogChangesWakeEveryFactoryOfTheGroupAndAdministrationChangesOnlyItsPlant()` (consumo: só a unidade do fato) |
 
 ## Dados
 
@@ -225,8 +225,4 @@ Donos no `TableOwnershipTest` (criados em `db/platform`):
 
 ## Lacunas
 
-- Menu: itens Estoque (`stock.read`/`stock.unit`) e Ordens de produção (`production.read`/`orders.open`): **sem prova**.
-- Regra: unidade inexistente numa escrita da administração ("Unidade não encontrada"): **sem prova**.
-- Regra: login já cadastrado por outra conta do mesmo emissor ("Login já cadastrado"): **sem prova**.
-- Fato `AdministrationChanged`: consumo pelo `PlantChangeRelay` do Painel: **sem prova**.
-- Regra: fuso padrão `America/Sao_Paulo` sem calendário da unidade: **sem prova**.
+Nenhuma. As do rascunho ganharam teste de caracterização na Tarefa 0.6.
