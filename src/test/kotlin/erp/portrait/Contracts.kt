@@ -19,7 +19,14 @@ fun assertMatchesContract(name: String, current: String) {
         Files.writeString(file, current + "\n")
         fail<Nothing>("Retrato criado em $file; revise e rode de novo")
     }
-    assertEquals(recorded.replace("\r\n", "\n").trim(), current)
+    val expected = recorded.replace("\r\n", "\n").trim()
+    if (expected != current) {
+        // O retrato atual fica ao lado, para comparar com `git diff --no-index` em vez de ler a mensagem da asserção.
+        val actual = Path.of("build/portrait/$name")
+        Files.createDirectories(actual.parent)
+        Files.writeString(actual, current + "\n")
+    }
+    assertEquals(expected, current, "retrato diferente; o atual está em build/portrait/$name")
 }
 
 fun sha256(bytes: ByteArray): String = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))

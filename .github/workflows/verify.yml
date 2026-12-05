@@ -136,11 +136,15 @@ jobs:
           mkdir -p reports
           cp incoming/unit/jacoco/test.exec reports/unit.exec
           cp incoming/architecture/jacoco/test.exec reports/architecture.exec
+      # Roda -PtestSuite=portrait (retratos do sistema e HTTP) no banco recém-semeado e só depois -PtestSuite=integration.
       - shell: pwsh
         run: ./scripts/verify.ps1 -Stage Integration
       - run: cp incoming/architecture/test-results/test/*.xml incoming/unit/test-results/test/*.xml build/test-results/test/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: {name: upgrade-evidence, path: reports/upgrade-*.xml, if-no-files-found: error}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with: {name: portrait-evidence, path: reports/portrait/, if-no-files-found: error}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

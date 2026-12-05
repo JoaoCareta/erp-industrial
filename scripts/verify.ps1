@@ -37,6 +37,17 @@ $env:ERP_DEMO = 'true'
 $env:ERP_DIRECTORY_SECRET = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 $env:ERP_DEMO_ADMIN_PASSWORD = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 $env:ERP_DIRECTORY_ENABLED = 'true'
+# Os retratos (contract/system-portrait.txt e http-portrait.txt) leem o banco recém-semeado, antes de qualquer teste que
+# grave; o resultado fica em reports/portrait, porque a rodada seguinte do Gradle apaga build/test-results. Se um retrato
+# diverge, o atual (build/portrait) vai junto, para comparar com o comitado.
+function Invoke-Portrait {
+    Remove-Item build/portrait, reports/portrait -Recurse -ErrorAction Ignore
+    try { & $Gradle test --rerun '-PtestSuite=portrait' }
+    finally {
+        New-Item -ItemType Directory -Force reports/portrait | Out-Null
+        Copy-Item build/test-results/test/TEST-erp.portrait.*.xml, build/portrait/*.txt reports/portrait/ -ErrorAction Ignore
+    }
+}
 $originalExtraCa = $env:NODE_EXTRA_CA_CERTS
 $recoveryTls = $null
 try {
@@ -53,10 +64,12 @@ try {
         $env:DB_MIGRATE_PASSWORD = $env:DB_PASSWORD
         $env:DB_USER = 'erp_app'
         $env:DB_PASSWORD = $env:ERP_APP_PASSWORD
+        Invoke-Portrait
         & $Gradle test --rerun jacocoTestReport '-PtestSuite=integration'
         return
     }
     if ($Stage -eq 'All') {
+        Invoke-Portrait
         & $Gradle ktlintCheck test --rerun jacocoTestReport installDist
         Frontend @('run','lint')
         Frontend @('run','typecheck')

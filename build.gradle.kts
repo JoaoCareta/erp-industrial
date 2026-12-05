@@ -40,8 +40,10 @@ tasks.test {
         when (testSuite) {
             "unit" -> includeTags("unit")
             "architecture" -> includeTags("architecture")
-            "integration" -> excludeTags("unit", "architecture")
-            "all" -> Unit
+            // Os retratos (Tarefa 0.3 da modularização) leem o banco recém-semeado: rodam sozinhos, antes de quem grava.
+            "portrait" -> includeTags("portrait")
+            "integration" -> excludeTags("unit", "architecture", "portrait")
+            "all" -> excludeTags("portrait")
             else -> error("Unknown test suite: $testSuite")
         }
     }
