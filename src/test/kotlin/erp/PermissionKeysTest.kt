@@ -46,6 +46,7 @@ class PermissionKeysTest {
 
     @Test fun aTypoIsCaught() {
         assertTrue(known("orders.close") && known("production.close") && known("costs.write.unit") && known("orders."))
+        assertTrue(known("orders.correct.unit"))
         assertTrue(!known("orders.clsoe") && !known("orders.data.cots") && !known("sales.wirte.unit"))
     }
 
@@ -66,7 +67,7 @@ class PermissionKeysTest {
         )
 
         /** Ações que a interface recebe para valer na fábrica toda (`Authority.advertised`). */
-        val UNIT = Regex("\\w+\\.(write\\.|stock\\.|simulate\\.)?unit")
+        val UNIT = Regex("\\w+\\.(write\\.|stock\\.|simulate\\.|correct\\.)?unit")
 
         /** Textos com cara de chave que não são permissão: nomes dos comandos de envio do front (rascunho e reenvio). */
         val NOT_PERMISSIONS = setOf("outsourcing.dispatch", "sales.sale", "sales.opening", "planning.pieces", "purchases.register")

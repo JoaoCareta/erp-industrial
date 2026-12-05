@@ -250,8 +250,8 @@ data class Authority(
     }
 
     /**
-     * Ações anunciadas à interface. Os sufixos `.unit` indicam leitura da fábrica inteira; `.write.unit`, `sales.stock.unit` e
-     * `costs.simulate.unit` indicam comandos que devolvem registros completos e por isso passam pelo `UnitProjectionGuard`.
+     * Ações anunciadas à interface. Os sufixos `.unit` indicam leitura da fábrica inteira; `.write.unit`, `sales.stock.unit`,
+     * `orders.correct.unit` e `costs.simulate.unit` indicam comandos que devolvem registros completos e por isso passam pelo `UnitProjectionGuard`.
      */
     fun advertised(): List<String> {
         val visible = PermissionCatalog.modules.flatMap { it.actions }.map { it.key.key }.filter { scope(it).granted }
@@ -272,7 +272,12 @@ data class Authority(
         val result = mutableListOf<String>()
         if (reading.unrestricted) {
             result.add(module.id + UNIT)
-            if (module.id in FULL_RECORD_MODULES && module.fields.all { reading.allowsField(it.key) }) {
+            val complete = module.fields.all { reading.allowsField(it.key) }
+            // As rotas de correção da conferência não têm projeção: exigem o módulo inteiro e a correção na unidade inteira.
+            if (complete && module.id == Permission.ORDERS_CORRECT.module && scope(Permission.ORDERS_CORRECT).unrestricted) {
+                result.add(Permission.ORDERS_CORRECT.key + UNIT)
+            }
+            if (module.id in FULL_RECORD_MODULES && complete) {
                 if (scope(module.id + ".write").unrestricted) result.add(module.id + ".write" + UNIT)
                 if (module.id == Permission.SALES_OPEN.module && scope(Permission.STOCK_WRITE).unrestricted) {
                     result.add(module.id + "." + Permission.STOCK_WRITE.module + UNIT)

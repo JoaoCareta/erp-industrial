@@ -31,9 +31,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function portal(handler: Handler, actions = grants) {
+function portal(handler: Handler, actions = grants, managed = false) {
   const units = [
-    { id: "eduk", groupName: "Grupo", name: "Fábrica", sectors: [{ id: "corte", name: "Corte" }], actions },
+    { id: "eduk", groupName: "Grupo", name: "Fábrica", sectors: [{ id: "corte", name: "Corte" }], actions, managed },
   ];
   vi.stubGlobal(
     "fetch",
@@ -486,6 +486,40 @@ test("encerramento preserva recebimentos e permite consultar o motivo", async ()
   expect(await screen.findByText("Encerrada", { exact: true })).toBeTruthy();
   expect(await screen.findByText("Fim do turno")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Confirmar encerramento" })).toBeNull();
+});
+
+test("a correção da conferência e a fila de divergências só aparecem a quem corrige na unidade inteira", async () => {
+  const handler: Handler = (path) =>
+    path === base
+      ? page([released])
+      : path.endsWith("/receipt-lines")
+        ? []
+        : path.includes("/corrections?")
+          ? page([{ id: "question", orderId: released.id, state: "pending", reason: "Conferir expedição" }])
+          : released;
+  const sector = [
+    "orders.open",
+    "orders.unit",
+    "board.open",
+    "orders.correct",
+    "production.read",
+    "production.correct",
+  ];
+  portal(handler, sector, true);
+  await open();
+  await click(/OS-0019/);
+  await screen.findByRole("heading", { name: "Conferência de kits" });
+  expect(screen.queryByText("Consultando conferências…") ?? screen.queryByText("Corrigir conferência")).toBeNull();
+  await open();
+  await screen.findByText("OS-0019");
+  expect(screen.queryByText("Conferir expedição")).toBeNull();
+  cleanup();
+  sessionStorage.clear();
+  portal(handler, [...sector, "orders.correct.unit"], true);
+  await open();
+  expect(await screen.findByText("Conferir expedição")).toBeTruthy();
+  await click(/OS-0019/);
+  expect(await screen.findByText("Corrigir conferência")).toBeTruthy();
 });
 
 test("lista de OS anda pelas páginas pelo cursor do servidor e volta às mais recentes", async () => {

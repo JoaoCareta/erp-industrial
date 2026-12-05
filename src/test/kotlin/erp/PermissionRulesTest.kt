@@ -83,6 +83,19 @@ class PermissionRulesTest {
         assertEquals(emptyList<Any>(), PermissionCatalog.modules.single { it.id == "planning" }.fields)
     }
 
+    /**
+     * As rotas de correção não têm projeção por registro: exigem Ordens na unidade inteira, com todos os campos, e a correção
+     * na unidade inteira. `orders.correct.unit` anuncia exatamente isso (B3).
+     */
+    @Test fun ordersCorrectUnitFollowsTheCorrectionRoutes() {
+        val corrector = managed.copy(unitWide = setOf("orders.open", "orders.correct", "orders.data.costs", "orders.data.people"))
+        assertTrue("orders.correct.unit" in corrector.advertised())
+        assertFalse("orders.correct.unit" in corrector.copy(unitWide = corrector.unitWide - "orders.data.people").advertised())
+        val sectorOnly = corrector.copy(unitWide = corrector.unitWide - "orders.correct", personal = listOf(on("orders.correct", "a")))
+        assertTrue("orders.correct" in sectorOnly.advertised())
+        assertFalse("orders.correct.unit" in sectorOnly.advertised())
+    }
+
     @Test fun unitSuffixesNeedTheWholeUnitAndEveryFieldOfFullRecordModules() {
         val seller = managed.copy(
             unitWide = setOf(

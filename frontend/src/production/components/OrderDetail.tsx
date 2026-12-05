@@ -97,7 +97,7 @@ function CostAndClosure({ order, reload, lines }: Pick<Loaded, "order" | "reload
 /** Recontagem e conferência de kits, ou conferência do intermediário produzido. */
 function Receipts({ order, revisions: r }: Readonly<{ order: Order; revisions: Revisions }>) {
   const canReceive = usePermission("production.receive") && order.status === "released";
-  const canCorrect = usePermission("production.correct");
+  const canCorrect = useAllowed("orders.correct.unit", "production.correct");
   if (order.status === "draft") return null;
   if (order.output)
     return (

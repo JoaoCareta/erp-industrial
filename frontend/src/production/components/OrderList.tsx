@@ -3,7 +3,7 @@ import { hasPendingCommand } from "../../shared/commands/useIdempotentCommand";
 import { integerFormat } from "../../shared/format/quantity";
 import { routes } from "../../shared/navigation/routes";
 import { usePagedRead } from "../../shared/reads/usePagedRead";
-import { useApi, useCommandKey, useNavigate, usePermission } from "../../shared/session/PlantSession";
+import { useAllowed, useApi, useCommandKey, useNavigate, usePermission } from "../../shared/session/PlantSession";
 import { productionPaths } from "../api";
 import { orderNumber } from "../domain/execution";
 import { lotUnit, statusLabels, type Correction, type Order } from "../domain/order";
@@ -76,7 +76,7 @@ export function OrderList() {
   const api = useApi();
   const navigate = useNavigate();
   const canCreate = usePermission("production.create");
-  const canReview = usePermission("production.correct");
+  const canReview = useAllowed("orders.correct.unit", "production.correct");
   const pending = hasPendingCommand(useCommandKey("production.create"));
   const list = usePagedRead<Order>(api, productionPaths.orders);
   return (
