@@ -2,7 +2,7 @@
 
 Levantamento feito com o perfil administrador, só lendo a tela e sem gravar nada. Registra a estrutura: seções, botões, campos e colunas. Nomes de pessoas, produtos e materiais do cliente ficam de fora. Cada linha é conferida contra o mapa de comportamento do contexto correspondente.
 
-A navegação fica na URL (`?page=<página>`, `?page=order&orderId=<id>`). O menu é igual ao `frontend/src/app/menu.ts`.
+A navegação fica na URL (`?page=<página>`, `?page=order&orderId=<id>`). O menu é igual ao `frontend/packages/app/src/menu.ts`.
 
 | Página | Seções | Ações (botões) | Campos e filtros | Colunas |
 |---|---|---|---|---|

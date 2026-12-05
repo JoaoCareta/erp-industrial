@@ -1,6 +1,6 @@
 # Produção
 
-Ordens de produção (OS), Kanban de etapas, apontamentos, conferência de kits acabados e de intermediários, recontagem, encerramento, impressão da OS (roteiro com assinatura) e a prévia do Kanban que o administrador vê em nome de outra pessoa. Código: `src/main/kotlin/erp/production/**` e `frontend/src/production/**`.
+Ordens de produção (OS), Kanban de etapas, apontamentos, conferência de kits acabados e de intermediários, recontagem, encerramento, impressão da OS (roteiro com assinatura) e a prévia do Kanban que o administrador vê em nome de outra pessoa. Código: `erp/production/src/main/kotlin/erp/production/**` e `frontend/packages/production/src/**`.
 
 A interface testa ações antigas que o servidor traduz para as chaves do catálogo (`Permissions.canonical`/`legacy`): `production.read` → `orders.open`, `production.create` → `orders.create`, `production.release` → `orders.release`, `production.report` → `board.report` (o apontamento só existe no Kanban), `production.receive` → `orders.receive`, `production.correct` → `orders.correct`, `production.close` → `orders.close`, `access.operations` → `admin.open`. A coluna Permissão traz a chave que o servidor exige.
 

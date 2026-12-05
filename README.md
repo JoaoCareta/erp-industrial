@@ -4,7 +4,7 @@ Monólito Kotlin/Spring Boot, interface React/TypeScript, MariaDB com Flyway e l
 
 ## Executar a partir de um checkout limpo
 
-O frontend ([frontend/](frontend/)), a API ([src/main/kotlin/erp/](src/main/kotlin/erp/)), as migrações ([plataforma](src/main/resources/db/platform/), [ERP](src/main/resources/db/erp/), [ADR 0011](docs/adr/0011-migracoes-por-modulo.md)) e a [infraestrutura](infra/) são versionados juntos. O [Compose](compose.yaml) sobe Nginx, API, MariaDB e Keycloak. O script de subida primeiro gera os arquivos estáticos e a distribuição JVM que os contêineres montam.
+O frontend ([frontend/](frontend/)), a API (um módulo do Gradle por contexto em [erp/](erp/) e a base comum em [platform/](platform/), [ADR 0012](docs/adr/0012-modulos-por-contexto.md)), as migrações ([plataforma](platform/access/src/main/resources/db/platform/), [ERP](erp/app/src/main/resources/db/erp/), [ADR 0011](docs/adr/0011-migracoes-por-modulo.md)) e a [infraestrutura](infra/) são versionados juntos. O [Compose](compose.yaml) sobe Nginx, API, MariaDB e Keycloak. O script de subida primeiro gera os arquivos estáticos e a distribuição JVM que os contêineres montam.
 
 **Homologação compartilhada.** O Compose fornecido serve para demonstração local. Para hospedar em outro domínio, a Infra precisa configurar HTTPS, a origem pública no Keycloak, os redirecionamentos do cliente e o mesmo emissor OIDC no ERP. Configure segredos próprios, armazenamento persistente e backup do banco e da identidade. O realm e a demonstração em `seed/demo` contêm contas e dados sintéticos. A API só aplica `seed/demo` com `ERP_DEMO=true`, como fazem `up.ps1` e `verify.ps1`; uma instalação real nunca a inclui. A prontidão da API pode ser conferida em `/api/ready`, que responde só `ready`; o detalhe fica em `/api/ready/detail`, com login.
 
@@ -54,7 +54,7 @@ A demonstração usa a **Vila Natalina 1 – Vermelha (Montagem Interna)**. Na p
 2. Clique em **Liberar OS → Confirmar liberação**. A ordem passa a **Liberada** quando todos os materiais forem reservados. Abra **Estoque** e escolha a placa branca para conferir 100 físicas, 30 reservadas e 70 disponíveis. A OS preserva a versão da criação se Engenharia publicar outra ficha.
 3. Na demonstração, `admin` pode criar e liberar. Na fábrica, a liberação cabe à direção. As concessões `production.read`, `production.create` e `production.release` são verificadas na unidade a cada operação. Uma reserva acima do saldo disponível mantém a OS em rascunho e permite nova tentativa depois de repor o material.
 
-O [teste da Vila Natalina](frontend/e2e/production.spec.ts) prepara a ficha e o estoque no ambiente de verificação, cria e libera a OS pela interface e confere os quatro materiais. O [teste em MariaDB](src/test/kotlin/erp/ProductionOrderTest.kt) também cobre o exemplo sintético de 100 carrinhos a 0,30 placa por kit.
+O [teste da Vila Natalina](frontend/e2e/production.spec.ts) prepara a ficha e o estoque no ambiente de verificação, cria e libera a OS pela interface e confere os quatro materiais. O [teste em MariaDB](erp/app/src/test/kotlin/erp/ProductionOrderTest.kt) também cobre o exemplo sintético de 100 carrinhos a 0,30 placa por kit.
 
 ### Conferir kits acabados da OS
 

@@ -1,6 +1,6 @@
 # Custos (costs)
 
-Ficha de custo do kit (simulação a partir da versão publicada), R$/hora por etapa, canais de venda e suas taxas, preço de referência e taxa fixa por produto, preço base de venda e custeio das OS de intermediário. Código: `src/main/kotlin/erp/costs/**`, `frontend/src/costs/**`. Menu "Custos e preços" (ação anunciada `costs.read`; com perfil, `costs.unit`); o custeio da OS aparece dentro do detalhe da OS (Produção).
+Ficha de custo do kit (simulação a partir da versão publicada), R$/hora por etapa, canais de venda e suas taxas, preço de referência e taxa fixa por produto, preço base de venda e custeio das OS de intermediário. Código: `erp/costs/src/main/kotlin/erp/costs/**`, `frontend/packages/costs/src/**`. Menu "Custos e preços" (ação anunciada `costs.read`; com perfil, `costs.unit`); o custeio da OS aparece dentro do detalhe da OS (Produção).
 
 ## Telas e ações
 

@@ -1,6 +1,6 @@
 # Vendas (sales)
 
-Venda de kits acabados: confirmação com reserva do saldo de acabados, expedições parciais, cancelamento antes da saída, estorno comercial e inspeção física da devolução por expedição; inventário inicial de acabados; histórico com busca. Código: `src/main/kotlin/erp/sales/**`, `frontend/src/sales/**`. Menu "Vendas" (ação anunciada `sales.read`; com perfil, `sales.unit`).
+Venda de kits acabados: confirmação com reserva do saldo de acabados, expedições parciais, cancelamento antes da saída, estorno comercial e inspeção física da devolução por expedição; inventário inicial de acabados; histórico com busca. Código: `erp/sales/src/main/kotlin/erp/sales/**`, `frontend/packages/sales/src/**`. Menu "Vendas" (ação anunciada `sales.read`; com perfil, `sales.unit`).
 
 ## Telas e ações
 

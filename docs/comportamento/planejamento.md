@@ -1,6 +1,6 @@
 # Planejamento
 
-Capacidade de montagem por ficha publicada, movimentos manuais de peças (inventário, reserva, perda, montagem, estorno), separação de peças para OS de montagem, resumo semanal de consumo e simulação de reposição de matéria-prima. Código: `src/main/kotlin/erp/planning/**` e `frontend/src/planning/**`.
+Capacidade de montagem por ficha publicada, movimentos manuais de peças (inventário, reserva, perda, montagem, estorno), separação de peças para OS de montagem, resumo semanal de consumo e simulação de reposição de matéria-prima. Código: `erp/planning/src/main/kotlin/erp/planning/**` e `frontend/packages/planning/src/**`.
 
 A interface testa `planning.write` e, para a reposição, `stock.unit` (conta gerenciada) ou `stock.read` (concessão antiga, traduzida para `stock.open`).
 

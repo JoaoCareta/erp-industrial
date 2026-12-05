@@ -1,6 +1,6 @@
 # Terceiros
 
-Envio de peças ou kits de uma OS a terceiros (remessa/lote), devoluções e perdas, complementos que repõem perdas, saldo com o terceiro e o valor do serviço reconhecido. Código: `src/main/kotlin/erp/outsourcing/**` e `frontend/src/outsourcing/**`.
+Envio de peças ou kits de uma OS a terceiros (remessa/lote), devoluções e perdas, complementos que repõem perdas, saldo com o terceiro e o valor do serviço reconhecido. Código: `erp/outsourcing/src/main/kotlin/erp/outsourcing/**` e `frontend/packages/outsourcing/src/**`.
 
 A interface libera os formulários com `outsourcing.write.unit` (conta gerenciada, ação anunciada quando a escrita vale na unidade inteira e a conta vê todos os campos do módulo; `PermissionRulesTest#outsourcingWriteUnitNeedsTheWholeUnitAndEveryOutsourcingField()`) ou `outsourcing.write` (concessão antiga). O preço unitário e o serviço reconhecido só aparecem com `outsourcing.data.costs` e `outsourcing.data.prices` juntos.
 

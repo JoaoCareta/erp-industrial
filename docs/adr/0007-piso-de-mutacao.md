@@ -10,10 +10,11 @@ A cobertura de linhas diz que um teste passou pelo código, não que ele percebe
 
 - O workflow `mutation.yml` roda toda noite e falha abaixo de **90%** no backend (`./gradlew pitest -PmutationThreshold=90`) e no front (`npm run mutation`, com `thresholds.break` 90 em `frontend/stryker.config.json`; o Stryker não aceita o piso pela linha de comando).
 - Só os testes sem Spring entram na conta: no backend, os marcados com `@Tag("unit")` (o `BoundariesTest` exige a marca); no front, o Vitest de `frontend/tests`.
-- Alvo: `erp.*.domain` e `erp.shared.kernel` no backend; `src/*/domain` no front.
+- Alvo: `erp.*.domain` e `erp.shared.kernel` no backend; `packages/*/src/domain` no front.
+- Desde o [ADR 0012](0012-modulos-por-contexto.md), cada módulo do Gradle roda o próprio Pitest, só com os testes unitários dele, e cada um precisa passar do piso sozinho; o `npm run mutation` (`frontend/mutation.mjs`) roda o Stryker pacote a pacote, com o mesmo piso.
 - Exclusão no Pitest: só o mutante "removed call to `Intrinsics.checkNotNullExpressionValue`", descartado pelo `PlatformNullCheckFilter` (`tools/mutation-filter`, ligado ao Pitest pela configuração `pitest` do Gradle, no plugin `erp.kotlin`). É a checagem que o compilador Kotlin insere quando um valor vindo de código Java entra num tipo não nulo; removê-la não muda o resultado de nenhuma regra, então o mutante é equivalente. Eram 72 de 1.456 na medição sem filtro.
 - A primeira versão usava `avoidCallsTo("kotlin.jvm.internal")`. Ela vale por linha: escondia todo mutante de qualquer linha que tivesse uma dessas chamadas, 247 ao todo, inclusive limites e condições de regra. O `!!` (`Intrinsics.checkNotNull`) continua na conta, porque ali a checagem é uma decisão de quem escreveu.
-- Os modelos de leitura do domínio são cobertos pelo `DomainJsonContractTest`: ele monta cada classe de dados com valores de exemplo e compara o JSON com `src/test/resources/contract/domain-json.txt`. Renomear, remover ou recalcular uma propriedade muda o retrato, e a mudança precisa ser aceita de propósito (apagar o arquivo e rodar o teste de novo).
+- Os modelos de leitura do domínio são cobertos pelo `DomainJsonContractTest`: ele monta cada classe de dados com valores de exemplo e compara o JSON com `erp/app/src/test/resources/contract/domain-json.txt`. Renomear, remover ou recalcular uma propriedade muda o retrato, e a mudança precisa ser aceita de propósito (apagar o arquivo e rodar o teste de novo).
 
 ## Números em 02/12/2026
 

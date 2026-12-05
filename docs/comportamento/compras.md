@@ -1,6 +1,6 @@
 # Compras
 
-Compras de matéria-prima por fábrica: cada compra gera uma entrada no estoque, pode ser estornada uma única vez e alimenta o preço usado em Custos. Código: `src/main/kotlin/erp/purchasing/**` e `frontend/src/purchasing/**`. Módulo de rota `UnitModule.PURCHASES`.
+Compras de matéria-prima por fábrica: cada compra gera uma entrada no estoque, pode ser estornada uma única vez e alimenta o preço usado em Custos. Código: `erp/purchasing/src/main/kotlin/erp/purchasing/**` e `frontend/packages/purchasing/src/**`. Módulo de rota `UnitModule.PURCHASES`.
 
 ## Telas e ações
 

@@ -1,6 +1,6 @@
 # Acesso
 
-Contas, login por cliente, unidades, permissões, equipes, perfis, setores e trilha de auditoria (as concessões operacionais legadas ainda valem, mas não se editam mais). Backend em `src/main/kotlin/erp/access/**` (api, domain, application, adapters: `KeycloakDirectory`, `AccessWebConfiguration`, `UnitProjectionGuard`, controllers e repositórios JDBC). Frontend em `frontend/src/access/**` (Equipe e Permissões) e `frontend/src/app/**` (login, estação, escolha de unidade, menu). A rota `GET /api/units/{plant}/user-administration/people/{id}/preview` fica sob a administração de usuários, mas é implementada na Produção (`BoardPreviewController`).
+Contas, login por cliente, unidades, permissões, equipes, perfis, setores e trilha de auditoria (as concessões operacionais legadas ainda valem, mas não se editam mais). Backend em `platform/access/src/main/kotlin/erp/access/**` (api, domain, application, adapters: `KeycloakDirectory`, `AccessWebConfiguration`, `UnitProjectionGuard`, controllers e repositórios JDBC). Frontend em `frontend/packages/access/src/**` (Equipe e Permissões) e `frontend/packages/app/src/**` (login, estação, escolha de unidade, menu). A rota `GET /api/units/{plant}/user-administration/people/{id}/preview` fica sob a administração de usuários, mas é implementada na Produção (`BoardPreviewController`).
 
 ## Telas e ações
 

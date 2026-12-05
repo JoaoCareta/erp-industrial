@@ -1,6 +1,6 @@
 # Plataforma
 
-Núcleo compartilhado por todos os contextos: `src/main/kotlin/erp/Application.kt` e `src/main/kotlin/erp/shared/**` (kernel, web e persistência), mais a configuração em `src/main/resources/application.properties` e as migrações em `db/platform`, `db/erp`, `db/callback` e `seed/demo`. A plataforma não tem permissões próprias: suas rotas são públicas (`@PublicRoute`) ou de qualquer conta autenticada (`@SignedInRoute`). A rota pública `GET /api/tenant` e `GET /api/me/context` pertencem ao Acesso ([acesso](acesso.md)).
+Núcleo compartilhado por todos os contextos: `erp/app/src/main/kotlin/erp/Application.kt` e `platform/kernel`, `platform/web` e `platform/persistence` (pacote `erp.shared`), mais a configuração em `erp/app/src/main/resources/application.properties` e as migrações em `db/platform`, `db/erp`, `db/callback` e `seed/demo`. A plataforma não tem permissões próprias: suas rotas são públicas (`@PublicRoute`) ou de qualquer conta autenticada (`@SignedInRoute`). A rota pública `GET /api/tenant` e `GET /api/me/context` pertencem ao Acesso ([acesso](acesso.md)).
 
 ## Telas e ações
 

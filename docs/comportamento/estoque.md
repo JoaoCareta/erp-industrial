@@ -1,6 +1,6 @@
 # Estoque
 
-Contas de matéria-prima e subprodutos por fábrica (inventário inicial, entradas, estornos, reservas e baixas de OS, produção interna), saldo de kits acabados, separações para montagem e custo do inventário inicial. Código: `src/main/kotlin/erp/stock/**` e `frontend/src/stock/**`. Módulo de rota `UnitModule.STOCK`.
+Contas de matéria-prima e subprodutos por fábrica (inventário inicial, entradas, estornos, reservas e baixas de OS, produção interna), saldo de kits acabados, separações para montagem e custo do inventário inicial. Código: `erp/stock/src/main/kotlin/erp/stock/**` e `frontend/packages/stock/src/**`. Módulo de rota `UnitModule.STOCK`.
 
 ## Telas e ações
 

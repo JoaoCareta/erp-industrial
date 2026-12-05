@@ -1,6 +1,6 @@
 # Engenharia
 
-Cadastros do grupo (famílias, unidades, materiais, produtos e peças), fotos de materiais e produtos, rascunhos e publicações imutáveis da ficha técnica com roteiro. Código: `src/main/kotlin/erp/engineering/**` e `frontend/src/engineering/**`. Módulo de rota `UnitModule.ENGINEERING`; catálogo e fichas valem para o grupo inteiro (`group = true` nas escritas).
+Cadastros do grupo (famílias, unidades, materiais, produtos e peças), fotos de materiais e produtos, rascunhos e publicações imutáveis da ficha técnica com roteiro. Código: `erp/engineering/src/main/kotlin/erp/engineering/**` e `frontend/packages/engineering/src/**`. Módulo de rota `UnitModule.ENGINEERING`; catálogo e fichas valem para o grupo inteiro (`group = true` nas escritas).
 
 ## Telas e ações
 

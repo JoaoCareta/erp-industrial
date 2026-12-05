@@ -1,6 +1,6 @@
 # Painel (dashboard)
 
-Painel do turno: situação atual da fábrica (materiais a repor, produção por etapa, capacidade de montagem, serviços de terceiros), movimentos do período no calendário da fábrica, indicadores de Gestão (valor das vendas expedidas e valor liberado a terceiros) e atualização ao vivo por revisão da fábrica (espera longa). Código: `src/main/kotlin/erp/dashboard/**`, `frontend/src/dashboard/**`. Menu "Painel do turno" (ação anunciada `dashboard.read`).
+Painel do turno: situação atual da fábrica (materiais a repor, produção por etapa, capacidade de montagem, serviços de terceiros), movimentos do período no calendário da fábrica, indicadores de Gestão (valor das vendas expedidas e valor liberado a terceiros) e atualização ao vivo por revisão da fábrica (espera longa). Código: `erp/dashboard/src/main/kotlin/erp/dashboard/**`, `frontend/packages/dashboard/src/**`. Menu "Painel do turno" (ação anunciada `dashboard.read`).
 
 ## Telas e ações
 

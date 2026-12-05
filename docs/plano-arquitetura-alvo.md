@@ -23,7 +23,7 @@ Este plano aproxima o código da decisão da [seção 1 do plano mestre](plano-m
 | D13 | Erros | `IllegalArgumentException` vira 400, inclusive quando é erro de programação. `DuplicateKeyException` sempre responde "Código já cadastrado", mesmo vindo de outra tabela. | `Application.kt` em `Errors` |
 | D14 | Tempo | `utc_timestamp(6)` no SQL e `LocalDateTime.now` no código. O relógio não pode ser controlado nos testes. | `ProductionOrders`, `OrderExecution` |
 | D15 | Endpoint no contexto errado | O custo do intermediário (`/costs/internal-orders`) é atendido por `production.InternalCostsApi`. | `InternalCostsApi.kt` |
-| D16 | Testes | Só `SheetTest` roda sem Spring. `ProductionOrderTest` tem 1.700 linhas e 55 testes. O cenário de teste é montado com `insert` SQL direto. O teste de contrato confere rotas, não schemas. | `src/test/kotlin/erp` |
+| D16 | Testes | Só `SheetTest` roda sem Spring. `ProductionOrderTest` tem 1.700 linhas e 55 testes. O cenário de teste é montado com `insert` SQL direto. O teste de contrato confere rotas, não schemas. | `erp/app/src/test/kotlin/erp` |
 | D17 | Frontend | São 17 problemas próprios (F1 a F17). | [Seção 7.1](#71-diagnóstico) |
 
 ### 1.1 Tabelas usadas fora do contexto dono
@@ -254,7 +254,7 @@ Ações:
 
 ## 7. Frontend
 
-Foram lidos os 37 arquivos de `frontend/src` (cerca de 3.900 linhas, contando CSS), os 16 arquivos de `frontend/tests`, os 15 de `frontend/e2e` e as configurações de Vite, Vitest, Playwright e TypeScript.
+Foram lidos os 37 arquivos da antiga pasta única do front, hoje repartida em `frontend/packages/*/src` (cerca de 3.900 linhas, contando CSS), os 16 arquivos de `frontend/tests`, os 15 de `frontend/e2e` e as configurações de Vite, Vitest, Playwright e TypeScript.
 
 ### 7.1 Diagnóstico
 
@@ -281,7 +281,7 @@ Foram lidos os 37 arquivos de `frontend/src` (cerca de 3.900 linhas, contando CS
 ### 7.2 Arquitetura-alvo
 
 ```
-frontend/src/
+frontend/packages/<pacote>/src/   (um pacote do npm por pasta abaixo, ADR 0012)
   app/
     main.tsx            bootstrap do Keycloak
     AppShell.tsx        cabeçalho, menu e escolha de unidade
@@ -315,7 +315,7 @@ Regras verificáveis com ESLint:
 | Nenhuma string de rota fora de `api.ts` e `navigation.ts` | Revisão, mais um teste que procura `"/api/"` e `"production-orders/"` fora desses arquivos |
 | Hooks corretos | `eslint-plugin-react-hooks` |
 
-**Onde fica cada regra de negócio.** A regra mora no backend e o front consome o resultado. Ficam no front, em `<contexto>/domain`, apenas as simulações que precisam responder a cada tecla, como o planejamento laser, a simulação de separação e a prévia da recontagem. Essas simulações rodam contra o mesmo oráculo dos testes do backend (`src/test/resources/workbook-oracle.json`), então qualquer divergência quebra o teste. A etapa de corte passa a vir marcada pelo backend (ver D8), e o front deixa de procurar por texto.
+**Onde fica cada regra de negócio.** A regra mora no backend e o front consome o resultado. Ficam no front, em `<contexto>/domain`, apenas as simulações que precisam responder a cada tecla, como o planejamento laser, a simulação de separação e a prévia da recontagem. Essas simulações rodam contra o mesmo oráculo dos testes do backend (`erp/app/src/test/resources/workbook-oracle.json`), então qualquer divergência quebra o teste. A etapa de corte passa a vir marcada pelo backend (ver D8), e o front deixa de procurar por texto.
 
 ### 7.3 Mapeamento arquivo por arquivo
 
@@ -481,7 +481,7 @@ Todas as etapas da seção 8 foram executadas na branch `refactor/arquitetura-li
 - **Mutação:** também da rodada seguinte. Pitest no domínio e no núcleo do backend e Stryker no domínio do front, com piso de 90% no workflow noturno ([ADR 0007](adr/0007-piso-de-mutacao.md)).
 
 **Frontend**
-- Os contextos em `frontend/src/<contexto>/{domain,components,api.ts,index.ts}`.
+- Os contextos em `frontend/packages/<contexto>/src/{domain,components,api.ts,index.ts}`.
 - `shared/` contém HTTP, comandos idempotentes, formatação, sessão e UI.
 - O app shell fica em `app/`.
 - ESLint impõe fronteiras por `index.ts`, tamanho de arquivo, número de parâmetros e complexidade. Prettier, `tsc` (inclusive `npm run typecheck` sobre testes e E2E) e Vitest rodam no CI. Depois de um comando, as telas usam `useRead().refresh()`, que mantém os dados na tela durante a nova leitura.

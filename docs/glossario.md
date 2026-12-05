@@ -51,3 +51,7 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Custo do inventário inicial | `OpeningCost`, `OpeningCosts`, `stock_account.opening_cost` | Stock | Reais por unidade do material, informados no Estoque pelo administrador; quem vê `stock.data.costs` só consulta. A simulação de Custos usa este valor enquanto o material não tiver compra; com compra, vale o preço das compras. |
 | Foto do item | `PhotoContent`, `item_photo` | Engineering | PNG ou JPEG, até 512 KiB. |
 | Subproduto | `isSubproduct` | Engineering | Só materiais. |
+| Módulo | projeto do Gradle (`erp/<contexto>`, `platform/<nome>`); pacote do npm (`frontend/packages/<contexto>`, `@erp/<contexto>`) | Todos | Um contexto tem o módulo de implementação e o contrato `-api`; a base comum e o acesso ficam em `platform/` ([ADR 0012](adr/0012-modulos-por-contexto.md)). |
+| Contrato `-api` | `erp/<contexto>-api`, pacote `erp.<contexto>.api` | Todos | Fatos, portas e tipos que outros contextos usam. Outro contexto só chega pelo `-api`, sem Spring; o `ModuleGraphTest` confere. |
+| Retrato | `system-portrait.txt`, `http-portrait.txt`, `ui-portrait.json` | Todos | Foto do que o sistema expõe (beans e classes, respostas HTTP por perfil, telas por perfil). Mudança no retrato é revisada no PR. |
+| Mapa de comportamento | `docs/comportamento/*.md`, `scripts/behavior_map.py` | Todos | Cada tela, botão, rota e permissão, com o teste que a prova. Linha sem teste ou teste que não roda reprova o Fast. |
