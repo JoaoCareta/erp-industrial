@@ -98,7 +98,7 @@ suites = {
     "interface": (UI, ["arredonda cada peça para cortes inteiros antes de somar os minutos",
         "recalcula cortes inteiros por peça nos limites de fichas atuais e antigas",
         "registra uma venda e consulta o total no histórico", "planejamento mostra o gargalo, movimenta peças, estorna e simula reposição",
-        "custos exigem taxas por etapa e identificam material sem compra", "correção informa saldo projetado e envia revisão e justificativa",
+        "custos exigem taxas por etapa e identificam material sem compra", "correção identifica a conferência por data, conferente e quantidade e envia revisão e justificativa",
         "prévia de materiais por linha", "abre e corrige o arquivo de prévia", "UI-A1 carregamento, equipe, lista vazia, erro e saída",
         "seleção de unidade, setores e revogação", "entrada indisponível e conta suspensa",
         "UI-E2 cadastros, rascunho e histórico consultável", "inicialização OIDC, renovação e saída", "login indisponível",
