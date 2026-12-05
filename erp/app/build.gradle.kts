@@ -12,6 +12,8 @@ dependencies {
     implementation(project(":erp:stock"))
     implementation(project(":erp:production-api"))
     implementation(project(":erp:production"))
+    implementation(project(":erp:purchasing-api"))
+    implementation(project(":erp:purchasing"))
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
