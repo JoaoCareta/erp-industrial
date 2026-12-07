@@ -790,11 +790,8 @@ class|erp.production.application.OrderRepository$DefaultImpls
 class|erp.production.application.OrderService
 class|erp.production.application.PreviewCard
 class|erp.production.application.PreviewLane
-class|erp.production.application.ProductionView
-class|erp.production.application.ProductionView$Companion
 class|erp.production.application.ProductionVisibility
 class|erp.production.application.ProductionVisibility$Companion
-class|erp.production.application.ProductionVisibility$projection$1
 class|erp.production.application.ReceiptLine
 class|erp.production.application.ReceiptService
 class|erp.production.application.RecountRepository
@@ -808,6 +805,9 @@ class|erp.production.domain.KitRecount$Companion
 class|erp.production.domain.MaterialNeed
 class|erp.production.domain.ProductionOrder
 class|erp.production.domain.ProductionOrder$Companion
+class|erp.production.domain.ProductionView
+class|erp.production.domain.ProductionView$Companion
+class|erp.production.domain.ProductionViewKt
 class|erp.production.domain.ReceiptPolicy
 class|erp.production.domain.ReceiptRevision
 class|erp.production.domain.ReceiptsKt

@@ -4,8 +4,6 @@
 batchesUseInChunk|JdbcInternalCosts.kt: override fun estimates(plant: PlantId, orders: Collection<UUID>): Map<UUID, BigDecimal> = orders.chunked(250).flatMap { ids ->
 batchesUseInChunk|JdbcSalesChannels.kt: override fun activeTerms(plant: PlantId, products: Collection<UUID>): List<ChannelTerms> = products.chunked(250).flatMap { ids ->
 batchesUseInChunk|ProductionRows.kt: internal const val CHUNK = 500
-refusalsAreBornInTheDomain|ProductionVisibility.kt: fun parse(text: String): ProductionView = ensureNotNull(keyed<ProductionView>(text)) { "Tela de produção desconhecida" }
-refusalsAreBornInTheDomain|ProductionVisibility.kt: ?: if (whole) throw DomainError.Invalid("Etapa ausente no roteiro da peça") else forbidden()
 refusalsAreBornInTheDomain|PartMoveService.kt: ensure(parts == null || parts.size <= SHEET_LINES) { "Filtre até $SHEET_LINES peças" }
 refusalsAreBornInTheDomain|CostServices.kt: if (costs.find(plant, order) == null) conflict("Registre a estimativa de custo e sua origem antes da conferência")
 refusalsAreBornInTheDomain|CostServices.kt: val current = costs.find(plant, order) ?: conflict("Registre a estimativa antes de encerrar esta OS")

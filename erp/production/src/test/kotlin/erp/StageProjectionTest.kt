@@ -1,5 +1,7 @@
 package erp
 
+import erp.access.api.Permission
+import erp.access.api.RecordScope
 import erp.production.api.Consumption
 import erp.production.api.Execution
 import erp.production.api.MaterialProgress
@@ -13,10 +15,16 @@ import erp.production.api.ProtectedField
 import erp.production.api.StageProgress
 import erp.production.api.StageReport
 import erp.production.api.StageSectors
+import erp.production.domain.ProductionView
+import erp.production.domain.StageCommand
 import erp.production.domain.StageProjection
+import erp.production.domain.finishes
+import erp.shared.kernel.DomainError
+import erp.shared.kernel.GroupId
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import java.time.Instant
 import java.util.UUID
 
@@ -112,5 +120,63 @@ class StageProjectionTest {
         val legacy = work.copy(pieces = listOf(piece.copy(steps = listOf(paint.copy(name = "Etapa antiga")))), reports = listOf(report(1)))
         val filter = StageProjection(labels, true, { true }, { _, _ -> true })
         assertEquals(legacy, filter.execution(legacy))
+    }
+
+    private fun scope(unrestricted: Boolean, vararg sectors: String, field: (String, String?) -> Boolean = { _, _ -> true }) =
+        RecordScope(GroupId("grupo"), unrestricted, sectors.toSet(), false, field)
+
+    /** Volta ao 10/10, 4.10: a tela de produção monta o próprio recorte, e a chave desconhecida é recusada no domínio. */
+    @Test fun aProductionViewProjectsItsFieldsAndWhoMayReport() {
+        assertEquals(ProductionView.BOARD, ProductionView.parse("board"))
+        assertEquals(ProductionView.ORDERS, ProductionView.parse("orders"))
+        assertEquals("orders", ProductionView.ORDERS.toString())
+        assertEquals("Tela de produção desconhecida", assertThrows<DomainError.Invalid> { ProductionView.parse("kanban") }.message)
+        val painter = scope(false, "paint") { field, sector -> field == Permission.BOARD_COSTS.key && sector == "paint" }
+        val board = ProductionView.BOARD.projection(labels, painter)
+        assertTrue(board.permits("Pintura"))
+        assertFalse(board.permits("Corte"))
+        assertTrue(board.allowsField(ProtectedField.COSTS, "Pintura"))
+        assertFalse(board.allowsField(ProtectedField.PRICES, "Pintura"))
+        assertFalse(ProductionView.ORDERS.projection(labels, painter).allowsField(ProtectedField.COSTS, "Pintura"))
+        assertFalse(ProductionView.ORDERS.projection(labels, painter).allowsField(ProtectedField.MARGIN, "Pintura"))
+        val partial = ProductionView.BOARD.projection(labels, scope(true), scope(false, "paint"))
+        assertEquals(listOf(false, null, false), requireNotNull(partial.execution(work)).pieces.single().steps.map { it.canReport })
+        val whole = ProductionView.BOARD.projection(labels, scope(true), scope(true))
+        assertEquals(listOf(null, null, null), requireNotNull(whole.execution(work)).pieces.single().steps.map { it.canReport })
+        assertEquals(work, ProductionView.BOARD.projection(labels, scope(true)).execution(work))
+    }
+
+    /** Quem alcança só alguns setores aponta somente nas etapas desses setores, sem consumo de material da OS inteira. */
+    @Test fun aPartialReporterReportsOnlyInItsSectorsAndWithoutConsumption() {
+        val use = Consumption(UUID.randomUUID(), "2")
+        fun command(piece: Int, step: Int, consumption: Consumption? = null) = StageCommand(piece, step, 1, consumption)
+        val all = scope(true)
+        val whole = ProductionView.BOARD.projection(labels, all, all)
+        assertEquals("paint", whole.reportSector(order, command(0, 1), all, all))
+        assertEquals("cut", whole.reportSector(order, command(1, 0, use), all, all))
+        val missing = assertThrows<DomainError.Invalid> { whole.reportSector(order, command(0, 5), all, all) }
+        assertEquals("Etapa ausente no roteiro da peça", missing.message)
+        assertThrows<DomainError.Invalid> { whole.reportSector(order, command(9, 0), all, all) }
+        val painter = scope(false, "paint")
+        val partial = ProductionView.BOARD.projection(labels, all, painter)
+        assertEquals("paint", partial.reportSector(order, command(0, 1), all, painter))
+        assertThrows<DomainError.Forbidden> { partial.reportSector(order, command(0, 0), all, painter) }
+        assertThrows<DomainError.Forbidden> { partial.reportSector(order, command(0, 1, use), all, painter) }
+        assertThrows<DomainError.Forbidden> { partial.reportSector(order, command(0, 5), all, painter) }
+        val cutter = scope(false, "cut")
+        val reading = ProductionView.BOARD.projection(labels, cutter, all)
+        assertEquals("cut", reading.reportSector(order, command(0, 0), cutter, all))
+        assertThrows<DomainError.Forbidden> { reading.reportSector(order, command(0, 1), cutter, all) }
+        assertThrows<DomainError.Forbidden> { reading.reportSector(order, command(0, 0, use), cutter, all) }
+    }
+
+    /** A raia Concluído recebe a peça na última etapa do roteiro inteiro, quando ela tem peças concluídas. */
+    @Test fun aPieceFinishesOnTheLastStepOfTheWholeRouting() {
+        val done = assembly.copy(completed = "1")
+        assertTrue(piece.copy(steps = listOf(cut, paint, done)).finishes(done))
+        assertFalse(piece.finishes(assembly))
+        assertFalse(piece.finishes(paint))
+        assertFalse(piece.copy(steps = listOf(cut, paint), includesLastStep = false).finishes(paint))
+        assertTrue(piece.copy(steps = listOf(cut, done), includesLastStep = true).finishes(done))
     }
 }
