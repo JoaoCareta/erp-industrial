@@ -190,3 +190,8 @@ noQueryPerRow|PUT /api/units/{plant}/user-administration/people/{id} repete sele
 noQueryPerRow|PUT /api/units/{plant}/user-administration/people/{id} repete select rt.permission_key,t.sector_id from access_team_member m join access_team t on t.id=m.team_id and t.plant_id=m.plant_id join access_team_right rt on rt.te
 noQueryPerRow|PUT /api/units/{plant}/user-administration/profiles/{id} repete select f.name,f.description,f.scope,f.revision,(select count(*) from user_policy u join account a on a.id=u.account_id where a.active and u.plant_id=f.plant_id 
 noQueryPerRow|PUT /api/units/{plant}/user-administration/profiles/{id} repete select permission_key from access_profile_right where profile_id=? order by permission_key
+readsUseAKey|external_return: select * from external_lot_balance where plant_id=? and pending>0
+readsUseAKey|external_return: select coalesce(sum(b.pending),0) from external_lot_balance b join external_shipment s on s.plant_id=b.plant_id and s.id=b.id where s.plant_id=? and s.order_id=
+readsUseAKey|external_return: select coalesce(sum(pending),0) from external_lot_balance where plant_id=? and order_id=? and contract_unit='kit'
+readsUseAKey|external_return: select s.contract_unit,count(*) lots,sum(s.quantity) planned,sum(b.delivered) delivered,sum(b.lost) lost, sum(if(s.release_on_completion,s.quantity-b.delivered,
+readsUseAKey|external_supplement: select s.contract_unit,count(*) lots,sum(s.quantity) planned,sum(b.delivered) delivered,sum(b.lost) lost, sum(if(s.release_on_completion,s.quantity-b.delivered,

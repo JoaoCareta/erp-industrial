@@ -33,6 +33,9 @@ object QueryLog {
     private const val SHOWN = 160
     private val whitespace = Regex("""\s+""")
 
+    /** Cada `select` distinto feito numa requisição, com os parâmetros da última execução, para o `EXPLAIN`. */
+    val selects = ConcurrentHashMap<String, List<Any?>>()
+
     /** "GET /rota repete select ...": a requisição que fez a mesma leitura com mais de [REPEAT_MAX] parâmetros diferentes. */
     val repeated: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
@@ -82,6 +85,7 @@ object QueryLog {
             attributes.registerDestructionCallback(ATTRIBUTE, { finished(attributes, queries) }, RequestAttributes.SCOPE_REQUEST)
         }
         queries += Query(text, parameters)
+        if (reads(text)) selects[text] = parameters
     }
 
     private fun finished(attributes: RequestAttributes, queries: Queries) {

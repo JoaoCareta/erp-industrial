@@ -15,6 +15,7 @@ import erp.stock.application.RouteFixture
 import erp.stock.domain.TransactionalFixture
 import erp.stock.domain.UnkeyedFixture
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -254,6 +255,11 @@ class HarnessSelfTest {
         ),
     )
 
+    @Test fun everyTableDeclaresItsGrowth() = assertCites(
+        "unmarked_fixture sem GROWS nem BOUNDED",
+        TableOwnershipTest.everyTableDeclaresItsGrowth(listOf(file("V1__stock_unmarked.sql", "create table unmarked_fixture (id int);\n"))),
+    )
+
     @Test fun noQueryPerRow() {
         val perRow = (1..3).flatMap {
             listOf(QueryLog.Query("select a from t where id = ?", listOf(it)), QueryLog.Query("update t", listOf(it)))
@@ -262,6 +268,15 @@ class HarnessSelfTest {
         assertEquals(emptyList<String>(), QueryLog.repeatedReads("GET /x", perRow.take(2 * QueryLog.REPEAT_MAX)))
         val same = List(5) { QueryLog.Query("select a from t where id = ?", listOf(1)) }
         assertEquals(emptyList<String>(), QueryLog.repeatedReads("GET /x", same))
+    }
+
+    @Test fun readsUseAKey() {
+        val sql = "select * from stock_movement"
+        assertTrue(QueryChecks.scans(QueryChecks.Plan("stock_movement", "ALL", null), sql))
+        assertTrue(QueryChecks.scans(QueryChecks.Plan("stock_movement", "index", null), sql))
+        assertFalse(QueryChecks.scans(QueryChecks.Plan("stock_movement", "index", null), "$sql order by at limit 50"))
+        assertFalse(QueryChecks.scans(QueryChecks.Plan("stock_movement", "ALL", "plant_id"), sql))
+        assertFalse(QueryChecks.scans(QueryChecks.Plan("item", "ALL", null), "select * from item"))
     }
 
     @Test fun onlyTheOwnerQueriesItsTables() = assertCites(
