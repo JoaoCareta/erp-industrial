@@ -64,9 +64,14 @@ class PersonAdministrationService(
     private fun validated(plant: PlantId, id: UUID, input: PersonInput): AdminPerson? {
         input.validate(gate.sectorIds(plant))
         if (!teams.teams(plant).map { it.id }.containsAll(input.teamIds)) notFound("Equipe não encontrada")
-        input.profileId?.let { profiles.profile(plant, it) ?: notFound("Perfil não encontrado") }
-        return if (policies.present(id, plant)) gate.person(plant, id) else null
+        input.profileId?.let { requireProfile(plant, it) }
+        return existing(plant, id)
     }
+
+    private fun requireProfile(plant: PlantId, profile: UUID) = profiles.profile(plant, profile) ?: notFound("Perfil não encontrado")
+
+    /** A pessoa atual da fábrica, ou nula quando ela ainda não está nesta fábrica. */
+    private fun existing(plant: PlantId, id: UUID): AdminPerson? = if (policies.present(id, plant)) gate.person(plant, id) else null
 
     /** Grava as mudanças locais e a auditoria antes de editar o diretório, para que uma recusa dele desfaça a transação. */
     private fun saved(
@@ -82,9 +87,7 @@ class PersonAdministrationService(
         personPolicies.setProfile(plant, id, input.profileId)
         gate.logProfile(actor, plant, id, prior?.profileId, input.profileId)
         gate.logRules(actor, plant, id, prior?.rules.orEmpty(), input.rules)
-        if (input.administrator != (prior?.administrator ?: false)) {
-            gate.log(actor, if (input.administrator) AuditAction.ADMIN_GRANT else AuditAction.ADMIN_REVOKE, plant, id)
-        }
+        gate.logAdministrator(actor, plant, id, prior?.administrator == true, input.administrator)
         gate.done(actor, if (prior == null) AuditAction.ACCOUNT_CREATE else AuditAction.ACCOUNT_UPDATE, plant, id)
         val person = gate.person(plant, id)
         directory()
@@ -95,6 +98,11 @@ class PersonAdministrationService(
         val change = MembershipChange.between(before, after)
         for (team in change.removed) teams.removeMember(plant, team, id)
         for (team in change.added) teams.addMember(plant, team, id)
-        for (team in change.changed) teams.advanceTeam(plant, team)
+        advanceTeams(plant, change.changed)
+    }
+
+    /** Cada equipe que ganhou ou perdeu a pessoa avança a revisão. */
+    private fun advanceTeams(plant: PlantId, changed: Set<UUID>) {
+        for (team in changed) teams.advanceTeam(plant, team)
     }
 }

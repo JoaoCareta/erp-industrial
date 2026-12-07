@@ -3,6 +3,7 @@ package erp.access.application
 import erp.access.api.AdministrationChanged
 import erp.access.domain.AdminPerson
 import erp.access.domain.AuditAction
+import erp.access.domain.Authority
 import erp.access.domain.JoiningMember
 import erp.access.domain.PersonRule
 import erp.access.domain.Sector
@@ -38,8 +39,7 @@ class AdministrationGate(
 
     /** Uma fábrica ainda legada compartilha a maior revisão conhecida da conta até a primeira política local ser gravada. */
     fun person(plant: PlantId, id: UUID, sectors: List<Sector>? = null): AdminPerson {
-        if (!policies.present(id, plant)) notFound(PERSON_MISSING)
-        val policy = policies.load(id, plant, sectors) ?: notFound(PERSON_MISSING)
+        val policy = policy(plant, id, sectors)
         val record = accounts.person(plant, id) ?: notFound(PERSON_MISSING)
         return AdminPerson(
             id,
@@ -53,6 +53,12 @@ class AdministrationGate(
             personPolicies.personProfile(plant, id),
             record.email,
         )
+    }
+
+    /** A política da pessoa na fábrica; ausente quando ela não está nesta fábrica. */
+    private fun policy(plant: PlantId, id: UUID, sectors: List<Sector>?): Authority {
+        if (!policies.present(id, plant)) notFound(PERSON_MISSING)
+        return policies.load(id, plant, sectors) ?: notFound(PERSON_MISSING)
     }
 
     /** Os integrantes de uma equipe, lidos em lote; um que não esteja na fábrica recusa a ficha inteira. */
@@ -90,7 +96,14 @@ class AdministrationGate(
 
     fun logProfile(actor: Actor, plant: PlantId, id: UUID, before: UUID?, after: UUID?) {
         if (before != after) {
-            audit.record(actor, AuditAction.ACCESS_PROFILE.key, "$plant/$id", "allowed", "${before ?: "-"} → ${after ?: "-"}")
+            audit.record(actor, AuditAction.ACCESS_PROFILE.key, "$plant/$id", "allowed", "${shown(before)} → ${shown(after)}")
         }
+    }
+
+    private fun shown(profile: UUID?): String = profile?.toString() ?: "-"
+
+    /** Audita a concessão ou a retirada de administrador, quando ela muda. */
+    fun logAdministrator(actor: Actor, plant: PlantId, id: UUID, before: Boolean, after: Boolean) {
+        if (before != after) log(actor, if (after) AuditAction.ADMIN_GRANT else AuditAction.ADMIN_REVOKE, plant, id)
     }
 }

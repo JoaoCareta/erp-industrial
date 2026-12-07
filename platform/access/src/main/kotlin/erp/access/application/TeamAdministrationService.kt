@@ -59,7 +59,7 @@ class TeamAdministrationService(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun deleteTeam(actor: Actor, plant: PlantId, id: UUID, revision: Int) {
         gate.lockedGroup(actor, plant)
-        requireRevision((teams.team(plant, id) ?: notFound(TEAM_MISSING)).revision, revision)
+        requireRevision(team(plant, id).revision, revision)
         teams.removeTeam(plant, id)
         gate.done(actor, AuditAction.TEAM_REMOVE, plant, id)
     }
@@ -103,10 +103,22 @@ class TeamAdministrationService(
         members: Map<UUID, JoiningMember>,
     ): AdminTeam {
         teams.replaceRights(id, input.rights)
-        val change = MembershipChange.between(existing?.memberIds.orEmpty(), input.memberIds)
+        setMembers(plant, id, MembershipChange.between(existing?.memberIds.orEmpty(), input.memberIds), members)
+        gate.logRules(actor, plant, id, existing?.asRules().orEmpty(), input.rights.map { PersonRule(it, input.sectorId, Decision.ALLOW) })
+        gate.done(actor, if (existing == null) AuditAction.TEAM_CREATE else AuditAction.TEAM_UPDATE, plant, id)
+        return team(plant, id)
+    }
+
+    /** Tira os que saíram, põe os que entraram e avança a política de cada conta que mudou. */
+    private fun setMembers(plant: PlantId, id: UUID, change: MembershipChange, members: Map<UUID, JoiningMember>) {
         for (account in change.removed) teams.removeMember(plant, id, account)
-        for (account in change.added) {
-            // A primeira equipe torna a conta gerenciada, preservando revisão, perfil e regras legadas.
+        join(plant, id, change.added, members)
+        for (account in change.changed) personPolicies.advancePolicy(plant, account)
+    }
+
+    /** A primeira equipe torna a conta gerenciada, preservando revisão, perfil e regras legadas. */
+    private fun join(plant: PlantId, id: UUID, accounts: Set<UUID>, members: Map<UUID, JoiningMember>) {
+        for (account in accounts) {
             val member = members.getValue(account)
             if (!member.managed) {
                 personPolicies.createPolicy(plant, account, member.administrator, member.revision)
@@ -114,9 +126,7 @@ class TeamAdministrationService(
             }
             teams.addMember(plant, id, account)
         }
-        for (account in change.changed) personPolicies.advancePolicy(plant, account)
-        gate.logRules(actor, plant, id, existing?.asRules().orEmpty(), input.rights.map { PersonRule(it, input.sectorId, Decision.ALLOW) })
-        gate.done(actor, if (existing == null) AuditAction.TEAM_CREATE else AuditAction.TEAM_UPDATE, plant, id)
-        return teams.team(plant, id) ?: notFound(TEAM_MISSING)
     }
+
+    private fun team(plant: PlantId, id: UUID): AdminTeam = teams.team(plant, id) ?: notFound(TEAM_MISSING)
 }
