@@ -109,7 +109,7 @@ class PortContractTest @Autowired constructor(
     @Test fun salesChannelsRefuseUnknownChannels() {
         assertThrows<DomainError.NotFound> { channels.activeName(plant, "canal-" + UUID.randomUUID()) }
         assertNull(channels.referencePrice(plant, order, "site"))
-        assertTrue(channels.terms(plant, order).isEmpty())
+        assertTrue(channels.terms(plant, listOf(order)).getValue(order).isEmpty())
         assertTrue(channels.active(plant).none { it.id.isBlank() || it.name.isBlank() })
     }
 }

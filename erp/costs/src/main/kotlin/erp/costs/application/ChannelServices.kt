@@ -51,6 +51,12 @@ interface SalesChannelRepository {
     /** Preço base de venda do produto na fábrica, em centavos; nulo sem preço base. */
     fun basePrice(plant: PlantId, product: UUID): Long?
 
+    /** Preço base, em centavos, de cada um dos [products] que tem preço base. */
+    fun basePrices(plant: PlantId, products: Collection<UUID>): Map<UUID, Long>
+
+    /** Os canais com valores gravados para cada um dos [products], como [stored] os traz para um produto. */
+    fun listed(plant: PlantId, products: Collection<UUID>): Map<UUID, List<ChannelSettings>>
+
     /** Grava o preço base; nulo apaga. */
     fun storeBasePrice(group: GroupId, plant: PlantId, product: UUID, cents: Long?)
 
@@ -96,18 +102,15 @@ class SalesChannelService(
             ?.let { Money.ofCents(it).amount }
 
     /** Canais habilitados com o preço sugerido (referência do canal ou preço base) e as taxas que valem para o produto. */
-    override fun terms(plant: PlantId, product: UUID): List<SaleTerms> {
-        val base = channels.basePrice(plant, product)
-        return list(plant, product).filter { it.active }.map {
-            SaleTerms(
-                it.id,
-                it.name,
-                (it.ref ?: base)?.let { cents -> Money.ofCents(cents).amount },
-                it.rates.commission,
-                it.fixedOverride ?: it.rates.fixed,
-                it.rates.payment,
-                it.rates.tax,
-            )
+    override fun terms(plant: PlantId, products: Collection<UUID>): Map<UUID, List<SaleTerms>> {
+        if (products.isEmpty()) return emptyMap()
+        val plantChannels = channels.stored(plant, null)
+        val listed = channels.listed(plant, products)
+        val bases = channels.basePrices(plant, products)
+        return products.associateWith { product ->
+            SalesChannels.merge(SalesChannels.listing(plantChannels, listed[product].orEmpty())).filter { it.active }.map {
+                it.terms(bases[product])
+            }
         }
     }
 

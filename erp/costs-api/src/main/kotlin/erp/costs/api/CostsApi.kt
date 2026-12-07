@@ -38,8 +38,8 @@ interface SalesChannelDirectory {
      */
     fun referencePrice(plant: PlantId, product: UUID, channelId: String): BigDecimal?
 
-    /** Canais habilitados com as condições de venda do produto; vazio sem canal habilitado. */
-    fun terms(plant: PlantId, product: UUID): List<SaleTerms>
+    /** Canais habilitados com as condições de venda de cada um dos [products]; a lista é vazia sem canal habilitado. */
+    fun terms(plant: PlantId, products: Collection<UUID>): Map<UUID, List<SaleTerms>>
 }
 
 /** As taxas ou a situação de um canal de venda mudaram. */

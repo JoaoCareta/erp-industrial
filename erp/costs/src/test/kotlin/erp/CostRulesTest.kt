@@ -1,5 +1,6 @@
 package erp
 
+import erp.costs.api.SaleTerms
 import erp.costs.domain.ChannelChange
 import erp.costs.domain.ChannelRates
 import erp.costs.domain.ChannelSettings
@@ -260,6 +261,18 @@ class CostRulesTest {
         SalesChannels.requireValidId(custom)
         invalid { SalesChannels.requireValidId("amazon") }
         invalid { SalesChannels.requireValidId(custom.uppercase()) }
+    }
+
+    /** Volta ao 10/10, 3.13: o produto leva o próprio anúncio sobre os canais da fábrica; sem referência, vale o preço base. */
+    @Test fun aProductListingOverridesThePlantChannelAndTheBasePriceFillsTheGap() {
+        val rates = ChannelRates(commission = 1500, fixed = 400)
+        val plant = listOf(ChannelSettings("ml", "Mercado Livre", true, rates), ChannelSettings(custom, "Feira", true))
+        val listed = listOf(ChannelSettings("ml", "Mercado Livre", true, rates, ref = 5300, fixedOverride = 250))
+        val (ml, fair) = SalesChannels.listing(plant, listed)
+        assertEquals(SaleTerms("ml", "Mercado Livre", "53.00".toBigDecimal(), 1500, 250, null, null), ml.terms(3590))
+        assertEquals(SaleTerms(custom, "Feira", "35.90".toBigDecimal(), null, null, null, null), fair.terms(3590))
+        assertNull(fair.terms(null).price)
+        assertEquals(400L, plant.first().terms(null).fixed)
     }
 
     @Test fun channelChangesValidateNameAndRatesBeforeSaving() {

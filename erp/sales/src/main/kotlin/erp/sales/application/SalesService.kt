@@ -86,13 +86,9 @@ class SalesService(
         return sales.page(plant, search, cursor).map { page -> page.map { prices(scope, it) } }
     }
 
-    /**
-     * Condições de venda de cada produto nos canais habilitados, para o registro já sugerir preço e taxas.
-     * ponytail: uma leitura por produto; uma consulta única se o catálogo passar de algumas centenas de produtos.
-     */
+    /** Condições de venda de cada produto nos canais habilitados, lidas de uma vez, para o registro já sugerir preço e taxas. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun terms(group: GroupId, plant: PlantId): Map<UUID, List<SaleTerms>> =
-        catalog.products(group).associate { it.id to channels.terms(plant, it.id) }
+    fun terms(group: GroupId, plant: PlantId): Map<UUID, List<SaleTerms>> = channels.terms(plant, catalog.products(group).map { it.id })
 
     @Transactional(readOnly = true)
     fun channels(plant: PlantId): List<ActiveSalesChannel> = channels.active(plant)

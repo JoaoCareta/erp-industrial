@@ -4,7 +4,6 @@
 batchesUseInChunk|JdbcInternalCosts.kt: override fun estimates(plant: PlantId, orders: Collection<UUID>): Map<UUID, BigDecimal> = orders.chunked(250).flatMap { ids ->
 batchesUseInChunk|JdbcSalesChannels.kt: override fun activeTerms(plant: PlantId, products: Collection<UUID>): List<ChannelTerms> = products.chunked(250).flatMap { ids ->
 batchesUseInChunk|ProductionRows.kt: internal const val CHUNK = 500
-noQueryInALoop|SalesService.terms lê SalesChannelDirectory.terms num laço
 noQueryInALoop|ReservationService.reserve lê MaterialAccounts.physical num laço
 noQueryInALoop|WorkContextQuery.context lê PolicyRepository.load num laço
 noQueryInALoop|WorkContextQuery.context lê AccountReader.legacyActions num laço
@@ -159,8 +158,6 @@ capsComeFromTheKernel|Sale.kt: "Informe um preço com até duas casas decimais, 
 contractsAndFilesStaySmall|Permissions.kt tem 256 linhas
 noQueryPerRow|DELETE /api/units/{plant}/user-administration/people/{id} repete select a.group_id from account a join plant p on p.group_id=a.group_id where p.id=? and a.id=? and a.active
 noQueryPerRow|DELETE /api/units/{plant}/user-administration/people/{id} repete select administrator from user_policy where plant_id=? and account_id=?
-noQueryPerRow|GET /api/units/{plant}/sales/channel-terms repete select c.*,p.reference_cents,p.fixed_override_cents from sales_channel c left join product_channel_price p on p.plant_id=c.plant_id and p.channel_id=c.channel_i
-noQueryPerRow|GET /api/units/{plant}/sales/channel-terms repete select price_cents from product_base_price where plant_id=? and product_id=?
 noQueryPerRow|POST /api/units/{plant}/catalog/{kind} repete select * from item where group_id=? and id=? and kind=?
 noQueryPerRow|POST /api/units/{plant}/products/{product}/drafts repete select * from item where group_id=? and id=? and kind=?
 noQueryPerRow|POST /api/units/{plant}/products/{product}/drafts/{id}/publication repete select * from item where group_id=? and id=? and kind=?

@@ -1,6 +1,8 @@
 package erp.costs.domain
 
+import erp.costs.api.SaleTerms
 import erp.shared.kernel.Caps
+import erp.shared.kernel.Money
 import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
@@ -23,6 +25,17 @@ data class ChannelSettings(
     fun withListing(change: ListingChange) = copy(
         ref = change.ref.applyTo(ref, "ref", MAX_CENTS, min = 1),
         fixedOverride = change.fixedOverride.applyTo(fixedOverride, "fixedOverride", MAX_CENTS),
+    )
+
+    /** As condições de venda: a referência do canal prevalece sobre o preço base [base] e a taxa fixa do produto, sobre a do canal. */
+    fun terms(base: Long?) = SaleTerms(
+        id,
+        name,
+        (ref ?: base)?.let { Money.ofCents(it).amount },
+        rates.commission,
+        fixedOverride ?: rates.fixed,
+        rates.payment,
+        rates.tax,
     )
 
     /** Sem preços, oculta a referência; sem margem, oculta as taxas do canal e a taxa fixa do produto. */
@@ -77,6 +90,12 @@ object SalesChannels {
         val result = DEFAULTS.mapValuesTo(linkedMapOf()) { (id, name) -> ChannelSettings(id, name) }
         stored.forEach { result[it.id] = it }
         return result.values.toList()
+    }
+
+    /** Os canais da fábrica com a referência e a taxa fixa que um produto tem gravadas em [listed]. */
+    fun listing(plant: List<ChannelSettings>, listed: List<ChannelSettings>): List<ChannelSettings> {
+        val own = listed.associateBy { it.id }
+        return plant.map { own[it.id] ?: it }
     }
 
     fun requireValidId(id: String) = ensure(id in DEFAULTS || CUSTOM_ID.matches(id)) { "Identificador de canal inválido" }

@@ -291,4 +291,21 @@ class SalesChannelSettingsTest @Autowired constructor(
             content = """{"Corte":"10"}"""
         }.andExpect { status { isForbidden() } }
     }
+
+    /** Volta ao 10/10, 3.13: os termos de todos os produtos saem de uma leitura, e cada um segue com o próprio anúncio e preço base. */
+    @Test fun channelTermsReadEveryProductAtOnce() {
+        val listed = product()
+        val based = product()
+        update("ml", """{"active":true,"rates":{"commission":1500,"fixed":400}}""")
+        listing(listed, "ml", """{"ref":5300,"fixedOverride":250}""")
+        basePrice(based, """{"price":3590}""")
+        val terms = get("$plant/sales/channel-terms").toList().associate {
+            it["productId"].stringValue() to it["channels"].single { channel -> channel["id"].stringValue() == "ml" }
+        }
+        assertEquals("53.00", terms.getValue(listed.toString())["price"].stringValue())
+        assertEquals(250L, terms.getValue(listed.toString())["rates"]["fixed"].longValue())
+        assertEquals("35.90", terms.getValue(based.toString())["price"].stringValue())
+        assertEquals(400L, terms.getValue(based.toString())["rates"]["fixed"].longValue())
+        assertEquals(1500L, terms.getValue(based.toString())["rates"]["commission"].longValue())
+    }
 }
