@@ -50,7 +50,10 @@ object Limits {
     /** Observação, motivo ou origem digitados por uma pessoa. */
     const val NOTE = 500
 
-    /** Nome de um cadastro, de um fornecedor ou de um terceiro, VARCHAR(160); a OS e o extrato copiam o nome do item. */
+    /**
+     * Nome de um cadastro, de um fornecedor, de um terceiro ou da pessoa na auditoria, VARCHAR(160); a OS e o extrato
+     * copiam o nome do item.
+     */
     const val NAME = 160
 
     /** Nome de uma etapa do roteiro, na ficha e na taxa por etapa dos custos, VARCHAR(80). */

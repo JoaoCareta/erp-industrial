@@ -205,6 +205,21 @@ class HarnessSelfTest {
         )
     }
 
+    @Test fun sqlNumbersHaveNames() {
+        val text = """
+            package erp.access.adapters.persistence
+
+            val a = "select left(name,160) from account where id<coalesce(?,9223372036854775807) limit 1"
+            val b = "delete from audit where at<utc_timestamp(6)-interval 1 minute"
+            val c = "select id from t where id=? limit ${'$'}{Caps.ROWS} offset ${'$'}offset"
+            val d = "Informe até 100 itens"
+        """.trimIndent()
+        assertEquals(
+            listOf("SqlFixture.kt: 160", "SqlFixture.kt: 9223372036854775807", "SqlFixture.kt: interval 1"),
+            BoundariesTest.sqlNumbersHaveNames(listOf(file("SqlFixture.kt", text))),
+        )
+    }
+
     @Test fun mappersOnlyReadColumns() {
         val text = """
             package erp.sales.adapters.persistence

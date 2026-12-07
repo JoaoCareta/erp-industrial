@@ -11,16 +11,21 @@ import erp.access.domain.PlantUnit
 import erp.access.domain.TeamMember
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Limits
 import erp.shared.kernel.PlantId
 import erp.shared.web.ClientAddress
 import org.slf4j.LoggerFactory
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
+import java.time.Duration
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.UUID
 
 private val LINE_BREAK = Regex("[\r\n]")
+
+/** Negativas repetidas da mesma pessoa, ação e alvo dentro desta janela somam numa linha só da auditoria. */
+private val DENIAL_WINDOW: Duration = Duration.ofMinutes(1)
 
 @Repository
 class JdbcAuditLog(private val db: JdbcTemplate) : AuditLog {
@@ -31,11 +36,12 @@ class JdbcAuditLog(private val db: JdbcTemplate) : AuditLog {
         val correlation = UUID.randomUUID()
         db.update(
             """insert into access_audit(actor,issuer,actor_name,group_id,plant_id,action,target,result,reason,ip,correlation)
-            select ?,?,(select left(name,160) from account where issuer=? and subject=? limit 1),
+            select ?,?,(select left(name,?) from account where issuer=? and subject=? limit 1),
             coalesce(p.group_id,(select group_id from account where issuer=? and subject=? limit 1)),p.id,?,?,?,?,?,?
             from (select 1) one left join plant p on p.id=substring_index(?,'/',1)""",
             actor.subject,
             actor.issuer,
+            Limits.NAME,
             actor.issuer,
             actor.subject,
             actor.issuer,
@@ -57,9 +63,10 @@ class JdbcAuditLog(private val db: JdbcTemplate) : AuditLog {
     override fun denied(actor: Actor, action: String, target: String, reason: String) {
         // A busca não bloqueia: a transação do comando negado pode ter linhas da auditoria ainda abertas.
         val latest = db.query(
-            """select id from access_audit where result='denied' and occurred_at>=utc_timestamp(6)-interval 1 minute
+            """select id from access_audit where result='denied' and occurred_at>=utc_timestamp(6)-interval ? second
             and actor=? and issuer<=>? and action=? and target=? order by id desc limit 1""",
             { row, _ -> row.getLong(1) },
+            DENIAL_WINDOW.seconds,
             actor.subject,
             actor.issuer,
             action,
@@ -72,7 +79,7 @@ class JdbcAuditLog(private val db: JdbcTemplate) : AuditLog {
 
     override fun history(group: GroupId, plant: PlantId, before: Long?, limit: Int): List<AuditEntry> = db.query(
         """select id,occurred_at,actor_name,action,target,result,reason,ip,occurrences,last_at from access_audit
-        where (plant_id=? or (plant_id is null and group_id=?)) and id<coalesce(?,9223372036854775807)
+        where (plant_id=? or (plant_id is null and group_id=?)) and id<?
         order by id desc limit ?""",
         { row, _ ->
             AuditEntry(
@@ -90,7 +97,7 @@ class JdbcAuditLog(private val db: JdbcTemplate) : AuditLog {
         },
         plant.value,
         group.value,
-        before,
+        before ?: Long.MAX_VALUE,
         limit,
     )
 }

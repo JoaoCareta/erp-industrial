@@ -585,6 +585,7 @@ class|erp.dashboard.domain.ShiftPeriod$Companion
 class|erp.engineering.adapters.persistence.JdbcCatalogRepository
 class|erp.engineering.adapters.persistence.JdbcItemPhotoRepository
 class|erp.engineering.adapters.persistence.JdbcMaterialReferenceRepository
+class|erp.engineering.adapters.persistence.JdbcMaterialReferenceRepositoryKt
 class|erp.engineering.adapters.persistence.JdbcSheetRepository
 class|erp.engineering.adapters.persistence.JdbcSheetRepository$lockDraft$lambda$0$$inlined$readValue$1
 class|erp.engineering.adapters.persistence.JdbcSheetRepository$openDraft$lambda$0$$inlined$readValue$1

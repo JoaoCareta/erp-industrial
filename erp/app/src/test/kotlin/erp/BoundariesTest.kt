@@ -136,6 +136,8 @@ class BoundariesTest {
 
     @Test fun mappersOnlyReadColumns() = assertEquals(emptyList<String>(), mappersOnlyReadColumns(RepoFiles.kotlinMain()))
 
+    @Test fun sqlNumbersHaveNames() = assertEquals(emptyList<String>(), sqlNumbersHaveNames(RepoFiles.kotlinMain()))
+
     @Test fun controllersOnlyConvert() = assertEquals(emptyList<String>(), controllersOnlyConvert(RepoFiles.kotlinMain()))
 
     @Test fun debitsHaveACeiling() = assertEquals(emptyList<String>(), debitsHaveACeiling(RepoFiles.kotlinMain()))
@@ -449,6 +451,22 @@ class BoundariesTest {
         )
 
         private val refusal = Regex("""\bensure(NoConflict|NotNull)?\s*\(|throw DomainError\.(Invalid|Conflict)\b|\bconflict\(""")
+
+        /**
+         * Número dentro do SQL é número mágico que o detekt não vê: um tamanho, um teto ou uma janela de tempo vai como
+         * parâmetro (`?`) ou como constante com nome interpolada. Ficam de fora os de um dígito (`limit 1`, `select 1`,
+         * `utc_timestamp(6)`), menos o de um `interval`.
+         */
+        fun sqlNumbersHaveNames(files: List<File>): List<String> =
+            files.filter { ".adapters.persistence" in RepoFiles.packageOf(it) }.flatMap { file ->
+                KotlinText.codeLiterals(file.readText()).filter { sqlCommand.containsMatchIn(it) }.flatMap { sql ->
+                    looseNumber.findAll(sql.replace(interpolation, "")).map { "${file.name}: ${it.value}" }
+                }
+            }
+
+        private val sqlCommand = Regex("""\b(?:select|insert|update|delete)\b""", RegexOption.IGNORE_CASE)
+        private val interpolation = Regex("""\$\{[^}]*}|\$\w+""")
+        private val looseNumber = Regex("""(?<![\w$.])\d{2,}(?!\w)|\binterval\s+\d+""", RegexOption.IGNORE_CASE)
 
         /**
          * O repositório só lê colunas: o corpo de um `RowMapper` (a lambda cujo parâmetro chama um `get…` do `ResultSet`)
