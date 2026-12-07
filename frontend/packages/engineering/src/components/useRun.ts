@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 export type Run = (action: () => Promise<void>) => Promise<void>;
 
@@ -10,7 +10,7 @@ export const LOADING = "Carregando…";
  */
 export function useRun(): { notice: string; run: Run; notify: (message: string) => void } {
   const [notice, setNotice] = useState("");
-  const run: Run = async (action) => {
+  const run = useCallback<Run>(async (action) => {
     setNotice(LOADING);
     try {
       await action();
@@ -18,6 +18,6 @@ export function useRun(): { notice: string; run: Run; notify: (message: string) 
     } catch (error) {
       setNotice((error as Error).message);
     }
-  };
+  }, []);
   return { notice, run, notify: setNotice };
 }
