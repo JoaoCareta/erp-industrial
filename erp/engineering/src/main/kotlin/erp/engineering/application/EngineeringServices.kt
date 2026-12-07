@@ -176,15 +176,7 @@ class SheetService(
      * de cada vez. Isso serializa a numeração de versões e a conferência de ciclos entre fichas de produtos diferentes.
      */
     @Transactional
-    fun publish(
-        group: GroupId,
-        product: UUID,
-        id: UUID,
-        revision: Int,
-        actor: String,
-        issuer: String? = null,
-        authorName: String? = null,
-    ): Int {
+    fun publish(group: GroupId, product: UUID, id: UUID, revision: Int, actor: Actor, authorName: String? = null): Int {
         sheets.lockCatalog(group)
         catalog.get(group, product, Kind.PRODUCT)
         val draft = lockDraft(product, id)
@@ -196,7 +188,7 @@ class SheetService(
             .groupBy({ it.first }) { it.second }.mapValues { it.value.toSet() }
         Composition.requireAcyclic(draft.sheet, uses)
         val version = sheets.nextVersion(product)
-        sheets.publish(product, version, id, PublicationAuthor(actor, issuer, authorName), snapshot)
+        sheets.publish(product, version, id, PublicationAuthor(actor.subject, actor.issuer, authorName), snapshot)
         events.publishEvent(CatalogChanged(group))
         return version
     }

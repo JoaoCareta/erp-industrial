@@ -61,7 +61,7 @@ class WorkbookProductionTest @Autowired constructor(
             )
         } + PieceLine(item(Kind.PART, "Finalização"), 1, listOf("Conferir", "Embalar", "Etiquetar"))
         val draft = sheets.create(GroupId(group), product, Sheet(pieces, materials))
-        val version = sheets.publish(GroupId(group), product, draft.id, draft.revision, "Responsável de ensaio")
+        val version = sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Responsável de ensaio"))
         val order = orders.create(
             GroupId(group),
             PlantId(plant),

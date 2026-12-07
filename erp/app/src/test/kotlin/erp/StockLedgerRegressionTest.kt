@@ -102,7 +102,7 @@ class StockLedgerRegressionTest @Autowired constructor(
                 StockOutput(material, outputUnit),
             ),
         )
-        sheets.publish(GroupId(group), productId, draft.id, draft.revision, "Engenharia")
+        sheets.publish(GroupId(group), productId, draft.id, draft.revision, Actor("teste", "Engenharia"))
         val order = createOrder(productId, 20)
         orders.release(PlantId(plant), order, operator)
         // A conferência só aceita o que a última etapa concluiu (auditoria N1).
@@ -180,7 +180,7 @@ class StockLedgerRegressionTest @Autowired constructor(
 
     @Test fun assemblyUsesFrozenPartsAndOnlyOutstandingKitsOfAReleasedFinishedOrder() {
         val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(part, 2, listOf("Corte"))), emptyList()))
-        sheets.publish(GroupId(group), product, draft.id, 1, "Engenharia")
+        sheets.publish(GroupId(group), product, draft.id, 1, Actor("teste", "Engenharia"))
         val order = createOrder(product, 2)
         val key = UUID.randomUUID()
         val path = "planning/orders/$order/separations/$key"
@@ -229,7 +229,7 @@ class StockLedgerRegressionTest @Autowired constructor(
     private fun publish(perKit: BigDecimal) {
         val sheet = Sheet(listOf(PieceLine(part, 1, listOf("Corte"))), listOf(MaterialLine(material, unit, perKit)))
         val draft = sheets.create(GroupId(group), product, sheet)
-        sheets.publish(GroupId(group), product, draft.id, draft.revision, "Engenharia")
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"))
     }
 
     @Test fun rollingReplenishmentUsesTheLast168HoursAtTheEvaluationInstant() {

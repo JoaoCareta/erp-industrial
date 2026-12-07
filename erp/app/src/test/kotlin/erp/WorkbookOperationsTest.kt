@@ -7,6 +7,7 @@ import erp.engineering.domain.Kind
 import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
+import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
@@ -66,7 +67,7 @@ class WorkbookOperationsTest @Autowired constructor(
     private fun material(label: String, unit: UUID = plates) = item(Kind.MATERIAL, label, category, unit)
     private fun publish(product: UUID, pieces: List<PieceLine>, materials: List<MaterialLine> = emptyList()) {
         val draft = sheets.create(GroupId(group), product, Sheet(pieces, materials))
-        sheets.publish(GroupId(group), product, draft.id, draft.revision, "Engenharia de ensaio")
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia de ensaio"))
     }
     private fun get(path: String): JsonNode {
         val response = mvc.get("$root/$path") { with(admin) }.andReturn().response

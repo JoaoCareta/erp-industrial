@@ -29,6 +29,7 @@ import erp.sales.api.SaleCancelled
 import erp.sales.api.SaleConfirmed
 import erp.sales.api.SaleDispatched
 import erp.sales.api.SaleReturned
+import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -111,7 +112,7 @@ class ProductionOrderTest @Autowired constructor(
             lines.map { (id, perKit) -> MaterialLine(id, unit, perKit.toBigDecimal()) },
         )
         val draft = sheets.create(GroupId(group), product, sheet)
-        return sheets.publish(GroupId(group), product, draft.id, draft.revision, "Direção")
+        return sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Direção"))
     }
     private fun stock(material: UUID) = "/api/units/$plant/stock/materials/$material"
     private fun put(path: String, body: Any? = null, status: Int = 200, actor: RequestPostProcessor = admin): JsonNode {
@@ -244,7 +245,7 @@ class ProductionOrderTest @Autowired constructor(
             assertEquals("0.00", get("$dashboard/management/$metric$period", actor = actor)["total"].asString())
         }
         val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 1, listOf("Corte"))), emptyList()))
-        sheets.publish(GroupId(group), product, draft.id, draft.revision, account.toString(), issuer, "Direção de teste")
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor(issuer, account.toString()), "Direção de teste")
         val order = UUID.randomUUID()
         put("$base/$order", command())
         assertTrue(get(dashboard + period, actor = actor).values().any { it["kind"].asString() == "order" })
@@ -308,7 +309,7 @@ class ProductionOrderTest @Autowired constructor(
                 emptyList(),
             ),
         )
-        sheets.publish(GroupId(group), product, draft.id, draft.revision, "Engenharia")
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"))
         val order = UUID.randomUUID()
         val path = "$base/$order"
         put(path, command(kits = 2))
@@ -387,7 +388,7 @@ class ProductionOrderTest @Autowired constructor(
             producer,
             Sheet(listOf(PieceLine(wheel, 1, listOf("Corte"))), emptyList(), StockOutput(plate(), unit)),
         )
-        sheets.publish(GroupId(group), producer, draft.id, draft.revision, "Engenharia")
+        sheets.publish(GroupId(group), producer, draft.id, draft.revision, Actor("teste", "Engenharia"))
         val order = UUID.randomUUID()
         val path = "$base/$order"
         put(path, mapOf("productId" to producer, "version" to 1, "quantity" to 2))
@@ -601,7 +602,7 @@ class ProductionOrderTest @Autowired constructor(
             producer,
             Sheet(listOf(PieceLine(wheel, 1, listOf("Corte"))), emptyList(), StockOutput(plates, unit)),
         )
-        sheets.publish(GroupId(group), producer, draft.id, 1, "Engenharia")
+        sheets.publish(GroupId(group), producer, draft.id, 1, Actor("teste", "Engenharia"))
         val id = UUID.randomUUID()
         val path = "$base/$id"
         val costs = "/api/units/$plant/costs/internal-orders/$id"
@@ -703,7 +704,7 @@ class ProductionOrderTest @Autowired constructor(
         get("/api/units/$plant/costs/internal-orders/$legacyId", 404)
         put("$legacy/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 1, "lost" to 1), 400)
         val version = sheets.create(GroupId(group), product, Sheet(pieces, emptyList(), StockOutput(intermediate, unit)))
-        sheets.publish(GroupId(group), product, version.id, 1, "Engenharia")
+        sheets.publish(GroupId(group), product, version.id, 1, Actor("teste", "Engenharia"))
         val invalid = Sheet(pieces, emptyList(), StockOutput(intermediate, item(Kind.UNIT, "Peso")))
         assertThrows(DomainError::class.java) { sheets.create(GroupId(group), product, invalid) }
         val id = UUID.randomUUID()
@@ -759,7 +760,7 @@ class ProductionOrderTest @Autowired constructor(
         val pieces = listOf(PieceLine(wheel, 1, listOf("Corte")))
         fun version(stockUnit: UUID) =
             sheets.create(GroupId(group), producer, Sheet(pieces, emptyList(), StockOutput(material, stockUnit))).let {
-                sheets.publish(GroupId(group), producer, it.id, it.revision, "Engenharia")
+                sheets.publish(GroupId(group), producer, it.id, it.revision, Actor("teste", "Engenharia"))
             }
         fun order(revision: Int): String {
             val id = UUID.randomUUID()
@@ -842,7 +843,7 @@ class ProductionOrderTest @Autowired constructor(
         val producer = item(Kind.PRODUCT, "Placas cortadas")
         val sheet = Sheet(listOf(PieceLine(wheel, 1, listOf("Corte"))), emptyList(), StockOutput(material, unit))
         val draft = sheets.create(GroupId(group), producer, sheet)
-        val revision = sheets.publish(GroupId(group), producer, draft.id, draft.revision, "Engenharia")
+        val revision = sheets.publish(GroupId(group), producer, draft.id, draft.revision, Actor("teste", "Engenharia"))
         val pair = item(Kind.UNIT, "Par")
         val saved = catalog.get(GroupId(group), material, Kind.MATERIAL)
         catalog.save(GroupId(group), Kind.MATERIAL, saved.value.copy(unitId = pair), material)
@@ -866,7 +867,7 @@ class ProductionOrderTest @Autowired constructor(
             listOf(MaterialLine(white, unit, "0.20".toBigDecimal())),
         )
         val draft = sheets.create(GroupId(group), village, sheet)
-        sheets.publish(GroupId(group), village, draft.id, draft.revision, "Engenharia")
+        sheets.publish(GroupId(group), village, draft.id, draft.revision, Actor("teste", "Engenharia"))
         open(white)
         val path = "$base/${UUID.randomUUID()}"
         put(path, mapOf("productId" to village, "version" to 1, "quantity" to 150))
@@ -897,7 +898,7 @@ class ProductionOrderTest @Autowired constructor(
     @Test fun checkingThirtyVillageKitsReceivesThemOnceAndKeepsOrderOpen() {
         val village = item(Kind.PRODUCT, "Vila Natalina")
         val draft = sheets.create(GroupId(group), village, Sheet(listOf(PieceLine(wheel, 1, listOf("Montagem"))), emptyList()))
-        sheets.publish(GroupId(group), village, draft.id, draft.revision, "Engenharia")
+        sheets.publish(GroupId(group), village, draft.id, draft.revision, Actor("teste", "Engenharia"))
         val order = "$base/${UUID.randomUUID()}"
         put(order, mapOf("productId" to village, "version" to 1, "quantity" to 150))
         val receipts = "$order/finished-receipts"
@@ -1247,7 +1248,7 @@ class ProductionOrderTest @Autowired constructor(
                 listOf(MaterialLine(material, unit, "5.5".toBigDecimal())),
             ),
         )
-        sheets.publish(GroupId(group), product, draft.id, draft.revision, "Engenharia")
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"))
         open(material, "75")
         val order = UUID.randomUUID()
         put("$base/$order", command(10))
@@ -1349,7 +1350,7 @@ class ProductionOrderTest @Autowired constructor(
     /** Os tetos (peças por kit e kits por OS) mantêm os totais longe do limite do JavaScript e do `Long` (auditoria N6). */
     @Test fun stageTotalsPreserveEveryPieceAtTheCeilings() {
         val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 100_000, listOf("Corte"))), emptyList()))
-        sheets.publish(GroupId(group), product, draft.id, draft.revision, "Engenharia")
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"))
         put("$base/${UUID.randomUUID()}", command(1_000_001), 400)
         repeat(3) {
             val order = "$base/${UUID.randomUUID()}"
@@ -1369,7 +1370,7 @@ class ProductionOrderTest @Autowired constructor(
         val piece = PieceLine(wheel, 2, listOf("Corte"))
         for ((id, parts) in listOf(product to listOf(piece, PieceLine(roof, 1, listOf("Corte"))), other to listOf(piece))) {
             val draft = sheets.create(GroupId(group), id, Sheet(parts, emptyList()))
-            sheets.publish(GroupId(group), id, draft.id, draft.revision, "Engenharia")
+            sheets.publish(GroupId(group), id, draft.id, draft.revision, Actor("teste", "Engenharia"))
         }
         val planning = "/api/units/$plant/planning"
         fun opening(part: UUID, count: Int) = put(
@@ -1635,7 +1636,7 @@ class ProductionOrderTest @Autowired constructor(
             stageMinutes = mapOf("Pintura" to "0.3".toBigDecimal()),
         )
         val draft = sheets.create(GroupId(group), product, Sheet(listOf(piece), emptyList()))
-        sheets.publish(GroupId(group), product, draft.id, draft.revision, "Engenharia")
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"))
         val estimate = mapOf(
             "method" to "average",
             "stages" to piece.steps.map { mapOf("name" to it, "rate" to "1", "minutes" to "999") },
@@ -2975,7 +2976,7 @@ class ProductionOrderTest @Autowired constructor(
                 emptyList(),
             )
         val draft = sheets.create(GroupId(group), product, sheet)
-        sheets.publish(GroupId(group), product, draft.id, draft.revision, "Engenharia")
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"))
         val root = "/api/units/$plant/planning"
         val capacity = "$root/products/$product/versions/1/capacity"
         fun move(part: UUID, kind: String, n: Int, reason: String = "Inventário", status: Int = 200) = put(
@@ -3023,7 +3024,7 @@ class ProductionOrderTest @Autowired constructor(
             emptyList(),
         )
         val engineering = sheets.create(GroupId(group), product, sheet)
-        sheets.publish(GroupId(group), product, engineering.id, engineering.revision, "Engenharia")
+        sheets.publish(GroupId(group), product, engineering.id, engineering.revision, Actor("teste", "Engenharia"))
         val order = "$base/${UUID.randomUUID()}"
         fun post(body: Any, status: Int = 200) = put("$order/reports/${UUID.randomUUID()}", body, status)
         put(order, command(kits = 2))
@@ -3319,7 +3320,7 @@ class ProductionOrderTest @Autowired constructor(
         // Reusing a valid UUID for another published product conflicts as well.
         val other = item(Kind.PRODUCT, "Pião")
         val draft = sheets.create(GroupId(group), other, Sheet(listOf(PieceLine(wheel, 1, listOf("Corte"))), emptyList()))
-        sheets.publish(GroupId(group), other, draft.id, draft.revision, "Direção")
+        sheets.publish(GroupId(group), other, draft.id, draft.revision, Actor("teste", "Direção"))
         put(path, command() + ("productId" to other), 409)
         assertEquals(order, get(path))
     }

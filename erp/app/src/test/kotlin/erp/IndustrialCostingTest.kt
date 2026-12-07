@@ -71,7 +71,7 @@ class IndustrialCostingTest @Autowired constructor(
         fun publish(first: PieceLine, plates: String): Int {
             val sheet = Sheet(listOf(first, roof), listOf(MaterialLine(material, unit, plates.toBigDecimal())))
             val draft = sheets.create(GroupId(group), product, sheet)
-            return sheets.publish(GroupId(group), product, draft.id, draft.revision, "Engenharia")
+            return sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"))
         }
         val v1 = publish(house, "0.5")
         val v2 = publish(house.copy(quantity = 4), "2")

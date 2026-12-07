@@ -105,11 +105,11 @@ data class OpenDraft(val draft: Draft?)
 private fun ObjectMapper.publishedVersion(published: PublishedVersion): ObjectNode =
     publishedVersion(published.record.body, published.record.version, published.record.publishedAt, published.actor)
 
-internal fun ObjectMapper.publishedVersion(body: String, version: Int, publishedAt: LocalDateTime, actor: String?): ObjectNode =
+internal fun ObjectMapper.publishedVersion(body: String, version: Int, publishedAt: LocalDateTime, author: String?): ObjectNode =
     (reader().with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).readTree(body) as ObjectNode).apply {
         put("version", version)
         put("publishedAt", ISO_LOCAL_DATE_TIME.format(publishedAt) + "+00:00")
-        actor?.let { put("actor", it) }
+        author?.let { put("actor", it) }
     }
 
 @RestController
@@ -144,7 +144,7 @@ class SheetController(private val sheets: SheetService, private val authorizer: 
     @PostMapping("/drafts/{id}/publication")
     @RequiresAction(Permission.ENGINEERING_PUBLISH, group = true)
     fun publish(access: PlantAccess, @PathVariable product: UUID, @PathVariable id: UUID, @RequestBody revision: RevisionRequest): Int =
-        sheets.publish(access.group, product, id, revision.revision, access.actor.subject, access.actor.issuer, access.actorName)
+        sheets.publish(access.group, product, id, revision.revision, access.actor, access.actorName)
 
     @ScopedProjection
     @GetMapping("/versions")

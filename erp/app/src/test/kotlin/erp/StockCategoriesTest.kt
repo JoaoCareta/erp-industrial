@@ -8,6 +8,7 @@ import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
+import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -69,7 +70,7 @@ class StockCategoriesTest @Autowired constructor(
         val plateLine = MaterialLine(plate, unit, 1.toBigDecimal())
         fun publish(product: UUID, sheet: Sheet) {
             val draft = sheets.create(group, product, sheet)
-            sheets.publish(group, product, draft.id, draft.revision, "engenharia")
+            sheets.publish(group, product, draft.id, draft.revision, Actor("teste", "engenharia"))
         }
         fun material(id: UUID) = read("materials").single { it["id"].stringValue() == id.toString() }
         val rawLine = MaterialLine(raw, unit, 1.toBigDecimal())
