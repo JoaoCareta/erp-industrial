@@ -17,6 +17,7 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Excluir cadastro | `CatalogService.remove`, `CatalogRules.requireRemovable`/`requireDeleted`, `AuditedOperation.CATALOG_REMOVE` | Engineering | Só o administrador do grupo (`engineering.edit` e `admin.open` em todas as unidades) exclui, e só o cadastro que nada usa: citado numa ficha (rascunho ou versão) ou apontado por estoque, OS, venda, preço ou outro cadastro, ele fica e é desativado (Ativo). Trava o catálogo do grupo, como a publicação, e vai para o histórico de acessos. |
 | Recarregar a tela | `useUnsavedEdits`, `UnsavedDialog` (front, `app/ReloadGuard.tsx`) | Front | Clicar no item do menu da tela aberta a remonta e relê; em outro item, troca de tela. Formulário com algo digitado depois do último envio faz a tela perguntar antes nos dois casos; formulário fechado não conta. |
 | Ordem de serviço (OS) | `ProductionOrder`, `OrderView` | Production | Estados: `draft`, `released`, `closed`. |
+| Tela de produção (Ordens, Kanban) | `ProductionView` | Production | A chave da rota, a permissão de consultar, a de apontar e os campos protegidos de cada tela. Só o Kanban aponta. |
 | Apontamento de etapa | `StageReport` | Production | |
 | Perda na etapa | `StageCommand.lost`, `StageReport.lost` | Production | Sai do saldo da etapa e não segue para a próxima. Um apontamento pode ter só perda. |
 | Histórico de apontamentos | `StageReportEntry`, `HISTORY_LIMIT` | Production | Os últimos 500 apontamentos da fábrica, com OS, peça, etapa e quem apontou. |
@@ -24,7 +25,11 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Intermediário | `OrderOutput`, `InternalReceipt` | Production / Stock | Material fabricado internamente, usado por outra OS. |
 | Movimentação / estorno | `Movement`, `Posting.Reversal` | Stock | |
 | Reserva | `Reservation` | Stock | |
-| Separação para montagem | `Separation` | Stock / Planning | |
+| Conta reservável | `ReservableAccount`, `reservable` | Stock | A conta do material travada para a reserva da OS: unidade e saldo livre (físico menos reservado). Cada linha da reserva desconta o que as anteriores do mesmo material já tomaram. |
+| Inventário inicial de acabados | `FinishedOpening`, `finished_stock` | Stock | Registrado uma vez; a repetição da mesma requisição é aceita. A correção só vale depois do registro e não tira kits que as vendas reservam ou as recontagens retêm. |
+| Baixa de acabados | `FinishedDebit` | Stock | A gravação é condicional (`where saldo >= ?`): sem saldo, ela volta falsa e vira recusa 409, em vez de o `CHECK` do banco estourar. |
+| Pedido de reposição | `RestockQuery`, `RestockBasis` | Planning | Período em ordem, base (físico ou disponível), limite não negativo e fuso a até 18 horas de UTC. Com um material, a janela lê só o extrato e as reservas dele (`MaterialBalances.between`). |
+| Separação para montagem | `Separation`, `AssemblyRules` | Stock / Planning | Só a OS liberada e sem intermediário separa, e no máximo o que falta dela; cada peça do kit precisa de saldo livre para os kits pedidos. |
 | Movimento manual de peças (inventário, reserva, perda, estorno) | `PartMove`, `PartLedger`, `PartMoveService` | Planning | O saldo vem de `PartPlanning.balances`; o movimento serializa pela conta da peça. |
 | Remessa a terceiro / lote | `ExternalLot`, `Shipment` | Outsourcing | O contrato é por `piece` ou por `kit`. |
 | Devolução, perda, complemento | `Delivery`, `Supplement` | Outsourcing | |
@@ -32,6 +37,7 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Compra | `Purchase`, `PurchaseOrder` | Purchasing | |
 | Estimativa e custo final da OS de intermediário | `InternalCost` | Costs | |
 | Simulação de preço | `CostSimulation`, `Quote` | Costs | |
+| Espera do painel ao vivo | `PanelWaits` | Dashboard | A tela espera a próxima revisão da fábrica; quem está atrás recebe a vigente na hora. Até 10 esperas por pessoa e 200 por fábrica; a excedente é recusada e a tela segue com a releitura de 30 s. |
 | Eventos do turno | `ShiftEvent` (visão `shift_event`) | Dashboard | Reúne `production_shift_event`, `sales_shift_event` e `purchasing_shift_event`, publicadas pelos donos dos dados. |
 | Fato de negócio | `PlantEvent`, um por comando que muda a fábrica: `OrderCreated`, `OrderReleased`, `StageReported`, `OrderClosed`, `KitsReceived`, `ReceiptRecounted`, `RecountResolved`, `KitsSeparated`, `SeparationCancelled`, `PartMoved`, `LotDispatched`, `LotReturned`, `LotSupplemented`, `MaterialPosted`, `OpeningCostChanged`, `PurchaseRecorded`, `PurchaseReversed`, `KitStockOpened`, `KitStockCorrected`, `SaleConfirmed`, `SaleDispatched`, `SaleCancelled`, `SaleReturned`, `ChannelChanged`, `ListingChanged`, `BasePriceChanged`, `StageRatesChanged`, `InternalCostEstimated`, `AdministrationChanged` | Contexto que causa o fato (na sua `api`) | Publicado depois da gravação; uma repetição idempotente não publica. O `FactDiscipline` confere as duas coisas em todo caso de uso que os testes de integração exercitam. O Painel escuta `PlantEvent` depois do commit. Não há evento genérico de "algo mudou". |
 | Visão publicada | `account_display`, `item_label`, `order_label`, `stock_reversal`, `*_shift_event`, `*_management_posting` | Dono dos dados | O que um contexto oferece ao banco dos outros. Uma visão alheia lê só estas, nunca as tabelas do dono (`TableOwnershipTest`). |
@@ -47,6 +53,8 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Perfil de acesso | `AdminProfile`, `ProfileInput`, `access_profile` | Access | Conjunto nomeado de permissões. O alcance (`ProfileScope`) é a unidade inteira ou os setores das equipes da pessoa. |
 | Setor que é etapa da produção | `Sector.productionStep`, `PlantSector.productionStep`, `sector.production_step` | Access | Setor marcado como "Não é uma etapa da produção" (administrativo, comercial) não aparece entre as etapas do roteiro da Engenharia (`GET /route-steps`). |
 | Tipo de acesso (Personalizado ou Administrador) | `administrator` | Access | Antes chamado "Perfil de acesso" na tela. |
+| Estação de trabalho | `visibleActions` (`Workstation.kt`), `WorkContextQuery` | Access | As ações que a tela inicial oferece: a conta gerenciada vê o que a política anuncia; a legada, as ações antigas e, sendo administradora, a administração. |
+| Mudança de identidade | `IdentityChange` | Access | Nome, login, e-mail e senha temporária vivem no provedor de identidade. Só o próprio titular troca a senha de um administrador. |
 | Administração de usuários, equipes e perfis | `PersonAdministrationService` (com a conta e o login em `PersonIdentity`), `TeamAdministrationService`, `ProfileAdministrationService`; a tela lê por `AdministrationQuery` | Access | Toda escrita passa pelo `AdministrationGate`: bloqueia o grupo e exige administrador. O comando termina em `gate.done`, que audita a ação e publica `AdministrationChanged` juntos, depois de gravar; `BoundariesTest.administrationCommandsCloseThroughTheGate` falha se um comando não chegar nele. |
 | Canal de venda e preço de referência | `SalesChannel`, `ChannelSettings` | Costs | A venda congela o canal e o preço de referência na confirmação. |
 | Resultado por unidade ("Resumo por unidade") | `SaleOutcome`, `ChannelFees`, `ChannelSettings.outcome` | Costs | Taxas, total, líquido e margem de uma unidade vendida no canal. O back calcula com as taxas gravadas; a tela só mostra. |
