@@ -42,13 +42,16 @@ interface PurchaseRepository {
     /** Compras dos [materials] na fábrica, da mais recente para a mais antiga, ainda sem a marca de estorno. */
     fun ofMaterials(plant: PlantId, materials: Set<UUID>): List<Purchase>
 
+    /** A compra mais recente de cada um dos [materials], estornada ou não. */
+    fun latest(plant: PlantId, materials: Set<UUID>): List<Purchase>
+
     /** Uma página do histórico, na ordem de [ofMaterials], só com as compras que atendem a [query]. */
     fun page(plant: PlantId, query: PurchaseQuery, cursor: String?): Page<Purchase>
 
     fun find(plant: PlantId, id: UUID): Purchase?
 
-    /** Compras de um material no período, na mesma ordem de [ofMaterials]. */
-    fun ofMaterial(plant: PlantId, material: UUID, from: LocalDate, until: LocalDate): List<Purchase>
+    /** Compras de um material no período, na mesma ordem de [ofMaterials]; com [supplier], só as do fornecedor que o contém. */
+    fun ofMaterial(plant: PlantId, material: UUID, from: LocalDate, until: LocalDate, supplier: String?): List<Purchase>
 
     fun insert(plant: PlantId, order: PurchaseOrder, movement: UUID, reversal: UUID, actor: Actor)
 }
@@ -90,15 +93,23 @@ class PurchaseService(
     ): PurchaseSummary {
         ensure(from <= until) { "Confira o período" }
         return PurchaseMath.summary(
-            markReversed(plant, purchases.ofMaterial(plant, material, from, until)).filter {
-                !it.reversed && (supplier == null || it.supplier.contains(supplier, true))
-            },
+            markReversed(plant, purchases.ofMaterial(plant, material, from, until, supplier)).filterNot { it.reversed },
             showsPrices(scope),
         )
     }
 
     override fun unitCosts(plant: PlantId, method: PriceMethod, materials: Set<UUID>): Map<UUID, BigDecimal> =
-        PurchaseMath.unitCosts(markReversed(plant, purchases.ofMaterials(plant, materials)).filterNot { it.reversed }, method)
+        PurchaseMath.unitCosts(if (method == PriceMethod.LAST) lastPurchases(plant, materials) else standing(plant, materials), method)
+
+    /** As compras não estornadas dos [materials], da mais recente para a mais antiga. */
+    private fun standing(plant: PlantId, materials: Set<UUID>) =
+        markReversed(plant, purchases.ofMaterials(plant, materials)).filterNot { it.reversed }
+
+    /** A última compra de cada material vem do banco; só o material cuja última foi estornada relê o histórico. */
+    private fun lastPurchases(plant: PlantId, materials: Set<UUID>): List<Purchase> {
+        val (reversed, kept) = markReversed(plant, purchases.latest(plant, materials)).partition { it.reversed }
+        return kept + standing(plant, reversed.map { it.materialId }.toSet())
+    }
 
     /** O bloqueio da fábrica reserva a chave antes de gerar a entrada no estoque; uma repetição concorrente lê a compra gravada. */
     @Transactional(isolation = Isolation.READ_COMMITTED)

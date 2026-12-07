@@ -46,6 +46,16 @@ class JdbcPurchases(private val db: JdbcTemplate) : PurchaseRepository {
         )
     }
 
+    override fun latest(plant: PlantId, materials: Set<UUID>): List<Purchase> = materials.chunked(IN_CHUNK).flatMap { chunk ->
+        db.query(
+            """select * from (select p.*,row_number() over (partition by material_id order by purchase_date desc,created_at desc,id desc) recency
+                from material_purchase p where plant_id=? and material_id in (${chunk.joinToString(",") { "?" }})) p where recency=1""",
+            purchase,
+            plant.value,
+            *chunk.toTypedArray(),
+        )
+    }
+
     override fun page(plant: PlantId, query: PurchaseQuery, cursor: String?): Page<Purchase> {
         val after = pageCursor(cursor, 3) { listOf(LocalDate.parse(it[0]), LocalDateTime.parse(it[1]), UUID.fromString(it[2])) }
         val sql = StringBuilder("select * from material_purchase where plant_id=?")
@@ -74,15 +84,21 @@ class JdbcPurchases(private val db: JdbcTemplate) : PurchaseRepository {
         return Page.ofKeyed(rows) { bought, created -> listOf(bought.date, created, bought.id) }
     }
 
-    override fun ofMaterial(plant: PlantId, material: UUID, from: LocalDate, until: LocalDate): List<Purchase> = db.query(
-        """select * from material_purchase where plant_id=? and material_id=? and purchase_date between ? and ?
-        order by purchase_date desc,created_at desc,id desc""",
-        purchase,
-        plant.value,
-        material,
-        from,
-        until,
-    )
+    /** O fornecedor filtra como no histórico ([page]): sem diferenciar caixa e com `%` e `_` tratados como texto. */
+    override fun ofMaterial(plant: PlantId, material: UUID, from: LocalDate, until: LocalDate, supplier: String?): List<Purchase> {
+        val pattern = supplier?.let { Search.contains(it.lowercase()) }
+        return db.query(
+            """select * from material_purchase where plant_id=? and material_id=? and purchase_date between ? and ?
+            and (? is null or lower(supplier) like ?) order by purchase_date desc,created_at desc,id desc""",
+            purchase,
+            plant.value,
+            material,
+            from,
+            until,
+            pattern,
+            pattern,
+        )
+    }
 
     override fun find(plant: PlantId, id: UUID): Purchase? =
         db.query("select * from material_purchase where plant_id=? and id=?", purchase, plant.value, id).singleOrNull()

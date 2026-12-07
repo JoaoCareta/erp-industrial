@@ -2518,6 +2518,9 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("140.00", get("$sum&from=2026-11-27&until=2026-11-27&supplier=Sul")["amount"].stringValue())
         // B7: o resumo limpa o fornecedor como o histórico (Search.of): espaço e invisível sobrando não mudam o resultado.
         assertEquals("140.00", get("$sum&from=2026-11-27&until=2026-11-27&supplier= Sul\u200B ")["amount"].stringValue())
+        // Volta ao 10/10, 3.10: o filtro roda no banco sem diferenciar caixa, e `%` é texto, não curinga.
+        assertEquals("140.00", get("$sum&from=2026-11-27&until=2026-11-27&supplier=madeiras sul")["amount"].stringValue())
+        assertTrue(get("$sum&from=2026-11-27&until=2026-11-27&supplier=%25")["average"].isNull)
         get("$sum&supplier=${"x".repeat(101)}", 400)
         for (filter in listOf("from=2026-11-28", "until=2026-11-26", "supplier=Nenhum")) assertTrue(get("$sum&$filter")["average"].isNull)
         get("$sum&from=2026-11-28&until=2026-11-27", 400)

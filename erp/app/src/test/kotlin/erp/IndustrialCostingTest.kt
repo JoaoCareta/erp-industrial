@@ -12,6 +12,7 @@ import erp.engineering.domain.Kind
 import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
+import erp.purchasing.api.PriceMethod
 import erp.purchasing.application.PurchaseService
 import erp.purchasing.domain.PurchaseOrder
 import erp.shared.kernel.Actor
@@ -146,5 +147,24 @@ class IndustrialCostingTest @Autowired constructor(
             assertEquals("9.00", corrected.direct)
             assertEquals("11.25", corrected.price)
         }
+    }
+
+    /** Volta ao 10/10, 3.10: a última compra de cada material vem do banco; a estornada cede o lugar à anterior do mesmo material. */
+    @Test fun lastCostIsTheNewestStandingPurchaseOfEachMaterial() {
+        val unit = item(Kind.UNIT, "Peça")
+        val category = item(Kind.CATEGORY, "Ferragem")
+        val materials = (1..3).map { item(Kind.MATERIAL, "Parafuso $it", category, unit) }
+        fun buy(material: UUID, date: String, amount: String) = purchases.record(
+            GroupId(group),
+            PlantId(plant),
+            PurchaseOrder.of(UUID.randomUUID(), material, unit, "2".toBigDecimal(), amount, LocalDate.parse(date), "Ferragista"),
+            admin,
+        ).id
+        buy(materials[0], "2026-11-20", "10.00")
+        buy(materials[0], "2026-11-25", "12.00")
+        buy(materials[1], "2026-11-20", "20.00")
+        purchases.reverse(GroupId(group), PlantId(plant), buy(materials[1], "2026-11-25", "30.00"), admin)
+        val costs = purchases.unitCosts(PlantId(plant), PriceMethod.LAST, materials.toSet())
+        assertEquals(mapOf(materials[0] to "6", materials[1] to "10"), costs.mapValues { it.value.stripTrailingZeros().toPlainString() })
     }
 }
