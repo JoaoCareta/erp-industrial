@@ -157,6 +157,28 @@ class HarnessSelfTest {
         )
     }
 
+    @Test fun controllersOnlyConvert() {
+        val text = """
+            package erp.planning.adapters.web
+
+            fun basis(kind: String?, minutes: Int, limit: Int) = Basis(
+                kind?.let(::parse) ?: Basis.DEFAULT,
+                minutes * 60,
+                if (limit > 0) limit else null,
+                kind in setOf("a", "b"),
+            )
+        """.trimIndent()
+        val violations = BoundariesTest.controllersOnlyConvert(listOf(file("WebFixture.kt", text)))
+        assertEquals(
+            listOf(
+                "WebFixture.kt: if (limit > 0) limit else null,",
+                "WebFixture.kt: minutes * 60,",
+                "WebFixture.kt: kind in setOf(\"\", \"\"),",
+            ),
+            violations,
+        )
+    }
+
     @Test fun knownDeviationsAcceptOnlyListedCasesAndShrink() {
         file("harness/known-deviations.txt", "# comentário\nregra|caso antigo\nregra|caso corrigido\noutra|caso\n")
         assertEquals(

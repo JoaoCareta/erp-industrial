@@ -127,6 +127,8 @@ class BoundariesTest {
 
     @Test fun mappersOnlyReadColumns() = assertKnown("mappersOnlyReadColumns", mappersOnlyReadColumns(RepoFiles.kotlinMain()))
 
+    @Test fun controllersOnlyConvert() = assertKnown("controllersOnlyConvert", controllersOnlyConvert(RepoFiles.kotlinMain()))
+
     @Test fun refusalsAreBornInTheDomain() = assertKnown("refusalsAreBornInTheDomain", refusalsAreBornInTheDomain(RepoFiles.kotlinMain()))
 
     /** As regras novas reprovam o que não está em `harness/known-deviations.txt` e a linha da lista que já foi corrigida. */
@@ -381,6 +383,22 @@ class BoundariesTest {
             val functions = resultSetFunction.findAll(code).map { KotlinText.declaration(code, it.range.first) }
             return (lambdas + functions).toList()
         }
+
+        /**
+         * O controller só converte e repassa: em `adapters/web`, nenhum `if` além da conversão de nulo, nenhum `when`,
+         * nenhuma comparação (`<`, `<=`, `in setOf`, faixa `a..b`) e nenhuma conta (`*`, `/`, `%`, `+`/`-` com número).
+         * O que decide ou calcula (um limite, minutos em segundos) mora no domínio.
+         */
+        fun controllersOnlyConvert(files: List<File>): List<String> = files.filter { ".adapters.web" in RepoFiles.packageOf(it) }
+            .flatMap { file ->
+                val code = KotlinText.code(file.readText())
+                val reckoning = reckonings.findAll(code).map { KotlinText.lineAt(code, it.range.first) }
+                (KotlinText.decisions(code) + reckoning).distinct().map { "${file.name}: $it" }
+            }
+
+        private val reckonings = Regex(
+            """\s(?:<|<=|>|>=)\s|!?\bin\s+(?:setOf|listOf|arrayOf)\b|!?\bin\s+[\w.()]+\s*\.\.|\s[*/%]\s|\s[+-]\s*\d|\d\s*[+-]\s""",
+        )
 
         private val useCases = Regex("""erp\.\w+\.application""")
         private val port = Regex("""erp/\w+/(application|api)/\w+""")

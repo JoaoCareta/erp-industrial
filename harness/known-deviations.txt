@@ -60,3 +60,24 @@ refusalsAreBornInTheDomain|CostServices.kt: val existing = costs.find(plant, id)
 refusalsAreBornInTheDomain|DashboardQueries.kt: ensure(from <= until) { "Confira o período" }
 mappersOnlyReadColumns|JdbcCatalogRepository.kt: if (row.getString("") == Kind.MATERIAL.key) row.getBoolean("") else null,
 mappersOnlyReadColumns|JdbcSales.kt: val status = when {
+controllersOnlyConvert|AccessWeb.kt: val sector = if (required.sector) variables[""] as String else null
+controllersOnlyConvert|AccessWeb.kt: if (required.group) authorization.requireGroup(actor, it, plant) else authorization.require(actor, it, plant, sector)
+controllersOnlyConvert|UnitProjectionGuard.kt: if (handler !is HandlerMethod) return true
+controllersOnlyConvert|UnitProjectionGuard.kt: if (handler.hasMethodAnnotation(ScopedProjection::class.java)) return true
+controllersOnlyConvert|UnitProjectionGuard.kt: if (authorization.managed(actor, plant)) forbidden()
+controllersOnlyConvert|UnitProjectionGuard.kt: if (module == UnitModule.ADMINISTRATION) {
+controllersOnlyConvert|StockController.kt: if (!scope.shows(Permission.STOCK_COSTS)) forbidden()
+controllersOnlyConvert|PurchaseController.kt: page.map { purchase -> json.valueToTree<ObjectNode>(purchase).apply { if (!prices) remove("") } }
+controllersOnlyConvert|PlanningController.kt: from <= until && basis in setOf("", "") && (threshold == null || threshold.signum() >= 0) &&
+controllersOnlyConvert|PlanningController.kt: val zone = offset?.let { ZoneOffset.ofTotalSeconds(it * 60) }
+controllersOnlyConvert|CostControllers.kt: private fun RecordScope.visibleFields() = CostFields.of(this).takeUnless { legacy }
+controllersOnlyConvert|CostControllers.kt: fun rates(access: PlantAccess): Map<String, String> = if (seesCosts(access)) costing.rates(access.plant) else emptyMap()
+controllersOnlyConvert|CostControllers.kt: return BasePrice(channels.basePrice(access.group, access.plant, productId).takeIf { fields.prices })
+controllersOnlyConvert|CostControllers.kt: if (value.isNull) return Replacement(null)
+controllersOnlyConvert|CostControllers.kt: if (!authorizer.managed(actor, plant)) {
+controllersOnlyConvert|CostControllers.kt: } else if (!authorizer.unitScope(actor, Permission.ORDERS_OPEN, plant).allowsField(Permission.ORDERS_COSTS)) {
+controllersOnlyConvert|SalesController.kt: it.price?.toPlainString()?.takeIf { prices },
+controllersOnlyConvert|SalesController.kt: SaleChannelRates(it.commission, it.fixed, it.payment, it.tax).takeIf { margin },
+controllersOnlyConvert|DashboardControllers.kt: if (after == channel.current.revision) {
+controllersOnlyConvert|DashboardControllers.kt: if (channel.waiting.size >= MAX_PER_PLANT || channel.waiting.values.count { it == actor } >= MAX_PER_PERSON) {
+controllersOnlyConvert|DashboardControllers.kt: if (authorizer.managed(access.actor, access.plant)) authorizer.require(access.actor, chosen.dashboardField, access.plant)
