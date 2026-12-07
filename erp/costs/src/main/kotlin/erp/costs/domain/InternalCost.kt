@@ -9,7 +9,6 @@ import erp.shared.kernel.conflict
 import erp.shared.kernel.dividedToCents
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
-import erp.shared.kernel.money
 import erp.shared.kernel.moneyText
 import erp.shared.kernel.plain
 import erp.shared.kernel.roundedToCents
@@ -24,23 +23,23 @@ data class ValuedUse(
     val reportId: UUID,
     val movementId: UUID,
     val quantity: String,
-    val value: String,
-    val adjustment: String,
+    val value: Money,
+    val adjustment: Money,
 )
 
 data class InternalValuation(
-    val estimatedUnitCost: String?,
+    val estimatedUnitCost: Money?,
     val estimateSource: String?,
-    val finalTotal: String?,
-    val finalUnitCost: String?,
+    val finalTotal: Money?,
+    val finalUnitCost: Money?,
     val received: Int,
     val lost: Int,
-    val provisionalValue: String,
-    val adjustment: String,
+    val provisionalValue: Money,
+    val adjustment: Money,
     val remainingQuantity: String,
-    val remainingValue: String,
+    val remainingValue: Money,
     val consumptions: List<ValuedUse>,
-    val lossValue: String,
+    val lossValue: Money,
 )
 
 /** Uso de um lote interno por um apontamento de outra OS. */
@@ -105,18 +104,18 @@ data class InternalCost(val estimate: BigDecimal, val source: String, val total:
                 issued += use.quantity.value
                 val value = cost(issued) - cost(previous)
                 val delta = value - (provisional(issued) - provisional(previous))
-                ValuedUse(use.orderId, use.reportId, use.movementId, use.quantity.toString(), value.toPlainString(), delta.toPlainString())
+                ValuedUse(use.orderId, use.reportId, use.movementId, use.quantity.toString(), Money.of(value), Money.of(delta))
             }
             val provisionalValue = provisional(quantity)
             return InternalValuation(
-                basis?.estimate?.money(), basis?.source, final?.toPlainString(),
+                basis?.estimate?.let(Money::of), basis?.source, basis?.total,
                 final?.takeIf {
                     received > 0
-                }?.dividedToCents(quantity)?.toPlainString(),
-                received, lost, provisionalValue.toPlainString(),
-                ((final ?: provisionalValue) - provisionalValue).toPlainString(), (quantity - issued).plain(),
-                (cost(quantity) - cost(issued)).toPlainString(), valued,
-                (if (received == 0) final ?: BigDecimal.ZERO else BigDecimal.ZERO).roundedToCents().toPlainString(),
+                }?.dividedToCents(quantity)?.let(Money::of),
+                received, lost, Money.of(provisionalValue),
+                Money.of((final ?: provisionalValue) - provisionalValue), (quantity - issued).plain(),
+                Money.of(cost(quantity) - cost(issued)), valued,
+                Money.of(if (received == 0) final ?: BigDecimal.ZERO else BigDecimal.ZERO),
             )
         }
     }

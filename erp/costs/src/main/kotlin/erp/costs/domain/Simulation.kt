@@ -5,6 +5,7 @@ import erp.shared.kernel.BasisPoints
 import erp.shared.kernel.Caps
 import erp.shared.kernel.DecimalText
 import erp.shared.kernel.Limits
+import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Text
 import erp.shared.kernel.dividedToCents
@@ -12,7 +13,6 @@ import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.isMoneyText
 import erp.shared.kernel.keyed
-import erp.shared.kernel.money
 import erp.shared.kernel.moneyText
 import erp.shared.kernel.plain
 import java.math.BigDecimal
@@ -32,20 +32,21 @@ data class Estimate(
     val fixedFee: String = "0",
 )
 
-data class CostLine(val name: String, val quantity: String, val unit: String, val unitCost: String?, val amount: String?)
+data class CostLine(val name: String, val quantity: String, val unit: String, val unitCost: Money?, val amount: Money?)
 
-data class StageCost(val name: String, val minutes: String, val rate: String?, val amount: String?)
+/** O [rate] devolve a taxa por hora como foi digitada; o [amount] é o custo da etapa, em reais. */
+data class StageCost(val name: String, val minutes: String, val rate: String?, val amount: Money?)
 
 data class Quote(
     val materials: List<CostLine>,
     val stages: List<StageCost>,
     val method: String,
-    val external: String?,
+    val external: Money?,
     val channel: String,
-    val materialTotal: String?,
-    val labor: String?,
-    val direct: String?,
-    val price: String?,
+    val materialTotal: Money?,
+    val labor: Money?,
+    val direct: Money?,
+    val price: Money?,
 )
 
 /** Material da ficha publicada, por kit, na unidade de referência. */
@@ -99,7 +100,8 @@ object CostSimulation {
         val external = input.external.reais()
         val raw = materials.map { prices[it.materialId]?.multiply(it.perKit.value) }
         val lines = materials.mapIndexed { index, line ->
-            CostLine(line.name, line.perKit.value.toPlainString(), line.unitCode, prices[line.materialId]?.money(), raw[index]?.money())
+            val unitCost = prices[line.materialId]?.let(Money::of)
+            CostLine(line.name, line.perKit.value.toPlainString(), line.unitCode, unitCost, raw[index]?.let(Money::of))
         }
         val weighted = input.stages.map { stageMinutes.getValue(it.name) * it.rate.reais() }
         val stages = input.stages.mapIndexed { index, stage ->
@@ -107,17 +109,17 @@ object CostSimulation {
                 stage.name,
                 stageMinutes.getValue(stage.name).plain(),
                 stage.rate.takeIf { visible.costs },
-                weighted[index].dividedToCents(HOUR).money().takeIf { visible.costs },
+                Money.of(weighted[index].dividedToCents(HOUR)).takeIf { visible.costs },
             )
         }
         val labor = weighted.fold(BigDecimal.ZERO, BigDecimal::add).divide(HOUR, MathContext.DECIMAL128)
         val materialTotal = if (raw.any { it == null }) null else raw.filterNotNull().fold(BigDecimal.ZERO, BigDecimal::add)
         val direct = materialTotal?.plus(labor)?.plus(external)
-        val price = fraction?.let { direct?.plus(fixedFee)?.dividedToCents(it)?.money() }
+        val price = fraction?.let { direct?.plus(fixedFee)?.dividedToCents(it) }?.let(Money::of)
         return Quote(
-            lines, stages, input.method, external.money().takeIf { visible.costs }, input.channel.orEmpty(),
-            materialTotal?.money()?.takeIf { visible.costs }, labor.money().takeIf { visible.costs },
-            direct?.money()?.takeIf { visible.costs }, price?.takeIf { visible.costs && visible.prices && visible.margin },
+            lines, stages, input.method, Money.of(external).takeIf { visible.costs }, input.channel.orEmpty(),
+            materialTotal?.let(Money::of)?.takeIf { visible.costs }, Money.of(labor).takeIf { visible.costs },
+            direct?.let(Money::of)?.takeIf { visible.costs }, price?.takeIf { visible.costs && visible.prices && visible.margin },
         )
     }
 }

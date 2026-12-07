@@ -131,7 +131,17 @@ class HarnessSelfTest {
         val violations = BoundariesTest.moneyTravelsTypedInContracts(listOf(file("erp/costs-api/src/main/kotlin/Terms.kt", text)))
         assertEquals(listOf("Terms.kt: ${text.trim()}"), violations)
         val domain = file("erp/costs/src/main/kotlin/T.kt", "package erp.costs.domain\n\n$text")
-        assertEquals(emptyList<String>(), BoundariesTest.moneyTravelsTypedInContracts(listOf(domain)))
+        assertEquals(listOf("T.kt: ${text.trim()}"), BoundariesTest.moneyTravelsTypedInContracts(listOf(domain)))
+        // No domínio, o custo unitário da conta intermediária é BigDecimal; o corpo de requisição traz o texto digitado.
+        val valuation = "package erp.costs.domain\n\ndata class Valuation(\n    val adjustment: String,\n    val labor: String?,\n" +
+            "    val unitCost: BigDecimal,\n)\n\ndata class Typed(\n    val unitCost: String,\n    val fixedFee: String = \"0\",\n)\n"
+        val web = "package erp.costs.adapters.web\n\nfun estimate(@RequestBody input: Typed) = input\n"
+        assertEquals(
+            listOf("Valuation.kt: val adjustment: String,", "Valuation.kt: val labor: String?,"),
+            BoundariesTest.moneyTravelsTypedInContracts(
+                listOf(file("erp/costs/src/main/kotlin/Valuation.kt", valuation), file("erp/costs/src/main/kotlin/Web.kt", web)),
+            ),
+        )
         val result = "interface Prices {\n    fun referencePrice(product: UUID): BigDecimal?\n" +
             "    fun unitCosts(ids: Set<UUID>): Map<UUID, BigDecimal>\n}\n"
         assertEquals(

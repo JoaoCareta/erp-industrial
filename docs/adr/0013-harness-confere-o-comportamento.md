@@ -19,7 +19,7 @@ Todo item do padrão que dá para reconhecer no código vira uma regra que repro
 | 2 | Controller sem comparação, aritmética nem `if` além de conversão de nulo | `BoundariesTest.controllersOnlyConvert` |
 | 3 | `update ... set x = x - ?` tem `where ... x >= ?` e confere a contagem; nenhuma função do adaptador recebe delta com sinal, que somado tiraria saldo sem teto | `BoundariesTest.debitsHaveACeiling` |
 | 3 | Toda rota `POST`, `PUT`, `PATCH` e `DELETE` tem teste `@Tag("concurrency")` com `@Races`, e o teste chama as rotas que declara | `scripts/inventory.py` (`commandsRace`) e `RaceRoutes` (`racesCallTheirRoutes`), em toda a integração |
-| 6 | Dinheiro nos contratos (campo, parâmetro e retorno) e nas respostas de `application` é `Money`; fábrica é `PlantId`, e o `Actor` não chega desmontado | `BoundariesTest.moneyTravelsTypedInContracts`, `plantTravelsAsPlantId` |
+| 6 | Dinheiro nos contratos (campo, parâmetro e retorno), nas respostas de `application` e nos tipos do `domain` é `Money` (fica de fora o corpo de requisição, texto digitado que o `moneyText` valida); fábrica é `PlantId`, e o `Actor` não chega desmontado | `BoundariesTest.moneyTravelsTypedInContracts`, `plantTravelsAsPlantId` |
 | 6 | `R$`, `%` e rótulo de tela fora de `domain` e `application` (o rótulo de campo é `Shown.Label`) | `BoundariesTest.screenTextStaysOutOfTheBack` |
 | 6 | Arredondar a centavos só no kernel (`Money.of`, `roundedToCents`, `dividedToCents`) | `BoundariesTest.moneyIsRoundedInTheKernel` |
 | 7 | Nenhuma requisição repete a mesma leitura mais de duas vezes (consulta por linha) | `QueryChecks` (`noQueryPerRow`), em toda a integração |

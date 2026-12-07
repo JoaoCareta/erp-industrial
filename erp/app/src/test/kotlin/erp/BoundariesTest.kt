@@ -361,23 +361,34 @@ class BoundariesTest {
         /**
          * Nos contratos (`-api`), dinheiro e taxa trafegam com tipo do kernel (`Money`, pontos-base com nome): um campo ou
          * parâmetro de dinheiro (`total`, `price`, `cost`, `amount`, `rate`, `value` e as taxas de canal), ou o retorno de
-         * uma função de dinheiro (`referencePrice()`), não é `String`, `BigDecimal`, `Long` nem `Double`. Em `application`, o
-         * dinheiro de uma resposta é `Money`, que sai no JSON como texto com duas casas, nunca `String`. Ficam de fora o
-         * texto digitado, que chega cru ao domínio para o `moneyText` validar, e o custo unitário com mais casas da conta
-         * intermediária (`unitCosts`, ADR 0008).
+         * uma função de dinheiro (`referencePrice()`), não é `String`, `BigDecimal`, `Long` nem `Double`. Em `application` e no
+         * `domain` de um contexto, o dinheiro de uma resposta ou de um tipo do domínio é `Money`, que sai no JSON como texto
+         * com duas casas, nunca `String`. Ficam de fora o texto digitado, o corpo de requisição (`@RequestBody`) que chega cru
+         * ao domínio para o `moneyText` validar, e o custo unitário com mais casas da conta intermediária (`BigDecimal`,
+         * `unitCosts`, ADR 0008).
          */
         fun moneyTravelsTypedInContracts(files: List<File>): List<String> {
             val contracts = files.filter { "-api" in it.invariantSeparatorsPath.substringBefore("/src/") }
-            val useCases = (files - contracts.toSet()).filter { this.useCases.matches(RepoFiles.packageOf(it)) }
-            return cases(contracts, untypedMoney) + cases(contracts, untypedMoneyResult) + cases(useCases, moneyAsText)
+            val core = (files - contracts.toSet()).filter { contextCore.matches(RepoFiles.packageOf(it)) }
+            val bodies = files.flatMap { file -> requestBody.findAll(file.readText()).map { it.groupValues[1] } }.toSet()
+            return cases(contracts, untypedMoney) + cases(contracts, untypedMoneyResult) + core.flatMap { moneyAsTextIn(it, bodies) }
         }
+
+        /** As linhas de [file] com dinheiro em texto, fora do construtor de um corpo de requisição ([bodies]). */
+        private fun moneyAsTextIn(file: File, bodies: Set<String>): List<String> {
+            val text = bodies.fold(file.readText()) { text, body -> text.replace(Regex("""\bclass $body\([^)]*\)"""), "") }
+            return text.lines().filter { moneyAsText.containsMatchIn(it) }.map { "${file.name}: ${it.trim()}" }
+        }
+
+        private val requestBody = Regex("""@RequestBody\s+\w+\s*:\s*(\w+)""")
 
         private val untypedMoneyResult = Regex(
             """\bfun\s+\w*(?:[pP]rice|[cC]ost|[tT]otal|[aA]mount|[vV]alue)\s*\([^)]*\)\s*:\s*(?:String|BigDecimal|Long|Double)\b""",
         )
 
         private val moneyAsText = Regex(
-            """\b(?:val|var)\s+(?:\w*(?:Total|Price|Cost|Amount|Value|Fee|Margin)|total|price|cost|amount|value|fee|margin)\s*:\s*String\b""",
+            """\b(?:val|var)\s+(?:\w*(?:Total|Price|Cost|Amount|Value|Fee|Margin|Adjustment)|total|price|cost|amount|value|fee|margin|""" +
+                """adjustment|labor|direct|external)\s*:\s*String\b""",
         )
 
         private val untypedMoney = Regex(

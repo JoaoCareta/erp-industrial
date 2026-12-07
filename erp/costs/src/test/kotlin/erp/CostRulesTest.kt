@@ -72,16 +72,21 @@ class CostRulesTest {
 
     private fun invalid(block: () -> Unit) = assertThrows<DomainError.Invalid>(block)
 
+    private fun reais(text: String) = Money.of(text.toBigDecimal())
+
     @Test fun priceDividesDirectCostPlusFeeByWhatTheChannelLeaves() {
         assertEquals(
             Quote(
-                listOf(CostLine("MDF", "0.5", "PL", "10.00", "5.00"), CostLine("Cola", "0.25", "g", "4.00", "1.00")),
-                listOf(StageCost("Corte", "3", "60", "3.00"), StageCost("Pintura", "1.5", "40", "1.00")),
-                "average", "1.00", "Loja", "6.00", "4.00", "11.00", "15.00",
+                listOf(
+                    CostLine("MDF", "0.5", "PL", reais("10.00"), reais("5.00")),
+                    CostLine("Cola", "0.25", "g", reais("4.00"), reais("1.00")),
+                ),
+                listOf(StageCost("Corte", "3", "60", reais("3.00")), StageCost("Pintura", "1.5", "40", reais("1.00"))),
+                "average", reais("1.00"), "Loja", reais("6.00"), reais("4.00"), reais("11.00"), reais("15.00"),
             ),
             quote(),
         )
-        assertEquals("120000.00", quote(shop.copy(commission = "50", tax = "25", margin = "24.99")).price)
+        assertEquals(reais("120000.00"), quote(shop.copy(commission = "50", tax = "25", margin = "24.99")).price)
         assertEquals(" x ", quote(shop.copy(channel = " x ")).channel)
         quote(shop.copy(channel = "x".repeat(120)))
     }
@@ -132,14 +137,14 @@ class CostRulesTest {
         )
         assertEquals("Loja" to "average", hidden.channel to hidden.method)
         val noMargin = quote(visible = CostFields(costs = true, prices = true, margin = false))
-        assertEquals("11.00" to null, noMargin.direct to noMargin.price)
+        assertEquals(reais("11.00") to null, noMargin.direct to noMargin.price)
         assertEquals(null, quote(visible = CostFields(costs = true, prices = false, margin = true)).price)
     }
 
     @Test fun withoutChannelTheSimulationIsOnlyIndustrial() {
         val industrial = shop.copy(channel = null, commission = null, tax = null, margin = null, fixedFee = "0")
         assertEquals("" to null, quote(industrial).let { it.channel to it.price })
-        assertEquals("11.00", quote(industrial).direct)
+        assertEquals(reais("11.00"), quote(industrial).direct)
         invalid { quote(industrial.copy(fixedFee = "1")) }
         invalid { quote(industrial.copy(commission = "1")) }
         invalid { quote(industrial.copy(tax = "1")) }
@@ -196,34 +201,60 @@ class CostRulesTest {
     @Test fun valuationReportsEstimateFinalCostAndRemainder() {
         val valuation = InternalCost.value(InternalCost(BigDecimal("2.50"), "Ficha", Money.of(BigDecimal("100"))), 4, 1, emptyList())
         with(valuation) {
-            assertEquals(listOf("2.50", "Ficha", "100.00", "25.00"), listOf(estimatedUnitCost, estimateSource, finalTotal, finalUnitCost))
-            assertEquals(listOf("10.00", "90.00", "4", "100.00"), listOf(provisionalValue, adjustment, remainingQuantity, remainingValue))
+            assertEquals(
+                listOf(reais("2.50"), "Ficha", reais("100.00"), reais("25.00")),
+                listOf(estimatedUnitCost, estimateSource, finalTotal, finalUnitCost),
+            )
+            assertEquals(
+                listOf(reais("10.00"), reais("90.00"), "4", reais("100.00")),
+                listOf(provisionalValue, adjustment, remainingQuantity, remainingValue),
+            )
         }
         assertEquals(4 to 1, valuation.received to valuation.lost)
         val unknown = InternalCost.value(null, 2, 0, emptyList())
         with(unknown) {
             assertEquals(
-                listOf(null, null, null, null, "0.00", "0.00"),
+                listOf(null, null, null, null, Money.ZERO, Money.ZERO),
                 listOf(estimatedUnitCost, estimateSource, finalTotal, finalUnitCost, provisionalValue, lossValue),
             )
         }
+    }
+
+    /** Volta ao 10/10, 9.4: os valores da valoração são `Money` e saem no JSON com o mesmo texto de antes, duas casas. */
+    @Test fun valuationTravelsWithTwoDecimalsInEveryAmount() {
+        val use = LotUse(UUID(0, 1), UUID(0, 2), UUID(0, 3), Quantity.of("3".toBigDecimal()))
+        val closed = InternalCost.value(InternalCost("1.25".toBigDecimal(), "Ensaio", Money.of("11".toBigDecimal())), 10, 2, listOf(use))
+        assertEquals(
+            """{"estimatedUnitCost":"1.25","estimateSource":"Ensaio","finalTotal":"11.00","finalUnitCost":"1.10","received":10,""" +
+                """"lost":2,"provisionalValue":"12.50","adjustment":"-1.50","remainingQuantity":"7","remainingValue":"7.70",""" +
+                """"consumptions":[{"orderId":"00000000-0000-0000-0000-000000000001","reportId":"00000000-0000-0000-0000-000000000002",""" +
+                """"movementId":"00000000-0000-0000-0000-000000000003","quantity":"3","value":"3.30","adjustment":"-0.45"}],""" +
+                """"lossValue":"0.00"}""",
+            json.writeValueAsString(closed),
+        )
+        assertEquals(
+            """{"estimatedUnitCost":null,"estimateSource":null,"finalTotal":null,"finalUnitCost":null,"received":0,"lost":0,""" +
+                """"provisionalValue":"0.00","adjustment":"0.00","remainingQuantity":"0","remainingValue":"0.00","consumptions":[],""" +
+                """"lossValue":"0.00"}""",
+            json.writeValueAsString(InternalCost.value(null, 0, 0, emptyList())),
+        )
     }
 
     @Test fun internalCostSpreadsTheFinalTotalOverApprovedUnits() {
         val basis = InternalCost("1.25".toBigDecimal(), "Ensaio", null)
         val uses = listOf(LotUse(id(), id(), id(), Quantity.of("3".toBigDecimal())))
         val provisional = InternalCost.value(basis, 10, 2, uses)
-        assertEquals("12.50", provisional.provisionalValue)
-        assertEquals("3.75", provisional.consumptions.single().value)
+        assertEquals(reais("12.50"), provisional.provisionalValue)
+        assertEquals(reais("3.75"), provisional.consumptions.single().value)
         assertEquals("3", provisional.consumptions.single().quantity)
-        assertEquals("8.75", provisional.remainingValue)
+        assertEquals(reais("8.75"), provisional.remainingValue)
 
         val closed = InternalCost.value(basis.copy(total = Money.of("20".toBigDecimal())), 10, 2, uses)
-        assertEquals("2.00", closed.finalUnitCost)
-        assertEquals("6.00", closed.consumptions.single().value)
-        assertEquals("2.25", closed.consumptions.single().adjustment)
-        assertEquals("0.00", closed.lossValue)
-        assertEquals("20.00", InternalCost.value(basis.copy(total = Money.of("20".toBigDecimal())), 0, 4, emptyList()).lossValue)
+        assertEquals(reais("2.00"), closed.finalUnitCost)
+        assertEquals(reais("6.00"), closed.consumptions.single().value)
+        assertEquals(reais("2.25"), closed.consumptions.single().adjustment)
+        assertEquals(Money.ZERO, closed.lossValue)
+        assertEquals(reais("20.00"), InternalCost.value(basis.copy(total = Money.of("20".toBigDecimal())), 0, 4, emptyList()).lossValue)
 
         assertTrue(basis.finalizes(Money.of(BigDecimal.TEN)))
         assertFalse(basis.copy(total = Money.of(BigDecimal.TEN)).finalizes(Money.of("10.0".toBigDecimal())))
@@ -237,7 +268,7 @@ class CostRulesTest {
         val minutes = mapOf("Corte" to "3".toBigDecimal())
         val open = CostSimulation.quote(listOf(material), listOf("Corte"), minutes, estimate, emptyMap(), CostFields.ALL)
         assertNull(open.price)
-        assertEquals("3.00", open.labor)
+        assertEquals(reais("3.00"), open.labor)
         val priced = CostSimulation.quote(
             listOf(material),
             listOf("Corte"),
@@ -246,8 +277,8 @@ class CostRulesTest {
             mapOf(material.materialId to BigDecimal.TEN),
             CostFields.ALL,
         )
-        assertEquals("9.00", priced.direct)
-        assertEquals("11.25", priced.price)
+        assertEquals(reais("9.00"), priced.direct)
+        assertEquals(reais("11.25"), priced.price)
         assertThrows<DomainError.Invalid> {
             CostSimulation.quote(listOf(material), listOf("Corte", "Pintura"), minutes, estimate, emptyMap(), CostFields.ALL)
         }

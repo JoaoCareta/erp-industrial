@@ -18,7 +18,6 @@ import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.keyed
-import erp.shared.kernel.money
 import erp.shared.kernel.plain
 import erp.shared.kernel.roundedToCents
 import erp.shared.kernel.stored
@@ -77,7 +76,6 @@ class KernelValuesTest {
     @Test fun decimalHelpersAndReason() {
         assertEquals("1.5", d("1.500").plain())
         assertEquals("100", d("1E+2").plain())
-        assertEquals("1.01", d("1.005").money())
         assertEquals(d("1.01"), d("1.005").roundedToCents())
         assertEquals(d("-1.01"), d("-1.005").roundedToCents())
         assertEquals(d("0.67"), d("2").dividedToCents(d("3")))

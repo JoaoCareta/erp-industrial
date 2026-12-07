@@ -77,9 +77,6 @@ fun BigDecimal.fitsMaterialLedger(): Boolean = signum() > 0 && this < ledgerLimi
 /** Representação decimal canônica usada nos contratos: sem zeros à direita e sem notação científica. */
 fun BigDecimal.plain(): String = stripTrailingZeros().toPlainString()
 
-/** Valor monetário em reais com centavos, arredondado meio para cima. */
-fun BigDecimal.money(): String = roundedToCents().toPlainString()
-
 /** Valor em reais arredondado a centavos, meio para cima. */
 fun BigDecimal.roundedToCents(): BigDecimal = setScale(2, RoundingMode.HALF_UP)
 
