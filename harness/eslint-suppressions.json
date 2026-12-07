@@ -1,7 +1,2 @@
 {
-  "packages/costs/src/domain/pricing.ts": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  }
 }

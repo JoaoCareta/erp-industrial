@@ -3,13 +3,11 @@ import {
   actualRate,
   asUnits,
   decimal,
-  feeAt,
   isPartial,
   isPercent,
   negotiate,
   offerInput,
   offerPrice,
-  outcome,
   rateKeys,
   rateLabels,
   settingChanges,
@@ -105,14 +103,6 @@ describe("taxas do canal", () => {
     expect(actualRate({ ...channel, fixedOverride: 250 }, "commission")).toBe(2000);
   });
 
-  test("feeAt calcula percentuais sobre o preço e repete a taxa fixa", () => {
-    expect(feeAt(channel, "commission", 2000)).toBe(400);
-    expect(feeAt(channel, "fixed", 2000)).toBe(400);
-    expect(feeAt(channel, "fixed", 99999)).toBe(400);
-    expect(feeAt(channel, "commission", null)).toBeNull();
-    expect(feeAt(withRates({ tax: null }), "tax", 2000)).toBeNull();
-  });
-
   test("settingValue lê referência, taxa fixa do produto e taxas", () => {
     const configured = { ...channel, fixedOverride: 250 };
     expect(settingValue(configured, "ref")).toBe(2800);
@@ -195,53 +185,19 @@ describe("oferta", () => {
   });
 });
 
-describe("resultado", () => {
-  test("taxas, líquido, margem e diferença para a referência", () => {
-    expect(outcome(channel, 2000, "5.00")).toStrictEqual({
-      amounts: [400, 400, 100, 220],
-      fees: 1120n,
-      net: 380n,
-      margin: 1900n,
-      difference: 800,
-    });
-  });
-
-  test("sem alguma taxa, custo, preço ou referência", () => {
-    expect(outcome(withRates({ payment: null }), 2000, "5.00")).toStrictEqual({
-      amounts: [400, 400, null, 220],
-      fees: null,
-      net: null,
-      margin: null,
-      difference: 800,
-    });
-    expect(outcome(channel, 2000, null)).toMatchObject({ fees: 1120n, net: null, margin: null });
-    expect(outcome({ ...channel, ref: null }, 2000, "5.00")).toMatchObject({ net: 380n, difference: null });
-    expect(outcome(channel, null, "5.00")).toStrictEqual({
-      amounts: [null, null, null, null],
-      fees: null,
-      net: null,
-      margin: null,
-      difference: null,
-    });
-  });
-
-  test("preço zero não tem margem", () => {
-    expect(outcome(channel, 0, "0")).toStrictEqual({
-      amounts: [0, 400, 0, 0],
-      fees: 400n,
-      net: -400n,
-      margin: null,
-      difference: 2800,
-    });
-    expect(outcome(withRates({ fixed: 0 }), 1, "0")).toMatchObject({ net: 1n, margin: 10000n });
-  });
+// Taxas, líquido e margem do preço vêm do back: os casos que ficavam aqui estão no SaleOutcomeTest.
+test("diferença para a referência", () => {
+  expect(negotiate(channel, { mode: "price", input: "20" }, null, null).difference).toBe(800);
+  expect(negotiate(channel, { mode: "price", input: "30" }, null, null).difference).toBe(-200);
+  expect(negotiate({ ...channel, ref: null }, { mode: "price", input: "20" }, null, null).difference).toBeNull();
+  expect(negotiate(channel, { mode: "price", input: "x" }, null, null).difference).toBeNull();
 });
 
 describe("negociação", () => {
   const inputs = { method: "m", external: "1.00", stages: [] };
 
   test("modo preço parte da referência", () => {
-    const state = negotiate(channel, { mode: "price" }, { inputs, direct: "5.00" }, null);
+    const state = negotiate(channel, { mode: "price" }, { inputs }, null);
     expect(state).toStrictEqual({
       input: "28.00",
       driver: 2800,
@@ -249,10 +205,6 @@ describe("negociação", () => {
       price: 2800,
       terms: { channel: "Shopee", commission: "25.00", tax: "11.00", margin: "28.00", fixedFee: "4.00" },
       complete: true,
-      amounts: [560, 400, 140, 308],
-      fees: 1408n,
-      net: 892n,
-      margin: 3186n,
       difference: 0,
     });
   });
@@ -269,7 +221,7 @@ describe("negociação", () => {
   test("margem usa o preço sugerido só com a mesma chave", () => {
     const offer = { mode: "margin" as const, input: "20" };
     const key = JSON.stringify([null, "shopee", [2000, 400, 500, 1100], "20"]);
-    expect(negotiate(channel, offer, null, { key, price: 3500 })).toMatchObject({ key, price: 3500, net: null });
+    expect(negotiate(channel, offer, null, { key, price: 3500 })).toMatchObject({ key, price: 3500 });
     expect(negotiate(channel, offer, null, { key: key + "x", price: 3500 }).price).toBeNull();
   });
 

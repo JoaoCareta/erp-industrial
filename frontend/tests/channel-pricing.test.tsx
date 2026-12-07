@@ -2,7 +2,8 @@ import React from "react";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { PriceSimulation } from "../packages/costs/src";
-import { asUnits, type Channel } from "../packages/costs/src/domain/pricing";
+import { actualRate, asUnits, type Channel, type RateKey } from "../packages/costs/src/domain/pricing";
+import { percentageOf, portion } from "../packages/shared/src/format/money";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 afterEach(cleanup);
@@ -22,6 +23,25 @@ const unconfigured: Channel = {
   fixedOverride: null,
   rates: { commission: null, fixed: null, payment: null, tax: null },
 };
+/** A rota de resultado do back, como o SaleOutcomeTest a prova: taxas, total, líquido e margem do canal da linha. */
+function outcomeOf(rows: Channel[], path: string) {
+  const [route, query] = path.split("?");
+  const row = rows.find((r) => r.id === route.split("/")[4])!;
+  const params = new URLSearchParams(query);
+  const price = Number(params.get("price"));
+  const direct = params.get("direct");
+  const fee = (key: RateKey) => {
+    const rate = actualRate(row, key);
+    if (rate === null) return null;
+    return key === "fixed" ? rate : Number(portion(price, rate));
+  };
+  const fees = { commission: fee("commission"), fixed: fee("fixed"), payment: fee("payment"), tax: fee("tax") };
+  const values = Object.values(fees);
+  const total = values.includes(null) ? null : values.reduce((sum: number, v) => sum + (v ?? 0), 0);
+  const net = total === null || direct === null ? null : price - Number(direct) - total;
+  const margin = net === null || price === 0 ? null : Number(percentageOf(net, price));
+  return { fees, total, net, margin };
+}
 function fixture(initial?: Channel[], canManage = true, canSell = true) {
   const rows: Channel[] = initial ?? [
     structuredClone(channel),
@@ -57,6 +77,7 @@ function fixture(initial?: Channel[], canManage = true, canSell = true) {
         price: body.margin === "99.99" ? null : body.margin ? "26.05" : null,
       };
     if (path.startsWith("costs/channels?") || path === "costs/channels") return structuredClone(rows);
+    if (path.includes("/outcome?")) return outcomeOf(rows, path);
     if (method === "PATCH") {
       const id = path.split("/").pop()!;
       let row = rows.find((r) => r.id === id);
@@ -94,6 +115,7 @@ test("um custo por ficha alimenta o desconto e o resultado do canal selecionado"
   fireEvent.click(button("Preços por canal"));
   fireEvent.change(await screen.findByLabelText("Canal de venda"), { target: { value: "shopee" } });
   expect(await screen.findByText("R$ 9,16")).toBeTruthy();
+  expect(api).toHaveBeenCalledWith("costs/products/p/channels/shopee/outcome?price=2800&direct=616");
   fireEvent.change(screen.getByLabelText("Ajustar por"), { target: { value: "discount" } });
   fireEvent.change(screen.getByLabelText("Desconto (%)"), { target: { value: "10" } });
   expect(await screen.findByText("R$ 7,23")).toBeTruthy();

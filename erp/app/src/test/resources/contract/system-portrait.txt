@@ -15,6 +15,7 @@ route|GET /api/units/{plant}/catalog/{kind}|erp.engineering.adapters.web.Catalog
 route|GET /api/units/{plant}/costs/channels|erp.costs.adapters.web.ChannelController#list|auth=RequiresAction:costs.open|unit=costs
 route|GET /api/units/{plant}/costs/internal-orders/{id}|erp.costs.adapters.web.InternalCostController#read|auth=Authorizer|unit=costs
 route|GET /api/units/{plant}/costs/products/{productId}/base-price|erp.costs.adapters.web.ChannelController#basePrice|auth=RequiresAction:costs.open|unit=costs
+route|GET /api/units/{plant}/costs/products/{productId}/channels/{channelId}/outcome|erp.costs.adapters.web.ChannelController#outcome|auth=RequiresAction:costs.open|unit=costs
 route|GET /api/units/{plant}/costs/products/{product}/versions/{version}/stages|erp.costs.adapters.web.CostingController#stages|auth=RequiresAction:costs.open|unit=costs
 route|GET /api/units/{plant}/costs/products|erp.costs.adapters.web.CostingController#products|auth=RequiresAction:costs.open|unit=costs
 route|GET /api/units/{plant}/costs/stage-rates|erp.costs.adapters.web.CostingController#rates|auth=RequiresAction:costs.open+costs.simulate|unit=costs
@@ -526,6 +527,7 @@ class|erp.costs.application.SalesChannelRepository
 class|erp.costs.application.SalesChannelService
 class|erp.costs.application.StageRateRepository
 class|erp.costs.domain.ChannelChange
+class|erp.costs.domain.ChannelFees
 class|erp.costs.domain.ChannelRates
 class|erp.costs.domain.ChannelSettings
 class|erp.costs.domain.CostFields
@@ -544,6 +546,7 @@ class|erp.costs.domain.Quote
 class|erp.costs.domain.RatesChange
 class|erp.costs.domain.Replacement
 class|erp.costs.domain.RoutedMaterial
+class|erp.costs.domain.SaleOutcome
 class|erp.costs.domain.SalesChannelKt
 class|erp.costs.domain.SalesChannels
 class|erp.costs.domain.SimulationKt

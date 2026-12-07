@@ -22,6 +22,7 @@ import erp.costs.domain.ListingChange
 import erp.costs.domain.Quote
 import erp.costs.domain.RatesChange
 import erp.costs.domain.Replacement
+import erp.costs.domain.SaleOutcome
 import erp.engineering.api.PublishedProduct
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
@@ -104,6 +105,21 @@ class ChannelController(private val channels: SalesChannelService, private val a
         val scope = authorizer.unitScope(access.actor, Permission.COSTS_OPEN, access.plant)
         val fields = CostFields.informed(scope)
         return channels.read(scope, access.plant, productId).map { ChannelView(it, fields) }
+    }
+
+    /** Uma unidade do produto vendida no canal por [price], com o custo direto [direct], quando há; tudo em centavos. */
+    @ScopedProjection
+    @GetMapping("/products/{productId}/channels/{channelId}/outcome")
+    @RequiresAction(Permission.COSTS_OPEN)
+    fun outcome(
+        access: PlantAccess,
+        @PathVariable productId: UUID,
+        @PathVariable channelId: String,
+        @RequestParam price: Long,
+        @RequestParam(required = false) direct: Long?,
+    ): SaleOutcome {
+        val scope = authorizer.unitScope(access.actor, Permission.COSTS_OPEN, access.plant)
+        return channels.outcome(scope, access.plant, productId, channelId, price, direct)
     }
 
     @PatchMapping("/channels/{channelId}")

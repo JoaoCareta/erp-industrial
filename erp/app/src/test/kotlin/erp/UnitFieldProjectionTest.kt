@@ -86,6 +86,11 @@ class UnitFieldProjectionTest @Autowired constructor(
         ).let { it["items"] ?: it }
             .first { it["id"].stringValue() == rowId }
         val channels = "costs/channels?productId=$product"
+        fun outcome() = json.readTree(
+            mvc.get("/api/units/eduk/costs/products/$product/channels/$channel/outcome?price=11900&direct=2300") {
+                with(user)
+            }.andExpect { status { isOk() } }.andReturn().response.contentAsByteArray,
+        )
         val simulation = "/api/units/eduk/costs/products/$product/versions/$version/simulation"
         fun simulate() = mvc.post(simulation) {
             with(user)
@@ -121,8 +126,10 @@ class UnitFieldProjectionTest @Autowired constructor(
         val prices = row(channels, channel)
         assertEquals(11900, prices["ref"].intValue())
         assertTrue(prices["rates"]["commission"].isNull)
+        assertTrue(outcome()["fees"].all { it.isNull })
         allow("costs.data.margin")
         assertEquals(725, row(channels, channel)["rates"]["commission"].intValue())
+        assertEquals(863, outcome()["fees"]["commission"].intValue())
         simulate().andExpect { status { isForbidden() } }
         allow("costs.simulate")
         mvc.get("/api/units/eduk/costs/stage-rates") { with(user) }.andExpect { content { json("{}") } }

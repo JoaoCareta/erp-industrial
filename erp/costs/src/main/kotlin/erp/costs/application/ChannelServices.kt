@@ -14,6 +14,7 @@ import erp.costs.domain.ChannelChange
 import erp.costs.domain.ChannelSettings
 import erp.costs.domain.CostFields
 import erp.costs.domain.ListingChange
+import erp.costs.domain.SaleOutcome
 import erp.costs.domain.SalesChannels
 import erp.costs.domain.missingChannel
 import erp.engineering.api.CatalogLookup
@@ -77,6 +78,10 @@ class SalesChannelService(
         val fields = CostFields.of(scope)
         return list(plant, product).map { it.visibleTo(fields) }
     }
+
+    /** Uma unidade de [product] vendida no canal [channelId] por [price], com as taxas que o [scope] enxerga ([ChannelSettings.outcome]). */
+    fun outcome(scope: RecordScope, plant: PlantId, product: UUID, channelId: String, price: Long, direct: Long?): SaleOutcome =
+        SalesChannels.pick(read(scope, plant, product), channelId).outcome(price, direct)
 
     override fun active(plant: PlantId): List<ActiveSalesChannel> = list(plant).filter {
         it.active

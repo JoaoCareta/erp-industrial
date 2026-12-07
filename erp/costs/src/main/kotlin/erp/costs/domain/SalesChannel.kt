@@ -13,6 +13,7 @@ import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.notFound
 import java.math.BigDecimal
+import java.math.RoundingMode
 
 private const val CHANNEL_NAME_MAX = 70
 
@@ -50,7 +51,43 @@ data class ChannelSettings(
         rates = if (fields.margin) rates else ChannelRates(),
         fixedOverride = fixedOverride.takeIf { fields.margin },
     )
+
+    /**
+     * Uma unidade vendida por [price] com o custo direto [direct], em centavos ([SaleOutcome]): cada taxa sobre o preço, a fixa
+     * do produto no lugar da do canal, o total, o líquido e a margem. É a conta que a tela de Custos mostra a cada ajuste.
+     */
+    fun outcome(price: Long, direct: Long?): SaleOutcome {
+        ensure(price in 0..MAX_CENTS && (direct ?: 0) in 0..MAX_CENTS) { "Informe preço e custo em centavos, de zero ao teto" }
+        val fees = ChannelFees(
+            share(price, rates.commission),
+            fixedOverride ?: rates.fixed,
+            share(price, rates.payment),
+            share(price, rates.tax),
+        )
+        val amounts = listOf(fees.commission, fees.fixed, fees.payment, fees.tax)
+        val total = amounts.takeIf { null !in it }?.sumOf { it ?: 0 }
+        val net = if (total == null || direct == null) null else price - direct - total
+        val margin = net?.takeIf { price > 0 }?.let { nearest(it * BasisPoints.WHOLE, price) }
+        return SaleOutcome(fees, total, net, margin)
+    }
 }
+
+/** O valor de cada taxa do canal numa unidade vendida, em centavos; nulo é a taxa que o canal não configurou. */
+data class ChannelFees(val commission: Long?, val fixed: Long?, val payment: Long?, val tax: Long?)
+
+/**
+ * O resultado de uma unidade vendida: as taxas, o [total] delas e o líquido ([net], o preço menos o custo direto e as taxas),
+ * em centavos, e a [margin] do líquido sobre o preço, em pontos-base. Sem alguma taxa, total, líquido e margem ficam
+ * indisponíveis; sem custo, líquido e margem; preço zero não tem margem.
+ */
+data class SaleOutcome(val fees: ChannelFees, val total: Long?, val net: Long?, val margin: Long?)
+
+/** A parte [bps] de [cents], ao centavo mais próximo. */
+private fun share(cents: Long, bps: Long?) = bps?.let { nearest(cents * it, BasisPoints.WHOLE) }
+
+/** [dividend] dividido por [divisor], ao inteiro mais próximo, meio para longe do zero. */
+private fun nearest(dividend: Long, divisor: Long) =
+    BigDecimal.valueOf(dividend).divide(BigDecimal.valueOf(divisor), 0, RoundingMode.HALF_UP).longValueExact()
 
 /** Novo valor de um campo opcional: ausente no pedido (nulo aqui) conserva o atual; presente, mesmo nulo, substitui só aquele campo. */
 data class Replacement<out T>(val value: T)
@@ -128,6 +165,9 @@ object SalesChannels {
     /** Preço base positivo, em centavos, até o teto; nulo apaga. */
     fun requireBasePrice(cents: Long?) =
         ensure(cents == null || cents in 1..MAX_CENTS) { "Informe um preço base positivo com até duas casas decimais" }
+
+    /** O canal [id] entre os [channels] lidos; um identificador desconhecido falha com "Canal não encontrado". */
+    fun pick(channels: List<ChannelSettings>, id: String) = channels.find { it.id == id } ?: missingChannel()
 
     fun requireValidId(id: String) = ensure(id in DEFAULTS || CUSTOM_ID.matches(id)) { "Identificador de canal inválido" }
 

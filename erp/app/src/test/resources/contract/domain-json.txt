@@ -82,6 +82,9 @@ erp.access.domain.WorkUnit
 erp.costs.domain.ChannelChange
   {"name":"name-a","active":true,"rates":{"commission":{"value":7},"fixed":{"value":7},"payment":{"value":7},"tax":{"value":7}}}
   {"name":"name-b","active":false,"rates":{"commission":{"value":3},"fixed":{"value":3},"payment":{"value":3},"tax":{"value":3}}}
+erp.costs.domain.ChannelFees
+  {"commission":7,"fixed":7,"payment":7,"tax":7}
+  {"commission":3,"fixed":3,"payment":3,"tax":3}
 erp.costs.domain.ChannelRates
   {"commission":7,"fixed":7,"payment":7,"tax":7}
   {"commission":3,"fixed":3,"payment":3,"tax":3}
@@ -124,6 +127,9 @@ erp.costs.domain.Replacement
 erp.costs.domain.RoutedMaterial
   {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","name":"name-a","unitCode":"unitCode-a","perKit":"7.25"}
   {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","name":"name-b","unitCode":"unitCode-b","perKit":"3.5"}
+erp.costs.domain.SaleOutcome
+  {"fees":{"commission":7,"fixed":7,"payment":7,"tax":7},"total":7,"net":7,"margin":7}
+  {"fees":{"commission":3,"fixed":3,"payment":3,"tax":3},"total":3,"net":3,"margin":3}
 erp.costs.domain.StageCost
   {"name":"name-a","minutes":"minutes-a","rate":"rate-a","amount":"amount-a"}
   {"name":"name-b","minutes":"minutes-b","rate":"rate-b","amount":"amount-b"}

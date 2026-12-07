@@ -1,4 +1,6 @@
 import { urlPath, type ApiClient } from "@erp/shared/api/http";
+import type { components } from "@erp/shared/api/schema";
+import { minorUnits } from "@erp/shared/format/money";
 import type { Channel, ChannelPatch, CostFields } from "./domain/pricing";
 
 /** `visibleFields` ausente: a unidade não restringe campos financeiros. */
@@ -63,6 +65,23 @@ export const estimateInternalCost = (api: ApiClient, orderId: string, body: unkn
 /** Só administrador, com a OS aberta e já estimada: troca a estimativa, com motivo. */
 export const correctInternalEstimate = (api: ApiClient, orderId: string, body: unknown) =>
   api(internalOrder(orderId) + "/estimate/correction", "PUT", body);
+
+/** Uma unidade vendida: cada taxa, o total e o líquido em centavos, a margem em pontos-base; nulo é o indisponível. */
+export type SaleOutcome = components["schemas"]["SaleOutcome"];
+
+/** O back calcula taxas, líquido e margem da unidade vendida por `price` centavos, com o custo direto, quando há. */
+export const saleOutcome = (
+  api: ApiClient,
+  productId: string,
+  channelId: string,
+  sale: { price: number; direct: string | null },
+) =>
+  api<SaleOutcome>(
+    urlPath("costs", "products", productId, "channels", channelId, "outcome") +
+      "?price=" +
+      sale.price +
+      (sale.direct === null ? "" : "&direct=" + minorUnits(sale.direct)),
+  );
 
 /** Padrões da unidade em `costs/channels/{id}`; referência e taxa fixa do produto em `costs/products/{id}/channels/{id}`. */
 export const saveChannel = (api: ApiClient, id: string, patch: ChannelPatch, productId?: string) =>

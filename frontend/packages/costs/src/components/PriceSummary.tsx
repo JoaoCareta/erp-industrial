@@ -1,9 +1,10 @@
 import React from "react";
 import { currency, minorUnits, percent } from "@erp/shared/format/money";
-import { rateKeys, rateLabels, type Channel, type outcome } from "../domain/pricing";
+import type { SaleOutcome } from "../api";
+import { rateKeys, rateLabels, type Channel } from "../domain/pricing";
 import type { EditorSlots } from "./ChannelEditor";
 
-type Result = ReturnType<typeof outcome>;
+type Result = SaleOutcome;
 type Props = {
   channel: Channel;
   productName: string;
@@ -30,9 +31,9 @@ function FeeBreakdown({ channel, productName, result, slots }: Readonly<Omit<Pro
   return (
     <details>
       <summary>Composição das taxas</summary>
-      {rateKeys.map((key, i) => {
+      {rateKeys.map((key) => {
         const value = channel.rates[key];
-        const amount = result.amounts[i];
+        const amount = result.fees[key];
         const shown = key === "fixed" || value === null ? null : percent(value);
         return (
           <React.Fragment key={key}>
@@ -85,7 +86,7 @@ export function PriceSummary(props: Readonly<Props>) {
           Taxas e imposto estimados <small>Total calculado por unidade</small>
         </span>
         <span>
-          {result.fees !== null && <strong>{currency(result.fees)}</strong>}{" "}
+          {result.total !== null && <strong>{currency(result.total)}</strong>}{" "}
           {slots.action("rates", "Taxas e imposto", !complete)}
         </span>
       </div>

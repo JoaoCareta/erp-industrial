@@ -42,12 +42,6 @@ export function actualRate(channel: Channel, key: RateKey) {
   return key === "fixed" ? (channel.fixedOverride ?? channel.rates.fixed) : channel.rates[key];
 }
 
-export function feeAt(channel: Channel, key: RateKey, price: number | null) {
-  const rate = actualRate(channel, key);
-  if (rate === null || price === null) return null;
-  return key === "fixed" ? rate : Number(portion(price, rate));
-}
-
 export function settingValue(channel: Channel, key: SingleSetting) {
   return key === "ref" || key === "fixedOverride" ? channel[key] : channel.rates[key];
 }
@@ -85,28 +79,13 @@ export function switchMode(next: Offer["mode"], ref: number | null, price: numbe
   return { mode: next, input: next === "discount" ? "0" : undefined };
 }
 
-/** Taxas, resultado e margem por unidade. Sem preço, custo ou alguma taxa, o resultado fica indisponível. */
-export function outcome(channel: Channel, price: number | null, direct: string | null) {
-  const amounts = rateKeys.map((key) => feeAt(channel, key, price));
-  const fees = amounts.every((v) => v !== null) ? amounts.reduce((sum, v) => sum + BigInt(v ?? 0), 0n) : null;
-  const net = price !== null && direct !== null && fees !== null ? BigInt(price) - minorUnits(direct) - fees : null;
-  const margin = net !== null && price !== null && price > 0 ? percentageOf(net, price) : null;
-  const difference = price !== null && channel.ref !== null ? channel.ref - price : null;
-  return { amounts, fees, net, margin, difference };
-}
-
 export type Target = { key: string; price: number | null };
 
 /**
  * Estado da negociação de um canal. `key` identifica custo, canal, taxas e margem: um preço sugerido só vale
- * enquanto nada disso mudar.
+ * enquanto nada disso mudar. Taxas, líquido e margem do preço vêm do back (`saleOutcome`).
  */
-export function negotiate(
-  channel: Channel,
-  offer: Offer,
-  cost: { inputs: CostInputs; direct: string | null } | null,
-  target: Target | null,
-) {
+export function negotiate(channel: Channel, offer: Offer, cost: { inputs: CostInputs } | null, target: Target | null) {
   const input = offerInput(offer, channel.ref);
   // "599." é a vírgula recém-digitada: o campo a mantém, o cálculo a ignora.
   const driver = asUnits(input.replace(/\.$/, ""), offer.mode === "price" ? undefined : WHOLE_BPS);
@@ -115,7 +94,8 @@ export function negotiate(
   const price = offerPrice(offer, channel.ref, driver, target?.key === key ? target.price : null);
   const terms = driver === null ? null : targetTerms(channel, driver);
   const complete = rates.every((v) => v !== null);
-  return { input, driver, key, price, terms, complete, ...outcome(channel, price, cost?.direct ?? null) };
+  const difference = price !== null && channel.ref !== null ? channel.ref - price : null;
+  return { input, driver, key, price, terms, complete, difference };
 }
 
 /** Condições do canal enviadas à simulação para sugerir o preço da margem desejada. */

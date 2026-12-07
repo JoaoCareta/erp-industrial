@@ -142,6 +142,26 @@ class SalesChannelSettingsTest @Autowired constructor(
         assertEquals(1, db.queryForObject(audited, Int::class.java, "$plant/$custom"))
     }
 
+    @Test fun theOutcomeOfASaleUsesTheStoredRatesOfTheProductInTheChannel() {
+        val p = product()
+        update("shopee", """{"active":true,"rates":{"commission":2000,"fixed":400,"payment":500,"tax":1100}}""")
+        fun outcome(query: String, status: Int = 200, product: UUID = p, channel: String = "shopee") =
+            get("$plant/costs/products/$product/channels/$channel/outcome?$query", status)
+        assertEquals(
+            json.readTree("""{"fees":{"commission":400,"fixed":400,"payment":100,"tax":220},"total":1120,"net":380,"margin":1900}"""),
+            outcome("price=2000&direct=500"),
+        )
+        listing(p, "shopee", """{"fixedOverride":250}""")
+        val withoutCost = outcome("price=2000")
+        assertEquals(250L, withoutCost["fees"]["fixed"].longValue())
+        assertEquals(970L, withoutCost["total"].longValue())
+        assertTrue(withoutCost["net"].isNull && withoutCost["margin"].isNull)
+        outcome("price=-1", 400)
+        outcome("direct=500", 400)
+        outcome("price=2000", 404, channel = UUID.randomUUID().toString())
+        outcome("price=2000", 404, product = UUID.randomUUID())
+    }
+
     @Test fun validatesAllChangesBeforeWritingAndRejectsDuplicateNames() {
         val p = product()
         for (body in listOf(
