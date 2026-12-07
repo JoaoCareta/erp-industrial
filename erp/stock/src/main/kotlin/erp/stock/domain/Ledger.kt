@@ -28,31 +28,42 @@ data class LedgerEntry(val requestId: UUID, val kind: MovementKind, val quantity
 sealed interface Posting {
     val request: UUID
 
+    /** As chaves cujos lançamentos o livro-razão consulta: a do pedido e, no estorno, a do movimento de origem. */
+    fun keys(): Set<UUID>
+
     data class Incoming(override val request: UUID, val kind: MovementKind, val quantity: Quantity, val unit: UUID) : Posting {
         init {
             require(kind == MovementKind.OPENING || kind == MovementKind.RECEIPT)
         }
+
+        override fun keys() = setOf(request)
     }
 
-    data class Reversal(override val request: UUID, val source: UUID) : Posting
+    data class Reversal(override val request: UUID, val source: UUID) : Posting {
+        override fun keys() = setOf(request, source)
+    }
 }
 
 /**
  * Livro-razão de um material na fábrica. Garante: disponível nunca negativo, estorno único e somente de abertura ou entrada,
  * unidade igual à da conta, abertura só em extrato vazio e estorno sem atingir unidades internas já vinculadas.
+ *
+ * O extrato não vem inteiro, porque cresce com o tempo: [keyed] traz só os lançamentos das [Posting.keys] (a repetição, a
+ * origem do estorno e o estorno já feito), e o saldo [physical] e o tamanho do extrato ([movements]) vêm somados do banco.
  */
 class MaterialLedger(
     private val account: StockAccount,
-    private val entries: List<LedgerEntry>,
+    private val keyed: List<LedgerEntry>,
+    val physical: Quantity,
+    private val movements: Long,
     private val reserved: Quantity,
     private val unspentInternal: () -> Quantity,
 ) {
-    val physical: Quantity get() = entries.fold(Quantity.ZERO) { sum, entry -> sum + entry.quantity }
     val available: Quantity get() = physical - reserved
 
     /** Quantidade a lançar, ou `null` quando a mesma requisição já foi registrada com os mesmos dados. */
     fun post(posting: Posting, activeUnit: UUID?): Quantity? {
-        entries.find { it.requestId == posting.request }?.let { replay ->
+        keyed.find { it.requestId == posting.request }?.let { replay ->
             ensureNoConflict(matches(replay, posting)) { "Chave reutilizada com dados diferentes" }
             return null
         }
@@ -77,8 +88,8 @@ class MaterialLedger(
     }
 
     private fun reversal(source: UUID): Quantity {
-        val origin = entries.find { it.requestId == source } ?: notFound("Material ou movimento ausente")
-        ensureNoConflict(origin.kind in REVERSIBLE && entries.none { it.sourceId == source }) {
+        val origin = keyed.find { it.requestId == source } ?: notFound("Material ou movimento ausente")
+        ensureNoConflict(origin.kind in REVERSIBLE && keyed.none { it.sourceId == source }) {
             "Movimento já estornado ou inválido para estorno"
         }
         return -origin.quantity
@@ -87,7 +98,7 @@ class MaterialLedger(
     private fun incoming(posting: Posting.Incoming, activeUnit: UUID?): Quantity {
         ensureNoConflict(activeUnit == account.unitId) { "Cadastro indisponível para novas entradas nesta unidade de medida" }
         ensure(posting.unit == account.unitId) { "Unidade de medida incompatível" }
-        ensureNoConflict(posting.kind != MovementKind.OPENING || entries.isEmpty()) { "O extrato já possui movimentação" }
+        ensureNoConflict(posting.kind != MovementKind.OPENING || movements == 0L) { "O extrato já possui movimentação" }
         return posting.quantity
     }
 }

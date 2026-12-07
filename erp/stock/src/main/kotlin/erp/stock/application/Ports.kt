@@ -13,6 +13,7 @@ import erp.stock.api.MovementKind
 import erp.stock.api.ReservationRelease
 import erp.stock.api.Separation
 import erp.stock.domain.InternalLot
+import erp.stock.domain.LedgerEntry
 import erp.stock.domain.StockAccount
 import java.math.BigDecimal
 import java.time.Instant
@@ -43,7 +44,8 @@ interface MaterialAccounts {
     /** Bloqueia a conta; serializa todos os lançamentos do material na fábrica. */
     fun lock(plant: PlantId, material: UUID): StockAccount?
 
-    fun movements(plant: PlantId, material: UUID): List<Movement>
+    /** Os lançamentos do material cuja chave ou origem está em [keys], sem ler o resto do extrato. */
+    fun keyed(plant: PlantId, material: UUID, keys: Collection<UUID>): List<LedgerEntry>
 
     /** Até [limit] movimentos anteriores à sequência [before], do mais recente para o mais antigo, com a sequência de cada um. */
     fun movementPage(plant: PlantId, material: UUID, before: Long?, limit: Int): List<Pair<Long, Movement>>

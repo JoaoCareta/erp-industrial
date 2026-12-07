@@ -19,8 +19,29 @@ class StockDomainTest {
     private val account = StockAccount(UUID.randomUUID(), "MAD", "Madeira", unit, "PL")
     private fun id() = UUID.randomUUID()
     private fun q(text: String) = Quantity.of(BigDecimal(text))
-    private fun ledger(vararg entries: LedgerEntry, reserved: String = "0", unspent: String = "0") =
-        MaterialLedger(account, entries.toList(), q(reserved)) { q(unspent) }
+    private fun ledger(vararg entries: LedgerEntry, reserved: String = "0", unspent: String = "0") = MaterialLedger(
+        account,
+        entries.toList(),
+        entries.fold(Quantity.ZERO) { sum, entry -> sum + entry.quantity },
+        entries.size.toLong(),
+        q(reserved),
+    ) { q(unspent) }
+
+    /** Volta ao 10/10, 3.1: o saldo e o tamanho do extrato vêm do banco; os lançamentos, só os das chaves do pedido. */
+    @Test fun theLedgerTrustsTheSummedBalanceAndAsksOnlyForThePostingKeys() {
+        val receipt = LedgerEntry(id(), MovementKind.RECEIPT, q("10"), null)
+        val reversal = Posting.Reversal(id(), receipt.requestId)
+        assertEquals(setOf(reversal.request, receipt.requestId), reversal.keys())
+        assertEquals(setOf(receipt.requestId), Posting.Incoming(receipt.requestId, MovementKind.RECEIPT, q("1"), unit).keys())
+        val summed = { physical: String, movements: Long ->
+            MaterialLedger(account, listOf(receipt), q(physical), movements, q("0")) { q("0") }
+        }
+        assertEquals(-q("10"), summed("10", 1).post(reversal, unit))
+        assertEquals("Saldo disponível insuficiente", assertThrows<DomainError.Conflict> { summed("4", 3).post(reversal, unit) }.message)
+        val opening = Posting.Incoming(id(), MovementKind.OPENING, q("1"), unit)
+        assertEquals(q("1"), MaterialLedger(account, emptyList(), q("0"), 0, q("0")) { q("0") }.post(opening, unit))
+        assertThrows<DomainError.Conflict> { MaterialLedger(account, emptyList(), q("0"), 2, q("0")) { q("0") }.post(opening, unit) }
+    }
 
     /** Volta ao 10/10, 2.3: a baixa de acabados que não achou saldo no banco vira recusa, e a que gravou passa. */
     @Test fun finishedDebitsThatFoundNoBalanceAreConflicts() {

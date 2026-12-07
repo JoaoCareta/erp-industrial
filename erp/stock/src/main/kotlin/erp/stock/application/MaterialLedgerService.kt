@@ -26,7 +26,6 @@ import erp.stock.api.MovementKind
 import erp.stock.api.OpeningCostChanged
 import erp.stock.api.OpeningCosts
 import erp.stock.api.StockMaterial
-import erp.stock.domain.LedgerEntry
 import erp.stock.domain.MaterialLedger
 import erp.stock.domain.OpeningCost
 import erp.stock.domain.Posting
@@ -130,7 +129,7 @@ class MaterialLedgerService(
         ensureNoConflict(!accounts.requestUsedByOtherMaterial(plant, posting.request, material)) {
             "Chave já utilizada para outro material"
         }
-        val delta = ledger(plant, account).post(posting, active?.unitId) ?: return statement(plant, account)
+        val delta = ledger(plant, account, posting).post(posting, active?.unitId) ?: return statement(plant, account)
         accounts.append(
             NewMovement(plant, material, posting.request, kindOf(posting), delta.value, actor, (posting as? Posting.Reversal)?.source),
         )
@@ -152,11 +151,12 @@ class MaterialLedgerService(
         is Posting.Reversal -> MovementKind.REVERSAL
     }
 
-    private fun ledger(plant: PlantId, account: StockAccount) = MaterialLedger(
+    /** O livro-razão sob a trava da conta, com o saldo somado no banco e só os lançamentos das chaves do [posting]. */
+    private fun ledger(plant: PlantId, account: StockAccount, posting: Posting) = MaterialLedger(
         account,
-        accounts.movements(plant, account.materialId).map {
-            LedgerEntry(it.requestId, it.kind, Quantity.of(it.quantity.toBigDecimal()), it.sourceId)
-        },
+        accounts.keyed(plant, account.materialId, posting.keys()),
+        Quantity.of(accounts.physical(plant, account.materialId)),
+        accounts.movementCount(plant, account.materialId),
         Quantity.of(accounts.reserved(plant, account.materialId)),
     ) { lots.remaining(plant, account.materialId).fold(Quantity.ZERO) { sum, lot -> sum + lot.remainder } }
 
