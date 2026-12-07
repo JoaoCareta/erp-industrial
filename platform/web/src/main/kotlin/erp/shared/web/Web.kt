@@ -4,6 +4,7 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.Caps
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.ensure
+import erp.shared.kernel.forbidden
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -60,7 +61,7 @@ class ErrorHandler {
 
 /** Conta autenticada da requisição corrente. */
 fun currentActor(): Actor {
-    val jwt = SecurityContextHolder.getContext().authentication?.principal as? Jwt ?: throw DomainError.Forbidden()
+    val jwt = SecurityContextHolder.getContext().authentication?.principal as? Jwt ?: forbidden()
     return Actor(jwt.issuer.toString(), jwt.subject)
 }
 

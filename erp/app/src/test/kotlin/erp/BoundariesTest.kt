@@ -155,6 +155,8 @@ class BoundariesTest {
 
     @Test fun refusalsAreBornInTheDomain() = assertEquals(emptyList<String>(), refusalsAreBornInTheDomain(RepoFiles.kotlinMain()))
 
+    @Test fun kernelHelpersAreReused() = assertEquals(emptyList<String>(), kernelHelpersAreReused(RepoFiles.kotlinMain()))
+
     @Test fun balancesAreCountedInTheDomain() = assertEquals(emptyList<String>(), balancesAreCountedInTheDomain(RepoFiles.kotlinMain()))
 
     companion object {
@@ -463,6 +465,15 @@ class BoundariesTest {
         }
 
         private fun outsideTheKernel(files: List<File>) = files.filter { RepoFiles.packageOf(it) != "erp.shared.kernel" }
+
+        /**
+         * O kernel já tem o atalho: `notFound`, `conflict` e `forbidden` lançam o erro do domínio, e `plain()` escreve o
+         * decimal sem zeros à direita. Fora dele, o `throw` ou a conversão escritos à mão são um segundo jeito de fazer o mesmo.
+         */
+        fun kernelHelpersAreReused(files: List<File>): List<String> = cases(outsideTheKernel(files), rewrittenHelper)
+
+        private val rewrittenHelper =
+            Regex("""throw DomainError\.(?:NotFound|Conflict|Forbidden)\b|stripTrailingZeros\(\)\s*\.toPlainString\(\)""")
 
         /** Lote de ids num `in (...)` usa o `IN_CHUNK` do kernel: um tamanho escrito à mão, ou outra constante, diverge dele. */
         fun batchesUseInChunk(files: List<File>): List<String> =

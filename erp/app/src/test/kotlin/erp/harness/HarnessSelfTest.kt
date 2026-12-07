@@ -244,6 +244,22 @@ class HarnessSelfTest {
         ),
     )
 
+    /** O erro que o kernel já lança e o `plain()` escritos à mão reprovam fora do kernel; o `Invalid` e o próprio kernel, não. */
+    @Test fun kernelHelpersAreReused() {
+        val text = "package erp.stock.application\n\n" +
+            "fun a(): Nothing = throw DomainError.NotFound(\"x\")\n" +
+            "fun b(q: BigDecimal) = q.stripTrailingZeros().toPlainString()\n" +
+            "fun c(): Nothing = throw DomainError.Invalid(\"y\")\n"
+        val kernel = "package erp.shared.kernel\n\ninline fun notFound(message: String): Nothing = throw DomainError.NotFound(message)\n"
+        assertEquals(
+            listOf(
+                "HelperFixture.kt: fun a(): Nothing = throw DomainError.NotFound(\"x\")",
+                "HelperFixture.kt: fun b(q: BigDecimal) = q.stripTrailingZeros().toPlainString()",
+            ),
+            BoundariesTest.kernelHelpersAreReused(listOf(file("HelperFixture.kt", text), file("KernelFixture.kt", kernel))),
+        )
+    }
+
     @Test fun refusalsAreBornInTheDomain() {
         val text = "package erp.stock.application\n\nfun a(x: Int) = ensure(x > 0) { \"x\" }\nfun b() = conflict(\"y\")\n"
         val violations = BoundariesTest.refusalsAreBornInTheDomain(listOf(file("RefusalFixture.kt", text)))

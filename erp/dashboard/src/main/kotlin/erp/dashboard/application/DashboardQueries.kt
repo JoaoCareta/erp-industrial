@@ -25,6 +25,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.plain
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -132,7 +133,7 @@ class ShiftQuery(
                 it.orderId,
                 it.label,
                 it.commercialDate?.toString() ?: period.local(it.occurredAt),
-                it.quantity.stripTrailingZeros().toPlainString(),
+                it.quantity.plain(),
                 it.unit,
                 it.recordId,
             )

@@ -14,7 +14,6 @@ import erp.access.domain.replayedCreation
 import erp.access.domain.requireRevision
 import erp.access.domain.requireSectorUnused
 import erp.shared.kernel.Actor
-import erp.shared.kernel.DomainError
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.notFound
 import org.springframework.stereotype.Service
@@ -78,7 +77,7 @@ class TeamAdministrationService(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun markSector(actor: Actor, plant: PlantId, id: String, change: SectorChange): Sector {
         gate.lockedGroup(actor, plant)
-        val sector = policies.sectors(plant).find { it.id == id } ?: throw DomainError.NotFound("Setor não encontrado")
+        val sector = policies.sectors(plant).find { it.id == id } ?: notFound("Setor não encontrado")
         val marked = sector.marked(change) ?: return sector
         teams.markSector(plant, id, change.productionStep)
         gate.done(actor, AuditAction.SECTOR_UPDATE, plant, id, "productionStep=${change.productionStep}")
@@ -88,7 +87,7 @@ class TeamAdministrationService(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun deleteSector(actor: Actor, plant: PlantId, id: String) {
         gate.lockedGroup(actor, plant)
-        if (id !in gate.sectorIds(plant)) throw DomainError.NotFound("Setor não encontrado")
+        if (id !in gate.sectorIds(plant)) notFound("Setor não encontrado")
         requireSectorUnused(teams.sectorInUse(plant, id))
         teams.removeSector(plant, id)
         gate.done(actor, AuditAction.SECTOR_REMOVE, plant, id)

@@ -20,7 +20,6 @@ import erp.production.api.KitReceiving
 import erp.production.api.OrderView
 import erp.production.api.ProductionOrders
 import erp.shared.kernel.Actor
-import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
 import erp.shared.kernel.Page
@@ -161,7 +160,7 @@ class OutsourcingService(
 
     /** Um lote pelo id: um link pode apontar para fora da página consultada. */
     fun shipment(plant: PlantId, scope: RecordScope, id: UUID): Shipment {
-        val lot = lots.lots(plant, id).singleOrNull() ?: throw DomainError.NotFound("Lote não encontrado")
+        val lot = lots.lots(plant, id).singleOrNull() ?: notFound("Lote não encontrado")
         return projected(scope, Shipment.of(lot, orders.get(plant, lot.orderId)))
     }
 

@@ -1,6 +1,5 @@
 package erp.engineering.domain
 
-import erp.shared.kernel.DomainError
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Text
@@ -117,7 +116,7 @@ data class Draft(val id: UUID, val revision: Int, val sheet: Sheet) {
 
     /** Editar ou excluir pede a revisão que a pessoa viu e um rascunho ainda não publicado (a publicação o referencia). */
     fun requireChangeable(expectedRevision: Int, published: Boolean) {
-        if (revision != expectedRevision || published) throw DomainError.Conflict("O rascunho foi alterado ou já publicado")
+        if (revision != expectedRevision || published) conflict("O rascunho foi alterado ou já publicado")
     }
 
     fun requireRevision(expected: Int) {

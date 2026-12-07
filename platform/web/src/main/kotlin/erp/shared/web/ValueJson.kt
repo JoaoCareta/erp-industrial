@@ -3,6 +3,7 @@ package erp.shared.web
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Shown
+import erp.shared.kernel.plain
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer
@@ -56,7 +57,7 @@ private val PT_BR: Locale = Locale.forLanguageTag("pt-BR")
 object ShownText : ValueSerializer<Shown>() {
     fun text(value: Shown): String = when (value) {
         is Shown.Reais -> "R$ " + DecimalFormat(REAIS, DecimalFormatSymbols(PT_BR)).format(value.money.amount)
-        is Shown.Percent -> value.points.stripTrailingZeros().toPlainString().replace('.', ',') + "%"
+        is Shown.Percent -> value.points.plain().replace('.', ',') + "%"
         is Shown.Plain -> value.text
         is Shown.Account -> if (value.removed) "${value.name} (Removido)" else value.name
         Shown.Finished -> "Concluído"

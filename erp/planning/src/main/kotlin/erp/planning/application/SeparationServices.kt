@@ -12,7 +12,6 @@ import erp.planning.domain.RestockQuery
 import erp.production.api.OrderView
 import erp.production.api.ProductionOrders
 import erp.shared.kernel.Actor
-import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.notFound
@@ -106,8 +105,7 @@ class Replenishment(private val windows: MaterialBalances, private val directory
         // P5.1: o consumo do período é somado no banco, na janela que o pedido define.
         val (start, end) = query.window(query.offset ?: directory.timeZone(plant))
         val rows = windows.between(group, plant, start, end, material).rows
-        // throw direto: o JaCoCo não marca como executada a linha cuja chamada lança a exceção (notFound).
-        val balance = rows.singleOrNull { it.materialId == material } ?: throw DomainError.NotFound("Material ausente nesta fábrica")
+        val balance = rows.singleOrNull { it.materialId == material } ?: notFound("Material ausente nesta fábrica")
         val used = balance.consumed.toBigDecimal()
         return Restock(
             material,
