@@ -60,7 +60,7 @@ Comece pelo teste que demonstra o comportamento (regra do [AGENTS.md](../AGENTS.
 - Dependência nova em `docs/versoes.md`.
 - KDoc/TSDoc nas regras não óbvias.
 - ADR em `docs/adr/` se a feature tomou uma decisão de arquitetura.
-- **Mapa de comportamento e retratos no mesmo PR.** Tela, botão, rota ou permissão nova ganha a linha em `docs/comportamento/<contexto>.md`, com o teste que a prova; `python scripts/behavior_map.py` reprova lacuna. Se a mudança altera o retrato do sistema, o HTTP ou o das telas, regenere-o e revise a diferença no PR. O retrato HTTP traz quantos comandos SQL cada rota executa (`q=`): uma consulta a mais aparece ali.
+- **Mapa de comportamento e retratos no mesmo PR.** Tela, botão, rota ou permissão nova ganha a linha em `docs/comportamento/<contexto>.md`, com o teste que a prova; `python scripts/behavior_map.py` reprova lacuna. Depois dos estágios que rodou, `./scripts/verify.ps1 -Stage Portraits -Update` regenera de uma vez os três retratos (sistema, HTTP e telas), o inventário de testes, o grafo e o mapa: rota e fato novos ganham a linha no arquivo do contexto dono, com `**a descrever**` e `**sem prova**` para você preencher, e permissão e página novas saem listadas. Quem implementa só revisa a diferença no PR. O retrato HTTP traz quantos comandos SQL cada rota executa (`q=`): uma consulta a mais aparece ali.
 
 ## Contexto novo
 

@@ -85,17 +85,35 @@ def check(root):
     return problems, new
 
 
+def updated(root):
+    """O inventário com a execução atual, para o `verify.ps1 -Stage Portraits -Update` depois de qualquer estágio: entra o
+    teste aprovado agora e sai o que a classe ou a spec, rodando, não tem mais. A classe que não rodou fica como estava."""
+    path = root / INVENTORY
+    known = set(path.read_text(encoding="utf-8").splitlines()) - {""} if path.is_file() else set()
+    found = results(root)
+    ran = {line.split("#", 1)[0] for line in found}
+    kept = {line for line in known if line in found or line.split("#", 1)[0] not in ran}
+    return sorted(kept | {line for line, outcome in found.items() if outcome == "aprovada"})
+
+
+def save(lines):
+    (ROOT / INVENTORY).parent.mkdir(parents=True, exist_ok=True)
+    (ROOT / INVENTORY).write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+    print(f"{len(lines)} testes gravados em {INVENTORY}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--write", action="store_true")
+    action.add_argument("--update", action="store_true")
     action.add_argument("--check", action="store_true")
     args = parser.parse_args()
     if args.write:
-        lines = sorted(line for line, outcome in results(ROOT).items() if outcome == "aprovada")
-        (ROOT / INVENTORY).parent.mkdir(parents=True, exist_ok=True)
-        (ROOT / INVENTORY).write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
-        print(f"{len(lines)} testes aprovados gravados em {INVENTORY}")
+        save(sorted(line for line, outcome in results(ROOT).items() if outcome == "aprovada"))
+        return
+    if args.update:
+        save(updated(ROOT))
         return
     problems, new = check(ROOT)
     for line in new:

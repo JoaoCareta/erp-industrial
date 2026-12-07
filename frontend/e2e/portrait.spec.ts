@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { test, expect, type Page } from "@playwright/test";
 import { menu } from "../packages/app/src/menu";
 
@@ -127,10 +128,16 @@ test("retrato das telas por perfil", { tag: "@sozinho" }, async ({ browser }) =>
     await context.close();
   }
 
-  if (!existsSync(FILE)) {
+  const recorded: unknown = existsSync(FILE) ? JSON.parse(readFileSync(FILE, "utf8")) : undefined;
+  // O verify.ps1 -Stage Portraits -Update pede o retrato atual por cima do comitado; a revisão fica com a diferença no git.
+  if (
+    recorded === undefined ||
+    (process.env.ERP_PORTRAIT_UPDATE === "true" && !isDeepStrictEqual(recorded, portrait))
+  ) {
     mkdirSync(dirname(FILE), { recursive: true });
     writeFileSync(FILE, JSON.stringify(portrait, null, 2) + "\n");
+    if (recorded !== undefined) return;
     throw new Error("Retrato gravado em " + FILE + ". Revise o arquivo (só estrutura, nenhum dado) e rode de novo.");
   }
-  expect(portrait).toEqual(JSON.parse(readFileSync(FILE, "utf8")));
+  expect(portrait).toEqual(recorded);
 });
