@@ -4,8 +4,6 @@
 batchesUseInChunk|JdbcInternalCosts.kt: override fun estimates(plant: PlantId, orders: Collection<UUID>): Map<UUID, BigDecimal> = orders.chunked(250).flatMap { ids ->
 batchesUseInChunk|JdbcSalesChannels.kt: override fun activeTerms(plant: PlantId, products: Collection<UUID>): List<ChannelTerms> = products.chunked(250).flatMap { ids ->
 batchesUseInChunk|ProductionRows.kt: internal const val CHUNK = 500
-refusalsAreBornInTheDomain|PersonAdministrationService.kt: ensure(input.trimmedLogin.isNotEmpty() && input.temporaryPassword != null) {
-refusalsAreBornInTheDomain|ProfileAdministrationService.kt: conflict("Já existe um perfil com esse nome")
 refusalsAreBornInTheDomain|MaterialLedgerService.kt: conflict("Registre o inventário inicial antes de informar o custo")
 refusalsAreBornInTheDomain|MaterialLedgerService.kt: ensureNoConflict(!accounts.requestUsedByOtherMaterial(plant, posting.request, material)) {
 refusalsAreBornInTheDomain|ProductionStockServices.kt: ensureNoConflict(reservations.consume(plant, materialId, orderId, quantity)) { "Saldo reservado insuficiente para esta OS" }

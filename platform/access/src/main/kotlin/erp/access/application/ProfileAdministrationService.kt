@@ -9,7 +9,6 @@ import erp.access.domain.replayedCreation
 import erp.access.domain.requireRevision
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.conflict
 import erp.shared.kernel.notFound
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -27,7 +26,7 @@ class ProfileAdministrationService(private val gate: AdministrationGate, private
         gate.lockedGroup(actor, plant)
         input.validate()
         replayedCreation(profiles.profile(plant, id), profiles.idTaken(id)) { it.replays(input) }?.let { return it }
-        requireUniqueName(plant, id, input)
+        input.requireFreeName(id, profiles.profiles(plant))
         profiles.createProfile(plant, input, id)
         return saved(actor, plant, id, input, null)
     }
@@ -38,7 +37,7 @@ class ProfileAdministrationService(private val gate: AdministrationGate, private
         input.validate()
         val existing = profiles.profile(plant, id)
         requireRevision(existing?.revision ?: notFound(PROFILE_MISSING), input.revision)
-        requireUniqueName(plant, id, input)
+        input.requireFreeName(id, profiles.profiles(plant))
         profiles.updateProfile(plant, input, id)
         return saved(actor, plant, id, input, existing)
     }
@@ -49,12 +48,6 @@ class ProfileAdministrationService(private val gate: AdministrationGate, private
         requireRevision((profiles.profile(plant, id) ?: notFound(PROFILE_MISSING)).revision, revision)
         profiles.removeProfile(plant, id)
         gate.done(actor, AuditAction.PROFILE_REMOVE, plant, id)
-    }
-
-    private fun requireUniqueName(plant: PlantId, id: UUID, input: ProfileInput) {
-        if (profiles.profiles(plant).any { it.id != id && it.name.equals(input.trimmedName, ignoreCase = true) }) {
-            conflict("Já existe um perfil com esse nome")
-        }
     }
 
     private fun saved(actor: Actor, plant: PlantId, id: UUID, input: ProfileInput, existing: AdminProfile?): AdminProfile {

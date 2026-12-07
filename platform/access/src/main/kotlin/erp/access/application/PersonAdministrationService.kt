@@ -5,11 +5,10 @@ import erp.access.domain.AuditAction
 import erp.access.domain.MembershipChange
 import erp.access.domain.PersonInput
 import erp.access.domain.personId
+import erp.access.domain.replayedCreation
 import erp.access.domain.requireRevision
-import erp.access.domain.staleRecord
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.ensure
 import erp.shared.kernel.notFound
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -35,13 +34,8 @@ class PersonAdministrationService(
         val group = gate.lockedGroup(actor, plant)
         val id = personId(group, input.id ?: UUID.randomUUID())
         val existing = validated(plant, id, input)
-        ensure(input.trimmedLogin.isNotEmpty() && input.temporaryPassword != null) {
-            "Informe um login e uma senha temporária entre 12 e 128 caracteres"
-        }
-        if (existing != null) {
-            if (existing.replays(input, personPolicies.hasPolicy(plant, id))) return existing
-            staleRecord()
-        }
+        input.requireCredentials()
+        replayedCreation(existing, existing != null) { it.replays(input, personPolicies.hasPolicy(plant, id)) }?.let { return it }
         identity.provision(actor, plant, group, id, input)
         return saved(actor, plant, id, input, null, noDirectoryChange)
     }

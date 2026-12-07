@@ -400,6 +400,20 @@ class AdministrationRulesTest {
         assertEquals(null, IdentityChange(prior.copy(login = ""), PersonInput("Ana", "")).storedLogin)
     }
 
+    @Test fun aNewPersonNeedsALoginAndAPasswordAndAProfileNameIsUnique() {
+        PersonInput("Ana", "ana", temporaryPassword = "x".repeat(12)).requireCredentials()
+        val message = "Informe um login e uma senha temporária entre 12 e 128 caracteres"
+        val noLogin = assertThrows<DomainError.Invalid> { PersonInput("Ana", " ", temporaryPassword = "x".repeat(12)).requireCredentials() }
+        assertEquals(message, noLogin.message)
+        assertEquals(message, assertThrows<DomainError.Invalid> { PersonInput("Ana", "ana").requireCredentials() }.message)
+        val profiles = listOf(AdminProfile(uuid(1), "Líder", "", "unit", emptySet(), 1))
+        val input = ProfileInput(" líder ", scope = "unit")
+        input.requireFreeName(uuid(1), profiles)
+        input.requireFreeName(uuid(2), emptyList())
+        val taken = assertThrows<DomainError.Conflict> { input.requireFreeName(uuid(2), profiles) }
+        assertEquals("Já existe um perfil com esse nome", taken.message)
+    }
+
     @Test fun onlyTheOwnerResetsAnAdministratorsPasswordAndALoginIsUnique() {
         val prior = AdminPerson(id(), "Ana", "ana", true, 1, emptySet(), emptyList(), emptyList())
         val reset = IdentityChange(prior, PersonInput("Ana", temporaryPassword = "x".repeat(12)))

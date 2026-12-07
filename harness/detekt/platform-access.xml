@@ -13,7 +13,6 @@
     <ID>CyclomaticComplexMethod:KeycloakDirectory.kt:KeycloakDirectory$private fun emailChange: Map&lt;String, Any&gt;</ID>
     <ID>CyclomaticComplexMethod:KeycloakDirectory.kt:KeycloakDirectory$private fun send: HttpResponse&lt;String&gt;</ID>
     <ID>CyclomaticComplexMethod:KeycloakDirectory.kt:KeycloakDirectory$private fun token: String</ID>
-    <ID>CyclomaticComplexMethod:PersonAdministrationService.kt:PersonAdministrationService$@Transactional(isolation = Isolation.READ_COMMITTED) fun createPerson: AdminPerson</ID>
     <ID>CyclomaticComplexMethod:PersonAdministrationService.kt:PersonAdministrationService$private fun saved: AdminPerson</ID>
     <ID>CyclomaticComplexMethod:PersonAdministrationService.kt:PersonAdministrationService$private fun setTeams</ID>
     <ID>CyclomaticComplexMethod:PersonAdministrationService.kt:PersonAdministrationService$private fun validated: AdminPerson?</ID>

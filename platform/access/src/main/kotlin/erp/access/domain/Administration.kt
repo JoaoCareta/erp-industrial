@@ -50,6 +50,11 @@ class PersonInput(
         ensure(email.isNullOrEmpty() || email.length <= EMAIL_MAX && EMAIL.matches(email)) { "E-mail inválido" }
         validateRules(rules, sectors)
     }
+
+    /** Uma conta nova nasce com login e senha temporária. */
+    fun requireCredentials() = ensure(trimmedLogin.isNotEmpty() && temporaryPassword != null) {
+        "Informe um login e uma senha temporária entre $PASSWORD_MIN e $PASSWORD_MAX caracteres"
+    }
 }
 
 data class AdminPerson(
@@ -108,6 +113,12 @@ data class ProfileInput(
         }
         rights.forEach(::validatePermissionKey)
     }
+
+    /** Dois perfis da fábrica não têm o mesmo nome, sem distinguir maiúsculas. */
+    fun requireFreeName(id: UUID, profiles: List<AdminProfile>) =
+        ensureNoConflict(profiles.none { it.id != id && it.name.equals(trimmedName, ignoreCase = true) }) {
+            "Já existe um perfil com esse nome"
+        }
 }
 
 data class AdminProfile(
