@@ -1,0 +1,41 @@
+name: Revisão por IA
+# ADR 0013: o diff passa pelo Padrão 10/10 e o comentário traz o que nenhuma regra mecânica alcança. Comenta, não
+# reprova. O segredo ANTHROPIC_API_KEY é cadastrado pelo dono do repositório; sem ele (ou num PR de fork, que não recebe
+# segredo), o job só avisa que pulou.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    name: Revisão por IA (comenta, não reprova)
+    runs-on: ubuntu-24.04
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - if: env.ANTHROPIC_API_KEY == ''
+        run: echo "Sem ANTHROPIC_API_KEY, revisão por IA pulada."
+      - if: env.ANTHROPIC_API_KEY != ''
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {fetch-depth: 0}
+      - name: Revisa o diff e comenta no PR
+        if: env.ANTHROPIC_API_KEY != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          python -m venv "$RUNNER_TEMP/review"
+          "$RUNNER_TEMP/review/bin/python" -m pip install --disable-pip-version-check -q --require-hashes --only-binary=:all: -r scripts/review-requirements.txt
+          mkdir -p build/ai-review
+          # Arquivos gerados ficam de fora: retratos, grafo, contrato e tipos regenerados se revisam pela diferença.
+          git diff "$BASE"...HEAD -- . ':(exclude)graphify-out' ':(exclude)docs/openapi.json' \
+            ':(exclude)frontend/packages/shared/src/api/schema.d.ts' ':(exclude)erp/app/src/test/resources/contract' \
+            ':(exclude)frontend/e2e/portrait' ':(exclude)frontend/package-lock.json' > build/ai-review/pr.diff
+          "$RUNNER_TEMP/review/bin/python" scripts/ai_review.py
+          gh pr comment "$PR" --body-file build/ai-review/comment.md
