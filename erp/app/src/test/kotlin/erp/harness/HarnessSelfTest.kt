@@ -128,6 +128,13 @@ class HarnessSelfTest {
         assertTrue(violations.none { "lock" in it }, "travar em laço não é leitura: $violations")
     }
 
+    @Test fun refusalsAreBornInTheDomain() {
+        val text = "package erp.stock.application\n\nfun a(x: Int) = ensure(x > 0) { \"x\" }\nfun b() = conflict(\"y\")\n"
+        val violations = BoundariesTest.refusalsAreBornInTheDomain(listOf(file("RefusalFixture.kt", text)))
+        assertCites("RefusalFixture.kt: fun a(x: Int) = ensure(x > 0)", violations)
+        assertCites("RefusalFixture.kt: fun b() = conflict", violations)
+    }
+
     @Test fun knownDeviationsAcceptOnlyListedCasesAndShrink() {
         file("harness/known-deviations.txt", "# comentário\nregra|caso antigo\nregra|caso corrigido\noutra|caso\n")
         assertEquals(

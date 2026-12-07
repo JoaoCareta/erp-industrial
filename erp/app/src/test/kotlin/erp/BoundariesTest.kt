@@ -124,6 +124,8 @@ class BoundariesTest {
 
     @Test fun noQueryInALoop() = assertKnown("noQueryInALoop", noQueryInALoop(classes))
 
+    @Test fun refusalsAreBornInTheDomain() = assertKnown("refusalsAreBornInTheDomain", refusalsAreBornInTheDomain(RepoFiles.kotlinMain()))
+
     /** As regras novas reprovam o que não está em `harness/known-deviations.txt` e a linha da lista que já foi corrigida. */
     private fun assertKnown(rule: String, violations: List<String>) =
         assertEquals(emptyList<String>(), KnownDeviations.unexpected(rule, violations))
@@ -346,6 +348,15 @@ class BoundariesTest {
             }
         }
 
+        /**
+         * A recusa de uma regra de negócio (`ensure`, `ensureNoConflict`, `ensureNotNull`, `conflict`, `throw DomainError`)
+         * nasce no domínio: em `application`, o serviço só carrega, chama a regra e grava. `notFound` e `forbidden` ficam:
+         * são o resultado da carga e da autorização, não uma regra.
+         */
+        fun refusalsAreBornInTheDomain(files: List<File>): List<String> =
+            cases(files.filter { useCases.matches(RepoFiles.packageOf(it)) }, refusal)
+
+        private val refusal = Regex("""\bensure(NoConflict|NotNull)?\s*\(|throw DomainError\.(Invalid|Conflict)\b|\bconflict\(""")
         private val useCases = Regex("""erp\.\w+\.application""")
         private val port = Regex("""erp/\w+/(application|api)/\w+""")
         private val writes = Regex(
