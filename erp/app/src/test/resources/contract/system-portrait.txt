@@ -513,7 +513,6 @@ class|erp.costs.api.SaleTerms
 class|erp.costs.api.SalesChannelDirectory
 class|erp.costs.api.StageRatesChanged
 class|erp.costs.application.BoardFinanceQuery
-class|erp.costs.application.ChannelServicesKt
 class|erp.costs.application.ChannelTerms
 class|erp.costs.application.CostingService
 class|erp.costs.application.InternalCostLedger

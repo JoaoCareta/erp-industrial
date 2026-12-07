@@ -7,6 +7,7 @@ import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNotNull
+import erp.shared.kernel.notFound
 
 private const val CHANNEL_NAME_MAX = 70
 
@@ -60,6 +61,10 @@ data class ChannelChange(val name: String? = null, val active: Boolean? = null, 
 
 data class ListingChange(val ref: Replacement<Long?>? = null, val fixedOverride: Replacement<Long?>? = null)
 
+/* Inline como o `notFound` do kernel: o desvio que termina na recusa fica no método de quem chama. */
+@Suppress("NOTHING_TO_INLINE")
+inline fun missingChannel(): Nothing = notFound("Canal não encontrado")
+
 /** Preço e taxa fixa em centavos seguem o teto de preço unitário do kernel. */
 val MAX_CENTS = Caps.UNIT_PRICE_CENTS
 private const val WHOLE = 10_000L
@@ -97,6 +102,17 @@ object SalesChannels {
         val own = listed.associateBy { it.id }
         return plant.map { own[it.id] ?: it }
     }
+
+    /** O canal que vende: o gravado ([stored]: nome e habilitação) ou, sem linha, o inicial, que nasce desabilitado. */
+    fun sellingName(id: String, stored: Pair<String, Boolean>?): String {
+        val (name, active) = stored ?: DEFAULTS[id]?.let { it to false } ?: missingChannel()
+        ensure(active) { "Canal de venda desabilitado" }
+        return name
+    }
+
+    /** Preço base positivo, em centavos, até o teto; nulo apaga. */
+    fun requireBasePrice(cents: Long?) =
+        ensure(cents == null || cents in 1..MAX_CENTS) { "Informe um preço base positivo com até duas casas decimais" }
 
     fun requireValidId(id: String) = ensure(id in DEFAULTS || CUSTOM_ID.matches(id)) { "Identificador de canal inválido" }
 

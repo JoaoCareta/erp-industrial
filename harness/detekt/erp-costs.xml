@@ -3,8 +3,6 @@
   <ManuallySuppressedIssues/>
   <CurrentIssues>
     <ID>CyclomaticComplexMethod:ChannelServices.kt:BoardFinanceQuery$override fun values: Map&lt;UUID, List&lt;BoardAmount&gt;&gt;</ID>
-    <ID>CyclomaticComplexMethod:ChannelServices.kt:SalesChannelService$override fun activeName: String</ID>
-    <ID>CyclomaticComplexMethod:ChannelServices.kt:SalesChannelService$override fun terms: List&lt;SaleTerms&gt;</ID>
     <ID>CyclomaticComplexMethod:CostControllers.kt:ChannelController$@PatchMapping("/channels/{channelId}") @RequiresAction(Permission.COSTS_OPEN, Permission.COSTS_WRITE) fun change: ChannelSettings</ID>
     <ID>CyclomaticComplexMethod:CostControllers.kt:ChannelController$private fun JsonNode.amount: Replacement&lt;Long?&gt;?</ID>
     <ID>MagicNumber:JdbcInternalCosts.kt:JdbcInternalCosts$250</ID>

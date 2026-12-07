@@ -14,8 +14,8 @@ import erp.costs.domain.ChannelChange
 import erp.costs.domain.ChannelSettings
 import erp.costs.domain.CostFields
 import erp.costs.domain.ListingChange
-import erp.costs.domain.MAX_CENTS
 import erp.costs.domain.SalesChannels
+import erp.costs.domain.missingChannel
 import erp.engineering.api.CatalogLookup
 import erp.production.api.BoardAmount
 import erp.production.api.BoardFinances
@@ -25,8 +25,6 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Shown
-import erp.shared.kernel.ensure
-import erp.shared.kernel.notFound
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -64,8 +62,6 @@ interface SalesChannelRepository {
     fun activeTerms(plant: PlantId, products: Collection<UUID>): List<ChannelTerms>
 }
 
-private fun missingChannel(): Nothing = notFound("Canal não encontrado")
-
 /** Canais de venda da fábrica e os preços de referência por produto. */
 @Service
 class SalesChannelService(
@@ -88,13 +84,8 @@ class SalesChannelService(
         it.active
     }.map { ActiveSalesChannel(it.id, it.name) }
 
-    override fun activeName(plant: PlantId, channelId: String): String {
-        val (name, active) = channels.lockState(plant, channelId)
-            ?: SalesChannels.DEFAULTS[channelId]?.let { it to false }
-            ?: missingChannel()
-        ensure(active) { "Canal de venda desabilitado" }
-        return name
-    }
+    override fun activeName(plant: PlantId, channelId: String): String =
+        SalesChannels.sellingName(channelId, channels.lockState(plant, channelId))
 
     /** A referência do canal prevalece; sem ela, vale o preço base do produto. */
     override fun referencePrice(plant: PlantId, product: UUID, channelId: String): BigDecimal? =
@@ -123,7 +114,7 @@ class SalesChannelService(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun changeBasePrice(group: GroupId, plant: PlantId, product: UUID, cents: Long?, actor: Actor): Long? {
         catalog.product(group, product)
-        ensure(cents == null || cents in 1..MAX_CENTS) { "Informe um preço base positivo com até duas casas decimais" }
+        SalesChannels.requireBasePrice(cents)
         plants.lock(plant)
         if (channels.basePrice(plant, product) == cents) return cents
         channels.storeBasePrice(group, plant, product, cents)

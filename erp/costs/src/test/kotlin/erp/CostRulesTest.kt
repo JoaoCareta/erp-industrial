@@ -263,6 +263,24 @@ class CostRulesTest {
         invalid { SalesChannels.requireValidId(custom.uppercase()) }
     }
 
+    /** Volta ao 10/10, 4.7: só o canal habilitado vende; o inicial ainda sem linha gravada nasce desabilitado. */
+    @Test fun onlyAnEnabledChannelSells() {
+        assertEquals("Feira", SalesChannels.sellingName(custom, "Feira" to true))
+        assertEquals("Shopee BR", SalesChannels.sellingName("shopee", "Shopee BR" to true))
+        assertEquals("Canal de venda desabilitado", invalid { SalesChannels.sellingName("shopee", null) }.message)
+        invalid { SalesChannels.sellingName("ml", "Mercado Livre" to false) }
+        assertEquals("Canal não encontrado", assertThrows<DomainError.NotFound> { SalesChannels.sellingName(custom, null) }.message)
+    }
+
+    /** Volta ao 10/10, 4.7: o preço base é positivo, em centavos, até o teto; nulo apaga. */
+    @Test fun aBasePriceIsPositiveUpToTheCap() {
+        for (cents in listOf(null, 1L, MAX_CENTS)) SalesChannels.requireBasePrice(cents)
+        for (cents in listOf(0L, -1L, MAX_CENTS + 1)) {
+            val refused = invalid { SalesChannels.requireBasePrice(cents) }
+            assertEquals("Informe um preço base positivo com até duas casas decimais", refused.message)
+        }
+    }
+
     /** Volta ao 10/10, 3.13: o produto leva o próprio anúncio sobre os canais da fábrica; sem referência, vale o preço base. */
     @Test fun aProductListingOverridesThePlantChannelAndTheBasePriceFillsTheGap() {
         val rates = ChannelRates(commission = 1500, fixed = 400)

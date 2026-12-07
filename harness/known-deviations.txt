@@ -24,8 +24,6 @@ refusalsAreBornInTheDomain|ProductionVisibility.kt: ?: if (whole) throw DomainEr
 refusalsAreBornInTheDomain|PurchaseService.kt: ensure(query.from == null || query.until == null || query.from <= query.until) { "Confira o período" }
 refusalsAreBornInTheDomain|PurchaseService.kt: ensure(from <= until) { "Confira o período" }
 refusalsAreBornInTheDomain|PartMoveService.kt: ensure(parts == null || parts.size <= SHEET_LINES) { "Filtre até $SHEET_LINES peças" }
-refusalsAreBornInTheDomain|ChannelServices.kt: ensure(active) { "Canal de venda desabilitado" }
-refusalsAreBornInTheDomain|ChannelServices.kt: ensure(cents == null || cents in 1..MAX_CENTS) { "Informe um preço base positivo com até duas casas decimais" }
 refusalsAreBornInTheDomain|CostServices.kt: if (costs.find(plant, order) == null) conflict("Registre a estimativa de custo e sua origem antes da conferência")
 refusalsAreBornInTheDomain|CostServices.kt: val current = costs.find(plant, order) ?: conflict("Registre a estimativa antes de encerrar esta OS")
 refusalsAreBornInTheDomain|CostServices.kt: ensureNoConflict(order.closedAt == null) { "A OS está encerrada" }
