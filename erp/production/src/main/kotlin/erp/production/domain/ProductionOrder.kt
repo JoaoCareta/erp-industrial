@@ -1,5 +1,7 @@
 package erp.production.domain
 
+import erp.access.api.Permission
+import erp.access.api.RecordScope
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
@@ -9,6 +11,7 @@ import erp.shared.kernel.Quantity
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.fitsMaterialLedger
+import erp.shared.kernel.forbidden
 import erp.shared.kernel.plain
 import java.math.BigDecimal
 import java.time.Instant
@@ -69,6 +72,12 @@ data class ProductionOrder(
         ensureNoConflict(status == OrderStatus.RELEASED) { "A OS deve estar liberada" }
         ensureNoConflict(externalKits <= 0) { "Há kits desta OS aguardando entrega de terceiros" }
         return true
+    }
+
+    /** O intermediário grava o custo final ao encerrar, e só quem vê o custo das OS ([reading]) o informa. */
+    fun finalizesCost(reading: RecordScope): Boolean {
+        if (producesIntermediate && !reading.allowsField(Permission.ORDERS_COSTS)) forbidden()
+        return producesIntermediate
     }
 
     /** Peça cadastrada de cada linha do roteiro. OS antigas sem `partId` recorrem à ficha publicada. */

@@ -2,6 +2,5 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>CyclomaticComplexMethod:OrderLifecycle.kt:OrderLifecycle$@Transactional(isolation = Isolation.READ_COMMITTED) fun close: OrderView</ID>
   </CurrentIssues>
 </SmellBaseline>

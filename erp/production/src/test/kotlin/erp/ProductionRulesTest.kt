@@ -1,5 +1,7 @@
 package erp
 
+import erp.access.api.Permission
+import erp.access.api.RecordScope
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
@@ -16,6 +18,7 @@ import erp.production.domain.StageCommand
 import erp.production.domain.StepTotal
 import erp.production.domain.recountConflict
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.GroupId
 import erp.shared.kernel.Quantity
 import erp.stock.api.Separation
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -68,6 +71,17 @@ class ProductionRulesTest {
         conflict { released.close("Lote concluído", null, 1) }
         assertThrows<DomainError.Invalid> { released.close("Lote concluído", "10.00", 0) }
         assertTrue(intermediate.close("Lote concluído", "10.00", 0))
+    }
+
+    /** Volta ao 10/10, 1.6: o intermediário grava o custo final ao encerrar, e só quem vê o custo das OS o informa. */
+    @Test fun onlyWhoSeesOrderCostsClosesAnIntermediate() {
+        fun reading(costs: Boolean) = RecordScope(GroupId("g"), true, emptySet(), false) { field, _ ->
+            costs && field == Permission.ORDERS_COSTS.key
+        }
+        assertTrue(intermediate.finalizesCost(reading(costs = true)))
+        assertThrows<DomainError.Forbidden> { intermediate.finalizesCost(reading(costs = false)) }
+        assertFalse(released.finalizesCost(reading(costs = false)))
+        assertFalse(released.finalizesCost(reading(costs = true)))
     }
 
     @Test fun materialsSumRepeatedLinesWithinLedgerPrecision() {
