@@ -107,6 +107,11 @@ class BoundariesTest {
 
     @Test fun plantTravelsAsPlantId() = assertKnown("plantTravelsAsPlantId", plantTravelsAsPlantId(RepoFiles.kotlinMain()))
 
+    @Test fun screenTextStaysOutOfTheBack() = assertKnown(
+        "screenTextStaysOutOfTheBack",
+        screenTextStaysOutOfTheBack(RepoFiles.kotlinMain()),
+    )
+
     @Test fun moneyTravelsTypedInContracts() = assertKnown(
         "moneyTravelsTypedInContracts",
         moneyTravelsTypedInContracts(RepoFiles.kotlinMain()),
@@ -325,6 +330,19 @@ class BoundariesTest {
                 plantTypes.findAll(text).map { "${file.name}: ${it.groupValues[1]}.id é String" } +
                     cases(listOf(file), Regex("""(?<!val |var )\bactor: String\b"""))
             }
+
+        /**
+         * Texto de tela (`R$`, percentual, rótulo como `" (Removido)"` ou `"Concluído"`) não é montado em `domain` nem em
+         * `application` de um contexto: sai pelo `Shown`/`ValueJson` do kernel e da web, ou pelo front. Um teto citado numa
+         * mensagem vem do kernel (`Caps`), que escreve o valor.
+         */
+        fun screenTextStaysOutOfTheBack(files: List<File>): List<String> =
+            files.filter { contextCore.matches(RepoFiles.packageOf(it)) }.flatMap { file ->
+                KotlinText.codeLiterals(file.readText()).filter { screenText.containsMatchIn(it) }.map { "${file.name}: $it" }
+            }.distinct()
+
+        private val contextCore = Regex("""erp\.\w+\.(domain|application)""")
+        private val screenText = Regex("""R\$|[\d}]%|\(Removido\)|^"Concluído"$""")
 
         private val plantTypes = Regex("""class (PlantUnit|WorkUnit)\(\s*val id: String\b""")
 

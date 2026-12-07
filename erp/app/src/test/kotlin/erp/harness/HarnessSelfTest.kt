@@ -99,6 +99,26 @@ class HarnessSelfTest {
         assertCites("PlantFixture.kt: fun publish(actor: String)", violations)
     }
 
+    @Test fun screenTextStaysOutOfTheBack() {
+        val text = """
+            package erp.costs.domain
+
+            /** Um rótulo " (Removido)" citado no KDoc não conta. */
+            val cap = "até R$ 1 bilhão"
+            val rate = "${'$'}{points}% do preço"
+            val lane = "Concluído"
+            val link = "https://example.com/a%20b"
+        """.trimIndent()
+        assertEquals(
+            listOf(
+                "ScreenFixture.kt: \"até R$ 1 bilhão\"",
+                "ScreenFixture.kt: \"${'$'}{points}% do preço\"",
+                "ScreenFixture.kt: \"Concluído\"",
+            ),
+            BoundariesTest.screenTextStaysOutOfTheBack(listOf(file("ScreenFixture.kt", text))),
+        )
+    }
+
     @Test fun moneyTravelsTypedInContracts() {
         val text = "data class Terms(val price: BigDecimal?, val commission: Long?, val unitCost: String, val quantity: Long)\n"
         val violations = BoundariesTest.moneyTravelsTypedInContracts(listOf(file("erp/costs-api/src/main/kotlin/Terms.kt", text)))

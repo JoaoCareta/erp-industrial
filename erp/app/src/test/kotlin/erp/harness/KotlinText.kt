@@ -19,6 +19,10 @@ object KotlinText {
     /** Os textos entre aspas de [text] (com as aspas), na ordem. */
     fun literals(text: String): Sequence<MatchResult> = literal.findAll(text)
 
+    /** Os textos entre aspas fora dos comentários (o KDoc cita textos de tela sem que o código os monte). */
+    fun codeLiterals(text: String): List<String> = Regex("${literal.pattern}|${blockComment.pattern}|${lineComment.pattern}")
+        .findAll(text).map { it.value }.filter { it.startsWith('"') }.toList()
+
     /** O texto entre o [open] (um `{` ou `(`) em [at] e o fechamento que o equilibra, sem os dois. */
     fun enclosed(code: String, at: Int, open: Char = code[at]): String {
         val close = if (open == '{') '}' else ')'
