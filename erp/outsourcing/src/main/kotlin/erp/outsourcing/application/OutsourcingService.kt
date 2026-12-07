@@ -80,14 +80,13 @@ data class DispatchPiece(val name: String, val registered: Boolean)
 
 data class DispatchOrder(val id: UUID, val number: Long, val productName: String, val pieces: List<DispatchPiece>)
 
-/** Modelo de leitura de um lote, com o nome da peça (ou do kit) e o número da OS. */
-
 /** OS e nome da peça (ou do produto do kit) gravados no envio: a busca da lista não lê as tabelas da produção. */
 data class LotLabel(val orderNumber: Long, val name: String)
 
 /** Totais de uma unidade de contrato (kit ou peça) somando todos os lotes da fábrica. */
 data class LotSummary(val contractUnit: String, val lots: Long, val planned: Long, val delivered: Long, val pending: Long, val lost: Long)
 
+/** Modelo de leitura de um lote, com o nome da peça (ou do kit) e o número da OS. */
 data class Shipment(
     val id: UUID,
     val orderId: UUID,

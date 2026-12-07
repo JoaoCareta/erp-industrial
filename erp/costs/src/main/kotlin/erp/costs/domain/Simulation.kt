@@ -57,14 +57,6 @@ private fun String.amount() = DecimalText.parse(this) { "Informe valores com at�
 /** Valores em reais da simulação (R$/hora e serviço externo): até duas casas, como nos campos da tela. */
 private fun String.reais() = moneyText(this, Caps.UNIT_PRICE) { "Informe valores em reais com até duas casas decimais" }.amount
 
-/**
- * Preço de um kit: materiais pelo custo de compra, mão de obra pelos minutos publicados do roteiro e serviço externo.
- * Sem canal, a simulação é só industrial e não tem preço. Com canal, o preço divide o custo direto mais a taxa fixa pela fração
- * que resta depois de comissão, impostos e margem. Arredonda-se só na apresentação; uma compra ausente deixa o preço indeterminado.
- * Quem não vê custos recebe a simulação sem valores (as compras chegam vazias), e o preço só aparece com custos, preços e margem
- * visíveis, pois um preço sobre custos ocultos revelaria o custo com margem zero.
- */
-
 /** Canal digitado na simulação: até 120 caracteres, o mesmo teto do canal gravado numa venda. */
 private const val SIMULATED_CHANNEL_MAX = 120
 
@@ -75,6 +67,13 @@ object CostSimulation {
      */
     fun prices(purchased: Map<UUID, BigDecimal>, opening: Map<UUID, BigDecimal>) = opening + purchased
 
+    /**
+     * Preço de um kit: materiais pelo custo de compra, mão de obra pelos minutos publicados do roteiro e serviço externo.
+     * Sem canal, a simulação é só industrial e não tem preço. Com canal, o preço divide o custo direto mais a taxa fixa pela fração
+     * que resta depois de comissão, impostos e margem. Arredonda-se só na apresentação; uma compra ausente deixa o preço indeterminado.
+     * Quem não vê custos recebe a simulação sem valores (as compras chegam vazias), e o preço só aparece com custos, preços e margem
+     * visíveis, pois um preço sobre custos ocultos revelaria o custo com margem zero.
+     */
     fun quote(
         materials: List<RoutedMaterial>,
         steps: List<String>,
