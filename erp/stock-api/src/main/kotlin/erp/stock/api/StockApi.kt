@@ -4,6 +4,7 @@ import erp.engineering.api.MaterialReference
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
+import erp.shared.kernel.Money
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import java.math.BigDecimal
@@ -60,7 +61,7 @@ data class Balance(
     val movementCount: Long = movements.size.toLong(),
     val next: String? = null,
     /** Custo unitário do inventário inicial, só para quem vê `stock.data.costs` ([showsCosts]). */
-    val openingCost: String? = null,
+    val openingCost: Money? = null,
     val showsCosts: Boolean = false,
 )
 

@@ -14,6 +14,7 @@ import erp.production.domain.ProductionOrder
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.Quantity
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -52,6 +53,8 @@ class RoutingRulesTest {
     private fun accepts(command: StageCommand, request: UUID = UUID.randomUUID(), on: ProductionOrder = order) =
         RoutingProgress.accepts(on, before, request, command)
 
+    private fun pieces(count: Long) = Quantity.of(count.toBigDecimal())
+
     @Test fun eachStepReceivesWhatThePreviousOneCompleted() {
         val expected = Execution(
             order.id, 7, "Vila", 10, 1,
@@ -59,10 +62,10 @@ class RoutingRulesTest {
                 PieceProgress(
                     0,
                     "Casinha",
-                    "20",
+                    pieces(20),
                     listOf(StageProgress(0, "Corte", "6", "12", lost = "2"), StageProgress(1, "Pintura", "7", "5", lost = "0")),
                 ),
-                PieceProgress(1, "Roda", "10", listOf(StageProgress(0, "Corte", "0", "10", lost = "0"))),
+                PieceProgress(1, "Roda", pieces(10), listOf(StageProgress(0, "Corte", "0", "10", lost = "0"))),
             ),
             listOf(MaterialProgress(mdf.materialId, "MDF", "pl", "5", "2", "3")),
             reports,

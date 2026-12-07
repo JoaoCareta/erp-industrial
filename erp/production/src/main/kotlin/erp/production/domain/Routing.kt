@@ -8,6 +8,7 @@ import erp.production.api.StageCard
 import erp.production.api.StageProgress
 import erp.production.api.StageReport
 import erp.production.api.StageTotal
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
@@ -57,7 +58,7 @@ object RoutingProgress {
             PieceProgress(
                 pieceIndex,
                 piece.name,
-                total.toString(),
+                Quantity.of(total.toBigDecimal()),
                 steps.mapIndexed { stepIndex, step ->
                     StageProgress(
                         stepIndex,

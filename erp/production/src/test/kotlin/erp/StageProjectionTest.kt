@@ -21,6 +21,7 @@ import erp.production.domain.StageProjection
 import erp.production.domain.finishes
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Quantity
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -33,7 +34,7 @@ class StageProjectionTest {
     private val cut = StageProgress(0, "Corte", "4", "2")
     private val paint = StageProgress(1, "Pintura", "2", "1")
     private val assembly = StageProgress(2, "Montagem", "1", "0")
-    private val piece = PieceProgress(0, "Roda", "6", listOf(cut, paint, assembly))
+    private val piece = PieceProgress(0, "Roda", Quantity.of(6.toBigDecimal()), listOf(cut, paint, assembly))
     private fun report(step: Int) = StageReport(UUID.randomUUID(), 0, step, 1, null, "Pessoa de teste", Instant.EPOCH)
     private val work = Execution(
         UUID.randomUUID(), 7, "Carrinho", 6, 1, listOf(piece),

@@ -98,7 +98,7 @@ class WorkbookProductionTest @Autowired constructor(
         for ((index, piece) in board.pieces.withIndex()) {
             val printed = workbookNumber("6!D${11 + index}").intValueExact().toString()
             val kanban = workbookNumber("5!F${7 + index}").intValueExact().toString()
-            assertEquals(printed, piece.total)
+            assertEquals(printed, piece.total.toString())
             assertEquals(kanban, piece.steps.first().available)
             assertEquals(pieces[index].steps, piece.steps.map { it.name })
         }

@@ -8,6 +8,7 @@ import erp.shared.kernel.Keyed
 import erp.shared.kernel.Money
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.Shown
 import java.math.BigDecimal
 import java.time.Instant
@@ -110,7 +111,7 @@ data class StageProgress(
 data class PieceProgress(
     val pieceIndex: Int,
     val name: String,
-    val total: String,
+    val total: Quantity,
     val steps: List<StageProgress>,
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val includesLastStep: Boolean? = null,
 )
