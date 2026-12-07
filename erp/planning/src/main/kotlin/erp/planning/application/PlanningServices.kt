@@ -61,14 +61,8 @@ class PartPlanning(
     }
 
     /** O saldo de cada peça ([PartBalance.of]); com [parts], só o delas, com os movimentos e as separações lidos só delas. */
-    fun balances(group: GroupId, plant: PlantId, parts: Set<UUID>? = null): Map<UUID, PartBalance> {
-        val completed = orders.completedParts(group, plant).filterKeys { parts?.contains(it) ?: true }
-        val manual = movements.totals(plant, parts)
-        val separations = assembly.effects(plant, parts)
-        return (completed.keys + manual.keys + separations.keys).associateWith { part ->
-            PartBalance.of(completed[part], manual[part], separations[part]?.used, separations[part]?.reserved)
-        }
-    }
+    fun balances(group: GroupId, plant: PlantId, parts: Set<UUID>? = null): Map<UUID, PartBalance> =
+        PartBalance.all(orders.completedParts(group, plant), movements.totals(plant, parts), assembly.effects(plant, parts), parts)
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun capacity(group: GroupId, plant: PlantId, product: UUID, version: Int): Capacity =

@@ -20,6 +20,7 @@ import erp.planning.domain.PartEntry
 import erp.planning.domain.PartEvent
 import erp.planning.domain.PartMove
 import erp.planning.domain.PartMoveKind
+import erp.planning.domain.RestockQuery
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Page
 import erp.shared.kernel.Reason
@@ -40,7 +41,6 @@ import java.time.ZoneOffset
 import java.util.UUID
 
 /** Maior deslocamento de fuso aceito, em minutos (18 horas). */
-private const val MAX_OFFSET_MINUTES = 1080
 
 data class PieceMove(val partId: UUID, val kind: String, val quantity: JsonNode, val reason: String, val origin: UUID? = null)
 
@@ -101,15 +101,7 @@ class PlanningController(
         @RequestParam material: UUID,
         @RequestParam(required = false) threshold: BigDecimal?,
         @RequestParam(required = false) offset: Int?,
-    ): Restock {
-        ensure(
-            from <= until && basis in setOf("physical", "available") && (threshold == null || threshold.signum() >= 0) &&
-                (offset == null || offset in -MAX_OFFSET_MINUTES..MAX_OFFSET_MINUTES),
-        ) { "Confira o período, a base e o limite da reposição" }
-        BusinessDate.period(from, until)
-        val zone = offset?.let { ZoneOffset.ofTotalSeconds(it * 60) }
-        return replenishment.check(access.group, access.plant, material, from..until, zone, basis == "available", threshold)
-    }
+    ): Restock = replenishment.check(access.group, access.plant, material, RestockQuery.of(from, until, basis, threshold, offset))
 
     @ScopedProjection
     @GetMapping("/products/{product}/versions/{version}/orders")

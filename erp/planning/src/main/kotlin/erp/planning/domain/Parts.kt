@@ -6,6 +6,7 @@ import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.keyed
+import erp.stock.api.AssemblyEffect
 import java.util.UUID
 
 /** Saldo de uma peça na fábrica: físico e a parte reservada para separações ou movimentos manuais. */
@@ -21,6 +22,15 @@ data class PartBalance(val physical: Long = 0, val reserved: Long = 0) {
             val moved = manual ?: PartBalance()
             return PartBalance((completed ?: 0) + moved.physical - (used ?: 0), moved.reserved + (separating ?: 0))
         }
+
+        /** O saldo ([of]) de cada peça que aparece em alguma das leituras; com [parts], só o delas. */
+        fun all(
+            completed: Map<UUID, Long>,
+            manual: Map<UUID, PartBalance>,
+            separations: Map<UUID, AssemblyEffect>,
+            parts: Set<UUID>?,
+        ): Map<UUID, PartBalance> = (completed.keys + manual.keys + separations.keys).filter { parts == null || it in parts }
+            .associateWith { of(completed[it], manual[it], separations[it]?.used, separations[it]?.reserved) }
     }
 }
 

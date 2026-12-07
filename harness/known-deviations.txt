@@ -29,9 +29,6 @@ refusalsAreBornInTheDomain|ReceiptServices.kt: ensure(quantity >= 1) { "Informe 
 refusalsAreBornInTheDomain|PurchaseService.kt: ensure(query.from == null || query.until == null || query.from <= query.until) { "Confira o período" }
 refusalsAreBornInTheDomain|PurchaseService.kt: ensure(from <= until) { "Confira o período" }
 refusalsAreBornInTheDomain|PartMoveService.kt: ensure(parts == null || parts.size <= SHEET_LINES) { "Filtre até $SHEET_LINES peças" }
-refusalsAreBornInTheDomain|SeparationServices.kt: ensureNoConflict(it.quantity == kits) { "Chave já utilizada para outra quantidade" }
-refusalsAreBornInTheDomain|SeparationServices.kt: ensureNoConflict(
-refusalsAreBornInTheDomain|SeparationServices.kt: ensureNoConflict((balances[part]?.free ?: 0) >= kits.toLong() * perKit) {
 refusalsAreBornInTheDomain|OutsourcingService.kt: ensureNotNull(order.pieces.getOrNull(dispatch.pieceIndex)) { "Peça ausente da OS" }
 refusalsAreBornInTheDomain|ChannelServices.kt: ensure(active) { "Canal de venda desabilitado" }
 refusalsAreBornInTheDomain|ChannelServices.kt: ensure(cents == null || cents in 1..MAX_CENTS) { "Informe um preço base positivo com até duas casas decimais" }
@@ -49,8 +46,6 @@ controllersOnlyConvert|UnitProjectionGuard.kt: if (authorization.managed(actor, 
 controllersOnlyConvert|UnitProjectionGuard.kt: if (module == UnitModule.ADMINISTRATION) {
 controllersOnlyConvert|StockController.kt: if (!scope.shows(Permission.STOCK_COSTS)) forbidden()
 controllersOnlyConvert|PurchaseController.kt: page.map { purchase -> json.valueToTree<ObjectNode>(purchase).apply { if (!prices) remove("") } }
-controllersOnlyConvert|PlanningController.kt: from <= until && basis in setOf("", "") && (threshold == null || threshold.signum() >= 0) &&
-controllersOnlyConvert|PlanningController.kt: val zone = offset?.let { ZoneOffset.ofTotalSeconds(it * 60) }
 controllersOnlyConvert|CostControllers.kt: private fun RecordScope.visibleFields() = CostFields.of(this).takeUnless { legacy }
 controllersOnlyConvert|CostControllers.kt: fun rates(access: PlantAccess): Map<String, String> = if (seesCosts(access)) costing.rates(access.plant) else emptyMap()
 controllersOnlyConvert|CostControllers.kt: return BasePrice(channels.basePrice(access.group, access.plant, productId).takeIf { fields.prices })
