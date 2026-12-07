@@ -36,11 +36,10 @@ data class ProductionSheet(
 /** Material e unidade de referência que o Estoque usa para abrir e movimentar contas. */
 data class MaterialReference(val id: UUID, val code: String, val name: String, val unitId: UUID, val unitCode: String)
 
-/** Leitura das publicações imutáveis, inclusive os nomes e as unidades vigentes em cada versão. */
-
 /** Uma versão publicada da ficha de um produto. */
 data class SheetVersion(val productId: UUID, val version: Int)
 
+/** Leitura das publicações imutáveis, inclusive os nomes e as unidades vigentes em cada versão. */
 interface ProductionCatalog {
     fun products(group: GroupId): List<PublishedProduct>
 

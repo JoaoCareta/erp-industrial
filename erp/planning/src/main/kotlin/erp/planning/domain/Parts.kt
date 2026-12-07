@@ -10,10 +10,10 @@ import erp.shared.kernel.keyed
 import erp.stock.api.AssemblyEffect
 import java.util.UUID
 
-/** Saldo de uma peça na fábrica: físico e a parte reservada para separações ou movimentos manuais. */
 /** O histórico filtra até [SHEET_LINES] peças: o teto de linhas de uma ficha técnica. */
 fun requireHistoryFilter(parts: Set<UUID>?) = ensure(parts == null || parts.size <= SHEET_LINES) { "Filtre até $SHEET_LINES peças" }
 
+/** Saldo de uma peça na fábrica: físico e a parte reservada para separações ou movimentos manuais. */
 data class PartBalance(val physical: Long = 0, val reserved: Long = 0) {
     val free get() = physical - reserved
 

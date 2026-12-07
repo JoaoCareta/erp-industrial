@@ -122,6 +122,11 @@ class BoundariesTest {
         lintIsNeverSilenced(RepoFiles.kotlinMain() + RepoFiles.kotlinTest()),
     )
 
+    @Test fun docsSitOnTheirDeclaration() = assertEquals(
+        emptyList<String>(),
+        docsSitOnTheirDeclaration(RepoFiles.kotlinMain() + RepoFiles.kotlinTest()),
+    )
+
     @Test fun moneyIsRoundedInTheKernel() = assertEquals(emptyList<String>(), moneyIsRoundedInTheKernel(RepoFiles.kotlinMain()))
 
     @Test fun moneyTextLivesInTheKernel() {
@@ -421,6 +426,22 @@ class BoundariesTest {
 
         private val silencedLint =
             Regex("""@(?:file:)?Suppress(?:Warnings)?\([^)]*["](?:detekt[.:]\w+|ktlint\b[^"]*|[A-Z][a-z]\w*|all|ALL)["]""")
+
+        /**
+         * O comentário de documentação descreve a declaração logo abaixo dele. Seguido de linha em branco ou de outro
+         * comentário de documentação, ficou órfão: a declaração mudou de lugar ou um teste novo entrou no meio. O comentário
+         * comum, de uma estrela só, pode ficar solto (o cabeçalho de um arquivo).
+         */
+        fun docsSitOnTheirDeclaration(files: List<File>): List<String> = files.flatMap { file ->
+            orphanDoc.findAll(file.readText().replace("\r\n", "\n")).map { "${file.name}: ${firstLine(it.value)}" }.toList()
+        }
+
+        private val orphanDoc = Regex("""/\*\*(?:(?!\*/)[\s\S])*\*/[ \t]*\n[ \t]*(?=\n|/\*\*)""")
+
+        private fun firstLine(doc: String) = doc.lineSequence()
+            .map { it.trim().removePrefix("/**").removePrefix("*").removeSuffix("*/").trim() }
+            .firstOrNull { it.isNotEmpty() }
+            .orEmpty()
 
         /** O projeto não usa `!!`: nulo impossível vira `checkNotNull` com mensagem, ou `one(...)` nas consultas JDBC. */
         fun noNotNullAssertion(files: List<File>): List<String> = lines(files, Regex("""[\w)\]]""" + "!".repeat(2)))

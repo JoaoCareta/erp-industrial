@@ -33,6 +33,7 @@ Todo item do padrão que dá para reconhecer no código vira uma regra que repro
 | 8 | Constante com o mesmo nome em dois módulos, que repete um teto do kernel, ou o mesmo número com o mesmo conceito no nome em dois módulos; teto escrito à mão numa mensagem | `scripts/test_code_rules.py` (`constantsHaveOneHome`, `capsComeFromTheKernel`) |
 | 8 | Front: número solto (salvo 0, 1, -1 e 100), dinheiro formatado ou calculado fora de `@erp/shared` (soma, desconto, `toFixed`, `"R$ " +` e percentual à mão), e nenhum comentário cala regra (`noInlineConfig`) | `frontend/eslint.config.js` |
 | 8 | Módulo `-api` e arquivo Kotlin com até 250 linhas de código | `ModuleGraphTest.contractsAndFilesStaySmall` |
+| 10 | O comentário de documentação fica colado na declaração que descreve, no código e nos testes: seguido de linha em branco ou de outro comentário de documentação, reprova | `BoundariesTest.docsSitOnTheirDeclaration` |
 
 O que nenhuma regra alcança (nome ruim, regra óbvia sem teste unitário) fica com a revisão por IA no CI, que comenta o PR e não reprova, e com a revisão humana da diferença nos retratos.
 

@@ -83,9 +83,7 @@ interface MaterialStock {
 
     fun reverse(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, source: UUID): Balance
 
-    /** Movimentos da fábrica que já foram estornados, identificados pela chave da movimentação original. */
-
-    /** Quais dos movimentos [among] já foram estornados. */
+    /** Quais dos movimentos [among] da fábrica já foram estornados, pela chave da movimentação original. */
     fun reversedMovements(plant: PlantId, among: Collection<UUID>): Set<UUID>
 }
 

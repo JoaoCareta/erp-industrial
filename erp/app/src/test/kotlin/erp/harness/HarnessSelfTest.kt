@@ -230,6 +230,20 @@ class HarnessSelfTest {
         ),
     )
 
+    /** O comentário de documentação seguido de linha em branco ou de outro reprova; o comum e o colado na declaração, não. */
+    @Test fun docsSitOnTheirDeclaration() = assertEquals(
+        listOf("DocFixture.kt: Órfão.", "DocFixture.kt: Empilhado.", "DocFixture.kt: Empilhado de novo."),
+        BoundariesTest.docsSitOnTheirDeclaration(
+            listOf(
+                file(
+                    "DocFixture.kt",
+                    "/* Arquivo. */\r\n\r\n/** Órfão. */\r\n\r\n/** Empilhado. */\n" +
+                        "/**\n * Empilhado de novo.\n */\n/** Certo. */\nfun a() = 1\n",
+                ),
+            ),
+        ),
+    )
+
     @Test fun refusalsAreBornInTheDomain() {
         val text = "package erp.stock.application\n\nfun a(x: Int) = ensure(x > 0) { \"x\" }\nfun b() = conflict(\"y\")\n"
         val violations = BoundariesTest.refusalsAreBornInTheDomain(listOf(file("RefusalFixture.kt", text)))

@@ -33,12 +33,13 @@ class StockDomainTest {
         q(reserved),
     ) { q(unspent) }
 
-    /** Volta ao 10/10, 3.1: o saldo e o tamanho do extrato vêm do banco; os lançamentos, só os das chaves do pedido. */
+    /** Volta ao 10/10, 9.4: o disponível é o físico que nenhuma reserva prende, contado no domínio e não no serviço. */
     @Test fun availableIsThePhysicalThatIsNotReserved() {
         assertEquals(q("7.5"), MaterialLedger.available(q("10"), q("2.5")))
         assertEquals(6L, KitBalance(opening = 10, produced = 0, sold = 3, disputed = 2, reserved = 4, returned = 3).unreserved)
     }
 
+    /** Volta ao 10/10, 3.1: o saldo e o tamanho do extrato vêm do banco; os lançamentos, só os das chaves do pedido. */
     @Test fun theLedgerTrustsTheSummedBalanceAndAsksOnlyForThePostingKeys() {
         val receipt = LedgerEntry(id(), MovementKind.RECEIPT, q("10"), null)
         val reversal = Posting.Reversal(id(), receipt.requestId)

@@ -40,8 +40,6 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
 
-/** Maior deslocamento de fuso aceito, em minutos (18 horas). */
-
 data class PieceMove(val partId: UUID, val kind: String, val quantity: JsonNode, val reason: String, val origin: UUID? = null)
 
 data class SeparateKits(val quantity: JsonNode)
