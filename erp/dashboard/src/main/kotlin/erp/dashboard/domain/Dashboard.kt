@@ -1,6 +1,8 @@
 package erp.dashboard.domain
 
 import erp.access.api.Permission
+import erp.access.api.RecordScope
+import erp.production.api.StageSectors
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.ensure
@@ -66,4 +68,34 @@ enum class ShiftEventKind(override val key: String) : Keyed {
     ;
 
     override fun toString() = key
+
+    /** O evento aparece no turno: o apontamento de etapa só no [sector] que o Kanban ([board]) e o Painel alcançam. */
+    fun shownAt(sector: String?, dashboard: RecordScope, board: RecordScope) =
+        this != STAGE || (board.reaches(sector) && dashboard.reaches(sector))
 }
+
+/**
+ * Tipos de evento do turno que a conta gerenciada vê: OS e concluídos com o Painel e as OS na fábrica inteira; etapas com
+ * o Kanban em algum setor; vendas com o Painel e Vendas inteiros; compras com o preço do Painel e Compras inteiras.
+ */
+fun visibleKinds(
+    dashboard: RecordScope,
+    board: RecordScope,
+    orders: RecordScope,
+    sales: RecordScope,
+    purchases: RecordScope,
+): Set<ShiftEventKind> = buildSet {
+    if (dashboard.unrestricted && orders.unrestricted) addAll(listOf(ShiftEventKind.ORDER, ShiftEventKind.FINISHED))
+    if (board.granted) add(ShiftEventKind.STAGE)
+    if (dashboard.unrestricted && sales.unrestricted) add(ShiftEventKind.SALE)
+    if (dashboard.allowsField(Permission.DASHBOARD_PRICES) && purchases.unrestricted) add(ShiftEventKind.PURCHASE)
+}
+
+/** O Painel ([panel]) e o Kanban ([source]) valem na fábrica inteira: a leitura dispensa o recorte por setor. */
+fun reachesWholePlant(panel: RecordScope, source: RecordScope) = panel.unrestricted && source.unrestricted
+
+/** A coluna do Kanban aparece no Painel quando o setor da etapa está nos dois escopos; a de concluídos (sem etapa), nunca. */
+fun StageSectors.showsColumn(stage: String?, panel: RecordScope, source: RecordScope): Boolean =
+    stage != null && permits(stage, panel) && permits(stage, source)
+
+private fun StageSectors.permits(stage: String, scope: RecordScope) = scope.unrestricted || allows(stage) { scope.allows(it) }

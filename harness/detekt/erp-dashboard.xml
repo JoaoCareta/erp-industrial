@@ -2,8 +2,5 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>CyclomaticComplexMethod:DashboardQueries.kt:CurrentSituation$fun stages: CurrentRows&lt;StageTotal&gt;</ID>
-    <ID>CyclomaticComplexMethod:DashboardQueries.kt:ShiftQuery$private fun managedEvents: List&lt;ShiftEventRow&gt;</ID>
-    <ID>CyclomaticComplexMethod:DashboardQueries.kt:ShiftQuery$private fun visibleKinds: Set&lt;ShiftEventKind&gt;</ID>
   </CurrentIssues>
 </SmellBaseline>

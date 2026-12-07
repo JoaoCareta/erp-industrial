@@ -1,10 +1,15 @@
 package erp.dashboard.domain
 
 import erp.access.api.Permission
+import erp.access.api.RecordScope
+import erp.production.api.StageSectors
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.GroupId
 import erp.shared.kernel.stored
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -16,6 +21,46 @@ import java.time.ZoneId
 @Tag("unit")
 class DashboardRulesTest {
     private val day = LocalDate.parse("2026-11-02")
+
+    private fun scope(unrestricted: Boolean, vararg sectors: String, prices: Boolean = false) =
+        RecordScope(GroupId("g"), unrestricted, sectors.toSet(), false) { field, _ -> prices && field == Permission.DASHBOARD_PRICES.key }
+
+    /** Volta ao 10/10, 1.6: os tipos de evento do turno seguem os escopos do Painel, do Kanban e dos módulos de origem. */
+    @Test fun shiftKindsFollowTheDashboardTheBoardAndTheSourceScopes() {
+        val whole = scope(true)
+        val none = scope(false)
+        val cut = scope(false, "corte")
+        assertEquals(ShiftEventKind.entries.toSet(), visibleKinds(scope(true, prices = true), whole, whole, whole, whole))
+        assertEquals(setOf(ShiftEventKind.STAGE), visibleKinds(cut, cut, whole, whole, whole))
+        assertEquals(emptySet<ShiftEventKind>(), visibleKinds(whole, none, none, none, whole))
+        assertEquals(setOf(ShiftEventKind.ORDER, ShiftEventKind.FINISHED), visibleKinds(whole, none, whole, cut, whole))
+        assertEquals(setOf(ShiftEventKind.SALE), visibleKinds(whole, none, cut, whole, none))
+        assertEquals(setOf(ShiftEventKind.PURCHASE), visibleKinds(scope(true, prices = true), none, cut, cut, whole))
+        assertEquals(emptySet<ShiftEventKind>(), visibleKinds(scope(true, prices = true), none, cut, cut, cut))
+    }
+
+    /** Volta ao 10/10, 1.6: o apontamento de etapa e a coluna do Kanban só aparecem no setor que os dois escopos alcançam. */
+    @Test fun stagesShowOnlyWhereTheDashboardAndTheBoardReach() {
+        val whole = scope(true)
+        val none = scope(false)
+        val cut = scope(false, "corte")
+        assertTrue(reachesWholePlant(whole, whole))
+        assertFalse(reachesWholePlant(whole, cut))
+        assertFalse(reachesWholePlant(cut, whole))
+        assertTrue(ShiftEventKind.SALE.shownAt(null, cut, none))
+        assertTrue(ShiftEventKind.STAGE.shownAt("corte", cut, whole))
+        assertFalse(ShiftEventKind.STAGE.shownAt("pintura", cut, whole))
+        assertFalse(ShiftEventKind.STAGE.shownAt("corte", whole, none))
+        assertTrue(ShiftEventKind.STAGE.shownAt(null, whole, whole))
+        assertFalse(ShiftEventKind.STAGE.shownAt(null, cut, whole))
+        val sectors = StageSectors(listOf("corte" to "Corte"))
+        assertTrue(sectors.showsColumn("Corte", cut, cut))
+        assertFalse(sectors.showsColumn("Corte", cut, none))
+        assertFalse(sectors.showsColumn("Corte", none, cut))
+        assertFalse(sectors.showsColumn("Pintura", whole, cut))
+        assertTrue(sectors.showsColumn("Pintura", whole, whole))
+        assertFalse(sectors.showsColumn(null, whole, whole))
+    }
 
     @Test fun shiftPeriodUsesThePlantCalendarOrALegacyOffset() {
         val saoPaulo = ShiftPeriod.of(day, day, null) { ZoneId.of("America/Sao_Paulo") }
