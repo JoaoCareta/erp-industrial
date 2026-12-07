@@ -42,6 +42,14 @@ class JdbcTeams(private val db: JdbcTemplate) : TeamRepository {
         ).firstOrNull()
     }
 
+    override fun teamNamed(plant: PlantId, sector: String, name: String): UUID? = db.queryForList(
+        "select id from access_team where plant_id=? and sector_id=? and name=?",
+        UUID::class.java,
+        plant.value,
+        sector,
+        name,
+    ).singleOrNull()
+
     override fun addMember(plant: PlantId, team: UUID, account: UUID) {
         db.update("insert into access_team_member(plant_id,team_id,account_id) values(?,?,?)", plant.value, team, account)
     }

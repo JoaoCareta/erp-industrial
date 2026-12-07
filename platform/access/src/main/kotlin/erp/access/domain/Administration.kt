@@ -6,6 +6,7 @@ import erp.shared.kernel.Login
 import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
+import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.keyed
 import java.text.Normalizer
 import java.util.Locale
@@ -137,6 +138,10 @@ data class TeamInput(
         ensure(trimmedName.length in 1..NAME_MAX && sectorId in sectors) { "Nome ou setor inválido" }
         rights.forEach(::validatePermissionKey)
     }
+
+    /** O nome é único no setor da fábrica, como na chave do banco; [holder] é a equipe que já o usa, se houver. */
+    fun requireFreeName(id: UUID, holder: UUID?) =
+        ensureNoConflict(holder == null || holder == id) { "Já existe uma equipe com esse nome nesse setor" }
 }
 
 data class AdminTeam(

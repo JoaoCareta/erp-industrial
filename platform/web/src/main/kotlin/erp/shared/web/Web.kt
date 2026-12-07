@@ -4,6 +4,7 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.Caps
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.ensure
+import org.springframework.dao.DuplicateKeyException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
@@ -43,8 +44,16 @@ class ErrorHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     fun invalid() = ErrorBody(INVALID_INPUT)
 
+    /**
+     * Rede de segurança: a chave única que a regra do domínio não previu é um conflito, e não um erro do servidor. A
+     * mensagem é fixa, sem a chave nem o valor que o banco cita.
+     */
+    @ExceptionHandler(DuplicateKeyException::class)
+    fun duplicate(): ResponseEntity<ErrorBody> = ResponseEntity.status(HttpStatus.CONFLICT).body(ErrorBody(DUPLICATE))
+
     private companion object {
         const val INVALID_INPUT = "Dados inválidos"
+        const val DUPLICATE = "Já existe um cadastro com esses dados"
     }
 }
 

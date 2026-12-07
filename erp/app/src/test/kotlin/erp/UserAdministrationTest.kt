@@ -7,12 +7,14 @@ import erp.access.application.DirectoryIdentity
 import erp.access.application.TeamAdministrationService
 import erp.access.domain.SectorInput
 import erp.access.domain.personId
+import erp.harness.Races
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.doThrow
 import org.mockito.Mockito.times
@@ -948,6 +950,79 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
             pool.shutdownNow()
             db.update("delete from access_team where id=?", team)
             db.rewritingLedger("access_audit") { db.update("delete from access_audit where target=?", "eduk/$team") }
+        }
+    }
+
+    private fun teamForm(id: UUID, name: String, revision: Int? = null) =
+        """{"id":"$id","name":"$name","sectorId":"corte","rights":[]${revision?.let { ""","revision":$it""" }.orEmpty()}}"""
+
+    /** Volta ao 10/10, 2.1: o nome repetido no setor é recusado, na criação e na edição, em vez de estourar a chave. */
+    @Test fun aTeamNameRepeatedInTheSectorIsAConflict() {
+        val (first, second) = UUID.randomUUID() to UUID.randomUUID()
+        val name = "Repetida $first"
+        mvc.post("$path/teams") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = teamForm(first, name)
+        }.andExpect { status { isOk() } }
+        mvc.post("$path/teams") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = teamForm(second, name)
+        }.andExpect {
+            status { isConflict() }
+            jsonPath("$.error") { value("Já existe uma equipe com esse nome nesse setor") }
+        }
+        mvc.post("$path/teams") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = teamForm(second, "Outra $first")
+        }.andExpect { status { isOk() } }
+        mvc.put("$path/teams/$second") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = teamForm(second, name, revision = 1)
+        }.andExpect {
+            status { isConflict() }
+            jsonPath("$.error") { value("Já existe uma equipe com esse nome nesse setor") }
+        }
+        // Salvar a própria equipe com o próprio nome não conflita com ela mesma.
+        mvc.put("$path/teams/$first") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = teamForm(first, name, revision = 1)
+        }.andExpect { status { isOk() } }
+    }
+
+    @Test
+    @Tag("concurrency")
+    @Races("POST /api/units/{plant}/user-administration/teams")
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    fun competingCreationsOfOneTeamNameHaveOneWinnerAndOneConflict() {
+        val ids = listOf(UUID.randomUUID(), UUID.randomUUID())
+        val name = "Disputada ${ids[0]}"
+        val start = java.util.concurrent.CountDownLatch(1)
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
+        try {
+            val saves = ids.map { id ->
+                pool.submit<Int> {
+                    start.await()
+                    mvc.post("$path/teams") {
+                        with(principal(admin))
+                        contentType = APPLICATION_JSON
+                        content = teamForm(id, name)
+                    }.andReturn().response.status
+                }
+            }
+            start.countDown()
+            assertEquals(listOf(200, 409), saves.map { it.get(12, java.util.concurrent.TimeUnit.SECONDS) }.sorted())
+            assertEquals(1, db.one("select count(*) from access_team where plant_id='eduk' and name=?", Int::class.java, name))
+        } finally {
+            pool.shutdownNow()
+            db.update("delete from access_team where name=?", name)
+            db.rewritingLedger("access_audit") {
+                ids.forEach { db.update("delete from access_audit where target=?", "eduk/$it") }
+            }
         }
     }
 }

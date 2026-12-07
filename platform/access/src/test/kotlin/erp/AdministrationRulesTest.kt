@@ -179,6 +179,15 @@ class AdministrationRulesTest {
         assertThrows<DomainError.Conflict> { staleRecord() }
     }
 
+    /** Volta ao 10/10, 2.1: o nome da equipe é único no setor, e a própria equipe não conflita com ela mesma. */
+    @Test fun aTeamNameIsFreeOnlyForTheTeamThatHoldsIt() {
+        val input = TeamInput("Solda", "corte")
+        assertDoesNotThrow { input.requireFreeName(team, holder = null) }
+        assertDoesNotThrow { input.requireFreeName(team, holder = team) }
+        val refusal = assertThrows<DomainError.Conflict> { input.requireFreeName(team, holder = id()) }
+        assertEquals("Já existe uma equipe com esse nome nesse setor", refusal.message)
+    }
+
     @Test fun ruleChangesListEachScopeThatChanged() {
         val before =
             listOf(PersonRule(key, null, Decision.ALLOW), PersonRule(key, "corte", Decision.DENY), PersonRule(other, null, Decision.ALLOW))

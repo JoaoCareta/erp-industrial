@@ -42,6 +42,7 @@ class TeamAdministrationService(
             if (existing.replays(input)) return existing
             staleRecord()
         }
+        input.requireFreeName(id, teams.teamNamed(plant, input.sectorId, input.trimmedName))
         val members = input.memberIds.associateWith { gate.person(plant, it) }
         teams.createTeam(plant, id, input.sectorId, input.trimmedName)
         return saved(actor, plant, id, input, null, members)
@@ -54,6 +55,7 @@ class TeamAdministrationService(
         val existing = teams.team(plant, id)
         val members = input.memberIds.associateWith { gate.person(plant, it) }
         requireRevision(existing?.revision ?: notFound(TEAM_MISSING), input.revision)
+        input.requireFreeName(id, teams.teamNamed(plant, input.sectorId, input.trimmedName))
         teams.updateTeam(plant, id, input.sectorId, input.trimmedName)
         return saved(actor, plant, id, input, existing, members)
     }

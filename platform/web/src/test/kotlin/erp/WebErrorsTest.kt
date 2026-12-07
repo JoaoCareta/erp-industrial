@@ -12,4 +12,11 @@ class WebErrorsTest {
     @Test fun malformedInputGetsAFixedMessage() {
         assertEquals(ErrorBody("Dados inválidos"), ErrorHandler().invalid())
     }
+
+    /** Volta ao 10/10, 2.1: a chave única violada é um 409 de mensagem fixa, não um 500 que cita a chave. */
+    @Test fun aDuplicateKeyIsAConflictThatDoesNotQuoteTheKey() {
+        val response = ErrorHandler().duplicate()
+        assertEquals(409, response.statusCode.value())
+        assertEquals(ErrorBody("Já existe um cadastro com esses dados"), response.body)
+    }
 }

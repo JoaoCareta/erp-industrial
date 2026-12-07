@@ -98,7 +98,6 @@ commandsRace|POST /api/units/{plant}/products/{product}/drafts/{id}/publication
 commandsRace|POST /api/units/{plant}/user-administration/people
 commandsRace|POST /api/units/{plant}/user-administration/profiles
 commandsRace|POST /api/units/{plant}/user-administration/sectors
-commandsRace|POST /api/units/{plant}/user-administration/teams
 commandsRace|PUT /api/units/{plant}/catalog/{kind}/{id}
 commandsRace|PUT /api/units/{plant}/costs/internal-orders/{id}/estimate
 commandsRace|PUT /api/units/{plant}/costs/internal-orders/{id}/estimate/correction

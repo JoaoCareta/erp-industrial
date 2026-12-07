@@ -126,6 +126,9 @@ interface TeamRepository {
 
     fun team(plant: PlantId, id: UUID): AdminTeam?
 
+    /** A equipe do setor com exatamente esse nome, como compara a chave do banco. */
+    fun teamNamed(plant: PlantId, sector: String, name: String): UUID?
+
     fun addMember(plant: PlantId, team: UUID, account: UUID)
 
     fun removeMember(plant: PlantId, team: UUID, account: UUID)
