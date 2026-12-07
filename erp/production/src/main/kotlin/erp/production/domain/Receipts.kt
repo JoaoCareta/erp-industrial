@@ -5,6 +5,7 @@ import erp.shared.kernel.Keyed
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
+import erp.stock.api.Separation
 import java.util.UUID
 
 private const val RECEIPT_CONFLICT = "Confira a liberação, o saldo da OS e o lote informado"
@@ -12,6 +13,20 @@ private const val NOT_FINISHED = "A conferência passa do que a última etapa do
 
 /** Conferência física do que a OS produziu: kits acabados ou unidades de intermediário. */
 object ReceiptPolicy {
+    /** Sem intermediário na ficha, a conferência registra só kits aprovados: sem perdas e a partir de 1. */
+    fun requireKitEntry(quantity: Int, lost: Int) {
+        ensure(lost == 0) { "Perdas nesta conferência exigem um intermediário na ficha" }
+        ensure(quantity >= 1) { "Informe um número inteiro a partir de 1" }
+    }
+
+    /**
+     * Kits que o roteiro interno terminou ([finished]) ou que as [separations] montaram com peças do estoque e ainda não
+     * foram conferidos internamente: do conferido ([received]) saem os kits que voltaram de terceiros ([returned]). A
+     * separação cancelada conta só o que chegou a montar.
+     */
+    fun unchecked(received: Int, returned: Long, separations: List<Separation>, finished: Long): Long =
+        finished + separations.sumOf { (if (it.cancelled) it.consumed else it.quantity).toLong() } - (received - returned)
+
     /**
      * Kits acabados. Devolve falso quando a mesma chave já conferiu a mesma quantidade. Entradas internas não ocupam
      * o saldo reservado para os kits que ainda estão com terceiros e não passam de [unchecked], os kits que o roteiro

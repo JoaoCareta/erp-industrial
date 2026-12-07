@@ -17,6 +17,7 @@ import erp.production.domain.StepTotal
 import erp.production.domain.recountConflict
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Quantity
+import erp.stock.api.Separation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -186,6 +187,25 @@ class ProductionRulesTest {
         conflict { ReceiptPolicy.acceptsIntermediate(intermediate, request, 2, 1, entries) }
         assertThrows<DomainError.Invalid> { ReceiptPolicy.acceptsIntermediate(intermediate, UUID.randomUUID(), 0, 0, entries) }
         conflict { ReceiptPolicy.acceptsIntermediate(intermediate.copy(closedAt = now), UUID.randomUUID(), 1, 0, emptyList()) }
+    }
+
+    @Test fun aKitReceiptHasNoLossesAndAtLeastOneKit() {
+        ReceiptPolicy.requireKitEntry(quantity = 1, lost = 0)
+        assertEquals(
+            "Perdas nesta conferência exigem um intermediário na ficha",
+            assertThrows<DomainError.Invalid> { ReceiptPolicy.requireKitEntry(quantity = 1, lost = 1) }.message,
+        )
+        assertEquals(
+            "Informe um número inteiro a partir de 1",
+            assertThrows<DomainError.Invalid> { ReceiptPolicy.requireKitEntry(quantity = 0, lost = 0) }.message,
+        )
+    }
+
+    @Test fun uncheckedKitsAreTheRoutingAndTheSeparationsLessWhatWasCheckedInternally() {
+        // Separação cancelada conta só o que chegou a montar: 6 + (5 + 3) - (10 - 4) = 8.
+        val separations = listOf(Separation(id(), 5, 2, cancelled = false), Separation(id(), 4, 3, cancelled = true))
+        assertEquals(8L, ReceiptPolicy.unchecked(received = 10, returned = 4, separations, finished = 6))
+        assertEquals(6L, ReceiptPolicy.unchecked(received = 0, returned = 0, emptyList(), finished = 6))
     }
 
     @Test fun recountIsAppliedOrHeldByTheAvailableBalance() {

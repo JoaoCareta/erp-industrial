@@ -10,8 +10,5 @@
     <ID>CyclomaticComplexMethod:ProductionVisibility.kt:ProductionVisibility$fun projection</ID>
     <ID>CyclomaticComplexMethod:ProductionVisibility.kt:ProductionVisibility$fun report: Execution</ID>
     <ID>CyclomaticComplexMethod:ProductionVisibility.kt:ProductionVisibility$private fun collectPreview</ID>
-    <ID>CyclomaticComplexMethod:ReceiptServices.kt:ReceiptService$private fun receiveKits: FinishedBalance</ID>
-    <ID>CyclomaticComplexMethod:ReceiptServices.kt:RecountService$@Transactional(isolation = Isolation.READ_COMMITTED) fun recount: Correction</ID>
-    <ID>CyclomaticComplexMethod:ReceiptServices.kt:RecountService$@Transactional(isolation = Isolation.READ_COMMITTED) fun resolve: Correction</ID>
   </CurrentIssues>
 </SmellBaseline>

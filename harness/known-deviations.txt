@@ -24,8 +24,6 @@ refusalsAreBornInTheDomain|ProductionStockServices.kt: ensureNoConflict(accounts
 refusalsAreBornInTheDomain|ProductionStockServices.kt: ensureNoConflict(accounts.open(plant, receiving.material).unitId == receiving.material.unitId) {
 refusalsAreBornInTheDomain|ProductionVisibility.kt: fun parse(text: String): ProductionView = ensureNotNull(keyed<ProductionView>(text)) { "Tela de produção desconhecida" }
 refusalsAreBornInTheDomain|ProductionVisibility.kt: ?: if (whole) throw DomainError.Invalid("Etapa ausente no roteiro da peça") else forbidden()
-refusalsAreBornInTheDomain|ReceiptServices.kt: ensure(lost == 0) { "Perdas nesta conferência exigem um intermediário na ficha" }
-refusalsAreBornInTheDomain|ReceiptServices.kt: ensure(quantity >= 1) { "Informe um número inteiro a partir de 1" }
 refusalsAreBornInTheDomain|PurchaseService.kt: ensure(query.from == null || query.until == null || query.from <= query.until) { "Confira o período" }
 refusalsAreBornInTheDomain|PurchaseService.kt: ensure(from <= until) { "Confira o período" }
 refusalsAreBornInTheDomain|PartMoveService.kt: ensure(parts == null || parts.size <= SHEET_LINES) { "Filtre até $SHEET_LINES peças" }
