@@ -113,6 +113,21 @@ class HarnessSelfTest {
         ),
     )
 
+    @Test fun batchesUseInChunk() {
+        val text = "package erp.stock.adapters.persistence\n\nconst val CHUNK = 500\nval x = ids.chunked(250)\n"
+        val violations = BoundariesTest.batchesUseInChunk(listOf(file("ChunkFixture.kt", text)))
+        assertCites("ChunkFixture.kt: const val CHUNK", violations)
+        assertCites("ChunkFixture.kt: val x = ids.chunked(250)", violations)
+    }
+
+    @Test fun knownDeviationsAcceptOnlyListedCasesAndShrink() {
+        file("harness/known-deviations.txt", "# comentário\nregra|caso antigo\nregra|caso corrigido\noutra|caso\n")
+        assertEquals(
+            listOf("caso novo", "corrigido, tire da lista: regra|caso corrigido"),
+            KnownDeviations.unexpected("regra", listOf("caso antigo", "caso novo"), dir),
+        )
+    }
+
     /** A regra casa a anotação inteira: uma configuração de teste do Spring sem nenhum teste não é teste sem tag. */
     @Test fun springFreeTestsAreTaggedIgnoresATestConfiguration() = assertEquals(
         emptyList<String>(),

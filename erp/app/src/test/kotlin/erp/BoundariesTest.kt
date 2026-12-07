@@ -23,6 +23,7 @@ import erp.access.api.UnitRoutes
 import erp.access.application.AdministrationGate
 import erp.access.application.AuthorizationService
 import erp.access.domain.PermissionCatalog
+import erp.harness.KnownDeviations
 import erp.harness.RepoFiles
 import erp.shared.kernel.Keyed
 import erp.shared.web.PUBLIC_ROUTES
@@ -117,6 +118,12 @@ class BoundariesTest {
     @Test fun springFreeTestsAreTagged() {
         assertEquals(emptyList<String>(), springFreeTestsAreTagged(RepoFiles.kotlinTest()))
     }
+
+    @Test fun batchesUseInChunk() = assertKnown("batchesUseInChunk", batchesUseInChunk(RepoFiles.kotlinMain()))
+
+    /** As regras novas reprovam o que não está em `harness/known-deviations.txt` e a linha da lista que já foi corrigida. */
+    private fun assertKnown(rule: String, violations: List<String>) =
+        assertEquals(emptyList<String>(), KnownDeviations.unexpected(rule, violations))
 
     companion object {
         private val contexts =
@@ -313,5 +320,16 @@ class BoundariesTest {
         }.map { it.name }
 
         private val junitTest = Regex("""@Test\b""")
+
+        /** A linha de [files] que casa com [pattern], sem número: o caso continua o mesmo quando o arquivo muda acima dele. */
+        private fun cases(files: List<File>, pattern: Regex) = files.flatMap { file ->
+            file.readLines().filter { pattern.containsMatchIn(it) }.map { "${file.name}: ${it.trim()}" }
+        }
+
+        private fun outsideTheKernel(files: List<File>) = files.filter { RepoFiles.packageOf(it) != "erp.shared.kernel" }
+
+        /** Lote de ids num `in (...)` usa o `IN_CHUNK` do kernel: um tamanho escrito à mão, ou outra constante, diverge dele. */
+        fun batchesUseInChunk(files: List<File>): List<String> =
+            cases(outsideTheKernel(files), Regex("""\.chunked\(\s*\d|const val \w*CHUNK"""))
     }
 }
