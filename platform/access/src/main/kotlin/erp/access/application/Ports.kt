@@ -126,7 +126,8 @@ interface PersonPolicyRepository {
 
 /** Equipes da fábrica, seus direitos e integrantes. */
 interface TeamRepository {
-    fun teams(plant: PlantId): List<UUID>
+    /** As equipes da fábrica por nome, com direitos e integrantes, em leitura de tamanho fixo. */
+    fun teams(plant: PlantId): List<AdminTeam>
 
     fun team(plant: PlantId, id: UUID): AdminTeam?
 

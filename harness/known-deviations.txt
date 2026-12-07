@@ -18,7 +18,6 @@ noQueryInALoop|OutsourcingService.list lê ProductionOrders.get num laço
 noQueryInALoop|AuthorizationService.requireGroup lê PolicyRepository.account num laço
 noQueryInALoop|AuthorizationService.requireGroup lê PolicyRepository.load num laço
 noQueryInALoop|AuthorizationService.requireGroup lê PolicyRepository.accountName num laço
-noQueryInALoop|AdministrationQuery.view lê TeamRepository.team num laço
 refusalsAreBornInTheDomain|PersonAdministrationService.kt: ensure(input.trimmedLogin.isNotEmpty() && input.temporaryPassword != null) {
 refusalsAreBornInTheDomain|PersonIdentity.kt: ensure(editedLogin.isNotEmpty() || prior.login.isEmpty()) { "Informe o login do usuário" }
 refusalsAreBornInTheDomain|PersonIdentity.kt: conflict("Um administrador não redefine a senha de outro administrador")

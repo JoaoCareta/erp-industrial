@@ -914,6 +914,25 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         )
     }
 
+    /** Volta ao 10/10, 3.5: a tela lê as equipes com direitos e integrantes em três consultas, não em três por equipe. */
+    @Test fun theDirectoryReadsEveryTeamWithItsRightsAndMembersAtOnce() {
+        val ids = (1..3).map { UUID.randomUUID() }
+        ids.forEachIndexed { index, id ->
+            mvc.post("$path/teams") {
+                with(principal(admin))
+                contentType = APPLICATION_JSON
+                content =
+                    """{"id":"$id","name":"Zz tela $index","sectorId":"corte","rights":["board.open","board.data.people"],"memberIds":["$leader"]}"""
+            }.andExpect { status { isOk() } }
+        }
+        val body = mvc.get(path) { with(principal(admin)) }.andExpect { status { isOk() } }.andReturn().response.contentAsString
+        val listed = com.jayway.jsonpath.JsonPath.read<List<Map<String, Any>>>(body, "$.teams[?(@.name =~ /Zz tela.*/)]")
+        assertEquals(ids.map(UUID::toString), listed.map { it["id"] })
+        assertEquals(listOf("board.data.people", "board.open"), listed[1]["rights"])
+        assertEquals(listOf(leader), listed[2]["memberIds"])
+        assertEquals(1, listed[2]["revision"])
+    }
+
     @Test
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     fun directoryRejectionRollsBackTheIdentityPolicyAndPasswordAudit() {
