@@ -112,7 +112,7 @@ Ação: `<módulo>.<ação>`; campo protegido: `<módulo>.data.<campo>`. Rótulo
 | Custos e preços | `costs.open` Consultar, `costs.simulate` Simular custos e preços, `costs.write` Editar canais, taxas e preços | `costs.data.costs`, `costs.data.prices`, `costs.data.margin` |
 | Equipe | `team.open` Consultar integrantes | `team.data.people` |
 | Painel do turno | `dashboard.open` Consultar painel | `dashboard.data.management`, `dashboard.data.costs`, `dashboard.data.prices`, `dashboard.data.people` |
-| Planejamento | `planning.open` Consultar, `planning.write` Movimentar peças | — |
+| Planejamento | `planning.open` Consultar, `planning.write` Separar peças para montagem | — |
 | Terceiros | `outsourcing.open` Consultar remessas, `outsourcing.write` Movimentar remessas | `outsourcing.data.costs`, `outsourcing.data.prices` |
 | Compras | `purchases.open` Consultar, `purchases.write` Registrar compras | `purchases.data.prices` |
 | Vendas | `sales.open` Consultar, `sales.write` Registrar vendas | `sales.data.prices`, `sales.data.margin`, `sales.data.people` |

@@ -25,7 +25,7 @@ import {
   moveFlow,
   moveLabels,
   type PieceMove,
-} from "../packages/planning/src/domain/pieceMovements";
+} from "../packages/stock/src/domain/partMovements";
 import { DECIMAL, JsonDecimal, parseDecimal, parsePositiveDecimal } from "../packages/shared/src/domain/decimal";
 import {
   canReverse as canReverseStock,

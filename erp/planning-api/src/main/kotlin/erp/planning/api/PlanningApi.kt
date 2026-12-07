@@ -21,9 +21,6 @@ interface PlanningQueries {
     fun assembly(group: GroupId, plant: PlantId): List<AssemblyOption>
 }
 
-/** Uma movimentação manual alterou o saldo ou a reserva de uma peça. */
-data class PartMoved(override val plant: PlantId, val partId: UUID) : PlantEvent
-
 /** Peças foram separadas para montar kits de uma OS. */
 data class KitsSeparated(override val plant: PlantId, val orderId: UUID, val kits: Int) : PlantEvent
 

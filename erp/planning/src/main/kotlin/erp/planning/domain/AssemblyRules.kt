@@ -3,6 +3,7 @@ package erp.planning.domain
 import erp.production.api.OrderStatus
 import erp.production.api.OrderView
 import erp.shared.kernel.ensureNoConflict
+import erp.stock.api.PartBalance
 import erp.stock.api.Separation
 import java.util.UUID
 

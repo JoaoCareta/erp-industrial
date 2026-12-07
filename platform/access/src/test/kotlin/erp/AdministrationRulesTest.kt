@@ -281,7 +281,7 @@ class AdministrationRulesTest {
                 """"teams":[{"id":"${uuid(1)}","name":"Corte A","sectorId":"corte","rights":["planning.open"],""" +
                 """"memberIds":["${uuid(2)}"],"revision":3}],"sectors":[{"id":"corte","name":"Corte","productionStep":true}],""" +
                 """"modules":[{"id":"planning","name":"Planejamento","actions":[{"key":"planning.open","label":"Consultar"},""" +
-                """{"key":"planning.write","label":"Movimentar peças"}],"fields":[]}],""" +
+                """{"key":"planning.write","label":"Separar peças para montagem"}],"fields":[]}],""" +
                 """"profiles":[{"id":"${uuid(3)}","name":"Líder","description":"Turno","scope":"unit","rights":["planning.open"],""" +
                 """"revision":2,"members":5}]}""",
             json.writeValueAsString(view),

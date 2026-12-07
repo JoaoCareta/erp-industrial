@@ -30,7 +30,7 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Baixa de acabados | `FinishedDebit` | Stock | A gravação é condicional (`where saldo >= ?`): sem saldo, ela volta falsa e vira recusa 409, em vez de o `CHECK` do banco estourar. |
 | Pedido de reposição | `RestockQuery`, `RestockBasis` | Planning | Período em ordem, base (físico ou disponível), limite não negativo e fuso a até 18 horas de UTC. Com um material, a janela lê só o extrato e as reservas dele (`MaterialBalances.between`). |
 | Separação para montagem | `Separation`, `AssemblyRules` | Stock / Planning | Só a OS liberada e sem intermediário separa, e no máximo o que falta dela; cada peça do kit precisa de saldo livre para os kits pedidos. |
-| Movimento manual de peças (inventário, reserva, perda, estorno) | `PartMove`, `PartLedger`, `PartMoveService` | Planning | O saldo vem de `PartPlanning.balances`; o movimento serializa pela conta da peça. |
+| Movimento manual de peças (inventário, reserva, perda, estorno) | `PartMove`, `PartLedger`, `PartStockService` | Stock | Só o administrador lança. O saldo é `PartStock.balances` (o Planejamento lê para a capacidade e a separação), com as concluídas vindas da Produção por `CompletedParts`; o lançamento serializa pela conta da peça. |
 | Remessa a terceiro / lote | `ExternalLot`, `Shipment` | Outsourcing | O contrato é por `piece` ou por `kit`. |
 | Devolução, perda, complemento | `Delivery`, `Supplement` | Outsourcing | |
 | Venda, expedição, devolução | `Sale`, `SaleDispatch`, `ReturnRecord` | Sales | |

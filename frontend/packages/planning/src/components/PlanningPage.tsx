@@ -1,11 +1,10 @@
 import React, { useState } from "react";
 import { useRead } from "@erp/shared/reads/useRead";
-import { useApi, useAllowed, usePermission } from "@erp/shared/session/PlantSession";
+import { useApi, useAllowed } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { planningPaths } from "../api";
 import type { Capacity, PublishedSheet } from "../domain/assembly";
 import { AssemblySeparation } from "./AssemblySeparation";
-import { PieceMovements, PieceMovementForm } from "./PieceMovements";
 import { ReplenishmentSimulator } from "./ReplenishmentSimulator";
 import { WeeklyReplenishment } from "./WeeklyReplenishment";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
@@ -31,23 +30,15 @@ function SheetPicker({ selection, select }: Readonly<{ selection: string; select
   );
 }
 
-const partsOf = (value: Capacity | "error" | null | undefined) =>
-  value && value !== "error" ? value.parts : undefined;
-
-/** Planejamento da montagem: capacidade por ficha, movimentos de peças e reposição de material. */
+/** Planejamento da montagem: capacidade por ficha com o saldo de peças do Estoque e reposição de material. */
 export function PlanningPage({ sheet }: Readonly<Props>) {
   const api = useApi();
-  const canWrite = usePermission("planning.write");
   const canStock = useAllowed("stock.unit", "stock.read");
   const [selection, setSelection] = useState(sheet ? sheet.productId + "|" + sheet.version : "");
   const [generation, setGeneration] = useState(0);
   const [product, version] = selection.split("|");
   const capacity = useRead<Capacity>(api, selection ? planningPaths.capacity(product, version) : null, generation);
-  const [movesRevision, setMovesRevision] = useState(0);
-  const reload = () => {
-    setGeneration((n) => n + 1);
-    setMovesRevision((n) => n + 1);
-  };
+  const reload = () => setGeneration((n) => n + 1);
   const available = capacity.value && capacity.value !== "error" ? capacity.value : null;
   return (
     <>
@@ -55,18 +46,14 @@ export function PlanningPage({ sheet }: Readonly<Props>) {
       {capacity.value === "error" && <ReadError retry={capacity.reload} />}
       {selection && !capacity.value && <StatusLine>Consultando componentes da ficha…</StatusLine>}
       {selection && available && (
-        <>
-          <AssemblySeparation
-            key={selection}
-            productId={product}
-            version={version}
-            capacity={available}
-            refresh={reload}
-          />
-          {canWrite && <PieceMovementForm parts={available.parts} done={reload} />}
-        </>
+        <AssemblySeparation
+          key={selection}
+          productId={product}
+          version={version}
+          capacity={available}
+          refresh={reload}
+        />
       )}
-      <PieceMovements revision={movesRevision} refresh={reload} parts={partsOf(capacity.value)} />
       {canStock && (
         <>
           <ReplenishmentSimulator />

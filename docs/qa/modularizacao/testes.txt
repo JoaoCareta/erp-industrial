@@ -92,6 +92,7 @@ integration|erp.AuditTrailTest#eachEntryNamesWhoWhereAndInWhichGroup
 integration|erp.AuditTrailTest#historyAndLedgersOnlyAcceptNewRows
 integration|erp.AuditTrailTest#repeatedDenialsWithinAMinuteBecomeOneLineWithACounter
 integration|erp.AuditTrailTest#theApiAccountCannotChangeTheSchemaOrDropTheGuards
+integration|erp.CommandRacesTest#aMoveAndASeparationCannotTakeTheLastFreePartTwice
 integration|erp.ContractTest#declaredResponsesAreTheOnesTheRoutesProduce
 integration|erp.ContractTest#directoryRequestsAndProjectedResponsesRemainDistinct
 integration|erp.ContractTest#openApiMatchesHandlers
@@ -123,6 +124,10 @@ integration|erp.JourneyTest#scopedRoles
 integration|erp.JourneyTest#sectorAndSuspension
 integration|erp.JourneyTest#sectorGrantDoesNotAdvertisePlantManagement
 integration|erp.JourneyTest#teamWithoutThePeopleFieldIsEmpty
+integration|erp.PartStockTest#aPartDetailSplitsProducedAdjustedAndAssembled
+integration|erp.PartStockTest#historyIsPagedAndMarksReversals
+integration|erp.PartStockTest#onlyAdministratorsMovePartsAndStockReadersSeeThem
+integration|erp.PartStockTest#replayingAMoveAnswersTheSameAndPublishesOnce
 integration|erp.PlatformCharacterizationTest#everyPooledConnectionReadsCommittedData
 integration|erp.PlatformCharacterizationTest#oneDemandsExactlyOneValueOrRow
 integration|erp.PlatformCharacterizationTest#theServerSwallowsAtMostOneMegabyteAndTrustsTheLocalProxyHeaders
@@ -133,6 +138,7 @@ integration|erp.PortContractTest#boardFinancesOmitOrdersWithoutValues
 integration|erp.PortContractTest#externalBacklogIsZeroWithoutShipments
 integration|erp.PortContractTest#internalCostGateRefusesOrdersWithoutEstimate
 integration|erp.PortContractTest#openingCostsListOnlyCostedMaterials
+integration|erp.PortContractTest#partsAreEmptyForANewPlant
 integration|erp.PortContractTest#pendingServicesAreEmptyWithoutLots
 integration|erp.PortContractTest#plantSectorsAreEmptyForANewPlant
 integration|erp.PortContractTest#purchasePricesListOnlyBoughtMaterials
@@ -182,7 +188,6 @@ integration|erp.ProductionOrderTest#migratedPieceLotsRetainTheirOriginalLossAndS
 integration|erp.ProductionOrderTest#mixedKitLotsAndLocalReceiptsConsumeSeparatedPartsOnce
 integration|erp.ProductionOrderTest#operatorScopeProtectsKanbanReportsOrderAndPrintableRouting
 integration|erp.ProductionOrderTest#orderCommandsPublishEachFactOnceAndAuditReleaseAndClosure
-integration|erp.ProductionOrderTest#partHistoryIsPagedFilteredAndMarksReversals
 integration|erp.ProductionOrderTest#pieceMoveRefusesAReasonMadeOnlyOfInvisibleCharacters
 integration|erp.ProductionOrderTest#pieceMovementsProtectHeldStockAndTraceReversals
 integration|erp.ProductionOrderTest#plantGrantsCanBeChangedWithoutReplacingTheSession
@@ -524,8 +529,8 @@ ui|tests/industrial.test.tsx#ficha aberta pelo painel simula, separa componentes
 ui|tests/industrial.test.tsx#lançamento retoma a mesma chave após perder resposta e descarta rejeição definitiva
 ui|tests/industrial.test.tsx#mostra módulos liberados no menu do posto
 ui|tests/industrial.test.tsx#painel filtra datas, abre origem e só exibe áreas autorizadas
-ui|tests/industrial.test.tsx#planejamento exige OS para simular, explica o movimento e mostra a reposição antes do resumo
-ui|tests/industrial.test.tsx#planejamento mostra o gargalo, movimenta peças, estorna e simula reposição
+ui|tests/industrial.test.tsx#planejamento exige OS para simular e mostra a reposição antes do resumo
+ui|tests/industrial.test.tsx#planejamento mostra o gargalo e simula reposição
 ui|tests/industrial.test.tsx#reposição recupera a consulta e mostra saldo acima do consumo
 ui|tests/industrial.test.tsx#resumo de reposição atualiza quando a primeira baixa sai da janela sem outra operação
 ui|tests/industrial.test.tsx#só o administrador corrige o inventário inicial de kits, com motivo
@@ -850,10 +855,6 @@ unit|erp.WebErrorsTest#malformedInputGetsAFixedMessage
 unit|erp.dashboard.domain.DashboardRulesTest#shiftPeriodLastsAtMostOneYear
 unit|erp.dashboard.domain.DashboardRulesTest#shiftPeriodUsesThePlantCalendarOrALegacyOffset
 unit|erp.planning.domain.PlanningRulesTest#capacityIsLimitedByTheScarcestPart
-unit|erp.planning.domain.PlanningRulesTest#movesApplyTheirEffectWithinFreeAndManualReserve
-unit|erp.planning.domain.PlanningRulesTest#partHistoryTravelsWithEachEffectAndTheReversalMark
-unit|erp.planning.domain.PlanningRulesTest#pieceMovesExplainWhichBalanceIsMissing
-unit|erp.planning.domain.PlanningRulesTest#replaysAndReversalsAreExact
 unit|erp.purchasing.domain.PurchasingRulesTest#purchaseHistoryTravelsWithItsAmountsAndTheReversalMark
 unit|erp.purchasing.domain.PurchasingRulesTest#purchasePricesUseTheNewestOrTheWeightedAverage
 unit|erp.sales.domain.SalesRulesTest#aSaleAlwaysComesFromARegisteredChannel
@@ -867,6 +868,13 @@ unit|erp.shared.web.ValueJsonTest#integersHaveACeiling
 unit|erp.shared.web.ValueJsonTest#jsonReadingHasLimits
 unit|erp.shared.web.ValueJsonTest#shownMoneyIsWrittenInBrazilianPortugueseWithThousands
 unit|erp.shared.web.ValueJsonTest#valuesTravelAsDecimalText
+unit|erp.stock.domain.PartStockRulesTest#aPartBalanceAddsTheRoutingAndManualMovesAndTakesWhatSeparationsUsed
+unit|erp.stock.domain.PartStockRulesTest#aPartDetailSplitsWhereThePhysicalCameFrom
+unit|erp.stock.domain.PartStockRulesTest#movesApplyTheirEffectWithinFreeAndManualReserve
+unit|erp.stock.domain.PartStockRulesTest#partHistoryTravelsWithEachEffectAndTheReversalMark
+unit|erp.stock.domain.PartStockRulesTest#pieceMovesExplainWhichBalanceIsMissing
+unit|erp.stock.domain.PartStockRulesTest#replaysAndReversalsAreExact
+unit|erp.stock.domain.PartStockRulesTest#theBalancesJoinEveryReading
 unit|erp.stock.domain.StockDomainTest#assemblyAllocationFillsOldestAndReturnsNewestFirst
 unit|erp.stock.domain.StockDomainTest#incomingPostingsRespectUnitOpeningAndReplay
 unit|erp.stock.domain.StockDomainTest#lotsAreConsumedFirstInFirstOut

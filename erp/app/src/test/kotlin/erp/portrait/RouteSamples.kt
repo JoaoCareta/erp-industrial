@@ -23,6 +23,7 @@ object RouteSamples {
         "event" to "00000000-0000-4000-8000-00000000a004",
         "requestId" to "00000000-0000-4000-8000-00000000a005",
         "dispatch" to "00000000-0000-4000-8000-00000000a006",
+        "partId" to "00000000-0000-4000-8000-00000000a007",
     )
 
     /** Parâmetros obrigatórios das leituras: sem eles, todas as respostas seriam o mesmo 400. */

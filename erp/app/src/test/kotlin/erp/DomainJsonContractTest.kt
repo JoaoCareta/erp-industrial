@@ -84,13 +84,13 @@ class DomainJsonContractTest {
             return constructor.callBy(
                 constructor.parameters.associateWith {
                     val name = it.name.orEmpty()
-                    pinned[type to name]?.takeUnless { flag } ?: of(bound[it.type.classifier] ?: it.type, name, depth)
+                    pinned[type to name]?.takeUnless { flag } ?: of(it.type, name, depth, bound)
                 },
             )
         }
 
-        private fun argument(type: KType, index: Int, name: String, depth: Int) =
-            of(type.arguments[index].type ?: error("projeção estrela em $name"), name, depth)
+        private fun argument(type: KType, index: Int, name: String, depth: Int, bound: Map<KClassifier, KType>) =
+            of(type.arguments[index].type ?: error("projeção estrela em $name"), name, depth, bound)
 
         /** Os dois exemplos de cada tipo simples, pelo nome do parâmetro: o primeiro na montagem verdadeira. */
         private val scalars: Map<KClass<*>, (String) -> Pair<Any, Any>> = mapOf(
@@ -111,16 +111,18 @@ class DomainJsonContractTest {
 
         private fun uuid(seed: String) = UUID.nameUUIDFromBytes(seed.toByteArray())
 
-        private fun of(type: KType, name: String, depth: Int): Any? {
+        /** [bound] vale também dentro dos argumentos: o `List<T>` de um `Page<PartEntry>` é uma lista de `PartEntry`. */
+        private fun of(declared: KType, name: String, depth: Int, bound: Map<KClassifier, KType>): Any? {
+            val type = bound[declared.classifier] ?: declared
             // Um parâmetro de tipo sem argumento (a própria classe genérica) recebe um texto.
             val kind = type.classifier as? KClass<*> ?: String::class
             scalars[kind]?.let { sample -> return sample(name).let { (yes, no) -> if (flag) yes else no } }
             return when {
                 kind.java.isEnum -> kind.java.enumConstants.let { if (flag) it.first() else it.last() }
-                kind == List::class || kind == Collection::class -> listOf(argument(type, 0, name, depth))
-                kind == Set::class -> setOf(argument(type, 0, name, depth))
-                kind == Map::class -> mapOf(argument(type, 0, name, depth) to argument(type, 1, name, depth))
-                kind == Pair::class -> argument(type, 0, name, depth) to argument(type, 1, name, depth)
+                kind == List::class || kind == Collection::class -> listOf(argument(type, 0, name, depth, bound))
+                kind == Set::class -> setOf(argument(type, 0, name, depth, bound))
+                kind == Map::class -> mapOf(argument(type, 0, name, depth, bound) to argument(type, 1, name, depth, bound))
+                kind == Pair::class -> argument(type, 0, name, depth, bound) to argument(type, 1, name, depth, bound)
                 else -> build(kind, depth + 1, kind.typeParameters.zip(type.arguments.mapNotNull { it.type }).toMap())
             }
         }

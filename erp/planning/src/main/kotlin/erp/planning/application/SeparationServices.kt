@@ -18,6 +18,7 @@ import erp.shared.kernel.Quantity
 import erp.shared.kernel.notFound
 import erp.stock.api.AssemblyStock
 import erp.stock.api.MaterialBalances
+import erp.stock.api.PartStock
 import erp.stock.api.Separation
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
@@ -35,7 +36,7 @@ data class AssemblyOrder(val orderId: UUID, val orderNumber: Long, val remaining
 class SeparationService(
     private val orders: ProductionOrders,
     private val sheets: ProductionCatalog,
-    private val planning: PartPlanning,
+    private val partStock: PartStock,
     private val assembly: AssemblyStock,
     private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
@@ -62,7 +63,7 @@ class SeparationService(
         val parts = parts(group, order)
         assembly.lockParts(plant, parts.keys)
         val kit = parts.entries.mapIndexed { index, (part, perKit) -> KitPart(part, order.pieces[index].name, perKit) }
-        AssemblyRules.requireFree(kits, kit, planning.balances(group, plant, parts.keys))
+        AssemblyRules.requireFree(kits, kit, partStock.balances(group, plant, parts.keys))
         return assembly.create(plant, id, key, kits, parts, actor).also { events.publishEvent(KitsSeparated(plant, id, kits)) }
     }
 

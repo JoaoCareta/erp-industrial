@@ -3,7 +3,6 @@ package erp.production.api
 import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonInclude
 import erp.shared.kernel.Actor
-import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Money
 import erp.shared.kernel.PlantEvent
@@ -178,9 +177,6 @@ interface ProductionOrders {
     fun views(plant: PlantId, ids: Set<UUID>): Map<UUID, OrderView>
 
     fun lock(plant: PlantId, id: UUID): OrderView
-
-    /** Peças de montagem que passaram pela última etapa do roteiro, por peça cadastrada. */
-    fun completedParts(group: GroupId, plant: PlantId): Map<UUID, Long>
 
     /** Kits já conferidos da OS, depois das recontagens aplicadas. */
     fun receivedKits(plant: PlantId, order: UUID): Int

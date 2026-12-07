@@ -7,6 +7,7 @@ import erp.production.api.ProductionOrders
 import erp.production.domain.ProductionOrder
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.stock.api.CompletedParts
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
@@ -19,7 +20,8 @@ class OrderService(
     private val reports: StageReports,
     private val receipts: KitReceiptRepository,
     private val catalog: ProductionCatalog,
-) : ProductionOrders {
+) : ProductionOrders,
+    CompletedParts {
     fun aggregate(plant: PlantId, id: UUID, lock: Boolean = false): ProductionOrder = orders.required(plant, id, lock)
 
     override fun released(plant: PlantId): List<OrderView> = orders.released(plant).map { it.view() }
@@ -45,7 +47,7 @@ class OrderService(
         receipts.received(plant, ids).let { found -> ids.associateWith { found[it] ?: 0 } }
 
     /** Uma peça de montagem entra na última etapa. A OS de intermediário abastece exclusivamente o material na conferência. */
-    override fun completedParts(group: GroupId, plant: PlantId): Map<UUID, Long> {
+    override fun completed(group: GroupId, plant: PlantId): Map<UUID, Long> {
         val progress = reports.assemblyProgress(plant).groupBy { it.order }
         val reported = orders.assemblyOrders(plant, progress.keys)
         val legacy = catalog.sheets(group, reported.filter { it.lacksPartIds() }.map { SheetVersion(it.productId, it.version) }.toSet())

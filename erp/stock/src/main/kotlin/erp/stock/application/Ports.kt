@@ -2,6 +2,7 @@ package erp.stock.application
 
 import erp.engineering.api.MaterialReference
 import erp.shared.kernel.Actor
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.stock.api.AssemblyEffect
 import erp.stock.api.InternalReceipt
@@ -10,10 +11,13 @@ import erp.stock.api.InternalUse
 import erp.stock.api.KitBalance
 import erp.stock.api.Movement
 import erp.stock.api.MovementKind
+import erp.stock.api.PartBalance
 import erp.stock.api.ReservationRelease
 import erp.stock.api.Separation
 import erp.stock.domain.InternalLot
 import erp.stock.domain.LedgerEntry
+import erp.stock.domain.PartEntry
+import erp.stock.domain.PartEvent
 import erp.stock.domain.ReservableAccount
 import erp.stock.domain.StockAccount
 import java.math.BigDecimal
@@ -170,4 +174,18 @@ interface Separations {
     fun assigned(plant: PlantId, order: UUID, receipt: UUID): Map<UUID, Int>
 
     fun assign(plant: PlantId, order: UUID, separation: UUID, receipt: UUID, quantity: Int)
+}
+
+/** Lançamentos manuais de peças; quem grava já travou a conta da peça. */
+interface PieceMovements {
+    /** O movimento com [id] (repetição) e todos os da peça [part]: o que o [erp.stock.domain.PartLedger] confere. */
+    fun forMove(plant: PlantId, id: UUID, part: UUID): List<PartEvent>
+
+    /** Histórico da peça [part], do mais novo para o mais antigo. */
+    fun page(plant: PlantId, part: UUID, cursor: String?): Page<PartEntry>
+
+    /** O saldo manual de cada peça; com [parts], só delas. */
+    fun totals(plant: PlantId, parts: Set<UUID>? = null): Map<UUID, PartBalance>
+
+    fun insert(plant: PlantId, event: PartEvent, actor: Actor)
 }

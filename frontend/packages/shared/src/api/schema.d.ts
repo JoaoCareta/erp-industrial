@@ -2392,6 +2392,161 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/stock/parts/{partId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar saldo e histórico de uma peça
+         * @description Físico = produzidas na última etapa do roteiro + ajustes manuais - montadas; reservado = reserva manual + separações em aberto.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Valor de next da página anterior do histórico */
+                    after?: string;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                    partId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Saldo da peça e uma página do histórico */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartDetail"];
+                    };
+                };
+                /** @description Identificador ou cursor inválido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem permissão de Estoque nesta unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Peça ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/stock/parts/{partId}/movements/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Lançar movimento de peça (só administrador)
+         * @description Inventário, reserva, liberação, montagem, perda ou estorno. Reenviar a mesma chave com os mesmos dados devolve o mesmo saldo sem gravar de novo.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    partId: string;
+                    key: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PartMoveInput"];
+                };
+            };
+            responses: {
+                /** @description Saldo da peça depois do lançamento */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartDetail"];
+                    };
+                };
+                /** @description Identificador ou lançamento inválido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem permissão de lançar estoque ou sem acesso de administrador */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Peça ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Saldo insuficiente, estorno repetido, origem inexistente ou chave usada em outro lançamento */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tenant": {
         parameters: {
             query?: never;
@@ -5301,162 +5456,6 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/units/{plant}/planning/movements": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Histórico de peças */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description Ids das peças separados por vírgula, até 200 */
-                    parts?: string;
-                    /** @description Valor de next da página anterior */
-                    after?: string;
-                };
-                header?: never;
-                path: {
-                    plant: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Operação confirmada */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["PartEntryPage"];
-                    };
-                };
-                /** @description Dados inválidos */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Identidade inválida */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Sem concessão na fábrica */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Registro ausente */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Conflito de saldo, chave ou revisão */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/units/{plant}/planning/movements/{key}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Movimentar peças */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    plant: string;
-                    key: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["PieceMove"];
-                };
-            };
-            responses: {
-                /** @description Operação confirmada */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["PartEvent"];
-                    };
-                };
-                /** @description Dados inválidos */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Identidade inválida */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Sem concessão na fábrica */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Registro ausente */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Conflito de saldo, chave ou revisão */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
         post?: never;
         delete?: never;
         options?: never;
@@ -9013,30 +9012,44 @@ export interface components {
             releasedOn?: string | null;
             releaseOnCompletion?: boolean;
         };
-        PieceMove: {
-            /** Format: uuid */
-            partId: string;
-            kind: string;
+        PartMoveInput: {
+            /** @enum {string} */
+            kind: "opening" | "reserve" | "release" | "assembly" | "assembleReserved" | "loss" | "reversal";
             quantity: number;
             reason: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description Movimento estornado; só no estorno
+             */
             origin?: string | null;
         };
-        PartEvent: {
-            /** Format: uuid */
-            id: string;
+        PartDetail: {
             /** Format: uuid */
             partId: string;
-            kind: string;
-            /** Format: int32 */
-            quantity: number;
-            /** Format: int32 */
+            code: string;
+            name: string;
+            /**
+             * Format: int64
+             * @description Concluídas na última etapa do roteiro
+             */
+            produced: number;
+            /**
+             * Format: int64
+             * @description Efeito físico dos lançamentos manuais
+             */
+            adjusted: number;
+            /**
+             * Format: int64
+             * @description Consumidas pelas separações
+             */
+            assembled: number;
+            /** Format: int64 */
             physical: number;
-            /** Format: int32 */
+            /** Format: int64 */
             reserved: number;
-            reason: string;
-            /** Format: uuid */
-            origin?: string | null;
+            /** Format: int64 */
+            free: number;
+            history: components["schemas"]["PartEntryPage"];
         };
         PartCapacity: {
             /** Format: uuid */

@@ -1199,6 +1199,135 @@
         }
       }
     },
+    "/api/units/{plant}/stock/parts/{partId}": {
+      "get": {
+        "summary": "Consultar saldo e histórico de uma peça",
+        "description": "Físico = produzidas na última etapa do roteiro + ajustes manuais - montadas; reservado = reserva manual + separações em aberto.",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "partId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Valor de next da página anterior do histórico"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saldo da peça e uma página do histórico",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Identificador ou cursor inválido"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem permissão de Estoque nesta unidade"
+          },
+          "404": {
+            "description": "Peça ausente"
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/stock/parts/{partId}/movements/{key}": {
+      "put": {
+        "summary": "Lançar movimento de peça (só administrador)",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "partId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "description": "Inventário, reserva, liberação, montagem, perda ou estorno. Reenviar a mesma chave com os mesmos dados devolve o mesmo saldo sem gravar de novo.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartMoveInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saldo da peça depois do lançamento",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Identificador ou lançamento inválido"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem permissão de lançar estoque ou sem acesso de administrador"
+          },
+          "404": {
+            "description": "Peça ausente"
+          },
+          "409": {
+            "description": "Saldo insuficiente, estorno repetido, origem inexistente ou chave usada em outro lançamento"
+          }
+        }
+      }
+    },
     "/api/tenant": {
       "get": {
         "summary": "Informar a empresa e o login do endereço aberto, sem login",
@@ -3389,109 +3518,6 @@
           },
           "409": {
             "description": "Conflito de saldo, chave ou revisão"
-          }
-        }
-      }
-    },
-    "/api/units/{plant}/planning/movements": {
-      "get": {
-        "summary": "Histórico de peças",
-        "parameters": [
-          {
-            "name": "plant",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {"name": "parts", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Ids das peças separados por vírgula, até 200"},
-          {"name": "after", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Valor de next da página anterior"}
-        ],
-        "responses": {
-          "200": {
-            "description": "Operação confirmada",
-            "content": {
-              "application/json": {
-                "schema": {"$ref": "#/components/schemas/PartEntryPage"}
-              }
-            }
-          },
-          "400": {
-            "description": "Dados inválidos"
-          },
-          "401": {
-            "description": "Identidade inválida"
-          },
-          "403": {
-            "description": "Sem concessão na fábrica"
-          },
-          "404": {
-            "description": "Registro ausente"
-          },
-          "409": {
-            "description": "Conflito de saldo, chave ou revisão"
-          }
-        }
-      }
-    },
-    "/api/units/{plant}/planning/movements/{key}": {
-      "put": {
-        "summary": "Movimentar peças",
-        "parameters": [
-          {
-            "name": "plant",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "key",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Operação confirmada",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PartEvent"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Dados inválidos"
-          },
-          "401": {
-            "description": "Identidade inválida"
-          },
-          "403": {
-            "description": "Sem concessão na fábrica"
-          },
-          "404": {
-            "description": "Registro ausente"
-          },
-          "409": {
-            "description": "Conflito de saldo, chave ou revisão"
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PieceMove"
-              }
-            }
           }
         }
       }
@@ -8445,78 +8471,97 @@
           "serviceOnReturned"
         ]
       },
-      "PieceMove": {
+      "PartMoveInput": {
         "type": "object",
         "properties": {
-          "partId": {
-            "type": "string",
-            "format": "uuid"
-          },
           "kind": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "opening",
+              "reserve",
+              "release",
+              "assembly",
+              "assembleReserved",
+              "loss",
+              "reversal"
+            ]
           },
           "quantity": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 1
           },
           "reason": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 500
           },
           "origin": {
             "type": "string",
             "format": "uuid",
-            "nullable": true
+            "nullable": true,
+            "description": "Movimento estornado; só no estorno"
           }
         },
         "required": [
-          "partId",
           "kind",
           "quantity",
           "reason"
         ]
       },
-      "PartEvent": {
+      "PartDetail": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
           "partId": {
             "type": "string",
             "format": "uuid"
           },
-          "kind": {
+          "code": {
             "type": "string"
           },
-          "quantity": {
+          "name": {
+            "type": "string"
+          },
+          "produced": {
             "type": "integer",
-            "format": "int32"
+            "format": "int64",
+            "description": "Concluídas na última etapa do roteiro"
+          },
+          "adjusted": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Efeito físico dos lançamentos manuais"
+          },
+          "assembled": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Consumidas pelas separações"
           },
           "physical": {
             "type": "integer",
-            "format": "int32"
+            "format": "int64"
           },
           "reserved": {
             "type": "integer",
-            "format": "int32"
+            "format": "int64"
           },
-          "reason": {
-            "type": "string"
+          "free": {
+            "type": "integer",
+            "format": "int64"
           },
-          "origin": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
+          "history": {
+            "$ref": "#/components/schemas/PartEntryPage"
           }
         },
         "required": [
-          "id",
           "partId",
-          "kind",
-          "quantity",
+          "code",
+          "name",
+          "produced",
+          "adjusted",
+          "assembled",
           "physical",
           "reserved",
-          "reason"
+          "free",
+          "history"
         ]
       },
       "PartCapacity": {

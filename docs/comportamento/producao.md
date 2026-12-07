@@ -123,7 +123,7 @@ Todos os fatos implementam `PlantEvent`. O único ouvinte é `PlantChangeRelay` 
 ## Integrações e configuração
 
 - Engenharia: `ProductionCatalog` (fichas publicadas, produtos, versão fixada).
-- Estoque: `StockReservations` (reserva, consumo, devolução), `AssemblyStock` (montagem/separações), `FinishedStock` (acabados), `InternalProductionStock` (intermediário).
+- Estoque: `StockReservations` (reserva, consumo, devolução), `AssemblyStock` (montagem/separações), `FinishedStock` (acabados), `InternalProductionStock` (intermediário); a Produção implementa `CompletedParts` (peças que passaram pela última etapa do roteiro, por peça cadastrada), lido pelo saldo de peças do Estoque.
 - Custos: `BoardFinances` (valores do cartão do Kanban) e `InternalCostGate` (estimativa e custo final do intermediário).
 - Terceiros: `ExternalKitBacklog` (kits com terceiros e devolvidos prontos); a Produção expõe `KitReceiving` e `ProductionOrders` a Terceiros, Planejamento e Custos.
 - Painel: `StageTotals` (colunas do Kanban) e `StageLocator` (setor de etapas e apontamentos).

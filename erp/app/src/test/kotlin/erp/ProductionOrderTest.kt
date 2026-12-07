@@ -15,7 +15,6 @@ import erp.outsourcing.api.LotDispatched
 import erp.outsourcing.api.LotReturned
 import erp.outsourcing.api.LotSupplemented
 import erp.planning.api.KitsSeparated
-import erp.planning.api.PartMoved
 import erp.planning.api.SeparationCancelled
 import erp.production.api.KitsReceived
 import erp.production.api.OrderClosed
@@ -36,6 +35,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
 import erp.stock.api.FinishedStock
+import erp.stock.api.PartMoved
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
@@ -134,6 +134,11 @@ class ProductionOrderTest @Autowired constructor(
     }
     private fun open(material: UUID, quantity: String = "100") =
         put("${stock(material)}/opening/${UUID.randomUUID()}", mapOf("unitId" to unit, "quantity" to quantity))
+    private fun parts(part: UUID) = "/api/units/$plant/stock/parts/$part"
+
+    /** Lançamento manual de peça no Estoque, como administrador. */
+    private fun movePart(part: UUID, kind: String, quantity: Any, reason: String = "Inventário", status: Int = 200) =
+        put("${parts(part)}/movements/${UUID.randomUUID()}", mapOf("kind" to kind, "quantity" to quantity, "reason" to reason), status)
     private fun command(kits: Int = 100, version: Int = 1) = mapOf("productId" to product, "version" to version, "quantity" to kits)
 
     /** Toda venda sai de um canal cadastrado e habilitado (C8); aqui, o WhatsApp da fábrica de teste. */
@@ -1376,15 +1381,7 @@ class ProductionOrderTest @Autowired constructor(
             sheets.publish(GroupId(group), id, draft.id, draft.revision, Actor("teste", "Engenharia"))
         }
         val planning = "/api/units/$plant/planning"
-        fun opening(part: UUID, count: Int) = put(
-            "$planning/movements/${UUID.randomUUID()}",
-            mapOf(
-                "partId" to part,
-                "kind" to "opening",
-                "quantity" to count,
-                "reason" to "Estoque conferido",
-            ),
-        )
+        fun opening(part: UUID, count: Int) = movePart(part, "opening", count, "Estoque conferido")
         opening(wheel, 10)
         val id = UUID.randomUUID()
         put("$base/$id", command(10))
@@ -1439,10 +1436,7 @@ class ProductionOrderTest @Autowired constructor(
     fun concurrentAssemblyOrdersCannotSeparateTheLastKitTwice() {
         publish()
         val planning = "/api/units/$plant/planning"
-        put(
-            "$planning/movements/${UUID.randomUUID()}",
-            mapOf("partId" to wheel, "kind" to "opening", "quantity" to 4, "reason" to "Inventário"),
-        )
+        movePart(wheel, "opening", 4)
         val orders = List(2) { UUID.randomUUID() }
         orders.forEach {
             put("$base/$it", command(1))
@@ -1500,10 +1494,7 @@ class ProductionOrderTest @Autowired constructor(
         finishRouting("$order")
         put("$order/finished-receipts/$receipt", mapOf("quantity" to 2))
         val planning = "/api/units/$plant/planning"
-        put(
-            "$planning/movements/${UUID.randomUUID()}",
-            mapOf("partId" to wheel, "kind" to "opening", "quantity" to 12, "reason" to "Inventário"),
-        )
+        movePart(wheel, "opening", 12)
         put("$planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 3))
         val choices = "$planning/products/$product/versions/1/orders"
         val recount = mapOf("receiptId" to receipt, "revision" to 0, "counted" to 1, "reason" to "Contagem física")
@@ -1528,10 +1519,7 @@ class ProductionOrderTest @Autowired constructor(
         put(order, command(10))
         put(first, mapOf("quantity" to 1), 409)
         put("$order/release")
-        put(
-            "$prefix/movements/${UUID.randomUUID()}",
-            mapOf("partId" to wheel, "kind" to "opening", "quantity" to 12, "reason" to "Inventário"),
-        )
+        movePart(wheel, "opening", 12)
         put(first, mapOf("quantity" to 1))
         put(second, mapOf("quantity" to 2))
         val receipt = UUID.randomUUID()
@@ -1559,35 +1547,12 @@ class ProductionOrderTest @Autowired constructor(
         val planning = "/api/units/$plant/planning"
         val capacity = "$planning/products/$product/versions/1/capacity"
         assertEquals(10, get(capacity)["kits"].intValue())
-        val command = mapOf("partId" to wheel, "kind" to "assembly", "quantity" to 20, "reason" to "Cinco kits montados")
-        val consume = "$planning/movements/${UUID.randomUUID()}"
+        val command = mapOf("kind" to "assembly", "quantity" to 20, "reason" to "Cinco kits montados")
+        val consume = "${parts(wheel)}/movements/${UUID.randomUUID()}"
         put(consume, command)
         put(consume, command)
         assertEquals(5, get(capacity)["kits"].intValue())
-        put("$planning/movements/${UUID.randomUUID()}", command + ("quantity" to 21), 409)
-    }
-
-    @Test fun partHistoryIsPagedFilteredAndMarksReversals() {
-        publish()
-        val planning = "/api/units/$plant/planning/movements"
-        val opening = UUID.randomUUID()
-        put("$planning/$opening", mapOf("partId" to wheel, "kind" to "opening", "quantity" to 12, "reason" to "Inventário"))
-        val reserve = UUID.randomUUID()
-        put("$planning/$reserve", mapOf("partId" to wheel, "kind" to "reserve", "quantity" to 2, "reason" to "Pedido"))
-        val reversal = mapOf("partId" to wheel, "kind" to "reversal", "quantity" to 2, "reason" to "Engano", "origin" to reserve)
-        put("$planning/${UUID.randomUUID()}", reversal)
-        val rows = get(planning)["items"]
-        assertEquals(listOf("reversal", "reserve", "opening"), rows.toList().map { it["kind"].stringValue() })
-        assertEquals(listOf(false, true, false), rows.toList().map { it["reversed"].booleanValue() })
-        assertEquals(rows, get("$planning?parts=$wheel")["items"])
-        assertTrue(get("$planning?parts=${UUID.randomUUID()}")["items"].isEmpty)
-        assertTrue(get("$planning?parts=")["items"].isEmpty)
-        assertTrue(get("$planning?after=2000-01-01T00:00~${UUID.randomUUID()}")["items"].isEmpty)
-        assertEquals(3, get("$planning?after=2999-01-01T00:00~${UUID.randomUUID()}")["items"].size())
-        get("$planning?after=x", 400)
-        get("$planning?parts=" + List(201) { UUID.randomUUID() }.joinToString(","), 400)
-        // A repetição do estorno devolve o mesmo evento; um segundo estorno da mesma origem conflita.
-        put("$planning/${UUID.randomUUID()}", reversal, 409)
+        movePart(wheel, "assembly", 21, status = 409)
     }
 
     @Test fun costsApplyEachStageRateAndChannelPercentages() {
@@ -2201,15 +2166,7 @@ class ProductionOrderTest @Autowired constructor(
         val day = "2026-11-27"
         put(order, command(kits = 6))
         put("$order/release")
-        put(
-            "$planning/movements/${UUID.randomUUID()}",
-            mapOf(
-                "partId" to wheel,
-                "kind" to "opening",
-                "quantity" to 24,
-                "reason" to "Seis conjuntos de quatro rodas",
-            ),
-        )
+        movePart(wheel, "opening", 24, "Seis conjuntos de quatro rodas")
         put("$planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 6))
 
         fun contract(partner: String, kits: Int, price: String): String {
@@ -2619,14 +2576,10 @@ class ProductionOrderTest @Autowired constructor(
         publish()
         val root = "/api/units/$plant/planning"
         assertEquals(product.toString(), get("$root/products").single()["productId"].stringValue())
-        val moves = "$root/movements"
+        val moves = "${parts(wheel)}/movements"
         fun move(kind: String, n: Any, status: Int = 200, origin: UUID? = null): UUID {
             val key = UUID.randomUUID()
-            put(
-                "$moves/$key",
-                mapOf("partId" to wheel, "kind" to kind, "quantity" to n, "reason" to "Conferência", "origin" to origin),
-                status,
-            )
+            put("$moves/$key", mapOf("kind" to kind, "quantity" to n, "reason" to "Conferência", "origin" to origin), status)
             return key
         }
         move("opening", 40)
@@ -2647,34 +2600,28 @@ class ProductionOrderTest @Autowired constructor(
         move("reserve", 0, 400)
         move("reserve", 1.5, 400)
         move("reserve", 2147483648L, 400)
-        val path = "$moves/${UUID.randomUUID()}"
-        val command = mapOf("kind" to "assembly", "partId" to wheel, "quantity" to 1, "reason" to "Motivo")
+        val key = UUID.randomUUID()
+        val path = "$moves/$key"
+        val command = mapOf("kind" to "assembly", "quantity" to 1, "reason" to "Motivo")
         put(path, command)
-        val other = item(Kind.PART, "Outra")
-        for (change in listOf(
-            mapOf("kind" to "loss"),
-            mapOf("quantity" to 2),
-            mapOf("reason" to "Outro"),
-            mapOf("origin" to loss),
-            mapOf("partId" to other),
-        )) {
+        for (change in listOf(mapOf("kind" to "loss"), mapOf("quantity" to 2), mapOf("reason" to "Outro"), mapOf("origin" to loss))) {
             put(path, command + change, 409)
         }
+        // A chave já usada nesta peça não serve a outra.
+        put("${parts(item(Kind.PART, "Outra"))}/movements/$key", command, 409)
         put("$moves/${UUID.randomUUID()}", command + ("reason" to ""), 400)
-        assertEquals(7, get(moves)["items"].size())
+        assertEquals(7, get(parts(wheel))["history"]["items"].size())
     }
 
     /** O motivo do movimento de peças passa por `Reason.of`, como os outros motivos: só caracteres invisíveis é recusado (FC1). */
     @Test fun pieceMoveRefusesAReasonMadeOnlyOfInvisibleCharacters() {
         publish()
-        val moves = "/api/units/$plant/planning/movements"
-        val body = mapOf("partId" to wheel, "kind" to "opening", "quantity" to 1)
         for (reason in listOf("​⁠", " ", "x".repeat(Reason.MAX_LENGTH + 1))) {
-            val error = put("$moves/${UUID.randomUUID()}", body + ("reason" to reason), 400)["error"].stringValue()
+            val error = movePart(wheel, "opening", 1, reason, 400)["error"].stringValue()
             assertEquals("Informe um motivo de até ${Reason.MAX_LENGTH} caracteres", error)
         }
-        assertEquals(0, get(moves)["items"].size())
-        assertEquals("Abertura", put("$moves/${UUID.randomUUID()}", body + ("reason" to "  Abertura​ "))["reason"].stringValue())
+        assertEquals(0, get(parts(wheel))["history"]["items"].size())
+        assertEquals("Abertura", movePart(wheel, "opening", 1, "  Abertura​ ")["history"]["items"].single()["reason"].stringValue())
     }
 
     @Test fun costingReadsTheRoutingStagesAndValuesOnlyOrdersThatSupplyAnIntermediate() {
@@ -2966,12 +2913,14 @@ class ProductionOrderTest @Autowired constructor(
         db.update("update production_order set pieces=json_remove(pieces,'$[0].partId') where plant_id=? and id=?", plant, id)
         put("$path/reports/${UUID.randomUUID()}", work(quantity = 8))
         put("$path/reports/${UUID.randomUUID()}", work(step = 1, quantity = 8))
+        assertEquals(8, get(parts(wheel))["produced"].intValue())
         assertEquals(2, get("/api/units/$plant/planning/products/$product/versions/1/capacity")["kits"].intValue())
         val second = "$base/${UUID.randomUUID()}"
         put(second, command())
         put("$second/release")
         put("$second/reports/${UUID.randomUUID()}", work(quantity = 4))
         put("$second/reports/${UUID.randomUUID()}", work(step = 1, quantity = 4))
+        assertEquals(12, get(parts(wheel))["produced"].intValue())
         assertEquals(3, get("/api/units/$plant/planning/products/$product/versions/1/capacity")["kits"].intValue())
         put("/api/units/$plant/planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 1))
         assertEquals(2, get("/api/units/$plant/planning/products/$product/versions/1/capacity")["kits"].intValue())
@@ -3036,19 +2985,14 @@ class ProductionOrderTest @Autowired constructor(
         sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"))
         val root = "/api/units/$plant/planning"
         val capacity = "$root/products/$product/versions/1/capacity"
-        fun move(part: UUID, kind: String, n: Int, reason: String = "Inventário", status: Int = 200) = put(
-            "$root/movements/${UUID.randomUUID()}",
-            mapOf("partId" to part, "kind" to kind, "quantity" to n, "reason" to reason),
-            status,
-        )
-        move(wheel, "opening", 40)
-        move(wheel, "assembly", 30)
-        move(frame, "opening", 3)
+        movePart(wheel, "opening", 40)
+        movePart(wheel, "assembly", 30)
+        movePart(frame, "opening", 3)
         assertEquals(0, get(capacity)["kits"].intValue())
-        move(cap, "opening", 20)
+        movePart(cap, "opening", 20)
         assertEquals(3, get(capacity)["kits"].intValue())
-        move(cap, "reserve", 1, "x".repeat(501), 400)
-        move(frame, "reserve", 1)
+        movePart(cap, "reserve", 1, "x".repeat(501), 400)
+        movePart(frame, "reserve", 1)
         assertEquals(2, get(capacity)["kits"].intValue())
     }
 

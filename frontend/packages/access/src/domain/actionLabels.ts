@@ -19,7 +19,7 @@ export const actionLabels: Record<string, string> = {
   "outsourcing.read": "Consultar remessas",
   "outsourcing.write": "Movimentar remessas",
   "planning.read": "Consultar planejamento",
-  "planning.write": "Movimentar peças",
+  "planning.write": "Separar peças para montagem",
   "costs.read": "Simular custos e preços",
   "costs.write": "Configurar canais, taxas e preços de referência",
   "dashboard.read": "Ver painel do turno",

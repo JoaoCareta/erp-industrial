@@ -18,7 +18,9 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
 import erp.shared.web.TrustedIssuers
+import erp.stock.api.CompletedParts
 import erp.stock.api.OpeningCosts
+import erp.stock.api.PartStock
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -45,6 +47,8 @@ class PortContractTest @Autowired constructor(
     private val totals: StageTotals,
     private val prices: PurchasePrices,
     private val openingCosts: OpeningCosts,
+    private val completed: CompletedParts,
+    private val parts: PartStock,
     private val services: PendingServices,
     private val sectors: PlantSectors,
     private val accounts: AccountNames,
@@ -93,6 +97,14 @@ class PortContractTest @Autowired constructor(
     /** Material sem custo do inventário inicial fica fora do mapa, e a simulação o trata como sem preço. */
     @Test fun openingCostsListOnlyCostedMaterials() {
         assertEquals(emptyMap<UUID, Any>(), openingCosts.unitCosts(plant, setOf(UUID.randomUUID())))
+    }
+
+    /** Sem OS concluída nem lançamento, a peça fica fora dos mapas, e o Planejamento a conta com saldo zero. */
+    @Test fun partsAreEmptyForANewPlant() {
+        val group = GroupId("mundo-eduk")
+        assertEquals(emptyMap<UUID, Long>(), completed.completed(group, plant))
+        assertEquals(emptyMap<UUID, Any>(), parts.balances(group, plant))
+        assertEquals(emptyMap<UUID, Any>(), parts.balances(group, plant, setOf(UUID.randomUUID())))
     }
 
     @Test fun pendingServicesAreEmptyWithoutLots() = assertTrue(services.groups(plant).isEmpty())

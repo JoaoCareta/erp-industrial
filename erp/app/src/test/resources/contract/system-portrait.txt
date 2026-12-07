@@ -30,7 +30,6 @@ route|GET /api/units/{plant}/outsourcing/orders|erp.outsourcing.adapters.web.Out
 route|GET /api/units/{plant}/outsourcing/summary|erp.outsourcing.adapters.web.OutsourcingController#summary|auth=RequiresAction:outsourcing.open|unit=outsourcing
 route|GET /api/units/{plant}/outsourcing/{key}|erp.outsourcing.adapters.web.OutsourcingController#shipment|auth=Authorizer|unit=outsourcing
 route|GET /api/units/{plant}/outsourcing|erp.outsourcing.adapters.web.OutsourcingController#list|auth=Authorizer|unit=outsourcing
-route|GET /api/units/{plant}/planning/movements|erp.planning.adapters.web.PlanningController#history|auth=RequiresAction:planning.open|unit=planning
 route|GET /api/units/{plant}/planning/products/{product}/versions/{version}/capacity|erp.planning.adapters.web.PlanningController#capacity|auth=RequiresAction:planning.open|unit=planning
 route|GET /api/units/{plant}/planning/products/{product}/versions/{version}/orders|erp.planning.adapters.web.PlanningController#choices|auth=RequiresAction:planning.open|unit=planning
 route|GET /api/units/{plant}/planning/products|erp.planning.adapters.web.PlanningController#products|auth=RequiresAction:planning.open|unit=planning
@@ -62,6 +61,7 @@ route|GET /api/units/{plant}/sectors/{sector}/team|erp.access.adapters.web.Accou
 route|GET /api/units/{plant}/stock/items/{id}/photo|erp.stock.adapters.web.ProductStockController#photo|auth=RequiresAction:stock.open|unit=stock
 route|GET /api/units/{plant}/stock/materials/{materialId}|erp.stock.adapters.web.StockController#balance|auth=RequiresAction:stock.open|unit=stock
 route|GET /api/units/{plant}/stock/materials|erp.stock.adapters.web.StockController#materials|auth=RequiresAction:stock.open|unit=stock
+route|GET /api/units/{plant}/stock/parts/{partId}|erp.stock.adapters.web.PartStockController#detail|auth=RequiresAction:stock.open|unit=stock
 route|GET /api/units/{plant}/stock/products/{productId}|erp.stock.adapters.web.ProductStockController#balance|auth=RequiresAction:stock.open|unit=stock
 route|GET /api/units/{plant}/stock/products|erp.stock.adapters.web.ProductStockController#products|auth=RequiresAction:stock.open|unit=stock
 route|GET /api/units/{plant}/user-administration/history|erp.access.adapters.web.UserAdministrationController#history|auth=Authorizer|unit=administration
@@ -87,7 +87,6 @@ route|PUT /api/units/{plant}/costs/stage-rates|erp.costs.adapters.web.CostingCon
 route|PUT /api/units/{plant}/outsourcing/{key}/returns/{event}|erp.outsourcing.adapters.web.OutsourcingController#receive|auth=RequiresAction:outsourcing.open+outsourcing.write|unit=outsourcing
 route|PUT /api/units/{plant}/outsourcing/{key}/supplements/{event}|erp.outsourcing.adapters.web.OutsourcingController#supplement|auth=RequiresAction:outsourcing.open+outsourcing.write|unit=outsourcing
 route|PUT /api/units/{plant}/outsourcing/{key}|erp.outsourcing.adapters.web.OutsourcingController#dispatch|auth=RequiresAction:outsourcing.open+outsourcing.write|unit=outsourcing
-route|PUT /api/units/{plant}/planning/movements/{key}|erp.planning.adapters.web.PlanningController#move|auth=RequiresAction:planning.open+planning.write|unit=planning
 route|PUT /api/units/{plant}/planning/orders/{id}/separations/{key}/cancellation|erp.planning.adapters.web.PlanningController#cancel|auth=RequiresAction:planning.open+planning.write|unit=planning
 route|PUT /api/units/{plant}/planning/orders/{id}/separations/{key}|erp.planning.adapters.web.PlanningController#separate|auth=RequiresAction:planning.open+planning.write|unit=planning
 route|PUT /api/units/{plant}/production-orders/{id}/closure|erp.production.adapters.web.ProductionOrderController#close|auth=Authorizer|unit=orders
@@ -111,6 +110,7 @@ route|PUT /api/units/{plant}/stock/materials/{materialId}/opening-cost|erp.stock
 route|PUT /api/units/{plant}/stock/materials/{materialId}/opening/{requestId}|erp.stock.adapters.web.StockController#open|auth=RequiresAction:stock.open+stock.write|unit=stock
 route|PUT /api/units/{plant}/stock/materials/{materialId}/receipts/{requestId}|erp.stock.adapters.web.StockController#receipt|auth=RequiresAction:stock.open+stock.write|unit=stock
 route|PUT /api/units/{plant}/stock/materials/{materialId}/reversals/{requestId}|erp.stock.adapters.web.StockController#reverse|auth=RequiresAction:stock.open+stock.write|unit=stock
+route|PUT /api/units/{plant}/stock/parts/{partId}/movements/{key}|erp.stock.adapters.web.PartStockController#move|auth=RequiresAction:stock.open+stock.write+admin.open|unit=stock
 route|PUT /api/units/{plant}/user-administration/people/{id}|erp.access.adapters.web.UserAdministrationController#updatePerson|auth=Authorizer|unit=administration
 route|PUT /api/units/{plant}/user-administration/profiles/{id}|erp.access.adapters.web.UserAdministrationController#updateProfile|auth=Authorizer|unit=administration
 route|PUT /api/units/{plant}/user-administration/sectors/{id}|erp.access.adapters.web.SectorAdministrationController#markSector|auth=Authorizer|unit=administration
@@ -169,7 +169,7 @@ bean|jdbcMaterialWindows|erp.stock.adapters.persistence.JdbcMaterialWindows
 bean|jdbcOpeningCosts|erp.stock.adapters.persistence.JdbcOpeningCosts
 bean|jdbcOrders|erp.production.adapters.persistence.JdbcOrders
 bean|jdbcPersonPolicies|erp.access.adapters.persistence.JdbcPersonPolicies
-bean|jdbcPieceMovements|erp.planning.adapters.persistence.JdbcPieceMovements
+bean|jdbcPieceMovements|erp.stock.adapters.persistence.JdbcPieceMovements
 bean|jdbcPlantLockRepository|erp.access.adapters.persistence.JdbcPlantLockRepository
 bean|jdbcPlantSectors|erp.access.adapters.persistence.JdbcPlantSectors
 bean|jdbcPolicyRepository|erp.access.adapters.persistence.JdbcPolicyRepository
@@ -199,8 +199,9 @@ bean|outsourcedKits|erp.outsourcing.application.OutsourcedKits
 bean|outsourcingController|erp.outsourcing.adapters.web.OutsourcingController
 bean|outsourcingService|erp.outsourcing.application.OutsourcingService
 bean|ownInstallation|erp.access.adapters.OwnInstallation
-bean|partMoveService|erp.planning.application.PartMoveService
 bean|partPlanning|erp.planning.application.PartPlanning
+bean|partStockController|erp.stock.adapters.web.PartStockController
+bean|partStockService|erp.stock.application.PartStockService
 bean|pendingServiceQuery|erp.outsourcing.application.PendingServiceQuery
 bean|personAdministrationService|erp.access.application.PersonAdministrationService
 bean|personIdentity|erp.access.application.PersonIdentity
@@ -306,7 +307,6 @@ event|erp.outsourcing.api.LotDispatched
 event|erp.outsourcing.api.LotReturned
 event|erp.outsourcing.api.LotSupplemented
 event|erp.planning.api.KitsSeparated
-event|erp.planning.api.PartMoved
 event|erp.planning.api.SeparationCancelled
 event|erp.production.api.KitsReceived
 event|erp.production.api.OrderClosed
@@ -325,6 +325,7 @@ event|erp.sales.api.SaleDispatched
 event|erp.sales.api.SaleReturned
 event|erp.stock.api.MaterialPosted
 event|erp.stock.api.OpeningCostChanged
+event|erp.stock.api.PartMoved
 listener|erp.shared.kernel.CatalogChanged|erp.dashboard.application.PlantChangeRelay#on
 listener|erp.shared.kernel.PlantEvent|erp.dashboard.application.PlantChangeRelay#on
 error|erp.shared.kernel.DomainError.Conflict|409
@@ -694,40 +695,24 @@ class|erp.outsourcing.domain.ExternalLotKt
 class|erp.outsourcing.domain.ReturnTarget
 class|erp.outsourcing.domain.ReturnTarget$Companion
 class|erp.outsourcing.domain.Supplement
-class|erp.planning.adapters.persistence.JdbcPieceMovements
-class|erp.planning.adapters.persistence.JdbcPieceMovements$Companion
-class|erp.planning.adapters.web.PieceMove
 class|erp.planning.adapters.web.PlanningController
 class|erp.planning.adapters.web.SeparateKits
 class|erp.planning.api.AssemblyOption
 class|erp.planning.api.KitsSeparated
-class|erp.planning.api.PartMoved
 class|erp.planning.api.PlanningQueries
 class|erp.planning.api.PlanningWeek
 class|erp.planning.api.SeparationCancelled
 class|erp.planning.application.AssemblyOrder
-class|erp.planning.application.PartMoveService
 class|erp.planning.application.PartPlanning
-class|erp.planning.application.PieceMovements
-class|erp.planning.application.PieceMovements$DefaultImpls
-class|erp.planning.application.PlanningServicesKt
+class|erp.planning.application.PartPlanningKt
 class|erp.planning.application.Replenishment
 class|erp.planning.application.Restock
 class|erp.planning.application.SeparationService
 class|erp.planning.domain.AssemblyRules
 class|erp.planning.domain.Capacity
+class|erp.planning.domain.CapacityKt
 class|erp.planning.domain.KitPart
-class|erp.planning.domain.PartBalance
-class|erp.planning.domain.PartBalance$Companion
 class|erp.planning.domain.PartCapacity
-class|erp.planning.domain.PartEntry
-class|erp.planning.domain.PartEvent
-class|erp.planning.domain.PartLedger
-class|erp.planning.domain.PartLedger$WhenMappings
-class|erp.planning.domain.PartMove
-class|erp.planning.domain.PartMoveKind
-class|erp.planning.domain.PartMoveKind$Companion
-class|erp.planning.domain.PartsKt
 class|erp.planning.domain.RestockBasis
 class|erp.planning.domain.RestockQuery
 class|erp.planning.domain.RestockQuery$Companion
@@ -962,11 +947,15 @@ class|erp.stock.adapters.persistence.JdbcInternalLots
 class|erp.stock.adapters.persistence.JdbcMaterialAccounts
 class|erp.stock.adapters.persistence.JdbcMaterialWindows
 class|erp.stock.adapters.persistence.JdbcOpeningCosts
+class|erp.stock.adapters.persistence.JdbcPieceMovements
+class|erp.stock.adapters.persistence.JdbcPieceMovements$Companion
 class|erp.stock.adapters.persistence.JdbcReservations
 class|erp.stock.adapters.persistence.JdbcSeparations
 class|erp.stock.adapters.persistence.MaterialRowsKt
 class|erp.stock.adapters.web.IncomingStock
 class|erp.stock.adapters.web.OpeningCostInput
+class|erp.stock.adapters.web.PartMoveInput
+class|erp.stock.adapters.web.PartStockController
 class|erp.stock.adapters.web.ProductStockController
 class|erp.stock.adapters.web.ReverseStock
 class|erp.stock.adapters.web.StockController
@@ -974,6 +963,7 @@ class|erp.stock.api.AssemblyEffect
 class|erp.stock.api.AssemblyStock
 class|erp.stock.api.AssemblyStock$DefaultImpls
 class|erp.stock.api.Balance
+class|erp.stock.api.CompletedParts
 class|erp.stock.api.FinishedStock
 class|erp.stock.api.InternalProductionStock
 class|erp.stock.api.InternalReceipt
@@ -991,6 +981,10 @@ class|erp.stock.api.Movement
 class|erp.stock.api.MovementKind
 class|erp.stock.api.OpeningCostChanged
 class|erp.stock.api.OpeningCosts
+class|erp.stock.api.PartBalance
+class|erp.stock.api.PartMoved
+class|erp.stock.api.PartStock
+class|erp.stock.api.PartStock$DefaultImpls
 class|erp.stock.api.ReservationLine
 class|erp.stock.api.ReservationRelease
 class|erp.stock.api.Separation
@@ -1013,6 +1007,9 @@ class|erp.stock.application.MaterialWindows$DefaultImpls
 class|erp.stock.application.NewMovement
 class|erp.stock.application.OpenedMaterialAccounts
 class|erp.stock.application.OpeningCostRepository
+class|erp.stock.application.PartStockService
+class|erp.stock.application.PieceMovements
+class|erp.stock.application.PieceMovements$DefaultImpls
 class|erp.stock.application.ReservationService
 class|erp.stock.application.Reservations
 class|erp.stock.application.Separations
@@ -1028,6 +1025,17 @@ class|erp.stock.domain.LedgerKt
 class|erp.stock.domain.MaterialLedger
 class|erp.stock.domain.MaterialLedger$Companion
 class|erp.stock.domain.OpeningCost
+class|erp.stock.domain.PartBalances
+class|erp.stock.domain.PartDetail
+class|erp.stock.domain.PartDetail$Companion
+class|erp.stock.domain.PartEntry
+class|erp.stock.domain.PartEvent
+class|erp.stock.domain.PartLedger
+class|erp.stock.domain.PartLedger$WhenMappings
+class|erp.stock.domain.PartMove
+class|erp.stock.domain.PartMoveKind
+class|erp.stock.domain.PartMoveKind$Companion
+class|erp.stock.domain.PartsKt
 class|erp.stock.domain.Posting
 class|erp.stock.domain.Posting$Incoming
 class|erp.stock.domain.Posting$Reversal

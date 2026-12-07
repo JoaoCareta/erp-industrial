@@ -253,62 +253,27 @@ test("abre o lote indicado no painel, discrimina a unidade e repõe perdas antes
     unitPrice: "2",
   });
 });
-test("planejamento mostra o gargalo, movimenta peças, estorna e simula reposição", async () => {
+test("planejamento mostra o gargalo e simula reposição", async () => {
   const m = mock((p) =>
     p === "stock/materials"
       ? [material]
       : p === "planning/products"
         ? [product]
-        : p.startsWith("planning/movements")
-          ? page([
-              {
-                id: "m1",
-                partId: "r",
-                kind: "assembly",
-                quantity: 2,
-                reason: "Montagem",
-                origin: null,
-                reversed: false,
-              },
-              {
-                id: "m2",
-                partId: "r",
-                kind: "reversal",
-                quantity: 2,
-                reason: "Ajuste",
-                origin: "else",
-                reversed: false,
-              },
-            ])
-          : p === "planning/weekly"
-            ? { asOf: "2026-11-28T12:00:00Z", rows: [] }
-            : p.endsWith("/orders")
-              ? []
-              : p.includes("capacity")
-                ? {
-                    kits: 5,
-                    parts: [{ partId: "r", name: "Roda", perKit: 2, ready: 10, reserved: 0, free: 10, kits: 5 }],
-                  }
-                : { consumed: "25", physical: "50", available: "20", unit: "PL", reorder: true },
+        : p === "planning/weekly"
+          ? { asOf: "2026-11-28T12:00:00Z", rows: [] }
+          : p.endsWith("/orders")
+            ? []
+            : p.includes("capacity")
+              ? {
+                  kits: 5,
+                  parts: [{ partId: "r", name: "Roda", perKit: 2, ready: 10, reserved: 0, free: 10, kits: 5 }],
+                }
+              : { consumed: "25", physical: "50", available: "20", unit: "PL", reorder: true },
   );
   show(<PlanningPage />, m.fn, ["planning.write", "stock.read"]);
   await field("Ficha publicada", "toy|1");
   await screen.findByText(/Capacidade de montagem: 5/);
-  await field("Peça", "r");
-  await field("Operação", "assembly");
-  await field("Quantidade de peças", "2");
-  await field("Motivo", "Lote");
-  await send("Movimentar peças");
-  await sent(m.fn, "planning/movements/", { partId: "r", kind: "assembly", quantity: 2, reason: "Lote" });
-  await field("Motivo do estorno", "Conferência");
-  await send("Confirmar estorno");
-  await sent(m.fn, "planning/movements/", {
-    partId: "r",
-    kind: "reversal",
-    reason: "Conferência",
-    quantity: 2,
-    origin: "m1",
-  });
+  expect(screen.queryByRole("button", { name: "Movimentar peças" })).toBeNull();
   await field("Material", "mdf");
   await field("De", "2026-11-01");
   await field("Até", "2026-11-27");
@@ -344,7 +309,6 @@ test("ficha aberta pelo painel simula, separa componentes pela OS e libera o res
   const fn = vi.fn(async (path: string, method?: string) => {
     if (path === "planning/products") return [product];
     if (path === "stock/materials") return [material];
-    if (path.startsWith("planning/movements")) return page([]);
     if (path.endsWith("/capacity"))
       return {
         kits: separated ? 4 : 5,
@@ -412,7 +376,6 @@ test("consulta de montagem recupera as OS e permite conferir uma separação can
   let fail = true;
   const m = mock((path) => {
     if (path === "planning/products") return [product];
-    if (path.startsWith("planning/movements")) return page([]);
     if (path.endsWith("/orders")) {
       if (fail) {
         fail = false;
@@ -779,24 +742,20 @@ test("mostra módulos liberados no menu do posto", async () => {
     vi.unstubAllGlobals();
   }
 });
-test("planejamento exige OS para simular, explica o movimento e mostra a reposição antes do resumo", async () => {
+test("planejamento exige OS para simular e mostra a reposição antes do resumo", async () => {
   const m = mock((p) =>
     p === "planning/products"
       ? [product]
       : p === "stock/materials"
         ? [material]
-        : p.startsWith("planning/movements")
-          ? page([
-              { id: "m1", partId: "r", kind: "loss", quantity: 1, reason: "Quebra", origin: null, reversed: false },
-            ])
-          : p === "planning/weekly"
-            ? { asOf: "2026-11-28T12:00:00Z", rows: [] }
-            : p.endsWith("/orders")
-              ? [{ orderId: "os", orderNumber: 1, remaining: 3, separations: [] }]
-              : {
-                  kits: 5,
-                  parts: [{ partId: "r", name: "Roda", perKit: 2, ready: 12, reserved: 0, free: 12, kits: 5 }],
-                },
+        : p === "planning/weekly"
+          ? { asOf: "2026-11-28T12:00:00Z", rows: [] }
+          : p.endsWith("/orders")
+            ? [{ orderId: "os", orderNumber: 1, remaining: 3, separations: [] }]
+            : {
+                kits: 5,
+                parts: [{ partId: "r", name: "Roda", perKit: 2, ready: 12, reserved: 0, free: 12, kits: 5 }],
+              },
   );
   show(<PlanningPage sheet={sheet} />, m.fn, ["planning.write", "stock.read"]);
   const simulate = await screen.findByRole("button", { name: "Simular separação" });
@@ -804,17 +763,6 @@ test("planejamento exige OS para simular, explica o movimento e mostra a reposi�
   expect(screen.getByText("Selecione uma OS para simular a separação.")).toBeTruthy();
   await field("OS da montagem", "os");
   expect(simulate).toHaveProperty("disabled", false);
-  expect(await screen.findByText(/Roda · Perda confirmada · 1/)).toBeTruthy();
-  await field("Peça", "r");
-  await field("Operação", "reserve");
-  await field("Quantidade de peças", "20");
-  fireEvent.change(
-    checkNotNull(screen.getByLabelText("Quantidade de peças", { exact: true }).closest("form"), "formulário"),
-  );
-  expect(
-    await screen.findByText("De: Livre (12) → Para: Reservado. Saldo livre insuficiente: 12 livres, 20 pedidas."),
-  ).toBeTruthy();
-  expect((screen.getByLabelText("Peças estão em") as HTMLInputElement).value).toBe("Livre (12)");
   const replenish = await screen.findByRole("button", { name: "Simular reposição" });
   const weekly = await screen.findByText(/Resumo semanal/);
   expect(replenish.compareDocumentPosition(weekly) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

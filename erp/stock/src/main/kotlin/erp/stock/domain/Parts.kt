@@ -1,40 +1,68 @@
-package erp.planning.domain
+package erp.stock.domain
 
-import erp.engineering.api.SHEET_LINES
 import erp.shared.kernel.Keyed
+import erp.shared.kernel.Page
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.keyed
 import erp.stock.api.AssemblyEffect
+import erp.stock.api.PartBalance
 import java.util.UUID
 
-/** O histórico filtra até [SHEET_LINES] peças: o teto de linhas de uma ficha técnica. */
-fun requireHistoryFilter(parts: Set<UUID>?) = ensure(parts == null || parts.size <= SHEET_LINES) { "Filtre até $SHEET_LINES peças" }
+/** O saldo de cada peça na fábrica, das leituras do roteiro, dos lançamentos manuais e das separações. */
+object PartBalances {
+    /**
+     * Peças concluídas no roteiro ([completed]), mais os movimentos manuais ([manual]), menos o que as separações já
+     * montaram ([used]); a reserva soma a manual e a das separações em aberto ([separating]). O que falta conta zero.
+     */
+    fun of(completed: Long?, manual: PartBalance?, used: Long?, separating: Long?): PartBalance {
+        val moved = manual ?: PartBalance()
+        return PartBalance((completed ?: 0) + moved.physical - (used ?: 0), moved.reserved + (separating ?: 0))
+    }
 
-/** Saldo de uma peça na fábrica: físico e a parte reservada para separações ou movimentos manuais. */
-data class PartBalance(val physical: Long = 0, val reserved: Long = 0) {
-    val free get() = physical - reserved
+    /** O saldo ([of]) de cada peça que aparece em alguma das leituras; com [parts], só o delas. */
+    fun all(
+        completed: Map<UUID, Long>,
+        manual: Map<UUID, PartBalance>,
+        separations: Map<UUID, AssemblyEffect>,
+        parts: Set<UUID>?,
+    ): Map<UUID, PartBalance> = (completed.keys + manual.keys + separations.keys).filter { parts == null || it in parts }
+        .associateWith { of(completed[it], manual[it], separations[it]?.used, separations[it]?.reserved) }
+}
 
+/** Saldo de uma peça com a origem do físico e uma página do histórico de lançamentos. */
+data class PartDetail(
+    val partId: UUID,
+    val code: String,
+    val name: String,
+    val produced: Long,
+    val adjusted: Long,
+    val assembled: Long,
+    val physical: Long,
+    val reserved: Long,
+    val free: Long,
+    val history: Page<PartEntry>,
+) {
     companion object {
-        /**
-         * Peças concluídas no roteiro ([completed]), mais os movimentos manuais ([manual]), menos o que as separações já
-         * montaram ([used]); a reserva soma a manual e a das separações em aberto ([separating]). O que falta conta zero.
-         */
-        fun of(completed: Long?, manual: PartBalance?, used: Long?, separating: Long?): PartBalance {
-            val moved = manual ?: PartBalance()
-            return PartBalance((completed ?: 0) + moved.physical - (used ?: 0), moved.reserved + (separating ?: 0))
+        /** Produzidas nas OS ([completed]), inventário e ajustes ([manual]) e usadas na montagem ([effect]), como em [PartBalances.of]. */
+        fun of(
+            partId: UUID,
+            code: String,
+            name: String,
+            completed: Long?,
+            manual: PartBalance?,
+            effect: AssemblyEffect?,
+            history: Page<PartEntry>,
+        ): PartDetail {
+            val balance = PartBalances.of(completed, manual, effect?.used, effect?.reserved)
+            val adjusted = manual?.physical ?: 0
+            val assembled = effect?.used ?: 0
+            return PartDetail(
+                partId, code, name, completed ?: 0, adjusted, assembled, balance.physical, balance.reserved, balance.free, history,
+            )
         }
-
-        /** O saldo ([of]) de cada peça que aparece em alguma das leituras; com [parts], só o delas. */
-        fun all(
-            completed: Map<UUID, Long>,
-            manual: Map<UUID, PartBalance>,
-            separations: Map<UUID, AssemblyEffect>,
-            parts: Set<UUID>?,
-        ): Map<UUID, PartBalance> = (completed.keys + manual.keys + separations.keys).filter { parts == null || it in parts }
-            .associateWith { of(completed[it], manual[it], separations[it]?.used, separations[it]?.reserved) }
     }
 }
 
@@ -133,28 +161,4 @@ class PartLedger(private val events: List<PartEvent>) {
         }
         else -> move.kind.physical * move.quantity to move.kind.reserved * move.quantity
     }
-}
-
-data class PartCapacity(
-    val partId: UUID,
-    val name: String,
-    val perKit: Int,
-    val ready: Long,
-    val reserved: Long,
-    val free: Long,
-    val kits: Long,
-)
-
-data class Capacity(val kits: Long, val parts: List<PartCapacity>)
-
-/** Linha do roteiro com a peça cadastrada e quantas unidades entram em um kit. */
-data class KitPart(val partId: UUID, val name: String, val perKit: Int)
-
-/** Kits montáveis com o saldo livre: o menor quociente entre as peças do roteiro limita a montagem. */
-fun capacity(parts: List<KitPart>, balances: Map<UUID, PartBalance>): Capacity {
-    val rows = parts.map { piece ->
-        val balance = balances[piece.partId] ?: PartBalance()
-        PartCapacity(piece.partId, piece.name, piece.perKit, balance.physical, balance.reserved, balance.free, balance.free / piece.perKit)
-    }
-    return Capacity(rows.minOf { it.kits }, rows)
 }

@@ -54,7 +54,6 @@ class TableOwnershipTest {
                 "external_supplement",
                 "outsourcing_management_posting",
             ),
-            "planning" to setOf("piece_movement"),
             "production" to setOf(
                 "finished_kit_receipt",
                 "kit_correction",
@@ -69,8 +68,8 @@ class TableOwnershipTest {
             "sales" to setOf("product_sale", "sale_dispatch", "sale_return_event", "sales_management_posting", "sales_shift_event"),
             "stock" to setOf(
                 "assembly_component", "assembly_receipt", "assembly_separation", "assembly_separation_balance", "finished_stock",
-                "internal_consumption", "internal_receipt", "internal_receipt_author", "piece_account", "stock_account", "stock_movement",
-                "stock_reservation", "stock_reversal",
+                "internal_consumption", "internal_receipt", "internal_receipt_author", "piece_account", "piece_movement", "stock_account",
+                "stock_movement", "stock_reservation", "stock_reversal",
             ),
         )
 

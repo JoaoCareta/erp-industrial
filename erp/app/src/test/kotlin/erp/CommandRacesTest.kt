@@ -337,30 +337,44 @@ class CommandRacesTest @Autowired constructor(
     @Test
     @Tag("concurrency")
     @Races(
-        "PUT /api/units/{plant}/planning/movements/{key}",
+        "PUT /api/units/{plant}/stock/parts/{partId}/movements/{key}",
         "PUT /api/units/{plant}/planning/orders/{id}/separations/{key}/cancellation",
     )
     fun rivalPartMovementsHaveOneWinnerAndASeparationIsCancelledOnce() {
         publish()
         val planning = "$unitPath/planning"
+        val moves = "$unitPath/stock/parts/$wheel/movements"
         finishedOrder(10)
-        val assembly = mapOf("partId" to wheel, "kind" to "assembly", "quantity" to 40, "reason" to "Dez kits montados")
-        assertEquals(listOf(200, 409), race(*List(2) { putting("$planning/movements/${UUID.randomUUID()}", assembly) }.toTypedArray()))
-        put(
-            "$planning/movements/${UUID.randomUUID()}",
-            mapOf(
-                "partId" to wheel,
-                "kind" to "opening",
-                "quantity" to 4,
-                "reason" to "Inventário",
-            ),
-        )
+        val assembly = mapOf("kind" to "assembly", "quantity" to 40, "reason" to "Dez kits montados")
+        assertEquals(listOf(200, 409), race(*List(2) { putting("$moves/${UUID.randomUUID()}", assembly) }.toTypedArray()))
+        put("$moves/${UUID.randomUUID()}", mapOf("kind" to "opening", "quantity" to 4, "reason" to "Inventário"))
         val id = UUID.randomUUID()
         put("$base/$id", mapOf("productId" to product, "version" to 1, "quantity" to 1))
         put("$base/$id/release")
         val separation = "$planning/orders/$id/separations/${UUID.randomUUID()}"
         put(separation, mapOf("quantity" to 1))
         assertEquals(listOf(200, 200), twice(putting("$separation/cancellation")))
+    }
+
+    /** O lançamento do administrador e a separação travam a mesma conta da peça: só um leva a última peça livre. */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/stock/parts/{partId}/movements/{key}",
+        "PUT /api/units/{plant}/planning/orders/{id}/separations/{key}",
+    )
+    fun aMoveAndASeparationCannotTakeTheLastFreePartTwice() {
+        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 1, listOf("Corte"))), emptyList()))
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Direção"))
+        val part = "$unitPath/stock/parts/$wheel"
+        put("$part/movements/${UUID.randomUUID()}", mapOf("kind" to "opening", "quantity" to 1, "reason" to "Última peça"))
+        val id = UUID.randomUUID()
+        put("$base/$id", mapOf("productId" to product, "version" to 1, "quantity" to 1))
+        put("$base/$id/release")
+        val assembly = putting("$part/movements/${UUID.randomUUID()}", mapOf("kind" to "assembly", "quantity" to 1, "reason" to "Avulsa"))
+        val separation = putting("$unitPath/planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 1))
+        assertEquals(listOf(200, 409), race(assembly, separation))
+        assertEquals(0, get(part)["free"].intValue())
     }
 
     @Test
