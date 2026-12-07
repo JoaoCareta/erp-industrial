@@ -31,6 +31,9 @@ export function formatCents(units: bigint): string {
 /** Centavos como o decimal da API: `1250` vira `12.50`. */
 export const centsDecimal = (cents: number) => (cents / 100).toFixed(CENT_DIGITS);
 
+/** Taxas em pontos-base, somadas, como o percentual decimal da API: `2000` e `500` viram `25.00`. */
+export const bpsDecimal = (...bps: readonly number[]) => centsDecimal(bps.reduce((sum, rate) => sum + rate, 0));
+
 /** A soma, em centavos, de valores em reais vindos da API. */
 export const totalCents = (values: readonly string[]) => values.reduce((sum, value) => sum + minorUnits(value), 0n);
 

@@ -2,6 +2,7 @@ import type { components } from "@erp/shared/api/schema";
 import {
   UNIT_PRICE_CENTS,
   WHOLE_BPS,
+  bpsDecimal,
   centsDecimal,
   discountCents,
   discountOf,
@@ -112,9 +113,9 @@ export function targetTerms(channel: Channel, margin: number) {
   if (commission === null || payment === null || tax === null || fixed === null) return null;
   return {
     channel: channel.name,
-    commission: centsDecimal(commission + payment),
-    tax: centsDecimal(tax),
-    margin: centsDecimal(margin),
+    commission: bpsDecimal(commission, payment),
+    tax: bpsDecimal(tax),
+    margin: bpsDecimal(margin),
     fixedFee: centsDecimal(fixed),
   };
 }

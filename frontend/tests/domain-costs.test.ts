@@ -17,6 +17,7 @@ import {
 } from "../packages/costs/src/domain/pricing";
 import {
   UNIT_PRICE_CENTS,
+  bpsDecimal,
   centsDecimal,
   currency,
   discountCents,
@@ -64,6 +65,19 @@ describe("formatação e unidades", () => {
     expect(currency(123456)).toBe("R$ 1.234,56");
     expect(currency(-5n)).toBe("R$ -0,05");
     expect(percent(1550)).toBe("15,50%");
+  });
+
+  test("bpsDecimal soma pontos-base no percentual decimal da API, o mesmo texto do centsDecimal da soma", () => {
+    expect(bpsDecimal(2000, 500)).toBe("25.00");
+    expect(bpsDecimal(1550)).toBe("15.50");
+    expect(bpsDecimal(1, 0)).toBe("0.01");
+    expect(bpsDecimal(0)).toBe("0.00");
+    for (const [first, second] of [
+      [2000, 500],
+      [1, 9999],
+      [3333, 3334],
+    ] as const)
+      expect(bpsDecimal(first, second)).toBe(centsDecimal(first + second));
   });
 
   test("percentuais são comissão, pagamento e imposto", () => {

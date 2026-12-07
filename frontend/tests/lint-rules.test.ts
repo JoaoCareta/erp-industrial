@@ -48,6 +48,8 @@ describe("lint do front", () => {
     const wrong = [
       units + "export const total = (values: string[]) => values.reduce((sum, v) => sum + minorUnits(v), 0n);\n",
       "export const discount = (ref: number, price: number) => ref - price;\n",
+      "export const fees = (commission: number, payment: number) => commission + payment;\n",
+      "export const net = (margin: number, tax: number) => margin - tax;\n",
       'import { WHOLE_BPS } from "@erp/shared/format/money";\nexport const rest = (bps: number) => WHOLE_BPS - bps;\n',
       "export const text = (value: number) => value.toFixed(1);\n",
       'export const brl = (text: string) => "Total · R$ " + text;\n',
@@ -58,6 +60,8 @@ describe("lint do front", () => {
     const right = [
       units + 'export const query = (direct: string) => "&direct=" + minorUnits(direct);\n',
       units + "export const above = (cost: string, price: string) => minorUnits(cost) > minorUnits(price);\n",
+      'import { bpsDecimal } from "@erp/shared/format/money";\n' +
+        "export const fees = (commission: number, payment: number) => bpsDecimal(commission, payment);\n",
       'export const label = "Compras líquidas (R$)";\n',
       'export const amount = (value: string) => Number(value).toLocaleString("pt-BR", { maximumFractionDigits: 1 });\n',
     ];

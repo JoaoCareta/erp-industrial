@@ -7,7 +7,7 @@ import tseslint from "typescript-eslint";
 // As fronteiras entre contextos não são regra de lint: cada pacote de packages/ exporta só o index.ts, e o
 // tests/package-graph.test.ts confere a dependência declarada contra a importada (D1 a D5).
 // Nome de campo que guarda dinheiro ou taxa: a conta com ele (BigInt, arredondamento) mora nos helpers de @erp/shared.
-const MONEY_NAME = "/cents|price|amount|cost|bps|fee|rate|reference|total/i";
+const MONEY_NAME = "/cents|price|amount|cost|bps|fee|rate|reference|total|commission|payment|tax|margin/i";
 const MONEY_MESSAGE = "Conta de dinheiro só nos helpers de @erp/shared.";
 const MONEY_TEXT = "Dinheiro se formata com @erp/shared.";
 // Conta entre dois valores; um texto de um lado faz da expressão uma concatenação.
