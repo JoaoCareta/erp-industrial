@@ -8,8 +8,7 @@ export const stockPaths = {
   products: "stock/products",
   product: (productId: string) => urlPath("stock", "products", productId),
   parts: "stock/parts",
-  part: (partId: string, after?: string) =>
-    urlPath("stock", "parts", partId) + (after === undefined ? "" : "?after=" + encodeURIComponent(after)),
+  part: (partId: string) => urlPath("stock", "parts", partId),
   photo: (itemId: string) => urlPath("stock", "items", itemId, "photo"),
 };
 

@@ -21,7 +21,7 @@ export const relationLabels: Record<StockCategory, [string, string]> = {
     "Nenhum produto pai utiliza este subproduto na ficha vigente.",
   ],
   product: ["Subprodutos utilizados", "Nenhum subproduto vinculado a este produto nas fichas vigentes."],
-  part: ["Usada nos produtos", "Nenhuma ficha vigente usa esta peça."],
+  part: ["Usada em", "Nenhuma ficha vigente usa esta peça."],
 };
 
 /** Itens da aba: materiais filtrados pela categoria ou a leitura de produtos (carregando ou com erro). */

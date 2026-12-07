@@ -9,12 +9,12 @@ import { STOCK_READ_ERROR, type StockCategory, type StockItem, type StockMateria
 import "../stock.css";
 import { MaterialStock } from "./MaterialStock";
 import { PartStock } from "./PartStock";
-import { PartTable } from "./PartTable";
+import { PartFilter, PartTable } from "./PartTable";
 import { ProductStock } from "./ProductStock";
 import { StockTabs } from "./StockTabs";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 
-type Reading<T> = { value: T | "error" | null; reload: () => void };
+type Reading<T> = { value: T | "error" | null; reload: () => void; refresh: () => void };
 
 type Picker = {
   tab: StockCategory;
@@ -45,9 +45,11 @@ function ItemPicker({ tab, list, retry, selected, select }: Readonly<Picker>) {
   );
 }
 
-function Chooser({ parts, ...picker }: Readonly<Picker & { parts: Reading<PartStockRow[]> }>) {
+type Parts = { read: Reading<PartStockRow[]>; product: string; setProduct: (id: string) => void };
+
+function Chooser({ parts, ...picker }: Readonly<Picker & { parts: Parts }>) {
   if (picker.tab !== "part") return <ItemPicker {...picker} />;
-  return <PartTable rows={parts.value} retry={parts.reload} selected={picker.selected} select={picker.select} />;
+  return <PartFilter rows={parts.read.value} product={parts.product} choose={parts.setProduct} />;
 }
 
 function ItemDetail({
@@ -55,9 +57,22 @@ function ItemDetail({
   list,
   selected,
   material,
-  changed,
-}: Readonly<Pick<Picker, "tab" | "list" | "selected"> & { material?: StockMaterial; changed: () => void }>) {
-  if (tab === "part") return selected ? <PartStock key={selected} partId={selected} changed={changed} /> : null;
+  parts,
+  select,
+}: Readonly<Pick<Picker, "tab" | "list" | "selected" | "select"> & { material?: StockMaterial; parts: Parts }>) {
+  if (tab === "part")
+    return (
+      <>
+        <PartTable
+          rows={parts.read.value}
+          retry={parts.read.reload}
+          product={parts.product}
+          selected={selected}
+          select={select}
+        />
+        {selected && <PartStock key={selected} partId={selected} changed={parts.read.refresh} />}
+      </>
+    );
   if (tab !== "product") return material ? <MaterialStock key={material.id} material={material} /> : null;
   const product = Array.isArray(list) ? list.find((item) => item.id === selected) : undefined;
   return product ? <ProductStock key={product.id} item={product} /> : null;
@@ -94,13 +109,16 @@ export function StockPage({ materialId = "" }: Readonly<{ materialId?: string }>
   // Um material aberto pelo painel do turno pertence à categoria devolvida pela Engenharia.
   const tab = chosenTab ?? material?.category ?? "raw";
   const products = useRead<StockItem[]>(api, tab === "product" ? stockPaths.products : null);
-  const parts = usePartRows(tab);
+  const [product, setProduct] = useState("");
+  const read = usePartRows(tab);
+  const parts = { read, product, setProduct };
   const catalog = tab === "product" ? products : materials;
   const list = categoryList(tab, loaded, catalog.value);
   const picker = { tab, list, retry: catalog.reload, selected, select: setSelected };
   function choose(next: StockCategory) {
     if (next === tab) return;
     setSelected("");
+    setProduct("");
     setChosenTab(next);
     setRegistering(false);
   }
@@ -108,7 +126,7 @@ export function StockPage({ materialId = "" }: Readonly<{ materialId?: string }>
   function registered(item: Registered) {
     materials.refresh();
     products.refresh();
-    parts.refresh();
+    read.refresh();
     const tab = registeredTab(item);
     if (!tab) return;
     setChosenTab(tab);
@@ -133,12 +151,12 @@ export function StockPage({ materialId = "" }: Readonly<{ materialId?: string }>
             onRemoved={() => {
               materials.refresh();
               products.refresh();
-              parts.refresh();
+              read.refresh();
             }}
             close={() => setRegistering(false)}
           />
         )}
-        <ItemDetail tab={tab} list={list} selected={selected} material={material} changed={parts.refresh} />
+        <ItemDetail tab={tab} list={list} selected={selected} select={setSelected} material={material} parts={parts} />
       </div>
     </>
   );

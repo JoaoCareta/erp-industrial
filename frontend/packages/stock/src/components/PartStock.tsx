@@ -1,11 +1,12 @@
 import React, { useState } from "react";
-import { PageNav } from "@erp/shared/reads/usePagedRead";
+import { PageNav, withCursor } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, usePermission } from "@erp/shared/session/PlantSession";
 import { EntryForm } from "@erp/shared/ui/EntryForm";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { movePart, stockPaths, type PartDetail, type PartEntry } from "../api";
+import { relationLabels } from "../domain/categories";
 import { STOCK_READ_ERROR } from "../domain/movements";
 import { canReverse, moveLabels } from "../domain/partMovements";
 import { PartMovementForm } from "./PartMovementForm";
@@ -15,7 +16,7 @@ function ReverseForm({ partId, entry, done }: Readonly<{ partId: string; entry: 
   return (
     <EntryForm
       command={"stock.parts.reverse:" + entry.id}
-      label="Estornar movimento"
+      label="Confirmar estorno"
       fields={[{ name: "reason", label: "Motivo do estorno", maxLength: 500 }]}
       submit={(key, v) =>
         movePart(api, partId, key, {
@@ -31,6 +32,7 @@ function ReverseForm({ partId, entry, done }: Readonly<{ partId: string; entry: 
 }
 
 function Totals({ part }: Readonly<{ part: PartDetail }>) {
+  const [title, emptyMessage] = relationLabels.part;
   return (
     <>
       <p>
@@ -40,7 +42,7 @@ function Totals({ part }: Readonly<{ part: PartDetail }>) {
         Em estoque {part.physical} · Reservadas {part.reserved} · Livres {part.free}
       </p>
       <section className="stock-relations" aria-labelledby="stock-part-uses">
-        <h3 id="stock-part-uses">Usada em</h3>
+        <h3 id="stock-part-uses">{title}</h3>
         {part.usedIn.length ? (
           <ul>
             {part.usedIn.map((use) => (
@@ -50,7 +52,7 @@ function Totals({ part }: Readonly<{ part: PartDetail }>) {
             ))}
           </ul>
         ) : (
-          <p>Nenhuma ficha vigente usa esta peça.</p>
+          <p>{emptyMessage}</p>
         )}
       </section>
     </>
@@ -61,7 +63,7 @@ function Totals({ part }: Readonly<{ part: PartDetail }>) {
 export function PartStock({ partId, changed }: Readonly<{ partId: string; changed: () => void }>) {
   const canMove = usePermission("admin.open");
   const [cursors, setCursors] = useState<string[]>([]);
-  const read = useRead<PartDetail>(useApi(), stockPaths.part(partId, cursors.at(-1)));
+  const read = useRead<PartDetail>(useApi(), withCursor(stockPaths.part(partId), cursors.at(-1)));
   if (!read.value) return <StatusLine>Consultando saldo…</StatusLine>;
   if (read.value === "error") return <ReadError retry={read.reload} message={STOCK_READ_ERROR} />;
   const part = read.value;
@@ -79,7 +81,12 @@ export function PartStock({ partId, changed }: Readonly<{ partId: string; change
         {part.history.items.map((entry) => (
           <li key={entry.id}>
             {moveLabels[entry.kind]} · {entry.quantity} · {entry.reason}
-            {canMove && canReverse(entry) && <ReverseForm partId={partId} entry={entry} done={done} />}
+            {canMove && canReverse(entry) && (
+              <details>
+                <summary>Estornar movimento</summary>
+                <ReverseForm partId={partId} entry={entry} done={done} />
+              </details>
+            )}
           </li>
         ))}
       </ul>

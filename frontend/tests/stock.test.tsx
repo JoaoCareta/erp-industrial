@@ -662,13 +662,20 @@ const chaleEntry = {
   reason: "Contagem de 05/12",
   reversed: false,
 };
+const chaleLoss = {
+  ...chaleEntry,
+  id: "7a1d1f0e-0000-4000-8000-000000000003",
+  kind: "loss",
+  quantity: 5,
+  reason: "Quebra no corte",
+};
 const chaleDetail = {
   ...chale,
   produced: 300,
   adjusted: 20,
   assembled: 200,
   usedIn: [vila, { productId: "vila1", productName: "Vila Natalina 1", perKit: 2 }],
-  history: { items: [chaleEntry], next: null },
+  history: { items: [chaleEntry, chaleLoss], next: null },
 };
 
 function partsApi(sent: { path: string; method?: string; body?: unknown }[] = []) {
@@ -693,17 +700,21 @@ test("aba Peças filtra pelo produto e mostra em estoque, reservadas e livres", 
       .getAllByRole("cell")
       .map((cell) => cell.textContent),
   ).toEqual(["Chalé A Branca", "120", "20", "100", "Ver"]);
+  expect(screen.getByRole("columnheader", { name: "Ações" })).toBeTruthy();
   expect(screen.getByRole("row", { name: /Roda/ })).toBeTruthy();
   enter("Produto", "vila2");
   expect(screen.getByRole("row", { name: /Casinha Branca/ })).toBeTruthy();
   expect(screen.queryByRole("row", { name: /Roda/ })).toBeNull();
   click("Ver Chalé A Branca");
   await screen.findByText(/Produzidas nas OS 300 · Inventário e ajustes 20 · Usadas na montagem 200/);
+  expect(screen.getByRole("row", { name: /Chalé A Branca/ }).getAttribute("aria-current")).toBe("true");
+  expect(screen.getByRole("row", { name: /Casinha Branca/ }).getAttribute("aria-current")).toBeNull();
   expect(screen.getByText(/Em estoque 120 · Reservadas 20 · Livres 100/)).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Usada em" })).toBeTruthy();
   expect(screen.getByText("Vila Natalina 1 (2 por kit)")).toBeTruthy();
   expect(screen.getByText(/Inventário inicial · 20 · Contagem de 05\/12/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Lançar movimento" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Estornar movimento" })).toBeNull();
+  expect(screen.queryByText("Estornar movimento")).toBeNull();
 });
 
 test("administrador lança e estorna peças; quem não é administrador só consulta", async () => {
@@ -716,15 +727,18 @@ test("administrador lança e estorna peças; quem não é administrador só cons
   enter("Quantidade de peças", "20");
   enter("Motivo", "Contagem");
   await act(async () => click("Lançar movimento"));
-  enter("Motivo do estorno", "Contagem errada");
-  await act(async () => click("Estornar movimento"));
+  expect(screen.getAllByText("Estornar movimento")).toHaveLength(2);
+  const line = within(screen.getByText(/Quebra no corte/).closest("li") as HTMLElement);
+  line.getByText("Estornar movimento").click();
+  fireEvent.change(line.getByLabelText("Motivo do estorno"), { target: { value: "Contagem errada" } });
+  await act(async () => fireEvent.click(line.getByRole("button", { name: "Confirmar estorno" })));
   expect(sent.map((s) => s.path.replace(/[0-9a-f-]{36}$/, "uuid"))).toEqual([
     "stock/parts/chale/movements/uuid",
     "stock/parts/chale/movements/uuid",
   ]);
   expect(sent.map((s) => s.body)).toEqual([
     { kind: "opening", quantity: 20, reason: "Contagem" },
-    { kind: "reversal", quantity: 20, reason: "Contagem errada", origin: chaleEntry.id },
+    { kind: "reversal", quantity: 5, reason: "Contagem errada", origin: chaleLoss.id },
   ]);
   cleanup();
   renderWithPlant(<StockPage />, { api: partsApi(), actions: ["stock.read", "stock.write"] });
@@ -732,7 +746,8 @@ test("administrador lança e estorna peças; quem não é administrador só cons
   fireEvent.click(await screen.findByRole("button", { name: "Ver Chalé A Branca" }));
   await screen.findByText(/Produzidas nas OS 300/);
   expect(screen.queryByRole("button", { name: "Lançar movimento" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Estornar movimento" })).toBeNull();
+  expect(screen.queryByText("Estornar movimento")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Confirmar estorno" })).toBeNull();
 });
 
 test("histórico da peça anda pelas páginas e volta à mais recente", async () => {
