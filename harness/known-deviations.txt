@@ -55,7 +55,4 @@ screenTextStaysOutOfTheBack|ProductionVisibility.kt: "Concluído"
 screenTextStaysOutOfTheBack|SalesChannel.kt: "Comissão, pagamento e imposto somam no máximo 100%"
 screenTextStaysOutOfTheBack|Simulation.kt: "As deduções do canal devem ficar abaixo de 100%"
 screenTextStaysOutOfTheBack|StageRates.kt: "Informe o R$/hora de $stage com até duas casas decimais"
-constantsHaveOneHome|CHANNEL_NAME_MAX em erp/costs, erp/sales
-constantsHaveOneHome|MAX em erp/costs, platform/kernel, platform/web
-constantsHaveOneHome|NAME_MAX em erp/costs, erp/engineering, platform/access
 contractsAndFilesStaySmall|Permissions.kt tem 256 linhas

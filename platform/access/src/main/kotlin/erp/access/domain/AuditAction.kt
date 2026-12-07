@@ -31,5 +31,9 @@ enum class AuditAction(override val key: String) : Keyed {
     override fun toString() = key
 }
 
+/** Resultado gravado em `access_audit.result`. */
+const val AUDIT_ALLOWED = "allowed"
+const val AUDIT_DENIED = "denied"
+
 /** Ação antiga que administra as concessões operacionais; nas contas gerenciadas equivale a `admin.open`. */
 const val OPERATIONS_ADMINISTRATION = "access.operations"

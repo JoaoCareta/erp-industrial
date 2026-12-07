@@ -3,6 +3,7 @@ package erp.access.adapters.persistence
 import erp.access.application.AccountReader
 import erp.access.application.AuditLog
 import erp.access.application.PlantLockRepository
+import erp.access.domain.AUDIT_DENIED
 import erp.access.domain.AuditEntry
 import erp.access.domain.DEFAULT_TIME_ZONE
 import erp.access.domain.OPERATIONS_ADMINISTRATION
@@ -66,7 +67,7 @@ class JdbcAuditLog(private val db: JdbcTemplate) : AuditLog {
         ).firstOrNull()
         val counted = latest != null &&
             db.update("update access_audit set occurrences=occurrences+1,last_at=utc_timestamp(6) where id=?", latest) == 1
-        if (!counted) record(actor, action, target, "denied", reason)
+        if (!counted) record(actor, action, target, AUDIT_DENIED, reason)
     }
 
     override fun history(group: GroupId, plant: PlantId, before: Long?, limit: Int): List<AuditEntry> = db.query(

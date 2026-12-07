@@ -97,9 +97,9 @@ class KernelInputsTest {
     }
 
     @Test fun loginsAreLowercaseAsciiOnly() {
-        for (ok in listOf("ana", "ana.silva", "op_01", "a-b", "x".repeat(Login.MAX))) assertTrue(Login.valid(ok), ok)
+        for (ok in listOf("ana", "ana.silva", "op_01", "a-b", "x".repeat(Login.MIN), "x".repeat(Login.MAX))) assertTrue(Login.valid(ok), ok)
         for (bad in listOf(
-            "ab",
+            "x".repeat(Login.MIN - 1),
             "Ana",
             "a\u200Bdmin",
             "joão",

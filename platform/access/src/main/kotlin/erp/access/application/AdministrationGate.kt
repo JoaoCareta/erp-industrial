@@ -1,6 +1,7 @@
 package erp.access.application
 
 import erp.access.api.AdministrationChanged
+import erp.access.domain.AUDIT_ALLOWED
 import erp.access.domain.AdminPerson
 import erp.access.domain.AuditAction
 import erp.access.domain.Authority
@@ -69,7 +70,7 @@ class AdministrationGate(
     fun sectorIds(plant: PlantId) = policies.sectors(plant).map { it.id }.toSet()
 
     fun log(actor: Actor, action: AuditAction, plant: PlantId, id: UUID) =
-        audit.record(actor, action.key, "$plant/$id", "allowed", "Administração do ERP")
+        audit.record(actor, action.key, "$plant/$id", AUDIT_ALLOWED, "Administração do ERP")
 
     /**
      * Fecha o comando: audita a ação principal e publica o fato. Fica por último, depois de toda gravação; uma repetição
@@ -84,19 +85,19 @@ class AdministrationGate(
         detail: String = "Administração do ERP",
         fact: Any = AdministrationChanged(plant),
     ) {
-        audit.record(actor, action.key, "$plant/$target", "allowed", detail)
+        audit.record(actor, action.key, "$plant/$target", AUDIT_ALLOWED, detail)
         events.publishEvent(fact)
     }
 
     fun logRules(actor: Actor, plant: PlantId, id: UUID, before: List<PersonRule>, after: List<PersonRule>) {
         for ((scope, change) in ruleChanges(before, after)) {
-            audit.record(actor, AuditAction.ACCESS_RULE.key, "$plant/$id/$scope", "allowed", change)
+            audit.record(actor, AuditAction.ACCESS_RULE.key, "$plant/$id/$scope", AUDIT_ALLOWED, change)
         }
     }
 
     fun logProfile(actor: Actor, plant: PlantId, id: UUID, before: UUID?, after: UUID?) {
         if (before != after) {
-            audit.record(actor, AuditAction.ACCESS_PROFILE.key, "$plant/$id", "allowed", "${shown(before)} → ${shown(after)}")
+            audit.record(actor, AuditAction.ACCESS_PROFILE.key, "$plant/$id", AUDIT_ALLOWED, "${shown(before)} → ${shown(after)}")
         }
     }
 

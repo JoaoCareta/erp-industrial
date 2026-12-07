@@ -11,13 +11,13 @@ import java.math.BigDecimal
  * ficha deixa a taxa antiga sem uso, e a simulação volta a pedir o R$/hora. A tela aceita só centavos (ADR 0008).
  */
 object StageRates {
-    const val NAME_MAX = 80
-    const val MAX = 50
+    const val STAGE_NAME_MAX = 80
+    const val STAGES_MAX = 50
 
     fun validate(rates: Map<String, String>): Map<String, BigDecimal> {
-        ensure(rates.size in 1..MAX) { "Informe de 1 a $MAX etapas" }
+        ensure(rates.size in 1..STAGES_MAX) { "Informe de 1 a $STAGES_MAX etapas" }
         return rates.entries.associate { (stage, rate) ->
-            ensure(stage.isNotBlank() && stage.length <= NAME_MAX) { "Confira o nome da etapa" }
+            ensure(stage.isNotBlank() && stage.length <= STAGE_NAME_MAX) { "Confira o nome da etapa" }
             ensure(isMoneyText(rate, Caps.UNIT_PRICE)) { "Informe o R$/hora de $stage com até duas casas decimais" }
             stage to rate.toBigDecimal().setScale(2)
         }

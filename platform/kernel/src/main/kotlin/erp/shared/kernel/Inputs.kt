@@ -74,8 +74,9 @@ object Text {
 
 /** Login do diretório: só minúsculas sem acento, dígitos, ponto, sublinhado e hífen. */
 object Login {
+    const val MIN = 3
     const val MAX = 64
-    private val pattern = Regex("""[a-z0-9._-]{3,64}""")
+    private val pattern = Regex("""[a-z0-9._-]{$MIN,$MAX}""")
 
     fun valid(login: String) = pattern.matches(login)
 }

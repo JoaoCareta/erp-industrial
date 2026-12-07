@@ -42,9 +42,9 @@ class PersonInput(
         ensure(temporaryPassword == null || temporaryPassword.length in PASSWORD_MIN..PASSWORD_MAX) {
             "Use de $PASSWORD_MIN a $PASSWORD_MAX caracteres na senha temporária"
         }
-        ensure(trimmedName.length in 1..NAME_MAX) { "Nome inválido" }
+        ensure(trimmedName.length in 1..RECORD_NAME_MAX) { "Nome inválido" }
         ensure(trimmedLogin.isEmpty() || Login.valid(trimmedLogin)) {
-            "Use no login de 3 a ${Login.MAX} letras minúsculas sem acento, números, ponto, hífen ou sublinhado"
+            "Use no login de ${Login.MIN} a ${Login.MAX} letras minúsculas sem acento, números, ponto, hífen ou sublinhado"
         }
         val email = trimmedEmail
         ensure(email.isNullOrEmpty() || email.length <= EMAIL_MAX && EMAIL.matches(email)) { "E-mail inválido" }
@@ -75,7 +75,7 @@ data class AdminPerson(
         rules.toSet() == input.rules.toSet() && profileId == input.profileId && email == input.trimmedEmail.orEmpty()
 }
 
-private const val NAME_MAX = 128
+private const val RECORD_NAME_MAX = 128
 private const val EMAIL_MAX = 254
 private val EMAIL = Regex("""[^\s@]+@[^\s@]+\.[^\s@]+""")
 private const val PASSWORD_MIN = 12
@@ -108,7 +108,7 @@ data class ProfileInput(
     val trimmedDescription get() = description.trim()
 
     fun validate() {
-        ensure(trimmedName.length in 1..NAME_MAX && trimmedDescription.length <= DESCRIPTION_MAX && ProfileScope.accepts(scope)) {
+        ensure(trimmedName.length in 1..RECORD_NAME_MAX && trimmedDescription.length <= DESCRIPTION_MAX && ProfileScope.accepts(scope)) {
             "Nome, descrição ou alcance inválido"
         }
         rights.forEach(::validatePermissionKey)
@@ -146,7 +146,7 @@ data class TeamInput(
     val trimmedName get() = name.trim()
 
     fun validate(sectors: Set<String>) {
-        ensure(trimmedName.length in 1..NAME_MAX && sectorId in sectors) { "Nome ou setor inválido" }
+        ensure(trimmedName.length in 1..RECORD_NAME_MAX && sectorId in sectors) { "Nome ou setor inválido" }
         rights.forEach(::validatePermissionKey)
     }
 
@@ -272,7 +272,7 @@ data class SectorInput(val name: String, val productionStep: Boolean = true) {
     val id get() = Normalizer.normalize(trimmedName, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
         .lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "-").trim('-')
 
-    fun validate() = ensure(trimmedName.length in 1..NAME_MAX && id.isNotEmpty()) { "Informe o nome do setor" }
+    fun validate() = ensure(trimmedName.length in 1..RECORD_NAME_MAX && id.isNotEmpty()) { "Informe o nome do setor" }
 }
 
 /** Troca da marca "etapa da produção" de um setor já cadastrado. */
