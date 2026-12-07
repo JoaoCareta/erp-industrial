@@ -3,6 +3,7 @@ package erp.stock.domain
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
+import erp.stock.api.KitBalance
 import erp.stock.api.MovementKind
 import erp.stock.api.ReservationLine
 import erp.stock.api.Separation
@@ -53,6 +54,22 @@ class StockDomainTest {
             assertThrows<DomainError.Conflict> { FinishedDebit.cancelled(false) }.message,
         )
         assertEquals("A devolução passa dos kits vendidos", assertThrows<DomainError.Conflict> { FinishedDebit.returned(false) }.message)
+    }
+
+    /** Volta ao 10/10, 4.5: a correção do inventário inicial não tira kits comprometidos e só vale depois do registro. */
+    @Test fun theOpeningCorrectionKeepsWhatSalesAndRecountsHold() {
+        // Físico 10 - 3 + 1 = 8 com abertura 10; reservado 4 e disputado 2 pedem ao menos abertura 8.
+        val current = KitBalance(opening = 10, produced = 0, sold = 3, disputed = 2, reserved = 4, returned = 1)
+        FinishedOpening.requireCorrectable(current, 8)
+        assertEquals(
+            "As vendas já comprometem mais kits do que a correção deixa",
+            assertThrows<DomainError.Conflict> { FinishedOpening.requireCorrectable(current, 7) }.message,
+        )
+        FinishedOpening.corrected(true)
+        assertEquals(
+            "Registre o inventário inicial antes de corrigi-lo",
+            assertThrows<DomainError.Conflict> { FinishedOpening.corrected(false) }.message,
+        )
     }
 
     @Test fun incomingPostingsRespectUnitOpeningAndReplay() {

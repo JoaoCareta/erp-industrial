@@ -18,6 +18,7 @@ import erp.stock.api.ReservationLine
 import erp.stock.api.Separation
 import erp.stock.api.StockReservations
 import erp.stock.domain.FinishedDebit
+import erp.stock.domain.FinishedOpening
 import erp.stock.domain.allocateAssembly
 import erp.stock.domain.allocateLots
 import erp.stock.domain.requireLedgerQuantity
@@ -129,11 +130,8 @@ class FinishedStockService(private val accounts: FinishedAccounts) : FinishedSto
         accounts.lock(plant, product)
         // O bloqueio cria a linha do produto; sem inventário inicial, a gravação abaixo recusa.
         val current = balance(plant, product)
-        val after = current.copy(opening = quantity.toLong())
-        ensureNoConflict(after.physical - after.reserved - after.disputed >= 0) {
-            "As vendas já comprometem mais kits do que a correção deixa"
-        }
-        ensureNoConflict(accounts.correctOpening(plant, product, quantity)) { "Registre o inventário inicial antes de corrigi-lo" }
+        FinishedOpening.requireCorrectable(current, quantity)
+        FinishedOpening.corrected(accounts.correctOpening(plant, product, quantity))
         return current.opening
     }
 }

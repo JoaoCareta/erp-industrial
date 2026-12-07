@@ -19,8 +19,6 @@ refusalsAreBornInTheDomain|ProductionStockServices.kt: accounts.lock(plant, mate
 refusalsAreBornInTheDomain|ProductionStockServices.kt: ensureNoConflict(accounts.reserveSale(plant, product, quantity)) { "Saldo de acabados insuficiente" }
 refusalsAreBornInTheDomain|ProductionStockServices.kt: ensureNoConflict(accounts.dispatchSale(plant, product, quantity)) { "Saldo físico comprometido pela recontagem" }
 refusalsAreBornInTheDomain|ProductionStockServices.kt: ensureNoConflict(opened || accounts.openedWith(plant, product, request, quantity)) { "Inventário inicial já registrado" }
-refusalsAreBornInTheDomain|ProductionStockServices.kt: ensureNoConflict(after.physical - after.reserved - after.disputed >= 0) {
-refusalsAreBornInTheDomain|ProductionStockServices.kt: ensureNoConflict(accounts.correctOpening(plant, product, quantity)) { "Registre o inventário inicial antes de corrigi-lo" }
 refusalsAreBornInTheDomain|ProductionStockServices.kt: ensureNoConflict(accounts.open(plant, receiving.material).unitId == receiving.material.unitId) {
 refusalsAreBornInTheDomain|ProductionVisibility.kt: fun parse(text: String): ProductionView = ensureNotNull(keyed<ProductionView>(text)) { "Tela de produção desconhecida" }
 refusalsAreBornInTheDomain|ProductionVisibility.kt: ?: if (whole) throw DomainError.Invalid("Etapa ausente no roteiro da peça") else forbidden()

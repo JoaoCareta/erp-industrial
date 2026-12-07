@@ -985,6 +985,7 @@ class|erp.stock.application.StockInventoryService
 class|erp.stock.application.StockInventoryService$materials_ikov0sw$lambda$1$$inlined$sortedBy$1
 class|erp.stock.domain.AllocationKt
 class|erp.stock.domain.FinishedDebit
+class|erp.stock.domain.FinishedOpening
 class|erp.stock.domain.InternalLot
 class|erp.stock.domain.LedgerEntry
 class|erp.stock.domain.LedgerKt
