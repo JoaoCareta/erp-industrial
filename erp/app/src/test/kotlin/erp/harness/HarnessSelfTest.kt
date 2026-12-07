@@ -260,6 +260,15 @@ class HarnessSelfTest {
         )
     }
 
+    /** A rota que a thread do próprio teste chama (preparação, conferência) não conta como corrida; a de outra thread conta. */
+    @Test fun racesCountOnlyOtherThreads() {
+        RaceRoutes.begin()
+        RaceRoutes.heard("GET /api/units/{plant}/sales/{id}")
+        Thread { RaceRoutes.heard("PUT /api/units/{plant}/sales/{id}") }.apply { start() }.join()
+        assertEquals(setOf("PUT /api/units/{plant}/sales/{id}"), RaceRoutes.raced)
+        RaceRoutes.begin()
+    }
+
     @Test fun refusalsAreBornInTheDomain() {
         val text = "package erp.stock.application\n\nfun a(x: Int) = ensure(x > 0) { \"x\" }\nfun b() = conflict(\"y\")\n"
         val violations = BoundariesTest.refusalsAreBornInTheDomain(listOf(file("RefusalFixture.kt", text)))
