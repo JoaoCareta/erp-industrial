@@ -21,6 +21,7 @@ Todo item do padrão que dá para reconhecer no código vira uma regra que repro
 | 3 | Toda rota `POST`, `PUT`, `PATCH` e `DELETE` tem teste `@Tag("concurrency")` com `@Races` | `scripts/inventory.py` (`commandsRace`) |
 | 6 | Dinheiro nos contratos (campo, parâmetro e retorno) e nas respostas de `application` é `Money`; fábrica é `PlantId`, e o `Actor` não chega desmontado | `BoundariesTest.moneyTravelsTypedInContracts`, `plantTravelsAsPlantId` |
 | 6 | `R$`, `%` e rótulo de tela fora de `domain` e `application` (o rótulo de campo é `Shown.Label`) | `BoundariesTest.screenTextStaysOutOfTheBack` |
+| 6 | Arredondar a centavos só no kernel (`Money.of`, `roundedToCents`, `dividedToCents`) | `BoundariesTest.moneyIsRoundedInTheKernel` |
 | 7 | Nenhuma requisição repete a mesma leitura mais de duas vezes (consulta por linha) | `QueryChecks` (`noQueryPerRow`), em toda a integração |
 | 7 | Quantos comandos SQL cada rota executa | `HttpPortraitTest` (`q=` no retrato) |
 | 7 | O `EXPLAIN` de cada `select` não varre tabela `GROWS` sem índice que sirva | `QueryChecks` (`readsUseAKey`) e `TableOwnershipTest.everyTableDeclaresItsGrowth` |

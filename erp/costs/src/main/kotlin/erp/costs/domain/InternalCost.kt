@@ -6,13 +6,14 @@ import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
+import erp.shared.kernel.dividedToCents
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.money
 import erp.shared.kernel.moneyText
 import erp.shared.kernel.plain
+import erp.shared.kernel.roundedToCents
 import java.math.BigDecimal
-import java.math.RoundingMode.HALF_UP
 import java.time.Instant
 import java.util.UUID
 
@@ -44,8 +45,6 @@ data class InternalValuation(
 
 /** Uso de um lote interno por um apontamento de outra OS. */
 data class LotUse(val orderId: UUID, val reportId: UUID, val movementId: UUID, val quantity: Quantity)
-
-private fun BigDecimal.cents() = setScale(2, HALF_UP)
 
 /**
  * Custo de uma OS de intermediário: estimativa unitária provisória até o encerramento, quando entra o custo total apurado.
@@ -91,14 +90,14 @@ data class InternalCost(val estimate: BigDecimal, val source: String, val total:
         fun value(basis: InternalCost?, received: Int, lost: Int, uses: List<LotUse>): InternalValuation {
             val quantity = received.toBigDecimal()
             val unit = basis?.estimate ?: BigDecimal.ZERO
-            fun provisional(units: BigDecimal) = (units * unit).cents()
+            fun provisional(units: BigDecimal) = (units * unit).roundedToCents()
             val final = basis?.total?.amount
             fun cost(units: BigDecimal) = if (final == null ||
                 received == 0
             ) {
                 provisional(units)
             } else {
-                (final * units).divide(quantity, 2, HALF_UP)
+                (final * units).dividedToCents(quantity)
             }
             var issued = BigDecimal.ZERO
             val valued = uses.map { use ->
@@ -113,11 +112,11 @@ data class InternalCost(val estimate: BigDecimal, val source: String, val total:
                 basis?.estimate?.money(), basis?.source, final?.toPlainString(),
                 final?.takeIf {
                     received > 0
-                }?.divide(quantity, 2, HALF_UP)?.toPlainString(),
+                }?.dividedToCents(quantity)?.toPlainString(),
                 received, lost, provisionalValue.toPlainString(),
                 ((final ?: provisionalValue) - provisionalValue).toPlainString(), (quantity - issued).plain(),
                 (cost(quantity) - cost(issued)).toPlainString(), valued,
-                (if (received == 0) final ?: BigDecimal.ZERO else BigDecimal.ZERO).cents().toPlainString(),
+                (if (received == 0) final ?: BigDecimal.ZERO else BigDecimal.ZERO).roundedToCents().toPlainString(),
             )
         }
     }

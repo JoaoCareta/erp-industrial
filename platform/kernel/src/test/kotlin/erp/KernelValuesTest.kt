@@ -12,6 +12,7 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
 import erp.shared.kernel.Shown
+import erp.shared.kernel.dividedToCents
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
@@ -19,6 +20,7 @@ import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.keyed
 import erp.shared.kernel.money
 import erp.shared.kernel.plain
+import erp.shared.kernel.roundedToCents
 import erp.shared.kernel.stored
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -76,6 +78,10 @@ class KernelValuesTest {
         assertEquals("1.5", d("1.500").plain())
         assertEquals("100", d("1E+2").plain())
         assertEquals("1.01", d("1.005").money())
+        assertEquals(d("1.01"), d("1.005").roundedToCents())
+        assertEquals(d("-1.01"), d("-1.005").roundedToCents())
+        assertEquals(d("0.67"), d("2").dividedToCents(d("3")))
+        assertEquals(d("0.33"), d("1").dividedToCents(d("3")))
         assertTrue(d("999999999999.999999").fitsMaterialLedger())
         assertFalse(d("1000000000000").fitsMaterialLedger())
         assertFalse(d("0.0000001").fitsMaterialLedger())

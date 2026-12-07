@@ -148,6 +148,21 @@ class HarnessSelfTest {
         BoundariesTest.moneyTextLivesInTheKernel(listOf(file("MoneyFixture.kt", """val money = Regex("\\d+(\\.\\d{1,2})?")"""))),
     )
 
+    @Test fun moneyIsRoundedInTheKernel() {
+        val text = "fun a(x: BigDecimal) = x.setScale(2, HALF_UP)\n" +
+            "fun b(x: BigDecimal, q: BigDecimal) = x.divide(q, 2, RoundingMode.HALF_UP)\n" +
+            "fun c(x: BigDecimal) = x.setScale(6, HALF_UP)\n"
+        assertEquals(
+            listOf(
+                "Cents.kt: fun a(x: BigDecimal) = x.setScale(2, HALF_UP)",
+                "Cents.kt: fun b(x: BigDecimal, q: BigDecimal) = x.divide(q, 2, RoundingMode.HALF_UP)",
+            ),
+            BoundariesTest.moneyIsRoundedInTheKernel(listOf(file("erp/costs/src/main/kotlin/Cents.kt", text))),
+        )
+        val kernel = file("platform/kernel/src/main/kotlin/Values.kt", text)
+        assertEquals(emptyList<String>(), BoundariesTest.moneyIsRoundedInTheKernel(listOf(kernel)))
+    }
+
     /** O texto do exemplo é montado aqui: o próprio teste não pode conter o operador que a regra proíbe. */
     @Test fun noNotNullAssertion() = assertCites(
         "BangFixture.kt",

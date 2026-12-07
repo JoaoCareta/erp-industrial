@@ -4,7 +4,7 @@ import erp.shared.kernel.Caps
 import erp.shared.kernel.Limits
 import erp.shared.kernel.REAL_SYMBOL
 import erp.shared.kernel.ensure
-import erp.shared.kernel.isMoneyText
+import erp.shared.kernel.moneyText
 import java.math.BigDecimal
 
 /**
@@ -19,8 +19,7 @@ object StageRates {
         ensure(rates.size in 1..STAGES_MAX) { "Informe de 1 a $STAGES_MAX etapas" }
         return rates.entries.associate { (stage, rate) ->
             ensure(stage.isNotBlank() && stage.length <= Limits.STEP_NAME) { "Confira o nome da etapa" }
-            ensure(isMoneyText(rate, Caps.UNIT_PRICE)) { "Informe o $REAL_SYMBOL/hora de $stage com até duas casas decimais" }
-            stage to rate.toBigDecimal().setScale(2)
+            stage to moneyText(rate, Caps.UNIT_PRICE) { "Informe o $REAL_SYMBOL/hora de $stage com até duas casas decimais" }.amount
         }
     }
 }

@@ -7,6 +7,7 @@ import erp.shared.kernel.DecimalText
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Text
+import erp.shared.kernel.dividedToCents
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.isMoneyText
@@ -16,7 +17,6 @@ import erp.shared.kernel.moneyText
 import erp.shared.kernel.plain
 import java.math.BigDecimal
 import java.math.MathContext
-import java.math.RoundingMode
 import java.util.UUID
 
 data class StageRate(val name: String, val minutes: String? = null, val rate: String)
@@ -107,13 +107,13 @@ object CostSimulation {
                 stage.name,
                 stageMinutes.getValue(stage.name).plain(),
                 stage.rate.takeIf { visible.costs },
-                weighted[index].divide(HOUR, 2, RoundingMode.HALF_UP).money().takeIf { visible.costs },
+                weighted[index].dividedToCents(HOUR).money().takeIf { visible.costs },
             )
         }
         val labor = weighted.fold(BigDecimal.ZERO, BigDecimal::add).divide(HOUR, MathContext.DECIMAL128)
         val materialTotal = if (raw.any { it == null }) null else raw.filterNotNull().fold(BigDecimal.ZERO, BigDecimal::add)
         val direct = materialTotal?.plus(labor)?.plus(external)
-        val price = fraction?.let { direct?.plus(fixedFee)?.divide(it, 2, RoundingMode.HALF_UP)?.money() }
+        val price = fraction?.let { direct?.plus(fixedFee)?.dividedToCents(it)?.money() }
         return Quote(
             lines, stages, input.method, external.money().takeIf { visible.costs }, input.channel.orEmpty(),
             materialTotal?.money()?.takeIf { visible.costs }, labor.money().takeIf { visible.costs },

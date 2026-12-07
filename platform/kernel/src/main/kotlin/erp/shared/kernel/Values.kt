@@ -75,7 +75,13 @@ fun BigDecimal.fitsMaterialLedger(): Boolean = signum() > 0 && this < ledgerLimi
 fun BigDecimal.plain(): String = stripTrailingZeros().toPlainString()
 
 /** Valor monetário em reais com centavos, arredondado meio para cima. */
-fun BigDecimal.money(): String = setScale(2, RoundingMode.HALF_UP).toPlainString()
+fun BigDecimal.money(): String = roundedToCents().toPlainString()
+
+/** Valor em reais arredondado a centavos, meio para cima. */
+fun BigDecimal.roundedToCents(): BigDecimal = setScale(2, RoundingMode.HALF_UP)
+
+/** Valor em reais dividido por [divisor], arredondado a centavos meio para cima. */
+fun BigDecimal.dividedToCents(divisor: BigDecimal): BigDecimal = divide(divisor, 2, RoundingMode.HALF_UP)
 
 /** Quantidade decimal exata, sem arredondamento. Iguais pelo valor, não pela escala; no contrato, texto sem zeros à direita. */
 class Quantity private constructor(val value: BigDecimal) : Comparable<Quantity> {

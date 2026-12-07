@@ -537,7 +537,6 @@ class|erp.costs.domain.CostSimulation
 class|erp.costs.domain.Estimate
 class|erp.costs.domain.InternalCost
 class|erp.costs.domain.InternalCost$Companion
-class|erp.costs.domain.InternalCostKt
 class|erp.costs.domain.InternalEstimate
 class|erp.costs.domain.InternalValuation
 class|erp.costs.domain.ListingChange
