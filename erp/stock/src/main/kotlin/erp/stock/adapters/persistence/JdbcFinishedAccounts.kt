@@ -73,24 +73,22 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
         quantity,
     ) == 1
 
-    override fun cancelSale(plant: PlantId, product: UUID, quantity: Int) {
-        db.update(
-            "update finished_stock set sale_reserved=sale_reserved-? where plant_id=? and product_id=?",
-            quantity,
-            plant.value,
-            product,
-        )
-    }
+    override fun cancelSale(plant: PlantId, product: UUID, quantity: Int) = db.update(
+        "update finished_stock set sale_reserved=sale_reserved-? where plant_id=? and product_id=? and sale_reserved>=?",
+        quantity,
+        plant.value,
+        product,
+        quantity,
+    ) == 1
 
-    override fun inspectReturn(plant: PlantId, product: UUID, good: Int) {
-        db.update(
-            "update finished_stock set sold=sold-?,sale_returned=sale_returned+? where plant_id=? and product_id=?",
-            good,
-            good,
-            plant.value,
-            product,
-        )
-    }
+    override fun inspectReturn(plant: PlantId, product: UUID, good: Int) = db.update(
+        "update finished_stock set sold=sold-?,sale_returned=sale_returned+? where plant_id=? and product_id=? and sold>=?",
+        good,
+        good,
+        plant.value,
+        product,
+        good,
+    ) == 1
 
     override fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor) = db.update(
         """update finished_stock set opening=?,opening_request=?,opening_actor=?,opening_issuer=?,

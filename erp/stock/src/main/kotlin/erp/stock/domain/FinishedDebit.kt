@@ -1,0 +1,14 @@
+package erp.stock.domain
+
+import erp.shared.kernel.ensureNoConflict
+
+/**
+ * As baixas da conta de acabados (`finished_stock`) são condicionais no banco, `where saldo >= ?`: a gravação que não achou
+ * saldo volta falsa, e aqui ela vira a recusa. Sob a trava da venda isso não acontece; a recusa protege o saldo de uma
+ * corrida ou de uma correção que a trava não previu, em vez de deixar o `CHECK` do banco estourar.
+ */
+object FinishedDebit {
+    fun cancelled(debited: Boolean) = ensureNoConflict(debited) { "A reserva de kits é menor que a venda cancelada" }
+
+    fun returned(debited: Boolean) = ensureNoConflict(debited) { "A devolução passa dos kits vendidos" }
+}

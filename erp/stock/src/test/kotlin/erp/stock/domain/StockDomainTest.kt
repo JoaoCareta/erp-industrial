@@ -22,6 +22,17 @@ class StockDomainTest {
     private fun ledger(vararg entries: LedgerEntry, reserved: String = "0", unspent: String = "0") =
         MaterialLedger(account, entries.toList(), q(reserved)) { q(unspent) }
 
+    /** Volta ao 10/10, 2.3: a baixa de acabados que não achou saldo no banco vira recusa, e a que gravou passa. */
+    @Test fun finishedDebitsThatFoundNoBalanceAreConflicts() {
+        FinishedDebit.cancelled(true)
+        FinishedDebit.returned(true)
+        assertEquals(
+            "A reserva de kits é menor que a venda cancelada",
+            assertThrows<DomainError.Conflict> { FinishedDebit.cancelled(false) }.message,
+        )
+        assertEquals("A devolução passa dos kits vendidos", assertThrows<DomainError.Conflict> { FinishedDebit.returned(false) }.message)
+    }
+
     @Test fun incomingPostingsRespectUnitOpeningAndReplay() {
         val opening = LedgerEntry(id(), MovementKind.OPENING, q("10"), null)
         assertEquals(q("10"), ledger().post(Posting.Incoming(id(), MovementKind.OPENING, q("10"), unit), unit))

@@ -81,8 +81,6 @@ controllersOnlyConvert|SalesController.kt: SaleChannelRates(it.commission, it.fi
 controllersOnlyConvert|DashboardControllers.kt: if (after == channel.current.revision) {
 controllersOnlyConvert|DashboardControllers.kt: if (channel.waiting.size >= MAX_PER_PLANT || channel.waiting.values.count { it == actor } >= MAX_PER_PERSON) {
 controllersOnlyConvert|DashboardControllers.kt: if (authorizer.managed(access.actor, access.plant)) authorizer.require(access.actor, chosen.dashboardField, access.plant)
-debitsHaveACeiling|JdbcFinishedAccounts.kt: "update finished_stock set sale_reserved=sale_reserved-? where plant_id=? and product_id=?"
-debitsHaveACeiling|JdbcFinishedAccounts.kt: "update finished_stock set sold=sold-?,sale_returned=sale_returned+? where plant_id=? and product_id=?"
 commandsRace|DELETE /api/units/{plant}/catalog/{kind}/{id}
 commandsRace|DELETE /api/units/{plant}/products/{product}/drafts/{id}
 commandsRace|DELETE /api/units/{plant}/user-administration/people/{id}
@@ -122,9 +120,7 @@ commandsRace|PUT /api/units/{plant}/purchases/{id}/reversal
 commandsRace|PUT /api/units/{plant}/sales/products/{product}/opening/correction
 commandsRace|PUT /api/units/{plant}/sales/products/{product}/opening/{id}
 commandsRace|PUT /api/units/{plant}/sales/{id}
-commandsRace|PUT /api/units/{plant}/sales/{id}/cancellation
 commandsRace|PUT /api/units/{plant}/sales/{id}/dispatches/{dispatch}/adjustments/{event}
-commandsRace|PUT /api/units/{plant}/sales/{id}/dispatches/{dispatch}/inspections/{event}
 commandsRace|PUT /api/units/{plant}/sales/{id}/dispatches/{event}
 commandsRace|PUT /api/units/{plant}/stock/materials/{materialId}/opening-cost
 commandsRace|PUT /api/units/{plant}/stock/materials/{materialId}/opening/{requestId}

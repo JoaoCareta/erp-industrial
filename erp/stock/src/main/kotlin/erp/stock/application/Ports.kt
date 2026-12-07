@@ -122,9 +122,11 @@ interface FinishedAccounts {
     /** Falso quando a reserva ou o físico não cobrem a expedição. */
     fun dispatchSale(plant: PlantId, product: UUID, quantity: Int): Boolean
 
-    fun cancelSale(plant: PlantId, product: UUID, quantity: Int)
+    /** Falso quando a reserva da venda é menor que [quantity]: nada é gravado. */
+    fun cancelSale(plant: PlantId, product: UUID, quantity: Int): Boolean
 
-    fun inspectReturn(plant: PlantId, product: UUID, good: Int)
+    /** Falso quando os kits vendidos são menos que [good]: nada é gravado. */
+    fun inspectReturn(plant: PlantId, product: UUID, good: Int): Boolean
 
     /** Falso quando o inventário inicial já foi registrado. */
     fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor): Boolean

@@ -17,6 +17,7 @@ import erp.stock.api.MovementKind
 import erp.stock.api.ReservationLine
 import erp.stock.api.Separation
 import erp.stock.api.StockReservations
+import erp.stock.domain.FinishedDebit
 import erp.stock.domain.allocateAssembly
 import erp.stock.domain.allocateLots
 import erp.stock.domain.requireLedgerQuantity
@@ -109,10 +110,12 @@ class FinishedStockService(private val accounts: FinishedAccounts) : FinishedSto
         ensureNoConflict(accounts.dispatchSale(plant, product, quantity)) { "Saldo físico comprometido pela recontagem" }
 
     @Transactional(propagation = MANDATORY)
-    override fun cancelSale(plant: PlantId, product: UUID, quantity: Int) = accounts.cancelSale(plant, product, quantity)
+    override fun cancelSale(plant: PlantId, product: UUID, quantity: Int) =
+        FinishedDebit.cancelled(accounts.cancelSale(plant, product, quantity))
 
     @Transactional(propagation = MANDATORY)
-    override fun inspectReturn(plant: PlantId, product: UUID, good: Int) = accounts.inspectReturn(plant, product, good)
+    override fun inspectReturn(plant: PlantId, product: UUID, good: Int) =
+        FinishedDebit.returned(accounts.inspectReturn(plant, product, good))
 
     /** O inventário inicial é registrado uma única vez; repetir a mesma requisição é aceito. */
     @Transactional(propagation = MANDATORY)

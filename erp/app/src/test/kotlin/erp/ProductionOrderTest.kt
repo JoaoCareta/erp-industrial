@@ -9,6 +9,7 @@ import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
+import erp.harness.Races
 import erp.outsourcing.api.LotDispatched
 import erp.outsourcing.api.LotReturned
 import erp.outsourcing.api.LotSupplemented
@@ -32,8 +33,10 @@ import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
+import erp.stock.api.FinishedStock
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
@@ -47,6 +50,7 @@ import org.springframework.test.context.event.ApplicationEvents
 import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.test.web.servlet.*
 import org.springframework.test.web.servlet.request.RequestPostProcessor
+import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import java.util.UUID
@@ -67,6 +71,8 @@ class ProductionOrderTest @Autowired constructor(
     val json: ObjectMapper,
     val catalog: CatalogService,
     val sheets: SheetService,
+    val finished: FinishedStock,
+    val transactions: TransactionTemplate,
 ) {
     private val account = UUID.randomUUID()
     private val group = "os-group-$account"
@@ -1682,6 +1688,75 @@ class ProductionOrderTest @Autowired constructor(
         stock(listOf(28, 0, 28))
         assertEquals("0.00", totals("2026-11-23")["total"].stringValue())
         get("$dashboard?from=2026-11-24&until=2026-11-23", 400)
+    }
+
+    /** As chamadas (rota e corpo) partem juntas, como dois cliques ao mesmo tempo; devolve os status em ordem crescente. */
+    private fun raced(vararg calls: Pair<String, Any?>): List<Int> {
+        val barrier = CyclicBarrier(calls.size)
+        return Executors.newFixedThreadPool(calls.size).use { pool ->
+            pool.invokeAll(
+                calls.map { (path, body) ->
+                    Callable {
+                        barrier.await(10, TimeUnit.SECONDS)
+                        mvc.put(path) {
+                            with(admin)
+                            if (body != null) {
+                                contentType = MediaType.APPLICATION_JSON
+                                content = json.writeValueAsString(body)
+                            }
+                        }.andReturn().response.status
+                    }
+                },
+            ).map { it.get(20, TimeUnit.SECONDS) }.sorted()
+        }
+    }
+
+    private fun kits(sales: String) =
+        get("$sales/products").single()["balance"].let { b -> listOf("physical", "reserved", "available").map { b[it].intValue() } }
+
+    /** Volta ao 10/10, 2.3: as baixas de acabados têm teto no banco; sem saldo, recusam (409) em vez de estourar o CHECK. */
+    @Test fun finishedDebitsBeyondTheBalanceAreConflictsThatChangeNothing() {
+        put("/api/units/$plant/sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 30))
+        val factory = PlantId(plant)
+        val cancel = assertThrows<DomainError.Conflict> { transactions.execute { finished.cancelSale(factory, product, 1) } }
+        assertEquals("A reserva de kits é menor que a venda cancelada", cancel.message)
+        val inspect = assertThrows<DomainError.Conflict> { transactions.execute { finished.inspectReturn(factory, product, 1) } }
+        assertEquals("A devolução passa dos kits vendidos", inspect.message)
+        assertEquals(
+            listOf(0L, 0L, 0L),
+            db.queryForList("select sale_reserved,sold,sale_returned from finished_stock where plant_id=? and product_id=?", plant, product)
+                .single().values.map { (it as Number).toLong() },
+        )
+    }
+
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/sales/{id}/cancellation")
+    fun competingCancellationsOfASaleReleaseItsReserveOnce() {
+        val sales = "/api/units/$plant/sales"
+        put("$sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 30))
+        val sale = "$sales/${UUID.randomUUID()}"
+        put(sale, saleOf("date" to "2026-11-23", "productId" to product, "quantity" to 10, "channel" to "Loja", "unitPrice" to "40"))
+        assertEquals(listOf(30, 10, 20), kits(sales))
+        val cancellation = "$sale/cancellation" to mapOf("date" to "2026-11-23")
+        assertEquals(listOf(200, 200), raced(cancellation, cancellation))
+        assertEquals(listOf(30, 0, 30), kits(sales))
+    }
+
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/sales/{id}/dispatches/{dispatch}/inspections/{event}")
+    fun competingInspectionsCannotReturnMoreThanWasShipped() {
+        val sales = "/api/units/$plant/sales"
+        put("$sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 30))
+        val sale = "$sales/${UUID.randomUUID()}"
+        put(sale, saleOf("date" to "2026-11-23", "productId" to product, "quantity" to 10, "channel" to "Loja", "unitPrice" to "40"))
+        val dispatch = "$sale/dispatches/${UUID.randomUUID()}"
+        put(dispatch, mapOf("date" to "2026-11-24", "quantity" to 10))
+        val returned = mapOf("date" to "2026-11-27", "good" to 8, "damaged" to 0, "reason" to "Inspeção")
+        val inspections = List(2) { "$dispatch/inspections/${UUID.randomUUID()}" to returned }
+        assertEquals(listOf(200, 409), raced(*inspections.toTypedArray()))
+        assertEquals(listOf(28, 0, 28), kits(sales))
     }
 
     /** FA1: a venda cancelada (só a que nada expediu) sai de "Kits vendidos"; a que segue confirmada continua. */
