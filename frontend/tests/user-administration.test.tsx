@@ -2,6 +2,9 @@ import React from "react";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { UserAdministration } from "../packages/access/src";
+import { PeopleOverview } from "../packages/access/src/components/PeopleDirectory";
+import type { Administration } from "../packages/access/src/components/useAdministration";
+import type { Directory } from "../packages/access/src/domain/administration";
 import { ApiError } from "../packages/shared/src/api/http";
 import { renderWithPlant } from "./support/renderWithPlant";
 
@@ -383,6 +386,17 @@ test("seleciona outro usuário e reflete o perfil e o resumo fornecidos", async 
   fireEvent.click(screen.getByRole("button", { name: "Excluir usuário" }));
   fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
   expect(screen.getByRole("heading", { name: "João" })).toBeDefined();
+});
+
+test("a primeira pessoa da lista não toma o lugar de uma escolhida antes de o efeito rodar", async () => {
+  const setPerson = vi.fn();
+  const admin = { personId: "", setPerson, open: vi.fn(), select: vi.fn() } as unknown as Administration;
+  const listed = directory as unknown as Directory;
+  renderWithPlant(<PeopleOverview directory={listed} admin={admin} version={0} />, { api: server() });
+  await waitFor(() => expect(setPerson).toHaveBeenCalled());
+  const [choose] = setPerson.mock.calls[0];
+  expect(choose("p2")).toBe("p2");
+  expect(choose("")).toBe("p1");
 });
 
 test("preserva a edição do usuário e orienta como conferir a gravação após um 503", async () => {
