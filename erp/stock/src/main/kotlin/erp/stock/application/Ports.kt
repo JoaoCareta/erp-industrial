@@ -140,7 +140,7 @@ interface FinishedAccounts {
 }
 
 interface Separations {
-    fun effects(plant: PlantId): Map<UUID, AssemblyEffect>
+    fun effects(plant: PlantId, parts: Set<UUID>?): Map<UUID, AssemblyEffect>
 
     fun forOrders(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<Separation>>
 

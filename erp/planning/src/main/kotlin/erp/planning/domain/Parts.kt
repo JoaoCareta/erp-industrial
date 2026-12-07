@@ -11,6 +11,17 @@ import java.util.UUID
 /** Saldo de uma peça na fábrica: físico e a parte reservada para separações ou movimentos manuais. */
 data class PartBalance(val physical: Long = 0, val reserved: Long = 0) {
     val free get() = physical - reserved
+
+    companion object {
+        /**
+         * Peças concluídas no roteiro ([completed]), mais os movimentos manuais ([manual]), menos o que as separações já
+         * montaram ([used]); a reserva soma a manual e a das separações em aberto ([separating]). O que falta conta zero.
+         */
+        fun of(completed: Long?, manual: PartBalance?, used: Long?, separating: Long?): PartBalance {
+            val moved = manual ?: PartBalance()
+            return PartBalance((completed ?: 0) + moved.physical - (used ?: 0), moved.reserved + (separating ?: 0))
+        }
+    }
 }
 
 enum class PartMoveKind(override val key: String, val physical: Int, val reserved: Int) : Keyed {

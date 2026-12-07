@@ -40,7 +40,7 @@ class PartMoveService(
     fun move(group: GroupId, plant: PlantId, move: PartMove, actor: Actor): PartEvent {
         catalog.part(group, move.partId)
         assembly.lockParts(plant, listOf(move.partId))
-        val current = planning.balances(group, plant)[move.partId] ?: PartBalance()
+        val current = planning.balances(group, plant, setOf(move.partId))[move.partId] ?: PartBalance()
         val (event, isNew) = PartLedger(movements.forMove(plant, move.id, move.partId)).move(move, current)
         if (isNew) {
             movements.insert(plant, event, actor)

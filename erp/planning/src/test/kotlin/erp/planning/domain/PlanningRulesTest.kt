@@ -29,6 +29,15 @@ class PlanningRulesTest {
     private fun event(move: PartMove, physical: Int, reserved: Int) =
         PartEvent(move.id, part, move.kind, move.quantity, physical, reserved, move.reason, move.origin)
 
+    /** Volta ao 10/10, 3.3: o saldo de uma peça soma o roteiro e os movimentos e desconta o que as separações montaram. */
+    @Test fun aPartBalanceAddsTheRoutingAndManualMovesAndTakesWhatSeparationsUsed() {
+        val balance = PartBalance.of(completed = 40, manual = PartBalance(5, 2), used = 12, separating = 8)
+        assertEquals(PartBalance(33, 10), balance)
+        assertEquals(23, balance.free)
+        assertEquals(PartBalance(0, 0), PartBalance.of(null, null, null, null))
+        assertEquals(PartBalance(7, 0), PartBalance.of(7, null, null, null))
+    }
+
     @Test fun movesApplyTheirEffectWithinFreeAndManualReserve() {
         val empty = PartLedger(emptyList())
         val (opening, created) = empty.move(move(PartMoveKind.OPENING, 10), PartBalance())

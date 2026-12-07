@@ -70,7 +70,7 @@ class SeparationService(
         val legacy by lazy { sheets.sheet(group, order.productId, order.version).pieces }
         val parts = order.pieces.mapIndexed { index, piece -> (piece.partId ?: checkNotNull(legacy[index].partId)) to piece.perKit }.toMap()
         assembly.lockParts(plant, parts.keys)
-        val balances = planning.balances(group, plant)
+        val balances = planning.balances(group, plant, parts.keys)
         parts.entries.forEachIndexed { index, (part, perKit) ->
             ensureNoConflict((balances[part]?.free ?: 0) >= kits.toLong() * perKit) {
                 "Saldo livre insuficiente para ${order.pieces[index].name}"

@@ -171,7 +171,8 @@ data class AssemblyEffect(val used: Long, val reserved: Long)
 
 /** Separações de peças para montagem. O bloqueio da OS precede os das contas das peças. */
 interface AssemblyStock {
-    fun effects(plant: PlantId): Map<UUID, AssemblyEffect>
+    /** O que as separações montaram e reservaram de cada peça; com [parts], só delas. */
+    fun effects(plant: PlantId, parts: Set<UUID>? = null): Map<UUID, AssemblyEffect>
 
     fun forOrder(plant: PlantId, order: UUID): List<Separation>
 

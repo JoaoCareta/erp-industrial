@@ -692,6 +692,7 @@ class|erp.planning.application.AssemblyOrder
 class|erp.planning.application.PartMoveService
 class|erp.planning.application.PartPlanning
 class|erp.planning.application.PieceMovements
+class|erp.planning.application.PieceMovements$DefaultImpls
 class|erp.planning.application.PlanningServicesKt
 class|erp.planning.application.Replenishment
 class|erp.planning.application.Restock
@@ -700,6 +701,7 @@ class|erp.planning.application.SeparationServicesKt
 class|erp.planning.domain.Capacity
 class|erp.planning.domain.KitPart
 class|erp.planning.domain.PartBalance
+class|erp.planning.domain.PartBalance$Companion
 class|erp.planning.domain.PartCapacity
 class|erp.planning.domain.PartEntry
 class|erp.planning.domain.PartEvent

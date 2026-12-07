@@ -68,11 +68,11 @@ class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedP
         return Page.ofKeyed(rows) { entry, created -> listOf(created, entry.id) }
     }
 
-    override fun totals(plant: PlantId): Map<UUID, PartBalance> = db.query(
-        "select part_id,sum(physical_delta) physical,sum(reserved_delta) reserved from piece_movement where plant_id=? group by part_id",
-        { row, _ -> row.getObject("part_id", UUID::class.java) to PartBalance(row.getLong("physical"), row.getLong("reserved")) },
-        plant.value,
-    ).toMap()
+    override fun totals(plant: PlantId, parts: Set<UUID>?): Map<UUID, PartBalance> = named.query(
+        """select part_id,sum(physical_delta) physical,sum(reserved_delta) reserved from piece_movement
+            where plant_id=:plant and (:allParts or part_id in (:parts)) group by part_id""",
+        mapOf("plant" to plant.value, "allParts" to (parts == null), "parts" to parts.orEmpty().ifEmpty { setOf(UUID(0, 0)) }),
+    ) { row, _ -> row.getObject("part_id", UUID::class.java) to PartBalance(row.getLong("physical"), row.getLong("reserved")) }.toMap()
 
     override fun insert(plant: PlantId, event: PartEvent, actor: Actor) = with(event) {
         db.update(

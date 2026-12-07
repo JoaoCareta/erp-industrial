@@ -142,7 +142,7 @@ class FinishedStockService(private val accounts: FinishedAccounts) : FinishedSto
 
 @Service
 class AssemblyStockService(private val separations: Separations) : AssemblyStock {
-    override fun effects(plant: PlantId): Map<UUID, AssemblyEffect> = separations.effects(plant)
+    override fun effects(plant: PlantId, parts: Set<UUID>?): Map<UUID, AssemblyEffect> = separations.effects(plant, parts)
 
     override fun forOrder(plant: PlantId, order: UUID): List<Separation> = separations.forOrders(plant, listOf(order))[order].orEmpty()
 
