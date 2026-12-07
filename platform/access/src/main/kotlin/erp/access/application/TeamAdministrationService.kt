@@ -12,10 +12,10 @@ import erp.access.domain.SectorInput
 import erp.access.domain.TeamInput
 import erp.access.domain.replayedCreation
 import erp.access.domain.requireRevision
+import erp.access.domain.requireSectorUnused
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.notFound
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -68,12 +68,8 @@ class TeamAdministrationService(
     fun createSector(actor: Actor, plant: PlantId, input: SectorInput): Sector {
         gate.lockedGroup(actor, plant)
         input.validate()
-        val sectors = policies.sectors(plant)
         val sector = Sector(input.id, input.trimmedName, input.productionStep)
-        if (sector in sectors) return sector
-        ensureNoConflict(sectors.none { it.id == input.id || it.name.equals(input.trimmedName, ignoreCase = true) }) {
-            "Já existe um setor com esse nome"
-        }
+        if (!sector.isNewAmong(policies.sectors(plant))) return sector
         teams.createSector(plant, sector)
         gate.done(actor, AuditAction.SECTOR_CREATE, plant, input.id, input.trimmedName)
         return sector
@@ -83,17 +79,17 @@ class TeamAdministrationService(
     fun markSector(actor: Actor, plant: PlantId, id: String, change: SectorChange): Sector {
         gate.lockedGroup(actor, plant)
         val sector = policies.sectors(plant).find { it.id == id } ?: throw DomainError.NotFound("Setor não encontrado")
-        if (sector.productionStep == change.productionStep) return sector
+        val marked = sector.marked(change) ?: return sector
         teams.markSector(plant, id, change.productionStep)
         gate.done(actor, AuditAction.SECTOR_UPDATE, plant, id, "productionStep=${change.productionStep}")
-        return sector.copy(productionStep = change.productionStep)
+        return marked
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun deleteSector(actor: Actor, plant: PlantId, id: String) {
         gate.lockedGroup(actor, plant)
         if (id !in gate.sectorIds(plant)) throw DomainError.NotFound("Setor não encontrado")
-        ensureNoConflict(!teams.sectorInUse(plant, id)) { "Setor em uso por equipes ou regras pessoais" }
+        requireSectorUnused(teams.sectorInUse(plant, id))
         teams.removeSector(plant, id)
         gate.done(actor, AuditAction.SECTOR_REMOVE, plant, id)
     }

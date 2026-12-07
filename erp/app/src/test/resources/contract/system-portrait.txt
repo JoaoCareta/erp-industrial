@@ -450,7 +450,6 @@ class|erp.access.application.TeamRepository
 class|erp.access.application.TenantLoginQuery
 class|erp.access.application.TenantRepository
 class|erp.access.application.WorkContextQuery
-class|erp.access.application.WorkContextQueryKt
 class|erp.access.domain.AccessKt
 class|erp.access.domain.AdminPerson
 class|erp.access.domain.AdminProfile
@@ -465,6 +464,8 @@ class|erp.access.domain.Capability
 class|erp.access.domain.Decision
 class|erp.access.domain.DirectoryView
 class|erp.access.domain.EffectiveModule
+class|erp.access.domain.IdentityChange
+class|erp.access.domain.IdentityChangeKt
 class|erp.access.domain.JoiningMember
 class|erp.access.domain.MembershipChange
 class|erp.access.domain.MembershipChange$Companion
@@ -492,6 +493,7 @@ class|erp.access.domain.TenantLogins
 class|erp.access.domain.TenantRealm
 class|erp.access.domain.WorkContext
 class|erp.access.domain.WorkUnit
+class|erp.access.domain.WorkstationKt
 class|erp.costs.adapters.persistence.JdbcInternalCosts
 class|erp.costs.adapters.persistence.JdbcSalesChannels
 class|erp.costs.adapters.persistence.JdbcSalesChannelsKt

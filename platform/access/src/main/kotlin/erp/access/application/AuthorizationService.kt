@@ -15,10 +15,10 @@ import erp.access.domain.AuditAction
 import erp.access.domain.Authority
 import erp.access.domain.DEFAULT_TIME_ZONE
 import erp.access.domain.OPERATIONS_ADMINISTRATION
-import erp.access.domain.PermissionCatalog
 import erp.access.domain.TeamMember
 import erp.access.domain.WorkContext
 import erp.access.domain.WorkUnit
+import erp.access.domain.opensUnprojected
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -127,11 +127,7 @@ class AuthorizationService(private val policies: PolicyRepository, private val d
      */
     @Transactional(readOnly = true)
     fun requireUnprojected(actor: Actor, plant: PlantId, module: String) {
-        val person = authority(actor, plant)
-        if (!person.managed || person.administrator) return
-        val model = PermissionCatalog.modules.find { it.id == module } ?: denials.deny(actor, module, plant.value)
-        val grant = person.scope("$module.open")
-        if (!grant.unrestricted || !model.fields.all { grant.allowsField(it.key) }) denials.deny(actor, module, plant.value)
+        if (!authority(actor, plant).opensUnprojected(module)) denials.deny(actor, module, plant.value)
     }
 
     /** Sem setor, a ação precisa valer na fábrica inteira; com setor, naquele setor. */
@@ -140,7 +136,7 @@ class AuthorizationService(private val policies: PolicyRepository, private val d
         val person = authority(actor, plant)
         val grant = person.scope(action)
         if (!grant.granted) denials.deny(actor, action, plant.value)
-        if (if (sector == null) !grant.unrestricted else !grant.allows(sector)) denials.deny(actor, action, "$plant/${sector.orEmpty()}")
+        if (!grant.reaches(sector)) denials.deny(actor, action, "$plant/${sector.orEmpty()}")
         return PlantAccess(plant, grant.group, actor, policies.accountName(person.accountId))
     }
 

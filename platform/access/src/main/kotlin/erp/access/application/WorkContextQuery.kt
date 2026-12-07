@@ -14,13 +14,14 @@ import erp.access.api.RecordScope
 import erp.access.domain.AuditAction
 import erp.access.domain.Authority
 import erp.access.domain.DEFAULT_TIME_ZONE
-import erp.access.domain.OPERATIONS_ADMINISTRATION
 import erp.access.domain.PermissionCatalog
 import erp.access.domain.PlantUnit
 import erp.access.domain.RevisionFacts
 import erp.access.domain.TeamMember
 import erp.access.domain.WorkContext
 import erp.access.domain.WorkUnit
+import erp.access.domain.groupWideOnly
+import erp.access.domain.visibleActions
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -62,12 +63,7 @@ class WorkContextQuery(private val policies: PolicyRepository, private val accou
 
     private fun unit(unit: PlantUnit, person: Authority, legacy: Map<PlantId, List<String>>, facts: Map<PlantId, RevisionFacts>): WorkUnit {
         val plant = PlantId(unit.id)
-        val actions = if (person.managed) {
-            person.advertised()
-        } else {
-            legacy[plant].orEmpty() +
-                if (person.administrator) listOf(OPERATIONS_ADMINISTRATION, Permission.ADMIN_OPEN.key) else emptyList()
-        }
+        val actions = person.visibleActions(legacy[plant].orEmpty())
         val team = person.scope(Permission.TEAM_OPEN)
         return WorkUnit(
             unit.id,
@@ -81,25 +77,12 @@ class WorkContextQuery(private val policies: PolicyRepository, private val accou
         )
     }
 
-    /**
-     * Catálogo e fichas valem para o grupo: a tela só oferece editar e publicar a quem pode em todas as unidades dele.
-     * As unidades da conta são todas do grupo dela.
-     */
+    /** As unidades da conta são todas do grupo dela. */
     private fun groupWideOnlyEverywhere(units: List<Pair<GroupId, WorkUnit>>): List<WorkUnit> {
         val group = units.firstOrNull()?.first ?: return emptyList()
-        val plants = accounts.plants(group).map { it.value }
-        val peers = units.associate { it.second.id to it.second }
-        return units.map { (_, unit) ->
-            unit.copy(
-                actions = unit.actions.filter { action ->
-                    action !in GROUP_WIDE_ACTIONS || plants.all { peers[it]?.actions?.contains(action) == true }
-                },
-            )
-        }
+        return groupWideOnly(units.map { it.second }, accounts.plants(group).map { it.value })
     }
 }
-
-private val GROUP_WIDE_ACTIONS = setOf(Permission.ENGINEERING_EDIT.key, Permission.ENGINEERING_PUBLISH.key)
 
 /** Integrantes do setor. Os nomes são um campo protegido (`team.data.people`) do mesmo setor. */
 @Service

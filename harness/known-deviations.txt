@@ -5,12 +5,7 @@ batchesUseInChunk|JdbcInternalCosts.kt: override fun estimates(plant: PlantId, o
 batchesUseInChunk|JdbcSalesChannels.kt: override fun activeTerms(plant: PlantId, products: Collection<UUID>): List<ChannelTerms> = products.chunked(250).flatMap { ids ->
 batchesUseInChunk|ProductionRows.kt: internal const val CHUNK = 500
 refusalsAreBornInTheDomain|PersonAdministrationService.kt: ensure(input.trimmedLogin.isNotEmpty() && input.temporaryPassword != null) {
-refusalsAreBornInTheDomain|PersonIdentity.kt: ensure(editedLogin.isNotEmpty() || prior.login.isEmpty()) { "Informe o login do usuário" }
-refusalsAreBornInTheDomain|PersonIdentity.kt: conflict("Um administrador não redefine a senha de outro administrador")
-refusalsAreBornInTheDomain|PersonIdentity.kt: if (accounts.loginTaken(issuer, login, id)) conflict("Login já cadastrado")
 refusalsAreBornInTheDomain|ProfileAdministrationService.kt: conflict("Já existe um perfil com esse nome")
-refusalsAreBornInTheDomain|TeamAdministrationService.kt: ensureNoConflict(sectors.none { it.id == input.id || it.name.equals(input.trimmedName, ignoreCase = true) }) {
-refusalsAreBornInTheDomain|TeamAdministrationService.kt: ensureNoConflict(!teams.sectorInUse(plant, id)) { "Setor em uso por equipes ou regras pessoais" }
 refusalsAreBornInTheDomain|MaterialLedgerService.kt: conflict("Registre o inventário inicial antes de informar o custo")
 refusalsAreBornInTheDomain|MaterialLedgerService.kt: ensureNoConflict(!accounts.requestUsedByOtherMaterial(plant, posting.request, material)) {
 refusalsAreBornInTheDomain|ProductionStockServices.kt: ensureNoConflict(reservations.consume(plant, materialId, orderId, quantity)) { "Saldo reservado insuficiente para esta OS" }

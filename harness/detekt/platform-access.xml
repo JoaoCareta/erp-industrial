@@ -5,8 +5,6 @@
     <ID>ComplexCondition:KeycloakDirectory.kt:KeycloakDirectory$match != null &amp;&amp; match.path("username").asString("").equals(login, ignoreCase = true) &amp;&amp; match.path("attributes").path("erpAccountId").singleOrNull()?.asString("") == accountId.toString()</ID>
     <ID>CyclomaticComplexMethod:AdministrationGate.kt:AdministrationGate$fun logProfile</ID>
     <ID>CyclomaticComplexMethod:AdministrationGate.kt:AdministrationGate$fun person: AdminPerson</ID>
-    <ID>CyclomaticComplexMethod:AuthorizationService.kt:AuthorizationService$@Transactional(readOnly = true) fun requireUnprojected</ID>
-    <ID>CyclomaticComplexMethod:AuthorizationService.kt:AuthorizationService$@Transactional(readOnly = true) override fun require: PlantAccess</ID>
     <ID>CyclomaticComplexMethod:JdbcPolicies.kt:JdbcPolicyRepository$override fun load: Authority?</ID>
     <ID>CyclomaticComplexMethod:JdbcTenants.kt:JdbcTenants$override fun jwks: String?</ID>
     <ID>CyclomaticComplexMethod:KeycloakDirectory.kt:DirectorySettings$fun secretFor: String?</ID>
@@ -19,9 +17,7 @@
     <ID>CyclomaticComplexMethod:PersonAdministrationService.kt:PersonAdministrationService$private fun saved: AdminPerson</ID>
     <ID>CyclomaticComplexMethod:PersonAdministrationService.kt:PersonAdministrationService$private fun setTeams</ID>
     <ID>CyclomaticComplexMethod:PersonAdministrationService.kt:PersonAdministrationService$private fun validated: AdminPerson?</ID>
-    <ID>CyclomaticComplexMethod:PersonIdentity.kt:PersonIdentity$fun change: DirectoryChange</ID>
     <ID>CyclomaticComplexMethod:TeamAdministrationService.kt:TeamAdministrationService$private fun saved: AdminTeam</ID>
     <ID>CyclomaticComplexMethod:UnitProjectionGuard.kt:UnitProjectionGuard$override fun preHandle: Boolean</ID>
-    <ID>CyclomaticComplexMethod:WorkContextQuery.kt:WorkContextQuery$@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ) fun context: WorkContext</ID>
   </CurrentIssues>
 </SmellBaseline>
