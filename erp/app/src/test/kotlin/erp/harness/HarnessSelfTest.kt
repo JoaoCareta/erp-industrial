@@ -254,6 +254,16 @@ class HarnessSelfTest {
         ),
     )
 
+    @Test fun noQueryPerRow() {
+        val perRow = (1..3).flatMap {
+            listOf(QueryLog.Query("select a from t where id = ?", listOf(it)), QueryLog.Query("update t", listOf(it)))
+        }
+        assertEquals(listOf("GET /x repete select a from t where id = ?"), QueryLog.repeatedReads("GET /x", perRow))
+        assertEquals(emptyList<String>(), QueryLog.repeatedReads("GET /x", perRow.take(2 * QueryLog.REPEAT_MAX)))
+        val same = List(5) { QueryLog.Query("select a from t where id = ?", listOf(1)) }
+        assertEquals(emptyList<String>(), QueryLog.repeatedReads("GET /x", same))
+    }
+
     @Test fun onlyTheOwnerQueriesItsTables() = assertCites(
         "QueryFixture.kt cita item",
         TableOwnershipTest.onlyTheOwnerQueriesItsTables(

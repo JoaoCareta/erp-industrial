@@ -27,4 +27,17 @@ object KnownDeviations {
         }
         return unexpected
     }
+
+    /**
+     * Para as regras medidas na integração, que cada classe de teste vê só em parte: o que [rule] acusou fora da lista. Tudo
+     * o que ela acusou se acumula em `build/known-deviations/<regra>.txt`, já no formato da lista.
+     */
+    fun unlisted(rule: String, violations: List<String>, root: File = RepoFiles.root): List<String> {
+        if (violations.isEmpty()) return emptyList()
+        val seen = File("build/known-deviations").apply { mkdirs() }.resolve("$rule.txt")
+        val lines = (seen.takeIf { it.isFile }?.readLines().orEmpty() + violations.map { "$rule|$it" }).distinct().sorted()
+        seen.writeText(lines.joinToString("") { "$it\n" })
+        val known = of(rule, root)
+        return violations.filterNot { it in known }
+    }
 }
