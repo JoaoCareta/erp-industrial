@@ -24,6 +24,7 @@ import erp.access.application.AdministrationGate
 import erp.access.application.AuthorizationService
 import erp.access.domain.PermissionCatalog
 import erp.harness.KnownDeviations
+import erp.harness.LoopCalls
 import erp.harness.RepoFiles
 import erp.shared.kernel.Keyed
 import erp.shared.web.PUBLIC_ROUTES
@@ -120,6 +121,8 @@ class BoundariesTest {
     }
 
     @Test fun batchesUseInChunk() = assertKnown("batchesUseInChunk", batchesUseInChunk(RepoFiles.kotlinMain()))
+
+    @Test fun noQueryInALoop() = assertKnown("noQueryInALoop", noQueryInALoop(classes))
 
     /** As regras novas reprovam o que não está em `harness/known-deviations.txt` e a linha da lista que já foi corrigida. */
     private fun assertKnown(rule: String, violations: List<String>) =
@@ -331,5 +334,27 @@ class BoundariesTest {
         /** Lote de ids num `in (...)` usa o `IN_CHUNK` do kernel: um tamanho escrito à mão, ou outra constante, diverge dele. */
         fun batchesUseInChunk(files: List<File>): List<String> =
             cases(outsideTheKernel(files), Regex("""\.chunked\(\s*\d|const val \w*CHUNK"""))
+
+        /**
+         * Leitura dentro de laço é N+1: a consulta roda uma vez por elemento. Reprova, em `application`, a chamada a uma
+         * porta (interface de `application` ou da `api` de um contexto) dentro de `for`, `forEach` ou `map`, direta ou por
+         * outro método da classe ([LoopCalls]). Gravar e travar em laço não são leituras e ficam fora.
+         */
+        fun noQueryInALoop(classes: JavaClasses): List<String> = classes.filter { useCases.matches(it.packageName) }.flatMap { type ->
+            LoopCalls.of(type.reflect(), ::isReadPort).map { call ->
+                "${type.name.substringAfterLast('.')}.${call.method} lê ${call.owner.substringAfterLast('/')}.${call.name} num laço"
+            }
+        }
+
+        private val useCases = Regex("""erp\.\w+\.application""")
+        private val port = Regex("""erp/\w+/(application|api)/\w+""")
+        private val writes = Regex(
+            """^(insert|save|record|store|update|delete|remove|add|append|write|lock|open|publish|create|mark|replace|reserve|""" +
+                """release|relinquish|consume|register|close|cancel|link|assign|advance|changed|notify)""",
+        )
+
+        /** Leitura é a chamada a uma porta que devolve algo e cujo nome não é de gravação nem de trava. */
+        private fun isReadPort(owner: String, name: String, descriptor: String) = port.matches(owner) && !descriptor.endsWith(")V") &&
+            !writes.containsMatchIn(name) && runCatching { Class.forName(owner.replace('/', '.')).isInterface }.getOrDefault(false)
     }
 }

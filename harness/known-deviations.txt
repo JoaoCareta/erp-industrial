@@ -4,3 +4,19 @@
 batchesUseInChunk|JdbcInternalCosts.kt: override fun estimates(plant: PlantId, orders: Collection<UUID>): Map<UUID, BigDecimal> = orders.chunked(250).flatMap { ids ->
 batchesUseInChunk|JdbcSalesChannels.kt: override fun activeTerms(plant: PlantId, products: Collection<UUID>): List<ChannelTerms> = products.chunked(250).flatMap { ids ->
 batchesUseInChunk|ProductionRows.kt: internal const val CHUNK = 500
+noQueryInALoop|SalesService.terms lê SalesChannelDirectory.terms num laço
+noQueryInALoop|SalesService.products lê FinishedStock.balance num laço
+noQueryInALoop|SeparationService.choices lê ProductionOrders.receivedKits num laço
+noQueryInALoop|ReservationService.reserve lê MaterialAccounts.physical num laço
+noQueryInALoop|WorkContextQuery.context lê PolicyRepository.load num laço
+noQueryInALoop|WorkContextQuery.context lê AccountReader.legacyActions num laço
+noQueryInALoop|WorkContextQuery.context lê PolicyRepository.memberships num laço
+noQueryInALoop|WorkContextQuery.groupWideOnlyEverywhere lê AccountReader.plants num laço
+noQueryInALoop|PersonAdministrationService.validated lê TeamRepository.team num laço
+noQueryInALoop|PersonIdentity.administratorAnywhere lê PolicyRepository.load num laço
+noQueryInALoop|OutsourcingService.list lê ProductionOrders.get num laço
+noQueryInALoop|AuthorizationService.requireGroup lê PolicyRepository.account num laço
+noQueryInALoop|AuthorizationService.requireGroup lê PolicyRepository.load num laço
+noQueryInALoop|AuthorizationService.requireGroup lê PolicyRepository.accountName num laço
+noQueryInALoop|AdministrationQuery.view lê TeamRepository.team num laço
+noQueryInALoop|TeamAdministrationService.saved lê PersonPolicyRepository.hasPolicy num laço

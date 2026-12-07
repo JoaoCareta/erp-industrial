@@ -10,6 +10,7 @@ import erp.costs.api.CycleBackFixture
 import erp.stock.application.CycleFixture
 import erp.stock.application.JdbcFixture
 import erp.stock.application.LeakFixture
+import erp.stock.application.LoopFixture
 import erp.stock.application.RouteFixture
 import erp.stock.domain.TransactionalFixture
 import erp.stock.domain.UnkeyedFixture
@@ -118,6 +119,13 @@ class HarnessSelfTest {
         val violations = BoundariesTest.batchesUseInChunk(listOf(file("ChunkFixture.kt", text)))
         assertCites("ChunkFixture.kt: const val CHUNK", violations)
         assertCites("ChunkFixture.kt: val x = ids.chunked(250)", violations)
+    }
+
+    @Test fun noQueryInALoop() {
+        val violations = BoundariesTest.noQueryInALoop(classes(LoopFixture::class.java))
+        assertCites("LoopFixture.direct lê MaterialAccounts.find num laço", violations)
+        assertCites("LoopFixture.indirect lê MaterialAccounts.physical num laço", violations)
+        assertTrue(violations.none { "lock" in it }, "travar em laço não é leitura: $violations")
     }
 
     @Test fun knownDeviationsAcceptOnlyListedCasesAndShrink() {
