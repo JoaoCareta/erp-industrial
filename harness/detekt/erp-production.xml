@@ -1,0 +1,18 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:ProductionVisibility.kt:ProductionVisibility$step == piece.steps.last() &amp;&amp; piece.includesLastStep != false &amp;&amp; step.completed != "0"</ID>
+    <ID>CyclomaticComplexMethod:JdbcRecounts.kt:JdbcRecounts$override fun page: Page&lt;StoredRecount&gt;</ID>
+    <ID>CyclomaticComplexMethod:OrderLifecycle.kt:OrderLifecycle$@Transactional(isolation = Isolation.READ_COMMITTED) fun close: OrderView</ID>
+    <ID>CyclomaticComplexMethod:OrderService.kt:OrderService$override fun completedParts: Map&lt;UUID, Long&gt;</ID>
+    <ID>CyclomaticComplexMethod:ProductionVisibility.kt:ProductionVisibility$fun execution: Execution</ID>
+    <ID>CyclomaticComplexMethod:ProductionVisibility.kt:ProductionVisibility$fun preview: BoardPreview</ID>
+    <ID>CyclomaticComplexMethod:ProductionVisibility.kt:ProductionVisibility$fun projection</ID>
+    <ID>CyclomaticComplexMethod:ProductionVisibility.kt:ProductionVisibility$fun report: Execution</ID>
+    <ID>CyclomaticComplexMethod:ProductionVisibility.kt:ProductionVisibility$private fun collectPreview</ID>
+    <ID>CyclomaticComplexMethod:ReceiptServices.kt:ReceiptService$private fun receiveKits: FinishedBalance</ID>
+    <ID>CyclomaticComplexMethod:ReceiptServices.kt:RecountService$@Transactional(isolation = Isolation.READ_COMMITTED) fun recount: Correction</ID>
+    <ID>CyclomaticComplexMethod:ReceiptServices.kt:RecountService$@Transactional(isolation = Isolation.READ_COMMITTED) fun resolve: Correction</ID>
+  </CurrentIssues>
+</SmellBaseline>

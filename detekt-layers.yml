@@ -1,0 +1,9 @@
+# Segunda passada do detekt, só em application e adapters (ADR 0013): o serviço carrega, chama a regra do domínio e grava;
+# o adaptador só converte. A decisão mora no domínio, que segue o detekt.yml.
+complexity:
+  CyclomaticComplexMethod:
+    active: true
+    allowedComplexity: 3
+  ComplexCondition:
+    active: true
+    allowedConditions: 2

@@ -1,0 +1,9 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:OutsourcingService.kt:OutsourcingService$delivery.returned &gt; 0 &amp;&amp; !kit &amp;&amp; target != null</ID>
+    <ID>CyclomaticComplexMethod:OutsourcingService.kt:OutsourcingService$@Transactional(isolation = Isolation.READ_COMMITTED) fun dispatch: Shipment</ID>
+    <ID>CyclomaticComplexMethod:OutsourcingService.kt:OutsourcingService$@Transactional(isolation = Isolation.READ_COMMITTED) fun receive: Shipment</ID>
+  </CurrentIssues>
+</SmellBaseline>
