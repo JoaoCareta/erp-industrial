@@ -2011,6 +2011,44 @@ class ProductionOrderTest @Autowired constructor(
         )
     }
 
+    /**
+     * Volta ao 10/10, 9.4: o pendente do resumo é a conta de `ExternalLot.pending` copiada no SQL. Com perda e complemento
+     * nos dois contratos, ele é a soma do pendente de cada lote, que o domínio calcula.
+     */
+    @Test fun theSummaryPendingIsTheSumOfEachLotPending() {
+        publish()
+        val order = UUID.randomUUID()
+        put("$base/$order", command(kits = 10))
+        put("$base/$order/release")
+        val root = "/api/units/$plant/outsourcing"
+        val kits = "$root/${UUID.randomUUID()}"
+        val lot = mapOf("orderId" to order, "contractUnit" to "kit", "unitPrice" to "2", "partner" to "Oficina", "date" to "2026-11-25")
+        put(kits, lot + mapOf("quantity" to 10))
+        put("$kits/returns/${UUID.randomUUID()}", mapOf("date" to "2026-11-26", "returned" to 3, "lost" to 2, "note" to "Conferência"))
+        put("$kits/supplements/${UUID.randomUUID()}", mapOf("date" to "2026-11-27", "quantity" to 1, "note" to "Reposição"))
+        val pieces = UUID.randomUUID()
+        db.update(
+            """insert into external_shipment(plant_id,id,order_id,piece_index,partner,shipped,quantity,unit_price,
+            actor_subject,actor_issuer,contract_unit,release_on_completion)
+            values(?,?,?,0,'Oficina anterior','2026-11-25',10,2,?,?,'piece',false)""",
+            plant,
+            pieces,
+            order,
+            account.toString(),
+            System.getenv("OIDC_ISSUER"),
+        )
+        put("$root/$pieces/returns/${UUID.randomUUID()}", mapOf("date" to "2026-11-26", "returned" to 6, "lost" to 1, "note" to "Parcial"))
+        val lots = get(root)["items"].toList()
+        val summary = get("$root/summary").toList()
+        assertEquals(listOf("kit", "piece"), summary.map { it["contractUnit"].stringValue() })
+        assertEquals(listOf(7L, 3L), summary.map { it["pending"].longValue() })
+        summary.forEach { row ->
+            val unit = row["contractUnit"].stringValue()
+            val each = lots.filter { it["contractUnit"].stringValue() == unit }.sumOf { it["pending"].longValue() }
+            assertEquals(each, row["pending"].longValue())
+        }
+    }
+
     @Test fun managementTotalsAndRowsRequireBothCurrentPlantGrants() {
         val viewerId = UUID.randomUUID()
         val viewer = user(viewerId)
