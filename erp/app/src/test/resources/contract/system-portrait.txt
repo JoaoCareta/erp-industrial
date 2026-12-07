@@ -649,6 +649,7 @@ class|erp.engineering.domain.SheetKt
 class|erp.engineering.domain.SheetLimits
 class|erp.engineering.domain.StockOutput
 class|erp.outsourcing.adapters.persistence.JdbcExternalLots
+class|erp.outsourcing.adapters.persistence.JdbcExternalLotsKt
 class|erp.outsourcing.adapters.web.OutsourcingController
 class|erp.outsourcing.adapters.web.ReturnInput
 class|erp.outsourcing.adapters.web.ShipmentInput

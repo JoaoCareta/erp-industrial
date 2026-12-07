@@ -144,8 +144,3 @@ capsComeFromTheKernel|InternalCost.kt: "Informe o custo total apurado da OS em r
 capsComeFromTheKernel|InternalCost.kt: "Informe um custo provisório em reais com até duas casas decimais, até R$ 1 bilhão"
 capsComeFromTheKernel|Sale.kt: "Informe um preço com até duas casas decimais, até R$ 1 bilhão"
 contractsAndFilesStaySmall|Permissions.kt tem 256 linhas
-readsUseAKey|external_return: select * from external_lot_balance where plant_id=? and pending>0
-readsUseAKey|external_return: select coalesce(sum(b.pending),0) from external_lot_balance b join external_shipment s on s.plant_id=b.plant_id and s.id=b.id where s.plant_id=? and s.order_id=
-readsUseAKey|external_return: select coalesce(sum(pending),0) from external_lot_balance where plant_id=? and order_id=? and contract_unit='kit'
-readsUseAKey|external_return: select s.contract_unit,count(*) lots,sum(s.quantity) planned,sum(b.delivered) delivered,sum(b.lost) lost, sum(if(s.release_on_completion,s.quantity-b.delivered,
-readsUseAKey|external_supplement: select s.contract_unit,count(*) lots,sum(s.quantity) planned,sum(b.delivered) delivered,sum(b.lost) lost, sum(if(s.release_on_completion,s.quantity-b.delivered,

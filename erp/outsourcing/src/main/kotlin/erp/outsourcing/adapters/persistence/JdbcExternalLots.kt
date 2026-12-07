@@ -25,6 +25,16 @@ import java.sql.ResultSet
 import java.time.LocalDate
 import java.util.UUID
 
+/*
+ * O saldo de cada lote `s`, com a mesma conta da view `external_lot_balance`, lido pela chave do lote: a view soma os
+ * retornos da tabela inteira antes de filtrar a fábrica.
+ */
+private const val OF_LOT = "plant_id=s.plant_id and shipment_id=s.id"
+private const val DELIVERED = "(select coalesce(sum(returned),0) from external_return where $OF_LOT)"
+private const val LOST = "(select coalesce(sum(lost),0) from external_return where $OF_LOT)"
+private const val SUPPLIED = "(select coalesce(sum(quantity),0) from external_supplement where $OF_LOT)"
+private const val PENDING = "s.quantity-$DELIVERED-if(s.release_on_completion,0,$LOST)"
+
 @Repository
 class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
     override fun lots(plant: PlantId, id: UUID?): List<ExternalLot> =
@@ -52,12 +62,11 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
     }
 
     override fun summary(plant: PlantId): List<LotSummary> = db.query(
-        """select s.contract_unit,count(*) lots,sum(s.quantity) planned,sum(b.delivered) delivered,sum(b.lost) lost,
-        sum(if(s.release_on_completion,s.quantity-b.delivered,s.quantity-b.delivered-b.lost+coalesce(x.supplied,0))) pending
-        from external_shipment s join external_lot_balance b on b.plant_id=s.plant_id and b.id=s.id
-        left join (select plant_id,shipment_id,sum(quantity) supplied from external_supplement group by plant_id,shipment_id) x
-        on x.plant_id=s.plant_id and x.shipment_id=s.id
-        where s.plant_id=? group by s.contract_unit order by s.contract_unit""",
+        """select contract_unit,count(*) lots,sum(quantity) planned,sum(delivered) delivered,sum(lost) lost,
+        sum(if(release_on_completion,quantity-delivered,quantity-delivered-lost+supplied)) pending
+        from (select s.contract_unit,s.quantity,s.release_on_completion,$DELIVERED delivered,$LOST lost,$SUPPLIED supplied
+            from external_shipment s where s.plant_id=?) b
+        group by contract_unit order by contract_unit""",
         { row, _ ->
             LotSummary(
                 row.getString("contract_unit"),
@@ -124,7 +133,7 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
     ).singleOrNull()
 
     override fun pendingKits(plant: PlantId, order: UUID): Long = db.one(
-        "select coalesce(sum(pending),0) from external_lot_balance where plant_id=? and order_id=? and contract_unit='kit'",
+        "select coalesce(sum($PENDING),0) from external_shipment s where s.plant_id=? and s.order_id=? and s.contract_unit='kit'",
         Long::class.java,
         plant.value,
         order,
@@ -138,29 +147,29 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
     )
 
     override fun pendingPieces(plant: PlantId, order: UUID, pieceIndex: Int): Long = db.one(
-        """select coalesce(sum(b.pending),0) from external_lot_balance b join external_shipment s
-        on s.plant_id=b.plant_id and s.id=b.id where s.plant_id=? and s.order_id=? and s.piece_index=?""",
+        "select coalesce(sum($PENDING),0) from external_shipment s where s.plant_id=? and s.order_id=? and s.piece_index=?",
         Long::class.java,
         plant.value,
         order,
         pieceIndex,
     )
 
-    override fun pending(plant: PlantId): List<PendingBalance> =
-        db.query("select * from external_lot_balance where plant_id=? and pending>0", {
-                row,
-                _,
-            ->
+    override fun pending(plant: PlantId): List<PendingBalance> = db.query(
+        """select s.id,s.plant_lot_number,s.order_id,s.partner,s.contract_unit,s.quantity,$PENDING pending
+        from external_shipment s where s.plant_id=? having pending>0""",
+        { row, _ ->
             PendingBalance(
                 row.getObject("id", UUID::class.java),
-                row.getLong("lot_number"),
+                row.getLong("plant_lot_number"),
                 row.getObject("order_id", UUID::class.java),
                 row.getString("partner"),
                 stored<ContractUnit>(row.getString("contract_unit")),
                 row.getInt("quantity"),
                 row.getInt("pending"),
             )
-        }, plant.value)
+        },
+        plant.value,
+    )
 
     override fun insert(plant: PlantId, id: UUID, dispatch: Dispatch, label: LotLabel, target: ReturnTarget?, actor: Actor) {
         db.update(
