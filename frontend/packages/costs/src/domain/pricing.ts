@@ -1,5 +1,5 @@
 import type { components } from "@erp/shared/api/schema";
-import { WHOLE_BPS, minorUnits, percentageOf, portion } from "@erp/shared/format/money";
+import { UNIT_PRICE_CENTS, WHOLE_BPS, minorUnits, percentageOf, portion } from "@erp/shared/format/money";
 
 export const rateLabels = { commission: "Comissão", fixed: "Taxa fixa", payment: "Meio de pagamento", tax: "Imposto" };
 export type RateKey = keyof typeof rateLabels;
@@ -31,7 +31,8 @@ export type SingleSetting = Exclude<Setting, "rates">;
 export const decimal = (cents: number) => (cents / 100).toFixed(2);
 export const isPercent = (key: SingleSetting) => key === "commission" || key === "payment" || key === "tax";
 
-export function asUnits(raw: string, max = 999999999999999): number | null {
+/** Texto em reais com até duas casas, em centavos, até [max] (por padrão, o teto do preço unitário do back). */
+export function asUnits(raw: string, max = UNIT_PRICE_CENTS): number | null {
   if (!/^\d{1,13}(?:\.\d{1,2})?$/.test(raw)) return null;
   const units = Number(minorUnits(raw));
   return units <= max ? units : null;

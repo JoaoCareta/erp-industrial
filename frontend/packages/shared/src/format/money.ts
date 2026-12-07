@@ -1,6 +1,8 @@
 /** Pontos-base no todo: 10.000 pontos são 100%. Taxas de canal trafegam em pontos-base. */
 export const WHOLE_BPS = 10_000;
 const WHOLE = BigInt(WHOLE_BPS);
+/** O teto de um preço ou custo unitário, em centavos: o `Caps.UNIT_PRICE` do back, R$ 1 bilhão. */
+export const UNIT_PRICE_CENTS = 100_000_000_000;
 /** Casas dos centavos. */
 const CENT_DIGITS = 2;
 /** A metade do divisor, no arredondamento ao mais próximo. */

@@ -18,7 +18,7 @@ import {
   targetTerms,
   type Channel,
 } from "../packages/costs/src/domain/pricing";
-import { currency, percent, percentageOf, portion } from "../packages/shared/src/format/money";
+import { UNIT_PRICE_CENTS, currency, percent, percentageOf, portion } from "../packages/shared/src/format/money";
 
 const channel: Channel = {
   id: "shopee",
@@ -60,7 +60,7 @@ describe("formatação e unidades", () => {
     );
   });
 
-  test("asUnits aceita até treze dígitos e duas casas, até o máximo", () => {
+  test("asUnits aceita duas casas até o teto do preço unitário do back (R$ 1 bilhão)", () => {
     expect(asUnits("12.5")).toBe(1250);
     expect(asUnits("0")).toBe(0);
     expect(asUnits("100", 10000)).toBe(10000);
@@ -70,8 +70,10 @@ describe("formatação e unidades", () => {
     expect(asUnits("")).toBeNull();
     expect(asUnits("-1")).toBeNull();
     expect(asUnits("12,50")).toBeNull();
-    expect(asUnits("1234567890123")).toBe(123456789012300);
-    expect(asUnits("12345678901234")).toBeNull();
+    expect(asUnits("999999999.99")).toBe(99999999999);
+    expect(asUnits("1000000000")).toBe(UNIT_PRICE_CENTS);
+    expect(asUnits("1000000000.01")).toBeNull();
+    expect(asUnits("1234567890123")).toBeNull();
   });
 });
 

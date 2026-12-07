@@ -289,8 +289,8 @@ test("sem gestão consulta valores pendentes, sem canal habilitado e falha de le
   expect(screen.queryByRole("button", { name: /Editar/ })).toBeNull();
 });
 test("interpreta limites decimais do contrato sem arredondar uma taxa inválida", () => {
-  expect(asUnits("9999999999999.99")).toBe(999999999999999);
-  expect(asUnits("10000000000000")).toBeNull();
+  expect(asUnits("1000000000")).toBe(100000000000);
+  expect(asUnits("1000000000.01")).toBeNull();
   expect(asUnits("100.01", 10000)).toBeNull();
   expect(asUnits("-0.01")).toBeNull();
 });
