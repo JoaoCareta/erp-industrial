@@ -182,6 +182,21 @@
         "buttons": [
           "Cadastrar material",
           "Matéria-prima",
+          "Peças",
+          "Produtos",
+          "Subprodutos"
+        ],
+        "columns": [],
+        "fields": []
+      },
+      "stock/parts": {
+        "headings": [
+          "Estoque"
+        ],
+        "buttons": [
+          "Cadastrar peça",
+          "Matéria-prima",
+          "Peças",
           "Produtos",
           "Subprodutos"
         ],

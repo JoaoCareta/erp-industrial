@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import { addCatalogItem, countingUnit, finishRouting, loginToFactory } from "./catalog";
-import { plant, prepareVillage, productName } from "./village";
+import { plant, prepareVillage } from "./village";
 
 test("inventário inicial preserva 100 placas após perder a resposta e reenviar", async ({ page }, testInfo) => {
   test.slow(); // Includes a new login, recovery after a lost reply, reload and two viewport captures.
@@ -137,7 +137,8 @@ test("peças da Vila Natalina produzidas na OS aparecem no Estoque e o administr
 
   await page.getByRole("button", { name: "Estoque", exact: true }).click();
   await page.getByRole("tab", { name: "Peças", exact: true }).click();
-  await page.getByRole("combobox", { name: "Produto", exact: true }).selectOption({ label: productName });
+  await page.getByRole("combobox", { name: "Produto", exact: true }).selectOption(productId);
+  // O nome da Vila se repete no banco do E2E: só o id escolhe a certa, e só ela fica na tabela.
   const row = page.getByRole("row").filter({ has: page.getByText("Chalé A Branca", { exact: true }) });
   await expect(row.getByRole("cell").nth(1)).toHaveText("10");
   await row.getByRole("button", { name: "Ver Chalé A Branca", exact: true }).click();
