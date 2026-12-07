@@ -6,6 +6,10 @@ import erp.outsourcing.domain.Dispatch
 import erp.outsourcing.domain.ExternalLot
 import erp.outsourcing.domain.ReturnTarget
 import erp.outsourcing.domain.Supplement
+import erp.production.api.OrderOutput
+import erp.production.api.OrderPiece
+import erp.production.api.OrderStatus
+import erp.production.api.OrderView
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
@@ -21,6 +25,7 @@ import org.junit.jupiter.api.assertThrows
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.KotlinModule
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -89,6 +94,46 @@ class OutsourcingRulesTest {
         assertThrows<DomainError.Invalid> { Dispatch.of(UUID.randomUUID(), ContractUnit.KIT, null, "Silva", day, 1, "1.234") }
         assertThrows<DomainError.Invalid> { Dispatch.of(UUID.randomUUID(), ContractUnit.KIT, null, "Silva", day, 1, "1000000000.01") }
         Dispatch.of(UUID.randomUUID(), ContractUnit.KIT, null, "Silva", day, 1, "1000000000")
+    }
+
+    private fun order(status: OrderStatus = OrderStatus.RELEASED, output: OrderOutput? = null) = OrderView(
+        id = pieces.orderId, number = 7, productId = id(), productCode = "K1", productName = "Kit Casinha", version = 1, quantity = 4,
+        createdAt = Instant.EPOCH, releasedAt = Instant.EPOCH, pieces = listOf(OrderPiece("Roda", 3, emptyList(), id())),
+        materials = emptyList(), output = output, status = status,
+    )
+
+    @Test fun thePieceOfTheOrderGoesOrTheKitsDo() {
+        val order = order()
+        assertEquals(order.pieces[0], pieces.piece(order))
+        assertEquals("Roda", pieces.name(order))
+        assertNull(kits.piece(order))
+        assertEquals("Kit Casinha", kits.name(order))
+        val missing = assertThrows<DomainError.Invalid> { pieces.copy(pieceIndex = 1).piece(order) }
+        assertEquals("Peça ausente da OS", missing.message)
+    }
+
+    @Test fun theOrderSendsWhatItStillHasDiscountingWhatIsWithPartners() {
+        val unread = { error("só os kits leem o saldo a receber") }
+        // Peças: as de todos os kits (4 × 3 = 12) menos as que estão com terceiros.
+        pieces.requireFits(order(), unread) { 7 }
+        conflict { pieces.requireFits(order(), unread) { 8 } }
+        kits.requireFits(order(), { 9 }) { 4 }
+        conflict { kits.requireFits(order(), { 9 }) { 5 } }
+        conflict { kits.requireFits(order(output = OrderOutput(id(), "M1", "Meio", id(), "un")), { 9 }) { 0 } }
+        conflict { pieces.requireFits(order(OrderStatus.DRAFT), unread) { 0 } }
+    }
+
+    @Test fun theReturnEntersTheMaterialOrTheOrderKits() {
+        val target = ReturnTarget(id(), id())
+        val piecesLot = lot().copy(target = target)
+        assertEquals(target, piecesLot.stocking(delivery(0, 2)))
+        assertNull(piecesLot.stocking(delivery(0, 0, 1)))
+        assertNull(piecesLot.copy(target = null).stocking(delivery(0, 2)))
+        assertNull(piecesLot.kitsIn(delivery(0, 2)))
+        val kitsLot = lot().copy(unit = ContractUnit.KIT, pieceIndex = -1, target = target)
+        assertNull(kitsLot.stocking(delivery(0, 2)))
+        assertEquals(2, kitsLot.kitsIn(delivery(0, 2)))
+        assertNull(kitsLot.kitsIn(delivery(0, 0, 1)))
     }
 
     private fun lot(vararg deliveries: Delivery, supplements: List<Supplement> = emptyList(), completion: Boolean = true) = ExternalLot(

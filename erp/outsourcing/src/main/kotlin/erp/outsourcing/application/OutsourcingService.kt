@@ -17,7 +17,6 @@ import erp.outsourcing.domain.ReturnTarget
 import erp.outsourcing.domain.Supplement
 import erp.production.api.ExternalKitBacklog
 import erp.production.api.KitReceiving
-import erp.production.api.OrderStatus
 import erp.production.api.OrderView
 import erp.production.api.ProductionOrders
 import erp.shared.kernel.Actor
@@ -26,7 +25,6 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Search
-import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.notFound
 import erp.stock.api.MaterialStock
 import org.springframework.context.ApplicationEventPublisher
@@ -176,21 +174,12 @@ class OutsourcingService(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun dispatch(group: GroupId, plant: PlantId, id: UUID, dispatch: Dispatch, actor: Actor): Shipment {
         val order = orders.lock(plant, dispatch.orderId)
-        val piece = if (dispatch.unit == ContractUnit.PIECE) {
-            ensureNotNull(order.pieces.getOrNull(dispatch.pieceIndex)) { "Peça ausente da OS" }
-        } else {
-            null
-        }
+        val piece = dispatch.piece(order)
         lots.lots(plant, id).singleOrNull()?.let {
             it.requireSameAs(dispatch)
             return Shipment.of(it, order)
         }
-        val capacity = if (piece == null) {
-            receipts.balance(plant, order).remaining - lots.pendingKits(plant, order.id)
-        } else {
-            order.quantity.toLong() * piece.perKit - lots.pendingPieces(plant, order.id, dispatch.pieceIndex)
-        }
-        dispatch.requireFits(order.status == OrderStatus.RELEASED, order.output != null, capacity)
+        dispatch.requireFits(order, { receipts.balance(plant, order).remaining.toLong() }) { withPartners(plant, order.id, dispatch) }
         val target = piece?.let {
             ReturnTarget.forPiece(
                 it.name,
@@ -198,10 +187,14 @@ class OutsourcingService(
                 catalog.named(group, setOf(it.name)).map { item -> item.name to ReturnTarget(item.id, item.unitId) },
             )
         }
-        lots.insert(plant, id, dispatch, LotLabel(order.number, piece?.name ?: order.productName), target, actor)
+        lots.insert(plant, id, dispatch, LotLabel(order.number, dispatch.name(order)), target, actor)
         events.publishEvent(LotDispatched(plant, id, dispatch.orderId, dispatch.quantity))
         return Shipment.of(lots.lots(plant, id).single(), order)
     }
+
+    /** Kits ou peças da OS ainda com terceiros, na unidade do envio. */
+    private fun withPartners(plant: PlantId, order: UUID, dispatch: Dispatch): Long =
+        if (dispatch.unit == ContractUnit.KIT) lots.pendingKits(plant, order) else lots.pendingPieces(plant, order, dispatch.pieceIndex)
 
     /** Peças devolvidas entram no estoque do material; kits devolvidos entram como kits prontos da OS. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -209,24 +202,20 @@ class OutsourcingService(
         val (lot, order) = locked(plant, shipment)
         if (lot.hasRecorded(delivery)) return Shipment.of(lot, order)
         lot.requireAccepts(delivery)
-        val kit = lot.unit == ContractUnit.KIT
-        val target = lot.target
-        val movement = if (delivery.returned > 0 && !kit && target != null) {
-            UUID.randomUUID().also {
-                stock.receive(group, plant, target.material, it, actor, delivery.returned.toBigDecimal(), target.unit)
-            }
-        } else {
-            null
-        }
-        val receipt = if (kit && delivery.returned > 0) {
-            UUID.randomUUID().also { receipts.receiveExternal(plant, lot.orderId, it, delivery.returned, actor, actorName) }
-        } else {
-            null
-        }
-        lots.insert(plant, shipment, delivery.copy(kitReceiptId = receipt), movement, receipt?.let { lot.orderId }, actor)
+        val movement = stocked(group, plant, lot.stocking(delivery), delivery.returned, actor)
+        val receipt = received(plant, lot.orderId, lot.kitsIn(delivery), actor, actorName)
+        lots.insert(plant, shipment, delivery.copy(kitReceiptId = receipt), movement, lot.orderId.takeIf { receipt != null }, actor)
         lot.completionOn(delivery)?.let { lots.release(plant, shipment, it, delivery.id) }
         events.publishEvent(LotReturned(plant, shipment, delivery.returned, delivery.lost))
         return Shipment.of(lots.lots(plant, shipment).single(), order)
+    }
+
+    private fun stocked(group: GroupId, plant: PlantId, target: ReturnTarget?, pieces: Int, actor: Actor): UUID? = target?.let {
+        UUID.randomUUID().also { movement -> stock.receive(group, plant, it.material, movement, actor, pieces.toBigDecimal(), it.unit) }
+    }
+
+    private fun received(plant: PlantId, order: UUID, kits: Int?, actor: Actor, actorName: String): UUID? = kits?.let {
+        UUID.randomUUID().also { receipt -> receipts.receiveExternal(plant, order, receipt, it, actor, actorName) }
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

@@ -1,5 +1,8 @@
 package erp.outsourcing.domain
 
+import erp.production.api.OrderPiece
+import erp.production.api.OrderStatus
+import erp.production.api.OrderView
 import erp.shared.kernel.Caps
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Limits
@@ -68,6 +71,22 @@ data class Dispatch(
         }
     }
 
+    /** A peça da OS que vai ao terceiro; em kits, nenhuma. */
+    fun piece(order: OrderView): OrderPiece? =
+        if (unit == ContractUnit.KIT) null else ensureNotNull(order.pieces.getOrNull(pieceIndex)) { "Peça ausente da OS" }
+
+    /** Nome gravado no lote: o da peça enviada ou, em kits, o do produto da OS. */
+    fun name(order: OrderView): String = piece(order)?.name ?: order.productName
+
+    /**
+     * Recusa o envio acima do que a OS ainda pode mandar: os kits ainda a receber ([toReceive], lido só em kits) ou as peças
+     * de todos os kits, descontado o que já está com terceiros ([withPartners]).
+     */
+    fun requireFits(order: OrderView, toReceive: () -> Long, withPartners: () -> Long) {
+        val limit = piece(order)?.let { order.quantity.toLong() * it.perKit } ?: toReceive()
+        requireFits(order.status == OrderStatus.RELEASED, order.output != null, limit - withPartners())
+    }
+
     /**
      * Recusa o envio de OS não liberada, de kits de uma OS de intermediário (ela não produz kits) e acima de [capacity],
      * o que a OS ainda pode mandar a terceiros descontado o que já está com eles.
@@ -127,6 +146,12 @@ data class ExternalLot(
         supplements.sumOf { it.quantity.toLong() }
     val pending get() = if (releaseOnCompletion) quantity.toLong() - delivered else withPartner
     val serviceOnReturned: Money get() = unitPrice * delivered
+
+    /** Material que recebe as peças desta devolução: só em peças, com peças devolvidas e o destino fixado no envio. */
+    fun stocking(delivery: Delivery): ReturnTarget? = target.takeIf { unit == ContractUnit.PIECE && delivery.returned > 0 }
+
+    /** Kits prontos que esta devolução entrega à OS: só em kits, com kits devolvidos. */
+    fun kitsIn(delivery: Delivery): Int? = delivery.returned.takeIf { unit == ContractUnit.KIT && it > 0 }
 
     /** Uma repetição do envio só é aceita com os mesmos dados. */
     fun requireSameAs(dispatch: Dispatch) = ensureNoConflict(
