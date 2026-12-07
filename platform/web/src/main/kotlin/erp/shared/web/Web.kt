@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import tools.jackson.databind.JsonNode
+import java.util.Optional
 
 /** Corpo de erro do contrato (`ValidationError`): a mensagem segue para a interface na língua da fábrica. */
 data class ErrorBody(val error: String?)
@@ -71,6 +72,17 @@ fun JsonNode.integerAtLeast(
 ): Int {
     ensure(isIntegralNumber && canConvertToInt() && intValue() in minimum..maximum) { message }
     return intValue()
+}
+
+/**
+ * Inteiro de um PATCH em que `null` limpa o campo: ausente devolve nulo, `null` devolve o [Optional] vazio, e o número
+ * precisa ser inteiro e caber em [Long].
+ */
+fun JsonNode.clearableLong(key: String, message: String): Optional<Long>? {
+    val value = get(key) ?: return null
+    if (value.isNull) return Optional.empty()
+    ensure(value.isIntegralNumber && value.canConvertToLong()) { message }
+    return Optional.of(value.longValue())
 }
 
 /** Lê um decimal enviado como texto JSON, como exige o contrato para quantidades e valores. */

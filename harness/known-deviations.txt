@@ -4,18 +4,6 @@
 batchesUseInChunk|JdbcInternalCosts.kt: override fun estimates(plant: PlantId, orders: Collection<UUID>): Map<UUID, BigDecimal> = orders.chunked(250).flatMap { ids ->
 batchesUseInChunk|JdbcSalesChannels.kt: override fun activeTerms(plant: PlantId, products: Collection<UUID>): List<ChannelTerms> = products.chunked(250).flatMap { ids ->
 batchesUseInChunk|ProductionRows.kt: internal const val CHUNK = 500
-controllersOnlyConvert|StockController.kt: if (!scope.shows(Permission.STOCK_COSTS)) forbidden()
-controllersOnlyConvert|PurchaseController.kt: page.map { purchase -> json.valueToTree<ObjectNode>(purchase).apply { if (!prices) remove("") } }
-controllersOnlyConvert|CostControllers.kt: private fun RecordScope.visibleFields() = CostFields.of(this).takeUnless { legacy }
-controllersOnlyConvert|CostControllers.kt: fun rates(access: PlantAccess): Map<String, String> = if (seesCosts(access)) costing.rates(access.plant) else emptyMap()
-controllersOnlyConvert|CostControllers.kt: return BasePrice(channels.basePrice(access.group, access.plant, productId).takeIf { fields.prices })
-controllersOnlyConvert|CostControllers.kt: if (value.isNull) return Replacement(null)
-controllersOnlyConvert|CostControllers.kt: if (!authorizer.managed(actor, plant)) {
-controllersOnlyConvert|CostControllers.kt: } else if (!authorizer.unitScope(actor, Permission.ORDERS_OPEN, plant).allowsField(Permission.ORDERS_COSTS)) {
-controllersOnlyConvert|SalesController.kt: it.price?.toPlainString()?.takeIf { prices },
-controllersOnlyConvert|SalesController.kt: SaleChannelRates(it.commission, it.fixed, it.payment, it.tax).takeIf { margin },
-controllersOnlyConvert|DashboardControllers.kt: if (after == channel.current.revision) {
-controllersOnlyConvert|DashboardControllers.kt: if (channel.waiting.size >= MAX_PER_PLANT || channel.waiting.values.count { it == actor } >= MAX_PER_PERSON) {
 commandsRace|DELETE /api/units/{plant}/catalog/{kind}/{id}
 commandsRace|DELETE /api/units/{plant}/products/{product}/drafts/{id}
 commandsRace|DELETE /api/units/{plant}/user-administration/people/{id}

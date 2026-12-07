@@ -64,10 +64,10 @@ class PurchaseController(
         @RequestParam(required = false) until: LocalDate?,
         @RequestParam(required = false) after: String?,
     ): Page<ObjectNode> {
-        val prices = purchases.showsPrices(scope(access))
+        val hidden = purchases.hiddenMembers(scope(access))
         val query = PurchaseQuery(id, materialId, Search.of(supplier), from, until)
         return purchases.history(access.plant, query, after).map { page ->
-            page.map { purchase -> json.valueToTree<ObjectNode>(purchase).apply { if (!prices) remove("amount") } }
+            page.map { purchase -> json.valueToTree<ObjectNode>(purchase).remove(hidden) }
         }
     }
 

@@ -1,9 +1,11 @@
 package erp.costs.application
 
 import erp.access.api.AuditedOperation
+import erp.access.api.Authorizer
 import erp.access.api.Correction
 import erp.access.api.CorrectionAudit
 import erp.access.api.OperationAudit
+import erp.access.api.Permission
 import erp.access.api.PlantLock
 import erp.costs.api.InternalCostEstimated
 import erp.costs.api.StageRatesChanged
@@ -29,6 +31,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
+import erp.shared.kernel.forbidden
 import erp.shared.kernel.keyed
 import erp.shared.kernel.notFound
 import erp.shared.kernel.plain
@@ -90,7 +93,11 @@ class CostingService(
         return CostSimulation.quote(materials, sheet.steps(), sheet.stageMinutes, input, unitCosts, visible)
     }
 
-    fun rates(plant: PlantId): Map<String, String> = rates.stored(plant).mapValues { it.value.toPlainString() }
+    /** Taxas gravadas da fábrica; quem não vê custos ([visible]) recebe a lista vazia, sem consulta. */
+    fun rates(plant: PlantId, visible: CostFields): Map<String, String> {
+        if (!visible.costs) return emptyMap()
+        return rates.stored(plant).mapValues { it.value.toPlainString() }
+    }
 
     /**
      * Só grava e audita as taxas que mudaram: calcular de novo com os mesmos valores não deixa rastro. O bloqueio da
@@ -129,12 +136,22 @@ class InternalCostLedger(private val costs: InternalCostRepository, private val 
 /** Custo das OS de intermediário: estimativa antes da conferência e valorização dos lotes recebidos. */
 @Service
 class InternalCostService(
+    private val authorizer: Authorizer,
     private val costs: InternalCostRepository,
     private val stock: InternalProductionStock,
     private val orders: ProductionOrders,
     private val audit: CorrectionAudit,
     private val events: ApplicationEventPublisher,
 ) {
+    /** Conta sem política gerenciada precisa de Custos; com política, precisa abrir as OS na fábrica inteira e ver o custo delas. */
+    fun requireReader(actor: Actor, plant: PlantId) {
+        if (!authorizer.managed(actor, plant)) {
+            authorizer.require(actor, Permission.COSTS_OPEN, plant)
+        } else if (!authorizer.unitScope(actor, Permission.ORDERS_OPEN, plant).allowsField(Permission.ORDERS_COSTS)) {
+            forbidden()
+        }
+    }
+
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun read(plant: PlantId, order: UUID): InternalValuation {
         requireInternal(orders.get(plant, order))

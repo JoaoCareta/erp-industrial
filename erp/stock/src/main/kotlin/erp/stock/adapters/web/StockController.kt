@@ -9,7 +9,6 @@ import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
 import erp.engineering.api.ItemPhoto
 import erp.engineering.api.StockItemReference
-import erp.shared.kernel.forbidden
 import erp.shared.web.decimalText
 import erp.shared.web.materialQuantity
 import erp.stock.api.Balance
@@ -99,8 +98,7 @@ class StockController(
     @PutMapping("/{materialId}/opening-cost")
     @RequiresAction(Permission.STOCK_OPEN, Permission.STOCK_WRITE, Permission.ADMIN_OPEN)
     fun openingCost(access: PlantAccess, @PathVariable materialId: UUID, @RequestBody input: OpeningCostInput): Balance {
-        val scope = authorizer.unitScope(access.actor, Permission.STOCK_OPEN, access.plant)
-        if (!scope.shows(Permission.STOCK_COSTS)) forbidden()
+        val scope = OpeningCost.requireVisible(authorizer.unitScope(access.actor, Permission.STOCK_OPEN, access.plant))
         stock.setOpeningCost(access.group, access.plant, materialId, input.unitCost.decimalText(OpeningCost.INVALID), access.actor)
         return inventory.balance(scope, access.plant, materialId)
     }

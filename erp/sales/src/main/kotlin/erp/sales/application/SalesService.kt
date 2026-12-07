@@ -7,7 +7,6 @@ import erp.access.api.OperationAudit
 import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.costs.api.ActiveSalesChannel
-import erp.costs.api.SaleTerms
 import erp.costs.api.SalesChannelDirectory
 import erp.engineering.api.CatalogLookup
 import erp.sales.api.KitStockCorrected
@@ -64,6 +63,14 @@ interface SaleRepository {
     fun insertReturn(plant: PlantId, sale: UUID, dispatch: UUID, id: UUID, record: ReturnRecord, actor: Actor)
 }
 
+/** Taxas do canal para o produto: percentuais em pontos-base e taxa fixa em centavos; nulo é taxa não configurada. */
+data class SaleChannelRates(val commission: Long?, val fixed: Long?, val payment: Long?, val tax: Long?)
+
+/** Canal habilitado com o preço sugerido (referência do canal ou preço base) e as taxas, nulos quando ocultos. */
+data class SaleChannelTerms(val id: String, val name: String, val price: String?, val rates: SaleChannelRates?)
+
+data class ProductChannelTerms(val productId: UUID, val channels: List<SaleChannelTerms>)
+
 data class ProductBalance(val productId: UUID, val name: String, val balance: KitBalance)
 
 /** Vendas de kits acabados. A reserva existe da confirmação até a expedição ou o cancelamento. */
@@ -86,9 +93,28 @@ class SalesService(
         return sales.page(plant, search, cursor).map { page -> page.map { prices(scope, it) } }
     }
 
-    /** Condições de venda de cada produto nos canais habilitados, lidas de uma vez, para o registro já sugerir preço e taxas. */
+    /**
+     * Condições de venda de cada produto nos canais habilitados, lidas de uma vez, para o registro já sugerir preço e taxas.
+     * Pelo [scope]: sem preços de Vendas não há preço; sem margem, não há taxas.
+     */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun terms(group: GroupId, plant: PlantId): Map<UUID, List<SaleTerms>> = channels.terms(plant, catalog.products(group).map { it.id })
+    fun terms(group: GroupId, plant: PlantId, scope: RecordScope): List<ProductChannelTerms> {
+        val prices = scope.shows(Permission.SALES_PRICES)
+        val margin = scope.shows(Permission.SALES_MARGIN)
+        return channels.terms(plant, catalog.products(group).map { it.id }).map { (product, terms) ->
+            ProductChannelTerms(
+                product,
+                terms.map {
+                    SaleChannelTerms(
+                        it.id,
+                        it.name,
+                        it.price?.toPlainString()?.takeIf { prices },
+                        SaleChannelRates(it.commission, it.fixed, it.payment, it.tax).takeIf { margin },
+                    )
+                },
+            )
+        }
+    }
 
     @Transactional(readOnly = true)
     fun channels(plant: PlantId): List<ActiveSalesChannel> = channels.active(plant)

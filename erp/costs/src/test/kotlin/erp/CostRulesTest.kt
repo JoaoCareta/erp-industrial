@@ -99,6 +99,10 @@ class CostRulesTest {
         }
         assertEquals(CostFields.ALL, CostFields.of(scope(legacy = true)))
         assertEquals(CostFields(costs = false, prices = true, margin = false), CostFields.of(scope(legacy = false)))
+        assertEquals(CostFields(costs = false, prices = true, margin = false), CostFields.informed(scope(legacy = false)))
+        assertNull(CostFields.informed(scope(legacy = true)))
+        assertEquals(7L, CostFields(costs = false, prices = true, margin = false).price(7L))
+        assertNull(CostFields(costs = true, prices = false, margin = true).price(7L))
     }
 
     @Test fun hiddenFieldsLeaveOnlyTheRecipe() {

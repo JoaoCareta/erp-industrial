@@ -503,7 +503,6 @@ class|erp.costs.adapters.persistence.JdbcStageRates
 class|erp.costs.adapters.web.BasePrice
 class|erp.costs.adapters.web.ChannelController
 class|erp.costs.adapters.web.ChannelView
-class|erp.costs.adapters.web.CostControllersKt
 class|erp.costs.adapters.web.CostProduct
 class|erp.costs.adapters.web.CostingController
 class|erp.costs.adapters.web.EstimateCorrection
@@ -557,9 +556,8 @@ class|erp.dashboard.adapters.persistence.ReportGate
 class|erp.dashboard.adapters.web.CurrentDashboardController
 class|erp.dashboard.adapters.web.DashboardController
 class|erp.dashboard.adapters.web.FactoryChanges
-class|erp.dashboard.adapters.web.FactoryChanges$Channel
 class|erp.dashboard.adapters.web.FactoryChanges$Companion
-class|erp.dashboard.adapters.web.FactoryChanges$listen$channel$1
+class|erp.dashboard.adapters.web.FactoryChanges$listen$waits$1
 class|erp.dashboard.adapters.web.FactoryRevision
 class|erp.dashboard.application.ChangeNotifier
 class|erp.dashboard.application.CurrentRows
@@ -576,6 +574,8 @@ class|erp.dashboard.application.ShiftQuery
 class|erp.dashboard.domain.DashboardKt
 class|erp.dashboard.domain.ManagementMetric
 class|erp.dashboard.domain.ManagementMetric$Companion
+class|erp.dashboard.domain.PanelWaits
+class|erp.dashboard.domain.PanelWaits$Companion
 class|erp.dashboard.domain.ShiftEventKind
 class|erp.dashboard.domain.ShiftPeriod
 class|erp.dashboard.domain.ShiftPeriod$Companion
@@ -845,9 +845,6 @@ class|erp.sales.adapters.web.DispatchInput
 class|erp.sales.adapters.web.InspectionInput
 class|erp.sales.adapters.web.OpeningCorrectionInput
 class|erp.sales.adapters.web.OpeningInput
-class|erp.sales.adapters.web.ProductChannelTerms
-class|erp.sales.adapters.web.SaleChannelRates
-class|erp.sales.adapters.web.SaleChannelTerms
 class|erp.sales.adapters.web.SaleInput
 class|erp.sales.adapters.web.SalesController
 class|erp.sales.adapters.web.SalesControllerKt
@@ -858,6 +855,9 @@ class|erp.sales.api.SaleConfirmed
 class|erp.sales.api.SaleDispatched
 class|erp.sales.api.SaleReturned
 class|erp.sales.application.ProductBalance
+class|erp.sales.application.ProductChannelTerms
+class|erp.sales.application.SaleChannelRates
+class|erp.sales.application.SaleChannelTerms
 class|erp.sales.application.SaleRepository
 class|erp.sales.application.SaleRepository$DefaultImpls
 class|erp.sales.application.SaleSearch

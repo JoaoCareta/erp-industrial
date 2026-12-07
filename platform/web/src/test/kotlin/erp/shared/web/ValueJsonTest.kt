@@ -6,12 +6,14 @@ import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Shown
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import tools.jackson.core.exc.StreamConstraintsException
 import tools.jackson.core.json.JsonFactory
 import tools.jackson.databind.json.JsonMapper
+import java.util.Optional
 
 /** Valores do núcleo no JSON e no texto mostrado, e os limites da leitura do JSON. */
 @Tag("unit")
@@ -38,6 +40,17 @@ class ValueJsonTest {
         assertEquals("R$ -1.000,00", ShownText.text(Shown.Reais(Money.of(d("-1000")))))
         assertEquals("12,5%", ShownText.text(Shown.Percent(d("12.50"))))
         assertEquals("texto", ShownText.text(Shown.Plain("texto")))
+    }
+
+    /** Volta ao 10/10, 4.10: no PATCH, o membro ausente conserva o valor, o `null` limpa e o número precisa ser inteiro. */
+    @Test fun aClearableIntegerTellsAbsentFromNull() {
+        val patch = JsonMapper.builder().build().readTree("""{"a":null,"b":7,"c":1.5,"d":"7","e":9223372036854775808}""")
+        assertNull(patch.clearableLong("x", "x"))
+        assertEquals(Optional.empty<Long>(), patch.clearableLong("a", "a"))
+        assertEquals(Optional.of(7L), patch.clearableLong("b", "b"))
+        for (key in listOf("c", "d", "e")) {
+            assertEquals(key, assertThrows<DomainError.Invalid> { patch.clearableLong(key, key) }.message)
+        }
     }
 
     @Test fun integersHaveACeiling() {

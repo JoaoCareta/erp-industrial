@@ -14,6 +14,7 @@ import erp.dashboard.application.ManagementQuery
 import erp.dashboard.application.ShiftEvent
 import erp.dashboard.application.ShiftQuery
 import erp.dashboard.domain.ManagementMetric
+import erp.dashboard.domain.PanelWaits
 import erp.outsourcing.api.ServiceGroup
 import erp.planning.api.AssemblyOption
 import erp.planning.api.PlanningWeek
@@ -21,7 +22,6 @@ import erp.production.api.StageTotal
 import erp.shared.kernel.Actor
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.conflict
 import erp.shared.kernel.ensureNotNull
 import erp.shared.web.currentActor
 import org.springframework.stereotype.Component
@@ -38,51 +38,33 @@ import java.util.concurrent.ConcurrentHashMap
 data class FactoryRevision(val revision: UUID = UUID.randomUUID())
 
 /**
- * Revisão opaca por fábrica consultada nesta instância. A espera longa deixa livres a conexão JDBC e a thread do servidor.
- * Cada pessoa mantém no máximo [MAX_PER_PERSON] esperas e a fábrica [MAX_PER_PLANT]; a excedente volta com 409 e a tela
- * segue com a releitura de 30 s, avisando "atualizando a cada 30 s" (plano da auditoria, P2.3; decisão B12).
+ * Revisão opaca por fábrica consultada nesta instância. A espera longa deixa livres a conexão JDBC e a thread do servidor;
+ * quem espera, quem recebe na hora e quem passa dos limites (409) decide [PanelWaits].
  * ponytail: memória local da instância; com mais de uma instância, trocar por um canal compartilhado (por exemplo, LISTEN do banco).
  */
 @Component
 class FactoryChanges : ChangeNotifier {
-    private class Channel {
-        var current = FactoryRevision()
-        val waiting = mutableMapOf<DeferredResult<FactoryRevision>, Actor>()
-    }
-
-    private val channels = ConcurrentHashMap<PlantId, Channel>()
+    private val channels = ConcurrentHashMap<PlantId, PanelWaits<DeferredResult<FactoryRevision>>>()
 
     fun listen(plant: PlantId, after: UUID?, actor: Actor): DeferredResult<FactoryRevision> {
-        val channel = channels.computeIfAbsent(plant) { Channel() }
-        synchronized(channel) {
-            val result = DeferredResult<FactoryRevision>(WAIT_MILLIS, channel.current)
-            if (after == channel.current.revision) {
-                if (channel.waiting.size >= MAX_PER_PLANT || channel.waiting.values.count { it == actor } >= MAX_PER_PERSON) {
-                    conflict("Painel aberto em telas demais; feche uma delas")
-                }
-                channel.waiting[result] = actor
-                result.onCompletion { synchronized(channel) { channel.waiting.remove(result) } }
-            } else {
-                result.setResult(channel.current)
-            }
+        val waits = channels.computeIfAbsent(plant) { PanelWaits(UUID.randomUUID()) }
+        synchronized(waits) {
+            val result = DeferredResult<FactoryRevision>(WAIT_MILLIS, FactoryRevision(waits.current))
+            result.onCompletion { synchronized(waits) { waits.leave(result) } }
+            waits.join(result, after, actor)?.let { result.setResult(FactoryRevision(it)) }
             return result
         }
     }
 
     override fun changed(plant: PlantId) {
-        val channel = channels[plant] ?: return
+        val waits = channels[plant] ?: return
         val next = FactoryRevision()
-        val listeners = synchronized(channel) {
-            channel.current = next
-            channel.waiting.keys.toList().also { channel.waiting.clear() }
-        }
+        val listeners = synchronized(waits) { waits.advance(next.revision) }
         listeners.forEach { it.setResult(next) }
     }
 
     companion object {
         private const val WAIT_MILLIS = 25_000L
-        const val MAX_PER_PERSON = 10
-        const val MAX_PER_PLANT = 200
     }
 }
 

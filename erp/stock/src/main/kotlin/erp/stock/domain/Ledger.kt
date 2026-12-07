@@ -1,5 +1,7 @@
 package erp.stock.domain
 
+import erp.access.api.Permission
+import erp.access.api.RecordScope
 import erp.shared.kernel.Caps
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
@@ -7,6 +9,7 @@ import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.fitsMaterialLedger
+import erp.shared.kernel.forbidden
 import erp.shared.kernel.moneyText
 import erp.shared.kernel.notFound
 import erp.stock.api.MovementKind
@@ -124,6 +127,12 @@ object OpeningCost {
     fun change(current: BigDecimal?, text: String): Money? {
         val cost = moneyText(text, Caps.UNIT_PRICE) { INVALID }
         return cost.takeUnless { current != null && Money.of(current) == cost }
+    }
+
+    /** Só quem vê o custo do estoque na fábrica inteira informa o custo de abertura; o [scope] segue para o extrato. */
+    fun requireVisible(scope: RecordScope): RecordScope {
+        if (!scope.shows(Permission.STOCK_COSTS)) forbidden()
+        return scope
     }
 
     /** O que a auditoria registra: o custo anterior e o novo. */
