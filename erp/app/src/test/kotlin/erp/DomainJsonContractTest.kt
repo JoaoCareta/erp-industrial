@@ -92,24 +92,30 @@ class DomainJsonContractTest {
         private fun argument(type: KType, index: Int, name: String, depth: Int) =
             of(type.arguments[index].type ?: error("projeção estrela em $name"), name, depth)
 
-        @Suppress("CyclomaticComplexMethod")
+        /** Os dois exemplos de cada tipo simples, pelo nome do parâmetro: o primeiro na montagem verdadeira. */
+        private val scalars: Map<KClass<*>, (String) -> Pair<Any, Any>> = mapOf(
+            String::class to { name -> "$name-a" to "$name-b" },
+            Int::class to { _ -> 7 to 3 },
+            Long::class to { _ -> 7L to 3L },
+            Double::class to { _ -> 7.5 to 3.5 },
+            Boolean::class to { _ -> true to false },
+            BigDecimal::class to { _ -> BigDecimal("7.25") to BigDecimal("3.50") },
+            Money::class to { _ -> Money.of(BigDecimal("7.25")) to Money.of(BigDecimal("3.50")) },
+            Quantity::class to { _ -> Quantity.of(BigDecimal("7.25")) to Quantity.of(BigDecimal("3.5")) },
+            UUID::class to { name -> uuid("${name}true") to uuid("${name}false") },
+            LocalDate::class to { _ -> LocalDate.of(2026, 11, 20) to LocalDate.of(2026, 11, 21) },
+            LocalDateTime::class to { _ -> LocalDateTime.of(2026, 11, 20, 8, 30) to LocalDateTime.of(2026, 11, 21, 8, 30) },
+            Instant::class to { _ -> Instant.parse("2026-11-20T11:30:00Z") to Instant.parse("2026-11-21T11:30:00Z") },
+            ZoneId::class to { _ -> ZoneOffset.ofHours(-3) to ZoneOffset.ofHours(0) },
+        )
+
+        private fun uuid(seed: String) = UUID.nameUUIDFromBytes(seed.toByteArray())
+
         private fun of(type: KType, name: String, depth: Int): Any? {
             // Um parâmetro de tipo sem argumento (a própria classe genérica) recebe um texto.
             val kind = type.classifier as? KClass<*> ?: String::class
+            scalars[kind]?.let { sample -> return sample(name).let { (yes, no) -> if (flag) yes else no } }
             return when {
-                kind == String::class -> if (flag) "$name-a" else "$name-b"
-                kind == Int::class -> if (flag) 7 else 3
-                kind == Long::class -> if (flag) 7L else 3L
-                kind == Double::class -> if (flag) 7.5 else 3.5
-                kind == Boolean::class -> flag
-                kind == BigDecimal::class -> BigDecimal(if (flag) "7.25" else "3.50")
-                kind == Money::class -> Money.of(BigDecimal(if (flag) "7.25" else "3.50"))
-                kind == Quantity::class -> Quantity.of(BigDecimal(if (flag) "7.25" else "3.5"))
-                kind == UUID::class -> UUID.nameUUIDFromBytes("$name$flag".toByteArray())
-                kind == LocalDate::class -> LocalDate.of(2026, 11, if (flag) 20 else 21)
-                kind == LocalDateTime::class -> LocalDateTime.of(2026, 11, if (flag) 20 else 21, 8, 30)
-                kind == Instant::class -> Instant.parse(if (flag) "2026-11-20T11:30:00Z" else "2026-11-21T11:30:00Z")
-                kind == ZoneId::class -> ZoneOffset.ofHours(if (flag) -3 else 0)
                 kind.java.isEnum -> kind.java.enumConstants.let { if (flag) it.first() else it.last() }
                 kind == List::class || kind == Collection::class -> listOf(argument(type, 0, name, depth))
                 kind == Set::class -> setOf(argument(type, 0, name, depth))

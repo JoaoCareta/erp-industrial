@@ -116,6 +116,11 @@ class BoundariesTest {
         moneyTravelsTypedInContracts(RepoFiles.kotlinMain()),
     )
 
+    @Test fun lintIsNeverSilenced() = assertEquals(
+        emptyList<String>(),
+        lintIsNeverSilenced(RepoFiles.kotlinMain() + RepoFiles.kotlinTest()),
+    )
+
     @Test fun moneyIsRoundedInTheKernel() = assertEquals(emptyList<String>(), moneyIsRoundedInTheKernel(RepoFiles.kotlinMain()))
 
     @Test fun moneyTextLivesInTheKernel() {
@@ -392,6 +397,15 @@ class BoundariesTest {
             val copy = Regex("""\\d\{1,2\}\)\?""")
             return files.filter { it.name != "Inputs.kt" }.filter { copy.containsMatchIn(it.readText()) }.map { it.name }
         }
+
+        /**
+         * Nenhuma anotação cala o detekt ou o ktlint (o id de uma regra, como `CyclomaticComplexMethod`, ou `ktlint:` num
+         * `Suppress`): a regra que atrapalha muda por ADR, e o código que ela reprova muda de forma. O aviso do compilador
+         * (`NOTHING_TO_INLINE`) não é regra do harness e pode ser calado.
+         */
+        fun lintIsNeverSilenced(files: List<File>): List<String> = cases(files, silencedLint)
+
+        private val silencedLint = Regex("""@(?:file:)?Suppress(?:Warnings)?\([^)]*["](?:detekt[.:]\w+|ktlint\b[^"]*|[A-Z][a-z]\w*)["]""")
 
         /** O projeto não usa `!!`: nulo impossível vira `checkNotNull` com mensagem, ou `one(...)` nas consultas JDBC. */
         fun noNotNullAssertion(files: List<File>): List<String> = lines(files, Regex("""[\w)\]]""" + "!".repeat(2)))

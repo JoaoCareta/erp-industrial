@@ -169,6 +169,18 @@ class HarnessSelfTest {
         BoundariesTest.noNotNullAssertion(listOf(file("BangFixture.kt", "val y = x" + "!".repeat(2) + "\n"))),
     )
 
+    /** O texto do exemplo é montado aqui: o próprio teste não pode conter a anotação que a regra proíbe. */
+    @Test fun lintIsNeverSilenced() {
+        val suppress = "Suppress"
+        val detekt = "@$suppress(\"CyclomaticComplexMethod\")"
+        val ktlint = "@file:$suppress(\"ktlint:standard:max-line-length\")"
+        val compiler = "@$suppress(\"NOTHING_TO_INLINE\")"
+        assertEquals(
+            listOf("LintFixture.kt: $detekt", "LintFixture.kt: $ktlint"),
+            BoundariesTest.lintIsNeverSilenced(listOf(file("LintFixture.kt", "$detekt\n$compiler\n$ktlint\n"))),
+        )
+    }
+
     @Test fun springFreeTestsAreTagged() = assertCites(
         "UntaggedFixture.kt",
         BoundariesTest.springFreeTestsAreTagged(
