@@ -994,6 +994,31 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         }.andExpect { status { isOk() } }
     }
 
+    /** Volta ao 10/10, 2.2: o id que já existe em outra fábrica tem a resposta da ficha alterada, sem dizer onde. */
+    @Test fun anIdTakenInAnotherPlantIsAStaleRecordThatDoesNotSayWhere() {
+        val (team, profile) = UUID.randomUUID() to UUID.randomUUID()
+        db.update("insert into sector(plant_id,id,name) values('birigui',?,?)", "alheio-$team", "Alheio $team")
+        db.update("insert into access_team(id,plant_id,sector_id,name) values(?,'birigui',?,?)", team, "alheio-$team", "Alheia")
+        db.update("insert into access_profile(id,plant_id,name,scope) values(?,'birigui',?,'unit')", profile, "Alheio $profile")
+        mvc.post("$path/teams") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = teamForm(team, "Alheia")
+        }.andExpect {
+            status { isConflict() }
+            jsonPath("$.error") { value("O cadastro foi alterado. Atualize a ficha.") }
+        }
+        mvc.post("$path/profiles") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content = """{"id":"$profile","name":"Alheio $profile","scope":"unit","rights":[]}"""
+        }.andExpect {
+            status { isConflict() }
+            jsonPath("$.error") { value("O cadastro foi alterado. Atualize a ficha.") }
+        }
+        assertEquals(0, db.one("select count(*) from access_team where plant_id='eduk' and id=?", Int::class.java, team))
+    }
+
     @Test
     @Tag("concurrency")
     @Races("POST /api/units/{plant}/user-administration/teams")

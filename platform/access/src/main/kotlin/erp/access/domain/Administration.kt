@@ -206,6 +206,16 @@ fun requireRevision(actual: Int, expected: Int?) {
 
 fun staleRecord(): Nothing = conflict("O cadastro foi alterado. Atualize a ficha.")
 
+/**
+ * Criação com id escolhido pelo cliente: a repetição da mesma ficha devolve a gravada ([existing], desta fábrica). O id em
+ * uso com outro conteúdo, nesta ou em outra fábrica ([taken]), recusa como ficha alterada, sem dizer onde ele existe.
+ */
+fun <T : Any> replayedCreation(existing: T?, taken: Boolean, replays: (T) -> Boolean): T? {
+    if (existing != null && replays(existing)) return existing
+    if (taken) staleRecord()
+    return null
+}
+
 /** As permissões `admin.*` só vêm do perfil Administrador, nunca de regra ou equipe. */
 fun validatePermissionKey(key: String) = ensure(key in PermissionCatalog.keys && !key.startsWith("admin.")) { "Permissão inválida" }
 

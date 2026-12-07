@@ -50,6 +50,8 @@ class JdbcTeams(private val db: JdbcTemplate) : TeamRepository {
         name,
     ).singleOrNull()
 
+    override fun idTaken(id: UUID) = db.one("select count(*) from access_team where id=?", Int::class.java, id) > 0
+
     override fun addMember(plant: PlantId, team: UUID, account: UUID) {
         db.update("insert into access_team_member(plant_id,team_id,account_id) values(?,?,?)", plant.value, team, account)
     }

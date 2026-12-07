@@ -21,6 +21,7 @@ import erp.access.domain.ProfileScope
 import erp.access.domain.Sector
 import erp.access.domain.SectorInput
 import erp.access.domain.TeamInput
+import erp.access.domain.replayedCreation
 import erp.access.domain.requireRevision
 import erp.access.domain.ruleChanges
 import erp.access.domain.staleRecord
@@ -186,6 +187,15 @@ class AdministrationRulesTest {
         assertDoesNotThrow { input.requireFreeName(team, holder = team) }
         val refusal = assertThrows<DomainError.Conflict> { input.requireFreeName(team, holder = id()) }
         assertEquals("Já existe uma equipe com esse nome nesse setor", refusal.message)
+    }
+
+    /** Volta ao 10/10, 2.2: a criação repetida devolve a ficha gravada; o id em uso com outro conteúdo, onde for, recusa. */
+    @Test fun aCreationReplaysTheSavedRecordAndRefusesAnIdTakenElsewhere() {
+        assertEquals("gravada", replayedCreation("gravada", taken = true) { it == "gravada" })
+        assertEquals(null, replayedCreation<String>(null, taken = false) { true })
+        val changed = assertThrows<DomainError.Conflict> { replayedCreation("gravada", taken = true) { false } }
+        assertEquals("O cadastro foi alterado. Atualize a ficha.", changed.message)
+        assertThrows<DomainError.Conflict> { replayedCreation<String>(null, taken = true) { true } }
     }
 
     @Test fun ruleChangesListEachScopeThatChanged() {

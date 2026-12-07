@@ -10,8 +10,8 @@ import erp.access.domain.Sector
 import erp.access.domain.SectorChange
 import erp.access.domain.SectorInput
 import erp.access.domain.TeamInput
+import erp.access.domain.replayedCreation
 import erp.access.domain.requireRevision
-import erp.access.domain.staleRecord
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.PlantId
@@ -37,11 +37,7 @@ class TeamAdministrationService(
         val id = input.id ?: UUID.randomUUID()
         gate.lockedGroup(actor, plant)
         input.validate(gate.sectorIds(plant))
-        val existing = teams.team(plant, id)
-        if (existing != null) {
-            if (existing.replays(input)) return existing
-            staleRecord()
-        }
+        replayedCreation(teams.team(plant, id), teams.idTaken(id)) { it.replays(input) }?.let { return it }
         input.requireFreeName(id, teams.teamNamed(plant, input.sectorId, input.trimmedName))
         val members = input.memberIds.associateWith { gate.person(plant, it) }
         teams.createTeam(plant, id, input.sectorId, input.trimmedName)

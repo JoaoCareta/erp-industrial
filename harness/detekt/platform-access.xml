@@ -20,8 +20,6 @@
     <ID>CyclomaticComplexMethod:PersonAdministrationService.kt:PersonAdministrationService$private fun setTeams</ID>
     <ID>CyclomaticComplexMethod:PersonAdministrationService.kt:PersonAdministrationService$private fun validated: AdminPerson?</ID>
     <ID>CyclomaticComplexMethod:PersonIdentity.kt:PersonIdentity$fun change: DirectoryChange</ID>
-    <ID>CyclomaticComplexMethod:ProfileAdministrationService.kt:ProfileAdministrationService$@Transactional(isolation = Isolation.READ_COMMITTED) fun createProfile: AdminProfile</ID>
-    <ID>CyclomaticComplexMethod:TeamAdministrationService.kt:TeamAdministrationService$@Transactional(isolation = Isolation.READ_COMMITTED) fun createTeam: AdminTeam</ID>
     <ID>CyclomaticComplexMethod:TeamAdministrationService.kt:TeamAdministrationService$private fun saved: AdminTeam</ID>
     <ID>CyclomaticComplexMethod:UnitProjectionGuard.kt:UnitProjectionGuard$override fun preHandle: Boolean</ID>
     <ID>CyclomaticComplexMethod:WorkContextQuery.kt:WorkContextQuery$@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ) fun context: WorkContext</ID>

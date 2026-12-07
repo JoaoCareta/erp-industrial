@@ -129,6 +129,9 @@ interface TeamRepository {
     /** A equipe do setor com exatamente esse nome, como compara a chave do banco. */
     fun teamNamed(plant: PlantId, sector: String, name: String): UUID?
 
+    /** Se o id já é de uma equipe, em qualquer fábrica. */
+    fun idTaken(id: UUID): Boolean
+
     fun addMember(plant: PlantId, team: UUID, account: UUID)
 
     fun removeMember(plant: PlantId, team: UUID, account: UUID)
@@ -159,6 +162,9 @@ interface ProfileRepository {
     fun profiles(plant: PlantId): List<AdminProfile>
 
     fun profile(plant: PlantId, id: UUID): AdminProfile?
+
+    /** Se o id já é de um perfil, em qualquer fábrica. */
+    fun idTaken(id: UUID): Boolean
 
     fun createProfile(plant: PlantId, input: ProfileInput, id: UUID)
 

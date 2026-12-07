@@ -6,6 +6,7 @@ import erp.access.domain.AdminTeam
 import erp.access.domain.PersonRecord
 import erp.access.domain.PersonRule
 import erp.access.domain.ProfileInput
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -35,6 +36,8 @@ class JdbcProfiles(private val db: JdbcTemplate) : ProfileRepository {
             id,
         ).firstOrNull()
     }
+
+    override fun idTaken(id: UUID) = db.one("select count(*) from access_profile where id=?", Int::class.java, id) > 0
 
     private fun replaceProfileRights(id: UUID, rights: Set<String>) {
         db.update("delete from access_profile_right where profile_id=?", id)

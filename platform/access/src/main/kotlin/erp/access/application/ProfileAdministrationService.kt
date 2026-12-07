@@ -5,8 +5,8 @@ import erp.access.domain.AuditAction
 import erp.access.domain.Decision
 import erp.access.domain.PersonRule
 import erp.access.domain.ProfileInput
+import erp.access.domain.replayedCreation
 import erp.access.domain.requireRevision
-import erp.access.domain.staleRecord
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.conflict
@@ -26,11 +26,7 @@ class ProfileAdministrationService(private val gate: AdministrationGate, private
         val id = input.id ?: UUID.randomUUID()
         gate.lockedGroup(actor, plant)
         input.validate()
-        val existing = profiles.profile(plant, id)
-        if (existing != null) {
-            if (existing.replays(input)) return existing
-            staleRecord()
-        }
+        replayedCreation(profiles.profile(plant, id), profiles.idTaken(id)) { it.replays(input) }?.let { return it }
         requireUniqueName(plant, id, input)
         profiles.createProfile(plant, input, id)
         return saved(actor, plant, id, input, null)
