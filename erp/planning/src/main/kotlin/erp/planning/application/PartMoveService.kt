@@ -8,11 +8,11 @@ import erp.planning.domain.PartEntry
 import erp.planning.domain.PartEvent
 import erp.planning.domain.PartLedger
 import erp.planning.domain.PartMove
+import erp.planning.domain.requireHistoryFilter
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.ensure
 import erp.stock.api.AssemblyStock
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
@@ -31,7 +31,7 @@ class PartMoveService(
 ) {
     /** Até [SHEET_LINES] peças por filtro: o teto de linhas de uma ficha técnica. */
     fun history(plant: PlantId, parts: Set<UUID>?, cursor: String?): Page<PartEntry> {
-        ensure(parts == null || parts.size <= SHEET_LINES) { "Filtre até $SHEET_LINES peças" }
+        requireHistoryFilter(parts)
         return movements.page(plant, parts, cursor)
     }
 

@@ -233,4 +233,12 @@ class PlanningRulesTest {
         }
         assertEquals("O inventário inicial desta peça já foi registrado", repeated.message)
     }
+
+    /** Volta ao 10/10, 4.10: o histórico filtra até o teto de linhas de uma ficha técnica. */
+    @Test fun theHistoryFiltersUpToTheLinesOfASheet() {
+        requireHistoryFilter(null)
+        requireHistoryFilter(List(200) { UUID.randomUUID() }.toSet())
+        val wide = assertThrows<DomainError.Invalid> { requireHistoryFilter(List(201) { UUID.randomUUID() }.toSet()) }
+        assertEquals("Filtre até 200 peças", wide.message)
+    }
 }
