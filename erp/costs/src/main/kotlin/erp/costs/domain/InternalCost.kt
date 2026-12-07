@@ -8,8 +8,6 @@ import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
-import erp.shared.kernel.ensureNotNull
-import erp.shared.kernel.isMoneyText
 import erp.shared.kernel.money
 import erp.shared.kernel.moneyText
 import erp.shared.kernel.plain
@@ -79,14 +77,6 @@ data class InternalCost(val estimate: BigDecimal, val source: String, val total:
 
         /** A estimativa nasce e é corrigida com a OS aberta. */
         fun requireOpen(closedAt: Instant?) = ensureNoConflict(closedAt == null) { "A OS está encerrada" }
-
-        /** Custo total apurado em reais, com centavos. */
-        fun total(text: String?): Money {
-            val valid = ensureNotNull(text?.takeIf { isMoneyText(it, Caps.DOCUMENT) }) {
-                "Informe o custo total apurado da OS em reais, até R$ 100 bilhões"
-            }
-            return Money.of(valid.toBigDecimal())
-        }
 
         fun estimate(input: InternalEstimate): Pair<BigDecimal, String> {
             val source = Text.clean(input.source)

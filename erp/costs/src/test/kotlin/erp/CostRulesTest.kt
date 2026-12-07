@@ -183,8 +183,6 @@ class CostRulesTest {
         // Auditoria N6: tetos de negócio na estimativa e no custo total; zero só sem consumo.
         InternalCost.estimate(InternalEstimate("1000000000", "Ficha"))
         invalid { InternalCost.estimate(InternalEstimate("1000000000.01", "Ficha")) }
-        assertEquals("100000000000.00", InternalCost.total("100000000000").toString())
-        invalid { InternalCost.total("100000000000.01") }
         val open = InternalCost(BigDecimal.ONE, "Ficha", null)
         assertTrue(open.finalizes(Money.ZERO))
         invalid { open.finalizes(Money.ZERO, consumed = true) }
@@ -193,8 +191,6 @@ class CostRulesTest {
         val basis = InternalCost(BigDecimal("1.50"), "Ficha", null)
         basis.requireSameEstimate(BigDecimal("1.5"), "Ficha")
         assertThrows<DomainError.Conflict> { basis.requireSameEstimate(BigDecimal("1.5"), "Outra") }
-        assertEquals(Money.of(BigDecimal("12.34")), InternalCost.total("12.34"))
-        assertEquals("12.30", InternalCost.total("12.3").toString())
     }
 
     @Test fun valuationReportsEstimateFinalCostAndRemainder() {
@@ -232,8 +228,6 @@ class CostRulesTest {
         assertTrue(basis.finalizes(Money.of(BigDecimal.TEN)))
         assertFalse(basis.copy(total = Money.of(BigDecimal.TEN)).finalizes(Money.of("10.0".toBigDecimal())))
         assertThrows<DomainError.Conflict> { basis.copy(total = Money.of(BigDecimal.TEN)).finalizes(Money.of(BigDecimal.ONE)) }
-        assertThrows<DomainError.Invalid> { InternalCost.total("1.234") }
-        assertThrows<DomainError.Invalid> { InternalCost.total(null) }
         assertThrows<DomainError.Conflict> { basis.requireSameEstimate("1.26".toBigDecimal(), "Ensaio") }
     }
 

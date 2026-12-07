@@ -119,6 +119,12 @@ class KernelInputsTest {
         }
     }
 
+    /** Volta ao 10/10, 5.3: a mensagem de recusa escreve o teto a partir do próprio `Caps`. */
+    @Test fun aCeilingIsWrittenInBillions() {
+        assertEquals("R$ 1 bilhão", Caps.text(Caps.UNIT_PRICE))
+        assertEquals("R$ 100 bilhões", Caps.text(Caps.DOCUMENT))
+    }
+
     @Test fun centsAreExactAndShareTheUnitPriceCeiling() {
         assertEquals("12.34", Money.ofCents(1234).toString())
         assertEquals(1234L, Money.of("12.34".toBigDecimal()).cents)

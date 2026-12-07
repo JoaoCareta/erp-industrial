@@ -7,11 +7,15 @@ import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
 import erp.production.api.OrderView
+import erp.shared.kernel.Caps
+import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
+import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.forbidden
+import erp.shared.kernel.isMoneyText
 import erp.shared.kernel.plain
 import java.math.BigDecimal
 import java.time.Instant
@@ -74,10 +78,17 @@ data class ProductionOrder(
         return true
     }
 
-    /** O intermediário grava o custo final ao encerrar, e só quem vê o custo das OS ([reading]) o informa. */
-    fun finalizesCost(reading: RecordScope): Boolean {
-        if (producesIntermediate && !reading.allowsField(Permission.ORDERS_COSTS)) forbidden()
-        return producesIntermediate
+    /**
+     * O custo final que o intermediário grava ao encerrar, em reais até [Caps.DOCUMENT]; nulo para os demais produtos. Só
+     * quem vê o custo das OS ([reading]) o informa.
+     */
+    fun finalCost(reading: RecordScope, totalCost: String?): Money? {
+        if (!producesIntermediate) return null
+        if (!reading.allowsField(Permission.ORDERS_COSTS)) forbidden()
+        val text = ensureNotNull(totalCost?.takeIf { isMoneyText(it, Caps.DOCUMENT) }) {
+            "Informe o custo total apurado da OS em reais, até ${Caps.text(Caps.DOCUMENT)}"
+        }
+        return Money.of(text.toBigDecimal())
     }
 
     /** Peça cadastrada de cada linha do roteiro. OS antigas sem `partId` recorrem à ficha publicada. */

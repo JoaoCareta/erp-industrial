@@ -19,10 +19,12 @@ import erp.production.domain.StepTotal
 import erp.production.domain.recountConflict
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.stock.api.Separation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -73,15 +75,26 @@ class ProductionRulesTest {
         assertTrue(intermediate.close("Lote concluído", "10.00", 0))
     }
 
-    /** Volta ao 10/10, 1.6: o intermediário grava o custo final ao encerrar, e só quem vê o custo das OS o informa. */
+    /**
+     * Volta ao 10/10, 1.6 e 5.3: o intermediário grava o custo final ao encerrar, só quem vê o custo das OS o informa, e
+     * ele segue para Custos já como dinheiro, até o teto de documento.
+     */
     @Test fun onlyWhoSeesOrderCostsClosesAnIntermediate() {
         fun reading(costs: Boolean) = RecordScope(GroupId("g"), true, emptySet(), false) { field, _ ->
             costs && field == Permission.ORDERS_COSTS.key
         }
-        assertTrue(intermediate.finalizesCost(reading(costs = true)))
-        assertThrows<DomainError.Forbidden> { intermediate.finalizesCost(reading(costs = false)) }
-        assertFalse(released.finalizesCost(reading(costs = false)))
-        assertFalse(released.finalizesCost(reading(costs = true)))
+        val sees = reading(costs = true)
+        assertEquals(Money.of("12.30".toBigDecimal()), intermediate.finalCost(sees, "12.3"))
+        assertEquals("100000000000.00", intermediate.finalCost(sees, "100000000000").toString())
+        for (bad in listOf(null, "1.234", "100000000000.01")) {
+            assertEquals(
+                "Informe o custo total apurado da OS em reais, até R$ 100 bilhões",
+                assertThrows<DomainError.Invalid> { intermediate.finalCost(sees, bad) }.message,
+            )
+        }
+        assertThrows<DomainError.Forbidden> { intermediate.finalCost(reading(costs = false), null) }
+        assertNull(released.finalCost(reading(costs = false), "12.3"))
+        assertNull(released.finalCost(sees, null))
     }
 
     @Test fun materialsSumRepeatedLinesWithinLedgerPrecision() {

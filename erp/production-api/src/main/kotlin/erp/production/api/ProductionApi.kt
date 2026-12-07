@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonInclude
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
+import erp.shared.kernel.Money
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Shown
@@ -247,7 +248,7 @@ fun interface BoardFinances {
 interface InternalCostGate {
     fun requireEstimate(plant: PlantId, order: UUID)
 
-    fun finalize(plant: PlantId, order: UUID, total: String?)
+    fun finalize(plant: PlantId, order: UUID, total: Money)
 }
 
 /** Peças concluídas ou perdidas numa etapa do roteiro. Uma repetição do mesmo apontamento não publica outro fato. */

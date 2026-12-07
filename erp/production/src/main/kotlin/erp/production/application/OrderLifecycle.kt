@@ -87,7 +87,8 @@ class OrderLifecycle(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun close(plant: PlantId, id: UUID, actor: Actor, reason: Reason, totalCost: String?, reading: RecordScope): OrderView {
         val order = orders.required(plant, id, lock = true)
-        if (order.finalizesCost(reading)) costs.finalize(plant, id, totalCost)
+        val finalCost = order.finalCost(reading, totalCost)
+        if (finalCost != null) costs.finalize(plant, id, finalCost)
         if (!order.close(reason.text, totalCost, external.outstandingKits(plant, id))) return order.view()
         reservations.releaseRemaining(plant, id, order.materials.map { it.materialId })
         assembly.close(plant, id)

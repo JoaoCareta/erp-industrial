@@ -28,6 +28,7 @@ import erp.purchasing.api.PriceMethod
 import erp.purchasing.api.PurchasePrices
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
@@ -126,10 +127,9 @@ class InternalCostLedger(private val costs: InternalCostRepository, private val 
     }
 
     /** O custo real integral vem da conferência de Custos; a unidade usa somente o volume aproveitável. */
-    override fun finalize(plant: PlantId, order: UUID, total: String?) {
-        val amount = InternalCost.total(total)
+    override fun finalize(plant: PlantId, order: UUID, total: Money) {
         val current = InternalCost.beforeClosing(costs.find(plant, order))
-        if (current.finalizes(amount, stock.consumptions(plant, order).isNotEmpty())) costs.finalize(plant, order, amount.amount)
+        if (current.finalizes(total, stock.consumptions(plant, order).isNotEmpty())) costs.finalize(plant, order, total.amount)
     }
 }
 

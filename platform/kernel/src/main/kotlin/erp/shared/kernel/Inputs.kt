@@ -1,6 +1,7 @@
 package erp.shared.kernel
 
 import java.math.BigDecimal
+import java.math.BigInteger
 import java.text.Normalizer
 import java.time.LocalDate
 import java.util.Locale
@@ -21,6 +22,14 @@ object Caps {
 
     /** Valor total de um documento (compra, encerramento de OS) em reais. */
     val DOCUMENT = BigDecimal("100000000000")
+
+    private val BILLION = BigDecimal("1000000000")
+
+    /** O teto [cap], múltiplo de um bilhão de reais, como as mensagens o escrevem: "R$ 1 bilhão", "R$ 100 bilhões". */
+    fun text(cap: BigDecimal): String {
+        val billions = cap.divide(BILLION).toBigIntegerExact()
+        return "R$ $billions " + if (billions == BigInteger.ONE) "bilhão" else "bilhões"
+    }
 }
 
 /** Data de um fato de negócio: entre [FIRST] e o dia corrente no fuso da fábrica. */

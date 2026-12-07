@@ -14,6 +14,7 @@ import erp.purchasing.api.PriceMethod
 import erp.purchasing.api.PurchasePrices
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
 import erp.shared.web.TrustedIssuers
 import erp.stock.api.OpeningCosts
@@ -67,11 +68,10 @@ class PortContractTest @Autowired constructor(
         assertEquals(emptyMap<UUID, Any>(), finances.values(plant, mapOf(order to UUID.randomUUID())))
     }
 
-    /** A conferência e o encerramento de OS de intermediário param com conflito sem estimativa, e com 400 num total malformado. */
+    /** A conferência e o encerramento de OS de intermediário param com conflito sem estimativa; o total já chega como dinheiro. */
     @Test fun internalCostGateRefusesOrdersWithoutEstimate() {
         assertThrows<DomainError.Conflict> { costGate.requireEstimate(plant, order) }
-        assertThrows<DomainError.Conflict> { costGate.finalize(plant, order, "10.00") }
-        assertThrows<DomainError.Invalid> { costGate.finalize(plant, order, "1.234") }
+        assertThrows<DomainError.Conflict> { costGate.finalize(plant, order, Money.of("10.00".toBigDecimal())) }
     }
 
     /** O Painel recorta apontamentos por setor; etapa sem setor cadastrado não casa com nenhum. */

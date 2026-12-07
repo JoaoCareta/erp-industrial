@@ -55,14 +55,12 @@ commandsRace|PUT /api/units/{plant}/user-administration/sectors/{id}
 commandsRace|PUT /api/units/{plant}/user-administration/teams/{id}
 moneyTravelsTypedInContracts|StockApi.kt: val openingCost: String? = null,
 moneyTravelsTypedInContracts|ProductionApi.kt: val total: String,
-moneyTravelsTypedInContracts|ProductionApi.kt: fun finalize(plant: PlantId, order: UUID, total: String?)
 plantTravelsAsPlantId|EngineeringControllers.kt: internal fun ObjectMapper.publishedVersion(body: String, version: Int, publishedAt: LocalDateTime, actor: String?): ObjectNode =
 plantTravelsAsPlantId|EngineeringServices.kt: actor: String,
 screenTextStaysOutOfTheBack|EngineeringServices.kt: "${snapshot ?: account.name} (Removido)"
 screenTextStaysOutOfTheBack|ProductionVisibility.kt: "Concluído"
 screenTextStaysOutOfTheBack|Purchase.kt: "Confira o fornecedor e o valor da compra (até R$ 100 bilhões)"
 screenTextStaysOutOfTheBack|ExternalLot.kt: "Confira o terceiro e o preço unitário (até R$ 1 bilhão)"
-screenTextStaysOutOfTheBack|InternalCost.kt: "Informe o custo total apurado da OS em reais, até R$ 100 bilhões"
 screenTextStaysOutOfTheBack|InternalCost.kt: "Informe um custo provisório em reais com até duas casas decimais, até R$ 1 bilhão"
 screenTextStaysOutOfTheBack|SalesChannel.kt: "Comissão, pagamento e imposto somam no máximo 100%"
 screenTextStaysOutOfTheBack|Simulation.kt: "As deduções do canal devem ficar abaixo de 100%"
