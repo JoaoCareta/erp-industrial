@@ -26,7 +26,6 @@ export function EngineeringPage() {
   useEffect(() => {
     void run(reload);
     // Recarrega só quando o cliente da unidade muda.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api]);
   // O erro da gravação volta ao painel; a releitura do catálogo segue o aviso da página.
   const save = async (kind: Kind, id: string, value: ItemValue & { photo?: PhotoChange }) => {
