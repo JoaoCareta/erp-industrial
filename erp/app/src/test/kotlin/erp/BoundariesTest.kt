@@ -445,11 +445,15 @@ class BoundariesTest {
 
         /**
          * A recusa de uma regra de negócio (`ensure`, `ensureNoConflict`, `ensureNotNull`, `conflict`, `throw DomainError`)
-         * nasce no domínio: em `application`, o serviço só carrega, chama a regra e grava. `notFound` e `forbidden` ficam:
-         * são o resultado da carga e da autorização, não uma regra.
+         * nasce no domínio: em `application`, o serviço só carrega, chama a regra e grava, e o contrato `api` só descreve o
+         * que o contexto publica. `notFound` e `forbidden` ficam: são o resultado da carga e da autorização, não uma regra.
          */
-        fun refusalsAreBornInTheDomain(files: List<File>): List<String> =
-            cases(files.filter { useCases.matches(RepoFiles.packageOf(it)) }, refusal)
+        fun refusalsAreBornInTheDomain(files: List<File>): List<String> = cases(
+            files.filter { RepoFiles.packageOf(it).let { name -> useCases.matches(name) || contracts.matches(name) } },
+            refusal,
+        )
+
+        private val contracts = Regex("""erp\.\w+\.api""")
 
         /**
          * A conta de saldo (físico, reservado, recebido, perdido, encomendado...) é regra de negócio: em `application`, o

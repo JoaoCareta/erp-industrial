@@ -10,6 +10,7 @@ import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.Search
 import erp.shared.kernel.Text
+import erp.shared.kernel.browserOffset
 import erp.shared.kernel.isMoneyText
 import erp.shared.kernel.moneyText
 import erp.shared.kernel.pageCursor
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.time.LocalDate
+import java.time.ZoneOffset
 
 /** Auditoria 1.2: o que a auditoria tentou digitar é recusado pelos tipos do núcleo, com mensagem fixa. */
 @Tag("unit")
@@ -49,6 +51,16 @@ class KernelInputsTest {
     }
 
     /** Volta ao 10/10, 4.8: o início não passa do fim; sem uma das datas, não há o que conferir. */
+    @Test fun theBrowserOffsetStaysWithinEighteenHoursOfUtc() {
+        assertNull(browserOffset(null) { "fuso" })
+        assertEquals(ZoneOffset.ofHours(-3), browserOffset(-180) { "fuso" })
+        assertEquals(ZoneOffset.ofHours(18), browserOffset(1080) { "fuso" })
+        assertEquals(ZoneOffset.ofHours(-18), browserOffset(-1080) { "fuso" })
+        for (minutes in listOf(1081, -1081)) {
+            assertEquals("Confira o fuso", assertThrows<DomainError.Invalid> { browserOffset(minutes) { "Confira o fuso" } }.message)
+        }
+    }
+
     @Test fun aPeriodStartsNoLaterThanItEnds() {
         BusinessDate.ordered(today, today)
         BusinessDate.ordered(today.minusDays(1), today)

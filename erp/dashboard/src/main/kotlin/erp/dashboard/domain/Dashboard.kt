@@ -2,10 +2,10 @@ package erp.dashboard.domain
 
 import erp.access.api.Permission
 import erp.access.api.RecordScope
-import erp.planning.api.browserOffset
 import erp.production.api.StageSectors
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Keyed
+import erp.shared.kernel.browserOffset
 import erp.shared.kernel.keyed
 import java.time.LocalDate
 import java.time.LocalDateTime

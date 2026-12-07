@@ -217,6 +217,11 @@ class HarnessSelfTest {
         val violations = BoundariesTest.refusalsAreBornInTheDomain(listOf(file("RefusalFixture.kt", text)))
         assertCites("RefusalFixture.kt: fun a(x: Int) = ensure(x > 0)", violations)
         assertCites("RefusalFixture.kt: fun b() = conflict", violations)
+        val contract = "package erp.planning.api\n\nfun c(minutes: Int) = ensure(minutes < 60) { \"fuso\" }\n"
+        assertCites(
+            "ContractFixture.kt: fun c(minutes: Int) = ensure(minutes < 60)",
+            BoundariesTest.refusalsAreBornInTheDomain(listOf(file("ContractFixture.kt", contract))),
+        )
     }
 
     @Test fun balancesAreCountedInTheDomain() {

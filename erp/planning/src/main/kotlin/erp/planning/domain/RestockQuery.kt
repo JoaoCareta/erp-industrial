@@ -1,8 +1,8 @@
 package erp.planning.domain
 
-import erp.planning.api.browserOffset
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Keyed
+import erp.shared.kernel.browserOffset
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.keyed

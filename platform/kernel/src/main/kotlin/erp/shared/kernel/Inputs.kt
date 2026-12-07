@@ -3,7 +3,9 @@ package erp.shared.kernel
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.text.Normalizer
+import java.time.Duration
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.Locale
 
 /** O símbolo do real nas mensagens, como em "R$/hora"; o valor formatado sai pelo [Caps.text] ou pelo `Shown`. */
@@ -55,6 +57,18 @@ object BusinessDate {
 
     /** O início não passa do fim; sem uma das datas, não há o que conferir. */
     fun ordered(from: LocalDate?, until: LocalDate?) = ensure(from == null || until == null || from <= until) { "Confira o período" }
+}
+
+/** Quantos minutos o fuso que o navegador informa pode se afastar de UTC: 18 horas. */
+const val MAX_OFFSET_MINUTES = 1080
+
+/**
+ * O fuso que o navegador informa em [minutes], como no Planejamento e no Painel; nulo sem deslocamento. Além de
+ * [MAX_OFFSET_MINUTES], recusa com [refusal].
+ */
+fun browserOffset(minutes: Int?, refusal: () -> String): ZoneOffset? {
+    ensure(minutes == null || minutes in -MAX_OFFSET_MINUTES..MAX_OFFSET_MINUTES, refusal)
+    return minutes?.let { ZoneOffset.ofTotalSeconds(Duration.ofMinutes(it.toLong()).toSeconds().toInt()) }
 }
 
 /** Texto digitado por uma pessoa: NFKC, sem caracteres de controle ou invisíveis e sem espaços nas pontas. */
