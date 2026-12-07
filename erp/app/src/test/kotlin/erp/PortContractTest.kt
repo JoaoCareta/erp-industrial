@@ -4,6 +4,7 @@ import erp.access.api.AccountNames
 import erp.access.api.PlantSector
 import erp.access.api.PlantSectors
 import erp.costs.api.SalesChannelDirectory
+import erp.engineering.api.StockCatalog
 import erp.engineering.api.StockedMaterials
 import erp.outsourcing.api.PendingServices
 import erp.production.api.BoardFinances
@@ -49,6 +50,7 @@ class PortContractTest @Autowired constructor(
     private val openingCosts: OpeningCosts,
     private val completed: CompletedParts,
     private val parts: PartStock,
+    private val partCatalog: StockCatalog,
     private val services: PendingServices,
     private val sectors: PlantSectors,
     private val accounts: AccountNames,
@@ -99,12 +101,13 @@ class PortContractTest @Autowired constructor(
         assertEquals(emptyMap<UUID, Any>(), openingCosts.unitCosts(plant, setOf(UUID.randomUUID())))
     }
 
-    /** Sem OS concluída nem lançamento, a peça fica fora dos mapas, e o Planejamento a conta com saldo zero. */
+    /** Sem OS concluída nem lançamento, a peça fica fora dos mapas e conta com saldo zero; sem cadastro, o catálogo vem vazio. */
     @Test fun partsAreEmptyForANewPlant() {
         val group = GroupId("mundo-eduk")
         assertEquals(emptyMap<UUID, Long>(), completed.completed(group, plant))
         assertEquals(emptyMap<UUID, Any>(), parts.balances(group, plant))
         assertEquals(emptyMap<UUID, Any>(), parts.balances(group, plant, setOf(UUID.randomUUID())))
+        assertEquals(emptyList<Any>(), partCatalog.parts(group, setOf(UUID.randomUUID())))
     }
 
     @Test fun pendingServicesAreEmptyWithoutLots() = assertTrue(services.groups(plant).isEmpty())

@@ -62,6 +62,7 @@ route|GET /api/units/{plant}/stock/items/{id}/photo|erp.stock.adapters.web.Produ
 route|GET /api/units/{plant}/stock/materials/{materialId}|erp.stock.adapters.web.StockController#balance|auth=RequiresAction:stock.open|unit=stock
 route|GET /api/units/{plant}/stock/materials|erp.stock.adapters.web.StockController#materials|auth=RequiresAction:stock.open|unit=stock
 route|GET /api/units/{plant}/stock/parts/{partId}|erp.stock.adapters.web.PartStockController#detail|auth=RequiresAction:stock.open|unit=stock
+route|GET /api/units/{plant}/stock/parts|erp.stock.adapters.web.PartStockController#list|auth=RequiresAction:stock.open|unit=stock
 route|GET /api/units/{plant}/stock/products/{productId}|erp.stock.adapters.web.ProductStockController#balance|auth=RequiresAction:stock.open|unit=stock
 route|GET /api/units/{plant}/stock/products|erp.stock.adapters.web.ProductStockController#products|auth=RequiresAction:stock.open|unit=stock
 route|GET /api/units/{plant}/user-administration/history|erp.access.adapters.web.UserAdministrationController#history|auth=Authorizer|unit=administration
@@ -1036,7 +1037,13 @@ class|erp.stock.domain.PartMove
 class|erp.stock.domain.PartMoveKind
 class|erp.stock.domain.PartMoveKind$Companion
 class|erp.stock.domain.PartMoveTotal
+class|erp.stock.domain.PartStockRow
+class|erp.stock.domain.PartUse
 class|erp.stock.domain.PartsKt
+class|erp.stock.domain.PartsKt$partRows$$inlined$compareBy$1
+class|erp.stock.domain.PartsKt$partRows$$inlined$thenBy$1
+class|erp.stock.domain.PartsKt$partUses$$inlined$compareBy$1
+class|erp.stock.domain.PartsKt$partUses$$inlined$thenBy$1
 class|erp.stock.domain.Posting
 class|erp.stock.domain.Posting$Incoming
 class|erp.stock.domain.Posting$Reversal

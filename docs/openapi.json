@@ -1199,6 +1199,43 @@
         }
       }
     },
+    "/api/units/{plant}/stock/parts": {
+      "get": {
+        "summary": "Listar as peças com saldo e onde cada uma é usada",
+        "description": "As peças ativas e as inativas com movimento na fábrica (mesmo com o saldo zerado), na ordem alfabética do português; usedIn vem da última versão publicada de cada produto ativo, e o produto cuja última versão tem saída (subproduto) fica de fora.",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Peças ordenadas por nome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PartStockRow"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem permissão de Estoque nesta unidade"
+          }
+        }
+      }
+    },
     "/api/units/{plant}/stock/parts/{partId}": {
       "get": {
         "summary": "Consultar saldo e histórico de uma peça",
@@ -8507,6 +8544,69 @@
           "reason"
         ]
       },
+      "PartUse": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "perKit": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "productId",
+          "productName",
+          "perKit"
+        ]
+      },
+      "PartStockRow": {
+        "type": "object",
+        "properties": {
+          "partId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "physical": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reserved": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "free": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "usedIn": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartUse"
+            }
+          }
+        },
+        "required": [
+          "partId",
+          "code",
+          "name",
+          "physical",
+          "reserved",
+          "free",
+          "usedIn"
+        ]
+      },
       "PartDetail": {
         "type": "object",
         "properties": {
@@ -8547,6 +8647,13 @@
             "type": "integer",
             "format": "int64"
           },
+          "usedIn": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartUse"
+            },
+            "description": "Produtos cuja ficha vigente usa a peça"
+          },
           "history": {
             "$ref": "#/components/schemas/PartEntryPage"
           }
@@ -8561,6 +8668,7 @@
           "physical",
           "reserved",
           "free",
+          "usedIn",
           "history"
         ]
       },

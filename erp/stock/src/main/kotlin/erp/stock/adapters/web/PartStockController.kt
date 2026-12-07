@@ -12,6 +12,7 @@ import erp.stock.application.PartStockService
 import erp.stock.domain.PartDetail
 import erp.stock.domain.PartMove
 import erp.stock.domain.PartMoveKind
+import erp.stock.domain.PartStockRow
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PutMapping
@@ -29,6 +30,11 @@ data class PartMoveInput(val kind: String, val quantity: JsonNode, val reason: S
 @RequestMapping("/api/units/{plant}/stock/parts")
 @UnitRoutes(UnitModule.STOCK)
 class PartStockController(private val parts: PartStockService) {
+    @ScopedProjection
+    @GetMapping
+    @RequiresAction(Permission.STOCK_OPEN)
+    fun list(access: PlantAccess): List<PartStockRow> = parts.list(access.group, access.plant)
+
     @ScopedProjection
     @GetMapping("/{partId}")
     @RequiresAction(Permission.STOCK_OPEN)

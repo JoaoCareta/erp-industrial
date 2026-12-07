@@ -6,6 +6,7 @@ import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
+import erp.engineering.domain.StockOutput
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.stock.api.PartMoved
@@ -61,8 +62,12 @@ class PartStockTest @Autowired constructor(
         db.update("insert into assignment(group_id,account_id,role_id) values(?,?,'admin')", group, account)
     }
 
-    private fun item(kind: Kind, name: String): UUID =
-        catalog.save(GroupId(group), kind, ItemInput(UUID.randomUUID().toString(), name, "contagem"), null).id
+    private fun item(kind: Kind, name: String, category: UUID? = null, unit: UUID? = null): UUID = catalog.save(
+        GroupId(group),
+        kind,
+        ItemInput(UUID.randomUUID().toString(), name, "contagem", categoryId = category, unitId = unit),
+        null,
+    ).id
     private val village by lazy { item(Kind.PRODUCT, "Vila Natalina 2") }
     private val chalet by lazy { item(Kind.PART, "Chalé A Branca") }
     private val parts = "/api/units/$plant/stock/parts"
@@ -112,6 +117,55 @@ class PartStockTest @Autowired constructor(
         put("$parts/${UUID.randomUUID()}/movements/${UUID.randomUUID()}", opening, 404)
     }
 
+    private fun publish(product: UUID, perKit: Int, output: StockOutput? = null) {
+        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(chalet, perKit, listOf("Corte"))), emptyList(), output))
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"))
+    }
+
+    /**
+     * Foco de revisão 1: a desativada com movimento na fábrica fica, na lista e no detalhe, mesmo com o saldo zerado; a
+     * desativada sem movimento some; a ativa sem movimento entra com zero.
+     */
+    @Test fun listsEveryActivePartAndThoseWithStock() {
+        publish(village, 1)
+        val casinha = item(Kind.PART, "Casinha Branca")
+        val stocked = item(Kind.PART, "Beiral Antigo")
+        val emptied = item(Kind.PART, "Porta Antiga")
+        val gone = item(Kind.PART, "Telhado Antigo")
+        move(stocked, "opening", 5)
+        move(emptied, "opening", 5)
+        move(emptied, "loss", 5)
+        for (inactive in listOf(stocked, emptied, gone)) db.update("update item set active=false where id=?", inactive)
+        val rows = get(parts).toList()
+        assertEquals(listOf("Beiral Antigo", "Casinha Branca", "Chalé A Branca", "Porta Antiga"), rows.map { it["name"].stringValue() })
+        assertEquals(listOf(5L, 0L, 0L, 0L), rows.map { it["physical"].longValue() })
+        assertEquals(listOf(5L, 0L, 0L, 0L), rows.map { it["free"].longValue() })
+        assertEquals(casinha.toString(), rows[1]["partId"].stringValue())
+        assertTrue(rows[0]["usedIn"].isEmpty)
+        assertEquals(
+            listOf("Vila Natalina 2" to 1),
+            rows[2]["usedIn"].toList().map { it["productName"].stringValue() to it["perKit"].intValue() },
+        )
+        assertEquals(listOf(5L), balance(get("$parts/$stocked"), "physical"))
+        get(parts, 403, person("planning.open"))
+        assertEquals(4, get(parts, actor = person("stock.open")).size())
+    }
+
+    /** "Usada em" lê só a última versão publicada de cada produto ativo: o produto desativado e o que virou subproduto saem. */
+    @Test fun usedInKeepsOnlyTheLatestKitSheetOfActiveProducts() {
+        val old = item(Kind.PRODUCT, "Vila Natalina 1")
+        publish(village, 1)
+        publish(old, 2)
+        val usedIn = { get(parts).single()["usedIn"].toList().map { it["productName"].stringValue() } }
+        assertEquals(listOf("Vila Natalina 1", "Vila Natalina 2"), usedIn())
+        db.update("update item set active=false where id=?", old)
+        assertEquals(listOf("Vila Natalina 2"), usedIn())
+        val unit = item(Kind.UNIT, "Placa")
+        publish(village, 1, StockOutput(item(Kind.MATERIAL, "Placa de MDF", item(Kind.CATEGORY, "Madeira"), unit), unit))
+        assertEquals(emptyList<String>(), usedIn())
+        assertTrue(get("$parts/$chalet")["usedIn"].isEmpty)
+    }
+
     @Test fun aPartDetailSplitsProducedAdjustedAndAssembled() {
         val draft = sheets.create(GroupId(group), village, Sheet(listOf(PieceLine(chalet, 1, listOf("Corte", "Montagem"))), emptyList()))
         sheets.publish(GroupId(group), village, draft.id, draft.revision, Actor("teste", "Engenharia"))
@@ -129,6 +183,8 @@ class PartStockTest @Autowired constructor(
         move(chalet, "reversal", 1, origin = mistake)
         val detail = get("$parts/$chalet")
         assertEquals("Chalé A Branca", detail["name"].stringValue())
+        val usedIn = detail["usedIn"].toList().map { it["productName"].stringValue() to it["perKit"].intValue() }
+        assertEquals(listOf("Vila Natalina 2" to 1), usedIn)
         val fields = arrayOf("produced", "adjusted", "assembled", "physical", "reserved", "free")
         val (produced, adjusted, assembled, physical) = balance(detail, *fields)
         assertEquals(listOf(30L, 20L, 4L, 46L, 10L, 36L), balance(detail, *fields))

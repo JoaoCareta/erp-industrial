@@ -267,5 +267,8 @@ class MaterialReferences(private val materials: MaterialReferenceRepository, pri
     override fun finishedProducts(group: GroupId, accounts: Set<UUID>, product: UUID?): List<StockItemReference> =
         materials.finishedCandidates(group, product).filter { (item, eligible) -> eligible || item.id in accounts }.map { it.first }
 
+    override fun parts(group: GroupId, accounts: Set<UUID>): List<StockItemReference> =
+        materials.partCandidates(group).filter { (item, active) -> active || item.id in accounts }.map { it.first }
+
     override fun photo(group: GroupId, item: UUID): ItemPhoto = catalog.photoOrNull(group, item) ?: notFound("Item de estoque ausente")
 }

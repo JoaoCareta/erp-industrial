@@ -107,6 +107,9 @@ interface MaterialReferenceRepository {
 
     /** Produtos do grupo (ou só [product]) e se ainda podem abrir estoque de kits: ativos e sem saída intermediária. */
     fun finishedCandidates(group: GroupId, product: UUID?): List<Pair<StockItemReference, Boolean>>
+
+    /** Peças do grupo e se estão ativas. */
+    fun partCandidates(group: GroupId): List<Pair<StockItemReference, Boolean>>
 }
 
 /** Item de estoque encontrado, com a foto se houver. */

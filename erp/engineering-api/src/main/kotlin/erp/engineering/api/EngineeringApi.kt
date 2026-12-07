@@ -82,6 +82,9 @@ interface StockCatalog {
     /** Produtos que podem ter estoque de kits, mais os que já têm conta em [accounts]. */
     fun finishedProducts(group: GroupId, accounts: Set<UUID>, product: UUID? = null): List<StockItemReference>
 
+    /** Peças ativas do grupo, mais as de [accounts], ativas ou não. */
+    fun parts(group: GroupId, accounts: Set<UUID>): List<StockItemReference>
+
     /** Foto de um material ou produto do grupo. Falha com "Item de estoque ausente" para outros cadastros. */
     fun photo(group: GroupId, item: UUID): ItemPhoto
 }

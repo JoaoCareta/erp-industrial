@@ -2392,6 +2392,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/stock/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar as peças com saldo e onde cada uma é usada
+         * @description As peças ativas e as inativas com movimento na fábrica (mesmo com o saldo zerado), na ordem alfabética do português; usedIn vem da última versão publicada de cada produto ativo, e o produto cuja última versão tem saída (subproduto) fica de fora.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Peças ordenadas por nome */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartStockRow"][];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem permissão de Estoque nesta unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/stock/parts/{partId}": {
         parameters: {
             query?: never;
@@ -9023,6 +9078,26 @@ export interface components {
              */
             origin?: string | null;
         };
+        PartUse: {
+            /** Format: uuid */
+            productId: string;
+            productName: string;
+            /** Format: int32 */
+            perKit: number;
+        };
+        PartStockRow: {
+            /** Format: uuid */
+            partId: string;
+            code: string;
+            name: string;
+            /** Format: int64 */
+            physical: number;
+            /** Format: int64 */
+            reserved: number;
+            /** Format: int64 */
+            free: number;
+            usedIn: components["schemas"]["PartUse"][];
+        };
         PartDetail: {
             /** Format: uuid */
             partId: string;
@@ -9049,6 +9124,8 @@ export interface components {
             reserved: number;
             /** Format: int64 */
             free: number;
+            /** @description Produtos cuja ficha vigente usa a peça */
+            usedIn: components["schemas"]["PartUse"][];
             history: components["schemas"]["PartEntryPage"];
         };
         PartCapacity: {

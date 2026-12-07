@@ -120,4 +120,13 @@ class JdbcMaterialReferenceRepository(private val db: JdbcTemplate) : MaterialRe
         product,
         product,
     )
+
+    override fun partCandidates(group: GroupId): List<Pair<StockItemReference, Boolean>> = db.query(
+        "select id,code,name,active from item where group_id=? and kind='part' order by code,id",
+        { row, _ ->
+            StockItemReference(row.getObject("id", UUID::class.java), row.getString("code"), row.getString("name")) to
+                row.getBoolean("active")
+        },
+        group.value,
+    )
 }

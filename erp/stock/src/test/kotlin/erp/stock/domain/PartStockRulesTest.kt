@@ -1,5 +1,11 @@
 package erp.stock.domain
 
+import erp.engineering.api.ProductionSheet
+import erp.engineering.api.PublishedOutput
+import erp.engineering.api.PublishedPiece
+import erp.engineering.api.PublishedProduct
+import erp.engineering.api.SheetVersion
+import erp.engineering.api.StockItemReference
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Page
 import erp.shared.web.ValueJson
@@ -14,6 +20,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.KotlinModule
+import java.math.BigDecimal
 import java.util.UUID
 
 /** Saldo e lançamentos manuais de peças, sem banco. */
@@ -61,6 +68,7 @@ class PartStockRulesTest {
      */
     @Test fun aPartDetailSplitsWhereThePhysicalCameFrom() {
         val history = Page(emptyList<PartEntry>(), null)
+        val uses = listOf(PartUse(id(), "Vila Natalina 1", 2))
         val manual = listOf(
             PartMoveTotal(PartMoveKind.OPENING, null, 20, 0),
             PartMoveTotal(PartMoveKind.RESERVE, null, 0, 3),
@@ -70,16 +78,86 @@ class PartStockRulesTest {
             PartMoveTotal(PartMoveKind.LOSS, null, -1, 0),
             PartMoveTotal(PartMoveKind.REVERSAL, PartMoveKind.LOSS, 1, 0),
         )
-        val detail = PartDetail.of(part, "CH-A", "Chalé A", 30, manual, AssemblyEffect(5, 10), history)
-        assertEquals(PartDetail(part, "CH-A", "Chalé A", 30, 20, 11, 39, 11, 28, history), detail)
+        val detail = PartDetail.of(part, "CH-A", "Chalé A", 30, manual, AssemblyEffect(5, 10), uses, history)
+        assertEquals(PartDetail(part, "CH-A", "Chalé A", 30, 20, 11, 39, 11, 28, uses, history), detail)
         assertEquals(detail.physical, detail.produced + detail.adjusted - detail.assembled)
         assertEquals(
             """{"partId":"$part","code":"CH-A","name":"Chalé A","produced":30,"adjusted":20,"assembled":11,"physical":39,""" +
-                """"reserved":11,"free":28,"history":{"items":[],"next":null}}""",
+                """"reserved":11,"free":28,"usedIn":[{"productId":"${uses[0].productId}","productName":"Vila Natalina 1",""" +
+                """"perKit":2}],"history":{"items":[],"next":null}}""",
             json.writeValueAsString(detail),
         )
-        val empty = PartDetail.of(part, "CH-A", "Chalé A", null, emptyList(), null, history)
-        assertEquals(PartDetail(part, "CH-A", "Chalé A", 0, 0, 0, 0, 0, 0, history), empty)
+        val empty = PartDetail.of(part, "CH-A", "Chalé A", null, emptyList(), null, emptyList(), history)
+        assertEquals(PartDetail(part, "CH-A", "Chalé A", 0, 0, 0, 0, 0, 0, emptyList(), history), empty)
+    }
+
+    private fun sheet(product: UUID, name: String, version: Int, vararg lines: Pair<UUID?, Int>, output: PublishedOutput? = null) =
+        ProductionSheet(
+            PublishedProduct(product, name, name, version, output?.unitCode),
+            lines.map { (part, perKit) -> PublishedPiece("Peça", perKit, listOf("Corte"), part) },
+            emptyList(),
+            emptyMap<String, BigDecimal>(),
+            output,
+        )
+
+    /** As [sheets] como o catálogo: os cabeçalhos de todas as versões, e os corpos só das versões pedidas, anotadas em [asked]. */
+    private fun uses(sheets: List<ProductionSheet>, active: Set<UUID>, asked: MutableList<Set<SheetVersion>> = mutableListOf()) =
+        partUses(sheets.map { it.product }, active) { versions ->
+            asked += versions
+            sheets.filter { SheetVersion(it.product.productId, it.product.version) in versions }
+        }
+
+    /**
+     * Foco de revisão 4: a peça usada em duas fichas aparece nos dois produtos, só pela versão vigente de cada um. O produto
+     * cuja última versão virou subproduto sai, mesmo com a v1 de kit, e o produto desativado também; só os corpos das versões
+     * escolhidas são lidos.
+     */
+    @Test fun partUsesKeepTheLatestVersionOfEachProduct() {
+        val (chalet, casinha) = id() to id()
+        val (vila1, vila2, byproduct) = Triple(id(), id(), id())
+        val (turned, inactive) = id() to id()
+        val material = PublishedOutput(id(), "M", "Material", id(), "kg")
+        val sheets = listOf(
+            sheet(vila1, "Vila Natalina 1", 2, chalet to 1, casinha to 2, null to 3),
+            sheet(vila2, "Vila Natalina 2", 1, chalet to 1),
+            sheet(byproduct, "Subproduto", 1, chalet to 9, output = material),
+            sheet(vila1, "Vila Natalina 1", 1, chalet to 2),
+            sheet(turned, "Vila Antiga", 1, chalet to 4, casinha to 4),
+            sheet(turned, "Vila Antiga", 2, chalet to 4, output = material),
+            sheet(inactive, "Vila Desativada", 1, chalet to 5, casinha to 5),
+        )
+        val asked = mutableListOf<Set<SheetVersion>>()
+        val uses = uses(sheets, setOf(vila1, vila2, byproduct, turned), asked)
+        assertEquals(listOf(setOf(SheetVersion(vila1, 2), SheetVersion(vila2, 1))), asked)
+        assertEquals(setOf(chalet, casinha), uses.keys)
+        assertEquals(listOf(PartUse(vila1, "Vila Natalina 1", 1), PartUse(vila2, "Vila Natalina 2", 1)), uses[chalet])
+        assertEquals(listOf(PartUse(vila1, "Vila Natalina 1", 2)), uses[casinha])
+    }
+
+    /** A lista de peças e o "Usada em" seguem o alfabeto do português: "Árvore" antes de "Telhado"; sem saldo, a peça vem zerada. */
+    @Test fun namesFollowThePortugueseAlphabet() {
+        // Ids na ordem contrária à dos nomes: o desempate pelo id não esconde a ordem pelo nome.
+        val (roof, tree) = UUID(0, 1) to UUID(0, 2)
+        val uses = uses(listOf(sheet(roof, "Telhado", 1, part to 1), sheet(tree, "Árvore", 1, part to 2)), setOf(roof, tree))
+        assertEquals(listOf(PartUse(tree, "Árvore", 2), PartUse(roof, "Telhado", 1)), uses[part])
+        val rows = partRows(
+            listOf(StockItemReference(roof, "T-1", "Telhado"), StockItemReference(tree, "A-1", "Árvore")),
+            mapOf(tree to PartBalance(5, 2)),
+            mapOf(roof to listOf(PartUse(tree, "Árvore", 1))),
+        )
+        assertEquals(
+            listOf(
+                PartStockRow(tree, "A-1", "Árvore", 5, 2, 3, emptyList()),
+                PartStockRow(roof, "T-1", "Telhado", 0, 0, 0, listOf(PartUse(tree, "Árvore", 1))),
+            ),
+            rows,
+        )
+        assertEquals(
+            """[{"partId":"$tree","code":"A-1","name":"Árvore","physical":5,"reserved":2,"free":3,"usedIn":[]},""" +
+                """{"partId":"$roof","code":"T-1","name":"Telhado","physical":0,"reserved":0,"free":0,""" +
+                """"usedIn":[{"productId":"$tree","productName":"Árvore","perKit":1}]}]""",
+            json.writeValueAsString(rows),
+        )
     }
 
     @Test fun movesApplyTheirEffectWithinFreeAndManualReserve() {

@@ -1,7 +1,12 @@
 package erp.stock.domain
 
+import erp.engineering.api.ProductionSheet
+import erp.engineering.api.PublishedProduct
+import erp.engineering.api.SheetVersion
+import erp.engineering.api.StockItemReference
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Page
+import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
@@ -32,6 +37,52 @@ object PartBalances {
         .associateWith { of(completed[it], manual[it], separations[it]?.used, separations[it]?.reserved) }
 }
 
+/** Produto cuja ficha vigente usa a peça, com quantas entram num kit. */
+data class PartUse(val productId: UUID, val productName: String, val perKit: Int)
+
+/** Linha da aba Peças. */
+data class PartStockRow(
+    val partId: UUID,
+    val code: String,
+    val name: String,
+    val physical: Long,
+    val reserved: Long,
+    val free: Long,
+    val usedIn: List<PartUse>,
+)
+
+/**
+ * Linhas da aba Peças: cada peça com o saldo ([balances], zerado se ela não tem nenhum) e onde é usada ([uses]), na ordem
+ * alfabética do português e, no empate, pelo id.
+ */
+fun partRows(parts: List<StockItemReference>, balances: Map<UUID, PartBalance>, uses: Map<UUID, List<PartUse>>): List<PartStockRow> =
+    parts.map {
+        val balance = balances[it.id] ?: PartBalance()
+        PartStockRow(it.id, it.code, it.name, balance.physical, balance.reserved, balance.free, uses[it.id].orEmpty())
+    }.sortedWith(compareBy<PartStockRow, String>(Text.ALPHABETICAL) { it.name }.thenBy { it.partId })
+
+/**
+ * Por peça, onde ela é usada: dos produtos ativos ([active]), como nos insumos das fichas vigentes, só a última versão
+ * publicada de cada um ([published]); se ela tem saída (subproduto), o produto fica de fora, e as linhas sem `partId`
+ * também. Só os corpos das versões escolhidas são lidos, de uma vez ([read]). Cada lista sai pelo nome do produto.
+ */
+fun partUses(
+    published: List<PublishedProduct>,
+    active: Set<UUID>,
+    read: (Set<SheetVersion>) -> List<ProductionSheet>,
+): Map<UUID, List<PartUse>> {
+    val kits = published.filter { it.productId in active }.groupBy { it.productId }.values
+        .map { versions -> versions.maxBy { it.version } }
+        .filter { it.outputUnitCode == null }
+        .mapTo(HashSet()) { SheetVersion(it.productId, it.version) }
+    val uses = read(kits).flatMap { sheet ->
+        val product = sheet.product
+        sheet.pieces.mapNotNull { piece -> piece.partId?.let { it to PartUse(product.productId, product.name, piece.perKit) } }
+    }
+    val order = compareBy<PartUse, String>(Text.ALPHABETICAL) { it.productName }.thenBy { it.productId }
+    return uses.groupBy({ it.first }, { it.second }).mapValues { (_, list) -> list.sortedWith(order) }
+}
+
 /** Saldo de uma peça com a origem do físico e uma página do histórico de lançamentos. */
 data class PartDetail(
     val partId: UUID,
@@ -43,6 +94,7 @@ data class PartDetail(
     val physical: Long,
     val reserved: Long,
     val free: Long,
+    val usedIn: List<PartUse>,
     val history: Page<PartEntry>,
 ) {
     companion object {
@@ -60,6 +112,7 @@ data class PartDetail(
             completed: Long?,
             manual: List<PartMoveTotal>,
             effect: AssemblyEffect?,
+            usedIn: List<PartUse>,
             history: Page<PartEntry>,
         ): PartDetail {
             val moved = PartBalance(manual.sumOf { it.physical }, manual.sumOf { it.reserved })
@@ -68,7 +121,7 @@ data class PartDetail(
             val adjusted = adjustments.sumOf { it.physical }
             val assembled = (effect?.used ?: 0) - assembly.sumOf { it.physical }
             return PartDetail(
-                partId, code, name, completed ?: 0, adjusted, assembled, balance.physical, balance.reserved, balance.free, history,
+                partId, code, name, completed ?: 0, adjusted, assembled, balance.physical, balance.reserved, balance.free, usedIn, history,
             )
         }
     }
