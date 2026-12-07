@@ -2,9 +2,5 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>CyclomaticComplexMethod:JdbcPieceMovements.kt:JdbcPieceMovements$override fun page: Page&lt;PartEntry&gt;</ID>
-    <ID>CyclomaticComplexMethod:PlanningController.kt:PlanningController$@ScopedProjection @GetMapping("/replenishment") @RequiresAction(Permission.PLANNING_OPEN, Permission.STOCK_OPEN) fun replenishment: Restock</ID>
-    <ID>CyclomaticComplexMethod:SeparationServices.kt:Replenishment$@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ) fun check: Restock</ID>
-    <ID>CyclomaticComplexMethod:SeparationServices.kt:SeparationService$@Transactional(isolation = Isolation.READ_COMMITTED) fun separate: Separation</ID>
   </CurrentIssues>
 </SmellBaseline>

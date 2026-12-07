@@ -14,6 +14,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.stereotype.Repository
+import java.sql.ResultSet
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -50,23 +51,26 @@ class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedP
     override fun page(plant: PlantId, parts: Set<UUID>?, cursor: String?): Page<PartEntry> {
         val after = pageCursor(cursor, 2) { listOf(LocalDateTime.parse(it[0]), UUID.fromString(it[1])) }
         if (parts?.isEmpty() == true) return Page(emptyList(), null)
-        val args = mapOf(
-            "plant" to plant.value,
-            "allParts" to (parts == null),
-            "parts" to (parts ?: setOf(UUID(0, 0))),
-            "first" to (after == null),
-            "at" to after?.get(0),
-            "id" to after?.get(1),
-            "size" to Page.SIZE + 1,
-        )
-        val rows = named.query(PAGE, args) { row, n ->
-            val moved = event.mapRow(row, n)
-            val entry =
-                with(moved) { PartEntry(id, partId, kind, quantity, physical, reserved, reason, origin, row.getBoolean("reversed")) }
-            entry to row.getObject("created_at", LocalDateTime::class.java)
+        val rows = named.query(PAGE, pageArgs(plant, parts, after)) { row, n ->
+            entry(row, n) to
+                row.getObject("created_at", LocalDateTime::class.java)
         }
         return Page.ofKeyed(rows) { entry, created -> listOf(created, entry.id) }
     }
+
+    /** Sem filtro de peças, `allParts`; sem cursor, `first`. O `in` nunca fica vazio. */
+    private fun pageArgs(plant: PlantId, parts: Set<UUID>?, after: List<Any>?) = mapOf(
+        "plant" to plant.value,
+        "allParts" to (parts == null),
+        "parts" to (parts ?: setOf(UUID(0, 0))),
+        "first" to (after == null),
+        "at" to after?.get(0),
+        "id" to after?.get(1),
+        "size" to Page.SIZE + 1,
+    )
+
+    private fun entry(row: ResultSet, n: Int) =
+        with(event.mapRow(row, n)) { PartEntry(id, partId, kind, quantity, physical, reserved, reason, origin, row.getBoolean("reversed")) }
 
     override fun totals(plant: PlantId, parts: Set<UUID>?): Map<UUID, PartBalance> = named.query(
         """select part_id,sum(physical_delta) physical,sum(reserved_delta) reserved from piece_movement

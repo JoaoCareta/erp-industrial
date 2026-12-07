@@ -9,6 +9,7 @@ import erp.planning.api.SeparationCancelled
 import erp.planning.domain.AssemblyRules
 import erp.planning.domain.KitPart
 import erp.planning.domain.RestockQuery
+import erp.production.api.OrderView
 import erp.production.api.ProductionOrders
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
@@ -58,12 +59,17 @@ class SeparationService(
         val selections = assembly.forOrder(plant, id)
         selections.firstOrNull { it.id == key }?.let { return AssemblyRules.replayed(it, kits) }
         AssemblyRules.requireSeparable(order, orders.receivedKits(plant, id), selections, kits)
-        val legacy by lazy { sheets.sheet(group, order.productId, order.version).pieces }
-        val parts = order.pieces.mapIndexed { index, piece -> (piece.partId ?: checkNotNull(legacy[index].partId)) to piece.perKit }.toMap()
+        val parts = parts(group, order)
         assembly.lockParts(plant, parts.keys)
         val kit = parts.entries.mapIndexed { index, (part, perKit) -> KitPart(part, order.pieces[index].name, perKit) }
         AssemblyRules.requireFree(kits, kit, planning.balances(group, plant, parts.keys))
         return assembly.create(plant, id, key, kits, parts, actor).also { events.publishEvent(KitsSeparated(plant, id, kits)) }
+    }
+
+    /** A peça de cada linha da OS, por kit; a OS antiga sem a peça gravada a lê da ficha publicada. */
+    private fun parts(group: GroupId, order: OrderView): Map<UUID, Int> {
+        val legacy by lazy { sheets.sheet(group, order.productId, order.version).pieces }
+        return order.pieces.mapIndexed { index, piece -> (piece.partId ?: checkNotNull(legacy[index].partId)) to piece.perKit }.toMap()
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
