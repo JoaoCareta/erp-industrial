@@ -22,5 +22,5 @@ Em 04/12/2026 a fábrica decidiu que nenhuma ação do sistema corre junto com o
 ## Consequências
 
 - Comandos do mesmo dono correm um de cada vez; a espera é curta porque cada transação é curta.
-- `PublicationTest.publicationsOfTheSameGroupNeverRunTogether` prova a trava do catálogo; os ensaios concorrentes de estoque, OS e compras (`concurrent*`, `serializes*`) provam as demais.
+- `PublicationTest.publicationsOfTheSameGroupNeverRunTogether` prova a trava do catálogo; os ensaios concorrentes de estoque, OS e compras (`concurrent*`, `serializes*`) provam as demais. Desde a volta ao 10/10, toda rota de comando tem o seu ensaio, marcado com `@Races` (o `CommandRacesTest` reúne os que não cabiam nos testes do contexto), e o `scripts/inventory.py` reprova a rota que não tem.
 - Ainda não há teste de arquitetura para "trava antes da leitura": o nome do método não basta para reconhecer uma trava (`aggregate(lock = true)`). A revisão confere com a receita, passo 2.
