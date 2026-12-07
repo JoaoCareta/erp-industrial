@@ -199,8 +199,18 @@ class HarnessSelfTest {
         val violations = BoundariesTest.noQueryInALoop(classes(LoopFixture::class.java))
         assertCites("LoopFixture.direct lê MaterialAccounts.find num laço", violations)
         assertCites("LoopFixture.indirect lê MaterialAccounts.physical num laço", violations)
+        assertCites("LoopFixture.participle lê MaterialAccounts.reserved num laço", violations)
         assertTrue(violations.none { "lock" in it }, "travar em laço não é leitura: $violations")
     }
+
+    /** O `@Races` que cita uma rota que o teste nunca chamou reprova, mesmo com a outra rota chamada. */
+    @Test fun racesCallTheirRoutes() = assertEquals(
+        listOf("DELETE /api/units/{plant}/sales/{id}"),
+        RaceRoutes.uncalled(
+            arrayOf("PUT /api/units/{plant}/sales/{id}", "DELETE /api/units/{plant}/sales/{id}"),
+            setOf("PUT /api/units/{plant}/sales/{id}", "GET /api/units/{plant}/sales/{id}"),
+        ),
+    )
 
     @Test fun refusalsAreBornInTheDomain() {
         val text = "package erp.stock.application\n\nfun a(x: Int) = ensure(x > 0) { \"x\" }\nfun b() = conflict(\"y\")\n"

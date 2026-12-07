@@ -18,14 +18,14 @@ Todo item do padrão que dá para reconhecer no código vira uma regra que repro
 | 2 | `RowMapper` sem `when` nem `if`, salvo o `if` de coluna nula | `BoundariesTest.mappersOnlyReadColumns` |
 | 2 | Controller sem comparação, aritmética nem `if` além de conversão de nulo | `BoundariesTest.controllersOnlyConvert` |
 | 3 | `update ... set x = x - ?` tem `where ... x >= ?` e confere a contagem | `BoundariesTest.debitsHaveACeiling` |
-| 3 | Toda rota `POST`, `PUT`, `PATCH` e `DELETE` tem teste `@Tag("concurrency")` com `@Races` | `scripts/inventory.py` (`commandsRace`) |
+| 3 | Toda rota `POST`, `PUT`, `PATCH` e `DELETE` tem teste `@Tag("concurrency")` com `@Races`, e o teste chama as rotas que declara | `scripts/inventory.py` (`commandsRace`) e `RaceRoutes` (`racesCallTheirRoutes`), em toda a integração |
 | 6 | Dinheiro nos contratos (campo, parâmetro e retorno) e nas respostas de `application` é `Money`; fábrica é `PlantId`, e o `Actor` não chega desmontado | `BoundariesTest.moneyTravelsTypedInContracts`, `plantTravelsAsPlantId` |
 | 6 | `R$`, `%` e rótulo de tela fora de `domain` e `application` (o rótulo de campo é `Shown.Label`) | `BoundariesTest.screenTextStaysOutOfTheBack` |
 | 6 | Arredondar a centavos só no kernel (`Money.of`, `roundedToCents`, `dividedToCents`) | `BoundariesTest.moneyIsRoundedInTheKernel` |
 | 7 | Nenhuma requisição repete a mesma leitura mais de duas vezes (consulta por linha) | `QueryChecks` (`noQueryPerRow`), em toda a integração |
 | 7 | Quantos comandos SQL cada rota executa | `HttpPortraitTest` (`q=` no retrato) |
 | 7 | O `EXPLAIN` de cada `select` não varre tabela `GROWS` sem índice que sirva | `QueryChecks` (`readsUseAKey`) e `TableOwnershipTest.everyTableDeclaresItsGrowth` |
-| 7 | Lote só com `IN_CHUNK`; nenhuma porta de leitura chamada dentro de laço | `BoundariesTest.batchesUseInChunk`, `noQueryInALoop` |
+| 7 | Lote só com `IN_CHUNK`; nenhuma porta de leitura chamada dentro de laço (gravação é o nome que começa com o verbo inteiro: `reserve` grava, `reserved` lê) | `BoundariesTest.batchesUseInChunk`, `noQueryInALoop` |
 | 8 | `MagicNumber` também em `adapters/persistence` (só índices de coluna de 1 a 9) | `detekt-layers.yml` |
 | 8 | Número de dois dígitos ou mais, ou de um `interval`, dentro do SQL vai como parâmetro ou constante com nome | `BoundariesTest.sqlNumbersHaveNames` |
 | 8 | Nenhum `Suppress` cala o detekt ou o ktlint, no código e nos testes | `BoundariesTest.lintIsNeverSilenced` |
@@ -42,4 +42,5 @@ Não há lista de exceções. Uma regra que atrapalha uma feature é revista por
 - O checklist do PR encolhe para o que continua manual: o nome no glossário e a diferença nos retratos.
 - A integração fica mais lenta: cada `select` distinto passa uma vez pelo `EXPLAIN`, e o `DataSource` dos testes conta cada comando.
 - Regra de texto erra para os dois lados. Um falso positivo se resolve mudando a regra (com o caso no `HarnessSelfTest`), não o código para escapar dela.
+- Dois pontos cegos conhecidos, apontados na revisão de 07/12/2026: o `debitsHaveACeiling` olha `x = x - ?`, e a baixa escrita como soma de um valor negativo (`x = x + ?`) passa por ele; e o `noQueryPerRow` só vê a repetição quando a requisição do teste tem mais linhas que o teto, então o teste que prova uma tela com lista grava pelo menos três registros. A revisão cobre os dois até uma regra que os alcance.
 - O `EXPLAIN` roda sobre a base de teste, pequena: o otimizador pode escolher varrer uma tabela que tem índice. Por isso a regra olha os índices que serviriam (`possible_keys`), e não só o tipo de acesso escolhido.

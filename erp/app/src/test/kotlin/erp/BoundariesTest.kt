@@ -546,9 +546,14 @@ class BoundariesTest {
 
         private val useCases = Regex("""erp\.\w+\.application""")
         private val port = Regex("""erp/\w+/(application|api)/\w+""")
+
+        /**
+         * O verbo de gravação inteiro, no começo do nome: `reserve` e `reserveAll` gravam; `reserved`, `released`, `stored` e
+         * `opened` são leituras e entram na regra.
+         */
         private val writes = Regex(
             """^(insert|save|record|store|update|delete|remove|add|append|write|lock|open|publish|create|mark|replace|reserve|""" +
-                """release|relinquish|consume|register|close|cancel|link|assign|advance|changed|notify)""",
+                """release|relinquish|consume|register|close|cancel|link|assign|advance|changed|notify)(?![a-z])""",
         )
 
         /** Leitura é a chamada a uma porta que devolve algo e cujo nome não é de gravação nem de trava. */
