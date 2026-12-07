@@ -24,6 +24,7 @@ import erp.access.application.AdministrationGate
 import erp.access.application.AuthorizationService
 import erp.access.domain.PermissionCatalog
 import erp.harness.KnownDeviations
+import erp.harness.KotlinText
 import erp.harness.LoopCalls
 import erp.harness.RepoFiles
 import erp.shared.kernel.Keyed
@@ -123,6 +124,8 @@ class BoundariesTest {
     @Test fun batchesUseInChunk() = assertKnown("batchesUseInChunk", batchesUseInChunk(RepoFiles.kotlinMain()))
 
     @Test fun noQueryInALoop() = assertKnown("noQueryInALoop", noQueryInALoop(classes))
+
+    @Test fun mappersOnlyReadColumns() = assertKnown("mappersOnlyReadColumns", mappersOnlyReadColumns(RepoFiles.kotlinMain()))
 
     @Test fun refusalsAreBornInTheDomain() = assertKnown("refusalsAreBornInTheDomain", refusalsAreBornInTheDomain(RepoFiles.kotlinMain()))
 
@@ -357,6 +360,28 @@ class BoundariesTest {
             cases(files.filter { useCases.matches(RepoFiles.packageOf(it)) }, refusal)
 
         private val refusal = Regex("""\bensure(NoConflict|NotNull)?\s*\(|throw DomainError\.(Invalid|Conflict)\b|\bconflict\(""")
+
+        /**
+         * O repositório só lê colunas: o corpo de um `RowMapper` (a lambda cujo parâmetro chama um `get…` do `ResultSet`)
+         * ou de uma função que recebe `ResultSet` não decide com `when`, `if` ou `takeIf`, a não ser para tratar coluna
+         * nula. A decisão (status, tipo) mora no domínio, que recebe as colunas.
+         */
+        fun mappersOnlyReadColumns(files: List<File>): List<String> = files.filter { ".adapters.persistence" in RepoFiles.packageOf(it) }
+            .flatMap { file ->
+                mappers(KotlinText.code(file.readText())).flatMap(KotlinText::decisions).distinct().map { "${file.name}: $it" }
+            }
+
+        private val lambdaHead = Regex("""\{\s*(\w+)\s*(?:,\s*\w+\s*)?->""")
+        private val resultSetFunction = Regex("""fun\s+(?:ResultSet\.\w+|\w+\s*\([^)]*\bResultSet\b)""")
+
+        private fun mappers(code: String): List<String> {
+            val lambdas = lambdaHead.findAll(code).mapNotNull { head ->
+                KotlinText.enclosed(code, head.range.first).takeIf { Regex("""\b${head.groupValues[1]}\.get[A-Z]\w*\(""") in it }
+            }
+            val functions = resultSetFunction.findAll(code).map { KotlinText.declaration(code, it.range.first) }
+            return (lambdas + functions).toList()
+        }
+
         private val useCases = Regex("""erp\.\w+\.application""")
         private val port = Regex("""erp/\w+/(application|api)/\w+""")
         private val writes = Regex(

@@ -58,3 +58,5 @@ refusalsAreBornInTheDomain|CostServices.kt: val current = costs.find(plant, orde
 refusalsAreBornInTheDomain|CostServices.kt: ensureNoConflict(order.closedAt == null) { "A OS está encerrada" }
 refusalsAreBornInTheDomain|CostServices.kt: val existing = costs.find(plant, id) ?: conflict("Registre a estimativa antes de corrigi-la")
 refusalsAreBornInTheDomain|DashboardQueries.kt: ensure(from <= until) { "Confira o período" }
+mappersOnlyReadColumns|JdbcCatalogRepository.kt: if (row.getString("") == Kind.MATERIAL.key) row.getBoolean("") else null,
+mappersOnlyReadColumns|JdbcSales.kt: val status = when {

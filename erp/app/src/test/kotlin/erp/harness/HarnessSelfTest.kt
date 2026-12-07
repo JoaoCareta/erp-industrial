@@ -135,6 +135,28 @@ class HarnessSelfTest {
         assertCites("RefusalFixture.kt: fun b() = conflict", violations)
     }
 
+    @Test fun mappersOnlyReadColumns() {
+        val text = """
+            package erp.sales.adapters.persistence
+
+            private val sale = RowMapper { row, _ ->
+                val status = when { row.getBoolean("legacy") -> 1 else -> 2 }
+                val price = if (row.getObject("p") == null) null else 1
+                Sale(status, price, row.getLong("q").takeUnless { row.wasNull() })
+            }
+
+            private fun head(row: ResultSet) = Head(if (row.getInt("q") > 0) "a" else "b")
+        """.trimIndent()
+        val violations = BoundariesTest.mappersOnlyReadColumns(listOf(file("MapperFixture.kt", text)))
+        assertEquals(
+            listOf(
+                "MapperFixture.kt: val status = when { row.getBoolean(\"\") -> 1 else -> 2 }",
+                "MapperFixture.kt: private fun head(row: ResultSet) = Head(if (row.getInt(\"\") > 0) \"\" else \"\")",
+            ),
+            violations,
+        )
+    }
+
     @Test fun knownDeviationsAcceptOnlyListedCasesAndShrink() {
         file("harness/known-deviations.txt", "# comentário\nregra|caso antigo\nregra|caso corrigido\noutra|caso\n")
         assertEquals(
