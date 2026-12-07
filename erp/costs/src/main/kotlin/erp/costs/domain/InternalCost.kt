@@ -82,7 +82,7 @@ data class InternalCost(val estimate: BigDecimal, val source: String, val total:
             val source = Text.clean(input.source)
             ensure(source.length in 1..Limits.NOTE) { "Informe a origem do custo provisório" }
             val unitCost = moneyText(input.unitCost, Caps.UNIT_PRICE) {
-                "Informe um custo provisório em reais com até duas casas decimais, até R$ 1 bilhão"
+                "Informe um custo provisório em reais com até duas casas decimais, até ${Caps.text(Caps.UNIT_PRICE)}"
             }
             return unitCost.amount to source
         }

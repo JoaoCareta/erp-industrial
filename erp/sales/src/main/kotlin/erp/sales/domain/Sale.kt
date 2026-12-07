@@ -115,7 +115,7 @@ data class Sale(
         }
 
         private fun normalizedPrice(value: String): Money =
-            moneyText(value, Caps.UNIT_PRICE) { "Informe um preço com até duas casas decimais, até R$ 1 bilhão" }
+            moneyText(value, Caps.UNIT_PRICE) { "Informe um preço com até duas casas decimais, até ${Caps.text(Caps.UNIT_PRICE)}" }
     }
 }
 

@@ -12,7 +12,7 @@ import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
-import erp.shared.kernel.isMoneyText
+import erp.shared.kernel.moneyText
 import java.time.LocalDate
 import java.util.UUID
 
@@ -60,14 +60,14 @@ data class Dispatch(
             unitPrice: String,
         ): Dispatch {
             val name = Text.clean(partner)
-            ensure(name.length in 1..Limits.PARTY_NAME && isMoneyText(unitPrice, Caps.UNIT_PRICE)) {
-                "Confira o terceiro e o preço unitário (até R$ 1 bilhão)"
-            }
+            val refusal = { "Confira o terceiro e o preço unitário (até ${Caps.text(Caps.UNIT_PRICE)})" }
+            ensure(name.length in 1..Limits.PARTY_NAME, refusal)
+            val price = moneyText(unitPrice, Caps.UNIT_PRICE, refusal)
             val index = when (unit) {
                 ContractUnit.KIT -> -1
                 ContractUnit.PIECE -> ensureNotNull(pieceIndex?.takeIf { it >= 0 }) { "Selecione a peça" }
             }
-            return Dispatch(orderId, index, name, date, quantity, Money.of(unitPrice.toBigDecimal()), unit)
+            return Dispatch(orderId, index, name, date, quantity, price, unit)
         }
     }
 

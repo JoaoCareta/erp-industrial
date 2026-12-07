@@ -9,7 +9,7 @@ import erp.shared.kernel.Quantity
 import erp.shared.kernel.Text
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
-import erp.shared.kernel.isMoneyText
+import erp.shared.kernel.moneyText
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
@@ -66,10 +66,9 @@ data class PurchaseOrder(
             supplier: String,
         ): PurchaseOrder {
             val name = Text.clean(supplier)
-            ensure(name.length in 1..Limits.PARTY_NAME && isMoneyText(amount, Caps.DOCUMENT)) {
-                "Confira o fornecedor e o valor da compra (até R$ 100 bilhões)"
-            }
-            return PurchaseOrder(id, material, unit, Quantity.of(quantity), Money.of(amount.toBigDecimal()), date, name)
+            val refusal = { "Confira o fornecedor e o valor da compra (até ${Caps.text(Caps.DOCUMENT)})" }
+            ensure(name.length in 1..Limits.PARTY_NAME, refusal)
+            return PurchaseOrder(id, material, unit, Quantity.of(quantity), moneyText(amount, Caps.DOCUMENT, refusal), date, name)
         }
     }
 }

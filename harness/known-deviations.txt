@@ -52,18 +52,10 @@ commandsRace|PUT /api/units/{plant}/user-administration/sectors/{id}
 commandsRace|PUT /api/units/{plant}/user-administration/teams/{id}
 screenTextStaysOutOfTheBack|EngineeringServices.kt: "${snapshot ?: account.name} (Removido)"
 screenTextStaysOutOfTheBack|ProductionVisibility.kt: "Concluído"
-screenTextStaysOutOfTheBack|Purchase.kt: "Confira o fornecedor e o valor da compra (até R$ 100 bilhões)"
-screenTextStaysOutOfTheBack|ExternalLot.kt: "Confira o terceiro e o preço unitário (até R$ 1 bilhão)"
-screenTextStaysOutOfTheBack|InternalCost.kt: "Informe um custo provisório em reais com até duas casas decimais, até R$ 1 bilhão"
 screenTextStaysOutOfTheBack|SalesChannel.kt: "Comissão, pagamento e imposto somam no máximo 100%"
 screenTextStaysOutOfTheBack|Simulation.kt: "As deduções do canal devem ficar abaixo de 100%"
 screenTextStaysOutOfTheBack|StageRates.kt: "Informe o R$/hora de $stage com até duas casas decimais"
-screenTextStaysOutOfTheBack|Sale.kt: "Informe um preço com até duas casas decimais, até R$ 1 bilhão"
 constantsHaveOneHome|CHANNEL_NAME_MAX em erp/costs, erp/sales
 constantsHaveOneHome|MAX em erp/costs, platform/kernel, platform/web
 constantsHaveOneHome|NAME_MAX em erp/costs, erp/engineering, platform/access
-capsComeFromTheKernel|Purchase.kt: "Confira o fornecedor e o valor da compra (até R$ 100 bilhões)"
-capsComeFromTheKernel|ExternalLot.kt: "Confira o terceiro e o preço unitário (até R$ 1 bilhão)"
-capsComeFromTheKernel|InternalCost.kt: "Informe um custo provisório em reais com até duas casas decimais, até R$ 1 bilhão"
-capsComeFromTheKernel|Sale.kt: "Informe um preço com até duas casas decimais, até R$ 1 bilhão"
 contractsAndFilesStaySmall|Permissions.kt tem 256 linhas
