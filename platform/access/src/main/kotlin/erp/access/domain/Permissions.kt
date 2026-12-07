@@ -241,13 +241,7 @@ data class Authority(
     }
 
     /** As regras legadas são materializadas na primeira edição, para que a conta gerenciada preserve o alcance anterior. */
-    fun editableRules(): List<PersonRule> = when {
-        managed -> personal
-        administrator -> emptyList()
-        else -> PermissionCatalog.keys.filterNot { it.startsWith("admin.") }.flatMap { key ->
-            old.filter { it.first == PermissionCatalog.legacy(key) }.map { PersonRule(key, it.second, Decision.ALLOW) }
-        }
-    }
+    fun editableRules(): List<PersonRule> = if (managed) personal else legacyRules(administrator, old)
 
     /**
      * Ações anunciadas à interface. Os sufixos `.unit` indicam leitura da fábrica inteira; `.write.unit`, `sales.stock.unit`,

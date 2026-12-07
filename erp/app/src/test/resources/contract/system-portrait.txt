@@ -460,6 +460,7 @@ class|erp.access.domain.Capability
 class|erp.access.domain.Decision
 class|erp.access.domain.DirectoryView
 class|erp.access.domain.EffectiveModule
+class|erp.access.domain.JoiningMember
 class|erp.access.domain.MembershipChange
 class|erp.access.domain.MembershipChange$Companion
 class|erp.access.domain.PermissionCatalog

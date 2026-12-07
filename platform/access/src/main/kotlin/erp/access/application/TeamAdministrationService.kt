@@ -1,9 +1,9 @@
 package erp.access.application
 
-import erp.access.domain.AdminPerson
 import erp.access.domain.AdminTeam
 import erp.access.domain.AuditAction
 import erp.access.domain.Decision
+import erp.access.domain.JoiningMember
 import erp.access.domain.MembershipChange
 import erp.access.domain.PersonRule
 import erp.access.domain.Sector
@@ -39,7 +39,7 @@ class TeamAdministrationService(
         input.validate(gate.sectorIds(plant))
         replayedCreation(teams.team(plant, id), teams.idTaken(id)) { it.replays(input) }?.let { return it }
         input.requireFreeName(id, teams.teamNamed(plant, input.sectorId, input.trimmedName))
-        val members = input.memberIds.associateWith { gate.person(plant, it) }
+        val members = gate.members(plant, input.memberIds)
         teams.createTeam(plant, id, input.sectorId, input.trimmedName)
         return saved(actor, plant, id, input, null, members)
     }
@@ -49,7 +49,7 @@ class TeamAdministrationService(
         gate.lockedGroup(actor, plant)
         input.validate(gate.sectorIds(plant))
         val existing = teams.team(plant, id)
-        val members = input.memberIds.associateWith { gate.person(plant, it) }
+        val members = gate.members(plant, input.memberIds)
         requireRevision(existing?.revision ?: notFound(TEAM_MISSING), input.revision)
         input.requireFreeName(id, teams.teamNamed(plant, input.sectorId, input.trimmedName))
         teams.updateTeam(plant, id, input.sectorId, input.trimmedName)
@@ -104,17 +104,17 @@ class TeamAdministrationService(
         id: UUID,
         input: TeamInput,
         existing: AdminTeam?,
-        members: Map<UUID, AdminPerson>,
+        members: Map<UUID, JoiningMember>,
     ): AdminTeam {
         teams.replaceRights(id, input.rights)
         val change = MembershipChange.between(existing?.memberIds.orEmpty(), input.memberIds)
         for (account in change.removed) teams.removeMember(plant, id, account)
         for (account in change.added) {
             // A primeira equipe torna a conta gerenciada, preservando revisão, perfil e regras legadas.
-            if (!personPolicies.hasPolicy(plant, account)) {
-                val legacy = members.getValue(account)
-                personPolicies.createPolicy(plant, account, legacy.administrator, legacy.revision)
-                personPolicies.replaceRules(plant, account, legacy.rules)
+            val member = members.getValue(account)
+            if (!member.managed) {
+                personPolicies.createPolicy(plant, account, member.administrator, member.revision)
+                personPolicies.replaceRules(plant, account, member.rules)
             }
             teams.addMember(plant, id, account)
         }

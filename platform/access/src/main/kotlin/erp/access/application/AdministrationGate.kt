@@ -3,6 +3,7 @@ package erp.access.application
 import erp.access.api.AdministrationChanged
 import erp.access.domain.AdminPerson
 import erp.access.domain.AuditAction
+import erp.access.domain.JoiningMember
 import erp.access.domain.PersonRule
 import erp.access.domain.Sector
 import erp.access.domain.ruleChanges
@@ -52,6 +53,11 @@ class AdministrationGate(
             personPolicies.personProfile(plant, id),
             record.email,
         )
+    }
+
+    /** Os integrantes de uma equipe, lidos em lote; um que não esteja na fábrica recusa a ficha inteira. */
+    fun members(plant: PlantId, ids: Set<UUID>): Map<UUID, JoiningMember> = personPolicies.joining(plant, ids).also { found ->
+        if (found.keys != ids) notFound(PERSON_MISSING)
     }
 
     fun sectorIds(plant: PlantId) = policies.sectors(plant).map { it.id }.toSet()

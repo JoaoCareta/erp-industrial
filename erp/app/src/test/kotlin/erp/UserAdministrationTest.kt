@@ -869,6 +869,51 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
         verifyNoInteractions(identity)
     }
 
+    /** Volta ao 10/10, 3.4: a equipe lê as fichas dos integrantes em lote, e quem vem do legado entra com as regras que tinha. */
+    @Test fun aTeamReadsItsMembersInABatchAndLegacyMembersKeepTheirRules() {
+        val members = (1..3).map { index ->
+            UUID.randomUUID().also { id ->
+                db.update(
+                    "insert into account(id,group_id,issuer,subject,name) values(?,'mundo-eduk',?,?,?)",
+                    id,
+                    "https://issuer.example",
+                    "lote-$id",
+                    "Integrante $index",
+                )
+                db.update(
+                    "insert into assignment(group_id,account_id,role_id,plant_id,sector_id) values('mundo-eduk',?,'leader','eduk','corte')",
+                    id,
+                )
+            }
+        }
+        fun rules(id: UUID) = com.jayway.jsonpath.JsonPath.read<List<Any>>(
+            mvc.get("$path/people/$id") { with(principal(admin)) }.andReturn().response.contentAsString,
+            "$.rules",
+        )
+        val legacy = members.associateWith(::rules)
+        val team = UUID.randomUUID()
+        fun create(ids: List<UUID>) = mvc.post("$path/teams") {
+            with(principal(admin))
+            contentType = APPLICATION_JSON
+            content =
+                """{"id":"$team","name":"Lote $team","sectorId":"corte","rights":[],"memberIds":[${ids.joinToString(",") { "\"$it\"" }}]}"""
+        }
+        create(members + UUID.randomUUID()).andExpect { status { isNotFound() } }
+        assertEquals(0, db.queryForObject("select count(*) from access_team where id=?", Int::class.java, team))
+        create(members).andExpect { status { isOk() } }
+        assertTrue(legacy.values.all { it.isNotEmpty() })
+        // A ficha gerenciada lista as regras pela chave; a legada, pela ordem do catálogo.
+        assertEquals(legacy.mapValues { it.value.toSet() }, members.associateWith { rules(it).toSet() })
+        assertEquals(
+            3,
+            db.queryForObject(
+                "select count(*) from user_policy where plant_id='eduk' and account_id in (?,?,?)",
+                Int::class.java,
+                *members.toTypedArray(),
+            ),
+        )
+    }
+
     @Test
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     fun directoryRejectionRollsBackTheIdentityPolicyAndPasswordAudit() {

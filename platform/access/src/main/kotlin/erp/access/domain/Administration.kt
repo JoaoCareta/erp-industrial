@@ -144,6 +144,23 @@ data class TeamInput(
         ensureNoConflict(holder == null || holder == id) { "Já existe uma equipe com esse nome nesse setor" }
 }
 
+/** As regras que materializam o alcance legado [old]; o administrador legado não precisa de nenhuma. */
+fun legacyRules(administrator: Boolean, old: Set<Pair<String, String?>>): List<PersonRule> = if (administrator) {
+    emptyList()
+} else {
+    PermissionCatalog.keys.filterNot { it.startsWith("admin.") }.flatMap { key ->
+        old.filter { it.first == PermissionCatalog.legacy(key) }.map { PersonRule(key, it.second, Decision.ALLOW) }
+    }
+}
+
+/**
+ * Quem entra numa equipe. Com política na fábrica ([managed]) já é conta gerenciada; sem ela, a primeira equipe a torna
+ * gerenciada preservando o administrador, a revisão e as regras que a ficha legada mostrava.
+ */
+data class JoiningMember(val managed: Boolean, val administrator: Boolean, val revision: Int, val old: Set<Pair<String, String?>>) {
+    val rules get() = legacyRules(administrator, old)
+}
+
 data class AdminTeam(
     val id: UUID,
     val name: String,

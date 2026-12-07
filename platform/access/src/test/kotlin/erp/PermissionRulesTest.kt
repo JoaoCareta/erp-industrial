@@ -3,6 +3,7 @@ package erp
 import erp.access.domain.Authority
 import erp.access.domain.Decision
 import erp.access.domain.EffectiveModule
+import erp.access.domain.JoiningMember
 import erp.access.domain.PermissionCatalog
 import erp.access.domain.PersonRule
 import erp.access.domain.PlantUnit
@@ -212,6 +213,13 @@ class PermissionRulesTest {
             listOf(on("board.report", "a"), on("stock.open"), on("stock.data.people")),
             managed.copy(managed = false, old = old).editableRules(),
         )
+    }
+
+    /** Volta ao 10/10, 3.4: quem entra numa equipe sem política leva as regras que a ficha legada mostraria. */
+    @Test fun aJoiningMemberKeepsTheRulesItsLegacyRecordShows() {
+        val old = setOf("stock.read" to null, "production.report" to "a")
+        assertEquals(managed.copy(managed = false, old = old).editableRules(), JoiningMember(false, false, 3, old).rules)
+        assertEquals(emptyList<PersonRule>(), JoiningMember(false, true, 3, old).rules)
     }
 
     @Test fun revisionHashesACanonicalTextOfEverythingThatDefinesTheAuthority() {

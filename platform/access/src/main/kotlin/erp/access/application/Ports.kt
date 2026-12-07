@@ -4,6 +4,7 @@ import erp.access.domain.AdminProfile
 import erp.access.domain.AdminTeam
 import erp.access.domain.AuditEntry
 import erp.access.domain.Authority
+import erp.access.domain.JoiningMember
 import erp.access.domain.PersonEntry
 import erp.access.domain.PersonRecord
 import erp.access.domain.PersonRule
@@ -107,6 +108,9 @@ interface PersonPolicyRepository {
     fun setProfile(plant: PlantId, account: UUID, profile: UUID?)
 
     fun hasPolicy(plant: PlantId, account: UUID): Boolean
+
+    /** Os integrantes [accounts] que estão na fábrica, numa leitura em lote; quem falta não está no mapa. */
+    fun joining(plant: PlantId, accounts: Collection<UUID>): Map<UUID, JoiningMember>
 
     /** Cria a política; sem [revision], começa na revisão inicial. */
     fun createPolicy(plant: PlantId, account: UUID, administrator: Boolean, revision: Int? = null)

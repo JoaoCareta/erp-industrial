@@ -22,6 +22,9 @@ erp.access.domain.DirectoryView
 erp.access.domain.EffectiveModule
   {"moduleId":"moduleId-a","access":"access-a","scope":"scope-a"}
   {"moduleId":"moduleId-b","access":"access-b","scope":"scope-b"}
+erp.access.domain.JoiningMember
+  {"managed":true,"administrator":true,"revision":7,"old":[{"first":"old-a","second":"old-a"}],"rules":[]}
+  {"managed":false,"administrator":false,"revision":3,"old":[{"first":"old-b","second":"old-b"}],"rules":[]}
 erp.access.domain.MembershipChange
   {"removed":["d88e4b0d-d2ee-39dd-b25d-40137ae4a2fc"],"added":["631ed373-7e9f-30bb-ae0e-20d3df7feae2"],"changed":["d88e4b0d-d2ee-39dd-b25d-40137ae4a2fc","631ed373-7e9f-30bb-ae0e-20d3df7feae2"]}
   {"removed":["def392fd-560d-35e9-a84b-bce960ab31d2"],"added":["d6793c2e-2b8f-3fad-a7ca-df671cc5edad"],"changed":["def392fd-560d-35e9-a84b-bce960ab31d2","d6793c2e-2b8f-3fad-a7ca-df671cc5edad"]}

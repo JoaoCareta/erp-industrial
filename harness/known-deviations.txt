@@ -19,7 +19,6 @@ noQueryInALoop|AuthorizationService.requireGroup lê PolicyRepository.account nu
 noQueryInALoop|AuthorizationService.requireGroup lê PolicyRepository.load num laço
 noQueryInALoop|AuthorizationService.requireGroup lê PolicyRepository.accountName num laço
 noQueryInALoop|AdministrationQuery.view lê TeamRepository.team num laço
-noQueryInALoop|TeamAdministrationService.saved lê PersonPolicyRepository.hasPolicy num laço
 refusalsAreBornInTheDomain|PersonAdministrationService.kt: ensure(input.trimmedLogin.isNotEmpty() && input.temporaryPassword != null) {
 refusalsAreBornInTheDomain|PersonIdentity.kt: ensure(editedLogin.isNotEmpty() || prior.login.isEmpty()) { "Informe o login do usuário" }
 refusalsAreBornInTheDomain|PersonIdentity.kt: conflict("Um administrador não redefine a senha de outro administrador")
@@ -161,7 +160,7 @@ capsComeFromTheKernel|ExternalLot.kt: "Confira o terceiro e o preço unitário (
 capsComeFromTheKernel|InternalCost.kt: "Informe o custo total apurado da OS em reais, até R$ 100 bilhões"
 capsComeFromTheKernel|InternalCost.kt: "Informe um custo provisório em reais com até duas casas decimais, até R$ 1 bilhão"
 capsComeFromTheKernel|Sale.kt: "Informe um preço com até duas casas decimais, até R$ 1 bilhão"
-contractsAndFilesStaySmall|Permissions.kt tem 262 linhas
+contractsAndFilesStaySmall|Permissions.kt tem 256 linhas
 noQueryPerRow|DELETE /api/units/{plant}/user-administration/people/{id} repete select a.group_id from account a join plant p on p.group_id=a.group_id where p.id=? and a.id=? and a.active
 noQueryPerRow|DELETE /api/units/{plant}/user-administration/people/{id} repete select administrator from user_policy where plant_id=? and account_id=?
 noQueryPerRow|GET /api/units/{plant}/sales/channel-terms repete select c.*,p.reference_cents,p.fixed_override_cents from sales_channel c left join product_channel_price p on p.plant_id=c.plant_id and p.channel_id=c.channel_i
