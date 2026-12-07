@@ -1,0 +1,59 @@
+package erp.stock.application
+
+import erp.shared.kernel.Actor
+import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
+import erp.stock.api.Balance
+import erp.stock.api.MaterialBalance
+import erp.stock.api.MaterialStock
+import erp.stock.api.StockMaterial
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import java.math.BigDecimal
+import java.time.Instant
+import java.util.UUID
+
+/** Volta ao 10/10, 9.4: a janela de um material lê o cadastro e a conta só dele, nunca a lista da fábrica. */
+@Tag("unit")
+class MaterialWindowQueryTest {
+    private val group = GroupId("grupo")
+    private val plant = PlantId("fabrica")
+    private val paper = StockMaterial(UUID.randomUUID(), "PAP", "Papel", UUID.randomUUID(), "kg", true)
+
+    private val stock = object : MaterialStock {
+        override fun list(group: GroupId, plant: PlantId): List<StockMaterial> = error("a janela de um material listou a fábrica")
+
+        override fun listed(group: GroupId, plant: PlantId, material: UUID) = paper.takeIf { it.id == material }
+
+        override fun balance(group: GroupId, plant: PlantId, material: UUID, cursor: String?): Balance = error("fora do caso")
+
+        override fun receive(
+            group: GroupId,
+            plant: PlantId,
+            material: UUID,
+            request: UUID,
+            actor: Actor,
+            quantity: BigDecimal,
+            unit: UUID,
+        ): Balance = error("fora do caso")
+
+        override fun reverse(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, source: UUID): Balance =
+            error("fora do caso")
+
+        override fun reversedMovements(plant: PlantId, among: Collection<UUID>): Set<UUID> = error("fora do caso")
+    }
+
+    private val windows = object : MaterialWindows {
+        override fun totals(plant: PlantId, start: Instant, end: Instant, material: UUID?) =
+            mapOf(paper.id to LedgerTotals(BigDecimal("5"), BigDecimal("1"), null))
+
+        override fun reservedByMaterial(plant: PlantId, material: UUID?) = mapOf(paper.id to BigDecimal("2"))
+    }
+
+    @Test fun aWindowOfOneMaterialReadsOnlyThatMaterial() {
+        fun window(material: UUID) = MaterialWindowQuery(stock, windows).between(group, plant, Instant.EPOCH, Instant.EPOCH, material)
+        assertEquals(listOf(MaterialBalance(paper.id, "Papel", "kg", "5", "2", "3", "1")), window(paper.id).rows)
+        assertEquals(emptyList<MaterialBalance>(), window(UUID.randomUUID()).rows)
+    }
+}

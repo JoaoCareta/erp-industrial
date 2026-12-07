@@ -39,6 +39,24 @@ import java.util.UUID
 
 private fun MaterialReference.account() = StockAccount(id, code, name, unitId, unitCode)
 
+private fun StockAccount.reference() = MaterialReference(materialId, code, name, unitId, unitCode)
+
+/** Os materiais ativos do cadastro e as contas da fábrica, com o nome e o código vigentes, em ordem de código. */
+private fun materials(catalogued: List<MaterialReference>, opened: List<StockAccount>): List<StockMaterial> {
+    val active = catalogued.associate { it.id to it.account() }
+    val historical = opened.associateBy { it.materialId }
+    return listedAccounts(active, historical).map { material ->
+        StockMaterial(
+            material.materialId,
+            material.code,
+            material.name,
+            material.unitId,
+            material.unitCode,
+            active[material.materialId]?.unitId == material.unitId,
+        )
+    }.sortedWith(compareBy({ it.code }, { it.id }))
+}
+
 /** A unidade de uma conta aberta fica fixa; o Cadastro recusa trocá-la (auditoria 2.15). */
 @Service
 class OpenedMaterialAccounts(private val accounts: MaterialAccounts) : StockedMaterials {
@@ -57,20 +75,11 @@ class MaterialLedgerService(
 ) : MaterialStock,
     OpeningCosts {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    override fun list(group: GroupId, plant: PlantId): List<StockMaterial> {
-        val active = catalog.list(group).associate { it.id to it.account() }
-        val historical = accounts.all(plant).associateBy { it.materialId }
-        return listedAccounts(active, historical).map { material ->
-            StockMaterial(
-                material.materialId,
-                material.code,
-                material.name,
-                material.unitId,
-                material.unitCode,
-                active[material.materialId]?.unitId == material.unitId,
-            )
-        }.sortedWith(compareBy({ it.code }, { it.id }))
-    }
+    override fun list(group: GroupId, plant: PlantId): List<StockMaterial> = materials(catalog.list(group), accounts.all(plant))
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    override fun listed(group: GroupId, plant: PlantId, material: UUID): StockMaterial? =
+        materials(listOfNotNull(catalog.find(group, material)), listOfNotNull(accounts.find(plant, material))).singleOrNull()
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun balance(group: GroupId, plant: PlantId, material: UUID, cursor: String?): Balance {
@@ -175,8 +184,6 @@ class MaterialLedgerService(
         )
     }
 
-    private fun StockAccount.reference() = MaterialReference(materialId, code, name, unitId, unitCode)
-
     private fun missing(): Nothing = notFound("Material ou movimento ausente")
 }
 
@@ -188,7 +195,8 @@ class MaterialWindowQuery(private val stock: MaterialStock, private val windows:
         val ledger = windows.totals(plant, start, end, material)
         val held = windows.reservedByMaterial(plant, material)
         val untouched = LedgerTotals(BigDecimal.ZERO, BigDecimal.ZERO, null)
-        val rows = stock.list(group, plant).filter { material == null || it.id == material }.map { item ->
+        val items = if (material == null) stock.list(group, plant) else listOfNotNull(stock.listed(group, plant, material))
+        val rows = items.map { item ->
             val totals = ledger.getOrDefault(item.id, untouched)
             val physical = totals.physical
             val consumed = totals.consumed

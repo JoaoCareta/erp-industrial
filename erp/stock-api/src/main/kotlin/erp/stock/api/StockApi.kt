@@ -74,6 +74,9 @@ fun interface OpeningCosts {
 interface MaterialStock {
     fun list(group: GroupId, plant: PlantId): List<StockMaterial>
 
+    /** O [material] como a lista o mostra, lido sozinho; nulo quando nem o cadastro nem a fábrica o conhecem. */
+    fun listed(group: GroupId, plant: PlantId, material: UUID): StockMaterial?
+
     fun balance(group: GroupId, plant: PlantId, material: UUID, cursor: String? = null): Balance
 
     fun receive(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: BigDecimal, unit: UUID): Balance
