@@ -20,6 +20,7 @@ import erp.sales.domain.ReturnRecord
 import erp.sales.domain.Sale
 import erp.sales.domain.SaleDispatch
 import erp.sales.domain.requireSameDispatch
+import erp.sales.domain.shipment
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Page
@@ -204,7 +205,7 @@ class SalesService(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun recordReturn(plant: PlantId, id: UUID, dispatch: UUID, event: UUID, record: ReturnRecord, actor: Actor): Sale {
         val sale = sale(plant, id, lock = true)
-        val shipment = sales.dispatches(plant, id).find { it.id == dispatch } ?: notFound("Expedição ausente nesta venda")
+        val shipment = sales.dispatches(plant, id).shipment(dispatch)
         if (!record.accepts(shipment, sales.returnEvent(plant, id, dispatch, record.kind, event))) return sale
         sales.insertReturn(plant, id, dispatch, event, record, actor)
         if (record.kind == ReturnKind.INSPECTION) stock.inspectReturn(plant, sale.productId, record.good)

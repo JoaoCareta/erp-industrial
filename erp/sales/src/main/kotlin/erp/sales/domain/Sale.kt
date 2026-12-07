@@ -8,6 +8,7 @@ import erp.shared.kernel.Text
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.moneyText
+import erp.shared.kernel.notFound
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
@@ -159,6 +160,9 @@ data class ReturnRecord(val kind: ReturnKind, val date: LocalDate, val quantity:
         }
     }
 }
+
+/** A expedição [id] desta venda, entre as dela; outra chave é ausente. */
+fun List<SaleDispatch>.shipment(id: UUID): SaleDispatch = find { it.id == id } ?: notFound("Expedição ausente nesta venda")
 
 fun requireSameDispatch(existing: SaleDispatch, on: LocalDate, kits: Int) =
     ensureNoConflict(existing.date == on && existing.quantity == kits) { SALE_CONFLICT }

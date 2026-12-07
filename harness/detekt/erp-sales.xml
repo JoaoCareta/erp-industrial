@@ -2,6 +2,5 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>CyclomaticComplexMethod:SalesService.kt:SalesService$@Transactional(isolation = Isolation.READ_COMMITTED) fun recordReturn: Sale</ID>
   </CurrentIssues>
 </SmellBaseline>

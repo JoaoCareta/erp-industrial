@@ -117,6 +117,15 @@ class SalesRulesTest {
         conflict { requireSameDispatch(shipment, day.plusDays(1), 5) }
     }
 
+    /** Volta ao 10/10, 1.6: a devolução aponta uma expedição desta venda; outra chave é ausente. */
+    @Test fun aReturnPointsToAShipmentOfThisSale() {
+        val shipment = SaleDispatch(UUID.randomUUID(), day, 5, 0, 0)
+        val other = SaleDispatch(UUID.randomUUID(), day, 1, 0, 0)
+        assertEquals(shipment, listOf(other, shipment).shipment(shipment.id))
+        val error = assertThrows<DomainError.NotFound> { listOf(other).shipment(shipment.id) }
+        assertEquals("Expedição ausente nesta venda", error.message)
+    }
+
     @Test fun returnsStayWithinWhatEachShipmentDelivered() {
         val shipment = SaleDispatch(UUID.randomUUID(), day, 5, adjusted = 2, inspected = 4)
         val adjustment = ReturnRecord(ReturnKind.ADJUSTMENT, day, 3, 0, "Desconto")
