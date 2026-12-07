@@ -61,7 +61,7 @@ class PersonIdentity(
         return { identity.update(bound.issuer, bound.subject, newLogin, newName, password, newEmail) }
     }
 
-    fun administratorAnywhere(id: UUID) = policies.plantsOf(id).any { policies.load(id, it)?.administrator == true }
+    fun administratorAnywhere(id: UUID) = policies.authorities(id, policies.plantsOf(id)).values.any { it.administrator }
 
     /** Remove a conta de todas as fábricas; a mudança devolvida desativa o login. */
     fun remove(actor: Actor, id: UUID): DirectoryChange {
@@ -82,7 +82,7 @@ class PersonIdentity(
         }
     }
 
-    private fun ensureAdminEverywhere(actor: Actor, id: UUID) = policies.plantsOf(id).forEach { authorization.requireAdmin(actor, it) }
+    private fun ensureAdminEverywhere(actor: Actor, id: UUID) = authorization.requireAdmin(actor, policies.plantsOf(id))
 
     private fun checkLogin(issuer: String, login: String, id: UUID) {
         if (accounts.loginTaken(issuer, login, id)) conflict("Login já cadastrado")

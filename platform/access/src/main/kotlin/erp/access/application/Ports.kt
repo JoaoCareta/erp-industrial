@@ -47,8 +47,11 @@ interface PolicyRepository {
     /** Autoridade da conta ativa na fábrica do seu grupo, ou nulo fora dele. */
     fun load(account: UUID, plant: PlantId, knownSectors: List<Sector>? = null): Authority?
 
-    /** Equipes (com setor, revisão e direitos) da conta gerenciada, ou setores da escala legada, em ordem estável. */
-    fun memberships(plant: PlantId, authority: Authority): RevisionFacts
+    /** Como [load], para várias fábricas de uma vez; a fábrica fora do grupo da conta fica de fora. */
+    fun authorities(account: UUID, plants: Collection<PlantId>): Map<PlantId, Authority>
+
+    /** Equipes (com setor, revisão e direitos) da conta gerenciada, ou setores da escala legada, em ordem estável, por fábrica. */
+    fun memberships(authorities: Map<PlantId, Authority>): Map<PlantId, RevisionFacts>
 
     /** Fábricas em que a conta participa. */
     fun plantsOf(account: UUID): List<PlantId>
@@ -58,8 +61,8 @@ interface AccountReader {
     /** Fábricas do grupo da conta em que ela tem papel legado ou política gerenciada. */
     fun units(account: UUID): List<PlantUnit>
 
-    /** Ações legadas anunciadas à interface, sem as administrativas. */
-    fun legacyActions(account: UUID, plant: PlantId): List<String>
+    /** Ações legadas anunciadas à interface, sem as administrativas, em cada uma das [plants]. */
+    fun legacyActions(account: UUID, plants: Collection<PlantId>): Map<PlantId, List<String>>
 
     fun team(plant: PlantId, sector: String): List<TeamMember>
 

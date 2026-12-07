@@ -69,7 +69,7 @@ class PersonAdministrationService(
     /** Valida a ficha contra os setores, as equipes e o perfil da fábrica e devolve a pessoa atual, se existir. */
     private fun validated(plant: PlantId, id: UUID, input: PersonInput): AdminPerson? {
         input.validate(gate.sectorIds(plant))
-        for (team in input.teamIds) teams.team(plant, team) ?: notFound("Equipe não encontrada")
+        if (!teams.teams(plant).map { it.id }.containsAll(input.teamIds)) notFound("Equipe não encontrada")
         input.profileId?.let { profiles.profile(plant, it) ?: notFound("Perfil não encontrado") }
         return if (policies.present(id, plant)) gate.person(plant, id) else null
     }

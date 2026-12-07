@@ -16,6 +16,8 @@ import erp.access.domain.Authority
 import erp.access.domain.DEFAULT_TIME_ZONE
 import erp.access.domain.OPERATIONS_ADMINISTRATION
 import erp.access.domain.PermissionCatalog
+import erp.access.domain.PlantUnit
+import erp.access.domain.RevisionFacts
 import erp.access.domain.TeamMember
 import erp.access.domain.WorkContext
 import erp.access.domain.WorkUnit
@@ -45,36 +47,49 @@ class WorkContextQuery(private val policies: PolicyRepository, private val accou
             denials.record(actor, AuditAction.CONTEXT_READ.key, "login")
             forbidden()
         }
-        val units = accounts.units(account).map { unit ->
+        val units = accounts.units(account)
+        val plants = units.map { PlantId(it.id) }
+        val authorities = policies.authorities(account, plants)
+        val legacy = accounts.legacyActions(account, authorities.filterValues { !it.managed }.keys)
+        val facts = policies.memberships(authorities)
+        val listed = units.map { unit ->
             val plant = PlantId(unit.id)
-            val person = checkNotNull(policies.load(account, plant)) { "Conta fora do grupo da fábrica $plant" }
-            val actions = if (person.managed) {
-                person.advertised()
-            } else {
-                accounts.legacyActions(account, plant) +
-                    if (person.administrator) listOf(OPERATIONS_ADMINISTRATION, Permission.ADMIN_OPEN.key) else emptyList()
-            }
-            val team = person.scope(Permission.TEAM_OPEN)
-            person.group to WorkUnit(
-                unit.id,
-                unit.name,
-                unit.groupName,
-                actions,
-                person.sectors.filter { team.allows(it.id) },
-                unit.timeZone,
-                person.managed,
-                person.revision(plant, policies.memberships(plant, person)),
-            )
+            val person = checkNotNull(authorities[plant]) { "Conta fora do grupo da fábrica $plant" }
+            person.group to unit(unit, person, legacy, facts)
         }
-        return WorkContext(account, groupWideOnlyEverywhere(units))
+        return WorkContext(account, groupWideOnlyEverywhere(listed))
     }
 
-    /** Catálogo e fichas valem para o grupo: a tela só oferece editar e publicar a quem pode em todas as unidades dele. */
+    private fun unit(unit: PlantUnit, person: Authority, legacy: Map<PlantId, List<String>>, facts: Map<PlantId, RevisionFacts>): WorkUnit {
+        val plant = PlantId(unit.id)
+        val actions = if (person.managed) {
+            person.advertised()
+        } else {
+            legacy[plant].orEmpty() +
+                if (person.administrator) listOf(OPERATIONS_ADMINISTRATION, Permission.ADMIN_OPEN.key) else emptyList()
+        }
+        val team = person.scope(Permission.TEAM_OPEN)
+        return WorkUnit(
+            unit.id,
+            unit.name,
+            unit.groupName,
+            actions,
+            person.sectors.filter { team.allows(it.id) },
+            unit.timeZone,
+            person.managed,
+            person.revision(plant, facts[plant].orEmpty()),
+        )
+    }
+
+    /**
+     * Catálogo e fichas valem para o grupo: a tela só oferece editar e publicar a quem pode em todas as unidades dele.
+     * As unidades da conta são todas do grupo dela.
+     */
     private fun groupWideOnlyEverywhere(units: List<Pair<GroupId, WorkUnit>>): List<WorkUnit> {
-        val byGroup = units.groupBy({ it.first }, { it.second })
-        return units.map { (group, unit) ->
-            val peers = byGroup.getValue(group).associateBy { it.id }
-            val plants = accounts.plants(group).map { it.value }
+        val group = units.firstOrNull()?.first ?: return emptyList()
+        val plants = accounts.plants(group).map { it.value }
+        val peers = units.associate { it.second.id to it.second }
+        return units.map { (_, unit) ->
             unit.copy(
                 actions = unit.actions.filter { action ->
                     action !in GROUP_WIDE_ACTIONS || plants.all { peers[it]?.actions?.contains(action) == true }

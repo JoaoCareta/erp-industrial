@@ -4,15 +4,6 @@
 batchesUseInChunk|JdbcInternalCosts.kt: override fun estimates(plant: PlantId, orders: Collection<UUID>): Map<UUID, BigDecimal> = orders.chunked(250).flatMap { ids ->
 batchesUseInChunk|JdbcSalesChannels.kt: override fun activeTerms(plant: PlantId, products: Collection<UUID>): List<ChannelTerms> = products.chunked(250).flatMap { ids ->
 batchesUseInChunk|ProductionRows.kt: internal const val CHUNK = 500
-noQueryInALoop|WorkContextQuery.context lê PolicyRepository.load num laço
-noQueryInALoop|WorkContextQuery.context lê AccountReader.legacyActions num laço
-noQueryInALoop|WorkContextQuery.context lê PolicyRepository.memberships num laço
-noQueryInALoop|WorkContextQuery.groupWideOnlyEverywhere lê AccountReader.plants num laço
-noQueryInALoop|PersonAdministrationService.validated lê TeamRepository.team num laço
-noQueryInALoop|PersonIdentity.administratorAnywhere lê PolicyRepository.load num laço
-noQueryInALoop|AuthorizationService.requireGroup lê PolicyRepository.account num laço
-noQueryInALoop|AuthorizationService.requireGroup lê PolicyRepository.load num laço
-noQueryInALoop|AuthorizationService.requireGroup lê PolicyRepository.accountName num laço
 refusalsAreBornInTheDomain|PersonAdministrationService.kt: ensure(input.trimmedLogin.isNotEmpty() && input.temporaryPassword != null) {
 refusalsAreBornInTheDomain|PersonIdentity.kt: ensure(editedLogin.isNotEmpty() || prior.login.isEmpty()) { "Informe o login do usuário" }
 refusalsAreBornInTheDomain|PersonIdentity.kt: conflict("Um administrador não redefine a senha de outro administrador")
@@ -153,13 +144,6 @@ capsComeFromTheKernel|InternalCost.kt: "Informe o custo total apurado da OS em r
 capsComeFromTheKernel|InternalCost.kt: "Informe um custo provisório em reais com até duas casas decimais, até R$ 1 bilhão"
 capsComeFromTheKernel|Sale.kt: "Informe um preço com até duas casas decimais, até R$ 1 bilhão"
 contractsAndFilesStaySmall|Permissions.kt tem 256 linhas
-noQueryPerRow|DELETE /api/units/{plant}/user-administration/people/{id} repete select a.group_id from account a join plant p on p.group_id=a.group_id where p.id=? and a.id=? and a.active
-noQueryPerRow|DELETE /api/units/{plant}/user-administration/people/{id} repete select administrator from user_policy where plant_id=? and account_id=?
-noQueryPerRow|PUT /api/units/{plant}/user-administration/people/{id} repete select a.group_id from account a join plant p on p.group_id=a.group_id where p.id=? and a.id=? and a.active
-noQueryPerRow|PUT /api/units/{plant}/user-administration/people/{id} repete select administrator from user_policy where plant_id=? and account_id=?
-noQueryPerRow|PUT /api/units/{plant}/user-administration/people/{id} repete select permission_key,sector_id,decision from person_rule where plant_id=? and account_id=? order by permission_key,sector_scope
-noQueryPerRow|PUT /api/units/{plant}/user-administration/people/{id} repete select r.permission_key from user_policy u join access_profile f on f.plant_id=u.plant_id and f.id=u.profile_id and f.scope='unit' join access_profile_right r o
-noQueryPerRow|PUT /api/units/{plant}/user-administration/people/{id} repete select rt.permission_key,t.sector_id from access_team_member m join access_team t on t.id=m.team_id and t.plant_id=m.plant_id join access_team_right rt on rt.te
 readsUseAKey|external_return: select * from external_lot_balance where plant_id=? and pending>0
 readsUseAKey|external_return: select coalesce(sum(b.pending),0) from external_lot_balance b join external_shipment s on s.plant_id=b.plant_id and s.id=b.id where s.plant_id=? and s.order_id=
 readsUseAKey|external_return: select coalesce(sum(pending),0) from external_lot_balance where plant_id=? and order_id=? and contract_unit='kit'

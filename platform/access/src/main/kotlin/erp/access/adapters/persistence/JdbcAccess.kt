@@ -108,16 +108,21 @@ class JdbcAccountReader(private val db: JdbcTemplate) : AccountReader {
         account,
     )
 
-    override fun legacyActions(account: UUID, plant: PlantId): List<String> = db.queryForList(
-        """select distinct action from effective_action
-            where account_id=? and plant_id=? and (sector_id is null or action not in (select action from operational_action))
-            and action<>? and action not like 'admin.%'
-            order by action""",
-        String::class.java,
-        account,
-        plant.value,
-        OPERATIONS_ADMINISTRATION,
-    ).filterNotNull()
+    override fun legacyActions(account: UUID, plants: Collection<PlantId>): Map<PlantId, List<String>> = if (plants.isEmpty()) {
+        emptyMap()
+    } else {
+        db.query(
+            """select distinct plant_id,action from effective_action
+                where account_id=? and plant_id in (${plants.joinToString(",") { "?" }})
+                and (sector_id is null or action not in (select action from operational_action))
+                and action<>? and action not like 'admin.%'
+                order by action""",
+            { row, _ -> PlantId(row.getString(1)) to row.getString(2) },
+            account,
+            *plants.map { it.value }.toTypedArray(),
+            OPERATIONS_ADMINISTRATION,
+        ).groupBy({ it.first }, { it.second })
+    }
 
     override fun timeZone(plant: PlantId): String? =
         db.queryForList("select time_zone from plant_calendar where plant_id=?", String::class.java, plant.value).singleOrNull()

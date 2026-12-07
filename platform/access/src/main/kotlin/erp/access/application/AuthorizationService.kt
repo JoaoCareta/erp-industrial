@@ -50,21 +50,18 @@ class DenialAudit(private val audit: AuditLog) {
 class AuthorizationService(private val policies: PolicyRepository, private val denials: DenialAudit, private val accounts: AccountReader) :
     Authorizer,
     PersonScopes {
-    @Suppress("NOTHING_TO_INLINE")
-    private inline fun deny(actor: Actor, action: String, target: String): Nothing {
-        denials.record(actor, action, target)
-        forbidden()
-    }
+    private fun account(actor: Actor, plant: PlantId): UUID = policies.account(actor) ?: denials.denyContext(actor, plant)
 
-    @Suppress("NOTHING_TO_INLINE")
-    private inline fun deny(actor: Actor, action: Permission, target: String): Nothing = deny(actor, action.key, target)
+    private fun authority(actor: Actor, plant: PlantId): Authority =
+        policies.load(account(actor, plant), plant) ?: denials.denyContext(actor, plant)
 
-    @Suppress("NOTHING_TO_INLINE")
-    private inline fun denyContext(actor: Actor, plant: PlantId): Nothing = deny(actor, AuditAction.CONTEXT_READ.key, plant.value)
-
-    private fun authority(actor: Actor, plant: PlantId): Authority {
-        val account = policies.account(actor) ?: denyContext(actor, plant)
-        return policies.load(account, plant) ?: denyContext(actor, plant)
+    /**
+     * A autoridade de [actor] em cada uma das [plants], lida de uma vez e entregue na ordem delas: a sequência nega o
+     * contexto da fábrica de que ele não participa quando chega nela, como a leitura de uma fábrica por vez negava.
+     */
+    private fun authorities(actor: Actor, plants: Collection<PlantId>): Sequence<Pair<PlantId, Authority>> {
+        val found = plants.firstOrNull()?.let { policies.authorities(account(actor, it), plants) }.orEmpty()
+        return plants.asSequence().map { it to (found[it] ?: denials.denyContext(actor, it)) }
     }
 
     @Transactional(readOnly = true)
@@ -73,28 +70,39 @@ class AuthorizationService(private val policies: PolicyRepository, private val d
     @Transactional(readOnly = true)
     fun requireAdmin(actor: Actor, plant: PlantId): GroupId {
         val person = authority(actor, plant)
-        if (!person.administrator) deny(actor, Permission.ADMIN_OPEN, plant.value)
+        if (!person.administrator) denials.deny(actor, Permission.ADMIN_OPEN, plant.value)
         return person.group
+    }
+
+    /** Exige que [actor] administre cada uma das [plants]. */
+    @Transactional(readOnly = true)
+    fun requireAdmin(actor: Actor, plants: Collection<PlantId>) {
+        for ((plant, person) in authorities(
+            actor,
+            plants,
+        )) {
+            if (!person.administrator) denials.deny(actor, Permission.ADMIN_OPEN, plant.value)
+        }
     }
 
     @Transactional(readOnly = true)
     override fun availableScope(actor: Actor, action: Permission, plant: PlantId): RecordScope {
         val person = authority(actor, plant)
-        if (!policies.present(person.accountId, plant)) denyContext(actor, plant)
+        if (!policies.present(person.accountId, plant)) denials.denyContext(actor, plant)
         return person.scope(action)
     }
 
     @Transactional(readOnly = true)
     override fun scope(actor: Actor, action: Permission, plant: PlantId): RecordScope {
         val grant = authority(actor, plant).scope(action)
-        if (!grant.granted) deny(actor, action, plant.value)
+        if (!grant.granted) denials.deny(actor, action, plant.value)
         return grant
     }
 
     @Transactional(readOnly = true)
     override fun unitScope(actor: Actor, action: Permission, plant: PlantId): RecordScope {
         val grant = scope(actor, action, plant)
-        if (!grant.unrestricted) deny(actor, action, plant.value)
+        if (!grant.unrestricted) denials.deny(actor, action, plant.value)
         return grant
     }
 
@@ -121,9 +129,9 @@ class AuthorizationService(private val policies: PolicyRepository, private val d
     fun requireUnprojected(actor: Actor, plant: PlantId, module: String) {
         val person = authority(actor, plant)
         if (!person.managed || person.administrator) return
-        val model = PermissionCatalog.modules.find { it.id == module } ?: deny(actor, module, plant.value)
+        val model = PermissionCatalog.modules.find { it.id == module } ?: denials.deny(actor, module, plant.value)
         val grant = person.scope("$module.open")
-        if (!grant.unrestricted || !model.fields.all { grant.allowsField(it.key) }) deny(actor, module, plant.value)
+        if (!grant.unrestricted || !model.fields.all { grant.allowsField(it.key) }) denials.deny(actor, module, plant.value)
     }
 
     /** Sem setor, a ação precisa valer na fábrica inteira; com setor, naquele setor. */
@@ -131,8 +139,8 @@ class AuthorizationService(private val policies: PolicyRepository, private val d
     override fun require(actor: Actor, action: Permission, plant: PlantId, sector: String?): PlantAccess {
         val person = authority(actor, plant)
         val grant = person.scope(action)
-        if (!grant.granted) deny(actor, action, plant.value)
-        if (if (sector == null) !grant.unrestricted else !grant.allows(sector)) deny(actor, action, "$plant/${sector.orEmpty()}")
+        if (!grant.granted) denials.deny(actor, action, plant.value)
+        if (if (sector == null) !grant.unrestricted else !grant.allows(sector)) denials.deny(actor, action, "$plant/${sector.orEmpty()}")
         return PlantAccess(plant, grant.group, actor, policies.accountName(person.accountId))
     }
 
@@ -140,7 +148,30 @@ class AuthorizationService(private val policies: PolicyRepository, private val d
     @Transactional(readOnly = true)
     fun requireGroup(actor: Actor, action: Permission, plant: PlantId): PlantAccess {
         val access = require(actor, action, plant, null)
-        for (other in accounts.plants(access.group)) if (other != plant) require(actor, action, other, null)
+        for ((other, person) in authorities(
+            actor,
+            accounts.plants(access.group) - plant,
+        )) {
+            denials.requireWhole(actor, action, other, person.scope(action))
+        }
         return access
     }
+}
+
+@Suppress("NOTHING_TO_INLINE")
+private inline fun DenialAudit.deny(actor: Actor, action: String, target: String): Nothing {
+    record(actor, action, target)
+    forbidden()
+}
+
+@Suppress("NOTHING_TO_INLINE")
+private inline fun DenialAudit.deny(actor: Actor, action: Permission, target: String): Nothing = deny(actor, action.key, target)
+
+@Suppress("NOTHING_TO_INLINE")
+private inline fun DenialAudit.denyContext(actor: Actor, plant: PlantId): Nothing = deny(actor, AuditAction.CONTEXT_READ.key, plant.value)
+
+/** Como [AuthorizationService.require] sem setor, com a autoridade já lida: as negativas têm os mesmos alvos. */
+private fun DenialAudit.requireWhole(actor: Actor, action: Permission, plant: PlantId, grant: RecordScope) {
+    if (!grant.granted) deny(actor, action, plant.value)
+    if (!grant.unrestricted) deny(actor, action, "$plant/")
 }
