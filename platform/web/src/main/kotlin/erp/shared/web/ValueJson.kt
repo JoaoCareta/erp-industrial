@@ -3,9 +3,12 @@ package erp.shared.web
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Shown
+import org.springframework.beans.factory.config.BeanFactoryPostProcessor
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.stereotype.Component
 import tools.jackson.core.JsonGenerator
 import tools.jackson.core.StreamReadConstraints
 import tools.jackson.databind.SerializationContext
@@ -33,16 +36,17 @@ class ValueJson {
 
     @Bean
     fun keyedEnums() = JsonMapperBuilderCustomizer { it.keyedEnums() }
+}
 
-    /**
-     * Limites de leitura de JSON (auditoria 2.13): documento, texto, número e aninhamento. O Spring resolve este
-     * personalizador antes de criar o `JsonMapper`, então a fábrica de leitura já nasce com os limites.
-     */
-    @Bean
-    fun readLimits(): JsonMapperBuilderCustomizer {
+/**
+ * Liga os [READ_LIMITS] (auditoria 2.13) antes de qualquer bean. O Spring cria a fábrica do `JsonMapper` antes de ler os
+ * personalizadores, e um bean que pede o mapper cedo (o `KeycloakDirectory` vem antes na varredura) o faria nascer sem
+ * eles; um pós-processador da fábrica de beans roda antes de todos.
+ */
+@Component
+class ReadLimits : BeanFactoryPostProcessor {
+    override fun postProcessBeanFactory(beanFactory: ConfigurableListableBeanFactory) =
         StreamReadConstraints.overrideDefaultStreamReadConstraints(READ_LIMITS)
-        return JsonMapperBuilderCustomizer { }
-    }
 }
 
 private const val REAIS = "#,##0.00"

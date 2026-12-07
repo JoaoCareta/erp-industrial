@@ -217,6 +217,7 @@ bean|profileAdministrationService|erp.access.application.ProfileAdministrationSe
 bean|publishedSheets|erp.engineering.application.PublishedSheets
 bean|purchaseController|erp.purchasing.adapters.web.PurchaseController
 bean|purchaseService|erp.purchasing.application.PurchaseService
+bean|readLimits|erp.shared.web.ReadLimits
 bean|readiness|erp.shared.web.Readiness
 bean|receiptController|erp.production.adapters.web.ReceiptController
 bean|receiptService|erp.production.application.ReceiptService
@@ -937,6 +938,7 @@ class|erp.shared.web.ErrorBody
 class|erp.shared.web.ErrorHandler
 class|erp.shared.web.ErrorHandler$Companion
 class|erp.shared.web.PublicRoute
+class|erp.shared.web.ReadLimits
 class|erp.shared.web.Readiness
 class|erp.shared.web.RoutesKt
 class|erp.shared.web.Security
