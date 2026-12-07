@@ -9,6 +9,12 @@ import java.util.UUID
 /** A conta de um material, travada para a reserva: a unidade e o saldo livre (o físico menos o reservado). */
 data class ReservableAccount(val unitId: UUID, val free: BigDecimal)
 
+/** Reserva, baixa e liberação de uma OS só acontecem em material com conta na fábrica. */
+fun requireAccount(account: StockAccount?) = ensureNoConflict(account != null) { "Material sem saldo nesta fábrica" }
+
+/** A baixa do reservado é condicional no banco: a gravação que não achou saldo reservado volta falsa. */
+fun requireReservedConsumed(consumed: Boolean) = ensureNoConflict(consumed) { "Saldo reservado insuficiente para esta OS" }
+
 /**
  * As linhas da reserva de uma OS, na ordem dos materiais, conferidas contra as contas travadas ([accounts]: só os
  * materiais com conta na fábrica). Uma linha conta o que as anteriores do mesmo material já tomaram, como quando cada

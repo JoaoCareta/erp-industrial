@@ -5,6 +5,9 @@ import erp.stock.api.KitBalance
 
 /** Correção do inventário inicial de acabados, que só vale depois do registro e não tira kits já comprometidos. */
 object FinishedOpening {
+    /** O inventário inicial é registrado uma única vez; repetir a mesma requisição ([same]) é aceito. */
+    fun registered(opened: Boolean, same: () -> Boolean) = ensureNoConflict(opened || same()) { "Inventário inicial já registrado" }
+
     /** O físico com a nova abertura ainda cobre o que as vendas reservam e as recontagens retêm. */
     fun requireCorrectable(current: KitBalance, opening: Int) {
         val after = current.copy(opening = opening.toLong())

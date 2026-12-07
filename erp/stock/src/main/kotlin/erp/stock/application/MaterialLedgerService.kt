@@ -7,12 +7,9 @@ import erp.engineering.api.StockCatalog
 import erp.engineering.api.StockedMaterials
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
-import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
-import erp.shared.kernel.conflict
-import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.notFound
 import erp.shared.kernel.pageCursor
 import erp.shared.kernel.plain
@@ -31,6 +28,7 @@ import erp.stock.domain.OpeningCost
 import erp.stock.domain.Posting
 import erp.stock.domain.StockAccount
 import erp.stock.domain.listedAccounts
+import erp.stock.domain.requireFreeKey
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -103,10 +101,7 @@ class MaterialLedgerService(
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun setOpeningCost(group: GroupId, plant: PlantId, material: UUID, text: String, actor: Actor) {
-        if (accounts.lock(plant, material) == null) {
-            if (catalog.find(group, material) == null) notFound("Material ausente")
-            conflict("Registre o inventário inicial antes de informar o custo")
-        }
+        OpeningCost.requireOpened(accounts.lock(plant, material)) { catalog.find(group, material) != null }
         val current = costs.stored(plant, listOf(material))[material]
         val cost = OpeningCost.change(current, text) ?: return
         costs.store(plant, material, cost.amount)
@@ -114,7 +109,7 @@ class MaterialLedgerService(
             actor,
             AuditedOperation.STOCK_OPENING_COST_CHANGE,
             "$plant/$material",
-            "${current?.let { Money.of(it) } ?: "sem custo"} -> $cost",
+            OpeningCost.audited(current, cost),
         )
         events.publishEvent(OpeningCostChanged(plant, material))
     }
@@ -125,10 +120,8 @@ class MaterialLedgerService(
      */
     private fun post(group: GroupId, plant: PlantId, material: UUID, posting: Posting, actor: Actor): Balance {
         val active = catalog.lockForReceipt(group, material)
-        val account = accounts.open(plant, active ?: accounts.find(plant, material)?.reference() ?: missing())
-        ensureNoConflict(!accounts.requestUsedByOtherMaterial(plant, posting.request, material)) {
-            "Chave já utilizada para outro material"
-        }
+        val account = opened(plant, material, active)
+        requireFreeKey(accounts.requestUsedByOtherMaterial(plant, posting.request, material))
         val delta = ledger(plant, account, posting).post(posting, active?.unitId) ?: return statement(plant, account)
         accounts.append(
             NewMovement(plant, material, posting.request, kindOf(posting), delta.value, actor, (posting as? Posting.Reversal)?.source),
@@ -145,6 +138,10 @@ class MaterialLedgerService(
         events.publishEvent(MaterialPosted(plant, material))
         return statement(plant, account)
     }
+
+    /** O cadastro ativo trava o recebimento; sem ele, vale a conta já gravada na fábrica. */
+    private fun opened(plant: PlantId, material: UUID, active: MaterialReference?) =
+        accounts.open(plant, active ?: accounts.find(plant, material)?.reference() ?: missing())
 
     private fun kindOf(posting: Posting) = when (posting) {
         is Posting.Incoming -> posting.kind

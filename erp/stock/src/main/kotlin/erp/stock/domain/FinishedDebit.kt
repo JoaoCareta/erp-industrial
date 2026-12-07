@@ -8,6 +8,10 @@ import erp.shared.kernel.ensureNoConflict
  * corrida ou de uma correção que a trava não previu, em vez de deixar o `CHECK` do banco estourar.
  */
 object FinishedDebit {
+    fun reserved(debited: Boolean) = ensureNoConflict(debited) { "Saldo de acabados insuficiente" }
+
+    fun dispatched(debited: Boolean) = ensureNoConflict(debited) { "Saldo físico comprometido pela recontagem" }
+
     fun cancelled(debited: Boolean) = ensureNoConflict(debited) { "A reserva de kits é menor que a venda cancelada" }
 
     fun returned(debited: Boolean) = ensureNoConflict(debited) { "A devolução passa dos kits vendidos" }

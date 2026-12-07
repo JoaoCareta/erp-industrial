@@ -3,6 +3,7 @@ package erp.stock.domain
 import erp.shared.kernel.Caps
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.fitsMaterialLedger
@@ -13,7 +14,10 @@ import java.math.BigDecimal
 import java.util.UUID
 
 /** Conta de um material na fábrica, com o código e a unidade gravados no primeiro lançamento. */
-data class StockAccount(val materialId: UUID, val code: String, val name: String, val unitId: UUID, val unitCode: String)
+data class StockAccount(val materialId: UUID, val code: String, val name: String, val unitId: UUID, val unitCode: String) {
+    /** O intermediário entra na unidade da conta, gravada no primeiro lançamento. */
+    fun requireUnit(unit: UUID) = ensureNoConflict(unitId == unit) { "A unidade de estoque difere da unidade da ficha publicada" }
+}
 
 /**
  * Contas listadas no estoque. A conta histórica guarda a unidade em que o saldo existe, mas código e nome seguem o
@@ -21,6 +25,9 @@ data class StockAccount(val materialId: UUID, val code: String, val name: String
  */
 fun listedAccounts(active: Map<UUID, StockAccount>, historical: Map<UUID, StockAccount>): Collection<StockAccount> =
     (active + historical.mapValues { (id, account) -> active[id]?.let { account.copy(code = it.code, name = it.name) } ?: account }).values
+
+/** A chave da requisição tem escopo de fábrica: a mesma chave não lança em outro material. */
+fun requireFreeKey(usedByOtherMaterial: Boolean) = ensureNoConflict(!usedByOtherMaterial) { "Chave já utilizada para outro material" }
 
 data class LedgerEntry(val requestId: UUID, val kind: MovementKind, val quantity: Quantity, val sourceId: UUID?)
 
@@ -117,6 +124,19 @@ object OpeningCost {
     fun change(current: BigDecimal?, text: String): Money? {
         val cost = moneyText(text, Caps.UNIT_PRICE) { INVALID }
         return cost.takeUnless { current != null && Money.of(current) == cost }
+    }
+
+    /** O que a auditoria registra: o custo anterior e o novo. */
+    fun audited(current: BigDecimal?, cost: Money) = "${current?.let { Money.of(it) } ?: "sem custo"} -> $cost"
+
+    /**
+     * O custo é gravado sob o bloqueio da conta, que nasce no primeiro lançamento: sem ela não há estoque a valorizar.
+     * Sem conta, o material fora do cadastro do grupo ([known]) é ausente, não um inventário por registrar.
+     */
+    fun requireOpened(account: StockAccount?, known: () -> Boolean) {
+        if (account != null) return
+        if (!known()) notFound("Material ausente")
+        conflict("Registre o inventário inicial antes de informar o custo")
     }
 }
 

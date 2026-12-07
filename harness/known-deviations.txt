@@ -4,14 +4,6 @@
 batchesUseInChunk|JdbcInternalCosts.kt: override fun estimates(plant: PlantId, orders: Collection<UUID>): Map<UUID, BigDecimal> = orders.chunked(250).flatMap { ids ->
 batchesUseInChunk|JdbcSalesChannels.kt: override fun activeTerms(plant: PlantId, products: Collection<UUID>): List<ChannelTerms> = products.chunked(250).flatMap { ids ->
 batchesUseInChunk|ProductionRows.kt: internal const val CHUNK = 500
-refusalsAreBornInTheDomain|MaterialLedgerService.kt: conflict("Registre o inventário inicial antes de informar o custo")
-refusalsAreBornInTheDomain|MaterialLedgerService.kt: ensureNoConflict(!accounts.requestUsedByOtherMaterial(plant, posting.request, material)) {
-refusalsAreBornInTheDomain|ProductionStockServices.kt: ensureNoConflict(reservations.consume(plant, materialId, orderId, quantity)) { "Saldo reservado insuficiente para esta OS" }
-refusalsAreBornInTheDomain|ProductionStockServices.kt: accounts.lock(plant, material)?.unitId ?: conflict("Material sem saldo nesta fábrica")
-refusalsAreBornInTheDomain|ProductionStockServices.kt: ensureNoConflict(accounts.reserveSale(plant, product, quantity)) { "Saldo de acabados insuficiente" }
-refusalsAreBornInTheDomain|ProductionStockServices.kt: ensureNoConflict(accounts.dispatchSale(plant, product, quantity)) { "Saldo físico comprometido pela recontagem" }
-refusalsAreBornInTheDomain|ProductionStockServices.kt: ensureNoConflict(opened || accounts.openedWith(plant, product, request, quantity)) { "Inventário inicial já registrado" }
-refusalsAreBornInTheDomain|ProductionStockServices.kt: ensureNoConflict(accounts.open(plant, receiving.material).unitId == receiving.material.unitId) {
 refusalsAreBornInTheDomain|ProductionVisibility.kt: fun parse(text: String): ProductionView = ensureNotNull(keyed<ProductionView>(text)) { "Tela de produção desconhecida" }
 refusalsAreBornInTheDomain|ProductionVisibility.kt: ?: if (whole) throw DomainError.Invalid("Etapa ausente no roteiro da peça") else forbidden()
 refusalsAreBornInTheDomain|PartMoveService.kt: ensure(parts == null || parts.size <= SHEET_LINES) { "Filtre até $SHEET_LINES peças" }

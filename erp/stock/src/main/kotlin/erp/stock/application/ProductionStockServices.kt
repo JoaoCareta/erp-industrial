@@ -3,8 +3,6 @@ package erp.stock.application
 import erp.shared.kernel.Actor
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
-import erp.shared.kernel.conflict
-import erp.shared.kernel.ensureNoConflict
 import erp.stock.api.AssemblyEffect
 import erp.stock.api.AssemblyStock
 import erp.stock.api.FinishedStock
@@ -21,7 +19,9 @@ import erp.stock.domain.FinishedDebit
 import erp.stock.domain.FinishedOpening
 import erp.stock.domain.allocateAssembly
 import erp.stock.domain.allocateLots
+import erp.stock.domain.requireAccount
 import erp.stock.domain.requireLedgerQuantity
+import erp.stock.domain.requireReservedConsumed
 import erp.stock.domain.reservable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation.MANDATORY
@@ -55,7 +55,7 @@ class ReservationService(private val accounts: MaterialAccounts, private val res
     ) {
         requireLedgerQuantity(quantity)
         lockAccount(plant, materialId)
-        ensureNoConflict(reservations.consume(plant, materialId, orderId, quantity)) { "Saldo reservado insuficiente para esta OS" }
+        requireReservedConsumed(reservations.consume(plant, materialId, orderId, quantity))
         val movement = UUID.randomUUID()
         accounts.append(
             NewMovement(
@@ -76,8 +76,7 @@ class ReservationService(private val accounts: MaterialAccounts, private val res
         }
     }
 
-    private fun lockAccount(plant: PlantId, material: UUID): UUID =
-        accounts.lock(plant, material)?.unitId ?: conflict("Material sem saldo nesta fábrica")
+    private fun lockAccount(plant: PlantId, material: UUID) = requireAccount(accounts.lock(plant, material))
 }
 
 @Service
@@ -102,11 +101,11 @@ class FinishedStockService(private val accounts: FinishedAccounts) : FinishedSto
 
     @Transactional(propagation = MANDATORY)
     override fun reserveSale(plant: PlantId, product: UUID, quantity: Int) =
-        ensureNoConflict(accounts.reserveSale(plant, product, quantity)) { "Saldo de acabados insuficiente" }
+        FinishedDebit.reserved(accounts.reserveSale(plant, product, quantity))
 
     @Transactional(propagation = MANDATORY)
     override fun dispatchSale(plant: PlantId, product: UUID, quantity: Int) =
-        ensureNoConflict(accounts.dispatchSale(plant, product, quantity)) { "Saldo físico comprometido pela recontagem" }
+        FinishedDebit.dispatched(accounts.dispatchSale(plant, product, quantity))
 
     @Transactional(propagation = MANDATORY)
     override fun cancelSale(plant: PlantId, product: UUID, quantity: Int) =
@@ -121,7 +120,7 @@ class FinishedStockService(private val accounts: FinishedAccounts) : FinishedSto
     override fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor): Boolean {
         accounts.lock(plant, product)
         val opened = accounts.open(plant, product, request, quantity, actor)
-        ensureNoConflict(opened || accounts.openedWith(plant, product, request, quantity)) { "Inventário inicial já registrado" }
+        FinishedOpening.registered(opened) { accounts.openedWith(plant, product, request, quantity) }
         return opened
     }
 
@@ -183,9 +182,7 @@ class InternalStockService(private val accounts: MaterialAccounts, private val l
     override fun receive(plant: PlantId, receiving: InternalReceiving, actor: Actor, actorName: String) {
         val now = LocalDateTime.now(clock)
         val movement = if (receiving.quantity > 0) {
-            ensureNoConflict(accounts.open(plant, receiving.material).unitId == receiving.material.unitId) {
-                "A unidade de estoque difere da unidade da ficha publicada"
-            }
+            accounts.open(plant, receiving.material).requireUnit(receiving.material.unitId)
             UUID.randomUUID().also {
                 accounts.append(
                     NewMovement(

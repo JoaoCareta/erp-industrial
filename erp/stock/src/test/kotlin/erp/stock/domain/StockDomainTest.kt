@@ -167,4 +167,34 @@ class StockDomainTest {
             refused(ReservationLine(first, unit, BigDecimal("6")), ReservationLine(first, unit, BigDecimal("5"))),
         )
     }
+
+    /** Volta ao 10/10, 4.10: as baixas condicionais e as contas ausentes viram recusas no domínio. */
+    @Test fun conditionalDebitsAndMissingAccountsAreRefusedInTheDomain() {
+        fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block).message
+        FinishedDebit.reserved(true)
+        FinishedDebit.dispatched(true)
+        assertEquals("Saldo de acabados insuficiente", conflict { FinishedDebit.reserved(false) })
+        assertEquals("Saldo físico comprometido pela recontagem", conflict { FinishedDebit.dispatched(false) })
+        FinishedOpening.registered(true) { error("não consulta") }
+        FinishedOpening.registered(false) { true }
+        assertEquals("Inventário inicial já registrado", conflict { FinishedOpening.registered(false) { false } })
+        requireAccount(account)
+        assertEquals("Material sem saldo nesta fábrica", conflict { requireAccount(null) })
+        requireReservedConsumed(true)
+        assertEquals("Saldo reservado insuficiente para esta OS", conflict { requireReservedConsumed(false) })
+        requireFreeKey(false)
+        assertEquals("Chave já utilizada para outro material", conflict { requireFreeKey(true) })
+        account.requireUnit(unit)
+        assertEquals("A unidade de estoque difere da unidade da ficha publicada", conflict { account.requireUnit(id()) })
+    }
+
+    /** Sem conta não há estoque a valorizar; sem conta e fora do cadastro do grupo, o material é ausente. */
+    @Test fun theOpeningCostNeedsAnAccount() {
+        OpeningCost.requireOpened(account) { error("não consulta") }
+        val missing = assertThrows<DomainError.Conflict> { OpeningCost.requireOpened(null) { true } }
+        assertEquals("Registre o inventário inicial antes de informar o custo", missing.message)
+        assertEquals("Material ausente", assertThrows<DomainError.NotFound> { OpeningCost.requireOpened(null) { false } }.message)
+        assertEquals("sem custo -> 1.50", OpeningCost.audited(null, Money.of(BigDecimal("1.5"))))
+        assertEquals("1.20 -> 1.50", OpeningCost.audited(BigDecimal("1.2"), Money.of(BigDecimal("1.5"))))
+    }
 }
