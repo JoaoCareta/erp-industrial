@@ -1,6 +1,6 @@
 import { ESLint, type Linter } from "eslint";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 /**
  * O caso errado de cada regra do lint do front (padrão 10/10, item 8): número solto, dinheiro formatado ou calculado
@@ -13,6 +13,8 @@ const untyped: Linter.Config = {
   rules: { "@typescript-eslint/prefer-optional-chain": "off" },
 };
 const eslint = new ESLint({ cwd: resolve(import.meta.dirname, ".."), overrideConfig: untyped });
+// A primeira análise carrega a configuração e os plugins: sob carga passa dos 5 s de um caso, então acontece antes deles.
+const LOAD_MILLIS = 60_000;
 
 async function rules(text: string, path = "packages/sales/src/fixture.ts"): Promise<string[]> {
   const [result] = await eslint.lintText(text, { filePath: path });
@@ -20,6 +22,8 @@ async function rules(text: string, path = "packages/sales/src/fixture.ts"): Prom
 }
 
 describe("lint do front", () => {
+  beforeAll(() => eslint.lintText("", { filePath: "packages/sales/src/fixture.ts" }), LOAD_MILLIS);
+
   it("reprova número solto e aceita 0, 1, -1 e 100", async () => {
     expect(await rules("export const late = (days: number) => days > 7;\n")).toContain(
       "@typescript-eslint/no-magic-numbers",
