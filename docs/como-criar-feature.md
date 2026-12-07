@@ -9,7 +9,7 @@ Comece pelo teste que demonstra o comportamento (regra do [AGENTS.md](../AGENTS.
 - Onde: `erp/<contexto>/src/main/kotlin/erp/<contexto>/domain/` (no acesso, `platform/access/...`).
 - A regra fica em método do agregado ou do tipo, com `ensure`/`ensureNoConflict` do kernel (`platform/kernel`). Sem Spring, sem JDBC, sem Jackson.
 - Fábrica e grupo são `PlantId` e `GroupId` ([ADR 0005](adr/0005-identificadores-tipados.md)). Valores em reais são `Money`, sempre com duas casas, e quantidades decimais são `Quantity`; no JSON eles saem como texto. Dinheiro digitado passa por `moneyText` do kernel ([ADR 0008](adr/0008-dinheiro-com-duas-casas.md)). Limites ganham nome (`NAME_MAX`), valores fechados viram enum (`ProfileScope`).
-- Exemplo: `ProfileInput.validate()` e `AdminProfile.replays()` em `access/domain/Administration.kt`; `Authority.unitWide` em `access/domain/Permissions.kt`.
+- Exemplo: `ProfileInput.validate()` e `AdminProfile.replays()` em `access/domain/Administration.kt`; `Authority.unitWide` em `access/domain/Authority.kt`.
 - Teste: classe com `@Tag("unit")` em `erp/<contexto>/src/test/kotlin/erp/`, no mesmo módulo, sem banco (`AuthorityTest`, `CostRulesTest`). Sem a tag, `BoundariesTest` falha e a regra fica fora da mutação noturna (`mutation.yml`).
 - Regras que cobram este passo ([ADR 0013](adr/0013-harness-confere-o-comportamento.md)): `refusalsAreBornInTheDomain` (recusa só aqui), `screenTextStaysOutOfTheBack` (`R$`, `%` e rótulo de tela não nascem no back) e `moneyTravelsTypedInContracts` (dinheiro do contrato é `Money`).
 

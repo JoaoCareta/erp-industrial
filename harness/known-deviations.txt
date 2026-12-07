@@ -1,4 +1,3 @@
 # Casos que as regras novas do harness acusavam quando nasceram (plano docs/plano-volta-ao-10.md), uma linha
 # `<regra>|<caso>`. Cada correção tira a sua linha; uma linha que a regra já não acusa reprova. A Fase 9 apaga este
 # arquivo e o código que o lê: ele nunca chega ao master.
-contractsAndFilesStaySmall|Permissions.kt tem 256 linhas

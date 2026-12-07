@@ -462,6 +462,7 @@ class|erp.access.domain.AuditActionKt
 class|erp.access.domain.AuditEntry
 class|erp.access.domain.AuditPage
 class|erp.access.domain.Authority
+class|erp.access.domain.AuthorityKt
 class|erp.access.domain.Capability
 class|erp.access.domain.Decision
 class|erp.access.domain.DirectoryView
@@ -472,9 +473,9 @@ class|erp.access.domain.JoiningMember
 class|erp.access.domain.MembershipChange
 class|erp.access.domain.MembershipChange$Companion
 class|erp.access.domain.PermissionCatalog
+class|erp.access.domain.PermissionCatalogKt
 class|erp.access.domain.PermissionModule
 class|erp.access.domain.PermissionOption
-class|erp.access.domain.PermissionsKt
 class|erp.access.domain.PersonEntry
 class|erp.access.domain.PersonInput
 class|erp.access.domain.PersonRecord

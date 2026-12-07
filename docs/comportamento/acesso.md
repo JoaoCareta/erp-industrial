@@ -101,7 +101,7 @@ A prévia do Kanban de uma pessoa (`…/people/{id}/preview`) está em [produç�
 
 ## Regras de negócio
 
-### Catálogo de permissões (`api/Permission.kt`, `domain/Permissions.kt`)
+### Catálogo de permissões (`api/Permission.kt`, `domain/PermissionCatalog.kt`)
 
 Ação: `<módulo>.<ação>`; campo protegido: `<módulo>.data.<campo>`. Rótulos como aparecem na tela de permissões. O catálogo tem 12 módulos.
 
