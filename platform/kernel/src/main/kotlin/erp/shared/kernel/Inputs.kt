@@ -40,6 +40,9 @@ object BusinessDate {
         ensure(from in FIRST..LAST_QUERY && until in FIRST..LAST_QUERY) { "Informe um período entre 2000 e 2100" }
         ensure(!until.isAfter(from.plusYears(1))) { "O período máximo é de 1 ano" }
     }
+
+    /** O início não passa do fim; sem uma das datas, não há o que conferir. */
+    fun ordered(from: LocalDate?, until: LocalDate?) = ensure(from == null || until == null || from <= until) { "Confira o período" }
 }
 
 /** Texto digitado por uma pessoa: NFKC, sem caracteres de controle ou invisíveis e sem espaços nas pontas. */

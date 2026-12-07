@@ -12,6 +12,7 @@ import erp.purchasing.application.PurchaseQuery
 import erp.purchasing.application.PurchaseService
 import erp.purchasing.domain.Purchase
 import erp.purchasing.domain.PurchaseOrder
+import erp.purchasing.domain.PurchasePeriod
 import erp.purchasing.domain.PurchaseSummary
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Page
@@ -85,10 +86,7 @@ class PurchaseController(
         @RequestParam(required = false) until: LocalDate?,
         @RequestParam(required = false) supplier: String?,
     ): PurchaseSummary {
-        // Sem datas, vale o último ano até hoje; o período nunca passa de 1 ano.
-        val end = until ?: from?.plusYears(1)?.coerceAtMost(calendar.today(access.plant)) ?: calendar.today(access.plant)
-        val start = from ?: end.minusYears(1)
-        BusinessDate.period(start, end)
+        val (start, end) = PurchasePeriod.summary(from, until) { calendar.today(access.plant) }
         return purchases.summary(access.plant, materialId, start, end, Search.of(supplier), scope(access))
     }
 

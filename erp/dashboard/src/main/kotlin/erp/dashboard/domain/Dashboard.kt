@@ -18,7 +18,7 @@ private const val SECONDS_PER_MINUTE = 60
  */
 data class ShiftPeriod(val from: LocalDate, val until: LocalDate, val zone: ZoneId) {
     init {
-        ensure(from <= until) { "Confira o período" }
+        BusinessDate.ordered(from, until)
     }
 
     val start: LocalDateTime get() = utc(from)
@@ -47,6 +47,9 @@ enum class ManagementMetric(override val key: String, val readAction: Permission
     ;
 
     override fun toString() = key
+
+    /** O campo financeiro do Painel que a métrica exige, só da conta com política gerenciada; a legada vê todos. */
+    fun requiredField(managed: Boolean): Permission? = dashboardField.takeIf { managed }
 
     companion object {
         fun parse(text: String): ManagementMetric? = keyed(text)

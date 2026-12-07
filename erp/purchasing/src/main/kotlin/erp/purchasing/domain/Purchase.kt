@@ -1,6 +1,7 @@
 package erp.purchasing.domain
 
 import erp.purchasing.api.PriceMethod
+import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Caps
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
@@ -12,6 +13,17 @@ import erp.shared.kernel.isMoneyText
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
+
+/** Período do resumo de compras de um material. */
+object PurchasePeriod {
+    /** Sem datas, vale o último ano até hoje; só com o início, um ano a partir dele, até hoje. Nunca passa de 1 ano. */
+    fun summary(from: LocalDate?, until: LocalDate?, today: () -> LocalDate): Pair<LocalDate, LocalDate> {
+        val end = until ?: from?.plusYears(1)?.coerceAtMost(today()) ?: today()
+        val start = from ?: end.minusYears(1)
+        BusinessDate.period(start, end)
+        return start to end
+    }
+}
 
 /** Compra de matéria-prima. A entrada no estoque é a movimentação `movementId`; o estorno usa a chave `reversalId`. */
 data class Purchase(

@@ -1,6 +1,5 @@
 package erp.dashboard.adapters.web
 
-import erp.access.api.Authorizer
 import erp.access.api.Permission
 import erp.access.api.PlantAccess
 import erp.access.api.RequiresAction
@@ -90,12 +89,7 @@ class FactoryChanges : ChangeNotifier {
 @RestController
 @RequestMapping("/api/units/{plant}/dashboard")
 @UnitRoutes(UnitModule.DASHBOARD)
-class DashboardController(
-    private val shifts: ShiftQuery,
-    private val management: ManagementQuery,
-    private val changes: FactoryChanges,
-    private val authorizer: Authorizer,
-) {
+class DashboardController(private val shifts: ShiftQuery, private val management: ManagementQuery, private val changes: FactoryChanges) {
     @ScopedProjection
     @GetMapping
     fun events(
@@ -123,9 +117,7 @@ class DashboardController(
     ): ManagementPeriod {
         val chosen = ensureNotNull(ManagementMetric.parse(metric)) { "Métrica gerencial desconhecida" }
         BusinessDate.period(from, until)
-        authorizer.require(access.actor, chosen.readAction, access.plant)
-        if (authorizer.managed(access.actor, access.plant)) authorizer.require(access.actor, chosen.dashboardField, access.plant)
-        return management.period(access.plant, chosen, from, until)
+        return management.period(access.actor, access.plant, chosen, from, until)
     }
 }
 

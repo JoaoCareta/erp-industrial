@@ -63,4 +63,22 @@ class PurchasingRulesTest {
             """"supplier":"Madeireira","movementId":"$key","reversalId":"$key","reversed":"""
         assertEquals("[${row}false},${row}true}]", json.writeValueAsString(listOf(purchase, purchase.copy(reversed = true))))
     }
+
+    /** Volta ao 10/10, 4.8: sem datas, o resumo vale o último ano até hoje; o período nunca passa de 1 ano. */
+    @Test fun theSummaryWindowDefaultsToTheLastYear() {
+        val today = LocalDate.parse("2026-12-07")
+        val asked = mutableListOf<LocalDate>()
+        val clock = { today.also { asked += it } }
+        assertEquals(LocalDate.parse("2025-12-07") to today, PurchasePeriod.summary(null, null, clock))
+        assertEquals(day to today, PurchasePeriod.summary(day, null, clock))
+        assertEquals(listOf(today, today), asked)
+        val early = LocalDate.parse("2025-01-10")
+        assertEquals(early to LocalDate.parse("2026-01-10"), PurchasePeriod.summary(early, null, clock))
+        assertEquals(LocalDate.parse("2025-11-02") to day, PurchasePeriod.summary(null, day) { error("com o fim, não lê o dia") })
+        val start = LocalDate.parse("2026-01-10")
+        assertEquals(start to day, PurchasePeriod.summary(start, day) { error("com o fim, não lê o dia") })
+        assertEquals(3, asked.size)
+        val longer = assertThrows<DomainError.Invalid> { PurchasePeriod.summary(early.minusDays(1), LocalDate.parse("2026-01-10"), clock) }
+        assertEquals("O período máximo é de 1 ano", longer.message)
+    }
 }

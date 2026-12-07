@@ -41,4 +41,11 @@ class DashboardRulesTest {
         val error = assertThrows<DomainError.Invalid> { ShiftPeriod.of(day, day.plusYears(1).plusDays(1), null) { ZoneId.of("UTC") } }
         assertEquals("O período máximo é de 1 ano", error.message)
     }
+
+    /** Volta ao 10/10, 4.8: a métrica gerencial exige o campo financeiro do Painel só da conta com política gerenciada. */
+    @Test fun onlyAManagedAccountNeedsTheDashboardField() {
+        assertEquals(Permission.DASHBOARD_PRICES, ManagementMetric.SALES.requiredField(managed = true))
+        assertEquals(Permission.DASHBOARD_COSTS, ManagementMetric.OUTSOURCING.requiredField(managed = true))
+        assertNull(ManagementMetric.SALES.requiredField(managed = false))
+    }
 }

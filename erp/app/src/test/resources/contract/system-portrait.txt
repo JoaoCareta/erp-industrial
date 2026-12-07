@@ -831,6 +831,7 @@ class|erp.purchasing.domain.PurchaseMath
 class|erp.purchasing.domain.PurchaseMath$WhenMappings
 class|erp.purchasing.domain.PurchaseOrder
 class|erp.purchasing.domain.PurchaseOrder$Companion
+class|erp.purchasing.domain.PurchasePeriod
 class|erp.purchasing.domain.PurchaseSummary
 class|erp.sales.adapters.persistence.JdbcSales
 class|erp.sales.adapters.persistence.JdbcSales$WhenMappings

@@ -14,10 +14,10 @@ import erp.purchasing.domain.PurchaseMath
 import erp.purchasing.domain.PurchaseOrder
 import erp.purchasing.domain.PurchaseSummary
 import erp.shared.kernel.Actor
+import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.ensure
 import erp.shared.kernel.notFound
 import erp.stock.api.MaterialStock
 import erp.stock.api.StockMaterial
@@ -68,7 +68,7 @@ class PurchaseService(
     private val events: ApplicationEventPublisher,
 ) : PurchasePrices {
     fun history(plant: PlantId, query: PurchaseQuery, cursor: String?): Page<Purchase> {
-        ensure(query.from == null || query.until == null || query.from <= query.until) { "Confira o período" }
+        BusinessDate.ordered(query.from, query.until)
         return purchases.page(plant, query, cursor).map { markReversed(plant, it) }
     }
 
@@ -91,7 +91,7 @@ class PurchaseService(
         supplier: String?,
         scope: RecordScope,
     ): PurchaseSummary {
-        ensure(from <= until) { "Confira o período" }
+        BusinessDate.ordered(from, until)
         return PurchaseMath.summary(
             markReversed(plant, purchases.ofMaterial(plant, material, from, until, supplier)).filterNot { it.reversed },
             showsPrices(scope),

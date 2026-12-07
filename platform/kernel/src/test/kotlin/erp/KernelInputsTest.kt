@@ -48,6 +48,17 @@ class KernelInputsTest {
         assertThrows<DomainError.Invalid> { BusinessDate.period(today, LocalDate.MAX) }
     }
 
+    /** Volta ao 10/10, 4.8: o início não passa do fim; sem uma das datas, não há o que conferir. */
+    @Test fun aPeriodStartsNoLaterThanItEnds() {
+        BusinessDate.ordered(today, today)
+        BusinessDate.ordered(today.minusDays(1), today)
+        BusinessDate.ordered(null, today)
+        BusinessDate.ordered(today, null)
+        BusinessDate.ordered(null, null)
+        val reversed = assertThrows<DomainError.Invalid> { BusinessDate.ordered(today, today.minusDays(1)) }
+        assertEquals("Confira o período", reversed.message)
+    }
+
     @Test fun queryPeriodsMayTouchBothEndsOfTheSupportedRange() {
         BusinessDate.period(BusinessDate.FIRST, BusinessDate.FIRST)
         BusinessDate.period(BusinessDate.LAST_QUERY, BusinessDate.LAST_QUERY)

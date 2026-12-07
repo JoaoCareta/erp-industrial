@@ -16,12 +16,12 @@ import erp.production.api.StageLocator
 import erp.production.api.StageTotal
 import erp.production.api.StageTotals
 import erp.shared.kernel.Actor
+import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.ensure
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -165,11 +165,16 @@ class ShiftQuery(
 }
 
 @Service
-class ManagementQuery(private val ledger: ManagementLedger) {
-    /** O total e o extrato vêm das mesmas linhas, nas datas de negócio da fábrica. */
+class ManagementQuery(private val ledger: ManagementLedger, private val authorizer: Authorizer) {
+    /**
+     * O total e o extrato vêm das mesmas linhas, nas datas de negócio da fábrica. A métrica exige a leitura do módulo de
+     * origem e, em política gerenciada, o campo financeiro do Painel.
+     */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun period(plant: PlantId, metric: ManagementMetric, from: LocalDate, until: LocalDate): ManagementPeriod {
-        ensure(from <= until) { "Confira o período" }
+    fun period(actor: Actor, plant: PlantId, metric: ManagementMetric, from: LocalDate, until: LocalDate): ManagementPeriod {
+        authorizer.require(actor, metric.readAction, plant)
+        metric.requiredField(authorizer.managed(actor, plant))?.let { authorizer.require(actor, it, plant) }
+        BusinessDate.ordered(from, until)
         val rows = ledger.postings(plant, metric, from, until)
         return ManagementPeriod(rows.fold(Money.ZERO) { total, row -> total + row.amount }, rows)
     }

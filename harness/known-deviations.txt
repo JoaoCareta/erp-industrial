@@ -21,14 +21,11 @@ refusalsAreBornInTheDomain|ProductionStockServices.kt: ensureNoConflict(opened |
 refusalsAreBornInTheDomain|ProductionStockServices.kt: ensureNoConflict(accounts.open(plant, receiving.material).unitId == receiving.material.unitId) {
 refusalsAreBornInTheDomain|ProductionVisibility.kt: fun parse(text: String): ProductionView = ensureNotNull(keyed<ProductionView>(text)) { "Tela de produção desconhecida" }
 refusalsAreBornInTheDomain|ProductionVisibility.kt: ?: if (whole) throw DomainError.Invalid("Etapa ausente no roteiro da peça") else forbidden()
-refusalsAreBornInTheDomain|PurchaseService.kt: ensure(query.from == null || query.until == null || query.from <= query.until) { "Confira o período" }
-refusalsAreBornInTheDomain|PurchaseService.kt: ensure(from <= until) { "Confira o período" }
 refusalsAreBornInTheDomain|PartMoveService.kt: ensure(parts == null || parts.size <= SHEET_LINES) { "Filtre até $SHEET_LINES peças" }
 refusalsAreBornInTheDomain|CostServices.kt: if (costs.find(plant, order) == null) conflict("Registre a estimativa de custo e sua origem antes da conferência")
 refusalsAreBornInTheDomain|CostServices.kt: val current = costs.find(plant, order) ?: conflict("Registre a estimativa antes de encerrar esta OS")
 refusalsAreBornInTheDomain|CostServices.kt: ensureNoConflict(order.closedAt == null) { "A OS está encerrada" }
 refusalsAreBornInTheDomain|CostServices.kt: val existing = costs.find(plant, id) ?: conflict("Registre a estimativa antes de corrigi-la")
-refusalsAreBornInTheDomain|DashboardQueries.kt: ensure(from <= until) { "Confira o período" }
 mappersOnlyReadColumns|JdbcCatalogRepository.kt: if (row.getString("") == Kind.MATERIAL.key) row.getBoolean("") else null,
 controllersOnlyConvert|AccessWeb.kt: val sector = if (required.sector) variables[""] as String else null
 controllersOnlyConvert|AccessWeb.kt: if (required.group) authorization.requireGroup(actor, it, plant) else authorization.require(actor, it, plant, sector)
@@ -48,7 +45,6 @@ controllersOnlyConvert|SalesController.kt: it.price?.toPlainString()?.takeIf { p
 controllersOnlyConvert|SalesController.kt: SaleChannelRates(it.commission, it.fixed, it.payment, it.tax).takeIf { margin },
 controllersOnlyConvert|DashboardControllers.kt: if (after == channel.current.revision) {
 controllersOnlyConvert|DashboardControllers.kt: if (channel.waiting.size >= MAX_PER_PLANT || channel.waiting.values.count { it == actor } >= MAX_PER_PERSON) {
-controllersOnlyConvert|DashboardControllers.kt: if (authorizer.managed(access.actor, access.plant)) authorizer.require(access.actor, chosen.dashboardField, access.plant)
 commandsRace|DELETE /api/units/{plant}/catalog/{kind}/{id}
 commandsRace|DELETE /api/units/{plant}/products/{product}/drafts/{id}
 commandsRace|DELETE /api/units/{plant}/user-administration/people/{id}

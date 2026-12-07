@@ -3,6 +3,5 @@
   <ManuallySuppressedIssues/>
   <CurrentIssues>
     <ID>CyclomaticComplexMethod:JdbcPurchases.kt:JdbcPurchases$override fun page: Page&lt;Purchase&gt;</ID>
-    <ID>CyclomaticComplexMethod:PurchaseController.kt:PurchaseController$@ScopedProjection @GetMapping("/summary") @RequiresAction(Permission.PURCHASES_OPEN) fun summary: PurchaseSummary</ID>
   </CurrentIssues>
 </SmellBaseline>
