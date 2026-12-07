@@ -26,14 +26,15 @@ import java.time.LocalDate
 import java.util.UUID
 
 /*
- * O saldo de cada lote `s`, com a mesma conta da view `external_lot_balance`, lido pela chave do lote: a view soma os
- * retornos da tabela inteira antes de filtrar a fábrica.
+ * O pendente de cada lote `s`, a conta de `ExternalLot.pending` (no contrato por conclusão, enviado − devolvidas; senão, o
+ * saldo com o terceiro, enviado − devolvidas − perdas + complementos), lido pela chave do lote: a view
+ * `external_lot_balance` soma os retornos da tabela inteira antes de filtrar a fábrica. É a única cópia da conta no SQL.
  */
 private const val OF_LOT = "plant_id=s.plant_id and shipment_id=s.id"
 private const val DELIVERED = "(select coalesce(sum(returned),0) from external_return where $OF_LOT)"
 private const val LOST = "(select coalesce(sum(lost),0) from external_return where $OF_LOT)"
 private const val SUPPLIED = "(select coalesce(sum(quantity),0) from external_supplement where $OF_LOT)"
-private const val PENDING = "s.quantity-$DELIVERED-if(s.release_on_completion,0,$LOST)"
+private const val PENDING = "s.quantity-$DELIVERED-if(s.release_on_completion,0,$LOST-$SUPPLIED)"
 
 @Repository
 class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
@@ -63,8 +64,8 @@ class JdbcExternalLots(private val db: JdbcTemplate) : ExternalLotRepository {
 
     override fun summary(plant: PlantId): List<LotSummary> = db.query(
         """select contract_unit,count(*) lots,sum(quantity) planned,sum(delivered) delivered,sum(lost) lost,
-        sum(if(release_on_completion,quantity-delivered,quantity-delivered-lost+supplied)) pending
-        from (select s.contract_unit,s.quantity,s.release_on_completion,$DELIVERED delivered,$LOST lost,$SUPPLIED supplied
+        sum(pending) pending
+        from (select s.contract_unit,s.quantity,$DELIVERED delivered,$LOST lost,$PENDING pending
             from external_shipment s where s.plant_id=?) b
         group by contract_unit order by contract_unit""",
         { row, _ ->
