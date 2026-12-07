@@ -401,13 +401,14 @@ class BoundariesTest {
         }
 
         /**
-         * Nenhuma anotação cala o detekt ou o ktlint (o id de uma regra, como `CyclomaticComplexMethod`, ou `ktlint:` num
-         * `Suppress`): a regra que atrapalha muda por ADR, e o código que ela reprova muda de forma. O aviso do compilador
+         * Nenhuma anotação cala o detekt ou o ktlint (o id de uma regra, como `CyclomaticComplexMethod`, `ktlint:` ou o `all`
+         * que cala todas num `Suppress`): a regra que atrapalha muda por ADR, e o código que ela reprova muda de forma. O aviso do compilador
          * (`NOTHING_TO_INLINE`) não é regra do harness e pode ser calado.
          */
         fun lintIsNeverSilenced(files: List<File>): List<String> = cases(files, silencedLint)
 
-        private val silencedLint = Regex("""@(?:file:)?Suppress(?:Warnings)?\([^)]*["](?:detekt[.:]\w+|ktlint\b[^"]*|[A-Z][a-z]\w*)["]""")
+        private val silencedLint =
+            Regex("""@(?:file:)?Suppress(?:Warnings)?\([^)]*["](?:detekt[.:]\w+|ktlint\b[^"]*|[A-Z][a-z]\w*|all|ALL)["]""")
 
         /** O projeto não usa `!!`: nulo impossível vira `checkNotNull` com mensagem, ou `one(...)` nas consultas JDBC. */
         fun noNotNullAssertion(files: List<File>): List<String> = lines(files, Regex("""[\w)\]]""" + "!".repeat(2)))

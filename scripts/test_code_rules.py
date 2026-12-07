@@ -1,6 +1,7 @@
 """Regras do SonarCloud que nem o detekt nem o ESLint cobrem, checadas antes do push."""
 import ast
 import re
+import subprocess
 from itertools import combinations
 import tempfile
 import unittest
@@ -22,6 +23,10 @@ LIMIT_WORDS = {"MAX", "MIN", "LIMIT", "SIZE", "LENGTH", "COUNT"}
 BUILDERS = {"dict", "list", "set"}
 # kotlin:S6624: versão de dependência mora no gradle/libs.versions.toml.
 PINNED = re.compile(r'"[\w.-]+:[\w.-]+:\d[^"]*"')
+# Comentário que cala o SonarCloud: a correção mora no código (AGENTS.md, item 8). Montado em partes para não citar a si mesmo.
+SILENCED = re.compile(r"\b" + "NO" + r"SONAR\b")
+# Arquivos rastreados que o SonarCloud analisa: o código, os scripts e a configuração.
+ANALYZED = {".py", ".kt", ".kts", ".java", ".ts", ".tsx", ".js", ".mjs", ".cjs", ".ps1", ".sh", ".sql", ".yml", ".yaml", ".xml"}
 
 
 def generator_builders(source):
@@ -35,6 +40,15 @@ def generator_builders(source):
 
 def pinned_versions(source):
     return [number for number, line in enumerate(source.splitlines(), 1) if PINNED.search(line)]
+
+
+def silenced(source):
+    return [number for number, line in enumerate(source.splitlines(), 1) if SILENCED.search(line)]
+
+
+def analyzed_files(root):
+    tracked = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True).stdout.splitlines()
+    return [root / name for name in tracked if Path(name).suffix in ANALYZED and (root / name).is_file()]
 
 
 def constants(root):
@@ -86,11 +100,18 @@ class Rules(unittest.TestCase):
         self.assertEqual([], generator_builders('props = {k: v for k, v in (l.split("=", 1) for l in lines)}'))
         self.assertEqual([1], pinned_versions('    testImplementation("com.tngtech.archunit:archunit:1.4.1")'))
         self.assertEqual([], pinned_versions('    testImplementation(libs.archunit)'))
+        self.assertEqual([1], silenced('url = "http://%s/api/ready" % host  # ' + "NO" + "SONAR loopback"))
+        self.assertEqual([], silenced('url = urlunsplit(("http", host, "/api/ready", "", ""))'))
 
     def test_python_builds_collections_with_comprehensions(self):
         for path in sorted(ROOT.glob("scripts/**/*.py")):
             with self.subTest(path=path.name):
                 self.assertEqual([], generator_builders(path.read_text(encoding="utf-8")))
+
+    def test_sonar_is_never_silenced(self):
+        for path in analyzed_files(ROOT):
+            with self.subTest(path=path.relative_to(ROOT).as_posix()):
+                self.assertEqual([], silenced(path.read_text(encoding="utf-8", errors="replace")))
 
     def test_gradle_dependency_versions_live_in_the_catalog(self):
         for path in build_files(ROOT):

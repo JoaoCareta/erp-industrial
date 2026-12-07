@@ -178,9 +178,11 @@ class HarnessSelfTest {
         val detekt = "@$suppress(\"CyclomaticComplexMethod\")"
         val ktlint = "@file:$suppress(\"ktlint:standard:max-line-length\")"
         val compiler = "@$suppress(\"NOTHING_TO_INLINE\")"
+        val everything = "@$suppress(\"all\")"
+        val shouted = "@$suppress(\"ALL\")"
         assertEquals(
-            listOf("LintFixture.kt: $detekt", "LintFixture.kt: $ktlint"),
-            BoundariesTest.lintIsNeverSilenced(listOf(file("LintFixture.kt", "$detekt\n$compiler\n$ktlint\n"))),
+            listOf("LintFixture.kt: $detekt", "LintFixture.kt: $ktlint", "LintFixture.kt: $everything", "LintFixture.kt: $shouted"),
+            BoundariesTest.lintIsNeverSilenced(listOf(file("LintFixture.kt", "$detekt\n$compiler\n$ktlint\n$everything\n$shouted\n"))),
         )
     }
 

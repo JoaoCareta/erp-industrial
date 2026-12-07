@@ -28,7 +28,8 @@ Todo item do padrão que dá para reconhecer no código vira uma regra que repro
 | 7 | Lote só com `IN_CHUNK`; nenhuma porta de leitura chamada dentro de laço (gravação é o nome que começa com o verbo inteiro: `reserve` grava, `reserved` lê) | `BoundariesTest.batchesUseInChunk`, `noQueryInALoop` |
 | 8 | `MagicNumber` também em `adapters/persistence` (só índices de coluna de 1 a 9) | `detekt-layers.yml` |
 | 8 | Número de dois dígitos ou mais, ou de um `interval`, dentro do SQL vai como parâmetro ou constante com nome | `BoundariesTest.sqlNumbersHaveNames` |
-| 8 | Nenhum `Suppress` cala o detekt ou o ktlint, no código e nos testes | `BoundariesTest.lintIsNeverSilenced` |
+| 8 | Nenhum `Suppress` cala o detekt ou o ktlint, no código e nos testes, nem com `"all"` | `BoundariesTest.lintIsNeverSilenced` |
+| 8 | Nenhum comentário cala o SonarCloud em arquivo rastreado que ele analisa (código, scripts, configuração) | `scripts/test_code_rules.py` (`sonarIsNeverSilenced`) |
 | 8 | Constante com o mesmo nome em dois módulos, que repete um teto do kernel, ou o mesmo número com o mesmo conceito no nome em dois módulos; teto escrito à mão numa mensagem | `scripts/test_code_rules.py` (`constantsHaveOneHome`, `capsComeFromTheKernel`) |
 | 8 | Front: número solto (salvo 0, 1, -1 e 100), dinheiro formatado ou calculado fora de `@erp/shared` (soma, desconto, `toFixed`, `"R$ " +` e percentual à mão), e nenhum comentário cala regra (`noInlineConfig`) | `frontend/eslint.config.js` |
 | 8 | Módulo `-api` e arquivo Kotlin com até 250 linhas de código | `ModuleGraphTest.contractsAndFilesStaySmall` |
