@@ -32,8 +32,6 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.UUID
 
-internal const val CHUNK = 500
-
 internal fun ResultSet.instant(column: String) = getObject(column, LocalDateTime::class.java)?.toInstant(ZoneOffset.UTC)
 
 /** Coluna de data e hora obrigatória. */

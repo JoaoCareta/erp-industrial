@@ -110,7 +110,7 @@ class JdbcSalesChannels(private val db: JdbcTemplate) : SalesChannelRepository {
         }
     }
 
-    override fun activeTerms(plant: PlantId, products: Collection<UUID>): List<ChannelTerms> = products.chunked(250).flatMap { ids ->
+    override fun activeTerms(plant: PlantId, products: Collection<UUID>): List<ChannelTerms> = products.chunked(IN_CHUNK).flatMap { ids ->
         db.query(
             """select p.product_id,c.name,p.reference_cents,c.commission_bp from product_channel_price p
             join sales_channel c on c.plant_id=p.plant_id and c.channel_id=p.channel_id

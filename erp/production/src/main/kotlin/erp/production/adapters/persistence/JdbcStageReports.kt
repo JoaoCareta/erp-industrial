@@ -19,6 +19,7 @@ import erp.production.domain.RecountState
 import erp.production.domain.StageCommand
 import erp.production.domain.StepTotal
 import erp.shared.kernel.Actor
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.plain
 import org.springframework.jdbc.core.JdbcTemplate
@@ -93,7 +94,7 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
 
     override fun stageNames(plant: PlantId, reports: Collection<Pair<UUID, UUID>>): Map<Pair<UUID, UUID>, String> {
         val wanted = reports.toSet()
-        return wanted.map { it.second }.distinct().chunked(CHUNK).flatMap { requests ->
+        return wanted.map { it.second }.distinct().chunked(IN_CHUNK).flatMap { requests ->
             db.query(
                 """select r.order_id,r.request_id,json_unquote(json_extract(o.pieces,
                 concat('${'$'}[',r.piece_index,'].steps[',r.step_index,']'))) as stage from production_stage_report r

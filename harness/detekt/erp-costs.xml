@@ -2,7 +2,5 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>MagicNumber:JdbcInternalCosts.kt:JdbcInternalCosts$250</ID>
-    <ID>MagicNumber:JdbcSalesChannels.kt:JdbcSalesChannels$250</ID>
   </CurrentIssues>
 </SmellBaseline>

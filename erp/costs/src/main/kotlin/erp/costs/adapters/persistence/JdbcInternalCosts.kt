@@ -3,6 +3,7 @@ package erp.costs.adapters.persistence
 import erp.costs.application.InternalCostRepository
 import erp.costs.domain.InternalCost
 import erp.shared.kernel.Actor
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
 import org.springframework.jdbc.core.JdbcTemplate
@@ -46,7 +47,7 @@ class JdbcInternalCosts(private val db: JdbcTemplate) : InternalCostRepository {
         db.update("update internal_order_cost set final_total=? where plant_id=? and order_id=?", total, plant.value, order)
     }
 
-    override fun estimates(plant: PlantId, orders: Collection<UUID>): Map<UUID, BigDecimal> = orders.chunked(250).flatMap { ids ->
+    override fun estimates(plant: PlantId, orders: Collection<UUID>): Map<UUID, BigDecimal> = orders.chunked(IN_CHUNK).flatMap { ids ->
         db.query(
             "select order_id,estimated_unit_cost from internal_order_cost where plant_id=? and order_id in (${ids.joinToString(",") {
                 "?"
