@@ -105,9 +105,12 @@ class BoundariesTest {
         assertEquals(emptyList<String>(), unitRoutesDeclareTheirModule(classes))
     }
 
-    @Test fun plantTravelsAsPlantId() {
-        assertEquals(emptyList<String>(), plantTravelsAsPlantId(RepoFiles.kotlinMain()))
-    }
+    @Test fun plantTravelsAsPlantId() = assertKnown("plantTravelsAsPlantId", plantTravelsAsPlantId(RepoFiles.kotlinMain()))
+
+    @Test fun moneyTravelsTypedInContracts() = assertKnown(
+        "moneyTravelsTypedInContracts",
+        moneyTravelsTypedInContracts(RepoFiles.kotlinMain()),
+    )
 
     @Test fun moneyTextLivesInTheKernel() {
         assertEquals(emptyList<String>(), moneyTextLivesInTheKernel(RepoFiles.kotlinMain()))
@@ -310,8 +313,33 @@ class BoundariesTest {
             file.readLines().withIndex().filter { pattern.containsMatchIn(it.value) }.map { "${file.name}:${it.index + 1}" }
         }
 
-        /** A fábrica trafega como `PlantId`. O texto só existe no `@PathVariable` do adaptador web e no parâmetro do SQL. */
-        fun plantTravelsAsPlantId(files: List<File>): List<String> = lines(files, Regex("""(?<!@PathVariable )\bplant: String\b"""))
+        /**
+         * A fábrica trafega como `PlantId`: o texto só existe no `@PathVariable` do adaptador web e no parâmetro do SQL. O
+         * mesmo vale para o id dos tipos que representam uma fábrica (`PlantUnit`, `WorkUnit`) e para quem age: o `Actor`
+         * chega inteiro, nunca desmontado num parâmetro `actor: String`. Os casos novos (`PlantUnit`, `Actor`) seguem a
+         * lista de casos conhecidos; os de `plant: String` não têm nenhum.
+         */
+        fun plantTravelsAsPlantId(files: List<File>): List<String> = lines(files, Regex("""(?<!@PathVariable )\bplant: String\b""")) +
+            files.flatMap { file ->
+                val text = file.readText()
+                plantTypes.findAll(text).map { "${file.name}: ${it.groupValues[1]}.id é String" } +
+                    cases(listOf(file), Regex("""(?<!val |var )\bactor: String\b"""))
+            }
+
+        private val plantTypes = Regex("""class (PlantUnit|WorkUnit)\(\s*val id: String\b""")
+
+        /**
+         * Nos contratos (`-api`), dinheiro e taxa trafegam com tipo do kernel (`Money`, pontos-base com nome): um campo ou
+         * parâmetro de dinheiro (`total`, `price`, `cost`, `amount`, `rate`, `value` e as taxas de canal) não é `String`,
+         * `BigDecimal`, `Long` nem `Double`.
+         */
+        fun moneyTravelsTypedInContracts(files: List<File>): List<String> =
+            cases(files.filter { "-api" in it.invariantSeparatorsPath.substringBefore("/src/") }, untypedMoney)
+
+        private val untypedMoney = Regex(
+            """\b(?:\w*(?:Total|Price|Cost|Amount|Rate|Value|Fee|Commission|Tax|Payment|Margin)|total|price|cost|amount|rate|value|""" +
+                """fee|commission|tax|payment|fixed|margin)s?\s*:\s*(?:String|BigDecimal|Long|Double)\b""",
+        )
 
         /** Dinheiro digitado tem duas casas e passa por `isMoneyText`/`moneyText` do kernel; uma cópia do regex diverge no teto. */
         fun moneyTextLivesInTheKernel(files: List<File>): List<String> {

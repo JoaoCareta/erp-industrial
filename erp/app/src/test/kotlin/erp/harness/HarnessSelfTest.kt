@@ -91,10 +91,20 @@ class HarnessSelfTest {
     @Test fun unitRoutesDeclareTheirModule() =
         assertCites("RouteFixture", BoundariesTest.unitRoutesDeclareTheirModule(classes(RouteFixture::class.java)))
 
-    @Test fun plantTravelsAsPlantId() = assertCites(
-        "PlantFixture.kt",
-        BoundariesTest.plantTravelsAsPlantId(listOf(file("PlantFixture.kt", "fun load(plant: String) = plant\n"))),
-    )
+    @Test fun plantTravelsAsPlantId() {
+        val text = "fun load(plant: String) = plant\ndata class PlantUnit(val id: String)\nfun publish(actor: String) = actor\n"
+        val violations = BoundariesTest.plantTravelsAsPlantId(listOf(file("PlantFixture.kt", text)))
+        assertCites("PlantFixture.kt:1", violations)
+        assertCites("PlantFixture.kt: PlantUnit.id é String", violations)
+        assertCites("PlantFixture.kt: fun publish(actor: String)", violations)
+    }
+
+    @Test fun moneyTravelsTypedInContracts() {
+        val text = "data class Terms(val price: BigDecimal?, val commission: Long?, val unitCost: String, val quantity: Long)\n"
+        val violations = BoundariesTest.moneyTravelsTypedInContracts(listOf(file("erp/costs-api/src/main/kotlin/Terms.kt", text)))
+        assertEquals(listOf("Terms.kt: ${text.trim()}"), violations)
+        assertEquals(emptyList<String>(), BoundariesTest.moneyTravelsTypedInContracts(listOf(file("erp/costs/src/main/kotlin/T.kt", text))))
+    }
 
     @Test fun moneyTextLivesInTheKernel() = assertCites(
         "MoneyFixture.kt",
