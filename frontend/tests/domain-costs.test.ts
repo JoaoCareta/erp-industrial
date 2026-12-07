@@ -2,7 +2,6 @@ import { describe, expect, test } from "vitest";
 import {
   actualRate,
   asUnits,
-  decimal,
   isPartial,
   isPercent,
   negotiate,
@@ -16,7 +15,21 @@ import {
   targetTerms,
   type Channel,
 } from "../packages/costs/src/domain/pricing";
-import { UNIT_PRICE_CENTS, currency, percent, percentageOf, portion } from "../packages/shared/src/format/money";
+import {
+  UNIT_PRICE_CENTS,
+  centsDecimal,
+  currency,
+  discountCents,
+  discountOf,
+  discounted,
+  netOf,
+  percent,
+  percentageOf,
+  portion,
+  priceOf,
+  totalCents,
+} from "../packages/shared/src/format/money";
+import { shareOf } from "../packages/shared/src/format/quantity";
 
 const channel: Channel = {
   id: "shopee",
@@ -45,8 +58,9 @@ describe("formatação e unidades", () => {
   });
 
   test("valores em reais e percentuais", () => {
-    expect(decimal(123456)).toBe("1234.56");
-    expect(decimal(5)).toBe("0.05");
+    expect(centsDecimal(123456)).toBe("1234.56");
+    expect(centsDecimal(5)).toBe("0.05");
+    expect(centsDecimal(-5)).toBe("-0.05");
     expect(currency(123456)).toBe("R$ 1.234,56");
     expect(currency(-5n)).toBe("R$ -0,05");
     expect(percent(1550)).toBe("15,50%");
@@ -82,6 +96,22 @@ describe("arredondamento", () => {
     expect(portion(1, 4999)).toBe(0n);
     expect(portion(1, 5000)).toBe(1n);
     expect(portion(5n, 5000)).toBe(3n);
+  });
+
+  test("as contas de dinheiro das telas moram no @erp/shared", () => {
+    expect(totalCents(["10.50", "-2.25", "0.1"])).toBe(835n);
+    expect(totalCents([])).toBe(0n);
+    expect(priceOf("2.50", 4)).toBe(1000n);
+    expect(netOf(1000n, [200n, 50n])).toBe(750n);
+    expect(netOf(1000, [])).toBe(1000n);
+    expect(discountCents(2800, 2660)).toBe(140);
+    expect(discountOf(2800, 2660)).toBe(500n);
+    expect(discountOf(2800, 2900)).toBe(-357n);
+    expect(discounted(2800, 500)).toBe(2660n);
+    expect(discounted(2801, 0)).toBe(2801n);
+    expect(shareOf(1, 3)).toBe("33,3");
+    expect(shareOf(10, 10)).toBe("100");
+    expect(shareOf(1, 8)).toBe("12,5");
   });
 
   test("percentageOf com resultados positivos, nulos e negativos", () => {

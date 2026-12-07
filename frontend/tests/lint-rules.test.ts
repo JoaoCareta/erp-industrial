@@ -43,6 +43,27 @@ describe("lint do front", () => {
     expect(await rules("export const id = (key: string) => BigInt(key);\n")).toEqual([]);
   });
 
+  it("reprova soma, desconto e texto de dinheiro montados fora de @erp/shared", async () => {
+    const units = 'import { minorUnits } from "@erp/shared/format/money";\n';
+    const wrong = [
+      units + "export const total = (values: string[]) => values.reduce((sum, v) => sum + minorUnits(v), 0n);\n",
+      "export const discount = (ref: number, price: number) => ref - price;\n",
+      'import { WHOLE_BPS } from "@erp/shared/format/money";\nexport const rest = (bps: number) => WHOLE_BPS - bps;\n',
+      "export const text = (value: number) => value.toFixed(1);\n",
+      'export const brl = (text: string) => "Total · R$ " + text;\n',
+      "export const brl = (text: string) => `R$ ${text}`;\n",
+      'export const share = (part: number, whole: number) => ((100 * part) / whole).toLocaleString("pt-BR");\n',
+    ];
+    for (const text of wrong) expect(await rules(text), text).toContain("no-restricted-syntax");
+    const right = [
+      units + 'export const query = (direct: string) => "&direct=" + minorUnits(direct);\n',
+      units + "export const above = (cost: string, price: string) => minorUnits(cost) > minorUnits(price);\n",
+      'export const label = "Compras líquidas (R$)";\n',
+      'export const amount = (value: string) => Number(value).toLocaleString("pt-BR", { maximumFractionDigits: 1 });\n',
+    ];
+    for (const text of right) expect(await rules(text), text).toEqual([]);
+  });
+
   it("não deixa comentário calar uma regra", async () => {
     const text =
       "// eslint-disable-next-line @typescript-eslint/no-magic-numbers\nexport const late = (days: number) => days > 7;\n";

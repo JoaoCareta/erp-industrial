@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { currency, minorUnits, money, moneyText, moneyValue } from "@erp/shared/format/money";
+import { currency, minorUnits, money, moneyText, moneyValue, totalCents } from "@erp/shared/format/money";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
@@ -39,10 +39,7 @@ const amount = (value: string) => Number(value).toLocaleString("pt-BR", { maximu
 function QuoteMemory({ quote }: Readonly<{ quote: Quote }>) {
   const unpriced = quote.materials.filter((m) => m.amount === null).map((m) => m.name);
   // Sem compra nem custo do inventário de algum material o servidor não fecha o total: mostra o que já se sabe e diz o que falta.
-  const known = [quote.labor, quote.external, ...quote.materials.map((m) => m.amount ?? "0")].reduce(
-    (sum, value) => sum + minorUnits(value),
-    0n,
-  );
+  const known = totalCents([quote.labor, quote.external, ...quote.materials.map((m) => m.amount ?? "0")]);
   return (
     <section>
       <h2>Custo direto por kit</h2>

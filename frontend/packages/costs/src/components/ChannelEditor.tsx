@@ -1,8 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
-import { moneyText, moneyValue } from "@erp/shared/format/money";
+import { centsDecimal, moneyText, moneyValue } from "@erp/shared/format/money";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import {
-  decimal,
   isPercent,
   rateKeys,
   rateLabels,
@@ -51,7 +50,7 @@ function Field({
       <AmountInput
         autoFocus={first}
         name={field}
-        defaultValue={value === null ? "" : moneyText(decimal(value))}
+        defaultValue={value === null ? "" : moneyText(centsDecimal(value))}
         disabled={busy}
       />
     </label>

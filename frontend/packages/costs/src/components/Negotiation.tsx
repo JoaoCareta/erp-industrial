@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { currency, moneyDraft, moneyText, percent, percentageOf } from "@erp/shared/format/money";
+import { centsDecimal, currency, moneyDraft, moneyText, percent, percentageOf } from "@erp/shared/format/money";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { saleOutcome, simulate, type SaleOutcome } from "../api";
-import { asUnits, decimal, negotiate, switchMode, type Channel, type Offer, type Target } from "../domain/pricing";
+import { asUnits, negotiate, switchMode, type Channel, type Offer, type Target } from "../domain/pricing";
 import { useEditorSlots, type EditorSlots } from "./ChannelEditor";
 import type { PricingProps } from "./ChannelPricing";
 import { PriceSummary } from "./PriceSummary";
@@ -176,8 +176,8 @@ export function Negotiation(props: Readonly<Props>) {
                 productId: product.productId,
                 channelId: channel.id,
                 channel: channel.name,
-                unitPrice: decimal(price),
-                referencePrice: reference === null ? null : decimal(reference),
+                unitPrice: centsDecimal(price),
+                referencePrice: reference === null ? null : centsDecimal(reference),
               })
             }
           >

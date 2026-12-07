@@ -1,4 +1,4 @@
-import { currency, minorUnits, percent, portion } from "@erp/shared/format/money";
+import { currency, minorUnits, netOf, percent, portion } from "@erp/shared/format/money";
 import type { ProductChannelTerms, SaleChannelTerms } from "../api";
 
 export function termsOf(
@@ -22,7 +22,10 @@ export function feeSummary(terms: SaleChannelTerms | undefined, price: string | 
   if (rates.payment != null) lines.push(["Pagamento " + percent(rates.payment), portion(cents, rates.payment)]);
   if (rates.tax != null) lines.push(["Imposto " + percent(rates.tax), portion(cents, rates.tax)]);
   if (rates.fixed != null) lines.push(["Taxa fixa", BigInt(rates.fixed)]);
-  const net = lines.reduce((rest, [, fee]) => rest - fee, cents);
+  const net = netOf(
+    cents,
+    lines.map(([, fee]) => fee),
+  );
   return [...lines.map(([label, fee]) => label + ": " + currency(fee)), "Líquido por unidade: " + currency(net)].join(
     " · ",
   );

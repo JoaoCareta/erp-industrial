@@ -21,6 +21,10 @@ function groupThousands(whole: string): string {
 
 export const integerFormat = new Intl.NumberFormat("pt-BR");
 
+/** Percentual de [part] em [whole], com no máximo uma casa e sem o `%`: `33,3`. */
+export const shareOf = (part: number, whole: number) =>
+  ((100 * part) / whole).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+
 /** Inteiros grandes chegam como texto para não perder as últimas unidades. */
 export function displayInteger(value: string | number | bigint): string {
   return integerFormat.format(typeof value === "string" ? BigInt(value) : value);

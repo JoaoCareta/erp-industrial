@@ -1,5 +1,13 @@
 import type { components } from "@erp/shared/api/schema";
-import { CENT_DIGITS, UNIT_PRICE_CENTS, WHOLE_BPS, minorUnits, percentageOf, portion } from "@erp/shared/format/money";
+import {
+  UNIT_PRICE_CENTS,
+  WHOLE_BPS,
+  centsDecimal,
+  discountCents,
+  discountOf,
+  discounted,
+  minorUnits,
+} from "@erp/shared/format/money";
 
 export const rateLabels = { commission: "Comissão", fixed: "Taxa fixa", payment: "Meio de pagamento", tax: "Imposto" };
 export type RateKey = keyof typeof rateLabels;
@@ -28,7 +36,6 @@ export type Offer = {
 export type Setting = RateKey | "rates" | "ref" | "fixedOverride";
 export type SingleSetting = Exclude<Setting, "rates">;
 
-export const decimal = (cents: number) => (cents / 100).toFixed(CENT_DIGITS);
 export const isPercent = (key: SingleSetting) => key === "commission" || key === "payment" || key === "tax";
 
 /** Texto em reais com até duas casas, em centavos, até [max] (por padrão, o teto do preço unitário do back). */
@@ -59,23 +66,23 @@ export function settingChanges(channel: Channel, keys: readonly SingleSetting[],
 }
 
 export const offerInput = (offer: Offer, ref: number | null) =>
-  offer.input ?? (offer.mode === "price" && ref !== null ? decimal(ref) : "");
+  offer.input ?? (offer.mode === "price" && ref !== null ? centsDecimal(ref) : "");
 
 /** Preço desta venda pelo modo escolhido. `target` é o preço sugerido para a margem atual. */
 export function offerPrice(offer: Offer, ref: number | null, driver: number | null, target: number | null) {
   if (offer.mode === "price") return driver;
   if (offer.mode === "margin") return target;
   if (ref !== null && offer.converted?.reference === ref) return offer.converted.price;
-  return driver !== null && ref !== null ? Number(portion(ref, WHOLE_BPS - driver)) : null;
+  return driver !== null && ref !== null ? Number(discounted(ref, driver)) : null;
 }
 
 /** O percentual exibido tem duas casas: ao passar para desconto, preserva os centavos negociados até a edição. */
 export function switchMode(next: Offer["mode"], ref: number | null, price: number | null): Offer {
   if (next === "discount" && ref !== null && price !== null && price <= ref) {
-    const discount = Number(percentageOf(ref - price, ref));
-    return { mode: next, input: decimal(discount), converted: { reference: ref, price } };
+    const discount = Number(discountOf(ref, price));
+    return { mode: next, input: centsDecimal(discount), converted: { reference: ref, price } };
   }
-  if (next === "price") return { mode: next, input: price === null ? undefined : decimal(price) };
+  if (next === "price") return { mode: next, input: price === null ? undefined : centsDecimal(price) };
   return { mode: next, input: next === "discount" ? "0" : undefined };
 }
 
@@ -94,7 +101,7 @@ export function negotiate(channel: Channel, offer: Offer, cost: { inputs: CostIn
   const price = offerPrice(offer, channel.ref, driver, target?.key === key ? target.price : null);
   const terms = driver === null ? null : targetTerms(channel, driver);
   const complete = rates.every((v) => v !== null);
-  const difference = price !== null && channel.ref !== null ? channel.ref - price : null;
+  const difference = price !== null && channel.ref !== null ? discountCents(channel.ref, price) : null;
   return { input, driver, key, price, terms, complete, difference };
 }
 
@@ -105,10 +112,10 @@ export function targetTerms(channel: Channel, margin: number) {
   if (commission === null || payment === null || tax === null || fixed === null) return null;
   return {
     channel: channel.name,
-    commission: decimal(commission + payment),
-    tax: decimal(tax),
-    margin: decimal(margin),
-    fixedFee: decimal(fixed),
+    commission: centsDecimal(commission + payment),
+    tax: centsDecimal(tax),
+    margin: centsDecimal(margin),
+    fixedFee: centsDecimal(fixed),
   };
 }
 

@@ -28,6 +28,19 @@ export function formatCents(units: bigint): string {
   );
 }
 
+/** Centavos como o decimal da API: `1250` vira `12.50`. */
+export const centsDecimal = (cents: number) => (cents / 100).toFixed(CENT_DIGITS);
+
+/** A soma, em centavos, de valores em reais vindos da API. */
+export const totalCents = (values: readonly string[]) => values.reduce((sum, value) => sum + minorUnits(value), 0n);
+
+/** O valor de [units] unidades a [unitPrice] cada, em centavos. */
+export const priceOf = (unitPrice: string, units: number) => minorUnits(unitPrice) * BigInt(units);
+
+/** O que sobra de [cents] depois de cada uma das [fees], em centavos. */
+export const netOf = (cents: number | bigint, fees: readonly bigint[]) =>
+  fees.reduce((rest, fee) => rest - fee, BigInt(cents));
+
 /** `R$ 1.234,50`. */
 export function money(value: string): string {
   return "R$ " + formatCents(minorUnits(value));
@@ -50,6 +63,16 @@ export function percentageOf(amount: number | bigint, basis: number): bigint {
   const share = rounded((value < 0n ? -value : value) * WHOLE, BigInt(basis));
   return value < 0n ? -share : share;
 }
+
+/** Quanto [price] fica abaixo de [reference], em centavos; negativo quando fica acima. */
+export const discountCents = (reference: number, price: number) => reference - price;
+
+/** O desconto de [price] sobre [reference], em pontos-base. */
+export const discountOf = (reference: number, price: number) =>
+  percentageOf(discountCents(reference, price), reference);
+
+/** [cents] com desconto de [bps] pontos-base, arredondado ao centavo como o `portion`. */
+export const discounted = (cents: number, bps: number) => portion(cents, WHOLE_BPS - bps);
 
 /** Texto de um campo em reais: ponto vira vírgula, só dígitos e uma vírgula, no máximo duas casas. */
 export function moneyText(raw: string): string {
