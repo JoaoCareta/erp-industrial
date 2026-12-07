@@ -695,6 +695,7 @@ class|erp.planning.adapters.web.SeparateKits
 class|erp.planning.api.AssemblyOption
 class|erp.planning.api.KitsSeparated
 class|erp.planning.api.PartMoved
+class|erp.planning.api.PlanningApiKt
 class|erp.planning.api.PlanningQueries
 class|erp.planning.api.PlanningWeek
 class|erp.planning.api.SeparationCancelled

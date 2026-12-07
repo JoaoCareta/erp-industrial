@@ -1,5 +1,6 @@
 package erp.planning.domain
 
+import erp.planning.api.browserOffset
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.ensure
@@ -11,9 +12,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 
-/** Quantos minutos o fuso informado pode se afastar de UTC. */
-private const val MAX_OFFSET_MINUTES = 1080
-private const val SECONDS_PER_MINUTE = 60
 private const val MICROSECOND_NANOS = 1_000L
 private const val REFUSAL = "Confira o período, a base e o limite da reposição"
 
@@ -48,9 +46,9 @@ class RestockQuery private constructor(
             ensure(from <= until) { REFUSAL }
             val chosen = ensureNotNull(keyed<RestockBasis>(basis)) { REFUSAL }
             ensure(threshold == null || threshold.signum() >= 0) { REFUSAL }
-            ensure(offset == null || offset in -MAX_OFFSET_MINUTES..MAX_OFFSET_MINUTES) { REFUSAL }
+            val zone = browserOffset(offset) { REFUSAL }
             BusinessDate.period(from, until)
-            return RestockQuery(from, until, chosen, threshold, offset?.let { ZoneOffset.ofTotalSeconds(it * SECONDS_PER_MINUTE) })
+            return RestockQuery(from, until, chosen, threshold, zone)
         }
     }
 }

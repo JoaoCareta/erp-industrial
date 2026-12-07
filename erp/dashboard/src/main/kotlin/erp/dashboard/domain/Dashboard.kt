@@ -2,17 +2,15 @@ package erp.dashboard.domain
 
 import erp.access.api.Permission
 import erp.access.api.RecordScope
+import erp.planning.api.browserOffset
 import erp.production.api.StageSectors
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Keyed
-import erp.shared.kernel.ensure
 import erp.shared.kernel.keyed
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
-
-private const val SECONDS_PER_MINUTE = 60
 
 /**
  * Período do turno em datas da fábrica. Lançamentos com data de negócio (vendas, compras) usam a data; os demais usam o
@@ -32,12 +30,10 @@ data class ShiftPeriod(val from: LocalDate, val until: LocalDate, val zone: Zone
     fun local(occurredAt: LocalDateTime): String = occurredAt.atOffset(ZoneOffset.UTC).atZoneSameInstant(zone).toOffsetDateTime().toString()
 
     companion object {
-        private const val MAX_OFFSET_MINUTES = 1080
-
         fun of(from: LocalDate, until: LocalDate, offset: Int?, calendar: () -> ZoneId): ShiftPeriod {
-            ensure(offset == null || offset in -MAX_OFFSET_MINUTES..MAX_OFFSET_MINUTES) { "Confira o deslocamento do fuso" }
+            val zone = browserOffset(offset) { "Confira o deslocamento do fuso" }
             BusinessDate.period(from, until)
-            return ShiftPeriod(from, until, offset?.let { ZoneOffset.ofTotalSeconds(it * SECONDS_PER_MINUTE) } ?: calendar())
+            return ShiftPeriod(from, until, zone ?: calendar())
         }
     }
 }

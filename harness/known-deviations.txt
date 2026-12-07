@@ -64,7 +64,6 @@ screenTextStaysOutOfTheBack|StageRates.kt: "Informe o R$/hora de $stage com até
 screenTextStaysOutOfTheBack|Sale.kt: "Informe um preço com até duas casas decimais, até R$ 1 bilhão"
 constantsHaveOneHome|CHANNEL_NAME_MAX em erp/costs, erp/sales
 constantsHaveOneHome|MAX em erp/costs, platform/kernel, platform/web
-constantsHaveOneHome|MAX_OFFSET_MINUTES em erp/dashboard, erp/planning
 constantsHaveOneHome|NAME_MAX em erp/costs, erp/engineering, platform/access
 capsComeFromTheKernel|Purchase.kt: "Confira o fornecedor e o valor da compra (até R$ 100 bilhões)"
 capsComeFromTheKernel|ExternalLot.kt: "Confira o terceiro e o preço unitário (até R$ 1 bilhão)"

@@ -3,9 +3,24 @@ package erp.planning.api
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.ensure
 import erp.stock.api.MaterialBalance
+import java.time.Duration
 import java.time.Instant
+import java.time.ZoneOffset
 import java.util.UUID
+
+/** Quantos minutos o fuso que o navegador informa pode se afastar de UTC: 18 horas. */
+const val MAX_OFFSET_MINUTES = 1080
+
+/**
+ * O fuso que o navegador informa em [minutes], como no Planejamento e no Painel; nulo sem deslocamento. Além de
+ * [MAX_OFFSET_MINUTES], recusa com [refusal].
+ */
+fun browserOffset(minutes: Int?, refusal: () -> String): ZoneOffset? {
+    ensure(minutes == null || minutes in -MAX_OFFSET_MINUTES..MAX_OFFSET_MINUTES, refusal)
+    return minutes?.let { ZoneOffset.ofTotalSeconds(Duration.ofMinutes(it.toLong()).toSeconds().toInt()) }
+}
 
 /** Versão de produto que pode ser montada com o saldo livre de peças da fábrica. */
 data class AssemblyOption(val productId: UUID, val productName: String, val version: Int, val kits: Long, val limitingParts: List<String>)
