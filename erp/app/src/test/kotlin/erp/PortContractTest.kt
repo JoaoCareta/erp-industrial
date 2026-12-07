@@ -1,6 +1,7 @@
 package erp
 
 import erp.access.api.AccountNames
+import erp.access.api.PlantSector
 import erp.access.api.PlantSectors
 import erp.costs.api.SalesChannelDirectory
 import erp.engineering.api.StockedMaterials
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
@@ -49,6 +51,7 @@ class PortContractTest @Autowired constructor(
     private val channels: SalesChannelDirectory,
     private val stocked: StockedMaterials,
     private val issuers: TrustedIssuers,
+    private val db: JdbcTemplate,
 ) {
     private val plant = PlantId("contrato-" + UUID.randomUUID())
     private val order = UUID.randomUUID()
@@ -98,6 +101,20 @@ class PortContractTest @Autowired constructor(
     @Test fun trustedIssuersIgnoreUnknownIssuers() = assertNull(issuers.jwks("https://desconhecido.example/realms/x"))
 
     @Test fun plantSectorsAreEmptyForANewPlant() = assertTrue(sectors.sectors(plant).isEmpty())
+
+    /** Volta ao 10/10, 7.2: a Engenharia oferece como etapa só o setor de produção; a marca chega pela porta. */
+    @Test fun plantSectorsCarryTheProductionStepMark() {
+        db.update("insert into plant(id,group_id,name) values(?,'mundo-eduk',?)", plant.value, plant.value)
+        db.update(
+            "insert into sector(plant_id,id,name,production_step) values(?,'corte','Corte',true),(?,'financeiro','Financeiro',false)",
+            plant.value,
+            plant.value,
+        )
+        assertEquals(
+            setOf(PlantSector("corte", "Corte", true), PlantSector("financeiro", "Financeiro", false)),
+            sectors.sectors(plant).toSet(),
+        )
+    }
 
     /** O histórico mostra o assunto gravado quando a conta não é encontrada. */
     @Test fun accountNamesAnswerNullForUnknownAccounts() {
