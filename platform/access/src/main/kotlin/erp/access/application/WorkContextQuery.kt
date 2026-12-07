@@ -49,20 +49,19 @@ class WorkContextQuery(private val policies: PolicyRepository, private val accou
             forbidden()
         }
         val units = accounts.units(account)
-        val plants = units.map { PlantId(it.id) }
+        val plants = units.map { it.id }
         val authorities = policies.authorities(account, plants)
         val legacy = accounts.legacyActions(account, authorities.filterValues { !it.managed }.keys)
         val facts = policies.memberships(authorities)
         val listed = units.map { unit ->
-            val plant = PlantId(unit.id)
-            val person = checkNotNull(authorities[plant]) { "Conta fora do grupo da fábrica $plant" }
+            val person = checkNotNull(authorities[unit.id]) { "Conta fora do grupo da fábrica ${unit.id}" }
             person.group to unit(unit, person, legacy, facts)
         }
         return WorkContext(account, groupWideOnlyEverywhere(listed))
     }
 
     private fun unit(unit: PlantUnit, person: Authority, legacy: Map<PlantId, List<String>>, facts: Map<PlantId, RevisionFacts>): WorkUnit {
-        val plant = PlantId(unit.id)
+        val plant = unit.id
         val actions = person.visibleActions(legacy[plant].orEmpty())
         val team = person.scope(Permission.TEAM_OPEN)
         return WorkUnit(
@@ -80,7 +79,7 @@ class WorkContextQuery(private val policies: PolicyRepository, private val accou
     /** As unidades da conta são todas do grupo dela. */
     private fun groupWideOnlyEverywhere(units: List<Pair<GroupId, WorkUnit>>): List<WorkUnit> {
         val group = units.firstOrNull()?.first ?: return emptyList()
-        return groupWideOnly(units.map { it.second }, accounts.plants(group).map { it.value })
+        return groupWideOnly(units.map { it.second }, accounts.plants(group))
     }
 }
 

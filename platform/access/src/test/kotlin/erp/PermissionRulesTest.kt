@@ -186,8 +186,16 @@ class PermissionRulesTest {
 
     @Test fun workContextTravelsWithEachUnitItsMenuAndItsRevision() {
         val account = UUID.fromString("00000000-0000-0000-0000-000000000001")
-        val unit =
-            WorkUnit("p1", "Fábrica 1", "Grupo", listOf("orders.open", null), listOf(Sector("a", "A")), "America/Sao_Paulo", true, "r1")
+        val unit = WorkUnit(
+            PlantId("p1"),
+            "Fábrica 1",
+            "Grupo",
+            listOf("orders.open", null),
+            listOf(Sector("a", "A")),
+            "America/Sao_Paulo",
+            true,
+            "r1",
+        )
         assertEquals(
             """{"accountId":"$account","units":[{"id":"p1","name":"Fábrica 1","groupName":"Grupo","actions":["orders.open",null],""" +
                 """"sectors":[{"id":"a","name":"A","productionStep":true}],""" +
@@ -199,7 +207,7 @@ class PermissionRulesTest {
         )
         assertEquals(
             """{"id":"p2","name":"Fábrica 2","groupName":"Grupo","timeZone":"America/Manaus"}""",
-            json.writeValueAsString(PlantUnit("p2", "Fábrica 2", "Grupo", "America/Manaus")),
+            json.writeValueAsString(PlantUnit(PlantId("p2"), "Fábrica 2", "Grupo", "America/Manaus")),
         )
         assertEquals("""{"id":"$account","name":"Ana","role":"Líder"}""", json.writeValueAsString(TeamMember(account, "Ana", "Líder")))
     }

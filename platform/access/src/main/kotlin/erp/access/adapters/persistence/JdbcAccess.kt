@@ -103,7 +103,7 @@ class JdbcAccountReader(private val db: JdbcTemplate) : AccountReader {
             where exists(select 1 from effective_role r where r.plant_id=p.id and r.account_id=a.id)
               or exists(select 1 from user_policy u where u.plant_id=p.id and u.account_id=a.id)
             order by p.name,p.id""",
-        { row, _ -> PlantUnit(row.getString("id"), row.getString("name"), row.getString("group_name"), row.getString("zone")) },
+        { row, _ -> PlantUnit(PlantId(row.getString("id")), row.getString("name"), row.getString("group_name"), row.getString("zone")) },
         DEFAULT_TIME_ZONE,
         account,
     )

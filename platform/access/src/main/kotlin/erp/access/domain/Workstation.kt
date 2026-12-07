@@ -2,6 +2,7 @@ package erp.access.domain
 
 import erp.access.api.Permission
 import erp.access.api.UnitModule
+import erp.shared.kernel.PlantId
 import erp.shared.kernel.forbidden
 
 /** Ações da estação de trabalho: a conta gerenciada vê o que a política anuncia; a legada, as ações antigas e a administração. */
@@ -37,7 +38,7 @@ fun Authority.wholeRecordsDenial(module: UnitModule?): String? = when {
  * Catálogo e fichas valem para o grupo: a tela só oferece editar e publicar a quem pode em todas as [plants] dele.
  * As unidades da conta são todas do grupo dela.
  */
-fun groupWideOnly(units: List<WorkUnit>, plants: List<String>): List<WorkUnit> {
+fun groupWideOnly(units: List<WorkUnit>, plants: List<PlantId>): List<WorkUnit> {
     val peers = units.associateBy { it.id }
     return units.map { unit ->
         unit.copy(

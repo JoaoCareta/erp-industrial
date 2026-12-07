@@ -15,6 +15,7 @@ import erp.access.domain.visibleActions
 import erp.access.domain.wholeRecordsDenial
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
 import erp.shared.kernel.keyed
 import erp.shared.kernel.stored
 import org.junit.jupiter.api.Assertions.*
@@ -183,20 +184,21 @@ class AuthorityTest {
     }
 
     @Test fun catalogEditingShowsOnlyWhereTheWholeGroupMayEdit() {
-        fun unit(id: String, vararg actions: String) = WorkUnit(id, id, "Grupo", actions.toList(), emptyList(), "UTC", true, "1")
+        fun plants(vararg ids: String) = ids.map(::PlantId)
+        fun unit(id: String, vararg actions: String) = WorkUnit(PlantId(id), id, "Grupo", actions.toList(), emptyList(), "UTC", true, "1")
         val edit = Permission.ENGINEERING_EDIT.key
         val publish = Permission.ENGINEERING_PUBLISH.key
         val everywhere = listOf(unit("a", edit, publish, "board.open"), unit("b", edit, publish))
-        assertEquals(everywhere, groupWideOnly(everywhere, listOf("a", "b")))
+        assertEquals(everywhere, groupWideOnly(everywhere, plants("a", "b")))
         assertEquals(
             listOf(listOf("board.open"), emptyList()),
-            groupWideOnly(everywhere, listOf("a", "b", "c")).map { it.actions },
+            groupWideOnly(everywhere, plants("a", "b", "c")).map { it.actions },
         )
         assertEquals(
             listOf(listOf<String?>(publish, "board.open"), listOf(publish)),
-            groupWideOnly(listOf(unit("a", edit, publish, "board.open"), unit("b", publish)), listOf("a", "b")).map { it.actions },
+            groupWideOnly(listOf(unit("a", edit, publish, "board.open"), unit("b", publish)), plants("a", "b")).map { it.actions },
         )
-        assertEquals(emptyList<WorkUnit>(), groupWideOnly(emptyList(), listOf("a")))
+        assertEquals(emptyList<WorkUnit>(), groupWideOnly(emptyList(), plants("a")))
     }
 
     /** Volta ao 10/10, 4.10: o que barra uma rota de unidade que devolve registros completos. */

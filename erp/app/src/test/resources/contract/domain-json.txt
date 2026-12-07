@@ -44,8 +44,8 @@ erp.access.domain.PersonRule
   {"key":"key-a","sectorId":"sectorId-a","decision":"allow"}
   {"key":"key-b","sectorId":"sectorId-b","decision":"deny"}
 erp.access.domain.PlantUnit
-  {"id":"id-a","name":"name-a","groupName":"groupName-a","timeZone":"timeZone-a"}
-  {"id":"id-b","name":"name-b","groupName":"groupName-b","timeZone":"timeZone-b"}
+  {"id":"value-a","name":"name-a","groupName":"groupName-a","timeZone":"timeZone-a"}
+  {"id":"value-b","name":"name-b","groupName":"groupName-b","timeZone":"timeZone-b"}
 erp.access.domain.ProfileInput
   {"name":"name-a","description":"description-a","scope":"scope-a","rights":["rights-a"],"revision":7,"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","trimmedDescription":"description-a","trimmedName":"name-a"}
   {"name":"name-b","description":"description-b","scope":"scope-b","rights":["rights-b"],"revision":3,"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","trimmedDescription":"description-b","trimmedName":"name-b"}
@@ -74,11 +74,11 @@ erp.access.domain.TenantRealm
   {"group":"value-a","realm":"realm-a","directoryClient":"directoryClient-a"}
   {"group":"value-b","realm":"realm-b","directoryClient":"directoryClient-b"}
 erp.access.domain.WorkContext
-  {"accountId":"169ba6e8-bfb6-3f58-8285-609c1ece2f48","units":[{"id":"id-a","name":"name-a","groupName":"groupName-a","actions":["actions-a"],"sectors":[{"id":"id-a","name":"name-a","productionStep":true}],"timeZone":"timeZone-a","managed":true,"accessRevision":"accessRevision-a"}]}
-  {"accountId":"9b74a53c-59b1-3c12-8538-60962ef8c7c0","units":[{"id":"id-b","name":"name-b","groupName":"groupName-b","actions":["actions-b"],"sectors":[{"id":"id-b","name":"name-b","productionStep":false}],"timeZone":"timeZone-b","managed":false,"accessRevision":"accessRevision-b"}]}
+  {"accountId":"169ba6e8-bfb6-3f58-8285-609c1ece2f48","units":[{"id":"value-a","name":"name-a","groupName":"groupName-a","actions":["actions-a"],"sectors":[{"id":"id-a","name":"name-a","productionStep":true}],"timeZone":"timeZone-a","managed":true,"accessRevision":"accessRevision-a"}]}
+  {"accountId":"9b74a53c-59b1-3c12-8538-60962ef8c7c0","units":[{"id":"value-b","name":"name-b","groupName":"groupName-b","actions":["actions-b"],"sectors":[{"id":"id-b","name":"name-b","productionStep":false}],"timeZone":"timeZone-b","managed":false,"accessRevision":"accessRevision-b"}]}
 erp.access.domain.WorkUnit
-  {"id":"id-a","name":"name-a","groupName":"groupName-a","actions":["actions-a"],"sectors":[{"id":"id-a","name":"name-a","productionStep":true}],"timeZone":"timeZone-a","managed":true,"accessRevision":"accessRevision-a"}
-  {"id":"id-b","name":"name-b","groupName":"groupName-b","actions":["actions-b"],"sectors":[{"id":"id-b","name":"name-b","productionStep":false}],"timeZone":"timeZone-b","managed":false,"accessRevision":"accessRevision-b"}
+  {"id":"value-a","name":"name-a","groupName":"groupName-a","actions":["actions-a"],"sectors":[{"id":"id-a","name":"name-a","productionStep":true}],"timeZone":"timeZone-a","managed":true,"accessRevision":"accessRevision-a"}
+  {"id":"value-b","name":"name-b","groupName":"groupName-b","actions":["actions-b"],"sectors":[{"id":"id-b","name":"name-b","productionStep":false}],"timeZone":"timeZone-b","managed":false,"accessRevision":"accessRevision-b"}
 erp.costs.domain.ChannelChange
   {"name":"name-a","active":true,"rates":{"commission":{"value":7},"fixed":{"value":7},"payment":{"value":7},"tax":{"value":7}}}
   {"name":"name-b","active":false,"rates":{"commission":{"value":3},"fixed":{"value":3},"payment":{"value":3},"tax":{"value":3}}}
