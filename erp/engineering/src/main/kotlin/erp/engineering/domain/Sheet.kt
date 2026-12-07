@@ -1,5 +1,6 @@
 package erp.engineering.domain
 
+import erp.access.api.PlantSector
 import erp.engineering.api.SHEET_LINES
 import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
@@ -113,6 +114,12 @@ data class Sheet(val pieces: List<PieceLine>, val materials: List<MaterialLine>,
         }
         pieces.forEachIndexed { index, line -> line.validate(index + 1) }
     }
+}
+
+/** Etapas que o roteiro oferece além das padrão. */
+object Routing {
+    /** Setores da fábrica marcados como etapa da produção, pelo nome. */
+    fun sectorSteps(sectors: List<PlantSector>): List<String> = sectors.filter { it.productionStep }.map { it.name }.sorted()
 }
 
 /**

@@ -644,6 +644,7 @@ class|erp.engineering.domain.PieceLine
 class|erp.engineering.domain.PublicationSnapshot
 class|erp.engineering.domain.PublicationSnapshot$Companion
 class|erp.engineering.domain.PublicationSnapshot$stageMinutes$1$1$1
+class|erp.engineering.domain.Routing
 class|erp.engineering.domain.Sheet
 class|erp.engineering.domain.SheetKt
 class|erp.engineering.domain.SheetLimits

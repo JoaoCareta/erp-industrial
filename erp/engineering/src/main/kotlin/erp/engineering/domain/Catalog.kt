@@ -90,6 +90,14 @@ object CatalogRules {
     fun requireDeleted(item: Item, deleted: Boolean) =
         ensureNoConflict(deleted) { "${item.value.code} já foi usado em outros registros. Desative o cadastro em vez de excluí-lo" }
 
+    /** Material com estoque lançado não troca de unidade; o cadastro novo e os demais tipos não têm essa trava. */
+    fun requireUnitKept(kind: Kind, current: Item?, input: ItemInput, stocked: (UUID) -> Boolean) {
+        if (current == null || kind != Kind.MATERIAL) return
+        ensureNoConflict(current.value.unitId == input.unitId || !stocked(current.id)) {
+            "Este material já tem estoque lançado nesta unidade. Para usar outra unidade, cadastre um material novo"
+        }
+    }
+
     fun normalized(input: ItemInput) =
         input.copy(code = Text.clean(input.code), name = Text.clean(input.name), dimension = Text.clean(input.dimension))
 }

@@ -2,7 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>CyclomaticComplexMethod:EngineeringServices.kt:CatalogService$@Transactional fun save: Item</ID>
     <ID>CyclomaticComplexMethod:EngineeringServices.kt:fun PublicationAuthor.display: String</ID>
   </CurrentIssues>
 </SmellBaseline>

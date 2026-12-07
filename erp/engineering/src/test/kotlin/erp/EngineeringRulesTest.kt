@@ -1,5 +1,6 @@
 package erp
 
+import erp.access.api.PlantSector
 import erp.engineering.api.ProductionSheet
 import erp.engineering.api.PublishedPiece
 import erp.engineering.api.PublishedProduct
@@ -13,6 +14,7 @@ import erp.engineering.domain.OutputMaterial
 import erp.engineering.domain.PhotoContent
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.PublicationSnapshot
+import erp.engineering.domain.Routing
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
 import erp.shared.kernel.DomainError
@@ -58,6 +60,30 @@ class EngineeringRulesTest {
         assertEquals("MDF está em uma ficha técnica. Desative o cadastro em vez de excluí-lo", inSheet.message)
         val used = assertThrows<DomainError.Conflict> { CatalogRules.requireDeleted(material, deleted = false) }
         assertEquals("MDF já foi usado em outros registros. Desative o cadastro em vez de excluí-lo", used.message)
+    }
+
+    /** Volta ao 10/10, 4.6: material com estoque lançado não troca de unidade; os novos e os demais cadastros não têm a trava. */
+    @Test fun aStockedMaterialKeepsItsUnit() {
+        val other = material.value.copy(unitId = UUID.randomUUID())
+        val asked = mutableListOf<UUID>()
+        val stocked = { id: UUID -> true.also { asked += id } }
+        CatalogRules.requireUnitKept(Kind.MATERIAL, null, other, stocked)
+        CatalogRules.requireUnitKept(Kind.PRODUCT, product, product.value.copy(unitId = unit.id), stocked)
+        CatalogRules.requireUnitKept(Kind.MATERIAL, material, material.value, stocked)
+        assertEquals(emptyList<UUID>(), asked)
+        CatalogRules.requireUnitKept(Kind.MATERIAL, material, other) { false }
+        val changed = assertThrows<DomainError.Conflict> { CatalogRules.requireUnitKept(Kind.MATERIAL, material, other, stocked) }
+        assertEquals(
+            "Este material já tem estoque lançado nesta unidade. Para usar outra unidade, cadastre um material novo",
+            changed.message,
+        )
+        assertEquals(listOf(material.id), asked)
+    }
+
+    /** Volta ao 10/10, 4.6: o roteiro oferece, pelo nome, só os setores marcados como etapa da produção. */
+    @Test fun theRouteOffersTheProductionStepSectors() {
+        val sectors = listOf(PlantSector("s2", "Pintura"), PlantSector("s1", "Corte"), PlantSector("s3", "Expedição", false))
+        assertEquals(listOf("Corte", "Pintura"), Routing.sectorSteps(sectors))
     }
 
     /** Volta ao 10/10, 3.13: a ficha diz que cadastros cita, e a busca entre os já lidos confere o tipo como o banco conferia. */

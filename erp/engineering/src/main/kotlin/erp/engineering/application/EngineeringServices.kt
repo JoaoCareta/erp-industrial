@@ -34,7 +34,6 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.notFound
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
@@ -73,23 +72,31 @@ class CatalogService(
      */
     @Transactional
     fun save(group: GroupId, kind: Kind, input: ItemInput, existing: UUID?, photo: ItemPhoto? = null): Item {
-        val current = existing?.let { items.lock(group, it, kind) ?: CatalogRules.missing(kind) }
-        if (photo != null) CatalogRules.requirePhotoAllowed(kind)
-        val content = photo?.dataUrl?.let(PhotoContent::decode)
+        val current = locked(group, existing, kind)
+        val content = content(kind, photo)
         val references = found(group, listOfNotNull(input.categoryId, input.unitId))
         CatalogRules.validate(kind, input) { id, type -> CatalogRules.pick(references, id, type) }
-        if (current != null && kind == Kind.MATERIAL) {
-            ensureNoConflict(current.value.unitId == input.unitId || !stocked.stocked(current.id)) {
-                "Este material já tem estoque lançado nesta unidade. Para usar outra unidade, cadastre um material novo"
-            }
-        }
-        val normalized = CatalogRules.normalized(input)
-        val id = existing ?: UUID.randomUUID()
-        if (existing == null) items.insert(group, id, kind, normalized) else items.update(group, id, kind, normalized)
-        val saved = get(group, id, kind)
+        CatalogRules.requireUnitKept(kind, current, input) { stocked.stocked(it) }
+        val saved = get(group, write(group, existing, kind, CatalogRules.normalized(input)), kind)
         if (photo != null) photos.replace(saved.id, content)
         events.publishEvent(CatalogChanged(group))
         return saved
+    }
+
+    private fun locked(group: GroupId, id: UUID?, kind: Kind): Item? = id?.let { items.lock(group, it, kind) ?: CatalogRules.missing(kind) }
+
+    /** A foto enviada, já conferida e decodificada; sem `dataUrl`, nenhuma. */
+    private fun content(kind: Kind, photo: ItemPhoto?): PhotoContent? = photo?.let {
+        CatalogRules.requirePhotoAllowed(kind)
+        it.dataUrl?.let(PhotoContent::decode)
+    }
+
+    private fun write(group: GroupId, existing: UUID?, kind: Kind, item: ItemInput): UUID {
+        if (existing != null) {
+            items.update(group, existing, kind, item)
+            return existing
+        }
+        return UUID.randomUUID().also { items.insert(group, it, kind, item) }
     }
 
     /**

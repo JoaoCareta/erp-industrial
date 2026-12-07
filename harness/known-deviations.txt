@@ -11,7 +11,6 @@ refusalsAreBornInTheDomain|PersonIdentity.kt: if (accounts.loginTaken(issuer, lo
 refusalsAreBornInTheDomain|ProfileAdministrationService.kt: conflict("Já existe um perfil com esse nome")
 refusalsAreBornInTheDomain|TeamAdministrationService.kt: ensureNoConflict(sectors.none { it.id == input.id || it.name.equals(input.trimmedName, ignoreCase = true) }) {
 refusalsAreBornInTheDomain|TeamAdministrationService.kt: ensureNoConflict(!teams.sectorInUse(plant, id)) { "Setor em uso por equipes ou regras pessoais" }
-refusalsAreBornInTheDomain|EngineeringServices.kt: ensureNoConflict(current.value.unitId == input.unitId || !stocked.stocked(current.id)) {
 refusalsAreBornInTheDomain|MaterialLedgerService.kt: conflict("Registre o inventário inicial antes de informar o custo")
 refusalsAreBornInTheDomain|MaterialLedgerService.kt: ensureNoConflict(!accounts.requestUsedByOtherMaterial(plant, posting.request, material)) {
 refusalsAreBornInTheDomain|ProductionStockServices.kt: ensureNoConflict(reservations.consume(plant, materialId, orderId, quantity)) { "Saldo reservado insuficiente para esta OS" }
