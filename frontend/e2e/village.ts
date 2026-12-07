@@ -1,0 +1,74 @@
+import { randomUUID } from "node:crypto";
+import { expect, type APIRequestContext } from "@playwright/test";
+import { addCatalogItem, countingUnit } from "./catalog";
+
+export const productName = "Vila Natalina 1 -Vermelha (Montagem Interna)";
+export const plant = "/api/units/eduk";
+
+/** Workbook fixture: Estrutura Roteiros rows 7–18, Ficha Tecnica (BOM) row 5, Planejamento Laser PCP C3:C4. */
+export async function prepareVillage(request: APIRequestContext, authorization: string) {
+  const prefix = "VILA-" + randomUUID().slice(0, 8);
+  const headers = { authorization };
+  const item = (kind: string, code: string, name: string, links: Record<string, string> = {}) =>
+    addCatalogItem(request, authorization, kind, { code: prefix + "-" + code, name, ...links });
+  const productId = await item("product", "VM", productName);
+  const plates = await countingUnit(request, authorization, "PL", "Placa");
+  const boxes = await countingUnit(request, authorization, "CX", "Caixa");
+  const wood = await item("category", "MDF", "MDF");
+  const packaging = await item("category", "EMB", "Embalagem");
+  const materials = [];
+  const stock = [];
+  for (const [code, name, perKit, unitId, categoryId, opening, reserved] of [
+    ["BR", "Placa MDF 2,5mm UF Branca", "0.2", plates, wood, "100", "30"],
+    ["VM", "Placa MDF 2,5mm UF Vermelha", "0.13333", plates, wood, "100", "19.9995"],
+    ["VD", "Placa MDF 2,5mm UF Verde", "0.0164", plates, wood, "100", "2.46"],
+    ["CX", "Caixa 29x18x11", "1", boxes, packaging, "150", "150"],
+  ] as const) {
+    const materialId = await item("material", code, name, { categoryId, unitId });
+    const path = plant + "/stock/materials/" + materialId;
+    const response = await request.put(path + "/opening/" + randomUUID(), {
+      headers,
+      data: { unitId, quantity: opening },
+    });
+    expect(response.ok()).toBe(true);
+    materials.push({ materialId, unitId, quantity: perKit });
+    stock.push({ materialId, path, opening, reserved });
+  }
+  const pieces = [];
+  const cutting = ["Corte Laser", "Limpeza", "Emb. Parcial"];
+  for (const [name, quantity, piecesPerPlate, minutesPerCut] of [
+    ["Casinha Branca", 2, 49, 57],
+    ["Casinha Vermelha", 2, 68, 57],
+    ["Moinho Branco", 1, 16, 93],
+    ["Moinho Vermelho", 1, 30, 95],
+    ["Igreja Branca", 1, 15, 57],
+    ["Igreja Vermelha", 1, 56, 94],
+    ["Chalé A Branca", 1, 33, 60],
+    ["Chalé A Vermelha", 1, 49, 93],
+    ["Chalé B Branca", 1, 52, 74],
+    ["Chalé B Vermelha", 1, 70, 80],
+    ["Arvore Verde", 2, 61, 54],
+  ] as const) {
+    const partId = await item("part", String(pieces.length + 1), name);
+    pieces.push({
+      partId,
+      quantity,
+      steps: cutting,
+      thicknessMm: 2.5,
+      piecesPerPlate,
+      piecesPerCut: piecesPerPlate * 2,
+      minutesPerCut,
+    });
+  }
+  const finalAssembly = await item("part", "FINAL", "[MONTAGEM FINAL]");
+  pieces.push({ partId: finalAssembly, quantity: 1, steps: ["Checklist", "Embalagem Final", "Etiquetagem"] });
+  const drafts = plant + "/products/" + productId + "/drafts";
+  const draft = await request.post(drafts, { headers, data: { pieces, materials } });
+  expect(draft.ok()).toBe(true);
+  const publication = await request.post(drafts + "/" + (await draft.json()).id + "/publication", {
+    headers,
+    data: { revision: 1 },
+  });
+  expect(await publication.json()).toBe(1);
+  return { productId, stock };
+}

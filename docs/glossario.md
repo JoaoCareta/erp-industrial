@@ -31,6 +31,8 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Pedido de reposição | `RestockQuery`, `RestockBasis` | Planning | Período em ordem, base (físico ou disponível), limite não negativo e fuso a até 18 horas de UTC. Com um material, a janela lê só o extrato e as reservas dele (`MaterialBalances.between`). |
 | Separação para montagem | `Separation`, `AssemblyRules` | Stock / Planning | Só a OS liberada e sem intermediário separa, e no máximo o que falta dela; cada peça do kit precisa de saldo livre para os kits pedidos. |
 | Movimento manual de peças (inventário, reserva, perda, estorno) | `PartMove`, `PartLedger`, `PartStockService` | Stock | Só o administrador lança. O saldo é `PartStock.balances` (o Planejamento lê para a capacidade e a separação), com as concluídas vindas da Produção por `CompletedParts`; o lançamento serializa pela conta da peça. |
+| Estoque de peças | `PartStock`, `PartStockRow` | Stock | Em estoque, reservadas e livres de cada peça, mais a origem do saldo: produzidas nas OS, inventário e ajustes, usadas na montagem. A aba Peças do Estoque mostra as peças ativas e as inativas com movimento na fábrica, mesmo com o saldo zerado; qualquer pessoa com `stock.open` consulta. |
+| Usada em | `PartUse` | Stock | Os produtos ativos cuja última versão publicada usa a peça, com a quantidade por kit. Se essa versão tem `output` (subproduto), o produto não conta. |
 | Remessa a terceiro / lote | `ExternalLot`, `Shipment` | Outsourcing | O contrato é por `piece` ou por `kit`. |
 | Devolução, perda, complemento | `Delivery`, `Supplement` | Outsourcing | |
 | Venda, expedição, devolução | `Sale`, `SaleDispatch`, `ReturnRecord` | Sales | |

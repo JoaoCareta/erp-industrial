@@ -121,6 +121,12 @@ test("retrato das telas por perfil", { tag: "@sozinho" }, async ({ browser }) =>
           "page",
         );
         pages[entry.page] = await stableScreen(page);
+        // As abas do Estoque trocam a tela: a de Peças também entra no retrato.
+        const parts = page.getByRole("tab", { name: "Peças", exact: true });
+        if (entry.page === "stock" && (await parts.count())) {
+          await parts.click();
+          pages["stock/parts"] = await stableScreen(page);
+        }
       }
     }
     portrait[profile] = { menu: structure(labels), pages };

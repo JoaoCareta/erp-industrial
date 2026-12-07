@@ -17,6 +17,7 @@ Cada arquivo registra uma decisão que não é óbvia lendo o código. Uma decis
 | [0011](0011-migracoes-por-modulo.md) | Migrações por módulo, só para frente, com prova de equivalência; o corte das 72 migrações antigas |
 | [0012](0012-modulos-por-contexto.md) | Um módulo do Gradle e um pacote do npm por contexto; outro contexto só pelo `-api` |
 | [0013](0013-harness-confere-o-comportamento.md) | O harness confere o comportamento: cada item do padrão que dá para reconhecer no código reprova por teste |
+| [0014](0014-estoque-de-pecas-no-estoque.md) | O Estoque é dono do saldo e dos lançamentos de peças; só o administrador lança |
 
 ## Formato
 
