@@ -291,9 +291,16 @@ class HarnessSelfTest {
     }
 
     @Test fun balancesAreCountedInTheDomain() {
-        val text = "package erp.stock.application\n\nfun a(b: Balance) = b.physical - b.reserved\nfun c(page: Int) = page - 1\n"
+        val text = "package erp.stock.application\n\nfun a(b: Balance) = b.physical - b.reserved\nfun c(page: Int) = page - 1\n" +
+            "fun d(o: Order) = o.ordered - o.shipped\nfun e(o: Order) = o.totalReceived.minus(o.lost)\n" +
+            "fun f(o: Order) = o.lots.sumOf { it.size } - o.done\n"
         assertEquals(
-            listOf("BalanceFixture.kt: fun a(b: Balance) = b.physical - b.reserved"),
+            listOf(
+                "BalanceFixture.kt: fun a(b: Balance) = b.physical - b.reserved",
+                "BalanceFixture.kt: fun d(o: Order) = o.ordered - o.shipped",
+                "BalanceFixture.kt: fun e(o: Order) = o.totalReceived.minus(o.lost)",
+                "BalanceFixture.kt: fun f(o: Order) = o.lots.sumOf { it.size } - o.done",
+            ),
             BoundariesTest.balancesAreCountedInTheDomain(listOf(file("BalanceFixture.kt", text))),
         )
     }

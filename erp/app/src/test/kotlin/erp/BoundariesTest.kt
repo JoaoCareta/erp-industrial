@@ -511,14 +511,16 @@ class BoundariesTest {
         /**
          * A conta de saldo (físico, reservado, recebido, perdido, encomendado...) é regra de negócio: em `application`, o
          * serviço não subtrai saldos, chama a regra com nome do domínio ou do tipo da `api` (`MaterialLedger.available`,
-         * `KitBalance.unreserved`, `FinishedBalance.of`, `ProductionOrder.receivable`).
+         * `KitBalance.unreserved`, `FinishedBalance.of`, `ProductionOrder.receivable`). Vale também o nome com prefixo ou
+         * sufixo (`totalReceived`, `reservedKits`), o `minus` escrito por extenso e a soma (`sumOf { }`) seguida de subtração.
          */
         fun balancesAreCountedInTheDomain(files: List<File>): List<String> =
             cases(files.filter { useCases.matches(RepoFiles.packageOf(it)) }, balanceArithmetic)
 
         private val balanceArithmetic = Regex(
-            """\b(?:physical|reserved|available|received|quantity|delivered|lost|sold|produced|consumed|held|opening|returned)""" +
-                """\)?\s*-\s*[\w(]""",
+            """(?:physical|reserved|available|received|quantity|delivered|lost|sold|produced|consumed|held|opening|returned|""" +
+                """ordered|remaining|shipped|pending)\w*\)?\s*(?:-\s*[\w(]|\.minus\()|\bsumOf\s*\{[^{}]*}\s*-\s*[\w(]""",
+            RegexOption.IGNORE_CASE,
         )
 
         private val refusal = Regex("""\bensure(NoConflict|NotNull)?\s*\(|throw DomainError\.(Invalid|Conflict)\b|\bconflict\(""")

@@ -72,15 +72,16 @@ def concept(name):
 
 
 def duplicated_constants(found):
-    """O mesmo nome de constante em dois módulos, um valor que repete um teto do kernel (`Caps`, `IN_CHUNK`), ou o mesmo
-    número com o mesmo conceito no nome em dois módulos (`STAGE_NAME_MAX` e `STEP_NAME`, 80): o teto mora num lugar só."""
+    """O mesmo nome de constante em dois módulos, um valor que repete um teto do kernel (`Caps`, `IN_CHUNK`; abaixo de um
+    milhão, só o comprimento com outro nome, como `SUPPLIER_LENGTH` = 160 contra `NAME`), ou o mesmo número com o mesmo
+    conceito no nome em dois módulos (`STAGE_NAME_MAX` e `STEP_NAME`, 80): o teto mora num lugar só."""
     modules_by_name = {}
     for module, _, name, _ in found:
         modules_by_name.setdefault(name, set()).add(module)
     repeated = [f"{name} em {', '.join(sorted(modules))}" for name, modules in sorted(modules_by_name.items()) if len(modules) > 1]
-    kernel = {number(value): name for module, _, name, value in found if module == KERNEL and number(value) and number(value) >= 1_000_000}
+    kernel = {number(value): name for module, _, name, value in found if module == KERNEL and number(value)}
     copies = [f"{source}: {name} = {value} repete {kernel[number(value)]}" for module, source, name, value in found
-              if module != KERNEL and number(value) in kernel]
+              if module != KERNEL and number(value) in kernel and (number(value) >= 1_000_000 or "LENGTH" in name.split("_"))]
     numeric = [(module, source, name, number(value)) for module, source, name, value in found if number(value)]
     twins = [f"{name_a} ({source_a}) e {name_b} ({source_b}) valem {value_a}"
              for (module_a, source_a, name_a, value_a), (module_b, source_b, name_b, value_b) in combinations(numeric, 2)
@@ -127,6 +128,9 @@ class Rules(unittest.TestCase):
                  ("erp/engineering", "Catalog.kt", "DIMENSION_MAX", "80"), ("erp/costs", "Simulation.kt", "CODE_MAX", "40"),
                  ("erp/engineering", "Catalog.kt", "NAME_MAX", "40")]
         self.assertEqual(["STAGE_NAME_MAX (StageRates.kt) e STEP_NAME (Sheet.kt) valem 80"], duplicated_constants(twins))
+        renamed = [("platform/kernel", "Values.kt", "NAME", "160"), ("erp/purchasing", "Supplier.kt", "SUPPLIER_LENGTH", "160"),
+                   ("erp/costs", "Simulation.kt", "SUPPLIERS", "160"), ("platform/access", "Administration.kt", "PASSWORD_MIN", "160")]
+        self.assertEqual(["Supplier.kt: SUPPLIER_LENGTH = 160 repete NAME"], duplicated_constants(renamed))
         self.assertEqual(1000000000, number('BigDecimal("1000000000")'))
         self.assertEqual(['"Informe um preço, até R$ 1 bilhão"'], HAND_CAP.findall('ensure(ok) { "Informe um preço, até R$ 1 bilhão" }'))
 

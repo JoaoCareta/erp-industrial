@@ -13,7 +13,7 @@ Todo item do padrão que dá para reconhecer no código vira uma regra que repro
 | Item | Regra | Onde |
 |---|---|---|
 | 2 | Recusa (`ensure`, `ensureNoConflict`, `throw DomainError`) só no `domain`, nunca em `application`, `api` ou `adapters`; a forma da entrada JSON fica nos conversores de `platform/web` | `BoundariesTest.refusalsAreBornInTheDomain` |
-| 2 | Em `application`, nenhuma conta de saldo (físico − reservado, encomendado − recebido): a conta tem nome no domínio ou no tipo da `api` | `BoundariesTest.balancesAreCountedInTheDomain` |
+| 2 | Em `application`, nenhuma conta de saldo (físico − reservado, encomendado − recebido, também com prefixo ou sufixo no nome, `minus` por extenso ou soma seguida de subtração): a conta tem nome no domínio ou no tipo da `api` | `BoundariesTest.balancesAreCountedInTheDomain` |
 | 2 | Fora do domínio, método com complexidade até 3 e condição com até 2 termos | `detekt-layers.yml` (`detektLayers`) |
 | 2 | `RowMapper` sem `when` nem `if`, salvo o `if` de coluna nula | `BoundariesTest.mappersOnlyReadColumns` |
 | 2 | Controller sem comparação, aritmética nem `if` além de conversão de nulo | `BoundariesTest.controllersOnlyConvert` |
@@ -30,7 +30,7 @@ Todo item do padrão que dá para reconhecer no código vira uma regra que repro
 | 8 | Número de dois dígitos ou mais, ou de um `interval`, dentro do SQL vai como parâmetro ou constante com nome | `BoundariesTest.sqlNumbersHaveNames` |
 | 8 | Nenhum `Suppress` cala o detekt ou o ktlint, no código e nos testes, nem com `"all"` | `BoundariesTest.lintIsNeverSilenced` |
 | 8 | Nenhum comentário cala o SonarCloud em arquivo rastreado que ele analisa (código, scripts, configuração) | `scripts/test_code_rules.py` (`sonarIsNeverSilenced`) |
-| 8 | Constante com o mesmo nome em dois módulos, que repete um teto do kernel, ou o mesmo número com o mesmo conceito no nome em dois módulos; teto escrito à mão numa mensagem | `scripts/test_code_rules.py` (`constantsHaveOneHome`, `capsComeFromTheKernel`) |
+| 8 | Constante com o mesmo nome em dois módulos, que repete um teto do kernel (abaixo de um milhão, o comprimento com outro nome, como `SUPPLIER_LENGTH` contra `NAME`), ou o mesmo número com o mesmo conceito no nome em dois módulos; teto escrito à mão numa mensagem | `scripts/test_code_rules.py` (`constantsHaveOneHome`, `capsComeFromTheKernel`) |
 | 8 | Front: número solto (salvo 0, 1, -1 e 100), dinheiro formatado ou calculado fora de `@erp/shared` (soma, desconto, `toFixed`, `"R$ " +` e percentual à mão), e nenhum comentário cala regra (`noInlineConfig`) | `frontend/eslint.config.js` |
 | 8 | Módulo `-api` e arquivo Kotlin com até 250 linhas de código | `ModuleGraphTest.contractsAndFilesStaySmall` |
 | 8 | Fora do kernel, nada de `throw DomainError.NotFound`, `Conflict` ou `Forbidden` (os atalhos `notFound`, `conflict` e `forbidden` já lançam) nem de `stripTrailingZeros().toPlainString()` (é o `plain()`) | `BoundariesTest.kernelHelpersAreReused` |
