@@ -158,7 +158,7 @@ OPERADOR|GET /api/units/eduk/dashboard/current/assembly|403|e3b0c44298fc1c149afb
 LIDER|GET /api/units/eduk/dashboard/current/assembly|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
 REGIONAL|GET /api/units/eduk/dashboard/current/assembly|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 GERENTE_BIRIGUI|GET /api/units/eduk/dashboard/current/assembly|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
-ADMIN|GET /api/units/eduk/dashboard/current/assembly|200|38c441c270eae806583762c6802d3d8a3d45b56e9f99b268d371c75b7b87b962|q=19
+ADMIN|GET /api/units/eduk/dashboard/current/assembly|200|38c441c270eae806583762c6802d3d8a3d45b56e9f99b268d371c75b7b87b962|q=18
 ANONYMOUS|GET /api/units/birigui/dashboard/current/assembly|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0
 NO_GRANT|GET /api/units/birigui/dashboard/current/assembly|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=3
 OPERADOR|GET /api/units/birigui/dashboard/current/assembly|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4

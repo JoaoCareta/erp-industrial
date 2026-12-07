@@ -1,6 +1,7 @@
 package erp.engineering.adapters.persistence
 
 import erp.engineering.api.MaterialReference
+import erp.engineering.api.SheetVersion
 import erp.engineering.api.StockItemReference
 import erp.engineering.api.StockMaterialUse
 import erp.engineering.application.CatalogRepository
@@ -21,6 +22,7 @@ import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.conflict
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.JdbcTemplate
@@ -140,17 +142,31 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
         version,
     ).firstOrNull()
 
-    override fun publications(group: GroupId): List<StoredPublication> = db.query(
-        "select p.product_id,p.version,p.body $ownedPublication order by i.code,p.product_id,p.version desc",
-        { row, _ ->
-            StoredPublication(
-                row.getObject("product_id", UUID::class.java),
-                row.getInt("version"),
-                json.readValue<PublicationSnapshot>(row.getString("body")),
+    private val stored = RowMapper { row, _ ->
+        StoredPublication(
+            row.getObject("product_id", UUID::class.java),
+            row.getInt("version"),
+            json.readValue<PublicationSnapshot>(row.getString("body")),
+        )
+    }
+
+    override fun publications(group: GroupId, versions: Collection<SheetVersion>?): List<StoredPublication> = versions
+        ?.chunked(IN_CHUNK)
+        ?.flatMap { chunk ->
+            db.query(
+                "select p.product_id,p.version,p.body $ownedPublication and (p.product_id,p.version) in (${chunk.joinToString(",") {
+                    "(?,?)"
+                }})",
+                stored,
+                group.value,
+                *chunk.flatMap { listOf<Any>(it.productId, it.version) }.toTypedArray(),
             )
-        },
-        group.value,
-    )
+        }
+        ?: db.query(
+            "select p.product_id,p.version,p.body $ownedPublication order by i.code,p.product_id,p.version desc",
+            stored,
+            group.value,
+        )
 
     override fun publishedProducts(group: GroupId): List<PublishedProductRow> = db.query(
         """select p.product_id,p.version,json_unquote(json_extract(p.body,'$.product.value.code')) as code,

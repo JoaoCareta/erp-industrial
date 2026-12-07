@@ -16,6 +16,7 @@ import erp.engineering.api.PublishedOutput
 import erp.engineering.api.PublishedPiece
 import erp.engineering.api.PublishedProduct
 import erp.engineering.api.PublishedRequirement
+import erp.engineering.api.SheetVersion
 import erp.engineering.api.StockCatalog
 import erp.engineering.api.StockItemReference
 import erp.engineering.api.StockMaterialUse
@@ -215,6 +216,9 @@ class PublishedSheets(private val sheets: SheetRepository) : ProductionCatalog {
 
     override fun sheets(group: GroupId): List<ProductionSheet> =
         sheets.publications(group).map { it.snapshot.published(it.product, it.version) }
+
+    override fun sheets(group: GroupId, versions: Set<SheetVersion>): List<ProductionSheet> =
+        sheets.publications(group, versions).map { it.snapshot.published(it.product, it.version) }
 
     private fun PublicationSnapshot.published(productId: UUID, version: Int): ProductionSheet {
         val pieces = sheet.pieces.zip(parts) { line, part -> PublishedPiece(part.value.name, line.quantity, line.steps, line.partId) }

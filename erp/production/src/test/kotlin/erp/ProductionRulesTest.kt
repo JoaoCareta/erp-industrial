@@ -13,6 +13,7 @@ import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
+import erp.production.domain.StepTotal
 import erp.production.domain.recountConflict
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Quantity
@@ -87,6 +88,29 @@ class ProductionRulesTest {
         val part = UUID.randomUUID()
         assertEquals(part, released.partOf(0) { listOf(part) })
         assertEquals(part, released.copy(pieces = listOf(released.pieces[0].copy(partId = part))).partOf(0) { error("não consulta") })
+    }
+
+    /** Volta ao 10/10, 3.2: só a última etapa conta, somada por peça entre as OS; a OS antiga consulta a ficha uma vez. */
+    @Test fun completedPartsCountTheLastStepOfEachOrderByRegisteredPart() {
+        val (wheel, roof) = id() to id()
+        val routed = released.copy(
+            id = id(),
+            pieces = listOf(OrderPiece("Roda", 4, listOf("Corte", "Montagem"), wheel), OrderPiece("Teto", 1, listOf("Corte"), roof)),
+        )
+        val legacy = released.copy(id = id(), pieces = listOf(OrderPiece("Roda", 4, listOf("Corte"))))
+        assertFalse(routed.lacksPartIds())
+        assertTrue(legacy.lacksPartIds())
+        val progress = mapOf(
+            routed.id to listOf(StepTotal(routed.id, 0, 0, 40), StepTotal(routed.id, 0, 1, 12), StepTotal(routed.id, 1, 0, 3)),
+            legacy.id to listOf(StepTotal(legacy.id, 0, 0, 5)),
+        )
+        val asked = mutableListOf<UUID>()
+        val parts = ProductionOrder.completedParts(listOf(routed, legacy, released.copy(id = id())), progress) {
+            asked += it.id
+            listOf(wheel)
+        }
+        assertEquals(mapOf(wheel to 17L, roof to 3L), parts)
+        assertEquals(listOf(legacy.id), asked)
     }
 
     @Test fun kitReceiptsStayWithinTheBatchAndLeaveRoomForPartners() {

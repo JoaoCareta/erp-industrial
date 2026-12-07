@@ -1,6 +1,7 @@
 package erp.production.application
 
 import erp.engineering.api.ProductionCatalog
+import erp.engineering.api.SheetVersion
 import erp.production.api.OrderView
 import erp.production.api.ProductionOrders
 import erp.production.domain.ProductionOrder
@@ -38,15 +39,11 @@ class OrderService(
     /** Uma peça de montagem entra na última etapa. A OS de intermediário abastece exclusivamente o material na conferência. */
     override fun completedParts(group: GroupId, plant: PlantId): Map<UUID, Long> {
         val progress = reports.assemblyProgress(plant).groupBy { it.order }
-        val legacy by lazy { catalog.sheets(group).associateBy { it.product.productId to it.product.version } }
-        val totals = mutableMapOf<UUID, Long>()
-        for (order in orders.assemblyOrders(plant)) {
-            for (line in progress[order.id].orEmpty()) {
-                if (line.step != order.pieces[line.piece].steps.lastIndex) continue
-                val part = order.partOf(line.piece) { legacy.getValue(order.productId to order.version).pieces.map { it.partId } }
-                totals.merge(part, line.amount, Long::plus)
-            }
+        val reported = orders.assemblyOrders(plant, progress.keys)
+        val legacy = catalog.sheets(group, reported.filter { it.lacksPartIds() }.map { SheetVersion(it.productId, it.version) }.toSet())
+            .associateBy { SheetVersion(it.product.productId, it.product.version) }
+        return ProductionOrder.completedParts(reported, progress) { order ->
+            legacy.getValue(SheetVersion(order.productId, order.version)).pieces.map { it.partId }
         }
-        return totals
     }
 }

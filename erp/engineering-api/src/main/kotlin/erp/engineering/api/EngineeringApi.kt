@@ -37,6 +37,10 @@ data class ProductionSheet(
 data class MaterialReference(val id: UUID, val code: String, val name: String, val unitId: UUID, val unitCode: String)
 
 /** Leitura das publicações imutáveis, inclusive os nomes e as unidades vigentes em cada versão. */
+
+/** Uma versão publicada da ficha de um produto. */
+data class SheetVersion(val productId: UUID, val version: Int)
+
 interface ProductionCatalog {
     fun products(group: GroupId): List<PublishedProduct>
 
@@ -44,6 +48,9 @@ interface ProductionCatalog {
 
     /** Todas as versões de todas as fichas do grupo, lidas de uma vez para comparar alternativas de montagem. */
     fun sheets(group: GroupId): List<ProductionSheet>
+
+    /** Só as [versions] pedidas, de uma vez; a que não existe no grupo fica de fora. */
+    fun sheets(group: GroupId, versions: Set<SheetVersion>): List<ProductionSheet>
 }
 
 /** Identificação de um material ou produto nas classificações do Estoque. */

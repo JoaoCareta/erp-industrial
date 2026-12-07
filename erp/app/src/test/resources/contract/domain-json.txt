@@ -217,6 +217,9 @@ erp.production.domain.ReceiptRevision
 erp.production.domain.StageCommand
   {"pieceIndex":7,"stepIndex":7,"quantity":7,"consumption":{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","quantity":"quantity-a"},"lost":7}
   {"pieceIndex":3,"stepIndex":3,"quantity":3,"consumption":{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","quantity":"quantity-b"},"lost":3}
+erp.production.domain.StepTotal
+  {"order":"b148e079-962e-3330-a349-726c2d1eb8d4","piece":7,"step":7,"amount":7}
+  {"order":"0feeb79a-da1a-3d97-9c69-c75a35a7f5ca","piece":3,"step":3,"amount":3}
 erp.purchasing.domain.Purchase
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","quantity":"7.25","amount":"7.25","date":"2026-11-20","supplier":"supplier-a","movementId":"e0e4c5e9-d2b0-3cf3-b7ab-3b697ffe5bdd","reversalId":"6acbec55-659c-3a54-ac49-59d926200c1f","reversed":true}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","quantity":"3.5","amount":"3.50","date":"2026-11-21","supplier":"supplier-b","movementId":"84d3d9f4-eb28-35c6-aa32-44369f79fa1f","reversalId":"25fe307a-79a3-3816-8b0d-4daa47325c14","reversed":false}

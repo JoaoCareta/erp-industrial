@@ -1,6 +1,7 @@
 package erp.engineering.application
 
 import erp.engineering.api.MaterialReference
+import erp.engineering.api.SheetVersion
 import erp.engineering.api.StockItemReference
 import erp.engineering.api.StockMaterialUse
 import erp.engineering.domain.Draft
@@ -75,7 +76,8 @@ interface SheetRepository {
 
     fun publication(group: GroupId, product: UUID, version: Int): PublicationRecord?
 
-    fun publications(group: GroupId): List<StoredPublication>
+    /** As publicações do grupo; com [versions], só essas versões. */
+    fun publications(group: GroupId, versions: Collection<SheetVersion>? = null): List<StoredPublication>
 
     fun publishedProducts(group: GroupId): List<PublishedProductRow>
 }

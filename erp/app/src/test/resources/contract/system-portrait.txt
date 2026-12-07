@@ -577,7 +577,7 @@ class|erp.engineering.adapters.persistence.JdbcSheetRepository
 class|erp.engineering.adapters.persistence.JdbcSheetRepository$lockDraft$lambda$0$$inlined$readValue$1
 class|erp.engineering.adapters.persistence.JdbcSheetRepository$openDraft$lambda$0$$inlined$readValue$1
 class|erp.engineering.adapters.persistence.JdbcSheetRepository$publication_PC8cKqI$lambda$0$$inlined$readValue$1
-class|erp.engineering.adapters.persistence.JdbcSheetRepository$publications_gknS018$lambda$0$$inlined$readValue$1
+class|erp.engineering.adapters.persistence.JdbcSheetRepository$stored$lambda$0$$inlined$readValue$1
 class|erp.engineering.adapters.web.CatalogController
 class|erp.engineering.adapters.web.EditRequest
 class|erp.engineering.adapters.web.EngineeringControllersKt
@@ -598,6 +598,7 @@ class|erp.engineering.api.PublishedOutput
 class|erp.engineering.api.PublishedPiece
 class|erp.engineering.api.PublishedProduct
 class|erp.engineering.api.PublishedRequirement
+class|erp.engineering.api.SheetVersion
 class|erp.engineering.api.StockCatalog
 class|erp.engineering.api.StockCatalog$DefaultImpls
 class|erp.engineering.api.StockItemReference
@@ -617,6 +618,7 @@ class|erp.engineering.application.PublishedSheets
 class|erp.engineering.application.PublishedVersion
 class|erp.engineering.application.RouteSteps
 class|erp.engineering.application.SheetRepository
+class|erp.engineering.application.SheetRepository$DefaultImpls
 class|erp.engineering.application.SheetService
 class|erp.engineering.application.StoredPhoto
 class|erp.engineering.application.StoredPublication
@@ -772,7 +774,6 @@ class|erp.production.application.OrderLifecycle
 class|erp.production.application.OrderRepository
 class|erp.production.application.OrderRepository$DefaultImpls
 class|erp.production.application.OrderService
-class|erp.production.application.OrderService$completedParts$1
 class|erp.production.application.PreviewCard
 class|erp.production.application.PreviewLane
 class|erp.production.application.ProductionView
@@ -786,7 +787,6 @@ class|erp.production.application.RecountRepository
 class|erp.production.application.RecountRequest
 class|erp.production.application.RecountService
 class|erp.production.application.StageReports
-class|erp.production.application.StepTotal
 class|erp.production.application.StoredRecount
 class|erp.production.domain.IntermediateCheck
 class|erp.production.domain.KitRecount
@@ -802,6 +802,7 @@ class|erp.production.domain.RoutingProgress
 class|erp.production.domain.RoutingProgress$StepBalance
 class|erp.production.domain.StageCommand
 class|erp.production.domain.StageProjection
+class|erp.production.domain.StepTotal
 class|erp.purchasing.adapters.persistence.JdbcPurchases
 class|erp.purchasing.adapters.web.PurchaseController
 class|erp.purchasing.adapters.web.PurchaseInput

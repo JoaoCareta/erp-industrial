@@ -14,6 +14,9 @@ import java.math.BigDecimal
 import java.time.Instant
 import java.util.UUID
 
+/** Progresso de uma linha do roteiro: OS, peça, etapa e quantidade apontada. */
+data class StepTotal(val order: UUID, val piece: Int, val step: Int, val amount: Long)
+
 /** Linha de material da ficha publicada, antes de multiplicar pelo lote. */
 data class MaterialNeed(val materialId: UUID, val name: String, val unitId: UUID, val unitCode: String, val perKit: Quantity)
 
@@ -71,7 +74,23 @@ data class ProductionOrder(
     /** Peça cadastrada de cada linha do roteiro. OS antigas sem `partId` recorrem à ficha publicada. */
     fun partOf(index: Int, legacy: () -> List<UUID?>): UUID = pieces[index].partId ?: checkNotNull(legacy()[index])
 
+    /** OS antiga, com alguma linha do roteiro sem a peça cadastrada: a peça vem da ficha publicada. */
+    fun lacksPartIds() = pieces.any { it.partId == null }
+
     companion object {
+        /**
+         * Peças que chegaram à última etapa do roteiro, somadas entre as [orders] por peça cadastrada. [progress] traz os
+         * apontamentos de cada OS; [legacy] dá as peças da ficha publicada de uma OS antiga.
+         */
+        fun completedParts(
+            orders: List<ProductionOrder>,
+            progress: Map<UUID, List<StepTotal>>,
+            legacy: (ProductionOrder) -> List<UUID?>,
+        ): Map<UUID, Long> = orders.flatMap { order ->
+            progress[order.id].orEmpty().filter { it.step == order.pieces[it.piece].steps.lastIndex }
+                .map { order.partOf(it.piece) { legacy(order) } to it.amount }
+        }.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }
+
         /** Soma as linhas repetidas de um material e calcula a necessidade do lote dentro da precisão do estoque. */
         fun materials(needs: List<MaterialNeed>, quantity: Int): List<OrderMaterial> = needs.groupBy { it.materialId }.map { (_, lines) ->
             val first = lines.first()
