@@ -140,6 +140,8 @@ class BoundariesTest {
 
     @Test fun refusalsAreBornInTheDomain() = assertEquals(emptyList<String>(), refusalsAreBornInTheDomain(RepoFiles.kotlinMain()))
 
+    @Test fun balancesAreCountedInTheDomain() = assertEquals(emptyList<String>(), balancesAreCountedInTheDomain(RepoFiles.kotlinMain()))
+
     companion object {
         private val contexts =
             setOf("access", "costs", "dashboard", "engineering", "outsourcing", "planning", "production", "purchasing", "sales", "stock")
@@ -402,6 +404,19 @@ class BoundariesTest {
          */
         fun refusalsAreBornInTheDomain(files: List<File>): List<String> =
             cases(files.filter { useCases.matches(RepoFiles.packageOf(it)) }, refusal)
+
+        /**
+         * A conta de saldo (físico, reservado, recebido, perdido, encomendado...) é regra de negócio: em `application`, o
+         * serviço não subtrai saldos, chama a regra com nome do domínio ou do tipo da `api` (`MaterialLedger.available`,
+         * `KitBalance.unreserved`, `FinishedBalance.of`, `ProductionOrder.receivable`).
+         */
+        fun balancesAreCountedInTheDomain(files: List<File>): List<String> =
+            cases(files.filter { useCases.matches(RepoFiles.packageOf(it)) }, balanceArithmetic)
+
+        private val balanceArithmetic = Regex(
+            """\b(?:physical|reserved|available|received|quantity|delivered|lost|sold|produced|consumed|held|opening|returned)""" +
+                """\)?\s*-\s*[\w(]""",
+        )
 
         private val refusal = Regex("""\bensure(NoConflict|NotNull)?\s*\(|throw DomainError\.(Invalid|Conflict)\b|\bconflict\(""")
 

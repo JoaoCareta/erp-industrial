@@ -2,6 +2,7 @@ package erp
 
 import erp.access.api.Permission
 import erp.access.api.RecordScope
+import erp.production.api.FinishedBalance
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.math.BigDecimal
 import java.time.Instant
 import java.util.UUID
 
@@ -46,6 +48,12 @@ class ProductionRulesTest {
     private val intermediate = released.copy(output = output)
 
     private fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block)
+
+    @Test fun theBalanceOfAnOrderLeavesOutReceivedLostAndPartnerKits() {
+        assertEquals(FinishedBalance(6, 3, BigDecimal.TEN, 1), FinishedBalance.of(10, 6, BigDecimal.TEN, 1))
+        assertEquals(FinishedBalance(6, 4, BigDecimal.ONE), FinishedBalance.of(10, 6, BigDecimal.ONE))
+        assertEquals(7L, released.receivable(withPartners = 3))
+    }
 
     @Test fun statusFollowsReleaseAndClosure() {
         assertEquals(OrderStatus.DRAFT, draft.status)

@@ -154,7 +154,13 @@ data class StageTotal(val stage: String?, val cards: List<StageCard>) {
     val quantity get() = cards.sumOf { it.quantity.toBigInteger() }.toString()
 }
 
-data class FinishedBalance(val received: Int, val remaining: Int, val stock: BigDecimal, val lost: Int = 0)
+data class FinishedBalance(val received: Int, val remaining: Int, val stock: BigDecimal, val lost: Int = 0) {
+    companion object {
+        /** O saldo de uma OS de [ordered] kits: falta o que não foi recebido nem perdido. */
+        fun of(ordered: Int, received: Int, stock: BigDecimal, lost: Int = 0) =
+            FinishedBalance(received, ordered - received - lost, stock, lost)
+    }
+}
 
 /** Consultas e bloqueio das OS da fábrica. `lock` roda na transação do chamador e precede os bloqueios de estoque. */
 interface ProductionOrders {

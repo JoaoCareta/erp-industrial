@@ -136,6 +136,9 @@ data class KitBalance(
 ) {
     val physical get() = opening + produced - sold + returned
     val available get() = (physical - reserved - disputed).coerceAtLeast(0)
+
+    /** O físico que nenhuma venda reservou; a recontagem pendente se resolve contra ele. */
+    val unreserved get() = physical - reserved
 }
 
 /** Conta de acabados por produto. A linha da conta serializa recebimentos, vendas e inventário inicial entre OS. */

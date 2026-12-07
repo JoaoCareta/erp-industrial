@@ -56,6 +56,9 @@ data class ProductionOrder(
 
     val producesIntermediate get() = output != null
 
+    /** Kits que a OS ainda pode receber da fábrica: os encomendados menos os que estão com terceiros. */
+    fun receivable(withPartners: Long) = quantity - withPartners
+
     fun view() = OrderView(
         id, number, productId, productCode, productName, version, quantity, createdAt, releasedAt, pieces, materials,
         closedAt, closureReason, output, status,

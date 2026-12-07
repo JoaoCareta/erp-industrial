@@ -166,6 +166,14 @@ class HarnessSelfTest {
         assertCites("RefusalFixture.kt: fun b() = conflict", violations)
     }
 
+    @Test fun balancesAreCountedInTheDomain() {
+        val text = "package erp.stock.application\n\nfun a(b: Balance) = b.physical - b.reserved\nfun c(page: Int) = page - 1\n"
+        assertEquals(
+            listOf("BalanceFixture.kt: fun a(b: Balance) = b.physical - b.reserved"),
+            BoundariesTest.balancesAreCountedInTheDomain(listOf(file("BalanceFixture.kt", text))),
+        )
+    }
+
     @Test fun mappersOnlyReadColumns() {
         val text = """
             package erp.sales.adapters.persistence

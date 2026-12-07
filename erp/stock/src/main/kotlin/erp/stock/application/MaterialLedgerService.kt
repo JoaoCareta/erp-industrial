@@ -166,7 +166,7 @@ class MaterialLedgerService(
         return Balance(
             physical.plain(),
             reserved.plain(),
-            (physical - reserved).plain(),
+            MaterialLedger.available(Quantity.of(physical), Quantity.of(reserved)).toString(),
             account.unitCode,
             page.items.map { it.second },
             accounts.releases(plant, material),
@@ -199,7 +199,7 @@ class MaterialWindowQuery(private val stock: MaterialStock, private val windows:
                 item.unitCode,
                 physical.plain(),
                 reserved.plain(),
-                (physical - reserved).plain(),
+                MaterialLedger.available(Quantity.of(physical), Quantity.of(reserved)).toString(),
                 consumed.plain(),
             )
         }

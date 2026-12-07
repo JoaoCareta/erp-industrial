@@ -755,6 +755,7 @@ class|erp.production.api.Consumption
 class|erp.production.api.Execution
 class|erp.production.api.ExternalKitBacklog
 class|erp.production.api.FinishedBalance
+class|erp.production.api.FinishedBalance$Companion
 class|erp.production.api.InternalCostGate
 class|erp.production.api.KitReceiving
 class|erp.production.api.KitsReceived
@@ -1006,6 +1007,7 @@ class|erp.stock.domain.InternalLot
 class|erp.stock.domain.LedgerEntry
 class|erp.stock.domain.LedgerKt
 class|erp.stock.domain.MaterialLedger
+class|erp.stock.domain.MaterialLedger$Companion
 class|erp.stock.domain.OpeningCost
 class|erp.stock.domain.Posting
 class|erp.stock.domain.Posting$Incoming

@@ -42,7 +42,7 @@ class ReceiptService(
 ) : KitReceiving {
     override fun balance(plant: PlantId, order: OrderView): FinishedBalance {
         val received = receipts.received(plant, order.id)
-        return FinishedBalance(received, order.quantity - received, finished.balance(plant, order.productId).available.toBigDecimal())
+        return FinishedBalance.of(order.quantity, received, finished.balance(plant, order.productId).available.toBigDecimal())
     }
 
     private fun balance(plant: PlantId, order: ProductionOrder): FinishedBalance {
@@ -163,7 +163,7 @@ class RecountService(
         }
         val lines = receipts.lines(plant, id)
         val line = line(lines, request.receiptId)
-        val capacity = order.quantity - external.outstandingKits(plant, id)
+        val capacity = order.receivable(external.outstandingKits(plant, id))
         finished.lock(plant, order.productId)
         val recount = KitRecount.open(
             line,
@@ -186,7 +186,7 @@ class RecountService(
         val stored = stored(plant, id, key)
         if (stored.recount.state == RecountState.PENDING) finished.lock(plant, order.productId)
         val stock = finished.balance(plant, order.productId)
-        if (!stored.recount.resolves(reason.text, stock.physical - stock.reserved)) return stored.view()
+        if (!stored.recount.resolves(reason.text, stock.unreserved)) return stored.view()
         apply(plant, order, stored.recount, holdChange = stored.recount.delta)
         recounts.resolve(plant, id, key, reason.text, actor)
         events.publishEvent(RecountResolved(plant, id))

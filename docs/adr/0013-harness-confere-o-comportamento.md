@@ -13,6 +13,7 @@ Todo item do padrão que dá para reconhecer no código vira uma regra que repro
 | Item | Regra | Onde |
 |---|---|---|
 | 2 | Recusa (`ensure`, `ensureNoConflict`, `throw DomainError`) só no `domain` | `BoundariesTest.refusalsAreBornInTheDomain` |
+| 2 | Em `application`, nenhuma conta de saldo (físico − reservado, encomendado − recebido): a conta tem nome no domínio ou no tipo da `api` | `BoundariesTest.balancesAreCountedInTheDomain` |
 | 2 | Fora do domínio, método com complexidade até 3 e condição com até 2 termos | `detekt-layers.yml` (`detektLayers`) |
 | 2 | `RowMapper` sem `when` nem `if`, salvo o `if` de coluna nula | `BoundariesTest.mappersOnlyReadColumns` |
 | 2 | Controller sem comparação, aritmética nem `if` além de conversão de nulo | `BoundariesTest.controllersOnlyConvert` |

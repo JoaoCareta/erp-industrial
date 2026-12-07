@@ -69,7 +69,7 @@ class MaterialLedger(
     private val reserved: Quantity,
     private val unspentInternal: () -> Quantity,
 ) {
-    val available: Quantity get() = physical - reserved
+    val available: Quantity get() = available(physical, reserved)
 
     /** Quantidade a lançar, ou `null` quando a mesma requisição já foi registrada com os mesmos dados. */
     fun post(posting: Posting, activeUnit: UUID?): Quantity? {
@@ -110,6 +110,11 @@ class MaterialLedger(
         ensure(posting.unit == account.unitId) { "Unidade de medida incompatível" }
         ensureNoConflict(posting.kind != MovementKind.OPENING || movements == 0L) { "O extrato já possui movimentação" }
         return posting.quantity
+    }
+
+    companion object {
+        /** Disponível de um material: o físico menos o reservado. */
+        fun available(physical: Quantity, reserved: Quantity) = physical - reserved
     }
 }
 
