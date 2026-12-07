@@ -164,13 +164,9 @@ noQueryPerRow|DELETE /api/units/{plant}/user-administration/people/{id} repete s
 noQueryPerRow|DELETE /api/units/{plant}/user-administration/people/{id} repete select administrator from user_policy where plant_id=? and account_id=?
 noQueryPerRow|GET /api/units/{plant}/sales/channel-terms repete select c.*,p.reference_cents,p.fixed_override_cents from sales_channel c left join product_channel_price p on p.plant_id=c.plant_id and p.channel_id=c.channel_i
 noQueryPerRow|GET /api/units/{plant}/sales/channel-terms repete select price_cents from product_base_price where plant_id=? and product_id=?
-noQueryPerRow|GET /api/units/{plant}/user-administration repete select f.name,f.description,f.scope,f.revision,(select count(*) from user_policy u join account a on a.id=u.account_id where a.active and u.plant_id=f.plant_id 
-noQueryPerRow|GET /api/units/{plant}/user-administration repete select permission_key from access_profile_right where profile_id=? order by permission_key
 noQueryPerRow|POST /api/units/{plant}/catalog/{kind} repete select * from item where group_id=? and id=? and kind=?
 noQueryPerRow|POST /api/units/{plant}/products/{product}/drafts repete select * from item where group_id=? and id=? and kind=?
 noQueryPerRow|POST /api/units/{plant}/products/{product}/drafts/{id}/publication repete select * from item where group_id=? and id=? and kind=?
-noQueryPerRow|POST /api/units/{plant}/user-administration/profiles repete select f.name,f.description,f.scope,f.revision,(select count(*) from user_policy u join account a on a.id=u.account_id where a.active and u.plant_id=f.plant_id 
-noQueryPerRow|POST /api/units/{plant}/user-administration/profiles repete select permission_key from access_profile_right where profile_id=? order by permission_key
 noQueryPerRow|PUT /api/units/{plant}/catalog/{kind}/{id} repete select * from item where group_id=? and id=? and kind=?
 noQueryPerRow|PUT /api/units/{plant}/production-orders/{id}/release repete select * from stock_account where plant_id=? and material_id=? for update
 noQueryPerRow|PUT /api/units/{plant}/production-orders/{id}/release repete select coalesce(sum(quantity - consumed - relinquished),0) from stock_reservation where plant_id=? and material_id=?
@@ -181,8 +177,6 @@ noQueryPerRow|PUT /api/units/{plant}/user-administration/people/{id} repete sele
 noQueryPerRow|PUT /api/units/{plant}/user-administration/people/{id} repete select permission_key,sector_id,decision from person_rule where plant_id=? and account_id=? order by permission_key,sector_scope
 noQueryPerRow|PUT /api/units/{plant}/user-administration/people/{id} repete select r.permission_key from user_policy u join access_profile f on f.plant_id=u.plant_id and f.id=u.profile_id and f.scope='unit' join access_profile_right r o
 noQueryPerRow|PUT /api/units/{plant}/user-administration/people/{id} repete select rt.permission_key,t.sector_id from access_team_member m join access_team t on t.id=m.team_id and t.plant_id=m.plant_id join access_team_right rt on rt.te
-noQueryPerRow|PUT /api/units/{plant}/user-administration/profiles/{id} repete select f.name,f.description,f.scope,f.revision,(select count(*) from user_policy u join account a on a.id=u.account_id where a.active and u.plant_id=f.plant_id 
-noQueryPerRow|PUT /api/units/{plant}/user-administration/profiles/{id} repete select permission_key from access_profile_right where profile_id=? order by permission_key
 readsUseAKey|external_return: select * from external_lot_balance where plant_id=? and pending>0
 readsUseAKey|external_return: select coalesce(sum(b.pending),0) from external_lot_balance b join external_shipment s on s.plant_id=b.plant_id and s.id=b.id where s.plant_id=? and s.order_id=
 readsUseAKey|external_return: select coalesce(sum(pending),0) from external_lot_balance where plant_id=? and order_id=? and contract_unit='kit'

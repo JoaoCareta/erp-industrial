@@ -379,6 +379,7 @@ class|erp.access.adapters.persistence.JdbcPolicyRepository
 class|erp.access.adapters.persistence.JdbcPolicyRepository$memberships$1
 class|erp.access.adapters.persistence.JdbcPolicyRepository$memberships$2
 class|erp.access.adapters.persistence.JdbcProfiles
+class|erp.access.adapters.persistence.JdbcProfilesKt
 class|erp.access.adapters.persistence.JdbcTeams
 class|erp.access.adapters.persistence.JdbcTeamsKt
 class|erp.access.adapters.persistence.JdbcTenants

@@ -760,7 +760,7 @@ OPERADOR|GET /api/units/eduk/user-administration|403|e3b0c44298fc1c149afbf4c8996
 LIDER|GET /api/units/eduk/user-administration|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
 REGIONAL|GET /api/units/eduk/user-administration|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 GERENTE_BIRIGUI|GET /api/units/eduk/user-administration|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
-ADMIN|GET /api/units/eduk/user-administration|200|bbacd1f156fe358ee2bfa3064260dd55108f3f943a1892f0754bb35bace1d4a5|q=23
+ADMIN|GET /api/units/eduk/user-administration|200|bbacd1f156fe358ee2bfa3064260dd55108f3f943a1892f0754bb35bace1d4a5|q=16
 ANONYMOUS|GET /api/units/birigui/user-administration|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0
 NO_GRANT|GET /api/units/birigui/user-administration|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=3
 OPERADOR|GET /api/units/birigui/user-administration|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
