@@ -4,10 +4,6 @@
 batchesUseInChunk|JdbcInternalCosts.kt: override fun estimates(plant: PlantId, orders: Collection<UUID>): Map<UUID, BigDecimal> = orders.chunked(250).flatMap { ids ->
 batchesUseInChunk|JdbcSalesChannels.kt: override fun activeTerms(plant: PlantId, products: Collection<UUID>): List<ChannelTerms> = products.chunked(250).flatMap { ids ->
 batchesUseInChunk|ProductionRows.kt: internal const val CHUNK = 500
-refusalsAreBornInTheDomain|CostServices.kt: if (costs.find(plant, order) == null) conflict("Registre a estimativa de custo e sua origem antes da conferência")
-refusalsAreBornInTheDomain|CostServices.kt: val current = costs.find(plant, order) ?: conflict("Registre a estimativa antes de encerrar esta OS")
-refusalsAreBornInTheDomain|CostServices.kt: ensureNoConflict(order.closedAt == null) { "A OS está encerrada" }
-refusalsAreBornInTheDomain|CostServices.kt: val existing = costs.find(plant, id) ?: conflict("Registre a estimativa antes de corrigi-la")
 mappersOnlyReadColumns|JdbcCatalogRepository.kt: if (row.getString("") == Kind.MATERIAL.key) row.getBoolean("") else null,
 controllersOnlyConvert|AccessWeb.kt: val sector = if (required.sector) variables[""] as String else null
 controllersOnlyConvert|AccessWeb.kt: if (required.group) authorization.requireGroup(actor, it, plant) else authorization.require(actor, it, plant, sector)

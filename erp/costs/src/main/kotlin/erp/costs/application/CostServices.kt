@@ -29,8 +29,6 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
-import erp.shared.kernel.conflict
-import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.keyed
 import erp.shared.kernel.notFound
 import erp.shared.kernel.plain
@@ -117,13 +115,13 @@ class CostingService(
 @Service
 class InternalCostLedger(private val costs: InternalCostRepository, private val stock: InternalProductionStock) : InternalCostGate {
     override fun requireEstimate(plant: PlantId, order: UUID) {
-        if (costs.find(plant, order) == null) conflict("Registre a estimativa de custo e sua origem antes da conferência")
+        InternalCost.beforeReceipt(costs.find(plant, order))
     }
 
     /** O custo real integral vem da conferência de Custos; a unidade usa somente o volume aproveitável. */
     override fun finalize(plant: PlantId, order: UUID, total: String?) {
         val amount = InternalCost.total(total)
-        val current = costs.find(plant, order) ?: conflict("Registre a estimativa antes de encerrar esta OS")
+        val current = InternalCost.beforeClosing(costs.find(plant, order))
         if (current.finalizes(amount, stock.consumptions(plant, order).isNotEmpty())) costs.finalize(plant, order, amount.amount)
     }
 }
@@ -153,7 +151,7 @@ class InternalCostService(
         if (existing != null) {
             existing.requireSameEstimate(unitCost, source)
         } else {
-            ensureNoConflict(order.closedAt == null) { "A OS está encerrada" }
+            InternalCost.requireOpen(order.closedAt)
             costs.insert(plant, id, unitCost, source, actor)
             events.publishEvent(InternalCostEstimated(plant, id))
         }
@@ -165,8 +163,8 @@ class InternalCostService(
     fun correctEstimate(plant: PlantId, id: UUID, input: InternalEstimate, reason: Reason, actor: Actor): InternalValuation {
         val order = orders.lock(plant, id)
         requireInternal(order)
-        ensureNoConflict(order.closedAt == null) { "A OS está encerrada" }
-        val existing = costs.find(plant, id) ?: conflict("Registre a estimativa antes de corrigi-la")
+        InternalCost.requireOpen(order.closedAt)
+        val existing = InternalCost.beforeCorrection(costs.find(plant, id))
         val (unitCost, source) = InternalCost.estimate(input)
         if (existing.hasEstimate(unitCost, source)) return value(plant, id)
         costs.correctEstimate(plant, id, unitCost, source)

@@ -5,6 +5,7 @@ import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Text
+import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
@@ -14,6 +15,7 @@ import erp.shared.kernel.moneyText
 import erp.shared.kernel.plain
 import java.math.BigDecimal
 import java.math.RoundingMode.HALF_UP
+import java.time.Instant
 import java.util.UUID
 
 data class InternalEstimate(val unitCost: String, val source: String)
@@ -67,6 +69,17 @@ data class InternalCost(val estimate: BigDecimal, val source: String, val total:
     }
 
     companion object {
+        /** A conferência da OS de intermediário exige a estimativa de custo e sua origem. */
+        fun beforeReceipt(cost: InternalCost?) =
+            ensureNoConflict(cost != null) { "Registre a estimativa de custo e sua origem antes da conferência" }
+
+        fun beforeClosing(cost: InternalCost?): InternalCost = cost ?: conflict("Registre a estimativa antes de encerrar esta OS")
+
+        fun beforeCorrection(cost: InternalCost?): InternalCost = cost ?: conflict("Registre a estimativa antes de corrigi-la")
+
+        /** A estimativa nasce e é corrigida com a OS aberta. */
+        fun requireOpen(closedAt: Instant?) = ensureNoConflict(closedAt == null) { "A OS está encerrada" }
+
         /** Custo total apurado em reais, com centavos. */
         fun total(text: String?): Money {
             val valid = ensureNotNull(text?.takeIf { isMoneyText(it, Caps.DOCUMENT) }) {

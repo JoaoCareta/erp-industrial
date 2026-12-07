@@ -37,6 +37,7 @@ import org.junit.jupiter.api.assertThrows
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.KotlinModule
 import java.math.BigDecimal
+import java.time.Instant
 import java.util.UUID
 
 /** Simulação de preço do kit e estimativa do custo interno, sem banco. */
@@ -341,5 +342,19 @@ class CostRulesTest {
         assertEquals(ChannelRates(), noMargin.rates)
         assertNull(noMargin.fixedOverride)
         assertEquals(4990L, noMargin.ref)
+    }
+
+    /** Volta ao 10/10, 4.10: a conferência, o encerramento e a correção exigem a estimativa, e a OS encerrada não muda. */
+    @Test fun theEstimateComesFirstAndAClosedOrderKeepsIt() {
+        fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block).message
+        val cost = InternalCost(BigDecimal("2.50"), "Ensaio", null)
+        InternalCost.beforeReceipt(cost)
+        assertEquals("Registre a estimativa de custo e sua origem antes da conferência", conflict { InternalCost.beforeReceipt(null) })
+        assertEquals(cost, InternalCost.beforeClosing(cost))
+        assertEquals("Registre a estimativa antes de encerrar esta OS", conflict { InternalCost.beforeClosing(null) })
+        assertEquals(cost, InternalCost.beforeCorrection(cost))
+        assertEquals("Registre a estimativa antes de corrigi-la", conflict { InternalCost.beforeCorrection(null) })
+        InternalCost.requireOpen(null)
+        assertEquals("A OS está encerrada", conflict { InternalCost.requireOpen(Instant.EPOCH) })
     }
 }
