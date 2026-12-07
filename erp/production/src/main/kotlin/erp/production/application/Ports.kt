@@ -38,6 +38,9 @@ interface OrderRepository {
 
     fun released(plant: PlantId): List<ProductionOrder>
 
+    /** As liberadas e abertas de [product] na [version] que ainda entregam kits, da mais nova para a mais antiga. */
+    fun assemblyChoices(plant: PlantId, product: UUID, version: Int): List<ProductionOrder>
+
     fun numbers(plant: PlantId, ids: Set<UUID>): Map<UUID, Long>
 
     /** As OS de montagem liberadas entre [ids]: quem pergunta já sabe quais têm apontamento. */
@@ -75,6 +78,9 @@ interface StageReports {
 
 interface KitReceiptRepository {
     fun received(plant: PlantId, order: UUID): Int
+
+    /** A soma conferida de cada OS de [orders] que tem conferência. */
+    fun received(plant: PlantId, orders: Collection<UUID>): Map<UUID, Int>
 
     fun quantityOf(plant: PlantId, order: UUID, request: UUID): Int?
 

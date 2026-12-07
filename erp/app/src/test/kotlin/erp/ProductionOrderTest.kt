@@ -1431,6 +1431,22 @@ class ProductionOrderTest @Autowired constructor(
         put("$planning/orders/$loser/separations/${UUID.randomUUID()}/cancellation", status = 404)
     }
 
+    /** Volta ao 10/10, 3.8: a escolha de OS para separar filtra no SQL e lê os kits conferidos de todas as OS de uma vez. */
+    @Test fun assemblyChoicesReadTheReceivedKitsOfEveryOrderAtOnce() {
+        publish()
+        val ids = (1..3).map {
+            UUID.randomUUID().also { id ->
+                put("$base/$id", command(10))
+                put("$base/$id/release")
+            }
+        }
+        finishRouting("$base/${ids[1]}")
+        put("$base/${ids[1]}/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 4))
+        val choices = get("/api/units/$plant/planning/products/$product/versions/1/orders").toList()
+        assertEquals(ids.reversed().map(UUID::toString), choices.map { it["orderId"].stringValue() })
+        assertEquals(listOf(10, 6, 10), choices.map { it["remaining"].intValue() })
+    }
+
     @Test fun recountPreservesQuantityReceivedBeforeTheFirstSeparation() {
         publish()
         val id = UUID.randomUUID()

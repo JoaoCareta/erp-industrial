@@ -24,6 +24,9 @@ class OrderService(
 
     override fun released(plant: PlantId): List<OrderView> = orders.released(plant).map { it.view() }
 
+    override fun assemblyChoices(plant: PlantId, product: UUID, version: Int): List<OrderView> =
+        orders.assemblyChoices(plant, product, version).map { it.view() }
+
     override fun numbers(plant: PlantId, ids: Set<UUID>): Map<UUID, Long> = orders.numbers(plant, ids)
 
     fun page(plant: PlantId, before: Long?, limit: Int): List<OrderView> = orders.page(plant, before, limit).map { it.view() }
@@ -35,6 +38,9 @@ class OrderService(
     override fun lock(plant: PlantId, id: UUID): OrderView = aggregate(plant, id, lock = true).view()
 
     override fun receivedKits(plant: PlantId, order: UUID): Int = receipts.received(plant, order)
+
+    override fun receivedKits(plant: PlantId, ids: Collection<UUID>): Map<UUID, Int> =
+        receipts.received(plant, ids).let { found -> ids.associateWith { found[it] ?: 0 } }
 
     /** Uma peça de montagem entra na última etapa. A OS de intermediário abastece exclusivamente o material na conferência. */
     override fun completedParts(group: GroupId, plant: PlantId): Map<UUID, Long> {

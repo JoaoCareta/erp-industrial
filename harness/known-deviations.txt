@@ -5,7 +5,6 @@ batchesUseInChunk|JdbcInternalCosts.kt: override fun estimates(plant: PlantId, o
 batchesUseInChunk|JdbcSalesChannels.kt: override fun activeTerms(plant: PlantId, products: Collection<UUID>): List<ChannelTerms> = products.chunked(250).flatMap { ids ->
 batchesUseInChunk|ProductionRows.kt: internal const val CHUNK = 500
 noQueryInALoop|SalesService.terms lê SalesChannelDirectory.terms num laço
-noQueryInALoop|SeparationService.choices lê ProductionOrders.receivedKits num laço
 noQueryInALoop|ReservationService.reserve lê MaterialAccounts.physical num laço
 noQueryInALoop|WorkContextQuery.context lê PolicyRepository.load num laço
 noQueryInALoop|WorkContextQuery.context lê AccountReader.legacyActions num laço

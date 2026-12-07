@@ -44,11 +44,13 @@ class SeparationService(
 ) {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun choices(plant: PlantId, product: UUID, version: Int): List<AssemblyOrder> {
-        val open = orders.released(plant).filter { it.productId == product && it.version == version && it.output == null }
-        val selections = assembly.forOrders(plant, open.map { it.id })
+        val open = orders.assemblyChoices(plant, product, version)
+        val ids = open.map { it.id }
+        val selections = assembly.forOrders(plant, ids)
+        val received = orders.receivedKits(plant, ids)
         return open.map { order ->
             val rows = selections[order.id].orEmpty()
-            AssemblyOrder(order.id, order.number, remaining(order.quantity, orders.receivedKits(plant, order.id), rows), rows)
+            AssemblyOrder(order.id, order.number, remaining(order.quantity, received.getValue(order.id), rows), rows)
         }
     }
 

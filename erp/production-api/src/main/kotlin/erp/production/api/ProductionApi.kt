@@ -159,6 +159,9 @@ interface ProductionOrders {
     /** OS liberadas e ainda abertas, da mais nova para a mais antiga. */
     fun released(plant: PlantId): List<OrderView>
 
+    /** OS liberadas e abertas de [product] na [version] que ainda entregam kits, da mais nova para a mais antiga. */
+    fun assemblyChoices(plant: PlantId, product: UUID, version: Int): List<OrderView>
+
     /** Número na unidade de cada OS pedida; uma OS de outra fábrica fica fora do mapa. */
     fun numbers(plant: PlantId, ids: Set<UUID>): Map<UUID, Long>
 
@@ -171,6 +174,9 @@ interface ProductionOrders {
 
     /** Kits já conferidos da OS, depois das recontagens aplicadas. */
     fun receivedKits(plant: PlantId, order: UUID): Int
+
+    /** Os kits conferidos de cada OS pedida numa leitura só; a OS sem conferência fica com zero. */
+    fun receivedKits(plant: PlantId, ids: Collection<UUID>): Map<UUID, Int>
 }
 
 /** Conferência de kits acabados, compartilhada com as entregas de terceiros. */

@@ -20,6 +20,7 @@ import erp.production.domain.StageCommand
 import erp.production.domain.StepTotal
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.plain
 import org.springframework.jdbc.core.JdbcTemplate
@@ -40,6 +41,16 @@ class JdbcKitReceipts(private val db: JdbcTemplate) : KitReceiptRepository {
         plant.value,
         order,
     )
+
+    override fun received(plant: PlantId, orders: Collection<UUID>): Map<UUID, Int> = orders.chunked(IN_CHUNK).flatMap { chunk ->
+        db.query(
+            """select order_id,sum(effective_quantity) from finished_kit_receipt
+                where plant_id=? and order_id in (${chunk.joinToString(",") { "?" }}) group by order_id""",
+            { row, _ -> row.getObject(1, UUID::class.java) to row.getInt(2) },
+            plant.value,
+            *chunk.toTypedArray(),
+        )
+    }.toMap()
 
     override fun quantityOf(plant: PlantId, order: UUID, request: UUID): Int? = db.queryForList(
         "select quantity from finished_kit_receipt where plant_id=? and order_id=? and request_id=?",
