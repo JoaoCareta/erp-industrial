@@ -22,4 +22,19 @@ sealed interface Shown {
 
     /** Unidade do contrato de um serviço de terceiro: kit ou peça. */
     data class ContractUnit(val kit: Boolean) : Shown
+
+    /** Rótulo de um campo do cartão do quadro ou da prévia; o de um canal de venda leva o nome do canal. */
+    sealed interface Label : Shown {
+        data object Count : Label
+
+        data object Product : Label
+
+        data object Responsible : Label
+
+        data object EstimatedCost : Label
+
+        data class ReferencePrice(val channel: String) : Label
+
+        data class Commission(val channel: String) : Label
+    }
 }

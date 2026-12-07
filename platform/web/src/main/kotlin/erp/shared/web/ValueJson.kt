@@ -57,6 +57,16 @@ object ShownText : ValueSerializer<Shown>() {
         is Shown.Account -> if (value.removed) "${value.name} (Removido)" else value.name
         Shown.Finished -> "Concluído"
         is Shown.ContractUnit -> if (value.kit) "kit" else "peça"
+        is Shown.Label -> label(value)
+    }
+
+    private fun label(value: Shown.Label) = when (value) {
+        Shown.Label.Count -> "Quantidade"
+        Shown.Label.Product -> "Produto"
+        Shown.Label.Responsible -> "Responsável"
+        Shown.Label.EstimatedCost -> "Custo unitário estimado"
+        is Shown.Label.ReferencePrice -> "Preço de referência · ${value.channel}"
+        is Shown.Label.Commission -> "Comissão · ${value.channel}"
     }
 
     override fun serialize(value: Shown, gen: JsonGenerator, context: SerializationContext) {

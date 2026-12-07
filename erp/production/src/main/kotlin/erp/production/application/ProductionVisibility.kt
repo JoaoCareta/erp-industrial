@@ -114,12 +114,12 @@ class ProductionVisibility(
     private fun previewCard(order: Execution, piece: PieceProgress, step: StageProgress, quantity: String): PreviewCard {
         val fields =
             mutableListOf(
-                PreviewField("Quantidade", Shown.Plain(quantity)),
-                PreviewField("Produto", Shown.Plain(order.productName)),
+                PreviewField(Shown.Label.Count, Shown.Plain(quantity)),
+                PreviewField(Shown.Label.Product, Shown.Plain(order.productName)),
             )
         fields.addAll(step.fields)
         order.reports.firstOrNull { it.pieceIndex == piece.pieceIndex && it.stepIndex == step.stepIndex }
-            ?.actor?.let { fields.add(PreviewField("Responsável", Shown.Plain(it))) }
+            ?.actor?.let { fields.add(PreviewField(Shown.Label.Responsible, Shown.Plain(it))) }
         return PreviewCard(OrderLabel.of(order.number), piece.name, fields)
     }
 

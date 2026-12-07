@@ -265,6 +265,24 @@ erp.shared.kernel.Shown.ContractUnit
 erp.shared.kernel.Shown.Finished
   "Concluído"
   "Concluído"
+erp.shared.kernel.Shown.Label.Commission
+  "Comissão · channel-a"
+  "Comissão · channel-b"
+erp.shared.kernel.Shown.Label.Count
+  "Quantidade"
+  "Quantidade"
+erp.shared.kernel.Shown.Label.EstimatedCost
+  "Custo unitário estimado"
+  "Custo unitário estimado"
+erp.shared.kernel.Shown.Label.Product
+  "Produto"
+  "Produto"
+erp.shared.kernel.Shown.Label.ReferencePrice
+  "Preço de referência · channel-a"
+  "Preço de referência · channel-b"
+erp.shared.kernel.Shown.Label.Responsible
+  "Responsável"
+  "Responsável"
 erp.shared.kernel.Shown.Percent
   "7,25%"
   "3,5%"

@@ -83,7 +83,7 @@ object OrderLabel {
 }
 
 /** Campo rotulado de um cartão do Kanban ou da prévia do administrador. */
-data class PreviewField(val label: String, val value: Shown)
+data class PreviewField(val label: Shown.Label, val value: Shown)
 
 /** Linha do histórico de apontamentos da fábrica: quem apontou, quando, em qual OS, peça e etapa. */
 data class StageReportEntry(
@@ -243,7 +243,7 @@ enum class ProtectedField(override val key: String) : Keyed {
 }
 
 /** Valor financeiro de um cartão do Kanban, visível a quem tem o [field] no setor da etapa. */
-data class BoardAmount(val field: ProtectedField, val label: String, val value: Shown)
+data class BoardAmount(val field: ProtectedField, val label: Shown.Label, val value: Shown)
 
 /** Implementado por Custos: estimativas unitárias registradas e preços publicados por canal, sem presumir um canal de venda. */
 fun interface BoardFinances {

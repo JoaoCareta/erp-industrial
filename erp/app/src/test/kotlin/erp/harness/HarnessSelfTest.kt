@@ -109,12 +109,15 @@ class HarnessSelfTest {
             val rate = "${'$'}{points}% do preço"
             val lane = "Concluído"
             val link = "https://example.com/a%20b"
+            val field = Shown.Plain("Quantidade")
+            val name = Shown.Plain(product.name)
         """.trimIndent()
         assertEquals(
             listOf(
                 "ScreenFixture.kt: \"até R$ 1 bilhão\"",
                 "ScreenFixture.kt: \"${'$'}{points}% do preço\"",
                 "ScreenFixture.kt: \"Concluído\"",
+                "ScreenFixture.kt: val field = Shown.Plain(\"Quantidade\")",
             ),
             BoundariesTest.screenTextStaysOutOfTheBack(listOf(file("ScreenFixture.kt", text))),
         )

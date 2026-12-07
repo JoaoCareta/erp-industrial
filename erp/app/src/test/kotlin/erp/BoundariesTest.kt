@@ -330,12 +330,17 @@ class BoundariesTest {
         /**
          * Texto de tela (`R$`, percentual, rótulo como `" (Removido)"` ou `"Concluído"`) não é montado em `domain` nem em
          * `application` de um contexto: sai pelo `Shown`/`ValueJson` do kernel e da web, ou pelo front. Um teto citado numa
-         * mensagem vem do kernel (`Caps`), que escreve o valor.
+         * mensagem vem do kernel (`Caps`), que escreve o valor. O rótulo de um campo mostrado é um `Shown.Label`, nunca um
+         * texto fixo embrulhado em `Shown.Plain`.
          */
-        fun screenTextStaysOutOfTheBack(files: List<File>): List<String> =
-            files.filter { contextCore.matches(RepoFiles.packageOf(it)) }.flatMap { file ->
+        fun screenTextStaysOutOfTheBack(files: List<File>): List<String> {
+            val core = files.filter { contextCore.matches(RepoFiles.packageOf(it)) }
+            return core.flatMap { file ->
                 KotlinText.codeLiterals(file.readText()).filter { screenText.containsMatchIn(it) }.map { "${file.name}: $it" }
-            }.distinct()
+            }.distinct() + cases(core, fixedPlainText)
+        }
+
+        private val fixedPlainText = Regex("""\bPlain\(\s*["]""")
 
         private val contextCore = Regex("""erp\.\w+\.(domain|application)""")
         private val screenText = Regex("""R\$|[\d}]%|\(Removido\)|^"Concluído"$""")

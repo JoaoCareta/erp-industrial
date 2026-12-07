@@ -112,11 +112,11 @@ class CostRulesTest {
     /** Volta ao 10/10, 4.10: o quadro mostra a estimativa da OS e, de cada canal, a referência e a comissão gravadas. */
     @Test fun theBoardShowsTheEstimateAndTheStoredChannelTerms() {
         assertEquals(
-            BoardAmount(ProtectedField.COSTS, "Custo unitário estimado", Shown.Reais(Money.of(BigDecimal("12.50")))),
+            BoardAmount(ProtectedField.COSTS, Shown.Label.EstimatedCost, Shown.Reais(Money.of(BigDecimal("12.50")))),
             SalesChannels.estimatedCost(BigDecimal("12.50")),
         )
-        val reference = BoardAmount(ProtectedField.PRICES, "Preço de referência · Loja", Shown.Reais(Money.of(BigDecimal("19.90"))))
-        val commission = BoardAmount(ProtectedField.MARGIN, "Comissão · Loja", Shown.Percent(BigDecimal("12.50")))
+        val reference = BoardAmount(ProtectedField.PRICES, Shown.Label.ReferencePrice("Loja"), Shown.Reais(Money.of(BigDecimal("19.90"))))
+        val commission = BoardAmount(ProtectedField.MARGIN, Shown.Label.Commission("Loja"), Shown.Percent(BigDecimal("12.50")))
         assertEquals(listOf(reference, commission), SalesChannels.boardTerms("Loja", BigDecimal("1990"), BigDecimal("1250")))
         assertEquals(listOf(reference), SalesChannels.boardTerms("Loja", BigDecimal("1990"), null))
         assertEquals(listOf(commission), SalesChannels.boardTerms("Loja", null, BigDecimal("1250")))

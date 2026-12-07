@@ -132,14 +132,14 @@ object SalesChannels {
     fun nameKey(name: String) = Text.key(name)
 
     /** O custo unitário estimado da OS, no quadro. */
-    fun estimatedCost(value: BigDecimal) = BoardAmount(ProtectedField.COSTS, "Custo unitário estimado", Shown.Reais(Money.of(value)))
+    fun estimatedCost(value: BigDecimal) = BoardAmount(ProtectedField.COSTS, Shown.Label.EstimatedCost, Shown.Reais(Money.of(value)))
 
     /** O que o quadro mostra de um [channel] na OS: a referência (centavos) e a comissão (pontos-base) gravadas. */
     fun boardTerms(channel: String, referenceCents: BigDecimal?, commissionBp: BigDecimal?): List<BoardAmount> = listOfNotNull(
         referenceCents?.let {
-            BoardAmount(ProtectedField.PRICES, "Preço de referência · $channel", Shown.Reais(Money.of(it.movePointLeft(2))))
+            BoardAmount(ProtectedField.PRICES, Shown.Label.ReferencePrice(channel), Shown.Reais(Money.of(it.movePointLeft(2))))
         },
-        commissionBp?.let { BoardAmount(ProtectedField.MARGIN, "Comissão · $channel", Shown.Percent(it.movePointLeft(2))) },
+        commissionBp?.let { BoardAmount(ProtectedField.MARGIN, Shown.Label.Commission(channel), Shown.Percent(it.movePointLeft(2))) },
     )
 
     /** Canais iniciais seguidos dos personalizados; um canal gravado substitui o inicial de mesma chave, na mesma posição. */

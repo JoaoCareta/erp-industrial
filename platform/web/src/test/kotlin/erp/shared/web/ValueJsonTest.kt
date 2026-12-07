@@ -51,6 +51,16 @@ class ValueJsonTest {
         assertEquals("peça", ShownText.text(Shown.ContractUnit(kit = false)))
     }
 
+    /** Volta ao 10/10, 9.4: os rótulos dos campos do quadro e da prévia saem daqui, com o mesmo texto. */
+    @Test fun fieldLabelsAreWrittenHere() {
+        assertEquals("Quantidade", ShownText.text(Shown.Label.Count))
+        assertEquals("Produto", ShownText.text(Shown.Label.Product))
+        assertEquals("Responsável", ShownText.text(Shown.Label.Responsible))
+        assertEquals("Custo unitário estimado", ShownText.text(Shown.Label.EstimatedCost))
+        assertEquals("Preço de referência · Loja", ShownText.text(Shown.Label.ReferencePrice("Loja")))
+        assertEquals("Comissão · Loja", ShownText.text(Shown.Label.Commission("Loja")))
+    }
+
     /** Volta ao 10/10, 4.10: no PATCH, o membro ausente conserva o valor, o `null` limpa e o número precisa ser inteiro. */
     @Test fun aClearableIntegerTellsAbsentFromNull() {
         val patch = JsonMapper.builder().build().readTree("""{"a":null,"b":7,"c":1.5,"d":"7","e":9223372036854775808}""")
