@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
-import { ApiError, type ApiClient } from "@erp/shared/api/http";
+import { ApiError, type ApiClient, Status } from "@erp/shared/api/http";
 
 /** Intervalo de atualização da tela que passou do limite de esperas: o mesmo da releitura periódica do painel. */
 const CROWDED_RETRY_MS = 30_000;
+/** Pausa depois de uma falha comum, antes de pedir as mudanças de novo. */
+const RETRY_MS = 3000;
 
 /** Pausa depois de uma falha: a recusa por telas demais (409) marca a tela e espera a releitura de 30 s. */
 function failureDelay(error: unknown, crowd: (crowded: boolean) => void): number {
-  if (!(error instanceof ApiError && error.status === 409)) return 3000;
+  if (!(error instanceof ApiError && error.status === Status.CONFLICT)) return RETRY_MS;
   crowd(true);
   return CROWDED_RETRY_MS;
 }

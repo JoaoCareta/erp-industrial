@@ -48,15 +48,18 @@ export type Execution = {
   reports: StageReport[];
 };
 
+/** Dígitos do número da OS, com zeros à esquerda. */
+const ORDER_DIGITS = 4;
+
 /** `OS-0007`: o número sequencial da OS na unidade. */
-export const orderNumber = (number: number) => "OS-" + String(number).padStart(4, "0");
+export const orderNumber = (number: number) => "OS-" + String(number).padStart(ORDER_DIGITS, "0");
 
 /** Peças no lote: por kit vezes kits, em inteiro exato. */
 export const piecesInLot = (perKit: number | string, kits: number) => BigInt(perKit) * BigInt(kits);
 
 /** Percentual concluído da etapa, truncado. */
-export function stepPercent(completed: string, total: string): number {
-  return Number((BigInt(completed) * 100n) / BigInt(total));
+export function stepPercent(completed: string, planned: string): number {
+  return Number((BigInt(completed) * 100n) / BigInt(planned));
 }
 
 /** `Chapa MDF · 1,5 PL`: o material consumido no apontamento, na unidade da reserva. */

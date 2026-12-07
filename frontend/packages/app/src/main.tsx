@@ -4,6 +4,10 @@ import Keycloak from "keycloak-js";
 import { AppShell } from "./AppShell";
 import { loadTenant, type Tenant } from "@erp/shared/api/http";
 import { forgetAllCommands } from "@erp/shared/commands/useIdempotentCommand";
+
+/** Validade mínima, em segundos, que o token precisa ter antes de cada chamada; abaixo dela, é renovado. */
+const TOKEN_MIN_VALIDITY_S = 15;
+
 import "@erp/shared/ui/base.css";
 import "@erp/shared/ui/motion.css";
 
@@ -21,7 +25,7 @@ function start(tenant: Tenant) {
     clientId: import.meta.env.VITE_OIDC_CLIENT ?? tenant.clientId,
   });
   async function token(): Promise<string> {
-    await identity.updateToken(15);
+    await identity.updateToken(TOKEN_MIN_VALIDITY_S);
     if (!identity.token) throw new Error("Sessão sem token");
     return identity.token;
   }

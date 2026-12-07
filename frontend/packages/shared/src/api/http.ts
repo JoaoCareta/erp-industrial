@@ -9,7 +9,21 @@ export type ApiClient = <T = unknown>(
   signal?: AbortSignal,
 ) => Promise<T>;
 
-const defaultMessages: Record<number, string> = { 401: "Entre novamente", 403: "Acesso negado" };
+/** Status HTTP que a tela trata pelo nome. */
+export const Status = {
+  BAD_REQUEST: 400,
+  UNAUTHORIZED: 401,
+  FORBIDDEN: 403,
+  NOT_FOUND: 404,
+  CONFLICT: 409,
+  UNPROCESSABLE: 422,
+  UNAVAILABLE: 503,
+} as const;
+
+const defaultMessages: Record<number, string> = {
+  [Status.UNAUTHORIZED]: "Entre novamente",
+  [Status.FORBIDDEN]: "Acesso negado",
+};
 
 /**
  * Falha HTTP com o status e, quando o servidor envia `{"error": ...}`, a mensagem do domínio.
@@ -25,7 +39,14 @@ export class ApiError extends Error {
 
   /** O servidor avaliou o comando e não vai aceitá-lo com os mesmos dados. Reenviar não adianta. */
   get refused(): boolean {
-    return [400, 403, 404, 409, 422].includes(this.status);
+    const refusals: number[] = [
+      Status.BAD_REQUEST,
+      Status.FORBIDDEN,
+      Status.NOT_FOUND,
+      Status.CONFLICT,
+      Status.UNPROCESSABLE,
+    ];
+    return refusals.includes(this.status);
   }
 }
 
@@ -69,7 +90,7 @@ export function apiUrl(path: string): string {
     !url.pathname.startsWith("/api/") ||
     /\.\.|%2e/i.test(path.split("?")[0])
   ) {
-    throw new ApiError(400, "Endereço inválido");
+    throw new ApiError(Status.BAD_REQUEST, "Endereço inválido");
   }
   return url.pathname + url.search;
 }
@@ -88,7 +109,7 @@ export function createHttpClient({ token, onAccessLost }: Session): ApiClient {
     } catch {
       signal?.throwIfAborted();
       onAccessLost(path);
-      throw new ApiError(401);
+      throw new ApiError(Status.UNAUTHORIZED);
     }
     signal?.throwIfAborted();
     const response = await fetch(apiUrl(path), {
@@ -101,7 +122,7 @@ export function createHttpClient({ token, onAccessLost }: Session): ApiClient {
     // A resposta de uma tela já desmontada não altera a sessão nem o estado.
     signal?.throwIfAborted();
     if (!response.ok) {
-      if (response.status === 401 || response.status === 403) onAccessLost(path);
+      if (response.status === Status.UNAUTHORIZED || response.status === Status.FORBIDDEN) onAccessLost(path);
       throw new ApiError(response.status, await serverMessage(response));
     }
     const text = await response.text();
@@ -128,7 +149,7 @@ export type Tenant = components["schemas"]["TenantLogin"];
  */
 export async function loadTenant(get: typeof fetch = fetch): Promise<Tenant | null> {
   const response = await get(apiUrl("tenant"), { headers: { Accept: "application/json" } });
-  if (response.status === 404) return null;
+  if (response.status === Status.NOT_FOUND) return null;
   if (!response.ok) throw new Error("Empresa indisponível");
   return (await response.json()) as Tenant;
 }

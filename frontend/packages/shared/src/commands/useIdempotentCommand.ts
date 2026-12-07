@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { ApiError } from "../api/http";
+import { ApiError, Status } from "../api/http";
 
 /** Valida o que foi lido do armazenamento. Dados de outra versão ou adulterados viram `null`. */
 export type IntentParser<I> = (raw: unknown) => I | null;
@@ -80,7 +80,7 @@ export function useIdempotentCommand<I>(key: string, parse: IntentParser<I>) {
       if (lock.current) return { status: "busy" };
       // Grava só a intenção remontada pelo próprio leitor, campo a campo: nada fora do formato chega ao armazenamento.
       const accepted = parse(structuredClone(intent));
-      if (accepted === null) return { status: "refused", error: new ApiError(400, "Dados inválidos") };
+      if (accepted === null) return { status: "refused", error: new ApiError(Status.BAD_REQUEST, "Dados inválidos") };
       const stored = JSON.stringify(accepted);
       lock.current = true;
       setBusy(true);

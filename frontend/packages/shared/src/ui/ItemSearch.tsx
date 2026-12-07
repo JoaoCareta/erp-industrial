@@ -1,5 +1,8 @@
 import React, { useRef, useState } from "react";
 
+/** Itens que a busca mostra de uma vez. */
+const MAX_HITS = 12;
+
 export type SearchItem = { id: string; value: { code: string; name: string; active?: boolean } };
 
 const format = (item: SearchItem) => item.value.code + " · " + item.value.name;
@@ -25,7 +28,7 @@ export function ItemSearch({
   const needle = query.trim().toLocaleLowerCase();
   const hits = items
     .filter((item) => item.value.active && format(item).toLocaleLowerCase().includes(needle))
-    .slice(0, 12);
+    .slice(0, MAX_HITS);
   return (
     <div
       className="item-search"

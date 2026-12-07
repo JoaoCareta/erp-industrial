@@ -4,7 +4,7 @@ const WHOLE = BigInt(WHOLE_BPS);
 /** O teto de um preço ou custo unitário, em centavos: o `Caps.UNIT_PRICE` do back, R$ 1 bilhão. */
 export const UNIT_PRICE_CENTS = 100_000_000_000;
 /** Casas dos centavos. */
-const CENT_DIGITS = 2;
+export const CENT_DIGITS = 2;
 /** A metade do divisor, no arredondamento ao mais próximo. */
 const HALVES = 2n;
 

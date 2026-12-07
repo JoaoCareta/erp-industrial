@@ -7,6 +7,8 @@ import { useApi, useTimeZone } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { planningPaths, type WeeklySnapshot } from "../api";
 
+const REFRESH_MS = 60_000;
+
 const columns = ["Material", "Físico", "Reservado", "Livre", "Consumo"];
 
 function WeeklyTable({ rows }: Readonly<{ rows: WeeklySnapshot["rows"] }>) {
@@ -58,7 +60,7 @@ function WeekContent({ value, reload }: Readonly<{ value: WeeklySnapshot | "erro
 /** Janela móvel de 168 horas, revalidada no foco, a cada minuto e quando a primeira baixa sai da janela. */
 export function WeeklyReplenishment() {
   const api = useApi();
-  const { revision } = useLiveRefresh(60000);
+  const { revision } = useLiveRefresh(REFRESH_MS);
   const week = useRead<WeeklySnapshot>(api, planningPaths.weekly, revision);
   const snapshot = week.value && week.value !== "error" ? week.value : null;
   useSnapshotExpiry(snapshot, week.reload);
