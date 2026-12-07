@@ -110,19 +110,8 @@ class ChannelController(private val channels: SalesChannelService, private val a
     @RequiresAction(Permission.COSTS_OPEN, Permission.COSTS_WRITE)
     fun change(access: PlantAccess, @PathVariable channelId: String, @RequestBody patch: JsonNode): ChannelSettings {
         patch.allow("name", "active", "rates")
-        val name = patch.get("name")?.let {
-            ensure(it.isString) { "Informe o nome do canal" }
-            it.stringValue()
-        }
-        val active = patch.get("active")?.let {
-            ensure(it.isBoolean) { "Habilitação inválida" }
-            it.booleanValue()
-        }
-        val rates = patch.get("rates")?.let {
-            it.allow("commission", "fixed", "payment", "tax")
-            RatesChange(it.amount("commission"), it.amount("fixed"), it.amount("payment"), it.amount("tax"))
-        }
-        return channels.change(access.plant, channelId, ChannelChange(name, active, rates), access.actor)
+        val change = ChannelChange(patch.channelName(), patch.active(), patch.rates())
+        return channels.change(access.plant, channelId, change, access.actor)
     }
 
     @PatchMapping("/products/{productId}/channels/{channelId}")
@@ -154,6 +143,21 @@ class ChannelController(private val channels: SalesChannelService, private val a
         body.allow("price")
         val price = body.amount("price")?.value
         return BasePrice(channels.changeBasePrice(access.group, access.plant, productId, price, access.actor))
+    }
+
+    private fun JsonNode.channelName() = get("name")?.let {
+        ensure(it.isString) { "Informe o nome do canal" }
+        it.stringValue()
+    }
+
+    private fun JsonNode.active() = get("active")?.let {
+        ensure(it.isBoolean) { "Habilitação inválida" }
+        it.booleanValue()
+    }
+
+    private fun JsonNode.rates() = get("rates")?.let {
+        it.allow("commission", "fixed", "payment", "tax")
+        RatesChange(it.amount("commission"), it.amount("fixed"), it.amount("payment"), it.amount("tax"))
     }
 
     private fun JsonNode.allow(vararg fields: String) =

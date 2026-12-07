@@ -1,13 +1,17 @@
 package erp.costs.domain
 
 import erp.costs.api.SaleTerms
+import erp.production.api.BoardAmount
+import erp.production.api.ProtectedField
 import erp.shared.kernel.Caps
 import erp.shared.kernel.Money
+import erp.shared.kernel.Shown
 import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.notFound
+import java.math.BigDecimal
 
 private const val CHANNEL_NAME_MAX = 70
 
@@ -89,6 +93,17 @@ object SalesChannels {
 
     /** Chave de unicidade do nome: sem acentos e sem distinguir maiúsculas. */
     fun nameKey(name: String) = Text.key(name)
+
+    /** O custo unitário estimado da OS, no quadro. */
+    fun estimatedCost(value: BigDecimal) = BoardAmount(ProtectedField.COSTS, "Custo unitário estimado", Shown.Reais(Money.of(value)))
+
+    /** O que o quadro mostra de um [channel] na OS: a referência (centavos) e a comissão (pontos-base) gravadas. */
+    fun boardTerms(channel: String, referenceCents: BigDecimal?, commissionBp: BigDecimal?): List<BoardAmount> = listOfNotNull(
+        referenceCents?.let {
+            BoardAmount(ProtectedField.PRICES, "Preço de referência · $channel", Shown.Reais(Money.of(it.movePointLeft(2))))
+        },
+        commissionBp?.let { BoardAmount(ProtectedField.MARGIN, "Comissão · $channel", Shown.Percent(it.movePointLeft(2))) },
+    )
 
     /** Canais iniciais seguidos dos personalizados; um canal gravado substitui o inicial de mesma chave, na mesma posição. */
     fun merge(stored: List<ChannelSettings>): List<ChannelSettings> {

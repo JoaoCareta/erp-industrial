@@ -20,11 +20,14 @@ import erp.costs.domain.RoutedMaterial
 import erp.costs.domain.SalesChannels
 import erp.costs.domain.StageCost
 import erp.costs.domain.StageRate
+import erp.production.api.BoardAmount
+import erp.production.api.ProtectedField
 import erp.shared.kernel.Caps
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.Shown
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -103,6 +106,20 @@ class CostRulesTest {
         assertNull(CostFields.informed(scope(legacy = true)))
         assertEquals(7L, CostFields(costs = false, prices = true, margin = false).price(7L))
         assertNull(CostFields(costs = true, prices = false, margin = true).price(7L))
+    }
+
+    /** Volta ao 10/10, 4.10: o quadro mostra a estimativa da OS e, de cada canal, a referência e a comissão gravadas. */
+    @Test fun theBoardShowsTheEstimateAndTheStoredChannelTerms() {
+        assertEquals(
+            BoardAmount(ProtectedField.COSTS, "Custo unitário estimado", Shown.Reais(Money.of(BigDecimal("12.50")))),
+            SalesChannels.estimatedCost(BigDecimal("12.50")),
+        )
+        val reference = BoardAmount(ProtectedField.PRICES, "Preço de referência · Loja", Shown.Reais(Money.of(BigDecimal("19.90"))))
+        val commission = BoardAmount(ProtectedField.MARGIN, "Comissão · Loja", Shown.Percent(BigDecimal("12.50")))
+        assertEquals(listOf(reference, commission), SalesChannels.boardTerms("Loja", BigDecimal("1990"), BigDecimal("1250")))
+        assertEquals(listOf(reference), SalesChannels.boardTerms("Loja", BigDecimal("1990"), null))
+        assertEquals(listOf(commission), SalesChannels.boardTerms("Loja", null, BigDecimal("1250")))
+        assertEquals(emptyList<BoardAmount>(), SalesChannels.boardTerms("Loja", null, null))
     }
 
     @Test fun hiddenFieldsLeaveOnlyTheRecipe() {

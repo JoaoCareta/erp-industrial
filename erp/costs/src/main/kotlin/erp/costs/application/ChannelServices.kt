@@ -19,12 +19,10 @@ import erp.costs.domain.missingChannel
 import erp.engineering.api.CatalogLookup
 import erp.production.api.BoardAmount
 import erp.production.api.BoardFinances
-import erp.production.api.ProtectedField
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.Shown
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -159,30 +157,14 @@ class SalesChannelService(
 /** Valores financeiros dos cartões do quadro de produção. Depende só dos repositórios de Custos, sem ciclo de beans com Produção. */
 @Service
 class BoardFinanceQuery(private val costs: InternalCostRepository, private val channels: SalesChannelRepository) : BoardFinances {
+    /** A estimativa de cada OS vem antes dos canais, que seguem a ordem lida; a OS sem nenhum valor fica de fora. */
     override fun values(plant: PlantId, orders: Map<UUID, UUID>): Map<UUID, List<BoardAmount>> {
-        val amounts = mutableMapOf<UUID, MutableList<BoardAmount>>()
-        fun add(id: UUID, amount: BoardAmount) = amounts.getOrPut(id) { mutableListOf() }.add(amount)
-        for ((id, value) in costs.estimates(plant, orders.keys)) {
-            add(id, BoardAmount(ProtectedField.COSTS, "Custo unitário estimado", Shown.Reais(Money.of(value))))
-        }
+        val estimated = costs.estimates(plant, orders.keys).map { (id, value) -> id to SalesChannels.estimatedCost(value) }
         val ordersByProduct = orders.entries.groupBy({ it.value }, { it.key })
-        for (terms in channels.activeTerms(plant, ordersByProduct.keys)) {
-            for (id in ordersByProduct.getValue(terms.product)) {
-                terms.referenceCents?.let {
-                    add(
-                        id,
-                        BoardAmount(
-                            ProtectedField.PRICES,
-                            "Preço de referência · " + terms.channel,
-                            Shown.Reais(Money.of(it.movePointLeft(2))),
-                        ),
-                    )
-                }
-                terms.commissionBp?.let {
-                    add(id, BoardAmount(ProtectedField.MARGIN, "Comissão · " + terms.channel, Shown.Percent(it.movePointLeft(2))))
-                }
-            }
+        val listed = channels.activeTerms(plant, ordersByProduct.keys).flatMap { terms ->
+            val shown = SalesChannels.boardTerms(terms.channel, terms.referenceCents, terms.commissionBp)
+            ordersByProduct.getValue(terms.product).flatMap { id -> shown.map { id to it } }
         }
-        return amounts
+        return (estimated + listed).groupBy({ it.first }, { it.second })
     }
 }
