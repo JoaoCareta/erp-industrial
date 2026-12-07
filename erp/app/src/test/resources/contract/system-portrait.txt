@@ -222,6 +222,7 @@ bean|receiptService|erp.production.application.ReceiptService
 bean|recountService|erp.production.application.RecountService
 bean|replenishment|erp.planning.application.Replenishment
 bean|reservationService|erp.stock.application.ReservationService
+bean|routeAccess|erp.access.application.RouteAccess
 bean|routeStepController|erp.engineering.adapters.web.RouteStepController
 bean|routeSteps|erp.engineering.application.RouteSteps
 bean|salesChannelService|erp.costs.application.SalesChannelService
@@ -443,6 +444,7 @@ class|erp.access.application.PolicyRepository$DefaultImpls
 class|erp.access.application.ProfileAdministrationService
 class|erp.access.application.ProfileAdministrationServiceKt
 class|erp.access.application.ProfileRepository
+class|erp.access.application.RouteAccess
 class|erp.access.application.TeamAdministrationService
 class|erp.access.application.TeamAdministrationServiceKt
 class|erp.access.application.TeamQuery

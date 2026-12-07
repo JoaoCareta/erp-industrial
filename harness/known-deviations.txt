@@ -4,12 +4,6 @@
 batchesUseInChunk|JdbcInternalCosts.kt: override fun estimates(plant: PlantId, orders: Collection<UUID>): Map<UUID, BigDecimal> = orders.chunked(250).flatMap { ids ->
 batchesUseInChunk|JdbcSalesChannels.kt: override fun activeTerms(plant: PlantId, products: Collection<UUID>): List<ChannelTerms> = products.chunked(250).flatMap { ids ->
 batchesUseInChunk|ProductionRows.kt: internal const val CHUNK = 500
-controllersOnlyConvert|AccessWeb.kt: val sector = if (required.sector) variables[""] as String else null
-controllersOnlyConvert|AccessWeb.kt: if (required.group) authorization.requireGroup(actor, it, plant) else authorization.require(actor, it, plant, sector)
-controllersOnlyConvert|UnitProjectionGuard.kt: if (handler !is HandlerMethod) return true
-controllersOnlyConvert|UnitProjectionGuard.kt: if (handler.hasMethodAnnotation(ScopedProjection::class.java)) return true
-controllersOnlyConvert|UnitProjectionGuard.kt: if (authorization.managed(actor, plant)) forbidden()
-controllersOnlyConvert|UnitProjectionGuard.kt: if (module == UnitModule.ADMINISTRATION) {
 controllersOnlyConvert|StockController.kt: if (!scope.shows(Permission.STOCK_COSTS)) forbidden()
 controllersOnlyConvert|PurchaseController.kt: page.map { purchase -> json.valueToTree<ObjectNode>(purchase).apply { if (!prices) remove("") } }
 controllersOnlyConvert|CostControllers.kt: private fun RecordScope.visibleFields() = CostFields.of(this).takeUnless { legacy }

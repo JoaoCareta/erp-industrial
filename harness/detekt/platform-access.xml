@@ -17,6 +17,5 @@
     <ID>CyclomaticComplexMethod:PersonAdministrationService.kt:PersonAdministrationService$private fun setTeams</ID>
     <ID>CyclomaticComplexMethod:PersonAdministrationService.kt:PersonAdministrationService$private fun validated: AdminPerson?</ID>
     <ID>CyclomaticComplexMethod:TeamAdministrationService.kt:TeamAdministrationService$private fun saved: AdminTeam</ID>
-    <ID>CyclomaticComplexMethod:UnitProjectionGuard.kt:UnitProjectionGuard$override fun preHandle: Boolean</ID>
   </CurrentIssues>
 </SmellBaseline>

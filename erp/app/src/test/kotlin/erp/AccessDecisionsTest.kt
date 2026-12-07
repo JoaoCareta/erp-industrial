@@ -1,6 +1,7 @@
 package erp
 
 import erp.access.api.Permission
+import erp.access.api.UnitModule
 import erp.access.application.AuthorizationService
 import erp.access.application.WorkContextQuery
 import erp.shared.kernel.Actor
@@ -63,16 +64,18 @@ class AccessDecisionsTest @Autowired constructor(
         assertEquals("Ana", access.require(actor, Permission.BOARD_OPEN, unit, "corte").actorName)
         assertEquals(setOf("corte"), access.scopeForPerson(unit, member, Permission.BOARD_OPEN).sectors)
         assertTrue(access.availableScope(actor, Permission.BOARD_REPORT, unit).sectors.isEmpty())
-        denied { access.requireUnprojected(actor, unit, "stock") }
-        denied { access.requireUnprojected(actor, unit, "inexistente") }
+        denied { access.requireWholeRecords(actor, unit, UnitModule.STOCK) }
+        denied { access.requireWholeRecords(actor, unit, null) }
+        denied { access.requireWholeRecords(actor, unit, UnitModule.ADMINISTRATION) }
         grant("stock.open")
         grant("stock.data.costs")
         assertTrue(access.unitScope(actor, Permission.STOCK_OPEN, unit).unrestricted)
-        denied { access.requireUnprojected(actor, unit, "stock") }
+        denied { access.requireWholeRecords(actor, unit, UnitModule.STOCK) }
         grant("stock.data.people")
-        access.requireUnprojected(actor, unit, "stock")
+        access.requireWholeRecords(actor, unit, UnitModule.STOCK)
         db.update("update user_policy set administrator=true where account_id=? and plant_id=?", member, plant)
-        access.requireUnprojected(actor, unit, "stock")
+        access.requireWholeRecords(actor, unit, UnitModule.STOCK)
+        access.requireWholeRecords(actor, unit, UnitModule.ADMINISTRATION)
         assertEquals(GroupId("mundo-eduk"), access.requireAdmin(actor, unit))
     }
 
@@ -91,7 +94,7 @@ class AccessDecisionsTest @Autowired constructor(
         denied { access.availableScope(token, Permission.TEAM_OPEN, PlantId("birigui")) }
         assertTrue(access.availableScope(token(admin), Permission.BOARD_OPEN, unit).unrestricted)
         denied { access.scope(token(member), Permission.COSTS_OPEN, unit) }
-        access.requireUnprojected(token(member), unit, "team")
+        access.requireWholeRecords(token(member), unit, UnitModule.PLANNING)
     }
 
     @Test fun unitWriteFlagsFollowTheSameActionsAndFieldsAsTheServer() {

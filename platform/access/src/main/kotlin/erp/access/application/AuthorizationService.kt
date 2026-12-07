@@ -11,6 +11,8 @@ import erp.access.api.PlantAccess
 import erp.access.api.PlantDirectory
 import erp.access.api.PlantLock
 import erp.access.api.RecordScope
+import erp.access.api.RequiresAction
+import erp.access.api.UnitModule
 import erp.access.domain.AuditAction
 import erp.access.domain.Authority
 import erp.access.domain.DEFAULT_TIME_ZONE
@@ -18,7 +20,7 @@ import erp.access.domain.OPERATIONS_ADMINISTRATION
 import erp.access.domain.TeamMember
 import erp.access.domain.WorkContext
 import erp.access.domain.WorkUnit
-import erp.access.domain.opensUnprojected
+import erp.access.domain.wholeRecordsDenial
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -34,6 +36,21 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
+
+/**
+ * As ações de [RequiresAction], exigidas antes do handler na ordem declarada; vale a última concessão. Com
+ * [RequiresAction.group], cada ação vale em todas as unidades do grupo; com [RequiresAction.sector], no setor da rota.
+ */
+@Service
+class RouteAccess(private val authorization: AuthorizationService) {
+    fun require(actor: Actor, plant: PlantId, route: RequiresAction, sector: String?): PlantAccess {
+        val within = if (route.sector) checkNotNull(sector) { "Rota sem o setor" } else null
+        val group = route.group
+        return route.actions.map {
+            if (group) authorization.requireGroup(actor, it, plant) else authorization.require(actor, it, plant, within)
+        }.last()
+    }
+}
 
 /** Registra negativas em transação própria, para que sobrevivam ao rollback do comando negado. */
 @Service
@@ -121,13 +138,11 @@ class AuthorizationService(private val policies: PolicyRepository, private val d
         return policies.load(account, plant)?.scope(action) ?: notFound("Pessoa não encontrada")
     }
 
-    /**
-     * Rota sem projeção por registro: a conta gerenciada precisa abrir o módulo na fábrica inteira e ver todos os seus campos.
-     * Contas legadas e administradores seguem só a ação exigida pela rota.
-     */
+    /** Rota de unidade sem projeção por registro, do [module] declarado no controller: ver [wholeRecordsDenial]. */
     @Transactional(readOnly = true)
-    fun requireUnprojected(actor: Actor, plant: PlantId, module: String) {
-        if (!authority(actor, plant).opensUnprojected(module)) denials.deny(actor, module, plant.value)
+    fun requireWholeRecords(actor: Actor, plant: PlantId, module: UnitModule?) {
+        val denied = authority(actor, plant).wholeRecordsDenial(module) ?: return
+        denials.deny(actor, denied, plant.value)
     }
 
     /** Sem setor, a ação precisa valer na fábrica inteira; com setor, naquele setor. */

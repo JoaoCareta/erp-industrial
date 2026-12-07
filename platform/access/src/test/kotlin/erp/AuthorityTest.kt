@@ -1,6 +1,7 @@
 package erp
 
 import erp.access.api.Permission
+import erp.access.api.UnitModule
 import erp.access.domain.Authority
 import erp.access.domain.Decision
 import erp.access.domain.OPERATIONS_ADMINISTRATION
@@ -11,6 +12,8 @@ import erp.access.domain.WorkUnit
 import erp.access.domain.groupWideOnly
 import erp.access.domain.opensUnprojected
 import erp.access.domain.visibleActions
+import erp.access.domain.wholeRecordsDenial
+import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.keyed
 import erp.shared.kernel.stored
@@ -194,5 +197,18 @@ class AuthorityTest {
             groupWideOnly(listOf(unit("a", edit, publish, "board.open"), unit("b", publish)), listOf("a", "b")).map { it.actions },
         )
         assertEquals(emptyList<WorkUnit>(), groupWideOnly(emptyList(), listOf("a")))
+    }
+
+    /** Volta ao 10/10, 4.10: o que barra uma rota de unidade que devolve registros completos. */
+    @Test fun aWholeRecordRouteNeedsTheModuleOrTheAdministrator() {
+        val legacy = base.copy(managed = false)
+        assertEquals(null, legacy.wholeRecordsDenial(null))
+        assertThrows<DomainError.Forbidden> { base.wholeRecordsDenial(null) }
+        assertEquals(Permission.ADMIN_OPEN.key, base.wholeRecordsDenial(UnitModule.ADMINISTRATION))
+        assertEquals(Permission.ADMIN_OPEN.key, legacy.wholeRecordsDenial(UnitModule.ADMINISTRATION))
+        assertEquals(null, base.copy(administrator = true).wholeRecordsDenial(UnitModule.ADMINISTRATION))
+        assertEquals("planning", base.wholeRecordsDenial(UnitModule.PLANNING))
+        assertEquals(null, base.copy(personal = listOf(on("planning.open"))).wholeRecordsDenial(UnitModule.PLANNING))
+        assertEquals(null, legacy.wholeRecordsDenial(UnitModule.PLANNING))
     }
 }

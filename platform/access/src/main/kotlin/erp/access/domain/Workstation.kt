@@ -1,6 +1,8 @@
 package erp.access.domain
 
 import erp.access.api.Permission
+import erp.access.api.UnitModule
+import erp.shared.kernel.forbidden
 
 /** Ações da estação de trabalho: a conta gerenciada vê o que a política anuncia; a legada, as ações antigas e a administração. */
 fun Authority.visibleActions(legacy: List<String>): List<String> = when {
@@ -18,6 +20,17 @@ fun Authority.opensUnprojected(module: String): Boolean {
     val model = PermissionCatalog.modules.find { it.id == module } ?: return false
     val grant = scope("$module.open")
     return grant.unrestricted && model.fields.all { grant.allowsField(it.key) }
+}
+
+/**
+ * A chave a negar numa rota de unidade que devolve registros completos, ou nula quando a conta passa. A administração exige o
+ * administrador; os demais módulos, abri-lo inteiro ([opensUnprojected]). Sem módulo declarado, a rota falha fechada para a
+ * conta gerenciada, sem auditoria: é a marca que falta no controller, não uma negativa de acesso.
+ */
+fun Authority.wholeRecordsDenial(module: UnitModule?): String? = when {
+    module == null -> if (managed) forbidden() else null
+    module == UnitModule.ADMINISTRATION -> Permission.ADMIN_OPEN.key.takeUnless { administrator }
+    else -> module.key.takeUnless { opensUnprojected(module.key) }
 }
 
 /**

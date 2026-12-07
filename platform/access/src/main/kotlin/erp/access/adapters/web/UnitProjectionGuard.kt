@@ -1,7 +1,6 @@
 package erp.access.adapters.web
 
 import erp.access.api.ScopedProjection
-import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
 import erp.access.application.AuthorizationService
 import erp.shared.kernel.Actor
@@ -22,26 +21,24 @@ import org.springframework.web.servlet.HandlerMapping
  */
 class UnitProjectionGuard(private val authorization: AuthorizationService) : HandlerInterceptor {
     override fun preHandle(request: HttpServletRequest, response: HttpServletResponse, handler: Any): Boolean {
-        if (handler !is HandlerMethod) return true
-        val jwt = (request.userPrincipal as? Authentication)?.principal as? Jwt
-        if (jwt == null) {
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED)
-            return false
-        }
-        val variables = request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) as? Map<*, *>
-        val plant = PlantId(variables?.get("plant") as? String ?: forbidden())
-        if (handler.hasMethodAnnotation(ScopedProjection::class.java)) return true
-        val actor = Actor(jwt.issuer?.toString().orEmpty(), jwt.subject)
-        val module = handler.beanType.getAnnotation(UnitRoutes::class.java)?.module
-        if (module == null) {
-            if (authorization.managed(actor, plant)) forbidden()
-            return true
-        }
-        if (module == UnitModule.ADMINISTRATION) {
-            authorization.requireAdmin(actor, plant)
-            return true
-        }
-        authorization.requireUnprojected(actor, plant, module.key)
+        val method = handler as? HandlerMethod ?: return true
+        val jwt = (request.userPrincipal as? Authentication)?.principal as? Jwt ?: return unauthorized(response)
+        guard(method, Actor(jwt.issuer?.toString().orEmpty(), jwt.subject), request.plant())
         return true
+    }
+
+    private fun guard(method: HandlerMethod, actor: Actor, plant: PlantId) {
+        val scoped = method.getMethodAnnotation(ScopedProjection::class.java)
+        if (scoped == null) authorization.requireWholeRecords(actor, plant, method.beanType.getAnnotation(UnitRoutes::class.java)?.module)
+    }
+
+    private fun HttpServletRequest.plant(): PlantId {
+        val variables = getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) as? Map<*, *>
+        return PlantId(variables?.get("plant") as? String ?: forbidden())
+    }
+
+    private fun unauthorized(response: HttpServletResponse): Boolean {
+        response.sendError(HttpServletResponse.SC_UNAUTHORIZED)
+        return false
     }
 }
