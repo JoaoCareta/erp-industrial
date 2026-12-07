@@ -1126,6 +1126,19 @@ class ProductionOrderTest @Autowired constructor(
         )
     }
 
+    /** Volta ao 10/10, 3.7: a lista de vendas lê o saldo de todos os produtos numa consulta; quem nunca teve kit mostra zero. */
+    @Test fun salesListEveryProductBalanceInOneRead() {
+        val products = (1..3).map { item(Kind.PRODUCT, "Kit $it") }
+        products.take(2).forEachIndexed { index, id ->
+            put("/api/units/$plant/sales/products/$id/opening/${UUID.randomUUID()}", mapOf("quantity" to index + 4))
+        }
+        val listed = get("/api/units/$plant/sales/products").associate {
+            it["productId"].stringValue() to
+                it["balance"]["available"].intValue()
+        }
+        assertEquals(listOf(4, 5, 0), products.map { listed[it.toString()] })
+    }
+
     /** Caracterização (0.6): a OS de kits não aceita conferência de zero kits. */
     @Test fun kitReceiptNeedsAtLeastOneKit() {
         publish()

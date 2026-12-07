@@ -109,6 +109,9 @@ interface InternalLots {
 interface FinishedAccounts {
     fun balance(plant: PlantId, product: UUID): KitBalance?
 
+    /** As contas de acabados que existem entre [products]. */
+    fun balances(plant: PlantId, products: Collection<UUID>): Map<UUID, KitBalance>
+
     /** Produtos com conta de acabados na fábrica, ou só [product] quando informado. */
     fun products(plant: PlantId, product: UUID?): Set<UUID>
 

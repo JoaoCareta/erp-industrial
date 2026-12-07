@@ -141,6 +141,9 @@ data class KitBalance(
 interface FinishedStock {
     fun balance(plant: PlantId, product: UUID): KitBalance
 
+    /** O saldo de cada produto pedido numa leitura só; o que nunca teve kit aparece zerado. */
+    fun balances(plant: PlantId, products: Collection<UUID>): Map<UUID, KitBalance>
+
     fun lock(plant: PlantId, product: UUID)
 
     fun receive(plant: PlantId, product: UUID, quantity: Int)

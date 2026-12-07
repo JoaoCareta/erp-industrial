@@ -103,8 +103,11 @@ class SalesService(
     private fun prices(scope: RecordScope, sale: Sale) = if (scope.shows(Permission.SALES_PRICES)) sale else sale.withoutPrices()
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun products(group: GroupId, plant: PlantId): List<ProductBalance> =
-        catalog.products(group).map { ProductBalance(it.id, it.name, stock.balance(plant, it.id)) }
+    fun products(group: GroupId, plant: PlantId): List<ProductBalance> {
+        val products = catalog.products(group)
+        val balances = stock.balances(plant, products.map { it.id })
+        return products.map { ProductBalance(it.id, it.name, balances.getValue(it.id)) }
+    }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun open(group: GroupId, plant: PlantId, product: UUID, request: UUID, kits: Int, actor: Actor): KitBalance {

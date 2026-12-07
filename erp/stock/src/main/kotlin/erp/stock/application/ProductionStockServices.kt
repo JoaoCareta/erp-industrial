@@ -88,6 +88,9 @@ class ReservationService(private val accounts: MaterialAccounts, private val res
 class FinishedStockService(private val accounts: FinishedAccounts) : FinishedStock {
     override fun balance(plant: PlantId, product: UUID): KitBalance = accounts.balance(plant, product) ?: KitBalance(0, 0, 0)
 
+    override fun balances(plant: PlantId, products: Collection<UUID>): Map<UUID, KitBalance> =
+        accounts.balances(plant, products).let { found -> products.associateWith { found[it] ?: KitBalance(0, 0, 0) } }
+
     @Transactional(propagation = MANDATORY)
     override fun lock(plant: PlantId, product: UUID) = accounts.lock(plant, product)
 

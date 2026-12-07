@@ -2,6 +2,7 @@ package erp.stock.adapters.persistence
 
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
 import erp.stock.api.AssemblyEffect
 import erp.stock.api.KitBalance
@@ -22,6 +23,19 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
         plant.value,
         product,
     ).singleOrNull()
+
+    override fun balances(plant: PlantId, products: Collection<UUID>): Map<UUID, KitBalance> = products.chunked(IN_CHUNK).flatMap { chunk ->
+        db.query(
+            """select product_id,opening,produced,sold+sale_returned,disputed,sale_reserved,sale_returned from finished_stock
+                where plant_id=? and product_id in (${chunk.joinToString(",") { "?" }})""",
+            { row, _ ->
+                row.getObject(1, UUID::class.java) to
+                    KitBalance(row.getLong(2), row.getLong(3), row.getLong(4), row.getLong(5), row.getLong(6), row.getLong(7))
+            },
+            plant.value,
+            *chunk.toTypedArray(),
+        )
+    }.toMap()
 
     override fun products(plant: PlantId, product: UUID?): Set<UUID> = db.queryForList(
         "select product_id from finished_stock where plant_id=? and (? is null or product_id=?)",
