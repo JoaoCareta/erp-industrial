@@ -166,3 +166,4 @@ capsComeFromTheKernel|ExternalLot.kt: "Confira o terceiro e o preço unitário (
 capsComeFromTheKernel|InternalCost.kt: "Informe o custo total apurado da OS em reais, até R$ 100 bilhões"
 capsComeFromTheKernel|InternalCost.kt: "Informe um custo provisório em reais com até duas casas decimais, até R$ 1 bilhão"
 capsComeFromTheKernel|Sale.kt: "Informe um preço com até duas casas decimais, até R$ 1 bilhão"
+contractsAndFilesStaySmall|Permissions.kt tem 262 linhas

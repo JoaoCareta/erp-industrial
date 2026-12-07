@@ -320,6 +320,19 @@ class HarnessSelfTest {
         assertEquals(listOf(":erp:app declara :erp:costs-api sem importar"), violations)
     }
 
+    @Test fun contractsAndFilesStaySmall() {
+        val code = { lines: Int -> (1..lines).joinToString("\n") { "val v$it = $it" } }
+        val modules = graph(":erp:sales-api" to "", ":erp:stock" to "")
+        file("erp/sales-api/src/main/kotlin/A.kt", code(130))
+        file("erp/sales-api/src/main/kotlin/B.kt", code(130))
+        file("erp/stock/src/main/kotlin/Long.kt", code(251))
+        file("erp/stock/src/main/kotlin/Quiet.kt", "/*\n" + "\n".repeat(300) + "*/\n// nada\n" + code(250))
+        assertEquals(
+            listOf(":erp:sales-api tem 260 linhas", "Long.kt tem 251 linhas"),
+            ModuleGraphTest.contractsAndFilesStaySmall(modules).sorted(),
+        )
+    }
+
     @Test fun everyPermissionLiteralIsInTheCatalog() = assertCites(
         "orders.clsoe",
         PermissionKeysTest.everyPermissionLiteralIsInTheCatalog(listOf(file("KeyFixture.ts", "const key = \"orders.clsoe\";\n"))),
