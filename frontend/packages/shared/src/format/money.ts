@@ -1,14 +1,28 @@
+/** Pontos-base no todo: 10.000 pontos são 100%. Taxas de canal trafegam em pontos-base. */
+export const WHOLE_BPS = 10_000;
+const WHOLE = BigInt(WHOLE_BPS);
+/** Casas dos centavos. */
+const CENT_DIGITS = 2;
+/** A metade do divisor, no arredondamento ao mais próximo. */
+const HALVES = 2n;
+
+/** Divide arredondando ao mais próximo, a metade exata para cima (como o `HALF_UP` do back), para quocientes positivos. */
+const rounded = (numerator: bigint, denominator: bigint) => (numerator + denominator / HALVES) / denominator;
+
 /** Valores comerciais chegam como texto decimal. Preserva cada centavo, inclusive além do inteiro seguro. */
 export function minorUnits(value: string): bigint {
   const [whole, fraction = ""] = value.replace(/^-/, "").split(".");
-  const units = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0").slice(0, 2));
+  const units = BigInt(whole) * 100n + BigInt(fraction.padEnd(CENT_DIGITS, "0").slice(0, CENT_DIGITS));
   return value.startsWith("-") ? -units : units;
 }
 
 export function formatCents(units: bigint): string {
   const absolute = units < 0n ? -units : units;
   return (
-    (units < 0n ? "-" : "") + (absolute / 100n).toLocaleString("pt-BR") + "," + String(absolute % 100n).padStart(2, "0")
+    (units < 0n ? "-" : "") +
+    (absolute / 100n).toLocaleString("pt-BR") +
+    "," +
+    String(absolute % 100n).padStart(CENT_DIGITS, "0")
   );
 }
 
@@ -17,13 +31,31 @@ export function money(value: string): string {
   return "R$ " + formatCents(minorUnits(value));
 }
 
+/** Centavos como a tela os mostra: `R$ 1.234,50`. */
+export const currency = (cents: number | bigint) => "R$ " + formatCents(BigInt(cents));
+
+/** Pontos-base como a tela os mostra: `15,50%`. */
+export const percent = (bps: number | bigint) => formatCents(BigInt(bps)) + "%";
+
+/** A parte [bps] de [cents], arredondada ao centavo mais próximo, inclusive meio centavo exato (como o back). */
+export function portion(cents: number | bigint, bps: number): bigint {
+  return rounded(BigInt(cents) * BigInt(bps), WHOLE);
+}
+
+/** Percentual, em pontos-base, de [amount] sobre uma base positiva, inclusive resultados negativos. */
+export function percentageOf(amount: number | bigint, basis: number): bigint {
+  const value = BigInt(amount);
+  const share = rounded((value < 0n ? -value : value) * WHOLE, BigInt(basis));
+  return value < 0n ? -share : share;
+}
+
 /** Texto de um campo em reais: ponto vira vírgula, só dígitos e uma vírgula, no máximo duas casas. */
 export function moneyText(raw: string): string {
   const [whole, ...rest] = raw
     .replaceAll(".", ",")
     .replace(/[^\d,]/g, "")
     .split(",");
-  return rest.length ? whole + "," + rest.join("").slice(0, 2) : whole;
+  return rest.length ? whole + "," + rest.join("").slice(0, CENT_DIGITS) : whole;
 }
 
 /** Rascunho de um campo em reais enquanto se digita: `10,` vira `10.` e a vírgula final continua na tela. */

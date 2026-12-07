@@ -2,7 +2,6 @@ import { describe, expect, test } from "vitest";
 import {
   actualRate,
   asUnits,
-  currency,
   decimal,
   feeAt,
   isPartial,
@@ -11,9 +10,6 @@ import {
   offerInput,
   offerPrice,
   outcome,
-  percent,
-  percentageOf,
-  portion,
   rateKeys,
   rateLabels,
   settingChanges,
@@ -22,6 +18,7 @@ import {
   targetTerms,
   type Channel,
 } from "../packages/costs/src/domain/pricing";
+import { currency, percent, percentageOf, portion } from "../packages/shared/src/format/money";
 
 const channel: Channel = {
   id: "shopee",
@@ -80,10 +77,11 @@ describe("formatação e unidades", () => {
 
 describe("arredondamento", () => {
   test("portion arredonda ao centavo mais próximo, meio centavo para cima", () => {
-    expect(portion(2000, 2000)).toBe(400);
-    expect(portion(2, 2500)).toBe(1);
-    expect(portion(1, 4999)).toBe(0);
-    expect(portion(1, 5000)).toBe(1);
+    expect(portion(2000, 2000)).toBe(400n);
+    expect(portion(2, 2500)).toBe(1n);
+    expect(portion(1, 4999)).toBe(0n);
+    expect(portion(1, 5000)).toBe(1n);
+    expect(portion(5n, 5000)).toBe(3n);
   });
 
   test("percentageOf com resultados positivos, nulos e negativos", () => {
@@ -93,6 +91,7 @@ describe("arredondamento", () => {
     expect(percentageOf(0n, 2800)).toBe(0n);
     expect(percentageOf(-150n, 1000)).toBe(-1500n);
     expect(percentageOf(-2n, 3)).toBe(-6667n);
+    expect(percentageOf(150, 1000)).toBe(1500n);
   });
 });
 

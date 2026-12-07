@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { INT_MAX } from "@erp/shared/commands/intent";
 import { laserRows, totalMinutes, validLot, type LaserPiece, type LaserRow } from "../domain/laserPlan";
 
 const format = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
@@ -76,7 +77,7 @@ export function LaserPlanner({ pieces }: Readonly<{ pieces: LaserPiece[] }>) {
       <summary>Planejamento laser</summary>
       <label>
         Quantidade de kits{" "}
-        <input type="number" min="1" max="2147483647" step="1" value={lot} onChange={(e) => setLot(e.target.value)} />
+        <input type="number" min="1" max={INT_MAX} step="1" value={lot} onChange={(e) => setLot(e.target.value)} />
       </label>
       <LaserLoad rows={rows} kits={kits} />
     </details>

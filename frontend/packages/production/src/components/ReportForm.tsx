@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { INT_MAX } from "@erp/shared/commands/intent";
 import { parsePositiveDecimal } from "@erp/shared/domain/decimal";
 import type { MaterialUse, ReportData } from "../domain/execution";
 
@@ -16,7 +17,7 @@ export function ReportForm({ materials, available, save }: Readonly<Props>) {
   const [material, setMaterial] = useState<MaterialUse | undefined>();
   const [amount, setAmount] = useState("");
   const [error, setError] = useState("");
-  const max = Math.min(Number(available), 2147483647);
+  const max = Math.min(Number(available), INT_MAX);
   function submit(e: React.FormEvent) {
     e.preventDefault();
     const quantity = Number(pieces || 0);

@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import { orderNumber } from "@erp/production";
+import { INT_MAX } from "@erp/shared/commands/intent";
 import { kits } from "@erp/shared/format/quantity";
 import { routes } from "@erp/shared/navigation/routes";
 import { useRead } from "@erp/shared/reads/useRead";
@@ -94,7 +95,7 @@ export function AssemblySeparation({ productId, version, capacity, refresh }: Re
                 ref={input}
                 type="number"
                 min="1"
-                max="2147483647"
+                max={INT_MAX}
                 step="1"
                 required
                 disabled={!order}

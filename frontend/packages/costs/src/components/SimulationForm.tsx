@@ -1,12 +1,12 @@
 import React, { useRef, useState } from "react";
-import { minorUnits, money, moneyText, moneyValue } from "@erp/shared/format/money";
+import { currency, minorUnits, money, moneyText, moneyValue } from "@erp/shared/format/money";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { costPaths, saveStageRates, simulate, type CostedProduct, type Quote } from "../api";
 import { formText } from "@erp/shared/ui/forms";
-import { currency, type CostInputs } from "../domain/pricing";
+import type { CostInputs } from "../domain/pricing";
 
 /** O custo calculado e os parâmetros que o geraram, reaproveitados na sugestão de preço por margem. */
 export type Costing = { quote: Quote; inputs: CostInputs };

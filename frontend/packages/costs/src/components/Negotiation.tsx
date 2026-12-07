@@ -1,20 +1,9 @@
 import React, { useState } from "react";
-import { moneyDraft, moneyText } from "@erp/shared/format/money";
+import { currency, moneyDraft, moneyText, percent, percentageOf } from "@erp/shared/format/money";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { simulate } from "../api";
-import {
-  asUnits,
-  currency,
-  decimal,
-  negotiate,
-  percent,
-  percentageOf,
-  switchMode,
-  type Channel,
-  type Offer,
-  type Target,
-} from "../domain/pricing";
+import { asUnits, decimal, negotiate, switchMode, type Channel, type Offer, type Target } from "../domain/pricing";
 import { useEditorSlots, type EditorSlots } from "./ChannelEditor";
 import type { PricingProps } from "./ChannelPricing";
 import { PriceSummary } from "./PriceSummary";
@@ -86,7 +75,7 @@ function Difference({ difference, reference }: Readonly<{ difference: number | n
       <strong>
         {amount === null || reference === null
           ? "—"
-          : currency(amount) + " · " + percent(percentageOf(BigInt(amount), reference))}
+          : currency(amount) + " · " + percent(percentageOf(amount, reference))}
       </strong>
     </div>
   );

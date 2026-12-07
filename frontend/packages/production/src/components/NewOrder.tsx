@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { refusalDetail } from "@erp/shared/api/http";
+import { INT_MAX } from "@erp/shared/commands/intent";
 import { useIdempotentCommand } from "@erp/shared/commands/useIdempotentCommand";
 import { integerFormat } from "@erp/shared/format/quantity";
 import { routes } from "@erp/shared/navigation/routes";
@@ -121,7 +122,7 @@ function CreateForm({ save }: Readonly<{ save: (data: CreateOrder, productName: 
             type="number"
             inputMode="numeric"
             min="1"
-            max="2147483647"
+            max={INT_MAX}
             step="1"
             required
             value={quantity}

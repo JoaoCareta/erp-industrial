@@ -1,5 +1,5 @@
 import type { components } from "@erp/shared/api/schema";
-import { formatCents, minorUnits } from "@erp/shared/format/money";
+import { WHOLE_BPS, minorUnits, percentageOf, portion } from "@erp/shared/format/money";
 
 export const rateLabels = { commission: "Comissão", fixed: "Taxa fixa", payment: "Meio de pagamento", tax: "Imposto" };
 export type RateKey = keyof typeof rateLabels;
@@ -29,27 +29,12 @@ export type Setting = RateKey | "rates" | "ref" | "fixedOverride";
 export type SingleSetting = Exclude<Setting, "rates">;
 
 export const decimal = (cents: number) => (cents / 100).toFixed(2);
-export const currency = (cents: number | bigint) => "R$ " + formatCents(BigInt(cents));
-export const percent = (bps: number | bigint) => formatCents(BigInt(bps)) + "%";
 export const isPercent = (key: SingleSetting) => key === "commission" || key === "payment" || key === "tax";
 
 export function asUnits(raw: string, max = 999999999999999): number | null {
   if (!/^\d{1,13}(?:\.\d{1,2})?$/.test(raw)) return null;
   const units = Number(minorUnits(raw));
   return units <= max ? units : null;
-}
-
-/** Arredonda cada dedução percentual ao centavo mais próximo, inclusive meio centavo exato. */
-export function portion(cents: number, bps: number) {
-  return Number((BigInt(cents) * BigInt(bps) + 5000n) / 10000n);
-}
-
-/** Percentual de uma base positiva, inclusive resultados negativos, com duas casas. */
-export function percentageOf(amount: bigint, basis: number) {
-  const denominator = BigInt(basis);
-  const magnitude = amount < 0n ? -amount : amount;
-  const rounded = (magnitude * 10000n + denominator / 2n) / denominator;
-  return amount < 0n ? -rounded : rounded;
 }
 
 export function actualRate(channel: Channel, key: RateKey) {
@@ -59,7 +44,7 @@ export function actualRate(channel: Channel, key: RateKey) {
 export function feeAt(channel: Channel, key: RateKey, price: number | null) {
   const rate = actualRate(channel, key);
   if (rate === null || price === null) return null;
-  return key === "fixed" ? rate : portion(price, rate);
+  return key === "fixed" ? rate : Number(portion(price, rate));
 }
 
 export function settingValue(channel: Channel, key: SingleSetting) {
@@ -71,7 +56,7 @@ export function settingChanges(channel: Channel, keys: readonly SingleSetting[],
   const fields: Partial<Record<SingleSetting, number | null>> = {};
   for (const key of keys) {
     const raw = read(key);
-    const value = asUnits(raw, isPercent(key) ? 10000 : undefined);
+    const value = asUnits(raw, isPercent(key) ? WHOLE_BPS : undefined);
     if (raw !== "" && (value === null || (key === "ref" && value === 0))) return null;
     if (value !== settingValue(channel, key)) fields[key] = value;
   }
@@ -86,13 +71,13 @@ export function offerPrice(offer: Offer, ref: number | null, driver: number | nu
   if (offer.mode === "price") return driver;
   if (offer.mode === "margin") return target;
   if (ref !== null && offer.converted?.reference === ref) return offer.converted.price;
-  return driver !== null && ref !== null ? portion(ref, 10000 - driver) : null;
+  return driver !== null && ref !== null ? Number(portion(ref, WHOLE_BPS - driver)) : null;
 }
 
 /** O percentual exibido tem duas casas: ao passar para desconto, preserva os centavos negociados até a edição. */
 export function switchMode(next: Offer["mode"], ref: number | null, price: number | null): Offer {
   if (next === "discount" && ref !== null && price !== null && price <= ref) {
-    const discount = Number(percentageOf(BigInt(ref - price), ref));
+    const discount = Number(percentageOf(ref - price, ref));
     return { mode: next, input: decimal(discount), converted: { reference: ref, price } };
   }
   if (next === "price") return { mode: next, input: price === null ? undefined : decimal(price) };
@@ -123,7 +108,7 @@ export function negotiate(
 ) {
   const input = offerInput(offer, channel.ref);
   // "599." é a vírgula recém-digitada: o campo a mantém, o cálculo a ignora.
-  const driver = asUnits(input.replace(/\.$/, ""), offer.mode === "price" ? undefined : 10000);
+  const driver = asUnits(input.replace(/\.$/, ""), offer.mode === "price" ? undefined : WHOLE_BPS);
   const rates = rateKeys.map((key) => actualRate(channel, key));
   const key = JSON.stringify([cost?.inputs ?? null, channel.id, rates, input]);
   const price = offerPrice(offer, channel.ref, driver, target?.key === key ? target.price : null);

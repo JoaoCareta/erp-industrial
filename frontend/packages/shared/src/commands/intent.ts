@@ -13,7 +13,10 @@ export function isKey(value: unknown): value is string {
   return typeof value === "string" && /^[\w-]{1,128}$/.test(value);
 }
 
-export function isInteger(value: unknown, min: number, max = 2147483647): value is number {
+/** O maior inteiro que a API aceita num campo inteiro: o `Int` do back. */
+export const INT_MAX = 2_147_483_647;
+
+export function isInteger(value: unknown, min: number, max = INT_MAX): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
 }
 

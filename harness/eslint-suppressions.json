@@ -19,17 +19,12 @@
       "count": 1
     }
   },
-  "packages/costs/src/components/Negotiation.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "packages/costs/src/domain/pricing.ts": {
     "@typescript-eslint/no-magic-numbers": {
-      "count": 8
+      "count": 1
     },
     "no-restricted-syntax": {
-      "count": 5
+      "count": 1
     }
   },
   "packages/dashboard/src/components/ShiftDashboard.tsx": {
@@ -52,11 +47,6 @@
       "count": 2
     }
   },
-  "packages/engineering/src/domain/laserPlan.ts": {
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 1
-    }
-  },
   "packages/engineering/src/domain/materialFile.ts": {
     "@typescript-eslint/no-magic-numbers": {
       "count": 2
@@ -77,11 +67,6 @@
       "count": 1
     }
   },
-  "packages/production/src/components/ReportForm.tsx": {
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 1
-    }
-  },
   "packages/production/src/domain/execution.ts": {
     "@typescript-eslint/no-magic-numbers": {
       "count": 1
@@ -92,14 +77,6 @@
   },
   "packages/production/src/domain/intents.ts": {
     "@typescript-eslint/no-magic-numbers": {
-      "count": 2
-    }
-  },
-  "packages/sales/src/domain/terms.ts": {
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 2
-    },
-    "no-restricted-syntax": {
       "count": 2
     }
   },
@@ -116,11 +93,6 @@
   "packages/shared/src/format/dates.ts": {
     "@typescript-eslint/no-magic-numbers": {
       "count": 5
-    }
-  },
-  "packages/shared/src/format/money.ts": {
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 4
     }
   },
   "packages/shared/src/format/quantity.ts": {

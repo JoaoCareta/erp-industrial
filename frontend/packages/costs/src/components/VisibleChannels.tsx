@@ -1,5 +1,6 @@
 import React from "react";
-import { currency, percent, rateKeys, rateLabels, type Channel } from "../domain/pricing";
+import { currency, percent } from "@erp/shared/format/money";
+import { rateKeys, rateLabels, type Channel } from "../domain/pricing";
 
 function Rates({ channel }: Readonly<{ channel: Channel }>) {
   return (
