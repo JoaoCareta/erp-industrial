@@ -187,9 +187,11 @@ class MaterialWindowQuery(private val stock: MaterialStock, private val windows:
     override fun between(group: GroupId, plant: PlantId, start: Instant, end: Instant): MaterialWindow {
         val ledger = windows.totals(plant, start, end)
         val held = windows.reservedByMaterial(plant)
+        val untouched = LedgerTotals(BigDecimal.ZERO, BigDecimal.ZERO, null)
         val rows = stock.list(group, plant).map { item ->
-            val physical = ledger[item.id]?.physical ?: BigDecimal.ZERO
-            val consumed = ledger[item.id]?.consumed ?: BigDecimal.ZERO
+            val totals = ledger[item.id] ?: untouched
+            val physical = totals.physical
+            val consumed = totals.consumed
             val reserved = held[item.id] ?: BigDecimal.ZERO
             MaterialBalance(
                 item.id,

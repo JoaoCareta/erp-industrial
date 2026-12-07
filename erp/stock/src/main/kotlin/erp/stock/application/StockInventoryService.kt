@@ -89,7 +89,7 @@ class StockInventoryService(
                     it.copy(actorName = null)
                 }
             },
-            openingCost = if (costs) openingCosts.unitCosts(plant, setOf(material))[material]?.let { Money.of(it).toString() } else null,
+            openingCost = if (costs) openingCost(plant, material) else null,
             showsCosts = costs,
         )
     }
@@ -105,4 +105,7 @@ class StockInventoryService(
     }
 
     fun photo(group: GroupId, item: UUID): ItemPhoto = catalog.photo(group, item)
+
+    private fun openingCost(plant: PlantId, material: UUID): String? =
+        openingCosts.unitCosts(plant, setOf(material))[material]?.let { Money.of(it).toString() }
 }

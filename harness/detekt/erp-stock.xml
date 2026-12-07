@@ -2,7 +2,5 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>CyclomaticComplexMethod:MaterialLedgerService.kt:MaterialWindowQuery$@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ) override fun between: MaterialWindow</ID>
-    <ID>CyclomaticComplexMethod:StockInventoryService.kt:StockInventoryService$fun balance: Balance</ID>
   </CurrentIssues>
 </SmellBaseline>
