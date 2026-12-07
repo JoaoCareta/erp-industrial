@@ -13,6 +13,7 @@ import erp.stock.api.ReservationRelease
 import erp.stock.application.MaterialAccounts
 import erp.stock.application.NewMovement
 import erp.stock.domain.LedgerEntry
+import erp.stock.domain.ReservableAccount
 import erp.stock.domain.StockAccount
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
@@ -57,6 +58,30 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
 
     override fun lock(plant: PlantId, material: UUID) =
         db.query("select * from stock_account where plant_id=? and material_id=? for update", account, plant.value, material).singleOrNull()
+
+    override fun lockForReservation(plant: PlantId, materials: Collection<UUID>): Map<UUID, ReservableAccount> =
+        materials.sorted().chunked(IN_CHUNK).flatMap { chunk ->
+            val marks = chunk.joinToString(",") { "?" }
+            val units = db.query(
+                "select material_id,unit_id from stock_account where plant_id=? and material_id in ($marks) order by material_id for update",
+                { row, _ -> row.getObject(1, UUID::class.java) to row.getObject(2, UUID::class.java) },
+                plant.value,
+                *chunk.toTypedArray(),
+            )
+            val free = db.query(
+                """select material_id,sum(quantity) from (
+                    select material_id,quantity from stock_movement where plant_id=? and material_id in ($marks)
+                    union all
+                    select material_id,-(quantity - consumed - relinquished) from stock_reservation where plant_id=? and material_id in ($marks)
+                ) balance group by material_id""",
+                { row, _ -> row.getObject(1, UUID::class.java) to row.getBigDecimal(2) },
+                plant.value,
+                *chunk.toTypedArray(),
+                plant.value,
+                *chunk.toTypedArray(),
+            ).toMap()
+            units.map { (material, unit) -> material to ReservableAccount(unit, free[material] ?: BigDecimal.ZERO) }
+        }.toMap()
 
     override fun keyed(plant: PlantId, material: UUID, keys: Collection<UUID>): List<LedgerEntry> {
         val marks = keys.joinToString(",") { "?" }

@@ -14,6 +14,7 @@ import erp.stock.api.ReservationRelease
 import erp.stock.api.Separation
 import erp.stock.domain.InternalLot
 import erp.stock.domain.LedgerEntry
+import erp.stock.domain.ReservableAccount
 import erp.stock.domain.StockAccount
 import java.math.BigDecimal
 import java.time.Instant
@@ -43,6 +44,9 @@ interface MaterialAccounts {
 
     /** Bloqueia a conta; serializa todos os lançamentos do material na fábrica. */
     fun lock(plant: PlantId, material: UUID): StockAccount?
+
+    /** Bloqueia de uma vez, na ordem dos materiais, as contas que existem entre [materials] e lê o saldo livre de cada uma. */
+    fun lockForReservation(plant: PlantId, materials: Collection<UUID>): Map<UUID, ReservableAccount>
 
     /** Os lançamentos do material cuja chave ou origem está em [keys], sem ler o resto do extrato. */
     fun keyed(plant: PlantId, material: UUID, keys: Collection<UUID>): List<LedgerEntry>

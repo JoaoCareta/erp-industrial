@@ -21,6 +21,7 @@ import erp.stock.domain.FinishedDebit
 import erp.stock.domain.allocateAssembly
 import erp.stock.domain.allocateLots
 import erp.stock.domain.requireLedgerQuantity
+import erp.stock.domain.reservable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation.MANDATORY
 import org.springframework.transaction.annotation.Transactional
@@ -36,14 +37,8 @@ class ReservationService(private val accounts: MaterialAccounts, private val res
     /** O chamador bloqueou a OS e conferiu que ela ainda é rascunho. */
     @Transactional(propagation = MANDATORY)
     override fun reserve(plant: PlantId, orderId: UUID, lines: List<ReservationLine>) {
-        for ((material, unit, quantity) in lines.sortedBy { it.materialId }) {
-            requireLedgerQuantity(quantity)
-            val account = lockAccount(plant, material)
-            ensureNoConflict(unit == account) { "A unidade de medida da ficha difere da unidade do estoque" }
-            val available = accounts.physical(plant, material) - accounts.reserved(plant, material)
-            ensureNoConflict(quantity <= available) { "Saldo disponível insuficiente para a reserva" }
-            reservations.insert(plant, material, orderId, quantity)
-        }
+        val locked = accounts.lockForReservation(plant, lines.map { it.materialId }.toSet())
+        for ((material, _, quantity) in reservable(lines, locked)) reservations.insert(plant, material, orderId, quantity)
     }
 
     /** A baixa reduz físico e reservado na mesma quantidade e vincula o movimento ao apontamento. */

@@ -4,6 +4,7 @@ import erp.shared.kernel.DomainError
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.stock.api.MovementKind
+import erp.stock.api.ReservationLine
 import erp.stock.api.Separation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -132,5 +133,21 @@ class StockDomainTest {
         for (text in listOf("35.901", "-1", "", "1e3", "1000000000.01")) {
             assertEquals(OpeningCost.INVALID, assertThrows<DomainError.Invalid>(text) { OpeningCost.change(null, text) }.message)
         }
+    }
+
+    /** Volta ao 10/10, 3.13: a reserva confere todas as linhas com as contas e saldos lidos de uma vez, na ordem dos materiais. */
+    @Test fun aReservationChecksEveryLineAgainstTheAccountsReadAtOnce() {
+        val (first, second) = listOf(id(), id()).sorted()
+        val accounts = mapOf(first to ReservableAccount(unit, BigDecimal("10")), second to ReservableAccount(unit, BigDecimal("3")))
+        val lines = listOf(ReservationLine(second, unit, BigDecimal("3")), ReservationLine(first, unit, BigDecimal("4")))
+        assertEquals(listOf(first, second), reservable(lines, accounts).map { it.materialId })
+        fun refused(vararg asked: ReservationLine) = assertThrows<DomainError.Conflict> { reservable(asked.toList(), accounts) }.message
+        assertEquals("Material sem saldo nesta fábrica", refused(ReservationLine(id(), unit, BigDecimal.ONE)))
+        assertEquals("A unidade de medida da ficha difere da unidade do estoque", refused(ReservationLine(first, id(), BigDecimal.ONE)))
+        assertEquals("Saldo disponível insuficiente para a reserva", refused(ReservationLine(second, unit, BigDecimal("3.000001"))))
+        assertEquals(
+            "Saldo disponível insuficiente para a reserva",
+            refused(ReservationLine(first, unit, BigDecimal("6")), ReservationLine(first, unit, BigDecimal("5"))),
+        )
     }
 }

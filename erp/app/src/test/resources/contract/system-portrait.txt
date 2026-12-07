@@ -971,7 +971,6 @@ class|erp.stock.application.NewMovement
 class|erp.stock.application.OpenedMaterialAccounts
 class|erp.stock.application.OpeningCostRepository
 class|erp.stock.application.ReservationService
-class|erp.stock.application.ReservationService$reserve-Bu12qUA$$inlined$sortedBy$1
 class|erp.stock.application.Reservations
 class|erp.stock.application.Separations
 class|erp.stock.application.StockCategory
@@ -987,6 +986,10 @@ class|erp.stock.domain.OpeningCost
 class|erp.stock.domain.Posting
 class|erp.stock.domain.Posting$Incoming
 class|erp.stock.domain.Posting$Reversal
+class|erp.stock.domain.ReservableAccount
+class|erp.stock.domain.ReservableAccountKt
+class|erp.stock.domain.ReservableAccountKt$reservable$$inlined$sortedBy$1
+class|erp.stock.domain.ReservableAccountKt$reservable$2$3
 class|erp.stock.domain.StockAccount
 resource|application.properties|9d0cb91c093bda22835f7aed18ea0106fc05c4bed4be30b980cafb26519f907c
 resource|db/callback/beforeEachMigrate.sql|a9077d6db1b7f2e37fbd4be56dcbcdd988f595d47a5fe73442690897c70819b0

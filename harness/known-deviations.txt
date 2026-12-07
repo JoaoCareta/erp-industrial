@@ -4,7 +4,6 @@
 batchesUseInChunk|JdbcInternalCosts.kt: override fun estimates(plant: PlantId, orders: Collection<UUID>): Map<UUID, BigDecimal> = orders.chunked(250).flatMap { ids ->
 batchesUseInChunk|JdbcSalesChannels.kt: override fun activeTerms(plant: PlantId, products: Collection<UUID>): List<ChannelTerms> = products.chunked(250).flatMap { ids ->
 batchesUseInChunk|ProductionRows.kt: internal const val CHUNK = 500
-noQueryInALoop|ReservationService.reserve lê MaterialAccounts.physical num laço
 noQueryInALoop|WorkContextQuery.context lê PolicyRepository.load num laço
 noQueryInALoop|WorkContextQuery.context lê AccountReader.legacyActions num laço
 noQueryInALoop|WorkContextQuery.context lê PolicyRepository.memberships num laço
@@ -24,8 +23,6 @@ refusalsAreBornInTheDomain|TeamAdministrationService.kt: ensureNoConflict(!teams
 refusalsAreBornInTheDomain|EngineeringServices.kt: ensureNoConflict(current.value.unitId == input.unitId || !stocked.stocked(current.id)) {
 refusalsAreBornInTheDomain|MaterialLedgerService.kt: conflict("Registre o inventário inicial antes de informar o custo")
 refusalsAreBornInTheDomain|MaterialLedgerService.kt: ensureNoConflict(!accounts.requestUsedByOtherMaterial(plant, posting.request, material)) {
-refusalsAreBornInTheDomain|ProductionStockServices.kt: ensureNoConflict(unit == account) { "A unidade de medida da ficha difere da unidade do estoque" }
-refusalsAreBornInTheDomain|ProductionStockServices.kt: ensureNoConflict(quantity <= available) { "Saldo disponível insuficiente para a reserva" }
 refusalsAreBornInTheDomain|ProductionStockServices.kt: ensureNoConflict(reservations.consume(plant, materialId, orderId, quantity)) { "Saldo reservado insuficiente para esta OS" }
 refusalsAreBornInTheDomain|ProductionStockServices.kt: accounts.lock(plant, material)?.unitId ?: conflict("Material sem saldo nesta fábrica")
 refusalsAreBornInTheDomain|ProductionStockServices.kt: ensureNoConflict(accounts.reserveSale(plant, product, quantity)) { "Saldo de acabados insuficiente" }
@@ -158,9 +155,6 @@ capsComeFromTheKernel|Sale.kt: "Informe um preço com até duas casas decimais, 
 contractsAndFilesStaySmall|Permissions.kt tem 256 linhas
 noQueryPerRow|DELETE /api/units/{plant}/user-administration/people/{id} repete select a.group_id from account a join plant p on p.group_id=a.group_id where p.id=? and a.id=? and a.active
 noQueryPerRow|DELETE /api/units/{plant}/user-administration/people/{id} repete select administrator from user_policy where plant_id=? and account_id=?
-noQueryPerRow|PUT /api/units/{plant}/production-orders/{id}/release repete select * from stock_account where plant_id=? and material_id=? for update
-noQueryPerRow|PUT /api/units/{plant}/production-orders/{id}/release repete select coalesce(sum(quantity - consumed - relinquished),0) from stock_reservation where plant_id=? and material_id=?
-noQueryPerRow|PUT /api/units/{plant}/production-orders/{id}/release repete select coalesce(sum(quantity),0) from stock_movement where plant_id=? and material_id=?
 noQueryPerRow|PUT /api/units/{plant}/user-administration/people/{id} repete select a.group_id from account a join plant p on p.group_id=a.group_id where p.id=? and a.id=? and a.active
 noQueryPerRow|PUT /api/units/{plant}/user-administration/people/{id} repete select administrator from user_policy where plant_id=? and account_id=?
 noQueryPerRow|PUT /api/units/{plant}/user-administration/people/{id} repete select permission_key,sector_id,decision from person_rule where plant_id=? and account_id=? order by permission_key,sector_scope
