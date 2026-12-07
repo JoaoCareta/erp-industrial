@@ -22,6 +22,9 @@ enum class Kind(override val key: String) : Keyed {
 
     override fun toString() = key
 
+    /** Somente matérias-primas têm classificação de subproduto: nos demais cadastros, a coluna gravada não vale. */
+    fun subproduct(stored: Boolean): Boolean? = stored.takeIf { this == MATERIAL }
+
     companion object {
         fun parse(text: String) = ensureNotNull(keyed<Kind>(text)) { "Tipo de cadastro desconhecido" }
     }

@@ -62,6 +62,13 @@ class EngineeringRulesTest {
         assertEquals("MDF já foi usado em outros registros. Desative o cadastro em vez de excluí-lo", used.message)
     }
 
+    /** Volta ao 10/10, 4.10: só a matéria-prima tem classificação de subproduto; a coluna dos demais é ignorada. */
+    @Test fun onlyAMaterialCarriesTheSubproductFlag() {
+        assertEquals(true, Kind.MATERIAL.subproduct(true))
+        assertEquals(false, Kind.MATERIAL.subproduct(false))
+        assertEquals(listOf(null, null, null, null), listOf(Kind.CATEGORY, Kind.UNIT, Kind.PRODUCT, Kind.PART).map { it.subproduct(true) })
+    }
+
     /** Volta ao 10/10, 4.6: material com estoque lançado não troca de unidade; os novos e os demais cadastros não têm a trava. */
     @Test fun aStockedMaterialKeepsItsUnit() {
         val other = material.value.copy(unitId = UUID.randomUUID())

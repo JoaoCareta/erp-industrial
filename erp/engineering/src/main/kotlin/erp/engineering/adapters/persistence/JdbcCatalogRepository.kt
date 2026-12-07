@@ -37,9 +37,10 @@ import java.util.UUID
 @Repository
 class JdbcCatalogRepository(private val db: JdbcTemplate) : CatalogRepository {
     private val mapper = RowMapper { row, _ ->
+        val kind = stored<Kind>(row.getString("kind"))
         Item(
             row.getObject("id", UUID::class.java),
-            stored<Kind>(row.getString("kind")),
+            kind,
             ItemInput(
                 row.getString("code"),
                 row.getString("name"),
@@ -47,7 +48,7 @@ class JdbcCatalogRepository(private val db: JdbcTemplate) : CatalogRepository {
                 row.getBoolean("active"),
                 row.getObject("category_id", UUID::class.java),
                 row.getObject("unit_id", UUID::class.java),
-                if (row.getString("kind") == Kind.MATERIAL.key) row.getBoolean("is_subproduct") else null,
+                kind.subproduct(row.getBoolean("is_subproduct")),
             ),
         )
     }
