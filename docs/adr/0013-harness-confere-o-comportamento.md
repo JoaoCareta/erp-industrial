@@ -26,7 +26,7 @@ Todo item do padrão que dá para reconhecer no código vira uma regra que repro
 | 7 | O `EXPLAIN` de cada `select` não varre tabela `GROWS` sem índice que sirva | `QueryChecks` (`readsUseAKey`) e `TableOwnershipTest.everyTableDeclaresItsGrowth` |
 | 7 | Lote só com `IN_CHUNK`; nenhuma porta de leitura chamada dentro de laço | `BoundariesTest.batchesUseInChunk`, `noQueryInALoop` |
 | 8 | `MagicNumber` também em `adapters/persistence` (só índices de coluna de 1 a 9) | `detekt-layers.yml` |
-| 8 | Constante com o mesmo nome em dois módulos, ou que repete um teto do kernel; teto escrito à mão numa mensagem | `scripts/test_code_rules.py` (`constantsHaveOneHome`, `capsComeFromTheKernel`) |
+| 8 | Constante com o mesmo nome em dois módulos, que repete um teto do kernel, ou o mesmo número com o mesmo conceito no nome em dois módulos; teto escrito à mão numa mensagem | `scripts/test_code_rules.py` (`constantsHaveOneHome`, `capsComeFromTheKernel`) |
 | 8 | Front: número solto (salvo 0, 1, -1 e 100), dinheiro formatado ou calculado fora de `@erp/shared`, e nenhum comentário cala regra (`noInlineConfig`) | `frontend/eslint.config.js` |
 | 8 | Módulo `-api` e arquivo Kotlin com até 250 linhas de código | `ModuleGraphTest.contractsAndFilesStaySmall` |
 

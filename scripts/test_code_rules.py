@@ -1,6 +1,7 @@
 """Regras do SonarCloud que nem o detekt nem o ESLint cobrem, checadas antes do push."""
 import ast
 import re
+from itertools import combinations
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,6 +16,8 @@ CONSTANT = re.compile(r'^\s*(?:(?:private|internal)\s+)?(?:const\s+)?val\s+([A-Z
 NUMBER = re.compile(r'^(?:BigDecimal\("(\d+)"\)|(\d[\d_]*)L?)$')
 # Teto escrito à mão numa mensagem: "R$ 1 bilhão", "até 100 mil".
 HAND_CAP = re.compile(r'"[^"\n]*(?:R\$\s*)?\d+\s*(?:mil|milhão|milhões|bilhão|bilhões)\b[^"\n]*"')
+# Palavras de teto que não dizem o conceito: STAGE_NAME_MAX e STEP_NAME dividem NAME; CODE_MAX e NAME_MAX, só MAX.
+LIMIT_WORDS = {"MAX", "MIN", "LIMIT", "SIZE", "LENGTH", "COUNT"}
 # python:S7494: dict()/list()/set() sobre um gerador vira compreensão.
 BUILDERS = {"dict", "list", "set"}
 # kotlin:S6624: versão de dependência mora no gradle/libs.versions.toml.
@@ -50,8 +53,13 @@ def number(value):
     return int((match.group(1) or match.group(2)).replace("_", "")) if match else None
 
 
+def concept(name):
+    return set(name.split("_")) - LIMIT_WORDS
+
+
 def duplicated_constants(found):
-    """O mesmo nome de constante em dois módulos, ou um valor que repete um teto do kernel (`Caps`, `IN_CHUNK`)."""
+    """O mesmo nome de constante em dois módulos, um valor que repete um teto do kernel (`Caps`, `IN_CHUNK`), ou o mesmo
+    número com o mesmo conceito no nome em dois módulos (`STAGE_NAME_MAX` e `STEP_NAME`, 80): o teto mora num lugar só."""
     modules_by_name = {}
     for module, _, name, _ in found:
         modules_by_name.setdefault(name, set()).add(module)
@@ -59,7 +67,11 @@ def duplicated_constants(found):
     kernel = {number(value): name for module, _, name, value in found if module == KERNEL and number(value) and number(value) >= 1_000_000}
     copies = [f"{source}: {name} = {value} repete {kernel[number(value)]}" for module, source, name, value in found
               if module != KERNEL and number(value) in kernel]
-    return repeated + copies
+    numeric = [(module, source, name, number(value)) for module, source, name, value in found if number(value)]
+    twins = [f"{name_a} ({source_a}) e {name_b} ({source_b}) valem {value_a}"
+             for (module_a, source_a, name_a, value_a), (module_b, source_b, name_b, value_b) in combinations(numeric, 2)
+             if module_a != module_b and value_a == value_b and concept(name_a) & concept(name_b)]
+    return repeated + copies + twins
 
 
 def hand_caps(root):
@@ -90,6 +102,10 @@ class Rules(unittest.TestCase):
                  ("platform/web", "Web.kt", "MAX", "45"), ("erp/sales", "Sale.kt", "KIT_LIMIT", "1_000_000"),
                  ("erp/costs", "Simulation.kt", "HOUR", "60.toBigDecimal()")]
         self.assertEqual(["MAX em erp/stock, platform/web", "Sale.kt: KIT_LIMIT = 1_000_000 repete KITS"], duplicated_constants(found))
+        twins = [("erp/costs", "StageRates.kt", "STAGE_NAME_MAX", "80"), ("erp/engineering", "Sheet.kt", "STEP_NAME", "80"),
+                 ("erp/engineering", "Catalog.kt", "DIMENSION_MAX", "80"), ("erp/costs", "Simulation.kt", "CODE_MAX", "40"),
+                 ("erp/engineering", "Catalog.kt", "NAME_MAX", "40")]
+        self.assertEqual(["STAGE_NAME_MAX (StageRates.kt) e STEP_NAME (Sheet.kt) valem 80"], duplicated_constants(twins))
         self.assertEqual(1000000000, number('BigDecimal("1000000000")'))
         self.assertEqual(['"Informe um preço, até R$ 1 bilhão"'], HAND_CAP.findall('ensure(ok) { "Informe um preço, até R$ 1 bilhão" }'))
 

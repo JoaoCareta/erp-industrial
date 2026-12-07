@@ -4,6 +4,7 @@ import erp.purchasing.api.PriceMethod
 import erp.shared.kernel.BasisPoints
 import erp.shared.kernel.Caps
 import erp.shared.kernel.DecimalText
+import erp.shared.kernel.Limits
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Text
 import erp.shared.kernel.ensure
@@ -57,9 +58,6 @@ private fun String.amount() = DecimalText.parse(this) { "Informe valores com at�
 /** Valores em reais da simulação (R$/hora e serviço externo): até duas casas, como nos campos da tela. */
 private fun String.reais() = moneyText(this, Caps.UNIT_PRICE) { "Informe valores em reais com até duas casas decimais" }.amount
 
-/** Canal digitado na simulação: até 120 caracteres, o mesmo teto do canal gravado numa venda. */
-private const val SIMULATED_CHANNEL_MAX = 120
-
 object CostSimulation {
     /**
      * Preço de cada material: o das compras, pelo método escolhido; sem compra, o custo do inventário inicial informado no
@@ -87,7 +85,7 @@ object CostSimulation {
         ensure(isMoneyText(input.fixedFee, Caps.UNIT_PRICE)) { "Taxa fixa inválida" }
         val fixedFee = input.fixedFee.toBigDecimal()
         val fraction = input.channel?.let { channel ->
-            ensure(Text.clean(channel).length in 1..SIMULATED_CHANNEL_MAX) { "Informe o canal de venda" }
+            ensure(Text.clean(channel).length in 1..Limits.SALE_CHANNEL) { "Informe o canal de venda" }
             val deductions = listOf(input.commission, input.tax, input.margin).map {
                 ensureNotNull(it) { "Informe o canal e suas condições comerciais" }.amount()
             }.fold(BigDecimal.ZERO, BigDecimal::add)

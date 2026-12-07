@@ -159,7 +159,7 @@ class OutsourcingRulesTest {
         assertThrows<DomainError.Invalid> { supplement(0, 0) }
         assertThrows<DomainError.Invalid> { Supplement(UUID.randomUUID(), day, 1, "") }
         assertThrows<DomainError.Invalid> { Supplement(UUID.randomUUID(), day, 1, note + "x") }
-        val longest = "P".repeat(Limits.PARTY_NAME)
+        val longest = "P".repeat(Limits.NAME)
         assertEquals(longest, Dispatch.of(pieces.orderId, ContractUnit.KIT, null, " $longest ", day, 1, "1").partner)
         assertThrows<DomainError.Invalid> { Dispatch.of(pieces.orderId, ContractUnit.KIT, null, longest + "P", day, 1, "1") }
         assertThrows<DomainError.Invalid> { Dispatch.of(pieces.orderId, ContractUnit.PIECE, -1, "Silva", day, 1, "1") }

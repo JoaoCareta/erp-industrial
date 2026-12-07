@@ -2,6 +2,7 @@ package erp.engineering.domain
 
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Keyed
+import erp.shared.kernel.Limits
 import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
@@ -54,7 +55,6 @@ data class Item(val id: UUID, val kind: Kind, val value: ItemInput) {
  */
 object CatalogRules {
     const val CODE_MAX = 40
-    const val NAME_MAX = 160
     const val DIMENSION_MAX = 80
 
     /** Fotos pertencem só aos itens de estoque: materiais e produtos. */
@@ -68,8 +68,8 @@ object CatalogRules {
 
     fun validate(kind: Kind, input: ItemInput, references: (UUID, Kind) -> Item) {
         val clean = normalized(input)
-        ensure(clean.code.length in 1..CODE_MAX && clean.name.length in 1..NAME_MAX) {
-            "Informe código de até $CODE_MAX caracteres e descrição de até $NAME_MAX"
+        ensure(clean.code.length in 1..CODE_MAX && clean.name.length in 1..Limits.NAME) {
+            "Informe código de até $CODE_MAX caracteres e descrição de até ${Limits.NAME}"
         }
         ensure(clean.dimension.length <= DIMENSION_MAX) { "Informe a dimensão com até $DIMENSION_MAX caracteres" }
         ensure(kind == Kind.MATERIAL || input.isSubproduct != true) { "Somente materiais podem ser classificados como subprodutos" }

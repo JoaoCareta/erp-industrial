@@ -12,8 +12,6 @@ import erp.shared.kernel.notFound
 import java.time.LocalDate
 import java.util.UUID
 
-private const val SALE_CHANNEL_MAX = 120
-
 enum class SaleStatus(override val key: String) : Keyed {
     CONFIRMED("confirmed"),
     SHIPPED("shipped"),
@@ -100,7 +98,7 @@ data class Sale(
             channelId: String?,
         ): Sale {
             val name = Text.clean(channel)
-            ensure(name.length in 1..SALE_CHANNEL_MAX) { "Confira o canal" }
+            ensure(name.length in 1..Limits.SALE_CHANNEL) { "Confira o canal" }
             ensure(!channelId.isNullOrBlank()) { "Escolha um canal de venda cadastrado" }
             return Sale(
                 id,

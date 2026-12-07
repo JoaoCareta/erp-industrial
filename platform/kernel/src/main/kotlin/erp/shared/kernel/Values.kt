@@ -50,8 +50,14 @@ object Limits {
     /** Observação, motivo ou origem digitados por uma pessoa. */
     const val NOTE = 500
 
-    /** Nome de terceiro ou de fornecedor. */
-    const val PARTY_NAME = 160
+    /** Nome de um cadastro, de um fornecedor ou de um terceiro, VARCHAR(160); a OS e o extrato copiam o nome do item. */
+    const val NAME = 160
+
+    /** Nome de uma etapa do roteiro, na ficha e na taxa por etapa dos custos, VARCHAR(80). */
+    const val STEP_NAME = 80
+
+    /** Canal de venda digitado numa venda ou numa simulação, VARCHAR(120). */
+    const val SALE_CHANNEL = 120
 
     /** Casas decimais do razão de estoque, DECIMAL(18,6). */
     const val LEDGER_SCALE = 6

@@ -67,7 +67,7 @@ data class PurchaseOrder(
         ): PurchaseOrder {
             val name = Text.clean(supplier)
             val refusal = { "Confira o fornecedor e o valor da compra (até ${Caps.text(Caps.DOCUMENT)})" }
-            ensure(name.length in 1..Limits.PARTY_NAME, refusal)
+            ensure(name.length in 1..Limits.NAME, refusal)
             return PurchaseOrder(id, material, unit, Quantity.of(quantity), moneyText(amount, Caps.DOCUMENT, refusal), date, name)
         }
     }

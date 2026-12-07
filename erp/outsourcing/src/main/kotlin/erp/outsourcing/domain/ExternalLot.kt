@@ -61,7 +61,7 @@ data class Dispatch(
         ): Dispatch {
             val name = Text.clean(partner)
             val refusal = { "Confira o terceiro e o preço unitário (até ${Caps.text(Caps.UNIT_PRICE)})" }
-            ensure(name.length in 1..Limits.PARTY_NAME, refusal)
+            ensure(name.length in 1..Limits.NAME, refusal)
             val price = moneyText(unitPrice, Caps.UNIT_PRICE, refusal)
             val index = when (unit) {
                 ContractUnit.KIT -> -1

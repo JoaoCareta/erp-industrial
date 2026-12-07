@@ -2,6 +2,7 @@ package erp.engineering.domain
 
 import erp.access.api.PlantSector
 import erp.engineering.api.SHEET_LINES
+import erp.shared.kernel.Limits
 import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
@@ -53,8 +54,8 @@ data class PieceLine(
         ensure(quantity in 1..SheetLimits.PIECES_PER_KIT && steps.size in 1..SheetLimits.STEPS) {
             "Peça $position: confira a quantidade e use de 1 a ${SheetLimits.STEPS} etapas"
         }
-        ensure(steps.all { it.isNotEmpty() && it.length <= SheetLimits.STEP_NAME && Text.clean(it) == it }) {
-            "Peça $position: use nomes de etapa com até ${SheetLimits.STEP_NAME} caracteres"
+        ensure(steps.all { it.isNotEmpty() && it.length <= Limits.STEP_NAME && Text.clean(it) == it }) {
+            "Peça $position: use nomes de etapa com até ${Limits.STEP_NAME} caracteres"
         }
         ensure(steps.toSet().size == steps.size) { "Peça $position: etapa repetida no roteiro" }
         ensure(stageMinutes.all { (step, time) -> step in steps && time.signum() >= 0 && time.fits(SheetLimits.MINUTES) }) {
@@ -84,7 +85,6 @@ data class StockOutput(val materialId: UUID, val unitId: UUID)
 object SheetLimits {
     const val LINES = SHEET_LINES
     const val STEPS = 50
-    const val STEP_NAME = 80
     const val PIECES_PER_KIT = 100_000
     const val PIECES_PER_PLATE = 100_000
     val MINUTES = BigDecimal("100000")

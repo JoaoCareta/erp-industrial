@@ -21,6 +21,7 @@ import erp.engineering.domain.Routing
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.Limits
 import erp.shared.kernel.Shown
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
@@ -135,7 +136,7 @@ class EngineeringRulesTest {
         val inactiveCategory = category.copy(value = category.value.copy(active = false))
         invalid { CatalogRules.validate(Kind.MATERIAL, material.value) { _, _ -> inactiveCategory } }
         assertEquals(ItemInput("P", "Peça"), CatalogRules.normalized(ItemInput(" P ", " Pe\u200Bça ")))
-        CatalogRules.validate(Kind.PART, ItemInput("C".repeat(CatalogRules.CODE_MAX), "N".repeat(CatalogRules.NAME_MAX)), ::lookup)
+        CatalogRules.validate(Kind.PART, ItemInput("C".repeat(CatalogRules.CODE_MAX), "N".repeat(Limits.NAME)), ::lookup)
         invalid { CatalogRules.validate(Kind.PART, ItemInput("C".repeat(CatalogRules.CODE_MAX + 1), "Peça"), ::lookup) }
         invalid { CatalogRules.validate(Kind.PART, ItemInput("P", "N".repeat(10_000)), ::lookup) }
         invalid { CatalogRules.validate(Kind.UNIT, ItemInput("UN", "Unidade", "D".repeat(CatalogRules.DIMENSION_MAX + 1)), ::lookup) }
