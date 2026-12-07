@@ -12,7 +12,6 @@ noQueryInALoop|WorkContextQuery.context lê PolicyRepository.memberships num la�
 noQueryInALoop|WorkContextQuery.groupWideOnlyEverywhere lê AccountReader.plants num laço
 noQueryInALoop|PersonAdministrationService.validated lê TeamRepository.team num laço
 noQueryInALoop|PersonIdentity.administratorAnywhere lê PolicyRepository.load num laço
-noQueryInALoop|OutsourcingService.list lê ProductionOrders.get num laço
 noQueryInALoop|AuthorizationService.requireGroup lê PolicyRepository.account num laço
 noQueryInALoop|AuthorizationService.requireGroup lê PolicyRepository.load num laço
 noQueryInALoop|AuthorizationService.requireGroup lê PolicyRepository.accountName num laço

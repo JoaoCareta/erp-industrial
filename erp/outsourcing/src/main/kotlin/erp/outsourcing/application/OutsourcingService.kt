@@ -156,7 +156,7 @@ class OutsourcingService(
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun list(plant: PlantId, scope: RecordScope, search: String?, cursor: String?): Page<Shipment> {
         val page = lots.page(plant, Search.of(search), cursor)
-        val index = page.items.map { it.orderId }.distinct().associateWith { orders.get(plant, it) }
+        val index = orders.views(plant, page.items.map { it.orderId }.toSet())
         return page.map { rows -> rows.map { projected(scope, Shipment.of(it, index.getValue(it.orderId))) } }
     }
 
@@ -195,10 +195,7 @@ class OutsourcingService(
             ReturnTarget.forPiece(
                 it.name,
                 it.partId,
-                catalog.list(group).map { item ->
-                    item.name to
-                        ReturnTarget(item.id, item.unitId)
-                },
+                catalog.named(group, setOf(it.name)).map { item -> item.name to ReturnTarget(item.id, item.unitId) },
             )
         }
         lots.insert(plant, id, dispatch, LotLabel(order.number, piece?.name ?: order.productName), target, actor)

@@ -1151,6 +1151,42 @@ class ProductionOrderTest @Autowired constructor(
         )
     }
 
+    /** Volta ao 10/10, 3.9: a lista de envios lê as OS da página de uma vez; o envio procura só o material com o nome da peça. */
+    @Test fun outsourcingListReadsThePageOrdersAtOnce() {
+        val intermediate = item(Kind.MATERIAL, "roda", category, unit)
+        item(Kind.MATERIAL, "Tampa", category, unit)
+        open(intermediate, "10")
+        publish()
+        val ids = (1..3).map {
+            UUID.randomUUID().also { id ->
+                put("$base/$id", command())
+                put("$base/$id/release")
+            }
+        }
+        val lots = ids.map { id ->
+            "/api/units/$plant/outsourcing/${UUID.randomUUID()}".also { lot ->
+                put(
+                    lot,
+                    mapOf(
+                        "orderId" to id,
+                        "pieceIndex" to 0,
+                        "quantity" to 10,
+                        "date" to "2026-11-27",
+                        "partner" to "Pintura",
+                        "unitPrice" to "2.00",
+                    ),
+                )
+            }
+        }
+        val listed = get("/api/units/$plant/outsourcing")["items"].toList()
+        assertEquals(
+            ids.associate { it.toString() to get("$base/$it")["number"].longValue() },
+            listed.associate { it["orderId"].stringValue() to it["number"].longValue() },
+        )
+        put("${lots[1]}/returns/${UUID.randomUUID()}", mapOf("date" to "2026-11-27", "returned" to 4, "lost" to 0, "note" to "Parcial"))
+        balances(intermediate, "14", "0", "14")
+    }
+
     @Test fun returnsToSupplierLedgerLeaveFortyPiecesOutstanding(events: ApplicationEvents) {
         val intermediate = item(Kind.MATERIAL, "Roda", category, unit)
         open(intermediate, "10")

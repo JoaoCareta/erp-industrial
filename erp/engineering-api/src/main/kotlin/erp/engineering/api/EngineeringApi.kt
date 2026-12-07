@@ -66,6 +66,9 @@ data class ItemPhoto(val dataUrl: String?)
 interface StockCatalog {
     fun list(group: GroupId): List<MaterialReference>
 
+    /** Os materiais ativos com algum dos [names]; o banco compara sem caixa, e quem pergunta confere o nome exato. */
+    fun named(group: GroupId, names: Collection<String>): List<MaterialReference>
+
     fun find(group: GroupId, id: UUID): MaterialReference?
 
     /** Na transação de recebimento, conserva a unidade e o estado do cadastro até o commit. */

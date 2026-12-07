@@ -48,6 +48,15 @@ class JdbcOrders(private val db: JdbcTemplate, private val json: ObjectMapper) :
         )
     }.toMap()
 
+    override fun orders(plant: PlantId, ids: Collection<UUID>): List<ProductionOrder> = ids.chunked(IN_CHUNK).flatMap { chunk ->
+        db.query(
+            "select * from production_order where plant_id=? and id in (${chunk.joinToString(",") { "?" }})",
+            order,
+            plant.value,
+            *chunk.toTypedArray(),
+        )
+    }
+
     override fun released(plant: PlantId): List<ProductionOrder> = db.query(
         "select * from production_order where plant_id=? and released_at is not null and closed_at is null order by plant_number desc",
         order,

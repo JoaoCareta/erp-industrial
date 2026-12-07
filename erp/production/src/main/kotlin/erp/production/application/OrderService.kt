@@ -33,6 +33,8 @@ class OrderService(
 
     override fun get(plant: PlantId, id: UUID): OrderView = aggregate(plant, id).view()
 
+    override fun views(plant: PlantId, ids: Set<UUID>): Map<UUID, OrderView> = orders.orders(plant, ids).associate { it.id to it.view() }
+
     /** Comandos operacionais bloqueiam a OS antes dos materiais e do produto acabado. */
     @Transactional(propagation = Propagation.MANDATORY)
     override fun lock(plant: PlantId, id: UUID): OrderView = aggregate(plant, id, lock = true).view()

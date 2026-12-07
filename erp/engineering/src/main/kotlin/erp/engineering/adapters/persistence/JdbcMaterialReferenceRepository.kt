@@ -20,6 +20,7 @@ import erp.engineering.domain.PhotoContent
 import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.conflict
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.JdbcTemplate
@@ -51,6 +52,18 @@ class JdbcMaterialReferenceRepository(private val db: JdbcTemplate) : MaterialRe
 
     override fun active(group: GroupId, id: UUID): MaterialReference? =
         db.query("$activeMaterials and m.id=?", reference, group.value, id).singleOrNull()
+
+    override fun named(group: GroupId, names: Collection<String>): List<MaterialReference> = names.chunked(IN_CHUNK).flatMap { chunk ->
+        // A coluna é binária: os dois lados passam por `lower` para não perder o nome que só muda a caixa.
+        db.query(
+            "$activeMaterials and lower(m.name) in (${chunk.joinToString(",") {
+                "lower(?)"
+            }})",
+            reference,
+            group.value,
+            *chunk.toTypedArray(),
+        )
+    }
 
     override fun lockActive(group: GroupId, id: UUID): MaterialReference? =
         db.query("$activeMaterials and m.id=? lock in share mode", reference, group.value, id).singleOrNull()

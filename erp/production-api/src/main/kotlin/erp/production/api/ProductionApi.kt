@@ -167,6 +167,9 @@ interface ProductionOrders {
 
     fun get(plant: PlantId, id: UUID): OrderView
 
+    /** As OS pedidas numa leitura só; uma OS de outra fábrica fica fora do mapa. */
+    fun views(plant: PlantId, ids: Set<UUID>): Map<UUID, OrderView>
+
     fun lock(plant: PlantId, id: UUID): OrderView
 
     /** Peças de montagem que passaram pela última etapa do roteiro, por peça cadastrada. */

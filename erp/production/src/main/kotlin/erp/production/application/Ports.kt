@@ -43,6 +43,9 @@ interface OrderRepository {
 
     fun numbers(plant: PlantId, ids: Set<UUID>): Map<UUID, Long>
 
+    /** As OS da fábrica entre [ids], liberadas ou não. */
+    fun orders(plant: PlantId, ids: Collection<UUID>): List<ProductionOrder>
+
     /** As OS de montagem liberadas entre [ids]: quem pergunta já sabe quais têm apontamento. */
     fun assemblyOrders(plant: PlantId, ids: Collection<UUID>): List<ProductionOrder>
 

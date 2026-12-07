@@ -89,6 +89,8 @@ interface MaterialReferenceRepository {
 
     fun active(group: GroupId, id: UUID): MaterialReference?
 
+    fun named(group: GroupId, names: Collection<String>): List<MaterialReference>
+
     fun lockActive(group: GroupId, id: UUID): MaterialReference?
 
     fun subproducts(group: GroupId): Set<UUID>
