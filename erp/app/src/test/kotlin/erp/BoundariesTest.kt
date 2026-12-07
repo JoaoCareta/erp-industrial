@@ -344,11 +344,25 @@ class BoundariesTest {
 
         /**
          * Nos contratos (`-api`), dinheiro e taxa trafegam com tipo do kernel (`Money`, pontos-base com nome): um campo ou
-         * parâmetro de dinheiro (`total`, `price`, `cost`, `amount`, `rate`, `value` e as taxas de canal) não é `String`,
-         * `BigDecimal`, `Long` nem `Double`.
+         * parâmetro de dinheiro (`total`, `price`, `cost`, `amount`, `rate`, `value` e as taxas de canal), ou o retorno de
+         * uma função de dinheiro (`referencePrice()`), não é `String`, `BigDecimal`, `Long` nem `Double`. Em `application`, o
+         * dinheiro de uma resposta é `Money`, que sai no JSON como texto com duas casas, nunca `String`. Ficam de fora o
+         * texto digitado, que chega cru ao domínio para o `moneyText` validar, e o custo unitário com mais casas da conta
+         * intermediária (`unitCosts`, ADR 0008).
          */
-        fun moneyTravelsTypedInContracts(files: List<File>): List<String> =
-            cases(files.filter { "-api" in it.invariantSeparatorsPath.substringBefore("/src/") }, untypedMoney)
+        fun moneyTravelsTypedInContracts(files: List<File>): List<String> {
+            val contracts = files.filter { "-api" in it.invariantSeparatorsPath.substringBefore("/src/") }
+            val useCases = (files - contracts.toSet()).filter { this.useCases.matches(RepoFiles.packageOf(it)) }
+            return cases(contracts, untypedMoney) + cases(contracts, untypedMoneyResult) + cases(useCases, moneyAsText)
+        }
+
+        private val untypedMoneyResult = Regex(
+            """\bfun\s+\w*(?:[pP]rice|[cC]ost|[tT]otal|[aA]mount|[vV]alue)\s*\([^)]*\)\s*:\s*(?:String|BigDecimal|Long|Double)\b""",
+        )
+
+        private val moneyAsText = Regex(
+            """\b(?:val|var)\s+(?:\w*(?:Total|Price|Cost|Amount|Value|Fee|Margin)|total|price|cost|amount|value|fee|margin)\s*:\s*String\b""",
+        )
 
         private val untypedMoney = Regex(
             """\b(?:\w*(?:Total|Price|Cost|Amount|Rate|Value|Fee|Commission|Tax|Payment|Margin)|total|price|cost|amount|rate|value|""" +

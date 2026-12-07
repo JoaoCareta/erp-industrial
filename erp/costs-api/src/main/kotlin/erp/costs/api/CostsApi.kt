@@ -4,7 +4,6 @@ import erp.shared.kernel.BasisPoints
 import erp.shared.kernel.Money
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
-import java.math.BigDecimal
 import java.util.UUID
 
 /** Canal habilitado na fábrica, oferecido no registro de vendas. */
@@ -38,7 +37,7 @@ interface SalesChannelDirectory {
      * Preço de referência do produto no canal, em reais: a referência gravada no canal ou, sem ela, o preço base do produto;
      * nulo sem nenhum dos dois (auditoria 1.7).
      */
-    fun referencePrice(plant: PlantId, product: UUID, channelId: String): BigDecimal?
+    fun referencePrice(plant: PlantId, product: UUID, channelId: String): Money?
 
     /** Canais habilitados com as condições de venda de cada um dos [products]; a lista é vazia sem canal habilitado. */
     fun terms(plant: PlantId, products: Collection<UUID>): Map<UUID, List<SaleTerms>>

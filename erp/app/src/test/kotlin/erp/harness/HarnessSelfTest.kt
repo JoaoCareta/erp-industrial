@@ -124,7 +124,20 @@ class HarnessSelfTest {
         val text = "data class Terms(val price: BigDecimal?, val commission: Long?, val unitCost: String, val quantity: Long)\n"
         val violations = BoundariesTest.moneyTravelsTypedInContracts(listOf(file("erp/costs-api/src/main/kotlin/Terms.kt", text)))
         assertEquals(listOf("Terms.kt: ${text.trim()}"), violations)
-        assertEquals(emptyList<String>(), BoundariesTest.moneyTravelsTypedInContracts(listOf(file("erp/costs/src/main/kotlin/T.kt", text))))
+        val domain = file("erp/costs/src/main/kotlin/T.kt", "package erp.costs.domain\n\n$text")
+        assertEquals(emptyList<String>(), BoundariesTest.moneyTravelsTypedInContracts(listOf(domain)))
+        val result = "interface Prices {\n    fun referencePrice(product: UUID): BigDecimal?\n" +
+            "    fun unitCosts(ids: Set<UUID>): Map<UUID, BigDecimal>\n}\n"
+        assertEquals(
+            listOf("Prices.kt: fun referencePrice(product: UUID): BigDecimal?"),
+            BoundariesTest.moneyTravelsTypedInContracts(listOf(file("erp/costs-api/src/main/kotlin/Prices.kt", result))),
+        )
+        val response = "package erp.sales.application\n\ndata class Terms(val price: String?, val fixed: Long?)\n" +
+            "fun close(totalCost: String?) = 1\n"
+        assertEquals(
+            listOf("Terms.kt: data class Terms(val price: String?, val fixed: Long?)"),
+            BoundariesTest.moneyTravelsTypedInContracts(listOf(file("erp/sales/src/main/kotlin/Terms.kt", response))),
+        )
     }
 
     @Test fun moneyTextLivesInTheKernel() = assertCites(

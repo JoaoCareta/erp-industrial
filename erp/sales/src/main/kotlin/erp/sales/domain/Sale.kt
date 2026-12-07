@@ -9,7 +9,6 @@ import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.moneyText
 import erp.shared.kernel.notFound
-import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
 
@@ -70,11 +69,11 @@ data class Sale(
     }
 
     /** Uma confirmação já gravada conserva o nome original do canal e continua repetível depois que o canal é desabilitado. */
-    fun ofChannel(previous: Sale?, currentName: (channelId: String) -> String, reference: (channelId: String) -> BigDecimal?): Sale {
+    fun ofChannel(previous: Sale?, currentName: (channelId: String) -> String, reference: (channelId: String) -> Money?): Sale {
         val id = checkNotNull(channelId) { "A confirmação sempre traz o canal" }
         return copy(
             channel = previous?.channel ?: currentName(id),
-            referencePrice = if (previous != null) previous.referencePrice else reference(id)?.let(Money::of),
+            referencePrice = if (previous != null) previous.referencePrice else reference(id),
         )
     }
 

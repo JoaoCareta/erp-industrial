@@ -261,8 +261,8 @@ class SalesChannelSettingsTest @Autowired constructor(
         assertEquals(1500L, terms.getValue("ml")["rates"]["commission"].longValue())
         assertEquals(250L, terms.getValue("ml")["rates"]["fixed"].longValue())
         assertEquals("35.90", terms.getValue("site")["price"].stringValue())
-        assertEquals("35.90", channels.referencePrice(PlantId(plant), p, "site")?.toPlainString())
-        assertEquals("53.00", channels.referencePrice(PlantId(plant), p, "ml")?.toPlainString())
+        assertEquals("35.90", channels.referencePrice(PlantId(plant), p, "site")?.toString())
+        assertEquals("53.00", channels.referencePrice(PlantId(plant), p, "ml")?.toString())
         for (body in listOf("{}", """{"price":0}""", """{"price":"10"}""", """{"price":1.5}""", """{"other":1}""")) {
             basePrice(p, body, 400)
         }

@@ -91,9 +91,8 @@ class SalesChannelService(
         SalesChannels.sellingName(channelId, channels.lockState(plant, channelId))
 
     /** A referência do canal prevalece; sem ela, vale o preço base do produto. */
-    override fun referencePrice(plant: PlantId, product: UUID, channelId: String): BigDecimal? =
-        (channels.stored(plant, product).find { it.id == channelId }?.ref ?: channels.basePrice(plant, product))
-            ?.let { Money.ofCents(it).amount }
+    override fun referencePrice(plant: PlantId, product: UUID, channelId: String): Money? =
+        (channels.stored(plant, product).find { it.id == channelId }?.ref ?: channels.basePrice(plant, product))?.let(Money::ofCents)
 
     /** Canais habilitados com o preço sugerido (referência do canal ou preço base) e as taxas que valem para o produto. */
     override fun terms(plant: PlantId, products: Collection<UUID>): Map<UUID, List<SaleTerms>> {

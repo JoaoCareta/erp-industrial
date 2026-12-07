@@ -22,6 +22,7 @@ import erp.production.api.ProductionOrders
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Search
@@ -96,7 +97,7 @@ data class Shipment(
     val partner: String,
     val date: LocalDate,
     val quantity: Int,
-    val unitPrice: String?,
+    val unitPrice: Money?,
     val deliveries: List<Delivery>,
     val contractUnit: String,
     val releasedOn: LocalDate?,
@@ -120,7 +121,7 @@ data class Shipment(
                 partner = partner,
                 date = date,
                 quantity = quantity,
-                unitPrice = unitPrice.toString(),
+                unitPrice = unitPrice,
                 deliveries = deliveries,
                 contractUnit = unit.key,
                 releasedOn = releasedOn,

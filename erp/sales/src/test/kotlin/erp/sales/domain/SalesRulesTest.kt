@@ -59,7 +59,7 @@ class SalesRulesTest {
 
         // Auditoria 1.7: a referência vem de Custos pelo canal; a repetição conserva a referência gravada.
         val viaChannel = Sale.confirm(sale.id, product, day, "-", 1, "1", channelId = "ml")
-        val fresh = viaChannel.ofChannel(null, { mapOf("ml" to "Mercado Livre").getValue(it) }) { "15".toBigDecimal() }
+        val fresh = viaChannel.ofChannel(null, { mapOf("ml" to "Mercado Livre").getValue(it) }) { Money.of("15".toBigDecimal()) }
         assertEquals("Mercado Livre", fresh.channel)
         assertEquals("15.00", fresh.referencePrice.toString())
         assertNull(viaChannel.ofChannel(null, { "ML" }) { null }.referencePrice)
@@ -162,7 +162,7 @@ class SalesRulesTest {
         val rates = SaleChannelRates(BasisPoints(1500), 250, null, BasisPoints(600))
         assertEquals(
             """{"id":"ml","name":"Mercado Livre","price":"53.00","rates":{"commission":1500,"fixed":250,"payment":null,"tax":600}}""",
-            json.writeValueAsString(SaleChannelTerms("ml", "Mercado Livre", "53.00", rates)),
+            json.writeValueAsString(SaleChannelTerms("ml", "Mercado Livre", Money.of("53".toBigDecimal()), rates)),
         )
     }
 }
