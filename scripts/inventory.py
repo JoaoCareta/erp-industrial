@@ -7,6 +7,7 @@ A suíte não depende de qual execução gerou o XML, para o inventário valer e
 Um teste pulado numa execução e aprovado em outra conta como aprovado, como no mapa de comportamento.
 """
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -15,6 +16,12 @@ from behavior_map import junit_cases, report_files
 from modules import ROOT, modules
 
 INVENTORY = Path("docs/qa/modularizacao/testes.txt")
+OPENAPI = Path("docs/openapi.json")
+KNOWN = Path("harness/known-deviations.txt")
+COMMANDS = {"post", "put", "patch", "delete"}
+# Bloco de anotações de uma função de teste; a de concorrência leva @Tag("concurrency") e @Races("PUT /api/...").
+ANNOTATIONS = re.compile(r"((?:@[\w.]+(?:\((?:[^()]|\([^()]*\))*\))?\s*)+)(?:\w+\s+)*fun\b")
+ROUTE = re.compile(r'"([A-Z]+ /[^"]+)"')
 TAG = re.compile(r'@Tag\("(\w+)"\)\s*(?:@\w+(?:\([^)]*\))?\s*)*(?:\w+\s+)*class\s+(\w+)')
 GRADLE_SUITES = {"unit", "architecture", "portrait"}
 FRONTEND = re.compile(r"\.(?:spec|test)\.tsx?$")
@@ -39,6 +46,30 @@ def results(root):
                 line = f"{tag if tag in GRADLE_SUITES else 'integration'}|{owner}#{name.split('(')[0]}"
             found.setdefault(line, set()).add(outcome)
     return {line: next(o for o in ("falhou", "aprovada", "pulada") if o in outcomes) for line, outcomes in found.items()}
+
+
+def command_routes(root):
+    """As rotas de comando do contrato, `MÉTODO /caminho` como no openapi.json."""
+    paths = json.loads((root / OPENAPI).read_text(encoding="utf-8"))["paths"]
+    return {f"{method.upper()} {path}" for path, operations in paths.items() for method in operations if method in COMMANDS}
+
+
+def raced_routes(root):
+    """As rotas do `@Races(...)` de cada teste que também leva `@Tag("concurrency")`."""
+    blocks = [block for module in modules(root) for source in (module / "src/test/kotlin").rglob("*.kt")
+              for block in ANNOTATIONS.findall(source.read_text(encoding="utf-8"))]
+    return {route for block in blocks if '@Tag("concurrency")' in block and "@Races(" in block
+            for route in ROUTE.findall(block[block.index("@Races("):])}
+
+
+def unraced(root):
+    """Toda rota de comando tem um teste de concorrência (ADR 0010), fora as da lista de casos conhecidos do plano da
+    volta ao 10/10, que só encolhe: a linha de uma rota que já tem o teste também reprova."""
+    known_file = root / KNOWN
+    lines = known_file.read_text(encoding="utf-8").splitlines() if known_file.is_file() else []
+    known = {line.split("|", 1)[1] for line in lines if line.startswith("commandsRace|")}
+    missing = command_routes(root) - raced_routes(root)
+    return sorted(missing - known) + [f"corrigido, tire da lista: commandsRace|{route}" for route in sorted(known - missing)]
 
 
 def check(root):

@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from inventory import check
+from inventory import ROOT, check, unraced
 
 GRADLE = """\
 <testsuite name="erp.stock.StockTest">
@@ -82,6 +82,45 @@ class TestInventoryTest(unittest.TestCase):
         self.files["build/test-results/test/TEST-erp.stock.StockTest.xml"] = GRADLE.replace(
             'classname="erp.stock.StoreTest"/>', 'classname="erp.stock.StoreTest"><skipped/></testcase>')
         self.assertEqual(self.check(), ([], []))
+
+
+RACE = '''\
+class SaleTest {
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/sales/{id}", "PUT /api/units/{plant}/sales/{id}/cancellation")
+    fun twoSalesWithTheSameKey() = Unit
+
+    @Test
+    @Races("DELETE /api/units/{plant}/sales/{id}")
+    fun notTagged() = Unit
+}
+'''
+OPENAPI = '{"paths": {"/api/units/{plant}/sales/{id}": {"get": {}, "put": {}, "delete": {}}, ' \
+          '"/api/units/{plant}/sales/{id}/cancellation": {"put": {}}}}'
+
+
+class CommandRaceTest(unittest.TestCase):
+    def unraced(self, known=""):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            files = {"settings.gradle.kts": 'include(":erp:sales")', "erp/sales/src/test/kotlin/SaleTest.kt": RACE,
+                     "docs/openapi.json": OPENAPI, "harness/known-deviations.txt": known}
+            for name, text in files.items():
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text(text, encoding="utf-8")
+            return unraced(root)
+
+    def test_command_without_concurrency_test_fails(self):
+        # O DELETE só aparece num teste sem a tag; o GET não é comando.
+        self.assertEqual(["DELETE /api/units/{plant}/sales/{id}"], self.unraced())
+
+    def test_known_command_passes_and_the_list_only_shrinks(self):
+        known = "commandsRace|DELETE /api/units/{plant}/sales/{id}\ncommandsRace|PUT /api/units/{plant}/sales/{id}\n"
+        self.assertEqual(["corrigido, tire da lista: commandsRace|PUT /api/units/{plant}/sales/{id}"], self.unraced(known))
+
+    def test_every_command_of_the_repository_races(self):
+        self.assertEqual([], unraced(ROOT))
 
 
 if __name__ == "__main__":
