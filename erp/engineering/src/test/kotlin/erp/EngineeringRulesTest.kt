@@ -97,6 +97,12 @@ class EngineeringRulesTest {
         assertEquals(listOf("Corte", "Pintura"), Routing.sectorSteps(sectors))
     }
 
+    /** Volta ao 10/10, 7.3: a ordem alfabética das etapas é a do português, sem separar acento nem maiúscula. */
+    @Test fun routeStepsFollowThePortugueseAlphabet() {
+        val sectors = listOf("corte", "Brasagem", "Ácido", "Zincagem").mapIndexed { index, name -> PlantSector("s$index", name) }
+        assertEquals(listOf("Ácido", "Brasagem", "corte", "Zincagem"), Routing.sectorSteps(sectors))
+    }
+
     /** Volta ao 10/10, 3.13: a ficha diz que cadastros cita, e a busca entre os já lidos confere o tipo como o banco conferia. */
     @Test fun aSheetNamesItsReferencesAndThePickChecksTheKind() {
         val sheet = Sheet(

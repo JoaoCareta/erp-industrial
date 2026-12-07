@@ -8,6 +8,8 @@ import erp.shared.kernel.ensure
 import erp.shared.kernel.fitsMaterialLedger
 import java.math.BigDecimal
 import java.math.MathContext
+import java.text.Collator
+import java.util.Locale
 import java.util.UUID
 
 /** Duas placas são cortadas juntas em cada ciclo do laser. */
@@ -118,8 +120,9 @@ data class Sheet(val pieces: List<PieceLine>, val materials: List<MaterialLine>,
 
 /** Etapas que o roteiro oferece além das padrão. */
 object Routing {
-    /** Setores da fábrica marcados como etapa da produção, pelo nome. */
-    fun sectorSteps(sectors: List<PlantSector>): List<String> = sectors.filter { it.productionStep }.map { it.name }.sorted()
+    /** Setores da fábrica marcados como etapa da produção, pelo nome, na ordem alfabética do português. */
+    fun sectorSteps(sectors: List<PlantSector>): List<String> =
+        sectors.filter { it.productionStep }.map { it.name }.sortedWith(Collator.getInstance(Locale.forLanguageTag("pt-BR")))
 }
 
 /**
