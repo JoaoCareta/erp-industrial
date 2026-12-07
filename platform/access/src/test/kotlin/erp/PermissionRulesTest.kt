@@ -13,6 +13,7 @@ import erp.access.domain.WorkContext
 import erp.access.domain.WorkUnit
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Shown
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -172,16 +173,16 @@ class PermissionRulesTest {
             inherited = setOf("orders.open" to "b"),
         )
         val summary = actor.summary().associateBy { it.moduleId }
-        assertEquals(EffectiveModule("sales", "Consultar, Registrar vendas", "Toda a unidade"), summary["sales"])
-        assertEquals(EffectiveModule("orders", "Consultar", "A, B"), summary["orders"])
-        assertEquals(EffectiveModule("stock", "Sem acesso", ""), summary["stock"])
+        assertEquals(EffectiveModule("sales", Shown.Granted(listOf("Consultar", "Registrar vendas")), Shown.Reach(null)), summary["sales"])
+        assertEquals(EffectiveModule("orders", Shown.Granted(listOf("Consultar")), Shown.Reach(listOf("A", "B"))), summary["orders"])
+        assertEquals(EffectiveModule("stock", Shown.Granted(emptyList()), Shown.Reach(emptyList())), summary["stock"])
         assertEquals(PermissionCatalog.modules.map { it.id }, actor.summary().map { it.moduleId })
     }
 
     @Test fun summaryNamesEachModuleAndItsGrantedActions() {
         assertEquals("Planejamento", PermissionCatalog.modules.single { it.id == "planning" }.name)
         val actor = managed.copy(personal = listOf(on("sales.open"), on("sales.write")))
-        assertEquals("Consultar, Registrar vendas", actor.summary().single { it.moduleId == "sales" }.access)
+        assertEquals(Shown.Granted(listOf("Consultar", "Registrar vendas")), actor.summary().single { it.moduleId == "sales" }.access)
     }
 
     @Test fun workContextTravelsWithEachUnitItsMenuAndItsRevision() {

@@ -922,6 +922,7 @@ class|erp.shared.kernel.Shown
 class|erp.shared.kernel.Shown$Account
 class|erp.shared.kernel.Shown$ContractUnit
 class|erp.shared.kernel.Shown$Finished
+class|erp.shared.kernel.Shown$Granted
 class|erp.shared.kernel.Shown$Label
 class|erp.shared.kernel.Shown$Label$Commission
 class|erp.shared.kernel.Shown$Label$Count
@@ -931,6 +932,7 @@ class|erp.shared.kernel.Shown$Label$ReferencePrice
 class|erp.shared.kernel.Shown$Label$Responsible
 class|erp.shared.kernel.Shown$Percent
 class|erp.shared.kernel.Shown$Plain
+class|erp.shared.kernel.Shown$Reach
 class|erp.shared.kernel.Shown$Reais
 class|erp.shared.kernel.Text
 class|erp.shared.kernel.ValuesKt

@@ -5,6 +5,7 @@ import erp.access.api.RecordScope
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Shown
 import java.security.MessageDigest
 import java.util.HexFormat
 import java.util.UUID
@@ -20,8 +21,8 @@ enum class Decision(override val key: String) : Keyed {
     override fun toString() = key
 }
 
-/** Resumo de um módulo para a ficha da pessoa: ações liberadas e onde valem. */
-data class EffectiveModule(val moduleId: String, val access: String, val scope: String)
+/** Resumo de um módulo para a ficha da pessoa: ações liberadas e onde valem; o texto é escrito na web. */
+data class EffectiveModule(val moduleId: String, val access: Shown.Granted, val scope: Shown.Reach)
 
 /** Sufixo das ações anunciadas que valem na fábrica inteira. */
 private const val UNIT = ".unit"
@@ -137,9 +138,9 @@ data class Authority(
 
     fun summary(): List<EffectiveModule> = PermissionCatalog.modules.map { module ->
         val scope = scope(module.id + ".open")
-        val label = if (scope.unrestricted) "Toda a unidade" else sectors.filter { it.id in scope.sectors }.joinToString(", ") { it.name }
+        val reach = if (scope.unrestricted) null else sectors.filter { it.id in scope.sectors }.map { it.name }
         val actions = module.actions.filter { scope(it.key).granted }
-        EffectiveModule(module.id, actions.joinToString(", ") { it.label }.ifBlank { "Sem acesso" }, label)
+        EffectiveModule(module.id, Shown.Granted(actions.map { it.label }), Shown.Reach(reach))
     }
 
     /**

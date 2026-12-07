@@ -16,6 +16,7 @@ import erp.access.domain.wholeRecordsDenial
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Shown
 import erp.shared.kernel.keyed
 import erp.shared.kernel.stored
 import org.junit.jupiter.api.Assertions.*
@@ -79,7 +80,7 @@ class AuthorityTest {
         assertFalse(grant.unrestricted)
         assertEquals(setOf("a"), grant.sectors)
         assertFalse(grant.allowsField(Permission.BOARD_COSTS, "a"))
-        assertEquals("A", actor.summary().single { it.moduleId == "board" }.scope)
+        assertEquals(Shown.Reach(listOf("A")), actor.summary().single { it.moduleId == "board" }.scope)
         assertEquals(actor.personal, actor.editableRules())
     }
 

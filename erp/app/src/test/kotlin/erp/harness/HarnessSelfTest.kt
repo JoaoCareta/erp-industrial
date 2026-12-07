@@ -111,6 +111,7 @@ class HarnessSelfTest {
             val cap = "até R$ 1 bilhão"
             val rate = "${'$'}{points}% do preço"
             val lane = "Concluído"
+            val sectors = names.joinToString(", ")
             val link = "https://example.com/a%20b"
             val field = Shown.Plain("Quantidade")
             val name = Shown.Plain(product.name)
@@ -121,6 +122,7 @@ class HarnessSelfTest {
                 "ScreenFixture.kt: \"${'$'}{points}% do preço\"",
                 "ScreenFixture.kt: \"Concluído\"",
                 "ScreenFixture.kt: val field = Shown.Plain(\"Quantidade\")",
+                "ScreenFixture.kt: val sectors = names.joinToString(\", \")",
             ),
             BoundariesTest.screenTextStaysOutOfTheBack(listOf(file("ScreenFixture.kt", text))),
         )

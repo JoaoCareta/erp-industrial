@@ -51,6 +51,15 @@ class ValueJsonTest {
         assertEquals("peça", ShownText.text(Shown.ContractUnit(kit = false)))
     }
 
+    /** Volta ao 10/10, 9.4: o resumo de acesso da ficha da pessoa é escrito aqui, não no domínio do Acesso. */
+    @Test fun accessSummaryIsWrittenHere() {
+        assertEquals("Toda a unidade", ShownText.text(Shown.Reach(null)))
+        assertEquals("Corte, Solda", ShownText.text(Shown.Reach(listOf("Corte", "Solda"))))
+        assertEquals("", ShownText.text(Shown.Reach(emptyList())))
+        assertEquals("Consultar, Registrar vendas", ShownText.text(Shown.Granted(listOf("Consultar", "Registrar vendas"))))
+        assertEquals("Sem acesso", ShownText.text(Shown.Granted(emptyList())))
+    }
+
     /** Volta ao 10/10, 9.4: os rótulos dos campos do quadro e da prévia saem daqui, com o mesmo texto. */
     @Test fun fieldLabelsAreWrittenHere() {
         assertEquals("Quantidade", ShownText.text(Shown.Label.Count))

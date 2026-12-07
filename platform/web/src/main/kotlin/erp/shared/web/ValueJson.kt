@@ -62,6 +62,8 @@ object ShownText : ValueSerializer<Shown>() {
         is Shown.Account -> if (value.removed) "${value.name} (Removido)" else value.name
         Shown.Finished -> "Concluído"
         is Shown.ContractUnit -> if (value.kit) "kit" else "peça"
+        is Shown.Reach -> value.sectors?.joinToString(", ") ?: "Toda a unidade"
+        is Shown.Granted -> value.actions.joinToString(", ").ifBlank { "Sem acesso" }
         is Shown.Label -> label(value)
     }
 

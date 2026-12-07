@@ -34,6 +34,7 @@ import erp.access.domain.staleRecord
 import erp.access.domain.validatePermissionKey
 import erp.access.domain.validateRules
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.Shown
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -297,7 +298,7 @@ class AdministrationRulesTest {
             2,
             setOf(uuid(1)),
             listOf(PersonRule("planning.open", "corte", Decision.ALLOW)),
-            listOf(EffectiveModule("planning", "Consultar", "Corte")),
+            listOf(EffectiveModule("planning", Shown.Granted(listOf("Consultar")), Shown.Reach(listOf("Corte")))),
             uuid(3),
             "ana@fabrica.example",
         )

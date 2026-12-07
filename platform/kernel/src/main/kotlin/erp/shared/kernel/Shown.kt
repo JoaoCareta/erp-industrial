@@ -23,6 +23,12 @@ sealed interface Shown {
     /** Unidade do contrato de um serviço de terceiro: kit ou peça. */
     data class ContractUnit(val kit: Boolean) : Shown
 
+    /** Onde um acesso vale: a unidade inteira (sem [sectors]) ou os setores, pelos nomes. */
+    data class Reach(val sectors: List<String>?) : Shown
+
+    /** As ações liberadas num módulo, pelos rótulos; nenhuma é a falta de acesso. */
+    data class Granted(val actions: List<String>) : Shown
+
     /** Rótulo de um campo do cartão do quadro ou da prévia; o de um canal de venda leva o nome do canal. */
     sealed interface Label : Shown {
         data object Count : Label
