@@ -184,12 +184,12 @@ class MaterialLedgerService(
 class MaterialWindowQuery(private val stock: MaterialStock, private val windows: MaterialWindows) : MaterialBalances {
     /** O físico inclui o extrato inteiro. Somente as baixas reais no intervalo (início, fim] compõem o consumo. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    override fun between(group: GroupId, plant: PlantId, start: Instant, end: Instant): MaterialWindow {
-        val ledger = windows.totals(plant, start, end)
-        val held = windows.reservedByMaterial(plant)
+    override fun between(group: GroupId, plant: PlantId, start: Instant, end: Instant, material: UUID?): MaterialWindow {
+        val ledger = windows.totals(plant, start, end, material)
+        val held = windows.reservedByMaterial(plant, material)
         val untouched = LedgerTotals(BigDecimal.ZERO, BigDecimal.ZERO, null)
-        val rows = stock.list(group, plant).map { item ->
-            val totals = ledger[item.id] ?: untouched
+        val rows = stock.list(group, plant).filter { material == null || it.id == material }.map { item ->
+            val totals = ledger.getOrDefault(item.id, untouched)
             val physical = totals.physical
             val consumed = totals.consumed
             val reserved = held[item.id] ?: BigDecimal.ZERO

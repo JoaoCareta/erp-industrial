@@ -105,7 +105,7 @@ class Replenishment(private val windows: MaterialBalances, private val directory
     fun check(group: GroupId, plant: PlantId, material: UUID, query: RestockQuery): Restock {
         // P5.1: o consumo do período é somado no banco, na janela que o pedido define.
         val (start, end) = query.window(query.offset ?: directory.timeZone(plant))
-        val rows = windows.between(group, plant, start, end).rows
+        val rows = windows.between(group, plant, start, end, material).rows
         // throw direto: o JaCoCo não marca como executada a linha cuja chamada lança a exceção (notFound).
         val balance = rows.singleOrNull { it.materialId == material } ?: throw DomainError.NotFound("Material ausente nesta fábrica")
         val used = balance.consumed.toBigDecimal()

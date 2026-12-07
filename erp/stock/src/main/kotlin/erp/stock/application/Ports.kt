@@ -82,9 +82,11 @@ interface OpeningCostRepository {
 data class LedgerTotals(val physical: BigDecimal, val consumed: BigDecimal, val firstConsumptionAt: Instant?)
 
 interface MaterialWindows {
-    fun totals(plant: PlantId, start: Instant, end: Instant): Map<UUID, LedgerTotals>
+    /** Com [material], só o extrato dele. */
+    fun totals(plant: PlantId, start: Instant, end: Instant, material: UUID? = null): Map<UUID, LedgerTotals>
 
-    fun reservedByMaterial(plant: PlantId): Map<UUID, BigDecimal>
+    /** Com [material], só as reservas dele. */
+    fun reservedByMaterial(plant: PlantId, material: UUID? = null): Map<UUID, BigDecimal>
 }
 
 interface Reservations {

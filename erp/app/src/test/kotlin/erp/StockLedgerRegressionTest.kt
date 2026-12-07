@@ -17,6 +17,7 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.stock.api.MaterialBalances
 import erp.stock.api.MovementKind
 import erp.stock.application.MaterialLedgerService
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -46,6 +47,7 @@ import kotlin.random.Random
 class StockLedgerRegressionTest @Autowired constructor(
     private val stock: MaterialLedgerService,
     private val planning: PartPlanning,
+    private val windows: MaterialBalances,
     private val orders: OrderLifecycle,
     private val execution: ExecutionService,
     private val catalog: CatalogService,
@@ -280,6 +282,21 @@ class StockLedgerRegressionTest @Autowired constructor(
         // A baixa de 167h59 ainda conta. Um minuto depois cruza o limite inferior exclusivo.
         check(asOf, "3", true)
         check(asOf.plusSeconds(60), "1", false)
+    }
+
+    /** Volta ao 10/10, 9.4: a reposição de um material lê só o extrato e as reservas dele, com o mesmo saldo. */
+    @Test fun aMaterialWindowReadsOnlyThatMaterial() {
+        val paper = catalog.save(GroupId(group), Kind.CATEGORY, ItemInput("PAP", "Papel"), null).id
+        val other = catalog.save(GroupId(group), Kind.MATERIAL, ItemInput("CX", "Caixa", categoryId = paper, unitId = unit), null).id
+        stock.open(GroupId(group), PlantId(plant), material, UUID.randomUUID(), actor, 5.toBigDecimal(), unit)
+        stock.open(GroupId(group), PlantId(plant), other, UUID.randomUUID(), actor, 7.toBigDecimal(), unit)
+        val end = Instant.now()
+        val start = end.minus(168, ChronoUnit.HOURS)
+        val all = windows.between(GroupId(group), PlantId(plant), start, end)
+        val one = windows.between(GroupId(group), PlantId(plant), start, end, material)
+        assertEquals(setOf(material, other), all.rows.map { it.materialId }.toSet())
+        assertEquals(all.rows.filter { it.materialId == material }, one.rows)
+        assertEquals(listOf("5"), one.rows.map { it.physical })
     }
 
     private data class LedgerEntry(val kind: MovementKind, val key: UUID, val cents: Int, val origin: UUID? = null)

@@ -28,11 +28,12 @@ import java.util.UUID
 
 @Repository
 class JdbcMaterialWindows(private val db: JdbcTemplate) : MaterialWindows {
-    override fun totals(plant: PlantId, start: Instant, end: Instant): Map<UUID, LedgerTotals> = db.query(
+    override fun totals(plant: PlantId, start: Instant, end: Instant, material: UUID?): Map<UUID, LedgerTotals> = db.query(
         """select material_id,sum(quantity) physical,
                 sum(case when consumption_at is not null then -quantity else 0 end) consumed,min(consumption_at) first_consumption_at
             from (select material_id,quantity,case when kind='consumption' and occurred_at>? and occurred_at<=?
-                  then occurred_at end consumption_at from stock_movement where plant_id=?) movements group by material_id""",
+                  then occurred_at end consumption_at from stock_movement where plant_id=? and (? or material_id=?)) movements
+            group by material_id""",
         { row, _ ->
             row.getObject("material_id", UUID::class.java) to LedgerTotals(
                 row.getBigDecimal("physical"),
@@ -43,11 +44,16 @@ class JdbcMaterialWindows(private val db: JdbcTemplate) : MaterialWindows {
         LocalDateTime.ofInstant(start, ZoneOffset.UTC),
         LocalDateTime.ofInstant(end, ZoneOffset.UTC),
         plant.value,
+        material == null,
+        material,
     ).toMap()
 
-    override fun reservedByMaterial(plant: PlantId): Map<UUID, BigDecimal> = db.query(
-        "select material_id,sum(quantity-consumed-relinquished) reserved from stock_reservation where plant_id=? group by material_id",
+    override fun reservedByMaterial(plant: PlantId, material: UUID?): Map<UUID, BigDecimal> = db.query(
+        """select material_id,sum(quantity-consumed-relinquished) reserved from stock_reservation
+        where plant_id=? and (? or material_id=?) group by material_id""",
         { row, _ -> row.getObject("material_id", UUID::class.java) to row.getBigDecimal("reserved") },
         plant.value,
+        material == null,
+        material,
     ).toMap()
 }

@@ -102,8 +102,9 @@ data class MaterialBalance(
 data class MaterialWindow(val rows: List<MaterialBalance>, val firstConsumptionAt: Instant?)
 
 /** Saldos de todos os materiais com o consumo real no intervalo (início, fim]. */
-fun interface MaterialBalances {
-    fun between(group: GroupId, plant: PlantId, start: Instant, end: Instant): MaterialWindow
+interface MaterialBalances {
+    /** Com [material], só a linha dele, lida só do extrato e das reservas dele. */
+    fun between(group: GroupId, plant: PlantId, start: Instant, end: Instant, material: UUID? = null): MaterialWindow
 }
 
 data class ReservationLine(val materialId: UUID, val unitId: UUID, val quantity: BigDecimal)
