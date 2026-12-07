@@ -227,8 +227,8 @@ class PublishedSheets(private val sheets: SheetRepository) : ProductionCatalog {
     override fun sheet(group: GroupId, product: UUID, version: Int): ProductionSheet =
         sheets.publication(group, product, version)?.snapshot?.published(product, version) ?: notFound("Ficha publicada ausente")
 
-    override fun sheets(group: GroupId): List<ProductionSheet> =
-        sheets.publications(group).map { it.snapshot.published(it.product, it.version) }
+    override fun kitSheets(group: GroupId): List<ProductionSheet> =
+        sheets.kitPublications(group).map { it.snapshot.published(it.product, it.version) }
 
     override fun sheets(group: GroupId, versions: Set<SheetVersion>): List<ProductionSheet> =
         sheets.publications(group, versions).map { it.snapshot.published(it.product, it.version) }

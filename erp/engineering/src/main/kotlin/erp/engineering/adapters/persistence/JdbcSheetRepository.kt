@@ -38,13 +38,6 @@ import java.util.UUID
 class JdbcSheetRepository(private val db: JdbcTemplate, private val json: ObjectMapper) : SheetRepository {
     private val ownedPublication = "from publication p join item i on i.id=p.product_id where i.group_id=?"
 
-    /** Uma ficha sem destino de estoque não grava a chave `output`, como nas publicações já existentes. */
-    private fun body(snapshot: PublicationSnapshot): String {
-        val tree = json.valueToTree<ObjectNode>(snapshot)
-        if (snapshot.output == null) tree.remove("output")
-        return json.writeValueAsString(tree)
-    }
-
     override fun insertDraft(draft: Draft, product: UUID) {
         db.update(
             "insert into draft(id,product_id,revision,body) values(?,?,?,?)",
@@ -105,14 +98,17 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
     override fun nextVersion(product: UUID): Int =
         db.one("select coalesce(max(version),0)+1 from publication where product_id=?", Int::class.java, product)
 
+    /** Uma ficha sem destino de estoque não grava a chave `output`, como nas publicações já existentes. */
     override fun publish(product: UUID, version: Int, draft: UUID, author: PublicationAuthor, snapshot: PublicationSnapshot) {
+        val body = json.valueToTree<ObjectNode>(snapshot)
+        if (snapshot.output == null) body.remove("output")
         db.update(
             "insert into publication(product_id,version,draft_id,actor,body,actor_issuer,actor_snapshot) values(?,?,?,?,?,?,?)",
             product,
             version,
             draft,
             author.subject,
-            body(snapshot),
+            json.writeValueAsString(body),
             author.issuer,
             author.snapshot,
         )
@@ -150,9 +146,9 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
         )
     }
 
-    override fun publications(group: GroupId, versions: Collection<SheetVersion>?): List<StoredPublication> = versions
-        ?.chunked(IN_CHUNK)
-        ?.flatMap { chunk ->
+    override fun publications(group: GroupId, versions: Collection<SheetVersion>): List<StoredPublication> = versions
+        .chunked(IN_CHUNK)
+        .flatMap { chunk ->
             db.query(
                 "select p.product_id,p.version,p.body $ownedPublication and (p.product_id,p.version) in (${chunk.joinToString(",") {
                     "(?,?)"
@@ -162,11 +158,13 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
                 *chunk.flatMap { listOf<Any>(it.productId, it.version) }.toTypedArray(),
             )
         }
-        ?: db.query(
-            "select p.product_id,p.version,p.body $ownedPublication order by i.code,p.product_id,p.version desc",
-            stored,
-            group.value,
-        )
+
+    override fun kitPublications(group: GroupId): List<StoredPublication> = db.query(
+        """select p.product_id,p.version,p.body $ownedPublication and json_extract(p.body,'$.output.materialId') is null
+            order by i.code,p.product_id,p.version desc""",
+        stored,
+        group.value,
+    )
 
     override fun publishedProducts(group: GroupId): List<PublishedProductRow> = db.query(
         """select p.product_id,p.version,json_unquote(json_extract(p.body,'$.product.value.code')) as code,

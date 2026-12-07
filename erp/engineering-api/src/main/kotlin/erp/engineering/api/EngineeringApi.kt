@@ -45,8 +45,8 @@ interface ProductionCatalog {
 
     fun sheet(group: GroupId, product: UUID, version: Int): ProductionSheet
 
-    /** Todas as versões de todas as fichas do grupo, lidas de uma vez para comparar alternativas de montagem. */
-    fun sheets(group: GroupId): List<ProductionSheet>
+    /** As versões das fichas de kit (sem saída intermediária), lidas de uma vez para comparar alternativas de montagem. */
+    fun kitSheets(group: GroupId): List<ProductionSheet>
 
     /** Só as [versions] pedidas, de uma vez; a que não existe no grupo fica de fora. */
     fun sheets(group: GroupId, versions: Set<SheetVersion>): List<ProductionSheet>

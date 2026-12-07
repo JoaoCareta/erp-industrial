@@ -81,8 +81,11 @@ interface SheetRepository {
 
     fun publication(group: GroupId, product: UUID, version: Int): PublicationRecord?
 
-    /** As publicações do grupo; com [versions], só essas versões. */
-    fun publications(group: GroupId, versions: Collection<SheetVersion>? = null): List<StoredPublication>
+    /** Só as [versions] pedidas, das publicações do grupo. */
+    fun publications(group: GroupId, versions: Collection<SheetVersion>): List<StoredPublication>
+
+    /** As publicações do grupo sem saída intermediária (as de kit); o banco filtra antes de o corpo ser lido. */
+    fun kitPublications(group: GroupId): List<StoredPublication>
 
     fun publishedProducts(group: GroupId): List<PublishedProductRow>
 }

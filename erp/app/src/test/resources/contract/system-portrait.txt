@@ -634,7 +634,6 @@ class|erp.engineering.application.PublishedSheets
 class|erp.engineering.application.PublishedVersion
 class|erp.engineering.application.RouteSteps
 class|erp.engineering.application.SheetRepository
-class|erp.engineering.application.SheetRepository$DefaultImpls
 class|erp.engineering.application.SheetService
 class|erp.engineering.application.StoredPhoto
 class|erp.engineering.application.StoredPublication

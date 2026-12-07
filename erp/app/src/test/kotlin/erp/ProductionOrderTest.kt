@@ -1,6 +1,7 @@
 package erp
 
 import erp.costs.api.InternalCostEstimated
+import erp.engineering.api.ProductionCatalog
 import erp.engineering.application.CatalogService
 import erp.engineering.application.SheetService
 import erp.engineering.domain.ItemInput
@@ -594,7 +595,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(listOf(physical, reserved, available), listOf("physical", "reserved", "available").map { current[it].stringValue() })
     }
 
-    @Test fun checksPartialInternalProductionAndReconcilesTheConsumedPlatesAtClosure() {
+    @Test fun checksPartialInternalProductionAndReconcilesTheConsumedPlatesAtClosure(@Autowired catalog: ProductionCatalog) {
         val plates = plate()
         val producer = item(Kind.PRODUCT, "Placa interna")
         val draft = sheets.create(
@@ -612,6 +613,8 @@ class ProductionOrderTest @Autowired constructor(
         put("$path/release")
         val planning = "/api/units/$plant/planning"
         assertTrue(get("/api/units/$plant/dashboard/current/assembly")["rows"].isEmpty)
+        // Volta ao 10/10, 9.4: a ficha com saída intermediária fica de fora já na leitura, sem desserializar o corpo.
+        assertTrue(catalog.kitSheets(GroupId(group)).none { it.product.productId == producer })
         assertTrue(get("$planning/products/$producer/versions/1/orders").isEmpty)
         put("$planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 1), 409)
         val receipt = UUID.randomUUID()

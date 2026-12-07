@@ -71,7 +71,7 @@ class PartPlanning(
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun assembly(group: GroupId, plant: PlantId): List<AssemblyOption> {
         val balances = balances(group, plant)
-        return sheets.sheets(group).filter { it.output == null }.map { sheet ->
+        return sheets.kitSheets(group).map { sheet ->
             val capacity = capacity(sheet.parts(), balances)
             AssemblyOption(
                 sheet.product.productId,
