@@ -158,14 +158,9 @@ capsComeFromTheKernel|Sale.kt: "Informe um preço com até duas casas decimais, 
 contractsAndFilesStaySmall|Permissions.kt tem 256 linhas
 noQueryPerRow|DELETE /api/units/{plant}/user-administration/people/{id} repete select a.group_id from account a join plant p on p.group_id=a.group_id where p.id=? and a.id=? and a.active
 noQueryPerRow|DELETE /api/units/{plant}/user-administration/people/{id} repete select administrator from user_policy where plant_id=? and account_id=?
-noQueryPerRow|POST /api/units/{plant}/catalog/{kind} repete select * from item where group_id=? and id=? and kind=?
-noQueryPerRow|POST /api/units/{plant}/products/{product}/drafts repete select * from item where group_id=? and id=? and kind=?
-noQueryPerRow|POST /api/units/{plant}/products/{product}/drafts/{id}/publication repete select * from item where group_id=? and id=? and kind=?
-noQueryPerRow|PUT /api/units/{plant}/catalog/{kind}/{id} repete select * from item where group_id=? and id=? and kind=?
 noQueryPerRow|PUT /api/units/{plant}/production-orders/{id}/release repete select * from stock_account where plant_id=? and material_id=? for update
 noQueryPerRow|PUT /api/units/{plant}/production-orders/{id}/release repete select coalesce(sum(quantity - consumed - relinquished),0) from stock_reservation where plant_id=? and material_id=?
 noQueryPerRow|PUT /api/units/{plant}/production-orders/{id}/release repete select coalesce(sum(quantity),0) from stock_movement where plant_id=? and material_id=?
-noQueryPerRow|PUT /api/units/{plant}/products/{product}/drafts/{id} repete select * from item where group_id=? and id=? and kind=?
 noQueryPerRow|PUT /api/units/{plant}/user-administration/people/{id} repete select a.group_id from account a join plant p on p.group_id=a.group_id where p.id=? and a.id=? and a.active
 noQueryPerRow|PUT /api/units/{plant}/user-administration/people/{id} repete select administrator from user_policy where plant_id=? and account_id=?
 noQueryPerRow|PUT /api/units/{plant}/user-administration/people/{id} repete select permission_key,sector_id,decision from person_rule where plant_id=? and account_id=? order by permission_key,sector_scope

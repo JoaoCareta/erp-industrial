@@ -94,6 +94,10 @@ private fun BigDecimal.fits(max: BigDecimal) = this <= max && stripTrailingZeros
 
 /** Composição do produto: peças com roteiro, materiais e o destino opcional da produção. */
 data class Sheet(val pieces: List<PieceLine>, val materials: List<MaterialLine>, val output: StockOutput? = null) {
+    /** Os cadastros que a ficha cita: peças, materiais e unidades das linhas e o intermediário que ela produz. */
+    fun references(): Set<UUID> = pieces.map { it.partId }.toSet() + materials.flatMap { listOf(it.materialId, it.unitId) } +
+        listOfNotNull(output?.materialId, output?.unitId)
+
     fun validate() {
         ensure(pieces.isNotEmpty()) { "Inclua uma peça" }
         ensure(pieces.size + materials.size <= SheetLimits.LINES) { "Use no máximo ${SheetLimits.LINES} linhas na ficha" }

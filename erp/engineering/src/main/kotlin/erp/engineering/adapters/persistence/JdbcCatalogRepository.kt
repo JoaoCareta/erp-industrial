@@ -20,6 +20,7 @@ import erp.engineering.domain.PhotoContent
 import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.conflict
 import erp.shared.kernel.stored
 import org.springframework.dao.DataIntegrityViolationException
@@ -56,6 +57,17 @@ class JdbcCatalogRepository(private val db: JdbcTemplate) : CatalogRepository {
 
     override fun find(group: GroupId, id: UUID, kind: Kind): Item? =
         db.query("select * from item where group_id=? and id=? and kind=?", mapper, group.value, id, kind.key).firstOrNull()
+
+    override fun found(group: GroupId, ids: Collection<UUID>): List<Item> = ids.chunked(IN_CHUNK).flatMap { chunk ->
+        db.query(
+            "select * from item where group_id=? and id in (${chunk.joinToString(",") {
+                "?"
+            }})",
+            mapper,
+            group.value,
+            *chunk.toTypedArray(),
+        )
+    }
 
     override fun lock(group: GroupId, id: UUID, kind: Kind): Item? =
         db.query("select * from item where group_id=? and id=? and kind=? for update", mapper, group.value, id, kind.key).firstOrNull()

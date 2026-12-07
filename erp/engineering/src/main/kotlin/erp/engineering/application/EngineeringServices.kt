@@ -61,7 +61,11 @@ class CatalogService(
 
     private fun Item.entry() = CatalogEntry(id, value.code, value.name)
 
-    fun get(group: GroupId, id: UUID, kind: Kind): Item = items.find(group, id, kind) ?: notFound("Cadastro ausente: $kind")
+    fun get(group: GroupId, id: UUID, kind: Kind): Item = items.find(group, id, kind) ?: CatalogRules.missing(kind)
+
+    /** Os itens do grupo entre [ids] numa leitura, por id, para conferir com [CatalogRules.pick]. */
+    fun found(group: GroupId, ids: Collection<UUID>): Map<UUID, Item> =
+        if (ids.isEmpty()) emptyMap() else items.found(group, ids).associateBy { it.id }
 
     /**
      * Sem [photo], a foto gravada não muda; com `dataUrl` nulo, ela é removida. Atômico: o item fica travado antes de
@@ -69,10 +73,11 @@ class CatalogService(
      */
     @Transactional
     fun save(group: GroupId, kind: Kind, input: ItemInput, existing: UUID?, photo: ItemPhoto? = null): Item {
-        val current = existing?.let { items.lock(group, it, kind) ?: notFound("Cadastro ausente: $kind") }
+        val current = existing?.let { items.lock(group, it, kind) ?: CatalogRules.missing(kind) }
         if (photo != null) CatalogRules.requirePhotoAllowed(kind)
         val content = photo?.dataUrl?.let(PhotoContent::decode)
-        CatalogRules.validate(kind, input) { id, type -> get(group, id, type) }
+        val references = found(group, listOfNotNull(input.categoryId, input.unitId))
+        CatalogRules.validate(kind, input) { id, type -> CatalogRules.pick(references, id, type) }
         if (current != null && kind == Kind.MATERIAL) {
             ensureNoConflict(current.value.unitId == input.unitId || !stocked.stocked(current.id)) {
                 "Este material já tem estoque lançado nesta unidade. Para usar outra unidade, cadastre um material novo"
@@ -94,7 +99,7 @@ class CatalogService(
     @Transactional
     fun remove(group: GroupId, plant: PlantId, kind: Kind, id: UUID, actor: Actor) {
         sheets.lockCatalog(group)
-        val item = items.lock(group, id, kind) ?: notFound("Cadastro ausente: $kind")
+        val item = items.lock(group, id, kind) ?: CatalogRules.missing(kind)
         CatalogRules.requireRemovable(item, sheets.mentions(group, id))
         CatalogRules.requireDeleted(item, items.delete(group, id, kind))
         audit.record(actor, AuditedOperation.CATALOG_REMOVE, "$plant/catalog/$kind/$id", "${item.value.code} · ${item.value.name}")
@@ -118,8 +123,14 @@ class SheetService(
     private val materials: MaterialReferenceRepository,
     private val events: ApplicationEventPublisher,
 ) {
-    private fun snapshot(group: GroupId, product: UUID, sheet: Sheet) =
-        PublicationSnapshot.of(catalog.get(group, product, Kind.PRODUCT), sheet) { id, kind -> catalog.get(group, id, kind) }
+    /** Os cadastros que a ficha cita saem numa leitura, e as categorias dos materiais, noutra. */
+    private fun snapshot(group: GroupId, product: UUID, sheet: Sheet): PublicationSnapshot {
+        val cited = catalog.found(group, sheet.references() + product)
+        val found = cited + catalog.found(group, cited.values.mapNotNull { it.value.categoryId }.toSet() - cited.keys)
+        return PublicationSnapshot.of(CatalogRules.pick(found, product, Kind.PRODUCT), sheet) { id, kind ->
+            CatalogRules.pick(found, id, kind)
+        }
+    }
 
     private fun lockDraft(product: UUID, id: UUID) = sheets.lockDraft(product, id) ?: notFound("Rascunho ausente")
 

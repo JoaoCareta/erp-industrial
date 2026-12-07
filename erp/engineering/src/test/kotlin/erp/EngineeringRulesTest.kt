@@ -60,6 +60,20 @@ class EngineeringRulesTest {
         assertEquals("MDF já foi usado em outros registros. Desative o cadastro em vez de excluí-lo", used.message)
     }
 
+    /** Volta ao 10/10, 3.13: a ficha diz que cadastros cita, e a busca entre os já lidos confere o tipo como o banco conferia. */
+    @Test fun aSheetNamesItsReferencesAndThePickChecksTheKind() {
+        val sheet = Sheet(
+            listOf(PieceLine(part.id, 1, listOf("Corte"))),
+            listOf(MaterialLine(material.id, unit.id, "2".toBigDecimal())),
+            StockOutput(cut.id, unit.id),
+        )
+        assertEquals(setOf(part.id, material.id, unit.id, cut.id), sheet.references())
+        assertSame(material, CatalogRules.pick(items, material.id, Kind.MATERIAL))
+        val otherKind = assertThrows<DomainError.NotFound> { CatalogRules.pick(items, material.id, Kind.PART) }
+        assertEquals("Cadastro ausente: ${Kind.PART}", otherKind.message)
+        assertThrows<DomainError.NotFound> { CatalogRules.pick(items, UUID.randomUUID(), Kind.UNIT) }
+    }
+
     @Test fun catalogRulesDependOnTheKind() {
         assertEquals(Kind.PART, Kind.parse("part"))
         invalid { Kind.parse("PART") }

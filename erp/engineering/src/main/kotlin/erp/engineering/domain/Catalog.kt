@@ -8,6 +8,7 @@ import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.keyed
+import erp.shared.kernel.notFound
 import java.util.UUID
 
 /** Tipos de cadastro. Os nomes em minúsculas são o valor gravado e o segmento da rota. */
@@ -56,6 +57,11 @@ object CatalogRules {
     /** Fotos pertencem só aos itens de estoque: materiais e produtos. */
     fun requirePhotoAllowed(kind: Kind) =
         ensure(kind == Kind.MATERIAL || kind == Kind.PRODUCT) { "Fotos são exclusivas de materiais e produtos" }
+
+    /** O cadastro [id] do tipo [kind] entre os já lidos ([found]); o que falta, ou é de outro tipo, está ausente. */
+    fun pick(found: Map<UUID, Item>, id: UUID, kind: Kind): Item = found[id]?.takeIf { it.kind == kind } ?: missing(kind)
+
+    fun missing(kind: Kind): Nothing = notFound("Cadastro ausente: $kind")
 
     fun validate(kind: Kind, input: ItemInput, references: (UUID, Kind) -> Item) {
         val clean = normalized(input)
