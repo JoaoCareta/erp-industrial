@@ -38,8 +38,8 @@ val detektSelfTest = tasks.register("detektLayersSelfTest") {
     dependsOn(detektFixtures)
     doLast {
         val found = report.get().asFile.readText()
-        listOf("CyclomaticComplexMethod", "ComplexCondition").forEach { rule ->
-            check("detekt.$rule" in found) { "A passada das camadas não acusou $rule no LayersFixture" }
+        listOf("CyclomaticComplexMethod", "ComplexCondition", "MagicNumber").forEach { rule ->
+            check("detekt.$rule" in found) { "A passada das camadas não acusou $rule em src/test/detekt" }
         }
     }
 }
