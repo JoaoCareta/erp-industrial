@@ -1,6 +1,7 @@
 package erp.costs.domain
 
 import erp.purchasing.api.PriceMethod
+import erp.shared.kernel.BasisPoints
 import erp.shared.kernel.Caps
 import erp.shared.kernel.DecimalText
 import erp.shared.kernel.Quantity
@@ -92,7 +93,7 @@ object CostSimulation {
                 ensureNotNull(it) { "Informe o canal e suas condições comerciais" }.amount()
             }.fold(BigDecimal.ZERO, BigDecimal::add)
             (BigDecimal.ONE - deductions.movePointLeft(2)).also {
-                ensure(it.signum() > 0) { "As deduções do canal devem ficar abaixo de 100%" }
+                ensure(it.signum() > 0) { "As deduções do canal devem ficar abaixo de ${BasisPoints.WHOLE_TEXT}" }
             }
         }
         ensure(fraction != null || (input.commission == null && input.tax == null && input.margin == null && fixedFee.signum() == 0)) {

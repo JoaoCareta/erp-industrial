@@ -48,12 +48,15 @@ class ValueJson {
 private const val REAIS = "#,##0.00"
 private val PT_BR: Locale = Locale.forLanguageTag("pt-BR")
 
-/** Escreve o campo mostrado em português: `R$ 1.234,50`, `12,5%` ou o próprio texto. */
+/** Escreve o campo mostrado em português: `R$ 1.234,50`, `12,5%`, um rótulo da tela ou o próprio texto. */
 object ShownText : ValueSerializer<Shown>() {
     fun text(value: Shown): String = when (value) {
         is Shown.Reais -> "R$ " + DecimalFormat(REAIS, DecimalFormatSymbols(PT_BR)).format(value.money.amount)
         is Shown.Percent -> value.points.stripTrailingZeros().toPlainString().replace('.', ',') + "%"
         is Shown.Plain -> value.text
+        is Shown.Account -> if (value.removed) "${value.name} (Removido)" else value.name
+        Shown.Finished -> "Concluído"
+        is Shown.ContractUnit -> if (value.kit) "kit" else "peça"
     }
 
     override fun serialize(value: Shown, gen: JsonGenerator, context: SerializationContext) {

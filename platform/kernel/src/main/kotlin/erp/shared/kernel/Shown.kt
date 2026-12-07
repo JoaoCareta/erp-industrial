@@ -13,4 +13,13 @@ sealed interface Shown {
     data class Percent(val points: BigDecimal) : Shown
 
     data class Plain(val text: String) : Shown
+
+    /** Nome de uma conta; a removida sai marcada como tal. */
+    data class Account(val name: String, val removed: Boolean) : Shown
+
+    /** A raia das peças que terminaram o roteiro. */
+    data object Finished : Shown
+
+    /** Unidade do contrato de um serviço de terceiro: kit ou peça. */
+    data class ContractUnit(val kit: Boolean) : Shown
 }

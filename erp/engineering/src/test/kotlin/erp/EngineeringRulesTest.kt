@@ -1,9 +1,12 @@
 package erp
 
+import erp.access.api.AccountName
 import erp.access.api.PlantSector
 import erp.engineering.api.ProductionSheet
 import erp.engineering.api.PublishedPiece
 import erp.engineering.api.PublishedProduct
+import erp.engineering.application.PublicationAuthor
+import erp.engineering.application.display
 import erp.engineering.domain.CatalogRules
 import erp.engineering.domain.Draft
 import erp.engineering.domain.Item
@@ -18,6 +21,7 @@ import erp.engineering.domain.Routing
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.Shown
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -251,5 +255,15 @@ class EngineeringRulesTest {
             PhotoContent.decode("data:image/png;base64," + Base64.getEncoder().encodeToString(png))
         }
         assertEquals("A foto deve ter até 4 megapixels", error.message)
+    }
+
+    /** Volta ao 10/10, 6.5: o autor sai como `Shown.Account`; o sufixo da conta removida é escrito pelo adaptador web. */
+    @Test fun aRemovedAuthorKeepsTheRecordedName() {
+        val author = PublicationAuthor("sujeito", "emissor", null)
+        assertEquals(Shown.Account("sujeito", removed = false), author.display(null))
+        assertEquals(Shown.Account("sujeito", removed = false), author.display(AccountName("Ana", removed = false)))
+        assertEquals(Shown.Account("Ana", removed = true), author.display(AccountName("Ana", removed = true)))
+        assertEquals(Shown.Account("Bia", removed = true), author.copy(snapshot = "Bia").display(AccountName("Ana", removed = true)))
+        assertEquals(Shown.Account("Bia", removed = false), author.copy(snapshot = "Bia").display(null))
     }
 }

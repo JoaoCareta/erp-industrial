@@ -30,7 +30,7 @@ import java.util.UUID
 
 data class BoardPreview(val available: Boolean, val lanes: List<PreviewLane>)
 
-data class PreviewLane(val name: String, val cards: List<PreviewCard>)
+data class PreviewLane(val name: Shown, val cards: List<PreviewCard>)
 
 data class PreviewCard(val order: String, val label: String, val fields: List<PreviewField>)
 
@@ -105,10 +105,10 @@ class ProductionVisibility(
         val stages = work.flatMap { order -> order.pieces.flatMap { piece -> piece.steps.map { Triple(order, piece, it) } } }
         val lanes = stages.groupBy({ it.third.name }) { (order, piece, step) ->
             step.takeIf { it.available != "0" }?.let { previewCard(order, piece, it, it.available) }
-        }.map { (name, cards) -> PreviewLane(name, cards.filterNotNull()) }
+        }.map { (name, cards) -> PreviewLane(Shown.Plain(name), cards.filterNotNull()) }
         val finished = stages.filter { (_, piece, step) -> piece.finishes(step) }
             .map { (order, piece, step) -> previewCard(order, piece, step, step.completed) }
-        return lanes + listOfNotNull(PreviewLane("Concluído", finished).takeIf { finished.isNotEmpty() })
+        return lanes + listOfNotNull(PreviewLane(Shown.Finished, finished).takeIf { finished.isNotEmpty() })
     }
 
     private fun previewCard(order: Execution, piece: PieceProgress, step: StageProgress, quantity: String): PreviewCard {

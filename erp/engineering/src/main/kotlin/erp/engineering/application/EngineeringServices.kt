@@ -34,6 +34,7 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Shown
 import erp.shared.kernel.notFound
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
@@ -206,14 +207,16 @@ class SheetService(
     }
 }
 
-data class PublishedVersion(val record: PublicationRecord, val actor: String?)
+data class PublishedVersion(val record: PublicationRecord, val actor: Shown?)
 
 /**
- * Nome exibido do autor: o nome gravado na publicação ou, nas antigas, o assunto do token.
- * Uma conta removida mantém o nome histórico com o sufixo " (Removido)".
+ * Nome exibido do autor: o nome gravado na publicação ou, nas antigas, o assunto do token; a conta removida, o nome dela.
+ * A marca de removida é escrita pelo adaptador web.
  */
-fun PublicationAuthor.display(account: AccountName?): String =
-    if (account?.removed == true) "${snapshot ?: account.name} (Removido)" else snapshot ?: subject
+fun PublicationAuthor.display(account: AccountName?): Shown {
+    val removed = account?.takeIf { it.removed }
+    return Shown.Account(snapshot ?: removed?.name ?: subject, removed != null)
+}
 
 @Service
 class PublishedSheets(private val sheets: SheetRepository) : ProductionCatalog {

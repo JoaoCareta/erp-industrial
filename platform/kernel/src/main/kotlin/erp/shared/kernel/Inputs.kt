@@ -6,6 +6,9 @@ import java.text.Normalizer
 import java.time.LocalDate
 import java.util.Locale
 
+/** O símbolo do real nas mensagens, como em "R$/hora"; o valor formatado sai pelo [Caps.text] ou pelo `Shown`. */
+const val REAL_SYMBOL = "R$"
+
 /** Tetos de negócio para o que uma pessoa digita. Acima deles o valor é quase certamente um erro de digitação. */
 object Caps {
     /** Kits num lançamento: OS, venda, inventário inicial, expedição, envio a terceiros. */
@@ -28,7 +31,7 @@ object Caps {
     /** O teto [cap], múltiplo de um bilhão de reais, como as mensagens o escrevem: "R$ 1 bilhão", "R$ 100 bilhões". */
     fun text(cap: BigDecimal): String {
         val billions = cap.divide(BILLION).toBigIntegerExact()
-        return "R$ $billions " + if (billions == BigInteger.ONE) "bilhão" else "bilhões"
+        return "$REAL_SYMBOL $billions " + if (billions == BigInteger.ONE) "bilhão" else "bilhões"
     }
 }
 

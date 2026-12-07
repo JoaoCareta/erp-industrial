@@ -878,6 +878,7 @@ class|erp.shared.adapters.persistence.SchemaModule
 class|erp.shared.adapters.persistence.SchemaModule$Companion
 class|erp.shared.kernel.Actor
 class|erp.shared.kernel.BasisPoints
+class|erp.shared.kernel.BasisPoints$Companion
 class|erp.shared.kernel.BusinessDate
 class|erp.shared.kernel.Caps
 class|erp.shared.kernel.CatalogChanged
@@ -909,6 +910,9 @@ class|erp.shared.kernel.Reason
 class|erp.shared.kernel.Reason$Companion
 class|erp.shared.kernel.Search
 class|erp.shared.kernel.Shown
+class|erp.shared.kernel.Shown$Account
+class|erp.shared.kernel.Shown$ContractUnit
+class|erp.shared.kernel.Shown$Finished
 class|erp.shared.kernel.Shown$Percent
 class|erp.shared.kernel.Shown$Plain
 class|erp.shared.kernel.Shown$Reais

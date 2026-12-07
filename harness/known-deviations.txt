@@ -50,9 +50,4 @@ commandsRace|PUT /api/units/{plant}/user-administration/people/{id}
 commandsRace|PUT /api/units/{plant}/user-administration/profiles/{id}
 commandsRace|PUT /api/units/{plant}/user-administration/sectors/{id}
 commandsRace|PUT /api/units/{plant}/user-administration/teams/{id}
-screenTextStaysOutOfTheBack|EngineeringServices.kt: "${snapshot ?: account.name} (Removido)"
-screenTextStaysOutOfTheBack|ProductionVisibility.kt: "Concluído"
-screenTextStaysOutOfTheBack|SalesChannel.kt: "Comissão, pagamento e imposto somam no máximo 100%"
-screenTextStaysOutOfTheBack|Simulation.kt: "As deduções do canal devem ficar abaixo de 100%"
-screenTextStaysOutOfTheBack|StageRates.kt: "Informe o R$/hora de $stage com até duas casas decimais"
 contractsAndFilesStaySmall|Permissions.kt tem 256 linhas

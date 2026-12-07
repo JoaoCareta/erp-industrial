@@ -251,6 +251,10 @@ class CostRulesTest {
         assertThrows<DomainError.Invalid> {
             CostSimulation.quote(listOf(material), listOf("Corte", "Pintura"), minutes, estimate, emptyMap(), CostFields.ALL)
         }
+        val full = assertThrows<DomainError.Invalid> {
+            CostSimulation.quote(listOf(material), listOf("Corte"), minutes, estimate.copy(margin = "90"), emptyMap(), CostFields.ALL)
+        }
+        assertEquals("As deduções do canal devem ficar abaixo de 100%", full.message)
         assertThrows<DomainError.Invalid> {
             CostSimulation.quote(listOf(material), listOf("Corte"), minutes, estimate.copy(margin = "85"), emptyMap(), CostFields.ALL)
         }

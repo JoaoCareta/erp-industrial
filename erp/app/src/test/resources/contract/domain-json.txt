@@ -250,6 +250,15 @@ erp.shared.kernel.CatalogChanged
 erp.shared.kernel.Page
   {"items":["items-a"],"next":"next-a"}
   {"items":["items-b"],"next":"next-b"}
+erp.shared.kernel.Shown.Account
+  "name-a (Removido)"
+  "name-b"
+erp.shared.kernel.Shown.ContractUnit
+  "kit"
+  "peça"
+erp.shared.kernel.Shown.Finished
+  "Concluído"
+  "Concluído"
 erp.shared.kernel.Shown.Percent
   "7,25%"
   "3,5%"

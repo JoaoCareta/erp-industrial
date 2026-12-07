@@ -72,7 +72,6 @@ inline fun missingChannel(): Nothing = notFound("Canal não encontrado")
 
 /** Preço e taxa fixa em centavos seguem o teto de preço unitário do kernel. */
 val MAX_CENTS = Caps.UNIT_PRICE_CENTS
-private const val WHOLE = 10_000L
 
 private fun Replacement<Long?>?.applyTo(previous: Long?, key: String, max: Long, min: Long = 0): Long? {
     if (this == null) return previous
@@ -142,14 +141,14 @@ object SalesChannels {
         val old = previous?.rates ?: ChannelRates()
         val rates = change.rates?.let {
             ChannelRates(
-                it.commission.applyTo(old.commission, "commission", WHOLE),
+                it.commission.applyTo(old.commission, "commission", BasisPoints.WHOLE),
                 it.fixed.applyTo(old.fixed, "fixed", MAX_CENTS),
-                it.payment.applyTo(old.payment, "payment", WHOLE),
-                it.tax.applyTo(old.tax, "tax", WHOLE),
+                it.payment.applyTo(old.payment, "payment", BasisPoints.WHOLE),
+                it.tax.applyTo(old.tax, "tax", BasisPoints.WHOLE),
             )
         } ?: old
-        ensure(listOf(rates.commission, rates.payment, rates.tax).sumOf { it ?: 0 } <= WHOLE) {
-            "Comissão, pagamento e imposto somam no máximo 100%"
+        ensure(listOf(rates.commission, rates.payment, rates.tax).sumOf { it ?: 0 } <= BasisPoints.WHOLE) {
+            "Comissão, pagamento e imposto somam no máximo ${BasisPoints.WHOLE_TEXT}"
         }
         return ChannelSettings(id, name, change.active ?: previous?.active ?: false, rates)
     }

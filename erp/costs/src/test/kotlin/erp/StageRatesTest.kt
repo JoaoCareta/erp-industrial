@@ -31,5 +31,7 @@ class StageRatesTest {
         }
         assertEquals(StageRates.STAGES_MAX, StageRates.validate(tooMany - "E0").size)
         assertEquals(1, StageRates.validate(mapOf("x".repeat(StageRates.STAGE_NAME_MAX) to "0")).size)
+        val cents = assertThrows<DomainError.Invalid> { StageRates.validate(mapOf("Corte" to "0.001")) }
+        assertEquals("Informe o R$/hora de Corte com até duas casas decimais", cents.message)
     }
 }

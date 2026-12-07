@@ -18,6 +18,7 @@ import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.engineering.domain.Sheet
+import erp.shared.kernel.Shown
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -30,6 +31,7 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import tools.jackson.databind.DeserializationFeature
+import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
 import java.time.LocalDateTime
@@ -105,11 +107,11 @@ data class OpenDraft(val draft: Draft?)
 private fun ObjectMapper.publishedVersion(published: PublishedVersion): ObjectNode =
     publishedVersion(published.record.body, published.record.version, published.record.publishedAt, published.actor)
 
-internal fun ObjectMapper.publishedVersion(body: String, version: Int, publishedAt: LocalDateTime, author: String?): ObjectNode =
+internal fun ObjectMapper.publishedVersion(body: String, version: Int, publishedAt: LocalDateTime, author: Shown?): ObjectNode =
     (reader().with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).readTree(body) as ObjectNode).apply {
         put("version", version)
         put("publishedAt", ISO_LOCAL_DATE_TIME.format(publishedAt) + "+00:00")
-        author?.let { put("actor", it) }
+        author?.let { set("actor", valueToTree<JsonNode>(it)) }
     }
 
 @RestController

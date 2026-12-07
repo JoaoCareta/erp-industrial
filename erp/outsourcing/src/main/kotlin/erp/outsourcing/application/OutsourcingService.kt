@@ -25,6 +25,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Search
+import erp.shared.kernel.Shown
 import erp.shared.kernel.notFound
 import erp.stock.api.MaterialStock
 import org.springframework.context.ApplicationEventPublisher
@@ -251,7 +252,7 @@ class PendingServiceQuery(private val lots: ExternalLotRepository, private val o
         val numbers = orders.numbers(plant, pending.map { it.orderId }.toSet())
         return pending
             .sortedWith(compareBy({ it.partner }, { it.unit.key }, { numbers[it.orderId] }, { it.shipmentId }))
-            .groupBy({ it.partner to if (it.unit == ContractUnit.KIT) "kit" else "peça" }) {
+            .groupBy({ it.partner to Shown.ContractUnit(kit = it.unit == ContractUnit.KIT) }) {
                 PendingLot(it.shipmentId, it.lotNumber, it.orderId, numbers.getValue(it.orderId), it.quantity, it.pending)
             }
             .map { (key, rows) -> ServiceGroup(key.first, key.second, rows) }
