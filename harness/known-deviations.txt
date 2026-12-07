@@ -56,11 +56,6 @@ commandsRace|PUT /api/units/{plant}/user-administration/teams/{id}
 moneyTravelsTypedInContracts|StockApi.kt: val openingCost: String? = null,
 moneyTravelsTypedInContracts|ProductionApi.kt: val total: String,
 moneyTravelsTypedInContracts|ProductionApi.kt: fun finalize(plant: PlantId, order: UUID, total: String?)
-moneyTravelsTypedInContracts|CostsApi.kt: val price: BigDecimal?,
-moneyTravelsTypedInContracts|CostsApi.kt: val commission: Long?,
-moneyTravelsTypedInContracts|CostsApi.kt: val fixed: Long?,
-moneyTravelsTypedInContracts|CostsApi.kt: val payment: Long?,
-moneyTravelsTypedInContracts|CostsApi.kt: val tax: Long?,
 plantTravelsAsPlantId|EngineeringControllers.kt: internal fun ObjectMapper.publishedVersion(body: String, version: Int, publishedAt: LocalDateTime, actor: String?): ObjectNode =
 plantTravelsAsPlantId|EngineeringServices.kt: actor: String,
 screenTextStaysOutOfTheBack|EngineeringServices.kt: "${snapshot ?: account.name} (Removido)"

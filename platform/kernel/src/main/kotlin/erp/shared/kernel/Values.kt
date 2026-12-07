@@ -96,6 +96,10 @@ class Quantity private constructor(val value: BigDecimal) : Comparable<Quantity>
     }
 }
 
+/** Percentual em pontos-base: 10.000 pontos são 100%. No contrato, o número inteiro de pontos. */
+@JvmInline
+value class BasisPoints(val value: Long)
+
 /** Valor em reais com centavos. Iguais pelo valor; no contrato, texto com duas casas. */
 class Money private constructor(val amount: BigDecimal) : Comparable<Money> {
     operator fun plus(other: Money) = Money(amount + other.amount)

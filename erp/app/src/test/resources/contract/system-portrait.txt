@@ -876,6 +876,7 @@ class|erp.shared.adapters.persistence.Migrations$special$$inlined$sortedBy$1
 class|erp.shared.adapters.persistence.SchemaModule
 class|erp.shared.adapters.persistence.SchemaModule$Companion
 class|erp.shared.kernel.Actor
+class|erp.shared.kernel.BasisPoints
 class|erp.shared.kernel.BusinessDate
 class|erp.shared.kernel.Caps
 class|erp.shared.kernel.CatalogChanged

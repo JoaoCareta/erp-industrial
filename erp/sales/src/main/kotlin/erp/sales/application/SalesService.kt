@@ -22,6 +22,7 @@ import erp.sales.domain.SaleDispatch
 import erp.sales.domain.requireSameDispatch
 import erp.sales.domain.shipment
 import erp.shared.kernel.Actor
+import erp.shared.kernel.BasisPoints
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
@@ -65,7 +66,7 @@ interface SaleRepository {
 }
 
 /** Taxas do canal para o produto: percentuais em pontos-base e taxa fixa em centavos; nulo é taxa não configurada. */
-data class SaleChannelRates(val commission: Long?, val fixed: Long?, val payment: Long?, val tax: Long?)
+data class SaleChannelRates(val commission: BasisPoints?, val fixed: Long?, val payment: BasisPoints?, val tax: BasisPoints?)
 
 /** Canal habilitado com o preço sugerido (referência do canal ou preço base) e as taxas, nulos quando ocultos. */
 data class SaleChannelTerms(val id: String, val name: String, val price: String?, val rates: SaleChannelRates?)
@@ -109,8 +110,8 @@ class SalesService(
                     SaleChannelTerms(
                         it.id,
                         it.name,
-                        it.price?.toPlainString()?.takeIf { prices },
-                        SaleChannelRates(it.commission, it.fixed, it.payment, it.tax).takeIf { margin },
+                        it.price?.toString()?.takeIf { prices },
+                        SaleChannelRates(it.commission, it.fixed?.cents, it.payment, it.tax).takeIf { margin },
                     )
                 },
             )

@@ -1,5 +1,8 @@
 package erp.sales.domain
 
+import erp.sales.application.SaleChannelRates
+import erp.sales.application.SaleChannelTerms
+import erp.shared.kernel.BasisPoints
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Money
 import erp.shared.web.ValueJson
@@ -152,5 +155,14 @@ class SalesRulesTest {
         invalid { ReturnRecord.inspection(day, Int.MAX_VALUE, 1, "Estouro") }
         invalid { ReturnRecord.inspection(day, 0, 0, "Vazia") }
         assertEquals(1, ReturnRecord.inspection(day, 0, 1, "Avaria").quantity)
+    }
+
+    /** Volta ao 10/10, 5.2: as taxas viajam como pontos-base com nome, e a tela segue recebendo números. */
+    @Test fun channelRatesTravelAsBasisPointsAndReachTheScreenAsNumbers() {
+        val rates = SaleChannelRates(BasisPoints(1500), 250, null, BasisPoints(600))
+        assertEquals(
+            """{"id":"ml","name":"Mercado Livre","price":"53.00","rates":{"commission":1500,"fixed":250,"payment":null,"tax":600}}""",
+            json.writeValueAsString(SaleChannelTerms("ml", "Mercado Livre", "53.00", rates)),
+        )
     }
 }

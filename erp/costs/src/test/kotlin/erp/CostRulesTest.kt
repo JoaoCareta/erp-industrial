@@ -22,6 +22,7 @@ import erp.costs.domain.StageCost
 import erp.costs.domain.StageRate
 import erp.production.api.BoardAmount
 import erp.production.api.ProtectedField
+import erp.shared.kernel.BasisPoints
 import erp.shared.kernel.Caps
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Limits
@@ -309,10 +310,13 @@ class CostRulesTest {
         val plant = listOf(ChannelSettings("ml", "Mercado Livre", true, rates), ChannelSettings(custom, "Feira", true))
         val listed = listOf(ChannelSettings("ml", "Mercado Livre", true, rates, ref = 5300, fixedOverride = 250))
         val (ml, fair) = SalesChannels.listing(plant, listed)
-        assertEquals(SaleTerms("ml", "Mercado Livre", "53.00".toBigDecimal(), 1500, 250, null, null), ml.terms(3590))
-        assertEquals(SaleTerms(custom, "Feira", "35.90".toBigDecimal(), null, null, null, null), fair.terms(3590))
+        assertEquals(
+            SaleTerms("ml", "Mercado Livre", Money.ofCents(5300), BasisPoints(1500), Money.ofCents(250), null, null),
+            ml.terms(3590),
+        )
+        assertEquals(SaleTerms(custom, "Feira", Money.ofCents(3590), null, null, null, null), fair.terms(3590))
         assertNull(fair.terms(null).price)
-        assertEquals(400L, plant.first().terms(null).fixed)
+        assertEquals(Money.ofCents(400), plant.first().terms(null).fixed)
     }
 
     @Test fun channelChangesValidateNameAndRatesBeforeSaving() {

@@ -3,6 +3,7 @@ package erp.costs.domain
 import erp.costs.api.SaleTerms
 import erp.production.api.BoardAmount
 import erp.production.api.ProtectedField
+import erp.shared.kernel.BasisPoints
 import erp.shared.kernel.Caps
 import erp.shared.kernel.Money
 import erp.shared.kernel.Shown
@@ -36,11 +37,11 @@ data class ChannelSettings(
     fun terms(base: Long?) = SaleTerms(
         id,
         name,
-        (ref ?: base)?.let { Money.ofCents(it).amount },
-        rates.commission,
-        fixedOverride ?: rates.fixed,
-        rates.payment,
-        rates.tax,
+        (ref ?: base)?.let(Money::ofCents),
+        rates.commission?.let(::BasisPoints),
+        (fixedOverride ?: rates.fixed)?.let(Money::ofCents),
+        rates.payment?.let(::BasisPoints),
+        rates.tax?.let(::BasisPoints),
     )
 
     /** Sem preços, oculta a referência; sem margem, oculta as taxas do canal e a taxa fixa do produto. */
