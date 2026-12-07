@@ -4,6 +4,7 @@ import { expect, test, vi } from "vitest";
 import { SalesPage } from "../packages/sales/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 import type { Action } from "../packages/shared/src/session/PlantSession";
+import { checkNotNull } from "./support/checkNotNull";
 
 const seller: Action[] = ["sales.read", "sales.write"];
 const shipper: Action[] = ["sales.read", "sales.write", "stock.write"];
@@ -271,7 +272,9 @@ test("seleciona a venda, expede e registra estorno e inspeção independentes", 
   async function enter(values: Record<string, string>, button: string) {
     for (const [label, value] of Object.entries(values))
       fireEvent.change(await screen.findByLabelText(label, { exact: true }), { target: { value } });
-    fireEvent.submit((await screen.findByRole("button", { name: button, hidden: true })).closest("form")!);
+    fireEvent.submit(
+      checkNotNull((await screen.findByRole("button", { name: button, hidden: true })).closest("form"), "formulário"),
+    );
   }
   await enter({ "Data da expedição": "2026-11-24", "Kits a expedir": "10" }, "Registrar expedição");
   await enter(
@@ -335,7 +338,10 @@ test("cancela uma reserva, recupera a leitura de expedições e explica o histó
   fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
   fireEvent.change(await screen.findByLabelText("Data do cancelamento"), { target: { value: "2026-11-24" } });
   fireEvent.submit(
-    (await screen.findByRole("button", { name: "Confirmar cancelamento", hidden: true })).closest("form")!,
+    checkNotNull(
+      (await screen.findByRole("button", { name: "Confirmar cancelamento", hidden: true })).closest("form"),
+      "formulário",
+    ),
   );
   expect(await screen.findByRole("heading", { name: /Cancelada/ })).toBeTruthy();
   fireEvent.click(await screen.findByRole("button", { name: /Balcão antigo/ }));

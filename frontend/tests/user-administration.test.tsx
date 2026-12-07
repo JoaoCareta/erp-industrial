@@ -7,6 +7,7 @@ import type { Administration } from "../packages/access/src/components/useAdmini
 import type { Directory } from "../packages/access/src/domain/administration";
 import { ApiError } from "../packages/shared/src/api/http";
 import { renderWithPlant } from "./support/renderWithPlant";
+import { checkNotNull } from "./support/checkNotNull";
 
 afterEach(cleanup);
 
@@ -486,7 +487,10 @@ test("cria e edita perfis com alcance, descrição e acessos", async () => {
   fireEvent.click(screen.getByLabelText("Kanban · Custos"));
   fireEvent.click(screen.getByRole("button", { name: "Salvar perfil" }));
   await waitFor(() => {
-    const [path, , body] = api.mock.calls.find(([, m]) => m === "POST")!;
+    const [path, , body] = checkNotNull(
+      api.mock.calls.find(([, m]) => m === "POST"),
+      "gravação do perfil",
+    );
     expect(path).toBe("user-administration/profiles");
     expect(body).toMatchObject({ name: "Vendas", scope: "unit", description: "Sem custos", rights: ["board.open"] });
   });

@@ -5,6 +5,7 @@ import { ShiftDashboard } from "../packages/dashboard/src";
 import { PurchasesPage } from "../packages/purchasing/src";
 import { StockPage } from "../packages/stock/src";
 import { renderWithPlant } from "./support/renderWithPlant";
+import { checkNotNull } from "./support/checkNotNull";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -76,7 +77,7 @@ test("produção interna identifica a OS, a conferência e a pessoa no extrato d
   const ledger = await screen.findByRole("table", { name: "Extrato de movimentos" });
   expect(screen.getByRole("tab", { name: "Subprodutos", selected: true })).toBeTruthy();
   expect(screen.getByText("Nenhum produto pai utiliza este subproduto na ficha vigente.")).toBeTruthy();
-  const row = within(ledger).getByText("Produção interna").closest("tr")!;
+  const row = checkNotNull(within(ledger).getByText("Produção interna").closest("tr"), "linha do extrato");
   expect(within(row).getByText("OS os-41 · Conferência parcial-1 · Ana")).toBeTruthy();
   expect(within(row).getByRole("cell", { name: "58 PL" })).toBeTruthy();
   expect(within(row).queryByRole("button", { name: "Estornar" })).toBeNull();

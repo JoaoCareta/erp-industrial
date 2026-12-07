@@ -68,6 +68,17 @@ describe("lint do front", () => {
     for (const text of right) expect(await rules(text), text).toEqual([]);
   });
 
+  it("reprova o ! de não nulo também em testes, e2e e operações", async () => {
+    const wrong = "export const last = (lines: string[]) => lines.at(-1)!;\n";
+    const right =
+      'import { checkNotNull } from "../tests/support/checkNotNull";\n' +
+      'export const last = (lines: string[]) => checkNotNull(lines.at(-1), "última linha");\n';
+    for (const path of ["tests/fixture.test.ts", "e2e/fixture.spec.ts", "operations/fixture.spec.ts"]) {
+      expect(await rules(wrong, path), path).toContain("@typescript-eslint/no-non-null-assertion");
+      expect(await rules(right, path), path).toEqual([]);
+    }
+  });
+
   it("não deixa comentário calar uma regra", async () => {
     const text =
       "// eslint-disable-next-line @typescript-eslint/no-magic-numbers\nexport const late = (days: number) => days > 7;\n";

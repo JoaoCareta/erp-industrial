@@ -4,6 +4,7 @@ import { expect, test, vi } from "vitest";
 import { ShiftDashboard } from "../packages/dashboard/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 import type { Action } from "../packages/shared/src/session/PlantSession";
+import { checkNotNull } from "./support/checkNotNull";
 
 const asOf = "2026-11-24T17:00:00Z";
 const actions: Action[] = [
@@ -47,7 +48,8 @@ const data: Record<string, unknown[]> = {
   ],
 };
 function read(path: string) {
-  if (path.startsWith("dashboard/current/")) return { asOf, rows: data[path.split("/").pop()!] };
+  if (path.startsWith("dashboard/current/"))
+    return { asOf, rows: data[checkNotNull(path.split("/").pop(), "painel na rota")] };
   if (path.startsWith("dashboard/management/sales"))
     return {
       total: "320.00",

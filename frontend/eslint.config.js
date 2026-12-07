@@ -128,7 +128,6 @@ export default tseslint.config(
       "max-lines-per-function": "off",
       "max-params": "off",
       complexity: "off",
-      "@typescript-eslint/no-non-null-assertion": "off",
       "@typescript-eslint/no-explicit-any": "off",
     },
   },

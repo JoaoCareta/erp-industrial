@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { test, expect, type Page } from "@playwright/test";
 import { menu } from "../packages/app/src/menu";
+import { checkNotNull } from "../tests/support/checkNotNull";
 
 type Screen = { headings: string[]; buttons: string[]; columns: string[]; fields: string[] };
 type Portrait = Record<string, { menu: string[]; pages: Record<string, Screen> }>;
@@ -87,12 +88,7 @@ async function stableScreen(page: Page): Promise<Screen> {
     expect(current).toEqual(before);
     screen = current;
   }).toPass({ intervals: [400], timeout: 20_000 });
-  return checkNotNull(screen);
-}
-
-function checkNotNull<T>(value: T | undefined): T {
-  if (value === undefined) throw new Error("tela sem leitura");
-  return value;
+  return checkNotNull(screen, "leitura da tela");
 }
 
 test("retrato das telas por perfil", { tag: "@sozinho" }, async ({ browser }) => {
@@ -115,7 +111,10 @@ test("retrato das telas por perfil", { tag: "@sozinho" }, async ({ browser }) =>
       pages[entry?.page ?? "inicial"] = await stableScreen(page);
     } else {
       for (const label of labels) {
-        const entry = checkNotNull(menu.find((item) => item.label === label.trim()));
+        const entry = checkNotNull(
+          menu.find((item) => item.label === label.trim()),
+          "item do menu",
+        );
         await nav.getByRole("button", { name: entry.label, exact: true }).click();
         await expect(nav.getByRole("button", { name: entry.label, exact: true })).toHaveAttribute(
           "aria-current",

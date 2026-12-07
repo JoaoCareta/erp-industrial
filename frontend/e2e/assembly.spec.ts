@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import { addCatalogItem, loginToFactory } from "./catalog";
+import { checkNotNull } from "../tests/support/checkNotNull";
 
 test("simulação de reposição mantém a ação à direita do formulário", async ({ page }) => {
   await loginToFactory(page);
@@ -12,9 +13,9 @@ test("simulação de reposição mantém a ação à direita do formulário", as
   for (const width of [1600, 360]) {
     await page.setViewportSize({ width, height: 900 });
     await submit.scrollIntoViewIfNeeded();
-    const bounds = (await form.boundingBox())!;
-    const button = (await submit.boundingBox())!;
-    const field = (await limit.boundingBox())!;
+    const bounds = checkNotNull(await form.boundingBox(), "caixa do formulário");
+    const button = checkNotNull(await submit.boundingBox(), "caixa do botão");
+    const field = checkNotNull(await limit.boundingBox(), "caixa do campo");
     expect(Math.abs(bounds.x + bounds.width - button.x - button.width)).toBeLessThanOrEqual(1);
     if (width === 1600) {
       expect(Math.abs(field.y + field.height - button.y - button.height)).toBeLessThanOrEqual(1);

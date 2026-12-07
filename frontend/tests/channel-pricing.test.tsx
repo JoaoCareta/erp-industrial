@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { PriceSimulation } from "../packages/costs/src";
 import { actualRate, asUnits, type Channel, type RateKey } from "../packages/costs/src/domain/pricing";
 import { percentageOf, portion } from "../packages/shared/src/format/money";
+import { checkNotNull } from "./support/checkNotNull";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 afterEach(cleanup);
@@ -26,7 +27,10 @@ const unconfigured: Channel = {
 /** A rota de resultado do back, como o SaleOutcomeTest a prova: taxas, total, líquido e margem do canal da linha. */
 function outcomeOf(rows: Channel[], path: string) {
   const [route, query] = path.split("?");
-  const row = rows.find((r) => r.id === route.split("/")[4])!;
+  const row = checkNotNull(
+    rows.find((r) => r.id === route.split("/")[4]),
+    "canal da rota",
+  );
   const params = new URLSearchParams(query);
   const price = Number(params.get("price"));
   const direct = params.get("direct");
@@ -79,7 +83,7 @@ function fixture(initial?: Channel[], canManage = true, canSell = true) {
     if (path.startsWith("costs/channels?") || path === "costs/channels") return structuredClone(rows);
     if (path.includes("/outcome?")) return outcomeOf(rows, path);
     if (method === "PATCH") {
-      const id = path.split("/").pop()!;
+      const id = checkNotNull(path.split("/").pop(), "canal na rota");
       let row = rows.find((r) => r.id === id);
       if (!row) {
         row = { ...structuredClone(unconfigured), id };

@@ -3,8 +3,9 @@ import { loginToFactory } from "./catalog";
 
 function wordLineCount(label: Locator, word: string) {
   return label.evaluate((element, word) => {
-    const text = element.firstChild!;
-    const start = text.textContent!.indexOf(word);
+    const text = element.firstChild;
+    if (text === null || text.textContent === null) throw new Error("etiqueta sem texto");
+    const start = text.textContent.indexOf(word);
     const range = document.createRange();
     range.setStart(text, start);
     range.setEnd(text, start + word.length);
@@ -70,7 +71,8 @@ test("o painel alinha as etiquetas por coluna, preserva as palavras e reserva um
       }
     }
     const layout = await services.evaluate((card) => {
-      const grid = card.parentElement!;
+      const grid = card.parentElement;
+      if (grid === null) throw new Error("cartão fora da grade");
       const previous = Array.from(grid.children).filter((child) => child !== card);
       const bounds = card.getBoundingClientRect();
       return {
@@ -98,7 +100,8 @@ test("o painel alinha as etiquetas por coluna, preserva as palavras e reserva um
     const longTag = tags.filter({ hasText: longPart });
     expect(await wordLineCount(longTag, longPart)).toBe(1);
     const productScroll = await longName.evaluate((button) => {
-      const container = button.parentElement!;
+      const container = button.parentElement;
+      if (container === null) throw new Error("nome fora do contêiner");
       container.scrollLeft = container.scrollWidth;
       return container.scrollLeft;
     });

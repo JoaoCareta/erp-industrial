@@ -2,6 +2,7 @@ import React from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { AppShell as Workspace } from "../packages/app/src/AppShell";
+import { checkNotNull } from "./support/checkNotNull";
 
 const plant = { id: "eduk", name: "Fábrica", groupName: "Grupo", sectors: [{ id: "corte", name: "Corte" }] };
 const initial = {
@@ -61,7 +62,11 @@ function portal(handler: Handler, actions = ["production.read", "production.repo
           ? { accountId: "ana", units: [{ ...plant, actions, managed }] }
           : url.endsWith("/team")
             ? []
-            : await handler(url.replace("/api/units/eduk/", ""), init.method!, init.body as string);
+            : await handler(
+                url.replace("/api/units/eduk/", ""),
+                checkNotNull(init.method, "método"),
+                init.body as string,
+              );
       return result instanceof Response ? result : new Response(JSON.stringify(result));
     }),
   );
@@ -119,7 +124,7 @@ test("UI-KAN corte da Casinha Branca consome 12 placas e libera peças para limp
     if (path === execution) return saved ? afterCut : initial;
     expect(method).toBe("PUT");
     expect(path).toMatch(/^production-orders\/vila\/reports\//);
-    expect(JSON.parse(body!)).toEqual({
+    expect(JSON.parse(checkNotNull(body, "corpo do apontamento"))).toEqual({
       pieceIndex: 0,
       stepIndex: 0,
       quantity: 60,
@@ -225,7 +230,10 @@ test("valida quantidade e consumo, atualiza saldos recusados e registra uma etap
   await click("Kanban");
   await click(cut);
   await click("Tentar novamente");
-  const form = (await screen.findByRole("button", { name: "Registrar apontamento" })).closest("form")!;
+  const form = checkNotNull(
+    (await screen.findByRole("button", { name: "Registrar apontamento" })).closest("form"),
+    "formulário",
+  );
   await change("Peças concluídas", "301");
   fireEvent.submit(form);
   expect((await screen.findByRole("alert")).textContent).toMatch(/inteira/);
@@ -300,13 +308,16 @@ test("bloqueia clique duplo e conserva um apontamento posterior no armazenamento
   await click("Kanban");
   await click(cut);
   await change("Peças concluídas", "2");
-  const form = screen.getByRole("button", { name: "Registrar apontamento" }).closest("form")!;
+  const form = checkNotNull(
+    screen.getByRole("button", { name: "Registrar apontamento" }).closest("form"),
+    "formulário",
+  );
   await act(async () => {
     fireEvent.submit(form);
     fireEvent.submit(form);
   });
   expect(calls).toBe(1);
-  const key = sessionStorage.key(0)!;
+  const key = checkNotNull(sessionStorage.key(0), "intenção guardada");
   sessionStorage.setItem(key, JSON.stringify({ requestId: "outra" }));
   await act(async () => finish(initial));
   expect(sessionStorage.getItem(key)).toContain("outra");
@@ -352,13 +363,22 @@ test("apontamento registra só a perda da etapa e mostra as perdas no histórico
   portal((path, method, body) => {
     if (path === board) return [saved ? afterLoss : initial];
     if (path === execution) return saved ? afterLoss : initial;
-    expect(JSON.parse(body!)).toEqual({ pieceIndex: 0, stepIndex: 0, quantity: 0, consumption: null, lost: 4 });
+    expect(JSON.parse(checkNotNull(body, "corpo do apontamento"))).toEqual({
+      pieceIndex: 0,
+      stepIndex: 0,
+      quantity: 0,
+      consumption: null,
+      lost: 4,
+    });
     saved = true;
     return afterLoss;
   });
   await click("Kanban");
   await click(cut);
-  const form = (await screen.findByRole("button", { name: "Registrar apontamento" })).closest("form")!;
+  const form = checkNotNull(
+    (await screen.findByRole("button", { name: "Registrar apontamento" })).closest("form"),
+    "formulário",
+  );
   fireEvent.submit(form);
   expect((await screen.findByRole("alert")).textContent).toMatch(/concluídas ou perdidas/);
   await change("Peças perdidas", "4");

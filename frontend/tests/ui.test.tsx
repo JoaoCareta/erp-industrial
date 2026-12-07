@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { AppShell as Workspace } from "../packages/app/src/AppShell";
 import { visibleMenu } from "../packages/app/src/menu";
+import { checkNotNull } from "./support/checkNotNull";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -26,7 +27,7 @@ const plant = {
   sectors: [{ id: "corte", name: "Corte" }],
 };
 const defaultContext = { accountId: "teste", units: [plant] };
-const useFetch = (handler: (p: string, m: string, v: any) => unknown) =>
+const useFetch = (handler: (p: string, m: string | undefined, v: any) => unknown) =>
   vi.stubGlobal(
     "fetch",
     vi.fn(async (path: string, init: RequestInit) => {
@@ -35,7 +36,7 @@ const useFetch = (handler: (p: string, m: string, v: any) => unknown) =>
           ? defaultContext
           : await handler(
               path.replace(/^\/api\/units\/[^/]+\//, ""),
-              init.method!,
+              init.method,
               init.body ? JSON.parse(String(init.body)) : undefined,
             );
       return result instanceof Response ? result : new Response(JSON.stringify(result));
@@ -120,7 +121,8 @@ test("seleção de unidade, setores e revogação", async () => {
   );
   render(<Workspace token={async () => "jwt"} logout={() => {}} />);
   await screen.findByLabelText("Trocar unidade");
-  const groupAtSignOut = () => within(button("Sair").parentElement!).getByRole("definition").textContent;
+  const groupAtSignOut = () =>
+    within(checkNotNull(button("Sair").parentElement, "grupo do botão Sair")).getByRole("definition").textContent;
   field("Trocar unidade", u.id);
   expect(groupAtSignOut()).toBe(u.groupName);
   field("Trocar unidade", otherUnit.id);
@@ -255,10 +257,14 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
   field("Minutos por kit em pintura", "3");
   field("Espessura (mm)", "");
   await click("Adicionar item");
-  fireEvent.change(screen.getAllByLabelText("Tipo de item").at(-1)!, { target: { value: "material" } });
+  fireEvent.change(checkNotNull(screen.getAllByLabelText("Tipo de item").at(-1), "último tipo de item"), {
+    target: { value: "material" },
+  });
   await click("Remover material");
   await click("Adicionar item");
-  fireEvent.change(screen.getAllByLabelText("Tipo de item").at(-1)!, { target: { value: "material" } });
+  fireEvent.change(checkNotNull(screen.getAllByLabelText("Tipo de item").at(-1), "último tipo de item"), {
+    target: { value: "material" },
+  });
   field("Matéria-prima do produto", "ausente");
   expect(screen.getByText("Nenhum item encontrado")).toBeTruthy();
   field("Matéria-prima do produto", "material");

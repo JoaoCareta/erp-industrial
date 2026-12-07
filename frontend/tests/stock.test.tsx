@@ -5,6 +5,7 @@ import { AppShell as Workspace } from "../packages/app/src/AppShell";
 import { StockPage } from "../packages/stock/src";
 import { registeredTab } from "../packages/stock/src/components/StockPage";
 import { renderWithPlant } from "./support/renderWithPlant";
+import { checkNotNull } from "./support/checkNotNull";
 
 const material = {
   id: "mdf",
@@ -109,7 +110,7 @@ test("atalho para subproduto abre a aba correta, sua foto, um saldo e os produto
   expect(screen.queryByRole("region", { name: /Produtos pai/ })).toBeNull();
   const inputs = screen.getByRole("region", { name: "Subprodutos utilizados" });
   expect(within(inputs).getByRole("listitem").textContent).toBe(painted.code + " · " + painted.name);
-  fireEvent.keyDown(document.activeElement!, { key: "Home" });
+  fireEvent.keyDown(checkNotNull(document.activeElement, "campo em foco"), { key: "Home" });
   await screen.findByRole("option", { name: /Placa MDF/ });
   expect(screen.queryByRole("option", { name: /branca UF/ })).toBeNull();
   enter("Material", "mdf");
@@ -187,7 +188,7 @@ test("mostra a conferência, a OS e o responsável pela entrada de produção in
         },
   );
   await openStock();
-  const row = (await screen.findByText("Produção interna")).closest("tr")!;
+  const row = checkNotNull((await screen.findByText("Produção interna")).closest("tr"), "linha do extrato");
   expect(screen.getByText("Nenhuma ficha vigente usa esta matéria-prima para produzir um subproduto.")).toBeTruthy();
   expect(within(row).getByText("OS os-10 · Conferência lote-60 · Líder de corte")).toBeTruthy();
   expect(within(row).queryByRole("button")).toBeNull();
@@ -215,7 +216,7 @@ test("consumo no corte mostra a baixa e protege o vínculo com a OS", async () =
         },
   );
   await openStock();
-  const row = (await screen.findByRole("cell", { name: "-12 PL" })).closest("tr")!;
+  const row = checkNotNull((await screen.findByRole("cell", { name: "-12 PL" })).closest("tr"), "linha do extrato");
   expect(within(row).getByText("Consumo da produção")).toBeTruthy();
   expect(within(row).queryByRole("button", { name: "Estornar" })).toBeNull();
   expect(screen.getByText("88 PL")).toBeTruthy();
@@ -284,7 +285,7 @@ test("entrada decimal e estorno confirmado conservam valor e origem", async () =
   }
   enter("Quantidade de entrada", "0,123456");
   click("Registrar entrada");
-  const entry = (await screen.findByRole("cell", { name: "Entrada" })).closest("tr")!;
+  const entry = checkNotNull((await screen.findByRole("cell", { name: "Entrada" })).closest("tr"), "linha da entrada");
   fireEvent.click(within(entry).getByRole("button", { name: "Estornar" }));
   click("Cancelar");
   fireEvent.click(within(entry).getByRole("button", { name: "Estornar" }));
@@ -336,7 +337,7 @@ test("recuperação por extrato reconhece entrada já registrada pelo servidor",
   function handler(path: string, init: RequestInit) {
     if (path === "stock/materials") return [material];
     if (init.method === "PUT") {
-      applied = path.split("/").pop()!;
+      applied = checkNotNull(path.split("/").pop(), "pedido na rota");
       throw new Error("rede");
     }
     return applied
@@ -417,7 +418,7 @@ test("uma resposta antiga de abertura preserva o reenvio pendente de uma entrada
     const saved = { ...balance, movements: [{ ...balance.movements[0], requestId: applied }] };
     if (init.method !== "PUT") return applied ? saved : empty;
     if (path.includes("/opening/")) {
-      applied = path.split("/").pop()!;
+      applied = checkNotNull(path.split("/").pop(), "pedido na rota");
       openingCalls++;
       return opening;
     }
@@ -429,14 +430,19 @@ test("uma resposta antiga de abertura preserva o reenvio pendente de uma entrada
       available: "112",
       movements: [
         ...saved.movements,
-        { ...saved.movements[0], kind: "receipt", quantity: "12", requestId: path.split("/").pop()! },
+        {
+          ...saved.movements[0],
+          kind: "receipt",
+          quantity: "12",
+          requestId: checkNotNull(path.split("/").pop(), "pedido na rota"),
+        },
       ],
     };
   });
   await openStock();
   const field = await screen.findByLabelText("Quantidade inicial");
   enter("Quantidade inicial", "100");
-  const form = field.closest("form")!;
+  const form = checkNotNull(field.closest("form"), "formulário");
   await act(async () => {
     fireEvent.submit(form);
     fireEvent.submit(form);

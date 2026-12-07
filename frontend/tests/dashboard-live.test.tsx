@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { ShiftDashboard } from "../packages/dashboard/src";
 import { useDashboardChanges } from "../packages/dashboard/src/hooks/useDashboardChanges";
 import { ApiError, type ApiClient } from "../packages/shared/src/api/http";
+import { checkNotNull } from "./support/checkNotNull";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 afterEach(() => {
@@ -45,18 +46,18 @@ test("o cursor cobre alterações entre consultas, falha temporária e saída do
   await act(async () => {
     await vi.advanceTimersByTimeAsync(250);
   });
-  const last = api.mock.calls.at(-1)!;
+  const last = checkNotNull(api.mock.calls.at(-1), "última consulta");
   expect(last[0]).toBe("dashboard/changes?after=two");
   vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
   act(() => document.dispatchEvent(new Event("visibilitychange")));
   expect(last[3]?.aborted).toBe(true);
   await act(async () => {
-    complete!({ revision: "late" });
+    checkNotNull(complete, "consulta pendente")({ revision: "late" });
   });
   expect(update).toHaveBeenCalledTimes(2);
   vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
   act(() => document.dispatchEvent(new Event("visibilitychange")));
-  const active = api.mock.calls.at(-1)![3]!;
+  const active = checkNotNull(checkNotNull(api.mock.calls.at(-1), "consulta ativa")[3], "sinal da consulta ativa");
   view.unmount();
   expect(active.aborted).toBe(true);
   const count = api.mock.calls.length;

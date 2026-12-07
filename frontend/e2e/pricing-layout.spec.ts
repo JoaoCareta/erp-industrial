@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { loginToFactory } from "./catalog";
+import { checkNotNull } from "../tests/support/checkNotNull";
 
 test("alinha o cálculo industrial aos campos e permite a quebra de linha no celular", async ({ page }) => {
   await page.route("**/costs/products", (route) =>
@@ -16,8 +17,8 @@ test("alinha o cálculo industrial aos campos e permite a quebra de linha no cel
   for (const width of [1440, 360]) {
     await page.setViewportSize({ width, height: 800 });
     await submit.scrollIntoViewIfNeeded();
-    const field = (await external.boundingBox())!;
-    const button = (await submit.boundingBox())!;
+    const field = checkNotNull(await external.boundingBox(), "caixa do campo");
+    const button = checkNotNull(await submit.boundingBox(), "caixa do botão");
     const aligned = Math.abs(button.y + button.height - field.y - field.height) <= 1;
     expect(width === 1440 ? aligned : aligned || button.y >= field.y + field.height).toBe(true);
     expect(button.x).toBeGreaterThanOrEqual(0);

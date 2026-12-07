@@ -4,6 +4,7 @@ import { expect, test, vi } from "vitest";
 import { EngineeringPage } from "../packages/engineering/src";
 import { toJson } from "../packages/shared/src/api/http";
 import { renderWithPlant } from "./support/renderWithPlant";
+import { checkNotNull } from "./support/checkNotNull";
 
 const product = { id: "kit", value: { code: "KIT", name: "Kit", active: true } };
 const material = { id: "mdf", value: { code: "MDF", name: "Madeira", active: true, unitId: "pl" } };
@@ -72,7 +73,7 @@ test("classifica um material já cadastrado como subproduto", async () => {
   fireEvent.click(button("MDF · Madeira"));
   change("Tipo", "subproduct");
   await act(async () => {
-    fireEvent.submit(button("Salvar alterações").closest("form")!);
+    fireEvent.submit(checkNotNull(button("Salvar alterações").closest("form"), "formulário"));
   });
   expect(write).toHaveBeenCalledWith(
     "catalog/material/mdf",
