@@ -72,9 +72,9 @@ class DashboardRulesTest {
         assertThrows<DomainError.Invalid> { ShiftPeriod.of(day, day, -1081) { ZoneId.of("UTC") } }
         for (limit in listOf(1080, -1080)) assertEquals(day, ShiftPeriod.of(day, day, limit) { error("calendário não usado") }.from)
         assertThrows<DomainError.Invalid> { ShiftPeriod.of(day, day.minusDays(1), null) { ZoneId.of("UTC") } }
-        assertEquals(Permission.SALES_OPEN, ManagementMetric.parse("sales")?.readAction)
+        assertEquals(Permission.SALES_OPEN, ManagementMetric.parse("sales").readAction)
         assertEquals(listOf(Permission.DASHBOARD_PRICES, Permission.DASHBOARD_COSTS), ManagementMetric.entries.map { it.dashboardField })
-        assertNull(ManagementMetric.parse("stock"))
+        assertEquals("Métrica gerencial desconhecida", assertThrows<DomainError.Invalid> { ManagementMetric.parse("stock") }.message)
         assertEquals(listOf("sales", "outsourcing"), ManagementMetric.entries.map { it.toString() })
         assertEquals(listOf("order", "stage", "finished", "sale", "purchase"), ShiftEventKind.entries.map { it.toString() })
         assertEquals(ShiftEventKind.STAGE, stored<ShiftEventKind>(ShiftEventKind.STAGE.key))

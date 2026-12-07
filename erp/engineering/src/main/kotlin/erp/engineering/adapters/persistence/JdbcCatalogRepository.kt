@@ -21,7 +21,6 @@ import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.IN_CHUNK
-import erp.shared.kernel.conflict
 import erp.shared.kernel.stored
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.dao.DuplicateKeyException
@@ -99,11 +98,10 @@ class JdbcCatalogRepository(private val db: JdbcTemplate) : CatalogRepository {
         false
     }
 
-    private fun uniqueCode(write: () -> Int) {
-        try {
-            write()
-        } catch (_: DuplicateKeyException) {
-            conflict("Código já cadastrado")
-        }
+    private fun uniqueCode(write: () -> Int): Boolean = try {
+        write()
+        true
+    } catch (_: DuplicateKeyException) {
+        false
     }
 }

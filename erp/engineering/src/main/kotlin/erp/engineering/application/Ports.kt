@@ -26,9 +26,11 @@ interface CatalogRepository {
     /** Trava o item até o fim da transação; abrir uma conta de estoque espera (chave estrangeira para `item`). */
     fun lock(group: GroupId, id: UUID, kind: Kind): Item?
 
-    fun insert(group: GroupId, id: UUID, kind: Kind, input: ItemInput)
+    /** Grava o item novo; `false`, sem gravar, quando o código já existe no grupo (`code_key`). */
+    fun insert(group: GroupId, id: UUID, kind: Kind, input: ItemInput): Boolean
 
-    fun update(group: GroupId, id: UUID, kind: Kind, input: ItemInput)
+    /** Como [insert], para o item que já existe. */
+    fun update(group: GroupId, id: UUID, kind: Kind, input: ItemInput): Boolean
 
     /** Apaga o item e a foto; `false`, sem apagar nada, quando outro registro aponta para ele (chave estrangeira). */
     fun delete(group: GroupId, id: UUID, kind: Kind): Boolean

@@ -12,6 +12,7 @@ import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
+import erp.shared.kernel.keyed
 import erp.shared.kernel.moneyText
 import java.time.LocalDate
 import java.util.UUID
@@ -23,6 +24,10 @@ enum class ContractUnit(override val key: String) : Keyed {
     ;
 
     override fun toString() = key
+
+    companion object {
+        fun parse(text: String) = ensureNotNull(keyed<ContractUnit>(text)) { "Unidade de contrato inválida" }
+    }
 }
 
 data class Delivery(val id: UUID, val date: LocalDate, val returned: Int, val lost: Int, val note: String, val kitReceiptId: UUID? = null) {

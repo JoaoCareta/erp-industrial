@@ -23,6 +23,8 @@ import erp.access.domain.Sector
 import erp.access.domain.SectorChange
 import erp.access.domain.SectorInput
 import erp.access.domain.TeamInput
+import erp.access.domain.identityInUse
+import erp.access.domain.identityRefused
 import erp.access.domain.replayedCreation
 import erp.access.domain.requireFreeLogin
 import erp.access.domain.requireRevision
@@ -182,6 +184,12 @@ class AdministrationRulesTest {
         assertThrows<DomainError.Conflict> { requireRevision(3, 2) }
         assertThrows<DomainError.Conflict> { requireRevision(3, null) }
         assertThrows<DomainError.Conflict> { staleRecord() }
+    }
+
+    /** Volta ao 10/10, 9.4: o adaptador do diretório só traduz o status; a recusa e a mensagem têm nome aqui. */
+    @Test fun directoryRefusalsHaveNames() {
+        assertEquals("Login ou e-mail em uso", assertThrows<DomainError.Conflict> { identityInUse() }.message)
+        assertEquals("Cadastro recusado pelo diretório", assertThrows<DomainError.Invalid> { identityRefused() }.message)
     }
 
     /** Volta ao 10/10, 2.1: o nome da equipe é único no setor, e a própria equipe não conflita com ela mesma. */

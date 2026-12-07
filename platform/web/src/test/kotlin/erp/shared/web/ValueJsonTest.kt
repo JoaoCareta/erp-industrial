@@ -72,6 +72,23 @@ class ValueJsonTest {
         }
     }
 
+    /** Volta ao 10/10, 9.4: a forma do PATCH (campos aceitos, texto, booleano) é conferida aqui; o controlador só lê. */
+    @Test fun aPatchCarriesOnlyTheAcceptedFieldsAndTypes() {
+        val json = JsonMapper.builder().build()
+        val patch = json.readTree("""{"name":"Loja","active":true,"n":1}""")
+        assertEquals("Loja", patch.optionalText("name", "nome"))
+        assertNull(patch.optionalText("x", "nome"))
+        assertEquals("nome", assertThrows<DomainError.Invalid> { patch.optionalText("n", "nome") }.message)
+        assertEquals(true, patch.optionalBoolean("active", "ativo"))
+        assertNull(patch.optionalBoolean("x", "ativo"))
+        assertEquals("ativo", assertThrows<DomainError.Invalid> { patch.optionalBoolean("name", "ativo") }.message)
+        patch.allow("name", "active", "n")
+        for (bad in listOf("""{"name":"Loja","x":1}""", "{}", "[]", "1")) {
+            val refusal = assertThrows<DomainError.Invalid> { json.readTree(bad).allow("name") }
+            assertEquals("Confira os campos informados", refusal.message, bad)
+        }
+    }
+
     @Test fun integersHaveACeiling() {
         val json = JsonMapper.builder().build()
         assertEquals(Caps.KITS, json.readTree("${Caps.KITS}").integerAtLeast(1, "Kits", Caps.KITS))

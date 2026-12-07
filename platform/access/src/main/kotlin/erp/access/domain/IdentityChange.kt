@@ -1,5 +1,7 @@
 package erp.access.domain
 
+import erp.shared.kernel.DomainError
+import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 
@@ -31,3 +33,9 @@ class IdentityChange(prior: AdminPerson, input: PersonInput) {
 }
 
 fun requireFreeLogin(taken: Boolean) = ensureNoConflict(!taken) { "Login já cadastrado" }
+
+/** O diretório de identidades já tem o login ou o e-mail noutra conta, ou o login achado lá não é o desta conta. */
+fun identityInUse(): Nothing = conflict("Login ou e-mail em uso")
+
+/** O diretório de identidades recusou o cadastro que passou pelas regras daqui. */
+fun identityRefused(): Nothing = throw DomainError.Invalid("Cadastro recusado pelo diretório")

@@ -169,14 +169,17 @@ class ShiftQuery(
 class ManagementQuery(private val ledger: ManagementLedger, private val authorizer: Authorizer, private val gate: ReportGate) {
     /**
      * O total e o extrato vêm das mesmas linhas, nas datas de negócio da fábrica. A métrica exige a leitura do módulo de
-     * origem e, em política gerenciada, o campo financeiro do Painel.
+     * origem e, em política gerenciada, o campo financeiro do Painel. O teto do período vem antes da fila de relatórios.
      */
-    fun period(actor: Actor, plant: PlantId, metric: ManagementMetric, from: LocalDate, until: LocalDate): ManagementPeriod = gate.read {
-        authorizer.require(actor, metric.readAction, plant)
-        metric.requiredField(authorizer.managed(actor, plant))?.let { authorizer.require(actor, it, plant) }
-        BusinessDate.ordered(from, until)
-        val rows = ledger.postings(plant, metric, from, until)
-        ManagementPeriod(rows.fold(Money.ZERO) { total, row -> total + row.amount }, rows)
+    fun period(actor: Actor, plant: PlantId, metric: ManagementMetric, from: LocalDate, until: LocalDate): ManagementPeriod {
+        BusinessDate.period(from, until)
+        return gate.read {
+            authorizer.require(actor, metric.readAction, plant)
+            metric.requiredField(authorizer.managed(actor, plant))?.let { authorizer.require(actor, it, plant) }
+            BusinessDate.ordered(from, until)
+            val rows = ledger.postings(plant, metric, from, until)
+            ManagementPeriod(rows.fold(Money.ZERO) { total, row -> total + row.amount }, rows)
+        }
     }
 }
 

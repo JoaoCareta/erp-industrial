@@ -20,9 +20,7 @@ import erp.planning.api.AssemblyOption
 import erp.planning.api.PlanningWeek
 import erp.production.api.StageTotal
 import erp.shared.kernel.Actor
-import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.ensureNotNull
 import erp.shared.web.currentActor
 import org.springframework.stereotype.Component
 import org.springframework.web.bind.annotation.GetMapping
@@ -96,11 +94,7 @@ class DashboardController(private val shifts: ShiftQuery, private val management
         @PathVariable metric: String,
         @RequestParam from: LocalDate,
         @RequestParam until: LocalDate,
-    ): ManagementPeriod {
-        val chosen = ensureNotNull(ManagementMetric.parse(metric)) { "Métrica gerencial desconhecida" }
-        BusinessDate.period(from, until)
-        return management.period(access.actor, access.plant, chosen, from, until)
-    }
+    ): ManagementPeriod = management.period(access.actor, access.plant, ManagementMetric.parse(metric), from, until)
 }
 
 @RestController

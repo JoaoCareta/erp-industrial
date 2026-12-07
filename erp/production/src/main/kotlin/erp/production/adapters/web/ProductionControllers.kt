@@ -30,9 +30,7 @@ import erp.shared.kernel.Caps
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
-import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.forbidden
-import erp.shared.kernel.keyed
 import erp.shared.kernel.plain
 import erp.shared.web.currentActor
 import erp.shared.web.integerAtLeast
@@ -221,10 +219,7 @@ class ReceiptController(private val receipts: ReceiptService, private val recoun
         @RequestParam(required = false) order: UUID?,
         @RequestParam(required = false) state: String?,
         @RequestParam(required = false) after: String?,
-    ): Page<Correction> {
-        val filter = state?.let { ensureNotNull(keyed<RecountState>(it)) { "Estado da correção inválido" } }
-        return recounts.history(access.plant, order, filter, after)
-    }
+    ): Page<Correction> = recounts.history(access.plant, order, state?.let(RecountState::parse), after)
 
     @PutMapping("/{id}/corrections/{key}")
     @RequiresAction(Permission.ORDERS_OPEN, Permission.ORDERS_CORRECT)

@@ -684,6 +684,7 @@ class|erp.outsourcing.application.PendingServiceQuery
 class|erp.outsourcing.application.Shipment
 class|erp.outsourcing.application.Shipment$Companion
 class|erp.outsourcing.domain.ContractUnit
+class|erp.outsourcing.domain.ContractUnit$Companion
 class|erp.outsourcing.domain.Delivery
 class|erp.outsourcing.domain.Dispatch
 class|erp.outsourcing.domain.Dispatch$Companion
@@ -822,6 +823,7 @@ class|erp.production.domain.ReceiptPolicy
 class|erp.production.domain.ReceiptRevision
 class|erp.production.domain.ReceiptsKt
 class|erp.production.domain.RecountState
+class|erp.production.domain.RecountState$Companion
 class|erp.production.domain.RoutingProgress
 class|erp.production.domain.RoutingProgress$StepBalance
 class|erp.production.domain.StageCommand

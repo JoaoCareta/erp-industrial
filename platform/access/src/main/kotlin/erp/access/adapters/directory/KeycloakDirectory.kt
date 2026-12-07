@@ -4,6 +4,8 @@ import erp.access.adapters.OwnInstallation
 import erp.access.application.DirectoryIdentity
 import erp.access.application.TenantRepository
 import erp.access.domain.TenantRealm
+import erp.access.domain.identityInUse
+import erp.access.domain.identityRefused
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.web.DirectoryStatus
@@ -138,7 +140,7 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
         val existing =
             send(request(users(issuer) + "?exact=true&briefRepresentation=false&username=" + segment(login), bearer).GET(), setOf(HTTP_OK))
         val match = json.readTree(existing.body()).singleOrNull()?.takeIf { it.correlates(login, accountId) }
-            ?: throw DomainError.Conflict(IN_USE)
+            ?: identityInUse()
         return match.path("id").asString("").ifBlank { unavailable() }
     }
 
@@ -177,14 +179,12 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
     }
 }
 
-private const val IN_USE = "Login ou e-mail em uso"
-
 private fun unavailable(): Nothing = throw DomainError.Unavailable("Diretório de identidades indisponível")
 
 /** Status fora dos aceitos: 400 é cadastro recusado, 409 é login ou e-mail em uso e o resto, diretório indisponível. */
 private fun refuse(status: Int): Nothing {
-    if (status == HTTP_BAD_REQUEST) throw DomainError.Invalid("Cadastro recusado pelo diretório")
-    if (status == HTTP_CONFLICT) throw DomainError.Conflict(IN_USE)
+    if (status == HTTP_BAD_REQUEST) identityRefused()
+    if (status == HTTP_CONFLICT) identityInUse()
     unavailable()
 }
 

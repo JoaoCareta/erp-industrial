@@ -5,6 +5,8 @@ import erp.shared.kernel.Keyed
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
+import erp.shared.kernel.ensureNotNull
+import erp.shared.kernel.keyed
 import erp.stock.api.Separation
 import java.util.UUID
 
@@ -82,6 +84,10 @@ enum class RecountState(override val key: String) : Keyed {
     ;
 
     override fun toString() = key
+
+    companion object {
+        fun parse(text: String) = ensureNotNull(keyed<RecountState>(text)) { "Estado da correção inválido" }
+    }
 }
 
 private const val RECOUNT_CONFLICT = "Confira a revisão, a pendência e o saldo"

@@ -67,6 +67,12 @@ class EngineeringRulesTest {
         assertEquals("MDF já foi usado em outros registros. Desative o cadastro em vez de excluí-lo", used.message)
     }
 
+    /** Volta ao 10/10, 9.4: o banco só diz que o código repetiu; a recusa nasce na regra do catálogo. */
+    @Test fun aRepeatedCodeIsAConflict() {
+        CatalogRules.requireUniqueCode(written = true)
+        assertEquals("Código já cadastrado", assertThrows<DomainError.Conflict> { CatalogRules.requireUniqueCode(written = false) }.message)
+    }
+
     /** Volta ao 10/10, 4.10: só a matéria-prima tem classificação de subproduto; a coluna dos demais é ignorada. */
     @Test fun onlyAMaterialCarriesTheSubproductFlag() {
         assertEquals(true, Kind.MATERIAL.subproduct(true))

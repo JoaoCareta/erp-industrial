@@ -262,6 +262,8 @@ class ProductionRulesTest {
         conflict { KitRecount.open(line, 2, 8, "Igual", 8, 10, 0) }
         conflict { KitRecount.open(line, 2, 11, "Acima", 8, 10, 0) }
         assertEquals(2, KitRecount.open(line, 2, 10, "No limite", 8, 10, 0).delta)
+        assertEquals(RecountState.PENDING, RecountState.parse("pending"))
+        assertEquals("Estado da correção inválido", assertThrows<DomainError.Invalid> { RecountState.parse("open") }.message)
 
         held.requireSameRequest(line.id, 2, 5, "Quebra")
         conflict { held.requireSameRequest(UUID.randomUUID(), 2, 5, "Quebra") }

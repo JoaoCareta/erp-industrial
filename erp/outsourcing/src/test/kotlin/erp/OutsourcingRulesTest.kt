@@ -89,6 +89,8 @@ class OutsourcingRulesTest {
         conflict { pieces.requireFits(released = true, producesIntermediate = false, capacity = 4) }
         conflict { kits.requireFits(released = true, producesIntermediate = true, capacity = 5) }
         assertEquals(-1, kits.pieceIndex)
+        assertEquals(ContractUnit.KIT, ContractUnit.parse("kit"))
+        assertEquals("Unidade de contrato inválida", assertThrows<DomainError.Invalid> { ContractUnit.parse("box") }.message)
         assertThrows<DomainError.Invalid> { Dispatch.of(UUID.randomUUID(), ContractUnit.PIECE, null, "Silva", day, 1, "1") }
         assertThrows<DomainError.Invalid> { Dispatch.of(UUID.randomUUID(), ContractUnit.KIT, null, " ", day, 1, "1") }
         assertThrows<DomainError.Invalid> { Dispatch.of(UUID.randomUUID(), ContractUnit.KIT, null, "Silva", day, 1, "1.234") }

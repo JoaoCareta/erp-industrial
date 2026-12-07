@@ -85,6 +85,22 @@ fun JsonNode.clearableLong(key: String, message: String): Optional<Long>? {
     return Optional.of(value.longValue())
 }
 
+/** O corpo é um objeto JSON não vazio só com os [fields] aceitos. */
+fun JsonNode.allow(vararg fields: String) =
+    ensure(isObject && !isEmpty && propertyNames().all { it in fields }) { "Confira os campos informados" }
+
+/** Texto de um PATCH: o membro ausente devolve nulo; outro tipo recusa com [message]. */
+fun JsonNode.optionalText(key: String, message: String): String? = get(key)?.let {
+    ensure(it.isString) { message }
+    it.stringValue()
+}
+
+/** Como [optionalText], para um booleano. */
+fun JsonNode.optionalBoolean(key: String, message: String): Boolean? = get(key)?.let {
+    ensure(it.isBoolean) { message }
+    it.booleanValue()
+}
+
 /** Lê um decimal enviado como texto JSON, como exige o contrato para quantidades e valores. */
 fun JsonNode.decimalText(message: String): String {
     ensure(isString) { message }

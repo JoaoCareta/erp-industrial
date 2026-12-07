@@ -94,10 +94,10 @@ class CatalogService(
 
     private fun write(group: GroupId, existing: UUID?, kind: Kind, item: ItemInput): UUID {
         if (existing != null) {
-            items.update(group, existing, kind, item)
+            CatalogRules.requireUniqueCode(items.update(group, existing, kind, item))
             return existing
         }
-        return UUID.randomUUID().also { items.insert(group, it, kind, item) }
+        return UUID.randomUUID().also { CatalogRules.requireUniqueCode(items.insert(group, it, kind, item)) }
     }
 
     /**

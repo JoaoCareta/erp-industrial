@@ -93,6 +93,9 @@ object CatalogRules {
     fun requireDeleted(item: Item, deleted: Boolean) =
         ensureNoConflict(deleted) { "${item.value.code} já foi usado em outros registros. Desative o cadastro em vez de excluí-lo" }
 
+    /** O código é único no grupo, sem caixa, acento nem invisíveis; o banco barra a repetição e a recusa nasce aqui. */
+    fun requireUniqueCode(written: Boolean) = ensureNoConflict(written) { "Código já cadastrado" }
+
     /** Material com estoque lançado não troca de unidade; o cadastro novo e os demais tipos não têm essa trava. */
     fun requireUnitKept(kind: Kind, current: Item?, input: ItemInput, stocked: (UUID) -> Boolean) {
         if (current == null || kind != Kind.MATERIAL) return

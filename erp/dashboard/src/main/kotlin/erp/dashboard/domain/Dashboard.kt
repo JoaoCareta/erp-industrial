@@ -6,6 +6,7 @@ import erp.production.api.StageSectors
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.browserOffset
+import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.keyed
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -50,7 +51,7 @@ enum class ManagementMetric(override val key: String, val readAction: Permission
     fun requiredField(managed: Boolean): Permission? = dashboardField.takeIf { managed }
 
     companion object {
-        fun parse(text: String): ManagementMetric? = keyed(text)
+        fun parse(text: String): ManagementMetric = ensureNotNull(keyed<ManagementMetric>(text)) { "Métrica gerencial desconhecida" }
     }
 }
 

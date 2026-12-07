@@ -26,9 +26,11 @@ import erp.costs.domain.SaleOutcome
 import erp.engineering.api.PublishedProduct
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
-import erp.shared.kernel.ensure
+import erp.shared.web.allow
 import erp.shared.web.clearableLong
 import erp.shared.web.currentActor
+import erp.shared.web.optionalBoolean
+import erp.shared.web.optionalText
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -161,23 +163,14 @@ class ChannelController(private val channels: SalesChannelService, private val a
         return BasePrice(channels.changeBasePrice(access.group, access.plant, productId, price, access.actor))
     }
 
-    private fun JsonNode.channelName() = get("name")?.let {
-        ensure(it.isString) { "Informe o nome do canal" }
-        it.stringValue()
-    }
+    private fun JsonNode.channelName() = optionalText("name", "Informe o nome do canal")
 
-    private fun JsonNode.active() = get("active")?.let {
-        ensure(it.isBoolean) { "Habilitação inválida" }
-        it.booleanValue()
-    }
+    private fun JsonNode.active() = optionalBoolean("active", "Habilitação inválida")
 
     private fun JsonNode.rates() = get("rates")?.let {
         it.allow("commission", "fixed", "payment", "tax")
         RatesChange(it.amount("commission"), it.amount("fixed"), it.amount("payment"), it.amount("tax"))
     }
-
-    private fun JsonNode.allow(vararg fields: String) =
-        ensure(isObject && !isEmpty && propertyNames().all { it in fields }) { "Confira os campos informados" }
 
     /** Membro ausente conserva o valor atual; `null` explícito limpa somente aquele campo. */
     private fun JsonNode.amount(key: String): Replacement<Long?>? =

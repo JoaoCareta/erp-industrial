@@ -227,6 +227,13 @@ class HarnessSelfTest {
             "ContractFixture.kt: fun c(minutes: Int) = ensure(minutes < 60)",
             BoundariesTest.refusalsAreBornInTheDomain(listOf(file("ContractFixture.kt", contract))),
         )
+        val adapter = "package erp.costs.adapters.web\n\nfun d(text: String) = ensureNotNull(keyed<Kind>(text)) { \"tipo\" }\n"
+        assertCites(
+            "AdapterFixture.kt: fun d(text: String) = ensureNotNull(",
+            BoundariesTest.refusalsAreBornInTheDomain(listOf(file("AdapterFixture.kt", adapter))),
+        )
+        val shape = "package erp.shared.web\n\nfun e(node: JsonNode) = ensure(node.isString) { \"texto\" }\n"
+        assertEquals(emptyList<String>(), BoundariesTest.refusalsAreBornInTheDomain(listOf(file("ShapeFixture.kt", shape))))
     }
 
     @Test fun balancesAreCountedInTheDomain() {
