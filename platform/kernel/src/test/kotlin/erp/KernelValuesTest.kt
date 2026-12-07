@@ -13,6 +13,7 @@ import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
 import erp.shared.kernel.Shown
 import erp.shared.kernel.dividedToCents
+import erp.shared.kernel.dividedToNearest
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
@@ -95,6 +96,16 @@ class KernelValuesTest {
         assertThrows<DomainError.Invalid> { Reason.of("r".repeat(501)) }
         assertEquals("fábrica" to "grupo", PlantId("fábrica").toString() to GroupId("grupo").toString())
         assertEquals("fábrica" to "grupo", (PlantId("fábrica") as Any).toString() to (GroupId("grupo") as Any).toString())
+    }
+
+    /** Volta ao 10/10, 9.4: as taxas e a margem dos canais (centavos e pontos-base inteiros) arredondam aqui. */
+    @Test fun wholeDivisionRoundsHalfAwayFromZero() {
+        assertEquals(250L, 2_498_750L.dividedToNearest(10_000))
+        assertEquals(400L, 4_000_000L.dividedToNearest(10_000))
+        assertEquals(3L to -3L, 5L.dividedToNearest(2) to (-5L).dividedToNearest(2))
+        assertEquals(1L to -1L, 1L.dividedToNearest(2) to (-1L).dividedToNearest(2))
+        assertEquals(0L to 0L, 1L.dividedToNearest(3) to (-1L).dividedToNearest(3))
+        assertEquals(6667L to -6667L, 20_000L.dividedToNearest(3) to (-20_000L).dividedToNearest(3))
     }
 
     @Test fun reasonRefusalNamesTheLimit() {

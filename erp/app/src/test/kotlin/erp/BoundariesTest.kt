@@ -398,12 +398,13 @@ class BoundariesTest {
 
         /**
          * Arredondar a centavos (`setScale(2, ...)` ou uma divisão com duas casas) é do kernel: `Money.of`, `Money.per`,
-         * `roundedToCents` e `dividedToCents`. Uma cópia fora dele pode escolher outro modo de arredondar.
+         * `roundedToCents` e `dividedToCents`; a divisão ao inteiro (zero casas, meio para cima), que dá centavos de uma parte
+         * em pontos-base, também: `dividedToNearest`. Uma cópia fora dele pode escolher outro modo de arredondar.
          */
         fun moneyIsRoundedInTheKernel(files: List<File>): List<String> =
             cases(files.filter { "platform/kernel/" !in it.invariantSeparatorsPath }, centsRounding)
 
-        private val centsRounding = Regex("""setScale\(\s*2\b|,\s*2\s*,\s*(?:RoundingMode\.)?HALF_UP""")
+        private val centsRounding = Regex("""setScale\(\s*2\b|,\s*[02]\s*,\s*(?:RoundingMode\.)?HALF_UP""")
 
         /** Dinheiro digitado tem duas casas e passa por `isMoneyText`/`moneyText` do kernel; uma cópia do regex diverge no teto. */
         fun moneyTextLivesInTheKernel(files: List<File>): List<String> {

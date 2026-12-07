@@ -83,6 +83,13 @@ fun BigDecimal.roundedToCents(): BigDecimal = setScale(2, RoundingMode.HALF_UP)
 /** Valor em reais dividido por [divisor], arredondado a centavos meio para cima. */
 fun BigDecimal.dividedToCents(divisor: BigDecimal): BigDecimal = divide(divisor, 2, RoundingMode.HALF_UP)
 
+/**
+ * Inteiro dividido por [divisor], ao inteiro mais próximo, meio para longe do zero: os centavos de uma parte em pontos-base
+ * (`centavos × pontos ÷ 10.000`) ou os pontos-base de uma razão entre centavos, como a margem, que pode ser negativa.
+ */
+fun Long.dividedToNearest(divisor: Long): Long =
+    BigDecimal.valueOf(this).divide(BigDecimal.valueOf(divisor), 0, RoundingMode.HALF_UP).longValueExact()
+
 /** Quantidade decimal exata, sem arredondamento. Iguais pelo valor, não pela escala; no contrato, texto sem zeros à direita. */
 class Quantity private constructor(val value: BigDecimal) : Comparable<Quantity> {
     operator fun plus(other: Quantity) = Quantity(value + other.value)

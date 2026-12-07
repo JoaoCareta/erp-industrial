@@ -9,11 +9,11 @@ import erp.shared.kernel.Money
 import erp.shared.kernel.Shown
 import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
+import erp.shared.kernel.dividedToNearest
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.notFound
 import java.math.BigDecimal
-import java.math.RoundingMode
 
 private const val CHANNEL_NAME_MAX = 70
 
@@ -67,7 +67,7 @@ data class ChannelSettings(
         val amounts = listOf(fees.commission, fees.fixed, fees.payment, fees.tax)
         val total = amounts.takeIf { null !in it }?.sumOf { it ?: 0 }
         val net = if (total == null || direct == null) null else price - direct - total
-        val margin = net?.takeIf { price > 0 }?.let { nearest(it * BasisPoints.WHOLE, price) }
+        val margin = net?.takeIf { price > 0 }?.let { (it * BasisPoints.WHOLE).dividedToNearest(price) }
         return SaleOutcome(fees, total, net, margin)
     }
 }
@@ -83,11 +83,7 @@ data class ChannelFees(val commission: Long?, val fixed: Long?, val payment: Lon
 data class SaleOutcome(val fees: ChannelFees, val total: Long?, val net: Long?, val margin: Long?)
 
 /** A parte [bps] de [cents], ao centavo mais próximo. */
-private fun share(cents: Long, bps: Long?) = bps?.let { nearest(cents * it, BasisPoints.WHOLE) }
-
-/** [dividend] dividido por [divisor], ao inteiro mais próximo, meio para longe do zero. */
-private fun nearest(dividend: Long, divisor: Long) =
-    BigDecimal.valueOf(dividend).divide(BigDecimal.valueOf(divisor), 0, RoundingMode.HALF_UP).longValueExact()
+private fun share(cents: Long, bps: Long?) = bps?.let { (cents * it).dividedToNearest(BasisPoints.WHOLE) }
 
 /** Novo valor de um campo opcional: ausente no pedido (nulo aqui) conserva o atual; presente, mesmo nulo, substitui só aquele campo. */
 data class Replacement<out T>(val value: T)
