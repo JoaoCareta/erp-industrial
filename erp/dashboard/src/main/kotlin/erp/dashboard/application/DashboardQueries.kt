@@ -104,14 +104,14 @@ class ShiftQuery(
     private val directory: PlantDirectory,
     private val authorizer: Authorizer,
     private val stages: StageLocator,
+    private val gate: ReportGate,
 ) {
     /**
      * Sem política gerenciada, cada evento só aparece para quem tem a leitura do módulo que o originou, na fábrica inteira.
      * Com política gerenciada, os tipos seguem os escopos do Painel e dos módulos de origem; apontamentos de etapa
      * aparecem só quando o setor da etapa está no escopo do Kanban e no do Painel.
      */
-    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun events(actor: Actor, plant: PlantId, from: LocalDate, until: LocalDate, offset: Int?): List<ShiftEvent> {
+    fun events(actor: Actor, plant: PlantId, from: LocalDate, until: LocalDate, offset: Int?): List<ShiftEvent> = gate.read {
         val dashboard = authorizer.scope(actor, Permission.DASHBOARD_OPEN, plant)
         val managed = authorizer.managed(actor, plant)
         val period = ShiftPeriod.of(from, until, offset) { directory.timeZone(plant) }
@@ -125,7 +125,7 @@ class ShiftQuery(
         } else {
             log.events(plant, directory.plantActions(actor, plant), period)
         }
-        return rows.map {
+        rows.map {
             ShiftEvent(
                 it.kind,
                 it.sourceId,
@@ -166,18 +166,17 @@ class ShiftQuery(
 }
 
 @Service
-class ManagementQuery(private val ledger: ManagementLedger, private val authorizer: Authorizer) {
+class ManagementQuery(private val ledger: ManagementLedger, private val authorizer: Authorizer, private val gate: ReportGate) {
     /**
      * O total e o extrato vêm das mesmas linhas, nas datas de negócio da fábrica. A métrica exige a leitura do módulo de
      * origem e, em política gerenciada, o campo financeiro do Painel.
      */
-    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun period(actor: Actor, plant: PlantId, metric: ManagementMetric, from: LocalDate, until: LocalDate): ManagementPeriod {
+    fun period(actor: Actor, plant: PlantId, metric: ManagementMetric, from: LocalDate, until: LocalDate): ManagementPeriod = gate.read {
         authorizer.require(actor, metric.readAction, plant)
         metric.requiredField(authorizer.managed(actor, plant))?.let { authorizer.require(actor, it, plant) }
         BusinessDate.ordered(from, until)
         val rows = ledger.postings(plant, metric, from, until)
-        return ManagementPeriod(rows.fold(Money.ZERO) { total, row -> total + row.amount }, rows)
+        ManagementPeriod(rows.fold(Money.ZERO) { total, row -> total + row.amount }, rows)
     }
 }
 

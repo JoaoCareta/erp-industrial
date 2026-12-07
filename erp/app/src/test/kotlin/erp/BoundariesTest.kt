@@ -3,6 +3,7 @@ package erp
 import com.tngtech.archunit.core.domain.Dependency
 import com.tngtech.archunit.core.domain.JavaClass
 import com.tngtech.archunit.core.domain.JavaClasses
+import com.tngtech.archunit.core.domain.JavaCodeUnit
 import com.tngtech.archunit.core.domain.JavaMethod
 import com.tngtech.archunit.core.importer.ClassFileImporter
 import com.tngtech.archunit.core.importer.ImportOption
@@ -313,11 +314,12 @@ class BoundariesTest {
 
         private val authorizers = listOf(Authorizer::class.java, PersonScopes::class.java, AuthorizationService::class.java)
 
-        private fun authorizes(method: JavaMethod, seen: MutableSet<JavaMethod> = mutableSetOf()): Boolean = seen.add(method) &&
-            method.methodCallsFromSelf.any { call ->
-                val owner = call.targetOwner
+        /** Segue também as referências: o corpo de uma lambda do Kotlin é um método à parte, que a chamada só referencia. */
+        private fun authorizes(method: JavaCodeUnit, seen: MutableSet<JavaCodeUnit> = mutableSetOf()): Boolean = seen.add(method) &&
+            (method.methodCallsFromSelf + method.methodReferencesFromSelf).any { access ->
+                val owner = access.targetOwner
                 authorizers.any { owner.isAssignableTo(it) } ||
-                    owner.packageName.startsWith("erp.") && call.target.resolveMember().map { authorizes(it, seen) }.orElse(false)
+                    owner.packageName.startsWith("erp.") && access.target.resolveMember().map { authorizes(it, seen) }.orElse(false)
             }
 
         private fun lines(files: List<File>, pattern: Regex) = files.flatMap { file ->

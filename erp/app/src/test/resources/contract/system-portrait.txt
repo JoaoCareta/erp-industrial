@@ -222,6 +222,7 @@ bean|receiptController|erp.production.adapters.web.ReceiptController
 bean|receiptService|erp.production.application.ReceiptService
 bean|recountService|erp.production.application.RecountService
 bean|replenishment|erp.planning.application.Replenishment
+bean|reportGate|erp.dashboard.application.ReportGate
 bean|reservationService|erp.stock.application.ReservationService
 bean|routeAccess|erp.access.application.RouteAccess
 bean|routeStepController|erp.engineering.adapters.web.RouteStepController
@@ -555,7 +556,6 @@ class|erp.costs.domain.StageRates
 class|erp.costs.domain.ValuedUse
 class|erp.dashboard.adapters.persistence.JdbcDashboard
 class|erp.dashboard.adapters.persistence.JdbcDashboardKt
-class|erp.dashboard.adapters.persistence.ReportGate
 class|erp.dashboard.adapters.web.CurrentDashboardController
 class|erp.dashboard.adapters.web.DashboardController
 class|erp.dashboard.adapters.web.FactoryChanges
@@ -570,6 +570,8 @@ class|erp.dashboard.application.ManagementLedger
 class|erp.dashboard.application.ManagementPeriod
 class|erp.dashboard.application.ManagementQuery
 class|erp.dashboard.application.PlantChangeRelay
+class|erp.dashboard.application.ReportGate
+class|erp.dashboard.application.ReportGateKt
 class|erp.dashboard.application.ShiftEvent
 class|erp.dashboard.application.ShiftEventLog
 class|erp.dashboard.application.ShiftEventRow

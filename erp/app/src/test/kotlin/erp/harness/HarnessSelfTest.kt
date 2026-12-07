@@ -86,8 +86,11 @@ class HarnessSelfTest {
         BoundariesTest.onlyTheGatePublishesAccessFacts(classes(AdministrationFixture.PublisherFixture::class.java)),
     )
 
-    @Test fun everyRouteDeclaresItsAuthorization() =
-        assertCites("RouteFixture", BoundariesTest.everyRouteDeclaresItsAuthorization(classes(RouteFixture::class.java)))
+    @Test fun everyRouteDeclaresItsAuthorization() {
+        val violations = BoundariesTest.everyRouteDeclaresItsAuthorization(classes(RouteFixture::class.java))
+        assertCites("RouteFixture.list", violations)
+        assertTrue(violations.none { "gated" in it }, "A autorização dentro de uma lambda não foi vista: $violations")
+    }
 
     @Test fun unitRoutesDeclareTheirModule() =
         assertCites("RouteFixture", BoundariesTest.unitRoutesDeclareTheirModule(classes(RouteFixture::class.java)))
