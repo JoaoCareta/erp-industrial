@@ -16,6 +16,9 @@ object KotlinText {
         return lineComment.replace(blockComment.replace(noStrings, blank), "")
     }
 
+    /** Os textos entre aspas de [text] (com as aspas), na ordem. */
+    fun literals(text: String): Sequence<MatchResult> = literal.findAll(text)
+
     /** O texto entre o [open] (um `{` ou `(`) em [at] e o fechamento que o equilibra, sem os dois. */
     fun enclosed(code: String, at: Int, open: Char = code[at]): String {
         val close = if (open == '{') '}' else ')'

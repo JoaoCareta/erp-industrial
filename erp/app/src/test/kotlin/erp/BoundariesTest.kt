@@ -129,6 +129,8 @@ class BoundariesTest {
 
     @Test fun controllersOnlyConvert() = assertKnown("controllersOnlyConvert", controllersOnlyConvert(RepoFiles.kotlinMain()))
 
+    @Test fun debitsHaveACeiling() = assertKnown("debitsHaveACeiling", debitsHaveACeiling(RepoFiles.kotlinMain()))
+
     @Test fun refusalsAreBornInTheDomain() = assertKnown("refusalsAreBornInTheDomain", refusalsAreBornInTheDomain(RepoFiles.kotlinMain()))
 
     /** As regras novas reprovam o que não está em `harness/known-deviations.txt` e a linha da lista que já foi corrigida. */
@@ -399,6 +401,31 @@ class BoundariesTest {
         private val reckonings = Regex(
             """\s(?:<|<=|>|>=)\s|!?\bin\s+(?:setOf|listOf|arrayOf)\b|!?\bin\s+[\w.()]+\s*\.\.|\s[*/%]\s|\s[+-]\s*\d|\d\s*[+-]\s""",
         )
+
+        /**
+         * ADR 0010: saldo baixa com teto. Todo `update ... set x = x - ?` tem `x >= ?` no mesmo comando, e a chamada que o
+         * executa confere a contagem (`db.update(...) == 1`): sem a conferência, a baixa recusada pelo teto passaria calada.
+         */
+        fun debitsHaveACeiling(files: List<File>): List<String> = files.filter { ".adapters.persistence" in RepoFiles.packageOf(it) }
+            .flatMap { file ->
+                val text = file.readText().replace("\r\n", "\n")
+                KotlinText.literals(text).filter { "update" in it.value.lowercase() }.flatMap { sql ->
+                    debit.findAll(sql.value).map { it.groupValues[1] }.filter { column ->
+                        !Regex("""\b$column\s*>=\s*\?""").containsMatchIn(sql.value) || !counted(text, sql.range.first)
+                    }.map { "${file.name}: ${sql.value.lines().first().trim()}" }
+                }.distinct()
+            }
+
+        private val debit = Regex("""\b(\w+)\s*=\s*\1\s*-\s*\?""")
+
+        /** A chamada `.update(` que contém a posição [at] é comparada com 1 logo depois de fechar. */
+        private fun counted(text: String, at: Int): Boolean {
+            val call = text.lastIndexOf(".update(", at)
+            if (call < 0) return false
+            val open = call + ".update".length
+            val end = open + KotlinText.enclosed(text, open).length + 1
+            return Regex("""^\s*==\s*1\b""").containsMatchIn(text.substring(end + 1))
+        }
 
         private val useCases = Regex("""erp\.\w+\.application""")
         private val port = Regex("""erp/\w+/(application|api)/\w+""")

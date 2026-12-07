@@ -179,6 +179,30 @@ class HarnessSelfTest {
         )
     }
 
+    @Test fun debitsHaveACeiling() {
+        val text = """
+            package erp.stock.adapters.persistence
+
+            fun ceilingless(db: JdbcTemplate) = db.update("update finished_stock set sold=sold-? where plant_id=?", 1, "p")
+
+            fun unchecked(db: JdbcTemplate) = db.update(
+                "update finished_stock set sold = sold - ? where plant_id=? and sold >= ?",
+                1,
+                "p",
+                1,
+            )
+
+            fun right(db: JdbcTemplate) = db.update("update stock set held=held-? where id=? and held>=?", 1, 2, 1) == 1
+        """.trimIndent()
+        assertEquals(
+            listOf(
+                "DebitFixture.kt: \"update finished_stock set sold=sold-? where plant_id=?\"",
+                "DebitFixture.kt: \"update finished_stock set sold = sold - ? where plant_id=? and sold >= ?\"",
+            ),
+            BoundariesTest.debitsHaveACeiling(listOf(file("DebitFixture.kt", text))),
+        )
+    }
+
     @Test fun knownDeviationsAcceptOnlyListedCasesAndShrink() {
         file("harness/known-deviations.txt", "# comentário\nregra|caso antigo\nregra|caso corrigido\noutra|caso\n")
         assertEquals(

@@ -81,3 +81,5 @@ controllersOnlyConvert|SalesController.kt: SaleChannelRates(it.commission, it.fi
 controllersOnlyConvert|DashboardControllers.kt: if (after == channel.current.revision) {
 controllersOnlyConvert|DashboardControllers.kt: if (channel.waiting.size >= MAX_PER_PLANT || channel.waiting.values.count { it == actor } >= MAX_PER_PERSON) {
 controllersOnlyConvert|DashboardControllers.kt: if (authorizer.managed(access.actor, access.plant)) authorizer.require(access.actor, chosen.dashboardField, access.plant)
+debitsHaveACeiling|JdbcFinishedAccounts.kt: "update finished_stock set sale_reserved=sale_reserved-? where plant_id=? and product_id=?"
+debitsHaveACeiling|JdbcFinishedAccounts.kt: "update finished_stock set sold=sold-?,sale_returned=sale_returned+? where plant_id=? and product_id=?"
