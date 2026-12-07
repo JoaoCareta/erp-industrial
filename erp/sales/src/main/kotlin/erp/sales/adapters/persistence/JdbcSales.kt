@@ -6,7 +6,6 @@ import erp.sales.domain.ReturnKind
 import erp.sales.domain.ReturnRecord
 import erp.sales.domain.Sale
 import erp.sales.domain.SaleDispatch
-import erp.sales.domain.SaleStatus
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Money
 import erp.shared.kernel.Page
@@ -25,12 +24,7 @@ import java.util.UUID
 class JdbcSales(private val db: JdbcTemplate) : SaleRepository {
     private val sale = RowMapper { row, _ ->
         val shipped = row.getInt("shipped")
-        val status = when {
-            row.getBoolean("legacy") -> SaleStatus.LEGACY
-            row.getDate("cancelled_on") != null -> SaleStatus.CANCELLED
-            shipped == row.getInt("quantity") -> SaleStatus.SHIPPED
-            else -> SaleStatus.CONFIRMED
-        }
+        val status = Sale.status(row.getBoolean("legacy"), row.getDate("cancelled_on") != null, shipped, row.getInt("quantity"))
         Sale(
             row.getObject("request_id", UUID::class.java), row.getObject("product_id", UUID::class.java),
             row.getObject("sale_date", LocalDate::class.java), row.getString("channel"), row.getInt("quantity"),

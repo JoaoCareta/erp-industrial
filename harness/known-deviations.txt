@@ -41,7 +41,6 @@ refusalsAreBornInTheDomain|CostServices.kt: ensureNoConflict(order.closedAt == n
 refusalsAreBornInTheDomain|CostServices.kt: val existing = costs.find(plant, id) ?: conflict("Registre a estimativa antes de corrigi-la")
 refusalsAreBornInTheDomain|DashboardQueries.kt: ensure(from <= until) { "Confira o período" }
 mappersOnlyReadColumns|JdbcCatalogRepository.kt: if (row.getString("") == Kind.MATERIAL.key) row.getBoolean("") else null,
-mappersOnlyReadColumns|JdbcSales.kt: val status = when {
 controllersOnlyConvert|AccessWeb.kt: val sector = if (required.sector) variables[""] as String else null
 controllersOnlyConvert|AccessWeb.kt: if (required.group) authorization.requireGroup(actor, it, plant) else authorization.require(actor, it, plant, sector)
 controllersOnlyConvert|UnitProjectionGuard.kt: if (handler !is HandlerMethod) return true

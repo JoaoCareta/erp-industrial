@@ -27,6 +27,14 @@ class SalesRulesTest {
 
     private fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block)
 
+    @Test fun theStatusComesFromWhatWasRecorded() {
+        assertEquals(SaleStatus.LEGACY, Sale.status(legacy = true, cancelled = true, shipped = 10, quantity = 10))
+        assertEquals(SaleStatus.CANCELLED, Sale.status(legacy = false, cancelled = true, shipped = 10, quantity = 10))
+        assertEquals(SaleStatus.SHIPPED, Sale.status(legacy = false, cancelled = false, shipped = 10, quantity = 10))
+        assertEquals(SaleStatus.CONFIRMED, Sale.status(legacy = false, cancelled = false, shipped = 9, quantity = 10))
+        assertEquals(SaleStatus.CONFIRMED, Sale.status(legacy = false, cancelled = false, shipped = 0, quantity = 10))
+    }
+
     @Test fun saleNormalizesPricesAndKeepsTheChannelSnapshot() {
         val product = UUID.randomUUID()
         val sale = Sale.confirm(UUID.randomUUID(), product, day, " Loja ", 10, "12.5", "ml")

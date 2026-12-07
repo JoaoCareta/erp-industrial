@@ -78,6 +78,14 @@ data class Sale(
     }
 
     companion object {
+        /** A situação da venda gravada: a antiga fica antiga, a cancelada fica cancelada e a expedida por inteiro, expedida. */
+        fun status(legacy: Boolean, cancelled: Boolean, shipped: Int, quantity: Int): SaleStatus = when {
+            legacy -> SaleStatus.LEGACY
+            cancelled -> SaleStatus.CANCELLED
+            shipped == quantity -> SaleStatus.SHIPPED
+            else -> SaleStatus.CONFIRMED
+        }
+
         /**
          * Pedido de venda de um canal cadastrado em Custos ([channelId], obrigatório): a venda guarda o nome vigente dele
          * (veja [ofChannel]). Vendas antigas, de antes do cadastro de canais, ficam sem [channelId].
