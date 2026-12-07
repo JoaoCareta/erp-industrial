@@ -1430,7 +1430,10 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(foreign.toString(), get("$planning/products/$other/versions/1/orders").single()["orderId"].stringValue())
     }
 
-    @Test fun concurrentAssemblyOrdersCannotSeparateTheLastKitTwice() {
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/planning/orders/{id}/separations/{key}")
+    fun concurrentAssemblyOrdersCannotSeparateTheLastKitTwice() {
         publish()
         val planning = "/api/units/$plant/planning"
         put(
@@ -2055,7 +2058,10 @@ class ProductionOrderTest @Autowired constructor(
         }
     }
 
-    @Test fun closingDuringConsumptionReleasesOnlyTheUnspentReservation() {
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/production-orders/{id}/closure", "PUT /api/units/{plant}/production-orders/{id}/reports/{requestId}")
+    fun closingDuringConsumptionReleasesOnlyTheUnspentReservation() {
         val material = plate()
         open(material)
         publish(material to "0.30")
@@ -2094,7 +2100,14 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("closed", get(path)["status"].stringValue())
     }
 
-    @Test fun simultaneousFinalDeliveriesAndDispatchCancellationUseEachBalanceOnce() {
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/outsourcing/{key}/returns/{event}",
+        "PUT /api/units/{plant}/sales/{id}/dispatches/{event}",
+        "PUT /api/units/{plant}/sales/{id}/cancellation",
+    )
+    fun simultaneousFinalDeliveriesAndDispatchCancellationUseEachBalanceOnce() {
         publish()
         val order = UUID.randomUUID()
         put("$base/$order", command(kits = 5))
@@ -2374,7 +2387,10 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(5, get("$sales/products").single()["balance"]["physical"].intValue())
     }
 
-    @Test fun finishedInventoryAndCompetingSalesNeverOverdraw() {
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/sales/{id}")
+    fun finishedInventoryAndCompetingSalesNeverOverdraw() {
         publish()
         val sales = "/api/units/$plant/sales"
         val opening = "$sales/products/$product/opening/${UUID.randomUUID()}"
@@ -3111,7 +3127,10 @@ class ProductionOrderTest @Autowired constructor(
         balances(plates, "88", "18", "70")
     }
 
-    @Test fun competingStageReportsCannotOverdrawOrDuplicate() {
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/production-orders/{id}/reports/{requestId}")
+    fun competingStageReportsCannotOverdrawOrDuplicate() {
         val plates = plate()
         open(plates)
         publish(plates to "0.30")
@@ -3235,7 +3254,10 @@ class ProductionOrderTest @Autowired constructor(
         }
     }
 
-    @Test fun concurrentOrdersAndRetriesPreserveAvailableStock() {
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/production-orders/{id}/release")
+    fun concurrentOrdersAndRetriesPreserveAvailableStock() {
         val plates = plate()
         open(plates)
         publish(plates to "0.60")

@@ -3,6 +3,7 @@ package erp
 import erp.engineering.application.CatalogService
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.harness.Races
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
@@ -13,6 +14,7 @@ import erp.stock.api.ReservationLine
 import erp.stock.api.StockReservations
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -278,7 +280,10 @@ class StockTest @Autowired constructor(
         rejects(ReservationLine(UUID.randomUUID(), secondUnit, "1".toBigDecimal()))
     }
 
-    @Test fun serializesReservationAndReversalOfTheSameStock() {
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/stock/materials/{materialId}/reversals/{requestId}")
+    fun serializesReservationAndReversalOfTheSameStock() {
         val (plate, unit) = material()
         val opening = UUID.randomUUID()
         put("${path(plate)}/opening/$opening", incoming(unit))
@@ -496,7 +501,10 @@ class StockTest @Autowired constructor(
         }
     }
 
-    @Test fun competingEqualOpeningCostsAuditOnce() {
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/stock/materials/{materialId}/opening-cost")
+    fun competingEqualOpeningCostsAuditOnce() {
         val (id, unit) = material()
         put("${path(id)}/opening/${UUID.randomUUID()}", incoming(unit))
         val start = CyclicBarrier(2)
@@ -518,7 +526,10 @@ class StockTest @Autowired constructor(
         assertEquals(1, costAudits(id))
     }
 
-    @Test fun serializesCompetingFirstMovements() {
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/stock/materials/{materialId}/opening/{requestId}")
+    fun serializesCompetingFirstMovements() {
         fun compete(id: UUID, unit: UUID, keys: List<UUID>): List<Int> {
             val start = CyclicBarrier(2)
             return Executors.newFixedThreadPool(2).use { pool ->

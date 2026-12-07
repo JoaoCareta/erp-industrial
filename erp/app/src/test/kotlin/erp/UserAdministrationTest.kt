@@ -982,6 +982,8 @@ class UserAdministrationTest @Autowired constructor(val mvc: MockMvc, val db: Jd
     }
 
     @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/user-administration/teams/{id}")
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     fun competingSavesOfATeamHaveOneWinnerAndOneStaleRevision() {
         val team = UUID.randomUUID()
