@@ -1035,6 +1035,7 @@ class|erp.stock.domain.PartLedger$WhenMappings
 class|erp.stock.domain.PartMove
 class|erp.stock.domain.PartMoveKind
 class|erp.stock.domain.PartMoveKind$Companion
+class|erp.stock.domain.PartMoveTotal
 class|erp.stock.domain.PartsKt
 class|erp.stock.domain.Posting
 class|erp.stock.domain.Posting$Incoming

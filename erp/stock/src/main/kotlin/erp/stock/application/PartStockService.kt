@@ -54,16 +54,13 @@ class PartStockService(
         return detail(group, plant, entry, null)
     }
 
-    private fun detail(group: GroupId, plant: PlantId, part: CatalogEntry, cursor: String?): PartDetail {
-        val only = setOf(part.id)
-        return PartDetail.of(
-            part.id,
-            part.code,
-            part.name,
-            completed.completed(group, plant)[part.id],
-            movements.totals(plant, only)[part.id],
-            assembly.effects(plant, only)[part.id],
-            movements.page(plant, part.id, cursor),
-        )
-    }
+    private fun detail(group: GroupId, plant: PlantId, part: CatalogEntry, cursor: String?): PartDetail = PartDetail.of(
+        part.id,
+        part.code,
+        part.name,
+        completed.completed(group, plant)[part.id],
+        movements.byKind(plant, part.id),
+        assembly.effects(plant, setOf(part.id))[part.id],
+        movements.page(plant, part.id, cursor),
+    )
 }

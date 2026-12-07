@@ -122,10 +122,17 @@ class PartStockTest @Autowired constructor(
         for (step in 0..1) put("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to step, "quantity" to 30))
         move(chalet, "opening", 20)
         put("/api/units/$plant/planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 10))
+        // A montagem lançada à mão conta como montada, e o estorno dela devolve; o inventário fica em "ajustes".
+        move(chalet, "assembly", 4)
+        val mistake = UUID.randomUUID()
+        move(chalet, "assembly", 1, mistake)
+        move(chalet, "reversal", 1, origin = mistake)
         val detail = get("$parts/$chalet")
         assertEquals("Chalé A Branca", detail["name"].stringValue())
         val fields = arrayOf("produced", "adjusted", "assembled", "physical", "reserved", "free")
-        assertEquals(listOf(30L, 20L, 0L, 50L, 10L, 40L), balance(detail, *fields))
+        val (produced, adjusted, assembled, physical) = balance(detail, *fields)
+        assertEquals(listOf(30L, 20L, 4L, 46L, 10L, 36L), balance(detail, *fields))
+        assertEquals(physical, produced + adjusted - assembled)
     }
 
     @Test fun historyIsPagedAndMarksReversals() {

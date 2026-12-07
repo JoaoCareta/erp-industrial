@@ -304,6 +304,9 @@ erp.stock.domain.PartEvent
 erp.stock.domain.PartMove
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","partId":"ca68d453-0f8d-3401-b731-8d01a1819751","kind":"opening","quantity":7,"reason":"reason-a","origin":"8e0a77c6-54e3-3bcd-a543-36b8a6bb41ee"}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","kind":"reversal","quantity":3,"reason":"reason-b","origin":"2e60ee3c-ab26-395b-841a-648e2c7b6eb2"}
+erp.stock.domain.PartMoveTotal
+  {"kind":"opening","reverses":"opening","physical":7,"reserved":7}
+  {"kind":"reversal","reverses":"reversal","physical":3,"reserved":3}
 erp.stock.domain.Posting.Incoming
   {"request":"1e68b6fd-d82f-3af6-9e04-7bde9f077891","kind":"opening","quantity":"7.25","unit":"7b6a5caa-b5fe-3f54-a957-b7c897ccb4ec"}
   {"request":"12aed580-6235-3eb7-9440-a428470df5ab","kind":"receipt","quantity":"3.5","unit":"65fbdff8-0a0b-3b58-8061-d8cc5acebeb8"}

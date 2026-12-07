@@ -18,6 +18,7 @@ import erp.stock.domain.InternalLot
 import erp.stock.domain.LedgerEntry
 import erp.stock.domain.PartEntry
 import erp.stock.domain.PartEvent
+import erp.stock.domain.PartMoveTotal
 import erp.stock.domain.ReservableAccount
 import erp.stock.domain.StockAccount
 import java.math.BigDecimal
@@ -186,6 +187,9 @@ interface PieceMovements {
 
     /** O saldo manual de cada peça; com [parts], só delas. */
     fun totals(plant: PlantId, parts: Set<UUID>? = null): Map<UUID, PartBalance>
+
+    /** Os lançamentos da peça [part] somados por tipo e, no estorno, pelo tipo da origem. */
+    fun byKind(plant: PlantId, part: UUID): List<PartMoveTotal>
 
     fun insert(plant: PlantId, event: PartEvent, actor: Actor)
 }

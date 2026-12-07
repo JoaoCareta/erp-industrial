@@ -1202,7 +1202,7 @@
     "/api/units/{plant}/stock/parts/{partId}": {
       "get": {
         "summary": "Consultar saldo e histórico de uma peça",
-        "description": "Físico = produzidas na última etapa do roteiro + ajustes manuais - montadas; reservado = reserva manual + separações em aberto.",
+        "description": "Físico = produzidas na última etapa do roteiro + inventário e ajustes - usadas na montagem; reservado = reserva manual + separações em aberto.",
         "parameters": [
           {
             "name": "plant",
@@ -8528,12 +8528,12 @@
           "adjusted": {
             "type": "integer",
             "format": "int64",
-            "description": "Efeito físico dos lançamentos manuais"
+            "description": "Inventário e ajustes: efeito físico dos lançamentos manuais que não são de montagem (inventário inicial, perda confirmada e os estornos deles)"
           },
           "assembled": {
             "type": "integer",
             "format": "int64",
-            "description": "Consumidas pelas separações"
+            "description": "Usadas na montagem: consumidas pelas separações mais as baixas manuais de montagem, líquidas dos estornos delas"
           },
           "physical": {
             "type": "integer",

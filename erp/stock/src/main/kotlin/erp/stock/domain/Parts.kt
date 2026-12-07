@@ -46,19 +46,27 @@ data class PartDetail(
     val history: Page<PartEntry>,
 ) {
     companion object {
-        /** Produzidas nas OS ([completed]), inventário e ajustes ([manual]) e usadas na montagem ([effect]), como em [PartBalances.of]. */
+        private val ASSEMBLING = setOf(PartMoveKind.ASSEMBLY, PartMoveKind.ASSEMBLE_RESERVED)
+
+        /**
+         * Produzidas nas OS ([completed]), lançamentos manuais ([manual]) e separações ([effect]), como em [PartBalances.of].
+         * Montadas = usadas pelas separações + o que os lançamentos de montagem tiraram, líquido dos estornos deles; os
+         * demais lançamentos são inventário e ajustes. Assim, físico = produzidas + ajustes - montadas.
+         */
         fun of(
             partId: UUID,
             code: String,
             name: String,
             completed: Long?,
-            manual: PartBalance?,
+            manual: List<PartMoveTotal>,
             effect: AssemblyEffect?,
             history: Page<PartEntry>,
         ): PartDetail {
-            val balance = PartBalances.of(completed, manual, effect?.used, effect?.reserved)
-            val adjusted = manual?.physical ?: 0
-            val assembled = effect?.used ?: 0
+            val moved = PartBalance(manual.sumOf { it.physical }, manual.sumOf { it.reserved })
+            val balance = PartBalances.of(completed, moved, effect?.used, effect?.reserved)
+            val (assembly, adjustments) = manual.partition { (it.reverses ?: it.kind) in ASSEMBLING }
+            val adjusted = adjustments.sumOf { it.physical }
+            val assembled = (effect?.used ?: 0) - assembly.sumOf { it.physical }
             return PartDetail(
                 partId, code, name, completed ?: 0, adjusted, assembled, balance.physical, balance.reserved, balance.free, history,
             )
@@ -106,6 +114,9 @@ data class PartEntry(
     val origin: UUID?,
     val reversed: Boolean,
 )
+
+/** Soma dos lançamentos manuais de uma peça de um [kind]; no estorno, [reverses] é o tipo da origem. */
+data class PartMoveTotal(val kind: PartMoveKind, val reverses: PartMoveKind?, val physical: Long, val reserved: Long)
 
 data class PartMove(val id: UUID, val partId: UUID, val kind: PartMoveKind, val quantity: Int, val reason: String, val origin: UUID?)
 

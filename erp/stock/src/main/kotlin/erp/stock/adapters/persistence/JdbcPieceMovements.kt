@@ -10,6 +10,7 @@ import erp.stock.application.PieceMovements
 import erp.stock.domain.PartEntry
 import erp.stock.domain.PartEvent
 import erp.stock.domain.PartMoveKind
+import erp.stock.domain.PartMoveTotal
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
@@ -75,6 +76,22 @@ class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedP
             where plant_id=:plant and (:allParts or part_id in (:parts)) group by part_id""",
         mapOf("plant" to plant.value, "allParts" to (parts == null), "parts" to parts.orEmpty().ifEmpty { setOf(UUID(0, 0)) }),
     ) { row, _ -> row.getObject("part_id", UUID::class.java) to PartBalance(row.getLong("physical"), row.getLong("reserved")) }.toMap()
+
+    override fun byKind(plant: PlantId, part: UUID): List<PartMoveTotal> = db.query(
+        """select m.kind,o.kind origin_kind,sum(m.physical_delta) physical,sum(m.reserved_delta) reserved from piece_movement m
+            left join piece_movement o on o.plant_id=m.plant_id and o.id=m.origin
+            where m.plant_id=? and m.part_id=? group by m.kind,o.kind""",
+        { row, _ ->
+            PartMoveTotal(
+                stored(row.getString("kind")),
+                row.getString("origin_kind")?.let { stored<PartMoveKind>(it) },
+                row.getLong("physical"),
+                row.getLong("reserved"),
+            )
+        },
+        plant.value,
+        part,
+    )
 
     override fun insert(plant: PlantId, event: PartEvent, actor: Actor) = with(event) {
         db.update(

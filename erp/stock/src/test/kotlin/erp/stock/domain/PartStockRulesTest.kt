@@ -55,17 +55,30 @@ class PartStockRulesTest {
         assertEquals(mapOf(outside to PartBalance(5, 0)), PartBalances.all(mapOf(outside to 5L), emptyMap(), emptyMap(), null))
     }
 
-    /** O detalhe separa o físico pela origem: produzidas nas OS, inventário e ajustes, e o que a montagem usou. */
+    /**
+     * O detalhe separa o físico pela origem: produzidas nas OS, inventário e ajustes, e o que a montagem usou (separações e
+     * lançamentos de montagem, menos os estornos deles). Sempre físico = produzidas + ajustes - montadas.
+     */
     @Test fun aPartDetailSplitsWhereThePhysicalCameFrom() {
         val history = Page(emptyList<PartEntry>(), null)
-        val detail = PartDetail.of(part, "CH-A", "Chalé A", 30, PartBalance(20, 3), AssemblyEffect(5, 10), history)
-        assertEquals(PartDetail(part, "CH-A", "Chalé A", 30, 20, 5, 45, 13, 32, history), detail)
+        val manual = listOf(
+            PartMoveTotal(PartMoveKind.OPENING, null, 20, 0),
+            PartMoveTotal(PartMoveKind.RESERVE, null, 0, 3),
+            PartMoveTotal(PartMoveKind.ASSEMBLY, null, -6, 0),
+            PartMoveTotal(PartMoveKind.REVERSAL, PartMoveKind.ASSEMBLY, 2, 0),
+            PartMoveTotal(PartMoveKind.ASSEMBLE_RESERVED, null, -2, -2),
+            PartMoveTotal(PartMoveKind.LOSS, null, -1, 0),
+            PartMoveTotal(PartMoveKind.REVERSAL, PartMoveKind.LOSS, 1, 0),
+        )
+        val detail = PartDetail.of(part, "CH-A", "Chalé A", 30, manual, AssemblyEffect(5, 10), history)
+        assertEquals(PartDetail(part, "CH-A", "Chalé A", 30, 20, 11, 39, 11, 28, history), detail)
+        assertEquals(detail.physical, detail.produced + detail.adjusted - detail.assembled)
         assertEquals(
-            """{"partId":"$part","code":"CH-A","name":"Chalé A","produced":30,"adjusted":20,"assembled":5,"physical":45,""" +
-                """"reserved":13,"free":32,"history":{"items":[],"next":null}}""",
+            """{"partId":"$part","code":"CH-A","name":"Chalé A","produced":30,"adjusted":20,"assembled":11,"physical":39,""" +
+                """"reserved":11,"free":28,"history":{"items":[],"next":null}}""",
             json.writeValueAsString(detail),
         )
-        val empty = PartDetail.of(part, "CH-A", "Chalé A", null, null, null, history)
+        val empty = PartDetail.of(part, "CH-A", "Chalé A", null, emptyList(), null, history)
         assertEquals(PartDetail(part, "CH-A", "Chalé A", 0, 0, 0, 0, 0, 0, history), empty)
     }
 
