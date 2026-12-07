@@ -124,11 +124,11 @@ OPENAPI = '{"paths": {"/api/units/{plant}/sales/{id}": {"get": {}, "put": {}, "d
 
 
 class CommandRaceTest(unittest.TestCase):
-    def unraced(self, known=""):
+    def unraced(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             files = {"settings.gradle.kts": 'include(":erp:sales")', "erp/sales/src/test/kotlin/SaleTest.kt": RACE,
-                     "docs/openapi.json": OPENAPI, "harness/known-deviations.txt": known}
+                     "docs/openapi.json": OPENAPI}
             for name, text in files.items():
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
                 (root / name).write_text(text, encoding="utf-8")
@@ -137,10 +137,6 @@ class CommandRaceTest(unittest.TestCase):
     def test_command_without_concurrency_test_fails(self):
         # O DELETE só aparece num teste sem a tag; o GET não é comando.
         self.assertEqual(["DELETE /api/units/{plant}/sales/{id}"], self.unraced())
-
-    def test_known_command_passes_and_the_list_only_shrinks(self):
-        known = "commandsRace|DELETE /api/units/{plant}/sales/{id}\ncommandsRace|PUT /api/units/{plant}/sales/{id}\n"
-        self.assertEqual(["corrigido, tire da lista: commandsRace|PUT /api/units/{plant}/sales/{id}"], self.unraced(known))
 
     def test_every_command_of_the_repository_races(self):
         self.assertEqual([], unraced(ROOT))

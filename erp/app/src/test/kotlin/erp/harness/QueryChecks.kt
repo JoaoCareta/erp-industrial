@@ -30,9 +30,8 @@ class QueryChecks :
 
     override fun afterTestClass(testContext: TestContext) {
         val repeated = QueryLog.repeated.sorted().also { QueryLog.repeated.removeAll(it.toSet()) }
-        val unlisted = KnownDeviations.unlisted("noQueryPerRow", repeated) +
-            KnownDeviations.unlisted("readsUseAKey", fullScans())
-        if (unlisted.isNotEmpty()) throw AssertionError("Leitura sem limite:\n" + unlisted.joinToString("\n"))
+        val unlimited = repeated + fullScans()
+        if (unlimited.isNotEmpty()) throw AssertionError("Leitura sem limite:\n" + unlimited.joinToString("\n"))
     }
 
     private object Customizer : ContextCustomizer {

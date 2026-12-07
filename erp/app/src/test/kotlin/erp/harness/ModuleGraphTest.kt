@@ -26,8 +26,7 @@ class ModuleGraphTest {
 
     @Test fun everyModuleHoldsCodeOfItsOwnPackages() = assertEquals(emptyList<String>(), everyModuleHoldsCodeOfItsOwnPackages(graph))
 
-    @Test fun contractsAndFilesStaySmall() =
-        assertEquals(emptyList<String>(), KnownDeviations.unexpected("contractsAndFilesStaySmall", contractsAndFilesStaySmall(graph)))
+    @Test fun contractsAndFilesStaySmall() = assertEquals(emptyList<String>(), contractsAndFilesStaySmall(graph))
 
     /** Um projeto Gradle: `path` como `:erp:stock`, a pasta e os projetos que o `build.gradle.kts` dele declara. */
     data class Module(val path: String, val dir: File, val dependencies: Set<String>) {

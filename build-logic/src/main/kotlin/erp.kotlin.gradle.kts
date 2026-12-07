@@ -85,26 +85,12 @@ tasks.jacocoTestReport {
 }
 tasks.withType<dev.detekt.gradle.Detekt>().configureEach { jvmTarget = "21" }
 // ADR 0013: fora do domínio, o método só carrega, chama a regra e grava, e o adaptador só converte. Uma segunda passada
-// do detekt, com o detekt-layers.yml, olha só application e adapters; o domínio segue o detekt.yml. A linha de base em
-// harness/detekt guarda os casos que já existiam quando a regra nasceu (plano da volta ao 10/10) e some antes do PR.
-val layersBaseline = rootDir.resolve("harness/detekt/${path.trim(':').replace(':', '-')}.xml")
-
-fun dev.detekt.gradle.Detekt.layers() {
-    config.setFrom(rootDir.resolve("detekt-layers.yml"))
-    buildUponDefaultConfig = false
-    setSource(files("src/main/kotlin"))
-    include("**/application/**", "**/adapters/**")
-    if (layersBaseline.isFile) baseline.set(layersBaseline)
-}
+// do detekt, com o detekt-layers.yml, olha só application e adapters; o domínio segue o detekt.yml.
 val detektLayers = tasks.register<dev.detekt.gradle.Detekt>("detektLayers") {
     description = "Complexidade baixa em application e adapters (ADR 0013)."
-    layers()
-}
-tasks.register<dev.detekt.gradle.DetektCreateBaselineTask>("detektLayersBaseline") {
     config.setFrom(rootDir.resolve("detekt-layers.yml"))
     buildUponDefaultConfig = false
     setSource(files("src/main/kotlin"))
     include("**/application/**", "**/adapters/**")
-    baseline.set(layersBaseline)
 }
 tasks.named("detekt") { dependsOn(detektLayers) }

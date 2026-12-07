@@ -23,7 +23,6 @@ import erp.access.api.UnitRoutes
 import erp.access.application.AdministrationGate
 import erp.access.application.AuthorizationService
 import erp.access.domain.PermissionCatalog
-import erp.harness.KnownDeviations
 import erp.harness.KotlinText
 import erp.harness.LoopCalls
 import erp.harness.RepoFiles
@@ -105,15 +104,15 @@ class BoundariesTest {
         assertEquals(emptyList<String>(), unitRoutesDeclareTheirModule(classes))
     }
 
-    @Test fun plantTravelsAsPlantId() = assertKnown("plantTravelsAsPlantId", plantTravelsAsPlantId(RepoFiles.kotlinMain()))
+    @Test fun plantTravelsAsPlantId() = assertEquals(emptyList<String>(), plantTravelsAsPlantId(RepoFiles.kotlinMain()))
 
-    @Test fun screenTextStaysOutOfTheBack() = assertKnown(
-        "screenTextStaysOutOfTheBack",
+    @Test fun screenTextStaysOutOfTheBack() = assertEquals(
+        emptyList<String>(),
         screenTextStaysOutOfTheBack(RepoFiles.kotlinMain()),
     )
 
-    @Test fun moneyTravelsTypedInContracts() = assertKnown(
-        "moneyTravelsTypedInContracts",
+    @Test fun moneyTravelsTypedInContracts() = assertEquals(
+        emptyList<String>(),
         moneyTravelsTypedInContracts(RepoFiles.kotlinMain()),
     )
 
@@ -129,21 +128,17 @@ class BoundariesTest {
         assertEquals(emptyList<String>(), springFreeTestsAreTagged(RepoFiles.kotlinTest()))
     }
 
-    @Test fun batchesUseInChunk() = assertKnown("batchesUseInChunk", batchesUseInChunk(RepoFiles.kotlinMain()))
+    @Test fun batchesUseInChunk() = assertEquals(emptyList<String>(), batchesUseInChunk(RepoFiles.kotlinMain()))
 
-    @Test fun noQueryInALoop() = assertKnown("noQueryInALoop", noQueryInALoop(classes))
+    @Test fun noQueryInALoop() = assertEquals(emptyList<String>(), noQueryInALoop(classes))
 
-    @Test fun mappersOnlyReadColumns() = assertKnown("mappersOnlyReadColumns", mappersOnlyReadColumns(RepoFiles.kotlinMain()))
+    @Test fun mappersOnlyReadColumns() = assertEquals(emptyList<String>(), mappersOnlyReadColumns(RepoFiles.kotlinMain()))
 
-    @Test fun controllersOnlyConvert() = assertKnown("controllersOnlyConvert", controllersOnlyConvert(RepoFiles.kotlinMain()))
+    @Test fun controllersOnlyConvert() = assertEquals(emptyList<String>(), controllersOnlyConvert(RepoFiles.kotlinMain()))
 
-    @Test fun debitsHaveACeiling() = assertKnown("debitsHaveACeiling", debitsHaveACeiling(RepoFiles.kotlinMain()))
+    @Test fun debitsHaveACeiling() = assertEquals(emptyList<String>(), debitsHaveACeiling(RepoFiles.kotlinMain()))
 
-    @Test fun refusalsAreBornInTheDomain() = assertKnown("refusalsAreBornInTheDomain", refusalsAreBornInTheDomain(RepoFiles.kotlinMain()))
-
-    /** As regras novas reprovam o que não está em `harness/known-deviations.txt` e a linha da lista que já foi corrigida. */
-    private fun assertKnown(rule: String, violations: List<String>) =
-        assertEquals(emptyList<String>(), KnownDeviations.unexpected(rule, violations))
+    @Test fun refusalsAreBornInTheDomain() = assertEquals(emptyList<String>(), refusalsAreBornInTheDomain(RepoFiles.kotlinMain()))
 
     companion object {
         private val contexts =
@@ -321,8 +316,7 @@ class BoundariesTest {
         /**
          * A fábrica trafega como `PlantId`: o texto só existe no `@PathVariable` do adaptador web e no parâmetro do SQL. O
          * mesmo vale para o id dos tipos que representam uma fábrica (`PlantUnit`, `WorkUnit`) e para quem age: o `Actor`
-         * chega inteiro, nunca desmontado num parâmetro `actor: String`. Os casos novos (`PlantUnit`, `Actor`) seguem a
-         * lista de casos conhecidos; os de `plant: String` não têm nenhum.
+         * chega inteiro, nunca desmontado num parâmetro `actor: String`.
          */
         fun plantTravelsAsPlantId(files: List<File>): List<String> = lines(files, Regex("""(?<!@PathVariable )\bplant: String\b""")) +
             files.flatMap { file ->

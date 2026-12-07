@@ -68,14 +68,6 @@ def hand_caps(root):
             for source in sorted(main.rglob("*.kt")) for match in HAND_CAP.findall(source.read_text(encoding="utf-8"))]
 
 
-def unexpected(rule, violations, root=ROOT):
-    """Como o KnownDeviations do Kotlin: o que a regra acusou fora de harness/known-deviations.txt, mais a linha corrigida."""
-    path = root / "harness/known-deviations.txt"
-    lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
-    known = {line.split("|", 1)[1] for line in lines if line.startswith(f"{rule}|")}
-    return [v for v in violations if v not in known] + [f"corrigido, tire da lista: {rule}|{k}" for k in sorted(known - set(violations))]
-
-
 class Rules(unittest.TestCase):
     def test_rules_catch_the_old_code(self):
         self.assertEqual([1], generator_builders('props = dict(l.split("=", 1) for l in lines if "=" in l)'))
@@ -102,16 +94,10 @@ class Rules(unittest.TestCase):
         self.assertEqual(['"Informe um preço, até R$ 1 bilhão"'], HAND_CAP.findall('ensure(ok) { "Informe um preço, até R$ 1 bilhão" }'))
 
     def test_constants_have_one_home_and_reuse_the_kernel(self):
-        self.assertEqual([], unexpected("constantsHaveOneHome", duplicated_constants(constants(ROOT))))
+        self.assertEqual([], duplicated_constants(constants(ROOT)))
 
     def test_caps_in_messages_come_from_the_kernel(self):
-        self.assertEqual([], unexpected("capsComeFromTheKernel", hand_caps(ROOT)))
-
-    def test_known_deviations_only_shrink(self):
-        with tempfile.TemporaryDirectory() as folder:
-            (Path(folder) / "harness").mkdir()
-            (Path(folder) / "harness/known-deviations.txt").write_text("r|antigo\nr|corrigido\n", encoding="utf-8")
-            self.assertEqual(["novo", "corrigido, tire da lista: r|corrigido"], unexpected("r", ["antigo", "novo"], Path(folder)))
+        self.assertEqual([], hand_caps(ROOT))
 
     def test_no_build_file_fails(self):
         with tempfile.TemporaryDirectory() as folder, self.assertRaises(SystemExit):

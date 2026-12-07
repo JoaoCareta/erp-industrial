@@ -17,7 +17,6 @@ from modules import ROOT, modules
 
 INVENTORY = Path("docs/qa/modularizacao/testes.txt")
 OPENAPI = Path("docs/openapi.json")
-KNOWN = Path("harness/known-deviations.txt")
 COMMANDS = {"post", "put", "patch", "delete"}
 # Bloco de anotações de uma função de teste; a de concorrência leva @Tag("concurrency") e @Races("PUT /api/...").
 ANNOTATIONS = re.compile(r"((?:@[\w.]+(?:\((?:[^()]|\([^()]*\))*\))?\s*)+)(?:\w+\s+)*fun\b")
@@ -63,13 +62,8 @@ def raced_routes(root):
 
 
 def unraced(root):
-    """Toda rota de comando tem um teste de concorrência (ADR 0010), fora as da lista de casos conhecidos do plano da
-    volta ao 10/10, que só encolhe: a linha de uma rota que já tem o teste também reprova."""
-    known_file = root / KNOWN
-    lines = known_file.read_text(encoding="utf-8").splitlines() if known_file.is_file() else []
-    known = {line.split("|", 1)[1] for line in lines if line.startswith("commandsRace|")}
-    missing = command_routes(root) - raced_routes(root)
-    return sorted(missing - known) + [f"corrigido, tire da lista: commandsRace|{route}" for route in sorted(known - missing)]
+    """Toda rota de comando tem um teste de concorrência (ADR 0010)."""
+    return sorted(command_routes(root) - raced_routes(root))
 
 
 def check(root):

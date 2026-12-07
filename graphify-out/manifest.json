@@ -174,9 +174,9 @@
     "semantic_hash": "859a4153fd2e86cca5ed90d70308c3b9"
   },
   "frontend/package.json": {
-    "mtime": 1796668134.6187427,
-    "seen": 1796670627.7581453,
-    "ast_hash": "b7445a096a7f3a7a50baa1c37fdc1c2c",
+    "mtime": 1796673409.8145556,
+    "seen": 1796673691.4653742,
+    "ast_hash": "75b89ac0c06d72a5aeded6c514330431",
     "semantic_hash": ""
   },
   "frontend/playwright.config.ts": {
@@ -1008,9 +1008,9 @@
     "semantic_hash": "9dcb904f6950c9377efcf79688a57d79"
   },
   "scripts/test_code_rules.py": {
-    "mtime": 1796646752.269392,
-    "seen": 1796670627.8229194,
-    "ast_hash": "02ce41855b2a5dec1a147c05d0209a1b",
+    "mtime": 1796673409.8140543,
+    "seen": 1796673691.5458984,
+    "ast_hash": "21cca610f65f5ab880dd796290734f06",
     "semantic_hash": ""
   },
   "scripts/cutover.ps1": {
@@ -1176,9 +1176,9 @@
     "semantic_hash": ""
   },
   "build-logic/src/main/kotlin/erp.kotlin.gradle.kts": {
-    "mtime": 1796645758.848361,
-    "seen": 1796670627.7303567,
-    "ast_hash": "48abea9d05b8dece7333bdc4e15ad746",
+    "mtime": 1796673409.8145556,
+    "seen": 1796673691.411932,
+    "ast_hash": "976c5fd136f0b48d3bbc5e541413a55c",
     "semantic_hash": ""
   },
   "build-logic/src/main/kotlin/erp.spring.gradle.kts": {
@@ -1266,9 +1266,9 @@
     "semantic_hash": "00d48aae95f141fc73e9ee1b99dd431b"
   },
   "erp/app/src/test/kotlin/erp/BoundariesTest.kt": {
-    "mtime": 1796646543.0583668,
-    "seen": 1796670627.7327564,
-    "ast_hash": "8552b53863b2104d74016a5c749d3a0c",
+    "mtime": 1796673409.803066,
+    "seen": 1796673691.4148343,
+    "ast_hash": "76b745f4f4cfcde98e08c81dd4b8ad2e",
     "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/ContractTest.kt": {
@@ -1506,15 +1506,15 @@
     "semantic_hash": "23b71026c96761ef6d87eb6e1b42ccbc"
   },
   "erp/app/src/test/kotlin/erp/harness/HarnessSelfTest.kt": {
-    "mtime": 1796649402.6339145,
-    "seen": 1796670627.7388687,
-    "ast_hash": "9a6ea96e06bfabdd405ac9e33dd76238",
+    "mtime": 1796673409.80354,
+    "seen": 1796673691.4240675,
+    "ast_hash": "15034a4b841225995e70a211b56d137e",
     "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/harness/ModuleGraphTest.kt": {
-    "mtime": 1796646978.1783867,
-    "seen": 1796670627.7388802,
-    "ast_hash": "72236418cbde2570a1e67502e35f6bd2",
+    "mtime": 1796673409.8040404,
+    "seen": 1796673691.4245212,
+    "ast_hash": "344d479909289eb786c33daf8474ddfd",
     "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/harness/RepoFiles.kt": {
@@ -3954,9 +3954,9 @@
     "semantic_hash": ""
   },
   "scripts/inventory.py": {
-    "mtime": 1796671442.17953,
-    "seen": 1796672029.051831,
-    "ast_hash": "c652103e7b40363ec6ea8ed6418acb3c",
+    "mtime": 1796673409.8055446,
+    "seen": 1796673691.5432587,
+    "ast_hash": "79412bb3ecf35eaff7820c8040dbe630",
     "semantic_hash": ""
   },
   "scripts/modules.py": {
@@ -3984,9 +3984,9 @@
     "semantic_hash": ""
   },
   "scripts/test_inventory.py": {
-    "mtime": 1796671413.254109,
-    "seen": 1796672029.05704,
-    "ast_hash": "6b2c498d13d88188568a1cc6fdfb5dad",
+    "mtime": 1796673409.8060496,
+    "seen": 1796673691.5472443,
+    "ast_hash": "b256e5328c267c091474cad76bc0be26",
     "semantic_hash": ""
   },
   "scripts/test_modules.py": {
@@ -4637,12 +4637,6 @@
     "ast_hash": "8cd9dad1cd6c6ba216e8d6744d5dbd48",
     "semantic_hash": ""
   },
-  "erp/app/src/test/kotlin/erp/harness/KnownDeviations.kt": {
-    "mtime": 1796647990.8218727,
-    "seen": 1796670627.7388723,
-    "ast_hash": "07d97e7d856b13b75dfb5e396cdafe4c",
-    "semantic_hash": ""
-  },
   "erp/app/src/test/kotlin/erp/harness/KotlinText.kt": {
     "mtime": 1796646485.2498858,
     "seen": 1796670627.738875,
@@ -4656,9 +4650,9 @@
     "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/harness/QueryChecks.kt": {
-    "mtime": 1796649402.6299057,
-    "seen": 1796670627.7388828,
-    "ast_hash": "cc69627375c5be4b5bc50a63f894914a",
+    "mtime": 1796673409.8045404,
+    "seen": 1796673691.424524,
+    "ast_hash": "ea9f943e17c881a581aa913589555c9e",
     "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/harness/QueryLog.kt": {
@@ -4739,12 +4733,6 @@
     "ast_hash": "8fae632e6b3ab01106c1a778b8934eba",
     "semantic_hash": ""
   },
-  "harness/eslint-suppressions.json": {
-    "mtime": 1796672823.0047522,
-    "seen": 1796673194.9879003,
-    "ast_hash": "5b76b0eef9af8a2300673e0553f609f9",
-    "semantic_hash": ""
-  },
   "platform/access/src/main/kotlin/erp/access/adapters/persistence/JdbcAuthorities.kt": {
     "mtime": 1796656734.5637956,
     "seen": 1796670627.8101265,
@@ -4797,12 +4785,6 @@
     "mtime": 1796667319.053834,
     "seen": 1796670627.8345594,
     "ast_hash": "253f81ffd9303b82ae6e3f901d99d810",
-    "semantic_hash": ""
-  },
-  "harness/known-deviations.txt": {
-    "mtime": 1796670820.9478314,
-    "seen": 1796672029.0772195,
-    "ast_hash": "4f19ab9d5afbe085a2bb1a41c3312a00",
     "semantic_hash": ""
   },
   "output/passo-a-passo-engenharia/roteiro.md": {
