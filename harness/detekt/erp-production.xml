@@ -2,7 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>CyclomaticComplexMethod:JdbcRecounts.kt:JdbcRecounts$override fun page: Page&lt;StoredRecount&gt;</ID>
     <ID>CyclomaticComplexMethod:OrderLifecycle.kt:OrderLifecycle$@Transactional(isolation = Isolation.READ_COMMITTED) fun close: OrderView</ID>
   </CurrentIssues>
 </SmellBaseline>

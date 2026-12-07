@@ -7,6 +7,7 @@ import erp.sales.domain.ReturnRecord
 import erp.sales.domain.Sale
 import erp.sales.domain.SaleDispatch
 import erp.shared.kernel.Actor
+import erp.shared.kernel.FilteredQuery
 import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
@@ -35,31 +36,21 @@ class JdbcSales(private val db: JdbcTemplate) : SaleRepository {
 
     override fun page(plant: PlantId, search: SaleSearch?, cursor: String?): Page<Sale> {
         val after = pageCursor(cursor, 3) { listOf(LocalDate.parse(it[0]), LocalDateTime.parse(it[1]), UUID.fromString(it[2])) }
-        val sql = StringBuilder("select * from product_sale where plant_id=?")
-        val args = mutableListOf<Any>(plant.value)
-        if (search != null) {
-            val pattern = Search.contains(search.text.lowercase())
-            sql.append(
-                " and (lower(channel) like ? or date_format(sale_date,'%Y-%m-%d') like ? or date_format(sale_date,'%d/%m/%Y') like ?",
-            )
-            args.addAll(listOf(pattern, pattern, pattern))
-            for (product in search.products) {
-                sql.append(" or product_id=?")
-                args += product
-            }
-            sql.append(")")
-        }
-        if (after != null) {
-            sql.append(" and (sale_date,created_at,request_id)<(?,?,?)")
-            args.addAll(after)
-        }
-        sql.append(" order by sale_date desc,created_at desc,request_id desc limit ?")
-        args += Page.SIZE + 1
-        val rows = db.query(sql.toString(), { row, n ->
-            sale.mapRow(row, n) to row.getObject("created_at", LocalDateTime::class.java)
-        }, *args.toTypedArray())
+        val query = FilteredQuery("select * from product_sale where plant_id=?", plant.value)
+        search?.let { query.andAll(it.condition(), it.values()) }
+        val (sql, args) = query
+            .andAll("(sale_date,created_at,request_id)<(?,?,?)", after)
+            .page("sale_date desc,created_at desc,request_id desc", Page.SIZE + 1)
+        val rows = db.query(sql, { row, n -> sale.mapRow(row, n) to row.getObject("created_at", LocalDateTime::class.java) }, *args)
         return Page.ofKeyed(rows) { sale, created -> listOf(sale.date, created, sale.id) }
     }
+
+    /** A busca casa o canal ou a data (nos dois formatos) com o texto, ou um dos produtos cujo nome casa. */
+    private fun SaleSearch.condition() =
+        "(lower(channel) like ? or date_format(sale_date,'%Y-%m-%d') like ? or date_format(sale_date,'%d/%m/%Y') like ?" +
+            products.joinToString("") { " or product_id=?" } + ")"
+
+    private fun SaleSearch.values(): List<Any> = Search.contains(text.lowercase()).let { listOf(it, it, it) } + products
 
     override fun find(plant: PlantId, id: UUID, lock: Boolean): Sale? = db.query(
         "select * from product_sale where plant_id=? and request_id=?" + if (lock) " for update" else "",

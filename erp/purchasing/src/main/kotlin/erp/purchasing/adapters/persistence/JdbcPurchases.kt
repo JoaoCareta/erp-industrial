@@ -5,6 +5,7 @@ import erp.purchasing.application.PurchaseRepository
 import erp.purchasing.domain.Purchase
 import erp.purchasing.domain.PurchaseOrder
 import erp.shared.kernel.Actor
+import erp.shared.kernel.FilteredQuery
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.Money
 import erp.shared.kernel.Page
@@ -58,29 +59,15 @@ class JdbcPurchases(private val db: JdbcTemplate) : PurchaseRepository {
 
     override fun page(plant: PlantId, query: PurchaseQuery, cursor: String?): Page<Purchase> {
         val after = pageCursor(cursor, 3) { listOf(LocalDate.parse(it[0]), LocalDateTime.parse(it[1]), UUID.fromString(it[2])) }
-        val sql = StringBuilder("select * from material_purchase where plant_id=?")
-        val args = mutableListOf<Any>(plant.value)
-        fun where(condition: String, value: Any?) {
-            if (value == null) return
-            sql.append(" and ").append(condition)
-            args.add(value)
-        }
-        where("id=?", query.id)
-        where("material_id=?", query.material)
-        where("lower(supplier) like ?", query.supplier?.let { Search.contains(it.lowercase()) })
-        where("purchase_date>=?", query.from)
-        where("purchase_date<=?", query.until)
-        if (after != null) {
-            sql.append(" and (purchase_date,created_at,id)<(?,?,?)")
-            args.addAll(after)
-        }
-        sql.append(" order by purchase_date desc,created_at desc,id desc limit ?")
-        args.add(Page.SIZE + 1)
-        val rows = db.query(
-            sql.toString(),
-            { row, n -> purchase.mapRow(row, n) to row.getObject("created_at", LocalDateTime::class.java) },
-            *args.toTypedArray(),
-        )
+        val (sql, args) = FilteredQuery("select * from material_purchase where plant_id=?", plant.value)
+            .and("id=?", query.id)
+            .and("material_id=?", query.material)
+            .and("lower(supplier) like ?", query.supplier?.let { Search.contains(it.lowercase()) })
+            .and("purchase_date>=?", query.from)
+            .and("purchase_date<=?", query.until)
+            .andAll("(purchase_date,created_at,id)<(?,?,?)", after)
+            .page("purchase_date desc,created_at desc,id desc", Page.SIZE + 1)
+        val rows = db.query(sql, { row, n -> purchase.mapRow(row, n) to row.getObject("created_at", LocalDateTime::class.java) }, *args)
         return Page.ofKeyed(rows) { bought, created -> listOf(bought.date, created, bought.id) }
     }
 
