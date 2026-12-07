@@ -58,6 +58,13 @@ class StockDomainTest {
     @Test fun finishedDebitsThatFoundNoBalanceAreConflicts() {
         FinishedDebit.cancelled(true)
         FinishedDebit.returned(true)
+        FinishedDebit.withdrawn(true)
+        FinishedDebit.settled(true)
+        assertEquals("Saldo de acabados insuficiente", assertThrows<DomainError.Conflict> { FinishedDebit.withdrawn(false) }.message)
+        assertEquals(
+            "Saldo físico comprometido pelas vendas",
+            assertThrows<DomainError.Conflict> { FinishedDebit.settled(false) }.message,
+        )
         assertEquals(
             "A reserva de kits é menor que a venda cancelada",
             assertThrows<DomainError.Conflict> { FinishedDebit.cancelled(false) }.message,

@@ -253,8 +253,10 @@ class ProductionRulesTest {
         )
         assertEquals(10, line.quantity)
         assertEquals(1, raised.delta)
+        assertEquals(listOf(true, 0), listOf(raised.adds(), raised.removed()))
         val held = KitRecount.open(line, 2, 5, "Quebra", receivedTotal = 8, capacity = 10, available = 2)
         assertEquals(RecountState.PENDING, held.state)
+        assertEquals(listOf(false, 3), listOf(held.adds(), held.removed()))
         assertEquals(RecountState.APPLIED, KitRecount.open(line, 2, 6, "Quebra", 8, 10, available = 2).state)
         conflict { KitRecount.open(line, 1, 9, "Achados", 8, 10, 0) }
         conflict { KitRecount.open(line, 2, 8, "Igual", 8, 10, 0) }

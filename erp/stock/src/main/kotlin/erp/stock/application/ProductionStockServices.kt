@@ -96,8 +96,13 @@ class FinishedStockService(private val accounts: FinishedAccounts) : FinishedSto
     }
 
     @Transactional(propagation = MANDATORY)
-    override fun adjust(plant: PlantId, product: UUID, delta: Int, disputedChange: Int) =
-        accounts.adjust(plant, product, delta, disputedChange)
+    override fun hold(plant: PlantId, product: UUID, kits: Int) = accounts.hold(plant, product, kits)
+
+    @Transactional(propagation = MANDATORY)
+    override fun withdraw(plant: PlantId, product: UUID, kits: Int) = FinishedDebit.withdrawn(accounts.withdraw(plant, product, kits))
+
+    @Transactional(propagation = MANDATORY)
+    override fun settle(plant: PlantId, product: UUID, kits: Int) = FinishedDebit.settled(accounts.settle(plant, product, kits))
 
     @Transactional(propagation = MANDATORY)
     override fun reserveSale(plant: PlantId, product: UUID, quantity: Int) =

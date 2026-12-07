@@ -101,6 +101,12 @@ data class KitRecount(
 ) {
     val delta get() = counted - prior
 
+    /** A recontagem acrescenta kits à conta de acabados; senão, tira [removed]. */
+    fun adds() = delta > 0
+
+    /** Os kits que a redução tira da conta de acabados, ou retém enquanto pendente. */
+    fun removed() = maxOf(-delta, 0)
+
     fun requireSameRequest(receiptId: UUID, revision: Int, counted: Int, reason: String) = ensureNoConflict(
         this.receiptId == receiptId && this.revision == revision && this.counted == counted && this.reason == reason,
     ) { RECOUNT_CONFLICT }

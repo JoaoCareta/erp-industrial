@@ -310,11 +310,15 @@ class HarnessSelfTest {
             )
 
             fun right(db: JdbcTemplate) = db.update("update stock set held=held-? where id=? and held>=?", 1, 2, 1) == 1
+
+            fun shift(db: JdbcTemplate, delta: Int, heldChange: Long) =
+                db.update("update stock set produced=produced+?,held=held+? where id=?", delta, heldChange, 1)
         """.trimIndent()
         assertEquals(
             listOf(
                 "DebitFixture.kt: \"update finished_stock set sold=sold-? where plant_id=?\"",
                 "DebitFixture.kt: \"update finished_stock set sold = sold - ? where plant_id=? and sold >= ?\"",
+                "DebitFixture.kt: shift recebe delta com sinal",
             ),
             BoundariesTest.debitsHaveACeiling(listOf(file("DebitFixture.kt", text))),
         )

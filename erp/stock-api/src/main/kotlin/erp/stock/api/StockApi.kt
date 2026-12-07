@@ -153,7 +153,14 @@ interface FinishedStock {
 
     fun receive(plant: PlantId, product: UUID, quantity: Int)
 
-    fun adjust(plant: PlantId, product: UUID, delta: Int, disputedChange: Int)
+    /** Retém os [kits] que uma recontagem reduziu e o disponível não absorve, até a resolução. */
+    fun hold(plant: PlantId, product: UUID, kits: Int)
+
+    /** Tira os [kits] que uma recontagem reduziu; recusa se o disponível não cobrir. */
+    fun withdraw(plant: PlantId, product: UUID, kits: Int)
+
+    /** Resolve a retenção tirando os [kits] retidos do físico; recusa se o físico sem reserva não cobrir. */
+    fun settle(plant: PlantId, product: UUID, kits: Int)
 
     fun reserveSale(plant: PlantId, product: UUID, quantity: Int)
 

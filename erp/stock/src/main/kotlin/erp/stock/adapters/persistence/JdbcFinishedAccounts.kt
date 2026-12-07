@@ -57,15 +57,31 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
         db.update("update finished_stock set produced=produced+? where plant_id=? and product_id=?", quantity, plant.value, product)
     }
 
-    override fun adjust(plant: PlantId, product: UUID, delta: Int, disputedChange: Int) {
-        db.update(
-            "update finished_stock set produced=produced+?,disputed=disputed+? where plant_id=? and product_id=?",
-            delta,
-            disputedChange,
-            plant.value,
-            product,
-        )
+    override fun hold(plant: PlantId, product: UUID, kits: Int) {
+        db.update("update finished_stock set disputed=disputed+? where plant_id=? and product_id=?", kits, plant.value, product)
     }
+
+    override fun withdraw(plant: PlantId, product: UUID, kits: Int) = db.update(
+        """update finished_stock set produced=produced-? where plant_id=? and product_id=?
+            and produced>=? and opening+produced-sold-sale_reserved-disputed>=?""",
+        kits,
+        plant.value,
+        product,
+        kits,
+        kits,
+    ) == 1
+
+    override fun settle(plant: PlantId, product: UUID, kits: Int) = db.update(
+        """update finished_stock set produced=produced-?,disputed=disputed-? where plant_id=? and product_id=?
+            and produced>=? and disputed>=? and opening+produced-sold-sale_reserved>=?""",
+        kits,
+        kits,
+        plant.value,
+        product,
+        kits,
+        kits,
+        kits,
+    ) == 1
 
     override fun reserveSale(plant: PlantId, product: UUID, quantity: Int) = db.update(
         """update finished_stock set sale_reserved=sale_reserved+? where plant_id=? and product_id=?

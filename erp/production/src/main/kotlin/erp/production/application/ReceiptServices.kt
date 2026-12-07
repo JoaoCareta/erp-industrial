@@ -187,7 +187,8 @@ class RecountService(
         if (stored.recount.state == RecountState.PENDING) finished.lock(plant, order.productId)
         val stock = finished.balance(plant, order.productId)
         if (!stored.recount.resolves(reason.text, stock.unreserved)) return stored.view()
-        apply(plant, order, stored.recount, holdChange = stored.recount.delta)
+        finished.settle(plant, order.productId, stored.recount.removed())
+        revise(plant, order, stored.recount)
         recounts.resolve(plant, id, key, reason.text, actor)
         events.publishEvent(RecountResolved(plant, id))
         return stored(plant, id, key).view()
@@ -199,15 +200,13 @@ class RecountService(
 
     /** A redução que o disponível não absorve fica retida até a resolução; o resto se aplica de imediato. */
     private fun book(plant: PlantId, order: ProductionOrder, recount: KitRecount) {
-        if (recount.state == RecountState.PENDING) {
-            finished.adjust(plant, order.productId, 0, -recount.delta)
-        } else {
-            apply(plant, order, recount, holdChange = 0)
-        }
+        if (recount.state == RecountState.PENDING) return finished.hold(plant, order.productId, recount.removed())
+        val product = order.productId
+        if (recount.adds()) finished.receive(plant, product, recount.delta) else finished.withdraw(plant, product, recount.removed())
+        revise(plant, order, recount)
     }
 
-    private fun apply(plant: PlantId, order: ProductionOrder, recount: KitRecount, holdChange: Int) {
-        finished.adjust(plant, order.productId, recount.delta, holdChange)
+    private fun revise(plant: PlantId, order: ProductionOrder, recount: KitRecount) {
         assembly.receive(plant, order.id, recount.receiptId, recount.counted, recount.delta)
         receipts.revise(plant, order.id, recount.receiptId, recount.counted)
     }

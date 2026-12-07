@@ -17,7 +17,7 @@ Todo item do padrão que dá para reconhecer no código vira uma regra que repro
 | 2 | Fora do domínio, método com complexidade até 3 e condição com até 2 termos | `detekt-layers.yml` (`detektLayers`) |
 | 2 | `RowMapper` sem `when` nem `if`, salvo o `if` de coluna nula | `BoundariesTest.mappersOnlyReadColumns` |
 | 2 | Controller sem comparação, aritmética nem `if` além de conversão de nulo | `BoundariesTest.controllersOnlyConvert` |
-| 3 | `update ... set x = x - ?` tem `where ... x >= ?` e confere a contagem | `BoundariesTest.debitsHaveACeiling` |
+| 3 | `update ... set x = x - ?` tem `where ... x >= ?` e confere a contagem; nenhuma função do adaptador recebe delta com sinal, que somado tiraria saldo sem teto | `BoundariesTest.debitsHaveACeiling` |
 | 3 | Toda rota `POST`, `PUT`, `PATCH` e `DELETE` tem teste `@Tag("concurrency")` com `@Races`, e o teste chama as rotas que declara | `scripts/inventory.py` (`commandsRace`) e `RaceRoutes` (`racesCallTheirRoutes`), em toda a integração |
 | 6 | Dinheiro nos contratos (campo, parâmetro e retorno) e nas respostas de `application` é `Money`; fábrica é `PlantId`, e o `Actor` não chega desmontado | `BoundariesTest.moneyTravelsTypedInContracts`, `plantTravelsAsPlantId` |
 | 6 | `R$`, `%` e rótulo de tela fora de `domain` e `application` (o rótulo de campo é `Shown.Label`) | `BoundariesTest.screenTextStaysOutOfTheBack` |
@@ -43,5 +43,5 @@ Não há lista de exceções. Uma regra que atrapalha uma feature é revista por
 - O checklist do PR encolhe para o que continua manual: o nome no glossário e a diferença nos retratos.
 - A integração fica mais lenta: cada `select` distinto passa uma vez pelo `EXPLAIN`, e o `DataSource` dos testes conta cada comando.
 - Regra de texto erra para os dois lados. Um falso positivo se resolve mudando a regra (com o caso no `HarnessSelfTest`), não o código para escapar dela.
-- Dois pontos cegos conhecidos, apontados na revisão de 07/12/2026: o `debitsHaveACeiling` olha `x = x - ?`, e a baixa escrita como soma de um valor negativo (`x = x + ?`) passa por ele; e o `noQueryPerRow` só vê a repetição quando a requisição do teste tem mais linhas que o teto, então o teste que prova uma tela com lista grava pelo menos três registros. A revisão cobre os dois até uma regra que os alcance.
+- Um ponto cego conhecido, apontado na revisão de 07/12/2026: o `noQueryPerRow` só vê a repetição quando a requisição do teste tem mais linhas que o teto, então o teste que prova uma tela com lista grava pelo menos três registros. A revisão cobre esse caso até uma regra que o alcance. (A baixa escrita como soma de um valor negativo, o outro ponto cego da mesma revisão, o `debitsHaveACeiling` passou a reprovar.)
 - O `EXPLAIN` roda sobre a base de teste, pequena: o otimizador pode escolher varrer uma tabela que tem índice. Por isso a regra olha os índices que serviriam (`possible_keys`), e não só o tipo de acesso escolhido.

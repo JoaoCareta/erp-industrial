@@ -125,7 +125,13 @@ interface FinishedAccounts {
 
     fun addProduced(plant: PlantId, product: UUID, quantity: Int)
 
-    fun adjust(plant: PlantId, product: UUID, delta: Int, disputedChange: Int)
+    fun hold(plant: PlantId, product: UUID, kits: Int)
+
+    /** Falso quando o disponível não cobre a redução. */
+    fun withdraw(plant: PlantId, product: UUID, kits: Int): Boolean
+
+    /** Falso quando a retenção ou o físico sem reserva não cobrem a resolução. */
+    fun settle(plant: PlantId, product: UUID, kits: Int): Boolean
 
     /** Falso quando o disponível não cobre a reserva. */
     fun reserveSale(plant: PlantId, product: UUID, quantity: Int): Boolean
