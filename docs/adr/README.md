@@ -16,6 +16,7 @@ Cada arquivo registra uma decisão que não é óbvia lendo o código. Uma decis
 | [0010](0010-toda-acao-e-atomica.md) | Toda ação é atômica: o comando trava o que decide antes de ler |
 | [0011](0011-migracoes-por-modulo.md) | Migrações por módulo, só para frente, com prova de equivalência; o corte das 72 migrações antigas |
 | [0012](0012-modulos-por-contexto.md) | Um módulo do Gradle e um pacote do npm por contexto; outro contexto só pelo `-api` |
+| [0013](0013-harness-confere-o-comportamento.md) | O harness confere o comportamento: cada item do padrão que dá para reconhecer no código reprova por teste |
 
 ## Formato
 

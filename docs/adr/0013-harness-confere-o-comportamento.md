@@ -1,0 +1,41 @@
+# 0013: o harness confere o comportamento
+
+Data: 07/12/2026. Situação: aceita.
+
+## Contexto
+
+A análise de 07/12/2026 achou o projeto abaixo do [Padrão 10/10](../../AGENTS.md) justamente nos itens que dependiam de revisão: regra de negócio em `application`, controller e repositório (item 2), duas baixas de saldo sem teto (item 3), consultas por linha e leituras sem limite (item 7), números mágicos, constantes copiadas e um `eslint-disable` (item 8). Os testes de arquitetura conferiam onde o código mora (camadas, módulos, tabelas), e o checklist do PR pedia o resto. Cada entrega passava pelo checklist, e mesmo assim o projeto escorregava.
+
+## Decisão
+
+Todo item do padrão que dá para reconhecer no código vira uma regra que reprova, com o nome abaixo. Cada regra tem um caso errado que prova que ela reprova: no `HarnessSelfTest`, em `scripts/test_code_rules.py`, em `scripts/test_inventory.py`, em `frontend/tests/lint-rules.test.ts` ou na passada `detektLayersSelfTest`.
+
+| Item | Regra | Onde |
+|---|---|---|
+| 2 | Recusa (`ensure`, `ensureNoConflict`, `throw DomainError`) só no `domain` | `BoundariesTest.refusalsAreBornInTheDomain` |
+| 2 | Fora do domínio, método com complexidade até 3 e condição com até 2 termos | `detekt-layers.yml` (`detektLayers`) |
+| 2 | `RowMapper` sem `when` nem `if`, salvo o `if` de coluna nula | `BoundariesTest.mappersOnlyReadColumns` |
+| 2 | Controller sem comparação, aritmética nem `if` além de conversão de nulo | `BoundariesTest.controllersOnlyConvert` |
+| 3 | `update ... set x = x - ?` tem `where ... x >= ?` e confere a contagem | `BoundariesTest.debitsHaveACeiling` |
+| 3 | Toda rota `POST`, `PUT` e `DELETE` tem teste `@Tag("concurrency")` com `@Races` | `scripts/inventory.py` (`commandsRace`) |
+| 6 | Dinheiro nos contratos é `Money`; fábrica é `PlantId`, e o `Actor` não chega desmontado | `BoundariesTest.moneyTravelsTypedInContracts`, `plantTravelsAsPlantId` |
+| 6 | `R$`, `%` e rótulo de tela fora de `domain` e `application` | `BoundariesTest.screenTextStaysOutOfTheBack` |
+| 7 | Nenhuma requisição repete a mesma leitura mais de duas vezes (consulta por linha) | `QueryChecks` (`noQueryPerRow`), em toda a integração |
+| 7 | Quantos comandos SQL cada rota executa | `HttpPortraitTest` (`q=` no retrato) |
+| 7 | O `EXPLAIN` de cada `select` não varre tabela `GROWS` sem índice que sirva | `QueryChecks` (`readsUseAKey`) e `TableOwnershipTest.everyTableDeclaresItsGrowth` |
+| 7 | Lote só com `IN_CHUNK`; nenhuma porta de leitura chamada dentro de laço | `BoundariesTest.batchesUseInChunk`, `noQueryInALoop` |
+| 8 | `MagicNumber` também em `adapters/persistence` (só índices de coluna de 1 a 9) | `detekt-layers.yml` |
+| 8 | Constante com o mesmo nome em dois módulos, ou que repete um teto do kernel; teto escrito à mão numa mensagem | `scripts/test_code_rules.py` (`constantsHaveOneHome`, `capsComeFromTheKernel`) |
+| 8 | Front: número solto (salvo 0, 1, -1 e 100), dinheiro formatado ou calculado fora de `@erp/shared`, e nenhum comentário cala regra (`noInlineConfig`) | `frontend/eslint.config.js` |
+| 8 | Módulo `-api` e arquivo Kotlin com até 250 linhas de código | `ModuleGraphTest.contractsAndFilesStaySmall` |
+
+O que nenhuma regra alcança (nome ruim, regra óbvia sem teste unitário) fica com a revisão por IA no CI, que comenta o PR e não reprova, e com a revisão humana da diferença nos retratos.
+
+Não há lista de exceções. Uma regra que atrapalha uma feature é revista por um ADR novo, que muda a regra para todos; nunca por um caso aceito em silêncio.
+
+## Consequências
+
+- O checklist do PR encolhe para o que continua manual: o nome no glossário e a diferença nos retratos.
+- A integração fica mais lenta: cada `select` distinto passa uma vez pelo `EXPLAIN`, e o `DataSource` dos testes conta cada comando.
+- Regra de texto erra para os dois lados. Um falso positivo se resolve mudando a regra (com o caso no `HarnessSelfTest`), não o código para escapar dela.
+- O `EXPLAIN` roda sobre a base de teste, pequena: o otimizador pode escolher varrer uma tabela que tem índice. Por isso a regra olha os índices que serviriam (`possible_keys`), e não só o tipo de acesso escolhido.
