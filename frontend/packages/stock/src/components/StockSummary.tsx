@@ -8,6 +8,7 @@ import type { StockCategory, StockItem } from "../domain/movements";
 const iconPaths: Record<StockCategory, string> = {
   raw: "M2 8l10-5 10 5-10 5z M2 12l10 5 10-5 M2 16l10 5 10-5",
   subproduct: "M2 11l9-5 11 6-9 5z M2 11v3l11 6 9-5v-3 M13 17v3",
+  part: "M4 4h16v16H4z M9 9h6v6H9z",
   product: "M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5",
 };
 

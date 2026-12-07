@@ -3,14 +3,18 @@ import { useRead } from "@erp/shared/reads/useRead";
 import { CatalogRegistration } from "@erp/engineering";
 import { useApi, usePermission } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
-import { stockPaths } from "../api";
+import { stockPaths, type PartStockRow } from "../api";
 import { categoryList, categoryLabels, itemLabels } from "../domain/categories";
 import { STOCK_READ_ERROR, type StockCategory, type StockItem, type StockMaterial } from "../domain/movements";
 import "../stock.css";
 import { MaterialStock } from "./MaterialStock";
+import { PartStock } from "./PartStock";
+import { PartTable } from "./PartTable";
 import { ProductStock } from "./ProductStock";
 import { StockTabs } from "./StockTabs";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
+
+type Reading<T> = { value: T | "error" | null; reload: () => void };
 
 type Picker = {
   tab: StockCategory;
@@ -41,28 +45,40 @@ function ItemPicker({ tab, list, retry, selected, select }: Readonly<Picker>) {
   );
 }
 
+function Chooser({ parts, ...picker }: Readonly<Picker & { parts: Reading<PartStockRow[]> }>) {
+  if (picker.tab !== "part") return <ItemPicker {...picker} />;
+  return <PartTable rows={parts.value} retry={parts.reload} selected={picker.selected} select={picker.select} />;
+}
+
 function ItemDetail({
   tab,
   list,
   selected,
   material,
-}: Readonly<Pick<Picker, "tab" | "list" | "selected"> & { material?: StockMaterial }>) {
+  changed,
+}: Readonly<Pick<Picker, "tab" | "list" | "selected"> & { material?: StockMaterial; changed: () => void }>) {
+  if (tab === "part") return selected ? <PartStock key={selected} partId={selected} changed={changed} /> : null;
   if (tab !== "product") return material ? <MaterialStock key={material.id} material={material} /> : null;
   const product = Array.isArray(list) ? list.find((item) => item.id === selected) : undefined;
   return product ? <ProductStock key={product.id} item={product} /> : null;
 }
 
 /** Tipo inicial do cadastro da Engenharia aberto em cada aba. */
-const registrationKinds = { raw: "material", subproduct: "subproduct", product: "product" } as const;
+const registrationKinds = { raw: "material", subproduct: "subproduct", product: "product", part: "part" } as const;
 
 /** Estoque por categoria: matéria-prima, subprodutos e produtos acabados. */
 type Registered = { id: string; kind: string; value: { isSubproduct?: boolean } };
 
-/** Aba do item recém-cadastrado; peças e outros tipos não aparecem no Estoque. */
-export function registeredTab(item: Registered): "product" | "subproduct" | "raw" | null {
-  if (item.kind === "product") return "product";
+/** Aba do item recém-cadastrado; outros tipos de cadastro não aparecem no Estoque. */
+export function registeredTab(item: Registered): StockCategory | null {
+  if (item.kind === "product" || item.kind === "part") return item.kind;
   if (item.kind !== "material") return null;
   return item.value.isSubproduct ? "subproduct" : "raw";
+}
+
+/** Saldo das peças, lido só enquanto a aba Peças está aberta. */
+function usePartRows(tab: StockCategory) {
+  return useRead<PartStockRow[]>(useApi(), tab === "part" ? stockPaths.parts : null);
 }
 
 export function StockPage({ materialId = "" }: Readonly<{ materialId?: string }>) {
@@ -78,8 +94,10 @@ export function StockPage({ materialId = "" }: Readonly<{ materialId?: string }>
   // Um material aberto pelo painel do turno pertence à categoria devolvida pela Engenharia.
   const tab = chosenTab ?? material?.category ?? "raw";
   const products = useRead<StockItem[]>(api, tab === "product" ? stockPaths.products : null);
+  const parts = usePartRows(tab);
   const catalog = tab === "product" ? products : materials;
   const list = categoryList(tab, loaded, catalog.value);
+  const picker = { tab, list, retry: catalog.reload, selected, select: setSelected };
   function choose(next: StockCategory) {
     if (next === tab) return;
     setSelected("");
@@ -90,6 +108,7 @@ export function StockPage({ materialId = "" }: Readonly<{ materialId?: string }>
   function registered(item: Registered) {
     materials.refresh();
     products.refresh();
+    parts.refresh();
     const tab = registeredTab(item);
     if (!tab) return;
     setChosenTab(tab);
@@ -100,7 +119,7 @@ export function StockPage({ materialId = "" }: Readonly<{ materialId?: string }>
       <StockTabs tab={tab} choose={choose} />
       <div id="stock-category-panel" role="tabpanel" aria-labelledby={"stock-tab-" + tab}>
         <div className="stock-toolbar">
-          <ItemPicker tab={tab} list={list} retry={catalog.reload} selected={selected} select={setSelected} />
+          <Chooser {...picker} parts={parts} />
           {canRegister && !registering && (
             <button type="button" onClick={() => setRegistering(true)}>
               Cadastrar {itemLabels[tab].toLocaleLowerCase("pt-BR")}
@@ -114,11 +133,12 @@ export function StockPage({ materialId = "" }: Readonly<{ materialId?: string }>
             onRemoved={() => {
               materials.refresh();
               products.refresh();
+              parts.refresh();
             }}
             close={() => setRegistering(false)}
           />
         )}
-        <ItemDetail tab={tab} list={list} selected={selected} material={material} />
+        <ItemDetail tab={tab} list={list} selected={selected} material={material} changed={parts.refresh} />
       </div>
     </>
   );

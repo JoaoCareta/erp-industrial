@@ -118,7 +118,7 @@ test("atalho para subproduto abre a aba correta, sua foto, um saldo e os produto
   expect(within(outputs).getByRole("listitem").textContent).toBe(painted.code + " · " + painted.name);
 });
 
-test("as três abas funcionam mesmo quando uma categoria está vazia ou indisponível", async () => {
+test("as quatro abas funcionam mesmo quando uma categoria está vazia ou indisponível", async () => {
   let productCalls = 0;
   const api = vi.fn(async (path: string) => {
     if (path === "stock/materials") return [];
@@ -129,6 +129,8 @@ test("as três abas funcionam mesmo quando uma categoria está vazia ou indispon
   await screen.findByText(/Nenhum material disponível/);
   const raw = screen.getByRole("tab", { name: "Matéria-prima" });
   fireEvent.keyDown(raw, { key: "ArrowLeft" });
+  await screen.findByText(/Nenhuma peça disponível/);
+  fireEvent.click(screen.getByRole("tab", { name: "Produtos" }));
   fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
   await screen.findByText(/Nenhum produto disponível/);
   fireEvent.click(screen.getByRole("tab", { name: "Subprodutos" }));
@@ -140,6 +142,7 @@ test("permite reler separadamente o saldo do produto e sua foto", async () => {
   let photos = 0;
   const api = vi.fn(async (path: string) => {
     if (path === "stock/materials") return [];
+    if (path === "stock/parts") return [];
     if (path === "stock/products") return parents;
     if (path === "stock/products/quadro") {
       if (++balances === 1) throw Error("Saldo indisponível");
@@ -150,6 +153,8 @@ test("permite reler separadamente o saldo do produto e sua foto", async () => {
   });
   renderWithPlant(<StockPage />, { api, actions: ["stock.read"] });
   fireEvent.keyDown(screen.getByRole("tab", { name: "Matéria-prima" }), { key: "End" });
+  expect(screen.getByRole("tab", { name: "Peças", selected: true })).toBeTruthy();
+  fireEvent.click(screen.getByRole("tab", { name: "Produtos" }));
   const products = screen.getByRole("tab", { name: "Produtos", selected: true });
   fireEvent.keyDown(products, { key: "Tab" });
   fireEvent.click(products);
@@ -564,7 +569,8 @@ test("o item recém-cadastrado abre na aba da sua categoria", () => {
   expect(registeredTab(item("product"))).toBe("product");
   expect(registeredTab(item("material", true))).toBe("subproduct");
   expect(registeredTab(item("material"))).toBe("raw");
-  expect(registeredTab(item("part"))).toBeNull();
+  expect(registeredTab(item("part"))).toBe("part");
+  expect(registeredTab(item("category"))).toBeNull();
 });
 
 test("custo do inventário inicial é salvo em reais e volta com duas casas", async () => {
@@ -634,4 +640,135 @@ test("custo do inventário inicial some sem o campo de custos e é só leitura p
   renderWithPlant(<StockPage materialId="mdf" />, { api, actions: ["stock.read", "stock.write"] });
   await screen.findByText(/Custo do inventário inicial: R\$ 35,90 por PL\./);
   expect(screen.queryByRole("button", { name: "Salvar custo" })).toBeNull();
+});
+
+const chale = { partId: "chale", code: "P-1", name: "Chalé A Branca", physical: 120, reserved: 20, free: 100 };
+const casinha = { partId: "casinha", code: "P-2", name: "Casinha Branca", physical: 250, reserved: 40, free: 210 };
+const roda = { partId: "roda", code: "P-3", name: "Roda", physical: 8, reserved: 0, free: 8 };
+const vila = { productId: "vila2", productName: "Vila Natalina 2", perKit: 1 };
+const carrinho = { productId: "carro", productName: "Carrinho", perKit: 4 };
+const partRows = [
+  { ...chale, usedIn: [vila] },
+  { ...casinha, usedIn: [vila] },
+  { ...roda, usedIn: [carrinho] },
+];
+const chaleEntry = {
+  id: "7a1d1f0e-0000-4000-8000-000000000001",
+  partId: "chale",
+  kind: "opening",
+  quantity: 20,
+  physical: 20,
+  reserved: 0,
+  reason: "Contagem de 05/12",
+  reversed: false,
+};
+const chaleDetail = {
+  ...chale,
+  produced: 300,
+  adjusted: 20,
+  assembled: 200,
+  usedIn: [vila, { productId: "vila1", productName: "Vila Natalina 1", perKit: 2 }],
+  history: { items: [chaleEntry], next: null },
+};
+
+function partsApi(sent: { path: string; method?: string; body?: unknown }[] = []) {
+  return vi.fn(async (path: string, method?: string, body?: unknown) => {
+    if (method === "PUT") {
+      sent.push({ path, method, body });
+      return chaleDetail;
+    }
+    if (path === "stock/materials") return [];
+    if (path === "stock/parts") return partRows;
+    if (path === "stock/parts/chale") return chaleDetail;
+    throw Error(path);
+  });
+}
+
+test("aba Peças filtra pelo produto e mostra em estoque, reservadas e livres", async () => {
+  renderWithPlant(<StockPage />, { api: partsApi(), actions: ["stock.read"] });
+  fireEvent.click(screen.getByRole("tab", { name: "Peças" }));
+  const row = (await screen.findByRole("row", { name: /Chalé A Branca/ })) as HTMLElement;
+  expect(
+    within(row)
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent),
+  ).toEqual(["Chalé A Branca", "120", "20", "100", "Ver"]);
+  expect(screen.getByRole("row", { name: /Roda/ })).toBeTruthy();
+  enter("Produto", "vila2");
+  expect(screen.getByRole("row", { name: /Casinha Branca/ })).toBeTruthy();
+  expect(screen.queryByRole("row", { name: /Roda/ })).toBeNull();
+  click("Ver Chalé A Branca");
+  await screen.findByText(/Produzidas nas OS 300 · Inventário e ajustes 20 · Usadas na montagem 200/);
+  expect(screen.getByText(/Em estoque 120 · Reservadas 20 · Livres 100/)).toBeTruthy();
+  expect(screen.getByText("Vila Natalina 1 (2 por kit)")).toBeTruthy();
+  expect(screen.getByText(/Inventário inicial · 20 · Contagem de 05\/12/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Lançar movimento" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Estornar movimento" })).toBeNull();
+});
+
+test("administrador lança e estorna peças; quem não é administrador só consulta", async () => {
+  const sent: { path: string; method?: string; body?: unknown }[] = [];
+  renderWithPlant(<StockPage />, { api: partsApi(sent), actions: ["stock.read", "stock.write", "admin.open"] });
+  fireEvent.click(screen.getByRole("tab", { name: "Peças" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Ver Chalé A Branca" }));
+  await screen.findByText(/Produzidas nas OS 300/);
+  enter("Operação", "opening");
+  enter("Quantidade de peças", "20");
+  enter("Motivo", "Contagem");
+  await act(async () => click("Lançar movimento"));
+  enter("Motivo do estorno", "Contagem errada");
+  await act(async () => click("Estornar movimento"));
+  expect(sent.map((s) => s.path.replace(/[0-9a-f-]{36}$/, "uuid"))).toEqual([
+    "stock/parts/chale/movements/uuid",
+    "stock/parts/chale/movements/uuid",
+  ]);
+  expect(sent.map((s) => s.body)).toEqual([
+    { kind: "opening", quantity: 20, reason: "Contagem" },
+    { kind: "reversal", quantity: 20, reason: "Contagem errada", origin: chaleEntry.id },
+  ]);
+  cleanup();
+  renderWithPlant(<StockPage />, { api: partsApi(), actions: ["stock.read", "stock.write"] });
+  fireEvent.click(screen.getByRole("tab", { name: "Peças" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Ver Chalé A Branca" }));
+  await screen.findByText(/Produzidas nas OS 300/);
+  expect(screen.queryByRole("button", { name: "Lançar movimento" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Estornar movimento" })).toBeNull();
+});
+
+test("histórico da peça anda pelas páginas e volta à mais recente", async () => {
+  const older = { ...chaleEntry, id: "7a1d1f0e-0000-4000-8000-000000000002", reason: "Contagem antiga" };
+  const api = vi.fn(async (path: string) => {
+    if (path === "stock/materials") return [];
+    if (path === "stock/parts") return partRows;
+    if (path === "stock/parts/chale") return { ...chaleDetail, history: { items: [chaleEntry], next: "c1" } };
+    if (path === "stock/parts/chale?after=c1") return { ...chaleDetail, history: { items: [older], next: null } };
+    throw Error(path);
+  });
+  renderWithPlant(<StockPage />, { api, actions: ["stock.read"] });
+  fireEvent.click(screen.getByRole("tab", { name: "Peças" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Ver Chalé A Branca" }));
+  await screen.findByText(/Contagem de 05\/12/);
+  click("Mais antigos");
+  await screen.findByText(/Contagem antiga/);
+  click("Mais recentes");
+  await screen.findByText(/Contagem de 05\/12/);
+});
+
+test("aba Peças pede de novo a lista e o detalhe que falharam", async () => {
+  let lists = 0;
+  let details = 0;
+  const api = vi.fn(async (path: string) => {
+    if (path === "stock/materials") return [];
+    if (path === "stock/parts" && ++lists === 1) throw Error("Falha");
+    if (path === "stock/parts") return partRows;
+    if (path === "stock/parts/chale" && ++details === 1) throw Error("Falha");
+    if (path === "stock/parts/chale") return chaleDetail;
+    throw Error(path);
+  });
+  renderWithPlant(<StockPage />, { api, actions: ["stock.read"] });
+  fireEvent.click(screen.getByRole("tab", { name: "Peças" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Ver Chalé A Branca" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
+  await screen.findByText(/Produzidas nas OS 300/);
 });

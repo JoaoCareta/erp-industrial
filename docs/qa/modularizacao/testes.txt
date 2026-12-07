@@ -319,6 +319,7 @@ portrait|erp.portrait.PersonasTest#applicationRunsOnThePortraitClock
 portrait|erp.portrait.PersonasTest#everyPersonaReadsAStableContext
 portrait|erp.portrait.SystemPortraitTest#systemMatchesTheRecordedPortrait
 ui|tests/catalog-feedback.test.tsx#a aba Matéria-prima abre o cadastro da Engenharia com o tipo certo
+ui|tests/catalog-feedback.test.tsx#a aba Peças abre o cadastro da Engenharia com o tipo certo
 ui|tests/catalog-feedback.test.tsx#a aba Produtos abre o cadastro da Engenharia com o tipo certo
 ui|tests/catalog-feedback.test.tsx#a aba Subprodutos abre o cadastro da Engenharia com o tipo certo
 ui|tests/catalog-feedback.test.tsx#a falha ao ler o catálogo aparece no aviso da página, e Fechar cadastros recolhe o painel
@@ -377,9 +378,12 @@ ui|tests/domain-access.test.ts#regras de acesso > applyRule substitui só a regr
 ui|tests/domain-access.test.ts#regras de acesso > isAllowed usa a exceção da mesma permissão e setor, senão a base
 ui|tests/domain-access.test.ts#regras de acesso > setAllowed grava só a diferença para a base
 ui|tests/domain-access.test.ts#rótulo da ação ou a própria chave
+ui|tests/domain-costs.test.ts#arredondamento > as contas de dinheiro das telas moram no @erp/shared
 ui|tests/domain-costs.test.ts#arredondamento > percentageOf com resultados positivos, nulos e negativos
 ui|tests/domain-costs.test.ts#arredondamento > portion arredonda ao centavo mais próximo, meio centavo para cima
-ui|tests/domain-costs.test.ts#formatação e unidades > asUnits aceita até treze dígitos e duas casas, até o máximo
+ui|tests/domain-costs.test.ts#diferença para a referência
+ui|tests/domain-costs.test.ts#formatação e unidades > asUnits aceita duas casas até o teto do preço unitário do back (R$ 1 bilhão)
+ui|tests/domain-costs.test.ts#formatação e unidades > bpsDecimal soma pontos-base no percentual decimal da API, o mesmo texto do centsDecimal da soma
 ui|tests/domain-costs.test.ts#formatação e unidades > percentuais são comissão, pagamento e imposto
 ui|tests/domain-costs.test.ts#formatação e unidades > rótulos e chaves das taxas
 ui|tests/domain-costs.test.ts#formatação e unidades > valores em reais e percentuais
@@ -392,9 +396,6 @@ ui|tests/domain-costs.test.ts#oferta > offerPrice por modo
 ui|tests/domain-costs.test.ts#oferta > offerPrice preserva o preço convertido só para a mesma referência
 ui|tests/domain-costs.test.ts#oferta > switchMode para desconto converte o preço até a referência
 ui|tests/domain-costs.test.ts#oferta > switchMode para preço e margem
-ui|tests/domain-costs.test.ts#resultado > preço zero não tem margem
-ui|tests/domain-costs.test.ts#resultado > sem alguma taxa, custo, preço ou referência
-ui|tests/domain-costs.test.ts#resultado > taxas, líquido, margem e diferença para a referência
 ui|tests/domain-costs.test.ts#settingChanges > percentual acima de 100% ou texto inválido anula tudo
 ui|tests/domain-costs.test.ts#settingChanges > referência zero é inválida
 ui|tests/domain-costs.test.ts#settingChanges > só os campos alterados, inclusive taxa fixa zero e texto vazio
@@ -405,7 +406,6 @@ ui|tests/domain-costs.test.ts#targetTerms > sem fixed não há condições
 ui|tests/domain-costs.test.ts#targetTerms > sem payment não há condições
 ui|tests/domain-costs.test.ts#targetTerms > sem tax não há condições
 ui|tests/domain-costs.test.ts#taxas do canal > a taxa fixa do produto substitui a do canal
-ui|tests/domain-costs.test.ts#taxas do canal > feeAt calcula percentuais sobre o preço e repete a taxa fixa
 ui|tests/domain-costs.test.ts#taxas do canal > settingValue lê referência, taxa fixa do produto e taxas
 ui|tests/domain-costs.test.ts#visão parcial quando algum campo financeiro está oculto
 ui|tests/domain-dashboard.test.ts#acesso ao painel > Gestão da unidade: preços para vendas e custos para remessas
@@ -562,11 +562,24 @@ ui|tests/laser.test.tsx#arredonda cada peça para cortes inteiros antes de somar
 ui|tests/laser.test.tsx#contabiliza somente as operações de corte do roteiro
 ui|tests/laser.test.tsx#explica parâmetros incompletos e lote inválido
 ui|tests/laser.test.tsx#recalcula cortes inteiros por peça nos limites de fichas atuais e antigas
+ui|tests/lint-rules.test.ts#lint do front > não deixa comentário calar uma regra
+ui|tests/lint-rules.test.ts#lint do front > reprova conta de dinheiro fora de @erp/shared
+ui|tests/lint-rules.test.ts#lint do front > reprova moeda e porcentagem formatadas fora de @erp/shared
+ui|tests/lint-rules.test.ts#lint do front > reprova número solto e aceita 0, 1, -1 e 100
+ui|tests/lint-rules.test.ts#lint do front > reprova o ! de não nulo também em testes, e2e e operações
+ui|tests/lint-rules.test.ts#lint do front > reprova soma, desconto e texto de dinheiro montados fora de @erp/shared
 ui|tests/material-preview.test.tsx#abre e corrige o arquivo de prévia
 ui|tests/material-preview.test.tsx#prévia de materiais por linha
 ui|tests/new-unit-dialog.test.tsx#Esc tira o foco do ⓘ da família, e as outras teclas não
 ui|tests/new-unit-dialog.test.tsx#no modo estrito a janela abre uma vez só e, sem unidades, diz que não há nenhuma
 ui|tests/new-unit-dialog.test.tsx#o erro do servidor fica na janela e Cancelar fecha sem escolher unidade
+ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > D1: shared não depende de contexto
+ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > D2: import do interior de outro contexto, pelo pacote ou por caminho relativo
+ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > D4: contexto não depende do shell, e o shell depende de todos
+ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > D5: dependência declarada é a importada, e o tsconfig referencia as mesmas
+ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > aceita o grafo válido
+ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > o contexto exporta só o index.ts, com o nome da pasta
+ui|tests/package-graph.test.ts#pacotes do front > seguem D1 a D5
 ui|tests/production-intents.test.ts#apontamento offline aceita só perda e recusa contagens vazias ou negativas
 ui|tests/production.test.tsx#UI-OS conferir 30 kits e retomar a entrada após perder a resposta
 ui|tests/production.test.tsx#UI-OS criar e liberar a ordem de 100 kits confirma a reserva de 30 placas
@@ -633,7 +646,10 @@ ui|tests/shift-navigation.test.tsx#compra aberta pelo painel mantém a origem, p
 ui|tests/shift-navigation.test.tsx#painel com acesso parcial abre a compra histórica e distingue uma entrega singular
 ui|tests/shift-navigation.test.tsx#produção interna identifica a OS, a conferência e a pessoa no extrato do intermediário
 ui|tests/stock.test.tsx#UI-EST abrir 100 placas atualiza os saldos e o extrato do material
-ui|tests/stock.test.tsx#as três abas funcionam mesmo quando uma categoria está vazia ou indisponível
+ui|tests/stock.test.tsx#aba Peças filtra pelo produto e mostra em estoque, reservadas e livres
+ui|tests/stock.test.tsx#aba Peças pede de novo a lista e o detalhe que falharam
+ui|tests/stock.test.tsx#administrador lança e estorna peças; quem não é administrador só consulta
+ui|tests/stock.test.tsx#as quatro abas funcionam mesmo quando uma categoria está vazia ou indisponível
 ui|tests/stock.test.tsx#atalho para subproduto abre a aba correta, sua foto, um saldo e os produtos pai
 ui|tests/stock.test.tsx#conflito descarta a tentativa recusada e consulta o saldo atualizado
 ui|tests/stock.test.tsx#consulta sem concessão de escrita preserva casas decimais e ignora leitura atrasada
@@ -645,6 +661,7 @@ ui|tests/stock.test.tsx#encerramento identifica a OS e a quantidade liberada no 
 ui|tests/stock.test.tsx#entrada decimal e estorno confirmado conservam valor e origem
 ui|tests/stock.test.tsx#erro de consulta permite nova tentativa e trata lista vazia ou material inativo
 ui|tests/stock.test.tsx#extrato anda pelas páginas antigas e um lançamento volta para a mais recente
+ui|tests/stock.test.tsx#histórico da peça anda pelas páginas e volta à mais recente
 ui|tests/stock.test.tsx#mostra a conferência, a OS e o responsável pela entrada de produção interna
 ui|tests/stock.test.tsx#o item recém-cadastrado abre na aba da sua categoria
 ui|tests/stock.test.tsx#permite reler separadamente o saldo do produto e sua foto
@@ -668,6 +685,7 @@ ui|tests/unit-field-projections.test.tsx#lote liberado mantém a data de libera�
 ui|tests/unit-field-projections.test.tsx#remessa sem valores conserva lotes e histórico físico
 ui|tests/user-administration.test.tsx#a busca de pessoas vai ao servidor e avisa quando a lista falha
 ui|tests/user-administration.test.tsx#a lista de pessoas, em ordem de nome, pagina por Próximos e Anteriores
+ui|tests/user-administration.test.tsx#a primeira pessoa da lista não toma o lugar de uma escolhida antes de o efeito rodar
 ui|tests/user-administration.test.tsx#a prévia pode falhar e ser consultada novamente, com campos retornados pelo servidor
 ui|tests/user-administration.test.tsx#cadastra e exclui setores na tela de equipes e mostra o perfil de cada integrante
 ui|tests/user-administration.test.tsx#carrega a visão do operador do servidor e confirma exclusão com o nome histórico
@@ -698,10 +716,16 @@ ui|tests/user-administration.test.tsx#sincroniza o perfil e o controle Administr
 ui|tests/user-administration.test.tsx#vem marcado o que a equipe concede e Marcar todos alterna o módulo inteiro
 ui|tests/workbook-production.test.tsx#confere lote, quantidades e roteiro impresso contra as doze linhas da ordem selecionada no Excel
 ui|tests/workbook-production.test.tsx#confere necessidade, rendimento, cortes, minutos por kit e carga das onze linhas de laser com o Excel
+unit|erp.AdministrationRulesTest#aCreationReplaysTheSavedRecordAndRefusesAnIdTakenElsewhere
+unit|erp.AdministrationRulesTest#aNewPersonNeedsALoginAndAPasswordAndAProfileNameIsUnique
+unit|erp.AdministrationRulesTest#aSectorIsCreatedOnceAndItsMarkChangesOnlyWhenDifferent
+unit|erp.AdministrationRulesTest#aTeamNameIsFreeOnlyForTheTeamThatHoldsIt
+unit|erp.AdministrationRulesTest#anIdentityChangeKnowsWhatChangedAndKeepsTheLoginRequired
 unit|erp.AdministrationRulesTest#auditHistoryTravelsWithEveryColumnAndTheNextCursor
 unit|erp.AdministrationRulesTest#directoryTravelsWithTeamsSectorsModulesAndProfiles
 unit|erp.AdministrationRulesTest#emailIsOptionalButMustLookLikeAnAddress
 unit|erp.AdministrationRulesTest#membershipChangeListsWhoLeftWhoJoinedAndWhoseRevisionAdvances
+unit|erp.AdministrationRulesTest#onlyTheOwnerResetsAnAdministratorsPasswordAndALoginIsUnique
 unit|erp.AdministrationRulesTest#peopleTravelWithTheirRoleTeamsAndEffectiveAccess
 unit|erp.AdministrationRulesTest#personCreationReplaysOnlyTheSameUntouchedRecord
 unit|erp.AdministrationRulesTest#personInputKeepsWhatArrivedAndScopesPrintTheirKey
@@ -714,12 +738,19 @@ unit|erp.AdministrationRulesTest#rulesAreUniqueKnownAndDecided
 unit|erp.AdministrationRulesTest#sectorCodeComesFromTheNameWithoutAccentsOrSpaces
 unit|erp.AdministrationRulesTest#staleRevisionsAreConflicts
 unit|erp.AdministrationRulesTest#teamsBelongToASectorOfThePlant
+unit|erp.AuthorityTest#aRouteWithoutProjectionNeedsTheWholeModuleWithEveryField
+unit|erp.AuthorityTest#aWholeRecordRouteNeedsTheModuleOrTheAdministrator
 unit|erp.AuthorityTest#authorityKeepsTheFactsItWasBuiltFrom
+unit|erp.AuthorityTest#catalogEditingShowsOnlyWhereTheWholeGroupMayEdit
 unit|erp.AuthorityTest#legacyAndAdministratorRulesKeepExistingAndNewPrivilegedFieldsSeparate
 unit|erp.AuthorityTest#openingAModuleAndGrantingFieldsAreIndependentAndScopedToTheSameRecord
 unit|erp.AuthorityTest#personalOverridesBeatTheTeamAndSectorOverridesBeatTheUnitDefault
 unit|erp.AuthorityTest#storedKeysResolveAndAnUnknownOneIsCorruptData
+unit|erp.AuthorityTest#theWorkstationShowsAdvertisedActionsOrTheLegacyOnesWithAdministration
 unit|erp.AuthorityTest#unitFlagsDoNotAdvertiseDashboardFieldsHiddenInAnySector
+unit|erp.AuthorityTest#withoutASectorTheGrantMustReachTheWholePlant
+unit|erp.CostRulesTest#aBasePriceIsPositiveUpToTheCap
+unit|erp.CostRulesTest#aProductListingOverridesThePlantChannelAndTheBasePriceFillsTheGap
 unit|erp.CostRulesTest#aPurchasePricesTheMaterialBeforeItsOpeningCost
 unit|erp.CostRulesTest#channelChangesValidateNameAndRatesBeforeSaving
 unit|erp.CostRulesTest#channelPercentagesTakeUpToSixDecimals
@@ -729,10 +760,13 @@ unit|erp.CostRulesTest#internalCostSpreadsTheFinalTotalOverApprovedUnits
 unit|erp.CostRulesTest#internalEstimateKeepsTheTrimmedSourceAndOnlyAcceptsTheSameRepetition
 unit|erp.CostRulesTest#legacyAccountsSeeEveryFieldAndManagedOnesOnlyTheirGrants
 unit|erp.CostRulesTest#listingKeepsAbsentFieldsAndHidesWhatTheReaderCannotSee
+unit|erp.CostRulesTest#onlyAnEnabledChannelSells
 unit|erp.CostRulesTest#priceDividesDirectCostPlusFeeByWhatTheChannelLeaves
 unit|erp.CostRulesTest#quoteLeavesThePriceOpenWithoutPurchasesAndRejectsFullDeductions
 unit|erp.CostRulesTest#quoteTravelsWithEachMaterialLineAndStageCost
 unit|erp.CostRulesTest#storedChannelsReplaceDefaultsInPlaceAndCustomOnesFollow
+unit|erp.CostRulesTest#theBoardShowsTheEstimateAndTheStoredChannelTerms
+unit|erp.CostRulesTest#theEstimateComesFirstAndAClosedOrderKeepsIt
 unit|erp.CostRulesTest#valuationReportsEstimateFinalCostAndRemainder
 unit|erp.CostRulesTest#withoutChannelTheSimulationIsOnlyIndustrial
 unit|erp.DirectoryIdentityTest#configurationReportsOnlyThePresenceOfServiceCredentials
@@ -740,23 +774,32 @@ unit|erp.DirectoryIdentityTest#directoryFailuresKeepTheirMeaningAndNeverAcceptAn
 unit|erp.DirectoryIdentityTest#eachClientIsAdministeredInItsOwnRealmWithItsOwnSecret
 unit|erp.DirectoryIdentityTest#firstLoginRequiresAPasswordChangeAndRetriesDoNotClaimExistingUsers
 unit|erp.DomainJsonContractTest#domainJsonMatchesTheRecordedContract
+unit|erp.EngineeringRulesTest#aRemovedAuthorKeepsTheRecordedName
+unit|erp.EngineeringRulesTest#aSheetNamesItsReferencesAndThePickChecksTheKind
+unit|erp.EngineeringRulesTest#aStockedMaterialKeepsItsUnit
 unit|erp.EngineeringRulesTest#catalogRulesDependOnTheKind
 unit|erp.EngineeringRulesTest#draftEditsAdvanceTheRevisionUntilPublished
 unit|erp.EngineeringRulesTest#draftTravelsWithEveryPieceAndItsCuttingParameters
+unit|erp.EngineeringRulesTest#onlyAMaterialCarriesTheSubproductFlag
 unit|erp.EngineeringRulesTest#onlyTheCurrentUnpublishedDraftIsRemoved
 unit|erp.EngineeringRulesTest#onlyUnusedItemsAreRemoved
 unit|erp.EngineeringRulesTest#photosAbove4MegapixelsAreRefused
 unit|erp.EngineeringRulesTest#publishedSheetListsStepsOnceInRouteOrder
+unit|erp.EngineeringRulesTest#routeStepsFollowThePortugueseAlphabet
 unit|erp.EngineeringRulesTest#snapshotCopiesActiveRegistrationsAndSumsStageMinutes
 unit|erp.EngineeringRulesTest#staleDraftRevisionConflicts
+unit|erp.EngineeringRulesTest#theRouteOffersTheProductionStepSectors
 unit|erp.ErpSchemaTest#demoOnlyWhenEnabled
 unit|erp.FactoryChangesLimitTest#eachPersonKeepsAtMostTenWaits
 unit|erp.FactoryChangesLimitTest#theFactoryKeepsAtMostTwoHundredWaits
+unit|erp.FilteredQueryTest#onlyTheFiltersWithAValueEnterTheTextAndTheArguments
 unit|erp.FoundationRulesTest#applicationClockIsUtc
 unit|erp.FoundationRulesTest#clientAddressIsTheCurrentRequestAddressUpTo45Characters
 unit|erp.FoundationRulesTest#positiveDecimalsRejectZero
 unit|erp.FoundationRulesTest#requestsWithoutTokenAreForbidden
 unit|erp.FoundationRulesTest#unavailableDependencyAnswers503WithMessage
+unit|erp.KernelInputsTest#aCeilingIsWrittenInBillions
+unit|erp.KernelInputsTest#aPeriodStartsNoLaterThanItEnds
 unit|erp.KernelInputsTest#businessDatesStayBetween2000AndToday
 unit|erp.KernelInputsTest#centsAreExactAndShareTheUnitPriceCeiling
 unit|erp.KernelInputsTest#loginsAreLowercaseAsciiOnly
@@ -766,6 +809,7 @@ unit|erp.KernelInputsTest#positiveDecimalsRejectZeroAndMalformedText
 unit|erp.KernelInputsTest#queryPeriodsMayTouchBothEndsOfTheSupportedRange
 unit|erp.KernelInputsTest#searchIsCleanBoundedAndMatchesLikeWildcardsLiterally
 unit|erp.KernelInputsTest#textDropsControlAndInvisibleCharactersAndLimitsLength
+unit|erp.KernelInputsTest#theBrowserOffsetStaysWithinEighteenHoursOfUtc
 unit|erp.KernelValuesTest#decimalHelpersAndReason
 unit|erp.KernelValuesTest#eventsAndShownValuesCarryWhatTheyWereBuiltWith
 unit|erp.KernelValuesTest#guardsRaiseInvalidOrConflictWithTheGivenMessage
@@ -793,6 +837,10 @@ unit|erp.OutsourcingRulesTest#returnsAndSupplementsNeedNoteAndQuantity
 unit|erp.OutsourcingRulesTest#returnsAreReplayedOrAcceptedWithinThePhysicalBalanceOfEachDay
 unit|erp.OutsourcingRulesTest#supplementsOnlyReplaceLossesOfCompletionContracts
 unit|erp.OutsourcingRulesTest#theLastReturnCompletesTheContractOnTheLatestReturnDate
+unit|erp.OutsourcingRulesTest#theOrderSendsWhatItStillHasDiscountingWhatIsWithPartners
+unit|erp.OutsourcingRulesTest#thePieceOfTheOrderGoesOrTheKitsDo
+unit|erp.OutsourcingRulesTest#theReturnEntersTheMaterialOrTheOrderKits
+unit|erp.PermissionRulesTest#aJoiningMemberKeepsTheRulesItsLegacyRecordShows
 unit|erp.PermissionRulesTest#legacyRulesAreMaterializedForTheFirstEdit
 unit|erp.PermissionRulesTest#oldActionsTranslateToTheCatalogAndBack
 unit|erp.PermissionRulesTest#ordersCorrectUnitFollowsTheCorrectionRoutes
@@ -809,15 +857,20 @@ unit|erp.PhotoContentTest#acceptsPngAndJpegMatchingTheDeclaredFormat
 unit|erp.PhotoContentTest#pixelsAreLimitedTo4Megapixels
 unit|erp.PhotoContentTest#sizeIsLimitedTo512KiBIncludingTheLastByte
 unit|erp.PhotoContentTest#unreadableContentIsRejected
+unit|erp.ProductionRulesTest#aKitReceiptHasNoLossesAndAtLeastOneKit
 unit|erp.ProductionRulesTest#closingNeedsAReleasedOrderWithNothingAtPartners
+unit|erp.ProductionRulesTest#completedPartsCountTheLastStepOfEachOrderByRegisteredPart
 unit|erp.ProductionRulesTest#creationKeyRepeatsOnlyWithTheSameProductVersionAndBatch
 unit|erp.ProductionRulesTest#intermediateChecksAddUpToTheBatch
 unit|erp.ProductionRulesTest#kitReceiptsStayWithinTheBatchAndLeaveRoomForPartners
 unit|erp.ProductionRulesTest#kitReceiptsStopAtWhatTheLastStepFinished
 unit|erp.ProductionRulesTest#materialsSumRepeatedLinesWithinLedgerPrecision
+unit|erp.ProductionRulesTest#onlyWhoSeesOrderCostsClosesAnIntermediate
 unit|erp.ProductionRulesTest#recountIsAppliedOrHeldByTheAvailableBalance
 unit|erp.ProductionRulesTest#stageLossLeavesTheStepWithoutReachingTheNextOne
 unit|erp.ProductionRulesTest#statusFollowsReleaseAndClosure
+unit|erp.ProductionRulesTest#theBalanceOfAnOrderLeavesOutReceivedLostAndPartnerKits
+unit|erp.ProductionRulesTest#uncheckedKitsAreTheRoutingAndTheSeparationsLessWhatWasCheckedInternally
 unit|erp.PublishedBodyTest#actorIsLeftOutWithoutPeopleAccess
 unit|erp.PublishedBodyTest#publishedBodyIsReturnedAsRecorded
 unit|erp.ReadinessTest#notReadyWhileAnyModuleLacksMigrations
@@ -825,10 +878,19 @@ unit|erp.ReadinessTest#notReadyWithAFailedMigration
 unit|erp.ReadinessTest#notReadyWithoutAppliedMigrationsOrDirectory
 unit|erp.ReadinessTest#readyOnlyWithMigrationsAndDirectory
 unit|erp.ReportGateTest#reportsBeyondTheSlotsWaitAndThenGiveUp
+unit|erp.ReportGateTest#whoWaitsForASlotHoldsNoConnection
 unit|erp.RoutingRulesTest#aRepeatedKeyIsAcceptedOnlyWithTheSameData
 unit|erp.RoutingRulesTest#eachStepReceivesWhatThePreviousOneCompleted
 unit|erp.RoutingRulesTest#kanbanColumnsFollowTheRouteAndCollectFinishedPieces
 unit|erp.RoutingRulesTest#reportsStayWithinTheStepBalance
+unit|erp.SaleOutcomeTest#aMissingRateLeavesTotalNetAndMarginUnavailable
+unit|erp.SaleOutcomeTest#aZeroPriceHasNoMargin
+unit|erp.SaleOutcomeTest#anUnknownChannelIsNotFound
+unit|erp.SaleOutcomeTest#feesAndMarginRoundHalfAwayFromZero
+unit|erp.SaleOutcomeTest#feesNetAndMarginFollowThePrice
+unit|erp.SaleOutcomeTest#priceAndCostStayWithinTheUnitPriceCap
+unit|erp.SaleOutcomeTest#theProductFixedFeeReplacesTheChannelOne
+unit|erp.SaleOutcomeTest#whoDoesNotSeeTheChannelRatesGetsNoFees
 unit|erp.SheetTest#acceptsOrderedStepsAndPositiveQuantities
 unit|erp.SheetTest#limitsAreInclusiveAndErrorsNameThePosition
 unit|erp.SheetTest#materialPrecisionMatchesStock
@@ -838,6 +900,10 @@ unit|erp.SheetTest#rejectsDuplicateParts
 unit|erp.SheetTest#routingTimesUseTwoPlatesAndKeepOtherStages
 unit|erp.SheetTest#sheetsHaveCeilingsAndNoRepeatedOrSelfConsumedLines
 unit|erp.SheetTest#theFirstStepMentioningCutOrLaserTakesTheCuttingTime
+unit|erp.StageProjectionTest#aPartialReporterReportsOnlyInItsSectorsAndWithoutConsumption
+unit|erp.StageProjectionTest#aPieceFinishesOnTheLastStepOfTheWholeRouting
+unit|erp.StageProjectionTest#aProductionViewProjectsItsFieldsAndWhoMayReport
+unit|erp.StageProjectionTest#inSectorNeedsAResolvedSectorThatPassesTheCheck
 unit|erp.StageProjectionTest#keepsOnlyPermittedStepsAndReportsWithoutReindexingOrSharingOrderWideData
 unit|erp.StageProjectionTest#matchesOnlyOneKnownSectorAndKeepsUnmappedLegacyRoutesForUnrestrictedUsers
 unit|erp.StageProjectionTest#onlyTheWholeUnitSeesMaterialConsumption
@@ -848,27 +914,43 @@ unit|erp.TenantLoginsTest#aSingleClientAnswersAnyAddressButNotWhenAnotherIsSuspe
 unit|erp.TenantLoginsTest#theAddressChoosesItsClientIgnoringCase
 unit|erp.TenantLoginsTest#theLoginCarriesTheShownNameAndTheRealm
 unit|erp.TenantLoginsTest#theWebClientIsTheSameInEveryRealm
-unit|erp.UnitProjectionGuardTest#administrationUsesItsOwnGuardAndUnmarkedManagedRoutesFailClosed
 unit|erp.UnitProjectionGuardTest#explicitProjectionsOwnTheirChecksAndMissingResourcesKeepTheirStatus
 unit|erp.UnitProjectionGuardTest#missingAuthenticationAndUnboundPlantFailBeforeDispatch
-unit|erp.UnitProjectionGuardTest#theControllerModuleUsesTheWholeUnitGuard
+unit|erp.UnitProjectionGuardTest#theControllerModuleGoesToTheWholeRecordsCheck
+unit|erp.WebErrorsTest#aDuplicateKeyIsAConflictThatDoesNotQuoteTheKey
 unit|erp.WebErrorsTest#malformedInputGetsAFixedMessage
+unit|erp.dashboard.domain.DashboardRulesTest#onlyAManagedAccountNeedsTheDashboardField
+unit|erp.dashboard.domain.DashboardRulesTest#shiftKindsFollowTheDashboardTheBoardAndTheSourceScopes
 unit|erp.dashboard.domain.DashboardRulesTest#shiftPeriodLastsAtMostOneYear
 unit|erp.dashboard.domain.DashboardRulesTest#shiftPeriodUsesThePlantCalendarOrALegacyOffset
+unit|erp.dashboard.domain.DashboardRulesTest#stagesShowOnlyWhereTheDashboardAndTheBoardReach
+unit|erp.dashboard.domain.PanelWaitsTest#eachPersonKeepsAtMostTenWaitsAndTheFactoryTwoHundred
+unit|erp.dashboard.domain.PanelWaitsTest#whoIsBehindGetsTheCurrentRevisionAndWhoIsUpToDateWaitsForTheNext
 unit|erp.planning.domain.PlanningRulesTest#capacityIsLimitedByTheScarcestPart
+unit|erp.planning.domain.PlanningRulesTest#everyPartOfTheKitNeedsFreeBalance
+unit|erp.planning.domain.PlanningRulesTest#theOrderSeparatesOnlyWhatIsStillMissing
+unit|erp.planning.domain.PlanningRulesTest#theRestockQueryChecksTheRequestAndComparesTheChosenBalance
 unit|erp.purchasing.domain.PurchasingRulesTest#purchaseHistoryTravelsWithItsAmountsAndTheReversalMark
 unit|erp.purchasing.domain.PurchasingRulesTest#purchasePricesUseTheNewestOrTheWeightedAverage
+unit|erp.purchasing.domain.PurchasingRulesTest#theSummaryWindowDefaultsToTheLastYear
+unit|erp.sales.domain.SalesRulesTest#aReturnPointsToAShipmentOfThisSale
 unit|erp.sales.domain.SalesRulesTest#aSaleAlwaysComesFromARegisteredChannel
+unit|erp.sales.domain.SalesRulesTest#channelRatesTravelAsBasisPointsAndReachTheScreenAsNumbers
 unit|erp.sales.domain.SalesRulesTest#dispatchAndCancellationFollowTheSaleState
 unit|erp.sales.domain.SalesRulesTest#inspectionRejectsTotalsOutsideTheIntRange
 unit|erp.sales.domain.SalesRulesTest#returnsStayWithinWhatEachShipmentDelivered
 unit|erp.sales.domain.SalesRulesTest#saleKeyRepeatsOnlyWithTheSameConfirmation
 unit|erp.sales.domain.SalesRulesTest#saleNormalizesPricesAndKeepsTheChannelSnapshot
 unit|erp.sales.domain.SalesRulesTest#salesAndReturnsTravelWithTheirShipmentProgress
+unit|erp.sales.domain.SalesRulesTest#theStatusComesFromWhatWasRecorded
+unit|erp.shared.web.ValueJsonTest#aClearableIntegerTellsAbsentFromNull
+unit|erp.shared.web.ValueJsonTest#fieldLabelsAreWrittenHere
 unit|erp.shared.web.ValueJsonTest#integersHaveACeiling
 unit|erp.shared.web.ValueJsonTest#jsonReadingHasLimits
+unit|erp.shared.web.ValueJsonTest#shownLabelsAreWrittenHere
 unit|erp.shared.web.ValueJsonTest#shownMoneyIsWrittenInBrazilianPortugueseWithThousands
 unit|erp.shared.web.ValueJsonTest#valuesTravelAsDecimalText
+unit|erp.stock.application.MaterialWindowQueryTest#aWindowOfOneMaterialReadsOnlyThatMaterial
 unit|erp.stock.domain.PartStockRulesTest#aPartBalanceAddsTheRoutingAndManualMovesAndTakesWhatSeparationsUsed
 unit|erp.stock.domain.PartStockRulesTest#aPartDetailSplitsWhereThePhysicalCameFrom
 unit|erp.stock.domain.PartStockRulesTest#movesApplyTheirEffectWithinFreeAndManualReserve
@@ -877,9 +959,17 @@ unit|erp.stock.domain.PartStockRulesTest#partUsesKeepTheLatestVersionOfEachProdu
 unit|erp.stock.domain.PartStockRulesTest#pieceMovesExplainWhichBalanceIsMissing
 unit|erp.stock.domain.PartStockRulesTest#replaysAndReversalsAreExact
 unit|erp.stock.domain.PartStockRulesTest#theBalancesJoinEveryReading
+unit|erp.stock.domain.StockDomainTest#aReservationChecksEveryLineAgainstTheAccountsReadAtOnce
 unit|erp.stock.domain.StockDomainTest#assemblyAllocationFillsOldestAndReturnsNewestFirst
+unit|erp.stock.domain.StockDomainTest#availableIsThePhysicalThatIsNotReserved
+unit|erp.stock.domain.StockDomainTest#conditionalDebitsAndMissingAccountsAreRefusedInTheDomain
+unit|erp.stock.domain.StockDomainTest#finishedDebitsThatFoundNoBalanceAreConflicts
 unit|erp.stock.domain.StockDomainTest#incomingPostingsRespectUnitOpeningAndReplay
 unit|erp.stock.domain.StockDomainTest#lotsAreConsumedFirstInFirstOut
 unit|erp.stock.domain.StockDomainTest#openingCostKeepsCentsAndSkipsTheValueAlreadyStored
 unit|erp.stock.domain.StockDomainTest#reversalIsUniqueAndKeepsAvailableAndInternalUnits
 unit|erp.stock.domain.StockDomainTest#stockListKeepsTheBalanceUnitButShowsTheCurrentName
+unit|erp.stock.domain.StockDomainTest#theLedgerTrustsTheSummedBalanceAndAsksOnlyForThePostingKeys
+unit|erp.stock.domain.StockDomainTest#theOpeningCorrectionKeepsWhatSalesAndRecountsHold
+unit|erp.stock.domain.StockDomainTest#theOpeningCostNeedsAnAccount
+unit|erp.stock.domain.StockDomainTest#theOpeningCostNeedsTheStockCostField

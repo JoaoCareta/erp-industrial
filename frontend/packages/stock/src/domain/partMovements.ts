@@ -27,7 +27,7 @@ export const manualMoves = Object.entries(moveLabels)
   .map(([value, label]) => ({ value, label }));
 
 /** Um movimento é estornado uma única vez, e estornos não são estornados. */
-export function canReverse(move: PieceMove): boolean {
+export function canReverse(move: Pick<PieceMove, "kind" | "reversed">): boolean {
   return move.kind !== "reversal" && !move.reversed;
 }
 

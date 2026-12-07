@@ -1,0 +1,90 @@
+import React, { useState } from "react";
+import { PageNav } from "@erp/shared/reads/usePagedRead";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi, usePermission } from "@erp/shared/session/PlantSession";
+import { EntryForm } from "@erp/shared/ui/EntryForm";
+import { ReadError } from "@erp/shared/ui/ReadError";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
+import { movePart, stockPaths, type PartDetail, type PartEntry } from "../api";
+import { STOCK_READ_ERROR } from "../domain/movements";
+import { canReverse, moveLabels } from "../domain/partMovements";
+import { PartMovementForm } from "./PartMovementForm";
+
+function ReverseForm({ partId, entry, done }: Readonly<{ partId: string; entry: PartEntry; done: () => void }>) {
+  const api = useApi();
+  return (
+    <EntryForm
+      command={"stock.parts.reverse:" + entry.id}
+      label="Estornar movimento"
+      fields={[{ name: "reason", label: "Motivo do estorno", maxLength: 500 }]}
+      submit={(key, v) =>
+        movePart(api, partId, key, {
+          kind: "reversal",
+          quantity: entry.quantity,
+          reason: String(v.reason),
+          origin: entry.id,
+        })
+      }
+      done={done}
+    />
+  );
+}
+
+function Totals({ part }: Readonly<{ part: PartDetail }>) {
+  return (
+    <>
+      <p>
+        Produzidas nas OS {part.produced} · Inventário e ajustes {part.adjusted} · Usadas na montagem {part.assembled}
+      </p>
+      <p>
+        Em estoque {part.physical} · Reservadas {part.reserved} · Livres {part.free}
+      </p>
+      <section className="stock-relations" aria-labelledby="stock-part-uses">
+        <h3 id="stock-part-uses">Usada em</h3>
+        {part.usedIn.length ? (
+          <ul>
+            {part.usedIn.map((use) => (
+              <li key={use.productId}>
+                {use.productName} ({use.perKit} por kit)
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>Nenhuma ficha vigente usa esta peça.</p>
+        )}
+      </section>
+    </>
+  );
+}
+
+/** Origem do saldo, onde a peça é usada e o histórico paginado; só administradores lançam e estornam. */
+export function PartStock({ partId, changed }: Readonly<{ partId: string; changed: () => void }>) {
+  const canMove = usePermission("admin.open");
+  const [cursors, setCursors] = useState<string[]>([]);
+  const read = useRead<PartDetail>(useApi(), stockPaths.part(partId, cursors.at(-1)));
+  if (!read.value) return <StatusLine>Consultando saldo…</StatusLine>;
+  if (read.value === "error") return <ReadError retry={read.reload} message={STOCK_READ_ERROR} />;
+  const part = read.value;
+  const done = () => {
+    setCursors([]);
+    read.refresh();
+    changed();
+  };
+  return (
+    <div className="stock-detail">
+      <h2>{part.name}</h2>
+      <Totals part={part} />
+      <h3>Histórico</h3>
+      <ul>
+        {part.history.items.map((entry) => (
+          <li key={entry.id}>
+            {moveLabels[entry.kind]} · {entry.quantity} · {entry.reason}
+            {canMove && canReverse(entry) && <ReverseForm partId={partId} entry={entry} done={done} />}
+          </li>
+        ))}
+      </ul>
+      <PageNav cursors={cursors} next={part.history.next} go={setCursors} />
+      {canMove && <PartMovementForm partId={partId} free={part.free} done={done} />}
+    </div>
+  );
+}

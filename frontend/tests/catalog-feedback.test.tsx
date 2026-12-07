@@ -81,6 +81,7 @@ test.each([
   ["Matéria-prima", "Cadastrar material", "material"],
   ["Subprodutos", "Cadastrar subproduto", "subproduct"],
   ["Produtos", "Cadastrar produto", "product"],
+  ["Peças", "Cadastrar peça", "part"],
 ])("a aba %s abre o cadastro da Engenharia com o tipo certo", async (tab, button, kind) => {
   renderWithPlant(<StockPage />, { api: catalogApi(() => ({})), actions: ["stock.read", "engineering.edit"] });
   await act(async () => {});

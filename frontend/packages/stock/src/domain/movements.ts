@@ -1,7 +1,7 @@
 import { isDecimal, isKey, isRecord } from "@erp/shared/commands/intent";
 
 export type StockItem = { id: string; code: string; name: string };
-export type StockCategory = "raw" | "subproduct" | "product";
+export type StockCategory = "raw" | "subproduct" | "product" | "part";
 export type StockMaterial = StockItem & {
   unitId: string;
   unitCode: string;
