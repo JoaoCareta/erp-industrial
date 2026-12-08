@@ -8,6 +8,7 @@ import erp.engineering.api.SheetVersion
 import erp.engineering.api.StockItemReference
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Page
+import erp.shared.kernel.Quantity
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import erp.stock.api.AssemblyEffect
@@ -20,7 +21,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.KotlinModule
-import java.math.BigDecimal
 import java.util.UUID
 
 /** Saldo e lançamentos manuais de peças, sem banco. */
@@ -96,7 +96,7 @@ class PartStockRulesTest {
             PublishedProduct(product, name, name, version, output?.unitCode),
             lines.map { (part, perKit) -> PublishedPiece("Peça", perKit, listOf("Corte"), part) },
             emptyList(),
-            emptyMap<String, BigDecimal>(),
+            emptyMap<String, Quantity>(),
             output,
         )
 
