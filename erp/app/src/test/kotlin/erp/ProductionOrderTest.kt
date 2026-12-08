@@ -35,6 +35,7 @@ import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
+import erp.shared.kernel.RouteStep
 import erp.stock.api.FinishedStock
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
@@ -110,7 +111,7 @@ class ProductionOrderTest @Autowired constructor(
     private fun plate() = item(Kind.MATERIAL, "Placa de MDF", category, unit)
     private fun publish(vararg lines: Pair<UUID, String>, times: Map<String, java.math.BigDecimal> = emptyMap()): Int {
         val sheet = Sheet(
-            listOf(PieceLine(wheel, 4, listOf("Corte", "Montagem"), stageMinutes = times)),
+            listOf(PieceLine(wheel, 4, listOf(RouteStep("Corte"), RouteStep("Montagem")), stageMinutes = times)),
             lines.map { (id, perKit) -> MaterialLine(id, unit, perKit.toBigDecimal()) },
         )
         val draft = sheets.create(GroupId(group), product, sheet)
@@ -246,7 +247,7 @@ class ProductionOrderTest @Autowired constructor(
         for (metric in listOf("sales", "outsourcing")) {
             assertEquals("0.00", get("$dashboard/management/$metric$period", actor = actor)["total"].asString())
         }
-        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 1, listOf("Corte"))), emptyList()))
+        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte")))), emptyList()))
         sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor(issuer, account.toString()), "Direção de teste")
         val order = UUID.randomUUID()
         put("$base/$order", command())
@@ -305,8 +306,8 @@ class ProductionOrderTest @Autowired constructor(
             product,
             Sheet(
                 listOf(
-                    PieceLine(wheel, 1, listOf("Corte", "Montagem")),
-                    PieceLine(secondPiece, 1, listOf("Corte")),
+                    PieceLine(wheel, 1, listOf(RouteStep("Corte"), RouteStep("Montagem"))),
+                    PieceLine(secondPiece, 1, listOf(RouteStep("Corte"))),
                 ),
                 emptyList(),
             ),
@@ -388,7 +389,7 @@ class ProductionOrderTest @Autowired constructor(
         val draft = sheets.create(
             GroupId(group),
             producer,
-            Sheet(listOf(PieceLine(wheel, 1, listOf("Corte"))), emptyList(), StockOutput(plate(), unit)),
+            Sheet(listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte")))), emptyList(), StockOutput(plate(), unit)),
         )
         sheets.publish(GroupId(group), producer, draft.id, draft.revision, Actor("teste", "Engenharia"))
         val order = UUID.randomUUID()
@@ -602,7 +603,7 @@ class ProductionOrderTest @Autowired constructor(
         val draft = sheets.create(
             GroupId(group),
             producer,
-            Sheet(listOf(PieceLine(wheel, 1, listOf("Corte"))), emptyList(), StockOutput(plates, unit)),
+            Sheet(listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte")))), emptyList(), StockOutput(plates, unit)),
         )
         sheets.publish(GroupId(group), producer, draft.id, 1, Actor("teste", "Engenharia"))
         val id = UUID.randomUUID()
@@ -695,7 +696,7 @@ class ProductionOrderTest @Autowired constructor(
 
     @Test fun fullyDamagedInternalLotLeavesPhysicalStockAndLegacyKitReceiptsIntact() {
         val intermediate = plate()
-        val pieces = listOf(PieceLine(wheel, 1, listOf("Montagem")))
+        val pieces = listOf(PieceLine(wheel, 1, listOf(RouteStep("Montagem"))))
         publish()
         val legacyId = UUID.randomUUID()
         val legacy = "$base/$legacyId"
@@ -761,7 +762,7 @@ class ProductionOrderTest @Autowired constructor(
         }
         consume(5)
         val producer = item(Kind.PRODUCT, "Placas intermediárias")
-        val pieces = listOf(PieceLine(wheel, 1, listOf("Corte")))
+        val pieces = listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte"))))
         fun version(stockUnit: UUID) =
             sheets.create(GroupId(group), producer, Sheet(pieces, emptyList(), StockOutput(material, stockUnit))).let {
                 sheets.publish(GroupId(group), producer, it.id, it.revision, Actor("teste", "Engenharia"))
@@ -845,7 +846,7 @@ class ProductionOrderTest @Autowired constructor(
     @Test fun internalReceiptRefusesAStockAccountOpenedInAnotherUnit() {
         val material = plate()
         val producer = item(Kind.PRODUCT, "Placas cortadas")
-        val sheet = Sheet(listOf(PieceLine(wheel, 1, listOf("Corte"))), emptyList(), StockOutput(material, unit))
+        val sheet = Sheet(listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte")))), emptyList(), StockOutput(material, unit))
         val draft = sheets.create(GroupId(group), producer, sheet)
         val revision = sheets.publish(GroupId(group), producer, draft.id, draft.revision, Actor("teste", "Engenharia"))
         val pair = item(Kind.UNIT, "Par")
@@ -867,7 +868,7 @@ class ProductionOrderTest @Autowired constructor(
         val house = item(Kind.PART, "Casinha Branca")
         val white = item(Kind.MATERIAL, "Placa MDF 2,5mm UF Branca", category, unit)
         val sheet = Sheet(
-            listOf(PieceLine(house, 2, listOf("Corte Laser", "Limpeza", "Emb. Parcial"))),
+            listOf(PieceLine(house, 2, listOf(RouteStep("Corte Laser"), RouteStep("Limpeza"), RouteStep("Emb. Parcial")))),
             listOf(MaterialLine(white, unit, "0.20".toBigDecimal())),
         )
         val draft = sheets.create(GroupId(group), village, sheet)
@@ -901,7 +902,7 @@ class ProductionOrderTest @Autowired constructor(
 
     @Test fun checkingThirtyVillageKitsReceivesThemOnceAndKeepsOrderOpen() {
         val village = item(Kind.PRODUCT, "Vila Natalina")
-        val draft = sheets.create(GroupId(group), village, Sheet(listOf(PieceLine(wheel, 1, listOf("Montagem"))), emptyList()))
+        val draft = sheets.create(GroupId(group), village, Sheet(listOf(PieceLine(wheel, 1, listOf(RouteStep("Montagem")))), emptyList()))
         sheets.publish(GroupId(group), village, draft.id, draft.revision, Actor("teste", "Engenharia"))
         val order = "$base/${UUID.randomUUID()}"
         put(order, mapOf("productId" to village, "version" to 1, "quantity" to 150))
@@ -1248,7 +1249,7 @@ class ProductionOrderTest @Autowired constructor(
             GroupId(group),
             product,
             Sheet(
-                listOf(PieceLine(wheel, 1, listOf("Corte", "Pintura"))),
+                listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte"), RouteStep("Pintura")))),
                 listOf(MaterialLine(material, unit, "5.5".toBigDecimal())),
             ),
         )
@@ -1353,7 +1354,11 @@ class ProductionOrderTest @Autowired constructor(
 
     /** Os tetos (peças por kit e kits por OS) mantêm os totais longe do limite do JavaScript e do `Long` (auditoria N6). */
     @Test fun stageTotalsPreserveEveryPieceAtTheCeilings() {
-        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 100_000, listOf("Corte"))), emptyList()))
+        val draft = sheets.create(
+            GroupId(group),
+            product,
+            Sheet(listOf(PieceLine(wheel, 100_000, listOf(RouteStep("Corte")))), emptyList()),
+        )
         sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"))
         put("$base/${UUID.randomUUID()}", command(1_000_001), 400)
         repeat(3) {
@@ -1371,8 +1376,8 @@ class ProductionOrderTest @Autowired constructor(
     @Test fun separationMovesSharedCapacityAndReceiptConsumesItOnce(events: ApplicationEvents) {
         val roof = item(Kind.PART, "Telhado")
         val other = item(Kind.PRODUCT, "Outra casa")
-        val piece = PieceLine(wheel, 2, listOf("Corte"))
-        for ((id, parts) in listOf(product to listOf(piece, PieceLine(roof, 1, listOf("Corte"))), other to listOf(piece))) {
+        val piece = PieceLine(wheel, 2, listOf(RouteStep("Corte")))
+        for ((id, parts) in listOf(product to listOf(piece, PieceLine(roof, 1, listOf(RouteStep("Corte")))), other to listOf(piece))) {
             val draft = sheets.create(GroupId(group), id, Sheet(parts, emptyList()))
             sheets.publish(GroupId(group), id, draft.id, draft.revision, Actor("teste", "Engenharia"))
         }
@@ -1637,7 +1642,7 @@ class ProductionOrderTest @Autowired constructor(
         val piece = PieceLine(
             wheel,
             2,
-            listOf("Corte", "Pintura"),
+            listOf(RouteStep("Corte"), RouteStep("Pintura")),
             piecesPerPlate = 10,
             minutesPerCut = 3.toBigDecimal(),
             stageMinutes = mapOf("Pintura" to "0.3".toBigDecimal()),
@@ -1646,7 +1651,7 @@ class ProductionOrderTest @Autowired constructor(
         sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"))
         val estimate = mapOf(
             "method" to "average",
-            "stages" to piece.steps.map { mapOf("name" to it, "rate" to "1", "minutes" to "999") },
+            "stages" to piece.steps.map { mapOf("name" to it.name, "rate" to "1", "minutes" to "999") },
             "external" to "0",
             "channel" to "Loja",
             "tax" to "0",
@@ -3030,7 +3035,11 @@ class ProductionOrderTest @Autowired constructor(
         val cap = item(Kind.PART, "Tampa")
         val sheet =
             Sheet(
-                listOf(PieceLine(wheel, 2, listOf("Corte")), PieceLine(frame, 1, listOf("Montagem")), PieceLine(cap, 1, listOf("Limpeza"))),
+                listOf(
+                    PieceLine(wheel, 2, listOf(RouteStep("Corte"))),
+                    PieceLine(frame, 1, listOf(RouteStep("Montagem"))),
+                    PieceLine(cap, 1, listOf(RouteStep("Limpeza"))),
+                ),
                 emptyList(),
             )
         val draft = sheets.create(GroupId(group), product, sheet)
@@ -3076,8 +3085,8 @@ class ProductionOrderTest @Autowired constructor(
         val secondPiece = item(Kind.PART, "Eixo")
         val sheet = Sheet(
             listOf(
-                PieceLine(wheel, 4, listOf("Corte", "Montagem")),
-                PieceLine(secondPiece, 1, listOf("Corte")),
+                PieceLine(wheel, 4, listOf(RouteStep("Corte"), RouteStep("Montagem"))),
+                PieceLine(secondPiece, 1, listOf(RouteStep("Corte"))),
             ),
             emptyList(),
         )
@@ -3383,7 +3392,7 @@ class ProductionOrderTest @Autowired constructor(
         assertTrue(order["materials"].isEmpty)
         // Reusing a valid UUID for another published product conflicts as well.
         val other = item(Kind.PRODUCT, "Pião")
-        val draft = sheets.create(GroupId(group), other, Sheet(listOf(PieceLine(wheel, 1, listOf("Corte"))), emptyList()))
+        val draft = sheets.create(GroupId(group), other, Sheet(listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte")))), emptyList()))
         sheets.publish(GroupId(group), other, draft.id, draft.revision, Actor("teste", "Direção"))
         put(path, command() + ("productId" to other), 409)
         assertEquals(order, get(path))

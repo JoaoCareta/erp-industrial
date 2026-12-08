@@ -2,11 +2,12 @@ package erp.engineering.domain
 
 import erp.access.api.PlantSector
 import erp.engineering.api.SHEET_LINES
-import erp.shared.kernel.Limits
-import erp.shared.kernel.Text
+import erp.shared.kernel.RouteStep
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.fitsMaterialLedger
+import erp.shared.kernel.materials
+import erp.shared.kernel.minutes
 import java.math.BigDecimal
 import java.math.MathContext
 import java.text.Collator
@@ -19,13 +20,14 @@ const val PLATES_PER_CUT = 2L
 private val cuttingNames = listOf("cort", "laser")
 
 /**
- * Linha de peça da ficha: quantidade por kit, roteiro em ordem e tempos por etapa.
+ * Linha de peça da ficha: quantidade por kit, roteiro em ordem e tempos por etapa. O tempo da etapa é a soma dos
+ * parâmetros de tempo mais o [stageMinutes] das fichas antigas.
  * Os parâmetros de corte calculam o tempo da etapa de corte pelo rendimento da placa.
  */
 data class PieceLine(
     val partId: UUID,
     val quantity: Int,
-    val steps: List<String>,
+    val steps: List<RouteStep>,
     val thicknessMm: BigDecimal? = null,
     val piecesPerPlate: Int? = null,
     val piecesPerCut: Int? = null,
@@ -39,11 +41,12 @@ data class PieceLine(
      * Etapa que recebe o tempo calculado pelo rendimento do corte. O roteiro é texto livre;
      * a primeira etapa cujo nome menciona corte ou laser é a etapa de corte, ou a primeira etapa do roteiro.
      */
-    fun cuttingStep(): String = steps.firstOrNull { step -> cuttingNames.any { step.contains(it, ignoreCase = true) } } ?: steps.first()
+    fun cuttingStep(): String =
+        steps.firstOrNull { step -> cuttingNames.any { step.name.contains(it, ignoreCase = true) } }?.name ?: steps.first().name
 
     /** Minutos por kit em cada etapa, com o corte derivado do rendimento quando os parâmetros existem. */
     fun minutesPerKit(): Map<String, BigDecimal> {
-        val times = steps.associateWith { stageMinutes[it] ?: BigDecimal.ZERO }.toMutableMap()
+        val times = steps.associate { it.name to (stageMinutes[it.name] ?: BigDecimal.ZERO) + it.minutes() }.toMutableMap()
         val capacity = cutCapacity() ?: return times
         val duration = minutesPerCut ?: return times
         times[cuttingStep()] = duration.multiply(quantity.toBigDecimal()).divide(capacity.toBigDecimal(), MathContext.DECIMAL128)
@@ -54,11 +57,8 @@ data class PieceLine(
         ensure(quantity in 1..SheetLimits.PIECES_PER_KIT && steps.size in 1..SheetLimits.STEPS) {
             "Peça $position: confira a quantidade e use de 1 a ${SheetLimits.STEPS} etapas"
         }
-        ensure(steps.all { it.isNotEmpty() && it.length <= Limits.STEP_NAME && Text.clean(it) == it }) {
-            "Peça $position: use nomes de etapa com até ${Limits.STEP_NAME} caracteres"
-        }
-        ensure(steps.toSet().size == steps.size) { "Peça $position: etapa repetida no roteiro" }
-        ensure(stageMinutes.all { (step, time) -> step in steps && time.signum() >= 0 && time.fits(SheetLimits.MINUTES) }) {
+        RouteRules.validate(steps, "Peça $position")
+        ensure(stageMinutes.all { (step, time) -> steps.any { it.name == step } && time.signum() >= 0 && time.fits(SheetLimits.MINUTES) }) {
             "Tempo de etapa inválido: até ${SheetLimits.MINUTES} minutos com seis casas"
         }
         ensure(piecesPerCut == null || piecesPerCut.toLong() == piecesPerPlate?.toLong()?.times(PLATES_PER_CUT)) {
@@ -85,36 +85,69 @@ data class StockOutput(val materialId: UUID, val unitId: UUID)
 object SheetLimits {
     const val LINES = SHEET_LINES
     const val STEPS = 50
+    const val PARAMETERS = 20
+    const val INFO = 80
     const val PIECES_PER_KIT = 100_000
     const val PIECES_PER_PLATE = 100_000
     val MINUTES = BigDecimal("100000")
     val THICKNESS_MM = BigDecimal("1000")
 }
 
-private const val DECIMAL_PLACES = 6
+/**
+ * Composição do produto: peças com roteiro, materiais, o destino opcional da produção e as etapas do produto
+ * inteiro (embalagem, conferência), que valem uma vez por kit.
+ */
+data class Sheet(
+    val pieces: List<PieceLine>,
+    val materials: List<MaterialLine>,
+    val output: StockOutput? = null,
+    val productSteps: List<RouteStep> = emptyList(),
+) {
+    private fun allSteps(): List<RouteStep> = pieces.flatMap { it.steps } + productSteps
 
-private fun BigDecimal.fits(max: BigDecimal) = this <= max && stripTrailingZeros().scale() <= DECIMAL_PLACES
+    private fun consumption(): List<MaterialLine> = materials + allSteps().flatMap { step ->
+        step.materials().map { MaterialLine(checkNotNull(it.materialId), checkNotNull(it.unitId), checkNotNull(it.quantity)) }
+    }
 
-/** Composição do produto: peças com roteiro, materiais e o destino opcional da produção. */
-data class Sheet(val pieces: List<PieceLine>, val materials: List<MaterialLine>, val output: StockOutput? = null) {
-    /** Os cadastros que a ficha cita: peças, materiais e unidades das linhas e o intermediário que ela produz. */
-    fun references(): Set<UUID> = pieces.map { it.partId }.toSet() + materials.flatMap { listOf(it.materialId, it.unitId) } +
+    /**
+     * Materiais consumidos por kit: a lista do produto, depois os das etapas (peças e produto), somados por material
+     * na ordem da primeira aparição.
+     */
+    fun materialTotals(): List<MaterialLine> {
+        val totals = LinkedHashMap<UUID, MaterialLine>()
+        consumption().forEach { line -> totals.merge(line.materialId, line) { a, b -> a.copy(quantity = a.quantity + b.quantity) } }
+        return totals.values.toList()
+    }
+
+    /** Os cadastros que a ficha cita: peças, materiais e unidades das linhas e das etapas e o intermediário que ela produz. */
+    fun references(): Set<UUID> = pieces.map { it.partId }.toSet() + materialTotals().flatMap { listOf(it.materialId, it.unitId) } +
         listOfNotNull(output?.materialId, output?.unitId)
+
+    /** Recusa a ficha com uma etapa sem setor conhecido ([known] diz se o setor da etapa existe), nomeando a primeira. */
+    fun requireSectors(known: (RouteStep) -> Boolean) {
+        allSteps().firstOrNull { !known(it) }?.let { conflict("Escolha o setor da etapa ${it.name}") }
+    }
 
     fun validate() {
         ensure(pieces.isNotEmpty()) { "Inclua uma peça" }
         ensure(pieces.size + materials.size <= SheetLimits.LINES) { "Use no máximo ${SheetLimits.LINES} linhas na ficha" }
         ensure(pieces.distinctBy { it.partId }.size == pieces.size) { "Peça repetida" }
         ensure(materials.distinctBy { it.materialId }.size == materials.size) { "Material repetido" }
-        ensure(output == null || materials.none { it.materialId == output.materialId }) {
+        pieces.forEachIndexed { index, line -> line.validate(index + 1) }
+        ensure(productSteps.size <= SheetLimits.STEPS) { "Roteiro do produto: use até ${SheetLimits.STEPS} etapas" }
+        RouteRules.validate(productSteps, "Roteiro do produto")
+        val totals = materialTotals()
+        ensure(output == null || totals.none { it.materialId == output.materialId }) {
             "A ficha não pode consumir o material que ela mesma produz"
         }
-        materials.forEachIndexed { index, material ->
+        ensure(consumption().groupBy { it.materialId }.values.all { lines -> lines.distinctBy { it.unitId }.size == 1 }) {
+            "Use a mesma unidade em todas as linhas de um material"
+        }
+        totals.forEachIndexed { index, material ->
             ensure(material.quantity.fitsMaterialLedger()) {
                 "Material ${index + 1}: informe uma quantidade positiva com até 12 inteiros e seis casas decimais"
             }
         }
-        pieces.forEachIndexed { index, line -> line.validate(index + 1) }
     }
 }
 
@@ -133,7 +166,7 @@ object Composition {
     /** [uses] liga cada material consumido às saídas das fichas que o consomem, sem a ficha sendo publicada. */
     fun requireAcyclic(sheet: Sheet, uses: Map<UUID, Set<UUID>>) {
         val output = sheet.output?.materialId ?: return
-        val inputs = sheet.materials.map { it.materialId }.toSet()
+        val inputs = sheet.materialTotals().map { it.materialId }.toSet()
         val seen = mutableSetOf<UUID>()
         val pending = ArrayDeque(listOf(output))
         while (pending.isNotEmpty()) {

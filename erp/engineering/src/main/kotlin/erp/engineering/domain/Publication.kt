@@ -1,6 +1,7 @@
 package erp.engineering.domain
 
 import erp.shared.kernel.ensure
+import erp.shared.kernel.minutes
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -21,10 +22,11 @@ data class PublicationSnapshot(
     val materials: List<MaterialNames>,
     val output: OutputMaterial? = null,
 ) {
-    /** Minutos por kit somados por etapa entre todas as peças do roteiro. */
+    /** Minutos por kit somados por etapa entre todas as peças do roteiro, mais as etapas do produto. */
     fun stageMinutes(): Map<String, BigDecimal> {
         val minutes = mutableMapOf<String, BigDecimal>()
         sheet.pieces.forEach { piece -> piece.minutesPerKit().forEach { (step, time) -> minutes.merge(step, time, BigDecimal::add) } }
+        sheet.productSteps.forEach { step -> minutes.merge(step.name, step.minutes(), BigDecimal::add) }
         return minutes
     }
 
@@ -33,7 +35,7 @@ data class PublicationSnapshot(
         fun of(product: Item, sheet: Sheet, lookup: (UUID, Kind) -> Item): PublicationSnapshot {
             sheet.validate()
             val parts = sheet.pieces.map { lookup(it.partId, Kind.PART).usable() }
-            val materials = sheet.materials.mapIndexed { index, line ->
+            val materials = sheet.materialTotals().mapIndexed { index, line ->
                 val material = lookup(line.materialId, Kind.MATERIAL).usable()
                 ensure(material.value.unitId == line.unitId) { "Material ${index + 1}: confira a unidade" }
                 val unit = lookup(line.unitId, Kind.UNIT).usable()

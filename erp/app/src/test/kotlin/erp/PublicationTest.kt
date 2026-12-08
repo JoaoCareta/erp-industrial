@@ -10,6 +10,7 @@ import erp.engineering.domain.Sheet
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -38,7 +39,7 @@ class PublicationTest @Autowired constructor(
         val code = "zz-" + UUID.randomUUID()
         val product = catalog.save(group, Kind.PRODUCT, ItemInput(code, "Kit"), null)
         val part = catalog.save(group, Kind.PART, ItemInput(code, "Peça"), null)
-        val draft = sheets.create(group, product.id, Sheet(listOf(PieceLine(part.id, 1, listOf("corte"))), emptyList()))
+        val draft = sheets.create(group, product.id, Sheet(listOf(PieceLine(part.id, 1, listOf(RouteStep("corte")))), emptyList()))
         val held = CountDownLatch(1)
         val release = CountDownLatch(1)
         val pool = Executors.newFixedThreadPool(2)
@@ -68,7 +69,7 @@ class PublicationTest @Autowired constructor(
         val code = "zz-" + UUID.randomUUID()
         val product = catalog.save(GroupId("mundo-eduk"), Kind.PRODUCT, ItemInput(code, "Kit"), null)
         val part = catalog.save(GroupId("mundo-eduk"), Kind.PART, ItemInput(code, "Peça"), null)
-        val sheet = Sheet(listOf(PieceLine(part.id, 2, listOf("corte"))), emptyList())
+        val sheet = Sheet(listOf(PieceLine(part.id, 2, listOf(RouteStep("corte")))), emptyList())
         val draft = sheets.create(GroupId("mundo-eduk"), product.id, sheet)
         fun publishTogether(first: Draft, second: Draft): List<Int> {
             val pool = Executors.newFixedThreadPool(2)

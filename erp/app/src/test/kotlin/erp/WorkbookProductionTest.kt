@@ -12,6 +12,7 @@ import erp.production.application.OrderLifecycle
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.RouteStep
 import erp.stock.api.MovementKind
 import erp.stock.application.MaterialLedgerService
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -55,11 +56,11 @@ class WorkbookProductionTest @Autowired constructor(
             PieceLine(
                 item(Kind.PART, "Peça $row"),
                 workbookNumber("14!D$row").intValueExact(),
-                listOf("Corte", "Limpeza", "Embalagem"),
+                listOf(RouteStep("Corte"), RouteStep("Limpeza"), RouteStep("Embalagem")),
                 piecesPerPlate = workbookNumber("14!F$row").intValueExact(),
                 minutesPerCut = workbookNumber("14!H$row"),
             )
-        } + PieceLine(item(Kind.PART, "Finalização"), 1, listOf("Conferir", "Embalar", "Etiquetar"))
+        } + PieceLine(item(Kind.PART, "Finalização"), 1, listOf(RouteStep("Conferir"), RouteStep("Embalar"), RouteStep("Etiquetar")))
         val draft = sheets.create(GroupId(group), product, Sheet(pieces, materials))
         val version = sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Responsável de ensaio"))
         val order = orders.create(
@@ -100,7 +101,7 @@ class WorkbookProductionTest @Autowired constructor(
             val kanban = workbookNumber("5!F${7 + index}").intValueExact().toString()
             assertEquals(printed, piece.total.toString())
             assertEquals(kanban, piece.steps.first().available.toString())
-            assertEquals(pieces[index].steps, piece.steps.map { it.name })
+            assertEquals(pieces[index].steps.map { it.name }, piece.steps.map { it.name })
         }
     }
 }

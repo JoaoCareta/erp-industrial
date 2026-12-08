@@ -235,8 +235,10 @@ class PublishedSheets(private val sheets: SheetRepository) : ProductionCatalog {
         sheets.publications(group, versions).map { it.snapshot.published(it.product, it.version) }
 
     private fun PublicationSnapshot.published(productId: UUID, version: Int): ProductionSheet {
-        val pieces = sheet.pieces.zip(parts) { line, part -> PublishedPiece(part.value.name, line.quantity, line.steps, line.partId) }
-        val requirements = sheet.materials.zip(materials) { line, names ->
+        val pieces = sheet.pieces.zip(parts) { line, part ->
+            PublishedPiece(part.value.name, line.quantity, line.steps.map { it.name }, line.partId)
+        }
+        val requirements = sheet.materialTotals().zip(materials) { line, names ->
             PublishedRequirement(line.materialId, names.material.value.name, line.unitId, names.unit.value.code, Quantity.of(line.quantity))
         }
         val published = output?.let { PublishedOutput(it.materialId, it.materialCode, it.materialName, it.unitId, it.unitCode) }

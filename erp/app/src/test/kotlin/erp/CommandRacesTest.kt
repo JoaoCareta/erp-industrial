@@ -15,6 +15,7 @@ import erp.harness.race
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -84,7 +85,7 @@ class CommandRacesTest @Autowired constructor(
     private val unit by lazy { item(Kind.UNIT, "Placa") }
     private fun plate() = item(Kind.MATERIAL, "Placa de MDF", item(Kind.CATEGORY, "Madeira"), unit)
     private fun publish(owner: UUID = product, output: StockOutput? = null): Int {
-        val sheet = Sheet(listOf(PieceLine(wheel, 4, listOf("Corte", "Montagem"))), emptyList(), output)
+        val sheet = Sheet(listOf(PieceLine(wheel, 4, listOf(RouteStep("Corte"), RouteStep("Montagem")))), emptyList(), output)
         val draft = sheets.create(GroupId(group), owner, sheet)
         return sheets.publish(GroupId(group), owner, draft.id, draft.revision, Actor("teste", "Direção"))
     }
@@ -172,7 +173,7 @@ class CommandRacesTest @Autowired constructor(
     )
     fun draftsRaceWithoutLosingAnEditOrPublishingTwice() {
         val drafts = "$unitPath/products/$product/drafts"
-        fun sheet(perKit: Int) = Sheet(listOf(PieceLine(wheel, perKit, listOf("Corte"))), emptyList())
+        fun sheet(perKit: Int) = Sheet(listOf(PieceLine(wheel, perKit, listOf(RouteStep("Corte")))), emptyList())
         assertEquals(listOf(200, 200), twice(posting(drafts, sheet(1))))
         val ids = db.queryForList("select id from draft where product_id=?", UUID::class.java, product).filterNotNull()
         assertEquals(2, ids.size)

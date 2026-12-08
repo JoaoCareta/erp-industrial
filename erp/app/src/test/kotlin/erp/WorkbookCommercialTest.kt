@@ -9,6 +9,7 @@ import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -153,7 +154,7 @@ class WorkbookCommercialTest @Autowired constructor(
     }
 
     @Test fun partialExternalServiceHasAValueWhileTheContractAwaitsCompletion() {
-        publish(listOf(PieceLine(item(Kind.PART, "Componente de teste"), 1, listOf("Montagem"))))
+        publish(listOf(PieceLine(item(Kind.PART, "Componente de teste"), 1, listOf(RouteStep("Montagem")))))
         val order = UUID.randomUUID()
         put("production-orders/$order", mapOf("productId" to product, "version" to 1, "quantity" to 100))
         put("production-orders/$order/release")
@@ -202,7 +203,7 @@ class WorkbookCommercialTest @Autowired constructor(
         val boxUnit = item(Kind.UNIT, "Caixa")
         val box = item(Kind.MATERIAL, "Embalagem de teste", boxUnit)
         publish(
-            listOf(PieceLine(item(Kind.PART, "Peça de teste"), 1, listOf("Conferência"))),
+            listOf(PieceLine(item(Kind.PART, "Peça de teste"), 1, listOf(RouteStep("Conferência")))),
             listOf(
                 MaterialLine(wood, plate, BigDecimal.ONE),
                 MaterialLine(paint, litre, "0.1".toBigDecimal()),
@@ -244,7 +245,7 @@ class WorkbookCommercialTest @Autowired constructor(
     @Test fun openingCostPricesAMaterialUntilItsFirstPurchase() {
         val wood = item(Kind.MATERIAL, "Placa do inventário", plate)
         publish(
-            listOf(PieceLine(item(Kind.PART, "Peça de teste"), 1, listOf("Conferência"))),
+            listOf(PieceLine(item(Kind.PART, "Peça de teste"), 1, listOf(RouteStep("Conferência")))),
             listOf(MaterialLine(wood, plate, BigDecimal.ONE)),
         )
         put("stock/materials/$wood/opening/${UUID.randomUUID()}", mapOf("unitId" to plate, "quantity" to "500"))
@@ -265,7 +266,7 @@ class WorkbookCommercialTest @Autowired constructor(
 
     @Test fun laborUsesTheElevenLaserTimesOfTheUnassembledVariant() {
         // Columns D, F and H of "2. Estrutura Roteiros", rows 55–65. Row 66 has no laser operation.
-        val steps = listOf("Corte Laser", "Limpeza", "Emb. Parcial")
+        val steps = listOf(RouteStep("Corte Laser"), RouteStep("Limpeza"), RouteStep("Emb. Parcial"))
         val cutting = listOf(
             Triple(2, 49, 57), Triple(2, 68, 57), Triple(1, 16, 93), Triple(1, 30, 95),
             Triple(
@@ -277,11 +278,16 @@ class WorkbookCommercialTest @Autowired constructor(
         )
         val pieces = cutting.mapIndexed { i, (perKit, perPlate, minutes) ->
             PieceLine(item(Kind.PART, "Peça ${i + 1}"), perKit, steps, piecesPerPlate = perPlate, minutesPerCut = minutes.toBigDecimal())
-        } + PieceLine(item(Kind.PART, "Conferência"), 1, listOf("Checklist", "Embalagem Final", "Etiquetagem"))
+        } +
+            PieceLine(
+                item(Kind.PART, "Conferência"),
+                1,
+                listOf(RouteStep("Checklist"), RouteStep("Embalagem Final"), RouteStep("Etiquetagem")),
+            )
         val missing = item(Kind.MATERIAL, "Insumo sem compra", plate)
         publish(pieces, listOf(MaterialLine(missing, plate, BigDecimal.ONE)))
         fun quoteAtHourlyRate(rate: String): JsonNode {
-            val stages = pieces.flatMap { it.steps }.distinct().map { mapOf("name" to it, "rate" to rate) }
+            val stages = pieces.flatMap { it.steps }.map { it.name }.distinct().map { mapOf("name" to it, "rate" to rate) }
             return call(
                 HttpMethod.POST,
                 "costs/products/$product/versions/1/simulation",

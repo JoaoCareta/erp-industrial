@@ -20,6 +20,7 @@ import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -54,7 +55,7 @@ class IndustrialCostingTest @Autowired constructor(
         val product = item(Kind.PRODUCT, "Kit com duas peças")
         val unit = item(Kind.UNIT, "Placa")
         val material = item(Kind.MATERIAL, "Placa de MDF", item(Kind.CATEGORY, "Madeira"), unit)
-        val steps = listOf("Corte Laser", "Pintura")
+        val steps = listOf(RouteStep("Corte Laser"), RouteStep("Pintura"))
         val house = PieceLine(
             item(Kind.PART, "Casa"),
             2,

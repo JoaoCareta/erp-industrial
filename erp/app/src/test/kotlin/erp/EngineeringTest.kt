@@ -16,6 +16,7 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -95,7 +96,9 @@ class EngineeringTest @Autowired constructor(
         put("catalog/part/${part.id}", part.value.copy(name = "renomeada"))
         val product = item(Kind.PRODUCT)
         val path = "products/${product.id}"
-        val draft: Draft = json.readValue(post("$path/drafts", Sheet(listOf(PieceLine(part.id, 1, listOf("corte"))), emptyList())))
+        val draft: Draft = json.readValue(
+            post("$path/drafts", Sheet(listOf(PieceLine(part.id, 1, listOf(RouteStep("corte")))), emptyList())),
+        )
         mvc.post("/api/units/eduk/catalog/part") {
             with(actor)
             contentType = MediaType.APPLICATION_JSON
@@ -119,7 +122,7 @@ class EngineeringTest @Autowired constructor(
         val material = item(Kind.MATERIAL, ItemInput("MAD", "Madeira", categoryId = category.id, unitId = unit.id))
         val product = item(Kind.PRODUCT)
         val part = item(Kind.PART)
-        post("products/${product.id}/drafts", Sheet(listOf(PieceLine(part.id, 1, listOf("corte"))), emptyList()))
+        post("products/${product.id}/drafts", Sheet(listOf(PieceLine(part.id, 1, listOf(RouteStep("corte")))), emptyList()))
         val spare = item(Kind.PART, ItemInput("SOBRA", "Peça sem uso"))
 
         remove("part/${spare.id}", leader).andExpect { status { isForbidden() } }
@@ -150,11 +153,21 @@ class EngineeringTest @Autowired constructor(
         val path = "products/${product.id}"
         val first =
             Sheet(
-                listOf(PieceLine(part.id, 2, listOf("corte", "pintura"))),
+                listOf(PieceLine(part.id, 2, listOf(RouteStep("corte"), RouteStep("pintura")))),
                 listOf(MaterialLine(material.id, unit.id, "0.50".toBigDecimal())),
             )
         val second = Sheet(
-            listOf(PieceLine(part.id, 4, listOf("corte", "lixa", "pintura"), 3.toBigDecimal(), 20, 40, 5.toBigDecimal())),
+            listOf(
+                PieceLine(
+                    part.id,
+                    4,
+                    listOf(RouteStep("corte"), RouteStep("lixa"), RouteStep("pintura")),
+                    3.toBigDecimal(),
+                    20,
+                    40,
+                    5.toBigDecimal(),
+                ),
+            ),
             listOf(MaterialLine(material.id, unit.id, "0.75".toBigDecimal())),
         )
         val d1: Draft = json.readValue(post("$path/drafts", first))
@@ -190,7 +203,7 @@ class EngineeringTest @Autowired constructor(
         val part = item(Kind.PART)
         val product = item(Kind.PRODUCT)
         val path = "products/${product.id}"
-        fun sheet(pieces: Int) = Sheet(listOf(PieceLine(part.id, pieces, listOf("corte"))), emptyList())
+        fun sheet(pieces: Int) = Sheet(listOf(PieceLine(part.id, pieces, listOf(RouteStep("corte")))), emptyList())
         fun current() = json.readTree(
             mvc.get("/api/units/eduk/$path/draft") { with(actor) }.andExpect { status { isOk() } }.andReturn().response.contentAsString,
         )["draft"]
@@ -225,7 +238,7 @@ class EngineeringTest @Autowired constructor(
                 post(
                     "$path/drafts",
                     Sheet(
-                        listOf(PieceLine(part.id, 2, listOf("corte"))),
+                        listOf(PieceLine(part.id, 2, listOf(RouteStep("corte")))),
                         listOf(MaterialLine(material.id, unit.id, quantity.toBigDecimal())),
                     ),
                 ),
@@ -260,14 +273,14 @@ class EngineeringTest @Autowired constructor(
         val product = item(Kind.PRODUCT)
         val part = item(Kind.PART)
         val id = UUID.randomUUID()
-        val line = PieceLine(part.id, 1, listOf("corte"))
+        val line = PieceLine(part.id, 1, listOf(RouteStep("corte")))
         val sheet = Sheet(listOf(line), emptyList())
         for (bad in listOf(
             sheet.copy(pieces = emptyList()),
             sheet.copy(pieces = listOf(line, line)),
             sheet.copy(pieces = listOf(line.copy(quantity = 0))),
             sheet.copy(pieces = listOf(line.copy(steps = emptyList()))),
-            sheet.copy(pieces = listOf(line.copy(steps = listOf("")))),
+            sheet.copy(pieces = listOf(line.copy(steps = listOf(RouteStep(""))))),
             sheet.copy(pieces = listOf(line.copy(minutesPerCut = (-1).toBigDecimal()))),
         )) {
             assertThrows<DomainError> { sheets.create(GroupId("mundo-eduk"), product.id, bad) }

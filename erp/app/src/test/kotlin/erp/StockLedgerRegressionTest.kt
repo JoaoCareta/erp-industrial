@@ -18,6 +18,7 @@ import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
 import erp.stock.api.MaterialBalances
 import erp.stock.api.MovementKind
 import erp.stock.application.MaterialLedgerService
@@ -100,7 +101,7 @@ class StockLedgerRegressionTest @Autowired constructor(
             GroupId(group),
             productId,
             Sheet(
-                listOf(PieceLine(part, 1, listOf("Corte"))),
+                listOf(PieceLine(part, 1, listOf(RouteStep("Corte")))),
                 emptyList(),
                 StockOutput(material, outputUnit),
             ),
@@ -182,7 +183,7 @@ class StockLedgerRegressionTest @Autowired constructor(
     }
 
     @Test fun assemblyUsesFrozenPartsAndOnlyOutstandingKitsOfAReleasedFinishedOrder() {
-        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(part, 2, listOf("Corte"))), emptyList()))
+        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(part, 2, listOf(RouteStep("Corte")))), emptyList()))
         sheets.publish(GroupId(group), product, draft.id, 1, Actor("teste", "Engenharia"))
         val order = createOrder(product, 2)
         val key = UUID.randomUUID()
@@ -230,7 +231,7 @@ class StockLedgerRegressionTest @Autowired constructor(
     }
 
     private fun publish(perKit: BigDecimal) {
-        val sheet = Sheet(listOf(PieceLine(part, 1, listOf("Corte"))), listOf(MaterialLine(material, unit, perKit)))
+        val sheet = Sheet(listOf(PieceLine(part, 1, listOf(RouteStep("Corte")))), listOf(MaterialLine(material, unit, perKit)))
         val draft = sheets.create(GroupId(group), product, sheet)
         sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"))
     }
