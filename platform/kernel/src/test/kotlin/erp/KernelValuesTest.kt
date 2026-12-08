@@ -156,6 +156,13 @@ class KernelValuesTest {
         assertEquals("https://idp/realms/industrial" to "conta-1", actor.issuer to actor.subject)
         assertEquals(GroupId("grupo"), CatalogChanged(GroupId("grupo")).group)
         assertEquals("Sem custo", Shown.Plain("Sem custo").text)
+        assertEquals("Ana" to true, Shown.Account("Ana", true).let { it.name to it.removed })
+        assertEquals(false, Shown.Account("Ana", false).removed)
+        assertEquals(listOf(true, false), listOf(Shown.ContractUnit(true).kit, Shown.ContractUnit(false).kit))
+        assertEquals(listOf("Corte"), Shown.Reach(listOf("Corte")).sectors)
+        assertEquals(listOf("Ver"), Shown.Granted(listOf("Ver")).actions)
+        assertEquals("Loja", Shown.Label.ReferencePrice("Loja").channel)
+        assertEquals("Loja", Shown.Label.Commission("Loja").channel)
     }
 
     @Test fun reasonDropsInvisibleCharacters() {
