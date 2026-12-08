@@ -18,7 +18,7 @@ import erp.production.api.StageSectors
 import erp.production.domain.ProductionView
 import erp.production.domain.StageCommand
 import erp.production.domain.StageProjection
-import erp.production.domain.finishes
+import erp.production.domain.finishing
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
@@ -101,14 +101,13 @@ class ProductionVisibility(
         return BoardPreview(true, lanes(board(plant, ProductionView.BOARD.projection(sectors(plant), scope), execution.board(plant))))
     }
 
-    /** Uma raia por etapa, na ordem em que aparecem, e a raia Concluído no fim quando alguma peça terminou. */
+    /** Uma raia por etapa, na ordem em que aparecem, e a raia Concluído no fim quando algum trecho que fecha a OS terminou. */
     private fun lanes(work: List<Execution>): List<PreviewLane> {
         val stages = work.flatMap { order -> order.pieces.flatMap { piece -> piece.steps.map { Triple(order, piece, it) } } }
         val lanes = stages.groupBy({ it.third.name }) { (order, piece, step) ->
             step.takeIf { !it.available.isZero }?.let { previewCard(order, piece, it, it.available) }
         }.map { (name, cards) -> PreviewLane(Shown.Plain(name), cards.filterNotNull()) }
-        val finished = stages.filter { (_, piece, step) -> piece.finishes(step) }
-            .map { (order, piece, step) -> previewCard(order, piece, step, step.completed) }
+        val finished = work.flatMap { order -> order.finishing().map { (piece, step) -> previewCard(order, piece, step, step.completed) } }
         return lanes + listOfNotNull(PreviewLane(Shown.Finished, finished).takeIf { finished.isNotEmpty() })
     }
 
@@ -128,7 +127,9 @@ class ProductionVisibility(
     private fun board(plant: PlantId, filter: StageProjection, work: List<Execution>): List<Execution> {
         val visible = work.mapNotNull(filter::execution)
         val requested = visible.filter { order ->
-            order.pieces.any { piece -> piece.steps.any { stage -> FINANCIAL_FIELDS.any { filter.allowsField(it, stage.name) } } }
+            order.pieces.any { piece ->
+                piece.steps.any { stage -> FINANCIAL_FIELDS.any { filter.allowsField(it, stage.name, stage.sectorId) } }
+            }
         }.associate { it.orderId to it.productId }
         if (requested.isEmpty()) return visible
         val amounts = finances.values(plant, requested)
@@ -143,7 +144,7 @@ class ProductionVisibility(
                             steps = piece.steps.map { step ->
                                 step.copy(
                                     fields = entries.filter {
-                                        filter.allowsField(it.field, step.name)
+                                        filter.allowsField(it.field, step.name, step.sectorId)
                                     }.map { PreviewField(it.label, it.value) },
                                 )
                             },

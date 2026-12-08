@@ -7,6 +7,7 @@ import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
 import erp.production.api.OrderView
+import erp.production.api.routeAt
 import erp.shared.kernel.Caps
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
@@ -56,19 +57,15 @@ data class ProductionOrder(
 
     val producesIntermediate get() = output != null
 
-    /**
-     * Roteiro de um índice de peça dos apontamentos: a peça pelo índice e, em `pieces.size`, o roteiro do produto inteiro
-     * (vazio é inexistente). Qualquer outro índice não existe.
-     */
-    fun route(pieceIndex: Int): List<RouteStep>? =
-        if (pieceIndex == pieces.size) productSteps.takeIf { it.isNotEmpty() } else pieces.getOrNull(pieceIndex)?.steps
+    /** Roteiro de um índice de peça dos apontamentos, como em [OrderView.route]. */
+    fun route(pieceIndex: Int) = routeAt(pieces, productSteps, pieceIndex)
 
     /** Kits que a OS ainda pode receber da fábrica: os encomendados menos os que estão com terceiros. */
     fun receivable(withPartners: Long) = quantity - withPartners
 
     fun view() = OrderView(
         id, number, productId, productCode, productName, version, quantity, createdAt, releasedAt, pieces, materials,
-        closedAt, closureReason, output, status,
+        closedAt, closureReason, output, status, productSteps = productSteps,
     )
 
     /** A chave de criação escolhida pelo cliente só pode ser repetida com o mesmo produto, versão e lote. */

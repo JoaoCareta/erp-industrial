@@ -2,6 +2,7 @@ package erp.production.domain
 
 import erp.access.api.Permission
 import erp.access.api.RecordScope
+import erp.production.api.Execution
 import erp.production.api.PieceProgress
 import erp.production.api.ProtectedField
 import erp.production.api.StageProgress
@@ -55,5 +56,12 @@ enum class ProductionView(
     }
 }
 
-/** A raia Concluído recebe a peça na última etapa do roteiro inteiro, quando ela tem peças concluídas. */
-fun PieceProgress.finishes(step: StageProgress) = step == steps.last() && includesLastStep != false && !step.completed.isZero
+/**
+ * A raia Concluído recebe a última etapa, com unidades concluídas, dos trechos que fecham a OS e estão inteiros à vista: o
+ * roteiro do produto, quando existe, ou as peças, como na coluna final de [RoutingProgress.columns].
+ */
+fun Execution.finishing(): List<Pair<PieceProgress, StageProgress>> {
+    val routed = pieces.any { it.product }
+    return pieces.filter { it.product == routed && it.includesLastStep != false }
+        .mapNotNull { piece -> piece.steps.lastOrNull()?.takeUnless { it.completed.isZero }?.let { piece to it } }
+}

@@ -8492,6 +8492,8 @@ export interface components {
             partial: boolean;
             /** @description Indica a visibilidade de custos internos quando aplicável à OS. */
             canSeeInternalCosts?: boolean;
+            /** @description Roteiro do produto, apontado no índice de peça igual ao número de peças; na visão setorial, só as etapas permitidas. Omitido quando a OS não tem. */
+            productSteps?: components["schemas"]["RouteStep"][];
         };
         /** @description Saldos do material na fábrica consultada e extrato em ordem de lançamento. */
         StockBalance: {
@@ -9275,6 +9277,8 @@ export interface components {
             quantity: string;
             /** @description Cartão do roteiro do produto, com o nome do produto. Omitido nas peças. */
             product?: boolean;
+            /** @description Setor gravado na etapa do cartão; omitido na etapa antiga, que resolve o setor pelo nome. */
+            sectorId?: string;
         };
         StageTotal: {
             stage: string | null;

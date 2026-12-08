@@ -152,8 +152,15 @@ class RoutingRulesTest {
     )
     private val painted = listOf(report(0, 0, 8), report(1, 0, 5))
 
-    private fun card(piece: Int, name: String, step: Int?, quantity: String, product: Boolean = false, on: ProductionOrder = kit) =
-        StageCard(on.id, 7, piece, name, step, q(quantity), product)
+    private fun card(
+        piece: Int,
+        name: String,
+        step: Int?,
+        quantity: String,
+        product: Boolean = false,
+        on: ProductionOrder = kit,
+        sector: String? = null,
+    ) = StageCard(on.id, 7, piece, name, step, q(quantity), product, sector)
 
     @Test fun productRouteReceivesTheKitsThePiecesCompleted() {
         val work = RoutingProgress.of(kit, painted)
@@ -218,7 +225,7 @@ class RoutingRulesTest {
         val work = RoutingProgress.of(kit, painted + report(2, 0, 4) + report(2, 1, 3))
         assertEquals(
             listOf(
-                StageTotal("Pintura", listOf(card(0, "A", 0, "12"), card(1, "B", 0, "5"))),
+                StageTotal("Pintura", listOf(card(0, "A", 0, "12", sector = "s1"), card(1, "B", 0, "5", sector = "s2"))),
                 StageTotal("Limpeza", emptyList(), product = true),
                 StageTotal("Embalagem", listOf(card(2, "Vila", 1, "1", product = true)), product = true),
                 StageTotal(null, listOf(card(2, "Vila", null, "3", product = true))),
@@ -229,7 +236,8 @@ class RoutingRulesTest {
 
     @Test fun sameStepWithDifferentSectorsSharesOneColumn() {
         val columns = RoutingProgress.columns(listOf(RoutingProgress.of(kit.copy(productSteps = emptyList()), painted)))
-        assertEquals(StageTotal("Pintura", listOf(card(0, "A", 0, "12"), card(1, "B", 0, "5"))), columns.first())
+        val cards = listOf(card(0, "A", 0, "12", sector = "s1"), card(1, "B", 0, "5", sector = "s2"))
+        assertEquals(StageTotal("Pintura", cards), columns.first())
         assertEquals(listOf("Pintura", null), columns.map { it.stage })
     }
 }

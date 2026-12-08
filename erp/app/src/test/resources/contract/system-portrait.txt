@@ -783,6 +783,7 @@ class|erp.production.api.OrderStatus
 class|erp.production.api.OrderView
 class|erp.production.api.PieceProgress
 class|erp.production.api.PreviewField
+class|erp.production.api.ProductionApiKt
 class|erp.production.api.ProductionOrders
 class|erp.production.api.ProtectedField
 class|erp.production.api.ReceiptRecounted

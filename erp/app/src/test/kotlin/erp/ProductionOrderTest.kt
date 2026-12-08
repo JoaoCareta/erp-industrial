@@ -956,6 +956,77 @@ class ProductionOrderTest @Autowired constructor(
         assertTrue(shift["label"].stringValue().endsWith("Embalagem"), shift["label"].stringValue())
     }
 
+    /** Operador com as [keys] só no [sector] da fábrica. */
+    private fun sectorOperator(sector: String, vararg keys: String): RequestPostProcessor {
+        val member = UUID.randomUUID()
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
+            member,
+            group,
+            System.getenv("OIDC_ISSUER"),
+            member.toString(),
+            "Operador de $sector",
+        )
+        db.update("insert into user_policy(plant_id,account_id) values(?,?)", plant, member)
+        for (key in keys) {
+            db.update(
+                "insert into person_rule(plant_id,account_id,permission_key,sector_id,decision) values(?,?,?,?,'allow')",
+                plant,
+                member,
+                key,
+                sector,
+            )
+        }
+        return user(member)
+    }
+
+    /** Etapas 6: o setor gravado na etapa decide quem vê e aponta, mesmo com um nome de etapa diferente do setor. */
+    @Test fun sectorTeamReportsStepsNamedDifferentlyFromTheSector() {
+        db.update("insert into sector(plant_id,id,name) values(?,'usinagem','Usinagem'),(?,'montagem','Montagem')", plant, plant)
+        val steps = listOf(RouteStep("Furação", "usinagem"), RouteStep("Fresa", "usinagem"), RouteStep("Montagem"))
+        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 1, steps)), emptyList()))
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Direção"))
+        val path = "$base/${UUID.randomUUID()}"
+        put(path, command(kits = 10))
+        put("$path/release")
+        val operator = sectorOperator("usinagem", "board.open", "board.report", "dashboard.open")
+        val board = get("$base/kanban", actor = operator).single()
+        assertEquals(listOf("Furação", "Fresa"), board["pieces"][0]["steps"].values().map { it["name"].stringValue() })
+        put("$path/reports/${UUID.randomUUID()}", work(0, 0, 4), actor = operator)
+        put("$path/reports/${UUID.randomUUID()}", work(0, 1, 3), actor = operator)
+        put("$path/reports/${UUID.randomUUID()}", work(0, 2, 1), 403, operator)
+        val stages = get("/api/units/$plant/dashboard/current/stages", actor = operator)["rows"].values()
+        assertEquals(listOf("Furação", "Fresa"), stages.map { it["stage"].stringValue() })
+        assertEquals(listOf("usinagem"), stages.flatMap { it["cards"].values() }.map { it["sectorId"].stringValue() }.distinct())
+    }
+
+    /** Etapas 6: o roteiro do produto é apontado pelo setor dele, e a fábrica recebe só os kits que a Embalagem terminou. */
+    @Test fun productRouteIsReportedByItsSectorAndBoundsTheKitsReceived() {
+        db.update("insert into sector(plant_id,id,name) values(?,'acabamento','Acabamento')", plant)
+        val sheet = Sheet(
+            listOf(PieceLine(wheel, 4, listOf(RouteStep("Corte")))),
+            emptyList(),
+            productSteps = listOf(RouteStep("Limpeza", "acabamento"), RouteStep("Embalagem", "acabamento")),
+        )
+        val draft = sheets.create(GroupId(group), product, sheet)
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Direção"))
+        val path = "$base/${UUID.randomUUID()}"
+        put(path, command(kits = 10))
+        put("$path/release")
+        finishRouting(path)
+        val packer = sectorOperator("acabamento", "board.open", "board.report")
+        val board = get("$base/kanban", actor = packer).single()["pieces"].values()
+        assertEquals(listOf(true), board.map { it["product"].booleanValue() })
+        assertEquals(listOf("Limpeza", "Embalagem"), board.single()["steps"].values().map { it["name"].stringValue() })
+        put("$path/reports/${UUID.randomUUID()}", work(0, 0, 1), 403, packer)
+        put("$path/reports/${UUID.randomUUID()}", work(1, 0, 10), actor = packer)
+        val packed = put("$path/reports/${UUID.randomUUID()}", work(1, 1, 6), actor = packer)
+        assertEquals("6", packed["pieces"].values().single()["steps"][1]["completed"].stringValue())
+        val receipts = "$path/finished-receipts"
+        put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 7), 409)
+        assertEquals(6, put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 6))["received"].intValue())
+    }
+
     @Test fun cuttingTheVillageConsumesTwelveWhitePlatesOnce() {
         val village = item(Kind.PRODUCT, "Vila Natalina 1 - Vermelha (Montagem Interna)")
         val house = item(Kind.PART, "Casinha Branca")

@@ -137,14 +137,14 @@ object RoutingProgress {
             for (piece in order.pieces) {
                 for (step in piece.steps) {
                     val cards = stages.getOrPut(piece.product to step.name) { mutableListOf() }
-                    if (!step.available.isZero) cards.add(card(order, piece, step.stepIndex, step.available))
+                    if (!step.available.isZero) cards.add(card(order, piece, step, step.available))
                 }
             }
         }
         val finished = board.flatMap { order ->
             val routed = order.pieces.any { it.product }
             order.pieces.filter { it.product == routed }.mapNotNull { piece ->
-                piece.steps.lastOrNull()?.completed?.takeUnless { it.isZero }?.let { card(order, piece, null, it) }
+                piece.steps.lastOrNull()?.takeUnless { it.completed.isZero }?.let { card(order, piece, it, it.completed, finished = true) }
             }
         }
         val (pieces, product) = stages.entries.partition { !it.key.first }
@@ -152,6 +152,16 @@ object RoutingProgress {
         return if (totals.isEmpty()) totals else totals + StageTotal(null, finished)
     }
 
-    private fun card(order: Execution, piece: PieceProgress, step: Int?, quantity: Quantity) =
-        StageCard(order.orderId, order.number, piece.pieceIndex, piece.name, step, quantity, piece.product)
+    /** O cartão da coluna final ([finished]) não tem etapa; o setor segue sendo o da última etapa. */
+    private fun card(order: Execution, piece: PieceProgress, step: StageProgress, quantity: Quantity, finished: Boolean = false) =
+        StageCard(
+            order.orderId,
+            order.number,
+            piece.pieceIndex,
+            piece.name,
+            step.stepIndex.takeUnless { finished },
+            quantity,
+            piece.product,
+            step.sectorId,
+        )
 }
