@@ -18,8 +18,8 @@ from modules import ROOT, modules
 INVENTORY = Path("docs/qa/modularizacao/testes.txt")
 OPENAPI = Path("docs/openapi.json")
 COMMANDS = {"post", "put", "patch", "delete"}
-# Bloco de anotações de uma função de teste; a de concorrência leva @Tag("concurrency") e @Races("PUT /api/...").
-ANNOTATIONS = re.compile(r"((?:@[\w.]+(?:\((?:[^()]|\([^()]*\))*\))?\s*)+)(?:\w+\s+)*fun\b")
+# O teste de concorrência leva @Tag("concurrency") e, logo abaixo, @Races("PUT /api/...").
+RACED = re.compile(r'@Tag\("concurrency"\)\s+@Races\(([^)]*)\)')
 ROUTE = re.compile(r'"([A-Z]+ /[^"]+)"')
 TAG = re.compile(r'@Tag\("(\w+)"\)\s*(?:@\w+(?:\([^)]*\))?\s*)*(?:\w+\s+)*class\s+(\w+)')
 GRADLE_SUITES = {"unit", "architecture", "portrait"}
@@ -54,11 +54,9 @@ def command_routes(root):
 
 
 def raced_routes(root):
-    """As rotas do `@Races(...)` de cada teste que também leva `@Tag("concurrency")`."""
-    blocks = [block for module in modules(root) for source in (module / "src/test/kotlin").rglob("*.kt")
-              for block in ANNOTATIONS.findall(source.read_text(encoding="utf-8"))]
-    return {route for block in blocks if '@Tag("concurrency")' in block and "@Races(" in block
-            for route in ROUTE.findall(block[block.index("@Races("):])}
+    """As rotas do `@Races(...)` logo abaixo do `@Tag("concurrency")` de cada teste."""
+    return {route for module in modules(root) for source in (module / "src/test/kotlin").rglob("*.kt")
+            for routes in RACED.findall(source.read_text(encoding="utf-8")) for route in ROUTE.findall(routes)}
 
 
 def unraced(root):

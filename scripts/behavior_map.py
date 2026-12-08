@@ -17,7 +17,8 @@ from xml.etree import ElementTree
 
 from modules import ROOT, junit_reports
 
-SECTIONS = ("## Telas e ações", "## Rotas", "## Regras de negócio", "## Fatos publicados")
+ROUTES, FACTS = "## Rotas", "## Fatos publicados"
+SECTIONS = ("## Telas e ações", ROUTES, "## Regras de negócio", FACTS)
 OUTSIDE = {"README.md", "telas-producao.md"}
 CODE = re.compile(r"`([^`]+)`")
 # `*` é a rota de erro do Spring (`* /error`), que aceita todo método.
@@ -28,7 +29,7 @@ CONTEXTS = {"access": "acesso.md", "engineering": "engenharia.md", "stock": "est
             "purchasing": "compras.md", "planning": "planejamento.md", "outsourcing": "terceiros.md", "costs": "custos.md",
             "sales": "vendas.md", "dashboard": "painel.md"}
 NEW_ROW = "| `{}` | **a descrever** | **a descrever** | **sem prova** |"
-NEW_ROWS = {"rota": "## Rotas", "fato": "## Fatos publicados"}
+NEW_ROWS = {"rota": ROUTES, "fato": FACTS}
 PORTRAIT = Path("erp/app/src/test/resources/contract/system-portrait.txt")
 SCREEN = re.compile(r"(\S+\.(?:spec|test)\.tsx?) › (.+)")
 
@@ -116,8 +117,8 @@ def places(section, row, pages):
     routes = [" ".join(code.split()).split("?")[0] for code in CODE.findall(row.get("Rota", ""))]
     label = re.split(r" › | \(", row.get("Tela", ""))[0].strip()
     return {
-        "rota": [key for key in routes if ROUTE.fullmatch(key)] if section == "## Rotas" else [],
-        "fato": [simple(code) for code in CODE.findall(row.get("Fato", ""))[:1]] if section == "## Fatos publicados" else [],
+        "rota": [key for key in routes if ROUTE.fullmatch(key)] if section == ROUTES else [],
+        "fato": [simple(code) for code in CODE.findall(row.get("Fato", ""))[:1]] if section == FACTS else [],
         "permissão": CODE.findall(row.get("Ações", "") + row.get("Campos protegidos", "")),
         "página": [pages[label]] if section == "## Telas e ações" and label in pages else [],
     }
