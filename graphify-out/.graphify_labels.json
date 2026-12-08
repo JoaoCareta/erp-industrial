@@ -1,6 +1,5 @@
 {
   "0": "Front: produção",
-  "12": "Front: editor de canais",
   "14": "Script do diretório (Keycloak)",
   "15": "Vendas: persistência",
   "22": "Permissões (access-api)",
@@ -25,7 +24,6 @@
   "123": ".github/workflows: steps",
   "127": "Conceitos: doreturn",
   "129": "frontend/stryker.config.json: stryker.config.json",
-  "137": "Conceitos: app/src/test/kotlin/erp/StageR",
   "147": "erp/app: ModuleGraphTest.kt",
   "156": "erp/app: app/src/test/kotlin/erp/Cutove",
   "157": "platform/web: httpstatus",
@@ -65,7 +63,6 @@
   "241": "frontend/packages/purchasing: purchasing/package.json",
   "243": "compose.yaml: command",
   "244": "compose.yaml: environment",
-  "247": "Conceitos: app/src/test/kotlin/erp/Server",
   "250": ".github/workflows: BASE",
   "251": ".github/workflows: merged-release",
   "254": "compose.yaml: healthcheck",

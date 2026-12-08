@@ -1,16 +1,31 @@
 architecture|erp.BoundariesTest#administrationCommandsCloseThroughTheGate
+architecture|erp.BoundariesTest#balancesAreCountedInTheDomain
+architecture|erp.BoundariesTest#batchesUseInChunk
 architecture|erp.BoundariesTest#contextsHaveNoCycles
 architecture|erp.BoundariesTest#contextsSeeEachOtherOnlyThroughTheirApi
+architecture|erp.BoundariesTest#controllersOnlyConvert
+architecture|erp.BoundariesTest#debitsHaveACeiling
+architecture|erp.BoundariesTest#decimalsTravelTypedInContracts
+architecture|erp.BoundariesTest#docsSitOnTheirDeclaration
 architecture|erp.BoundariesTest#enumsCarryAStableKey
 architecture|erp.BoundariesTest#everyRouteDeclaresItsAuthorization
 architecture|erp.BoundariesTest#httpStaysInWebAdapters
+architecture|erp.BoundariesTest#kernelHelpersAreReused
 architecture|erp.BoundariesTest#layersPointInward
+architecture|erp.BoundariesTest#lintIsNeverSilenced
+architecture|erp.BoundariesTest#mappersOnlyReadColumns
+architecture|erp.BoundariesTest#moneyIsRoundedInTheKernel
 architecture|erp.BoundariesTest#moneyTextLivesInTheKernel
+architecture|erp.BoundariesTest#moneyTravelsTypedInContracts
 architecture|erp.BoundariesTest#noNotNullAssertion
+architecture|erp.BoundariesTest#noQueryInALoop
 architecture|erp.BoundariesTest#onlyTheGatePublishesAccessFacts
 architecture|erp.BoundariesTest#plantTravelsAsPlantId
+architecture|erp.BoundariesTest#refusalsAreBornInTheDomain
 architecture|erp.BoundariesTest#routesReceiveEnumKeysAsText
+architecture|erp.BoundariesTest#screenTextStaysOutOfTheBack
 architecture|erp.BoundariesTest#springFreeTestsAreTagged
+architecture|erp.BoundariesTest#sqlNumbersHaveNames
 architecture|erp.BoundariesTest#sqlStaysInPersistenceAdapters
 architecture|erp.BoundariesTest#transactionsBelongToUseCases
 architecture|erp.BoundariesTest#unitRoutesDeclareTheirModule
@@ -20,34 +35,67 @@ architecture|erp.PermissionKeysTest#aTypoIsCaught
 architecture|erp.PermissionKeysTest#everyPermissionLiteralIsInTheCatalog
 architecture|erp.PermissionKeysTest#theFrontTypesListEveryKeyTheBackSends
 architecture|erp.TableOwnershipTest#eachModuleCreatesOnlyItsOwnTables
+architecture|erp.TableOwnershipTest#everyTableDeclaresItsGrowth
 architecture|erp.TableOwnershipTest#everyTableHasExactlyOneOwner
 architecture|erp.TableOwnershipTest#onlyTheOwnerQueriesItsTables
 architecture|erp.TableOwnershipTest#viewsReadOtherContextsOnlyThroughPublishedViews
 architecture|erp.harness.HarnessSelfTest#administrationCommandsCloseThroughTheGate
+architecture|erp.harness.HarnessSelfTest#balancesAreCountedInTheDomain
+architecture|erp.harness.HarnessSelfTest#batchesUseInChunk
 architecture|erp.harness.HarnessSelfTest#contextsHaveNoCycles
+architecture|erp.harness.HarnessSelfTest#contextsMeetOnlyThroughTheirApi
 architecture|erp.harness.HarnessSelfTest#contextsSeeEachOtherOnlyThroughTheirApi
+architecture|erp.harness.HarnessSelfTest#contractsAndFilesStaySmall
+architecture|erp.harness.HarnessSelfTest#controllersOnlyConvert
+architecture|erp.harness.HarnessSelfTest#debitsHaveACeiling
+architecture|erp.harness.HarnessSelfTest#decimalsTravelTypedInContracts
+architecture|erp.harness.HarnessSelfTest#declaredDependenciesAreTheImportedOnes
+architecture|erp.harness.HarnessSelfTest#docsSitOnTheirDeclaration
 architecture|erp.harness.HarnessSelfTest#eachModuleCreatesOnlyItsOwnTables
 architecture|erp.harness.HarnessSelfTest#enumsCarryAStableKey
 architecture|erp.harness.HarnessSelfTest#everyModuleNumbersItsMigrationsWithoutGapsOrRepeats
 architecture|erp.harness.HarnessSelfTest#everyPermissionLiteralIsInTheCatalog
 architecture|erp.harness.HarnessSelfTest#everyRouteDeclaresItsAuthorization
+architecture|erp.harness.HarnessSelfTest#everyTableDeclaresItsGrowth
 architecture|erp.harness.HarnessSelfTest#everyTableHasExactlyOneOwner
 architecture|erp.harness.HarnessSelfTest#httpStaysInWebAdapters
+architecture|erp.harness.HarnessSelfTest#kernelHelpersAreReused
 architecture|erp.harness.HarnessSelfTest#layersPointInward
+architecture|erp.harness.HarnessSelfTest#lintIsNeverSilenced
+architecture|erp.harness.HarnessSelfTest#mappersOnlyReadColumns
+architecture|erp.harness.HarnessSelfTest#moneyIsRoundedInTheKernel
 architecture|erp.harness.HarnessSelfTest#moneyTextLivesInTheKernel
+architecture|erp.harness.HarnessSelfTest#moneyTravelsTypedInContracts
 architecture|erp.harness.HarnessSelfTest#noNotNullAssertion
+architecture|erp.harness.HarnessSelfTest#noQueryInALoop
+architecture|erp.harness.HarnessSelfTest#noQueryInALoopInTheRepository
+architecture|erp.harness.HarnessSelfTest#noQueryPerRow
 architecture|erp.harness.HarnessSelfTest#onlyTheGatePublishesAccessFacts
 architecture|erp.harness.HarnessSelfTest#onlyTheOwnerQueriesItsTables
 architecture|erp.harness.HarnessSelfTest#plantTravelsAsPlantId
+architecture|erp.harness.HarnessSelfTest#platformNeverDependsOnErp
+architecture|erp.harness.HarnessSelfTest#racesCallTheirRoutes
+architecture|erp.harness.HarnessSelfTest#racesCountOnlyOtherThreads
+architecture|erp.harness.HarnessSelfTest#readsUseAKey
+architecture|erp.harness.HarnessSelfTest#refusalsAreBornInTheDomain
 architecture|erp.harness.HarnessSelfTest#routesReceiveEnumKeysAsText
+architecture|erp.harness.HarnessSelfTest#screenTextStaysOutOfTheBack
 architecture|erp.harness.HarnessSelfTest#springFreeTestsAreTagged
 architecture|erp.harness.HarnessSelfTest#springFreeTestsAreTaggedIgnoresATestConfiguration
+architecture|erp.harness.HarnessSelfTest#sqlNumbersHaveNames
 architecture|erp.harness.HarnessSelfTest#sqlStaysInPersistenceAdapters
 architecture|erp.harness.HarnessSelfTest#theCollationCallbackIsTheOnlyFileOutsideTheModules
 architecture|erp.harness.HarnessSelfTest#theFrontTypesListEveryKeyTheBackSends
 architecture|erp.harness.HarnessSelfTest#transactionsBelongToUseCases
 architecture|erp.harness.HarnessSelfTest#unitRoutesDeclareTheirModule
 architecture|erp.harness.HarnessSelfTest#viewsReadOtherContextsOnlyThroughPublishedViews
+architecture|erp.harness.ModuleGraphTest#apiModulesStayPlain
+architecture|erp.harness.ModuleGraphTest#contextsMeetOnlyThroughTheirApi
+architecture|erp.harness.ModuleGraphTest#contractsAndFilesStaySmall
+architecture|erp.harness.ModuleGraphTest#declaredDependenciesAreTheImportedOnes
+architecture|erp.harness.ModuleGraphTest#everyModuleHoldsCodeOfItsOwnPackages
+architecture|erp.harness.ModuleGraphTest#onlyTheAppDependsOnImplementations
+architecture|erp.harness.ModuleGraphTest#platformNeverDependsOnErp
 architecture|erp.harness.RepoFilesTest#aModuleWithoutSourceFailsInsteadOfPassingEmpty
 architecture|erp.harness.RepoFilesTest#kotlinMainFindsTheApplication
 architecture|erp.harness.RepoFilesTest#packageComesFromThePackageLine
@@ -68,6 +116,7 @@ e2e|engineering.spec.ts#publica V1 e V2 pelas fichas das peças e preserva a com
 e2e|financial.spec.ts#a Gestão abre os lançamentos da expedição e do estorno que somam R$ 320
 e2e|history.spec.ts#histórico após reiniciar a API
 e2e|internal.spec.ts#58 placas aprovadas abastecem outra OS e recebem custo final de cinco reais
+e2e|material-use.spec.ts#98 casinhas cortadas baixam sozinhas um corte de 2 placas e a sobra sai a menos
 e2e|order-shortage.spec.ts#a OS de 200 Vilas com 150 caixas avisa a falta antes de criar e na OS em rascunho
 e2e|order-shortage.spec.ts#liberar mesmo assim a OS de 200 Vilas reserva as 150 caixas e mostra a falta
 e2e|outdated-products.spec.ts#a ficha republicada da peça lista o produto desatualizado e publica a nova versão dele
@@ -423,6 +472,7 @@ portrait|erp.portrait.HttpPortraitTest#readsAndDenialsMatchTheRecordedPortrait
 portrait|erp.portrait.PersonasTest#applicationRunsOnThePortraitClock
 portrait|erp.portrait.PersonasTest#everyPersonaReadsAStableContext
 portrait|erp.portrait.SystemPortraitTest#systemMatchesTheRecordedPortrait
+ui|tests/account-context.test.tsx#a releitura do contexto que não responde expira e a seguinte volta a valer
 ui|tests/catalog-feedback.test.tsx#a aba Matéria-prima abre o cadastro da Engenharia com o tipo certo
 ui|tests/catalog-feedback.test.tsx#a aba Peças abre o cadastro da Engenharia com o tipo certo
 ui|tests/catalog-feedback.test.tsx#a aba Produtos abre o cadastro da Engenharia com o tipo certo
@@ -627,6 +677,7 @@ ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > envia quantid
 ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > recusa quantidade ou minutos fora do formato antes de enviar
 ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > tirar uma etapa do roteiro descarta os minutos dela
 ui|tests/engineering-conversion.test.tsx#a conversão mostra os roteiros lado a lado, leva os itens diretos à escolha e cria só os rascunhos
+ui|tests/engineering-conversion.test.tsx#a conversão mostra que está consultando enquanto a proposta não chega
 ui|tests/engineering-conversion.test.tsx#a peça com ficha publicada usa essa ficha por padrão, sem rascunho; criar rascunho novo é escolha explícita
 ui|tests/engineering-conversion.test.tsx#a quantidade inválida não sai da tela e a recusa diz de qual peça é; cancelar volta à ficha
 ui|tests/engineering-conversion.test.tsx#quem não edita fichas não vê a conversão
@@ -644,6 +695,7 @@ ui|tests/engineering-editor.test.tsx#cancelar Novo fecha o cadastro e mantém as
 ui|tests/engineering-editor.test.tsx#cancelar a composição volta à publicação e preserva somente o rascunho salvo
 ui|tests/engineering-editor.test.tsx#cancelar a primeira composição permite recomeçar no mesmo produto
 ui|tests/engineering-editor.test.tsx#classifica um material já cadastrado como subproduto
+ui|tests/engineering-editor.test.tsx#com peça sem ficha publicada, o custo do kit fica fora da tela até publicar a ficha
 ui|tests/engineering-editor.test.tsx#o rascunho salvo mostra os materiais e os minutos do kit calculados e o custo do kit
 ui|tests/engineering-editor.test.tsx#o roteiro da linha antiga oferece os setores-etapa da fábrica e inclui etapa nova sem enviar a ficha
 ui|tests/engineering-part.test.tsx#a etapa nova digitada numa peça vira opção na outra; tirá-la do roteiro volta o insumo ao padrão
@@ -1218,6 +1270,7 @@ unit|erp.shared.web.ValueJsonTest#shownLabelsAreWrittenHere
 unit|erp.shared.web.ValueJsonTest#shownMoneyIsWrittenInBrazilianPortugueseWithThousands
 unit|erp.shared.web.ValueJsonTest#valuesTravelAsDecimalText
 unit|erp.stock.application.MaterialWindowQueryTest#aWindowOfOneMaterialReadsOnlyThatMaterial
+unit|erp.stock.application.ReleaseLocksTest#theClosureLocksEveryAccountOfTheOrderInOneRead
 unit|erp.stock.domain.PartStockRulesTest#aPartBalanceAddsTheRoutingAndManualMovesAndTakesWhatSeparationsUsed
 unit|erp.stock.domain.PartStockRulesTest#aPartDetailSplitsWhereThePhysicalCameFrom
 unit|erp.stock.domain.PartStockRulesTest#movesApplyTheirEffectWithinFreeAndManualReserve
