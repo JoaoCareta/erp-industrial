@@ -23,7 +23,7 @@ select r.plant_id,'production.read','stage',r.request_id,r.order_id,
     concat_ws(' · ',o.product_name,n.piece_name,n.stage),
     r.occurred_at,r.quantity,'peças',null,r.order_id from production_stage_report r
     join production_order o on o.plant_id=r.plant_id and o.id=r.order_id
-    join production_stage_name n on n.plant_id=r.plant_id and n.request_id=r.request_id
+    join production_stage_name n on n.plant_id=r.plant_id and n.order_id=r.order_id and n.request_id=r.request_id
 union all
 select r.plant_id,'production.read','finished',r.request_id,r.order_id,o.product_name,r.received_at,r.quantity,'kits',null,r.order_id
     from finished_kit_receipt r join production_order o on o.plant_id=r.plant_id and o.id=r.order_id

@@ -949,7 +949,9 @@ class ProductionOrderTest @Autowired constructor(
             System.getenv("OIDC_ISSUER"),
             account.toString(),
         )
-        assertEquals("Embalagem", get("$base/reports").values().single()["stage"].stringValue())
+        val entry = get("$base/reports").values().single()
+        assertEquals("Embalagem", entry["stage"].stringValue())
+        assertEquals("Carrinho de madeira", entry["piece"].stringValue())
         val shift = get("/api/units/$plant/dashboard?$ANY_YEAR").single { it["kind"].stringValue() == "stage" }
         assertTrue(shift["label"].stringValue().endsWith("Embalagem"), shift["label"].stringValue())
     }

@@ -18,6 +18,7 @@ import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -61,6 +62,15 @@ class RoutingRulesTest {
     private fun pieces(count: Long) = Quantity.of(count.toBigDecimal())
 
     private fun q(text: String) = Quantity.of(text.toBigDecimal())
+
+    @Test fun routeIsThePieceStepsOrTheProductStepsAfterTheLastPiece() {
+        val packing = listOf(RouteStep("Embalagem"))
+        assertEquals(order.pieces[1].steps, order.route(1))
+        assertNull(order.route(order.pieces.size))
+        assertEquals(packing, order.copy(productSteps = packing).route(order.pieces.size))
+        assertNull(order.copy(productSteps = packing).route(order.pieces.size + 1))
+        assertNull(order.route(-1))
+    }
 
     @Test fun eachStepReceivesWhatThePreviousOneCompleted() {
         val expected = Execution(

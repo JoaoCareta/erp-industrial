@@ -63,9 +63,9 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
 
     override fun recent(plant: PlantId, limit: Int): List<StageReportEntry> = db.query(
         """select r.*,o.plant_number as number,
-            coalesce(n.piece_name,'') as piece_name,coalesce(n.stage,'') as stage
+            coalesce(n.piece_name,o.product_name) as piece_name,coalesce(n.stage,'') as stage
             from stage_report_author r join production_order o on o.plant_id=r.plant_id and o.id=r.order_id
-            join production_stage_name n on n.plant_id=r.plant_id and n.request_id=r.request_id
+            join production_stage_name n on n.plant_id=r.plant_id and n.order_id=r.order_id and n.request_id=r.request_id
             where r.plant_id=? order by r.sequence_id desc limit ?""",
         { row, _ ->
             val r = report(row)
