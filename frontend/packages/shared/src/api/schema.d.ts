@@ -8443,7 +8443,7 @@ export interface components {
             name: string;
             /** Format: int32 */
             perKit: number;
-            steps: string[];
+            steps: components["schemas"]["RouteStep"][];
             /** Format: uuid */
             partId?: string | null;
         };

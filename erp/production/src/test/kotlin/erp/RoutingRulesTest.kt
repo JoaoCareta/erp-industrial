@@ -15,6 +15,7 @@ import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -31,7 +32,11 @@ class RoutingRulesTest {
     private val mdf = OrderMaterial(UUID.randomUUID(), "MDF", UUID.randomUUID(), "pl", q("0.5"), q("5"))
     private val order = ProductionOrder(
         UUID.randomUUID(), 7, UUID.randomUUID(), "VN1", "Vila", 1, 10, now, now,
-        listOf(OrderPiece("Casinha", 2, listOf("Corte", "Pintura")), OrderPiece("Roda", 1, listOf("Corte"))), listOf(mdf),
+        listOf(
+            OrderPiece("Casinha", 2, listOf(RouteStep("Corte"), RouteStep("Pintura"))),
+            OrderPiece("Roda", 1, listOf(RouteStep("Corte"))),
+        ),
+        listOf(mdf),
     )
 
     private fun report(piece: Int, step: Int, quantity: Int, lost: Int = 0, used: String? = null) = StageReport(

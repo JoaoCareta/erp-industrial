@@ -863,6 +863,97 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("A unidade de estoque difere da unidade da ficha publicada", refused["error"].stringValue())
     }
 
+    /** Etapas 4: a OS gravada com o roteiro em texto (formato antigo) continua apontando e aparecendo nas leituras. */
+    @Test fun ordersCreatedWithTextStepsStillReportAndShowTheirStages() {
+        publish()
+        val order = UUID.randomUUID()
+        val path = "$base/$order"
+        put(path, command(kits = 10))
+        val part = db.queryForObject(
+            "select json_unquote(json_extract(pieces,'$[0].partId')) from production_order where id=?",
+            String::class.java,
+            order,
+        )
+        db.update(
+            "update production_order set pieces=?,product_steps=null where id=?",
+            """[{"name":"Roda","perKit":4,"steps":["Corte","Montagem"],"partId":"$part"}]""",
+            order,
+        )
+        put("$path/release")
+        put("$path/reports/${UUID.randomUUID()}", work(quantity = 3))
+        assertEquals("Corte", get("$base/reports").values().single()["stage"].stringValue())
+        assertEquals(
+            listOf("Corte", "Montagem"),
+            get("$base/kanban").single()["pieces"][0]["steps"].values().map {
+                it["name"].stringValue()
+            },
+        )
+        val shift = get("/api/units/$plant/dashboard?$ANY_YEAR").single { it["kind"].stringValue() == "stage" }
+        assertTrue(shift["label"].stringValue().endsWith("Roda · Corte"), shift["label"].stringValue())
+    }
+
+    /** Etapas 4: a OS copia o roteiro do produto e reserva a tinta das etapas somada à da lista do produto. */
+    @Test fun orderCopiesProductStepsAndSummedMaterials() {
+        val paint = plate()
+        val litre = RouteStep("Pintura", null, listOf(paintOf(paint, "0.1")))
+        val finish = RouteStep("Acabamento", null, listOf(paintOf(paint, "0.2")))
+        val sheet = Sheet(
+            listOf(PieceLine(wheel, 1, listOf(litre, finish))),
+            listOf(MaterialLine(paint, unit, "0.5".toBigDecimal())),
+            productSteps = listOf(RouteStep("Embalagem")),
+        )
+        val draft = sheets.create(GroupId(group), product, sheet)
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Direção"))
+        open(paint)
+        val order = UUID.randomUUID()
+        put("$base/$order", command(kits = 10))
+        put("$base/$order/release")
+        balances(paint, "100", "8", "92")
+        val stored = db.queryForObject("select product_steps from production_order where id=?", String::class.java, order)
+        assertEquals(listOf("Embalagem"), json.readTree(stored).values().map { it["name"].stringValue() })
+        val steps = db.queryForObject(
+            "select json_extract(pieces,'$[0].steps') from production_order where id=?",
+            String::class.java,
+            order,
+        )
+        assertEquals(listOf("Pintura", "Acabamento"), json.readTree(steps).values().map { it["name"].stringValue() })
+    }
+
+    private fun paintOf(material: UUID, quantity: String) = erp.shared.kernel.StepParameter(
+        erp.shared.kernel.ParameterKind.MATERIAL,
+        "Tinta",
+        materialId = material,
+        unitId = unit,
+        quantity = quantity.toBigDecimal(),
+    )
+
+    /** Etapas 4: o apontamento do roteiro do produto (peça de índice `pieces.size`) mostra o nome da etapa no histórico. */
+    @Test fun reportHistoryNamesProductSteps() {
+        val sheet = Sheet(
+            listOf(PieceLine(wheel, 1, listOf(RouteStep("Corte")))),
+            emptyList(),
+            productSteps = listOf(RouteStep("Embalagem")),
+        )
+        val draft = sheets.create(GroupId(group), product, sheet)
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Direção"))
+        val order = UUID.randomUUID()
+        put("$base/$order", command(kits = 10))
+        put("$base/$order/release")
+        // O apontamento do produto só chega pelo roteiro na Etapa 5; aqui a linha entra direto, como o banco a guardará.
+        db.update(
+            """insert into production_stage_report(plant_id,order_id,request_id,piece_index,step_index,quantity,lost,actor_name,
+            actor_issuer,actor_subject,occurred_at) values(?,?,?,1,0,2,0,'Direção de teste',?,?,utc_timestamp(6))""",
+            plant,
+            order,
+            UUID.randomUUID(),
+            System.getenv("OIDC_ISSUER"),
+            account.toString(),
+        )
+        assertEquals("Embalagem", get("$base/reports").values().single()["stage"].stringValue())
+        val shift = get("/api/units/$plant/dashboard?$ANY_YEAR").single { it["kind"].stringValue() == "stage" }
+        assertTrue(shift["label"].stringValue().endsWith("Embalagem"), shift["label"].stringValue())
+    }
+
     @Test fun cuttingTheVillageConsumesTwelveWhitePlatesOnce() {
         val village = item(Kind.PRODUCT, "Vila Natalina 1 - Vermelha (Montagem Interna)")
         val house = item(Kind.PART, "Casinha Branca")
@@ -3239,7 +3330,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(1, draft["number"].longValue())
         assertEquals("Carrinho de madeira", draft["productName"].stringValue())
         val piece = draft["pieces"].single()
-        assertEquals(listOf("Corte", "Montagem"), piece["steps"].toList().map { it.stringValue() })
+        assertEquals(listOf("Corte", "Montagem"), piece["steps"].toList().map { it["name"].stringValue() })
         assertEquals(4, piece["perKit"].intValue())
         assertEquals("0.3", draft["materials"].single()["perKit"].stringValue())
         assertEquals("30", draft["materials"].single()["required"].stringValue())

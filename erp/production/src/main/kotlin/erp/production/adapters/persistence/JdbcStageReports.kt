@@ -4,6 +4,7 @@ import erp.production.api.Consumption
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
+import erp.production.api.StageRef
 import erp.production.api.StageReport
 import erp.production.api.StageReportEntry
 import erp.production.application.KitReceiptRepository
@@ -62,9 +63,9 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
 
     override fun recent(plant: PlantId, limit: Int): List<StageReportEntry> = db.query(
         """select r.*,o.plant_number as number,
-            coalesce(json_unquote(json_extract(o.pieces,concat('${'$'}[',r.piece_index,'].name'))),'') as piece_name,
-            coalesce(json_unquote(json_extract(o.pieces,concat('${'$'}[',r.piece_index,'].steps[',r.step_index,']'))),'') as stage
+            coalesce(n.piece_name,'') as piece_name,coalesce(n.stage,'') as stage
             from stage_report_author r join production_order o on o.plant_id=r.plant_id and o.id=r.order_id
+            join production_stage_name n on n.plant_id=r.plant_id and n.request_id=r.request_id
             where r.plant_id=? order by r.sequence_id desc limit ?""",
         { row, _ ->
             val r = report(row)
@@ -92,21 +93,20 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
         plant.value,
     )
 
-    override fun stageNames(plant: PlantId, reports: Collection<Pair<UUID, UUID>>): Map<Pair<UUID, UUID>, String> {
+    override fun stageNames(plant: PlantId, reports: Collection<Pair<UUID, UUID>>): Map<Pair<UUID, UUID>, StageRef> {
         val wanted = reports.toSet()
         return wanted.map { it.second }.distinct().chunked(IN_CHUNK).flatMap { requests ->
             db.query(
-                """select r.order_id,r.request_id,json_unquote(json_extract(o.pieces,
-                concat('${'$'}[',r.piece_index,'].steps[',r.step_index,']'))) as stage from production_stage_report r
-                join production_order o on o.plant_id=r.plant_id and o.id=r.order_id
-                where r.plant_id=? and r.request_id in (${requests.joinToString(",") { "?" }})""",
+                """select order_id,request_id,stage,sector_id from production_stage_name
+                where plant_id=? and request_id in (${requests.joinToString(",") { "?" }})""",
                 { row, _ ->
-                    (row.getObject("order_id", UUID::class.java) to row.getObject("request_id", UUID::class.java)) to row.getString("stage")
+                    val stage = row.getString("stage")?.let { StageRef(it, row.getString("sector_id")) }
+                    (row.getObject("order_id", UUID::class.java) to row.getObject("request_id", UUID::class.java)) to stage
                 },
                 plant.value,
                 *requests.toTypedArray(),
             )
-        }.filter { it.first in wanted && it.second != null }.toMap()
+        }.mapNotNull { (key, stage) -> stage?.let { key to it } }.filter { it.first in wanted }.toMap()
     }
 
     override fun insert(

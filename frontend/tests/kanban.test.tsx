@@ -267,7 +267,7 @@ test("ligação entre OS e quadro preserva a seleção e mostra as reservas apó
     version: 1,
     createdAt: report.occurredAt,
     releasedAt: report.occurredAt,
-    pieces: [{ name: "Casinha Branca", perKit: 2, steps: ["Corte Laser", "Limpeza"] }],
+    pieces: [{ name: "Casinha Branca", perKit: 2, steps: [{ name: "Corte Laser" }, { name: "Limpeza" }] }],
     materials: [{ ...initial.materials[0], perKit: "0.2", required: "30" }],
   };
   let reads = 0;

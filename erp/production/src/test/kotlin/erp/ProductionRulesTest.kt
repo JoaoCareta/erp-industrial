@@ -22,6 +22,7 @@ import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
 import erp.stock.api.Separation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -42,7 +43,7 @@ class ProductionRulesTest {
     private val output = OrderOutput(UUID.randomUUID(), "MDF-C", "MDF cortado", UUID.randomUUID(), "UN")
     private val draft = ProductionOrder(
         UUID.randomUUID(), 7, UUID.randomUUID(), "VN1", "Vila", 1, 10, now, null,
-        listOf(OrderPiece("Casinha", 2, listOf("Corte"))), emptyList(),
+        listOf(OrderPiece("Casinha", 2, listOf(RouteStep("Corte")))), emptyList(),
     )
     private val released = draft.copy(releasedAt = now)
     private val intermediate = released.copy(output = output)
@@ -132,9 +133,12 @@ class ProductionRulesTest {
         val (wheel, roof) = id() to id()
         val routed = released.copy(
             id = id(),
-            pieces = listOf(OrderPiece("Roda", 4, listOf("Corte", "Montagem"), wheel), OrderPiece("Teto", 1, listOf("Corte"), roof)),
+            pieces = listOf(
+                OrderPiece("Roda", 4, listOf(RouteStep("Corte"), RouteStep("Montagem")), wheel),
+                OrderPiece("Teto", 1, listOf(RouteStep("Corte")), roof),
+            ),
         )
-        val legacy = released.copy(id = id(), pieces = listOf(OrderPiece("Roda", 4, listOf("Corte"))))
+        val legacy = released.copy(id = id(), pieces = listOf(OrderPiece("Roda", 4, listOf(RouteStep("Corte")))))
         assertFalse(routed.lacksPartIds())
         assertTrue(legacy.lacksPartIds())
         val progress = mapOf(
@@ -175,7 +179,10 @@ class ProductionRulesTest {
     /** Auditoria N1: a conferência interna não passa do que a última etapa de cada peça concluiu. */
     @Test fun kitReceiptsStopAtWhatTheLastStepFinished() {
         val twoSteps = released.copy(
-            pieces = listOf(OrderPiece("Casinha", 2, listOf("Corte", "Montagem")), OrderPiece("Teto", 1, listOf("Corte"))),
+            pieces = listOf(
+                OrderPiece("Casinha", 2, listOf(RouteStep("Corte"), RouteStep("Montagem"))),
+                OrderPiece("Teto", 1, listOf(RouteStep("Corte"))),
+            ),
         )
         fun report(piece: Int, step: Int, quantity: Int) = StageReport(UUID.randomUUID(), piece, step, quantity, null, null, now)
         assertEquals(0L, RoutingProgress.finished(twoSteps, emptyList()))
@@ -190,7 +197,7 @@ class ProductionRulesTest {
         // Peça sem etapa ou sem quantidade por kit não limita; sem nenhuma etapa no roteiro, vale o lote inteiro.
         val loose = twoSteps.copy(
             pieces =
-            twoSteps.pieces + OrderPiece("Adesivo", 1, emptyList()) + OrderPiece("Brinde", 0, listOf("Corte")),
+            twoSteps.pieces + OrderPiece("Adesivo", 1, emptyList()) + OrderPiece("Brinde", 0, listOf(RouteStep("Corte"))),
         )
         assertEquals(4L, RoutingProgress.finished(loose, assembled))
         val noRouting = released.copy(pieces = listOf(OrderPiece("Adesivo", 1, emptyList())))
@@ -287,7 +294,7 @@ class ProductionRulesTest {
         val now = Instant.parse("2026-12-02T12:00:00Z")
         val order = ProductionOrder(
             id(), 2, id(), "VN1", "Vila", 1, 150, now, now,
-            listOf(OrderPiece("Casinha Branca", 2, listOf("Corte Laser", "Limpeza"))), emptyList(),
+            listOf(OrderPiece("Casinha Branca", 2, listOf(RouteStep("Corte Laser"), RouteStep("Limpeza")))), emptyList(),
         )
         val cut = StageReport(id(), 0, 0, 60, null, "Operador", now, lost = 4)
         val execution = RoutingProgress.of(order, listOf(cut))

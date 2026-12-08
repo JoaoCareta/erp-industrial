@@ -67,7 +67,7 @@ it("confere lote, quantidades e roteiro impresso contra as doze linhas da ordem 
     createdAt: "2026-11-28T12:00:00Z",
     releasedAt: null,
     materials: [],
-    pieces: pieces.map((p) => ({ name: p.name, perKit: p.quantity, steps: p.steps })),
+    pieces: pieces.map((p) => ({ name: p.name, perKit: p.quantity, steps: p.steps.map((name) => ({ name })) })),
   };
   const api = async (path: string) => {
     expect(path).toBe("production-orders/order");

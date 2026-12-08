@@ -37,7 +37,7 @@ class StageProjection(
      */
     fun reportSector(order: OrderView, command: StageCommand, reading: RecordScope, writing: RecordScope): String? {
         val whole = reading.unrestricted && writing.unrestricted
-        val stage = order.pieces.getOrNull(command.pieceIndex)?.steps?.getOrNull(command.stepIndex)
+        val stage = order.pieces.getOrNull(command.pieceIndex)?.steps?.getOrNull(command.stepIndex)?.name
             ?: if (whole) throw DomainError.Invalid("Etapa ausente no roteiro da peça") else forbidden()
         val outsideSector = !writing.unrestricted && !inSector(stage) { writing.allows(it) }
         if (!permits(stage) || outsideSector) forbidden()
@@ -49,7 +49,7 @@ class StageProjection(
     fun order(order: OrderView): OrderView? {
         if (unrestricted) return fullOrder(order)
         val pieces = order.pieces.mapNotNull { piece ->
-            val steps = piece.steps.filter(::permits)
+            val steps = piece.steps.filter { permits(it.name) }
             if (steps.isEmpty()) null else piece.copy(steps = steps)
         }
         if (pieces.isEmpty()) return null

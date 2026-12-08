@@ -22,6 +22,7 @@ import erp.production.domain.finishes
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -80,7 +81,7 @@ class StageProjectionTest {
     private val output = OrderOutput(UUID.randomUUID(), "INT", "Intermediário", UUID.randomUUID(), "un")
     private val order = OrderView(
         UUID.randomUUID(), 7, UUID.randomUUID(), "KIT", "Carrinho", 1, 6, Instant.EPOCH, Instant.EPOCH,
-        listOf(OrderPiece("Roda", 4, listOf("Corte", "Pintura")), OrderPiece("Eixo", 1, listOf("Corte"))),
+        listOf(OrderPiece("Roda", 4, listOf(RouteStep("Corte"), RouteStep("Pintura"))), OrderPiece("Eixo", 1, listOf(RouteStep("Corte")))),
         listOf(OrderMaterial(UUID.randomUUID(), "MDF", UUID.randomUUID(), "pl", q("1"), q("6"))),
         closureReason = "Concluída", output = output, status = OrderStatus.CLOSED,
     )
@@ -90,7 +91,7 @@ class StageProjectionTest {
         val painter = StageProjection(labels, false, { it == "paint" }, costs)
         assertEquals(
             order.copy(
-                pieces = listOf(OrderPiece("Roda", 4, listOf("Pintura"))),
+                pieces = listOf(OrderPiece("Roda", 4, listOf(RouteStep("Pintura")))),
                 materials = emptyList(),
                 closureReason = null,
                 output = null,

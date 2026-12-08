@@ -60,7 +60,7 @@ object RoutingProgress {
                 steps.mapIndexed { stepIndex, step ->
                     StageProgress(
                         stepIndex,
-                        piece.steps[stepIndex],
+                        piece.steps[stepIndex].name,
                         Quantity.of(step.available.toBigDecimal()),
                         Quantity.of(step.done.toBigDecimal()),
                         lost = Quantity.of(step.lost.toBigDecimal()),

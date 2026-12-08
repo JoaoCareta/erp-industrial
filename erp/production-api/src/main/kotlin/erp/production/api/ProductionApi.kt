@@ -9,6 +9,7 @@ import erp.shared.kernel.Money
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
 import erp.shared.kernel.Shown
 import java.time.Instant
 import java.util.Locale
@@ -26,7 +27,7 @@ enum class OrderStatus(override val key: String) : Keyed {
 }
 
 /** Peça do roteiro copiada da ficha publicada no momento da criação da OS. */
-data class OrderPiece(val name: String, val perKit: Int, val steps: List<String>, val partId: UUID? = null)
+data class OrderPiece(val name: String, val perKit: Int, val steps: List<RouteStep>, val partId: UUID? = null)
 
 /** Intermediário que a OS abastece no estoque, copiado da ficha publicada. */
 data class OrderOutput(val materialId: UUID, val materialCode: String, val materialName: String, val unitId: UUID, val unitCode: String)
@@ -213,9 +214,12 @@ class StageSectors(sectors: List<Pair<String, String>>) {
 interface StageLocator {
     fun sectors(plant: PlantId): StageSectors
 
-    /** Nome da etapa de cada apontamento, pela OS e pela chave do apontamento. */
-    fun reportStages(plant: PlantId, reports: Collection<Pair<UUID, UUID>>): Map<Pair<UUID, UUID>, String>
+    /** Etapa de cada apontamento (nome e setor), pela OS e pela chave do apontamento. */
+    fun reportStages(plant: PlantId, reports: Collection<Pair<UUID, UUID>>): Map<Pair<UUID, UUID>, StageRef>
 }
+
+/** Etapa de um apontamento: o nome e o setor gravado nela; o setor é nulo na OS antiga, que só guardava o nome. */
+data class StageRef(val name: String, val sectorId: String?)
 
 /** Colunas do Kanban por etapa. */
 fun interface StageTotals {

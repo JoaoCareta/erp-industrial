@@ -162,7 +162,9 @@ class ShiftQuery(
     private fun bySector(plant: PlantId, rows: List<ShiftEventRow>, dashboard: RecordScope, board: RecordScope): List<ShiftEventRow> {
         val names = stages.reportStages(plant, rows.filter { it.kind == ShiftEventKind.STAGE }.mapNotNull { it.report })
         val sectors = stages.sectors(plant)
-        return rows.filter { row -> row.kind.shownAt(row.report?.let(names::get)?.let(sectors::resolve), dashboard, board) }
+        return rows.filter { row ->
+            row.kind.shownAt(row.report?.let(names::get)?.let { it.sectorId ?: sectors.resolve(it.name) }, dashboard, board)
+        }
     }
 }
 

@@ -30,7 +30,7 @@ export type Order = CreateOrder & {
   createdAt: string;
   releasedAt: string | null;
   materials: OrderMaterial[];
-  pieces: { name: string; perKit: number; steps: string[] }[];
+  pieces: { name: string; perKit: number; steps: { name: string; sectorId?: string | null }[] }[];
   output?: OutputMaterial | null;
 };
 export type Correction = { id: string; orderId: string; state: string; reason: string };

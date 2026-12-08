@@ -30,7 +30,7 @@ export function OrderPieces({ order }: Readonly<{ order: Order }>) {
               <th>{piece.name}</th>
               <td>{piece.perKit}</td>
               <td>{displayInteger(piecesInLot(piece.perKit, order.quantity))}</td>
-              <td>{piece.steps.join(" → ")}</td>
+              <td>{piece.steps.map((step) => step.name).join(" → ")}</td>
               <td className="routing-signature" />
             </tr>
           ))}
@@ -47,8 +47,8 @@ export function OrderPieces({ order }: Readonly<{ order: Order }>) {
                 <small>{displayInteger(piecesInLot(piece.perKit, order.quantity))} no lote</small>
               </span>
               <ol aria-label={"Roteiro de " + piece.name}>
-                {keyed(piece.steps, (step) => step).map(({ key: stepKey, item: step }) => (
-                  <li key={stepKey}>{step}</li>
+                {keyed(piece.steps, (step) => step.name).map(({ key: stepKey, item: step }) => (
+                  <li key={stepKey}>{step.name}</li>
                 ))}
               </ol>
             </li>

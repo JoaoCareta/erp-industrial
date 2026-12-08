@@ -10,6 +10,7 @@ import erp.production.api.OrderView
 import erp.shared.kernel.Caps
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
@@ -44,6 +45,7 @@ data class ProductionOrder(
     val closedAt: Instant? = null,
     val closureReason: String? = null,
     val output: OrderOutput? = null,
+    val productSteps: List<RouteStep> = emptyList(),
 ) {
     val status: OrderStatus
         get() = when {
@@ -53,6 +55,13 @@ data class ProductionOrder(
         }
 
     val producesIntermediate get() = output != null
+
+    /**
+     * Roteiro de um índice de peça dos apontamentos: a peça pelo índice e, em `pieces.size`, o roteiro do produto inteiro
+     * (vazio é inexistente). Qualquer outro índice não existe.
+     */
+    fun route(pieceIndex: Int): List<RouteStep>? =
+        if (pieceIndex == pieces.size) productSteps.takeIf { it.isNotEmpty() } else pieces.getOrNull(pieceIndex)?.steps
 
     /** Kits que a OS ainda pode receber da fábrica: os encomendados menos os que estão com terceiros. */
     fun receivable(withPartners: Long) = quantity - withPartners

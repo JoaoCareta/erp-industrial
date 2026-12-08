@@ -18,7 +18,7 @@ const draft = {
   createdAt: "2026-11-27T12:30:00Z",
   releasedAt: null,
   materials: [{ materialId: "mdf", name: "Placa de MDF", unitCode: "PL", perKit: "0.30", required: "30" }],
-  pieces: [{ name: "Roda", perKit: 4, steps: ["Corte", "Pintura"] }],
+  pieces: [{ name: "Roda", perKit: 4, steps: [{ name: "Corte" }, { name: "Pintura" }] }],
 };
 const released = { ...draft, status: "released", releasedAt: "2026-11-27T14:00:00Z" };
 const base = "production-orders";
@@ -74,7 +74,12 @@ async function enter(label: string, value: string) {
   fireEvent.change(await screen.findByLabelText(label), { target: { value } });
 }
 test("a impressão de uma OS setorial usa apenas seu roteiro e omite os totais de materiais da unidade", async () => {
-  const partial = { ...released, partial: true, materials: [], pieces: [{ ...draft.pieces[0], steps: ["Pintura"] }] };
+  const partial = {
+    ...released,
+    partial: true,
+    materials: [],
+    pieces: [{ ...draft.pieces[0], steps: [{ name: "Pintura" }] }],
+  };
   const print = vi.fn();
   vi.stubGlobal("print", print);
   portal((path) => (path === base ? page([partial]) : partial), ["production.read"]);
