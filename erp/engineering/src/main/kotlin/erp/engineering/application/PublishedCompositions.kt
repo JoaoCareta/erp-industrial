@@ -59,13 +59,14 @@ class PublishedCompositions(
 
     /**
      * O kit pela versão: cada peça pela ficha dela é uma linha sem unidade, pela quantidade por kit, com a ficha congelada em
-     * [ItemComposition.parts]; os itens diretos, pela quantidade por kit; os minutos, só os das linhas do formato antigo.
+     * [ItemComposition.parts]; o consumo da ficha (itens diretos e materiais das etapas), pela quantidade por kit; os minutos,
+     * os das linhas do formato antigo e os do roteiro do produto.
      */
     private fun PublicationSnapshot.kit(item: UUID, version: Int?): ItemComposition {
         val perPart = sheet.pieces.zip(parts).filterNot { (line, _) -> line.routed() }.map { (line, part) ->
             CompositionInput(part.id, part.value.code, part.value.name, null, null, Quantity.of(line.quantity.toBigDecimal()))
         }
-        val direct = sheet.materials.zip(materials) { line, names -> input(names, line.materialId, line.unitId, line.quantity) }
+        val direct = sheet.materialTotals().zip(materials) { line, names -> input(names, line.materialId, line.unitId, line.quantity) }
         val minutes = stageMinutes(sheet.pieces.filter(PieceLine::routed)).mapValues { Quantity.of(it.value) }
         val frozen = partSheets.map { it.snapshot.composition(it.snapshot.part.id, it.version) }
         return ItemComposition(item, version, perPart + direct, minutes, frozen)
