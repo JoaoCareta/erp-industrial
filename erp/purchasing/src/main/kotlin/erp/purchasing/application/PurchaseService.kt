@@ -27,6 +27,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.UUID
 
 /** Filtros do histórico de compras; nulos não filtram. [supplier] acha o texto em qualquer parte do fornecedor. */
@@ -101,8 +102,12 @@ class PurchaseService(
         )
     }
 
-    override fun unitCosts(plant: PlantId, method: PriceMethod, materials: Set<UUID>): Map<UUID, UnitCost> =
-        PurchaseMath.unitCosts(if (method == PriceMethod.LAST) lastPurchases(plant, materials) else standing(plant, materials), method)
+    override fun unitCosts(plant: PlantId, method: PriceMethod, materials: Set<UUID>): Map<UUID, UnitCost> = PurchaseMath.unitCosts(
+        if (method == PriceMethod.LAST) lastPurchases(plant, materials) else standing(plant, materials),
+        method,
+        emptyMap(),
+        ZoneOffset.UTC,
+    )
 
     /** As compras não estornadas dos [materials], da mais recente para a mais antiga. */
     private fun standing(plant: PlantId, materials: Set<UUID>) =

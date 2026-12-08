@@ -13,6 +13,7 @@ import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.moneyText
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
 
 /** Período do resumo de compras de um material. */
@@ -97,15 +98,28 @@ object PurchaseMath {
         )
     }
 
-    /** Custo unitário por material, na unidade de referência, pela última compra ou pela média ponderada. */
-    fun unitCosts(rows: List<Purchase>, method: PriceMethod): Map<UUID, UnitCost> =
-        rows.groupBy { it.materialId }.mapValues { (_, purchases) ->
-            val first = purchases.first()
-            UnitCost.of(
-                when (method) {
-                    PriceMethod.LAST -> first.amount.per(first.quantity, Limits.UNIT_COST_SCALE)
-                    PriceMethod.AVERAGE -> purchases.amount().per(purchases.quantity(), Limits.UNIT_COST_SCALE)
-                },
-            )
+    /**
+     * Preço em uso de cada material, na unidade de referência: o digitado ([typed]) quando é mais recente que a última compra
+     * ([MaterialPrice.prevailsOver]); senão o das compras ([rows]), pela última ou pela média ponderada. Sem compra, vale o
+     * digitado; sem nenhum dos dois, o material fica fora do mapa.
+     */
+    fun unitCosts(rows: List<Purchase>, method: PriceMethod, typed: Map<UUID, MaterialPrice>, zone: ZoneId): Map<UUID, UnitCost> {
+        val bought = rows.groupBy { it.materialId }
+        return (bought.keys + typed.keys).associateWith { material ->
+            val purchases = bought[material].orEmpty()
+            typed[material]?.takeIf { it.prevailsOver(purchases.firstOrNull(), zone) }?.let { UnitCost.of(it.unitPrice.amount) }
+                ?: purchased(purchases, method)
         }
+    }
+
+    /** Custo unitário das compras de um material, pela última ou pela média ponderada. */
+    private fun purchased(purchases: List<Purchase>, method: PriceMethod): UnitCost {
+        val first = purchases.first()
+        return UnitCost.of(
+            when (method) {
+                PriceMethod.LAST -> first.amount.per(first.quantity, Limits.UNIT_COST_SCALE)
+                PriceMethod.AVERAGE -> purchases.amount().per(purchases.quantity(), Limits.UNIT_COST_SCALE)
+            },
+        )
+    }
 }
