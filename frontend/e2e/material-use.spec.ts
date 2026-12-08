@@ -6,7 +6,7 @@ import { plant, prepareVillage } from "./village";
 /**
  * Composição, Fase 7: a baixa automática do material no apontamento. A Vila por peça leva a Casinha Branca no corte, 49 por
  * placa e 2 placas por corte: 98 Casinhas cortadas baixam sozinhas 2 placas brancas, sem o operador informar o consumo; a
- * sobra de meia placa sai a menos, e a OS mostra a baixa automática e o ajuste em separado.
+ * sobra de meia placa sai a menos, a OS mostra a baixa automática e o ajuste em separado, e a caixa sai no Checklist.
  */
 test("98 casinhas cortadas baixam sozinhas um corte de 2 placas e a sobra sai a menos", async ({ page }) => {
   test.slow(); // Publish one part sheet per piece and open stock for each material before exercising the UI.
@@ -52,4 +52,18 @@ test("98 casinhas cortadas baixam sozinhas um corte de 2 placas e a sobra sai a 
   const materials = page.getByRole("region", { name: "Materiais da ordem" });
   await expect(materials.getByText("Baixa automática", { exact: true }).first()).toBeVisible();
   await expect(materials.getByText("-0,5 PL", { exact: true })).toBeVisible();
+
+  // Correção 1 da Fase 7: a caixa sai sozinha. Na Vila por peça ela é insumo da montagem final, no Checklist: 10 conferidos, 10 CX.
+  const box = stock.find((material) => material.opening === "150");
+  const boxes = async () => (await page.request.get(String(box?.path), { headers })).json();
+  const boxBefore = await boxes();
+  await button("Kanban").click();
+  await page
+    .getByRole("region", { name: "Checklist", exact: true })
+    .getByRole("button", { name: number + " · [MONTAGEM FINAL] · Checklist", exact: true })
+    .click();
+  await page.getByLabel("Peças concluídas", { exact: true }).fill("10");
+  await button("Registrar apontamento").click();
+  await expect(page.getByText("Apontamento registrado.", { exact: true })).toBeVisible();
+  expect(Number((await boxes()).physical)).toBe(Number(boxBefore.physical) - 10);
 });

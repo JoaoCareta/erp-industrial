@@ -74,13 +74,13 @@ class MaterialUseTest {
         assertEquals(listOf(painted.materialId to "6"), debit(command(1, 0, 200)))
     }
 
-    /** A cola sai na montagem, 0,5 g por peça feita ou perdida; o corte do Chalé não baixa cola, e a caixa direta nunca sai sozinha. */
+    /** A cola sai na montagem, 0,5 g por peça feita ou perdida; o corte do Chalé não baixa cola nem caixa; 9 kits, 9 caixas. */
     @Test fun eachInputLeavesOnlyAtItsStepForTheDoneAndLostPieces() {
         assertEquals(listOf(glue.materialId to "5.5"), debit(command(0, 1, 10, lost = 1)))
         assertEquals(listOf(painted.materialId), debit(command(0, 0, 1)).map { it.first })
         val totals = MaterialUse.automatic(order, listOf(report(0, 0, 70), report(0, 0, 30), report(0, 1, 9, lost = 1), report(1, 0, 50)))
         assertEquals(
-            mapOf(painted.materialId to "6", glue.materialId to "5"),
+            mapOf(painted.materialId to "6", glue.materialId to "5", carton.materialId to "9"),
             totals.mapValues {
                 it.value.stripTrailingZeros().toPlainString()
             },
@@ -159,5 +159,20 @@ class MaterialUseTest {
         val old = short.copy(pieces = short.pieces.map { it.copy(inputs = emptyList()) })
         assertEquals(listOf("4"), remaining(old, reserved, lost))
         assertEquals(listOf("10"), old.waiting(setOf(painted.materialId), lost).map { it.required.toString() })
+    }
+
+    /**
+     * Correção 1 da Fase 7 (decisão do controlador): o item direto do produto (a caixa) sai sozinho na última etapa, pelos kits
+     * que o roteiro terminou, com conta cumulativa. 40 Chalés montados e 60 Casinhas cortadas terminam 30 kits; mais 20 Casinhas
+     * terminam 40, e saem 10 caixas. A sobra da caixa vale nesse apontamento; a OS inteira baixa as 100 caixas reservadas.
+     */
+    @Test fun theDirectItemLeavesAtTheLastStepByTheFinishedKits() {
+        val before = listOf(report(0, 0, 100), report(0, 1, 40), report(1, 0, 60))
+        assertEquals(listOf(carton.materialId to "10"), debit(command(1, 0, 20), before))
+        val leftover = command(1, 0, 20, used = Consumption(carton.materialId, q("-3")))
+        assertEquals(listOf(carton.materialId to "7"), debit(leftover, before))
+        assertEquals(listOf(glue.materialId to "5"), debit(command(0, 1, 10), before))
+        val all = listOf(report(0, 0, 100), report(0, 1, 100), report(1, 0, 200))
+        assertEquals("100", MaterialUse.automatic(order, all)[carton.materialId]?.stripTrailingZeros()?.toPlainString())
     }
 }

@@ -178,7 +178,9 @@ class MaterialUseFlowTest @Autowired constructor(
         assertEquals(listOf("0", "0", "0"), balance(painted))
         ok(report(order, 0, 1, 100, glue to "1"))
         assertEquals(listOf("9", "0", "9"), balance(glue))
-        assertEquals(mapOf("Caixa" to "0", "Placa branca pintada" to "6", "Cola" to "51"), used(order))
+        // Correção 1 da Fase 7: 98 Casinhas e 100 Chalés montados terminam 49 kits, e saem 49 caixas na última etapa.
+        assertEquals(listOf("51", "51", "0"), balance(carton))
+        assertEquals(mapOf("Caixa" to "49", "Placa branca pintada" to "6", "Cola" to "51"), used(order))
     }
 
     /**

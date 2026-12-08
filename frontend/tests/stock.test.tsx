@@ -377,7 +377,8 @@ test("conflito descarta a tentativa recusada e consulta o saldo atualizado", asy
   enter("Quantidade inicial", "40");
   click("Registrar inventário");
   await screen.findByText(/estoque mudou/);
-  expect(reads).toBe(2);
+  // A mensagem aparece antes de a releitura do saldo terminar: espera a segunda leitura em vez de contar na hora.
+  await waitFor(() => expect(reads).toBe(2));
   await waitFor(() => expect(screen.getAllByText("100 PL")).toHaveLength(3));
 });
 
