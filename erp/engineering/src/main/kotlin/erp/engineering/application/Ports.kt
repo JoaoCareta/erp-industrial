@@ -5,6 +5,7 @@ import erp.engineering.api.SheetVersion
 import erp.engineering.api.StockItemReference
 import erp.engineering.api.StockMaterialUse
 import erp.engineering.domain.Draft
+import erp.engineering.domain.FrozenPart
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemDraft
 import erp.engineering.domain.ItemInput
@@ -127,6 +128,12 @@ interface ItemSheetRepository<S, P> {
 typealias SubproductSheetRepository = ItemSheetRepository<SubproductSheet, SubproductSnapshot>
 
 typealias PartSheetRepository = ItemSheetRepository<PartSheet, PartSnapshot>
+
+/** Leituras da composição pelas fichas das peças (composição, 4.5). */
+interface CompositionReads {
+    /** Os produtos ativos do grupo cuja última versão congela a ficha de [part], com a versão congelada, pelo código. */
+    fun frozen(group: GroupId, part: UUID): List<FrozenPart>
+}
 
 data class PublishedProductRow(val productId: UUID, val version: Int, val code: String, val name: String, val outputUnit: String?)
 

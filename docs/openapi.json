@@ -2089,6 +2089,65 @@
         }
       }
     },
+    "/api/units/{plant}/products/{product}/versions/{version}/republication": {
+      "post": {
+        "summary": "Publicar nova versão do produto com a ficha da última versão e a ficha publicada de hoje de cada peça (composição, 4.5)",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "product",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A versão publicada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem acesso efetivo"
+          },
+          "404": {
+            "description": "Produto ou versão ausente"
+          },
+          "409": {
+            "description": "A versão não é mais a última, ou a publicação recusa"
+          }
+        }
+      }
+    },
     "/api/units/{plant}/products/{product}/versions/{version}": {
       "get": {
         "summary": "Consultar composição e roteiro históricos",
@@ -2827,6 +2886,51 @@
                 ]
               }
             }
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/parts/{part}/outdated-products": {
+      "get": {
+        "summary": "Listar os produtos ativos cuja última versão congela uma ficha anterior à publicada da peça (composição, 4.5)",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OutdatedProduct"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem acesso efetivo"
           }
         }
       }
@@ -8078,6 +8182,36 @@
             "usedIn":{"type":"array","description":"Fichas vigentes que usam o material: a do subproduto, a da peça e a do produto ativos (no produto, também os insumos das fichas das peças congeladas na versão), nessa ordem.","items":{"$ref":"#/components/schemas/UsedIn"}}
           }}
         ]
+      },
+      "OutdatedProduct": {
+        "type": "object",
+        "required": [
+          "productId",
+          "code",
+          "name",
+          "version",
+          "partVersion"
+        ],
+        "properties": {
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "description": "A última versão publicada do produto."
+          },
+          "partVersion": {
+            "type": "integer",
+            "description": "A versão da ficha da peça congelada nela."
+          }
+        }
       },
       "UsedIn": {
         "allOf":[

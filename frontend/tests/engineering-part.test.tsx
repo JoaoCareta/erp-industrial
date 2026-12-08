@@ -73,7 +73,7 @@ async function openPart(versions: number[], actions: Action[], costs: Record<str
   };
   const api = vi.fn(async (path: string, method?: string, data?: unknown) => {
     if (method && method !== "GET") {
-      write(path, method, JSON.parse(toJson(data)));
+      write(path, method, data === undefined ? undefined : JSON.parse(toJson(data)));
       return { id: "d1", revision: 1 };
     }
     return reads[path] ?? [];
@@ -144,4 +144,33 @@ test("a etapa nova digitada numa peça vira opção na outra; tirá-la do roteir
   });
   const serigraphy = screen.getByRole<HTMLInputElement>("checkbox", { name: "Serigrafia" });
   expect(serigraphy.checked).toBe(false);
+});
+
+test("a peça republicada lista os produtos que usam a ficha anterior e publica a nova versão de cada um", async () => {
+  const outdated = [
+    { productId: "casa", code: "CS", name: "Casa", version: 1, partVersion: 1 },
+    { productId: "vila", code: "VN2", name: "Vila Natalina 2", version: 3, partVersion: 1 },
+  ];
+  const latest = { "parts/chale/versions/2": { ...snapshot, version: 2 }, "parts/chale/outdated-products": outdated };
+  const { write, api } = await openPart([1, 2], ["engineering.publish"], latest);
+  const block = await screen.findByRole("region", { name: "Produtos desatualizados" });
+  expect(within(block).getByText("Vila Natalina 2 · V3 usa a ficha V1 desta peça")).toBeTruthy();
+  const village = within(block).getAllByRole("listitem")[1];
+  await act(async () => {
+    fireEvent.click(within(village).getByRole("button", { name: "Publicar nova versão" }));
+  });
+  expect(write).toHaveBeenCalledWith("products/vila/versions/3/republication", "POST", undefined);
+  const reads = api.mock.calls.filter(([path]) => path === "parts/chale/outdated-products");
+  expect(reads).toHaveLength(2);
+  await act(async () => {
+    fireEvent.click(button("Consultar V1"));
+  });
+  expect(screen.queryByRole("region", { name: "Produtos desatualizados" })).toBeNull();
+});
+
+test("quem não publica fichas vê os produtos desatualizados sem o botão", async () => {
+  const outdated = [{ productId: "vila", code: "VN2", name: "Vila Natalina 2", version: 3, partVersion: 1 }];
+  await openPart([1], ["engineering.edit"], { "parts/chale/outdated-products": outdated });
+  const block = await screen.findByRole("region", { name: "Produtos desatualizados" });
+  expect(within(block).queryByRole("button")).toBeNull();
 });

@@ -160,6 +160,9 @@ erp.dashboard.domain.ShiftPeriod
 erp.engineering.domain.Draft
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","revision":7,"sheet":{"pieces":[{"partId":"ca68d453-0f8d-3401-b731-8d01a1819751","quantity":7,"steps":["steps-a"],"thicknessMm":7.25,"piecesPerPlate":7,"piecesPerCut":7,"minutesPerCut":7.25,"stageMinutes":{"stageMinutes-a":7.25}}],"materials":[{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","quantity":7.25}],"output":{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc"}}}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","revision":3,"sheet":{"pieces":[{"partId":"9edd1127-71c3-31db-98a4-8a31df90f9ca","quantity":3,"steps":["steps-b"],"thicknessMm":3.50,"piecesPerPlate":3,"piecesPerCut":3,"minutesPerCut":3.50,"stageMinutes":{"stageMinutes-b":3.50}}],"materials":[{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","quantity":3.50}],"output":{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce"}}}
+erp.engineering.domain.FrozenPart
+  {"productId":"1c3ca4e4-ba5d-3e90-9580-c78eb58a7b20","code":"code-a","name":"name-a","version":7,"partVersion":7}
+  {"productId":"c9066187-9d09-399d-ab90-878af8d7670a","code":"code-b","name":"name-b","version":3,"partVersion":3}
 erp.engineering.domain.Item
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","kind":"category","value":{"code":"code-a","name":"name-a","dimension":"dimension-a","active":true,"categoryId":"e1ac0dda-27e9-3f2d-8bfd-388fd1fbbce3","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","isSubproduct":true}}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","kind":"part","value":{"code":"code-b","name":"name-b","dimension":"dimension-b","active":false,"categoryId":"e49d69d0-7197-3b45-ad5e-865d4f8d9788","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","isSubproduct":false}}

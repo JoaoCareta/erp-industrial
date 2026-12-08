@@ -3,6 +3,7 @@ package erp
 import erp.access.application.DirectoryIdentity
 import erp.access.domain.personId
 import erp.engineering.application.CatalogService
+import erp.engineering.application.PartSheetService
 import erp.engineering.application.SheetService
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
@@ -53,6 +54,7 @@ class CommandRacesTest @Autowired constructor(
     val json: ObjectMapper,
     val catalog: CatalogService,
     val sheets: SheetService,
+    val parts: PartSheetService,
 ) {
     @MockitoBean lateinit var identity: DirectoryIdentity
 
@@ -246,6 +248,30 @@ class CommandRacesTest @Autowired constructor(
         // Sem a trava, o rascunho leria a cola antes de a exclusão gravar, e os dois passariam (200 e 204).
         val outcome = race(posting(drafts, sheet(1, board, glue)), deleting("$unitPath/catalog/material/$glue"))
         assertTrue(outcome in listOf(listOf(200, 409), listOf(204, 404)), outcome.toString())
+    }
+
+    /**
+     * Composição, 4.5: duas telas pedem a nova versão do mesmo produto desatualizado. A trava do catálogo deixa uma publicar
+     * com a ficha de hoje da peça; a outra vê que a versão já não é a última e recebe 409, sem uma terceira versão.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races("POST /api/units/{plant}/products/{product}/versions/{version}/republication")
+    fun twoRepublicationsOfTheSameVersionPublishOnce() {
+        val board = item(Kind.MATERIAL, "Placa pintada", item(Kind.CATEGORY, "Madeira"), unit)
+        val author = Actor("teste", "Direção")
+        fun publishPart(perPiece: String) {
+            val sheet = PartSheet(listOf(PartInput(board, unit, perPiece.toBigDecimal())), listOf("Corte"))
+            val draft = parts.create(GroupId(group), wheel, sheet)
+            parts.publish(GroupId(group), wheel, draft.id, draft.revision, author)
+        }
+        publishPart("0.1")
+        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 4)), emptyList()))
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, author)
+        publishPart("0.2")
+        val republication = command(HttpMethod.POST, "$unitPath/products/$product/versions/1/republication")
+        assertEquals(listOf(200, 409), twice(republication))
+        assertEquals(listOf(1, 2), sheets.versions(GroupId(group), product))
     }
 
     @Test

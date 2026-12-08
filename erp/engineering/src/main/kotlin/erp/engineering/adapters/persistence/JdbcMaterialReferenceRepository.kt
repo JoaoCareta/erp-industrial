@@ -36,7 +36,7 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 /** Um UUID em texto, como a coluna `char(36)` dos ids. */
-private const val UUID_TEXT = 36
+internal const val UUID_TEXT = 36
 
 @Repository
 class JdbcMaterialReferenceRepository(private val db: JdbcTemplate) : MaterialReferenceRepository {

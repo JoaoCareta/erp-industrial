@@ -11,6 +11,7 @@ import {
   type PublishedPart,
 } from "../domain/part";
 import { ItemSheetPage } from "./ItemSheetPage";
+import { OutdatedProducts } from "./OutdatedProducts";
 import { PartEditor } from "./PartEditor";
 import { useItemSheet, type SheetModel } from "./useItemSheet";
 import type { Run } from "./useRun";
@@ -62,7 +63,12 @@ export function PartSheetPage({ all, catalog, run, onCatalog }: Readonly<Props>)
       per="peça"
       state={state}
       catalog={catalog}
-      published={(view) => <PublishedPartSheet view={view} />}
+      published={(view) => (
+        <>
+          <PublishedPartSheet view={view} />
+          {view.version === state.latest && <OutdatedProducts part={state.item} run={run} />}
+        </>
+      )}
       fields={(sheet, change) => <PartEditor sheet={sheet} all={all} change={change} onCatalog={onCatalog} />}
     />
   );
