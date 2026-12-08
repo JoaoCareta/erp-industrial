@@ -68,7 +68,7 @@ class WorkbookOperationsTest @Autowired constructor(
     private fun material(label: String, unit: UUID = plates) = item(Kind.MATERIAL, label, category, unit)
     private fun publish(product: UUID, pieces: List<PieceLine>, materials: List<MaterialLine> = emptyList()) {
         val draft = sheets.create(GroupId(group), product, Sheet(pieces, materials))
-        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia de ensaio"))
+        sheets.publishIn(db, plant, GroupId(group), product, draft, draft.revision, Actor("teste", "Engenharia de ensaio"))
     }
     private fun get(path: String): JsonNode {
         val response = mvc.get("$root/$path") { with(admin) }.andReturn().response

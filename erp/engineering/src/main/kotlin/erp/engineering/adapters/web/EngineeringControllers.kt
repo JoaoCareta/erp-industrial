@@ -147,7 +147,7 @@ class SheetController(private val sheets: SheetService, private val authorizer: 
     @PostMapping("/drafts/{id}/publication")
     @RequiresAction(Permission.ENGINEERING_PUBLISH, group = true)
     fun publish(access: PlantAccess, @PathVariable product: UUID, @PathVariable id: UUID, @RequestBody revision: RevisionRequest): Int =
-        sheets.publish(access.group, product, id, revision.revision, access.actor, access.actorName, access.plant)
+        sheets.publish(access.group, product, id, revision.revision, access.actor, access.plant, access.actorName)
 
     @ScopedProjection
     @GetMapping("/versions")

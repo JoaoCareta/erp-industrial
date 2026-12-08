@@ -72,7 +72,7 @@ class WorkbookCommercialTest @Autowired constructor(
 
     private fun publish(pieces: List<PieceLine>, materials: List<MaterialLine> = emptyList()) {
         val draft = sheets.create(GroupId(group), product, Sheet(pieces, materials))
-        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia de teste"))
+        sheets.publishIn(db, plant, GroupId(group), product, draft, draft.revision, Actor("teste", "Engenharia de teste"))
     }
 
     private fun call(method: HttpMethod, path: String, body: Any? = null): JsonNode {

@@ -144,9 +144,7 @@ class SheetService(
         }
     }
 
-    /** ponytail: sem [plant] (chamada interna, sem rota de fábrica) os setores não são conferidos. */
-    private fun requireSectors(sheet: Sheet, plant: PlantId?) {
-        plant ?: return
+    private fun requireSectors(sheet: Sheet, plant: PlantId) {
         sheet.requireSectors(Routing.knownSector(sectors.sectors(plant)))
     }
 
@@ -187,15 +185,7 @@ class SheetService(
      * de cada vez. Isso serializa a numeração de versões e a conferência de ciclos entre fichas de produtos diferentes.
      */
     @Transactional
-    fun publish(
-        group: GroupId,
-        product: UUID,
-        id: UUID,
-        revision: Int,
-        actor: Actor,
-        authorName: String? = null,
-        plant: PlantId? = null,
-    ): Int {
+    fun publish(group: GroupId, product: UUID, id: UUID, revision: Int, actor: Actor, plant: PlantId, authorName: String? = null): Int {
         sheets.lockCatalog(group)
         catalog.get(group, product, Kind.PRODUCT)
         val draft = lockDraft(product, id)

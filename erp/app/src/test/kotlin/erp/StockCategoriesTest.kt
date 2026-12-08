@@ -71,7 +71,7 @@ class StockCategoriesTest @Autowired constructor(
         val plateLine = MaterialLine(plate, unit, 1.toBigDecimal())
         fun publish(product: UUID, sheet: Sheet) {
             val draft = sheets.create(group, product, sheet)
-            sheets.publish(group, product, draft.id, draft.revision, Actor("teste", "engenharia"))
+            sheets.publishIn(db, "eduk", group, product, draft, draft.revision, Actor("teste", "engenharia"))
         }
         fun material(id: UUID) = read("materials").single { it["id"].stringValue() == id.toString() }
         val rawLine = MaterialLine(raw, unit, 1.toBigDecimal())

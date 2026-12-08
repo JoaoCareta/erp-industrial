@@ -87,7 +87,7 @@ class CommandRacesTest @Autowired constructor(
     private fun publish(owner: UUID = product, output: StockOutput? = null): Int {
         val sheet = Sheet(listOf(PieceLine(wheel, 4, listOf(RouteStep("Corte"), RouteStep("Montagem")))), emptyList(), output)
         val draft = sheets.create(GroupId(group), owner, sheet)
-        return sheets.publish(GroupId(group), owner, draft.id, draft.revision, Actor("teste", "Direção"))
+        return sheets.publishIn(db, plant, GroupId(group), owner, draft, draft.revision, Actor("teste", "Direção"))
     }
     private fun put(path: String, body: Any? = null, status: Int = 200): JsonNode {
         val response = mvc.put(path) {

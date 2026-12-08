@@ -283,7 +283,7 @@ class EngineeringTest @Autowired constructor(
         val d2: Draft = json.readValue(post("$path/drafts", first))
         assertThrows<DomainError> { sheets.edit(GroupId("mundo-eduk"), product.id, d2.id, 9, second) }
         put("$path/drafts/${d2.id}", EditRequest(1, second))
-        assertThrows<DomainError> { sheets.publish(GroupId("mundo-eduk"), product.id, d2.id, 1, Actor("teste", "admin")) }
+        assertThrows<DomainError> { sheets.publishIn(db, "eduk", GroupId("mundo-eduk"), product.id, d2, 1, Actor("teste", "admin")) }
         assertEquals("2", post("$path/drafts/${d2.id}/publication", RevisionRequest(2)))
         put("catalog/part/${part.id}", part.value.copy(name = "renomeada"))
         put("catalog/material/${material.id}", material.value.copy(active = false))

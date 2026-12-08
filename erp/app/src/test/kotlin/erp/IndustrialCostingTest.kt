@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
 import java.util.UUID
@@ -39,6 +40,7 @@ class IndustrialCostingTest @Autowired constructor(
     private val sheets: SheetService,
     private val purchases: PurchaseService,
     private val costing: CostingService,
+    private val db: JdbcTemplate,
 ) {
     private val group = "mundo-eduk"
     private val plant = "eduk"
@@ -77,7 +79,7 @@ class IndustrialCostingTest @Autowired constructor(
         fun publish(first: PieceLine, plates: String): Int {
             val sheet = Sheet(listOf(first, roof), listOf(MaterialLine(material, unit, plates.toBigDecimal())))
             val draft = sheets.create(GroupId(group), product, sheet)
-            return sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"))
+            return sheets.publishIn(db, plant, GroupId(group), product, draft, draft.revision, Actor("teste", "Engenharia"))
         }
         val v1 = publish(house, "0.5")
         val v2 = publish(house.copy(quantity = 4), "2")
@@ -171,7 +173,7 @@ class IndustrialCostingTest @Autowired constructor(
             productSteps = listOf(RouteStep("Embalagem", "expedicao", listOf(time("3")))),
         )
         val draft = sheets.create(GroupId(group), product, sheet)
-        val version = sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"))
+        val version = sheets.publishIn(db, plant, GroupId(group), product, draft, draft.revision, Actor("teste", "Engenharia"))
         purchases.record(
             GroupId(group),
             PlantId(plant),
