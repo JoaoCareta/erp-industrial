@@ -13,10 +13,10 @@ type Props<E, S, V extends { version: number; sheet: S }> = {
   per: React.ComponentProps<typeof UnitCost>["per"];
   state: ItemSheet<E, S, V>;
   catalog: React.ReactNode;
-  /** A versão consultada. */
-  published: (view: V) => React.ReactNode;
-  /** Os campos da ficha em edição. */
-  fields: (sheet: E, change: (sheet: E) => void) => React.ReactNode;
+  /** A versão consultada ([ItemSheet.view]), mostrada enquanto nenhuma ficha está em edição. */
+  published: React.ReactNode;
+  /** Os campos da ficha em edição ([ItemSheet.sheet]). */
+  fields: React.ReactNode;
 };
 type Body<E, S, V extends { version: number; sheet: S }> = Pick<
   Props<E, S, V>,
@@ -40,7 +40,7 @@ function ItemSheetBody<E, S, V extends { version: number; sheet: S }>(props: Rea
       </div>
       {view && !sheet && (
         <React.Fragment key={view.version}>
-          {published(view)}
+          {published}
           {view.version === state.latest && <UnitCost itemId={item} per={per} />}
         </React.Fragment>
       )}
@@ -51,7 +51,7 @@ function ItemSheetBody<E, S, V extends { version: number; sheet: S }>(props: Rea
       )}
       {canEdit && sheet && (
         <SheetForm canPublish={canPublish} submit={state.submit} cancel={() => state.setSheet(null)}>
-          {fields(sheet, state.setSheet)}
+          {fields}
         </SheetForm>
       )}
       {canEdit && sheet && draft && <UnitCost itemId={item} draft={draft.id} revision={draft.revision} per={per} />}

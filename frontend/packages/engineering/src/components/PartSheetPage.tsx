@@ -63,13 +63,15 @@ export function PartSheetPage({ all, catalog, run, onCatalog }: Readonly<Props>)
       per="peça"
       state={state}
       catalog={catalog}
-      published={(view) => (
-        <>
-          <PublishedPartSheet view={view} />
-          {view.version === state.latest && <OutdatedProducts part={state.item} run={run} />}
-        </>
-      )}
-      fields={(sheet, change) => <PartEditor sheet={sheet} all={all} change={change} onCatalog={onCatalog} />}
+      published={
+        state.view && (
+          <>
+            <PublishedPartSheet view={state.view} />
+            {state.view.version === state.latest && <OutdatedProducts part={state.item} run={run} />}
+          </>
+        )
+      }
+      fields={state.sheet && <PartEditor sheet={state.sheet} all={all} change={state.setSheet} onCatalog={onCatalog} />}
     />
   );
 }

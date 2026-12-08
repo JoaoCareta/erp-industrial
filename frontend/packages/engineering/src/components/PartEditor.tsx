@@ -35,7 +35,7 @@ function InputFields({ line, legend, steps, all, replace, remove, onCatalog }: R
       />
       <label>
         <input type="checkbox" checked={line.plate} onChange={(e) => replace({ ...line, plate: e.target.checked })} />
-        Placa do corte
+        <span>Placa do corte</span>
       </label>
       {line.plate ? (
         <span>Contada pelas peças por placa</span>

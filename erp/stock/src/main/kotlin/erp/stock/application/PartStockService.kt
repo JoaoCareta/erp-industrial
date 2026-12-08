@@ -83,9 +83,7 @@ class PartStockService(
     }
 
     private fun detail(group: GroupId, plant: PlantId, part: CatalogEntry, uses: Map<UUID, List<PartUse>>, cursor: String?) = PartDetail.of(
-        part.id,
-        part.code,
-        part.name,
+        part,
         completed.completed(group, plant)[part.id],
         movements.byKind(plant, part.id),
         assembly.effects(plant, setOf(part.id))[part.id],

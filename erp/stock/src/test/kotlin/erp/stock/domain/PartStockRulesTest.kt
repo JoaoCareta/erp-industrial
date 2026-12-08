@@ -1,5 +1,6 @@
 package erp.stock.domain
 
+import erp.engineering.api.CatalogEntry
 import erp.engineering.api.ProductionSheet
 import erp.engineering.api.PublishedOutput
 import erp.engineering.api.PublishedPiece
@@ -78,7 +79,7 @@ class PartStockRulesTest {
             PartMoveTotal(PartMoveKind.LOSS, null, -1, 0),
             PartMoveTotal(PartMoveKind.REVERSAL, PartMoveKind.LOSS, 1, 0),
         )
-        val detail = PartDetail.of(part, "CH-A", "Chalé A", 30, manual, AssemblyEffect(5, 10), uses, history)
+        val detail = PartDetail.of(CatalogEntry(part, "CH-A", "Chalé A"), 30, manual, AssemblyEffect(5, 10), uses, history)
         assertEquals(PartDetail(part, "CH-A", "Chalé A", 30, 20, 11, 39, 11, 28, uses, history), detail)
         assertEquals(detail.physical, detail.produced + detail.adjusted - detail.assembled)
         assertEquals(
@@ -87,7 +88,7 @@ class PartStockRulesTest {
                 """"perKit":2}],"history":{"items":[],"next":null}}""",
             json.writeValueAsString(detail),
         )
-        val empty = PartDetail.of(part, "CH-A", "Chalé A", null, emptyList(), null, emptyList(), history)
+        val empty = PartDetail.of(CatalogEntry(part, "CH-A", "Chalé A"), null, emptyList(), null, emptyList(), history)
         assertEquals(PartDetail(part, "CH-A", "Chalé A", 0, 0, 0, 0, 0, 0, emptyList(), history), empty)
     }
 

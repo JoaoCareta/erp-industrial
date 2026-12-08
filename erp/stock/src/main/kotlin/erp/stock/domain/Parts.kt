@@ -1,5 +1,6 @@
 package erp.stock.domain
 
+import erp.engineering.api.CatalogEntry
 import erp.engineering.api.ProductionSheet
 import erp.engineering.api.PublishedProduct
 import erp.engineering.api.SheetVersion
@@ -106,9 +107,7 @@ data class PartDetail(
          * demais lançamentos são inventário e ajustes. Assim, físico = produzidas + ajustes - montadas.
          */
         fun of(
-            partId: UUID,
-            code: String,
-            name: String,
+            part: CatalogEntry,
             completed: Long?,
             manual: List<PartMoveTotal>,
             effect: AssemblyEffect?,
@@ -121,7 +120,8 @@ data class PartDetail(
             val adjusted = adjustments.sumOf { it.physical }
             val assembled = (effect?.used ?: 0) - assembly.sumOf { it.physical }
             return PartDetail(
-                partId, code, name, completed ?: 0, adjusted, assembled, balance.physical, balance.reserved, balance.free, usedIn, history,
+                part.id, part.code, part.name, completed ?: 0, adjusted, assembled,
+                balance.physical, balance.reserved, balance.free, usedIn, history,
             )
         }
     }

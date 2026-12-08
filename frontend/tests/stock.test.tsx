@@ -741,7 +741,8 @@ test("histórico da peça anda pelas páginas e volta à mais recente", async ()
   click("Mais antigos");
   await screen.findByText(/Contagem antiga/);
   click("Mais recentes");
-  await screen.findByText(/Contagem de 05\/12/);
+  expect(await screen.findByText(/Contagem de 05\/12/)).toBeTruthy();
+  expect(screen.queryByText(/Contagem antiga/)).toBeNull();
 });
 
 test("aba Peças pede de novo a lista e o detalhe que falharam", async () => {
@@ -760,5 +761,6 @@ test("aba Peças pede de novo a lista e o detalhe que falharam", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
   fireEvent.click(await screen.findByRole("button", { name: "Ver Chalé A Branca" }));
   fireEvent.click(await screen.findByRole("button", { name: "Tentar novamente" }));
-  await screen.findByText(/Produzidas nas OS 300/);
+  expect(await screen.findByText(/Produzidas nas OS 300/)).toBeTruthy();
+  expect([lists, details]).toEqual([2, 2]);
 });

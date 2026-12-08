@@ -6,8 +6,8 @@ import erp.planning.api.AssemblyOption
 import erp.planning.api.PlanningQueries
 import erp.planning.api.PlanningWeek
 import erp.planning.domain.Capacity
-import erp.planning.domain.KitPart
 import erp.planning.domain.capacity
+import erp.planning.domain.kitParts
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.MaterialBalances
@@ -58,5 +58,5 @@ class PartPlanning(
         }.sortedWith(compareBy({ it.productName }, { it.productId }, { -it.version }))
     }
 
-    private fun ProductionSheet.parts() = pieces.map { KitPart(checkNotNull(it.partId), it.name, it.perKit) }
+    private fun ProductionSheet.parts() = kitParts(pieces)
 }

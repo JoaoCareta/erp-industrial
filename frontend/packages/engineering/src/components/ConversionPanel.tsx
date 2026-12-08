@@ -66,11 +66,11 @@ function MaterialChoice({
       </legend>
       <label>
         <input type="radio" name={name} checked={kept} onChange={() => keep(true)} />
-        Manter como item direto
+        <span>Manter como item direto</span>
       </label>
       <label>
         <input type="radio" name={name} checked={!kept} onChange={() => keep(false)} />
-        Distribuir nas peças
+        <span>Distribuir nas peças</span>
       </label>
     </fieldset>
   );
