@@ -49,9 +49,9 @@ test("publica V1 e V2 e preserva a composição e o roteiro", async ({ page }) =
     if (kind !== "product") await expect(page.getByRole("button", { name: code + " · " + name })).toBeVisible();
   }
   await field("Produto pai").selectOption({ label: "Kit" });
-  for (const [name, qty, steps] of [
-    ["Roda", "2", "corte,pintura"],
-    ["Base", "1", "montagem"],
+  for (const [name, qty, steps, line] of [
+    ["Roda", "2", "corte,pintura", "Peça 1"],
+    ["Base", "1", "montagem", "Peça 2"],
   ]) {
     if (name !== "Roda") await click("Adicionar item");
     await field("Peça do kit").last().fill(name);
@@ -59,8 +59,8 @@ test("publica V1 e V2 e preserva a composição e o roteiro", async ({ page }) =
     await field("Quantidade por kit").last().fill(qty);
     for (const step of steps.split(","))
       await page
+        .getByRole("group", { name: line, exact: true })
         .getByRole("checkbox", { name: new RegExp("^" + step + "$", "i") })
-        .last()
         .check();
   }
   await click("Adicionar item");
@@ -82,7 +82,7 @@ test("publica V1 e V2 e preserva a composição e o roteiro", async ({ page }) =
   await click("Cancelar cadastro");
   await expect(addedType).toHaveValue("part");
   await click("Cancelar edição");
-  await expect(page.getByText("Painel · 0.5 PL")).toBeVisible();
+  await expect(page.getByText("Painel · 0,5 PL")).toBeVisible();
   await click("Editar composição");
   await expect(page.getByRole("combobox", { name: "Tipo de item" })).toHaveCount(3);
   await field("Quantidade por kit").first().fill("4");
@@ -90,20 +90,67 @@ test("publica V1 e V2 e preserva a composição e o roteiro", async ({ page }) =
     .getByRole("checkbox", { name: /^lixamento$/i })
     .first()
     .check();
-  const route = page.getByRole("list", { name: "Prévia do roteiro" }).first();
-  const chip = (name: string) => route.getByRole("button", { name, exact: true });
+  const routes = page.getByRole("list", { name: "Prévia do roteiro" });
+  const route = routes.first();
+  // A alça do cartão é o nome da etapa na legenda; o ⠿ do CSS entra no nome acessível, não no texto.
+  const chipIn = (list: typeof route, name: string) => list.locator("legend").getByText(name, { exact: true });
+  const chip = (name: string) => chipIn(route, name);
   await chip("pintura").dragTo(chip("lixamento"));
-  await expect(route.getByRole("button")).toHaveText(["corte", "pintura", "lixamento"]);
+  await expect(route.locator("legend")).toHaveText(["corte", "pintura", "lixamento"]);
   await chip("lixamento").dragTo(chip("pintura"));
-  await expect(route.getByRole("button")).toHaveText(["corte", "lixamento", "pintura"]);
+  await expect(route.locator("legend")).toHaveText(["corte", "lixamento", "pintura"]);
+  // Cada etapa tem um cartão: o setor que a executa, os parâmetros e a exclusão.
+  const card = (list: typeof route, name: string) => chipIn(list, name).locator("xpath=ancestor::fieldset[1]");
+  await expect(card(route, "corte").getByRole("combobox", { name: "Setor", exact: true })).toHaveValue("corte");
+  await expect(card(route, "lixamento").getByRole("combobox", { name: "Setor", exact: true })).toHaveValue("");
+  await card(route, "lixamento")
+    .getByRole("combobox", { name: "Setor", exact: true })
+    .selectOption({ label: "Pintura" });
+  const baseRoute = routes.nth(1);
+  const newStep = (index: number, name: string) =>
+    test.step("inclui a etapa " + name, async () => {
+      await page.getByLabel("Nova etapa", { exact: true }).nth(index).fill(name);
+      await page.getByRole("button", { name: "Incluir etapa", exact: true }).nth(index).click();
+    });
+  await newStep(1, "Furaçao errada");
+  await card(baseRoute, "Furaçao errada").getByRole("button", { name: "Excluir etapa", exact: true }).click();
+  await expect(card(baseRoute, "Furaçao errada")).toHaveCount(0);
+  await expect(page.getByText("Furaçao errada")).toHaveCount(0);
+  await newStep(1, "Furação");
+  const drilling = card(baseRoute, "Furação");
+  await drilling.getByRole("combobox", { name: "Setor", exact: true }).selectOption({ label: "Montagem" });
+  await drilling.getByRole("button", { name: "Incluir parâmetro", exact: true }).click();
+  await drilling.getByLabel("Nome do parâmetro", { exact: true }).fill("Furar");
+  await drilling.getByLabel("Minutos por kit", { exact: true }).fill("2");
+  await drilling.getByRole("button", { name: "Incluir parâmetro", exact: true }).click();
+  await drilling
+    .getByRole("combobox", { name: "Tipo do parâmetro", exact: true })
+    .last()
+    .selectOption({ label: "Informativo" });
+  await drilling.getByLabel("Nome do parâmetro", { exact: true }).last().fill("Broca");
+  await drilling.getByLabel("Valor", { exact: true }).fill("6 mm");
+  // O roteiro do produto vem depois das peças, uma vez por kit, com material da etapa somado ao consumo.
+  const productRoute = page.getByRole("group", { name: "Roteiro do produto", exact: true });
+  await newStep(2, "Embalagem");
+  const packing = card(productRoute.getByRole("list", { name: "Prévia do roteiro" }), "Embalagem");
+  await packing.getByRole("combobox", { name: "Setor", exact: true }).selectOption({ label: "Montagem" });
+  await packing.getByRole("button", { name: "Incluir parâmetro", exact: true }).click();
+  await packing.getByRole("combobox", { name: "Tipo do parâmetro", exact: true }).selectOption({ label: "Material" });
+  await packing.getByLabel("Nome do parâmetro", { exact: true }).fill("Filme");
+  await packing.getByLabel("Material da etapa", { exact: true }).fill("MDF");
+  await packing.getByRole("button", { name: "MDF · Painel", exact: true }).click();
+  await packing.getByLabel("Quantidade do material por kit", { exact: true }).fill("0.25");
   await field("Quantidade por produto").fill("0.75");
   await click("Publicar ficha");
   await click("Consultar V2");
   await expect(page.getByText("Roda · 4 por kit · corte → lixamento → pintura")).toBeVisible();
-  await expect(page.getByText("Painel · 0.75 PL")).toBeVisible();
+  await expect(page.getByText("Base · 1 por kit · montagem → Furação")).toBeVisible();
+  await expect(page.getByText("Roteiro do produto · Embalagem")).toBeVisible();
+  await expect(page.getByText("Painel · 1 PL")).toBeVisible();
   await click("Consultar V1");
-  await expect(page.getByText("Painel · 0.5 PL")).toBeVisible();
-  await expect(page.getByText("Base · 1 por kit · montagem")).toBeVisible();
+  await expect(page.getByText("Painel · 0,5 PL")).toBeVisible();
+  await expect(page.getByText("Base · 1 por kit · montagem", { exact: true })).toBeVisible();
+  await expect(page.locator(".published-sheet").getByText(/^Roteiro do produto/)).toHaveCount(0);
   await page.getByText("Prévia de materiais", { exact: true }).click();
   const csv = {
     name: "materiais.csv",

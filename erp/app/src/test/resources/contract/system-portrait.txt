@@ -830,6 +830,7 @@ class|erp.production.domain.ProductionOrder$Companion
 class|erp.production.domain.ProductionView
 class|erp.production.domain.ProductionView$Companion
 class|erp.production.domain.ProductionViewKt
+class|erp.production.domain.ProductionViewKt$stageLanes$$inlined$sortedBy$1
 class|erp.production.domain.ReceiptPolicy
 class|erp.production.domain.ReceiptRevision
 class|erp.production.domain.ReceiptsKt

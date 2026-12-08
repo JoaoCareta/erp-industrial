@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
-import { addCatalogItem, countingUnit, loginToFactory } from "./catalog";
+import { addCatalogItem, countingUnit, loginToFactory, stepSectors } from "./catalog";
 
 test("o painel abre o extrato das 20 placas livres e o Kanban das quatro peças disponíveis", async ({ page }) => {
   test.slow();
@@ -22,6 +22,7 @@ test("o painel abre o extrato das 20 placas livres e o Kanban das quatro peças 
   const materialId = await item("material", materialName, { categoryId, unitId });
   const productId = await item("product", "Kit de reposição " + nonce);
   const partId = await item("part", "Casinha " + nonce);
+  await stepSectors(page.request, authorization, [step, "#finished"]);
   const draftPath = unit + "/products/" + productId + "/drafts";
   const draft = await page.request.post(draftPath, {
     headers,

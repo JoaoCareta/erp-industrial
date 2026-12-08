@@ -123,6 +123,7 @@ e2e|pricing-layout.spec.ts#alinha o cálculo industrial aos campos e permite a q
 e2e|production.spec.ts#conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta
 e2e|production.spec.ts#liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disponíveis
 e2e|production.spec.ts#o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza
+e2e|production.spec.ts#o roteiro do produto aponta Limpeza e Embalagem depois das peças e recebe os kits
 e2e|stock-item-photo.spec.ts#a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque
 e2e|stock.spec.ts#inventário inicial preserva 100 placas após perder a resposta e reenviar
 e2e|user-administration.spec.ts#a sessão da conta existente acompanha concessão, retirada do preço e revogação do Kanban
@@ -162,12 +163,16 @@ integration|erp.ContractTest#directoryRequestsAndProjectedResponsesRemainDistinc
 integration|erp.ContractTest#openApiMatchesHandlers
 integration|erp.DashboardChangesTest#catalogChangesWakeEveryFactoryOfTheGroupAndAdministrationChangesOnlyItsPlant
 integration|erp.DashboardChangesTest#changesWakeOnlyTheFactoryAfterCommittedWrites
+integration|erp.EngineeringTest#aCycleThroughStepMaterialsIsRefused
 integration|erp.EngineeringTest#administratorRemovesOnlyUnusedItems
 integration|erp.EngineeringTest#catalogChangesPublishOneFactPerRecordedChange
 integration|erp.EngineeringTest#httpErrorsAndReadiness
+integration|erp.EngineeringTest#legacyStepNamedAfterASectorStillPublishes
 integration|erp.EngineeringTest#materialCanBeClassifiedBeforeItHasAProductionSheet
 integration|erp.EngineeringTest#materialWithoutStockChangesUnitAndUnknownIdIsNotFound
 integration|erp.EngineeringTest#preservesPublishedVersions
+integration|erp.EngineeringTest#publishesStepsWithSectorParametersAndProductRoute
+integration|erp.EngineeringTest#refusesToPublishAStepWithoutAKnownSector
 integration|erp.EngineeringTest#rejectsInvalidCatalogsAndDrafts
 integration|erp.EngineeringTest#stockReadsRequestedVersion
 integration|erp.EngineeringTest#theGroupCatalogNeedsAuthorityInEveryPlantOfTheGroup
@@ -179,6 +184,7 @@ integration|erp.EntryIntegrityTest#malformedRequestsGetAFixedMessage
 integration|erp.EntryIntegrityTest#onlyAnAdministratorCorrectsTheOpeningAndTheReasonIsAudited
 integration|erp.EntryIntegrityTest#theReferencePriceComesFromTheChannelNotFromTheScreen
 integration|erp.FactDisciplineTest#factsNeedAWriteBeforeAndNoneAfter
+integration|erp.IndustrialCostingTest#costCountsStepTimesProductStepsAndStepMaterials
 integration|erp.IndustrialCostingTest#lastCostIsTheNewestStandingPurchaseOfEachMaterial
 integration|erp.IndustrialCostingTest#quotesFrozenVersionsUsingEffectiveWeightedPurchases
 integration|erp.ItemPhotoTest#stockReadersCanViewThePhotoWithoutEngineeringAccess
@@ -253,6 +259,8 @@ integration|erp.ProductionOrderTest#migratedPieceLotsRetainTheirOriginalLossAndS
 integration|erp.ProductionOrderTest#mixedKitLotsAndLocalReceiptsConsumeSeparatedPartsOnce
 integration|erp.ProductionOrderTest#operatorScopeProtectsKanbanReportsOrderAndPrintableRouting
 integration|erp.ProductionOrderTest#orderCommandsPublishEachFactOnceAndAuditReleaseAndClosure
+integration|erp.ProductionOrderTest#orderCopiesProductStepsAndSummedMaterials
+integration|erp.ProductionOrderTest#ordersCreatedWithTextStepsStillReportAndShowTheirStages
 integration|erp.ProductionOrderTest#outsourcingListReadsThePageOrdersAtOnce
 integration|erp.ProductionOrderTest#partHistoryIsPagedFilteredAndMarksReversals
 integration|erp.ProductionOrderTest#pieceMoveRefusesAReasonMadeOnlyOfInvisibleCharacters
@@ -260,6 +268,7 @@ integration|erp.ProductionOrderTest#pieceMovementsProtectHeldStockAndTraceRevers
 integration|erp.ProductionOrderTest#plantGrantsCanBeChangedWithoutReplacingTheSession
 integration|erp.ProductionOrderTest#preservesSheetAndReplaysCreationAndRelease
 integration|erp.ProductionOrderTest#previewShowsVisibleAuthorsAndFinishedCardsOnlyAfterTheLastRealStep
+integration|erp.ProductionOrderTest#productRouteIsReportedByItsSectorAndBoundsTheKitsReceived
 integration|erp.ProductionOrderTest#purchaseHistorySearchesSuppliersWithUpTo100Characters
 integration|erp.ProductionOrderTest#purchaseQuantityIsAPositiveDecimalWithUpToSixPlaces
 integration|erp.ProductionOrderTest#purchaseReversalCannotTakeStockAlreadyReservedForAnOrder
@@ -274,6 +283,7 @@ integration|erp.ProductionOrderTest#removingAnAuthorMarksOnlyTheirOwnHistoricalR
 integration|erp.ProductionOrderTest#repeatedRecountsUseTheEffectiveRevisionAndPreserveHistory
 integration|erp.ProductionOrderTest#replenishmentCountsActualConsumptionInTheSelectedInterval
 integration|erp.ProductionOrderTest#replenishmentWithoutOffsetUsesTheFactoryCalendar
+integration|erp.ProductionOrderTest#reportHistoryNamesProductSteps
 integration|erp.ProductionOrderTest#reportsOnlyAvailablePiecesInTheirPublishedRoute
 integration|erp.ProductionOrderTest#returnedIntermediateCreditsSixExactlyOnceAndLossCreditsNothing
 integration|erp.ProductionOrderTest#returnsStayWithinEachDispatchAndOnlyGoodKitsCanBeSoldAgain
@@ -283,6 +293,7 @@ integration|erp.ProductionOrderTest#saleReducesOnlyFinishedStockAndReplayIsSafe
 integration|erp.ProductionOrderTest#salesLedgersOnlyAcceptNewRowsWithTheCorrectionMessage
 integration|erp.ProductionOrderTest#salesListEveryProductBalanceInOneRead
 integration|erp.ProductionOrderTest#scopedReadersCannotActOnForeignOrdersOrConsumeUnitWideStock
+integration|erp.ProductionOrderTest#sectorTeamReportsStepsNamedDifferentlyFromTheSector
 integration|erp.ProductionOrderTest#separationMovesSharedCapacityAndReceiptConsumesItOnce
 integration|erp.ProductionOrderTest#shiftDashboardLeavesACancelledSaleOutOfTheSoldKits
 integration|erp.ProductionOrderTest#shiftDashboardTracesReceivedKitsToTheirOrder
@@ -502,9 +513,12 @@ ui|tests/domain-engineering.test.ts#catálogo > rótulos, tipos e valores inicia
 ui|tests/domain-engineering.test.ts#corte > capacidade do corte
 ui|tests/domain-engineering.test.ts#corte > etapa de corte pelo nome ou a primeira do roteiro
 ui|tests/domain-engineering.test.ts#corte > minutos por kit só na etapa de corte com rendimento e tempo
-ui|tests/domain-engineering.test.ts#ficha técnica > editor volta agrupado por tipo com decimais exatos
-ui|tests/domain-engineering.test.ts#ficha técnica > ficha publicada vira editor com peças por placa
-ui|tests/domain-engineering.test.ts#ficha técnica > trocar etapas descarta minutos de etapas removidas
+ui|tests/domain-engineering.test.ts#ficha técnica > a ficha só publica com o setor de cada etapa, das peças e do produto
+ui|tests/domain-engineering.test.ts#ficha técnica > com parâmetros de corte, os minutos antigos da etapa de corte ficam de fora, como no servidor
+ui|tests/domain-engineering.test.ts#ficha técnica > editor volta agrupado por tipo com decimais exatos e o roteiro do produto
+ui|tests/domain-engineering.test.ts#ficha técnica > ficha publicada vira editor com peças por placa e etapas em registro
+ui|tests/domain-engineering.test.ts#ficha técnica > material repetido entre etapas soma no total previsto
+ui|tests/domain-engineering.test.ts#ficha técnica > normaliza etapas antigas, leva o tempo para parâmetro e acha o setor pelo nome
 ui|tests/domain-engineering.test.ts#ficha técnica > valores iniciais
 ui|tests/domain-engineering.test.ts#plano do laser > cortes completos por peça e minutos totais
 ui|tests/domain-engineering.test.ts#plano do laser > lote válido entre 1 e o maior inteiro do contrato
@@ -535,6 +549,7 @@ ui|tests/domain-operations.test.ts#remessas > rótulos e serviços
 ui|tests/domain-operations.test.ts#remessas > texto do pagamento
 ui|tests/domain-operations.test.ts#remessas > totais, perdas e conclusão
 ui|tests/domain-production.test.ts#execução > material consumido na unidade da reserva
+ui|tests/domain-production.test.ts#execução > material previsto do cartão segue a quantidade do cartão
 ui|tests/domain-production.test.ts#execução > número da OS e peças no lote
 ui|tests/domain-production.test.ts#execução > percentual truncado da etapa
 ui|tests/domain-production.test.ts#intenção de apontamento > perda e consumo voltam como foram guardados
@@ -565,6 +580,7 @@ ui|tests/domain-production.test.ts#intenção de criar OS > rejeita produto inv�
 ui|tests/domain-production.test.ts#intenção de criar OS > rejeita quantidade zero
 ui|tests/domain-production.test.ts#intenção de criar OS > rejeita versão zero
 ui|tests/domain-production.test.ts#kanban > chave da raia
+ui|tests/domain-production.test.ts#kanban > raias do produto vêm depois das peças mesmo com o mesmo nome
 ui|tests/domain-production.test.ts#kanban > raias por etapa e concluídos pela última etapa do roteiro inteiro
 ui|tests/domain-production.test.ts#ordem de produção > produtos pela versão mais recente e revisões da mais nova para a mais antiga
 ui|tests/domain-production.test.ts#ordem de produção > rótulos e unidade do lote
@@ -574,12 +590,16 @@ ui|tests/engineering-draft.test.tsx#o rascunho esquecido pode ser excluído depo
 ui|tests/engineering-draft.test.tsx#o rascunho salvo volta depois de recarregar e continua na mesma revisão
 ui|tests/engineering-draft.test.tsx#quem não edita fichas não consulta o rascunho
 ui|tests/engineering-editor.test.tsx#Cadastrar peça traz o painel de cadastros até quem clicou, já no tipo peça
+ui|tests/engineering-editor.test.tsx#Excluir etapa tira a etapa digitada errada do roteiro e da tela
+ui|tests/engineering-editor.test.tsx#a etapa nova pede setor e a ficha só publica com setor
 ui|tests/engineering-editor.test.tsx#adiciona o item ao fim da composição mista e permite trocar seu tipo no lugar
 ui|tests/engineering-editor.test.tsx#cancelar Novo fecha o cadastro e mantém as alterações da composição
 ui|tests/engineering-editor.test.tsx#cancelar a composição volta à publicação e preserva somente o rascunho salvo
 ui|tests/engineering-editor.test.tsx#cancelar a primeira composição permite recomeçar no mesmo produto
 ui|tests/engineering-editor.test.tsx#classifica um material já cadastrado como subproduto
-ui|tests/engineering-editor.test.tsx#o roteiro oferece os setores-etapa da fábrica e inclui etapa nova sem enviar a ficha
+ui|tests/engineering-editor.test.tsx#inclui parâmetros de tempo, material e informativo e envia no rascunho
+ui|tests/engineering-editor.test.tsx#o roteiro do produto aceita Limpeza e Embalagem depois das peças
+ui|tests/engineering-editor.test.tsx#o setor gravado fora da lista aparece no cartão como está no estado
 ui|tests/factory-dashboard.test.tsx#etapa formata a quantidade inteira das três ordens sem arredondar as últimas peças
 ui|tests/factory-dashboard.test.tsx#operador vê etapas e uma falha pode ser recuperada sem apresentar saldo zero
 ui|tests/factory-dashboard.test.tsx#reabre expedição, liberação e compra estornada e recupera a consulta da Gestão
@@ -629,6 +649,8 @@ ui|tests/kanban.test.tsx#campos liberados da etapa aparecem no cartão e no deta
 ui|tests/kanban.test.tsx#consulta permite filtrar o quadro e abrir o histórico das peças concluídas
 ui|tests/kanban.test.tsx#duas peças no mesmo corte compartilham a coluna e um envio pendente identifica a etapa original
 ui|tests/kanban.test.tsx#ligação entre OS e quadro preserva a seleção e mostra as reservas após consumo
+ui|tests/kanban.test.tsx#o apontamento mostra tempo, material previsto e informativos da etapa
+ui|tests/kanban.test.tsx#o cartão do produto mostra o nome do produto
 ui|tests/kanban.test.tsx#o histórico de apontamentos fica oculto para quem só aponta
 ui|tests/kanban.test.tsx#quem administra os acessos consulta o histórico de apontamentos com pessoa e perdas
 ui|tests/kanban.test.tsx#uma confirmação perdida pode ser recuperada após recarregar e reenviar a mesma chave
@@ -659,6 +681,7 @@ ui|tests/production-intents.test.ts#apontamento offline aceita só perda e recus
 ui|tests/production.test.tsx#UI-OS conferir 30 kits e retomar a entrada após perder a resposta
 ui|tests/production.test.tsx#UI-OS criar e liberar a ordem de 100 kits confirma a reserva de 30 placas
 ui|tests/production.test.tsx#UI-OS recupera a consulta e atualiza o saldo após recusar um lote
+ui|tests/production.test.tsx#a OS impressa lista o roteiro do produto depois das peças
 ui|tests/production.test.tsx#a correção da conferência e a fila de divergências só aparecem a quem corrige na unidade inteira
 ui|tests/production.test.tsx#a fila de divergências abre a OS correspondente
 ui|tests/production.test.tsx#a impressão de uma OS setorial usa apenas seu roteiro e omite os totais de materiais da unidade
@@ -850,6 +873,7 @@ unit|erp.DomainJsonContractTest#domainJsonMatchesTheRecordedContract
 unit|erp.EngineeringRulesTest#aRemovedAuthorKeepsTheRecordedName
 unit|erp.EngineeringRulesTest#aRepeatedCodeIsAConflict
 unit|erp.EngineeringRulesTest#aSheetNamesItsReferencesAndThePickChecksTheKind
+unit|erp.EngineeringRulesTest#aStepIsKnownByItsSectorOrByTheNameOfASingleSector
 unit|erp.EngineeringRulesTest#aStockedMaterialKeepsItsUnit
 unit|erp.EngineeringRulesTest#catalogRulesDependOnTheKind
 unit|erp.EngineeringRulesTest#draftEditsAdvanceTheRevisionUntilPublished
@@ -861,6 +885,7 @@ unit|erp.EngineeringRulesTest#photosAbove4MegapixelsAreRefused
 unit|erp.EngineeringRulesTest#publishedSheetListsStepsOnceInRouteOrder
 unit|erp.EngineeringRulesTest#routeStepsFollowThePortugueseAlphabet
 unit|erp.EngineeringRulesTest#snapshotCopiesActiveRegistrationsAndSumsStageMinutes
+unit|erp.EngineeringRulesTest#snapshotSumsStepMaterialsAndProductStepMinutes
 unit|erp.EngineeringRulesTest#staleDraftRevisionConflicts
 unit|erp.EngineeringRulesTest#theRouteOffersTheProductionStepSectors
 unit|erp.ErpSchemaTest#demoOnlyWhenEnabled
@@ -955,10 +980,23 @@ unit|erp.ReadinessTest#notReadyWithoutAppliedMigrationsOrDirectory
 unit|erp.ReadinessTest#readyOnlyWithMigrationsAndDirectory
 unit|erp.ReportGateTest#reportsBeyondTheSlotsWaitAndThenGiveUp
 unit|erp.ReportGateTest#whoWaitsForASlotHoldsNoConnection
+unit|erp.RouteStepJsonTest#readsLegacyStringStepsAndNewRecords
+unit|erp.RouteStepJsonTest#sumsTimesAndPicksMaterials
+unit|erp.RouteStepJsonTest#writesStepsAsRecords
+unit|erp.RouteTest#fieldsAndKindKeys
+unit|erp.RouteTest#materialsAreOnlyTheMaterialParameters
+unit|erp.RouteTest#minutesSumOnlyTheTimeParameters
 unit|erp.RoutingRulesTest#aRepeatedKeyIsAcceptedOnlyWithTheSameData
+unit|erp.RoutingRulesTest#acceptsProductStepReportsWithinBalance
 unit|erp.RoutingRulesTest#eachStepReceivesWhatThePreviousOneCompleted
+unit|erp.RoutingRulesTest#finalColumnHoldsOnlyFinishedKitsWhenThereIsAProductRoute
+unit|erp.RoutingRulesTest#finishedFollowsTheLastProductStepWithLosses
 unit|erp.RoutingRulesTest#kanbanColumnsFollowTheRouteAndCollectFinishedPieces
+unit|erp.RoutingRulesTest#productColumnsComeAfterPiecesEvenWithTheSameName
+unit|erp.RoutingRulesTest#productRouteReceivesTheKitsThePiecesCompleted
 unit|erp.RoutingRulesTest#reportsStayWithinTheStepBalance
+unit|erp.RoutingRulesTest#routeIsThePieceStepsOrTheProductStepsAfterTheLastPiece
+unit|erp.RoutingRulesTest#sameStepWithDifferentSectorsSharesOneColumn
 unit|erp.SaleOutcomeTest#aMissingRateLeavesTotalNetAndMarginUnavailable
 unit|erp.SaleOutcomeTest#aZeroPriceHasNoMargin
 unit|erp.SaleOutcomeTest#anUnknownChannelIsNotFound
@@ -968,14 +1006,22 @@ unit|erp.SaleOutcomeTest#priceAndCostStayWithinTheUnitPriceCap
 unit|erp.SaleOutcomeTest#theProductFixedFeeReplacesTheChannelOne
 unit|erp.SaleOutcomeTest#whoDoesNotSeeTheChannelRatesGetsNoFees
 unit|erp.SheetTest#acceptsOrderedStepsAndPositiveQuantities
+unit|erp.SheetTest#anIncompleteMaterialParameterIsRefusedByValidateAndNeverBreaksReferences
+unit|erp.SheetTest#legacyStageMinutesStillCount
 unit|erp.SheetTest#limitsAreInclusiveAndErrorsNameThePosition
 unit|erp.SheetTest#materialPrecisionMatchesStock
+unit|erp.SheetTest#parameterRules
+unit|erp.SheetTest#productStepsFollowTheSameNameRules
 unit|erp.SheetTest#publishingRefusesACycleBetweenSheets
 unit|erp.SheetTest#rejectsBlankSteps
 unit|erp.SheetTest#rejectsDuplicateParts
+unit|erp.SheetTest#requireSectorsNamesTheFirstStepWithout
 unit|erp.SheetTest#routingTimesUseTwoPlatesAndKeepOtherStages
+unit|erp.SheetTest#sameMaterialInTwoStepsAndTheProductListIsSummed
 unit|erp.SheetTest#sheetsHaveCeilingsAndNoRepeatedOrSelfConsumedLines
+unit|erp.SheetTest#stepMaterialsJoinReferencesAndTheCycleCheck
 unit|erp.SheetTest#theFirstStepMentioningCutOrLaserTakesTheCuttingTime
+unit|erp.SheetTest#timeParametersAddToTheStageAndTheCuttingStepAddsThemToTheCalculatedTime
 unit|erp.StageProjectionTest#aPartialReporterReportsOnlyInItsSectorsAndWithoutConsumption
 unit|erp.StageProjectionTest#aPieceFinishesOnTheLastStepOfTheWholeRouting
 unit|erp.StageProjectionTest#aProductionViewProjectsItsFieldsAndWhoMayReport
@@ -983,8 +1029,14 @@ unit|erp.StageProjectionTest#inSectorNeedsAResolvedSectorThatPassesTheCheck
 unit|erp.StageProjectionTest#keepsOnlyPermittedStepsAndReportsWithoutReindexingOrSharingOrderWideData
 unit|erp.StageProjectionTest#matchesOnlyOneKnownSectorAndKeepsUnmappedLegacyRoutesForUnrestrictedUsers
 unit|erp.StageProjectionTest#onlyTheWholeUnitSeesMaterialConsumption
+unit|erp.StageProjectionTest#productLanesFollowThePieceLanesEvenWithTheSameName
+unit|erp.StageProjectionTest#productStepsAreFilteredAndReportedLikeAnyOther
+unit|erp.StageProjectionTest#recordedSectorWinsOverTheName
 unit|erp.StageProjectionTest#removesUnknownAndAmbiguousStepsAndOrphanReports
+unit|erp.StageProjectionTest#sectorialExecutionKeepsTheProductSegment
 unit|erp.StageProjectionTest#sectorialOrdersKeepOnlyPermittedStepsAndLeaveOrderWideDataOut
+unit|erp.StageProjectionTest#unknownSectorAndWithoutMatchOnlyWholePlantSees
+unit|erp.StageProjectionTest#unknownSectorFallsBackToTheName
 unit|erp.StageRatesTest#keepsCentsAndRejectsMoreDecimalsOrInvalidNames
 unit|erp.TenantLoginsTest#aSingleClientAnswersAnyAddressButNotWhenAnotherIsSuspended
 unit|erp.TenantLoginsTest#theAddressChoosesItsClientIgnoringCase
@@ -995,6 +1047,7 @@ unit|erp.UnitProjectionGuardTest#missingAuthenticationAndUnboundPlantFailBeforeD
 unit|erp.UnitProjectionGuardTest#theControllerModuleGoesToTheWholeRecordsCheck
 unit|erp.WebErrorsTest#aDuplicateKeyIsAConflictThatDoesNotQuoteTheKey
 unit|erp.WebErrorsTest#malformedInputGetsAFixedMessage
+unit|erp.dashboard.domain.DashboardRulesTest#columnsShowOnlyCardsOfPermittedSectors
 unit|erp.dashboard.domain.DashboardRulesTest#onlyAManagedAccountNeedsTheDashboardField
 unit|erp.dashboard.domain.DashboardRulesTest#shiftKindsFollowTheDashboardTheBoardAndTheSourceScopes
 unit|erp.dashboard.domain.DashboardRulesTest#shiftPeriodLastsAtMostOneYear
