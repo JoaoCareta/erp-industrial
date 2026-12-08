@@ -229,10 +229,11 @@ test("o rascunho salvo mostra os materiais e os minutos do kit calculados e o cu
   const cost = {
     version: null,
     inputs: [line("Chalé A Branca", "1", null, "1.34", "1.34"), line("Caixa", "1", "CX", "2.00", "2.00")],
-    stages: [],
+    // O corte do Chalé sobe para as etapas do kit: a peça é cortada na OS do kit (correção 1 da Fase 4A).
+    stages: [{ name: "Corte Laser", minutes: "0.1", rate: "60.00", amount: "0.10" }],
     materials: "3.34",
-    labor: "0.00",
-    total: "3.34",
+    labor: "0.10",
+    total: "3.44",
     missing: [],
   };
   await openProduct(true, [], {
@@ -269,8 +270,12 @@ test("o rascunho salvo mostra os materiais e os minutos do kit calculados e o cu
     "ItemPor kitCusto unitárioValor",
     "Chalé A Branca1R$ 1,34R$ 1,34",
     "Caixa1 CXR$ 2,00R$ 2,00",
+    "Corte Laser0,1 minR$ 60,00/hR$ 0,10",
   ]);
-  expect(kit.getByText("Total por kit")).toBeTruthy();
+  const sums = ["Materiais", "Mão de obra", "Total por kit"].map(
+    (name) => kit.getByText(name).nextSibling?.textContent,
+  );
+  expect(sums).toEqual(["R$ 3,34", "R$ 0,10", "R$ 3,44"]);
 });
 
 test("a linha antiga reordena o roteiro arrastando e pelo teclado e deriva o tempo do corte", async () => {

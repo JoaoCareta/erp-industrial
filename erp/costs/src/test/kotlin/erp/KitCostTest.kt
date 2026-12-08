@@ -69,10 +69,20 @@ class KitCostTest {
             CostRollup.of(kit, PriceMethod.LAST, priced, rates, subproduct + parts)
         }
 
+    /** A simulação da mesma versão: os materiais e os minutos do kit, com a precisão cheia, a [rate] R$/hora em cada etapa. */
+    private fun simulation(kit: ItemComposition, paintPrice: String, rate: String = "0") = prices(paintPrice).let { priced ->
+        val (materials, minutes) = CostSimulation.routed(kit)
+        val stages = Estimate("last", minutes.keys.map { StageRate(it, rate = rate) }, "0")
+        val calculated = listOf(CostRollup.calculated(painted, priced, emptyMap()))
+        val purchased = priced.mapValues { it.value.amount }
+        CostSimulation.quote(materials, minutes.keys.toList(), minutes, stages, purchased, CostFields.ALL, calculated)
+    }
+
     /** R$ 5,14 com os preços do plano e R$ 5,24 com a tinta a R$ 40,00, sem republicar nenhuma ficha; uma linha por item. */
     @Test fun theKitOfThePlanCostsFiveReaisAndFourteenCents() {
         val plan = cost(kit(), "30")
         assertEquals(money("5.14"), plan.total)
+        assertEquals(listOf("5.14", "0.00"), listOf(plan.materials, plan.labor).map { it.toString() })
         assertEquals(listOf("Chalé A Branca", "Casinha Branca", "Caixa"), plan.inputs.map { it.name })
         assertEquals(listOf("1.34", "0.90", "2.00"), plan.inputs.map { it.unitCost.toString() })
         assertEquals(listOf("1.34", "1.80", "2.00"), plan.inputs.map { it.amount.toString() })
@@ -80,12 +90,23 @@ class KitCostTest {
         assertEquals(money("5.24"), cost(kit(), "40").total)
     }
 
-    /** O corte da peça sem R$/hora deixa o kit indeterminado, com o que falta na peça; com R$ 60,00/h, 0,3 min somam R$ 0,30. */
-    @Test fun theLaborOfThePartsGoesUpWithThem() {
+    /**
+     * A mão de obra conta no nível em que a etapa está: a peça é cortada na OS do kit, então os minutos dela sobem para as etapas
+     * do kit e a linha da peça leva só os materiais dela (correção 1 da Fase 4A). Sem R$/hora, o kit fica indeterminado com os
+     * materiais já somados; a R$ 60,00/h, 5,14 de materiais e 0,30 de mão de obra, subtotal a subtotal como a simulação.
+     */
+    @Test fun theLaborOfThePartsCountsInTheKitStages() {
         val unpriced = cost(kit("0.1"), "30")
         assertNull(unpriced.total)
+        assertEquals("5.14", unpriced.materials.toString())
         assertEquals(listOf(MissingCost(CostGap.RATE, "Corte Laser")), unpriced.missing)
-        assertEquals(money("5.44"), cost(kit("0.1"), "30", mapOf("Corte Laser" to "60".toBigDecimal())).total)
+        val priced = cost(kit("0.1"), "30", mapOf("Corte Laser" to "60".toBigDecimal()))
+        assertEquals(listOf("1.34", "0.90", "2.00"), priced.inputs.map { it.unitCost.toString() })
+        val stages = priced.stages.map { listOf(it.name, it.minutes.toString(), it.rate.toString(), it.amount.toString()) }
+        assertEquals(listOf(listOf("Corte Laser", "0.3", "60.00", "0.30")), stages)
+        assertEquals(listOf("5.14", "0.30", "5.44"), listOf(priced.materials, priced.labor, priced.total).map { it.toString() })
+        val quote = simulation(kit("0.1"), "30", "60")
+        assertEquals(listOf(quote.materialTotal, quote.labor), listOf(priced.materials, priced.labor))
     }
 
     /**
@@ -99,13 +120,8 @@ class KitCostTest {
         val board = third + 2.toBigDecimal() * BigDecimal.ONE.divide(49.toBigDecimal(), MathContext.DECIMAL128)
         assertEquals(Quantity.of(board), materials[0].perKit)
         assertEquals(mapOf("Corte Laser" to quantity("0.3")), minutes)
-        val stages = Estimate("last", listOf(StageRate("Corte Laser", rate = "0")), "0")
-        fun quote(paintPrice: String) = prices(paintPrice).let { priced ->
-            val calculated = listOf(CostRollup.calculated(painted, priced, emptyMap()))
-            val purchased = priced.mapValues { it.value.amount }
-            CostSimulation.quote(materials, minutes.keys.toList(), minutes, stages, purchased, CostFields.ALL, calculated)
-        }
-        assertEquals(listOf(money("5.14"), money("5.24")), listOf(quote("30").materialTotal, quote("40").materialTotal))
-        assertEquals(listOf("0.071119", "1"), quote("30").materials.map { it.quantity })
+        val (plan, paint40) = listOf("30", "40").map { simulation(kit("0.1"), it) }
+        assertEquals(listOf(money("5.14"), money("5.24")), listOf(plan.materialTotal, paint40.materialTotal))
+        assertEquals(listOf("0.071119", "1"), plan.materials.map { it.quantity })
     }
 }

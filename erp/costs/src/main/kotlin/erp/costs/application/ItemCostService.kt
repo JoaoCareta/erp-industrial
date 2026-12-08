@@ -23,8 +23,8 @@ class ItemCostService(
 ) {
     /**
      * O custo da última ficha publicada de [item] ou, com [draft], o do rascunho salvo, conferido com os cadastros de agora.
-     * Na peça, o subproduto com ficha publicada entre os insumos entra pelo custo calculado dele; no kit, cada peça entra pelo
-     * custo calculado da ficha congelada na versão, sobre os subprodutos dela. Quem não vê custos ([visible]) recebe nulo, sem
+     * Na peça, o subproduto com ficha publicada entre os insumos entra pelo custo calculado dele; no kit, cada peça entra pela
+     * ficha congelada na versão, sobre os subprodutos dela ([CostRollup.of]). Quem não vê custos ([visible]) recebe nulo, sem
      * leitura de ficha nem de preço.
      */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -38,8 +38,7 @@ class ItemCostService(
         val unitCosts = prices.unitCosts(plant, priceMethod, used + nested.flatMap { it.inputs }.map { it.materialId })
         val stored = rates.stored(plant)
         val calculated = nested.map { CostRollup.calculated(it, unitCosts, stored) }
-        val parts = composition.parts.map { CostRollup.calculated(it, unitCosts, stored, calculated) }
-        return CostRollup.of(composition, priceMethod, unitCosts, stored, calculated + parts)
+        return CostRollup.of(composition, priceMethod, unitCosts, stored, calculated)
     }
 
     /**

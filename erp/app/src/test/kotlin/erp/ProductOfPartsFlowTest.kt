@@ -191,15 +191,16 @@ class ProductOfPartsFlowTest @Autowired constructor(
     private fun cost(draft: UUID? = null): JsonNode =
         read("$units/costs/items/${product.id}?method=last" + draft?.let { "&draft=$it" }.orEmpty())["cost"]
 
-    private fun simulated(version: Int): JsonNode {
-        val estimate = mapOf("method" to "last", "stages" to listOf(mapOf("name" to "Corte Laser", "rate" to "0")), "external" to "0")
+    private fun simulated(version: Int, rate: String = "0"): JsonNode {
+        val estimate = mapOf("method" to "last", "stages" to listOf(mapOf("name" to "Corte Laser", "rate" to rate)), "external" to "0")
         return ok(send("$units/costs/products/${product.id}/versions/$version/simulation", estimate))
     }
 
     /**
      * Composição, 4.4: o custo do kit do plano é R$ 5,14, com uma linha por peça e por item direto, e a simulação, que soma os
      * materiais e os minutos do kit, dá o mesmo; a tinta a R$ 40,00 leva os dois a R$ 5,24, sem republicar nenhuma ficha. O
-     * rascunho salvo também tem custo antes de publicar.
+     * rascunho salvo também tem custo antes de publicar. Com o corte a R$ 60,00/h, os 0,3 min das peças contam na mão de obra
+     * do kit, e o custo do item bate com a simulação subtotal a subtotal (correção 1 da Fase 4A).
      */
     @Test fun theKitOfThePlanCostsTheSameByItsPartsAndInTheSimulation() {
         val version = publishPlan()
@@ -228,5 +229,12 @@ class ProductOfPartsFlowTest @Autowired constructor(
         val pieces = listOf(mapOf("partId" to chalet.id, "quantity" to 2), mapOf("partId" to house.id, "quantity" to 2))
         val twoChalets = mapOf("pieces" to pieces)
         assertEquals("6.62", cost(draft(twoChalets + mapOf("materials" to kit()["materials"])))["total"].stringValue())
+        put("$units/costs/stage-rates", mapOf("Corte Laser" to "60"))
+        val labored = cost()
+        assertEquals(listOf("5.24", "0.30", "5.54"), listOf("materials", "labor", "total").map { labored[it].stringValue() })
+        val stage = labored["stages"].values().single()
+        assertEquals(listOf("Corte Laser", "0.3", "0.30"), listOf("name", "minutes", "amount").map { stage[it].stringValue() })
+        val laborQuote = simulated(version, "60")
+        assertEquals(listOf("5.24", "0.30"), listOf("materialTotal", "labor").map { laborQuote[it].stringValue() })
     }
 }

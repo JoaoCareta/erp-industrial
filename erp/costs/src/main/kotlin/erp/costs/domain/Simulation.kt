@@ -88,13 +88,7 @@ object CostSimulation {
             val perKit = group.fold(BigDecimal.ZERO) { sum, (line, times) -> sum + line.perUnit.value * times }
             RoutedMaterial(input.materialId, input.name, checkNotNull(input.unitCode) { "Material sem unidade" }, Quantity.of(perKit))
         }
-        val minutes = kit.stageMinutes.mapValues { it.value.value }.toMutableMap()
-        kit.inputs.forEach { line ->
-            parts[line.materialId]?.stageMinutes?.forEach { (step, time) ->
-                minutes.merge(step, time.value * line.perUnit.value, BigDecimal::add)
-            }
-        }
-        return materials to minutes.mapValues { Quantity.of(it.value) }
+        return materials to kit.kitMinutes()
     }
 
     /**
