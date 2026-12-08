@@ -67,6 +67,7 @@ class MaterialLedgerService(
     private val lots: InternalLots,
     private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
+    private val coverage: ShortageCoverage,
 ) : MaterialStock {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun list(group: GroupId, plant: PlantId): List<StockMaterial> = materials(catalog.list(group), accounts.all(plant))
@@ -116,6 +117,7 @@ class MaterialLedgerService(
                 "Estorno do movimento ${posting.source}",
             )
         }
+        coverage.cover(plant, listOf(material))
         events.publishEvent(MaterialPosted(plant, material))
         return statement(plant, account)
     }

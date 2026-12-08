@@ -4,6 +4,7 @@ import erp.shared.kernel.Quantity
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.plain
 import erp.stock.api.ReservationLine
+import erp.stock.api.WaitingReservation
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -43,3 +44,27 @@ fun reservable(lines: List<ReservationLine>, accounts: Map<UUID, ReservableAccou
 
 /** O que falta da linha, como a recusa o escreve: "4 PL de Placa branca pintada", com vírgula decimal. */
 private fun ReservationLine.missing(quantity: BigDecimal) = "${quantity.plain().replace('.', ',')} $unitCode de $name"
+
+/** O que uma entrada de saldo livre acrescenta à reserva da OS [orderId] no material [materialId] (composição, 5.7). */
+data class ShortageCover(val materialId: UUID, val orderId: UUID, val quantity: BigDecimal)
+
+/**
+ * Composição, 5.7: o livre das contas travadas ([accounts]) cobre a falta das OS liberadas com falta ([waiting], na ordem de
+ * liberação), a mais antiga primeiro. Cada OS toma até o necessário menos o que já reservou ([reserved], por OS e material), e
+ * nunca além do livre. A OS com outra unidade que a da conta, ou de material sem conta, continua esperando.
+ */
+fun coverShortages(
+    waiting: List<WaitingReservation>,
+    accounts: Map<UUID, ReservableAccount>,
+    reserved: Map<UUID, Map<UUID, BigDecimal>>,
+): List<ShortageCover> {
+    val left = accounts.mapValues { (_, account) -> account.free }.toMutableMap()
+    return waiting.mapNotNull { wait ->
+        if (accounts[wait.materialId]?.unitId != wait.unitId) return@mapNotNull null
+        val already = reserved[wait.orderId]?.get(wait.materialId) ?: BigDecimal.ZERO
+        val granted = (wait.required.value - already).min(left.getValue(wait.materialId))
+        if (granted.signum() <= 0) return@mapNotNull null
+        left[wait.materialId] = left.getValue(wait.materialId) - granted
+        ShortageCover(wait.materialId, wait.orderId, granted)
+    }
+}

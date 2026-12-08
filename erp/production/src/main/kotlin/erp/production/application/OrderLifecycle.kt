@@ -73,7 +73,8 @@ class OrderLifecycle(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun release(plant: PlantId, id: UUID, actor: Actor, withShortage: Boolean = false): OrderView {
         val order = orders.required(plant, id, lock = true)
-        if (order.releasedAt != null) return order.view()
+        // A repetição mostra a falta que resta: a OS pode ter reservado depois, quando o material chegou (composição, 5.7).
+        if (order.releasedAt != null) return order.view(reservations.reserved(plant, listOf(id))[id].orEmpty())
         val lines = order.materials.map { ReservationLine(it.materialId, it.unitId, it.required, it.name, it.unitCode) }
         val reserved = reservations.reserve(plant, id, lines, withShortage).groupBy({ it.materialId }) { it.quantity }
             .mapValues { (_, quantities) -> quantities.reduce(Quantity::plus) }

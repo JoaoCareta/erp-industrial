@@ -27,6 +27,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.stock.api.Separation
+import erp.stock.api.WaitingReservation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -139,6 +140,34 @@ class ProductionRulesTest {
         assertEquals(missing, released.copy(shortages = missing).view().shortages)
         assertEquals(listOf<MaterialShortage>(), released.view().shortages)
         assertEquals(listOf<MaterialShortage>(), released.copy(shortages = missing, closedAt = now).view().shortages)
+    }
+
+    /**
+     * Composição, 5.7: a OS liberada com falta espera os materiais que faltaram, e a falta que resta é o necessário menos o já
+     * reservado; coberta, ela sai do aviso. Rascunho e OS encerrada não esperam.
+     */
+    @Test fun theShortageShrinksAsTheOrderReservesWhatArrives() {
+        val (board, box, unit) = listOf(id(), id(), id())
+        val materials = listOf(
+            OrderMaterial(board, "Placa branca pintada", unit, "PL", q("0.1"), q("10")),
+            OrderMaterial(box, "Caixa", unit, "CX", q("1"), q("100")),
+        )
+        val missing = listOf(MaterialShortage(board, "Placa branca pintada", "PL", q("4")), MaterialShortage(box, "Caixa", "CX", q("100")))
+        val waiting = released.copy(materials = materials, shortages = missing)
+        assertTrue(waiting.waits)
+        assertEquals(
+            listOf(WaitingReservation(waiting.id, board, unit, q("10")), WaitingReservation(waiting.id, box, unit, q("100"))),
+            waiting.waiting(setOf(board, box, id())),
+        )
+        assertEquals(listOf(box), waiting.waiting(setOf(box)).map { it.materialId })
+        assertEquals(listOf(q("1"), q("100")), waiting.view(mapOf(board to q("9"))).shortages.map { it.quantity })
+        assertEquals(listOf("Caixa" to q("40")), waiting.remaining(mapOf(board to q("10"), box to q("60"))).map { it.name to it.quantity })
+        assertEquals(listOf<MaterialShortage>(), waiting.view(mapOf(board to q("12"), box to q("100"))).shortages)
+        assertEquals(missing, waiting.view().shortages)
+        for (still in listOf(waiting.copy(releasedAt = null), waiting.copy(closedAt = now), released)) {
+            assertFalse(still.waits)
+            assertEquals(listOf<WaitingReservation>(), still.waiting(setOf(board, box)))
+        }
     }
 
     /** Composição, 5.4: a prévia da falta antes de criar a OS aceita o mesmo lote que a criação, de 1 a 1.000.000. */

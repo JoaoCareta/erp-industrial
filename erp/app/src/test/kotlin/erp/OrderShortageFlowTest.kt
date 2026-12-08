@@ -174,4 +174,37 @@ class OrderShortageFlowTest @Autowired constructor(
         assertEquals("closed" to null, closed["status"].stringValue() to closed["shortages"])
         assertEquals("0", stock(painted)["reserved"].stringValue())
     }
+
+    private fun receive(material: Item, unit: Item, quantity: String) = ok(
+        put("$units/stock/materials/${material.id}/receipts/${UUID.randomUUID()}", mapOf("unitId" to unit.id, "quantity" to quantity)),
+    )
+
+    private fun releasedWithShortage(kits: Int) = create(kits).also { ok(put("$it/release", mapOf("withShortage" to true))) }
+
+    private fun missing(path: String) = read(path)["shortages"]?.rows("name", "quantity").orEmpty()
+
+    /**
+     * Composição, 5.7 (decisão do cliente, 08/12): quando o material chega, a OS liberada com falta reserva sozinha o que faltava,
+     * a mais antiga primeiro e nunca além do que entrou, e o aviso some quando a falta de todos os materiais zera. A reserva que
+     * volta ao livre no encerramento de uma OS também cobre as outras.
+     */
+    @Test fun theOrderReleasedWithShortageReservesWhatArrivesOldestFirst() {
+        publishVillage()
+        stockOf(painted, plate, "6")
+        val oldest = releasedWithShortage(100)
+        val newest = releasedWithShortage(100)
+        assertEquals(listOf(listOf("Caixa", "100"), listOf("Placa branca pintada", "10")), missing(newest))
+        receive(painted, plate, "7")
+        assertEquals(listOf(listOf("Caixa", "100")), missing(oldest))
+        assertEquals(listOf(listOf("Caixa", "100"), listOf("Placa branca pintada", "7")), missing(newest))
+        assertEquals(listOf("13", "13", "0"), listOf("physical", "reserved", "available").map { stock(painted)[it].stringValue() })
+        stockOf(carton, box, "150")
+        assertEquals("released" to null, read(oldest).let { it["status"].stringValue() to it["shortages"] })
+        val left = listOf(listOf("Caixa", "50"), listOf("Placa branca pintada", "7"))
+        assertEquals(left, missing(newest))
+        assertEquals(left, ok(put("$newest/release"))["shortages"].rows("name", "quantity"))
+        ok(put("$oldest/closure", mapOf("reason" to "Cancelada")))
+        assertEquals(listOf<List<String>>(), missing(newest))
+        assertEquals(listOf("13", "10", "3"), listOf("physical", "reserved", "available").map { stock(painted)[it].stringValue() })
+    }
 }

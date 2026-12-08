@@ -143,6 +143,18 @@ fun interface AvailableMaterials {
     fun available(plant: PlantId, materialIds: Collection<UUID>): Map<UUID, Quantity>
 }
 
+/** Uma OS liberada com falta de um material (composição, 5.7): a unidade e o necessário dele na OS. */
+data class WaitingReservation(val orderId: UUID, val materialId: UUID, val unitId: UUID, val required: Quantity)
+
+/**
+ * Implementado pela Produção (ADR 0002): as OS liberadas e abertas da fábrica que ficaram com falta de algum dos [materials],
+ * na ordem de liberação (a mais antiga primeiro), uma linha por material que faltou. Lida na transação de uma entrada de saldo
+ * livre, sob a trava da conta do material, para a OS reservar o que chegou (composição, 5.7).
+ */
+fun interface WaitingOrders {
+    fun waiting(plant: PlantId, materials: Collection<UUID>): List<WaitingReservation>
+}
+
 /** Reservas de material por OS. Todos os métodos rodam na transação do chamador. */
 interface StockReservations {
     /**
@@ -161,8 +173,17 @@ interface StockReservations {
         occurredAt: LocalDateTime,
     )
 
-    /** Devolve o que sobrou da reserva de cada material; o material que nunca teve conta na fábrica não tem o que devolver. */
+    /**
+     * Devolve o que sobrou da reserva de cada material; o material que nunca teve conta na fábrica não tem o que devolver. O
+     * que volta ao livre cobre a falta das outras OS liberadas com falta (composição, 5.7).
+     */
     fun releaseRemaining(plant: PlantId, order: UUID, materials: List<UUID>)
+
+    /**
+     * O total já reservado (inclusive o que foi baixado) de cada material de cada OS entre [orders]; a OS sem reserva fica de
+     * fora. A falta que resta de uma OS liberada com falta é o necessário menos esse total (composição, 5.7).
+     */
+    fun reserved(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>>
 }
 
 /** Saldo de kits acabados de um produto na fábrica. */

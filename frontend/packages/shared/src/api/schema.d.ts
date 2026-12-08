@@ -10028,7 +10028,7 @@ export interface components {
             partial: boolean;
             /** @description Indica a visibilidade de custos internos quando aplicável à OS. */
             canSeeInternalCosts?: boolean;
-            /** @description Liberada com falta: o que a liberação "mesmo assim" não reservou de cada material. Só na OS liberada; ausente sem falta. */
+            /** @description Liberada com falta: o que ainda falta reservar de cada material que faltou na liberação "mesmo assim" (o necessário menos o já reservado; a OS reserva sozinha quando o material chega). Só na OS liberada; ausente sem falta. */
             shortages?: components["schemas"]["MaterialShortage"][];
         };
         /** @description Saldos do material na fábrica consultada e extrato em ordem de lançamento. */

@@ -3276,6 +3276,33 @@ class ProductionOrderTest @Autowired constructor(
         if (plainWon) balances(plates, "100", "100", "0") else balances(plates, "100", "60", "40")
     }
 
+    /**
+     * Composição, 5.7: duas entradas da placa correm com a liberação "mesmo assim" de uma terceira OS. A trava da conta
+     * serializa tudo: a OS mais antiga com falta é coberta primeiro, a seguinte toma o resto, a mais nova nada, e o reservado
+     * nunca passa do físico, qualquer que seja a ordem.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/stock/materials/{materialId}/receipts/{requestId}",
+        "PUT /api/units/{plant}/production-orders/{id}/release",
+    )
+    fun entriesRacingAReleaseCoverTheOldestShortageFirstWithoutOverReserving() {
+        val plates = plate()
+        open(plates, "40")
+        publish(plates to "0.60")
+        val (oldest, middle, newest) = List(3) { "$base/${UUID.randomUUID()}" }
+        listOf(oldest, middle, newest).forEach { put(it, command()) }
+        put("$oldest/release", mapOf("withShortage" to true))
+        put("$middle/release", mapOf("withShortage" to true))
+        val receipt = { "${stock(plates)}/receipts/${UUID.randomUUID()}" to mapOf("unitId" to unit, "quantity" to "15") }
+        val statuses = raced(receipt(), receipt(), "$newest/release" to mapOf("withShortage" to true))
+        assertEquals(listOf(200, 200, 200), statuses)
+        fun missing(path: String) = get(path)["shortages"]?.single()?.get("quantity")?.stringValue()
+        assertEquals(listOf(null, "50", "60"), listOf(oldest, middle, newest).map(::missing))
+        balances(plates, "70", "70", "0")
+    }
+
     @Test fun limitsOrdersToFactoryAndRequiresSeparateGrants() {
         val plates = plate()
         open(plates)

@@ -84,6 +84,19 @@ class JdbcOrders(private val db: JdbcTemplate, private val json: ObjectMapper) :
         )
     }
 
+    override fun waiting(plant: PlantId, materials: Collection<UUID>): List<ProductionOrder> =
+        materials.distinct().chunked(IN_CHUNK).flatMap { chunk ->
+            db.query(
+                """select * from production_order where plant_id=? and released_at is not null and closed_at is null
+                    and shortage is not null and (${chunk.joinToString(" or ") {
+                    "json_contains(shortage,json_object('materialId',?))"
+                }})""",
+                order,
+                plant.value,
+                *chunk.map(UUID::toString).toTypedArray(),
+            )
+        }.distinctBy { it.id }.sortedWith(compareBy({ it.releasedAt }, { it.number }))
+
     override fun find(plant: PlantId, id: UUID, lock: Boolean): ProductionOrder? = db.query(
         "select * from production_order where plant_id=? and id=?" + if (lock) " for update" else "",
         order,

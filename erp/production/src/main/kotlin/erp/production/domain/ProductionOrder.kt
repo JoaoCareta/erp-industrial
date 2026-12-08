@@ -19,6 +19,7 @@ import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.forbidden
 import erp.shared.kernel.isMoneyText
+import erp.stock.api.WaitingReservation
 import java.time.Instant
 import java.util.UUID
 
@@ -77,7 +78,10 @@ data class ProductionOrder(
     val closedAt: Instant? = null,
     val closureReason: String? = null,
     val output: OrderOutput? = null,
-    /** O que faltou na liberação "mesmo assim" (composição, 5.5a): a OS mostra a falta até ser encerrada. */
+    /**
+     * O que faltou na liberação "mesmo assim" (composição, 5.5a), gravado na liberação. A falta que resta é menor quando o
+     * material chega e a OS reserva sozinha ([remaining], composição, 5.7).
+     */
     val shortages: List<MaterialShortage> = emptyList(),
 ) {
     val status: OrderStatus
@@ -92,10 +96,27 @@ data class ProductionOrder(
     /** Kits que a OS ainda pode receber da fábrica: os encomendados menos os que estão com terceiros. */
     fun receivable(withPartners: Long) = quantity - withPartners
 
-    fun view() = OrderView(
+    /** Com [reserved] (o total reservado de cada material), a falta que resta; sem ele, a gravada na liberação. */
+    fun view(reserved: Map<UUID, Quantity>? = null) = OrderView(
         id, number, productId, productCode, productName, version, quantity, createdAt, releasedAt, pieces, materials,
-        closedAt, closureReason, output, status, shortages = shortages.takeIf { status == OrderStatus.RELEASED }.orEmpty(),
+        closedAt, closureReason, output, status,
+        shortages = (reserved?.let(::remaining) ?: shortages).takeIf { status == OrderStatus.RELEASED }.orEmpty(),
     )
+
+    /** Liberada e aberta, ficou com falta na liberação: espera as entradas dos materiais que faltaram (composição, 5.7). */
+    val waits get() = status == OrderStatus.RELEASED && shortages.isNotEmpty()
+
+    /** Cada material de [among] que faltou na liberação, com o necessário dele, enquanto a OS [waits]. */
+    fun waiting(among: Set<UUID>): List<WaitingReservation> = shortages.filter { waits && it.materialId in among }.map { short ->
+        val material = materials.first { it.materialId == short.materialId }
+        WaitingReservation(id, material.materialId, material.unitId, material.required)
+    }
+
+    /** A falta que resta de cada material que faltou na liberação: o necessário menos o já reservado; a coberta sai. */
+    fun remaining(reserved: Map<UUID, Quantity>): List<MaterialShortage> = shortages.mapNotNull { short ->
+        val required = materials.first { it.materialId == short.materialId }.required
+        (required - (reserved[short.materialId] ?: Quantity.ZERO)).takeIf { it > Quantity.ZERO }?.let { short.copy(quantity = it) }
+    }
 
     /** A chave de criação escolhida pelo cliente só pode ser repetida com o mesmo produto, versão e lote. */
     fun requireCreatedWith(productId: UUID, version: Int, quantity: Int) = ensureNoConflict(

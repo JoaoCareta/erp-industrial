@@ -28,6 +28,8 @@ import erp.stock.api.AvailableMaterials
 import erp.stock.api.CompletedParts
 import erp.stock.api.PartStock
 import erp.stock.api.PricesInUse
+import erp.stock.api.StockReservations
+import erp.stock.api.WaitingOrders
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -64,6 +66,8 @@ class PortContractTest @Autowired constructor(
     private val channels: SalesChannelDirectory,
     private val stocked: StockedMaterials,
     private val available: AvailableMaterials,
+    private val waiting: WaitingOrders,
+    private val reservations: StockReservations,
     private val issuers: TrustedIssuers,
     private val catalog: CatalogService,
     private val db: JdbcTemplate,
@@ -85,6 +89,12 @@ class PortContractTest @Autowired constructor(
         val material = UUID.randomUUID()
         assertEquals(mapOf(material to Quantity.ZERO), available.available(plant, listOf(material)))
     }
+
+    /** O Estoque cobre a falta das OS a cada entrada (composição, 5.7): sem OS liberada com falta, ninguém espera. */
+    @Test fun noOrderWaitsForAMaterialInANewPlant() = assertTrue(waiting.waiting(plant, listOf(UUID.randomUUID())).isEmpty())
+
+    /** A Produção mostra a falta que resta pelo reservado (composição, 5.7): a OS sem reserva fica fora do mapa. */
+    @Test fun anOrderWithoutReservationIsLeftOutOfTheReserved() = assertTrue(reservations.reserved(plant, listOf(order)).isEmpty())
 
     /** O Kanban mostra só as OS presentes no mapa; sem estimativa nem preço publicado, a OS fica de fora. */
     @Test fun boardFinancesOmitOrdersWithoutValues() {

@@ -39,6 +39,7 @@ class ReservationService(
     private val reservations: Reservations,
     private val lots: InternalLots,
     private val windows: MaterialWindows,
+    private val coverage: ShortageCoverage,
 ) : StockReservations,
     AvailableMaterials {
     /** Leitura sem trava, para o aviso de falta: a reserva confere de novo, com as contas travadas. */
@@ -86,7 +87,11 @@ class ReservationService(
             // A OS liberada com falta pode ter material sem conta na fábrica (composição, 5.5a): não há reserva a devolver.
             if (accounts.lock(plant, material) != null) reservations.relinquishRemaining(plant, material, order)
         }
+        coverage.cover(plant, materials, skip = order)
     }
+
+    override fun reserved(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>> =
+        reservations.totals(plant, orders).mapValues { (_, materials) -> materials.mapValues { (_, total) -> Quantity.of(total) } }
 
     private fun lockAccount(plant: PlantId, material: UUID) = requireAccount(accounts.lock(plant, material))
 }
@@ -186,8 +191,12 @@ class AssemblyStockService(private val separations: Separations) : AssemblyStock
 }
 
 @Service
-class InternalStockService(private val accounts: MaterialAccounts, private val lots: InternalLots, private val clock: Clock) :
-    InternalProductionStock {
+class InternalStockService(
+    private val accounts: MaterialAccounts,
+    private val lots: InternalLots,
+    private val coverage: ShortageCoverage,
+    private val clock: Clock,
+) : InternalProductionStock {
     override fun receipts(plant: PlantId, order: UUID): List<InternalReceipt> = lots.receipts(plant, order)
 
     override fun available(plant: PlantId, material: UUID): Quantity = Quantity.of(lots.available(plant, material))
@@ -217,5 +226,6 @@ class InternalStockService(private val accounts: MaterialAccounts, private val l
             null
         }
         lots.record(plant, receiving, movement, actor, actorName, now)
+        coverage.cover(plant, listOf(receiving.material.id))
     }
 }

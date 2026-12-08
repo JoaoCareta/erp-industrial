@@ -50,6 +50,9 @@ interface OrderRepository {
     /** As OS de montagem liberadas entre [ids]: quem pergunta já sabe quais têm apontamento. */
     fun assemblyOrders(plant: PlantId, ids: Collection<UUID>): List<ProductionOrder>
 
+    /** As liberadas e abertas que ficaram com falta de algum dos [materials], na ordem de liberação (composição, 5.7). */
+    fun waiting(plant: PlantId, materials: Collection<UUID>): List<ProductionOrder>
+
     fun find(plant: PlantId, id: UUID, lock: Boolean): ProductionOrder?
 
     /** A OS desta fábrica; a ausência é erro de recurso não encontrado. */
