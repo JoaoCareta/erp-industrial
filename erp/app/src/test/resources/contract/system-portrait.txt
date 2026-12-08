@@ -743,6 +743,7 @@ class|erp.engineering.domain.PieceLine
 class|erp.engineering.domain.PublicationSnapshot
 class|erp.engineering.domain.PublicationSnapshot$Companion
 class|erp.engineering.domain.PublicationSnapshot$stageMinutes$1$1$1
+class|erp.engineering.domain.PublishedPartSheet
 class|erp.engineering.domain.Republication
 class|erp.engineering.domain.RouteChoice
 class|erp.engineering.domain.Routing
