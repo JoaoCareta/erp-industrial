@@ -1030,6 +1030,7 @@ class|erp.stock.api.PartMoved
 class|erp.stock.api.PartStock
 class|erp.stock.api.PartStock$DefaultImpls
 class|erp.stock.api.PriceInUse
+class|erp.stock.api.PriceInUse$Companion
 class|erp.stock.api.PriceSource
 class|erp.stock.api.PricesInUse
 class|erp.stock.api.ReservationLine

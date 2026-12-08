@@ -1,5 +1,5 @@
 import { urlPath, type ApiClient } from "@erp/shared/api/http";
-import type { PriceInUse } from "@erp/shared/domain/priceInUse";
+import type { PriceInUse, SavedPrice } from "@erp/shared/domain/priceInUse";
 
 export type PurchaseMaterial = { id: string; name: string; unitId: string; unitCode: string; canReceive: boolean };
 export type Purchase = {
@@ -49,4 +49,4 @@ export const reversePurchase = (api: ApiClient, id: string) => api(urlPath("purc
 
 /** Grava o preço por unidade digitado (`12.5`) e devolve o preço em uso. */
 export const saveMaterialPrice = (api: ApiClient, materialId: string, unitPrice: string) =>
-  api<PriceInUse>(urlPath("purchases", "prices", materialId), "PUT", { unitPrice });
+  api<SavedPrice>(urlPath("purchases", "prices", materialId), "PUT", { unitPrice });

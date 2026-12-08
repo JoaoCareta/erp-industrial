@@ -95,8 +95,8 @@ erp.costs.domain.CostFields
   {"costs":true,"prices":true,"margin":true}
   {"costs":false,"prices":false,"margin":false}
 erp.costs.domain.CostLine
-  {"name":"name-a","quantity":"quantity-a","unit":"unit-a","unitCost":"7.25","amount":"7.25"}
-  {"name":"name-b","quantity":"quantity-b","unit":"unit-b","unitCost":"3.50","amount":"3.50"}
+  {"name":"name-a","quantity":"quantity-a","unit":"unit-a","unitCost":"7.25","amount":"7.25","calculated":true}
+  {"name":"name-b","quantity":"quantity-b","unit":"unit-b","unitCost":"3.50","amount":"3.50","calculated":false}
 erp.costs.domain.Estimate
   {"method":"method-a","stages":[{"name":"name-a","minutes":"minutes-a","rate":"rate-a"}],"external":"external-a","channel":"channel-a","commission":"commission-a","tax":"tax-a","margin":"margin-a","fixedFee":"fixedFee-a"}
   {"method":"method-b","stages":[{"name":"name-b","minutes":"minutes-b","rate":"rate-b"}],"external":"external-b","channel":"channel-b","commission":"commission-b","tax":"tax-b","margin":"margin-b","fixedFee":"fixedFee-b"}
@@ -125,8 +125,8 @@ erp.costs.domain.MissingCost
   {"gap":"price","name":"name-a"}
   {"gap":"rate","name":"name-b"}
 erp.costs.domain.Quote
-  {"materials":[{"name":"name-a","quantity":"quantity-a","unit":"unit-a","unitCost":"7.25","amount":"7.25"}],"stages":[{"name":"name-a","minutes":"minutes-a","rate":"rate-a","amount":"7.25"}],"method":"method-a","external":"7.25","channel":"channel-a","materialTotal":"7.25","labor":"7.25","direct":"7.25","price":"7.25"}
-  {"materials":[{"name":"name-b","quantity":"quantity-b","unit":"unit-b","unitCost":"3.50","amount":"3.50"}],"stages":[{"name":"name-b","minutes":"minutes-b","rate":"rate-b","amount":"3.50"}],"method":"method-b","external":"3.50","channel":"channel-b","materialTotal":"3.50","labor":"3.50","direct":"3.50","price":"3.50"}
+  {"materials":[{"name":"name-a","quantity":"quantity-a","unit":"unit-a","unitCost":"7.25","amount":"7.25","calculated":true}],"stages":[{"name":"name-a","minutes":"minutes-a","rate":"rate-a","amount":"7.25"}],"method":"method-a","external":"7.25","channel":"channel-a","materialTotal":"7.25","labor":"7.25","direct":"7.25","price":"7.25","missing":[{"gap":"price","name":"name-a"}]}
+  {"materials":[{"name":"name-b","quantity":"quantity-b","unit":"unit-b","unitCost":"3.50","amount":"3.50","calculated":false}],"stages":[{"name":"name-b","minutes":"minutes-b","rate":"rate-b","amount":"3.50"}],"method":"method-b","external":"3.50","channel":"channel-b","materialTotal":"3.50","labor":"3.50","direct":"3.50","price":"3.50","missing":[{"gap":"rate","name":"name-b"}]}
 erp.costs.domain.RatesChange
   {"commission":{"value":7},"fixed":{"value":7},"payment":{"value":7},"tax":{"value":7}}
   {"commission":{"value":3},"fixed":{"value":3},"payment":{"value":3},"tax":{"value":3}}
@@ -252,7 +252,7 @@ erp.purchasing.domain.PurchaseOrder
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","quantity":"3.5","amount":"3.50","date":"2026-11-21","supplier":"supplier-b"}
 erp.purchasing.domain.PurchaseSummary
   {"quantity":"7.25","amount":"7.25","average":"7.25","last":"7.25","priceInUse":{"unitPrice":"7.25","source":"purchase","date":"2026-11-20"}}
-  {"quantity":"3.5","amount":"3.50","average":"3.50","last":"3.50","priceInUse":{"unitPrice":"3.50","source":"typed","date":"2026-11-21"}}
+  {"quantity":"3.5","amount":"3.50","average":"3.50","last":"3.50","priceInUse":{"unitPrice":"3.50","source":"calculated","date":"2026-11-21"}}
 erp.sales.domain.ReturnRecord
   {"kind":"adjustment","date":"2026-11-20","quantity":7,"damaged":7,"reason":"reason-a","good":0}
   {"kind":"inspection","date":"2026-11-21","quantity":3,"damaged":3,"reason":"reason-b","good":0}

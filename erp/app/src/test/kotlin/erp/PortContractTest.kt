@@ -99,7 +99,9 @@ class PortContractTest @Autowired constructor(
     }
 
     /** O Estoque mostra "sem preço" para o material sem compra nem preço digitado: o preço em uso é nulo, nunca zero. */
-    @Test fun aMaterialWithoutPurchaseNorTypedPriceHasNoPriceInUse() = assertNull(inUse.inUse(plant, UUID.randomUUID()))
+    @Test fun aMaterialWithoutPurchaseNorTypedPriceHasNoPriceInUse() {
+        assertNull(inUse.inUse(GroupId("mundo-eduk"), plant, UUID.randomUUID()))
+    }
 
     /** Sem OS concluída nem lançamento, a peça fica fora dos mapas e conta com saldo zero; sem cadastro, o catálogo vem vazio. */
     @Test fun partsAreEmptyForANewPlant() {

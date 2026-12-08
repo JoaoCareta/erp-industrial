@@ -598,6 +598,25 @@ test("o preço em uso de Compras aparece só para leitura a quem vê os custos d
   expect(screen.queryByRole("button", { name: /Salvar (custo|preço)/ })).toBeNull();
 });
 
+test("o subproduto com ficha publicada não mostra o preço de Compras: o custo é calculado pela ficha", async () => {
+  const calculated = {
+    ...balance,
+    showsCosts: true,
+    priceInUse: { unitPrice: null, source: "calculated", date: null },
+  };
+  const api = vi.fn(async (path: string) => {
+    if (path === "stock/materials") return [material];
+    if (path === "stock/items/mdf/photo") return { dataUrl: null };
+    if (path === "stock/materials/mdf") return calculated;
+    throw Error(path);
+  });
+  renderWithPlant(<StockPage materialId="mdf" />, { api, actions: ["stock.read", "stock.write", "admin.open"] });
+  await screen.findByText(
+    "Custo calculado pela ficha publicada do subproduto; o custo por unidade aparece na ficha, na Engenharia.",
+  );
+  expect(screen.queryByText(/Preço em uso/)).toBeNull();
+});
+
 const chale = { partId: "chale", code: "P-1", name: "Chalé A Branca", physical: 120, reserved: 20, free: 100 };
 const casinha = { partId: "casinha", code: "P-2", name: "Casinha Branca", physical: 250, reserved: 40, free: 210 };
 const roda = { partId: "roda", code: "P-3", name: "Roda", physical: 8, reserved: 0, free: 8 };

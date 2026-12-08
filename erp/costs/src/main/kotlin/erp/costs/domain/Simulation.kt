@@ -31,7 +31,15 @@ data class Estimate(
     val fixedFee: String = "0",
 )
 
-data class CostLine(val name: String, val quantity: String, val unit: String, val unitCost: Money?, val amount: Money?)
+/** Linha de material da simulação; [calculated] marca o subproduto com ficha publicada, preçado pelo custo calculado dela. */
+data class CostLine(
+    val name: String,
+    val quantity: String,
+    val unit: String,
+    val unitCost: Money?,
+    val amount: Money?,
+    val calculated: Boolean = false,
+)
 
 /** O [rate] devolve a taxa por hora como foi digitada; o [amount] é o custo da etapa, em reais. */
 data class StageCost(val name: String, val minutes: String, val rate: String?, val amount: Money?)
@@ -46,6 +54,8 @@ data class Quote(
     val labor: Money?,
     val direct: Money?,
     val price: Money?,
+    /** O que falta ao custo calculado dos subprodutos com ficha publicada: preço de matéria-prima ou R$/hora de etapa. */
+    val missing: List<MissingCost> = emptyList(),
 )
 
 /** Material da ficha publicada, por kit, na unidade de referência. */
@@ -65,7 +75,8 @@ object CostSimulation {
      * Sem canal, a simulação é só industrial e não tem preço. Com canal, o preço divide o custo direto mais a taxa fixa pela fração
      * que resta depois de comissão, impostos e margem. Arredonda-se só na apresentação; uma compra ausente deixa o preço indeterminado.
      * Quem não vê custos recebe a simulação sem valores (as compras chegam vazias), e o preço só aparece com custos, preços e margem
-     * visíveis, pois um preço sobre custos ocultos revelaria o custo com margem zero.
+     * visíveis, pois um preço sobre custos ocultos revelaria o custo com margem zero. O subproduto com ficha publicada
+     * ([calculated]) vale o custo calculado dela, nunca o preço de Compras ([CostRollup.priced]).
      */
     fun quote(
         materials: List<RoutedMaterial>,
@@ -74,6 +85,7 @@ object CostSimulation {
         input: Estimate,
         prices: Map<UUID, BigDecimal>,
         visible: CostFields,
+        calculated: List<ItemCost> = emptyList(),
     ): Quote {
         ensure(input.stages.map { it.name }.sorted() == steps.sorted()) { "Informe a taxa de cada etapa do roteiro" }
         ensureNotNull(keyed<PriceMethod>(input.method)) { "Confira o método de preço" }
@@ -92,10 +104,13 @@ object CostSimulation {
             "Informe o canal e suas condições comerciais"
         }
         val external = input.external.reais()
-        val raw = materials.map { prices[it.materialId]?.multiply(it.perKit.value) }
+        val priced = CostRollup.priced(prices, calculated)
+        val subproducts = calculated.map { it.itemId }.toSet()
+        val raw = materials.map { priced[it.materialId]?.multiply(it.perKit.value) }
         val lines = materials.mapIndexed { index, line ->
-            val unitCost = prices[line.materialId]?.let(Money::of)
-            CostLine(line.name, line.perKit.value.toPlainString(), line.unitCode, unitCost, raw[index]?.let(Money::of))
+            val unitCost = priced[line.materialId]?.let(Money::of)
+            val quantity = line.perKit.value.toPlainString()
+            CostLine(line.name, quantity, line.unitCode, unitCost, raw[index]?.let(Money::of), line.materialId in subproducts)
         }
         val weighted = input.stages.map { stageMinutes.getValue(it.name).value * it.rate.reais() }
         val stages = input.stages.mapIndexed { index, stage ->
@@ -114,6 +129,7 @@ object CostSimulation {
             lines, stages, input.method, Money.of(external).takeIf { visible.costs }, input.channel.orEmpty(),
             materialTotal?.let(Money::of)?.takeIf { visible.costs }, Money.of(labor).takeIf { visible.costs },
             direct?.let(Money::of)?.takeIf { visible.costs }, price?.takeIf { visible.costs && visible.prices && visible.margin },
+            calculated.flatMap { it.missing }.distinct(),
         )
     }
 }

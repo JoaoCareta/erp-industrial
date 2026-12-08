@@ -1,10 +1,14 @@
 package erp
 
 import erp.engineering.application.CatalogService
+import erp.engineering.application.SheetService
 import erp.engineering.application.SubproductSheetService
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.engineering.domain.MaterialLine
+import erp.engineering.domain.PieceLine
+import erp.engineering.domain.Sheet
 import erp.engineering.domain.SubproductMaterial
 import erp.engineering.domain.SubproductSheet
 import erp.shared.kernel.Actor
@@ -21,6 +25,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
 import org.springframework.test.web.servlet.request.RequestPostProcessor
 import tools.jackson.databind.JsonNode
@@ -37,6 +42,7 @@ class ItemCostTest @Autowired constructor(
     val json: ObjectMapper,
     val catalog: CatalogService,
     val sheets: SubproductSheetService,
+    val productSheets: SheetService,
 ) {
     private val account = UUID.randomUUID()
     private val group = "cost-group-$account"
@@ -181,5 +187,45 @@ class ItemCostTest @Autowired constructor(
         val calculated = "O custo deste subproduto é calculado pela ficha publicada; ele não aceita preço digitado"
         assertEquals(calculated, refused["error"].stringValue())
         send("$units/purchases/prices/${raw.id}", mapOf("unitPrice" to "39.60"))
+    }
+
+    private fun read(path: String): JsonNode {
+        val response = mvc.get(path) { with(admin) }.andReturn().response
+        assertEquals(200, response.status, response.contentAsString)
+        return json.readTree(response.contentAsString)
+    }
+
+    /**
+     * Correção 1 da Fase 2: o kit que leva a placa pintada solta, como a Vila Natalina, preça a placa pelo custo calculado
+     * da ficha publicada (R$ 49,10), nunca pelo preço digitado antes dela (R$ 44,00); Compras e Estoque deixam de mostrar
+     * esse preço como em uso.
+     */
+    @Test fun theKitPricesThePaintedPlateByItsCalculatedCost() {
+        send("$units/purchases/prices/${painted.id}", mapOf("unitPrice" to "44"))
+        publish()
+        prices()
+        val kit = item(Kind.PRODUCT, "Vila Natalina")
+        val sheet = Sheet(
+            listOf(PieceLine(item(Kind.PART, "Chalé").id, 1, listOf("Montagem"))),
+            listOf(MaterialLine(painted.id, plate.id, "0.5".toBigDecimal())),
+        )
+        val draft = productSheets.create(GroupId(group), kit.id, sheet)
+        val version = productSheets.publish(GroupId(group), kit.id, draft.id, draft.revision, Actor("teste", "Engenharia"))
+        val estimate = mapOf("method" to "last", "stages" to listOf(mapOf("name" to "Montagem", "rate" to "0")), "external" to "0")
+        val response = mvc.post("$units/costs/products/${kit.id}/versions/$version/simulation") {
+            with(admin)
+            contentType = MediaType.APPLICATION_JSON
+            content = json.writeValueAsString(estimate)
+        }.andReturn().response
+        assertEquals(200, response.status, response.contentAsString)
+        val quote = json.readTree(response.contentAsString)
+        val line = quote["materials"].values().single()
+        assertEquals(listOf("49.10", "24.55"), listOf("unitCost", "amount").map { line[it].stringValue() })
+        assertTrue(line["calculated"].booleanValue())
+        assertEquals("24.55", quote["materialTotal"].stringValue())
+        assertTrue(quote["missing"].isEmpty)
+        val calculated = """{"unitPrice":null,"source":"calculated","date":null}"""
+        assertEquals(calculated, read("$units/purchases/summary?materialId=${painted.id}")["priceInUse"].toString())
+        assertEquals(calculated, read("$units/stock/materials/${painted.id}")["priceInUse"].toString())
     }
 }

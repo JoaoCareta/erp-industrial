@@ -165,6 +165,17 @@ class PurchasingRulesTest {
         assertEquals("O custo deste subproduto é calculado pela ficha publicada; ele não aceita preço digitado", refused.message)
     }
 
+    /**
+     * Correção 1 da Fase 2: o subproduto com ficha publicada tem o custo calculado em Custos; nenhum preço de Compras (o
+     * digitado antes da ficha ou o de uma compra) fica em uso para ele, e nem é lido.
+     */
+    @Test fun aSubproductWithAPublishedSheetHasACalculatedPriceInUse() {
+        val typed = PriceInUse(Money.of("44".toBigDecimal()), PriceSource.TYPED, LocalDate.parse("2026-12-07"))
+        assertEquals(PriceInUse(null, PriceSource.CALCULATED, null), MaterialPrice.inUse(calculated = true) { error("não lê") })
+        assertEquals(typed, MaterialPrice.inUse(calculated = false) { typed })
+        assertNull(MaterialPrice.inUse(calculated = false) { null })
+    }
+
     /** Correção 1: repetir o preço digitado que já está em uso (mais recente que a última compra, ou sem compra) não grava. */
     @Test fun repeatingThePriceInUseChangesNothing() {
         assertNull(MaterialPrice.change(typed("35.90", "2026-12-07"), "35.9", purchases.first(), zone))

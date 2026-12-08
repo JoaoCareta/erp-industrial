@@ -95,7 +95,9 @@ class PurchaseController(
         @RequestParam(required = false) supplier: String?,
     ): PurchaseSummary {
         val (start, end) = PurchasePeriod.summary(from, until) { calendar.today(access.plant) }
-        return purchases.summary(access.plant, materialId, start, end, Search.of(supplier), scope(access))
+        return purchases.summary(access.plant, materialId, start, end, Search.of(supplier), scope(access)) {
+            prices.inUse(access.group, access.plant, materialId)
+        }
     }
 
     @PutMapping("/{id}")

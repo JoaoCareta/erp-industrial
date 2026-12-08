@@ -58,7 +58,10 @@ export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly
   // A chave remonta o campo de foto, descartando leitura e erro do arquivo anterior.
   const [photoEditor, setPhotoEditor] = useState(0);
   const { feedback, saving, send } = useSaveFeedback();
-  const price = useMaterialPrice(kind, all.unit.find((u) => u.id === value.unitId)?.value.code);
+  const stored = storedKind(kind);
+  const editing = all[stored].find((i) => i.id === id);
+  const unitCode = all.unit.find((u) => u.id === value.unitId)?.value.code;
+  const price = useMaterialPrice(kind, unitCode, editing);
   const panel = useRef<HTMLElement>(null);
   // Aberto por um botão longe do topo (Cadastrar peça na composição), o painel vem até quem clicou.
   useEffect(() => {
@@ -76,9 +79,7 @@ export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly
     setQuery("");
     price.clear();
   };
-  const stored = storedKind(kind);
   const items = itemsOf(all, kind);
-  const editing = all[stored].find((i) => i.id === id);
   const removeEditing = (item: Item) =>
     send(remove(stored, item.id), "Cadastro excluído: " + item.value.code + " · " + item.value.name, reset);
   return (

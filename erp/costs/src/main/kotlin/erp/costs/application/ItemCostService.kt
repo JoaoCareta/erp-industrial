@@ -5,6 +5,7 @@ import erp.costs.domain.CostRollup
 import erp.costs.domain.ItemCost
 import erp.engineering.api.CompositionCatalog
 import erp.engineering.api.ItemComposition
+import erp.purchasing.api.PriceMethod
 import erp.purchasing.api.PurchasePrices
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -32,6 +33,18 @@ class ItemCostService(
         val composition = composition(group, item, draft)
         val unitCosts = prices.unitCosts(plant, priceMethod, composition.inputs.map { it.materialId }.toSet())
         return CostRollup.of(composition, priceMethod, unitCosts, rates.stored(plant))
+    }
+
+    /**
+     * O custo calculado de cada subproduto com ficha publicada entre [items], que a simulação do kit usa no lugar do preço de
+     * Compras; os demais ficam de fora. Os preços dos insumos de todas as fichas vêm numa leitura só.
+     */
+    fun calculated(group: GroupId, plant: PlantId, method: PriceMethod, items: Set<UUID>): List<ItemCost> {
+        val found = compositions.compositions(group, items).values
+        if (found.isEmpty()) return emptyList()
+        val unitCosts = prices.unitCosts(plant, method, found.flatMap { it.inputs }.map { it.materialId }.toSet())
+        val stored = rates.stored(plant)
+        return found.map { CostRollup.of(it, method, unitCosts, stored) }
     }
 
     private fun composition(group: GroupId, item: UUID, draft: UUID?): ItemComposition = if (draft == null) {

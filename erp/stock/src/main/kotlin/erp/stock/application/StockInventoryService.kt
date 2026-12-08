@@ -88,7 +88,7 @@ class StockInventoryService(
                     it.copy(actorName = null)
                 }
             },
-            priceInUse = if (costs) prices.inUse(plant, material) else null,
+            priceInUse = if (costs) prices.inUse(scope.group, plant, material) else null,
             showsCosts = costs,
         )
     }

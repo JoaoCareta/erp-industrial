@@ -8906,12 +8906,12 @@
       },
       "PriceInUse": {
         "type": "object",
-        "description": "Preço por unidade em uso: o da última compra (purchase, na data dela) ou o digitado em Compras (typed, no dia em que foi digitado), o mais recente; no mesmo dia, a compra",
+        "description": "Preço por unidade em uso: o da última compra (purchase, na data dela) ou o digitado em Compras (typed, no dia em que foi digitado), o mais recente; no mesmo dia, a compra. O subproduto com ficha publicada tem o custo calculado em Custos (calculated, sem valor nem dia em Compras)",
         "required": ["unitPrice", "source", "date"],
         "properties": {
-          "unitPrice": {"type": "string", "pattern": "^\\d{1,13}\\.\\d{2}$", "description": "Reais por unidade de referência do material"},
-          "source": {"type": "string", "enum": ["purchase", "typed"]},
-          "date": {"type": "string", "format": "date"}
+          "unitPrice": {"type": "string", "pattern": "^\\d{1,13}\\.\\d{2}$", "nullable": true, "description": "Reais por unidade de referência do material; nulo no custo calculado"},
+          "source": {"type": "string", "enum": ["purchase", "typed", "calculated"]},
+          "date": {"type": "string", "format": "date", "nullable": true, "description": "Nulo no custo calculado"}
         }
       },
       "PurchaseSummary": {
@@ -9484,12 +9484,17 @@
           "amount": {
             "type": "string",
             "nullable": true
+          },
+          "calculated": {
+            "type": "boolean",
+            "description": "Subproduto com ficha publicada, preçado pelo custo calculado dela, nunca pelo preço de Compras"
           }
         },
         "required": [
           "name",
           "quantity",
-          "unit"
+          "unit",
+          "calculated"
         ]
       },
       "StageCost": {
@@ -9557,6 +9562,13 @@
           "price": {
             "type": "string",
             "nullable": true
+          },
+          "missing": {
+            "type": "array",
+            "description": "O que falta ao custo calculado dos subprodutos com ficha publicada: preço de matéria-prima ou R$/hora de etapa",
+            "items": {
+              "$ref": "#/components/schemas/MissingCost"
+            }
           }
         },
         "required": [
@@ -9565,7 +9577,8 @@
           "method",
           "external",
           "channel",
-          "labor"
+          "labor",
+          "missing"
         ]
       },
       "ItemCost": {

@@ -91,6 +91,14 @@ object CostRollup {
         )
     }
 
+    /**
+     * Preço por unidade de cada material da simulação do kit: o subproduto com ficha publicada ([calculated]) vale o custo
+     * calculado dela, nunca o preço de Compras ([purchased], que traz o digitado antes da ficha); o custo calculado
+     * indeterminado deixa o subproduto sem preço, nunca zero.
+     */
+    fun priced(purchased: Map<UUID, BigDecimal>, calculated: List<ItemCost>): Map<UUID, BigDecimal> =
+        purchased - calculated.map { it.itemId }.toSet() + calculated.mapNotNull { cost -> cost.total?.let { cost.itemId to it.amount } }
+
     private fun List<BigDecimal?>.total(): BigDecimal? =
         if (any { it == null }) null else filterNotNull().fold(BigDecimal.ZERO, BigDecimal::add)
 

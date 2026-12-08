@@ -66,21 +66,32 @@ data class Balance(
     val showsCosts: Boolean = false,
 )
 
-/** De onde vem o preço em uso de uma matéria-prima: da última compra ou do preço digitado em Compras. */
+/**
+ * De onde vem o preço em uso de uma matéria-prima: da última compra ou do preço digitado em Compras. O subproduto com ficha
+ * publicada tem o custo calculado em Custos (composição, decisão 6), e nenhum preço de Compras vale para ele.
+ */
 enum class PriceSource(override val key: String) : Keyed {
     PURCHASE("purchase"),
     TYPED("typed"),
+    CALCULATED("calculated"),
     ;
 
     override fun toString() = key
 }
 
-/** Preço por unidade de uma matéria-prima, em reais, com a origem e o dia: o da compra ou o dia em que foi digitado. */
-data class PriceInUse(val unitPrice: Money, val source: PriceSource, val date: LocalDate)
+/**
+ * Preço por unidade de uma matéria-prima, em reais, com a origem e o dia: o da compra ou o dia em que foi digitado. No custo
+ * calculado ([PriceSource.CALCULATED]) não há valor nem dia em Compras: o valor sai da ficha publicada, em Custos.
+ */
+data class PriceInUse(val unitPrice: Money?, val source: PriceSource, val date: LocalDate?) {
+    companion object {
+        val CALCULATED = PriceInUse(null, PriceSource.CALCULATED, null)
+    }
+}
 
 /** Implementado por Compras: o preço em uso de um material na fábrica; nulo sem compra nem preço digitado. */
 fun interface PricesInUse {
-    fun inUse(plant: PlantId, material: UUID): PriceInUse?
+    fun inUse(group: GroupId, plant: PlantId, material: UUID): PriceInUse?
 }
 
 /** Contas de matéria-prima por fábrica. Cada lançamento devolve o extrato completo do material. */

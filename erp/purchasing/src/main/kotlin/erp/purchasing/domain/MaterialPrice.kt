@@ -4,6 +4,7 @@ import erp.shared.kernel.Caps
 import erp.shared.kernel.Money
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.moneyText
+import erp.stock.api.PriceInUse
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -29,6 +30,12 @@ data class MaterialPrice(val unitPrice: Money, val setAt: LocalDateTime) {
          * preço digitado. O subproduto ainda sem ficha publicada aceita, como o preço que a V7 copiou do inventário.
          */
         fun requireTypable(calculated: Boolean) = ensureNoConflict(!calculated) { CALCULATED }
+
+        /**
+         * O preço em uso que Compras e o Estoque mostram. O subproduto com ficha publicada ([calculated]) tem o custo
+         * calculado em Custos: o preço digitado antes da ficha, ou o de uma compra, não vale mais e nem é lido ([stored]).
+         */
+        fun inUse(calculated: Boolean, stored: () -> PriceInUse?): PriceInUse? = if (calculated) PriceInUse.CALCULATED else stored()
 
         /**
          * O preço a gravar, ou `null` quando [text] repete o preço [current] e ele já está em uso (vence a última compra

@@ -1,5 +1,5 @@
 import { urlPath, type ApiClient } from "@erp/shared/api/http";
-import type { PriceInUse } from "@erp/shared/domain/priceInUse";
+import type { SavedPrice } from "@erp/shared/domain/priceInUse";
 import { kinds, type Catalog, type Item, type ItemValue, type Kind, type PhotoChange } from "./domain/catalog";
 import { toSheet, type EditableSheet, type PublishedSheet, type Snapshot } from "./domain/sheet";
 import type { Reference } from "./domain/materialFile";
@@ -36,7 +36,7 @@ export const itemPhotoPath = (kind: Kind, id: string) => urlPath("catalog", kind
 
 /** O preço por unidade da matéria-prima (`12.5`) vale para a fábrica em uso e é gravado em Compras. */
 export const saveMaterialPrice = (api: ApiClient, materialId: string, unitPrice: string) =>
-  api<PriceInUse>(urlPath("purchases", "prices", materialId), "PUT", { unitPrice });
+  api<SavedPrice>(urlPath("purchases", "prices", materialId), "PUT", { unitPrice });
 
 export function materialCatalogs(api: ApiClient): Promise<[Reference[], Reference[]]> {
   return Promise.all([api<Reference[]>("catalog/material"), api<Reference[]>("catalog/unit")]);
@@ -66,7 +66,8 @@ export const removeDraft = (api: ApiClient, product: string, draft: DraftRef) =>
 export const publishDraft = (api: ApiClient, product: string, draft: DraftRef) =>
   api(urlPath("products", product, "drafts", draft.id, "publication"), "POST", { revision: draft.revision });
 
-export const subproductVersions = (api: ApiClient, id: string) => api<number[]>(urlPath("subproducts", id, "versions"));
+export const subproductVersionsPath = (id: string) => urlPath("subproducts", id, "versions");
+export const subproductVersions = (api: ApiClient, id: string) => api<number[]>(subproductVersionsPath(id));
 
 export const subproductVersion = (api: ApiClient, id: string, version: number) =>
   api<SubproductSnapshot>(urlPath("subproducts", id, "versions", version));

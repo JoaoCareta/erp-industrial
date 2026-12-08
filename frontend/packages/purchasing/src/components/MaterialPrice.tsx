@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { priceInUseText, priceSavedText, type PriceInUse } from "@erp/shared/domain/priceInUse";
+import { isCalculated, priceInUseText, priceSavedText, type PriceInUse } from "@erp/shared/domain/priceInUse";
 import { moneyValue } from "@erp/shared/format/money";
 import { useAllowed, useApi } from "@erp/shared/session/PlantSession";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
@@ -11,7 +11,8 @@ type Status = { ok: boolean; text: string } | null;
 
 /**
  * Preço em uso da matéria-prima, com a origem. Quem registra compras e vê os preços digita outro: ele vale até uma compra
- * registrada num dia posterior; no mesmo dia, vale a compra.
+ * registrada num dia posterior; no mesmo dia, vale a compra. O subproduto com ficha publicada tem o custo calculado pela
+ * ficha e não oferece alterar o preço.
  */
 export function MaterialPrice({ materialId, unit, price, saved }: Readonly<Props>) {
   const api = useApi();
@@ -35,7 +36,7 @@ export function MaterialPrice({ materialId, unit, price, saved }: Readonly<Props
   return (
     <>
       <p>Preço em uso: {priceInUseText(price, unit)}</p>
-      {canWrite && (
+      {canWrite && !isCalculated(price) && (
         <details>
           <summary>Alterar preço</summary>
           <form

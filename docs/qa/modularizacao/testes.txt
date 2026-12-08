@@ -140,6 +140,7 @@ integration|erp.IndustrialCostingTest#lastCostIsTheNewestStandingPurchaseOfEachM
 integration|erp.IndustrialCostingTest#quotesFrozenVersionsUsingEffectiveWeightedPurchases
 integration|erp.ItemCostTest#aMissingRateOrAHiddenCostShowsNoValue
 integration|erp.ItemCostTest#aSubproductWithAPublishedSheetTakesNoTypedPrice
+integration|erp.ItemCostTest#theKitPricesThePaintedPlateByItsCalculatedCost
 integration|erp.ItemCostTest#thePaintedPlateCostsItsRawMaterialsAndItsPainting
 integration|erp.ItemCostTest#theSavedDraftShowsItsCostBeforePublishing
 integration|erp.ItemPhotoTest#stockReadersCanViewThePhotoWithoutEngineeringAccess
@@ -390,6 +391,7 @@ ui|tests/catalog-feedback.test.tsx#o administrador confirma a exclusão, e Mante
 ui|tests/catalog-feedback.test.tsx#o cadastro do estoque avisa quando o catálogo não carrega
 ui|tests/catalog-feedback.test.tsx#o estoque relê a lista e abre o material cadastrado
 ui|tests/catalog-feedback.test.tsx#o preço por unidade vai para Compras na fábrica em uso, depois de salvar a matéria-prima
+ui|tests/catalog-feedback.test.tsx#o subproduto com ficha publicada não leva preço no cadastro: o aviso diz que o custo é calculado pela ficha
 ui|tests/catalog-feedback.test.tsx#quem só consulta o estoque não vê o botão de cadastro
 ui|tests/catalog-feedback.test.tsx#se Compras recusa o preço, o painel avisa que o cadastro foi salvo sem ele
 ui|tests/catalog-feedback.test.tsx#se a compra do mesmo dia continua valendo, o cadastro diz isso junto com o salvo
@@ -596,6 +598,7 @@ ui|tests/industrial.test.tsx#custos exigem taxas por etapa e identificam materia
 ui|tests/industrial.test.tsx#ficha aberta pelo painel simula, separa componentes pela OS e libera o restante
 ui|tests/industrial.test.tsx#lançamento retoma a mesma chave após perder resposta e descarta rejeição definitiva
 ui|tests/industrial.test.tsx#mostra módulos liberados no menu do posto
+ui|tests/industrial.test.tsx#o subproduto com ficha publicada entra pelo custo calculado; o indeterminado diz o que falta
 ui|tests/industrial.test.tsx#painel filtra datas, abre origem e só exibe áreas autorizadas
 ui|tests/industrial.test.tsx#planejamento exige OS para simular e mostra a reposição antes do resumo
 ui|tests/industrial.test.tsx#planejamento mostra o gargalo e simula reposição
@@ -670,6 +673,7 @@ ui|tests/purchases-summary.test.tsx#Alterar preço mostra a recusa do servidor
 ui|tests/purchases-summary.test.tsx#o resumo de compras espera a digitação do fornecedor, como a lista
 ui|tests/purchases-summary.test.tsx#o resumo de compras mostra último preço e custo médio em reais
 ui|tests/purchases-summary.test.tsx#o resumo mostra o preço em uso com a origem; sem o campo de preços, não mostra preço nenhum
+ui|tests/purchases-summary.test.tsx#o subproduto com ficha publicada tem o custo calculado: Compras não mostra preço em uso nem oferece alterar
 ui|tests/purchases-summary.test.tsx#se a compra do mesmo dia continua valendo, Alterar preço diz isso em vez de só confirmar
 ui|tests/purchases.test.tsx#a compra com resposta perdida é reenviada com a mesma chave e os mesmos dados
 ui|tests/purchases.test.tsx#o histórico de compras anda para as mais antigas pelo cursor e volta às mais recentes
@@ -707,6 +711,7 @@ ui|tests/shared.test.tsx#formatos e chaves > quantidade agrupa milhares e corta 
 ui|tests/shared.test.tsx#o pedido nunca sai de /api/ na própria origem
 ui|tests/shared.test.tsx#preço em uso > ao salvar, diz quando a compra continua valendo no lugar do preço digitado
 ui|tests/shared.test.tsx#preço em uso > mostra reais por unidade e a origem: a compra, na data dela, ou o digitado, no dia em que foi digitado
+ui|tests/shared.test.tsx#preço em uso > o subproduto com ficha publicada não tem preço em Compras: o custo é calculado pela ficha
 ui|tests/shared.test.tsx#preço em uso > sem compra nem preço digitado, diz que não há preço
 ui|tests/shared.test.tsx#refresh mantém o valor na tela até a nova leitura; reload volta a consultar
 ui|tests/shared.test.tsx#rotas na URL > ida e volta de { page: 'kanban', stage: '#finished' }
@@ -736,6 +741,7 @@ ui|tests/stock.test.tsx#histórico da peça anda pelas páginas e volta à mais 
 ui|tests/stock.test.tsx#mostra a conferência, a OS e o responsável pela entrada de produção interna
 ui|tests/stock.test.tsx#o item recém-cadastrado abre na aba da sua categoria
 ui|tests/stock.test.tsx#o preço em uso de Compras aparece só para leitura a quem vê os custos do Estoque
+ui|tests/stock.test.tsx#o subproduto com ficha publicada não mostra o preço de Compras: o custo é calculado pela ficha
 ui|tests/stock.test.tsx#permite reler separadamente o saldo do produto e sua foto
 ui|tests/stock.test.tsx#recuperação por extrato reconhece entrada já registrada pelo servidor
 ui|tests/stock.test.tsx#uma resposta antiga de abertura preserva o reenvio pendente de uma entrada posterior
@@ -826,6 +832,7 @@ unit|erp.CostRollupTest#aMissingPriceLeavesTheCostIndeterminateNeverZero
 unit|erp.CostRollupTest#aMissingRateLeavesTheCostIndeterminateNeverZero
 unit|erp.CostRollupTest#laborIsTheMinutesAtTheStageRate
 unit|erp.CostRollupTest#theCostKeepsFullPrecisionUntilTheOutput
+unit|erp.CostRollupTest#theKitPricesASubproductByItsCalculatedCost
 unit|erp.CostRollupTest#thePaintedPlateCostsFortyFourReaisAndTenCents
 unit|erp.CostRollupTest#thePriceMethodIsTheSimulationOne
 unit|erp.CostRulesTest#aBasePriceIsPositiveUpToTheCap
@@ -1024,6 +1031,7 @@ unit|erp.planning.domain.PlanningRulesTest#theOrderSeparatesOnlyWhatIsStillMissi
 unit|erp.planning.domain.PlanningRulesTest#theRestockQueryChecksTheRequestAndComparesTheChosenBalance
 unit|erp.purchasing.domain.PurchasingRulesTest#aPriceTypedAfterTheLastPurchaseIsUsedByBothMethods
 unit|erp.purchasing.domain.PurchasingRulesTest#aPurchaseAfterTheTypedPriceUsesTheChosenMethod
+unit|erp.purchasing.domain.PurchasingRulesTest#aSubproductWithAPublishedSheetHasACalculatedPriceInUse
 unit|erp.purchasing.domain.PurchasingRulesTest#aSubproductWithAPublishedSheetTakesNoTypedPrice
 unit|erp.purchasing.domain.PurchasingRulesTest#aTypedPriceKeepsCentsAndNamesThePreviousValue
 unit|erp.purchasing.domain.PurchasingRulesTest#onATieThePurchaseWins

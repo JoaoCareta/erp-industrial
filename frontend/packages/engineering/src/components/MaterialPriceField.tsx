@@ -1,26 +1,37 @@
 import React, { useState } from "react";
 import { priceSavedText } from "@erp/shared/domain/priceInUse";
 import { moneyValue } from "@erp/shared/format/money";
+import { useRead } from "@erp/shared/reads/useRead";
 import { useAllowed, useApi } from "@erp/shared/session/PlantSession";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
-import { saveMaterialPrice } from "../api";
+import { saveMaterialPrice, subproductVersionsPath } from "../api";
 import type { FormKind, Item } from "../domain/catalog";
 
 /**
  * Preço por unidade da matéria-prima no cadastro, opcional e só para quem registra compras na fábrica inteira e vê os
  * preços. Vale para a fábrica em uso: é gravado em Compras logo depois do cadastro; em branco, o preço lá não muda.
+ * O subproduto em edição ([editing]) com ficha publicada tem o custo calculado pela ficha: no lugar do campo, um aviso, mesmo que a
+ * tela o reclassifique como matéria-prima antes de salvar.
  */
-export function useMaterialPrice(kind: FormKind, unitCode: string | undefined) {
+export function useMaterialPrice(kind: FormKind, unitCode: string | undefined, editing?: Item) {
   const api = useApi();
   const canPrice = useAllowed("purchases.write.unit", "purchases.write");
   const [price, setPrice] = useState("");
+  const subproduct = editing?.value.isSubproduct ? editing.id : null;
+  const versions = useRead<number[]>(api, subproduct && subproductVersionsPath(subproduct));
+  const calculated = Array.isArray(versions.value) && versions.value.length > 0;
   const shown = kind === "material" && canPrice;
-  const field = shown && (
-    <label>
-      Preço por unidade (R$ por {unitCode ?? "unidade"})
-      <AmountInput value={price} onValue={setPrice} />
-    </label>
+  const notice = calculated && (
+    <p>O custo deste subproduto é calculado pela ficha publicada; ele não aceita preço digitado.</p>
   );
+  const field =
+    notice ||
+    (shown && (
+      <label>
+        Preço por unidade (R$ por {unitCode ?? "unidade"})
+        <AmountInput value={price} onValue={setPrice} />
+      </label>
+    ));
   /**
    * Devolve o que acrescentar ao aviso do cadastro: nada sem preço, ou se o preço passou a valer ou se a compra continua
    * valendo. Se Compras recusar, o cadastro já está salvo: [restart] recomeça o painel e o aviso manda informar o preço lá.

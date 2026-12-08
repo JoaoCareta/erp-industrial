@@ -494,6 +494,53 @@ test("custos exigem taxas por etapa e identificam material sem compra", async ()
   await field("Custo dos materiais", "last");
   expect(screen.queryByText("Custo direto por kit")).toBeNull();
 });
+test("o subproduto com ficha publicada entra pelo custo calculado; o indeterminado diz o que falta", async () => {
+  const fn = vi.fn(async (p: string) =>
+    p === "costs/products"
+      ? [product]
+      : p.endsWith("stages")
+        ? ["Corte"]
+        : {
+            channel: "",
+            materials: [
+              {
+                name: "Placa branca pintada",
+                quantity: "0.5",
+                unit: "PL",
+                unitCost: "49.10",
+                amount: "24.55",
+                calculated: true,
+              },
+              {
+                name: "Placa preta pintada",
+                quantity: "1",
+                unit: "PL",
+                unitCost: null,
+                amount: null,
+                calculated: true,
+              },
+              { name: "Caixa", quantity: "1", unit: "CX", unitCost: "2.00", amount: "2.00", calculated: false },
+            ],
+            stages: [{ name: "Corte", minutes: "6", rate: "60", amount: "6.00" }],
+            external: "0",
+            labor: "6.00",
+            materialTotal: null,
+            direct: null,
+            price: null,
+            missing: [{ gap: "rate", name: "Pintura" }],
+          },
+  );
+  show(<PriceSimulation />, fn);
+  await field("Produto e versão", "toy|1");
+  await field("R$/hora em Corte", "60");
+  await send("Calcular custo");
+  await screen.findByText(/Placa branca pintada · 0,5 PL × R\$ 49,10 \(custo calculado\) = R\$ 24,55/);
+  expect(screen.getByText(/Placa preta pintada · 1 PL × sem custo \(custo calculado\) = pendente/)).toBeTruthy();
+  expect(screen.getByText(/Caixa · 1 CX × R\$ 2,00 = R\$ 2,00/)).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toBe(
+    "Valor parcial, sem o custo calculado de Placa preta pintada. Custo indeterminado: falta o R$/hora de Pintura.",
+  );
+});
 test("painel filtra datas, abre origem e só exibe áreas autorizadas", async () => {
   const m = mock((p) =>
     p.includes("/current/")

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { formatDateTime } from "@erp/shared/format/dates";
 import { displayQuantity as display } from "@erp/shared/format/quantity";
-import { priceInUseText } from "@erp/shared/domain/priceInUse";
+import { isCalculated, priceInUseText } from "@erp/shared/domain/priceInUse";
 import { PageNav, withCursor } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useAllowed, useApi, useTimeZone } from "@erp/shared/session/PlantSession";
@@ -31,9 +31,18 @@ function Releases({ balance }: Readonly<{ balance: Balance }>) {
   );
 }
 
-/** O preço em uso de Compras, só para leitura e só para quem vê os custos do Estoque. */
+/**
+ * O preço em uso de Compras, só para leitura e só para quem vê os custos do Estoque. O subproduto com ficha publicada não
+ * tem preço em Compras: o custo dele é calculado pela ficha.
+ */
 function PriceInUseLine({ balance }: Readonly<{ balance: Balance }>) {
   if (!balance.showsCosts) return null;
+  if (isCalculated(balance.priceInUse))
+    return (
+      <p className="price-in-use">
+        Custo calculado pela ficha publicada do subproduto; o custo por unidade aparece na ficha, na Engenharia.
+      </p>
+    );
   return (
     <p className="price-in-use">
       Preço em uso: {priceInUseText(balance.priceInUse, balance.unitCode)}. O preço muda em Compras.

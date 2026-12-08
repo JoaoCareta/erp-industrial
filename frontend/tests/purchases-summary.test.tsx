@@ -81,6 +81,14 @@ test("Alterar preço grava o preço digitado em reais e relê o preço em uso", 
   expect(await screen.findByText("Preço em uso: R$ 12,50 por PL · digitado em 07/12/2026")).toBeTruthy();
 });
 
+test("o subproduto com ficha publicada tem o custo calculado: Compras não mostra preço em uso nem oferece alterar", async () => {
+  const calculated = { unitPrice: null, source: "calculated", date: null };
+  renderWithPlant(<PurchasesPage />, { api: api(() => calculated), actions: ["purchases.write"] });
+  await field("Material", "mdf");
+  expect(await screen.findByText("Preço em uso: custo calculado pela ficha publicada do subproduto")).toBeTruthy();
+  expect(screen.queryByText("Alterar preço")).toBeNull();
+});
+
 test("se a compra do mesmo dia continua valendo, Alterar preço diz isso em vez de só confirmar", async () => {
   renderWithPlant(<PurchasesPage />, {
     api: api(undefined, () => ({ unitPrice: "13.00", source: "purchase", date: "2026-12-07" })),

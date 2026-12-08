@@ -64,7 +64,10 @@ interface StageRateRepository {
     fun store(plant: PlantId, rates: Map<String, BigDecimal>)
 }
 
-/** Simulação de preço de um kit a partir da ficha publicada e do preço em uso de cada matéria-prima em Compras. */
+/**
+ * Simulação de preço de um kit a partir da ficha publicada e do preço em uso de cada matéria-prima em Compras; o subproduto
+ * com ficha publicada entra pelo custo calculado dela ([ItemCostService.calculated]).
+ */
 @Service
 class CostingService(
     private val sheets: ProductionCatalog,
@@ -73,6 +76,7 @@ class CostingService(
     private val audit: OperationAudit,
     private val plants: PlantLock,
     private val events: ApplicationEventPublisher,
+    private val itemCosts: ItemCostService,
 ) {
     fun products(group: GroupId): List<PublishedProduct> = sheets.products(group)
 
@@ -82,11 +86,12 @@ class CostingService(
     fun simulate(group: GroupId, plant: PlantId, product: UUID, version: Int, input: Estimate, visible: CostFields): Quote {
         val sheet = sheets.sheet(group, product, version)
         val materials = sheet.materials.map { RoutedMaterial(it.materialId, it.name, it.unitCode, it.perKit) }
-        val method = keyed<PriceMethod>(input.method)
-        val ids = materials.map { it.materialId }.toSet()
         // Sem custos visíveis a simulação não lê os preços de Compras: nenhum valor derivado deles chega à resposta.
-        val unitCosts = method?.takeIf { visible.costs }?.let { prices.unitCosts(plant, it, ids) }.orEmpty().mapValues { it.value.amount }
-        return CostSimulation.quote(materials, sheet.steps(), sheet.stageMinutes, input, unitCosts, visible)
+        val method = keyed<PriceMethod>(input.method)?.takeIf { visible.costs }
+        val ids = materials.map { it.materialId }.toSet()
+        val unitCosts = method?.let { prices.unitCosts(plant, it, ids) }.orEmpty().mapValues { it.value.amount }
+        val calculated = method?.let { itemCosts.calculated(group, plant, it, ids) }.orEmpty()
+        return CostSimulation.quote(materials, sheet.steps(), sheet.stageMinutes, input, unitCosts, visible, calculated)
     }
 
     /** Taxas gravadas da fábrica; quem não vê custos ([visible]) recebe a lista vazia, sem consulta. */

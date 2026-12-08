@@ -25,7 +25,6 @@ import erp.shared.kernel.UnitCost
 import erp.shared.kernel.notFound
 import erp.stock.api.MaterialStock
 import erp.stock.api.PriceInUse
-import erp.stock.api.PricesInUse
 import erp.stock.api.StockMaterial
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
@@ -81,8 +80,7 @@ class PurchaseService(
     private val calendar: PlantDirectory,
     private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
-) : PurchasePrices,
-    PricesInUse {
+) : PurchasePrices {
     fun history(plant: PlantId, query: PurchaseQuery, cursor: String?): Page<Purchase> {
         BusinessDate.ordered(query.from, query.until)
         return purchases.page(plant, query, cursor).map { markReversed(plant, it) }
@@ -109,12 +107,14 @@ class PurchaseService(
         until: LocalDate,
         supplier: String?,
         scope: RecordScope,
+        inUse: () -> PriceInUse?,
     ): PurchaseSummary {
         BusinessDate.ordered(from, until)
         return PurchaseMath.summary(
             markReversed(plant, purchases.ofMaterial(plant, material, from, until, supplier)).filterNot { it.reversed },
             showsPrices(scope),
-        ) { inUse(plant, material) }
+            inUse,
+        )
     }
 
     override fun unitCosts(plant: PlantId, method: PriceMethod, materials: Set<UUID>): Map<UUID, UnitCost> = PurchaseMath.unitCosts(
@@ -125,7 +125,7 @@ class PurchaseService(
     )
 
     /** O preço em uso contra a última compra não estornada (o método LAST), com a origem. */
-    override fun inUse(plant: PlantId, material: UUID): PriceInUse? = PurchaseMath.inUse(
+    fun inUse(plant: PlantId, material: UUID): PriceInUse? = PurchaseMath.inUse(
         lastPurchases(plant, setOf(material)).firstOrNull(),
         prices.stored(plant, setOf(material))[material],
         calendar.timeZone(plant),

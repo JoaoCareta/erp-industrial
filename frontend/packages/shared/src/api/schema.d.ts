@@ -9574,14 +9574,17 @@ export interface components {
             date: string;
             supplier: string;
         };
-        /** @description Preço por unidade em uso: o da última compra (purchase, na data dela) ou o digitado em Compras (typed, no dia em que foi digitado), o mais recente; no mesmo dia, a compra */
+        /** @description Preço por unidade em uso: o da última compra (purchase, na data dela) ou o digitado em Compras (typed, no dia em que foi digitado), o mais recente; no mesmo dia, a compra. O subproduto com ficha publicada tem o custo calculado em Custos (calculated, sem valor nem dia em Compras) */
         PriceInUse: {
-            /** @description Reais por unidade de referência do material */
-            unitPrice: string;
+            /** @description Reais por unidade de referência do material; nulo no custo calculado */
+            unitPrice: string | null;
             /** @enum {string} */
-            source: "purchase" | "typed";
-            /** Format: date */
-            date: string;
+            source: "purchase" | "typed" | "calculated";
+            /**
+             * Format: date
+             * @description Nulo no custo calculado
+             */
+            date: string | null;
         };
         PurchaseSummary: {
             quantity: string;
@@ -9779,6 +9782,8 @@ export interface components {
             unit: string;
             unitCost?: string | null;
             amount?: string | null;
+            /** @description Subproduto com ficha publicada, preçado pelo custo calculado dela, nunca pelo preço de Compras */
+            calculated: boolean;
         };
         StageCost: {
             name: string;
@@ -9796,6 +9801,8 @@ export interface components {
             labor: string | null;
             direct?: string | null;
             price?: string | null;
+            /** @description O que falta ao custo calculado dos subprodutos com ficha publicada: preço de matéria-prima ou R$/hora de etapa */
+            missing: components["schemas"]["MissingCost"][];
         };
         ItemCost: {
             /** Format: uuid */

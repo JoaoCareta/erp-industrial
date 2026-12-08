@@ -94,11 +94,12 @@ class CostRulesTest {
 
     @Test fun quoteTravelsWithEachMaterialLineAndStageCost() {
         assertEquals(
-            """{"materials":[{"name":"MDF","quantity":"0.5","unit":"PL","unitCost":"10.00","amount":"5.00"},""" +
-                """{"name":"Cola","quantity":"0.25","unit":"g","unitCost":"4.00","amount":"1.00"}],""" +
+            """{"materials":[{"name":"MDF","quantity":"0.5","unit":"PL","unitCost":"10.00","amount":"5.00","calculated":false},""" +
+                """{"name":"Cola","quantity":"0.25","unit":"g","unitCost":"4.00","amount":"1.00","calculated":false}],""" +
                 """"stages":[{"name":"Corte","minutes":"3","rate":"60","amount":"3.00"},""" +
                 """{"name":"Pintura","minutes":"1.5","rate":"40","amount":"1.00"}],""" +
-                """"method":"average","external":"1.00","channel":"Loja","materialTotal":"6.00","labor":"4.00","direct":"11.00","price":"15.00"}""",
+                """"method":"average","external":"1.00","channel":"Loja","materialTotal":"6.00","labor":"4.00","direct":"11.00",""" +
+                """"price":"15.00","missing":[]}""",
             json.writeValueAsString(quote()),
         )
     }

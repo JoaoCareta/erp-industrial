@@ -367,3 +367,32 @@ test("se Compras recusa o preço, o painel avisa que o cadastro foi salvo sem el
   );
   expect((screen.getByLabelText("Código") as HTMLInputElement).value).toBe("");
 });
+
+test("o subproduto com ficha publicada não leva preço no cadastro: o aviso diz que o custo é calculado pela ficha", async () => {
+  const value = { code: "PBP", name: "Placa branca pintada", active: true, unitId: "un", isSubproduct: true };
+  const painted = { id: "pintada", kind: "material", value };
+  const loose = { id: "solta", kind: "material", value: { ...value, code: "PBS", name: "Placa sem ficha" } };
+  const api = vi.fn(async (path: string) => {
+    if (path === "catalog/unit") return [unit];
+    if (path === "catalog/material") return [painted, loose];
+    if (path === "subproducts/pintada/versions") return [1];
+    return [];
+  });
+  renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit", "purchases.write"] });
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Novo" }));
+  type("Tipo", "subproduct");
+  fireEvent.click(screen.getByRole("button", { name: "PBP · Placa branca pintada" }));
+  const notice = "O custo deste subproduto é calculado pela ficha publicada; ele não aceita preço digitado.";
+  expect(await screen.findByText(notice)).toBeTruthy();
+  // Reclassificado como matéria-prima sem salvar, ele continua com a ficha publicada: o campo de preço não aparece.
+  type("Tipo", "material");
+  expect(screen.getByText(notice)).toBeTruthy();
+  expect(screen.queryByLabelText(/Preço por unidade/)).toBeNull();
+  type("Tipo", "subproduct");
+  fireEvent.click(screen.getByRole("button", { name: "PBS · Placa sem ficha" }));
+  await act(async () => {});
+  expect(screen.queryByText(notice)).toBeNull();
+  const reads = api.mock.calls.map(([path]) => path).filter((path) => path.startsWith("subproducts/"));
+  expect(new Set(reads)).toEqual(new Set(["subproducts/pintada/versions", "subproducts/solta/versions"]));
+});

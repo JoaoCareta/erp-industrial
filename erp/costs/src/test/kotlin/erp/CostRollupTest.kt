@@ -1,9 +1,14 @@
 package erp
 
+import erp.costs.domain.CostFields
 import erp.costs.domain.CostGap
+import erp.costs.domain.CostLine
 import erp.costs.domain.CostRollup
+import erp.costs.domain.CostSimulation
+import erp.costs.domain.Estimate
 import erp.costs.domain.InputCost
 import erp.costs.domain.MissingCost
+import erp.costs.domain.RoutedMaterial
 import erp.costs.domain.StageLabor
 import erp.engineering.api.CompositionInput
 import erp.engineering.api.ItemComposition
@@ -105,6 +110,35 @@ class CostRollupTest {
         assertEquals(money("30.03"), precise.inputs[1].unitCost)
         assertEquals(money("4.51"), precise.inputs[1].amount)
         assertEquals(money("44.11"), precise.total)
+    }
+
+    /**
+     * Correção 1 da Fase 2: na simulação do kit, o subproduto com ficha publicada vale o custo calculado dela, nunca o preço
+     * de Compras (o digitado antes da ficha); o custo indeterminado deixa a linha sem preço e o que falta vai junto.
+     */
+    @Test fun theKitPricesASubproductByItsCalculatedCost() {
+        val composition = plate("10")
+        val painted = RoutedMaterial(composition.itemId, "Placa branca pintada", "PL", quantity("0.5"))
+        val box = RoutedMaterial(UUID.randomUUID(), "Caixa", "CX", quantity("1"))
+        val typed = mapOf(painted.materialId to "44".toBigDecimal(), box.materialId to "2".toBigDecimal())
+        fun quote(rates: Map<String, BigDecimal>) = CostSimulation.quote(
+            listOf(painted, box),
+            emptyList(),
+            emptyMap(),
+            Estimate("last", emptyList(), "0"),
+            typed,
+            CostFields.ALL,
+            listOf(CostRollup.of(composition, PriceMethod.LAST, prices, rates)),
+        )
+        val priced = quote(mapOf("Pintura" to "30".toBigDecimal()))
+        val calculated = CostLine("Placa branca pintada", "0.5", "PL", money("49.10"), money("24.55"), calculated = true)
+        assertEquals(listOf(calculated, CostLine("Caixa", "1", "CX", money("2.00"), money("2.00"))), priced.materials)
+        assertEquals(money("26.55"), priced.materialTotal)
+        assertEquals(emptyList<MissingCost>(), priced.missing)
+        val partial = quote(emptyMap())
+        assertEquals(calculated.copy(unitCost = null, amount = null), partial.materials[0])
+        assertNull(partial.materialTotal)
+        assertEquals(listOf(MissingCost(CostGap.RATE, "Pintura")), partial.missing)
     }
 
     @Test fun thePriceMethodIsTheSimulationOne() {
