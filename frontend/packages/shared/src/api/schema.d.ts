@@ -9693,8 +9693,8 @@ export interface components {
             /** Format: uuid */
             partId: string;
             quantity: number;
-            /** @description Ordem de execução por peça */
-            steps: string[];
+            /** @description Ordem de execução por peça, no formato antigo. Vazia (ou ausente) na peça pela ficha publicada dela (composição, 4.1): etapas, corte, minutos e insumos vêm da ficha da peça, e a linha não leva roteiro nem corte */
+            steps?: string[];
             thicknessMm?: number | null;
             piecesPerPlate?: number | null;
             /** @description Com peças por placa, a capacidade corresponde a duas placas. Somente fichas históricas podem conter exclusivamente o valor por corte. */

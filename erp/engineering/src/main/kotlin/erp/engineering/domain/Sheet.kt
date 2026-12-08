@@ -18,13 +18,14 @@ const val PLATES_PER_CUT = 2L
 private val cuttingNames = listOf("cort", "laser")
 
 /**
- * Linha de peça da ficha: quantidade por kit, roteiro em ordem e tempos por etapa.
- * Os parâmetros de corte calculam o tempo da etapa de corte pelo rendimento da placa.
+ * Linha de peça da ficha: quantidade por kit e, no formato antigo, roteiro em ordem, tempos por etapa e parâmetros de corte,
+ * que calculam o tempo da etapa de corte pelo rendimento da placa. A linha sem roteiro é a peça pela ficha publicada dela
+ * (composição, 4.1): etapas, corte, minutos e insumos vêm da ficha da peça.
  */
 data class PieceLine(
     val partId: UUID,
     val quantity: Int,
-    val steps: List<String>,
+    val steps: List<String> = emptyList(),
     val thicknessMm: BigDecimal? = null,
     val piecesPerPlate: Int? = null,
     val piecesPerCut: Int? = null,
@@ -39,9 +40,15 @@ data class PieceLine(
     /** Minutos por kit em cada etapa, com o corte derivado do rendimento quando os parâmetros existem. */
     fun minutesPerKit(): Map<String, BigDecimal> = routeMinutes(steps, stageMinutes, quantity.toBigDecimal(), cutCapacity(), minutesPerCut)
 
+    /** A linha do formato antigo traz o roteiro; a sem roteiro segue a ficha publicada da peça. */
+    fun routed(): Boolean = steps.isNotEmpty()
+
     fun validate(position: Int) {
-        ensure(quantity in 1..SheetLimits.PIECES_PER_KIT && steps.size in 1..SheetLimits.STEPS) {
+        ensure(quantity in 1..SheetLimits.PIECES_PER_KIT && steps.size <= SheetLimits.STEPS) {
             "Peça $position: confira a quantidade e use de 1 a ${SheetLimits.STEPS} etapas"
+        }
+        ensure(routed() || stageMinutes.isEmpty() && listOfNotNull(thicknessMm, piecesPerPlate, piecesPerCut, minutesPerCut).isEmpty()) {
+            "Peça $position: o roteiro e o corte vêm da ficha da peça"
         }
         requireRoute("Peça $position", steps, stageMinutes)
         ensure(piecesPerCut == null || piecesPerCut.toLong() == piecesPerPlate?.toLong()?.times(PLATES_PER_CUT)) {
