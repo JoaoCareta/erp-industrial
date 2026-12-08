@@ -23,6 +23,8 @@ class RepublicationTest {
         val house = frozen("Casinha", 2)
         val current = frozen("Chalé avulso", 3)
         assertEquals(listOf(village, house), Republication.outdated(listOf(village, house, current), 3))
+        // A tela diz "{nome} · V{versão} usa a ficha V{versão da peça} desta peça".
+        assertEquals(listOf("Vil", "Vila Natalina 2", 2, 1), village.let { listOf(it.code, it.name, it.version, it.partVersion) })
         assertEquals(emptyList<FrozenPart>(), Republication.outdated(listOf(village), 1))
     }
 

@@ -122,7 +122,9 @@ class ConversionTest {
         assertEquals(chaletSheet, part.sheet)
         val choice = RouteChoice(castle.id, "Castelo", 4, Conversion.partSheet(painting))
         assertEquals(listOf(choice), part.alternatives)
+        assertEquals(listOf("Castelo", 4), part.alternatives.map { listOf(it.productName, it.version) }.single())
         assertEquals(listOf(DirectMaterial(carton.id, "CX-K", "Caixa do kit", "CX", BigDecimal.ONE)), proposal.materials)
+        assertEquals(listOf("CX-K", "Caixa do kit", "CX"), proposal.materials.single().let { listOf(it.code, it.name, it.unitCode) })
     }
 
     /**
