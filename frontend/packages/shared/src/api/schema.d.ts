@@ -5000,6 +5000,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/purchases/prices/{materialId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Alterar o preço por unidade da matéria-prima
+         * @description Pede purchases.write e o campo purchases.data.prices. Vale sobre as compras enquanto for mais recente que a última delas; no mesmo dia, vale a compra. Repetir o preço gravado não grava, não audita e não publica.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    materialId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Reais por unidade de referência do material, com até duas casas decimais */
+                        unitPrice: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Preço em uso depois da alteração */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PriceInUse"];
+                    };
+                };
+                /** @description Preço inválido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem permissão de registrar compras ou sem acesso aos preços de Compras */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Material ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/purchases/{id}": {
         parameters: {
             query?: never;
@@ -8993,11 +9072,22 @@ export interface components {
             date: string;
             supplier: string;
         };
+        /** @description Preço por unidade em uso: o da última compra (purchase, na data dela) ou o digitado em Compras (typed, no dia em que foi digitado), o mais recente; no mesmo dia, a compra */
+        PriceInUse: {
+            /** @description Reais por unidade de referência do material */
+            unitPrice: string;
+            /** @enum {string} */
+            source: "purchase" | "typed";
+            /** Format: date */
+            date: string;
+        };
         PurchaseSummary: {
             quantity: string;
             amount: string | null;
             average?: string | null;
             last?: string | null;
+            /** @description Preço em uso, independente do período; nulo sem compra nem preço digitado ou para quem não vê purchases.data.prices */
+            priceInUse?: components["schemas"]["PriceInUse"] | null;
         };
         ShipmentInput: {
             /** Format: uuid */

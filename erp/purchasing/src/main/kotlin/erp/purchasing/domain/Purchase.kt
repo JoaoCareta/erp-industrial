@@ -11,6 +11,8 @@ import erp.shared.kernel.UnitCost
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.moneyText
+import erp.stock.api.PriceInUse
+import erp.stock.api.PriceSource
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneId
@@ -75,7 +77,8 @@ data class PurchaseOrder(
     }
 }
 
-data class PurchaseSummary(val quantity: Quantity, val amount: Money?, val average: Money?, val last: Money?)
+/** Resumo das compras de um material no período; [priceInUse] não depende do período (ver [PurchaseMath.inUse]). */
+data class PurchaseSummary(val quantity: Quantity, val amount: Money?, val average: Money?, val last: Money?, val priceInUse: PriceInUse?)
 
 /** Compras efetivas (sem estorno) em ordem da mais recente para a mais antiga. */
 object PurchaseMath {
@@ -85,16 +88,20 @@ object PurchaseMath {
 
     private fun List<Purchase>.amount() = fold(Money.ZERO) { sum, row -> sum + row.amount }
 
-    /** Quantidade e valor totais, preço médio ponderado e preço da compra mais recente; sem [prices], só a quantidade. */
-    fun summary(rows: List<Purchase>, prices: Boolean = true): PurchaseSummary {
+    /**
+     * Quantidade e valor totais, preço médio ponderado, preço da compra mais recente e o preço em uso ([inUse]); sem
+     * [prices], só a quantidade, e o preço em uso nem é lido.
+     */
+    fun summary(rows: List<Purchase>, prices: Boolean = true, inUse: () -> PriceInUse? = { null }): PurchaseSummary {
         val quantity = rows.quantity()
-        if (!prices) return PurchaseSummary(quantity, null, null, null)
+        if (!prices) return PurchaseSummary(quantity, null, null, null, null)
         val total = rows.amount()
         return PurchaseSummary(
             quantity,
             total,
             if (rows.isEmpty()) null else price(total, quantity),
             rows.firstOrNull()?.let { price(it.amount, it.quantity) },
+            inUse(),
         )
     }
 
@@ -110,6 +117,16 @@ object PurchaseMath {
             typed[material]?.takeIf { it.prevailsOver(purchases.firstOrNull(), zone) }?.let { UnitCost.of(it.unitPrice.amount) }
                 ?: purchased(purchases, method)
         }
+    }
+
+    /**
+     * O preço em uso pela regra do mais recente contra a última compra ([last]): o digitado ([typed]), no dia em que foi
+     * digitado, quando prevalece; senão o preço por unidade da última compra, em reais, na data dela. Sem nenhum, nulo.
+     */
+    fun inUse(last: Purchase?, typed: MaterialPrice?, zone: ZoneId): PriceInUse? = when {
+        typed != null && typed.prevailsOver(last, zone) -> PriceInUse(typed.unitPrice, PriceSource.TYPED, typed.date(zone))
+        last != null -> PriceInUse(price(last.amount, last.quantity), PriceSource.PURCHASE, last.date)
+        else -> null
     }
 
     /** Custo unitário das compras de um material, pela última ou pela média ponderada. */

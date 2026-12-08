@@ -1,21 +1,32 @@
 package erp
 
+import erp.access.api.PlantDirectory
 import erp.engineering.application.CatalogService
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.harness.Command
+import erp.harness.Races
+import erp.harness.race
+import erp.purchasing.api.MaterialPriceChanged
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.context.event.ApplicationEvents
+import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.put
 import org.springframework.test.web.servlet.request.RequestPostProcessor
 import tools.jackson.databind.JsonNode
@@ -24,14 +35,16 @@ import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.UUID
 
-/** O preço por unidade da matéria-prima em Compras: a cópia do custo do inventário inicial (V7). */
+/** O preço por unidade da matéria-prima em Compras: a rota, o preço em uso e a cópia do custo do inventário inicial (V7). */
 @SpringBootTest
 @AutoConfigureMockMvc
+@RecordApplicationEvents
 class MaterialPriceTest @Autowired constructor(
     val mvc: MockMvc,
     val db: JdbcTemplate,
     val json: ObjectMapper,
     val catalog: CatalogService,
+    val calendar: PlantDirectory,
 ) {
     private val account = UUID.randomUUID()
     private val group = "price-group-$account"
@@ -86,6 +99,95 @@ class MaterialPriceTest @Autowired constructor(
             "supplier" to "Madeireira",
         ),
     )
+
+    private fun get(path: String, actor: RequestPostProcessor = admin, status: Int = 200): JsonNode {
+        val response = mvc.get(path) { with(actor) }.andReturn().response
+        assertEquals(status, response.status, response.contentAsString)
+        return json.readTree(response.contentAsString)
+    }
+
+    private fun user(id: UUID) = jwt().jwt { it.subject(id.toString()).issuer(issuer) }
+
+    /** Conta gerenciada da fábrica com as [keys] liberadas na unidade inteira. */
+    private fun person(vararg keys: String): RequestPostProcessor {
+        val id = UUID.randomUUID()
+        db.update("insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)", id, group, issuer, id.toString(), "Pessoa")
+        db.update("insert into user_policy(plant_id,account_id) values(?,?)", plant, id)
+        for (key in keys) {
+            db.update("insert into person_rule(plant_id,account_id,permission_key,decision) values(?,?,?,'allow')", plant, id, key)
+        }
+        return user(id)
+    }
+
+    private val prices = "$units/purchases/prices"
+    private fun price(material: UUID, text: Any, status: Int = 200, actor: RequestPostProcessor = admin) =
+        put("$prices/$material", mapOf("unitPrice" to text), status, actor)
+    private fun inUse(material: UUID, actor: RequestPostProcessor = admin) =
+        get("$units/purchases/summary?materialId=$material", actor)["priceInUse"]
+    private fun shown(unitPrice: String, source: String, date: Any) =
+        json.readTree("""{"unitPrice":"$unitPrice","source":"$source","date":"$date"}""")
+    private fun audited(material: UUID): List<String?> = db.queryForList(
+        "select reason from access_audit where action='purchasing.price.change' and target=? order by id",
+        String::class.java,
+        "$plant/$material",
+    )
+    private val today by lazy { calendar.today(PlantId(plant)) }
+
+    /** Composição, 1.3: gravar o preço audita o valor anterior e publica o fato; repetir o valor não grava, não audita, não publica. */
+    @Test fun aTypedPriceIsAuditedWithThePreviousValueAndARepeatChangesNothing(events: ApplicationEvents) {
+        val material = material()
+        assertEquals(shown("35.90", "typed", today), price(material, "35.9"))
+        val first = stored(material, "set_at", LocalDateTime::class.java)
+        assertEquals(shown("35.90", "typed", today), price(material, "35.90"))
+        assertEquals(first, stored(material, "set_at", LocalDateTime::class.java))
+        assertEquals(shown("40.00", "typed", today), price(material, "40"))
+        assertEquals(listOf("sem preço -> 35.90", "35.90 -> 40.00"), audited(material))
+        assertEquals(2, events.stream(MaterialPriceChanged::class.java).filter { it.materialId == material }.count())
+        for (text in listOf("1.001", "-1", "1,5", 40)) price(material, text, 400)
+        assertEquals(shown("40.00", "typed", today), inUse(material))
+        assertEquals("Material ausente", price(UUID.randomUUID(), "1", 404)["error"].stringValue())
+    }
+
+    /** Composição, 1.3: o preço em uso segue o mais recente entre a última compra e o digitado; no empate, a compra. */
+    @Test fun thePriceInUseFollowsTheNewestOfTheLastPurchaseAndTheTypedPrice() {
+        val material = material()
+        assertTrue(inUse(material).isNull)
+        purchase(material, "2026-11-05", "125")
+        assertEquals(shown("12.50", "purchase", "2026-11-05"), inUse(material))
+        price(material, "11")
+        assertEquals(shown("11.00", "typed", today), inUse(material))
+        purchase(material, today.toString(), "130")
+        assertEquals(shown("13.00", "purchase", today), inUse(material))
+        price(material, "11")
+        assertEquals(shown("13.00", "purchase", today), inUse(material))
+        assertEquals(listOf("sem preço -> 11.00"), audited(material))
+    }
+
+    /** Alterar o preço pede `purchases.write` e o campo `purchases.data.prices`; sem o campo, o resumo vem sem o preço em uso. */
+    @Test fun onlyWhoSeesPricesChangesThem() {
+        val material = material()
+        price(material, "7.25")
+        val buyer = person("purchases.open", "purchases.write")
+        assertTrue(inUse(material, buyer).isNull)
+        price(material, "8", 403, buyer)
+        val pricing = person("purchases.open", "purchases.data.prices")
+        assertEquals(shown("7.25", "typed", today), inUse(material, pricing))
+        price(material, "8", 403, pricing)
+        assertEquals(
+            shown("8.00", "typed", today),
+            price(material, "8", actor = person("purchases.open", "purchases.write", "purchases.data.prices")),
+        )
+    }
+
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/purchases/prices/{materialId}")
+    fun competingEqualPricesAuditOnce() {
+        val material = material()
+        val command = Command(HttpMethod.PUT, "$prices/$material", """{"unitPrice":"7.25"}""")
+        assertEquals(listOf(200, 200), mvc.race(admin, command, command))
+        assertEquals(listOf("sem preço -> 7.25"), audited(material))
+    }
 
     private fun <T : Any> stored(material: UUID, column: String, type: Class<T>): T =
         db.one("select $column from material_price where plant_id=? and material_id=?", type, plant, material)

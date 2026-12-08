@@ -7,6 +7,8 @@ import erp.shared.kernel.Quantity
 import erp.shared.kernel.UnitCost
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
+import erp.stock.api.PriceInUse
+import erp.stock.api.PriceSource
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -51,6 +53,11 @@ class PurchasingRulesTest {
         assertEquals("13.00", summary.average.toString())
         assertEquals("14.00", summary.last.toString())
         assertNull(PurchaseMath.summary(emptyList()).average)
+        val inUse = PriceInUse(Money.of("14".toBigDecimal()), PriceSource.PURCHASE, rows[0].date)
+        assertEquals(inUse, PurchaseMath.summary(rows) { inUse }.priceInUse)
+        val hidden = PurchaseMath.summary(rows, false) { error("sem o campo de preços, não lê o preço em uso") }
+        assertEquals(listOf(null, null, null, null), listOf(hidden.amount, hidden.average, hidden.last, hidden.priceInUse))
+        assertEquals("8", hidden.quantity.toString())
 
         val order = PurchaseOrder.of(rows[0].id, material, rows[0].unitId, "6".toBigDecimal(), "84", rows[0].date, " Madeireira ")
         order.requireSameAs(rows[0])
@@ -146,6 +153,34 @@ class PurchasingRulesTest {
         }
         assertEquals("sem preço -> 1.50", MaterialPrice.audited(null, Money.of("1.5".toBigDecimal())))
         assertEquals("35.90 -> 36.00", MaterialPrice.audited(stored, Money.of("36".toBigDecimal())))
+    }
+
+    /**
+     * Composição, 1.3: o preço em uso, com a origem, segue a regra do mais recente contra a última compra (o método LAST):
+     * a compra vale o próprio preço por unidade, em reais, e a data dela; o digitado vale o dia em que foi digitado.
+     */
+    @Test fun thePriceInUseNamesItsSource() {
+        val last = purchases.first()
+        assertEquals(
+            PriceInUse(Money.of("14".toBigDecimal()), PriceSource.PURCHASE, LocalDate.parse("2026-12-05")),
+            PurchaseMath.inUse(last, null, zone),
+        )
+        val newer = typed("12.5", "2026-12-07")
+        assertEquals(
+            PriceInUse(Money.of("12.50".toBigDecimal()), PriceSource.TYPED, LocalDate.parse("2026-12-07")),
+            PurchaseMath.inUse(last, newer, zone),
+        )
+        assertEquals(
+            PriceInUse(Money.of("12.50".toBigDecimal()), PriceSource.TYPED, LocalDate.parse("2026-12-07")),
+            PurchaseMath.inUse(null, newer, zone),
+        )
+        assertEquals(PurchaseMath.inUse(last, null, zone), PurchaseMath.inUse(last, typed("12.5", "2026-12-05"), zone))
+        assertEquals(Money.of("3.33".toBigDecimal()), PurchaseMath.inUse(bought("2026-12-01", "3", "10"), null, zone)?.unitPrice)
+        assertNull(PurchaseMath.inUse(null, null, zone))
+        assertEquals(
+            """{"unitPrice":"12.50","source":"typed","date":"2026-12-07"}""",
+            json.writeValueAsString(PurchaseMath.inUse(null, newer, zone)),
+        )
     }
 
     /** Volta ao 10/10, 4.8: sem datas, o resumo vale o último ano até hoje; o período nunca passa de 1 ano. */

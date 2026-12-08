@@ -10,6 +10,7 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.UnitCost
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -65,6 +66,23 @@ data class Balance(
     val openingCost: Money? = null,
     val showsCosts: Boolean = false,
 )
+
+/** De onde vem o preço em uso de uma matéria-prima: da última compra ou do preço digitado em Compras. */
+enum class PriceSource(override val key: String) : Keyed {
+    PURCHASE("purchase"),
+    TYPED("typed"),
+    ;
+
+    override fun toString() = key
+}
+
+/** Preço por unidade de uma matéria-prima, em reais, com a origem e o dia: o da compra ou o dia em que foi digitado. */
+data class PriceInUse(val unitPrice: Money, val source: PriceSource, val date: LocalDate)
+
+/** Implementado por Compras: o preço em uso de um material na fábrica; nulo sem compra nem preço digitado. */
+fun interface PricesInUse {
+    fun inUse(plant: PlantId, material: UUID): PriceInUse?
+}
 
 /** Custo unitário do inventário inicial dos [materials] que o têm; os demais ficam fora do mapa. */
 fun interface OpeningCosts {

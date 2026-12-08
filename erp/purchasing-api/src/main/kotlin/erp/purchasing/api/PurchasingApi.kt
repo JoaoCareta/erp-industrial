@@ -14,9 +14,12 @@ enum class PriceMethod(override val key: String) : Keyed {
     override fun toString() = key
 }
 
-/** Preço das compras efetivas da fábrica, usado pela simulação de custos. */
+/** Preço em uso da fábrica, usado pela simulação de custos: o digitado em Compras ou o das compras efetivas. */
 fun interface PurchasePrices {
-    /** Custo unitário dos [materials] que têm compra; os sem compra ficam fora do mapa. */
+    /**
+     * Custo unitário dos [materials]: o preço digitado quando é mais recente que a última compra; senão o das compras, pelo
+     * [method]. Os sem compra nem preço digitado ficam fora do mapa.
+     */
     fun unitCosts(plant: PlantId, method: PriceMethod, materials: Set<UUID>): Map<UUID, UnitCost>
 }
 
@@ -25,3 +28,6 @@ data class PurchaseRecorded(override val plant: PlantId, val purchaseId: UUID) :
 
 /** Uma compra foi estornada, e a entrada dela saiu do estoque. */
 data class PurchaseReversed(override val plant: PlantId, val purchaseId: UUID) : PlantEvent
+
+/** O preço por unidade digitado de uma matéria-prima mudou. */
+data class MaterialPriceChanged(override val plant: PlantId, val materialId: UUID) : PlantEvent

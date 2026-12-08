@@ -227,8 +227,8 @@ erp.purchasing.domain.PurchaseOrder
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","quantity":"7.25","amount":"7.25","date":"2026-11-20","supplier":"supplier-a"}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","quantity":"3.5","amount":"3.50","date":"2026-11-21","supplier":"supplier-b"}
 erp.purchasing.domain.PurchaseSummary
-  {"quantity":"7.25","amount":"7.25","average":"7.25","last":"7.25"}
-  {"quantity":"3.5","amount":"3.50","average":"3.50","last":"3.50"}
+  {"quantity":"7.25","amount":"7.25","average":"7.25","last":"7.25","priceInUse":{"unitPrice":"7.25","source":"purchase","date":"2026-11-20"}}
+  {"quantity":"3.5","amount":"3.50","average":"3.50","last":"3.50","priceInUse":{"unitPrice":"3.50","source":"typed","date":"2026-11-21"}}
 erp.sales.domain.ReturnRecord
   {"kind":"adjustment","date":"2026-11-20","quantity":7,"damaged":7,"reason":"reason-a","good":0}
   {"kind":"inspection","date":"2026-11-21","quantity":3,"damaged":3,"reason":"reason-b","good":0}
