@@ -682,7 +682,14 @@ class|erp.engineering.domain.Kind
 class|erp.engineering.domain.Kind$Companion
 class|erp.engineering.domain.MaterialLine
 class|erp.engineering.domain.MaterialNames
+class|erp.engineering.domain.MaterialNames$Companion
 class|erp.engineering.domain.OutputMaterial
+class|erp.engineering.domain.PartDraft
+class|erp.engineering.domain.PartInput
+class|erp.engineering.domain.PartSheet
+class|erp.engineering.domain.PartSheet$Companion
+class|erp.engineering.domain.PartSnapshot
+class|erp.engineering.domain.PartSnapshot$Companion
 class|erp.engineering.domain.PhotoContent
 class|erp.engineering.domain.PhotoContent$Companion
 class|erp.engineering.domain.PieceLine

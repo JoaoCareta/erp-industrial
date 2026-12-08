@@ -33,20 +33,10 @@ data class PieceLine(
     /** Peças por ciclo de corte. Fichas antigas guardam só a capacidade por corte. */
     fun cutCapacity(): Long? = piecesPerPlate?.toLong()?.times(PLATES_PER_CUT) ?: piecesPerCut?.toLong()
 
-    /**
-     * Etapa que recebe o tempo calculado pelo rendimento do corte. O roteiro é texto livre;
-     * a primeira etapa cujo nome menciona corte ou laser é a etapa de corte, ou a primeira etapa do roteiro.
-     */
-    fun cuttingStep(): String = steps.firstOrNull { step -> cuttingNames.any { step.contains(it, ignoreCase = true) } } ?: steps.first()
+    fun cuttingStep(): String = cuttingStep(steps)
 
     /** Minutos por kit em cada etapa, com o corte derivado do rendimento quando os parâmetros existem. */
-    fun minutesPerKit(): Map<String, BigDecimal> {
-        val times = steps.associateWith { stageMinutes[it] ?: BigDecimal.ZERO }.toMutableMap()
-        val capacity = cutCapacity() ?: return times
-        val duration = minutesPerCut ?: return times
-        times[cuttingStep()] = duration.multiply(quantity.toBigDecimal()).divide(capacity.toBigDecimal(), MathContext.DECIMAL128)
-        return times
-    }
+    fun minutesPerKit(): Map<String, BigDecimal> = routeMinutes(steps, stageMinutes, quantity.toBigDecimal(), cutCapacity(), minutesPerCut)
 
     fun validate(position: Int) {
         ensure(quantity in 1..SheetLimits.PIECES_PER_KIT && steps.size in 1..SheetLimits.STEPS) {
@@ -56,14 +46,46 @@ data class PieceLine(
         ensure(piecesPerCut == null || piecesPerCut.toLong() == piecesPerPlate?.toLong()?.times(PLATES_PER_CUT)) {
             "O corte utiliza duas placas"
         }
-        val cut = listOfNotNull(thicknessMm, minutesPerCut, piecesPerPlate?.toBigDecimal(), piecesPerCut?.toBigDecimal())
-        ensure(cut.all { it.signum() > 0 }) { "Peça $position: parâmetros de corte devem ser positivos" }
-        ensure(
-            thicknessMm?.fits(SheetLimits.THICKNESS_MM) != false && minutesPerCut?.fits(SheetLimits.MINUTES) != false &&
-                (piecesPerPlate ?: 0) <= SheetLimits.PIECES_PER_PLATE,
-        ) {
-            "Peça $position: confira espessura, minutos por corte e peças por placa"
-        }
+        requireCut("Peça $position", thicknessMm, minutesPerCut, piecesPerPlate, piecesPerCut)
+    }
+}
+
+/**
+ * Etapa que recebe o tempo calculado pelo rendimento do corte. O roteiro é texto livre;
+ * a primeira etapa cujo nome menciona corte ou laser é a etapa de corte, ou a primeira etapa do roteiro.
+ */
+internal fun cuttingStep(steps: List<String>): String =
+    steps.firstOrNull { step -> cuttingNames.any { step.contains(it, ignoreCase = true) } } ?: steps.first()
+
+/** Minutos de [quantity] peças em cada etapa; com [capacity] peças por corte de [minutesPerCut], o corte sai do rendimento. */
+internal fun routeMinutes(
+    steps: List<String>,
+    stageMinutes: Map<String, BigDecimal>,
+    quantity: BigDecimal,
+    capacity: Long?,
+    minutesPerCut: BigDecimal?,
+): Map<String, BigDecimal> {
+    val times = steps.associateWith { stageMinutes[it] ?: BigDecimal.ZERO }.toMutableMap()
+    if (capacity == null || minutesPerCut == null) return times
+    times[cuttingStep(steps)] = minutesPerCut.multiply(quantity).divide(capacity.toBigDecimal(), MathContext.DECIMAL128)
+    return times
+}
+
+/** Parâmetros de corte de [owner] ("Peça 2", "Peça"): positivos, com teto e até seis casas. */
+internal fun requireCut(
+    owner: String,
+    thicknessMm: BigDecimal?,
+    minutesPerCut: BigDecimal?,
+    piecesPerPlate: Int?,
+    piecesPerCut: Int? = null,
+) {
+    val cut = listOfNotNull(thicknessMm, minutesPerCut, piecesPerPlate?.toBigDecimal(), piecesPerCut?.toBigDecimal())
+    ensure(cut.all { it.signum() > 0 }) { "$owner: parâmetros de corte devem ser positivos" }
+    ensure(
+        thicknessMm?.fits(SheetLimits.THICKNESS_MM) != false && minutesPerCut?.fits(SheetLimits.MINUTES) != false &&
+            (piecesPerPlate ?: 0) <= SheetLimits.PIECES_PER_PLATE,
+    ) {
+        "$owner: confira espessura, minutos por corte e peças por placa"
     }
 }
 

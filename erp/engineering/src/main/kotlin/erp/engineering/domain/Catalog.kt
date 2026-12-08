@@ -130,6 +130,16 @@ data class SubproductDraft(val id: UUID, val revision: Int, val sheet: Subproduc
     fun requireRevision(expected: Int) = requireRevision(revision, expected)
 }
 
+/** Rascunho da ficha de uma peça, com a mesma revisão do rascunho da ficha do produto. */
+data class PartDraft(val id: UUID, val revision: Int, val sheet: PartSheet) {
+    fun edit(expectedRevision: Int, published: Boolean, next: PartSheet): PartDraft {
+        requireChangeable(revision, expectedRevision, published)
+        return PartDraft(id, revision + 1, next)
+    }
+
+    fun requireRevision(expected: Int) = requireRevision(revision, expected)
+}
+
 private fun requireChangeable(revision: Int, expected: Int, published: Boolean) {
     if (revision != expected || published) conflict("O rascunho foi alterado ou já publicado")
 }

@@ -53,10 +53,9 @@ data class SubproductSnapshot(val subproduct: Item, val sheet: SubproductSheet, 
             val materials = sheet.materials.mapIndexed { index, line ->
                 val material = found[line.materialId] ?: CatalogRules.missing(Kind.MATERIAL)
                 ensure(material.kind == Kind.MATERIAL && material.id !in subproducts) { "O subproduto é feito só de matéria-prima" }
-                material.usable()
-                ensure(material.value.unitId == line.unitId) { "Matéria-prima ${index + 1}: confira a unidade" }
-                val unit = CatalogRules.pick(found, line.unitId, Kind.UNIT).usable()
-                MaterialNames(material, unit, CatalogRules.pick(found, checkNotNull(material.value.categoryId), Kind.CATEGORY))
+                MaterialNames.of("Matéria-prima ${index + 1}", line.materialId, line.unitId) { id, kind ->
+                    CatalogRules.pick(found, id, kind)
+                }
             }
             return SubproductSnapshot(subproduct.usable(), sheet, materials)
         }
