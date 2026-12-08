@@ -179,8 +179,7 @@ class StockTest @Autowired constructor(
                     PlantId(plant),
                     owner,
                     key,
-                    plate,
-                    Quantity.of(amount.toBigDecimal()),
+                    listOf(plateLine(plate, unit, amount)),
                     erp.shared.kernel.Actor("local", "operator"),
                     java.time.LocalDateTime.now(java.time.ZoneOffset.UTC),
                 )
@@ -210,16 +209,17 @@ class StockTest @Autowired constructor(
         )
         put("$materialPath/reversals/${UUID.randomUUID()}", reverse(movementId), 409)
         assertThrows(org.springframework.dao.DuplicateKeyException::class.java) { consume(order, "12", stockKey) }
-        for (amount in listOf("19", "0", "-1", "0.0000001", "1000000000000")) {
+        // Composição, 7.2: o que passa da reserva sai do livre; além dos dois (18 reservadas + 60 livres), nada sai.
+        for (amount in listOf("79", "0", "-1", "0.0000001", "1000000000000")) {
             assertThrows(DomainError.Conflict::class.java) { consume(order, amount) }
         }
-        assertThrows(DomainError.Conflict::class.java) { consume(UUID.randomUUID(), "1") }
+        assertThrows(DomainError.Conflict::class.java) { consume(UUID.randomUUID(), "61") }
         assertThrows(DomainError.Conflict::class.java) { consume(order, "1", plant = secondPlant) }
         assertEquals(balance, get(materialPath))
         consume(order, "18")
         consume(otherOrder, "10")
         balances("60", "0", "60")
-        assertThrows(DomainError.Conflict::class.java) { consume(order, "0.000001") }
+        assertThrows(DomainError.Conflict::class.java) { consume(order, "60.000001") }
     }
 
     @Test fun competingConsumptionCannotOverdrawTheOrderReservation() {
@@ -241,8 +241,7 @@ class StockTest @Autowired constructor(
                                     PlantId("eduk"),
                                     order,
                                     UUID.randomUUID(),
-                                    plate,
-                                    Quantity.of("20".toBigDecimal()),
+                                    listOf(plateLine(plate, unit, "60")),
                                     erp.shared.kernel.Actor("local", "operator"),
                                     java.time.LocalDateTime.now(java.time.ZoneOffset.UTC),
                                 )
@@ -257,7 +256,7 @@ class StockTest @Autowired constructor(
         }
         assertEquals(listOf(200, 409), outcomes)
         val balance = get(path(plate))
-        assertEquals(listOf("80", "10", "70"), listOf("physical", "reserved", "available").map { balance[it].stringValue() })
+        assertEquals(listOf("40", "0", "40"), listOf("physical", "reserved", "available").map { balance[it].stringValue() })
         assertEquals(2, balance["movements"].size())
     }
 

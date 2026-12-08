@@ -385,6 +385,9 @@ erp.stock.domain.Posting.Incoming
 erp.stock.domain.Posting.Reversal
   {"request":"1e68b6fd-d82f-3af6-9e04-7bde9f077891","source":"3dbc3aff-2d82-381b-aee5-74e0d135953e"}
   {"request":"12aed580-6235-3eb7-9440-a428470df5ab","source":"27b33daf-e19b-3b5a-bd96-e95953b9095d"}
+erp.stock.domain.ReportDebit
+  {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","quantity":7.25,"fromFree":7.25}
+  {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","quantity":3.50,"fromFree":3.50}
 erp.stock.domain.ReservableAccount
   {"unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","free":7.25}
   {"unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","free":3.50}

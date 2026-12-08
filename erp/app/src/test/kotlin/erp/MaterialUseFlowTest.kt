@@ -112,6 +112,75 @@ class MaterialUseFlowTest @Autowired constructor(
         return "$orders/$id"
     }
 
+    private fun stockOf(material: Item, unit: Item, quantity: String) = ok(
+        put("$units/stock/materials/${material.id}/opening/${UUID.randomUUID()}", mapOf("unitId" to unit.id, "quantity" to quantity)),
+    )
+
+    private fun balance(material: Item) =
+        read("$units/stock/materials/${material.id}").let { b -> listOf("physical", "reserved", "available").map { b[it].stringValue() } }
+
+    private fun report(order: String, piece: Int, step: Int, done: Int, adjustment: Pair<Item, String>? = null) = put(
+        "$order/reports/${UUID.randomUUID()}",
+        mapOf(
+            "pieceIndex" to piece,
+            "stepIndex" to step,
+            "quantity" to done,
+            "consumption" to adjustment?.let { (material, quantity) -> mapOf("materialId" to material.id, "quantity" to quantity) },
+        ),
+    )
+
+    private fun used(order: String) = read("$order/execution")["materials"].values().associate {
+        it["name"].stringValue() to
+            it["consumed"].stringValue()
+    }
+
+    /**
+     * Composição, 7.2: o apontamento baixa sozinho o material da reserva da OS, na etapa marcada. 30 Chalés no corte levam um
+     * corte inteiro (2 PL), 40 mais o segundo (mais 2 PL); 10 Chalés montados, 5 g de cola. A caixa, item direto, não sai.
+     */
+    @Test fun eachReportConsumesTheInputsOfItsStepFromTheReservation() {
+        publishVillage()
+        stockOf(painted, plate, "10")
+        stockOf(glue, gram, "50")
+        stockOf(carton, box, "100")
+        val order = create(100)
+        ok(put("$order/release"))
+        ok(report(order, 0, 0, 30))
+        assertEquals(listOf("8", "8", "0"), balance(painted))
+        ok(report(order, 0, 0, 40))
+        ok(report(order, 0, 1, 10))
+        assertEquals(
+            listOf(listOf("6", "6", "0"), listOf("45", "45", "0"), listOf("100", "100", "0")),
+            listOf(painted, glue, carton).map(::balance),
+        )
+        assertEquals(mapOf("Caixa" to "0", "Placa branca pintada" to "4", "Cola" to "5"), used(order))
+    }
+
+    /**
+     * Composição, 7.2 (decisão 1): a OS liberada com falta baixa o que tem reservado; sem reserva nem saldo livre, o apontamento
+     * é recusado com o que falta e nada sai. O que passar da reserva (a perda) sai do saldo livre.
+     */
+    @Test fun withoutReservationNorFreeBalanceTheReportIsRefusedWithWhatIsMissing() {
+        publishVillage()
+        stockOf(painted, plate, "6")
+        stockOf(glue, gram, "60")
+        stockOf(carton, box, "100")
+        val order = create(100)
+        ok(put("$order/release", mapOf("withShortage" to true)))
+        ok(report(order, 0, 0, 100))
+        assertEquals(listOf("2", "2", "0"), balance(painted))
+        val refused = report(order, 1, 0, 200)
+        assertEquals(409, refused.status)
+        val message = json.readTree(refused.contentAsString)["error"].stringValue()
+        assertEquals("Faltam 4 ${plate.value.code} de Placa branca pintada para apontar", message)
+        assertEquals(listOf("2", "2", "0"), balance(painted))
+        ok(report(order, 1, 0, 98))
+        assertEquals(listOf("0", "0", "0"), balance(painted))
+        ok(report(order, 0, 1, 100, glue to "1"))
+        assertEquals(listOf("9", "0", "9"), balance(glue))
+        assertEquals(mapOf("Caixa" to "0", "Placa branca pintada" to "6", "Cola" to "51"), used(order))
+    }
+
     private fun JsonNode.texts(vararg fields: String) = fields.map { this[it]?.takeUnless(JsonNode::isNull)?.asString() }
 
     /**

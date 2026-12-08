@@ -18,10 +18,10 @@ import erp.stock.api.Separation
 import erp.stock.api.StockReservations
 import erp.stock.domain.FinishedDebit
 import erp.stock.domain.FinishedOpening
+import erp.stock.domain.InternalLot
 import erp.stock.domain.allocateAssembly
 import erp.stock.domain.allocateLots
-import erp.stock.domain.requireAccount
-import erp.stock.domain.requireLedgerQuantity
+import erp.stock.domain.consumable
 import erp.stock.domain.requireReservedConsumed
 import erp.stock.domain.reservable
 import org.springframework.stereotype.Service
@@ -55,29 +55,41 @@ class ReservationService(
         }
     }
 
-    /** A baixa reduz físico e reservado na mesma quantidade e vincula o movimento ao apontamento. */
+    /**
+     * A baixa reduz físico e reservado na mesma quantidade e vincula o movimento ao apontamento. O que vem do livre entra antes
+     * na reserva da OS, para a baixa ter o mesmo teto e a falta que resta da OS diminuir (composição, 7.2).
+     */
     @Transactional(propagation = MANDATORY)
     override fun consume(
         plant: PlantId,
         orderId: UUID,
         reportId: UUID,
-        materialId: UUID,
-        quantity: Quantity,
+        lines: List<ReservationLine>,
         actor: Actor,
         occurredAt: LocalDateTime,
     ) {
-        requireLedgerQuantity(quantity.value)
-        lockAccount(plant, materialId)
-        requireReservedConsumed(reservations.consume(plant, materialId, orderId, quantity.value))
-        val movement = UUID.randomUUID()
-        accounts.append(
-            NewMovement(
-                plant, materialId, movement, MovementKind.CONSUMPTION, (-quantity).value, actor,
+        val materials = lines.map { it.materialId }.toSet()
+        val locked = accounts.lockForReservation(plant, materials)
+        val debits = consumable(lines, locked, reservations.left(plant, orderId, materials))
+        val remaining = lots.remaining(plant, materials)
+        for ((material, quantity, fromFree) in debits) {
+            val movement = NewMovement(
+                plant, material, UUID.randomUUID(), MovementKind.CONSUMPTION, quantity.negate(), actor,
                 order = orderId, report = reportId, occurredAt = occurredAt,
-            ),
-        )
-        for ((receipt, used) in allocateLots(lots.remaining(plant, materialId), quantity)) {
-            lots.link(plant, receipt, movement, used.value)
+            )
+            take(movement, fromFree, remaining[material].orEmpty())
+        }
+    }
+
+    /** Uma linha da baixa: o que vem do livre entra na reserva, a reserva baixa com teto e o movimento liga as entradas internas. */
+    private fun take(movement: NewMovement, fromFree: BigDecimal, remaining: List<InternalLot>) {
+        val (plant, material, request) = movement
+        val order = checkNotNull(movement.order)
+        if (fromFree.signum() > 0) reservations.add(plant, material, order, fromFree)
+        requireReservedConsumed(reservations.consume(plant, material, order, movement.quantity.negate()))
+        accounts.append(movement)
+        for ((receipt, used) in allocateLots(remaining, Quantity.of(movement.quantity.negate()))) {
+            lots.link(plant, receipt, request, used.value)
         }
     }
 
@@ -92,8 +104,6 @@ class ReservationService(
 
     override fun reserved(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>> =
         reservations.totals(plant, orders).mapValues { (_, materials) -> materials.mapValues { (_, total) -> Quantity.of(total) } }
-
-    private fun lockAccount(plant: PlantId, material: UUID) = requireAccount(accounts.lock(plant, material))
 }
 
 @Service

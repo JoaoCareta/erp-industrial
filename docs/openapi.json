@@ -505,7 +505,7 @@
     },
     "/api/units/{plant}/production-orders/{id}/reports/{requestId}": {
       "put": {
-        "summary": "Apontar peças no Kanban e consumo opcional, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa. Reenviar a mesma chave com os mesmos dados preserva peças e saldos.",
+        "summary": "Apontar peças no Kanban e consumo opcional, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa. O apontamento baixa sozinho os insumos das peças marcados na etapa (composição, 7.2): da reserva da OS e, no que passar dela, do saldo livre. Reenviar a mesma chave com os mesmos dados preserva peças e saldos.",
         "parameters": [
           {
             "name": "plant",
@@ -568,7 +568,7 @@
             "description": "OS ausente ou fora dos setores visíveis"
           },
           "409": {
-            "description": "OS não liberada, quantidade indisponível na etapa, reserva insuficiente ou chave reutilizada com outros dados"
+            "description": "OS não liberada, quantidade indisponível na etapa, material sem reserva nem saldo livre (\"Faltam {quantidade} {unidade} de {material} para apontar\") ou chave reutilizada com outros dados"
           }
         }
       }

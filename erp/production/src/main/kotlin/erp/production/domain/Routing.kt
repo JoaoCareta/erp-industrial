@@ -13,6 +13,7 @@ import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
+import java.math.BigDecimal
 import java.util.UUID
 
 /** Apontamento de etapa: peças concluídas seguem para a próxima etapa; peças perdidas saem do roteiro. */
@@ -68,11 +69,14 @@ object RoutingProgress {
                 },
             )
         }
-        val consumed = reports.mapNotNull { it.consumption }.groupBy { it.materialId }
+        val informed = reports.mapNotNull { it.consumption }.groupBy { it.materialId }
             .mapValues { (_, uses) -> uses.fold(Quantity.ZERO) { sum, use -> sum + use.quantity } }
+        val automatic = MaterialUse.automatic(order, reports)
         val materials = order.materials.map { material ->
-            val used = consumed.getOrDefault(material.materialId, Quantity.ZERO)
-            val remaining = if (order.closedAt == null) material.required - used else Quantity.ZERO
+            val used = informed.getOrDefault(material.materialId, Quantity.ZERO) +
+                Quantity.of(automatic[material.materialId] ?: BigDecimal.ZERO)
+            // A perda que passou da reserva saiu do saldo livre (composição, 7.2): a reserva restante não fica negativa.
+            val remaining = if (order.closedAt == null) maxOf(material.required - used, Quantity.ZERO) else Quantity.ZERO
             MaterialProgress(material.materialId, material.name, material.unitCode, material.required, used, remaining)
         }
         return Execution(

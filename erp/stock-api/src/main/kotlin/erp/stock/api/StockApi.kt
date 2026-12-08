@@ -163,15 +163,11 @@ interface StockReservations {
      */
     fun reserve(plant: PlantId, orderId: UUID, lines: List<ReservationLine>, partial: Boolean = false): List<ReservationLine>
 
-    fun consume(
-        plant: PlantId,
-        orderId: UUID,
-        reportId: UUID,
-        materialId: UUID,
-        quantity: Quantity,
-        actor: Actor,
-        occurredAt: LocalDateTime,
-    )
+    /**
+     * A baixa de um apontamento ([reportId]), um movimento por material de [lines]. Cada material sai da reserva da OS e, no que
+     * passar dela, do saldo livre; sem os dois, recusa dizendo o que falta, e nada sai (composição, 7.2).
+     */
+    fun consume(plant: PlantId, orderId: UUID, reportId: UUID, lines: List<ReservationLine>, actor: Actor, occurredAt: LocalDateTime)
 
     /**
      * Devolve o que sobrou da reserva de cada material; o material que nunca teve conta na fábrica não tem o que devolver. O

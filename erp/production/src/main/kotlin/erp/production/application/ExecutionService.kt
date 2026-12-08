@@ -5,6 +5,7 @@ import erp.production.api.StageReportEntry
 import erp.production.api.StageReported
 import erp.production.api.StageTotal
 import erp.production.api.StageTotals
+import erp.production.domain.MaterialUse
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
 import erp.shared.kernel.Actor
@@ -46,16 +47,17 @@ class ExecutionService(
 
     override fun rows(plant: PlantId): List<StageTotal> = RoutingProgress.columns(board(plant))
 
-    /** O mesmo bloqueio protege a liberação, o saldo por etapa e a deduplicação da OS até o commit do consumo. */
+    /**
+     * O mesmo bloqueio protege a liberação, o saldo por etapa e a deduplicação da OS até o commit do consumo. O apontamento
+     * baixa sozinho os insumos da etapa, mais o ajuste do operador (composição, 7.2).
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun report(plant: PlantId, id: UUID, request: UUID, command: StageCommand, actor: Actor, actorName: String): Execution {
         val order = repository.required(plant, id, lock = true)
         val before = RoutingProgress.of(order, reports.forOrder(plant, id))
         if (!RoutingProgress.accepts(order, before, request, command)) return before
         val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
-        command.consumption?.let {
-            reservations.consume(plant, id, request, it.materialId, it.quantity, actor, occurredAt)
-        }
+        reservations.consume(plant, id, request, MaterialUse.debit(order, before.reports, command), actor, occurredAt)
         reports.insert(plant, id, request, command, actor, actorName, occurredAt)
         events.publishEvent(StageReported(plant, id, command.pieceIndex, command.stepIndex, command.quantity, command.lost))
         return RoutingProgress.of(order, reports.forOrder(plant, id))

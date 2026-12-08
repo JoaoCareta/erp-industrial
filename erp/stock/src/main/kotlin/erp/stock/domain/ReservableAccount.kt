@@ -11,9 +11,6 @@ import java.util.UUID
 /** A conta de um material, travada para a reserva: a unidade e o saldo livre (o físico menos o reservado). */
 data class ReservableAccount(val unitId: UUID, val free: BigDecimal)
 
-/** Reserva, baixa e liberação de uma OS só acontecem em material com conta na fábrica. */
-fun requireAccount(account: StockAccount?) = ensureNoConflict(account != null) { "Material sem saldo nesta fábrica" }
-
 /** A baixa do reservado é condicional no banco: a gravação que não achou saldo reservado volta falsa. */
 fun requireReservedConsumed(consumed: Boolean) = ensureNoConflict(consumed) { "Saldo reservado insuficiente para esta OS" }
 
@@ -31,7 +28,7 @@ fun reservable(lines: List<ReservationLine>, accounts: Map<UUID, ReservableAccou
         val quantity = line.quantity.value
         requireLedgerQuantity(quantity)
         val account = accounts[line.materialId]
-        ensureNoConflict(account == null || line.unitId == account.unitId) { "A unidade de medida da ficha difere da unidade do estoque" }
+        line.requireUnitOf(account)
         val free = ((account?.free ?: BigDecimal.ZERO) - (taken[line.materialId] ?: BigDecimal.ZERO)).max(BigDecimal.ZERO)
         val granted = quantity.min(free)
         if (granted < quantity) missing += line.missing(quantity - granted)
@@ -41,6 +38,34 @@ fun reservable(lines: List<ReservationLine>, accounts: Map<UUID, ReservableAccou
     ensureNoConflict(partial || missing.isEmpty()) { "Faltam ${missing.joinToString(" e ")} para reservar" }
     return reserved
 }
+
+/** A baixa de um material num apontamento (composição, 7.2): [quantity] sai da reserva da OS e, dela, [fromFree] vem do livre. */
+data class ReportDebit(val materialId: UUID, val quantity: BigDecimal, val fromFree: BigDecimal)
+
+/**
+ * A baixa de um apontamento ([lines]) contra as contas travadas ([accounts]) e o que resta da reserva da OS ([left]). Cada
+ * material sai primeiro da reserva e, no que passar dela (a OS liberada com falta, a perda), do saldo livre. Sem reserva nem
+ * livre bastante, nada sai e a recusa diz o que falta de cada material (decisão 1 da composição).
+ */
+fun consumable(lines: List<ReservationLine>, accounts: Map<UUID, ReservableAccount>, left: Map<UUID, BigDecimal>): List<ReportDebit> {
+    val missing = mutableListOf<String>()
+    val debits = lines.sortedBy { it.materialId }.map { line ->
+        val quantity = line.quantity.value
+        requireLedgerQuantity(quantity)
+        val account = accounts[line.materialId]
+        line.requireUnitOf(account)
+        val fromFree = (quantity - (left[line.materialId] ?: BigDecimal.ZERO)).max(BigDecimal.ZERO)
+        val free = account?.free ?: BigDecimal.ZERO
+        if (fromFree > free) missing += line.missing(fromFree - free)
+        ReportDebit(line.materialId, quantity, fromFree)
+    }
+    ensureNoConflict(missing.isEmpty()) { "Faltam ${missing.joinToString(" e ")} para apontar" }
+    return debits
+}
+
+/** A linha está na unidade da conta do material, quando ela existe. */
+private fun ReservationLine.requireUnitOf(account: ReservableAccount?) =
+    ensureNoConflict(account == null || unitId == account.unitId) { "A unidade de medida da ficha difere da unidade do estoque" }
 
 /** O que falta da linha, como a recusa o escreve: "4 PL de Placa branca pintada", com vírgula decimal. */
 private fun ReservationLine.missing(quantity: BigDecimal) = "${quantity.plain().replace('.', ',')} $unitCode de $name"

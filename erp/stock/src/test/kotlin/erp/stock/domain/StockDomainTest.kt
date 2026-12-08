@@ -206,8 +206,6 @@ class StockDomainTest {
         FinishedOpening.registered(true) { error("não consulta") }
         FinishedOpening.registered(false) { true }
         assertEquals("Inventário inicial já registrado", conflict { FinishedOpening.registered(false) { false } })
-        requireAccount(account)
-        assertEquals("Material sem saldo nesta fábrica", conflict { requireAccount(null) })
         requireReservedConsumed(true)
         assertEquals("Saldo reservado insuficiente para esta OS", conflict { requireReservedConsumed(false) })
         requireFreeKey(false)

@@ -98,6 +98,9 @@ interface Reservations {
 
     fun relinquishRemaining(plant: PlantId, material: UUID, order: UUID)
 
+    /** O que resta da reserva da OS [order] em cada um dos [materials] (o reservado menos o baixado e o devolvido), em lotes. */
+    fun left(plant: PlantId, order: UUID, materials: Collection<UUID>): Map<UUID, BigDecimal>
+
     /** Acrescenta [quantity] à reserva da OS no material, criando-a quando a liberação não reservou nada dele (composição, 5.7). */
     fun add(plant: PlantId, material: UUID, order: UUID, quantity: BigDecimal)
 
@@ -112,7 +115,10 @@ interface InternalLots {
 
     fun record(plant: PlantId, receiving: InternalReceiving, movement: UUID?, actor: Actor, actorName: String, at: LocalDateTime)
 
-    fun remaining(plant: PlantId, material: UUID): List<InternalLot>
+    fun remaining(plant: PlantId, material: UUID): List<InternalLot> = remaining(plant, listOf(material))[material].orEmpty()
+
+    /** O que resta de cada entrada interna de cada um dos [materials], em lotes, na ordem física do extrato. */
+    fun remaining(plant: PlantId, materials: Collection<UUID>): Map<UUID, List<InternalLot>>
 
     fun link(plant: PlantId, receipt: UUID, consumption: UUID, quantity: BigDecimal)
 

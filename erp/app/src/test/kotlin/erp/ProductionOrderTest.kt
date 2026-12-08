@@ -3072,7 +3072,8 @@ class ProductionOrderTest @Autowired constructor(
             put(report, work() + ("consumption" to mapOf("materialId" to plates, "quantity" to bad)), 400)
         }
         put(report, work(material = UUID.randomUUID()), 409)
-        put(report, work(material = plates, used = "30.000001"), 409)
+        // Composição, 7.2: o que passa das 30 reservadas sai das 70 livres; além das 100, nada sai.
+        put(report, work(material = plates, used = "100.000001"), 409)
         val unknown = "$base/${UUID.randomUUID()}"
         get("$unknown/execution", 404)
         put("$unknown/reports/${UUID.randomUUID()}", work(), 404)
@@ -3150,6 +3151,29 @@ class ProductionOrderTest @Autowired constructor(
         val result = get("$order/execution")
         assertEquals("390", result["pieces"][0]["steps"][0]["completed"].stringValue())
         assertEquals(2, result["reports"].size())
+    }
+
+    /**
+     * Composição, 7.2 (decisão 1): o que passa da reserva sai do saldo livre. Dois apontamentos de OS diferentes disputam a
+     * última placa livre, cada um baixando 31 placas com 30 reservadas. A trava da conta serializa: um leva a placa, o outro é
+     * recusado com o que falta, e o físico nunca fica abaixo do reservado.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/production-orders/{id}/reports/{requestId}")
+    fun reportsRacingForTheLastFreePlateNeverOverdraw() {
+        val plates = plate()
+        open(plates, "61")
+        publish(plates to "0.30")
+        val orders = List(2) { "$base/${UUID.randomUUID()}" }
+        orders.forEach {
+            put(it, command())
+            put("$it/release")
+        }
+        balances(plates, "61", "60", "1")
+        val reports = orders.map { "$it/reports/${UUID.randomUUID()}" to work(material = plates, used = "31") }
+        assertEquals(listOf(200, 409), raced(*reports.toTypedArray()))
+        balances(plates, "30", "30", "0")
     }
 
     @Test fun releasesOneHundredKitsReservingThirtyOfOneHundredPlates() {
