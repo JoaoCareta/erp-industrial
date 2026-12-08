@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { money } from "@erp/shared/format/money";
 import { displayQuantity } from "@erp/shared/format/quantity";
 import { useRead } from "@erp/shared/reads/useRead";
-import { useApi, usePermission } from "@erp/shared/session/PlantSession";
+import { useAllowed, useApi } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { costPaths } from "../api";
@@ -76,11 +76,12 @@ function CostBody({ value, retry }: Readonly<{ value: Read; retry: () => void }>
 
 /**
  * Custo por unidade calculado da ficha do item: a última publicada ou, com [draft], o rascunho salvo. Só consulta quem
- * abre Custos; quem não vê o campo de custos recebe nulo do servidor e o bloco não aparece.
+ * abre Custos (`costs.open` no perfil; na unidade sem perfil, a concessão `costs.read`, como a rota); quem não vê o campo de
+ * custos recebe nulo do servidor e o bloco não aparece.
  */
 export function UnitCost({ itemId, draft, revision = 0 }: Readonly<Props>) {
   const api = useApi();
-  const canOpen = usePermission("costs.open");
+  const canOpen = useAllowed("costs.open", "costs.read");
   // Sem escolha, a primeira leitura ainda não disse se a pessoa vê custos: até lá o bloco fica fora da tela.
   const [chosen, setChosen] = useState<string | null>(null);
   const method = chosen ?? "average";

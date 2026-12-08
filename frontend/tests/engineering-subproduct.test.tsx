@@ -60,8 +60,16 @@ const button = (name: string) => screen.getByRole("button", { name });
 const change = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
 
-/** Abre a Engenharia na ficha do subproduto Placa branca pintada, com [versions] publicadas. */
-async function openSubproduct(versions: number[], actions: Action[], costs: Record<string, unknown> = {}) {
+/**
+ * Abre a Engenharia na ficha do subproduto Placa branca pintada, com [versions] publicadas. Sem [managed], a unidade usa as
+ * concessões operacionais (abrir Custos é `costs.read`); com perfil, `costs.open`.
+ */
+async function openSubproduct(
+  versions: number[],
+  actions: Action[],
+  costs: Record<string, unknown> = {},
+  managed = false,
+) {
   const write = vi.fn();
   const reads: Record<string, unknown> = {
     "catalog/material": [raw, paint, painted],
@@ -78,7 +86,7 @@ async function openSubproduct(versions: number[], actions: Action[], costs: Reco
     }
     return reads[path] ?? [];
   });
-  renderWithPlant(<EngineeringPage />, { actions, api });
+  renderWithPlant(<EngineeringPage />, { actions, api, managed });
   change("Ficha de", "subproduct");
   await screen.findByRole("option", { name: "Placa branca pintada" });
   await act(async () => {
@@ -114,10 +122,15 @@ test("a ficha do subproduto leva só matéria-prima, as etapas com minutos, e gr
 });
 
 test("a versão publicada mostra a composição e o custo por unidade a quem vê custos", async () => {
-  const { api } = await openSubproduct([1], ["costs.open"], {
-    "costs/items/pintada?method=average": cost(1, "average"),
-    "costs/items/pintada?method=last": { cost: { ...cost(1, "last").cost, inputs: [], missing: [], total: "49.10" } },
-  });
+  const { api } = await openSubproduct(
+    [1],
+    ["costs.open"],
+    {
+      "costs/items/pintada?method=average": cost(1, "average"),
+      "costs/items/pintada?method=last": { cost: { ...cost(1, "last").cost, inputs: [], missing: [], total: "49.10" } },
+    },
+    true,
+  );
   const published = screen.getByRole("article");
   expect(within(published).getByText("Placa crua · 1 PL")).toBeTruthy();
   expect(within(published).getByText("Tinta branca · 0,15 L")).toBeTruthy();
@@ -136,7 +149,7 @@ test("a versão publicada mostra a composição e o custo por unidade a quem vê
 });
 
 test("o rascunho salvo mostra o custo antes de publicar; sem o campo de custos o bloco some", async () => {
-  await openSubproduct([1], ["engineering.edit", "costs.open"], {
+  await openSubproduct([1], ["engineering.edit", "costs.read"], {
     "costs/items/pintada?method=average": { cost: null },
     "costs/items/pintada?method=average&draft=d1": cost(null, "average"),
   });
