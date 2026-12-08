@@ -11,7 +11,7 @@ type Status = { ok: boolean; text: string } | null;
 
 /**
  * Preço em uso da matéria-prima, com a origem. Quem registra compras e vê os preços digita outro: ele vale até uma compra
- * registrada num dia posterior; no mesmo dia, vale a compra. O subproduto com ficha publicada tem o custo calculado pela
+ * com data do mesmo dia ou de depois (a data da compra, não a do registro); no mesmo dia, vale a compra. O subproduto com ficha publicada tem o custo calculado pela
  * ficha e não oferece alterar o preço.
  */
 export function MaterialPrice({ materialId, unit, price, saved }: Readonly<Props>) {
@@ -53,7 +53,7 @@ export function MaterialPrice({ materialId, unit, price, saved }: Readonly<Props
                 </label>
                 <button type="submit">Salvar preço</button>
               </div>
-              <p>Vale até uma compra registrada num dia posterior; no mesmo dia, vale a compra.</p>
+              <p>Vale até uma compra com data do mesmo dia ou de depois; no mesmo dia, vale a compra.</p>
             </fieldset>
           </form>
         </details>
