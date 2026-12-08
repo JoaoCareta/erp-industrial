@@ -28,15 +28,18 @@ export async function prepareVillage(request: APIRequestContext, authorization: 
   const boxes = await countingUnit(request, authorization, "CX", "Caixa");
   const wood = await item("category", "MDF", "MDF");
   const packaging = await item("category", "EMB", "Embalagem");
-  const materials = [];
-  const stock = [];
+  const materials: { materialId: string; unitId: string; quantity: string }[] = [];
+  const stock: { materialId: string; path: string; opening: string; reserved: string }[] = [];
   const ids: Record<string, string> = {};
-  for (const [code, name, perKit, unitId, categoryId, opening, reserved] of [
+  const rows = [
     ["BR", "Placa MDF 2,5mm UF Branca", "0.2", plates, wood, "100", "30"],
     ["VM", "Placa MDF 2,5mm UF Vermelha", "0.13333", plates, wood, "100", "19.9995"],
     ["VD", "Placa MDF 2,5mm UF Verde", "0.0164", plates, wood, "100", "2.46"],
     ["CX", "Caixa 29x18x11", "1", boxes, packaging, "150", "150"],
-  ] as const) {
+  ] as const;
+  // Um cadastro por vez, na ordem das linhas: os códigos e as listas seguem a planilha.
+  await rows.reduce(async (previous, [code, name, perKit, unitId, categoryId, opening, reserved]) => {
+    await previous;
     const materialId = await item("material", code, name, { categoryId, unitId });
     const path = plant + "/stock/materials/" + materialId;
     const response = await request.put(path + "/opening/" + randomUUID(), {
@@ -47,10 +50,10 @@ export async function prepareVillage(request: APIRequestContext, authorization: 
     ids[code] = materialId;
     materials.push({ materialId, unitId, quantity: perKit });
     stock.push({ materialId, path, opening, reserved });
-  }
+  }, Promise.resolve());
   const pieces = [];
   const cutting = ["Corte Laser", "Limpeza", "Emb. Parcial"];
-  for (const [name, quantity, piecesPerPlate, minutesPerCut] of [
+  const lines = [
     ["Casinha Branca", 2, 49, 57],
     ["Casinha Vermelha", 2, 68, 57],
     ["Moinho Branco", 1, 16, 93],
@@ -62,14 +65,16 @@ export async function prepareVillage(request: APIRequestContext, authorization: 
     ["Chalé B Branca", 1, 52, 74],
     ["Chalé B Vermelha", 1, 70, 80],
     ["Arvore Verde", 2, 61, 54],
-  ] as const) {
+  ] as const;
+  await lines.reduce(async (previous, [name, quantity, piecesPerPlate, minutesPerCut]) => {
+    await previous;
     const partId = await item("part", String(pieces.length + 1), name);
     if (byPart) {
       const color = ["BR", "VD", "VM"][["Branc", "Verde", "Vermelh"].findIndex((word) => name.includes(word))];
       const plate = { materialId: ids[color], unitId: plates, plate: true };
       await publishPart(partId, { inputs: [plate], steps: cutting, thicknessMm: 2.5, piecesPerPlate, minutesPerCut });
       pieces.push({ partId, quantity });
-      continue;
+      return;
     }
     pieces.push({
       partId,
@@ -80,7 +85,7 @@ export async function prepareVillage(request: APIRequestContext, authorization: 
       piecesPerCut: piecesPerPlate * 2,
       minutesPerCut,
     });
-  }
+  }, Promise.resolve());
   const finalAssembly = await item("part", "FINAL", "[MONTAGEM FINAL]");
   const finalSteps = ["Checklist", "Embalagem Final", "Etiquetagem"];
   if (byPart) {
