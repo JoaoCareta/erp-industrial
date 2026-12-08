@@ -78,7 +78,7 @@ class AuthorizationService(private val policies: PolicyRepository, private val d
      */
     private fun authorities(actor: Actor, plants: Collection<PlantId>): Sequence<Pair<PlantId, Authority>> {
         val found = plants.firstOrNull()?.let { policies.authorities(account(actor, it), plants) }.orEmpty()
-        return plants.asSequence().map { it to (found[it] ?: denials.denyContext(actor, it)) }
+        return plants.asSequence().map { it to found.getOrElse(it) { denials.denyContext(actor, it) } }
     }
 
     @Transactional(readOnly = true)

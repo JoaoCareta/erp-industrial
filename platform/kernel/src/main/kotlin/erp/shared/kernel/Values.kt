@@ -136,10 +136,10 @@ class UnitCost private constructor(val amount: BigDecimal) {
 @JvmInline
 value class BasisPoints(val value: Long) {
     companion object {
-        /** O todo: comissão, pagamento e imposto de um canal somam no máximo isto. */
+        /** Os 100%: comissão, pagamento e imposto de um canal somam no máximo isto. */
         const val WHOLE = 10_000L
 
-        /** O todo como as mensagens o escrevem. */
+        /** Os 100% como as mensagens o escrevem. */
         const val WHOLE_TEXT = "100%"
     }
 }

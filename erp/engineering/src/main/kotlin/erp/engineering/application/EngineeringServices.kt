@@ -216,7 +216,7 @@ data class PublishedVersion(val record: PublicationRecord, val actor: Shown?)
  */
 fun PublicationAuthor.display(account: AccountName?): Shown {
     val removed = account?.takeIf { it.removed }
-    return Shown.Account(snapshot ?: removed?.name ?: subject, removed != null)
+    return Shown.Account(listOfNotNull(snapshot, removed?.name, subject).first(), removed != null)
 }
 
 @Service

@@ -22,7 +22,6 @@
   "65": "erp/app: classutils",
   "66": "erp/app: MockMvc",
   "68": ".github/workflows: mutation.yml",
-  "69": "platform/access: access/src/main/kotlin/erp/acc",
   "70": "erp/app: RepoFiles.kt",
   "76": "erp/app: chronounit",
   "77": "platform/access: clearinvocations",
