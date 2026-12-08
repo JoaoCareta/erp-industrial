@@ -3,6 +3,12 @@ import type { PriceInUse } from "@erp/shared/domain/priceInUse";
 import { kinds, type Catalog, type Item, type ItemValue, type Kind, type PhotoChange } from "./domain/catalog";
 import { toSheet, type EditableSheet, type PublishedSheet, type Snapshot } from "./domain/sheet";
 import type { Reference } from "./domain/materialFile";
+import {
+  toSubproductSheet,
+  type EditableSubproduct,
+  type PublishedSubproduct,
+  type SubproductSnapshot,
+} from "./domain/subproduct";
 
 export type DraftRef = { id: string; revision: number };
 
@@ -59,3 +65,23 @@ export const removeDraft = (api: ApiClient, product: string, draft: DraftRef) =>
 
 export const publishDraft = (api: ApiClient, product: string, draft: DraftRef) =>
   api(urlPath("products", product, "drafts", draft.id, "publication"), "POST", { revision: draft.revision });
+
+export const subproductVersions = (api: ApiClient, id: string) => api<number[]>(urlPath("subproducts", id, "versions"));
+
+export const subproductVersion = (api: ApiClient, id: string, version: number) =>
+  api<SubproductSnapshot>(urlPath("subproducts", id, "versions", version));
+
+/** Rascunho em aberto mais recente da ficha do subproduto. */
+export const openSubproductDraft = (api: ApiClient, id: string) =>
+  api<{ draft: (DraftRef & { sheet: PublishedSubproduct }) | null }>(urlPath("subproducts", id, "draft"));
+
+/** Cria o rascunho da ficha do subproduto ou grava nova revisão dele. */
+export function saveSubproductDraft(api: ApiClient, id: string, draft: DraftRef | null, editor: EditableSubproduct) {
+  const sheet = toSubproductSheet(editor);
+  return draft
+    ? api<DraftRef>(urlPath("subproducts", id, "drafts", draft.id), "PUT", { revision: draft.revision, sheet })
+    : api<DraftRef>(urlPath("subproducts", id, "drafts"), "POST", sheet);
+}
+
+export const publishSubproductDraft = (api: ApiClient, id: string, draft: DraftRef) =>
+  api(urlPath("subproducts", id, "drafts", draft.id, "publication"), "POST", { revision: draft.revision });

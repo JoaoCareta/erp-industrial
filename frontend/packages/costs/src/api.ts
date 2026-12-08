@@ -45,6 +45,9 @@ export const costPaths = {
   basePrice: (productId: string) => urlPath("costs", "products", productId, "base-price"),
   stages: (productId: string, v: string) => version(productId, v) + "/stages",
   internalOrder,
+  /** Custo por unidade calculado da ficha do item; com `draft`, o do rascunho salvo. */
+  itemCost: (itemId: string, method: string, draft?: string) =>
+    urlPath("costs", "items", itemId) + "?method=" + method + (draft ? "&draft=" + encodeURIComponent(draft) : ""),
   channels: (productId?: string) => "costs/channels" + (productId ? "?productId=" + encodeURIComponent(productId) : ""),
 };
 

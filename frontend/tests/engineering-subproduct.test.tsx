@@ -1,0 +1,159 @@
+import React from "react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
+import { expect, test, vi } from "vitest";
+import { EngineeringPage } from "../packages/engineering/src";
+import { toJson } from "../packages/shared/src/api/http";
+import type { Action } from "../packages/shared/src/session/PlantSession";
+import { renderWithPlant } from "./support/renderWithPlant";
+
+const item = (id: string, code: string, name: string, more: object = {}) => ({
+  id,
+  value: { code, name, active: true, ...more },
+});
+const plate = item("pl", "PL", "Placa");
+const liter = item("l", "L", "Litro");
+const raw = item("mdf", "MDF", "Placa crua", { unitId: "pl" });
+const paint = item("tinta", "TB", "Tinta branca", { unitId: "l" });
+const painted = item("pintada", "PBP", "Placa branca pintada", { unitId: "pl", isSubproduct: true });
+const sheet = {
+  materials: [
+    { materialId: "mdf", unitId: "pl", perUnit: 1 },
+    { materialId: "tinta", unitId: "l", perUnit: 0.15 },
+  ],
+  steps: ["pintura"],
+  stageMinutes: { pintura: 10 },
+};
+const snapshot = {
+  kind: "subproduct",
+  version: 1,
+  publishedAt: "2026-12-08T10:00:00Z",
+  subproduct: painted,
+  sheet,
+  materials: [
+    { material: raw, unit: plate, category: plate },
+    { material: paint, unit: liter, category: plate },
+  ],
+};
+const line = (materialId: string, name: string, unitCode: string, quantity: string, cost: string | null) => ({
+  materialId,
+  code: name,
+  name,
+  unitCode,
+  quantity,
+  unitCost: cost,
+  amount: cost,
+});
+const cost = (version: number | null, method: string) => ({
+  cost: {
+    itemId: "pintada",
+    version,
+    method,
+    inputs: [line("mdf", "Placa crua", "PL", "1", "39.60"), line("tinta", "Tinta branca", "L", "0.15", null)],
+    stages: [{ name: "pintura", minutes: "10", rate: "30.00", amount: "5.00" }],
+    materials: null,
+    labor: "5.00",
+    total: null,
+    missing: [{ gap: "price", name: "Tinta branca" }],
+  },
+});
+const button = (name: string) => screen.getByRole("button", { name });
+const change = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
+
+/** Abre a Engenharia na ficha do subproduto Placa branca pintada, com [versions] publicadas. */
+async function openSubproduct(versions: number[], actions: Action[], costs: Record<string, unknown> = {}) {
+  const write = vi.fn();
+  const reads: Record<string, unknown> = {
+    "catalog/material": [raw, paint, painted],
+    "catalog/unit": [plate, liter],
+    "subproducts/pintada/versions": versions,
+    "subproducts/pintada/versions/1": snapshot,
+    "subproducts/pintada/draft": { draft: null },
+    ...costs,
+  };
+  const api = vi.fn(async (path: string, method?: string, data?: unknown) => {
+    if (method && method !== "GET") {
+      write(path, method, JSON.parse(toJson(data)));
+      return { id: "d1", revision: 1 };
+    }
+    return reads[path] ?? [];
+  });
+  renderWithPlant(<EngineeringPage />, { actions, api });
+  change("Ficha de", "subproduct");
+  await screen.findByRole("option", { name: "Placa branca pintada" });
+  await act(async () => {
+    change("Subproduto", "pintada");
+  });
+  return { write, api };
+}
+
+test("a ficha do subproduto leva só matéria-prima, as etapas com minutos, e grava rascunho e publicação", async () => {
+  const { write } = await openSubproduct([], ["engineering.edit", "engineering.publish"]);
+  expect(screen.queryByRole("option", { name: "Placa crua" })).toBeNull();
+  change("Matéria-prima do subproduto", "a");
+  expect(screen.queryByRole("button", { name: "PBP · Placa branca pintada" })).toBeNull();
+  fireEvent.click(button("TB · Tinta branca"));
+  change("Quantidade por unidade", "0.15");
+  expect(screen.getByText("L")).toBeTruthy();
+  fireEvent.click(screen.getByRole("checkbox", { name: "pintura" }));
+  change("Minutos por unidade em pintura", "10");
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  const body = {
+    materials: [{ materialId: "tinta", unitId: "l", perUnit: 0.15 }],
+    steps: ["pintura"],
+    stageMinutes: { pintura: 10 },
+  };
+  expect(write).toHaveBeenCalledWith("subproducts/pintada/drafts", "POST", body);
+  await act(async () => {
+    fireEvent.click(button("Publicar ficha"));
+  });
+  expect(write).toHaveBeenLastCalledWith("subproducts/pintada/drafts/d1/publication", "POST", { revision: 1 });
+  expect(write).toHaveBeenCalledTimes(2);
+});
+
+test("a versão publicada mostra a composição e o custo por unidade a quem vê custos", async () => {
+  const { api } = await openSubproduct([1], ["costs.open"], {
+    "costs/items/pintada?method=average": cost(1, "average"),
+    "costs/items/pintada?method=last": { cost: { ...cost(1, "last").cost, inputs: [], missing: [], total: "49.10" } },
+  });
+  const published = screen.getByRole("article");
+  expect(within(published).getByText("Placa crua · 1 PL")).toBeTruthy();
+  expect(within(published).getByText("Tinta branca · 0,15 L")).toBeTruthy();
+  expect(within(published).getByText("pintura · 10 min")).toBeTruthy();
+  const block = await screen.findByRole("region", { name: "Custo por unidade" });
+  expect(within(block).getByText("Custo indeterminado: falta o preço de Tinta branca.")).toBeTruthy();
+  expect(within(block).getAllByText("R$ 39,60")).toHaveLength(2);
+  expect(within(block).getByText("R$ 30,00/h")).toBeTruthy();
+  expect(within(block).getAllByText("Indeterminado")).toHaveLength(2);
+  await act(async () => {
+    fireEvent.change(within(block).getByLabelText("Custo dos materiais"), { target: { value: "last" } });
+  });
+  expect(await within(block).findByText("R$ 49,10")).toBeTruthy();
+  expect(api).toHaveBeenCalledWith("costs/items/pintada?method=last", "GET", undefined, expect.anything());
+  expect(screen.queryByRole("button", { name: "Editar composição" })).toBeNull();
+});
+
+test("o rascunho salvo mostra o custo antes de publicar; sem o campo de custos o bloco some", async () => {
+  await openSubproduct([1], ["engineering.edit", "costs.open"], {
+    "costs/items/pintada?method=average": { cost: null },
+    "costs/items/pintada?method=average&draft=d1": cost(null, "average"),
+  });
+  expect(screen.queryByRole("region", { name: "Custo por unidade" })).toBeNull();
+  fireEvent.click(button("Editar composição"));
+  expect(screen.getByDisplayValue("0.15")).toBeTruthy();
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  const block = await screen.findByRole("region", { name: "Custo por unidade" });
+  expect(within(block).getByText("Custo do rascunho salvo")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Publicar ficha" })).toBeNull();
+});
+
+test("quem não abre Custos não consulta o custo calculado", async () => {
+  const { api } = await openSubproduct([1], []);
+  await screen.findByRole("article");
+  expect(api.mock.calls.map(([path]) => path).filter((path) => path.startsWith("costs/"))).toEqual([]);
+  expect(api.mock.calls.map(([path]) => path)).not.toContain("subproducts/pintada/draft");
+});

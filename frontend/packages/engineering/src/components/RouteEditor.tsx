@@ -41,7 +41,9 @@ function NewStep({ add }: Readonly<{ add: (step: string) => void }>) {
   );
 }
 
-export function RouteEditor({ steps, update }: Readonly<{ steps: string[]; update: (steps: string[]) => void }>) {
+type Props = { steps: string[]; update: (steps: string[]) => void; title?: string };
+
+export function RouteEditor({ steps, update, title = "Etapas da peça" }: Readonly<Props>) {
   const sectors = useContext(SectorSteps);
   // As etapas gravadas entram uma vez: desmarcar uma etapa antiga não a tira da lista.
   const [saved] = useState(steps);
@@ -62,7 +64,7 @@ export function RouteEditor({ steps, update }: Readonly<{ steps: string[]; updat
   }
   return (
     <div className="route-editor">
-      <strong>Etapas da peça</strong>
+      <strong>{title}</strong>
       <div className="route-choices">
         {choices.map((step) => (
           <label key={step}>

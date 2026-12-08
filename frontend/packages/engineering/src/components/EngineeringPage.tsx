@@ -7,9 +7,12 @@ import { CatalogPanel } from "./CatalogPanel";
 import { MaterialPreview } from "./MaterialPreview";
 import { SectorSteps } from "./SectorSteps";
 import { SheetPage } from "./SheetPage";
+import { SubproductSheetPage } from "./SubproductSheetPage";
 import { LOADING, useRun } from "./useRun";
 
-/** Engenharia do produto: cadastros, prévia de materiais e ficha técnica com roteiro. */
+type SheetOf = "product" | "subproduct";
+
+/** Engenharia do produto: cadastros, prévia de materiais e a ficha técnica com roteiro do produto ou do subproduto. */
 export function EngineeringPage() {
   const api = useApi();
   const { notice, run, notify } = useRun();
@@ -17,6 +20,7 @@ export function EngineeringPage() {
   // A chave remonta o painel a cada abertura, com o tipo pedido e campos limpos.
   const [catalog, setCatalog] = useState<{ kind: Kind; key: number } | null>(null);
   const [createdProduct, setCreatedProduct] = useState("");
+  const [sheetOf, setSheetOf] = useState<SheetOf>("product");
   const [sectorSteps, setSectorSteps] = useState<string[]>([]);
   // Muda só com o cliente da unidade: o efeito abaixo recarrega o catálogo quando a unidade muda.
   const reload = useCallback(async () => {
@@ -33,6 +37,7 @@ export function EngineeringPage() {
     await run(reload);
     if (kind === "product" && !id) {
       setCreatedProduct(saved.id);
+      setSheetOf("product");
       setCatalog(null);
       notify("Produto cadastrado: " + value.code + " · " + value.name + ". Monte a ficha abaixo.");
     }
@@ -42,6 +47,7 @@ export function EngineeringPage() {
     await removeItem(api, kind, id);
     await run(reload);
   };
+  const openCatalog = (kind: Kind) => setCatalog({ kind, key: Date.now() });
   const panel = catalog && (
     <CatalogPanel
       key={catalog.key}
@@ -57,14 +63,28 @@ export function EngineeringPage() {
       <StatusLine>{notice && <span key={notice}>{notice}</span>}</StatusLine>
       <fieldset className="engineering-workspace" disabled={notice === LOADING}>
         <MaterialPreview run={run} catalogs={() => materialCatalogs(api)} />
-        <SheetPage
-          key={createdProduct}
-          initialProduct={createdProduct}
-          all={all}
-          catalog={panel}
-          run={run}
-          onCatalog={(kind) => setCatalog({ kind, key: Date.now() })}
-        />
+        <label>
+          Ficha de{" "}
+          <select
+            value={sheetOf}
+            onChange={(e) => setSheetOf(e.target.value === "subproduct" ? "subproduct" : "product")}
+          >
+            <option value="product">Produto</option>
+            <option value="subproduct">Subproduto</option>
+          </select>
+        </label>
+        {sheetOf === "product" ? (
+          <SheetPage
+            key={createdProduct}
+            initialProduct={createdProduct}
+            all={all}
+            catalog={panel}
+            run={run}
+            onCatalog={openCatalog}
+          />
+        ) : (
+          <SubproductSheetPage all={all} catalog={panel} run={run} onCatalog={openCatalog} />
+        )}
       </fieldset>
     </SectorSteps.Provider>
   );
