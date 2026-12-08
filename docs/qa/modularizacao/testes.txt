@@ -107,6 +107,7 @@ integration|erp.CommandRacesTest#anOrderIsCreatedOnceAndItsKitsAreReceivedAndRec
 integration|erp.CommandRacesTest#draftsRaceWithoutLosingAnEditOrPublishingTwice
 integration|erp.CommandRacesTest#equalPricesAndRatesSavedTogetherAuditOnceAndSimulationsAgree
 integration|erp.CommandRacesTest#kitOpeningsCorrectionsAndCreditsOfASaleRaceSafely
+integration|erp.CommandRacesTest#partDraftsRaceWithoutLosingAnEditOrAnInput
 integration|erp.CommandRacesTest#partialChannelChangesThatRaceKeepBothValues
 integration|erp.CommandRacesTest#peopleRaceToOneLoginOneRevisionAndOneRemoval
 integration|erp.CommandRacesTest#profilesRaceToOneNameOneRevisionAndOneRemoval
@@ -143,6 +144,7 @@ integration|erp.ItemCostTest#aMissingRateOrAHiddenCostShowsNoValue
 integration|erp.ItemCostTest#aSubproductWithAPublishedSheetTakesNoTypedPrice
 integration|erp.ItemCostTest#theKitPricesThePaintedPlateByItsCalculatedCost
 integration|erp.ItemCostTest#thePaintedPlateCostsItsRawMaterialsAndItsPainting
+integration|erp.ItemCostTest#thePartsOfThePlanCostTheirShareOfThePaintedPlate
 integration|erp.ItemCostTest#theSavedDraftShowsItsCostBeforePublishing
 integration|erp.ItemPhotoTest#stockReadersCanViewThePhotoWithoutEngineeringAccess
 integration|erp.ItemPhotoTest#storesReplacesAndRemovesPhotosWithoutChangingPublishedOrListResponses
@@ -157,6 +159,12 @@ integration|erp.MaterialPriceTest#competingEqualPricesAuditOnce
 integration|erp.MaterialPriceTest#onlyWhoSeesPricesChangesThem
 integration|erp.MaterialPriceTest#theOpeningCostBecomesATypedPriceOlderThanEveryPurchase
 integration|erp.MaterialPriceTest#thePriceInUseFollowsTheNewestOfTheLastPurchaseAndTheTypedPrice
+integration|erp.PartSheetFlowTest#aPartSheetIsDraftedEditedAndPublishedOnce
+integration|erp.PartSheetFlowTest#anInputOfAPartSheetStaysInTheCatalog
+integration|erp.PartSheetFlowTest#onlyMaterialsOfTheRegistrationGoIntoThePart
+integration|erp.PartSheetFlowTest#theCompositionOfAPartIsItsLastPublishedSheetPerPiece
+integration|erp.PartSheetFlowTest#thePartIsNotAProductOfTheNewOrder
+integration|erp.PartSheetFlowTest#theProductReadingsDoNotShowAPartSheet
 integration|erp.PartStockTest#aPartDetailSplitsProducedAdjustedAndAssembled
 integration|erp.PartStockTest#historyIsPagedAndMarksReversals
 integration|erp.PartStockTest#listsEveryActivePartAndThoseWithStock
@@ -306,6 +314,8 @@ integration|erp.StockTest#rejectsIncompatibleReservationsWithoutHoldingMaterial
 integration|erp.StockTest#serializesCompetingFirstMovements
 integration|erp.StockTest#serializesReservationAndReversalOfTheSameStock
 integration|erp.StockTest#thePriceInUseIsShownOnlyWithTheCostsField
+integration|erp.SubproductSheetFlowTest#aRawMaterialOfAPublishedSubproductIsNotReclassified
+integration|erp.SubproductSheetFlowTest#aRawMaterialOfAPublishedSubproductIsNotTheOutputOfAProductSheet
 integration|erp.SubproductSheetFlowTest#aRawMaterialOfASubproductSheetStaysInTheCatalog
 integration|erp.SubproductSheetFlowTest#aSubproductSheetIsDraftedEditedAndPublishedOnce
 integration|erp.SubproductSheetFlowTest#onlyRawMaterialsOfTheRegistrationGoIntoTheSubproduct
@@ -519,6 +529,12 @@ ui|tests/domain-operations.test.ts#plural > singular só para um
 ui|tests/domain-operations.test.ts#remessas > rótulos e serviços
 ui|tests/domain-operations.test.ts#remessas > texto do pagamento
 ui|tests/domain-operations.test.ts#remessas > totais, perdas e conclusão
+ui|tests/domain-part.test.ts#ficha da peça no editor > Consumido em, sem escolha, é a etapa de corte para a placa e a primeira etapa para os demais
+ui|tests/domain-part.test.ts#ficha da peça no editor > abre a versão publicada com a quantidade por peça em texto e a placa sem quantidade
+ui|tests/domain-part.test.ts#ficha da peça no editor > começa com um insumo em branco e sem etapas, com o roteiro de uma peça
+ui|tests/domain-part.test.ts#ficha da peça no editor > envia a quantidade por peça como número JSON exato; a placa vai sem quantidade e o padrão sem etapa
+ui|tests/domain-part.test.ts#ficha da peça no editor > recusa a quantidade por peça fora do formato antes de enviar
+ui|tests/domain-part.test.ts#ficha da peça no editor > tirar do roteiro a etapa escolhida em Consumido em volta o insumo ao padrão
 ui|tests/domain-production.test.ts#execução > material consumido na unidade da reserva
 ui|tests/domain-production.test.ts#execução > número da OS e peças no lote
 ui|tests/domain-production.test.ts#execução > percentual truncado da etapa
@@ -565,12 +581,16 @@ ui|tests/engineering-draft.test.tsx#o rascunho esquecido pode ser excluído depo
 ui|tests/engineering-draft.test.tsx#o rascunho salvo volta depois de recarregar e continua na mesma revisão
 ui|tests/engineering-draft.test.tsx#quem não edita fichas não consulta o rascunho
 ui|tests/engineering-editor.test.tsx#Cadastrar peça traz o painel de cadastros até quem clicou, já no tipo peça
+ui|tests/engineering-editor.test.tsx#a etapa nova digitada numa peça do kit vira opção nas outras peças
 ui|tests/engineering-editor.test.tsx#adiciona o item ao fim da composição mista e permite trocar seu tipo no lugar
 ui|tests/engineering-editor.test.tsx#cancelar Novo fecha o cadastro e mantém as alterações da composição
 ui|tests/engineering-editor.test.tsx#cancelar a composição volta à publicação e preserva somente o rascunho salvo
 ui|tests/engineering-editor.test.tsx#cancelar a primeira composição permite recomeçar no mesmo produto
 ui|tests/engineering-editor.test.tsx#classifica um material já cadastrado como subproduto
 ui|tests/engineering-editor.test.tsx#o roteiro oferece os setores-etapa da fábrica e inclui etapa nova sem enviar a ficha
+ui|tests/engineering-part.test.tsx#a etapa nova digitada numa peça vira opção na outra; tirá-la do roteiro volta o insumo ao padrão
+ui|tests/engineering-part.test.tsx#a ficha da peça leva subproduto e matéria-prima, com Consumido em e a placa do corte, e grava a publicação
+ui|tests/engineering-part.test.tsx#a versão publicada mostra os insumos, onde são consumidos e o custo por peça
 ui|tests/engineering-subproduct.test.tsx#a ficha do subproduto leva só matéria-prima, as etapas com minutos, e grava rascunho e publicação
 ui|tests/engineering-subproduct.test.tsx#a versão publicada mostra a composição e o custo por unidade a quem vê custos
 ui|tests/engineering-subproduct.test.tsx#o rascunho salvo mostra o custo antes de publicar; sem o campo de custos o bloco some
@@ -831,6 +851,9 @@ unit|erp.AuthorityTest#unitFlagsDoNotAdvertiseDashboardFieldsHiddenInAnySector
 unit|erp.AuthorityTest#withoutASectorTheGrantMustReachTheWholePlant
 unit|erp.CostRollupTest#aMissingPriceLeavesTheCostIndeterminateNeverZero
 unit|erp.CostRollupTest#aMissingRateLeavesTheCostIndeterminateNeverZero
+unit|erp.CostRollupTest#aPartCostsItsShareOfTheSubproductAtTheCalculatedCost
+unit|erp.CostRollupTest#aRawMaterialOfThePartEntersAtItsPrice
+unit|erp.CostRollupTest#anIndeterminateSubproductLeavesThePartIndeterminate
 unit|erp.CostRollupTest#laborIsTheMinutesAtTheStageRate
 unit|erp.CostRollupTest#theCostKeepsFullPrecisionUntilTheOutput
 unit|erp.CostRollupTest#theKitPricesASubproductByItsCalculatedCost
@@ -861,6 +884,7 @@ unit|erp.DirectoryIdentityTest#directoryFailuresKeepTheirMeaningAndNeverAcceptAn
 unit|erp.DirectoryIdentityTest#eachClientIsAdministeredInItsOwnRealmWithItsOwnSecret
 unit|erp.DirectoryIdentityTest#firstLoginRequiresAPasswordChangeAndRetriesDoNotClaimExistingUsers
 unit|erp.DomainJsonContractTest#domainJsonMatchesTheRecordedContract
+unit|erp.EngineeringRulesTest#aRawMaterialOfAPublishedSubproductIsNotReclassified
 unit|erp.EngineeringRulesTest#aRemovedAuthorKeepsTheRecordedName
 unit|erp.EngineeringRulesTest#aRepeatedCodeIsAConflict
 unit|erp.EngineeringRulesTest#aSheetNamesItsReferencesAndThePickChecksTheKind
@@ -930,6 +954,17 @@ unit|erp.OutsourcingRulesTest#theLastReturnCompletesTheContractOnTheLatestReturn
 unit|erp.OutsourcingRulesTest#theOrderSendsWhatItStillHasDiscountingWhatIsWithPartners
 unit|erp.OutsourcingRulesTest#thePieceOfTheOrderGoesOrTheKitsDo
 unit|erp.OutsourcingRulesTest#theReturnEntersTheMaterialOrTheOrderKits
+unit|erp.PartSheetTest#aPartNeedsAStepAndAnInput
+unit|erp.PartSheetTest#anInputIsAnActiveMaterialInItsUnit
+unit|erp.PartSheetTest#anInputIsNotRepeatedAndItsQuantityFitsTheStock
+unit|erp.PartSheetTest#eachInputIsConsumedAtAStepOfTheRoute
+unit|erp.PartSheetTest#onlyAPartHasAPartSheet
+unit|erp.PartSheetTest#theCutMinutesComeFromTwoPlatesPerCut
+unit|erp.PartSheetTest#theCutParametersFollowTheProductSheetRules
+unit|erp.PartSheetTest#thePartDraftKeepsTheRevisionRules
+unit|erp.PartSheetTest#thePlateIsCountedByThePiecesPerPlate
+unit|erp.PartSheetTest#thePlateOfTheCutNeedsThePiecesPerPlate
+unit|erp.PartSheetTest#thePublishedCopyKeepsTheRegistrationsInForce
 unit|erp.PermissionRulesTest#aJoiningMemberKeepsTheRulesItsLegacyRecordShows
 unit|erp.PermissionRulesTest#legacyRulesAreMaterializedForTheFirstEdit
 unit|erp.PermissionRulesTest#oldActionsTranslateToTheCatalogAndBack
@@ -991,6 +1026,7 @@ unit|erp.SheetTest#rejectsDuplicateParts
 unit|erp.SheetTest#routingTimesUseTwoPlatesAndKeepOtherStages
 unit|erp.SheetTest#sheetsHaveCeilingsAndNoRepeatedOrSelfConsumedLines
 unit|erp.SheetTest#theFirstStepMentioningCutOrLaserTakesTheCuttingTime
+unit|erp.SheetTest#theOutputIsNotARawMaterialOfAPublishedSubproduct
 unit|erp.StageProjectionTest#aPartialReporterReportsOnlyInItsSectorsAndWithoutConsumption
 unit|erp.StageProjectionTest#aPieceFinishesOnTheLastStepOfTheWholeRouting
 unit|erp.StageProjectionTest#aProductionViewProjectsItsFieldsAndWhoMayReport
