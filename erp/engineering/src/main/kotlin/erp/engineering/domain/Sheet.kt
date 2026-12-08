@@ -44,12 +44,17 @@ data class PieceLine(
     fun cuttingStep(): String =
         steps.firstOrNull { step -> cuttingNames.any { step.name.contains(it, ignoreCase = true) } }?.name ?: steps.first().name
 
-    /** Minutos por kit em cada etapa, com o corte derivado do rendimento quando os parâmetros existem. */
+    /**
+     * Minutos por kit em cada etapa. Com os parâmetros de corte, a etapa de corte leva o tempo calculado pelo rendimento
+     * mais os parâmetros de tempo dela, e o [stageMinutes] antigo dela é ignorado.
+     */
     fun minutesPerKit(): Map<String, BigDecimal> {
         val times = steps.associate { it.name to (stageMinutes[it.name] ?: BigDecimal.ZERO) + it.minutes() }.toMutableMap()
         val capacity = cutCapacity() ?: return times
         val duration = minutesPerCut ?: return times
-        times[cuttingStep()] = duration.multiply(quantity.toBigDecimal()).divide(capacity.toBigDecimal(), MathContext.DECIMAL128)
+        val cutting = cuttingStep()
+        val calculated = duration.multiply(quantity.toBigDecimal()).divide(capacity.toBigDecimal(), MathContext.DECIMAL128)
+        times[cutting] = calculated + steps.first { it.name == cutting }.minutes()
         return times
     }
 
@@ -106,7 +111,10 @@ data class Sheet(
     private fun allSteps(): List<RouteStep> = pieces.flatMap { it.steps } + productSteps
 
     private fun consumption(): List<MaterialLine> = materials + allSteps().flatMap { step ->
-        step.materials().map { MaterialLine(checkNotNull(it.materialId), checkNotNull(it.unitId), checkNotNull(it.quantity)) }
+        // Parâmetro incompleto fica de fora: quem recusa é o validate(), com a mensagem da etapa.
+        step.materials().mapNotNull { p ->
+            MaterialLine(p.materialId ?: return@mapNotNull null, p.unitId ?: return@mapNotNull null, p.quantity ?: return@mapNotNull null)
+        }
     }
 
     /**

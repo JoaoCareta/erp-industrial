@@ -208,7 +208,7 @@ class EngineeringRulesTest {
         invalid { PublicationSnapshot.of(product, wrongUnit) { id, _ -> withOther.getValue(id) } }
         val secondWrong = sheet.copy(materials = sheet.materials + MaterialLine(glue.id, otherUnit.id, "1".toBigDecimal()))
         val second = invalid { PublicationSnapshot.of(product, secondWrong) { id, _ -> withOther.getValue(id) } }
-        assertEquals("Material 2: confira a unidade", second.message)
+        assertEquals("Material ${glue.value.name}: confira a unidade", second.message)
 
         // Duas peças na mesma etapa somam os minutos por kit.
         val roof = Item(UUID.randomUUID(), Kind.PART, ItemInput("TEL", "Telhado"))

@@ -180,16 +180,23 @@ class SheetTest {
 
     private fun withStep(step: RouteStep) = Sheet(listOf(wheel.copy(steps = listOf(step))), emptyList())
 
-    @Test fun timeParametersAddToTheStageAndCuttingStillWins() {
+    @Test fun timeParametersAddToTheStageAndTheCuttingStepAddsThemToTheCalculatedTime() {
         val welding = wheel.copy(steps = listOf(RouteStep("Solda", parameters = listOf(time("4"), time("1.5")))), quantity = 1)
         assertEquals(0, "5.5".toBigDecimal().compareTo(welding.minutesPerKit().getValue("Solda")))
-        val cutting = wheel.copy(
-            steps = listOf(RouteStep("Corte", parameters = listOf(time("9")))),
-            piecesPerPlate = 49,
-            minutesPerCut = 57.toBigDecimal(),
-        )
-        val plain = cutting.copy(steps = listOf(RouteStep("Corte")))
-        assertEquals(plain.minutesPerKit(), cutting.minutesPerKit())
+        val cut = wheel.copy(piecesPerPlate = 49, minutesPerCut = 57.toBigDecimal(), steps = listOf(RouteStep("Corte")))
+        val calculated = cut.minutesPerKit().getValue("Corte")
+        val withTime = cut.copy(steps = listOf(RouteStep("Corte", parameters = listOf(time("2")))))
+        assertEquals(0, (calculated + 2.toBigDecimal()).compareTo(withTime.minutesPerKit().getValue("Corte")))
+        val legacy = withTime.copy(stageMinutes = mapOf("Corte" to 50.toBigDecimal()))
+        assertEquals(withTime.minutesPerKit(), legacy.minutesPerKit())
+    }
+
+    @Test fun anIncompleteMaterialParameterIsRefusedByValidateAndNeverBreaksReferences() {
+        val incomplete = StepParameter(ParameterKind.MATERIAL, "Tinta")
+        val sheet = withStep(RouteStep("Pintura", parameters = listOf(incomplete)))
+        assertEquals(setOf(wheel.partId), sheet.references())
+        assertEquals(emptyList<MaterialLine>(), sheet.materialTotals())
+        assertEquals("Peça 1: informe material, unidade e uma quantidade positiva na etapa Pintura", problem(sheet))
     }
 
     @Test fun legacyStageMinutesStillCount() {
