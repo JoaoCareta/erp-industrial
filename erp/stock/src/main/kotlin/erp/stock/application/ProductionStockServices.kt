@@ -93,11 +93,15 @@ class ReservationService(
         }
     }
 
+    /**
+     * As contas travam numa leitura só, na mesma ordem da baixa do apontamento ([consume]): conta a conta, noutra ordem, o
+     * encerramento e a baixa de vários materiais travariam um contra o outro.
+     */
     @Transactional(propagation = MANDATORY)
     override fun releaseRemaining(plant: PlantId, order: UUID, materials: List<UUID>) {
-        for (material in materials.sorted()) {
-            // A OS liberada com falta pode ter material sem conta na fábrica (composição, 5.5a): não há reserva a devolver.
-            if (accounts.lock(plant, material) != null) reservations.relinquishRemaining(plant, material, order)
+        // A OS liberada com falta pode ter material sem conta na fábrica (composição, 5.5a): não há reserva a devolver.
+        for (material in accounts.lockForReservation(plant, materials).keys) {
+            reservations.relinquishRemaining(plant, material, order)
         }
         coverage.cover(plant, materials, skip = order)
     }
