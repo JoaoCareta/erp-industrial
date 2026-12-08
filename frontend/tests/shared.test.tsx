@@ -88,6 +88,7 @@ describe("rotas na URL", () => {
     { page: "kanban", stage: "#finished" },
     { page: "order", orderId: "os/1" },
     { page: "stock", materialId: "mdf" },
+    { page: "newOrder", productId: "pintada", quantity: 4 },
   ];
   test.each(samples)("ida e volta de %o", (route) => {
     expect(fromSearch(toSearch(route))).toMatchObject(route);
@@ -95,6 +96,8 @@ describe("rotas na URL", () => {
   test("parâmetros inválidos caem na página-base", () => {
     expect(fromSearch("?page=planning&productId=vila&version=0")).toEqual({ page: "planning" });
     expect(fromSearch("?page=order")).toEqual({ page: "orders" });
+    expect(fromSearch("?page=newOrder&productId=pintada&quantity=0")).toEqual({ page: "newOrder" });
+    expect(fromSearch("?page=newOrder&quantity=4")).toEqual({ page: "newOrder" });
     expect(fromSearch("?page=toString")).toEqual({ page: "team" });
     expect(fromSearch("")).toEqual({ page: "team" });
   });

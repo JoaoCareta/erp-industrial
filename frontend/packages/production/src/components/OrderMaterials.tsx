@@ -1,10 +1,19 @@
 import React from "react";
-import { displayQuantity } from "@erp/shared/format/quantity";
+import { displayQuantity, integerFormat } from "@erp/shared/format/quantity";
+import { routes } from "@erp/shared/navigation/routes";
 import type { Execution } from "../domain/execution";
 import { useRead } from "@erp/shared/reads/useRead";
-import { useApi } from "@erp/shared/session/PlantSession";
+import { useApi, useNavigate, usePermission } from "@erp/shared/session/PlantSession";
 import { productionPaths } from "../api";
-import { missing, shortageText, type MaterialAvailability, type Order } from "../domain/order";
+import {
+  missing,
+  shortageText,
+  subproductOrders,
+  type MaterialAvailability,
+  type MaterialShortage,
+  type Order,
+  type PublishedProduct,
+} from "../domain/order";
 import { MaterialTotals, ProductionError } from "./common";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 
@@ -12,16 +21,42 @@ type Progress = { value: Execution | "error" | null; reload: () => void };
 
 type Availability = MaterialAvailability[] | "error" | null;
 
-/** Aviso de falta (composição, 5.5): os materiais que o saldo livre da fábrica não cobre. */
-export function ShortageAlert({ rows }: Readonly<{ rows: Availability }>) {
-  const items = Array.isArray(rows) ? missing(rows) : [];
+/** Composição, 6.3: na falta de um subproduto com ficha publicada, o atalho para a OS dele, pela quantidade que falta. */
+function SubproductOrders({ items }: Readonly<{ items: MaterialShortage[] }>) {
+  const navigate = useNavigate();
+  const catalog = useRead<PublishedProduct[]>(useApi(), productionPaths.products);
+  const lines = Array.isArray(catalog.value) ? subproductOrders(items, catalog.value) : [];
+  if (!lines.length) return null;
+  return (
+    <ul className="order-shortage-actions">
+      {lines.map((m) => (
+        <li key={m.materialId}>
+          <span>{m.name}</span>{" "}
+          <button type="button" className="order-action" onClick={() => navigate(routes.newOrder(m.materialId, m.lot))}>
+            {"Criar OS de subproduto (" + integerFormat.format(m.lot) + " " + m.unitCode + ")"}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Aviso de falta (composição, 5.5): os materiais que o saldo livre da fábrica não cobre; na OS, com o atalho do 6.3. */
+function ShortageNotice({ items, actions }: Readonly<{ items: MaterialShortage[]; actions: boolean }>) {
+  const canCreate = usePermission("production.create");
   if (!items.length) return null;
   return (
     <section aria-label="Faltam materiais" className="order-shortage">
       <h3>Faltam materiais</h3>
       <p>{shortageText(items)}</p>
+      {actions && canCreate && <SubproductOrders items={items} />}
     </section>
   );
+}
+
+/** O aviso antes de criar a OS, sem o atalho: a OS ainda não existe. */
+export function ShortageAlert({ rows }: Readonly<{ rows: Availability }>) {
+  return <ShortageNotice items={Array.isArray(rows) ? missing(rows) : []} actions={false} />;
 }
 
 function Planned({ order, rows }: Readonly<{ order: Order; rows: Availability }>) {
@@ -86,7 +121,8 @@ export function OrderMaterials({ order, progress }: Readonly<{ order: Order; pro
       <section aria-label="Materiais da ordem" className="order-materials">
         <h2 className="order-label">Materiais da ordem</h2>
         {!hasMaterials && <p>Esta ficha não exige reserva de material.</p>}
-        {draft && <ShortageAlert rows={availability.value} />}
+        {draft && Array.isArray(availability.value) && <ShortageNotice items={missing(availability.value)} actions />}
+        {order.status === "released" && <ShortageNotice items={order.shortages ?? []} actions />}
         {order.status === "released" && hasMaterials ? (
           <Reserved order={order} progress={progress} />
         ) : (

@@ -1,11 +1,15 @@
 package erp
 
 import erp.engineering.application.CatalogService
+import erp.engineering.application.PartSheetService
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.engineering.domain.PartInput
+import erp.engineering.domain.PartSheet
 import erp.engineering.domain.SubproductMaterial
 import erp.engineering.domain.SubproductSheet
+import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -24,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.util.UUID
 
 /**
@@ -33,7 +38,12 @@ import java.util.UUID
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-class SubproductOrderFlowTest @Autowired constructor(val mvc: MockMvc, val json: ObjectMapper, val catalog: CatalogService) {
+class SubproductOrderFlowTest @Autowired constructor(
+    val mvc: MockMvc,
+    val json: ObjectMapper,
+    val catalog: CatalogService,
+    val parts: PartSheetService,
+) {
     private val group = GroupId("mundo-eduk")
     private val admin = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000002").issuer(System.getenv("OIDC_ISSUER")) }
     private val units = "/api/units/eduk"
@@ -70,8 +80,6 @@ class SubproductOrderFlowTest @Autowired constructor(val mvc: MockMvc, val json:
         assertEquals(200, response.status, response.contentAsString)
         return json.readTree(response.contentAsString)
     }
-
-    private fun status(response: MockHttpServletResponse) = response.status
 
     private fun read(path: String): JsonNode = ok(mvc.get(path) { with(admin) }.andReturn().response)
 
@@ -121,7 +129,7 @@ class SubproductOrderFlowTest @Autowired constructor(val mvc: MockMvc, val json:
         stockOf(paint, liter, "1")
         ok(put("$orders/$id/release"))
         assertTrue(read("$orders/kanban").any { it["orderId"].stringValue() == id.toString() })
-        assertEquals(409, status(put("$units/planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 1))))
+        assertEquals(409, put("$units/planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 1)).status)
         val choice = read("$units/outsourcing/orders").single { it["id"].stringValue() == id.toString() }
         assertEquals(listOf(listOf("Placa branca pintada", "false")), choice["pieces"].rows("name", "registered"))
         val dispatch = mapOf(
@@ -133,17 +141,11 @@ class SubproductOrderFlowTest @Autowired constructor(val mvc: MockMvc, val json:
             "unitPrice" to "1.00",
         )
         for (unit in listOf("piece", "kit")) {
-            assertEquals(409, status(put("$units/outsourcing/${UUID.randomUUID()}", dispatch + ("contractUnit" to unit))))
+            assertEquals(409, put("$units/outsourcing/${UUID.randomUUID()}", dispatch + ("contractUnit" to unit)).status)
         }
         assertTrue(painted.id.toString() !in ids("$units/planning/products"))
-        assertEquals(
-            404,
-            status(
-                mvc.get("$units/planning/products/${painted.id}/versions/1/capacity") {
-                    with(admin)
-                }.andReturn().response,
-            ),
-        )
+        val capacity = mvc.get("$units/planning/products/${painted.id}/versions/1/capacity") { with(admin) }.andReturn().response
+        assertEquals(404, capacity.status)
         assertTrue(painted.id.toString() !in ids("$units/costs/products"))
     }
 
@@ -174,5 +176,57 @@ class SubproductOrderFlowTest @Autowired constructor(val mvc: MockMvc, val json:
         val estimated = read(costs)
         assertEquals(expected, listOf(estimated["estimatedUnitCost"].stringValue(), estimated["estimateSource"].stringValue()))
         assertTrue(estimated["suggestion"].isNull)
+    }
+
+    private val box by lazy { item(Kind.UNIT, "CX") }
+    private val carton by lazy { item(Kind.MATERIAL, "Caixa", box) }
+    private val village by lazy { item(Kind.PRODUCT, "Vila Natalina 2") }
+
+    /** A Vila Natalina 2 do plano, de peças cortadas na placa pintada: 1 Chalé (33 por placa), 2 Casinhas (49) e a caixa. */
+    private fun publishVillage() {
+        val (chalet, house) = item(Kind.PART, "Chalé A Branca") to item(Kind.PART, "Casinha Branca")
+        for ((part, perPlate) in listOf(chalet to 33, house to 49)) {
+            val input = listOf(PartInput(painted.id, plate.id, plate = true))
+            val sheet =
+                PartSheet(input, listOf("Corte Laser"), piecesPerPlate = perPlate, minutesPerCut = BigDecimal.valueOf(perPlate * 2L, 1))
+            val draft = parts.create(group, part.id, sheet)
+            parts.publish(group, part.id, draft.id, draft.revision, Actor("teste", "Engenharia"))
+        }
+        val kit = mapOf(
+            "pieces" to listOf(mapOf("partId" to chalet.id, "quantity" to 1), mapOf("partId" to house.id, "quantity" to 2)),
+            "materials" to listOf(mapOf("materialId" to carton.id, "unitId" to box.id, "quantity" to 1)),
+        )
+        val draft = ok(post("$units/products/${village.id}/drafts", kit))["id"].stringValue()
+        ok(post("$units/products/${village.id}/drafts/$draft/publication", mapOf("revision" to 1)))
+    }
+
+    /**
+     * Composição, 6.3 (o laço inteiro): a OS de 100 Vilas liberada com falta de 4 PL de Placa branca pintada abre a OS de
+     * subproduto pela falta, 4 PL (o "Criar OS de subproduto (4 PL)" da tela); ela produz, a conferência põe as 4 PL no estoque,
+     * a OS das Vilas reserva sozinha o que faltava (5.7) e o aviso some.
+     */
+    @Test fun theSubproductOrderOpenedFromTheShortageCoversIt() {
+        publishSubproduct()
+        publishVillage()
+        prices()
+        stockOf(painted, plate, "6")
+        stockOf(carton, box, "100")
+        val kits = "$orders/${UUID.randomUUID()}"
+        ok(put(kits, mapOf("productId" to village.id, "version" to 1, "quantity" to 100)))
+        val line = ok(put("$kits/release", mapOf("withShortage" to true)))["shortages"].single()
+        assertEquals(listOf(painted.id.toString(), "4"), listOf(line["materialId"].stringValue(), line["quantity"].stringValue()))
+        val id = createSubproductOrder(BigDecimal(line["quantity"].stringValue()).setScale(0, RoundingMode.CEILING).intValueExact())
+        stockOf(raw, plate, "4")
+        stockOf(paint, liter, "1")
+        ok(put("$orders/$id/release"))
+        ok(put("$orders/$id/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 4)))
+        val costs = "$units/costs/internal-orders/$id"
+        val suggestion = read(costs)["suggestion"]
+        ok(put("$costs/estimate", listOf("unitCost", "source").associateWith { suggestion[it].stringValue() }))
+        ok(put("$orders/$id/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 4, "lost" to 0)))
+        val covered = read(kits)
+        assertEquals("released" to null, covered["status"].stringValue() to covered["shortages"])
+        val balance = read("$units/stock/materials/${painted.id}")
+        assertEquals(listOf("10", "10", "0"), listOf("physical", "reserved", "available").map { balance[it].stringValue() })
     }
 }

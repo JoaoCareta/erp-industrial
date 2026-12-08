@@ -15,7 +15,7 @@ export type Route =
   | { page: "stock"; materialId?: string }
   | { page: "kanban"; orderId?: string; stage?: string }
   | { page: "orders" }
-  | { page: "newOrder" }
+  | { page: "newOrder"; productId?: string; quantity?: number }
   | { page: "order"; orderId: string };
 
 export type Page = Route["page"];
@@ -29,6 +29,8 @@ export const routes = {
   sale: (saleId: string, dispatchId?: string): Route =>
     dispatchId ? { page: "sales", saleId, dispatchId } : { page: "sales", saleId },
   order: (orderId: string): Route => ({ page: "order", orderId }),
+  /** Composição, 6.3: a Nova OS já com o produto (a última versão da ficha) e a quantidade. */
+  newOrder: (productId: string, quantity: number): Route => ({ page: "newOrder", productId, quantity }),
   kanban: (filter: { orderId?: string; stage?: string }): Route => ({ page: "kanban", ...filter }),
 };
 

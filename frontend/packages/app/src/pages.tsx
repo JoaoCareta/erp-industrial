@@ -56,7 +56,9 @@ const screens: Screens = {
   stock: ({ materialId }) => <StockPage materialId={materialId} />,
   kanban: ({ orderId, stage }) => <KanbanBoard orderId={orderId} stage={stage} />,
   orders: () => <OrderList />,
-  newOrder: () => <NewOrder />,
+  newOrder: ({ productId, quantity }) => (
+    <NewOrder key={productId} start={productId && quantity ? { productId, quantity } : undefined} />
+  ),
   order: ({ orderId }) => <OrderDetail key={orderId} orderId={orderId} />,
 };
 

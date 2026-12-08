@@ -8,13 +8,20 @@ import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useCommandKey, useNavigate } from "@erp/shared/session/PlantSession";
 import { createOrder, productionPaths } from "../api";
 import { parseCreate, type CreateIntent } from "../domain/intents";
-import { publishedChoices, type CreateOrder, type MaterialAvailability, type PublishedProduct } from "../domain/order";
+import {
+  initialChoice,
+  publishedChoices,
+  type CreateOrder,
+  type MaterialAvailability,
+  type OrderStart,
+  type PublishedProduct,
+} from "../domain/order";
 import { BackToOrders, ProductionError } from "./common";
 import { ShortageAlert } from "./OrderMaterials";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 
 /** Criação idempotente da OS: o identificador nasce no navegador e sobrevive a recarga até a confirmação. */
-export function NewOrder() {
+export function NewOrder({ start }: Readonly<{ start?: OrderStart }>) {
   const api = useApi();
   const navigate = useNavigate();
   const command = useIdempotentCommand(useCommandKey("production.create"), parseCreate);
@@ -49,6 +56,7 @@ export function NewOrder() {
         </section>
       ) : (
         <CreateForm
+          start={start}
           save={(data, productName, unit) => void send({ id: crypto.randomUUID(), data, productName, unit })}
         />
       )}
@@ -71,12 +79,10 @@ function ShortagePreview({
   return <ShortageAlert rows={preview.value} />;
 }
 
-function CreateForm({ save }: Readonly<{ save: (data: CreateOrder, productName: string, unit?: string) => void }>) {
-  const api = useApi();
-  const catalog = useRead<PublishedProduct[]>(api, productionPaths.products);
-  const [productId, setProductId] = useState("");
-  const [version, setVersion] = useState("");
-  const [quantity, setQuantity] = useState("");
+type Save = (data: CreateOrder, productName: string, unit?: string) => void;
+
+function CreateForm({ start, save }: Readonly<{ start?: OrderStart; save: Save }>) {
+  const catalog = useRead<PublishedProduct[]>(useApi(), productionPaths.products);
   if (catalog.value === "error") return <ProductionError retry={catalog.reload} />;
   if (!catalog.value) return <StatusLine>Carregando fichas publicadas…</StatusLine>;
   if (!catalog.value.length)
@@ -85,7 +91,20 @@ function CreateForm({ save }: Readonly<{ save: (data: CreateOrder, productName: 
         Nenhuma ficha publicada nesta unidade. Publique uma ficha na Engenharia para criar uma OS.
       </p>
     );
-  const { products, revisions } = publishedChoices(catalog.value, productId);
+  return <OrderForm published={catalog.value} start={start} save={save} />;
+}
+
+/** Os campos abrem com o produto, a última versão e a quantidade de [start] (composição, 6.3), ou em branco. */
+function OrderForm({
+  published,
+  start,
+  save,
+}: Readonly<{ published: PublishedProduct[]; start?: OrderStart; save: Save }>) {
+  const initial = initialChoice(published, start);
+  const [productId, setProductId] = useState(initial.productId);
+  const [version, setVersion] = useState(initial.version);
+  const [quantity, setQuantity] = useState(initial.quantity);
+  const { products, revisions } = publishedChoices(published, productId);
   const selected = revisions.find((p) => p.version === Number(version));
   const outputUnit = selected?.outputUnitCode;
   return (

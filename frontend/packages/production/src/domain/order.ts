@@ -70,6 +70,23 @@ export function publishedChoices(published: PublishedProduct[], productId: strin
   return { products, revisions };
 }
 
+/** Produto e quantidade com que a Nova OS abre (composição, 6.3). */
+export type OrderStart = { productId: string; quantity: number };
+
+/** A Nova OS aberta por [start] escolhe a última versão da ficha; produto sem ficha publicada abre em branco. */
+export function initialChoice(published: PublishedProduct[], start?: OrderStart) {
+  const latest = start && publishedChoices(published, start.productId).revisions[0];
+  return latest && start
+    ? { productId: latest.productId, version: String(latest.version), quantity: String(start.quantity) }
+    : { productId: "", version: "", quantity: "" };
+}
+
+/** Composição, 6.3: a falta de um subproduto com ficha publicada vira a OS dele, pela quantidade que falta inteira para cima. */
+export function subproductOrders(items: MaterialShortage[], published: PublishedProduct[]) {
+  const producible = new Set(published.filter((p) => p.outputUnitCode).map((p) => p.productId));
+  return items.filter((m) => producible.has(m.materialId)).map((m) => ({ ...m, lot: Math.ceil(Number(m.quantity)) }));
+}
+
 /** Título da etapa de liberação conforme o estado da OS e o início da execução. */
 export function releaseHeading(order: Order, started: boolean): string {
   if (order.status === "closed") return "OS encerrada";
