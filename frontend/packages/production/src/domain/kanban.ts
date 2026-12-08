@@ -1,4 +1,5 @@
 import { stageFilter } from "@erp/shared/navigation/routes";
+export { stageLabel } from "@erp/shared/navigation/routes";
 import type { Execution, PieceProgress, StepProgress } from "./execution";
 
 export type WorkTarget = { orderId: string; pieceIndex: number; stepIndex: number; finished?: boolean };
@@ -6,9 +7,6 @@ export type Card = { order: Execution; piece: PieceProgress; step: StepProgress;
 /** `product`: raia do roteiro do produto, separada da raia das peças com o mesmo nome. */
 export type Lane = { name: string; cards: Card[]; finished: boolean; product?: boolean };
 export const finishedLabel = "Concluído";
-
-/** `Embalagem (produto)`: a etapa do roteiro do produto, distinta da etapa de peça com o mesmo nome. */
-export const stageLabel = (name: string, product?: boolean) => (product ? name + " (produto)" : name);
 
 /**
  * Um lote parcial ocupa várias etapas ao mesmo tempo. Cada raia mostra só as peças disponíveis nela. A raia é o roteiro

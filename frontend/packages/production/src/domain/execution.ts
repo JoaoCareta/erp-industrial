@@ -87,5 +87,6 @@ export const plannedMaterial = (param: StepParameter, cardQuantity: number, perK
 export const plannedMinutes = (param: StepParameter, cardQuantity: number, perKit: number): number =>
   forCard(param.minutes ?? 0, cardQuantity, perKit);
 
-/** Peças da peça por kit; o roteiro do produto anda em kits. */
-export const perKitOf = (piece: PieceProgress, kits: number) => (piece.product ? 1 : Number(piece.total) / kits);
+/** Peças da peça por kit; o roteiro do produto anda em kits, e a OS sem kits conta 1. */
+export const perKitOf = (piece: PieceProgress, kits: number) =>
+  piece.product || !kits ? 1 : Number(piece.total) / kits;

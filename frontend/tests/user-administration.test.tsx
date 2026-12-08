@@ -156,7 +156,13 @@ test("indica o campo inválido e mantém o foco no aviso de uma edição recusad
 test("carrega a visão do operador do servidor e confirma exclusão com o nome histórico", async () => {
   const api = server((path) =>
     path.endsWith("/preview")
-      ? { available: true, lanes: [{ name: "Pintura", cards: [{ order: "OS-11", label: "Placas", fields: [] }] }] }
+      ? {
+          available: true,
+          lanes: [
+            { name: "Pintura", cards: [{ order: "OS-11", label: "Placas", fields: [] }] },
+            { name: "Pintura", product: true, cards: [] },
+          ],
+        }
       : directory,
   );
   renderWithPlant(<UserAdministration />, { api: api });
@@ -164,6 +170,11 @@ test("carrega a visão do operador do servidor e confirma exclusão com o nome h
   const preview = await screen.findByRole("region", { name: "Kanban de Maria" });
   expect(within(preview).getByText("OS-11")).toBeDefined();
   expect(within(preview).queryByText("Custos")).toBeNull();
+  expect(
+    within(preview)
+      .getAllByRole("heading", { level: 3 })
+      .map((h) => h.textContent),
+  ).toEqual(["Kanban de produção", "Pintura", "Pintura (produto)"]);
   fireEvent.click(screen.getByRole("button", { name: "Voltar à ficha" }));
   fireEvent.click(await screen.findByRole("button", { name: "Excluir usuário" }));
   expect(screen.getByText("Maria (Removido)")).toBeDefined();

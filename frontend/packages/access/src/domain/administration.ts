@@ -55,7 +55,12 @@ export type ProfileInput = Pick<Profile, "name" | "description" | "scope" | "rig
 export type TeamInput = Pick<Team, "name" | "sectorId" | "rights"> & { memberIds: string[] };
 export type Preview = {
   available: boolean;
-  lanes: { name: string; cards: { order: string; label: string; fields: { label: string; value: string }[] }[] }[];
+  /** `product`: raia do roteiro do produto, separada da raia de peça com o mesmo nome. */
+  lanes: {
+    name: string;
+    product?: boolean;
+    cards: { order: string; label: string; fields: { label: string; value: string }[] }[];
+  }[];
 };
 export type DirectoryKind = "people" | "teams" | "profiles" | "sectors";
 export type Screen =

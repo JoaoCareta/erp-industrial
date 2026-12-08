@@ -32,6 +32,9 @@ export const routes = {
   kanban: (filter: { orderId?: string; stage?: string }): Route => ({ page: "kanban", ...filter }),
 };
 
+/** `Embalagem (produto)`: a etapa do roteiro do produto, distinta da etapa de peça com o mesmo nome. */
+export const stageLabel = (name: string, product?: boolean) => (product ? name + " (produto)" : name);
+
 /**
  * Os nomes livres do roteiro podem começar com `#`, inclusive uma etapa chamada `#finished`: o nome escapado começa com
  * `##`. A etapa do roteiro do produto (`product`) leva `#product:` antes do nome, separada da etapa de peça.

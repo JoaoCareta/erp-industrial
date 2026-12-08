@@ -8295,6 +8295,8 @@ export interface components {
                     label: string;
                     fields: components["schemas"]["PreviewField"][];
                 }[];
+                /** @description Raia do roteiro do produto, separada da raia de peça com o mesmo nome. Omitido nas peças. */
+                product?: boolean;
             }[];
         };
         FinancialVisibility: {

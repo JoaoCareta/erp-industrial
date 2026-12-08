@@ -1,7 +1,7 @@
 import React from "react";
-import { orderNumber, stageLabel } from "@erp/production";
+import { orderNumber } from "@erp/production";
 import { displayInteger, displayQuantity } from "@erp/shared/format/quantity";
-import { routes, stageFilter } from "@erp/shared/navigation/routes";
+import { routes, stageFilter, stageLabel } from "@erp/shared/navigation/routes";
 import { useNavigate, usePlantSession } from "@erp/shared/session/PlantSession";
 import { DataTable } from "@erp/shared/ui/DataTable";
 import { dashboardAccess } from "../domain/access";

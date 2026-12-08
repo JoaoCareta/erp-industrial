@@ -225,6 +225,7 @@ describe("execução", () => {
     const piece = { pieceIndex: 0, name: "Roda", total: "12", steps: [] };
     expect(perKitOf(piece, 3)).toBe(4);
     expect(perKitOf({ ...piece, product: true }, 3)).toBe(1);
+    expect(perKitOf(piece, 0)).toBe(1);
   });
 });
 

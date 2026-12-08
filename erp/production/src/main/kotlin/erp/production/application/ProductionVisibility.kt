@@ -1,5 +1,6 @@
 package erp.production.application
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import erp.access.api.Authorizer
 import erp.access.api.Permission
 import erp.access.api.PersonScopes
@@ -32,7 +33,12 @@ import java.util.UUID
 
 data class BoardPreview(val available: Boolean, val lanes: List<PreviewLane>)
 
-data class PreviewLane(val name: Shown, val cards: List<PreviewCard>)
+/** Raia da prévia; [product] marca a etapa do roteiro do produto, separada da etapa de peça com o mesmo nome. */
+data class PreviewLane(
+    val name: Shown,
+    val cards: List<PreviewCard>,
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val product: Boolean = false,
+)
 
 data class PreviewCard(val order: String, val label: String, val fields: List<PreviewField>)
 
@@ -108,7 +114,7 @@ class ProductionVisibility(
             val cards = stages.mapNotNull { (order, piece, step) ->
                 step.takeIf { !it.available.isZero }?.let { previewCard(order, piece, it, it.available) }
             }
-            PreviewLane(Shown.Plain(stages.first().third.name), cards)
+            PreviewLane(Shown.Plain(stages.first().third.name), cards, stages.first().second.product)
         }
         val finished = work.flatMap { order -> order.finishing().map { (piece, step) -> previewCard(order, piece, step, step.completed) } }
         return lanes + listOfNotNull(PreviewLane(Shown.Finished, finished).takeIf { finished.isNotEmpty() })

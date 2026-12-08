@@ -6424,6 +6424,10 @@
                     },
                     "required": ["order", "label", "fields"]
                   }
+                },
+                "product": {
+                  "type": "boolean",
+                  "description": "Raia do roteiro do produto, separada da raia de peça com o mesmo nome. Omitido nas peças."
                 }
               },
               "required": ["name", "cards"]
