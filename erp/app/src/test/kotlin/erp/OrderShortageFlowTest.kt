@@ -127,4 +127,20 @@ class OrderShortageFlowTest @Autowired constructor(
             order["materials"].rows("name", "perKit", "required"),
         )
     }
+
+    /**
+     * Composição, 5.4: com 6 PL livres, a OS de 100 Vilas mostra Necessário 10, Disponível 6 e Falta 4 da placa pintada; a
+     * caixa sem conta na fábrica falta inteira. A mesma conta vale antes de criar a OS, pela versão e pelo lote escolhidos.
+     */
+    @Test fun theOrderShowsWhatIsRequiredAvailableAndMissing() {
+        publishVillage()
+        stockOf(painted, plate, "6")
+        val expected = listOf(listOf("Caixa", "100", "0", "100"), listOf("Placa branca pintada", "10", "6", "4"))
+        val fields = arrayOf("name", "required", "available", "shortage")
+        assertEquals(expected, read("${create(100)}/materials").rows(*fields))
+        assertEquals(expected, read("$orders/materials?productId=${product.id}&version=1&quantity=100").rows(*fields))
+        val refused = mvc.get("$orders/materials?productId=${product.id}&version=1&quantity=0") { with(admin) }.andReturn().response
+        val error = json.readTree(refused.contentAsString)["error"].stringValue()
+        assertEquals(400 to "Informe de 1 a 1000000 unidades na OS", refused.status to error)
+    }
 }

@@ -145,6 +145,12 @@ data class ProductionOrder(
                 .map { order.partOf(it.piece) { legacy(order) } to it.amount }
         }.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }
 
+        /** O lote de uma OS, de 1 a [Caps.KITS] como na criação: a prévia da falta recusa o lote que a criação recusaria. */
+        fun lot(quantity: Int): Int {
+            ensure(quantity in 1..Caps.KITS) { "Informe de 1 a ${Caps.KITS} unidades na OS" }
+            return quantity
+        }
+
         /**
          * Soma as linhas repetidas de um material e calcula a necessidade do lote dentro da precisão do estoque: a fração por
          * kit × os kits e, na placa do corte, as placas inteiras de cada peça (composição, decisão 2).

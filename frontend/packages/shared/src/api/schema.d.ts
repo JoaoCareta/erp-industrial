@@ -5616,6 +5616,136 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/production-orders/materials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Aviso de falta antes de criar a OS (composição, 5.4): necessário, disponível (físico menos reservado) e falta de cada material de quantity kits da versão escolhida, com a placa do corte pelo corte inteiro. Exige orders.open na unidade inteira. */
+        get: {
+            parameters: {
+                query: {
+                    productId: string;
+                    version: number;
+                    quantity: number;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Consulta confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MaterialAvailability"][];
+                    };
+                };
+                /** @description Lote fora de 1 a 1.000.000 kits */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Ação não concedida na fábrica inteira */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Ficha publicada ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/production-orders/{id}/materials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Aviso de falta da OS (composição, 5.4): necessário, disponível (físico menos reservado) e falta de cada material da OS. Exige orders.open na unidade inteira. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Consulta confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MaterialAvailability"][];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Ação não concedida na fábrica inteira */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description OS ausente nesta unidade */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/production-orders/{id}/receipt-lines": {
         parameters: {
             query?: never;
@@ -9806,6 +9936,18 @@ export interface components {
             version: number;
             /** Format: int32 */
             quantity: number;
+        };
+        MaterialAvailability: {
+            /** Format: uuid */
+            materialId: string;
+            name: string;
+            unitCode: string;
+            /** @description Necessário para a OS, com a placa do corte pelo corte inteiro. */
+            required: string;
+            /** @description Saldo livre na fábrica (físico menos reservado); zero sem conta. */
+            available: string;
+            /** @description O que o disponível não cobre; zero quando cobre. */
+            shortage: string;
         };
         OrderMaterial: {
             /** Format: uuid */

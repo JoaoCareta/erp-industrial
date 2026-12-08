@@ -3811,6 +3811,126 @@
         }
       }
     },
+    "/api/units/{plant}/production-orders/materials": {
+      "get": {
+        "summary": "Aviso de falta antes de criar a OS (composição, 5.4): necessário, disponível (físico menos reservado) e falta de cada material de quantity kits da versão escolhida, com a placa do corte pelo corte inteiro. Exige orders.open na unidade inteira.",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "quantity",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 1000000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Consulta confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MaterialAvailability"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Lote fora de 1 a 1.000.000 kits"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Ação não concedida na fábrica inteira"
+          },
+          "404": {
+            "description": "Ficha publicada ausente"
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/production-orders/{id}/materials": {
+      "get": {
+        "summary": "Aviso de falta da OS (composição, 5.4): necessário, disponível (físico menos reservado) e falta de cada material da OS. Exige orders.open na unidade inteira.",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Consulta confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MaterialAvailability"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Ação não concedida na fábrica inteira"
+          },
+          "404": {
+            "description": "OS ausente nesta unidade"
+          }
+        }
+      }
+    },
     "/api/units/{plant}/production-orders/{id}/receipt-lines": {
       "get": {
         "summary": "Conferências e revisões",
@@ -8039,6 +8159,41 @@
             "format": "int32",
             "minimum": 1,
             "maximum": 2147483647
+          }
+        }
+      },
+      "MaterialAvailability": {
+        "type": "object",
+        "required": [
+          "materialId",
+          "name",
+          "unitCode",
+          "required",
+          "available",
+          "shortage"
+        ],
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unitCode": {
+            "type": "string"
+          },
+          "required": {
+            "type": "string",
+            "description": "Necessário para a OS, com a placa do corte pelo corte inteiro."
+          },
+          "available": {
+            "type": "string",
+            "description": "Saldo livre na fábrica (físico menos reservado); zero sem conta."
+          },
+          "shortage": {
+            "type": "string",
+            "description": "O que o disponível não cobre; zero quando cobre."
           }
         }
       },

@@ -133,6 +133,15 @@ class ProductionRulesTest {
         assertEquals(listOf("7.1119"), fraction.map { "${it.required}" })
     }
 
+    /** Composição, 5.4: a prévia da falta antes de criar a OS aceita o mesmo lote que a criação, de 1 a 1.000.000. */
+    @Test fun thePreviewTakesTheLotOfTheCreation() {
+        assertEquals(listOf(1, 1_000_000), listOf(ProductionOrder.lot(1), ProductionOrder.lot(1_000_000)))
+        for (wrong in listOf(0, 1_000_001)) {
+            val refused = assertThrows<DomainError.Invalid> { ProductionOrder.lot(wrong) }
+            assertEquals("Informe de 1 a 1000000 unidades na OS", refused.message)
+        }
+    }
+
     /** Composição, 5.3: com 6 placas pintadas livres, a OS de 100 Vilas tem falta de 4 PL; o material sem saldo falta inteiro. */
     @Test fun theShortageIsWhatTheFreeBalanceDoesNotCover() {
         val (board, box, unit) = listOf(id(), id(), id())

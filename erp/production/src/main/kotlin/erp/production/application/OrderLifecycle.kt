@@ -13,8 +13,6 @@ import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderReleased
 import erp.production.api.OrderView
-import erp.production.domain.MaterialNeed
-import erp.production.domain.ProductionOrder
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -49,12 +47,7 @@ class OrderLifecycle(
     fun create(group: GroupId, plant: PlantId, id: UUID, productId: UUID, version: Int, quantity: Int, actor: Actor): OrderView {
         plants.lock(plant)
         val sheet = catalog.sheet(group, productId, version)
-        val materials = ProductionOrder.materials(
-            sheet.materials.map {
-                MaterialNeed(it.materialId, it.name, it.unitId, it.unitCode, it.perKit, it.loosePerKit, it.cuts)
-            },
-            quantity,
-        )
+        val materials = sheet.orderMaterials(quantity)
         val pieces = sheet.pieces.map { OrderPiece(it.name, it.perKit, it.steps, it.partId) }
         val output = sheet.output?.let { OrderOutput(it.materialId, it.materialCode, it.materialName, it.unitId, it.unitCode) }
         val created = orders.find(plant, id, lock = false) == null

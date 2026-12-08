@@ -1,17 +1,28 @@
 package erp.production.application
 
 import erp.engineering.api.ProductionCatalog
+import erp.engineering.api.ProductionSheet
 import erp.engineering.api.SheetVersion
+import erp.production.api.MaterialAvailability
+import erp.production.api.OrderMaterial
 import erp.production.api.OrderView
 import erp.production.api.ProductionOrders
+import erp.production.domain.MaterialNeed
 import erp.production.domain.ProductionOrder
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.stock.api.AvailableMaterials
 import erp.stock.api.CompletedParts
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
+
+/** Os materiais de [quantity] kits da ficha publicada, com a placa do corte pelo corte inteiro (composição, decisão 2). */
+internal fun ProductionSheet.orderMaterials(quantity: Int): List<OrderMaterial> = ProductionOrder.materials(
+    materials.map { MaterialNeed(it.materialId, it.name, it.unitId, it.unitCode, it.perKit, it.loosePerKit, it.cuts) },
+    quantity,
+)
 
 /** Leitura e bloqueio das OS, também para os outros módulos. Criar, liberar e encerrar ficam em [OrderLifecycle]. */
 @Service
@@ -20,6 +31,7 @@ class OrderService(
     private val reports: StageReports,
     private val receipts: KitReceiptRepository,
     private val catalog: ProductionCatalog,
+    private val stock: AvailableMaterials,
 ) : ProductionOrders,
     CompletedParts {
     fun aggregate(plant: PlantId, id: UUID, lock: Boolean = false): ProductionOrder = orders.required(plant, id, lock)
@@ -34,6 +46,16 @@ class OrderService(
     fun page(plant: PlantId, before: Long?, limit: Int): List<OrderView> = orders.page(plant, before, limit).map { it.view() }
 
     override fun get(plant: PlantId, id: UUID): OrderView = aggregate(plant, id).view()
+
+    /** O necessário, o disponível e a falta de cada material da OS (composição, 5.4). */
+    fun availability(plant: PlantId, id: UUID): List<MaterialAvailability> = availability(plant, aggregate(plant, id).materials)
+
+    /** A mesma conta antes de criar a OS: os materiais de [quantity] kits da [version] de [product]. */
+    fun availability(group: GroupId, plant: PlantId, product: UUID, version: Int, quantity: Int): List<MaterialAvailability> =
+        availability(plant, catalog.sheet(group, product, version).orderMaterials(ProductionOrder.lot(quantity)))
+
+    private fun availability(plant: PlantId, materials: List<OrderMaterial>) =
+        MaterialNeed.availability(materials, stock.available(plant, materials.map { it.materialId }))
 
     override fun views(plant: PlantId, ids: Set<UUID>): Map<UUID, OrderView> = orders.orders(plant, ids).associate { it.id to it.view() }
 
