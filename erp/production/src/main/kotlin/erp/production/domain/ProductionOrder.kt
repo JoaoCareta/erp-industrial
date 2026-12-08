@@ -119,7 +119,7 @@ data class ProductionOrder(
      * consumo informado e não soma.
      */
     private fun needed(material: OrderMaterial, adjusted: Map<UUID, Quantity>): Quantity {
-        val lost = adjusted[material.materialId]?.takeIf { pieces.any { it.inputs.isNotEmpty() } } ?: Quantity.ZERO
+        val lost = adjusted[material.materialId]?.takeIf { MaterialUse.automated(this) } ?: Quantity.ZERO
         return material.required + maxOf(lost, Quantity.ZERO)
     }
 
