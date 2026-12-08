@@ -15,6 +15,7 @@ import erp.production.domain.StepTotal
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.notFound
 import java.time.LocalDateTime
 import java.util.UUID
@@ -72,6 +73,9 @@ interface StageReports {
     fun forOrder(plant: PlantId, order: UUID): List<StageReport>
 
     fun forOpenOrders(plant: PlantId): Map<UUID, List<StageReport>>
+
+    /** A soma dos ajustes de material (a perda positiva, a sobra negativa) de cada material de cada uma das [orders]. */
+    fun adjusted(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>>
 
     /** Apontamentos mais recentes da fábrica, já com o número da OS, a peça e a etapa. */
     fun recent(plant: PlantId, limit: Int): List<StageReportEntry>

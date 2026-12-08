@@ -48,7 +48,7 @@ test("98 casinhas cortadas baixam sozinhas um corte de 2 placas e a sobra sai a 
 
   await button("Voltar ao Kanban").click();
   await button("Ordens de produção").click();
-  await page.getByRole("button", { name: new RegExp(number + "\b") }).click();
+  await page.getByRole("button", { name: new RegExp(number + "\\b") }).click();
   const materials = page.getByRole("region", { name: "Materiais da ordem" });
   await expect(materials.getByText("Baixa automática", { exact: true }).first()).toBeVisible();
   await expect(materials.getByText("-0,5 PL", { exact: true })).toBeVisible();

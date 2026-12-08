@@ -53,8 +53,10 @@ class OrderService(
 
     /** A falta que resta das OS liberadas com falta, pelo reservado de agora, lido de uma vez (composição, 5.7). */
     fun views(plant: PlantId, list: List<ProductionOrder>): List<OrderView> {
-        val reserved = reservations.reserved(plant, list.filter { it.waits }.map { it.id })
-        return list.map { it.view(reserved[it.id].orEmpty()) }
+        val waiting = list.filter { it.waits }.map { it.id }
+        val reserved = reservations.reserved(plant, waiting)
+        val adjusted = reports.adjusted(plant, waiting)
+        return list.map { it.view(reserved[it.id].orEmpty(), adjusted[it.id].orEmpty()) }
     }
 
     /** O necessário, o disponível e a falta de cada material da OS (composição, 5.4). */
@@ -92,7 +94,12 @@ class OrderService(
 
 /** Implementa a fila do Estoque (ADR 0002): as OS liberadas com falta dos materiais, na ordem de liberação (composição, 5.7). */
 @Service
-class OrderWaitingList(private val orders: OrderRepository) : WaitingOrders {
-    override fun waiting(plant: PlantId, materials: Collection<UUID>): List<WaitingReservation> =
-        materials.toSet().let { among -> orders.waiting(plant, among).flatMap { it.waiting(among) } }
+class OrderWaitingList(private val orders: OrderRepository, private val reports: StageReports) : WaitingOrders {
+    /** O necessário de cada OS soma a perda líquida dela, para o que chega cobrir também a perda (Correção 1 da Fase 7). */
+    override fun waiting(plant: PlantId, materials: Collection<UUID>): List<WaitingReservation> {
+        val among = materials.toSet()
+        val waiting = orders.waiting(plant, among)
+        val adjusted = reports.adjusted(plant, waiting.map { it.id })
+        return waiting.flatMap { it.waiting(among, adjusted[it.id].orEmpty()) }
+    }
 }

@@ -1,6 +1,7 @@
 package erp
 
 import erp.production.api.Consumption
+import erp.production.api.MaterialShortage
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderPiece
 import erp.production.api.PieceInput
@@ -137,5 +138,26 @@ class MaterialUseTest {
             ),
             totals,
         )
+    }
+
+    /**
+     * Correção 1 da Fase 7: a perda líquida da OS (os ajustes somados, nunca abaixo de zero) entra como necessidade. OS de 100
+     * Vilas liberada com falta de 4 PL (10 necessárias, 6 reservadas): depois de 2 PL de perda faltam 6, e a fila do Estoque
+     * pede 12 para cobrir também a perda. A sobra não diminui a necessidade; na OS antiga o ajuste é o consumo informado.
+     */
+    @Test fun theNetLossOfTheOrderIsAddedToItsShortage() {
+        val short = order.copy(shortages = listOf(MaterialShortage(painted.materialId, painted.name, "PL", q("4"))))
+        val reserved = mapOf(painted.materialId to q("6"))
+        val lost = mapOf(painted.materialId to q("2"))
+        fun remaining(order: ProductionOrder, reserved: Map<UUID, Quantity>, adjusted: Map<UUID, Quantity>) =
+            order.remaining(reserved, adjusted).map { it.quantity.toString() }
+        assertEquals(listOf("4"), remaining(short, reserved, emptyMap()))
+        assertEquals(listOf("6"), remaining(short, reserved, lost))
+        assertEquals(listOf("12"), short.waiting(setOf(painted.materialId), lost).map { it.required.toString() })
+        assertEquals(listOf("4"), remaining(short, reserved, mapOf(painted.materialId to q("-1"))))
+        assertEquals(emptyList<String>(), remaining(short, mapOf(painted.materialId to q("12")), lost))
+        val old = short.copy(pieces = short.pieces.map { it.copy(inputs = emptyList()) })
+        assertEquals(listOf("4"), remaining(old, reserved, lost))
+        assertEquals(listOf("10"), old.waiting(setOf(painted.materialId), lost).map { it.required.toString() })
     }
 }

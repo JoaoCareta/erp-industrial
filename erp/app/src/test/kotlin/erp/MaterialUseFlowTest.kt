@@ -206,6 +206,27 @@ class MaterialUseFlowTest @Autowired constructor(
         assertEquals(listOf("10", "-0.5", "9.5"), listOf("automatic", "adjusted", "consumed").map { glueUse[it].stringValue() })
     }
 
+    /**
+     * Correção 1 da Fase 7: a perda soma à falta da OS. 100 Vilas com 6 de 10 PL: faltam 4. O corte dos 100 Chalés baixa 4 PL e
+     * a perda de 2 PL na montagem leva as 2 que restavam: faltam 6. A chegada de 6 PL cobre a falta e o aviso some.
+     */
+    @Test fun theLossAddsToTheShortageAndTheArrivalCoversIt() {
+        publishVillage()
+        stockOf(painted, plate, "6")
+        stockOf(glue, gram, "60")
+        stockOf(carton, box, "100")
+        val order = create(100)
+        ok(put("$order/release", mapOf("withShortage" to true)))
+        fun shortage() = read(order)["shortages"]?.values()?.map { it["quantity"].stringValue() }
+        assertEquals(listOf("4"), shortage())
+        ok(report(order, 0, 0, 100))
+        ok(report(order, 0, 1, 1, painted to "2"))
+        assertEquals(listOf("6"), shortage())
+        ok(put("$units/stock/materials/${painted.id}/receipts/${UUID.randomUUID()}", mapOf("unitId" to plate.id, "quantity" to "6")))
+        assertEquals(null, shortage())
+        assertEquals(listOf("6", "6", "0"), balance(painted))
+    }
+
     private fun JsonNode.texts(vararg fields: String) = fields.map { this[it]?.takeUnless(JsonNode::isNull)?.asString() }
 
     /**

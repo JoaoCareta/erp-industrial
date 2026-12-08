@@ -97,26 +97,38 @@ data class ProductionOrder(
     fun receivable(withPartners: Long) = quantity - withPartners
 
     /** Com [reserved] (o total reservado de cada material), a falta que resta; sem ele, a gravada na liberação. */
-    fun view(reserved: Map<UUID, Quantity>? = null) = OrderView(
+    fun view(reserved: Map<UUID, Quantity>? = null, adjusted: Map<UUID, Quantity> = emptyMap()) = OrderView(
         id, number, productId, productCode, productName, version, quantity, createdAt, releasedAt, pieces, materials,
         closedAt, closureReason, output, status,
-        shortages = (reserved?.let(::remaining) ?: shortages).takeIf { status == OrderStatus.RELEASED }.orEmpty(),
+        shortages = (reserved?.let { remaining(it, adjusted) } ?: shortages).takeIf { status == OrderStatus.RELEASED }.orEmpty(),
     )
 
     /** Liberada e aberta, ficou com falta na liberação: espera as entradas dos materiais que faltaram (composição, 5.7). */
     val waits get() = status == OrderStatus.RELEASED && shortages.isNotEmpty()
 
-    /** Cada material de [among] que faltou na liberação, com o necessário dele, enquanto a OS [waits]. */
-    fun waiting(among: Set<UUID>): List<WaitingReservation> = shortages.filter { waits && it.materialId in among }.map { short ->
-        val material = materials.first { it.materialId == short.materialId }
-        WaitingReservation(id, material.materialId, material.unitId, material.required)
+    /**
+     * O necessário de cada material mais a perda líquida da OS (Correção 1 da Fase 7): a soma dos ajustes do operador
+     * ([adjusted], a perda positiva e a sobra negativa), nunca abaixo de zero. Na OS antiga, sem baixa automática, o ajuste é o
+     * consumo informado e não soma.
+     */
+    private fun needed(material: OrderMaterial, adjusted: Map<UUID, Quantity>): Quantity {
+        val lost = adjusted[material.materialId]?.takeIf { pieces.any { it.inputs.isNotEmpty() } } ?: Quantity.ZERO
+        return material.required + maxOf(lost, Quantity.ZERO)
     }
 
-    /** A falta que resta de cada material que faltou na liberação: o necessário menos o já reservado; a coberta sai. */
-    fun remaining(reserved: Map<UUID, Quantity>): List<MaterialShortage> = shortages.mapNotNull { short ->
-        val required = materials.first { it.materialId == short.materialId }.required
-        (required - (reserved[short.materialId] ?: Quantity.ZERO)).takeIf { it > Quantity.ZERO }?.let { short.copy(quantity = it) }
-    }
+    /** Cada material de [among] que faltou na liberação, com o necessário dele (e a perda), enquanto a OS [waits]. */
+    fun waiting(among: Set<UUID>, adjusted: Map<UUID, Quantity> = emptyMap()): List<WaitingReservation> =
+        shortages.filter { waits && it.materialId in among }.map { short ->
+            val material = materials.first { it.materialId == short.materialId }
+            WaitingReservation(id, material.materialId, material.unitId, needed(material, adjusted))
+        }
+
+    /** A falta que resta de cada material que faltou na liberação: o necessário (e a perda) menos o já reservado. */
+    fun remaining(reserved: Map<UUID, Quantity>, adjusted: Map<UUID, Quantity> = emptyMap()): List<MaterialShortage> =
+        shortages.mapNotNull { short ->
+            val required = needed(materials.first { it.materialId == short.materialId }, adjusted)
+            (required - (reserved[short.materialId] ?: Quantity.ZERO)).takeIf { it > Quantity.ZERO }?.let { short.copy(quantity = it) }
+        }
 
     /** A chave de criação escolhida pelo cliente só pode ser repetida com o mesmo produto, versão e lote. */
     fun requireCreatedWith(productId: UUID, version: Int, quantity: Int) = ensureNoConflict(
