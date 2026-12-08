@@ -86,11 +86,12 @@ data class PublicationSnapshot(
     }
 
     /**
-     * Os materiais do kit (composição, 4.2): os itens diretos mais a quantidade por kit × o insumo por peça de cada ficha
-     * congelada, somados por material, com a precisão cheia (a placa entra como a fração das peças por placa).
+     * Os materiais do kit (composição, 4.2): o consumo da ficha (itens diretos e materiais das etapas, na ordem de [materials])
+     * mais a quantidade por kit × o insumo por peça de cada ficha congelada, somados por material, com a precisão cheia (a
+     * placa entra como a fração das peças por placa).
      */
     fun kitMaterials(): List<KitMaterial> {
-        val direct = sheet.materials.zip(materials) { line, names -> KitMaterial(names, line.quantity) }
+        val direct = sheet.materialTotals().zip(materials) { line, names -> KitMaterial(names, line.quantity) }
         val fromParts = sheet.pieces.flatMap { piece ->
             val part = frozen(piece) ?: return@flatMap emptyList()
             val pieces = piece.quantity.toBigDecimal()

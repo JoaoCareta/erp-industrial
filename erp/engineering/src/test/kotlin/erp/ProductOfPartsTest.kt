@@ -17,8 +17,10 @@ import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepParameter
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -198,5 +200,27 @@ class ProductOfPartsTest {
         assertEquals(listOf(house.id), mixed.partSheets.map { it.snapshot.part.id })
         assertEquals(listOf("Corte", "Pintura", "Corte Laser"), mixed.stageMinutes().keys.toList())
         assertEquals(0, 2.toBigDecimal().over(49).compareTo(mixed.kitMaterials().single { it.names.material.id == painted.id }.perKit))
+    }
+
+    /**
+     * Merge do #44 no #45: o material das etapas da linha com roteiro e do roteiro do produto entra no kit ao lado do item
+     * direto e das fichas das peças, cada um com o nome dele (antes, o kit lia só os itens diretos e trocava os nomes).
+     */
+    @Test fun theKitTakesTheStepMaterialsOfTheRoutedLineAndOfTheProductRoute() {
+        fun uses(material: Item, unit: Item, quantity: String) = StepParameter(
+            ParameterKind.MATERIAL,
+            material.value.name,
+            materialId = material.id,
+            unitId = unit.id,
+            quantity = quantity.toBigDecimal(),
+        )
+        val routed = PieceLine(chalet.id, 2, listOf(RouteStep("Corte"), RouteStep("Colagem", parameters = listOf(uses(glue, gram, "3")))))
+        val packing = RouteStep("Embalagem", parameters = listOf(uses(carton, box, "1")))
+        val withSteps = sheet.copy(pieces = listOf(routed, PieceLine(house.id, 2)), productSteps = listOf(packing))
+        val kit = PublicationSnapshot.of(product, withSteps, ::lookup).freezing(published).kitMaterials()
+        assertEquals(listOf(carton.id, glue.id, painted.id), kit.map { it.names.material.id })
+        assertEquals(listOf("Caixa do kit", "Cola", "Placa branca pintada"), kit.map { it.names.material.value.name })
+        assertEquals(listOf("2", "3"), kit.take(2).map { it.perKit.stripTrailingZeros().toPlainString() })
+        assertEquals(0, 2.toBigDecimal().over(49).compareTo(kit[2].perKit))
     }
 }
