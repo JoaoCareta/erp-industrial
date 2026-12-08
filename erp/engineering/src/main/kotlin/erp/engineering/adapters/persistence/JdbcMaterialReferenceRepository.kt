@@ -19,6 +19,7 @@ import erp.engineering.domain.Kind
 import erp.engineering.domain.PhotoContent
 import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.conflict
@@ -82,6 +83,16 @@ class JdbcMaterialReferenceRepository(private val db: JdbcTemplate) : MaterialRe
     ).toSet()
 
     private val latestPublication = "p.version=(select max(v.version) from publication v where v.product_id=i.id)"
+
+    /** Só a ficha do subproduto tem um material como dono; a do produto, que também lista materiais, fica de fora. */
+    override fun inSubproductSheet(group: GroupId, material: UUID): Boolean = db.one(
+        """select exists(select 1 from item i join publication p on p.product_id=i.id and $latestPublication
+           cross join json_table(p.body, '$.sheet.materials[*]' columns(material_id char($UUID_TEXT) path '$.materialId')) used
+           where i.group_id=? and i.kind='material' and used.material_id=?)""",
+        Boolean::class.java,
+        group.value,
+        material.toString(),
+    )
 
     /** O detalhe de um acabado histórico também pode consultar a ficha de seu próprio cadastro inativo. */
     override fun materialUses(group: GroupId, product: UUID?): List<StockMaterialUse> = db.query(

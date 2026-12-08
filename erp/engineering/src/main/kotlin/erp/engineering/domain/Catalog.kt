@@ -103,6 +103,17 @@ object CatalogRules {
         }
     }
 
+    /**
+     * A matéria-prima da ficha publicada de um subproduto ([inSubproductSheet]) não vira subproduto, porque não existe
+     * subproduto de subproduto (composição, decisão 3). Só pergunta quando um cadastro gravado passa a subproduto.
+     */
+    fun requireRawKept(current: Item?, input: ItemInput, inSubproductSheet: (UUID) -> Boolean) {
+        if (current == null || current.value.isSubproduct == true || input.isSubproduct != true) return
+        ensureNoConflict(!inSubproductSheet(current.id)) {
+            "Esta matéria-prima entra na ficha publicada de um subproduto e não pode virar subproduto"
+        }
+    }
+
     fun normalized(input: ItemInput) =
         input.copy(code = Text.clean(input.code), name = Text.clean(input.name), dimension = Text.clean(input.dimension))
 }

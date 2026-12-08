@@ -6,6 +6,7 @@ import erp.shared.kernel.Limits
 import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
+import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.fitsMaterialLedger
 import java.math.BigDecimal
 import java.math.MathContext
@@ -165,6 +166,17 @@ object Composition {
             val material = pending.removeFirst()
             if (material in inputs) conflict("A ficha forma um ciclo com outra ficha publicada")
             if (seen.add(material)) pending.addAll(uses[material].orEmpty())
+        }
+    }
+
+    /**
+     * A saída da ficha vira subproduto; a matéria-prima da ficha publicada de um subproduto ([inSubproductSheet]) não pode
+     * sê-lo, porque não existe subproduto de subproduto (composição, decisão 3). A ficha de kit, sem saída, nem pergunta.
+     */
+    fun requireOutputNotRaw(sheet: Sheet, inSubproductSheet: (UUID) -> Boolean) {
+        val output = sheet.output?.materialId ?: return
+        ensureNoConflict(!inSubproductSheet(output)) {
+            "O material de saída entra na ficha publicada de um subproduto e não pode ser produzido por esta ficha"
         }
     }
 }

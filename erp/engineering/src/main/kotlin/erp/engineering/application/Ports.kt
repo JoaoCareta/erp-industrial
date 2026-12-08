@@ -140,6 +140,9 @@ interface MaterialReferenceRepository {
 
     fun subproducts(group: GroupId): Set<UUID>
 
+    /** [material] é matéria-prima da última versão publicada da ficha de algum subproduto do grupo. */
+    fun inSubproductSheet(group: GroupId, material: UUID): Boolean
+
     fun materialUses(group: GroupId, product: UUID?): List<StockMaterialUse>
 
     /** Produtos do grupo (ou só [product]) e se ainda podem abrir estoque de kits: ativos e sem saída intermediária. */

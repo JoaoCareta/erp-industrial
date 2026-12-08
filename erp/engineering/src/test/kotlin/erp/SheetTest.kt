@@ -143,4 +143,24 @@ class SheetTest {
         assertEquals("A ficha forma um ciclo com outra ficha publicada", error.message)
         Composition.requireAcyclic(sheet(d, a), mapOf(a to setOf(b), b to setOf(a)))
     }
+
+    /**
+     * Composição, lacuna da Fase 2: a saída da ficha vira subproduto, e a matéria-prima da ficha publicada de um subproduto
+     * não pode sê-lo. A ficha de kit, sem saída, nem pergunta.
+     */
+    @Test fun theOutputIsNotARawMaterialOfAPublishedSubproduct() {
+        val (raw, cut) = List(2) { UUID.randomUUID() }
+        val asked = mutableListOf<UUID>()
+        val used = { id: UUID -> (id == raw).also { asked += id } }
+        fun producing(output: UUID) = Sheet(listOf(wheel), emptyList(), StockOutput(output, UUID.randomUUID()))
+        Composition.requireOutputNotRaw(Sheet(listOf(wheel), emptyList()), used)
+        assertEquals(emptyList<UUID>(), asked)
+        Composition.requireOutputNotRaw(producing(cut), used)
+        val refused = assertThrows(erp.shared.kernel.DomainError.Conflict::class.java) {
+            Composition.requireOutputNotRaw(producing(raw), used)
+        }
+        val message = "O material de saída entra na ficha publicada de um subproduto e não pode ser produzido por esta ficha"
+        assertEquals(message, refused.message)
+        assertEquals(listOf(cut, raw), asked)
+    }
 }

@@ -14,6 +14,7 @@ import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
+import erp.engineering.domain.StockOutput
 import erp.engineering.domain.SubproductDraft
 import erp.engineering.domain.SubproductMaterial
 import erp.engineering.domain.SubproductSheet
@@ -65,16 +66,19 @@ class SubproductSheetFlowTest @Autowired constructor(
         return catalog.save(group, kind, if (unit != null) input.copy(dimension = "") else input, null)
     }
 
-    private val plate = item(Kind.UNIT, "PL")
-    private val liter = item(Kind.UNIT, "L")
-    private val raw = item(Kind.MATERIAL, "Placa crua", plate)
-    private val paint = item(Kind.MATERIAL, "Tinta branca", liter)
-    private val painted = item(Kind.MATERIAL, "Placa branca pintada", plate, subproduct = true)
-    private val path = "/api/units/eduk/subproducts/${painted.id}"
+    // Os cadastros nascem dentro da transação de cada teste (`by lazy`), e o rollback os leva embora.
+    private val plate by lazy { item(Kind.UNIT, "PL") }
+    private val liter by lazy { item(Kind.UNIT, "L") }
+    private val raw by lazy { item(Kind.MATERIAL, "Placa crua", plate) }
+    private val paint by lazy { item(Kind.MATERIAL, "Tinta branca", liter) }
+    private val painted by lazy { item(Kind.MATERIAL, "Placa branca pintada", plate, subproduct = true) }
+    private val path by lazy { "/api/units/eduk/subproducts/${painted.id}" }
 
     private fun line(material: Item, perUnit: String) =
         SubproductMaterial(material.id, checkNotNull(material.value.unitId), perUnit.toBigDecimal())
-    private val sheet = SubproductSheet(listOf(line(raw, "1"), line(paint, "0.15")), listOf("Pintura"), mapOf("Pintura" to BigDecimal.TEN))
+    private val sheet by lazy {
+        SubproductSheet(listOf(line(raw, "1"), line(paint, "0.15")), listOf("Pintura"), mapOf("Pintura" to BigDecimal.TEN))
+    }
 
     private fun send(request: MockHttpServletRequestDsl, body: Any?) {
         request.with(actor)
@@ -202,5 +206,42 @@ class SubproductSheetFlowTest @Autowired constructor(
         val input = CompositionInput(raw.id, raw.value.code, "Placa crua", plate.id, plate.value.code, Quantity.of(2.toBigDecimal()))
         assertEquals(listOf(input), last.inputs)
         assertEquals(mapOf("Pintura" to Quantity.of(BigDecimal.TEN)), last.stageMinutes)
+    }
+
+    /** Corpo do cadastro da tinta, com a classificação pedida. */
+    private fun paintBody(subproduct: Boolean) = mapOf(
+        "code" to paint.value.code,
+        "name" to paint.value.name,
+        "categoryId" to paint.value.categoryId,
+        "unitId" to liter.id,
+        "isSubproduct" to subproduct,
+    )
+
+    /** Lacuna da Fase 2: a matéria-prima da ficha publicada de um subproduto não vira subproduto pelo cadastro (409). */
+    @Test fun aRawMaterialOfAPublishedSubproductIsNotReclassified() {
+        val catalogPath = "/api/units/eduk/catalog/material/${paint.id}"
+        assertEquals(1, publish())
+        val message = "Esta matéria-prima entra na ficha publicada de um subproduto e não pode virar subproduto"
+        refused(put(catalogPath, paintBody(true)), 409, message)
+        assertEquals(false, catalog.get(group, paint.id, Kind.MATERIAL).value.isSubproduct)
+        // Editar sem reclassificar continua valendo, e a matéria-prima fora de ficha publicada vira subproduto.
+        ok(put(catalogPath, paintBody(false)))
+        val varnish = item(Kind.MATERIAL, "Verniz", liter)
+        val body = mapOf("code" to varnish.value.code, "name" to "Verniz", "categoryId" to varnish.value.categoryId, "unitId" to liter.id)
+        ok(put("/api/units/eduk/catalog/material/${varnish.id}", body + ("isSubproduct" to true)))
+    }
+
+    /** Lacuna da Fase 2: a saída da ficha de produto vira subproduto; a matéria-prima de um subproduto publicado não pode sê-la. */
+    @Test fun aRawMaterialOfAPublishedSubproductIsNotTheOutputOfAProductSheet() {
+        assertEquals(1, publish())
+        val product = item(Kind.PRODUCT, "Placa cortada")
+        val scrap = PieceLine(item(Kind.PART, "Retalho").id, 1, listOf("Corte"))
+        fun producing(output: Item) = Sheet(listOf(scrap), emptyList(), StockOutput(output.id, plate.id))
+        val drafts = "/api/units/eduk/products/${product.id}/drafts"
+        val draft = sheets.create(group, product.id, producing(raw))
+        val message = "O material de saída entra na ficha publicada de um subproduto e não pode ser produzido por esta ficha"
+        refused(post("$drafts/${draft.id}/publication", RevisionRequest(draft.revision)), 409, message)
+        val other = sheets.create(group, product.id, producing(item(Kind.MATERIAL, "Placa crua cortada", plate)))
+        assertEquals("1", ok(post("$drafts/${other.id}/publication", RevisionRequest(other.revision))))
     }
 }

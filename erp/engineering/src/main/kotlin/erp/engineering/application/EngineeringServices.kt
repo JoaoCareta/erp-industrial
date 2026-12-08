@@ -49,6 +49,7 @@ class CatalogService(
     private val photos: ItemPhotoRepository,
     private val stocked: StockedMaterials,
     private val sheets: SheetRepository,
+    private val materials: MaterialReferenceRepository,
     private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
 ) : CatalogLookup {
@@ -76,15 +77,18 @@ class CatalogService(
 
     /**
      * Sem [photo], a foto gravada não muda; com `dataUrl` nulo, ela é removida. Atômico: o item fica travado antes de
-     * conferir o estoque, então nenhuma conta abre com a unidade antiga enquanto a nova é gravada.
+     * conferir o estoque, então nenhuma conta abre com a unidade antiga enquanto a nova é gravada. A trava do catálogo do
+     * grupo vem antes, como na publicação: a matéria-prima não vira subproduto enquanto a ficha de um subproduto a publica.
      */
     @Transactional
     fun save(group: GroupId, kind: Kind, input: ItemInput, existing: UUID?, photo: ItemPhoto? = null): Item {
+        sheets.lockCatalog(group)
         val current = locked(group, existing, kind)
         val content = content(kind, photo)
         val references = found(group, listOfNotNull(input.categoryId, input.unitId))
         CatalogRules.validate(kind, input) { id, type -> CatalogRules.pick(references, id, type) }
         CatalogRules.requireUnitKept(kind, current, input) { stocked.stocked(it) }
+        CatalogRules.requireRawKept(current, input) { materials.inSubproductSheet(group, it) }
         val saved = get(group, write(group, existing, kind, CatalogRules.normalized(input)), kind)
         if (photo != null) photos.replace(saved.id, content)
         events.publishEvent(CatalogChanged(group))
@@ -193,6 +197,7 @@ class SheetService(
             .mapNotNull { use -> use.output?.let { use.input.id to it.id } }
             .groupBy({ it.first }) { it.second }.mapValues { it.value.toSet() }
         Composition.requireAcyclic(draft.sheet, uses)
+        Composition.requireOutputNotRaw(draft.sheet) { materials.inSubproductSheet(group, it) }
         val version = sheets.nextVersion(product)
         sheets.publish(product, version, id, PublicationAuthor(actor.subject, actor.issuer, authorName), snapshot)
         events.publishEvent(CatalogChanged(group))
