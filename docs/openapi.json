@@ -11382,7 +11382,8 @@
           "remainingQuantity",
           "remainingValue",
           "consumptions",
-          "lossValue"
+          "lossValue",
+          "suggestion"
         ],
         "properties": {
           "estimatedUnitCost": {
@@ -11429,6 +11430,32 @@
           },
           "lossValue": {
             "type": "string"
+          },
+          "suggestion": {
+            "description": "Sem estimativa e com a OS aberta: o custo calculado da ficha do subproduto produzido (composição, 6.2); nulo sem ficha ou sem preço.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EstimateSuggestion"
+              }
+            ],
+            "nullable": true
+          }
+        }
+      },
+      "EstimateSuggestion": {
+        "type": "object",
+        "required": [
+          "unitCost",
+          "source"
+        ],
+        "properties": {
+          "unitCost": {
+            "type": "string",
+            "description": "Reais com 2 casas."
+          },
+          "source": {
+            "type": "string",
+            "description": "\"Ficha do subproduto V<n>\"."
           }
         }
       },

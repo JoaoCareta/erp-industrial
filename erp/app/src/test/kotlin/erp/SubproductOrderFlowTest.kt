@@ -146,4 +146,33 @@ class SubproductOrderFlowTest @Autowired constructor(val mvc: MockMvc, val json:
         )
         assertTrue(painted.id.toString() !in ids("$units/costs/products"))
     }
+
+    /** Os preços do plano (R$ 39,60 a placa crua e R$ 30,00 o litro de tinta) e R$ 30,00 a hora de pintura: R$ 49,10 a placa. */
+    private fun prices() {
+        ok(put("$units/purchases/prices/${raw.id}", mapOf("unitPrice" to "39.60")))
+        ok(put("$units/purchases/prices/${paint.id}", mapOf("unitPrice" to "30")))
+        ok(put("$units/costs/stage-rates", mapOf("Pintura" to "30")))
+    }
+
+    private fun createSubproductOrder(quantity: Int): UUID =
+        UUID.randomUUID().also { ok(put("$orders/$it", mapOf("productId" to painted.id, "version" to 1, "quantity" to quantity))) }
+
+    /**
+     * Composição, 6.2: sem estimativa, a OS de subproduto traz preenchido o custo calculado da ficha dele (R$ 49,10, a precisão
+     * cheia só arredonda na exibição) com a origem "Ficha do subproduto V1"; sem preço, nada a sugerir. A estimativa registrada
+     * segue a mesma regra de antes, e a sugestão some.
+     */
+    @Test fun theSubproductOrderEstimateComesFilledWithTheCalculatedCost() {
+        publishSubproduct()
+        val costs = "$units/costs/internal-orders/${createSubproductOrder(4)}"
+        assertTrue(read(costs)["suggestion"].isNull)
+        prices()
+        val suggestion = read(costs)["suggestion"]
+        val expected = listOf("49.10", "Ficha do subproduto V1")
+        assertEquals(expected, listOf(suggestion["unitCost"].stringValue(), suggestion["source"].stringValue()))
+        ok(put("$costs/estimate", mapOf("unitCost" to "49.10", "source" to "Ficha do subproduto V1")))
+        val estimated = read(costs)
+        assertEquals(expected, listOf(estimated["estimatedUnitCost"].stringValue(), estimated["estimateSource"].stringValue()))
+        assertTrue(estimated["suggestion"].isNull)
+    }
 }

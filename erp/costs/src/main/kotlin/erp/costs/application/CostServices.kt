@@ -145,20 +145,27 @@ class InternalCostService(
     private val orders: ProductionOrders,
     private val audit: CorrectionAudit,
     private val events: ApplicationEventPublisher,
+    private val itemCosts: ItemCostService,
 ) {
-    /** Conta sem política gerenciada precisa de Custos; com política, precisa abrir as OS na fábrica inteira e ver o custo delas. */
-    fun requireReader(actor: Actor, plant: PlantId) {
-        if (!authorizer.managed(actor, plant)) {
-            authorizer.require(actor, Permission.COSTS_OPEN, plant)
-        } else if (!authorizer.unitScope(actor, Permission.ORDERS_OPEN, plant).allowsField(Permission.ORDERS_COSTS)) {
-            forbidden()
-        }
+    /**
+     * Conta sem política gerenciada precisa de Custos; com política, precisa abrir as OS na fábrica inteira e ver o custo delas.
+     * Devolve o grupo da fábrica, que a sugestão da estimativa lê.
+     */
+    fun requireReader(actor: Actor, plant: PlantId): GroupId {
+        if (!authorizer.managed(actor, plant)) return authorizer.require(actor, Permission.COSTS_OPEN, plant).group
+        val scope = authorizer.unitScope(actor, Permission.ORDERS_OPEN, plant)
+        return scope.group.takeIf { scope.allowsField(Permission.ORDERS_COSTS) } ?: forbidden()
     }
 
+    /** Sem estimativa e com a OS aberta, sugere o custo calculado do material produzido, se ele for subproduto com ficha. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun read(plant: PlantId, order: UUID): InternalValuation {
-        requireInternal(orders.get(plant, order))
-        return value(plant, order)
+    fun read(group: GroupId, plant: PlantId, order: UUID): InternalValuation {
+        val view = orders.get(plant, order)
+        val output = view.output ?: notFound("A OS não abastece um intermediário")
+        val valuation = value(plant, order)
+        if (!InternalCost.wantsSuggestion(valuation, view.closedAt)) return valuation
+        val cost = itemCosts.calculated(group, plant, PriceMethod.AVERAGE, setOf(output.materialId)).singleOrNull()
+        return valuation.copy(suggestion = InternalCost.suggestion(cost))
     }
 
     /** Fixa a origem e o custo unitário do ensaio sob o bloqueio da OS. */

@@ -126,8 +126,13 @@ function CostBody({ orderId, unitCode, canEstimate, result }: Readonly<Omit<Prop
           command={"costs.estimate:" + orderId}
           label="Registrar estimativa"
           fields={[
-            { name: "unitCost", label: "Custo provisório por unidade (R$)", kind: "money" },
-            { name: "source", label: "Origem da estimativa", maxLength: 500 },
+            {
+              name: "unitCost",
+              label: "Custo provisório por unidade (R$)",
+              kind: "money",
+              defaultValue: cost.suggestion?.unitCost.replace(".", ","),
+            },
+            { name: "source", label: "Origem da estimativa", maxLength: 500, defaultValue: cost.suggestion?.source },
           ]}
           submit={(_, v) => estimateInternalCost(api, orderId, v)}
           done={result.refresh}

@@ -36,6 +36,8 @@ export type Valuation = {
   remainingValue: string;
   adjustment: string;
   lossValue: string;
+  /** Sem estimativa: o custo calculado da ficha do subproduto produzido (composição, 6.2). */
+  suggestion?: { unitCost: string; source: string } | null;
   consumptions: {
     orderId: string;
     reportId: string;

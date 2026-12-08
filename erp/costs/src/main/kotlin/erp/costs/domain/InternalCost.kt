@@ -40,7 +40,12 @@ data class InternalValuation(
     val remainingValue: Money,
     val consumptions: List<ValuedUse>,
     val lossValue: Money,
+    /** Sem estimativa, a da ficha do subproduto produzido, para preencher o campo (composição, 6.2). */
+    val suggestion: EstimateSuggestion? = null,
 )
+
+/** O custo calculado da ficha do subproduto, em reais com 2 casas, e a origem que vai junto. */
+data class EstimateSuggestion(val unitCost: Money, val source: String)
 
 /** Uso de um lote interno por um apontamento de outra OS. */
 data class LotUse(val orderId: UUID, val reportId: UUID, val movementId: UUID, val quantity: Quantity)
@@ -84,6 +89,13 @@ data class InternalCost(val estimate: BigDecimal, val source: String, val total:
             }
             return unitCost.amount to source
         }
+
+        /** Só a OS aberta e ainda sem estimativa recebe a sugestão. */
+        fun wantsSuggestion(valuation: InternalValuation, closedAt: Instant?) = valuation.estimatedUnitCost == null && closedAt == null
+
+        /** Composição, 6.2: o custo calculado com a precisão cheia só arredonda aqui, na exibição; sem custo, nada a sugerir. */
+        fun suggestion(cost: CalculatedCost?): EstimateSuggestion? =
+            cost?.total?.let { EstimateSuggestion(Money.of(it), "Ficha do subproduto V${cost.version}") }
 
         /** Arredonda o valor acumulado de cada consumo a centavos e destina o restante ao saldo físico. */
         fun value(basis: InternalCost?, received: Int, lost: Int, uses: List<LotUse>): InternalValuation {

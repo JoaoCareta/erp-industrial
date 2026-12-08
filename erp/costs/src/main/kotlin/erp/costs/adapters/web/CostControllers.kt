@@ -209,8 +209,8 @@ class InternalCostController(private val costs: InternalCostService, private val
     @ScopedProjection
     @GetMapping
     fun read(@PathVariable plant: String, @PathVariable id: UUID): InternalValuation {
-        costs.requireReader(currentActor(), PlantId(plant))
-        return costs.read(PlantId(plant), id)
+        val group = costs.requireReader(currentActor(), PlantId(plant))
+        return costs.read(group, PlantId(plant), id)
     }
 
     @ScopedProjection

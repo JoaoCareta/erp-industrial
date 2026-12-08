@@ -80,8 +80,8 @@ erp.access.domain.WorkUnit
   {"id":"value-a","name":"name-a","groupName":"groupName-a","actions":["actions-a"],"sectors":[{"id":"id-a","name":"name-a","productionStep":true}],"timeZone":"timeZone-a","managed":true,"accessRevision":"accessRevision-a"}
   {"id":"value-b","name":"name-b","groupName":"groupName-b","actions":["actions-b"],"sectors":[{"id":"id-b","name":"name-b","productionStep":false}],"timeZone":"timeZone-b","managed":false,"accessRevision":"accessRevision-b"}
 erp.costs.domain.CalculatedCost
-  {"itemId":"529c0e0d-ad46-3e3d-a9dc-0407a916a9d2","total":7.25,"missing":[{"gap":"price","name":"name-a"}]}
-  {"itemId":"757aeb85-c887-3056-82ba-fdaf371c81a5","total":3.50,"missing":[{"gap":"rate","name":"name-b"}]}
+  {"itemId":"529c0e0d-ad46-3e3d-a9dc-0407a916a9d2","total":7.25,"missing":[{"gap":"price","name":"name-a"}],"version":7}
+  {"itemId":"757aeb85-c887-3056-82ba-fdaf371c81a5","total":3.50,"missing":[{"gap":"rate","name":"name-b"}],"version":3}
 erp.costs.domain.ChannelChange
   {"name":"name-a","active":true,"rates":{"commission":{"value":7},"fixed":{"value":7},"payment":{"value":7},"tax":{"value":7}}}
   {"name":"name-b","active":false,"rates":{"commission":{"value":3},"fixed":{"value":3},"payment":{"value":3},"tax":{"value":3}}}
@@ -103,6 +103,9 @@ erp.costs.domain.CostLine
 erp.costs.domain.Estimate
   {"method":"method-a","stages":[{"name":"name-a","minutes":"minutes-a","rate":"rate-a"}],"external":"external-a","channel":"channel-a","commission":"commission-a","tax":"tax-a","margin":"margin-a","fixedFee":"fixedFee-a"}
   {"method":"method-b","stages":[{"name":"name-b","minutes":"minutes-b","rate":"rate-b"}],"external":"external-b","channel":"channel-b","commission":"commission-b","tax":"tax-b","margin":"margin-b","fixedFee":"fixedFee-b"}
+erp.costs.domain.EstimateSuggestion
+  {"unitCost":"7.25","source":"source-a"}
+  {"unitCost":"3.50","source":"source-b"}
 erp.costs.domain.InputCost
   {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","code":"code-a","name":"name-a","unitCode":"unitCode-a","quantity":"7.25","unitCost":"7.25","amount":"7.25"}
   {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","code":"code-b","name":"name-b","unitCode":"unitCode-b","quantity":"3.5","unitCost":"3.50","amount":"3.50"}
@@ -113,8 +116,8 @@ erp.costs.domain.InternalEstimate
   {"unitCost":"unitCost-a","source":"source-a"}
   {"unitCost":"unitCost-b","source":"source-b"}
 erp.costs.domain.InternalValuation
-  {"estimatedUnitCost":"7.25","estimateSource":"estimateSource-a","finalTotal":"7.25","finalUnitCost":"7.25","received":7,"lost":7,"provisionalValue":"7.25","adjustment":"7.25","remainingQuantity":"remainingQuantity-a","remainingValue":"7.25","consumptions":[{"orderId":"2b1b5b85-29e5-3060-a193-ca376a6457dd","reportId":"7465dca7-c542-3a0d-90c7-fd330c0090f2","movementId":"e0e4c5e9-d2b0-3cf3-b7ab-3b697ffe5bdd","quantity":"quantity-a","value":"7.25","adjustment":"7.25"}],"lossValue":"7.25"}
-  {"estimatedUnitCost":"3.50","estimateSource":"estimateSource-b","finalTotal":"3.50","finalUnitCost":"3.50","received":3,"lost":3,"provisionalValue":"3.50","adjustment":"3.50","remainingQuantity":"remainingQuantity-b","remainingValue":"3.50","consumptions":[{"orderId":"8d917831-3202-3edd-a543-211c39bdd804","reportId":"af40d309-b116-37c1-9954-eaf1a93e2fda","movementId":"84d3d9f4-eb28-35c6-aa32-44369f79fa1f","quantity":"quantity-b","value":"3.50","adjustment":"3.50"}],"lossValue":"3.50"}
+  {"estimatedUnitCost":"7.25","estimateSource":"estimateSource-a","finalTotal":"7.25","finalUnitCost":"7.25","received":7,"lost":7,"provisionalValue":"7.25","adjustment":"7.25","remainingQuantity":"remainingQuantity-a","remainingValue":"7.25","consumptions":[{"orderId":"2b1b5b85-29e5-3060-a193-ca376a6457dd","reportId":"7465dca7-c542-3a0d-90c7-fd330c0090f2","movementId":"e0e4c5e9-d2b0-3cf3-b7ab-3b697ffe5bdd","quantity":"quantity-a","value":"7.25","adjustment":"7.25"}],"lossValue":"7.25","suggestion":{"unitCost":"7.25","source":"source-a"}}
+  {"estimatedUnitCost":"3.50","estimateSource":"estimateSource-b","finalTotal":"3.50","finalUnitCost":"3.50","received":3,"lost":3,"provisionalValue":"3.50","adjustment":"3.50","remainingQuantity":"remainingQuantity-b","remainingValue":"3.50","consumptions":[{"orderId":"8d917831-3202-3edd-a543-211c39bdd804","reportId":"af40d309-b116-37c1-9954-eaf1a93e2fda","movementId":"84d3d9f4-eb28-35c6-aa32-44369f79fa1f","quantity":"quantity-b","value":"3.50","adjustment":"3.50"}],"lossValue":"3.50","suggestion":{"unitCost":"3.50","source":"source-b"}}
 erp.costs.domain.ItemCost
   {"itemId":"529c0e0d-ad46-3e3d-a9dc-0407a916a9d2","version":7,"method":"last","inputs":[{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","code":"code-a","name":"name-a","unitCode":"unitCode-a","quantity":"7.25","unitCost":"7.25","amount":"7.25"}],"stages":[{"name":"name-a","minutes":"7.25","rate":"7.25","amount":"7.25"}],"materials":"7.25","labor":"7.25","total":"7.25","missing":[{"gap":"price","name":"name-a"}]}
   {"itemId":"757aeb85-c887-3056-82ba-fdaf371c81a5","version":3,"method":"average","inputs":[{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","code":"code-b","name":"name-b","unitCode":"unitCode-b","quantity":"3.5","unitCost":"3.50","amount":"3.50"}],"stages":[{"name":"name-b","minutes":"3.5","rate":"3.50","amount":"3.50"}],"materials":"3.50","labor":"3.50","total":"3.50","missing":[{"gap":"rate","name":"name-b"}]}

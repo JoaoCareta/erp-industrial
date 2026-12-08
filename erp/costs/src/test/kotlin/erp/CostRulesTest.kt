@@ -231,13 +231,13 @@ class CostRulesTest {
                 """"lost":2,"provisionalValue":"12.50","adjustment":"-1.50","remainingQuantity":"7","remainingValue":"7.70",""" +
                 """"consumptions":[{"orderId":"00000000-0000-0000-0000-000000000001","reportId":"00000000-0000-0000-0000-000000000002",""" +
                 """"movementId":"00000000-0000-0000-0000-000000000003","quantity":"3","value":"3.30","adjustment":"-0.45"}],""" +
-                """"lossValue":"0.00"}""",
+                """"lossValue":"0.00","suggestion":null}""",
             json.writeValueAsString(closed),
         )
         assertEquals(
             """{"estimatedUnitCost":null,"estimateSource":null,"finalTotal":null,"finalUnitCost":null,"received":0,"lost":0,""" +
                 """"provisionalValue":"0.00","adjustment":"0.00","remainingQuantity":"0","remainingValue":"0.00","consumptions":[],""" +
-                """"lossValue":"0.00"}""",
+                """"lossValue":"0.00","suggestion":null}""",
             json.writeValueAsString(InternalCost.value(null, 0, 0, emptyList())),
         )
     }

@@ -11051,6 +11051,14 @@ export interface components {
             remainingValue: string;
             consumptions: components["schemas"]["ValuedUse"][];
             lossValue: string;
+            /** @description Sem estimativa e com a OS aberta: o custo calculado da ficha do subproduto produzido (composição, 6.2); nulo sem ficha ou sem preço. */
+            suggestion: components["schemas"]["EstimateSuggestion"] | null;
+        };
+        EstimateSuggestion: {
+            /** @description Reais com 2 casas. */
+            unitCost: string;
+            /** @description "Ficha do subproduto V<n>". */
+            source: string;
         };
         SaleDispatch: {
             /** Format: uuid */

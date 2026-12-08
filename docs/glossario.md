@@ -51,7 +51,7 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Devolução, perda, complemento | `Delivery`, `Supplement` | Outsourcing | |
 | Venda, expedição, devolução | `Sale`, `SaleDispatch`, `ReturnRecord` | Sales | |
 | Compra | `Purchase`, `PurchaseOrder` | Purchasing | |
-| Estimativa e custo final da OS de intermediário | `InternalCost` | Costs | |
+| Estimativa e custo final da OS de intermediário | `InternalCost`, `EstimateSuggestion` | Costs | Na OS de subproduto, a estimativa vem preenchida com o custo calculado da ficha dele, origem "Ficha do subproduto V<n>". |
 | Simulação de preço | `CostSimulation`, `Quote` | Costs | |
 | Espera do painel ao vivo | `PanelWaits` | Dashboard | A tela espera a próxima revisão da fábrica; quem está atrás recebe a vigente na hora. Até 10 esperas por pessoa e 200 por fábrica; a excedente é recusada e a tela segue com a releitura de 30 s. |
 | Eventos do turno | `ShiftEvent` (visão `shift_event`) | Dashboard | Reúne `production_shift_event`, `sales_shift_event` e `purchasing_shift_event`, publicadas pelos donos dos dados. |

@@ -63,7 +63,7 @@ data class ItemCost(
  * Custo calculado de um subproduto para a conta do nível de cima (a peça que o leva, ou o kit): o [total] com a precisão cheia,
  * nulo quando indeterminado, e o que falta para calculá-lo ([missing]). Só a saída arredonda (ADR 0008).
  */
-data class CalculatedCost(val itemId: UUID, val total: BigDecimal?, val missing: List<MissingCost>)
+data class CalculatedCost(val itemId: UUID, val total: BigDecimal?, val missing: List<MissingCost>, val version: Int? = null)
 
 /**
  * Custo calculado, nunca digitado (composição, decisão 6): as matérias-primas pelo preço em uso, no método da simulação, e a
@@ -119,7 +119,7 @@ object CostRollup {
         nested: List<CalculatedCost> = emptyList(),
     ): CalculatedCost {
         val sums = Sums(composition, prices, rates, nested)
-        return CalculatedCost(composition.itemId, sums.total, sums.missing)
+        return CalculatedCost(composition.itemId, sums.total, sums.missing, composition.version)
     }
 
     /**
