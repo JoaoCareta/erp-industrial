@@ -41,7 +41,7 @@ class PartStockController(private val parts: PartStockService) {
     fun detail(access: PlantAccess, @PathVariable partId: UUID, @RequestParam(required = false) after: String?): PartDetail =
         parts.detail(access.group, access.plant, partId, after)
 
-    /** Só o administrador lança, como no custo do inventário inicial. */
+    /** Só o administrador lança. */
     @ScopedProjection
     @PutMapping("/{partId}/movements/{key}")
     @RequiresAction(Permission.STOCK_OPEN, Permission.STOCK_WRITE, Permission.ADMIN_OPEN)

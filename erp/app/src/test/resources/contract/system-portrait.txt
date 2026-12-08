@@ -98,6 +98,7 @@ route|PUT /api/units/{plant}/production-orders/{id}/release|erp.production.adapt
 route|PUT /api/units/{plant}/production-orders/{id}/reports/{requestId}|erp.production.adapters.web.ExecutionController#report|auth=Authorizer|unit=orders
 route|PUT /api/units/{plant}/production-orders/{id}|erp.production.adapters.web.ProductionOrderController#create|auth=Authorizer|unit=orders
 route|PUT /api/units/{plant}/products/{product}/drafts/{id}|erp.engineering.adapters.web.SheetController#edit|auth=RequiresAction:engineering.edit/group|unit=engineering
+route|PUT /api/units/{plant}/purchases/prices/{materialId}|erp.purchasing.adapters.web.PurchaseController#price|auth=RequiresAction:purchases.open+purchases.write|unit=purchases
 route|PUT /api/units/{plant}/purchases/{id}/reversal|erp.purchasing.adapters.web.PurchaseController#reverse|auth=RequiresAction:purchases.open+purchases.write|unit=purchases
 route|PUT /api/units/{plant}/purchases/{id}|erp.purchasing.adapters.web.PurchaseController#record|auth=RequiresAction:purchases.open+purchases.write|unit=purchases
 route|PUT /api/units/{plant}/sales/products/{product}/opening/correction|erp.sales.adapters.web.SalesController#correctOpening|auth=RequiresAction:sales.open+stock.write+admin.open|unit=sales
@@ -107,7 +108,6 @@ route|PUT /api/units/{plant}/sales/{id}/dispatches/{dispatch}/adjustments/{event
 route|PUT /api/units/{plant}/sales/{id}/dispatches/{dispatch}/inspections/{event}|erp.sales.adapters.web.SalesController#inspect|auth=RequiresAction:sales.open+stock.write|unit=sales
 route|PUT /api/units/{plant}/sales/{id}/dispatches/{event}|erp.sales.adapters.web.SalesController#dispatch|auth=RequiresAction:sales.open+sales.write|unit=sales
 route|PUT /api/units/{plant}/sales/{id}|erp.sales.adapters.web.SalesController#sell|auth=RequiresAction:sales.open+sales.write|unit=sales
-route|PUT /api/units/{plant}/stock/materials/{materialId}/opening-cost|erp.stock.adapters.web.StockController#openingCost|auth=RequiresAction:stock.open+stock.write+admin.open|unit=stock
 route|PUT /api/units/{plant}/stock/materials/{materialId}/opening/{requestId}|erp.stock.adapters.web.StockController#open|auth=RequiresAction:stock.open+stock.write|unit=stock
 route|PUT /api/units/{plant}/stock/materials/{materialId}/receipts/{requestId}|erp.stock.adapters.web.StockController#receipt|auth=RequiresAction:stock.open+stock.write|unit=stock
 route|PUT /api/units/{plant}/stock/materials/{materialId}/reversals/{requestId}|erp.stock.adapters.web.StockController#reverse|auth=RequiresAction:stock.open+stock.write|unit=stock
@@ -165,9 +165,9 @@ bean|jdbcInternalLots|erp.stock.adapters.persistence.JdbcInternalLots
 bean|jdbcItemPhotoRepository|erp.engineering.adapters.persistence.JdbcItemPhotoRepository
 bean|jdbcKitReceipts|erp.production.adapters.persistence.JdbcKitReceipts
 bean|jdbcMaterialAccounts|erp.stock.adapters.persistence.JdbcMaterialAccounts
+bean|jdbcMaterialPrices|erp.purchasing.adapters.persistence.JdbcMaterialPrices
 bean|jdbcMaterialReferenceRepository|erp.engineering.adapters.persistence.JdbcMaterialReferenceRepository
 bean|jdbcMaterialWindows|erp.stock.adapters.persistence.JdbcMaterialWindows
-bean|jdbcOpeningCosts|erp.stock.adapters.persistence.JdbcOpeningCosts
 bean|jdbcOrders|erp.production.adapters.persistence.JdbcOrders
 bean|jdbcPersonPolicies|erp.access.adapters.persistence.JdbcPersonPolicies
 bean|jdbcPieceMovements|erp.stock.adapters.persistence.JdbcPieceMovements
@@ -316,6 +316,7 @@ event|erp.production.api.OrderReleased
 event|erp.production.api.ReceiptRecounted
 event|erp.production.api.RecountResolved
 event|erp.production.api.StageReported
+event|erp.purchasing.api.MaterialPriceChanged
 event|erp.purchasing.api.PurchaseRecorded
 event|erp.purchasing.api.PurchaseReversed
 event|erp.sales.api.KitStockCorrected
@@ -325,7 +326,6 @@ event|erp.sales.api.SaleConfirmed
 event|erp.sales.api.SaleDispatched
 event|erp.sales.api.SaleReturned
 event|erp.stock.api.MaterialPosted
-event|erp.stock.api.OpeningCostChanged
 event|erp.stock.api.PartMoved
 listener|erp.shared.kernel.CatalogChanged|erp.dashboard.application.PlantChangeRelay#on
 listener|erp.shared.kernel.PlantEvent|erp.dashboard.application.PlantChangeRelay#on
@@ -346,6 +346,8 @@ flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|2|V2__erp
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|3|V3__erp_baseline_triggers.sql|1030428122
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|4|V4__engineering_add_draft_saved_at.sql|-2035180220
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|5|V5__sales_shift_event_without_cancelled_sales.sql|-1454823158
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|6|V6__purchasing_add_material_price.sql|1472889695
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|7|V7__purchasing_copy_opening_cost.sql|1097289790
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|-1468979332
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|2|V2__demo_remove_orders_report.sql|-1356965143
@@ -815,17 +817,23 @@ class|erp.production.domain.RoutingProgress$StepBalance
 class|erp.production.domain.StageCommand
 class|erp.production.domain.StageProjection
 class|erp.production.domain.StepTotal
+class|erp.purchasing.adapters.persistence.JdbcMaterialPrices
 class|erp.purchasing.adapters.persistence.JdbcPurchases
+class|erp.purchasing.adapters.web.MaterialPriceInput
 class|erp.purchasing.adapters.web.PurchaseController
 class|erp.purchasing.adapters.web.PurchaseInput
+class|erp.purchasing.api.MaterialPriceChanged
 class|erp.purchasing.api.PriceMethod
 class|erp.purchasing.api.PurchasePrices
 class|erp.purchasing.api.PurchaseRecorded
 class|erp.purchasing.api.PurchaseReversed
+class|erp.purchasing.application.MaterialPriceRepository
 class|erp.purchasing.application.PurchaseQuery
 class|erp.purchasing.application.PurchaseRepository
 class|erp.purchasing.application.PurchaseService
 class|erp.purchasing.application.PurchaseServiceKt
+class|erp.purchasing.domain.MaterialPrice
+class|erp.purchasing.domain.MaterialPrice$Companion
 class|erp.purchasing.domain.Purchase
 class|erp.purchasing.domain.PurchaseMath
 class|erp.purchasing.domain.PurchaseMath$WhenMappings
@@ -947,14 +955,12 @@ class|erp.stock.adapters.persistence.JdbcFinishedAccounts
 class|erp.stock.adapters.persistence.JdbcInternalLots
 class|erp.stock.adapters.persistence.JdbcMaterialAccounts
 class|erp.stock.adapters.persistence.JdbcMaterialWindows
-class|erp.stock.adapters.persistence.JdbcOpeningCosts
 class|erp.stock.adapters.persistence.JdbcPieceMovements
 class|erp.stock.adapters.persistence.JdbcPieceMovements$Companion
 class|erp.stock.adapters.persistence.JdbcReservations
 class|erp.stock.adapters.persistence.JdbcSeparations
 class|erp.stock.adapters.persistence.MaterialRowsKt
 class|erp.stock.adapters.web.IncomingStock
-class|erp.stock.adapters.web.OpeningCostInput
 class|erp.stock.adapters.web.PartMoveInput
 class|erp.stock.adapters.web.PartStockController
 class|erp.stock.adapters.web.ProductStockController
@@ -980,12 +986,13 @@ class|erp.stock.api.MaterialStock$DefaultImpls
 class|erp.stock.api.MaterialWindow
 class|erp.stock.api.Movement
 class|erp.stock.api.MovementKind
-class|erp.stock.api.OpeningCostChanged
-class|erp.stock.api.OpeningCosts
 class|erp.stock.api.PartBalance
 class|erp.stock.api.PartMoved
 class|erp.stock.api.PartStock
 class|erp.stock.api.PartStock$DefaultImpls
+class|erp.stock.api.PriceInUse
+class|erp.stock.api.PriceSource
+class|erp.stock.api.PricesInUse
 class|erp.stock.api.ReservationLine
 class|erp.stock.api.ReservationRelease
 class|erp.stock.api.Separation
@@ -1007,7 +1014,6 @@ class|erp.stock.application.MaterialWindows
 class|erp.stock.application.MaterialWindows$DefaultImpls
 class|erp.stock.application.NewMovement
 class|erp.stock.application.OpenedMaterialAccounts
-class|erp.stock.application.OpeningCostRepository
 class|erp.stock.application.PartStockService
 class|erp.stock.application.PieceMovements
 class|erp.stock.application.PieceMovements$DefaultImpls
@@ -1025,7 +1031,6 @@ class|erp.stock.domain.LedgerEntry
 class|erp.stock.domain.LedgerKt
 class|erp.stock.domain.MaterialLedger
 class|erp.stock.domain.MaterialLedger$Companion
-class|erp.stock.domain.OpeningCost
 class|erp.stock.domain.PartBalances
 class|erp.stock.domain.PartDetail
 class|erp.stock.domain.PartDetail$Companion
@@ -1059,6 +1064,8 @@ resource|db/erp/V2__erp_baseline_views.sql|b5c74b745837ff39b9408ad322655b6362191
 resource|db/erp/V3__erp_baseline_triggers.sql|b0e7f6cdaa8a87d3c4e991266021edcebfdb2e0ba323b828ca1dfd9088c68003
 resource|db/erp/V4__engineering_add_draft_saved_at.sql|a173fca445fcc8a7317a220222162075822cdb12cc830e63ec538a42126b2164
 resource|db/erp/V5__sales_shift_event_without_cancelled_sales.sql|bbdb9c7967ff4e37790bae6a7a9fdebea6dabb016e68c0f3a9837311b5c027c0
+resource|db/erp/V6__purchasing_add_material_price.sql|4a45b354a89544644e13e93e88b4b0c1364d2ab6a336b334b5be6b05bdc3d50f
+resource|db/erp/V7__purchasing_copy_opening_cost.sql|06cc34c333cb720d5cb241304e32728257a66b7dc1b23b9e17e3d7019c1cfa75
 resource|db/platform/V1__platform_baseline_tables.sql|6ac6eb890aa8c08fb080e9ac7925fa404cd6af154f2889f96fe96193adbb49a4
 resource|db/platform/V2__platform_baseline_views.sql|e05595a9e53c7fc91b1bd3ff7ff940bf89ce4fd7459146ceaef6d920a7e3994d
 resource|db/platform/V3__platform_baseline_triggers.sql|dde55d12abc959baad415aea312f3bae550a9809890c6dc9ae6d8474836d7419

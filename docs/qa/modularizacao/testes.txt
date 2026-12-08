@@ -143,6 +143,11 @@ integration|erp.JourneyTest#scopedRoles
 integration|erp.JourneyTest#sectorAndSuspension
 integration|erp.JourneyTest#sectorGrantDoesNotAdvertisePlantManagement
 integration|erp.JourneyTest#teamWithoutThePeopleFieldIsEmpty
+integration|erp.MaterialPriceTest#aTypedPriceIsAuditedWithThePreviousValueAndARepeatChangesNothing
+integration|erp.MaterialPriceTest#competingEqualPricesAuditOnce
+integration|erp.MaterialPriceTest#onlyWhoSeesPricesChangesThem
+integration|erp.MaterialPriceTest#theOpeningCostBecomesATypedPriceOlderThanEveryPurchase
+integration|erp.MaterialPriceTest#thePriceInUseFollowsTheNewestOfTheLastPurchaseAndTheTypedPrice
 integration|erp.PartStockTest#aPartDetailSplitsProducedAdjustedAndAssembled
 integration|erp.PartStockTest#historyIsPagedAndMarksReversals
 integration|erp.PartStockTest#listsEveryActivePartAndThoseWithStock
@@ -154,11 +159,11 @@ integration|erp.PlatformCharacterizationTest#oneDemandsExactlyOneValueOrRow
 integration|erp.PlatformCharacterizationTest#theServerSwallowsAtMostOneMegabyteAndTrustsTheLocalProxyHeaders
 integration|erp.PlatformCharacterizationTest#unhandledErrorsAnswerWithTheirStatusAndWithoutTheExceptionMessage
 integration|erp.PortContractTest#aMaterialWithoutAccountIsNotStocked
+integration|erp.PortContractTest#aMaterialWithoutPurchaseNorTypedPriceHasNoPriceInUse
 integration|erp.PortContractTest#accountNamesAnswerNullForUnknownAccounts
 integration|erp.PortContractTest#boardFinancesOmitOrdersWithoutValues
 integration|erp.PortContractTest#externalBacklogIsZeroWithoutShipments
 integration|erp.PortContractTest#internalCostGateRefusesOrdersWithoutEstimate
-integration|erp.PortContractTest#openingCostsListOnlyCostedMaterials
 integration|erp.PortContractTest#partsAreEmptyForANewPlant
 integration|erp.PortContractTest#pendingServicesAreEmptyWithoutLots
 integration|erp.PortContractTest#plantSectorsAreEmptyForANewPlant
@@ -281,12 +286,8 @@ integration|erp.StockLedgerRegressionTest#protectedInternalLotsReconcileConsumpt
 integration|erp.StockLedgerRegressionTest#rollingReplenishmentUsesTheLast168HoursAtTheEvaluationInstant
 integration|erp.StockTest#checksPrecisionUnitAndHistoricalCatalog
 integration|erp.StockTest#competingConsumptionCannotOverdrawTheOrderReservation
-integration|erp.StockTest#competingEqualOpeningCostsAuditOnce
 integration|erp.StockTest#consumesOnlyTheReservationOfTheReportingOrder
 integration|erp.StockTest#isolatesPlantsAndLimitsStockGrants
-integration|erp.StockTest#openingCostIsSetAfterTheInventoryAndAuditedOnlyWhenItChanges
-integration|erp.StockTest#openingCostIsShownWithTheCostsFieldAndChangedOnlyByAdministrators
-integration|erp.StockTest#openingCostOfAMissingMaterialIsNotFound
 integration|erp.StockTest#opensOneHundredPlatesOnce
 integration|erp.StockTest#postingsPublishOneFactAndReplaysPublishNone
 integration|erp.StockTest#protectsPhysicalStockAlreadyReservedForOrders
@@ -294,6 +295,7 @@ integration|erp.StockTest#reconcilesReceiptsAndLinkedReversals
 integration|erp.StockTest#rejectsIncompatibleReservationsWithoutHoldingMaterial
 integration|erp.StockTest#serializesCompetingFirstMovements
 integration|erp.StockTest#serializesReservationAndReversalOfTheSameStock
+integration|erp.StockTest#thePriceInUseIsShownOnlyWithTheCostsField
 integration|erp.TenantIsolationTest#aSuspendedClientLosesAccessAtOnceAndComesBackWhenReactivated
 integration|erp.TenantIsolationTest#aTokenOfOneClientReachesNoPlantOfTheOther
 integration|erp.TenantIsolationTest#anAccountOnlyCountsWithTheIssuerOfItsOwnGroup
@@ -336,10 +338,10 @@ integration|erp.UserAdministrationTest#teamInheritanceIndividualDenialPromotionR
 integration|erp.UserAdministrationTest#theDirectoryReadsEveryTeamWithItsRightsAndMembersAtOnce
 integration|erp.UserAdministrationTest#theEmailForPasswordRecoveryIsSavedChangedAndCleared
 integration|erp.UserAdministrationTest#theServerChoosesTheIdSoAKeyFromAnotherGroupRevealsNothing
+integration|erp.WorkbookCommercialTest#aTypedPricePricesAMaterialUntilANewerPurchase
 integration|erp.WorkbookCommercialTest#costOfIntermediateAndChannelPricesUseAllPricedMaterials
 integration|erp.WorkbookCommercialTest#laborUsesTheElevenLaserTimesOfTheUnassembledVariant
 integration|erp.WorkbookCommercialTest#lastSaleRowHasAValueAndEntersManagementOnDispatch
-integration|erp.WorkbookCommercialTest#openingCostPricesAMaterialUntilItsFirstPurchase
 integration|erp.WorkbookCommercialTest#partialExternalServiceHasAValueWhileTheContractAwaitsCompletion
 integration|erp.WorkbookCommercialTest#purchaseSummaryFilterAndWeightedCostMatchThePurchasedMaterial
 integration|erp.WorkbookOperationsTest#completingFiveSourceCardsMatchesTheRecalculatedBottleneckUntilASeparation
@@ -365,13 +367,16 @@ ui|tests/catalog-feedback.test.tsx#confirma o cadastro novo e a alteração dent
 ui|tests/catalog-feedback.test.tsx#depois do cadastro o estoque abre a aba do item gravado ({ kind: 'material', value: [Object] })
 ui|tests/catalog-feedback.test.tsx#depois do cadastro o estoque abre a aba do item gravado ({ kind: 'product', value: {} })
 ui|tests/catalog-feedback.test.tsx#depois do cadastro o estoque abre a aba do item gravado ({ kind: 'unit', value: {} })
+ui|tests/catalog-feedback.test.tsx#em branco o preço fica como está em Compras, e quem não altera preços não vê o campo
 ui|tests/catalog-feedback.test.tsx#excluído pelo cadastro do estoque, o material sai do menu de materiais
 ui|tests/catalog-feedback.test.tsx#mostra o erro do servidor no painel e mantém o que foi digitado
 ui|tests/catalog-feedback.test.tsx#o + ao lado da unidade cadastra a unidade nova e já a escolhe no material
 ui|tests/catalog-feedback.test.tsx#o administrador confirma a exclusão, e Manter cadastro desiste sem chamar o servidor
 ui|tests/catalog-feedback.test.tsx#o cadastro do estoque avisa quando o catálogo não carrega
 ui|tests/catalog-feedback.test.tsx#o estoque relê a lista e abre o material cadastrado
+ui|tests/catalog-feedback.test.tsx#o preço por unidade vai para Compras na fábrica em uso, depois de salvar a matéria-prima
 ui|tests/catalog-feedback.test.tsx#quem só consulta o estoque não vê o botão de cadastro
+ui|tests/catalog-feedback.test.tsx#se Compras recusa o preço, o painel avisa que o cadastro foi salvo sem ele
 ui|tests/catalog-feedback.test.tsx#só o administrador vê Excluir cadastro
 ui|tests/channel-pricing.test.tsx#a gestão salva o R$/hora, que volta preenchido ao reabrir o produto com o ponto virando vírgula
 ui|tests/channel-pricing.test.tsx#cadastro com resposta perdida pode ser reenviado usando o mesmo ID
@@ -634,8 +639,11 @@ ui|tests/production.test.tsx#ordem consultada usa a ficha da criação e separa 
 ui|tests/production.test.tsx#ordem sem matéria-prima informa que a ficha dispensa reserva
 ui|tests/production.test.tsx#recupera a criação após perda de resposta usando a mesma chave e os mesmos dados
 ui|tests/production.test.tsx#registra a estimativa do custeio, confere 58 placas e registra a avaria
+ui|tests/purchases-summary.test.tsx#Alterar preço grava o preço digitado em reais e relê o preço em uso
+ui|tests/purchases-summary.test.tsx#Alterar preço mostra a recusa do servidor
 ui|tests/purchases-summary.test.tsx#o resumo de compras espera a digitação do fornecedor, como a lista
 ui|tests/purchases-summary.test.tsx#o resumo de compras mostra último preço e custo médio em reais
+ui|tests/purchases-summary.test.tsx#o resumo mostra o preço em uso com a origem; sem o campo de preços, não mostra preço nenhum
 ui|tests/purchases.test.tsx#a compra com resposta perdida é reenviada com a mesma chave e os mesmos dados
 ui|tests/purchases.test.tsx#o histórico de compras anda para as mais antigas pelo cursor e volta às mais recentes
 ui|tests/reload-tab.test.tsx#clicar de novo na aba aberta recarrega a tela sem perguntar quando nada foi alterado
@@ -670,6 +678,8 @@ ui|tests/shared.test.tsx#dinheiro preserva centavos além do inteiro seguro
 ui|tests/shared.test.tsx#formatos e chaves > chave pelo conteúdo numera as repetições
 ui|tests/shared.test.tsx#formatos e chaves > quantidade agrupa milhares e corta zeros finais
 ui|tests/shared.test.tsx#o pedido nunca sai de /api/ na própria origem
+ui|tests/shared.test.tsx#preço em uso > mostra reais por unidade e a origem: a compra, na data dela, ou o digitado, no dia em que foi digitado
+ui|tests/shared.test.tsx#preço em uso > sem compra nem preço digitado, diz que não há preço
 ui|tests/shared.test.tsx#refresh mantém o valor na tela até a nova leitura; reload volta a consultar
 ui|tests/shared.test.tsx#rotas na URL > ida e volta de { page: 'kanban', stage: '#finished' }
 ui|tests/shared.test.tsx#rotas na URL > ida e volta de { page: 'order', orderId: 'os/1' }
@@ -690,9 +700,6 @@ ui|tests/stock.test.tsx#atalho para subproduto abre a aba correta, sua foto, um 
 ui|tests/stock.test.tsx#conflito descarta a tentativa recusada e consulta o saldo atualizado
 ui|tests/stock.test.tsx#consulta sem concessão de escrita preserva casas decimais e ignora leitura atrasada
 ui|tests/stock.test.tsx#consumo no corte mostra a baixa e protege o vínculo com a OS
-ui|tests/stock.test.tsx#custo do inventário inicial mostra a recusa do servidor e, sem custo, 'não informado' para quem só consulta
-ui|tests/stock.test.tsx#custo do inventário inicial some sem o campo de custos e é só leitura para quem não é administrador
-ui|tests/stock.test.tsx#custo do inventário inicial é salvo em reais e volta com duas casas
 ui|tests/stock.test.tsx#encerramento identifica a OS e a quantidade liberada no extrato
 ui|tests/stock.test.tsx#entrada decimal e estorno confirmado conservam valor e origem
 ui|tests/stock.test.tsx#erro de consulta permite nova tentativa e trata lista vazia ou material inativo
@@ -700,6 +707,7 @@ ui|tests/stock.test.tsx#extrato anda pelas páginas antigas e um lançamento vol
 ui|tests/stock.test.tsx#histórico da peça anda pelas páginas e volta à mais recente
 ui|tests/stock.test.tsx#mostra a conferência, a OS e o responsável pela entrada de produção interna
 ui|tests/stock.test.tsx#o item recém-cadastrado abre na aba da sua categoria
+ui|tests/stock.test.tsx#o preço em uso de Compras aparece só para leitura a quem vê os custos do Estoque
 ui|tests/stock.test.tsx#permite reler separadamente o saldo do produto e sua foto
 ui|tests/stock.test.tsx#recuperação por extrato reconhece entrada já registrada pelo servidor
 ui|tests/stock.test.tsx#uma resposta antiga de abertura preserva o reenvio pendente de uma entrada posterior
@@ -788,7 +796,6 @@ unit|erp.AuthorityTest#unitFlagsDoNotAdvertiseDashboardFieldsHiddenInAnySector
 unit|erp.AuthorityTest#withoutASectorTheGrantMustReachTheWholePlant
 unit|erp.CostRulesTest#aBasePriceIsPositiveUpToTheCap
 unit|erp.CostRulesTest#aProductListingOverridesThePlantChannelAndTheBasePriceFillsTheGap
-unit|erp.CostRulesTest#aPurchasePricesTheMaterialBeforeItsOpeningCost
 unit|erp.CostRulesTest#channelChangesValidateNameAndRatesBeforeSaving
 unit|erp.CostRulesTest#channelPercentagesTakeUpToSixDecimals
 unit|erp.CostRulesTest#hiddenFieldsLeaveOnlyTheRecipe
@@ -858,6 +865,7 @@ unit|erp.KernelValuesTest#moneyKeepsCentsAndComparesByValue
 unit|erp.KernelValuesTest#quantityIsExactAndPlain
 unit|erp.KernelValuesTest#reasonDropsInvisibleCharacters
 unit|erp.KernelValuesTest#reasonRefusalNamesTheLimit
+unit|erp.KernelValuesTest#unitCostKeepsTheIntermediatePrecision
 unit|erp.KernelValuesTest#wholeDivisionRoundsHalfAwayFromZero
 unit|erp.MigrationsTest#platformFirstAndOnlyItRefusesAnUnknownDatabase
 unit|erp.MigrationsTest#twoModulesWithTheSameKeyAreRefused
@@ -970,9 +978,16 @@ unit|erp.planning.domain.PlanningRulesTest#capacityIsLimitedByTheScarcestPart
 unit|erp.planning.domain.PlanningRulesTest#everyPartOfTheKitNeedsFreeBalance
 unit|erp.planning.domain.PlanningRulesTest#theOrderSeparatesOnlyWhatIsStillMissing
 unit|erp.planning.domain.PlanningRulesTest#theRestockQueryChecksTheRequestAndComparesTheChosenBalance
+unit|erp.purchasing.domain.PurchasingRulesTest#aPriceTypedAfterTheLastPurchaseIsUsedByBothMethods
+unit|erp.purchasing.domain.PurchasingRulesTest#aPurchaseAfterTheTypedPriceUsesTheChosenMethod
+unit|erp.purchasing.domain.PurchasingRulesTest#aTypedPriceKeepsCentsAndSkipsTheValueAlreadyStored
+unit|erp.purchasing.domain.PurchasingRulesTest#onATieThePurchaseWins
 unit|erp.purchasing.domain.PurchasingRulesTest#purchaseHistoryTravelsWithItsAmountsAndTheReversalMark
 unit|erp.purchasing.domain.PurchasingRulesTest#purchasePricesUseTheNewestOrTheWeightedAverage
+unit|erp.purchasing.domain.PurchasingRulesTest#thePriceInUseNamesItsSource
 unit|erp.purchasing.domain.PurchasingRulesTest#theSummaryWindowDefaultsToTheLastYear
+unit|erp.purchasing.domain.PurchasingRulesTest#theTypedDayIsThePlantDay
+unit|erp.purchasing.domain.PurchasingRulesTest#withoutPurchasesTheTypedPriceIsUsed
 unit|erp.sales.domain.SalesRulesTest#aReturnPointsToAShipmentOfThisSale
 unit|erp.sales.domain.SalesRulesTest#aSaleAlwaysComesFromARegisteredChannel
 unit|erp.sales.domain.SalesRulesTest#channelRatesTravelAsBasisPointsAndReachTheScreenAsNumbers
@@ -986,9 +1001,11 @@ unit|erp.sales.domain.SalesRulesTest#theStatusComesFromWhatWasRecorded
 unit|erp.shared.web.ReadLimitsTest#theSpringMapperIsBornWithTheReadLimits
 unit|erp.shared.web.ValueJsonTest#aClearableIntegerTellsAbsentFromNull
 unit|erp.shared.web.ValueJsonTest#aPatchCarriesOnlyTheAcceptedFieldsAndTypes
+unit|erp.shared.web.ValueJsonTest#accessSummaryIsWrittenHere
 unit|erp.shared.web.ValueJsonTest#fieldLabelsAreWrittenHere
 unit|erp.shared.web.ValueJsonTest#integersHaveACeiling
 unit|erp.shared.web.ValueJsonTest#jsonReadingHasLimits
+unit|erp.shared.web.ValueJsonTest#quantityIsReadBackFromItsText
 unit|erp.shared.web.ValueJsonTest#shownLabelsAreWrittenHere
 unit|erp.shared.web.ValueJsonTest#shownMoneyIsWrittenInBrazilianPortugueseWithThousands
 unit|erp.shared.web.ValueJsonTest#valuesTravelAsDecimalText
@@ -1009,10 +1026,7 @@ unit|erp.stock.domain.StockDomainTest#conditionalDebitsAndMissingAccountsAreRefu
 unit|erp.stock.domain.StockDomainTest#finishedDebitsThatFoundNoBalanceAreConflicts
 unit|erp.stock.domain.StockDomainTest#incomingPostingsRespectUnitOpeningAndReplay
 unit|erp.stock.domain.StockDomainTest#lotsAreConsumedFirstInFirstOut
-unit|erp.stock.domain.StockDomainTest#openingCostKeepsCentsAndSkipsTheValueAlreadyStored
 unit|erp.stock.domain.StockDomainTest#reversalIsUniqueAndKeepsAvailableAndInternalUnits
 unit|erp.stock.domain.StockDomainTest#stockListKeepsTheBalanceUnitButShowsTheCurrentName
 unit|erp.stock.domain.StockDomainTest#theLedgerTrustsTheSummedBalanceAndAsksOnlyForThePostingKeys
 unit|erp.stock.domain.StockDomainTest#theOpeningCorrectionKeepsWhatSalesAndRecountsHold
-unit|erp.stock.domain.StockDomainTest#theOpeningCostNeedsAnAccount
-unit|erp.stock.domain.StockDomainTest#theOpeningCostNeedsTheStockCostField

@@ -122,6 +122,40 @@ test("inventário inicial preserva 100 placas após perder a resposta e reenviar
   expect(reversal).toMatchObject({ quantity: "-12", sourceId: receipt?.requestId });
 });
 
+test("o preço em uso de Compras aparece no Estoque só para leitura", async ({ page }) => {
+  const authorization = await loginToFactory(page);
+  const suffix = randomUUID().slice(0, 8);
+  const categoryId = await addCatalogItem(page.request, authorization, "category", {
+    code: "MAD-" + suffix,
+    name: "Madeira",
+  });
+  const unitId = await countingUnit(page.request, authorization, "PL", "Placa");
+  const materialId = await addCatalogItem(page.request, authorization, "material", {
+    code: "MDF-" + suffix,
+    name: "Placa de MDF",
+    categoryId,
+    unitId,
+  });
+  const price = await page.request.put("/api/units/eduk/purchases/prices/" + materialId, {
+    headers: { authorization },
+    data: { unitPrice: "35.90" },
+  });
+  expect(price.ok(), await price.text()).toBe(true);
+
+  await page.getByRole("button", { name: "Estoque", exact: true }).click();
+  await page.getByRole("combobox", { name: "Material", exact: true }).selectOption(materialId);
+  await expect(
+    page.getByText(/^Preço em uso: R\$ 35,90 por PL · digitado em \d{2}\/\d{2}\/\d{4}\. O preço muda em Compras\.$/),
+  ).toBeVisible();
+  // O custo do inventário inicial saiu do Estoque: nada de campo de preço aqui.
+  await page.getByLabel("Quantidade inicial", { exact: true }).fill("10");
+  await page.getByRole("button", { name: "Registrar inventário" }).click();
+  await expect(page.getByRole("table", { name: "Extrato de movimentos" }).getByRole("row")).toHaveCount(2);
+  await expect(page.getByText(/Custo do inventário inicial|Custo unitário/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Salvar (custo|preço)/ })).toHaveCount(0);
+  await expect(page.getByText("Alterar preço", { exact: true })).toHaveCount(0);
+});
+
 test("peças da Vila Natalina produzidas na OS aparecem no Estoque e o administrador lança o inventário", async ({
   page,
 }) => {
