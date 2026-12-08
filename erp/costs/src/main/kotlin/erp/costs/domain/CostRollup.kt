@@ -57,6 +57,12 @@ data class ItemCost(
 )
 
 /**
+ * Custo calculado de um subproduto para a conta do nível de cima (a peça que o leva, ou o kit): o [total] com a precisão cheia,
+ * nulo quando indeterminado, e o que falta para calculá-lo ([missing]). Só a saída arredonda (ADR 0008).
+ */
+data class CalculatedCost(val itemId: UUID, val total: BigDecimal?, val missing: List<MissingCost>)
+
+/**
  * Custo calculado, nunca digitado (composição, decisão 6): as matérias-primas pelo preço em uso, no método da simulação, e a
  * mão de obra pelos minutos por unidade de cada etapa ao R$/hora dela. Soma com precisão cheia e arredonda só na saída
  * (ADR 0008). Preço ou R$/hora ausente deixa o custo indeterminado e entra em [ItemCost.missing], nunca vale zero.
@@ -66,55 +72,74 @@ object CostRollup {
 
     /**
      * O custo de [composition]. A peça sobe um nível (composição, 3.3): o subproduto com ficha publicada entre os insumos
-     * ([calculated]) entra pelo custo calculado dela, como em [priced], e, indeterminado, deixa na peça o que falta nele.
+     * ([calculated]) entra pelo custo calculado dela, com a precisão cheia, e, indeterminado, deixa na peça o que falta nele.
      */
     fun of(
         composition: ItemComposition,
         method: PriceMethod,
         prices: Map<UUID, UnitCost>,
         rates: Map<String, BigDecimal>,
-        calculated: List<ItemCost> = emptyList(),
+        calculated: List<CalculatedCost> = emptyList(),
     ): ItemCost {
-        val unit = priced(prices.mapValues { it.value.amount }, calculated)
-        val raw = composition.inputs.map { unit[it.materialId]?.multiply(it.perUnit.value) }
+        val sums = Sums(composition, prices, rates, calculated)
         val inputs = composition.inputs.mapIndexed { index, line ->
-            val unitCost = unit[line.materialId]?.let(Money::of)
-            InputCost(line.materialId, line.code, line.name, line.unitCode, line.perUnit.shown(), unitCost, raw[index]?.let(Money::of))
+            val unitCost = sums.unit[line.materialId]?.let(Money::of)
+            InputCost(line.materialId, line.code, line.name, line.unitCode, line.perUnit.shown(), unitCost, sums.raw[index]?.let(Money::of))
         }
-        val steps = composition.stageMinutes.entries.toList()
-        val weighted = steps.map { (step, minutes) -> if (minutes.isZero) BigDecimal.ZERO else rates[step]?.multiply(minutes.value) }
-        val stages = steps.mapIndexed { index, (step, minutes) ->
-            StageLabor(step, minutes.shown(), rates[step]?.let(Money::of), weighted[index]?.perHour()?.let(Money::of))
+        val stages = sums.steps.mapIndexed { index, (step, minutes) ->
+            StageLabor(step, minutes.shown(), rates[step]?.let(Money::of), sums.weighted[index]?.perHour()?.let(Money::of))
         }
-        val nested = calculated.associateBy { it.itemId }
-        val unpriced = composition.inputs.filterIndexed { index, _ -> raw[index] == null }
-        val missing = unpriced.flatMap { nested[it.materialId]?.missing ?: listOf(MissingCost(CostGap.PRICE, it.name)) } +
-            steps.filterIndexed { index, _ -> weighted[index] == null }.map { MissingCost(CostGap.RATE, it.key) }
-        val materials = raw.total()
-        val labor = weighted.total()?.perHour()
-        val total = materials?.let { labor?.plus(it) }
         return ItemCost(
             composition.itemId,
             composition.version,
             method,
             inputs,
             stages,
-            materials?.let(Money::of),
-            labor?.let(Money::of),
-            total?.let(Money::of),
-            missing.distinct(),
+            sums.materials?.let(Money::of),
+            sums.labor?.let(Money::of),
+            sums.total?.let(Money::of),
+            sums.missing,
         )
+    }
+
+    /** O custo calculado de [composition] (um subproduto) para a peça ou o kit que o leva, sem arredondar. */
+    fun calculated(composition: ItemComposition, prices: Map<UUID, UnitCost>, rates: Map<String, BigDecimal>): CalculatedCost {
+        val sums = Sums(composition, prices, rates, emptyList())
+        return CalculatedCost(composition.itemId, sums.total, sums.missing)
     }
 
     /**
      * Preço por unidade de cada material da simulação do kit: o subproduto com ficha publicada ([calculated]) vale o custo
-     * calculado dela, nunca o preço de Compras ([purchased], que traz o digitado antes da ficha); o custo calculado
-     * indeterminado deixa o subproduto sem preço, nunca zero.
+     * calculado dela, com a precisão cheia, nunca o preço de Compras ([purchased], que traz o digitado antes da ficha); o custo
+     * calculado indeterminado deixa o subproduto sem preço, nunca zero.
      */
-    fun priced(purchased: Map<UUID, BigDecimal>, calculated: List<ItemCost>): Map<UUID, BigDecimal> =
-        purchased - calculated.map { it.itemId }.toSet() + calculated.mapNotNull { cost -> cost.total?.let { cost.itemId to it.amount } }
+    fun priced(purchased: Map<UUID, BigDecimal>, calculated: List<CalculatedCost>): Map<UUID, BigDecimal> =
+        purchased - calculated.map { it.itemId }.toSet() + calculated.mapNotNull { cost -> cost.total?.let { cost.itemId to it } }
 
-    private fun List<BigDecimal?>.total(): BigDecimal? =
+    /** As contas de [composition] com a precisão cheia: cada linha, cada etapa, os subtotais, o total e o que falta. */
+    private class Sums(
+        composition: ItemComposition,
+        prices: Map<UUID, UnitCost>,
+        rates: Map<String, BigDecimal>,
+        calculated: List<CalculatedCost>,
+    ) {
+        val unit = priced(prices.mapValues { it.value.amount }, calculated)
+        val raw = composition.inputs.map { unit[it.materialId]?.multiply(it.perUnit.value) }
+        val steps = composition.stageMinutes.entries.toList()
+        val weighted = steps.map { (step, minutes) -> if (minutes.isZero) BigDecimal.ZERO else rates[step]?.multiply(minutes.value) }
+        val materials = raw.summed()
+        val labor = weighted.summed()?.perHour()
+        val total: BigDecimal? = materials?.let { labor?.plus(it) }
+        val missing = run {
+            val nested = calculated.associateBy { it.itemId }
+            val unpriced = composition.inputs.filterIndexed { index, _ -> raw[index] == null }
+            val gaps = unpriced.flatMap { nested[it.materialId]?.missing ?: listOf(MissingCost(CostGap.PRICE, it.name)) } +
+                steps.filterIndexed { index, _ -> weighted[index] == null }.map { MissingCost(CostGap.RATE, it.key) }
+            gaps.distinct()
+        }
+    }
+
+    private fun List<BigDecimal?>.summed(): BigDecimal? =
         if (any { it == null }) null else filterNotNull().fold(BigDecimal.ZERO, BigDecimal::add)
 
     /** Minutos vezes R$/hora, em reais. */

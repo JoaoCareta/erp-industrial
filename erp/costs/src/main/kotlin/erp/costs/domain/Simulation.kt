@@ -85,7 +85,7 @@ object CostSimulation {
         input: Estimate,
         prices: Map<UUID, BigDecimal>,
         visible: CostFields,
-        calculated: List<ItemCost> = emptyList(),
+        calculated: List<CalculatedCost> = emptyList(),
     ): Quote {
         ensure(input.stages.map { it.name }.sorted() == steps.sorted()) { "Informe a taxa de cada etapa do roteiro" }
         ensureNotNull(keyed<PriceMethod>(input.method)) { "Confira o método de preço" }

@@ -79,6 +79,9 @@ erp.access.domain.WorkContext
 erp.access.domain.WorkUnit
   {"id":"value-a","name":"name-a","groupName":"groupName-a","actions":["actions-a"],"sectors":[{"id":"id-a","name":"name-a","productionStep":true}],"timeZone":"timeZone-a","managed":true,"accessRevision":"accessRevision-a"}
   {"id":"value-b","name":"name-b","groupName":"groupName-b","actions":["actions-b"],"sectors":[{"id":"id-b","name":"name-b","productionStep":false}],"timeZone":"timeZone-b","managed":false,"accessRevision":"accessRevision-b"}
+erp.costs.domain.CalculatedCost
+  {"itemId":"529c0e0d-ad46-3e3d-a9dc-0407a916a9d2","total":7.25,"missing":[{"gap":"price","name":"name-a"}]}
+  {"itemId":"757aeb85-c887-3056-82ba-fdaf371c81a5","total":3.50,"missing":[{"gap":"rate","name":"name-b"}]}
 erp.costs.domain.ChannelChange
   {"name":"name-a","active":true,"rates":{"commission":{"value":7},"fixed":{"value":7},"payment":{"value":7},"tax":{"value":7}}}
   {"name":"name-b","active":false,"rates":{"commission":{"value":3},"fixed":{"value":3},"payment":{"value":3},"tax":{"value":3}}}

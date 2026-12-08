@@ -556,6 +556,7 @@ class|erp.costs.application.ItemCostService
 class|erp.costs.application.SalesChannelRepository
 class|erp.costs.application.SalesChannelService
 class|erp.costs.application.StageRateRepository
+class|erp.costs.domain.CalculatedCost
 class|erp.costs.domain.ChannelChange
 class|erp.costs.domain.ChannelFees
 class|erp.costs.domain.ChannelRates
@@ -565,6 +566,7 @@ class|erp.costs.domain.CostFields$Companion
 class|erp.costs.domain.CostGap
 class|erp.costs.domain.CostLine
 class|erp.costs.domain.CostRollup
+class|erp.costs.domain.CostRollup$Sums
 class|erp.costs.domain.CostSimulation
 class|erp.costs.domain.Estimate
 class|erp.costs.domain.InputCost

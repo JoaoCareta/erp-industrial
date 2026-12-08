@@ -1,5 +1,6 @@
 package erp.costs.application
 
+import erp.costs.domain.CalculatedCost
 import erp.costs.domain.CostFields
 import erp.costs.domain.CostRollup
 import erp.costs.domain.ItemCost
@@ -33,32 +34,22 @@ class ItemCostService(
         if (!visible.costs) return null
         val composition = composition(group, item, draft)
         val nested = compositions.compositions(group, composition.inputs.map { it.materialId }.toSet()).values
-        return costs(plant, priceMethod, listOf(composition), nested).single()
-    }
-
-    /**
-     * O custo calculado de cada subproduto com ficha publicada entre [items], que a simulação do kit usa no lugar do preço de
-     * Compras; os demais ficam de fora.
-     */
-    fun calculated(group: GroupId, plant: PlantId, method: PriceMethod, items: Set<UUID>): List<ItemCost> {
-        val found = compositions.compositions(group, items).values
-        return if (found.isEmpty()) emptyList() else costs(plant, method, found, emptyList())
-    }
-
-    /**
-     * O custo de cada uma das [found], com as [nested] (os subprodutos entre os insumos) pelo custo calculado. Os preços dos
-     * insumos de todas as fichas vêm numa leitura só.
-     */
-    private fun costs(
-        plant: PlantId,
-        method: PriceMethod,
-        found: Collection<ItemComposition>,
-        nested: Collection<ItemComposition>,
-    ): List<ItemCost> {
-        val unitCosts = prices.unitCosts(plant, method, (found + nested).flatMap { it.inputs }.map { it.materialId }.toSet())
+        val unitCosts = prices.unitCosts(plant, priceMethod, (nested + composition).flatMap { it.inputs }.map { it.materialId }.toSet())
         val stored = rates.stored(plant)
-        val calculated = nested.map { CostRollup.of(it, method, unitCosts, stored) }
-        return found.map { CostRollup.of(it, method, unitCosts, stored, calculated) }
+        val calculated = nested.map { CostRollup.calculated(it, unitCosts, stored) }
+        return CostRollup.of(composition, priceMethod, unitCosts, stored, calculated)
+    }
+
+    /**
+     * O custo calculado, com a precisão cheia, de cada subproduto com ficha publicada entre [items], que a simulação do kit
+     * usa no lugar do preço de Compras; os demais ficam de fora. Os preços dos insumos de todas as fichas vêm numa leitura só.
+     */
+    fun calculated(group: GroupId, plant: PlantId, method: PriceMethod, items: Set<UUID>): List<CalculatedCost> {
+        val found = compositions.compositions(group, items).values
+        if (found.isEmpty()) return emptyList()
+        val unitCosts = prices.unitCosts(plant, method, found.flatMap { it.inputs }.map { it.materialId }.toSet())
+        val stored = rates.stored(plant)
+        return found.map { CostRollup.calculated(it, unitCosts, stored) }
     }
 
     private fun composition(group: GroupId, item: UUID, draft: UUID?): ItemComposition = if (draft == null) {
