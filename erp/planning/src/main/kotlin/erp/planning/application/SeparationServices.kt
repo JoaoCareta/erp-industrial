@@ -14,6 +14,7 @@ import erp.production.api.ProductionOrders
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.notFound
 import erp.stock.api.AssemblyStock
 import erp.stock.api.MaterialBalances
@@ -88,9 +89,9 @@ data class Restock(
     val id: UUID,
     val name: String,
     val unit: String,
-    val physical: String,
-    val available: String,
-    val consumed: String,
+    val physical: Quantity,
+    val available: Quantity,
+    val consumed: Quantity,
     val reorder: Boolean,
 )
 
@@ -106,15 +107,14 @@ class Replenishment(private val windows: MaterialBalances, private val directory
         val (start, end) = query.window(query.offset ?: directory.timeZone(plant))
         val rows = windows.between(group, plant, start, end, material).rows
         val balance = rows.singleOrNull { it.materialId == material } ?: notFound("Material ausente nesta fábrica")
-        val used = balance.consumed.toBigDecimal()
         return Restock(
             material,
             balance.name,
             balance.unit,
             balance.physical,
             balance.available,
-            used.toPlainString(),
-            query.needsRestock(balance.physical.toBigDecimal(), balance.available.toBigDecimal(), used),
+            balance.consumed,
+            query.needsRestock(balance.physical.value, balance.available.value, balance.consumed.value),
         )
     }
 }

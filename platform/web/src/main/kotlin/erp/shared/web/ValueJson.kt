@@ -11,21 +11,26 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.stereotype.Component
 import tools.jackson.core.JsonGenerator
+import tools.jackson.core.JsonParser
 import tools.jackson.core.StreamReadConstraints
+import tools.jackson.databind.DeserializationContext
 import tools.jackson.databind.SerializationContext
+import tools.jackson.databind.ValueDeserializer
 import tools.jackson.databind.ValueSerializer
 import tools.jackson.databind.cfg.EnumFeature
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.module.SimpleModule
 import tools.jackson.databind.ser.std.ToStringSerializer
+import java.math.BigDecimal
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
 
 /**
- * `Money` e `Quantity` trafegam como texto decimal, para não perder precisão no navegador. Enums trafegam pelo
- * `toString`, que nos enums `Keyed` é a chave estável do contrato (as entradas Kotlin ficam em maiúsculas). Numa rota, o
- * controlador recebe o texto e chama o `parse` do enum: a conversão do Spring aceitaria também o nome da constante.
+ * `Money` e `Quantity` trafegam como texto decimal, para não perder precisão no navegador; a `Quantity` gravada assim num
+ * JSON (os materiais da OS) volta pelo mesmo texto. Enums trafegam pelo `toString`, que nos enums `Keyed` é a chave
+ * estável do contrato (as entradas Kotlin ficam em maiúsculas). Numa rota, o controlador recebe o texto e chama o `parse`
+ * do enum: a conversão do Spring aceitaria também o nome da constante.
  */
 @Configuration
 class ValueJson {
@@ -33,6 +38,7 @@ class ValueJson {
     fun kernelValues(): SimpleModule = SimpleModule("kernel-values")
         .addSerializer(Money::class.java, ToStringSerializer.instance)
         .addSerializer(Quantity::class.java, ToStringSerializer.instance)
+        .addDeserializer(Quantity::class.java, QuantityText)
         .addSerializer(Shown::class.java, ShownText)
 
     @Bean
@@ -79,6 +85,11 @@ object ShownText : ValueSerializer<Shown>() {
     override fun serialize(value: Shown, gen: JsonGenerator, context: SerializationContext) {
         gen.writeString(text(value))
     }
+}
+
+/** Lê a quantidade do texto decimal que o `ToStringSerializer` escreveu. */
+object QuantityText : ValueDeserializer<Quantity>() {
+    override fun deserialize(p: JsonParser, ctxt: DeserializationContext): Quantity = Quantity.of(ctxt.readValue(p, BigDecimal::class.java))
 }
 
 /** Uma foto (512 KB em base64) cabe com folga; um documento de vários megabytes ou um número de mil dígitos, não. */

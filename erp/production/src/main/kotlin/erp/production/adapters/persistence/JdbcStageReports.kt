@@ -21,7 +21,7 @@ import erp.production.domain.StepTotal
 import erp.shared.kernel.Actor
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.plain
+import erp.shared.kernel.Quantity
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.stereotype.Repository
@@ -39,7 +39,7 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
         row.getInt("piece_index"),
         row.getInt("step_index"),
         row.getInt("quantity"),
-        row.getObject("material_id", UUID::class.java)?.let { Consumption(it, row.getBigDecimal("consumed").plain()) },
+        row.getObject("material_id", UUID::class.java)?.let { Consumption(it, Quantity.of(row.getBigDecimal("consumed"))) },
         row.getString("display_actor"),
         row.moment("occurred_at"),
         row.getInt("lost"),
@@ -122,7 +122,7 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
             """insert into production_stage_report(plant_id, order_id, request_id, piece_index, step_index,
             quantity, lost, material_id, consumed, actor_name, actor_issuer, actor_subject, occurred_at) values(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             plant.value, order, request, command.pieceIndex, command.stepIndex, command.quantity, command.lost,
-            command.consumption?.materialId, command.consumption?.quantity?.toBigDecimal(), actorName, actor.issuer,
+            command.consumption?.materialId, command.consumption?.quantity?.value, actorName, actor.issuer,
             actor.subject, at,
         )
     }

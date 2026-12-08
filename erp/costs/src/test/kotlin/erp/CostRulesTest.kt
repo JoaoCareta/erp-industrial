@@ -29,6 +29,8 @@ import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Shown
+import erp.shared.kernel.UnitCost
+import erp.shared.kernel.plain
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -55,7 +57,7 @@ class CostRulesTest {
     private val mdf = RoutedMaterial(UUID.randomUUID(), "MDF", "PL", Quantity.of(BigDecimal("0.5")))
     private val glue = RoutedMaterial(UUID.randomUUID(), "Cola", "g", Quantity.of(BigDecimal("0.25")))
     private val prices = mapOf(mdf.materialId to BigDecimal("10"), glue.materialId to BigDecimal("4"))
-    private val minutes = mapOf("Corte" to BigDecimal("3"), "Pintura" to BigDecimal("1.5"))
+    private val minutes = mapOf("Corte" to Quantity.of(BigDecimal("3")), "Pintura" to Quantity.of(BigDecimal("1.5")))
     private val shop = Estimate(
         "average",
         listOf(StageRate("Corte", rate = "60"), StageRate("Pintura", rate = "40")),
@@ -74,6 +76,7 @@ class CostRulesTest {
 
     private fun reais(text: String) = Money.of(text.toBigDecimal())
 
+    /** Volta ao 10/10, 9.4: o custo unitário chega tipado de Compras e do Estoque; a compra vale antes do inventário inicial. */
     @Test fun priceDividesDirectCostPlusFeeByWhatTheChannelLeaves() {
         assertEquals(
             Quote(
@@ -265,7 +268,7 @@ class CostRulesTest {
     @Test fun quoteLeavesThePriceOpenWithoutPurchasesAndRejectsFullDeductions() {
         val material = RoutedMaterial(id(), "MDF", "PL", Quantity.of("0.5".toBigDecimal()))
         val estimate = Estimate("average", listOf(StageRate("Corte", rate = "60")), "1", "Loja", "10", "5", "5")
-        val minutes = mapOf("Corte" to "3".toBigDecimal())
+        val minutes = mapOf("Corte" to Quantity.of("3".toBigDecimal()))
         val open = CostSimulation.quote(listOf(material), listOf("Corte"), minutes, estimate, emptyMap(), CostFields.ALL)
         assertNull(open.price)
         assertEquals(reais("3.00"), open.labor)
@@ -293,11 +296,9 @@ class CostRulesTest {
 
     @Test fun aPurchasePricesTheMaterialBeforeItsOpeningCost() {
         val (bought, opened, missing) = List(3) { id() }
-        val prices = CostSimulation.prices(
-            mapOf(bought to "14".toBigDecimal()),
-            mapOf(bought to "9.00".toBigDecimal(), opened to "35.90".toBigDecimal()),
-        )
-        assertEquals(mapOf(bought to "14".toBigDecimal(), opened to "35.90".toBigDecimal()), prices)
+        fun cost(text: String) = UnitCost.of(text.toBigDecimal())
+        val prices = CostSimulation.prices(mapOf(bought to cost("14")), mapOf(bought to cost("9.00"), opened to cost("35.90")))
+        assertEquals(mapOf(bought to "14", opened to "35.9"), prices.mapValues { it.value.plain() })
         assertNull(prices[missing])
     }
 

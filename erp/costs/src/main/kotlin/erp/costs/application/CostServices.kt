@@ -30,7 +30,6 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
 import erp.shared.kernel.forbidden
 import erp.shared.kernel.keyed
@@ -84,7 +83,7 @@ class CostingService(
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun simulate(group: GroupId, plant: PlantId, product: UUID, version: Int, input: Estimate, visible: CostFields): Quote {
         val sheet = sheets.sheet(group, product, version)
-        val materials = sheet.materials.map { RoutedMaterial(it.materialId, it.name, it.unitCode, Quantity.of(it.perKit)) }
+        val materials = sheet.materials.map { RoutedMaterial(it.materialId, it.name, it.unitCode, it.perKit) }
         val method = keyed<PriceMethod>(input.method)
         val ids = materials.map { it.materialId }.toSet()
         // Sem custos visíveis a simulação não lê compras nem estoque: nenhum valor derivado deles chega à resposta.
@@ -192,7 +191,7 @@ class InternalCostService(
 
     private fun value(plant: PlantId, order: UUID): InternalValuation {
         val receipts = stock.receipts(plant, order)
-        val uses = stock.consumptions(plant, order).map { LotUse(it.orderId, it.reportId, it.movementId, Quantity.of(it.quantity)) }
+        val uses = stock.consumptions(plant, order).map { LotUse(it.orderId, it.reportId, it.movementId, it.quantity) }
         return InternalCost.value(costs.find(plant, order), receipts.sumOf { it.quantity }, receipts.sumOf { it.lost }, uses)
     }
 

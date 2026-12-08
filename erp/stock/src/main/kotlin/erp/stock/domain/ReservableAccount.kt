@@ -22,7 +22,8 @@ fun requireReservedConsumed(consumed: Boolean) = ensureNoConflict(consumed) { "S
  */
 fun reservable(lines: List<ReservationLine>, accounts: Map<UUID, ReservableAccount>): List<ReservationLine> {
     val taken = mutableMapOf<UUID, BigDecimal>()
-    return lines.sortedBy { it.materialId }.onEach { (material, unit, quantity) ->
+    return lines.sortedBy { it.materialId }.onEach { (material, unit, line) ->
+        val quantity = line.value
         requireLedgerQuantity(quantity)
         val account = accounts[material] ?: conflict("Material sem saldo nesta fábrica")
         ensureNoConflict(unit == account.unitId) { "A unidade de medida da ficha difere da unidade do estoque" }

@@ -50,8 +50,9 @@ class ProductionRulesTest {
     private fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block)
 
     @Test fun theBalanceOfAnOrderLeavesOutReceivedLostAndPartnerKits() {
-        assertEquals(FinishedBalance(6, 3, BigDecimal.TEN, 1), FinishedBalance.of(10, 6, BigDecimal.TEN, 1))
-        assertEquals(FinishedBalance(6, 4, BigDecimal.ONE), FinishedBalance.of(10, 6, BigDecimal.ONE))
+        val ten = Quantity.of(BigDecimal.TEN)
+        assertEquals(FinishedBalance(6, 3, ten, 1), FinishedBalance.of(10, 6, ten, 1))
+        assertEquals(FinishedBalance(6, 4, Quantity.of(BigDecimal.ONE)), FinishedBalance.of(10, 6, Quantity.of(BigDecimal.ONE)))
         assertEquals(7L, released.receivable(withPartners = 3))
     }
 
@@ -113,7 +114,7 @@ class ProductionRulesTest {
             MaterialNeed(material, "MDF", unit, "PL", Quantity.of("0.5".toBigDecimal())),
         )
         val line = ProductionOrder.materials(needs, 4).single()
-        assertEquals("0.75" to "3", line.perKit to line.required)
+        assertEquals("0.75" to "3", line.perKit.toString() to line.required.toString())
         assertEquals("MDF" to "PL", line.name to line.unitCode)
         val tooPrecise = listOf(MaterialNeed(material, "MDF", unit, "PL", Quantity.of("0.0000001".toBigDecimal())))
         assertEquals(
@@ -291,9 +292,9 @@ class ProductionRulesTest {
         val cut = StageReport(id(), 0, 0, 60, null, "Operador", now, lost = 4)
         val execution = RoutingProgress.of(order, listOf(cut))
         val (laser, cleaning) = execution.pieces.single().steps
-        assertEquals("236", laser.available)
-        assertEquals("4", laser.lost)
-        assertEquals("60", cleaning.available)
+        assertEquals("236", laser.available.toString())
+        assertEquals("4", laser.lost.toString())
+        assertEquals("60", cleaning.available.toString())
         assertTrue(RoutingProgress.accepts(order, execution, id(), StageCommand(0, 1, 0, null, lost = 60)))
         val over = assertThrows<DomainError.Conflict> {
             RoutingProgress.accepts(order, execution, id(), StageCommand(0, 1, 50, null, lost = 11))

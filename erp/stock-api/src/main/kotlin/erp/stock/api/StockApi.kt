@@ -7,7 +7,8 @@ import erp.shared.kernel.Keyed
 import erp.shared.kernel.Money
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
-import java.math.BigDecimal
+import erp.shared.kernel.Quantity
+import erp.shared.kernel.UnitCost
 import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
@@ -32,7 +33,7 @@ data class StockMaterial(val id: UUID, val code: String, val name: String, val u
 
 data class Movement(
     val requestId: UUID,
-    val quantity: String,
+    val quantity: Quantity,
     val occurredAt: Instant,
     val kind: MovementKind,
     val sourceId: UUID?,
@@ -47,13 +48,13 @@ data class Movement(
     val sourceAt: Instant? = null,
 )
 
-data class ReservationRelease(val orderId: UUID, val quantity: String)
+data class ReservationRelease(val orderId: UUID, val quantity: Quantity)
 
 /** Extrato de um material na fábrica: físico, reservado para OS e disponível. */
 data class Balance(
-    val physical: String,
-    val reserved: String,
-    val available: String,
+    val physical: Quantity,
+    val reserved: Quantity,
+    val available: Quantity,
     val unitCode: String,
     /** Uma página do extrato, do mais recente para o mais antigo; [next] pede a anterior. */
     val movements: List<Movement>,
@@ -67,7 +68,7 @@ data class Balance(
 
 /** Custo unitário do inventário inicial dos [materials] que o têm; os demais ficam fora do mapa. */
 fun interface OpeningCosts {
-    fun unitCosts(plant: PlantId, materials: Set<UUID>): Map<UUID, BigDecimal>
+    fun unitCosts(plant: PlantId, materials: Set<UUID>): Map<UUID, UnitCost>
 }
 
 /** Contas de matéria-prima por fábrica. Cada lançamento devolve o extrato completo do material. */
@@ -79,7 +80,7 @@ interface MaterialStock {
 
     fun balance(group: GroupId, plant: PlantId, material: UUID, cursor: String? = null): Balance
 
-    fun receive(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: BigDecimal, unit: UUID): Balance
+    fun receive(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: Quantity, unit: UUID): Balance
 
     fun reverse(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, source: UUID): Balance
 
@@ -91,13 +92,13 @@ data class MaterialBalance(
     val materialId: UUID,
     val name: String,
     val unit: String,
-    val physical: String,
-    val reserved: String,
-    val available: String,
-    val consumed: String,
+    val physical: Quantity,
+    val reserved: Quantity,
+    val available: Quantity,
+    val consumed: Quantity,
 ) {
     /** Repor quando o disponível não cobre o consumo da janela. */
-    val reorder get() = available.toBigDecimal() < consumed.toBigDecimal()
+    val reorder get() = available < consumed
 }
 
 data class MaterialWindow(val rows: List<MaterialBalance>, val firstConsumptionAt: Instant?)
@@ -108,7 +109,7 @@ interface MaterialBalances {
     fun between(group: GroupId, plant: PlantId, start: Instant, end: Instant, material: UUID? = null): MaterialWindow
 }
 
-data class ReservationLine(val materialId: UUID, val unitId: UUID, val quantity: BigDecimal)
+data class ReservationLine(val materialId: UUID, val unitId: UUID, val quantity: Quantity)
 
 /** Reservas de material por OS. Todos os métodos rodam na transação do chamador. */
 interface StockReservations {
@@ -119,7 +120,7 @@ interface StockReservations {
         orderId: UUID,
         reportId: UUID,
         materialId: UUID,
-        quantity: BigDecimal,
+        quantity: Quantity,
         actor: Actor,
         occurredAt: LocalDateTime,
     )
@@ -211,13 +212,13 @@ data class InternalReceipt(val id: UUID, val quantity: Int, val lost: Int, val a
 /** Uma conferência de intermediário da OS: a chave da requisição, o material, as unidades aceitas e as perdas. */
 data class InternalReceiving(val order: UUID, val request: UUID, val material: MaterialReference, val quantity: Int, val lost: Int)
 
-data class InternalUse(val orderId: UUID, val reportId: UUID, val movementId: UUID, val quantity: BigDecimal)
+data class InternalUse(val orderId: UUID, val reportId: UUID, val movementId: UUID, val quantity: Quantity)
 
 /** Intermediários produzidos internamente: conferências, perdas e o uso de cada lote. */
 interface InternalProductionStock {
     fun receipts(plant: PlantId, order: UUID): List<InternalReceipt>
 
-    fun available(plant: PlantId, material: UUID): BigDecimal
+    fun available(plant: PlantId, material: UUID): Quantity
 
     /** Na transação do chamador, que conferiu os saldos a receber e a perder da OS. */
     fun receive(plant: PlantId, receiving: InternalReceiving, actor: Actor, actorName: String)

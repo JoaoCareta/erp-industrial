@@ -117,6 +117,11 @@ class BoundariesTest {
         moneyTravelsTypedInContracts(RepoFiles.kotlinMain()),
     )
 
+    @Test fun decimalsTravelTypedInContracts() = assertEquals(
+        emptyList<String>(),
+        decimalsTravelTypedInContracts(RepoFiles.kotlinMain()),
+    )
+
     @Test fun lintIsNeverSilenced() = assertEquals(
         emptyList<String>(),
         lintIsNeverSilenced(RepoFiles.kotlinMain() + RepoFiles.kotlinTest()),
@@ -373,11 +378,11 @@ class BoundariesTest {
          * uma função de dinheiro (`referencePrice()`), não é `String`, `BigDecimal`, `Long` nem `Double`. Em `application` e no
          * `domain` de um contexto, o dinheiro de uma resposta ou de um tipo do domínio é `Money`, que sai no JSON como texto
          * com duas casas, nunca `String`. Ficam de fora o texto digitado, o corpo de requisição (`@RequestBody`) que chega cru
-         * ao domínio para o `moneyText` validar, e o custo unitário com mais casas da conta intermediária (`BigDecimal`,
-         * `unitCosts`, ADR 0008).
+         * ao domínio para o `moneyText` validar, e, no domínio, o custo unitário com mais casas da conta intermediária
+         * (`BigDecimal`, ADR 0008); no contrato ele é `UnitCost` ([decimalsTravelTypedInContracts]).
          */
         fun moneyTravelsTypedInContracts(files: List<File>): List<String> {
-            val contracts = files.filter { "-api" in it.invariantSeparatorsPath.substringBefore("/src/") }
+            val contracts = contractsIn(files)
             val core = (files - contracts.toSet()).filter { contextCore.matches(RepoFiles.packageOf(it)) }
             val bodies = files.flatMap { file -> requestBody.findAll(file.readText()).map { it.groupValues[1] } }.toSet()
             return cases(contracts, untypedMoney) + cases(contracts, untypedMoneyResult) + core.flatMap { moneyAsTextIn(it, bodies) }
@@ -398,6 +403,22 @@ class BoundariesTest {
         private val moneyAsText = Regex(
             """\b(?:val|var)\s+(?:\w*(?:Total|Price|Cost|Amount|Value|Fee|Margin|Adjustment)|total|price|cost|amount|value|fee|margin|""" +
                 """adjustment|labor|direct|external)\s*:\s*String\b""",
+        )
+
+        private fun contractsIn(files: List<File>) = files.filter { "-api" in it.invariantSeparatorsPath.substringBefore("/src/") }
+
+        /**
+         * Nos contratos (`-api`), decimal viaja tipado: quantidade (minutos inclusive) é `Quantity` e custo unitário é
+         * `UnitCost`. `BigDecimal` não aparece em posição nenhuma (campo, parâmetro, retorno, dentro de um genérico como
+         * `Map<UUID, BigDecimal>`), e nenhuma quantidade (`quantity`, `physical`, `reserved`, `available`, `consumed`,
+         * `remaining`, `required`, `perKit`, `stock`...) é `String`. Dentro do módulo, a conta segue em `BigDecimal`.
+         */
+        fun decimalsTravelTypedInContracts(files: List<File>): List<String> = cases(contractsIn(files), untypedDecimal)
+
+        private val untypedDecimal = Regex(
+            """\bBigDecimal\b|\b(?:\w*(?:Quantity|Physical|Reserved|Available|Consumed|Remaining|Required|PerKit|Stock|Minutes)|""" +
+                """quantity|physical|reserved|available|consumed|remaining|required|perKit|stock|initial|completed|lost|""" +
+                """minutes)\s*:\s*String\b""",
         )
 
         private val untypedMoney = Regex(

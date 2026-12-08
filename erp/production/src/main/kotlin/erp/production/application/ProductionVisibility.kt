@@ -22,6 +22,7 @@ import erp.production.domain.finishes
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.Shown
 import erp.shared.kernel.notFound
 import erp.shared.kernel.pageCursor
@@ -104,17 +105,17 @@ class ProductionVisibility(
     private fun lanes(work: List<Execution>): List<PreviewLane> {
         val stages = work.flatMap { order -> order.pieces.flatMap { piece -> piece.steps.map { Triple(order, piece, it) } } }
         val lanes = stages.groupBy({ it.third.name }) { (order, piece, step) ->
-            step.takeIf { it.available != "0" }?.let { previewCard(order, piece, it, it.available) }
+            step.takeIf { !it.available.isZero }?.let { previewCard(order, piece, it, it.available) }
         }.map { (name, cards) -> PreviewLane(Shown.Plain(name), cards.filterNotNull()) }
         val finished = stages.filter { (_, piece, step) -> piece.finishes(step) }
             .map { (order, piece, step) -> previewCard(order, piece, step, step.completed) }
         return lanes + listOfNotNull(PreviewLane(Shown.Finished, finished).takeIf { finished.isNotEmpty() })
     }
 
-    private fun previewCard(order: Execution, piece: PieceProgress, step: StageProgress, quantity: String): PreviewCard {
+    private fun previewCard(order: Execution, piece: PieceProgress, step: StageProgress, quantity: Quantity): PreviewCard {
         val fields =
             mutableListOf(
-                PreviewField(Shown.Label.Count, Shown.Plain(quantity)),
+                PreviewField(Shown.Label.Count, Shown.Plain(quantity.toString())),
                 PreviewField(Shown.Label.Product, Shown.Plain(order.productName)),
             )
         fields.addAll(step.fields)

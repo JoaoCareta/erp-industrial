@@ -4,6 +4,7 @@ import erp.purchasing.api.PriceMethod
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.UnitCost
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -35,8 +36,8 @@ class PurchasingRulesTest {
             Money.of(amount.toBigDecimal()), LocalDate.parse(date), "Madeireira", id(), id(), false,
         )
         val rows = listOf(purchase("6", "84.00", "2026-11-27"), purchase("2", "20.00", "2026-11-26"))
-        assertEquals(0, "14".toBigDecimal().compareTo(PurchaseMath.unitCosts(rows, PriceMethod.LAST).getValue(material)))
-        assertEquals(0, "13".toBigDecimal().compareTo(PurchaseMath.unitCosts(rows, PriceMethod.AVERAGE).getValue(material)))
+        assertEquals(UnitCost.of("14".toBigDecimal()), PurchaseMath.unitCosts(rows, PriceMethod.LAST).getValue(material))
+        assertEquals(UnitCost.of("13".toBigDecimal()), PurchaseMath.unitCosts(rows, PriceMethod.AVERAGE).getValue(material))
         val summary = PurchaseMath.summary(rows)
         assertEquals("104.00", summary.amount.toString())
         assertEquals("13.00", summary.average.toString())

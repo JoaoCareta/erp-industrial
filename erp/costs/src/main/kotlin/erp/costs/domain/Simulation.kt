@@ -8,13 +8,13 @@ import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Text
+import erp.shared.kernel.UnitCost
 import erp.shared.kernel.dividedToCents
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.isMoneyText
 import erp.shared.kernel.keyed
 import erp.shared.kernel.moneyText
-import erp.shared.kernel.plain
 import java.math.BigDecimal
 import java.math.MathContext
 import java.util.UUID
@@ -64,7 +64,7 @@ object CostSimulation {
      * Preço de cada material: o das compras, pelo método escolhido; sem compra, o custo do inventário inicial informado no
      * Estoque. Sem nenhum dos dois o material fica fora do mapa, sem preço, nunca a zero.
      */
-    fun prices(purchased: Map<UUID, BigDecimal>, opening: Map<UUID, BigDecimal>) = opening + purchased
+    fun prices(purchased: Map<UUID, UnitCost>, opening: Map<UUID, UnitCost>) = (opening + purchased).mapValues { it.value.amount }
 
     /**
      * Preço de um kit: materiais pelo custo de compra, mão de obra pelos minutos publicados do roteiro e serviço externo.
@@ -76,7 +76,7 @@ object CostSimulation {
     fun quote(
         materials: List<RoutedMaterial>,
         steps: List<String>,
-        stageMinutes: Map<String, BigDecimal>,
+        stageMinutes: Map<String, Quantity>,
         input: Estimate,
         prices: Map<UUID, BigDecimal>,
         visible: CostFields,
@@ -103,11 +103,11 @@ object CostSimulation {
             val unitCost = prices[line.materialId]?.let(Money::of)
             CostLine(line.name, line.perKit.value.toPlainString(), line.unitCode, unitCost, raw[index]?.let(Money::of))
         }
-        val weighted = input.stages.map { stageMinutes.getValue(it.name) * it.rate.reais() }
+        val weighted = input.stages.map { stageMinutes.getValue(it.name).value * it.rate.reais() }
         val stages = input.stages.mapIndexed { index, stage ->
             StageCost(
                 stage.name,
-                stageMinutes.getValue(stage.name).plain(),
+                stageMinutes.getValue(stage.name).toString(),
                 stage.rate.takeIf { visible.costs },
                 Money.of(weighted[index].dividedToCents(HOUR)).takeIf { visible.costs },
             )

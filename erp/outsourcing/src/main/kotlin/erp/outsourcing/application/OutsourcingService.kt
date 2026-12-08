@@ -24,6 +24,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.Search
 import erp.shared.kernel.Shown
 import erp.shared.kernel.notFound
@@ -211,7 +212,8 @@ class OutsourcingService(
     }
 
     private fun stocked(group: GroupId, plant: PlantId, target: ReturnTarget?, pieces: Int, actor: Actor): UUID? = target?.let {
-        UUID.randomUUID().also { movement -> stock.receive(group, plant, it.material, movement, actor, pieces.toBigDecimal(), it.unit) }
+        val quantity = Quantity.of(pieces.toBigDecimal())
+        UUID.randomUUID().also { movement -> stock.receive(group, plant, it.material, movement, actor, quantity, it.unit) }
     }
 
     private fun received(plant: PlantId, order: UUID, kits: Int?, actor: Actor, actorName: String): UUID? = kits?.let {

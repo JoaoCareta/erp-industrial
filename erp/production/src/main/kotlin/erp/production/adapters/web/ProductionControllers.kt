@@ -29,9 +29,9 @@ import erp.production.domain.StageCommand
 import erp.shared.kernel.Caps
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
 import erp.shared.kernel.forbidden
-import erp.shared.kernel.plain
 import erp.shared.web.currentActor
 import erp.shared.web.integerAtLeast
 import erp.shared.web.positiveDecimal
@@ -43,6 +43,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import tools.jackson.databind.JsonNode
+import java.math.BigDecimal
 import java.util.UUID
 
 data class CreateOrder(val productId: UUID, val version: JsonNode, val quantity: JsonNode)
@@ -60,6 +61,14 @@ data class ReportInput(
 )
 
 data class CheckedKits(val quantity: JsonNode, val lost: JsonNode? = null)
+
+/**
+ * O saldo da conferência como a tela sempre o recebeu: o estoque vai como número JSON, com a escala que o razão devolve,
+ * e não como o texto da `Quantity`.
+ */
+data class FinishedTotals(val received: Int, val remaining: Int, val stock: BigDecimal, val lost: Int) {
+    constructor(balance: FinishedBalance) : this(balance.received, balance.remaining, balance.stock.value, balance.lost)
+}
 
 data class Recount(val receiptId: UUID, val revision: JsonNode, val counted: JsonNode, val reason: String)
 
@@ -157,7 +166,7 @@ class ExecutionController(private val visibility: ProductionVisibility, private 
         @PathVariable requestId: UUID,
         @RequestBody input: ReportInput,
     ): Execution {
-        val consumption = input.consumption?.let { Consumption(it.materialId, it.quantity.consumed().plain()) }
+        val consumption = input.consumption?.let { Consumption(it.materialId, Quantity.of(it.quantity.consumed())) }
         val command = StageCommand(
             input.pieceIndex.integerAtLeast(0),
             input.stepIndex.integerAtLeast(0),
@@ -187,7 +196,7 @@ class ReceiptController(private val receipts: ReceiptService, private val recoun
     @ScopedProjection
     @GetMapping("/{id}/finished-receipts")
     @RequiresAction(Permission.ORDERS_OPEN)
-    fun balance(access: PlantAccess, @PathVariable id: UUID): FinishedBalance = receipts.current(access.plant, id)
+    fun balance(access: PlantAccess, @PathVariable id: UUID): FinishedTotals = FinishedTotals(receipts.current(access.plant, id))
 
     @ScopedProjection
     @PutMapping("/{id}/finished-receipts/{requestId}")
@@ -197,14 +206,16 @@ class ReceiptController(private val receipts: ReceiptService, private val recoun
         @PathVariable id: UUID,
         @PathVariable requestId: UUID,
         @RequestBody input: CheckedKits,
-    ): FinishedBalance = receipts.receive(
-        access.plant,
-        id,
-        requestId,
-        input.quantity.integerAtLeast(0),
-        input.lost?.integerAtLeast(0) ?: 0,
-        access.actor,
-        access.actorName,
+    ): FinishedTotals = FinishedTotals(
+        receipts.receive(
+            access.plant,
+            id,
+            requestId,
+            input.quantity.integerAtLeast(0),
+            input.lost?.integerAtLeast(0) ?: 0,
+            access.actor,
+            access.actorName,
+        ),
     )
 
     @ScopedProjection

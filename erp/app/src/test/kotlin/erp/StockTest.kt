@@ -8,6 +8,7 @@ import erp.shared.adapters.persistence.one
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
 import erp.stock.api.MaterialPosted
 import erp.stock.api.OpeningCostChanged
 import erp.stock.api.ReservationLine
@@ -138,7 +139,8 @@ class StockTest @Autowired constructor(
         put("$path/opening/$opening", incoming(unit))
         for (quantity in listOf("12.000001", "17.9999990")) {
             releaseTransaction.executeWithoutResult {
-                reservations.reserve(PlantId("eduk"), UUID.randomUUID(), listOf(ReservationLine(plate, unit, quantity.toBigDecimal())))
+                val line = ReservationLine(plate, unit, Quantity.of(quantity.toBigDecimal()))
+                reservations.reserve(PlantId("eduk"), UUID.randomUUID(), listOf(line))
             }
         }
         val balance = get(path)
@@ -161,8 +163,8 @@ class StockTest @Autowired constructor(
         val order = UUID.randomUUID()
         val otherOrder = UUID.randomUUID()
         releaseTransaction.executeWithoutResult {
-            reservations.reserve(PlantId("eduk"), order, listOf(ReservationLine(plate, unit, "30".toBigDecimal())))
-            reservations.reserve(PlantId("eduk"), otherOrder, listOf(ReservationLine(plate, unit, "10".toBigDecimal())))
+            reservations.reserve(PlantId("eduk"), order, listOf(ReservationLine(plate, unit, Quantity.of("30".toBigDecimal()))))
+            reservations.reserve(PlantId("eduk"), otherOrder, listOf(ReservationLine(plate, unit, Quantity.of("10".toBigDecimal()))))
         }
         fun consume(owner: UUID, amount: String, key: UUID = UUID.randomUUID(), plant: String = "eduk") {
             releaseTransaction.executeWithoutResult {
@@ -171,7 +173,7 @@ class StockTest @Autowired constructor(
                     owner,
                     key,
                     plate,
-                    amount.toBigDecimal(),
+                    Quantity.of(amount.toBigDecimal()),
                     erp.shared.kernel.Actor("local", "operator"),
                     java.time.LocalDateTime.now(java.time.ZoneOffset.UTC),
                 )
@@ -218,7 +220,7 @@ class StockTest @Autowired constructor(
         val order = UUID.randomUUID()
         put("${path(plate)}/opening/${UUID.randomUUID()}", incoming(unit))
         releaseTransaction.executeWithoutResult {
-            reservations.reserve(PlantId("eduk"), order, listOf(ReservationLine(plate, unit, "30".toBigDecimal())))
+            reservations.reserve(PlantId("eduk"), order, listOf(ReservationLine(plate, unit, Quantity.of("30".toBigDecimal()))))
         }
         val barrier = CyclicBarrier(2)
         val outcomes = Executors.newFixedThreadPool(2).use { pool ->
@@ -233,7 +235,7 @@ class StockTest @Autowired constructor(
                                     order,
                                     UUID.randomUUID(),
                                     plate,
-                                    "20".toBigDecimal(),
+                                    Quantity.of("20".toBigDecimal()),
                                     erp.shared.kernel.Actor("local", "operator"),
                                     java.time.LocalDateTime.now(java.time.ZoneOffset.UTC),
                                 )
@@ -265,7 +267,7 @@ class StockTest @Autowired constructor(
                     reservations.reserve(
                         PlantId("eduk"),
                         UUID.randomUUID(),
-                        listOf(line, ReservationLine(first, firstUnit, "1".toBigDecimal())),
+                        listOf(line, ReservationLine(first, firstUnit, Quantity.of("1".toBigDecimal()))),
                     )
                 }
             }
@@ -274,10 +276,10 @@ class StockTest @Autowired constructor(
             assertEquals("0", get(path(second))["reserved"].stringValue())
         }
         for (invalid in listOf("0", "1000000000000", "0.0000001", "101")) {
-            rejects(ReservationLine(second, secondUnit, invalid.toBigDecimal()))
+            rejects(ReservationLine(second, secondUnit, Quantity.of(invalid.toBigDecimal())))
         }
-        rejects(ReservationLine(second, firstUnit, "1".toBigDecimal()))
-        rejects(ReservationLine(UUID.randomUUID(), secondUnit, "1".toBigDecimal()))
+        rejects(ReservationLine(second, firstUnit, Quantity.of("1".toBigDecimal())))
+        rejects(ReservationLine(UUID.randomUUID(), secondUnit, Quantity.of("1".toBigDecimal())))
     }
 
     @Test
@@ -296,7 +298,7 @@ class StockTest @Autowired constructor(
                         reservations.reserve(
                             PlantId("eduk"),
                             UUID.randomUUID(),
-                            listOf(ReservationLine(plate, unit, "30".toBigDecimal())),
+                            listOf(ReservationLine(plate, unit, Quantity.of("30".toBigDecimal()))),
                         )
                     }
                     200

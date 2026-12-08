@@ -171,6 +171,6 @@ class IndustrialCostingTest @Autowired constructor(
         buy(materials[1], "2026-11-20", "20.00")
         purchases.reverse(GroupId(group), PlantId(plant), buy(materials[1], "2026-11-25", "30.00"), admin)
         val costs = purchases.unitCosts(PlantId(plant), PriceMethod.LAST, materials.toSet())
-        assertEquals(mapOf(materials[0] to "6", materials[1] to "10"), costs.mapValues { it.value.stripTrailingZeros().toPlainString() })
+        assertEquals(mapOf(materials[0] to "6", materials[1] to "10"), costs.mapValues { it.value.toString() })
     }
 }

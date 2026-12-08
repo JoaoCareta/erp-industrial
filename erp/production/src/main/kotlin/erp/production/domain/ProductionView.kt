@@ -56,4 +56,4 @@ enum class ProductionView(
 }
 
 /** A raia Concluído recebe a peça na última etapa do roteiro inteiro, quando ela tem peças concluídas. */
-fun PieceProgress.finishes(step: StageProgress) = step == steps.last() && includesLastStep != false && step.completed != "0"
+fun PieceProgress.finishes(step: StageProgress) = step == steps.last() && includesLastStep != false && !step.completed.isZero

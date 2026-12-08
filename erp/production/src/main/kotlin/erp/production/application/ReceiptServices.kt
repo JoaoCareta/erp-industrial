@@ -18,6 +18,7 @@ import erp.production.domain.recountConflict
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
 import erp.shared.kernel.notFound
 import erp.stock.api.AssemblyStock
@@ -42,7 +43,7 @@ class ReceiptService(
 ) : KitReceiving {
     override fun balance(plant: PlantId, order: OrderView): FinishedBalance {
         val received = receipts.received(plant, order.id)
-        return FinishedBalance.of(order.quantity, received, finished.balance(plant, order.productId).available.toBigDecimal())
+        return FinishedBalance.of(order.quantity, received, Quantity.of(finished.balance(plant, order.productId).available.toBigDecimal()))
     }
 
     private fun balance(plant: PlantId, order: ProductionOrder): FinishedBalance {

@@ -184,15 +184,15 @@ class StockDomainTest {
     @Test fun aReservationChecksEveryLineAgainstTheAccountsReadAtOnce() {
         val (first, second) = listOf(id(), id()).sorted()
         val accounts = mapOf(first to ReservableAccount(unit, BigDecimal("10")), second to ReservableAccount(unit, BigDecimal("3")))
-        val lines = listOf(ReservationLine(second, unit, BigDecimal("3")), ReservationLine(first, unit, BigDecimal("4")))
+        val lines = listOf(ReservationLine(second, unit, q("3")), ReservationLine(first, unit, q("4")))
         assertEquals(listOf(first, second), reservable(lines, accounts).map { it.materialId })
         fun refused(vararg asked: ReservationLine) = assertThrows<DomainError.Conflict> { reservable(asked.toList(), accounts) }.message
-        assertEquals("Material sem saldo nesta fábrica", refused(ReservationLine(id(), unit, BigDecimal.ONE)))
-        assertEquals("A unidade de medida da ficha difere da unidade do estoque", refused(ReservationLine(first, id(), BigDecimal.ONE)))
-        assertEquals("Saldo disponível insuficiente para a reserva", refused(ReservationLine(second, unit, BigDecimal("3.000001"))))
+        assertEquals("Material sem saldo nesta fábrica", refused(ReservationLine(id(), unit, q("1"))))
+        assertEquals("A unidade de medida da ficha difere da unidade do estoque", refused(ReservationLine(first, id(), q("1"))))
+        assertEquals("Saldo disponível insuficiente para a reserva", refused(ReservationLine(second, unit, q("3.000001"))))
         assertEquals(
             "Saldo disponível insuficiente para a reserva",
-            refused(ReservationLine(first, unit, BigDecimal("6")), ReservationLine(first, unit, BigDecimal("5"))),
+            refused(ReservationLine(first, unit, q("6")), ReservationLine(first, unit, q("5"))),
         )
     }
 

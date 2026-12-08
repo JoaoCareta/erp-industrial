@@ -3,6 +3,7 @@ package erp.stock.application
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
 import erp.stock.api.Balance
 import erp.stock.api.MaterialBalance
 import erp.stock.api.MaterialStock
@@ -34,7 +35,7 @@ class MaterialWindowQueryTest {
             material: UUID,
             request: UUID,
             actor: Actor,
-            quantity: BigDecimal,
+            quantity: Quantity,
             unit: UUID,
         ): Balance = error("fora do caso")
 
@@ -53,7 +54,8 @@ class MaterialWindowQueryTest {
 
     @Test fun aWindowOfOneMaterialReadsOnlyThatMaterial() {
         fun window(material: UUID) = MaterialWindowQuery(stock, windows).between(group, plant, Instant.EPOCH, Instant.EPOCH, material)
-        assertEquals(listOf(MaterialBalance(paper.id, "Papel", "kg", "5", "2", "3", "1")), window(paper.id).rows)
+        fun q(text: String) = Quantity.of(BigDecimal(text))
+        assertEquals(listOf(MaterialBalance(paper.id, "Papel", "kg", q("5"), q("2"), q("3"), q("1"))), window(paper.id).rows)
         assertEquals(emptyList<MaterialBalance>(), window(UUID.randomUUID()).rows)
     }
 }

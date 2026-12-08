@@ -12,6 +12,7 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
 import erp.shared.kernel.Shown
+import erp.shared.kernel.UnitCost
 import erp.shared.kernel.dividedToCents
 import erp.shared.kernel.dividedToNearest
 import erp.shared.kernel.ensure
@@ -72,6 +73,18 @@ class KernelValuesTest {
         assertFalse(Quantity.of(d("0.001")).isZero)
         assertFalse(Quantity.of(d("10")).equals(Money.of(d("10"))))
         assertTrue(Quantity.of(d("0.1")) < Quantity.of(d("0.2")))
+    }
+
+    /** Volta ao 10/10, 9.4: o custo unitário viaja tipado entre os contextos, com as 12 casas da conta intermediária. */
+    @Test fun unitCostKeepsTheIntermediatePrecision() {
+        assertEquals(d("2.000000000000"), UnitCost.of(d("2")).amount)
+        assertEquals(d("0.000000000001"), UnitCost.of(d("0.0000000000005")).amount)
+        assertEquals(d("0.333333333333"), UnitCost.of(d("0.3333333333334")).amount)
+        assertEquals("0.004", UnitCost.of(d("0.004")).toString())
+        assertEquals(UnitCost.of(d("12.34")), UnitCost.of(d("12.340")))
+        assertEquals(d("12.34").hashCode(), UnitCost.of(d("12.3400")).hashCode())
+        assertNotEquals(UnitCost.of(d("12.34")), UnitCost.of(d("12.35")))
+        assertFalse(UnitCost.of(d("1")).equals(Money.of(d("1"))))
     }
 
     @Test fun decimalHelpersAndReason() {

@@ -7,6 +7,7 @@ import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Text
+import erp.shared.kernel.UnitCost
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.moneyText
@@ -97,12 +98,14 @@ object PurchaseMath {
     }
 
     /** Custo unitário por material, na unidade de referência, pela última compra ou pela média ponderada. */
-    fun unitCosts(rows: List<Purchase>, method: PriceMethod): Map<UUID, BigDecimal> =
+    fun unitCosts(rows: List<Purchase>, method: PriceMethod): Map<UUID, UnitCost> =
         rows.groupBy { it.materialId }.mapValues { (_, purchases) ->
             val first = purchases.first()
-            when (method) {
-                PriceMethod.LAST -> first.amount.per(first.quantity, Limits.UNIT_COST_SCALE)
-                PriceMethod.AVERAGE -> purchases.amount().per(purchases.quantity(), Limits.UNIT_COST_SCALE)
-            }
+            UnitCost.of(
+                when (method) {
+                    PriceMethod.LAST -> first.amount.per(first.quantity, Limits.UNIT_COST_SCALE)
+                    PriceMethod.AVERAGE -> purchases.amount().per(purchases.quantity(), Limits.UNIT_COST_SCALE)
+                },
+            )
         }
 }

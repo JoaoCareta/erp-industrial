@@ -18,6 +18,7 @@ import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.UnitCost
 import erp.shared.kernel.notFound
 import erp.stock.api.MaterialStock
 import erp.stock.api.StockMaterial
@@ -25,7 +26,6 @@ import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
-import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
 
@@ -101,7 +101,7 @@ class PurchaseService(
         )
     }
 
-    override fun unitCosts(plant: PlantId, method: PriceMethod, materials: Set<UUID>): Map<UUID, BigDecimal> =
+    override fun unitCosts(plant: PlantId, method: PriceMethod, materials: Set<UUID>): Map<UUID, UnitCost> =
         PurchaseMath.unitCosts(if (method == PriceMethod.LAST) lastPurchases(plant, materials) else standing(plant, materials), method)
 
     /** As compras não estornadas dos [materials], da mais recente para a mais antiga. */
@@ -123,7 +123,7 @@ class PurchaseService(
             return it
         }
         val movement = UUID.randomUUID()
-        stock.receive(group, plant, order.materialId, movement, actor, order.quantity.value, order.unitId)
+        stock.receive(group, plant, order.materialId, movement, actor, order.quantity, order.unitId)
         purchases.insert(plant, order, movement, UUID.randomUUID(), actor)
         events.publishEvent(PurchaseRecorded(plant, order.id))
         return stored(plant, order.id)

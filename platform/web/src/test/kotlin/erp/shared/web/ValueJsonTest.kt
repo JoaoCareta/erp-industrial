@@ -33,6 +33,13 @@ class ValueJsonTest {
         )
     }
 
+    /** Volta ao 10/10, 9.4: a quantidade gravada como texto num JSON (os materiais da OS) volta como `Quantity`. */
+    @Test fun quantityIsReadBackFromItsText() {
+        val json = JsonMapper.builder().addModule(ValueJson().kernelValues()).build()
+        assertEquals(Quantity.of(d("0.5")), json.readValue("\"0.500\"", Quantity::class.java))
+        assertEquals("\"1000\"", json.writeValueAsString(json.readValue("\"1E+3\"", Quantity::class.java)))
+    }
+
     @Test fun shownMoneyIsWrittenInBrazilianPortugueseWithThousands() {
         assertEquals("R$ 1.234,50", ShownText.text(Shown.Reais(Money.of(d("1234.5")))))
         assertEquals("R$ 1.234.567,00", ShownText.text(Shown.Reais(Money.of(d("1234567")))))

@@ -10,7 +10,6 @@ import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Shown
-import java.math.BigDecimal
 import java.time.Instant
 import java.util.Locale
 import java.util.UUID
@@ -37,8 +36,8 @@ data class OrderMaterial(
     val name: String,
     val unitId: UUID,
     val unitCode: String,
-    val perKit: String,
-    val required: String,
+    val perKit: Quantity,
+    val required: Quantity,
 )
 
 data class OrderView(
@@ -62,7 +61,7 @@ data class OrderView(
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val canSeeInternalCosts: Boolean? = null,
 )
 
-data class Consumption(val materialId: UUID, val quantity: String)
+data class Consumption(val materialId: UUID, val quantity: Quantity)
 
 data class StageReport(
     val requestId: UUID,
@@ -101,11 +100,11 @@ data class StageReportEntry(
 data class StageProgress(
     val stepIndex: Int,
     val name: String,
-    val available: String,
-    val completed: String,
+    val available: Quantity,
+    val completed: Quantity,
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val fields: List<PreviewField> = emptyList(),
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val canReport: Boolean? = null,
-    val lost: String = "0",
+    val lost: Quantity = Quantity.ZERO,
 )
 
 data class PieceProgress(
@@ -120,9 +119,9 @@ data class MaterialProgress(
     val materialId: UUID,
     val name: String,
     val unitCode: String,
-    val initial: String,
-    val consumed: String,
-    val remaining: String,
+    val initial: Quantity,
+    val consumed: Quantity,
+    val remaining: Quantity,
 )
 
 data class Execution(
@@ -144,20 +143,20 @@ data class StageCard(
     val pieceIndex: Int,
     val pieceName: String,
     val stepIndex: Int?,
-    val quantity: String,
+    val quantity: Quantity,
 )
 
 data class StageTotal(val stage: String?, val cards: List<StageCard>) {
     val cardCount get() = cards.size
 
-    /** O total de várias OS pode exceder 64 bits. O contrato transmite o inteiro em decimal, como no Kanban. */
-    val quantity get() = cards.sumOf { it.quantity.toBigInteger() }.toString()
+    /** O total de várias OS pode exceder 64 bits: a soma é decimal exata, e o contrato a leva em texto, como no Kanban. */
+    val quantity get() = cards.fold(Quantity.ZERO) { sum, card -> sum + card.quantity }
 }
 
-data class FinishedBalance(val received: Int, val remaining: Int, val stock: BigDecimal, val lost: Int = 0) {
+data class FinishedBalance(val received: Int, val remaining: Int, val stock: Quantity, val lost: Int = 0) {
     companion object {
         /** O saldo de uma OS de [ordered] kits: falta o que não foi recebido nem perdido. */
-        fun of(ordered: Int, received: Int, stock: BigDecimal, lost: Int = 0) =
+        fun of(ordered: Int, received: Int, stock: Quantity, lost: Int = 0) =
             FinishedBalance(received, ordered - received - lost, stock, lost)
     }
 }

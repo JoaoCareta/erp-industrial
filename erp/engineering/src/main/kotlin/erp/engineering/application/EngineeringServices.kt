@@ -34,6 +34,7 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.Shown
 import erp.shared.kernel.notFound
 import org.springframework.context.ApplicationEventPublisher
@@ -236,11 +237,11 @@ class PublishedSheets(private val sheets: SheetRepository) : ProductionCatalog {
     private fun PublicationSnapshot.published(productId: UUID, version: Int): ProductionSheet {
         val pieces = sheet.pieces.zip(parts) { line, part -> PublishedPiece(part.value.name, line.quantity, line.steps, line.partId) }
         val requirements = sheet.materials.zip(materials) { line, names ->
-            PublishedRequirement(line.materialId, names.material.value.name, line.unitId, names.unit.value.code, line.quantity)
+            PublishedRequirement(line.materialId, names.material.value.name, line.unitId, names.unit.value.code, Quantity.of(line.quantity))
         }
         val published = output?.let { PublishedOutput(it.materialId, it.materialCode, it.materialName, it.unitId, it.unitCode) }
         val header = PublishedProduct(productId, product.value.code, product.value.name, version, output?.unitCode)
-        return ProductionSheet(header, pieces, requirements, stageMinutes(), published)
+        return ProductionSheet(header, pieces, requirements, stageMinutes().mapValues { Quantity.of(it.value) }, published)
     }
 }
 

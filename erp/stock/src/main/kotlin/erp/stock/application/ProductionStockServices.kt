@@ -26,7 +26,6 @@ import erp.stock.domain.reservable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation.MANDATORY
 import org.springframework.transaction.annotation.Transactional
-import java.math.BigDecimal
 import java.time.Clock
 import java.time.LocalDateTime
 import java.util.UUID
@@ -39,7 +38,7 @@ class ReservationService(private val accounts: MaterialAccounts, private val res
     @Transactional(propagation = MANDATORY)
     override fun reserve(plant: PlantId, orderId: UUID, lines: List<ReservationLine>) {
         val locked = accounts.lockForReservation(plant, lines.map { it.materialId }.toSet())
-        for ((material, _, quantity) in reservable(lines, locked)) reservations.insert(plant, material, orderId, quantity)
+        for ((material, _, quantity) in reservable(lines, locked)) reservations.insert(plant, material, orderId, quantity.value)
     }
 
     /** A baixa reduz físico e reservado na mesma quantidade e vincula o movimento ao apontamento. */
@@ -49,21 +48,21 @@ class ReservationService(private val accounts: MaterialAccounts, private val res
         orderId: UUID,
         reportId: UUID,
         materialId: UUID,
-        quantity: BigDecimal,
+        quantity: Quantity,
         actor: Actor,
         occurredAt: LocalDateTime,
     ) {
-        requireLedgerQuantity(quantity)
+        requireLedgerQuantity(quantity.value)
         lockAccount(plant, materialId)
-        requireReservedConsumed(reservations.consume(plant, materialId, orderId, quantity))
+        requireReservedConsumed(reservations.consume(plant, materialId, orderId, quantity.value))
         val movement = UUID.randomUUID()
         accounts.append(
             NewMovement(
-                plant, materialId, movement, MovementKind.CONSUMPTION, quantity.negate(), actor,
+                plant, materialId, movement, MovementKind.CONSUMPTION, (-quantity).value, actor,
                 order = orderId, report = reportId, occurredAt = occurredAt,
             ),
         )
-        for ((receipt, used) in allocateLots(lots.remaining(plant, materialId), Quantity.of(quantity))) {
+        for ((receipt, used) in allocateLots(lots.remaining(plant, materialId), quantity)) {
             lots.link(plant, receipt, movement, used.value)
         }
     }
@@ -178,7 +177,7 @@ class InternalStockService(private val accounts: MaterialAccounts, private val l
     InternalProductionStock {
     override fun receipts(plant: PlantId, order: UUID): List<InternalReceipt> = lots.receipts(plant, order)
 
-    override fun available(plant: PlantId, material: UUID): BigDecimal = lots.available(plant, material)
+    override fun available(plant: PlantId, material: UUID): Quantity = Quantity.of(lots.available(plant, material))
 
     override fun consumptions(plant: PlantId, order: UUID): List<InternalUse> = lots.consumptions(plant, order)
 

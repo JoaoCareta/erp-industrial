@@ -9,6 +9,7 @@ import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
 import erp.engineering.api.ItemPhoto
 import erp.engineering.api.StockItemReference
+import erp.shared.kernel.Quantity
 import erp.shared.web.decimalText
 import erp.shared.web.materialQuantity
 import erp.stock.api.Balance
@@ -77,7 +78,7 @@ class StockController(
         @PathVariable requestId: UUID,
         @RequestBody input: IncomingStock,
     ): Balance {
-        stock.receive(access.group, access.plant, materialId, requestId, access.actor, input.amount(), input.unitId)
+        stock.receive(access.group, access.plant, materialId, requestId, access.actor, Quantity.of(input.amount()), input.unitId)
         return shown(access, materialId)
     }
 

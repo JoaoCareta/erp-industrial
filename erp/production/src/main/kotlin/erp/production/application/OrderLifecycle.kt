@@ -18,7 +18,6 @@ import erp.production.domain.ProductionOrder
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
 import erp.stock.api.AssemblyStock
 import erp.stock.api.ReservationLine
@@ -52,7 +51,7 @@ class OrderLifecycle(
         val sheet = catalog.sheet(group, productId, version)
         val materials = ProductionOrder.materials(
             sheet.materials.map {
-                MaterialNeed(it.materialId, it.name, it.unitId, it.unitCode, Quantity.of(it.perKit))
+                MaterialNeed(it.materialId, it.name, it.unitId, it.unitCode, it.perKit)
             },
             quantity,
         )
@@ -76,7 +75,7 @@ class OrderLifecycle(
     fun release(plant: PlantId, id: UUID, actor: Actor): OrderView {
         val order = orders.required(plant, id, lock = true)
         if (order.releasedAt != null) return order.view()
-        reservations.reserve(plant, id, order.materials.map { ReservationLine(it.materialId, it.unitId, it.required.toBigDecimal()) })
+        reservations.reserve(plant, id, order.materials.map { ReservationLine(it.materialId, it.unitId, it.required) })
         orders.markReleased(plant, id, actor)
         audit.record(actor, AuditedOperation.ORDER_RELEASE, "$plant/$id", "OS ${order.number}")
         events.publishEvent(OrderReleased(plant, id))

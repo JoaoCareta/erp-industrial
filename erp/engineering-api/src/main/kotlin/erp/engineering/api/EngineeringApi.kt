@@ -1,7 +1,7 @@
 package erp.engineering.api
 
 import erp.shared.kernel.GroupId
-import java.math.BigDecimal
+import erp.shared.kernel.Quantity
 import java.util.UUID
 
 /** Linguagem publicada de Engenharia: versões imutáveis das fichas e referências de material para os demais contextos. */
@@ -9,7 +9,7 @@ data class PublishedProduct(val productId: UUID, val code: String, val name: Str
 
 data class PublishedPiece(val name: String, val perKit: Int, val steps: List<String>, val partId: UUID? = null)
 
-data class PublishedRequirement(val materialId: UUID, val name: String, val unitId: UUID, val unitCode: String, val perKit: BigDecimal)
+data class PublishedRequirement(val materialId: UUID, val name: String, val unitId: UUID, val unitCode: String, val perKit: Quantity)
 
 data class PublishedOutput(
     val materialId: UUID,
@@ -26,7 +26,7 @@ data class ProductionSheet(
     val product: PublishedProduct,
     val pieces: List<PublishedPiece>,
     val materials: List<PublishedRequirement>,
-    val stageMinutes: Map<String, BigDecimal>,
+    val stageMinutes: Map<String, Quantity>,
     val output: PublishedOutput? = null,
 ) {
     /** Etapas do roteiro sem repetição, na ordem em que aparecem nas peças. */

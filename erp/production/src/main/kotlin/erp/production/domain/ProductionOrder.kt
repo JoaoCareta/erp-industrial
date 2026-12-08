@@ -16,8 +16,6 @@ import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.forbidden
 import erp.shared.kernel.isMoneyText
-import erp.shared.kernel.plain
-import java.math.BigDecimal
 import java.time.Instant
 import java.util.UUID
 
@@ -117,12 +115,12 @@ data class ProductionOrder(
         /** Soma as linhas repetidas de um material e calcula a necessidade do lote dentro da precisão do estoque. */
         fun materials(needs: List<MaterialNeed>, quantity: Int): List<OrderMaterial> = needs.groupBy { it.materialId }.map { (_, lines) ->
             val first = lines.first()
-            val perKit = lines.fold(Quantity.ZERO) { sum, line -> sum + line.perKit }.value
-            val required = perKit * quantity.toBigDecimal()
+            val perKit = lines.fold(Quantity.ZERO) { sum, line -> sum + line.perKit }
+            val required = perKit.value * quantity.toBigDecimal()
             ensureNoConflict(required.fitsMaterialLedger()) {
                 "A necessidade de ${first.name} excede a precisão do estoque. Revise a ficha ou o lote."
             }
-            OrderMaterial(first.materialId, first.name, first.unitId, first.unitCode, perKit.plain(), required.plain())
+            OrderMaterial(first.materialId, first.name, first.unitId, first.unitCode, perKit, Quantity.of(required))
         }
     }
 }

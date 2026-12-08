@@ -107,5 +107,5 @@ class StockInventoryService(
     fun photo(group: GroupId, item: UUID): ItemPhoto = catalog.photo(group, item)
 
     private fun openingCost(plant: PlantId, material: UUID): Money? =
-        openingCosts.unitCosts(plant, setOf(material))[material]?.let(Money::of)
+        openingCosts.unitCosts(plant, setOf(material))[material]?.amount?.let(Money::of)
 }

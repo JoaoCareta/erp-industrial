@@ -5,7 +5,6 @@ import erp.shared.adapters.persistence.one
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
-import erp.shared.kernel.plain
 import erp.shared.kernel.stored
 import erp.stock.api.Movement
 import erp.stock.api.MovementKind
@@ -113,7 +112,7 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
             where m.plant_id=? and m.material_id=? and m.sequence_id<? order by m.sequence_id desc limit ?""",
         { row, _ ->
             row.getLong("sequence_id") to Movement(
-                row.getObject("request_id", UUID::class.java), row.getBigDecimal("quantity").plain(),
+                row.getObject("request_id", UUID::class.java), Quantity.of(row.getBigDecimal("quantity")),
                 row.getObject("occurred_at", LocalDateTime::class.java).utc(), stored<MovementKind>(row.getString("kind")),
                 row.getObject("source_id", UUID::class.java), row.getObject("order_id", UUID::class.java),
                 row.getObject("report_id", UUID::class.java), row.getObject("receipt_id", UUID::class.java), row.getString("actor_name"),
@@ -136,7 +135,7 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
 
     override fun releases(plant: PlantId, material: UUID): List<ReservationRelease> = db.query(
         "select order_id,relinquished from stock_reservation where plant_id=? and material_id=? and relinquished>0 order by order_id",
-        { row, _ -> ReservationRelease(row.getObject("order_id", UUID::class.java), row.getBigDecimal("relinquished").plain()) },
+        { row, _ -> ReservationRelease(row.getObject("order_id", UUID::class.java), Quantity.of(row.getBigDecimal("relinquished"))) },
         plant.value,
         material,
     )

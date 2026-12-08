@@ -10,9 +10,9 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.UnitCost
 import erp.shared.kernel.notFound
 import erp.shared.kernel.pageCursor
-import erp.shared.kernel.plain
 import erp.stock.api.Balance
 import erp.stock.api.MaterialBalance
 import erp.stock.api.MaterialBalances
@@ -92,8 +92,8 @@ class MaterialLedgerService(
         post(group, plant, material, Posting.Incoming(request, MovementKind.OPENING, Quantity.of(quantity), unit), actor)
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    override fun receive(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: BigDecimal, unit: UUID) =
-        post(group, plant, material, Posting.Incoming(request, MovementKind.RECEIPT, Quantity.of(quantity), unit), actor)
+    override fun receive(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: Quantity, unit: UUID) =
+        post(group, plant, material, Posting.Incoming(request, MovementKind.RECEIPT, quantity, unit), actor)
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     override fun reverse(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, source: UUID): Balance =
@@ -101,7 +101,7 @@ class MaterialLedgerService(
 
     override fun reversedMovements(plant: PlantId, among: Collection<UUID>): Set<UUID> = accounts.reversedSources(plant, among)
 
-    override fun unitCosts(plant: PlantId, materials: Set<UUID>) = costs.stored(plant, materials)
+    override fun unitCosts(plant: PlantId, materials: Set<UUID>) = costs.stored(plant, materials).mapValues { UnitCost.of(it.value) }
 
     /**
      * Grava o custo do inventário inicial sob o bloqueio da conta, que nasce no primeiro lançamento: sem ele não há estoque a
@@ -169,13 +169,13 @@ class MaterialLedgerService(
     /** Saldo somado no banco e uma página do extrato, a partir da sequência [before] (a primeira página quando nulo). */
     private fun statement(plant: PlantId, account: StockAccount, before: Long? = null): Balance {
         val material = account.materialId
-        val physical = accounts.physical(plant, material)
-        val reserved = accounts.reserved(plant, material)
+        val physical = Quantity.of(accounts.physical(plant, material))
+        val reserved = Quantity.of(accounts.reserved(plant, material))
         val page = Page.of(accounts.movementPage(plant, material, before, Page.SIZE + 1)) { listOf(it.first) }
         return Balance(
-            physical.plain(),
-            reserved.plain(),
-            MaterialLedger.available(Quantity.of(physical), Quantity.of(reserved)).toString(),
+            physical,
+            reserved,
+            MaterialLedger.available(physical, reserved),
             account.unitCode,
             page.items.map { it.second },
             accounts.releases(plant, material),
@@ -198,17 +198,16 @@ class MaterialWindowQuery(private val stock: MaterialStock, private val windows:
         val items = if (material == null) stock.list(group, plant) else listOfNotNull(stock.listed(group, plant, material))
         val rows = items.map { item ->
             val totals = ledger.getOrDefault(item.id, untouched)
-            val physical = totals.physical
-            val consumed = totals.consumed
-            val reserved = held[item.id] ?: BigDecimal.ZERO
+            val physical = Quantity.of(totals.physical)
+            val reserved = Quantity.of(held[item.id] ?: BigDecimal.ZERO)
             MaterialBalance(
                 item.id,
                 item.name,
                 item.unitCode,
-                physical.plain(),
-                reserved.plain(),
-                MaterialLedger.available(Quantity.of(physical), Quantity.of(reserved)).toString(),
-                consumed.plain(),
+                physical,
+                reserved,
+                MaterialLedger.available(physical, reserved),
+                Quantity.of(totals.consumed),
             )
         }
         return MaterialWindow(rows, ledger.values.mapNotNull { it.firstConsumptionAt }.minOrNull())

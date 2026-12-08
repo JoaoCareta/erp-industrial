@@ -746,6 +746,7 @@ class|erp.production.adapters.web.CheckedKits
 class|erp.production.adapters.web.CloseOrder
 class|erp.production.adapters.web.CreateOrder
 class|erp.production.adapters.web.ExecutionController
+class|erp.production.adapters.web.FinishedTotals
 class|erp.production.adapters.web.ProductionOrderController
 class|erp.production.adapters.web.ReasonInput
 class|erp.production.adapters.web.ReceiptController
@@ -934,6 +935,8 @@ class|erp.shared.kernel.Shown$Plain
 class|erp.shared.kernel.Shown$Reach
 class|erp.shared.kernel.Shown$Reais
 class|erp.shared.kernel.Text
+class|erp.shared.kernel.UnitCost
+class|erp.shared.kernel.UnitCost$Companion
 class|erp.shared.kernel.ValuesKt
 class|erp.shared.web.ClientAddress
 class|erp.shared.web.DirectoryStatus
@@ -941,6 +944,7 @@ class|erp.shared.web.ErrorBody
 class|erp.shared.web.ErrorHandler
 class|erp.shared.web.ErrorHandler$Companion
 class|erp.shared.web.PublicRoute
+class|erp.shared.web.QuantityText
 class|erp.shared.web.ReadLimits
 class|erp.shared.web.Readiness
 class|erp.shared.web.RoutesKt

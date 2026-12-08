@@ -31,15 +31,16 @@ import java.util.UUID
 
 @Tag("unit")
 class StageProjectionTest {
-    private val cut = StageProgress(0, "Corte", "4", "2")
-    private val paint = StageProgress(1, "Pintura", "2", "1")
-    private val assembly = StageProgress(2, "Montagem", "1", "0")
+    private fun q(text: String) = Quantity.of(text.toBigDecimal())
+    private val cut = StageProgress(0, "Corte", q("4"), q("2"))
+    private val paint = StageProgress(1, "Pintura", q("2"), q("1"))
+    private val assembly = StageProgress(2, "Montagem", q("1"), q("0"))
     private val piece = PieceProgress(0, "Roda", Quantity.of(6.toBigDecimal()), listOf(cut, paint, assembly))
     private fun report(step: Int) = StageReport(UUID.randomUUID(), 0, step, 1, null, "Pessoa de teste", Instant.EPOCH)
     private val work = Execution(
         UUID.randomUUID(), 7, "Carrinho", 6, 1, listOf(piece),
         listOf(
-            MaterialProgress(UUID.randomUUID(), "MDF", "pl", "1", "1", "0"),
+            MaterialProgress(UUID.randomUUID(), "MDF", "pl", q("1"), q("1"), q("0")),
         ),
         listOf(report(0), report(1)), productId = UUID.randomUUID(),
     )
@@ -80,7 +81,7 @@ class StageProjectionTest {
     private val order = OrderView(
         UUID.randomUUID(), 7, UUID.randomUUID(), "KIT", "Carrinho", 1, 6, Instant.EPOCH, Instant.EPOCH,
         listOf(OrderPiece("Roda", 4, listOf("Corte", "Pintura")), OrderPiece("Eixo", 1, listOf("Corte"))),
-        listOf(OrderMaterial(UUID.randomUUID(), "MDF", UUID.randomUUID(), "pl", "1", "6")),
+        listOf(OrderMaterial(UUID.randomUUID(), "MDF", UUID.randomUUID(), "pl", q("1"), q("6"))),
         closureReason = "Concluída", output = output, status = OrderStatus.CLOSED,
     )
 
@@ -107,7 +108,7 @@ class StageProjectionTest {
     }
 
     @Test fun onlyTheWholeUnitSeesMaterialConsumption() {
-        val used = report(1).copy(consumption = Consumption(UUID.randomUUID(), "2"))
+        val used = report(1).copy(consumption = Consumption(UUID.randomUUID(), q("2")))
         val withUse = work.copy(reports = listOf(used))
         assertNull(StageProjection(labels, false, { it == "paint" }, { _, _ -> true }).execution(withUse)?.reports?.single()?.consumption)
         assertEquals(used, StageProjection(labels, true, { true }, { _, _ -> true }).execution(withUse)?.reports?.single())
@@ -149,7 +150,7 @@ class StageProjectionTest {
 
     /** Quem alcança só alguns setores aponta somente nas etapas desses setores, sem consumo de material da OS inteira. */
     @Test fun aPartialReporterReportsOnlyInItsSectorsAndWithoutConsumption() {
-        val use = Consumption(UUID.randomUUID(), "2")
+        val use = Consumption(UUID.randomUUID(), q("2"))
         fun command(piece: Int, step: Int, consumption: Consumption? = null) = StageCommand(piece, step, 1, consumption)
         val all = scope(true)
         val whole = ProductionView.BOARD.projection(labels, all, all)
@@ -173,7 +174,7 @@ class StageProjectionTest {
 
     /** A raia Concluído recebe a peça na última etapa do roteiro inteiro, quando ela tem peças concluídas. */
     @Test fun aPieceFinishesOnTheLastStepOfTheWholeRouting() {
-        val done = assembly.copy(completed = "1")
+        val done = assembly.copy(completed = q("1"))
         assertTrue(piece.copy(steps = listOf(cut, paint, done)).finishes(done))
         assertFalse(piece.finishes(assembly))
         assertFalse(piece.finishes(paint))

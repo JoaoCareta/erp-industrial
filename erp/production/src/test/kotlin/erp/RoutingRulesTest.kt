@@ -28,7 +28,7 @@ import java.util.UUID
 @Tag("unit")
 class RoutingRulesTest {
     private val now = Instant.parse("2026-12-02T12:00:00Z")
-    private val mdf = OrderMaterial(UUID.randomUUID(), "MDF", UUID.randomUUID(), "pl", "0.5", "5")
+    private val mdf = OrderMaterial(UUID.randomUUID(), "MDF", UUID.randomUUID(), "pl", q("0.5"), q("5"))
     private val order = ProductionOrder(
         UUID.randomUUID(), 7, UUID.randomUUID(), "VN1", "Vila", 1, 10, now, now,
         listOf(OrderPiece("Casinha", 2, listOf("Corte", "Pintura")), OrderPiece("Roda", 1, listOf("Corte"))), listOf(mdf),
@@ -39,7 +39,7 @@ class RoutingRulesTest {
         piece,
         step,
         quantity,
-        used?.let { Consumption(mdf.materialId, it) },
+        used?.let { Consumption(mdf.materialId, q(it)) },
         "Ana",
         now,
         lost,
@@ -55,6 +55,8 @@ class RoutingRulesTest {
 
     private fun pieces(count: Long) = Quantity.of(count.toBigDecimal())
 
+    private fun q(text: String) = Quantity.of(text.toBigDecimal())
+
     @Test fun eachStepReceivesWhatThePreviousOneCompleted() {
         val expected = Execution(
             order.id, 7, "Vila", 10, 1,
@@ -63,27 +65,30 @@ class RoutingRulesTest {
                     0,
                     "Casinha",
                     pieces(20),
-                    listOf(StageProgress(0, "Corte", "6", "12", lost = "2"), StageProgress(1, "Pintura", "7", "5", lost = "0")),
+                    listOf(
+                        StageProgress(0, "Corte", q("6"), q("12"), lost = q("2")),
+                        StageProgress(1, "Pintura", q("7"), q("5"), lost = q("0")),
+                    ),
                 ),
-                PieceProgress(1, "Roda", pieces(10), listOf(StageProgress(0, "Corte", "0", "10", lost = "0"))),
+                PieceProgress(1, "Roda", pieces(10), listOf(StageProgress(0, "Corte", q("0"), q("10"), lost = q("0")))),
             ),
-            listOf(MaterialProgress(mdf.materialId, "MDF", "pl", "5", "2", "3")),
+            listOf(MaterialProgress(mdf.materialId, "MDF", "pl", q("5"), q("2"), q("3"))),
             reports,
             productId = order.productId,
         )
         assertEquals(expected, before)
-        assertEquals("0", RoutingProgress.of(order.copy(closedAt = now), reports).materials.single().remaining)
+        assertEquals(Quantity.ZERO, RoutingProgress.of(order.copy(closedAt = now), reports).materials.single().remaining)
         conflict { RoutingProgress.of(order.copy(releasedAt = null), reports) }
     }
 
     @Test fun reportsStayWithinTheStepBalance() {
         assertTrue(accepts(StageCommand(0, 0, 0, null, lost = 1)))
-        assertTrue(accepts(StageCommand(0, 0, 4, Consumption(mdf.materialId, "1"), lost = 2)))
+        assertTrue(accepts(StageCommand(0, 0, 4, Consumption(mdf.materialId, q("1")), lost = 2)))
         assertTrue(accepts(StageCommand(0, 1, 7, null)))
         conflict { accepts(StageCommand(0, 0, 5, null, lost = 2)) }
         conflict { accepts(StageCommand(0, 1, 8, null)) }
         conflict { accepts(StageCommand(1, 0, 1, null)) }
-        conflict { accepts(StageCommand(0, 0, 1, Consumption(UUID.randomUUID(), "1"))) }
+        conflict { accepts(StageCommand(0, 0, 1, Consumption(UUID.randomUUID(), q("1")))) }
         conflict { accepts(StageCommand(0, 0, 1, null), on = order.copy(closedAt = now)) }
         for (wrong in listOf(StageCommand(0, 0, 0, null), StageCommand(0, 0, -1, null, 2), StageCommand(0, 0, 2, null, -1))) {
             assertThrows<DomainError.Invalid> { accepts(wrong) }
@@ -102,7 +107,7 @@ class RoutingRulesTest {
     }
 
     @Test fun kanbanColumnsFollowTheRouteAndCollectFinishedPieces() {
-        fun card(piece: Int, name: String, step: Int?, quantity: String) = StageCard(order.id, 7, piece, name, step, quantity)
+        fun card(piece: Int, name: String, step: Int?, quantity: String) = StageCard(order.id, 7, piece, name, step, q(quantity))
         val columns = RoutingProgress.columns(listOf(before))
         assertEquals(
             listOf(
@@ -112,7 +117,7 @@ class RoutingRulesTest {
             ),
             columns,
         )
-        assertEquals("15" to 2, columns.last().quantity to columns.last().cardCount)
+        assertEquals("15" to 2, columns.last().quantity.toString() to columns.last().cardCount)
         assertEquals(emptyList<StageTotal>(), RoutingProgress.columns(emptyList()))
         // Uma peça sem etapas visíveis não gera cartão de concluídas.
         val hidden = before.pieces.first().copy(pieceIndex = 2, steps = emptyList())

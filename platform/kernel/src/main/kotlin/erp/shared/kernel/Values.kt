@@ -115,6 +115,23 @@ class Quantity private constructor(val value: BigDecimal) : Comparable<Quantity>
     }
 }
 
+/**
+ * Custo unitário em reais com a precisão intermediária ([Limits.UNIT_COST_SCALE] casas, meio para cima), antes do
+ * arredondamento final a centavos (`Money.of`, ADR 0008). É o que Compras e o Estoque publicam para a simulação de custos.
+ * Iguais pelo valor, não pela escala.
+ */
+class UnitCost private constructor(val amount: BigDecimal) {
+    override fun equals(other: Any?) = other is UnitCost && amount.compareTo(other.amount) == 0
+
+    override fun hashCode() = amount.stripTrailingZeros().hashCode()
+
+    override fun toString() = amount.plain()
+
+    companion object {
+        fun of(amount: BigDecimal) = UnitCost(amount.setScale(Limits.UNIT_COST_SCALE, RoundingMode.HALF_UP))
+    }
+}
+
 /** Percentual em pontos-base: 10.000 pontos são 100%. No contrato, o número inteiro de pontos. */
 @JvmInline
 value class BasisPoints(val value: Long) {

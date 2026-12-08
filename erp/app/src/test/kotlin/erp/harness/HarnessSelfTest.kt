@@ -146,7 +146,7 @@ class HarnessSelfTest {
             ),
         )
         val result = "interface Prices {\n    fun referencePrice(product: UUID): BigDecimal?\n" +
-            "    fun unitCosts(ids: Set<UUID>): Map<UUID, BigDecimal>\n}\n"
+            "    fun unitCosts(ids: Set<UUID>): Map<UUID, UnitCost>\n}\n"
         assertEquals(
             listOf("Prices.kt: fun referencePrice(product: UUID): BigDecimal?"),
             BoundariesTest.moneyTravelsTypedInContracts(listOf(file("erp/costs-api/src/main/kotlin/Prices.kt", result))),
@@ -157,6 +157,23 @@ class HarnessSelfTest {
             listOf("Terms.kt: data class Terms(val price: String?, val fixed: Long?)"),
             BoundariesTest.moneyTravelsTypedInContracts(listOf(file("erp/sales/src/main/kotlin/Terms.kt", response))),
         )
+    }
+
+    /** Volta ao 10/10, 9.4: no contrato, nenhum `BigDecimal` (nem dentro de um genérico) e nenhuma quantidade em texto. */
+    @Test fun decimalsTravelTypedInContracts() {
+        val text = "data class Requirement(val perKit: BigDecimal)\n" +
+            "data class Release(val quantity: String?, val unitCode: String)\n" +
+            "fun interface Costs {\n    fun unitCosts(ids: Set<UUID>): Map<UUID, BigDecimal>\n}\n" +
+            "data class Window(val stageMinutes: Map<String, Quantity>, val available: Quantity, val costs: Map<UUID, UnitCost>)\n"
+        val violations = listOf(
+            "Line.kt: data class Requirement(val perKit: BigDecimal)",
+            "Line.kt: data class Release(val quantity: String?, val unitCode: String)",
+            "Line.kt: fun unitCosts(ids: Set<UUID>): Map<UUID, BigDecimal>",
+        )
+        assertEquals(violations, BoundariesTest.decimalsTravelTypedInContracts(listOf(file("erp/stock-api/src/main/kotlin/Line.kt", text))))
+        // Dentro do módulo, fora do contrato, a conta continua em BigDecimal.
+        val inside = listOf(file("erp/stock/src/main/kotlin/Line.kt", text))
+        assertEquals(emptyList<String>(), BoundariesTest.decimalsTravelTypedInContracts(inside))
     }
 
     @Test fun moneyTextLivesInTheKernel() = assertCites(
