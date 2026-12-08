@@ -2,6 +2,8 @@ package erp
 
 import erp.engineering.adapters.web.RevisionRequest
 import erp.engineering.adapters.web.SubproductEditRequest
+import erp.engineering.api.CompositionCatalog
+import erp.engineering.api.CompositionInput
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.SheetVersion
 import erp.engineering.api.StockCatalog
@@ -19,6 +21,8 @@ import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.IN_CHUNK
+import erp.shared.kernel.Quantity
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -47,6 +51,7 @@ class SubproductSheetFlowTest @Autowired constructor(
     val sheets: SheetService,
     val production: ProductionCatalog,
     val stock: StockCatalog,
+    val compositions: CompositionCatalog,
     val db: JdbcTemplate,
 ) {
     private val group = GroupId("mundo-eduk")
@@ -181,5 +186,21 @@ class SubproductSheetFlowTest @Autowired constructor(
         refused(deleting(), 409, "Tinta branca-$code está em uma ficha técnica. Desative o cadastro em vez de excluí-lo")
         ok(post("$path/drafts/${draft.id}/publication", RevisionRequest(draft.revision)))
         refused(deleting(), 409, "Tinta branca-$code está em uma ficha técnica. Desative o cadastro em vez de excluí-lo")
+    }
+
+    /** Composição, 2.3: a porta entrega a última versão publicada de cada subproduto pedido, com os nomes da publicação. */
+    @Test fun theCompositionIsTheLastPublishedSubproductSheet() {
+        val product = publishBoth()
+        val draft: SubproductDraft = json.readValue(ok(post("$path/drafts", sheet.copy(materials = listOf(line(raw, "2"))))))
+        assertEquals("2", ok(post("$path/drafts/${draft.id}/publication", RevisionRequest(draft.revision))))
+        // Mais ids que um lote do IN: a leitura vai em pedaços, e o que não é subproduto publicado fica de fora.
+        val asked = (1..IN_CHUNK).map { UUID.randomUUID() }.toSet() + painted.id + product.id + raw.id
+        val composition = compositions.compositions(group, asked)
+        assertEquals(setOf(painted.id), composition.keys)
+        val last = composition.getValue(painted.id)
+        assertEquals(2, last.version)
+        val input = CompositionInput(raw.id, raw.value.code, "Placa crua", plate.id, plate.value.code, Quantity.of(2.toBigDecimal()))
+        assertEquals(listOf(input), last.inputs)
+        assertEquals(mapOf("Pintura" to Quantity.of(BigDecimal.TEN)), last.stageMinutes)
     }
 }

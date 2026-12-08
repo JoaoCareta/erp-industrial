@@ -2,11 +2,13 @@ package erp.engineering.adapters.persistence
 
 import erp.engineering.application.PublicationAuthor
 import erp.engineering.application.PublicationRecord
+import erp.engineering.application.StoredPublication
 import erp.engineering.application.SubproductSheetRepository
 import erp.engineering.domain.SubproductDraft
 import erp.engineering.domain.SubproductSheet
 import erp.engineering.domain.SubproductSnapshot
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.IN_CHUNK
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.stereotype.Repository
@@ -57,4 +59,22 @@ class JdbcSubproductSheetRepository(private val db: JdbcTemplate, private val js
         subproduct,
         version,
     ).firstOrNull()
+
+    override fun latest(group: GroupId, subproducts: Collection<UUID>): List<StoredPublication<SubproductSnapshot>> = subproducts
+        .chunked(IN_CHUNK)
+        .flatMap { chunk ->
+            db.query(
+                """select p.product_id,p.version,p.body $owned and p.product_id in (${chunk.joinToString(",") { "?" }})
+                   and p.version=(select max(v.version) from publication v where v.product_id=p.product_id)""",
+                { row, _ ->
+                    StoredPublication(
+                        row.getObject("product_id", UUID::class.java),
+                        row.getInt("version"),
+                        snapshots.readValue<SubproductSnapshot>(row.getString("body")),
+                    )
+                },
+                group.value,
+                *chunk.toTypedArray(),
+            )
+        }
 }

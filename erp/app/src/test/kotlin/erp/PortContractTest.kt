@@ -4,6 +4,7 @@ import erp.access.api.AccountNames
 import erp.access.api.PlantSector
 import erp.access.api.PlantSectors
 import erp.costs.api.SalesChannelDirectory
+import erp.engineering.api.CompositionCatalog
 import erp.engineering.api.StockCatalog
 import erp.engineering.api.StockedMaterials
 import erp.outsourcing.api.PendingServices
@@ -51,6 +52,7 @@ class PortContractTest @Autowired constructor(
     private val completed: CompletedParts,
     private val parts: PartStock,
     private val partCatalog: StockCatalog,
+    private val compositions: CompositionCatalog,
     private val services: PendingServices,
     private val sectors: PlantSectors,
     private val accounts: AccountNames,
@@ -106,6 +108,13 @@ class PortContractTest @Autowired constructor(
         assertEquals(emptyMap<UUID, Any>(), parts.balances(group, plant))
         assertEquals(emptyMap<UUID, Any>(), parts.balances(group, plant, setOf(UUID.randomUUID())))
         assertEquals(emptyList<Any>(), partCatalog.parts(group, setOf(UUID.randomUUID())))
+    }
+
+    /** Custos trata o item sem ficha publicada como sem composição: ele fica fora do mapa, e o custo fica indeterminado. */
+    @Test fun compositionsOmitItemsWithoutAPublishedSheet() {
+        val group = GroupId("mundo-eduk")
+        assertEquals(emptyMap<UUID, Any>(), compositions.compositions(group, emptySet()))
+        assertEquals(emptyMap<UUID, Any>(), compositions.compositions(group, setOf(UUID.randomUUID())))
     }
 
     @Test fun pendingServicesAreEmptyWithoutLots() = assertTrue(services.groups(plant).isEmpty())

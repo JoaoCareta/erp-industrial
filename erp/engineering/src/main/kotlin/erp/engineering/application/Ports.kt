@@ -112,6 +112,9 @@ interface SubproductSheetRepository {
     fun versions(group: GroupId, subproduct: UUID): List<Int>
 
     fun publication(group: GroupId, subproduct: UUID, version: Int): PublicationRecord<SubproductSnapshot>?
+
+    /** A última versão publicada de cada um dos [subproducts] do grupo, em lotes de `IN_CHUNK`. */
+    fun latest(group: GroupId, subproducts: Collection<UUID>): List<StoredPublication<SubproductSnapshot>>
 }
 
 data class PublishedProductRow(val productId: UUID, val version: Int, val code: String, val name: String, val outputUnit: String?)
