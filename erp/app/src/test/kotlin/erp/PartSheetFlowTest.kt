@@ -222,6 +222,6 @@ class PartSheetFlowTest @Autowired constructor(
         val edited = sheet.copy(piecesPerPlate = 30)
         ok(put("$path/drafts/${saved.id}", edit(1, edited)))
         val thirty = Quantity.of(BigDecimal.ONE.divide(30.toBigDecimal(), MathContext.DECIMAL128))
-        assertEquals(thirty, compositions.draft(group, chalet.id, saved.id).inputs[0].perUnit)
+        assertEquals(thirty, compositions.composition(group, chalet.id, saved.id).inputs[0].perUnit)
     }
 }

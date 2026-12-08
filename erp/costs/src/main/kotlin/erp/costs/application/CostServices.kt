@@ -17,8 +17,8 @@ import erp.costs.domain.InternalEstimate
 import erp.costs.domain.InternalValuation
 import erp.costs.domain.LotUse
 import erp.costs.domain.Quote
-import erp.costs.domain.RoutedMaterial
 import erp.costs.domain.StageRates
+import erp.engineering.api.CompositionCatalog
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.PublishedProduct
 import erp.production.api.InternalCostGate
@@ -77,6 +77,7 @@ class CostingService(
     private val plants: PlantLock,
     private val events: ApplicationEventPublisher,
     private val itemCosts: ItemCostService,
+    private val compositions: CompositionCatalog,
 ) {
     fun products(group: GroupId): List<PublishedProduct> = sheets.products(group)
 
@@ -85,13 +86,14 @@ class CostingService(
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun simulate(group: GroupId, plant: PlantId, product: UUID, version: Int, input: Estimate, visible: CostFields): Quote {
         val sheet = sheets.sheet(group, product, version)
-        val materials = sheet.materials.map { RoutedMaterial(it.materialId, it.name, it.unitCode, it.perKit) }
+        // A conta usa a precisão cheia da versão (composição, 4.4): a ficha da OS leva a quantidade com as seis casas do estoque.
+        val (materials, minutes) = CostSimulation.routed(compositions.kit(group, product, version))
         // Sem custos visíveis a simulação não lê os preços de Compras: nenhum valor derivado deles chega à resposta.
         val method = keyed<PriceMethod>(input.method)?.takeIf { visible.costs }
         val ids = materials.map { it.materialId }.toSet()
         val unitCosts = method?.let { prices.unitCosts(plant, it, ids) }.orEmpty().mapValues { it.value.amount }
         val calculated = method?.let { itemCosts.calculated(group, plant, it, ids) }.orEmpty()
-        return CostSimulation.quote(materials, sheet.steps(), sheet.stageMinutes, input, unitCosts, visible, calculated)
+        return CostSimulation.quote(materials, sheet.steps(), minutes, input, unitCosts, visible, calculated)
     }
 
     /** Taxas gravadas da fábrica; quem não vê custos ([visible]) recebe a lista vazia, sem consulta. */

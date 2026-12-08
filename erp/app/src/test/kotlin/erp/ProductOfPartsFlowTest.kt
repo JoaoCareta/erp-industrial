@@ -24,6 +24,7 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
 import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -151,5 +152,56 @@ class ProductOfPartsFlowTest @Autowired constructor(
         publishPart(house, 49)
         catalog.save(group, Kind.PART, house.value.copy(active = false), house.id)
         refused(publication(draft), 400, "Cadastro inativo: ${house.value.code}")
+    }
+
+    private fun put(path: String, body: Any) = ok(
+        mvc.put(path) {
+            with(admin)
+            contentType = MediaType.APPLICATION_JSON
+            content = json.writeValueAsString(body)
+        }.andReturn().response,
+    )
+
+    private fun price(material: Item, unitPrice: String) = put("$units/purchases/prices/${material.id}", mapOf("unitPrice" to unitPrice))
+
+    private fun cost(draft: UUID? = null): JsonNode =
+        read("$units/costs/items/${product.id}?method=last" + draft?.let { "&draft=$it" }.orEmpty())["cost"]
+
+    private fun simulated(version: Int): JsonNode {
+        val estimate = mapOf("method" to "last", "stages" to listOf(mapOf("name" to "Corte Laser", "rate" to "0")), "external" to "0")
+        return ok(send("$units/costs/products/${product.id}/versions/$version/simulation", estimate))
+    }
+
+    /**
+     * Composição, 4.4: o custo do kit do plano é R$ 5,14, com uma linha por peça e por item direto, e a simulação, que soma os
+     * materiais e os minutos do kit, dá o mesmo; a tinta a R$ 40,00 leva os dois a R$ 5,24, sem republicar nenhuma ficha. O
+     * rascunho salvo também tem custo antes de publicar.
+     */
+    @Test fun theKitOfThePlanCostsTheSameByItsPartsAndInTheSimulation() {
+        val version = publishPlan()
+        // O exemplo do plano é só de materiais: o corte das peças entra a R$ 0,00/h.
+        put("$units/costs/stage-rates", mapOf("Corte Laser" to "0"))
+        price(raw, "39.60")
+        price(paint, "30")
+        price(carton, "2")
+        val kit = cost()
+        assertEquals("5.14", kit["total"].stringValue())
+        val lines = kit["inputs"].values().map { line -> listOf("name", "quantity", "unitCost", "amount").map { line[it].stringValue() } }
+        assertEquals(
+            listOf(
+                listOf("Chalé A Branca", "1", "1.34", "1.34"),
+                listOf("Casinha Branca", "2", "0.90", "1.80"),
+                listOf("Caixa", "1", "2.00", "2.00"),
+            ),
+            lines,
+        )
+        assertEquals(listOf(true, true, false), kit["inputs"].values().map { it["unitCode"].isNull })
+        val quote = simulated(version)
+        assertEquals("5.14", quote["materialTotal"].stringValue())
+        assertEquals(listOf("0.071119", "1"), quote["materials"].values().map { it["quantity"].stringValue() })
+        price(paint, "40")
+        assertEquals(listOf("5.24", "5.24"), listOf(cost()["total"].stringValue(), simulated(version)["materialTotal"].stringValue()))
+        val twoChalets = mapOf("pieces" to listOf(mapOf("partId" to chalet.id, "quantity" to 2), mapOf("partId" to house.id, "quantity" to 2)))
+        assertEquals("6.62", cost(draft(twoChalets + mapOf("materials" to kit()["materials"])))["total"].stringValue())
     }
 }

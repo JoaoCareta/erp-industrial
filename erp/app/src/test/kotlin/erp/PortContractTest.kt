@@ -125,10 +125,16 @@ class PortContractTest @Autowired constructor(
         val part = catalog.save(group, Kind.PART, ItemInput("PECA-${UUID.randomUUID().toString().take(8)}", "Peça sem ficha"), null).id
         assertEquals(emptyMap<UUID, Any>(), compositions.compositions(group, emptySet()))
         assertEquals(emptyMap<UUID, Any>(), compositions.compositions(group, setOf(UUID.randomUUID(), part)))
-        // O custo do rascunho salvo: sem o rascunho, ausente; o item que não é subproduto nem peça não tem ficha.
-        val missing = assertThrows<DomainError.NotFound> { compositions.draft(group, UUID.randomUUID(), UUID.randomUUID()) }
+        // O custo do rascunho salvo: sem o rascunho, ausente; o item que não é subproduto, peça nem produto não tem ficha.
+        val missing = assertThrows<DomainError.NotFound> { compositions.composition(group, UUID.randomUUID(), UUID.randomUUID()) }
         assertEquals("Cadastro ausente: subproduto", missing.message)
-        assertEquals("Rascunho ausente", assertThrows<DomainError.NotFound> { compositions.draft(group, part, UUID.randomUUID()) }.message)
+        val draft = assertThrows<DomainError.NotFound> { compositions.composition(group, part, UUID.randomUUID()) }
+        assertEquals("Rascunho ausente", draft.message)
+        // Sem ficha publicada, nem a última versão: o custo fica indeterminado, e a versão pedida ao kit, ausente.
+        val unpublished = assertThrows<DomainError.NotFound> { compositions.composition(group, part, null) }
+        assertEquals("Ficha publicada ausente", unpublished.message)
+        val version = assertThrows<DomainError.NotFound> { compositions.kit(group, UUID.randomUUID(), 1) }
+        assertEquals("Versão publicada ausente", version.message)
     }
 
     @Test fun pendingServicesAreEmptyWithoutLots() = assertTrue(services.groups(plant).isEmpty())

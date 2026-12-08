@@ -10272,7 +10272,9 @@
             "type": "string"
           },
           "unitCode": {
-            "type": "string"
+            "type": "string",
+            "nullable": true,
+            "description": "Nulo na linha da peça do kit (composição, 4.4), que não tem unidade"
           },
           "quantity": {
             "type": "string",

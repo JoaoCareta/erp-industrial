@@ -158,7 +158,7 @@ class SheetService(
         return snapshot.freezing(partSheets.latest(group, parts).associate { it.product to PartVersion(it.version, it.snapshot) })
     }
 
-    private fun lockDraft(product: UUID, id: UUID) = sheets.lockDraft(product, id) ?: notFound("Rascunho ausente")
+    private fun lockDraft(product: UUID, id: UUID) = sheets.draft(product, id, lock = true) ?: notFound("Rascunho ausente")
 
     @Transactional
     fun create(group: GroupId, product: UUID, sheet: Sheet): Draft {
@@ -211,6 +211,16 @@ class SheetService(
         sheets.publish(product, version, id, PublicationAuthor(actor.subject, actor.issuer, authorName), snapshot)
         events.publishEvent(CatalogChanged(group))
         return version
+    }
+
+    /**
+     * A cópia que o rascunho salvo [id] publicaria agora, conferida com os cadastros de hoje e com a última ficha publicada de
+     * cada peça, para o custo e o calculado do kit antes de publicar (composição, 4.4 e 4.8).
+     */
+    fun draftSnapshot(group: GroupId, product: UUID, id: UUID): PublicationSnapshot {
+        catalog.get(group, product, Kind.PRODUCT)
+        val draft = sheets.draft(product, id, lock = false) ?: notFound("Rascunho ausente")
+        return frozen(group, snapshot(group, product, draft.sheet))
     }
 
     fun versions(group: GroupId, product: UUID) = sheets.versions(group, product)

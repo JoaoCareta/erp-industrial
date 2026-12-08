@@ -1,5 +1,6 @@
 package erp.costs.domain
 
+import erp.engineering.api.ItemComposition
 import erp.purchasing.api.PriceMethod
 import erp.shared.kernel.BasisPoints
 import erp.shared.kernel.Caps
@@ -14,8 +15,10 @@ import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.isMoneyText
 import erp.shared.kernel.keyed
 import erp.shared.kernel.moneyText
+import erp.shared.kernel.plain
 import java.math.BigDecimal
 import java.math.MathContext
+import java.math.RoundingMode
 import java.util.UUID
 
 data class StageRate(val name: String, val minutes: String? = null, val rate: String)
@@ -71,6 +74,30 @@ private fun String.reais() = moneyText(this, Caps.UNIT_PRICE) { "Informe valores
 
 object CostSimulation {
     /**
+     * Os materiais e os minutos por kit da versão [kit], com a precisão cheia (composição, 4.4): os itens diretos e, de cada
+     * peça pela ficha congelada ([ItemComposition.parts]), a quantidade por kit × o insumo e os minutos por peça, somados por
+     * material e por etapa. A OS reserva a quantidade com as seis casas do estoque; a simulação, não.
+     */
+    fun routed(kit: ItemComposition): Pair<List<RoutedMaterial>, Map<String, Quantity>> {
+        val parts = kit.parts.associateBy { it.itemId }
+        val lines = kit.inputs.flatMap { line ->
+            parts[line.materialId]?.inputs?.map { it to line.perUnit.value } ?: listOf(line to BigDecimal.ONE)
+        }
+        val materials = lines.groupBy { it.first.materialId }.values.map { group ->
+            val (input) = group.first()
+            val perKit = group.fold(BigDecimal.ZERO) { sum, (line, times) -> sum + line.perUnit.value * times }
+            RoutedMaterial(input.materialId, input.name, checkNotNull(input.unitCode) { "Material sem unidade" }, Quantity.of(perKit))
+        }
+        val minutes = kit.stageMinutes.mapValues { it.value.value }.toMutableMap()
+        kit.inputs.forEach { line ->
+            parts[line.materialId]?.stageMinutes?.forEach { (step, time) ->
+                minutes.merge(step, time.value * line.perUnit.value, BigDecimal::add)
+            }
+        }
+        return materials to minutes.mapValues { Quantity.of(it.value) }
+    }
+
+    /**
      * Preço de um kit: materiais pelo custo de compra, mão de obra pelos minutos publicados do roteiro e serviço externo.
      * Sem canal, a simulação é só industrial e não tem preço. Com canal, o preço divide o custo direto mais a taxa fixa pela fração
      * que resta depois de comissão, impostos e margem. Arredonda-se só na apresentação; uma compra ausente deixa o preço indeterminado.
@@ -109,7 +136,7 @@ object CostSimulation {
         val raw = materials.map { priced[it.materialId]?.multiply(it.perKit.value) }
         val lines = materials.mapIndexed { index, line ->
             val unitCost = priced[line.materialId]?.let(Money::of)
-            val quantity = line.perKit.value.toPlainString()
+            val quantity = line.perKit.value.setScale(Limits.LEDGER_SCALE, RoundingMode.HALF_UP).plain()
             CostLine(line.name, quantity, line.unitCode, unitCost, raw[index]?.let(Money::of), line.materialId in subproducts)
         }
         val weighted = input.stages.map { stageMinutes.getValue(it.name).value * it.rate.reais() }

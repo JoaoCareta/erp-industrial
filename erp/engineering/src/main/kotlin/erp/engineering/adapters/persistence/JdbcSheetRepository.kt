@@ -50,7 +50,8 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
         Draft(row.getObject("id", UUID::class.java), row.getInt("revision"), json.readValue<Sheet>(row.getString("body")))
     }
 
-    override fun lockDraft(product: UUID, id: UUID): Draft? = db.query(SheetTables.LOCK_DRAFT, draftRow, product, id).firstOrNull()
+    override fun draft(product: UUID, id: UUID, lock: Boolean): Draft? =
+        db.query(if (lock) SheetTables.LOCK_DRAFT else SheetTables.FIND_DRAFT, draftRow, product, id).firstOrNull()
 
     override fun updateDraft(draft: Draft) {
         db.update(SheetTables.UPDATE_DRAFT, draft.revision, json.writeValueAsString(draft.sheet), draft.id)

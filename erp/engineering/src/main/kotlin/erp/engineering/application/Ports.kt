@@ -59,7 +59,8 @@ data class PublicationRecord<S>(
 interface SheetRepository {
     fun insertDraft(draft: Draft, product: UUID)
 
-    fun lockDraft(product: UUID, id: UUID): Draft?
+    /** O rascunho [id] do produto, publicado ou não; com [lock], travado até o fim da transação. */
+    fun draft(product: UUID, id: UUID, lock: Boolean): Draft?
 
     fun updateDraft(draft: Draft)
 

@@ -10355,7 +10355,8 @@ export interface components {
             materialId: string;
             code: string;
             name: string;
-            unitCode: string;
+            /** @description Nulo na linha da peça do kit (composição, 4.4), que não tem unidade */
+            unitCode: string | null;
             /** @description Quantidade decimal em texto, até seis casas */
             quantity: string;
             /** @description Reais com duas casas; nulo sem preço ou sem R$/hora */

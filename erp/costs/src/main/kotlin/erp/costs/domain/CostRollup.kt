@@ -26,12 +26,15 @@ enum class CostGap(override val key: String) : Keyed {
 /** Lacuna do custo: [name] é a matéria-prima sem preço ou a etapa sem R$/hora, como na ficha publicada. */
 data class MissingCost(val gap: CostGap, val name: String)
 
-/** Matéria-prima no custo por unidade; [unitCost] e [amount] são nulos quando ela não tem preço. */
+/**
+ * Matéria-prima no custo por unidade; [unitCost] e [amount] são nulos quando ela não tem preço. No kit, a peça também é uma
+ * linha, sem unidade ([unitCode] nulo), pelo custo calculado da ficha dela.
+ */
 data class InputCost(
     val materialId: UUID,
     val code: String,
     val name: String,
-    val unitCode: String,
+    val unitCode: String?,
     val quantity: Quantity,
     val unitCost: Money?,
     val amount: Money?,
@@ -72,7 +75,8 @@ object CostRollup {
 
     /**
      * O custo de [composition]. A peça sobe um nível (composição, 3.3): o subproduto com ficha publicada entre os insumos
-     * ([calculated]) entra pelo custo calculado dela, com a precisão cheia, e, indeterminado, deixa na peça o que falta nele.
+     * ([calculated]) entra pelo custo calculado dela, com a precisão cheia, e, indeterminado, deixa na peça o que falta nele. O
+     * kit sobe o último (4.4): cada peça entra pelo custo calculado da ficha congelada na versão, também em [calculated].
      */
     fun of(
         composition: ItemComposition,
@@ -102,9 +106,17 @@ object CostRollup {
         )
     }
 
-    /** O custo calculado de [composition] (um subproduto) para a peça ou o kit que o leva, sem arredondar. */
-    fun calculated(composition: ItemComposition, prices: Map<UUID, UnitCost>, rates: Map<String, BigDecimal>): CalculatedCost {
-        val sums = Sums(composition, prices, rates, emptyList())
+    /**
+     * O custo calculado de [composition] (um subproduto, ou a peça sobre os subprodutos dela, em [nested]) para o nível de cima,
+     * sem arredondar.
+     */
+    fun calculated(
+        composition: ItemComposition,
+        prices: Map<UUID, UnitCost>,
+        rates: Map<String, BigDecimal>,
+        nested: List<CalculatedCost> = emptyList(),
+    ): CalculatedCost {
+        val sums = Sums(composition, prices, rates, nested)
         return CalculatedCost(composition.itemId, sums.total, sums.missing)
     }
 

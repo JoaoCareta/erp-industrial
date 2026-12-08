@@ -55,26 +55,42 @@ interface ProductionCatalog {
 /**
  * Insumo da ficha publicada de um item, por unidade dele, na unidade do cadastro do insumo, com os nomes da publicação: a
  * matéria-prima do subproduto ou, na peça, a matéria-prima ou o subproduto (a placa do corte vem como a fração cheia de uma peça).
+ * No kit, a peça pela ficha dela também é uma linha, sem unidade ([unitId] e [unitCode] nulos), pela quantidade por kit.
  */
 data class CompositionInput(
     val materialId: UUID,
     val code: String,
     val name: String,
-    val unitId: UUID,
-    val unitCode: String,
+    val unitId: UUID?,
+    val unitCode: String?,
     val perUnit: Quantity,
 )
 
-/** A ficha de um item: as matérias-primas e os minutos em cada etapa, tudo por unidade do item; [version] nula no rascunho. */
-data class ItemComposition(val itemId: UUID, val version: Int?, val inputs: List<CompositionInput>, val stageMinutes: Map<String, Quantity>)
+/**
+ * A ficha de um item: as matérias-primas e os minutos em cada etapa, tudo por unidade do item; [version] nula no rascunho. No
+ * kit feito de peças, [parts] traz a ficha de cada peça congelada na versão do produto, e a linha dela em [inputs] não tem unidade.
+ */
+data class ItemComposition(
+    val itemId: UUID,
+    val version: Int?,
+    val inputs: List<CompositionInput>,
+    val stageMinutes: Map<String, Quantity>,
+    val parts: List<ItemComposition> = emptyList(),
+)
 
-/** Composição publicada dos itens que outro contexto custeia: a ficha do subproduto (Fase 2) e a da peça (Fase 3). */
+/** Composição dos itens que outro contexto custeia: o subproduto (Fase 2), a peça (Fase 3) e o kit feito de peças (Fase 4). */
 interface CompositionCatalog {
-    /** A última versão publicada da ficha de cada um dos [items], lidos em lotes; o que não tem ficha publicada fica de fora. */
+    /** A última versão publicada da ficha de cada subproduto e de cada peça entre [items], em lotes; o resto fica de fora. */
     fun compositions(group: GroupId, items: Set<UUID>): Map<UUID, ItemComposition>
 
-    /** O rascunho salvo [draft] de [item], conferido com os cadastros de agora, para ver o custo antes de publicar. */
-    fun draft(group: GroupId, item: UUID, draft: UUID): ItemComposition
+    /**
+     * A ficha de [item] para o custo dele: a última versão publicada ou, com [draft], o rascunho salvo, conferido com os
+     * cadastros de agora. O produto vem pelas peças e pelos itens diretos, com a ficha de cada peça congelada ([kit]).
+     */
+    fun composition(group: GroupId, item: UUID, draft: UUID?): ItemComposition
+
+    /** A versão [version] da ficha do produto [product], com a ficha de cada peça congelada nela, para a simulação do kit. */
+    fun kit(group: GroupId, product: UUID, version: Int): ItemComposition
 }
 
 /** Identificação de um material ou produto nas classificações do Estoque. */

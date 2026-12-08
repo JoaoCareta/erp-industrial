@@ -53,10 +53,13 @@ data class PublicationSnapshot(
     /** O roteiro da peça: o da ficha congelada dela ou, no formato antigo, o da linha. */
     fun steps(piece: PieceLine): List<String> = frozen(piece)?.sheet?.steps ?: piece.steps
 
-    /** Minutos por kit somados por etapa entre todas as peças: a quantidade por kit × os minutos por peça da ficha congelada. */
-    fun stageMinutes(): Map<String, BigDecimal> {
+    /**
+     * Minutos por kit somados por etapa entre as [pieces] (todas as peças, sem elas): a quantidade por kit × os minutos por
+     * peça da ficha congelada ou, no formato antigo, os minutos da linha.
+     */
+    fun stageMinutes(pieces: List<PieceLine> = sheet.pieces): Map<String, BigDecimal> {
         val minutes = mutableMapOf<String, BigDecimal>()
-        sheet.pieces.forEach { piece ->
+        pieces.forEach { piece ->
             val perKit = frozen(piece)?.sheet?.minutesPerPiece()?.mapValues { it.value * piece.quantity.toBigDecimal() }
             (perKit ?: piece.minutesPerKit()).forEach { (step, time) -> minutes.merge(step, time, BigDecimal::add) }
         }
