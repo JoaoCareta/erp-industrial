@@ -43,7 +43,9 @@ test("inventário inicial preserva 100 placas após perder a resposta e reenviar
   await stock.click();
   await expect(page.getByRole("main")).toHaveCSS("animation-name", "none");
   // O botão de cadastro fica à direita do menu de materiais, com topo e base alinhados aos do menu.
+  // Enquanto a lista carrega, o botão segue a linha "Carregando…" no lugar do menu: só mede depois que o menu chegou.
   const register = page.getByRole("button", { name: "Cadastrar material", exact: true });
+  await expect(material).toBeVisible();
   const [menu, button] = await Promise.all([material.boundingBox(), register.boundingBox()]);
   expect(button?.x).toBeGreaterThan((menu?.x ?? 0) + (menu?.width ?? 0));
   expect(Math.abs((button?.y ?? 0) - (menu?.y ?? 0))).toBeLessThanOrEqual(1);
