@@ -1964,6 +1964,63 @@
         }
       }
     },
+    "/api/units/{plant}/products/{product}/drafts/{id}/preview": {
+      "get": {
+        "summary": "Calcular o kit do rascunho salvo, para o editor: materiais e minutos por etapa (composição, 4.8)",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "product",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Os materiais e os minutos do kit, com as peças que já têm ficha publicada; as demais vão pelo nome em pending",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KitPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cadastro inativo na ficha"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem permissão de editar fichas em todas as unidades do grupo"
+          },
+          "404": {
+            "description": "Produto ou rascunho ausente"
+          }
+        }
+      }
+    },
     "/api/units/{plant}/products/{product}/versions": {
       "get": {
         "summary": "Listar versões do produto",
@@ -8402,6 +8459,67 @@
           "pieces",
           "materials"
         ]
+      },
+      "KitPreview": {
+        "type": "object",
+        "description": "O calculado do kit do rascunho salvo (composição, 4.8).",
+        "required": [
+          "materials",
+          "stageMinutes",
+          "pending"
+        ],
+        "properties": {
+          "materials": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviewMaterial"
+            }
+          },
+          "stageMinutes": {
+            "type": "object",
+            "description": "Minutos por kit em cada etapa, na ordem do roteiro.",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Quantidade decimal exata, em unidade de referência, com ponto decimal."
+            }
+          },
+          "pending": {
+            "type": "array",
+            "description": "Nome das peças sem ficha publicada, fora da conta.",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PreviewMaterial": {
+        "type": "object",
+        "required": [
+          "materialId",
+          "code",
+          "name",
+          "unitCode",
+          "perKit"
+        ],
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unitCode": {
+            "type": "string"
+          },
+          "perKit": {
+            "type": "string",
+            "description": "Quantidade por kit que a OS reservaria, com as seis casas do estoque."
+          }
+        }
       },
       "Draft": {
         "type": "object",

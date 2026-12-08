@@ -86,11 +86,21 @@ data class PublicationSnapshot(
      * A cópia com a ficha publicada ([published]) de cada peça sem roteiro na linha, congelada na versão (composição, 4.2). A
      * peça sem ficha publicada recusa a publicação do produto (4.3).
      */
-    fun freezing(published: Map<UUID, PartVersion>): PublicationSnapshot = copy(
-        partSheets = sheet.pieces.zip(parts).filterNot { (line, _) -> line.routed() }.map { (line, part) ->
-            published[line.partId] ?: conflict("Publique a ficha da peça ${part.value.name} antes de publicar o produto")
-        },
-    )
+    fun freezing(published: Map<UUID, PartVersion>): PublicationSnapshot {
+        val (frozen, pending) = previewing(published)
+        pending.firstOrNull()?.let { conflict("Publique a ficha da peça $it antes de publicar o produto") }
+        return frozen
+    }
+
+    /**
+     * A prévia do kit no editor (composição, 4.8): a cópia com as peças que já têm ficha publicada ([published]) e o nome das
+     * que ainda não têm, que ficam fora da conta.
+     */
+    fun previewing(published: Map<UUID, PartVersion>): Pair<PublicationSnapshot, List<String>> {
+        val (frozen, pending) = sheet.pieces.zip(parts).filterNot { (line, _) -> line.routed() }
+            .partition { (line, _) -> line.partId in published }
+        return copy(partSheets = frozen.map { (line, _) -> published.getValue(line.partId) }) to pending.map { it.second.value.name }
+    }
 
     companion object {
         /** Valida a ficha contra os cadastros ativos e monta a cópia que será publicada. */

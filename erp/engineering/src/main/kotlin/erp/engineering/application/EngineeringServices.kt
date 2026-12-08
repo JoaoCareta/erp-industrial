@@ -152,10 +152,19 @@ class SheetService(
         }
     }
 
-    /** A cópia com a última ficha publicada de cada peça sem roteiro na linha, congelada na versão (composição, 4.2). */
-    private fun frozen(group: GroupId, snapshot: PublicationSnapshot): PublicationSnapshot {
+    /** A última ficha publicada de cada peça sem roteiro na linha, a congelar na versão (composição, 4.2). */
+    private fun published(group: GroupId, snapshot: PublicationSnapshot): Map<UUID, PartVersion> {
         val parts = snapshot.sheet.pieces.filterNot(PieceLine::routed).map { it.partId }
-        return snapshot.freezing(partSheets.latest(group, parts).associate { it.product to PartVersion(it.version, it.snapshot) })
+        return partSheets.latest(group, parts).associate { it.product to PartVersion(it.version, it.snapshot) }
+    }
+
+    private fun frozen(group: GroupId, snapshot: PublicationSnapshot) = snapshot.freezing(published(group, snapshot))
+
+    /** A cópia do rascunho salvo [id], conferida com os cadastros de hoje. */
+    private fun saved(group: GroupId, product: UUID, id: UUID): PublicationSnapshot {
+        catalog.get(group, product, Kind.PRODUCT)
+        val draft = sheets.draft(product, id, lock = false) ?: notFound("Rascunho ausente")
+        return snapshot(group, product, draft.sheet)
     }
 
     private fun lockDraft(product: UUID, id: UUID) = sheets.draft(product, id, lock = true) ?: notFound("Rascunho ausente")
@@ -217,10 +226,20 @@ class SheetService(
      * A cópia que o rascunho salvo [id] publicaria agora, conferida com os cadastros de hoje e com a última ficha publicada de
      * cada peça, para o custo e o calculado do kit antes de publicar (composição, 4.4 e 4.8).
      */
-    fun draftSnapshot(group: GroupId, product: UUID, id: UUID): PublicationSnapshot {
-        catalog.get(group, product, Kind.PRODUCT)
-        val draft = sheets.draft(product, id, lock = false) ?: notFound("Rascunho ausente")
-        return frozen(group, snapshot(group, product, draft.sheet))
+    fun draftSnapshot(group: GroupId, product: UUID, id: UUID): PublicationSnapshot = frozen(group, saved(group, product, id))
+
+    /**
+     * O calculado do kit do rascunho salvo [id], para o editor (composição, 4.8): os materiais com as seis casas que a OS
+     * reservaria e os minutos por etapa, com as peças que já têm ficha publicada; as demais vão pelo nome em `pending`.
+     */
+    fun preview(group: GroupId, product: UUID, id: UUID): KitPreview {
+        val draft = saved(group, product, id)
+        val (kit, pending) = draft.previewing(published(group, draft))
+        val materials = kit.kitMaterials().map { line ->
+            val (material, unit) = line.names
+            PreviewMaterial(material.id, material.value.code, material.value.name, unit.value.code, Quantity.of(line.ledger()))
+        }
+        return KitPreview(materials, kit.stageMinutes().mapValues { Quantity.of(it.value) }, pending)
     }
 
     fun versions(group: GroupId, product: UUID) = sheets.versions(group, product)
@@ -233,6 +252,12 @@ class SheetService(
 }
 
 data class PublishedVersion(val record: PublicationRecord<*>, val actor: Shown?)
+
+/** Material do kit na prévia do rascunho, com a quantidade por kit que a OS reservaria (seis casas). */
+data class PreviewMaterial(val materialId: UUID, val code: String, val name: String, val unitCode: String, val perKit: Quantity)
+
+/** O calculado do kit do rascunho (composição, 4.8); [pending] são as peças ainda sem ficha publicada, fora da conta. */
+data class KitPreview(val materials: List<PreviewMaterial>, val stageMinutes: Map<String, Quantity>, val pending: List<String>)
 
 /** Versão com o nome exibido do autor, que só aparece para quem vê `engineering.data.people`. */
 fun AccountNames.published(scope: RecordScope, record: PublicationRecord<*>): PublishedVersion {

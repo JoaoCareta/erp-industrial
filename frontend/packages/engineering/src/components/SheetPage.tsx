@@ -1,7 +1,10 @@
 import React from "react";
+import { UnitCost } from "@erp/costs";
 import { usePermission } from "@erp/shared/session/PlantSession";
 import type { Catalog, Item, Kind } from "../domain/catalog";
+import type { EditableSheet } from "../domain/sheet";
 import { DiscardDraft } from "./DiscardDraft";
+import { KitPreview } from "./KitPreview";
 import { PublishedSheet } from "./PublishedSheet";
 import { SheetEditor } from "./SheetEditor";
 import { useProductSheet } from "./useProductSheet";
@@ -24,13 +27,35 @@ const activeOptions = (items: Item[]) =>
       </option>
     ));
 
-function ProductSheet({
-  state,
-  all,
-  onCatalog,
-}: Readonly<Pick<Props, "all" | "onCatalog"> & { state: ReturnType<typeof useProductSheet> }>) {
-  const canEdit = usePermission("engineering.edit");
+type SheetProps = Readonly<Pick<Props, "all" | "onCatalog"> & { state: ReturnType<typeof useProductSheet> }>;
+
+/** A composição em edição e, depois de salvo o rascunho, o calculado do kit e o custo do kit (composição, 4.8). */
+function Editing({ state, all, onCatalog, sheet }: SheetProps & { sheet: EditableSheet }) {
   const canPublish = usePermission("engineering.publish");
+  const { product, draft } = state;
+  return (
+    <>
+      <SheetEditor
+        sheet={sheet}
+        all={all}
+        canPublish={canPublish}
+        change={state.setSheet}
+        submit={state.submit}
+        cancel={() => state.setSheet(null)}
+        onCatalog={onCatalog}
+      />
+      {draft && (
+        <>
+          <KitPreview product={product} draft={draft} />
+          <UnitCost itemId={product} draft={draft.id} revision={draft.revision} per="kit" />
+        </>
+      )}
+    </>
+  );
+}
+
+function ProductSheet({ state, all, onCatalog }: SheetProps) {
+  const canEdit = usePermission("engineering.edit");
   const { sheet, view, versions } = state;
   return (
     <>
@@ -48,17 +73,7 @@ function ProductSheet({
         </button>
       )}
       {canEdit && state.canStartEditing && state.resumable && <DiscardDraft discard={state.discard} />}
-      {canEdit && sheet && (
-        <SheetEditor
-          sheet={sheet}
-          all={all}
-          canPublish={canPublish}
-          change={state.setSheet}
-          submit={state.submit}
-          cancel={() => state.setSheet(null)}
-          onCatalog={onCatalog}
-        />
-      )}
+      {canEdit && sheet && <Editing state={state} all={all} onCatalog={onCatalog} sheet={sheet} />}
     </>
   );
 }

@@ -136,6 +136,30 @@ class ProductOfPartsFlowTest @Autowired constructor(
         assertEquals("0.07415", production.sheet(group, product.id, next).materials[1].perKit.toString())
     }
 
+    /**
+     * Composição, 4.8: o editor mostra o calculado do kit do rascunho salvo, com as peças que já têm ficha publicada: os
+     * materiais com as seis casas do estoque e os minutos por etapa. As que ainda não têm aparecem pelo nome, fora da conta.
+     */
+    @Test fun theEditorPreviewsTheKitOfTheSavedDraft() {
+        publishPart(chalet, 33)
+        val draft = draft(kit())
+        val path = "$units/products/${product.id}/drafts/$draft/preview"
+        fun materials(preview: JsonNode) =
+            preview["materials"].values().map { line -> listOf("name", "unitCode", "perKit").map { line[it].stringValue() } }
+        val partial = read(path)
+        val (cx, pl) = listOf(box.value.code, plate.value.code)
+        assertEquals(listOf(listOf("Caixa", cx, "1"), listOf("Placa branca pintada", pl, "0.030303")), materials(partial))
+        assertEquals(mapOf("Corte Laser" to "0.1"), partial["stageMinutes"].properties().associate { it.key to it.value.stringValue() })
+        assertEquals(listOf("Casinha Branca"), partial["pending"].values().map { it.stringValue() })
+        publishPart(house, 49)
+        val whole = read(path)
+        assertEquals(listOf("1", "0.071119"), materials(whole).map { it[2] })
+        assertEquals("0.3", whole["stageMinutes"]["Corte Laser"].stringValue())
+        assertEquals(0, whole["pending"].size())
+        val missing = mvc.get("$units/products/${product.id}/drafts/${UUID.randomUUID()}/preview") { with(admin) }.andReturn()
+        assertEquals(404, missing.response.status)
+    }
+
     private fun refused(response: MockHttpServletResponse, status: Int, message: String) {
         assertEquals(status, response.status, response.contentAsString)
         assertEquals(message, json.readTree(response.contentAsString)["error"].stringValue())
@@ -201,7 +225,8 @@ class ProductOfPartsFlowTest @Autowired constructor(
         assertEquals(listOf("0.071119", "1"), quote["materials"].values().map { it["quantity"].stringValue() })
         price(paint, "40")
         assertEquals(listOf("5.24", "5.24"), listOf(cost()["total"].stringValue(), simulated(version)["materialTotal"].stringValue()))
-        val twoChalets = mapOf("pieces" to listOf(mapOf("partId" to chalet.id, "quantity" to 2), mapOf("partId" to house.id, "quantity" to 2)))
+        val pieces = listOf(mapOf("partId" to chalet.id, "quantity" to 2), mapOf("partId" to house.id, "quantity" to 2))
+        val twoChalets = mapOf("pieces" to pieces)
         assertEquals("6.62", cost(draft(twoChalets + mapOf("materials" to kit()["materials"])))["total"].stringValue())
     }
 }

@@ -3417,6 +3417,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/products/{product}/drafts/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Calcular o kit do rascunho salvo, para o editor: materiais e minutos por etapa (composição, 4.8) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    product: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Os materiais e os minutos do kit, com as peças que já têm ficha publicada; as demais vão pelo nome em pending */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["KitPreview"];
+                    };
+                };
+                /** @description Cadastro inativo na ficha */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem permissão de editar fichas em todas as unidades do grupo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Produto ou rascunho ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/products/{product}/versions": {
         parameters: {
             query?: never;
@@ -9721,6 +9789,25 @@ export interface components {
                 /** Format: uuid */
                 unitId: string;
             } | null;
+        };
+        /** @description O calculado do kit do rascunho salvo (composição, 4.8). */
+        KitPreview: {
+            materials: components["schemas"]["PreviewMaterial"][];
+            /** @description Minutos por kit em cada etapa, na ordem do roteiro. */
+            stageMinutes: {
+                [key: string]: string;
+            };
+            /** @description Nome das peças sem ficha publicada, fora da conta. */
+            pending: string[];
+        };
+        PreviewMaterial: {
+            /** Format: uuid */
+            materialId: string;
+            code: string;
+            name: string;
+            unitCode: string;
+            /** @description Quantidade por kit que a OS reservaria, com as seis casas do estoque. */
+            perKit: string;
         };
         Draft: {
             /** Format: uuid */

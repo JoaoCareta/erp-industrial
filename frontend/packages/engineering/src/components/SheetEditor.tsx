@@ -39,11 +39,11 @@ function OutputSelect({ sheet, all, change }: Readonly<Pick<Props, "sheet" | "al
   );
 }
 
-/** Legendas numeradas por tipo: "Peça 1", "Material 1", na ordem da composição. */
+/** Legendas numeradas por tipo: "Peça 1", "Item direto 1", na ordem da composição. */
 function legends(sheet: EditableSheet): string[] {
   let pieces = 0;
   let materials = 0;
-  return sheet.lines.map(({ item }) => (isPiece(item) ? "Peça " + ++pieces : "Material " + ++materials));
+  return sheet.lines.map(({ item }) => (isPiece(item) ? "Peça " + ++pieces : "Item direto " + ++materials));
 }
 
 export function SheetEditor({ sheet, all, canPublish, change, submit, cancel, onCatalog }: Readonly<Props>) {

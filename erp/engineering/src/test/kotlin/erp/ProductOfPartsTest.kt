@@ -106,6 +106,22 @@ class ProductOfPartsTest {
         assertEquals("Publique a ficha da peça Casinha Branca antes de publicar o produto", refused.message)
     }
 
+    /**
+     * Composição, 4.8: a prévia do rascunho no editor calcula o kit com as peças que já têm ficha publicada e diz, pelo nome,
+     * quais ainda não têm, em vez de recusar como a publicação.
+     */
+    @Test fun theDraftPreviewLeavesOutThePartsWithoutPublishedSheet() {
+        val draft = PublicationSnapshot.of(product, sheet, ::lookup)
+        val (kit, pending) = draft.previewing(published - house.id)
+        assertEquals(listOf("Casinha Branca"), pending)
+        assertEquals(listOf(chalet.id), kit.partSheets.map { it.snapshot.part.id })
+        assertEquals(0, BigDecimal.ONE.over(33).compareTo(kit.kitMaterials().single { it.names.material.id == painted.id }.perKit))
+        assertEquals(listOf("Corte Laser", "Montagem"), kit.stageMinutes().keys.toList())
+        val (all, none) = draft.previewing(published)
+        assertEquals(listOf<String>(), none)
+        assertEquals(draft.freezing(published), all)
+    }
+
     /** O ciclo entre fichas conta os insumos das peças: a saída que uma peça consome, por outra ficha, fecha o ciclo. */
     @Test fun aCycleCountsTheInputsOfTheParts() {
         val output = StockOutput(carton.id, box.id)

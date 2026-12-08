@@ -50,6 +50,10 @@ export function saveDraft(api: ApiClient, product: string, draft: DraftRef | nul
     : api<DraftRef>(urlPath("products", product, "drafts"), "POST", sheet);
 }
 
+/** O calculado do kit do rascunho salvo: materiais e minutos por etapa (composição, 4.8). */
+export const draftPreviewPath = (product: string, draft: string) =>
+  urlPath("products", product, "drafts", draft, "preview");
+
 /** Rascunho em aberto mais recente do produto, gravado no servidor: sobrevive a recarregar a página. */
 export const openDraft = (api: ApiClient, product: string) =>
   api<{ draft: (DraftRef & { sheet: PublishedSheet }) | null }>(urlPath("products", product, "draft"));

@@ -2,6 +2,8 @@ import React from "react";
 import { render, screen, within, fireEvent } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { LaserPlanner } from "../packages/engineering/src/components/LaserPlanner";
+import { PublishedSheet } from "../packages/engineering/src/components/PublishedSheet";
+import type { Snapshot } from "../packages/engineering/src/domain/sheet";
 
 it("arredonda cada peça para cortes inteiros antes de somar os minutos", () => {
   render(
@@ -63,4 +65,37 @@ it("recalcula cortes inteiros por peça nos limites de fichas atuais e antigas",
   expect(load("Base")).toEqual(["8", "2", "1,5", "9"]);
   expect(load("Tampa")).toEqual(["4", "1", "—", "Parâmetros pendentes"]);
   expect(planner.getByRole("status").textContent).toBe("Total pendente. Confira os parâmetros de corte de cada peça.");
+});
+
+it("lê o corte da peça congelado na versão ao lado da linha antiga, que traz o próprio corte", () => {
+  const item = (id: string, name: string) => ({ id, kind: "part", value: { code: id, name, active: true } });
+  const chalet = item("chale", "Chalé A Branca");
+  const frozen = {
+    version: 2,
+    snapshot: {
+      part: chalet,
+      sheet: { inputs: [], steps: ["Corte Laser", "Limpeza"], thicknessMm: 2.5, piecesPerPlate: 33, minutesPerCut: 60 },
+    },
+  };
+  const old = { partId: "casa", quantity: 2, steps: ["Corte Laser"], piecesPerPlate: 49, minutesPerCut: 57 };
+  const view = {
+    version: 1,
+    product: item("vila", "Vila"),
+    sheet: { pieces: [{ partId: "chale", quantity: 1, steps: [] }, old], materials: [] },
+    parts: [chalet, item("casa", "Casinha Branca")],
+    materials: [],
+    partSheets: [frozen],
+  } as unknown as Snapshot;
+  const { container } = render(<PublishedSheet view={view} />);
+  const page = within(container);
+  expect(page.getByText("Chalé A Branca · 1 por kit · Corte Laser → Limpeza · ficha da peça V2")).toBeTruthy();
+  expect(page.getByText("Casinha Branca · 2 por kit · Corte Laser")).toBeTruthy();
+  fireEvent.change(page.getByLabelText("Quantidade de kits"), { target: { value: "150" } });
+  const load = (name: string) =>
+    within(page.getByRole("row", { name: new RegExp("^" + name + " ") }))
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent);
+  expect(load("Chalé A Branca")).toEqual(["2.5", "33", "66", "60", "150", "3", "0,9091", "180"]);
+  expect(load("Casinha Branca")).toEqual(["—", "49", "98", "57", "300", "4", "1,1633", "228"]);
+  expect(page.getByRole("status").textContent).toBe("408 min · 6 h 48 min");
 });

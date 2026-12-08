@@ -1,5 +1,7 @@
+import type { components } from "@erp/shared/api/schema";
 import { decimalFromNumber, JsonDecimal, parsePositiveDecimal } from "@erp/shared/domain/decimal";
 import type { Item } from "./catalog";
+import type { CutParameters } from "./cutting";
 
 /** Placas por corte nas fichas antigas, que guardavam peças por corte. */
 const PLATES_PER_CUT = 2;
@@ -18,6 +20,8 @@ export type Output = { materialId: string; unitId: string } | null;
 /** Linha de material como o contrato a publica: quantidade em número JSON. */
 export type PublishedMaterial = { materialId: string; quantity: number; unitId: string };
 export type PublishedSheet = { pieces: Piece[]; materials: PublishedMaterial[]; output?: Output };
+/** A ficha publicada de uma peça, congelada na versão do produto que a usa pela ficha dela (composição, 4.2). */
+export type FrozenPart = { version: number; snapshot: { part: Item; sheet: components["schemas"]["PartSheet"] } };
 export type Snapshot = {
   version: number;
   sheet: PublishedSheet;
@@ -25,6 +29,8 @@ export type Snapshot = {
   materials: { material: Item; unit: Item }[];
   product: Item;
   output?: { materialCode: string; materialName: string; unitCode: string } | null;
+  /** Ausente no formato antigo, em que o roteiro e o corte estão na linha da peça. */
+  partSheets?: FrozenPart[];
 };
 
 /** No editor a quantidade de material é texto decimal: `0.1` não passa por ponto flutuante até o servidor. */
@@ -58,6 +64,23 @@ export const blankPiece = (): Piece => ({ partId: "", quantity: 1, steps: [] });
 export const blankMaterial = (): MaterialLine => ({ materialId: "", quantity: "1", unitId: "" });
 export const firstSheet = (): EditableSheet => ({ lines: [{ key: 1, item: blankPiece() }] });
 export const isPiece = (item: Piece | MaterialLine): item is Piece => "partId" in item;
+/** A linha do formato antigo traz o roteiro; a sem roteiro segue a ficha publicada da peça (composição, 4.1). */
+export const isRouted = (piece: Piece) => piece.steps.length > 0;
+/** A linha antiga que perde todas as etapas passa a seguir a ficha da peça: fica só a peça e a quantidade por kit. */
+export const lineRoute = (piece: Piece): Piece =>
+  isRouted(piece) ? piece : { partId: piece.partId, quantity: piece.quantity, steps: [] };
+
+/** A ficha da peça congelada na versão [view] para a linha [piece], se ela segue a ficha da peça. */
+export const frozenPart = (view: Snapshot, piece: Piece) =>
+  view.partSheets?.find((frozen) => frozen.snapshot.part.id === piece.partId);
+
+/** O roteiro e o corte da peça na versão: os da ficha da peça congelada nela ou, no formato antigo, os da linha. */
+export function pieceRoute(view: Snapshot, piece: Piece): CutParameters & { steps: string[] } {
+  const sheet = frozenPart(view, piece)?.snapshot.sheet;
+  if (!sheet) return piece;
+  const { steps, thicknessMm, piecesPerPlate, minutesPerCut } = sheet;
+  return { quantity: piece.quantity, steps, thicknessMm, piecesPerPlate, minutesPerCut };
+}
 
 /** O editor mantém a ordem de inclusão entre tipos de item. A API agrupa as linhas por tipo. */
 export function editPublishedSheet(sheet: PublishedSheet): EditableSheet {

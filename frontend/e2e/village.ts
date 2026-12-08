@@ -5,12 +5,24 @@ import { addCatalogItem, countingUnit } from "./catalog";
 export const productName = "Vila Natalina 1 -Vermelha (Montagem Interna)";
 export const plant = "/api/units/eduk";
 
-/** Workbook fixture: Estrutura Roteiros rows 7–18, Ficha Tecnica (BOM) row 5, Planejamento Laser PCP C3:C4. */
-export async function prepareVillage(request: APIRequestContext, authorization: string) {
+/**
+ * Workbook fixture: Estrutura Roteiros rows 7–18, Ficha Tecnica (BOM) row 5, Planejamento Laser PCP C3:C4. The legacy body
+ * keeps the route and the cut on each piece line and the plates as product materials. [byPart] publishes instead one part
+ * sheet per piece (its plate and cut, the box on the final assembly) and a product made only of parts (composição, 4.8).
+ */
+export async function prepareVillage(request: APIRequestContext, authorization: string, byPart = false) {
   const prefix = "VILA-" + randomUUID().slice(0, 8);
   const headers = { authorization };
   const item = (kind: string, code: string, name: string, links: Record<string, string> = {}) =>
     addCatalogItem(request, authorization, kind, { code: prefix + "-" + code, name, ...links });
+  const publishPart = async (partId: string, sheet: Record<string, unknown>) => {
+    const path = plant + "/parts/" + partId + "/drafts";
+    const created = await request.post(path, { headers, data: sheet });
+    expect(created.ok(), await created.text()).toBe(true);
+    const { id, revision } = await created.json();
+    const published = await request.post(path + "/" + id + "/publication", { headers, data: { revision } });
+    expect(published.ok(), await published.text()).toBe(true);
+  };
   const productId = await item("product", "VM", productName);
   const plates = await countingUnit(request, authorization, "PL", "Placa");
   const boxes = await countingUnit(request, authorization, "CX", "Caixa");
@@ -18,6 +30,7 @@ export async function prepareVillage(request: APIRequestContext, authorization: 
   const packaging = await item("category", "EMB", "Embalagem");
   const materials = [];
   const stock = [];
+  const ids: Record<string, string> = {};
   for (const [code, name, perKit, unitId, categoryId, opening, reserved] of [
     ["BR", "Placa MDF 2,5mm UF Branca", "0.2", plates, wood, "100", "30"],
     ["VM", "Placa MDF 2,5mm UF Vermelha", "0.13333", plates, wood, "100", "19.9995"],
@@ -31,6 +44,7 @@ export async function prepareVillage(request: APIRequestContext, authorization: 
       data: { unitId, quantity: opening },
     });
     expect(response.ok()).toBe(true);
+    ids[code] = materialId;
     materials.push({ materialId, unitId, quantity: perKit });
     stock.push({ materialId, path, opening, reserved });
   }
@@ -50,6 +64,13 @@ export async function prepareVillage(request: APIRequestContext, authorization: 
     ["Arvore Verde", 2, 61, 54],
   ] as const) {
     const partId = await item("part", String(pieces.length + 1), name);
+    if (byPart) {
+      const color = ["BR", "VD", "VM"][["Branc", "Verde", "Vermelh"].findIndex((word) => name.includes(word))];
+      const plate = { materialId: ids[color], unitId: plates, plate: true };
+      await publishPart(partId, { inputs: [plate], steps: cutting, thicknessMm: 2.5, piecesPerPlate, minutesPerCut });
+      pieces.push({ partId, quantity });
+      continue;
+    }
     pieces.push({
       partId,
       quantity,
@@ -61,9 +82,14 @@ export async function prepareVillage(request: APIRequestContext, authorization: 
     });
   }
   const finalAssembly = await item("part", "FINAL", "[MONTAGEM FINAL]");
-  pieces.push({ partId: finalAssembly, quantity: 1, steps: ["Checklist", "Embalagem Final", "Etiquetagem"] });
+  const finalSteps = ["Checklist", "Embalagem Final", "Etiquetagem"];
+  if (byPart) {
+    const box = { materialId: ids.CX, unitId: boxes, perPiece: 1 };
+    await publishPart(finalAssembly, { inputs: [box], steps: finalSteps });
+    pieces.push({ partId: finalAssembly, quantity: 1 });
+  } else pieces.push({ partId: finalAssembly, quantity: 1, steps: finalSteps });
   const drafts = plant + "/products/" + productId + "/drafts";
-  const draft = await request.post(drafts, { headers, data: { pieces, materials } });
+  const draft = await request.post(drafts, { headers, data: { pieces, materials: byPart ? [] : materials } });
   expect(draft.ok()).toBe(true);
   const publication = await request.post(drafts + "/" + (await draft.json()).id + "/publication", {
     headers,

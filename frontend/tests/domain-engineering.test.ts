@@ -34,9 +34,14 @@ import {
   blankPiece,
   editPublishedSheet,
   firstSheet,
+  frozenPart,
+  isRouted,
+  lineRoute,
+  pieceRoute,
   standardSteps,
   toSheet,
   withSteps,
+  type Snapshot,
 } from "../packages/engineering/src/domain/sheet";
 import { JsonDecimal } from "../packages/shared/src/domain/decimal";
 
@@ -262,5 +267,32 @@ describe("ficha técnica", () => {
       steps: ["a"],
       stageMinutes: {},
     });
+  });
+
+  test("a linha sem roteiro segue a ficha da peça; a antiga que perde as etapas também", () => {
+    const old = { partId: "p", quantity: 2, steps: ["corte"], piecesPerPlate: 4, minutesPerCut: 3, stageMinutes: {} };
+    expect([isRouted(old), isRouted(blankPiece())]).toEqual([true, false]);
+    expect(lineRoute(old)).toBe(old);
+    expect(lineRoute({ ...old, steps: [] })).toStrictEqual({ partId: "p", quantity: 2, steps: [] });
+  });
+
+  test("o roteiro e o corte da peça vêm da ficha congelada na versão ou, no formato antigo, da linha", () => {
+    const part = item("chale", "part", {});
+    const sheet = { inputs: [], steps: ["Corte Laser", "Limpeza"], stageMinutes: { Limpeza: 1 }, thicknessMm: 2.5 };
+    const frozen = { version: 3, snapshot: { part, sheet: { ...sheet, piecesPerPlate: 33, minutesPerCut: 60 } } };
+    const old = { partId: "casa", quantity: 2, steps: ["corte"], piecesPerCut: 98, minutesPerCut: 57 };
+    const view = { partSheets: [frozen] } as unknown as Snapshot;
+    const line = { partId: "chale", quantity: 1, steps: [] };
+    expect(frozenPart(view, line)).toBe(frozen);
+    expect(pieceRoute(view, line)).toStrictEqual({
+      quantity: 1,
+      steps: ["Corte Laser", "Limpeza"],
+      thicknessMm: 2.5,
+      piecesPerPlate: 33,
+      minutesPerCut: 60,
+    });
+    expect(pieceRoute(view, old)).toBe(old);
+    expect(pieceRoute({} as Snapshot, line)).toBe(line);
+    expect(frozenPart({} as Snapshot, line)).toBeUndefined();
   });
 });

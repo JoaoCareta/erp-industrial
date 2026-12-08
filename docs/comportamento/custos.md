@@ -29,7 +29,7 @@ Ficha de custo do kit (simulação a partir da versão publicada), custo por uni
 | Detalhe da OS › "Custeio da produção interna" | "Custo provisório por unidade (R$)" + "Origem da estimativa" → "Registrar estimativa" | `PUT /api/units/{plant}/costs/internal-orders/{id}/estimate` | o de cima + `orders.close` | `internal.spec.ts › 58 placas aprovadas abastecem outra OS e recebem custo final de cinco reais` |
 | Detalhe da OS › "Custeio da produção interna" | Só administrador, com a OS aberta e já estimada: "Corrigir estimativa de custo" → "Custo correto por unidade (R$)" + "Origem da correção" + "Motivo da correção" → "Corrigir estimativa" | `PUT /api/units/{plant}/costs/internal-orders/{id}/estimate/correction` | `orders.close` + `admin.open` (botão só com `admin.open`) | `intermediate-cost.test.tsx › o administrador corrige a estimativa da OS aberta, com motivo`; `intermediate-cost.test.tsx › sem administração, ou com a OS encerrada, a correção da estimativa não aparece` |
 
-O bloco "Custo por unidade" da ficha do subproduto e o "Custo por peça" da ficha da peça moram na Engenharia e vêm deste pacote (`UnitCost`), pela rota `GET /api/units/{plant}/costs/items/{id}?method=&draft=` abaixo; a tela está em [engenharia](engenharia.md).
+O bloco "Custo por unidade" da ficha do subproduto, o "Custo por peça" da ficha da peça e o "Custo do kit" da composição do produto (no rascunho salvo; a peça sem unidade, pela quantidade por kit) moram na Engenharia e vêm deste pacote (`UnitCost`), pela rota `GET /api/units/{plant}/costs/items/{id}?method=&draft=` abaixo; a tela está em [engenharia](engenharia.md).
 
 ## Rotas
 

@@ -1,9 +1,12 @@
 import { test, expect } from "@playwright/test";
-test("publica V1 e V2 e preserva a composição e o roteiro", async ({ page }) => {
-  await page.goto("/");
-  await page.locator("#username").fill("admin");
-  await page.locator("#password").fill("demo-industrial");
-  await page.locator("#kc-login").click();
+import { loginToFactory } from "./catalog";
+
+/**
+ * Composição, 4.8: o produto leva as peças pela ficha publicada delas e o item direto. A V1 congela a ficha da Roda; a
+ * Roda republicada com outro roteiro entra só na V2, e a V1 continua com o roteiro de antes (ADR 0004).
+ */
+test("publica V1 e V2 pelas fichas das peças e preserva a composição e o roteiro de cada versão", async ({ page }) => {
+  const headers = { authorization: await loginToFactory(page) };
   const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
   const field = (label: string) =>
     ["Tipo", "Produto pai", "Família do material", "Unidade de referência"].includes(label)
@@ -48,29 +51,61 @@ test("publica V1 e V2 e preserva a composição e o roteiro", async ({ page }) =
     await click("Salvar cadastro");
     if (kind !== "product") await expect(page.getByRole("button", { name: code + " · " + name })).toBeVisible();
   }
+  // A ficha de cada peça: 0,25 PL de Painel por peça e o roteiro dela.
+  const unit = "/api/units/eduk";
+  const catalog = async (kind: string, code: string) => {
+    const items: { id: string; value: { code: string; unitId?: string } }[] = await (
+      await page.request.get(unit + "/catalog/" + kind, { headers })
+    ).json();
+    const item = items.find((i) => i.value.code === code);
+    expect(item, code).toBeTruthy();
+    return item as { id: string; value: { unitId?: string } };
+  };
+  const board = await catalog("material", "MDF");
+  const publishPart = async (code: string, steps: string[]) => {
+    const part = (await catalog("part", code)).id;
+    const input = { materialId: board.id, unitId: board.value.unitId, perPiece: 0.25 };
+    const draft = await page.request.post(unit + "/parts/" + part + "/drafts", {
+      headers,
+      data: { inputs: [input], steps },
+    });
+    expect(draft.ok(), await draft.text()).toBe(true);
+    const { id, revision } = await draft.json();
+    const published = await page.request.post(unit + "/parts/" + part + "/drafts/" + id + "/publication", {
+      headers,
+      data: { revision },
+    });
+    expect(published.ok(), await published.text()).toBe(true);
+  };
+  await publishPart("RO", ["corte", "pintura"]);
+  await publishPart("BA", ["montagem"]);
   await field("Produto pai").selectOption({ label: "Kit" });
-  for (const [name, qty, steps] of [
-    ["Roda", "2", "corte,pintura"],
-    ["Base", "1", "montagem"],
+  for (const [name, qty] of [
+    ["Roda", "2"],
+    ["Base", "1"],
   ]) {
     if (name !== "Roda") await click("Adicionar item");
     await field("Peça do kit").last().fill(name);
     await click(name === "Roda" ? "RO · Roda" : "BA · Base");
     await field("Quantidade por kit").last().fill(qty);
-    for (const step of steps.split(","))
-      await page
-        .getByRole("checkbox", { name: new RegExp("^" + step + "$", "i") })
-        .last()
-        .check();
   }
+  // A peça segue a ficha publicada dela: a linha não tem roteiro.
+  await expect(page.getByLabel("Nova etapa")).toHaveCount(0);
   await click("Adicionar item");
   await page.getByLabel("Tipo de item").last().selectOption("material");
-  await field("Matéria-prima do produto").fill("MDF");
+  await field("Item direto").fill("MDF");
   await click("MDF · Painel");
-  await field("Quantidade por produto").fill("0.5");
+  await field("Quantidade por kit").last().fill("0.5");
+  await click("Salvar rascunho");
+  // 2 Rodas × 0,25 + 1 Base × 0,25 + 0,5 direto.
+  const calculated = page.getByRole("region", { name: "Materiais do kit (calculado)" });
+  await expect(calculated.getByRole("row", { name: "MDF · Painel 1,25 PL" })).toBeVisible();
+  const minutes = page.getByRole("region", { name: "Minutos por etapa (calculado)" });
+  await expect(minutes.getByRole("cell", { name: "montagem", exact: true })).toBeVisible();
   await click("Publicar ficha");
   await click("Consultar V1");
-  await expect(page.getByText("Roda · 2 por kit · corte → pintura")).toBeVisible();
+  await expect(page.getByText("Roda · 2 por kit · corte → pintura · ficha da peça V1")).toBeVisible();
+  await publishPart("RO", ["corte", "lixamento", "pintura"]);
   await click("Editar composição");
   await click("Adicionar item");
   const addedType = page.getByRole("combobox", { name: "Tipo de item" }).last();
@@ -86,24 +121,15 @@ test("publica V1 e V2 e preserva a composição e o roteiro", async ({ page }) =
   await click("Editar composição");
   await expect(page.getByRole("combobox", { name: "Tipo de item" })).toHaveCount(3);
   await field("Quantidade por kit").first().fill("4");
-  await page
-    .getByRole("checkbox", { name: /^lixamento$/i })
-    .first()
-    .check();
-  const route = page.getByRole("list", { name: "Prévia do roteiro" }).first();
-  const chip = (name: string) => route.getByRole("button", { name, exact: true });
-  await chip("pintura").dragTo(chip("lixamento"));
-  await expect(route.getByRole("button")).toHaveText(["corte", "pintura", "lixamento"]);
-  await chip("lixamento").dragTo(chip("pintura"));
-  await expect(route.getByRole("button")).toHaveText(["corte", "lixamento", "pintura"]);
-  await field("Quantidade por produto").fill("0.75");
+  await field("Quantidade por kit").last().fill("0.75");
   await click("Publicar ficha");
   await click("Consultar V2");
-  await expect(page.getByText("Roda · 4 por kit · corte → lixamento → pintura")).toBeVisible();
+  await expect(page.getByText("Roda · 4 por kit · corte → lixamento → pintura · ficha da peça V2")).toBeVisible();
   await expect(page.getByText("Painel · 0.75 PL")).toBeVisible();
   await click("Consultar V1");
+  await expect(page.getByText("Roda · 2 por kit · corte → pintura · ficha da peça V1")).toBeVisible();
   await expect(page.getByText("Painel · 0.5 PL")).toBeVisible();
-  await expect(page.getByText("Base · 1 por kit · montagem")).toBeVisible();
+  await expect(page.getByText("Base · 1 por kit · montagem · ficha da peça V1")).toBeVisible();
   await page.getByText("Prévia de materiais", { exact: true }).click();
   const csv = {
     name: "materiais.csv",

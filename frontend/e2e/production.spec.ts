@@ -1,19 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { finishRouting, loginToFactory } from "./catalog";
 import { plant, prepareVillage, productName } from "./village";
 
-test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disponíveis", async ({ page }) => {
-  test.slow(); // Publish a 12-line sheet and open stock for each material before exercising the UI.
-  const authorization = await loginToFactory(page);
-  const headers = { authorization };
-  const { productId, stock } = await prepareVillage(page.request, authorization);
-  const button = (name: string) => page.getByRole("button", { name, exact: true });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await button("Engenharia").click();
-  await page.getByRole("combobox", { name: "Produto pai", exact: true }).selectOption(productId);
+/** O Planejamento laser da Vila para o lote de 150 kits, aberto na ficha publicada do produto escolhido. */
+async function checkLaserLoad(page: Page) {
   await page.getByText("Planejamento laser", { exact: true }).click();
   await page.getByLabel("Quantidade de kits").fill("150");
   const laser = page.getByRole("table", { name: "Carga por peça da ficha publicada" });
@@ -43,6 +36,18 @@ test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disp
     await expect(cells.nth(7)).toHaveText(String(minutes));
   }
   await expect(page.getByText("2.458 min · 40 h 58 min", { exact: true })).toBeVisible();
+}
+
+test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disponíveis", async ({ page }) => {
+  test.slow(); // Publish a 12-line sheet and open stock for each material before exercising the UI.
+  const authorization = await loginToFactory(page);
+  const headers = { authorization };
+  const { productId, stock } = await prepareVillage(page.request, authorization);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await button("Engenharia").click();
+  await page.getByRole("combobox", { name: "Produto pai", exact: true }).selectOption(productId);
+  await checkLaserLoad(page);
   await button("Ordens de produção").click();
   await button("Nova OS").click();
   await page.getByRole("combobox", { name: "Produto", exact: true }).selectOption(productId);
@@ -140,6 +145,17 @@ test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disp
         .locator("dd"),
     ).toHaveText(quantity);
   }
+});
+
+test("o Planejamento laser da Vila feita pelas fichas das peças lê o corte congelado na versão", async ({ page }) => {
+  test.slow(); // Publish twelve part sheets and the product before exercising the UI.
+  const authorization = await loginToFactory(page);
+  const { productId } = await prepareVillage(page.request, authorization, true);
+  await page.getByRole("button", { name: "Engenharia", exact: true }).click();
+  await page.getByRole("combobox", { name: "Produto pai", exact: true }).selectOption(productId);
+  const route = "Chalé A Branca · 1 por kit · Corte Laser → Limpeza → Emb. Parcial · ficha da peça V1";
+  await expect(page.getByText(route, { exact: true })).toBeVisible();
+  await checkLaserLoad(page);
 });
 
 test("o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza", async ({ page }) => {

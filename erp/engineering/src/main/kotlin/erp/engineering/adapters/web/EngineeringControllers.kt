@@ -10,6 +10,7 @@ import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
 import erp.engineering.api.ItemPhoto
 import erp.engineering.application.CatalogService
+import erp.engineering.application.KitPreview
 import erp.engineering.application.PublishedVersion
 import erp.engineering.application.RouteSteps
 import erp.engineering.application.SheetService
@@ -137,6 +138,12 @@ class SheetController(private val sheets: SheetService, private val authorizer: 
     @GetMapping("/draft")
     @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
     fun openDraft(access: PlantAccess, @PathVariable product: UUID): OpenDraft = OpenDraft(sheets.openDraft(access.group, product))
+
+    @ScopedProjection
+    @GetMapping("/drafts/{id}/preview")
+    @RequiresAction(Permission.ENGINEERING_EDIT, group = true)
+    fun preview(access: PlantAccess, @PathVariable product: UUID, @PathVariable id: UUID): KitPreview =
+        sheets.preview(access.group, product, id)
 
     @ScopedProjection
     @DeleteMapping("/drafts/{id}")

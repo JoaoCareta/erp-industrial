@@ -8,13 +8,17 @@ import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { costPaths } from "../api";
 import { missingText, type ItemCost } from "../domain/unitCost";
 
-/** O que a ficha descreve: uma unidade do subproduto ou uma peça. */
-type Per = "unidade" | "peça";
+/** O que a ficha descreve: uma unidade do subproduto, uma peça ou o kit do produto. */
+type Per = "unidade" | "peça" | "kit";
 type Props = { itemId: string; draft?: string; revision?: number; per?: Per };
 type Read = { cost: ItemCost | null } | "error" | null;
 
 const cell = (value: string | null, suffix = "") => (value === null ? "—" : money(value) + suffix);
 const sum = (value: string | null) => (value === null ? "Indeterminado" : money(value));
+/** A peça do kit vai pela quantidade por kit, sem unidade (composição, 4.4). */
+const quantity = (value: string, unitCode: string | null) =>
+  unitCode === null ? displayQuantity(value, "").trimEnd() : displayQuantity(value, unitCode);
+const title = (per: Per) => (per === "kit" ? "Custo do kit" : "Custo por " + per);
 
 function CostLines({ cost, per }: Readonly<{ cost: ItemCost; per: Per }>) {
   return (
@@ -31,7 +35,7 @@ function CostLines({ cost, per }: Readonly<{ cost: ItemCost; per: Per }>) {
         {cost.inputs.map((input) => (
           <tr key={input.materialId}>
             <td>{input.name}</td>
-            <td>{displayQuantity(input.quantity, input.unitCode)}</td>
+            <td>{quantity(input.quantity, input.unitCode)}</td>
             <td>{cell(input.unitCost)}</td>
             <td>{cell(input.amount)}</td>
           </tr>
@@ -97,8 +101,8 @@ export function UnitCost({ itemId, draft, revision = 0, per = "unidade" }: Reado
   const hidden = value === null ? chosen === null : value !== "error" && value.cost === null;
   if (!canOpen || hidden) return null;
   return (
-    <section className="unit-cost" aria-label={"Custo por " + per}>
-      <h4>Custo por {per}</h4>
+    <section className="unit-cost" aria-label={title(per)}>
+      <h4>{title(per)}</h4>
       <label>
         Custo dos materiais{" "}
         <select value={method} onChange={(e) => setChosen(e.target.value)}>
