@@ -34,11 +34,16 @@ import {
   blankPiece,
   editPublishedSheet,
   firstSheet,
+  materialTotals,
+  normalizeSteps,
+  requireSectors,
   standardSteps,
+  stepName,
   toSheet,
-  withSteps,
 } from "../packages/engineering/src/domain/sheet";
 import { JsonDecimal } from "../packages/shared/src/domain/decimal";
+
+const steps = (...names: string[]) => names.map((name) => ({ name }));
 
 const item = (id: string, kind: Kind, value: Partial<ItemValue>): Item => ({
   id,
@@ -121,8 +126,8 @@ describe("catálogo", () => {
 
 describe("corte", () => {
   test("etapa de corte pelo nome ou a primeira do roteiro", () => {
-    expect(cuttingStep(["lixa", "Laser", "corte"])).toBe("Laser");
-    expect(cuttingStep(["lixa", "pintura"])).toBe("lixa");
+    expect(cuttingStep(steps("lixa", "Laser", "corte"))).toBe("Laser");
+    expect(cuttingStep(steps("lixa", "pintura"))).toBe("lixa");
     expect(cuttingStep([])).toBeUndefined();
     expect(isCuttingName("Recorte")).toBe(true);
     expect(isCuttingName("LASER")).toBe(true);
@@ -137,7 +142,7 @@ describe("corte", () => {
   });
 
   test("minutos por kit só na etapa de corte com rendimento e tempo", () => {
-    const piece = { quantity: 3, minutesPerCut: 10, piecesPerPlate: 2, steps: ["lixa", "corte"] };
+    const piece = { quantity: 3, minutesPerCut: 10, piecesPerPlate: 2, steps: steps("lixa", "corte") };
     expect(cuttingMinutesPerKit(piece, "corte")).toBe(7.5);
     expect(cuttingMinutesPerKit(piece, "lixa")).toBeUndefined();
     expect(cuttingMinutesPerKit({ ...piece, minutesPerCut: null }, "corte")).toBeUndefined();
@@ -151,12 +156,12 @@ describe("plano do laser", () => {
   test("peças com corte no roteiro ou com parâmetros", () => {
     const pieces = [
       piece("sem roteiro", {}),
-      piece("pintura", { steps: ["pintura"] }),
-      piece("corte", { steps: ["corte", "pintura"] }),
-      piece("tempo", { steps: ["pintura"], minutesPerCut: 5 }),
-      piece("placa zero", { steps: ["pintura"], piecesPerPlate: 0 }),
-      piece("por corte", { steps: ["pintura"], piecesPerCut: 4 }),
-      piece("nulos", { steps: ["pintura"], minutesPerCut: null, piecesPerPlate: null, piecesPerCut: null }),
+      piece("pintura", { steps: steps("pintura") }),
+      piece("corte", { steps: steps("corte", "pintura") }),
+      piece("tempo", { steps: steps("pintura"), minutesPerCut: 5 }),
+      piece("placa zero", { steps: steps("pintura"), piecesPerPlate: 0 }),
+      piece("por corte", { steps: steps("pintura"), piecesPerCut: 4 }),
+      piece("nulos", { steps: steps("pintura"), minutesPerCut: null, piecesPerPlate: null, piecesPerCut: null }),
     ];
     expect(cuttingPieces(pieces).map((p) => p.name)).toEqual([
       "sem roteiro",
@@ -171,7 +176,7 @@ describe("plano do laser", () => {
     const pieces = [
       piece("a", { quantity: 3, piecesPerPlate: 2, minutesPerCut: 1.5 }),
       piece("b", { quantity: 4, piecesPerCut: 4 }),
-      piece("c", { steps: ["corte"] }),
+      piece("c", { steps: steps("corte") }),
     ];
     const rows = laserRows(pieces, 3);
     expect(rows).toEqual([
@@ -201,42 +206,90 @@ describe("plano do laser", () => {
 });
 
 describe("ficha técnica", () => {
+  const sectors = [
+    { id: "pintura", name: "Pintura" },
+    { id: "usinagem", name: "Usinagem" },
+  ];
+  const step = (name: string, sectorId: string | null = null, parameters = []) => ({ name, sectorId, parameters });
+
   test("valores iniciais", () => {
     expect(standardSteps).toEqual(["corte", "lixamento", "pintura", "montagem"]);
     expect(blankPiece()).toStrictEqual({ partId: "", quantity: 1, steps: [] });
     expect(blankMaterial()).toStrictEqual({ materialId: "", quantity: "1", unitId: "" });
-    expect(firstSheet()).toStrictEqual({ lines: [{ key: 1, item: { partId: "", quantity: 1, steps: [] } }] });
+    expect(firstSheet()).toStrictEqual({
+      lines: [{ key: 1, item: { partId: "", quantity: 1, steps: [] } }],
+      productSteps: [],
+    });
   });
 
-  test("ficha publicada vira editor com peças por placa", () => {
+  test("normaliza etapas antigas, leva o tempo para parâmetro e acha o setor pelo nome", () => {
+    const furar = { kind: "info" as const, name: "Broca", text: "6 mm" };
+    const normalized = normalizeSteps(
+      [
+        "corte",
+        "PINTURA",
+        " usinagem ",
+        { name: "Furação", sectorId: "usinagem", parameters: [furar] },
+        { name: "Solda" },
+      ],
+      { corte: 0, PINTURA: 2.5, Furação: 1, ausente: 9 },
+      sectors,
+    );
+    expect(normalized).toStrictEqual([
+      step("corte"),
+      step("PINTURA", "pintura", [{ kind: "time", name: "Tempo da etapa", minutes: 2.5 }] as never),
+      step(" usinagem ", "usinagem"),
+      step("Furação", "usinagem", [furar, { kind: "time", name: "Tempo da etapa", minutes: 1 }] as never),
+      step("Solda"),
+    ]);
+    expect(normalizeSteps(["Pintura"], undefined, [])).toStrictEqual([step("Pintura")]);
+    expect(stepName("corte")).toBe("corte");
+    expect(stepName({ name: "Solda" })).toBe("Solda");
+  });
+
+  test("ficha publicada vira editor com peças por placa e etapas em registro", () => {
     const sheet = {
       output: { materialId: "m9", unitId: "u9" },
       pieces: [
         { partId: "a", quantity: 1, steps: [], piecesPerCut: 4 },
         { partId: "b", quantity: 1, steps: [], piecesPerCut: 3 },
         { partId: "c", quantity: 1, steps: [], piecesPerPlate: 5, piecesPerCut: 4 },
-        { partId: "d", quantity: 1, steps: ["corte"] },
+        { partId: "d", quantity: 1, steps: ["corte", "pintura"], stageMinutes: { pintura: 3 } },
       ],
       materials: [{ materialId: "m1", quantity: 0.1, unitId: "u1" }],
+      productSteps: ["Embalagem"],
     };
     const before = structuredClone(sheet);
-    expect(editPublishedSheet(sheet)).toStrictEqual({
+    expect(editPublishedSheet(sheet, sectors)).toStrictEqual({
       output: { materialId: "m9", unitId: "u9" },
       lines: [
         { key: 1, item: { partId: "a", quantity: 1, steps: [], piecesPerPlate: 2 } },
         { key: 2, item: { partId: "b", quantity: 1, steps: [] } },
         { key: 3, item: { partId: "c", quantity: 1, steps: [], piecesPerPlate: 5 } },
-        { key: 4, item: { partId: "d", quantity: 1, steps: ["corte"] } },
+        {
+          key: 4,
+          item: {
+            partId: "d",
+            quantity: 1,
+            steps: [
+              step("corte"),
+              step("pintura", "pintura", [{ kind: "time", name: "Tempo da etapa", minutes: 3 }] as never),
+            ],
+          },
+        },
         { key: 5, item: { materialId: "m1", quantity: "0.1", unitId: "u1" } },
       ],
+      productSteps: [step("Embalagem")],
     });
     expect(sheet).toEqual(before);
+    expect(editPublishedSheet({ pieces: [], materials: [] }, sectors).productSteps).toEqual([]);
   });
 
-  test("editor volta agrupado por tipo com decimais exatos", () => {
-    const piece = { partId: "a", quantity: 2, steps: ["corte"] };
+  test("editor volta agrupado por tipo com decimais exatos e o roteiro do produto", () => {
+    const piece = { partId: "a", quantity: 2, steps: [step("corte")] };
     const editor = {
       output: null,
+      productSteps: [step("Embalagem", "pintura")],
       lines: [
         { key: 1, item: { materialId: "m1", quantity: " 0,5 ", unitId: "u1" } },
         { key: 2, item: piece },
@@ -246,21 +299,60 @@ describe("ficha técnica", () => {
       pieces: [piece],
       materials: [{ materialId: "m1", quantity: new JsonDecimal("0.5"), unitId: "u1" }],
       output: null,
+      productSteps: [step("Embalagem", "pintura")],
     });
-    const zero = { lines: [{ key: 1, item: { materialId: "m1", quantity: "0", unitId: "u1" } }] };
+    const zero = { productSteps: [], lines: [{ key: 1, item: { materialId: "m1", quantity: "0", unitId: "u1" } }] };
     expect(() => toSheet(zero)).toThrow(
       new Error("Informe a quantidade de material com até 12 dígitos inteiros e 6 casas decimais."),
     );
   });
 
-  test("trocar etapas descarta minutos de etapas removidas", () => {
-    const piece = { partId: "p", quantity: 1, steps: ["a", "b"], stageMinutes: { a: 1, b: 2 } };
-    expect(withSteps(piece, ["b", "c"])).toStrictEqual({ ...piece, steps: ["b", "c"], stageMinutes: { b: 2 } });
-    expect(withSteps({ partId: "p", quantity: 1, steps: [] }, ["a"])).toStrictEqual({
-      partId: "p",
-      quantity: 1,
-      steps: ["a"],
-      stageMinutes: {},
+  test("a ficha só publica com o setor de cada etapa, das peças e do produto", () => {
+    const sheet = (pieceSteps: ReturnType<typeof step>[], productSteps: ReturnType<typeof step>[]) => ({
+      productSteps,
+      lines: [
+        { key: 1, item: { materialId: "m1", quantity: "1", unitId: "u1" } },
+        { key: 2, item: { partId: "a", quantity: 1, steps: pieceSteps } },
+      ],
     });
+    expect(() => requireSectors(sheet([step("corte", "c")], [step("Embalagem", "e")]))).not.toThrow();
+    expect(() => requireSectors(sheet([step("corte", "c"), step("Solda")], []))).toThrow(
+      new Error("Escolha o setor da etapa Solda"),
+    );
+    expect(() => requireSectors(sheet([], [step("Embalagem", "e"), step("Limpeza", "")]))).toThrow(
+      new Error("Escolha o setor da etapa Limpeza"),
+    );
+  });
+
+  test("material repetido entre etapas soma no total previsto", () => {
+    const material = (materialId: string, quantity: number) => ({
+      kind: "material" as const,
+      name: "Consumo",
+      materialId,
+      unitId: "u-" + materialId,
+      quantity,
+    });
+    const totals = materialTotals({
+      materials: [{ materialId: "tinta", unitId: "u-tinta", quantity: 1 }],
+      pieces: [
+        {
+          partId: "a",
+          quantity: 1,
+          steps: [
+            "corte",
+            { name: "pintura", parameters: [material("tinta", 0.5), { kind: "time", name: "Secagem", minutes: 3 }] },
+            { name: "Solda", parameters: [material("arame", 2), { ...material("gas", 1), quantity: null }] },
+          ],
+        },
+        { partId: "b", quantity: 1, steps: [{ name: "pintura", parameters: [material("tinta", 0.25)] }] },
+      ],
+      productSteps: [{ name: "Embalagem", parameters: [material("caixa", 1), material("arame", 1)] }, "Limpeza"],
+    });
+    expect(totals).toStrictEqual([
+      { materialId: "tinta", unitId: "u-tinta", quantity: 1.75 },
+      { materialId: "arame", unitId: "u-arame", quantity: 3 },
+      { materialId: "caixa", unitId: "u-caixa", quantity: 1 },
+    ]);
+    expect(materialTotals({ pieces: [], materials: [] })).toEqual([]);
   });
 });

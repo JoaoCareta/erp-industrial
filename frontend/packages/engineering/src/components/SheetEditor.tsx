@@ -1,6 +1,7 @@
 import React, { useRef } from "react";
 import { outputMaterials, type Catalog, type Kind } from "../domain/catalog";
 import { blankPiece, isPiece, type EditableSheet, type Piece, type MaterialLine } from "../domain/sheet";
+import { RouteEditor } from "./RouteEditor";
 import { SheetLineFields } from "./SheetLineFields";
 
 type Props = {
@@ -88,6 +89,17 @@ export function SheetEditor({ sheet, all, canPublish, change, submit, cancel, on
       >
         <span aria-hidden="true">+ </span>Adicionar item
       </button>
+      <fieldset>
+        <legend>Roteiro do produto</legend>
+        <p>Etapas do produto montado, como limpeza e embalagem, feitas depois das peças, uma vez por kit.</p>
+        <RouteEditor
+          title="Etapas do produto"
+          steps={sheet.productSteps}
+          update={(productSteps) => change({ ...sheet, productSteps })}
+          all={all}
+          onCatalog={onCatalog}
+        />
+      </fieldset>
       <div className="row">
         <button type="submit" value="save">
           Salvar rascunho

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { useApi, usePermission } from "@erp/shared/session/PlantSession";
 import {
   openDraft,
@@ -9,7 +9,8 @@ import {
   saveDraft,
   type DraftRef,
 } from "../api";
-import { editPublishedSheet, firstSheet, type EditableSheet, type Snapshot } from "../domain/sheet";
+import { editPublishedSheet, firstSheet, requireSectors, type EditableSheet, type Snapshot } from "../domain/sheet";
+import { SectorSteps } from "./SectorSteps";
 import type { Run } from "./useRun";
 
 type Draft = DraftRef & { saved: EditableSheet; baseVersion?: number };
@@ -22,6 +23,7 @@ type Draft = DraftRef & { saved: EditableSheet; baseVersion?: number };
 export function useProductSheet(initialProduct: string, run: Run) {
   const api = useApi();
   const canEdit = usePermission("engineering.edit");
+  const sectors = useContext(SectorSteps);
   const [product, setProduct] = useState(initialProduct);
   const [sheet, setSheet] = useState<EditableSheet | null>(() => (initialProduct ? firstSheet() : null));
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -45,7 +47,7 @@ export function useProductSheet(initialProduct: string, run: Run) {
   const loadDraft = async (id: string, base?: number) => {
     const open = canEdit ? (await openDraft(api, id)).draft : null;
     const loaded = open
-      ? { id: open.id, revision: open.revision, saved: editPublishedSheet(open.sheet), baseVersion: base }
+      ? { id: open.id, revision: open.revision, saved: editPublishedSheet(open.sheet, sectors), baseVersion: base }
       : null;
     setDraft(loaded);
     return loaded;
@@ -72,6 +74,7 @@ export function useProductSheet(initialProduct: string, run: Run) {
   const submit = (publish: boolean) =>
     void run(async () => {
       if (!sheet) return;
+      if (publish) requireSectors(sheet);
       const next = await persist(sheet);
       if (!publish) return;
       await publishDraft(api, product, next);
@@ -86,7 +89,7 @@ export function useProductSheet(initialProduct: string, run: Run) {
     });
   const edit = () => {
     setDraft(resumable);
-    setSheet(resumable?.saved ?? (view ? editPublishedSheet(view.sheet) : firstSheet()));
+    setSheet(resumable?.saved ?? (view ? editPublishedSheet(view.sheet, sectors) : firstSheet()));
   };
   let editLabel = "Criar composição";
   if (resumable) editLabel = "Retomar rascunho";

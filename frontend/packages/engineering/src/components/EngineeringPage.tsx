@@ -3,6 +3,7 @@ import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { loadCatalog, loadSectorSteps, materialCatalogs, removeItem, saveItem } from "../api";
 import { emptyCatalog, type Catalog, type ItemValue, type Kind, type PhotoChange } from "../domain/catalog";
+import type { RouteSector } from "../domain/sheet";
 import { CatalogPanel } from "./CatalogPanel";
 import { MaterialPreview } from "./MaterialPreview";
 import { SectorSteps } from "./SectorSteps";
@@ -17,7 +18,7 @@ export function EngineeringPage() {
   // A chave remonta o painel a cada abertura, com o tipo pedido e campos limpos.
   const [catalog, setCatalog] = useState<{ kind: Kind; key: number } | null>(null);
   const [createdProduct, setCreatedProduct] = useState("");
-  const [sectorSteps, setSectorSteps] = useState<string[]>([]);
+  const [sectorSteps, setSectorSteps] = useState<RouteSector[]>([]);
   // Muda só com o cliente da unidade: o efeito abaixo recarrega o catálogo quando a unidade muda.
   const reload = useCallback(async () => {
     const [catalog, steps] = await Promise.all([loadCatalog(api), loadSectorSteps(api)]);

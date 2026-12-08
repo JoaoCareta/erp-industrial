@@ -1,15 +1,12 @@
 import { urlPath, type ApiClient } from "@erp/shared/api/http";
 import { kinds, type Catalog, type Item, type ItemValue, type Kind, type PhotoChange } from "./domain/catalog";
-import { toSheet, type EditableSheet, type PublishedSheet, type Snapshot } from "./domain/sheet";
+import { toSheet, type EditableSheet, type PublishedSheet, type RouteSector, type Snapshot } from "./domain/sheet";
 import type { Reference } from "./domain/materialFile";
 
 export type DraftRef = { id: string; revision: number };
 
 /** Setores da fábrica que são etapa da produção; os administrativos ficam de fora. */
-export const loadSectorSteps = async (api: ApiClient) => {
-  const sectors = await api<{ id: string; name: string }[]>("route-steps");
-  return sectors.map((sector) => sector.name);
-};
+export const loadSectorSteps = (api: ApiClient) => api<RouteSector[]>("route-steps");
 
 export async function loadCatalog(api: ApiClient): Promise<Catalog> {
   const lists = await Promise.all(kinds.map((k) => api<Item[]>(urlPath("catalog", k))));

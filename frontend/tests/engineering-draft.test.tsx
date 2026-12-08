@@ -54,7 +54,7 @@ test("o rascunho salvo volta depois de recarregar e continua na mesma revisão",
   });
   expect(write).toHaveBeenCalledWith("products/kit/drafts/d1", "PUT", {
     revision: 2,
-    sheet: { pieces: [], materials: [{ materialId: "mdf", quantity: 6, unitId: "pl" }] },
+    sheet: { pieces: [], materials: [{ materialId: "mdf", quantity: 6, unitId: "pl" }], productSteps: [] },
   });
 });
 

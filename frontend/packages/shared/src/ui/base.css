@@ -544,7 +544,7 @@ select {
   margin: 0.5rem 0 0.8rem;
 }
 .route-choices label,
-.route-preview button {
+.route-preview legend button {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
@@ -555,13 +555,18 @@ select {
   color: var(--text);
   text-transform: capitalize;
 }
-.route-preview button {
+/* Os cartões das etapas ficam um embaixo do outro; a alça de arrastar é o nome da etapa. */
+.route-preview {
+  flex-direction: column;
+  align-items: stretch;
+}
+.route-preview legend button {
   cursor: grab;
 }
-.route-preview button:active {
+.route-preview legend button:active {
   cursor: grabbing;
 }
-.route-preview button::before {
+.route-preview legend button::before {
   content: "⠿";
   color: var(--muted);
 }

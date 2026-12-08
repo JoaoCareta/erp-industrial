@@ -81,7 +81,7 @@ export function SheetLineFields({ item, legend, all, focus, replace, remove, onC
       />
       <QuantityInput item={item} replace={replace} />
       {piece ? (
-        <PieceRouteFields piece={item} update={replace} />
+        <PieceRouteFields piece={item} update={replace} all={all} onCatalog={onCatalog} />
       ) : (
         <span className="sheet-line-unit">{all.unit.find((u) => u.id === item.unitId)?.value.code}</span>
       )}
