@@ -259,7 +259,7 @@ test("o rascunho salvo mostra os materiais e os minutos do kit calculados e o cu
         { materialId: "pbp", code: "PBP", name: "Placa branca pintada", unitCode: "PL", perKit: "0.071119" },
       ],
       stageMinutes: { "Corte Laser": "0.30303030303", Montagem: "2" },
-      pending: ["Casinha", "Telhado"],
+      pending: [],
     },
     "costs/items/kit?method=average&draft=draft": { cost },
   });
@@ -273,7 +273,6 @@ test("o rascunho salvo mostra os materiais e os minutos do kit calculados e o cu
     "CX · Caixa1 CX",
     "PBP · Placa branca pintada0,071119 PL",
   ]);
-  expect(materials.getByText("Fora da conta até publicar a ficha da peça: Casinha e Telhado.")).toBeTruthy();
   const minutes = within(screen.getByRole("region", { name: "Minutos por etapa (calculado)" }));
   expect(minutes.getAllByRole("row").map((row) => row.textContent)).toEqual([
     "EtapaMinutos por kit",
@@ -292,6 +291,22 @@ test("o rascunho salvo mostra os materiais e os minutos do kit calculados e o cu
     (name) => kit.getByText(name).nextSibling?.textContent,
   );
   expect(sums).toEqual(["R$ 3,34", "R$ 0,10", "R$ 3,44"]);
+});
+
+/**
+ * Revisão final do PR #44: logo depois da conversão as peças ainda não têm ficha publicada e o servidor recusa o custo do
+ * kit. O calculado cita as peças fora da conta e o custo do kit fica fora da tela até elas serem publicadas.
+ */
+test("com peça sem ficha publicada, o custo do kit fica fora da tela até publicar a ficha", async () => {
+  await openProduct(true, [], {
+    "products/kit/drafts/draft/preview": { materials: [], stageMinutes: {}, pending: ["Casinha", "Telhado"] },
+  });
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  const materials = within(await screen.findByRole("region", { name: "Materiais do kit (calculado)" }));
+  expect(materials.getByText("Fora da conta até publicar a ficha da peça: Casinha e Telhado.")).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Custo do kit" })).toBeNull();
 });
 
 test("a linha antiga reordena o roteiro arrastando e pelo teclado e deriva o tempo do corte", async () => {

@@ -72,10 +72,9 @@ function Editing({ state, all, onCatalog, sheet }: SheetProps & { sheet: Editabl
         onCatalog={onCatalog}
       />
       {draft && (
-        <>
-          <KitPreview product={product} draft={draft} />
+        <KitPreview product={product} draft={draft}>
           <UnitCost itemId={product} draft={draft.id} revision={draft.revision} per="kit" />
-        </>
+        </KitPreview>
       )}
     </>
   );

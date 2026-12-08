@@ -61,16 +61,25 @@ function Calculated({ preview }: Readonly<{ preview: Preview }>) {
   );
 }
 
+type Props = { product: string; draft: DraftRef; children?: React.ReactNode };
+
 /**
  * O calculado do kit do rascunho salvo (composição, 4.8): os materiais com as seis casas que a OS reservaria e os minutos
- * por etapa, das peças pela ficha publicada delas e dos itens diretos. Só leitura; relê a cada revisão gravada.
+ * por etapa, das peças pela ficha publicada delas e dos itens diretos. Só leitura; relê a cada revisão gravada. O custo do
+ * kit ([children]) só aparece com todas as peças publicadas: com alguma pendente o servidor o recusa, e a falta já está
+ * citada no calculado.
  */
-export function KitPreview({ product, draft }: Readonly<{ product: string; draft: DraftRef }>) {
+export function KitPreview({ product, draft, children }: Readonly<Props>) {
   const api = useApi();
   const result = useRead<Preview>(api, draftPreviewPath(product, draft.id), draft.revision);
   const value = result.value;
   if (value === "error")
     return <ReadError retry={result.reload} message="Não foi possível calcular o kit do rascunho." />;
   if (value === null) return <StatusLine>Calculando o kit…</StatusLine>;
-  return <Calculated preview={value} />;
+  return (
+    <>
+      <Calculated preview={value} />
+      {value.pending.length === 0 && children}
+    </>
+  );
 }
