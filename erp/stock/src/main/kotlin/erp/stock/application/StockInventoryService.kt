@@ -8,14 +8,13 @@ import erp.engineering.api.StockCatalog
 import erp.engineering.api.StockItemReference
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
-import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.notFound
 import erp.stock.api.Balance
 import erp.stock.api.FinishedStock
 import erp.stock.api.KitBalance
 import erp.stock.api.MaterialStock
-import erp.stock.api.OpeningCosts
+import erp.stock.api.PricesInUse
 import erp.stock.api.StockMaterial
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -51,7 +50,7 @@ class StockInventoryService(
     private val finished: FinishedStock,
     private val accounts: FinishedAccounts,
     private val catalog: StockCatalog,
-    private val openingCosts: OpeningCosts,
+    private val prices: PricesInUse,
 ) {
     fun materials(group: GroupId, plant: PlantId): List<InventoryMaterial> {
         val intermediate = catalog.subproducts(group)
@@ -75,8 +74,8 @@ class StockInventoryService(
     }
 
     /**
-     * Extrato do material; o autor de cada conferência só aparece para quem vê `stock.data.people`, e o custo do inventário
-     * inicial para quem vê `stock.data.costs`.
+     * Extrato do material; o autor de cada conferência só aparece para quem vê `stock.data.people`, e o preço em uso de
+     * Compras para quem vê `stock.data.costs`.
      */
     fun balance(scope: RecordScope, plant: PlantId, material: UUID, cursor: String? = null): Balance {
         val balance = stock.balance(scope.group, plant, material, cursor)
@@ -89,7 +88,7 @@ class StockInventoryService(
                     it.copy(actorName = null)
                 }
             },
-            openingCost = if (costs) openingCost(plant, material) else null,
+            priceInUse = if (costs) prices.inUse(plant, material) else null,
             showsCosts = costs,
         )
     }
@@ -105,7 +104,4 @@ class StockInventoryService(
     }
 
     fun photo(group: GroupId, item: UUID): ItemPhoto = catalog.photo(group, item)
-
-    private fun openingCost(plant: PlantId, material: UUID): Money? =
-        openingCosts.unitCosts(plant, setOf(material))[material]?.amount?.let(Money::of)
 }

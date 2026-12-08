@@ -120,6 +120,8 @@ enum class AuditedOperation(override val key: String) : Keyed {
     ORDER_CLOSE("production.close"),
     SEPARATION_CANCEL("planning.separation.cancel"),
     STOCK_REVERSAL("stock.reverse"),
+
+    /** Só nas linhas antigas da auditoria: o custo do inventário inicial virou o preço de Compras (Composição, 1.4). */
     STOCK_OPENING_COST_CHANGE("stock.opening-cost.change"),
     PURCHASE_REVERSAL("purchasing.reverse"),
     PURCHASE_PRICE_CHANGE("purchasing.price.change"),

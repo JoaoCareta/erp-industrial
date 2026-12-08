@@ -8,7 +8,6 @@ import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Text
-import erp.shared.kernel.UnitCost
 import erp.shared.kernel.dividedToCents
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNotNull
@@ -60,12 +59,6 @@ private fun String.amount() = DecimalText.parse(this) { "Informe valores com at�
 private fun String.reais() = moneyText(this, Caps.UNIT_PRICE) { "Informe valores em reais com até duas casas decimais" }.amount
 
 object CostSimulation {
-    /**
-     * Preço de cada material: o das compras, pelo método escolhido; sem compra, o custo do inventário inicial informado no
-     * Estoque. Sem nenhum dos dois o material fica fora do mapa, sem preço, nunca a zero.
-     */
-    fun prices(purchased: Map<UUID, UnitCost>, opening: Map<UUID, UnitCost>) = (opening + purchased).mapValues { it.value.amount }
-
     /**
      * Preço de um kit: materiais pelo custo de compra, mão de obra pelos minutos publicados do roteiro e serviço externo.
      * Sem canal, a simulação é só industrial e não tem preço. Com canal, o preço divide o custo direto mais a taxa fixa pela fração

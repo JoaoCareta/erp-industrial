@@ -1,10 +1,6 @@
 package erp.stock.domain
 
-import erp.access.api.Permission
-import erp.access.api.RecordScope
 import erp.shared.kernel.DomainError
-import erp.shared.kernel.GroupId
-import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.stock.api.KitBalance
 import erp.stock.api.MovementKind
@@ -12,7 +8,6 @@ import erp.stock.api.ReservationLine
 import erp.stock.api.Separation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -159,27 +154,6 @@ class StockDomainTest {
         assertEquals(stored, removed)
     }
 
-    @Test fun openingCostKeepsCentsAndSkipsTheValueAlreadyStored() {
-        assertEquals(Money.of("35.9".toBigDecimal()), OpeningCost.change(null, "35.9"))
-        assertEquals(Money.of("36".toBigDecimal()), OpeningCost.change("35.90".toBigDecimal(), "36"))
-        assertEquals(Money.ZERO, OpeningCost.change(null, "0"))
-        assertNull(OpeningCost.change("35.90".toBigDecimal(), "35.9"))
-        for (text in listOf("35.901", "-1", "", "1e3", "1000000000.01")) {
-            assertEquals(OpeningCost.INVALID, assertThrows<DomainError.Invalid>(text) { OpeningCost.change(null, text) }.message)
-        }
-    }
-
-    /** Volta ao 10/10, 4.10: só quem vê o custo do estoque na fábrica inteira informa o custo de abertura. */
-    @Test fun theOpeningCostNeedsTheStockCostField() {
-        fun scope(legacy: Boolean, costs: Boolean) =
-            RecordScope(GroupId("g"), true, emptySet(), legacy) { field, _ -> costs && field == Permission.STOCK_COSTS.key }
-        val seen = scope(legacy = false, costs = true)
-        assertSame(seen, OpeningCost.requireVisible(seen))
-        val legacy = scope(legacy = true, costs = false)
-        assertSame(legacy, OpeningCost.requireVisible(legacy))
-        assertThrows<DomainError.Forbidden> { OpeningCost.requireVisible(scope(legacy = false, costs = false)) }
-    }
-
     /** Volta ao 10/10, 3.13: a reserva confere todas as linhas com as contas e saldos lidos de uma vez, na ordem dos materiais. */
     @Test fun aReservationChecksEveryLineAgainstTheAccountsReadAtOnce() {
         val (first, second) = listOf(id(), id()).sorted()
@@ -214,15 +188,5 @@ class StockDomainTest {
         assertEquals("Chave já utilizada para outro material", conflict { requireFreeKey(true) })
         account.requireUnit(unit)
         assertEquals("A unidade de estoque difere da unidade da ficha publicada", conflict { account.requireUnit(id()) })
-    }
-
-    /** Sem conta não há estoque a valorizar; sem conta e fora do cadastro do grupo, o material é ausente. */
-    @Test fun theOpeningCostNeedsAnAccount() {
-        OpeningCost.requireOpened(account) { error("não consulta") }
-        val missing = assertThrows<DomainError.Conflict> { OpeningCost.requireOpened(null) { true } }
-        assertEquals("Registre o inventário inicial antes de informar o custo", missing.message)
-        assertEquals("Material ausente", assertThrows<DomainError.NotFound> { OpeningCost.requireOpened(null) { false } }.message)
-        assertEquals("sem custo -> 1.50", OpeningCost.audited(null, Money.of(BigDecimal("1.5"))))
-        assertEquals("1.20 -> 1.50", OpeningCost.audited(BigDecimal("1.2"), Money.of(BigDecimal("1.5"))))
     }
 }

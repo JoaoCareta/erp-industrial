@@ -77,13 +77,6 @@ interface MaterialAccounts {
     fun append(movement: NewMovement)
 }
 
-/** Custo unitário do inventário inicial, guardado na conta do material; quem grava já travou a conta. */
-interface OpeningCostRepository {
-    fun stored(plant: PlantId, materials: Collection<UUID>): Map<UUID, BigDecimal>
-
-    fun store(plant: PlantId, material: UUID, cost: BigDecimal)
-}
-
 data class LedgerTotals(val physical: BigDecimal, val consumed: BigDecimal, val firstConsumptionAt: Instant?)
 
 interface MaterialWindows {

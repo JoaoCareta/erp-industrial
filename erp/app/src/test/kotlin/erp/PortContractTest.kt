@@ -20,7 +20,6 @@ import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
 import erp.shared.web.TrustedIssuers
 import erp.stock.api.CompletedParts
-import erp.stock.api.OpeningCosts
 import erp.stock.api.PartStock
 import erp.stock.api.PricesInUse
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -49,7 +48,6 @@ class PortContractTest @Autowired constructor(
     private val totals: StageTotals,
     private val prices: PurchasePrices,
     private val inUse: PricesInUse,
-    private val openingCosts: OpeningCosts,
     private val completed: CompletedParts,
     private val parts: PartStock,
     private val partCatalog: StockCatalog,
@@ -93,18 +91,13 @@ class PortContractTest @Autowired constructor(
         assertTrue(totals.rows(plant).isEmpty())
     }
 
-    /** A simulação de custos trata material sem compra como sem preço, nunca como zero. */
+    /** A simulação de custos trata material sem compra nem preço digitado como sem preço, nunca como zero. */
     @Test fun purchasePricesListOnlyBoughtMaterials() {
         for (method in PriceMethod.entries) assertEquals(emptyMap<UUID, Any>(), prices.unitCosts(plant, method, setOf(UUID.randomUUID())))
     }
 
     /** O Estoque mostra "sem preço" para o material sem compra nem preço digitado: o preço em uso é nulo, nunca zero. */
     @Test fun aMaterialWithoutPurchaseNorTypedPriceHasNoPriceInUse() = assertNull(inUse.inUse(plant, UUID.randomUUID()))
-
-    /** Material sem custo do inventário inicial fica fora do mapa, e a simulação o trata como sem preço. */
-    @Test fun openingCostsListOnlyCostedMaterials() {
-        assertEquals(emptyMap<UUID, Any>(), openingCosts.unitCosts(plant, setOf(UUID.randomUUID())))
-    }
 
     /** Sem OS concluída nem lançamento, a peça fica fora dos mapas e conta com saldo zero; sem cadastro, o catálogo vem vazio. */
     @Test fun partsAreEmptyForANewPlant() {

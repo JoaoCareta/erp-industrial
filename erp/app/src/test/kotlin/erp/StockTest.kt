@@ -4,13 +4,11 @@ import erp.engineering.application.CatalogService
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.harness.Races
-import erp.shared.adapters.persistence.one
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.stock.api.MaterialPosted
-import erp.stock.api.OpeningCostChanged
 import erp.stock.api.ReservationLine
 import erp.stock.api.StockReservations
 import org.junit.jupiter.api.AfterEach
@@ -92,6 +90,7 @@ class StockTest @Autowired constructor(
             }
             db.update("delete from stock_reservation where material_id=?", id)
             db.update("delete from stock_account where material_id=?", id)
+            db.update("delete from material_price where material_id=?", id)
             db.update("delete from item where id=?", id)
         }
         db.update("delete from plant where id=?", secondPlant)
@@ -443,39 +442,12 @@ class StockTest @Autowired constructor(
         put("${path(UUID.randomUUID())}/receipts/$key", incoming(unit), 404)
     }
 
-    private fun costAudits(material: UUID) = db.one(
-        "select count(*) from access_audit where action='stock.opening-cost.change' and target=?",
-        Int::class.java,
-        "eduk/$material",
-    )
-
-    @Test fun openingCostIsSetAfterTheInventoryAndAuditedOnlyWhenItChanges(events: ApplicationEvents) {
-        val (id, unit) = material()
-        val cost = "${path(id)}/opening-cost"
-        put(cost, mapOf("unitCost" to "35.90"), 409)
-        put("${path(id)}/opening/${UUID.randomUUID()}", incoming(unit))
-        assertTrue(get(path(id))["openingCost"].isNull)
-        assertEquals("35.90", put(cost, mapOf("unitCost" to "35.9"))["openingCost"].stringValue())
-        put(cost, mapOf("unitCost" to "35.90"))
-        assertEquals(1, costAudits(id))
-        assertEquals("40.00", put(cost, mapOf("unitCost" to "40"))["openingCost"].stringValue())
-        assertEquals(2, costAudits(id))
-        assertEquals(2, events.stream(OpeningCostChanged::class.java).filter { it.materialId == id }.count())
-        for (body in listOf(mapOf("unitCost" to "1.001"), mapOf("unitCost" to "-1"), mapOf("unitCost" to 40))) put(cost, body, 400)
-        assertEquals("40.00", get(path(id))["openingCost"].stringValue())
-    }
-
-    /** B8: o material que não existe responde 404 antes de pedir o inventário inicial. */
-    @Test fun openingCostOfAMissingMaterialIsNotFound() {
-        val missing = put("${path(UUID.randomUUID())}/opening-cost", mapOf("unitCost" to "1"), 404)
-        assertEquals("Material ausente", missing["error"].stringValue())
-    }
-
-    /** Ver o custo pede o campo `stock.data.costs`; alterar, além disso, só o administrador. */
-    @Test fun openingCostIsShownWithTheCostsFieldAndChangedOnlyByAdministrators() {
+    /** Composição, 1.4: o extrato mostra o preço em uso de Compras, só para leitura, a quem vê `stock.data.costs`. */
+    @Test fun thePriceInUseIsShownOnlyWithTheCostsField() {
         val (id, unit) = material()
         put("${path(id)}/opening/${UUID.randomUUID()}", incoming(unit))
-        put("${path(id)}/opening-cost", mapOf("unitCost" to "12.50"))
+        assertTrue(get(path(id))["priceInUse"].isNull)
+        put("/api/units/eduk/purchases/prices/$id", mapOf("unitPrice" to "12.5"))
         val member = "00000000-0000-4000-8000-000000000001"
         val ana = jwt().jwt { it.subject(member).issuer(System.getenv("OIDC_ISSUER")) }
         fun grant(key: String) = db.update(
@@ -488,44 +460,16 @@ class StockTest @Autowired constructor(
             grant("stock.open")
             grant("stock.write")
             val hidden = get(path(id), actor = ana)
-            assertTrue(hidden["openingCost"].isNull)
+            assertTrue(hidden["priceInUse"].isNull)
             assertFalse(hidden["showsCosts"].booleanValue())
-            put("${path(id)}/opening-cost", mapOf("unitCost" to "1"), 403, ana)
             grant("stock.data.costs")
             val shown = get(path(id), actor = ana)
             assertTrue(shown["showsCosts"].booleanValue())
-            assertEquals("12.50", shown["openingCost"].stringValue())
-            put("${path(id)}/opening-cost", mapOf("unitCost" to "1"), 403, ana)
-            assertEquals("12.50", get(path(id))["openingCost"].stringValue())
+            assertEquals(listOf("12.50", "typed"), listOf("unitPrice", "source").map { shown["priceInUse"][it].stringValue() })
         } finally {
             db.update("delete from person_rule where plant_id='eduk' and account_id=?", member)
             db.update("delete from user_policy where plant_id='eduk' and account_id=?", member)
         }
-    }
-
-    @Test
-    @Tag("concurrency")
-    @Races("PUT /api/units/{plant}/stock/materials/{materialId}/opening-cost")
-    fun competingEqualOpeningCostsAuditOnce() {
-        val (id, unit) = material()
-        put("${path(id)}/opening/${UUID.randomUUID()}", incoming(unit))
-        val start = CyclicBarrier(2)
-        val statuses = Executors.newFixedThreadPool(2).use { pool ->
-            pool.invokeAll(
-                List(2) {
-                    Callable {
-                        start.await(10, TimeUnit.SECONDS)
-                        mvc.put("${path(id)}/opening-cost") {
-                            with(admin)
-                            contentType = MediaType.APPLICATION_JSON
-                            content = """{"unitCost":"7.25"}"""
-                        }.andReturn().response.status
-                    }
-                },
-            ).map { it.get(15, TimeUnit.SECONDS) }
-        }
-        assertEquals(listOf(200, 200), statuses)
-        assertEquals(1, costAudits(id))
     }
 
     @Test

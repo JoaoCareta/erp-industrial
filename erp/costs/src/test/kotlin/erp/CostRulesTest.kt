@@ -29,8 +29,6 @@ import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Shown
-import erp.shared.kernel.UnitCost
-import erp.shared.kernel.plain
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -292,14 +290,6 @@ class CostRulesTest {
         assertThrows<DomainError.Invalid> {
             CostSimulation.quote(listOf(material), listOf("Corte"), minutes, estimate.copy(margin = "85"), emptyMap(), CostFields.ALL)
         }
-    }
-
-    @Test fun aPurchasePricesTheMaterialBeforeItsOpeningCost() {
-        val (bought, opened, missing) = List(3) { id() }
-        fun cost(text: String) = UnitCost.of(text.toBigDecimal())
-        val prices = CostSimulation.prices(mapOf(bought to cost("14")), mapOf(bought to cost("9.00"), opened to cost("35.90")))
-        assertEquals(mapOf(bought to "14", opened to "35.9"), prices.mapValues { it.value.plain() })
-        assertNull(prices[missing])
     }
 
     @Test fun storedChannelsReplaceDefaultsInPlaceAndCustomOnesFollow() {

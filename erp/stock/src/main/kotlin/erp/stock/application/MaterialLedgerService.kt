@@ -10,7 +10,6 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
-import erp.shared.kernel.UnitCost
 import erp.shared.kernel.notFound
 import erp.shared.kernel.pageCursor
 import erp.stock.api.Balance
@@ -20,11 +19,8 @@ import erp.stock.api.MaterialPosted
 import erp.stock.api.MaterialStock
 import erp.stock.api.MaterialWindow
 import erp.stock.api.MovementKind
-import erp.stock.api.OpeningCostChanged
-import erp.stock.api.OpeningCosts
 import erp.stock.api.StockMaterial
 import erp.stock.domain.MaterialLedger
-import erp.stock.domain.OpeningCost
 import erp.stock.domain.Posting
 import erp.stock.domain.StockAccount
 import erp.stock.domain.listedAccounts
@@ -68,12 +64,10 @@ class OpenedMaterialAccounts(private val accounts: MaterialAccounts) : StockedMa
 class MaterialLedgerService(
     private val catalog: StockCatalog,
     private val accounts: MaterialAccounts,
-    private val costs: OpeningCostRepository,
     private val lots: InternalLots,
     private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
-) : MaterialStock,
-    OpeningCosts {
+) : MaterialStock {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun list(group: GroupId, plant: PlantId): List<StockMaterial> = materials(catalog.list(group), accounts.all(plant))
 
@@ -100,28 +94,6 @@ class MaterialLedgerService(
         post(group, plant, material, Posting.Reversal(request, source), actor)
 
     override fun reversedMovements(plant: PlantId, among: Collection<UUID>): Set<UUID> = accounts.reversedSources(plant, among)
-
-    override fun unitCosts(plant: PlantId, materials: Set<UUID>) = costs.stored(plant, materials).mapValues { UnitCost.of(it.value) }
-
-    /**
-     * Grava o custo do inventário inicial sob o bloqueio da conta, que nasce no primeiro lançamento: sem ele não há estoque a
-     * valorizar. Sem conta, o material fora do cadastro do grupo é ausente (404), não um inventário por registrar.
-     * Repetir o custo gravado não grava, não audita e não publica.
-     */
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun setOpeningCost(group: GroupId, plant: PlantId, material: UUID, text: String, actor: Actor) {
-        OpeningCost.requireOpened(accounts.lock(plant, material)) { catalog.find(group, material) != null }
-        val current = costs.stored(plant, listOf(material))[material]
-        val cost = OpeningCost.change(current, text) ?: return
-        costs.store(plant, material, cost.amount)
-        audit.record(
-            actor,
-            AuditedOperation.STOCK_OPENING_COST_CHANGE,
-            "$plant/$material",
-            OpeningCost.audited(current, cost),
-        )
-        events.publishEvent(OpeningCostChanged(plant, material))
-    }
 
     /**
      * O bloqueio da conta serializa os lançamentos do material. A chave da requisição tem escopo de fábrica e a comparação

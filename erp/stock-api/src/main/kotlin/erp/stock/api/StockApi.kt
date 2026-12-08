@@ -8,7 +8,6 @@ import erp.shared.kernel.Money
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
-import erp.shared.kernel.UnitCost
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -62,8 +61,8 @@ data class Balance(
     val releases: List<ReservationRelease>,
     val movementCount: Long = movements.size.toLong(),
     val next: String? = null,
-    /** Custo unitário do inventário inicial, só para quem vê `stock.data.costs` ([showsCosts]). */
-    val openingCost: Money? = null,
+    /** Preço em uso da matéria-prima em Compras, só para leitura e só para quem vê `stock.data.costs` ([showsCosts]). */
+    val priceInUse: PriceInUse? = null,
     val showsCosts: Boolean = false,
 )
 
@@ -82,11 +81,6 @@ data class PriceInUse(val unitPrice: Money, val source: PriceSource, val date: L
 /** Implementado por Compras: o preço em uso de um material na fábrica; nulo sem compra nem preço digitado. */
 fun interface PricesInUse {
     fun inUse(plant: PlantId, material: UUID): PriceInUse?
-}
-
-/** Custo unitário do inventário inicial dos [materials] que o têm; os demais ficam fora do mapa. */
-fun interface OpeningCosts {
-    fun unitCosts(plant: PlantId, materials: Set<UUID>): Map<UUID, UnitCost>
 }
 
 /** Contas de matéria-prima por fábrica. Cada lançamento devolve o extrato completo do material. */
@@ -246,6 +240,3 @@ interface InternalProductionStock {
 
 /** Uma abertura, entrada ou estorno foi lançado no razão de um material. */
 data class MaterialPosted(override val plant: PlantId, val materialId: UUID) : PlantEvent
-
-/** O custo unitário do inventário inicial de um material mudou. */
-data class OpeningCostChanged(override val plant: PlantId, val materialId: UUID) : PlantEvent
