@@ -31,11 +31,11 @@ abstract class JdbcItemSheetRepository<S : Any, P : Any>(
     sheet: Class<S>,
     snapshot: Class<P>,
     private val kind: String,
-    private val ownerKind: Kind,
+    ownerKind: Kind,
 ) : ItemSheetRepository<S, P> {
     private val sheets = json.readerFor(sheet).without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
     private val snapshots = json.readerFor(snapshot).without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-    private val owned = "from publication p join item i on i.id=p.product_id where i.group_id=? and i.kind=?"
+    private val owned = "from publication p join item i on i.id=p.product_id where i.group_id=? and i.kind='${ownerKind.key}'"
 
     private fun body(value: Any): String = json.writeValueAsString(json.valueToTree<ObjectNode>(value).put("kind", kind))
 
@@ -64,7 +64,6 @@ abstract class JdbcItemSheetRepository<S : Any, P : Any>(
         "select p.version $owned and p.product_id=? order by p.version",
         { row, _ -> row.getInt(1) },
         group.value,
-        ownerKind.key,
         owner,
     )
 
@@ -72,7 +71,6 @@ abstract class JdbcItemSheetRepository<S : Any, P : Any>(
         "select ${SheetTables.RECORD} $owned and p.product_id=? and p.version=?",
         { row, _ -> SheetTables.record(row) { snapshots.readValue<P>(it) } },
         group.value,
-        ownerKind.key,
         owner,
         version,
     ).firstOrNull()
@@ -91,7 +89,6 @@ abstract class JdbcItemSheetRepository<S : Any, P : Any>(
                     )
                 },
                 group.value,
-                ownerKind.key,
                 *chunk.toTypedArray(),
             )
         }

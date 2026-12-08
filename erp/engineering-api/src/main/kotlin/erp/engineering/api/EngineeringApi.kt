@@ -52,7 +52,10 @@ interface ProductionCatalog {
     fun sheets(group: GroupId, versions: Set<SheetVersion>): List<ProductionSheet>
 }
 
-/** Matéria-prima da ficha publicada de um item, por unidade dele, na unidade do cadastro dela, com os nomes da publicação. */
+/**
+ * Insumo da ficha publicada de um item, por unidade dele, na unidade do cadastro do insumo, com os nomes da publicação: a
+ * matéria-prima do subproduto ou, na peça, a matéria-prima ou o subproduto (a placa do corte vem como a fração cheia de uma peça).
+ */
 data class CompositionInput(
     val materialId: UUID,
     val code: String,
@@ -65,7 +68,7 @@ data class CompositionInput(
 /** A ficha de um item: as matérias-primas e os minutos em cada etapa, tudo por unidade do item; [version] nula no rascunho. */
 data class ItemComposition(val itemId: UUID, val version: Int?, val inputs: List<CompositionInput>, val stageMinutes: Map<String, Quantity>)
 
-/** Composição publicada dos itens que outro contexto custeia (composição, Fase 2: a ficha do subproduto). */
+/** Composição publicada dos itens que outro contexto custeia: a ficha do subproduto (Fase 2) e a da peça (Fase 3). */
 interface CompositionCatalog {
     /** A última versão publicada da ficha de cada um dos [items], lidos em lotes; o que não tem ficha publicada fica de fora. */
     fun compositions(group: GroupId, items: Set<UUID>): Map<UUID, ItemComposition>

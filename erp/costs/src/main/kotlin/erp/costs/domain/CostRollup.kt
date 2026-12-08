@@ -3,6 +3,7 @@ package erp.costs.domain
 import erp.engineering.api.ItemComposition
 import erp.purchasing.api.PriceMethod
 import erp.shared.kernel.Keyed
+import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.UnitCost
@@ -10,6 +11,7 @@ import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.keyed
 import java.math.BigDecimal
 import java.math.MathContext
+import java.math.RoundingMode
 import java.util.UUID
 
 /** O que deixa o custo indeterminado: o preço de uma matéria-prima ou o R$/hora de uma etapa. */
@@ -62,18 +64,31 @@ data class ItemCost(
 object CostRollup {
     fun method(text: String?): PriceMethod = ensureNotNull(keyed<PriceMethod>(text)) { "Confira o método de preço" }
 
-    fun of(composition: ItemComposition, method: PriceMethod, prices: Map<UUID, UnitCost>, rates: Map<String, BigDecimal>): ItemCost {
-        val raw = composition.inputs.map { prices[it.materialId]?.amount?.multiply(it.perUnit.value) }
+    /**
+     * O custo de [composition]. A peça sobe um nível (composição, 3.3): o subproduto com ficha publicada entre os insumos
+     * ([calculated]) entra pelo custo calculado dela, como em [priced], e, indeterminado, deixa na peça o que falta nele.
+     */
+    fun of(
+        composition: ItemComposition,
+        method: PriceMethod,
+        prices: Map<UUID, UnitCost>,
+        rates: Map<String, BigDecimal>,
+        calculated: List<ItemCost> = emptyList(),
+    ): ItemCost {
+        val unit = priced(prices.mapValues { it.value.amount }, calculated)
+        val raw = composition.inputs.map { unit[it.materialId]?.multiply(it.perUnit.value) }
         val inputs = composition.inputs.mapIndexed { index, line ->
-            val unitCost = prices[line.materialId]?.let { Money.of(it.amount) }
-            InputCost(line.materialId, line.code, line.name, line.unitCode, line.perUnit, unitCost, raw[index]?.let(Money::of))
+            val unitCost = unit[line.materialId]?.let(Money::of)
+            InputCost(line.materialId, line.code, line.name, line.unitCode, line.perUnit.shown(), unitCost, raw[index]?.let(Money::of))
         }
         val steps = composition.stageMinutes.entries.toList()
         val weighted = steps.map { (step, minutes) -> if (minutes.isZero) BigDecimal.ZERO else rates[step]?.multiply(minutes.value) }
         val stages = steps.mapIndexed { index, (step, minutes) ->
-            StageLabor(step, minutes, rates[step]?.let(Money::of), weighted[index]?.perHour()?.let(Money::of))
+            StageLabor(step, minutes.shown(), rates[step]?.let(Money::of), weighted[index]?.perHour()?.let(Money::of))
         }
-        val missing = composition.inputs.filterIndexed { index, _ -> raw[index] == null }.map { MissingCost(CostGap.PRICE, it.name) } +
+        val nested = calculated.associateBy { it.itemId }
+        val unpriced = composition.inputs.filterIndexed { index, _ -> raw[index] == null }
+        val missing = unpriced.flatMap { nested[it.materialId]?.missing ?: listOf(MissingCost(CostGap.PRICE, it.name)) } +
             steps.filterIndexed { index, _ -> weighted[index] == null }.map { MissingCost(CostGap.RATE, it.key) }
         val materials = raw.total()
         val labor = weighted.total()?.perHour()
@@ -87,7 +102,7 @@ object CostRollup {
             materials?.let(Money::of),
             labor?.let(Money::of),
             total?.let(Money::of),
-            missing,
+            missing.distinct(),
         )
     }
 
@@ -104,4 +119,7 @@ object CostRollup {
 
     /** Minutos vezes R$/hora, em reais. */
     private fun BigDecimal.perHour(): BigDecimal = divide(HOUR, MathContext.DECIMAL128)
+
+    /** A quantidade e os minutos aparecem com as seis casas do estoque; a fração da placa (1/33) segue cheia na conta. */
+    private fun Quantity.shown(): Quantity = Quantity.of(value.setScale(Limits.LEDGER_SCALE, RoundingMode.HALF_UP))
 }

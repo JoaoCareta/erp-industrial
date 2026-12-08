@@ -1,12 +1,15 @@
 package erp
 
 import erp.engineering.application.CatalogService
+import erp.engineering.application.PartSheetService
 import erp.engineering.application.SheetService
 import erp.engineering.application.SubproductSheetService
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.engineering.domain.MaterialLine
+import erp.engineering.domain.PartInput
+import erp.engineering.domain.PartSheet
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.SubproductMaterial
@@ -43,6 +46,7 @@ class ItemCostTest @Autowired constructor(
     val catalog: CatalogService,
     val sheets: SubproductSheetService,
     val productSheets: SheetService,
+    val partSheets: PartSheetService,
 ) {
     private val account = UUID.randomUUID()
     private val group = "cost-group-$account"
@@ -227,5 +231,39 @@ class ItemCostTest @Autowired constructor(
         val calculated = """{"unitPrice":null,"source":"calculated","date":null}"""
         assertEquals(calculated, read("$units/purchases/summary?materialId=${painted.id}")["priceInUse"].toString())
         assertEquals(calculated, read("$units/stock/materials/${painted.id}")["priceInUse"].toString())
+    }
+
+    /** A peça do plano com [perPlate] peças por placa de placa pintada; o corte não tem minutos, e o custo é só de material. */
+    private fun partSheet(perPlate: Int) =
+        PartSheet(listOf(PartInput(painted.id, plate.id, plate = true)), listOf("Corte Laser"), piecesPerPlate = perPlate)
+
+    private fun publishPart(name: String, perPlate: Int): Item {
+        val part = item(Kind.PART, name)
+        val draft = partSheets.create(GroupId(group), part.id, partSheet(perPlate))
+        partSheets.publish(GroupId(group), part.id, draft.id, draft.revision, Actor("teste", "Engenharia"))
+        return part
+    }
+
+    /**
+     * Composição, 3.3: a peça custa a fração de placa pintada pelo custo calculado da ficha dela. Com os preços do plano, o
+     * Chalé (33 por placa) custa R$ 1,34 e a Casinha (49 por placa), R$ 0,90; a tinta a R$ 40,00 os leva a R$ 1,38 e R$ 0,93,
+     * sem republicar nenhuma ficha.
+     */
+    @Test fun thePartsOfThePlanCostTheirShareOfThePaintedPlate() {
+        val materialsOnly = SubproductSheet(listOf(line(raw, "1"), line(paint, "0.15")), listOf("Pintura"))
+        val draft = sheets.create(GroupId(group), painted.id, materialsOnly)
+        sheets.publish(GroupId(group), painted.id, draft.id, draft.revision, Actor("teste", "Direção"))
+        prices()
+        val parts = listOf(publishPart("Chalé A Branca", 33), publishPart("Casinha Branca", 49))
+        fun totals() = parts.map { cost("method=last", item = it.id)["cost"]["total"].stringValue() }
+        assertEquals(listOf("1.34", "0.90"), totals())
+        val board = cost("method=last", item = parts[0].id)["cost"]["inputs"].single()
+        val shown = listOf("name", "quantity", "unitCost", "amount").map { board[it].stringValue() }
+        assertEquals(listOf("Placa branca pintada", "0.030303", "44.10", "1.34"), shown)
+        send("$units/purchases/prices/${paint.id}", mapOf("unitPrice" to "40"))
+        assertEquals(listOf("1.38", "0.93"), totals())
+        // O rascunho salvo da peça também tem custo antes de publicar: a peça com 30 por placa custaria R$ 1,52.
+        val next = partSheets.create(GroupId(group), parts[0].id, partSheet(30))
+        assertEquals("1.52", cost("method=last&draft=${next.id}", item = parts[0].id)["cost"]["total"].stringValue())
     }
 }

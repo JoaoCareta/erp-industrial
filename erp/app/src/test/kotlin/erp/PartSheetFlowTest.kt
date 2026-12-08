@@ -1,6 +1,8 @@
 package erp
 
 import erp.engineering.adapters.web.RevisionRequest
+import erp.engineering.api.CompositionCatalog
+import erp.engineering.api.CompositionInput
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.SheetVersion
 import erp.engineering.api.StockCatalog
@@ -18,6 +20,7 @@ import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Quantity
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -33,6 +36,7 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.module.kotlin.readValue
 import java.math.BigDecimal
+import java.math.MathContext
 import java.util.UUID
 
 /**
@@ -49,6 +53,7 @@ class PartSheetFlowTest @Autowired constructor(
     val sheets: SheetService,
     val production: ProductionCatalog,
     val stock: StockCatalog,
+    val compositions: CompositionCatalog,
     val db: JdbcTemplate,
 ) {
     private val group = GroupId("mundo-eduk")
@@ -195,5 +200,28 @@ class PartSheetFlowTest @Autowired constructor(
         refused(deleting(), 409, "Cola-$code está em uma ficha técnica. Desative o cadastro em vez de excluí-lo")
         ok(post("$path/drafts/${draft.id}/publication", RevisionRequest(draft.revision)))
         refused(deleting(), 409, "Cola-$code está em uma ficha técnica. Desative o cadastro em vez de excluí-lo")
+    }
+
+    /**
+     * Composição, 3.3: a porta entrega a última ficha publicada da peça como a do subproduto, por peça: a placa do corte é a
+     * fração 1/33, sem arredondar, e o corte leva os minutos por corte ÷ (2 × peças por placa).
+     */
+    @Test fun theCompositionOfAPartIsItsLastPublishedSheetPerPiece() {
+        val draft = create()
+        ok(post("$path/drafts/${draft.id}/publication", RevisionRequest(draft.revision)))
+        val composition = compositions.compositions(group, setOf(chalet.id, glue.id)).values.single()
+        assertEquals(chalet.id, composition.itemId)
+        assertEquals(1, composition.version)
+        val share = Quantity.of(BigDecimal.ONE.divide(33.toBigDecimal(), MathContext.DECIMAL128))
+        val board = CompositionInput(painted.id, painted.value.code, "Placa branca pintada", plate.id, plate.value.code, share)
+        val drop = CompositionInput(glue.id, glue.value.code, "Cola", gram.id, gram.value.code, Quantity.of("0.5".toBigDecimal()))
+        assertEquals(listOf(board, drop), composition.inputs)
+        val cut = Quantity.of(57.toBigDecimal().divide(66.toBigDecimal(), MathContext.DECIMAL128))
+        assertEquals(mapOf("Corte Laser" to cut, "Montagem" to Quantity.of("0.4".toBigDecimal())), composition.stageMinutes)
+        val saved = create()
+        val edited = sheet.copy(piecesPerPlate = 30)
+        ok(put("$path/drafts/${saved.id}", edit(1, edited)))
+        val thirty = Quantity.of(BigDecimal.ONE.divide(30.toBigDecimal(), MathContext.DECIMAL128))
+        assertEquals(thirty, compositions.draft(group, chalet.id, saved.id).inputs[0].perUnit)
     }
 }

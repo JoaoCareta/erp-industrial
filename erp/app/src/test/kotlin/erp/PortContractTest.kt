@@ -7,6 +7,9 @@ import erp.costs.api.SalesChannelDirectory
 import erp.engineering.api.CompositionCatalog
 import erp.engineering.api.StockCatalog
 import erp.engineering.api.StockedMaterials
+import erp.engineering.application.CatalogService
+import erp.engineering.domain.ItemInput
+import erp.engineering.domain.Kind
 import erp.outsourcing.api.PendingServices
 import erp.production.api.BoardFinances
 import erp.production.api.ExternalKitBacklog
@@ -59,6 +62,7 @@ class PortContractTest @Autowired constructor(
     private val channels: SalesChannelDirectory,
     private val stocked: StockedMaterials,
     private val issuers: TrustedIssuers,
+    private val catalog: CatalogService,
     private val db: JdbcTemplate,
 ) {
     private val plant = PlantId("contrato-" + UUID.randomUUID())
@@ -112,13 +116,19 @@ class PortContractTest @Autowired constructor(
         assertEquals(emptyList<Any>(), partCatalog.parts(group, setOf(UUID.randomUUID())))
     }
 
-    /** Custos trata o item sem ficha publicada como sem composição: ele fica fora do mapa, e o custo fica indeterminado. */
+    /**
+     * Custos trata o item sem ficha publicada como sem composição: ele fica fora do mapa, e o custo fica indeterminado. Vale
+     * para o subproduto e para a peça (composição, 3.3).
+     */
     @Test fun compositionsOmitItemsWithoutAPublishedSheet() {
         val group = GroupId("mundo-eduk")
+        val part = catalog.save(group, Kind.PART, ItemInput("PECA-${UUID.randomUUID().toString().take(8)}", "Peça sem ficha"), null).id
         assertEquals(emptyMap<UUID, Any>(), compositions.compositions(group, emptySet()))
-        assertEquals(emptyMap<UUID, Any>(), compositions.compositions(group, setOf(UUID.randomUUID())))
-        // O custo do rascunho salvo: sem o rascunho, ausente.
-        assertThrows<DomainError.NotFound> { compositions.draft(group, UUID.randomUUID(), UUID.randomUUID()) }
+        assertEquals(emptyMap<UUID, Any>(), compositions.compositions(group, setOf(UUID.randomUUID(), part)))
+        // O custo do rascunho salvo: sem o rascunho, ausente; o item que não é subproduto nem peça não tem ficha.
+        val missing = assertThrows<DomainError.NotFound> { compositions.draft(group, UUID.randomUUID(), UUID.randomUUID()) }
+        assertEquals("Cadastro ausente: subproduto", missing.message)
+        assertEquals("Rascunho ausente", assertThrows<DomainError.NotFound> { compositions.draft(group, part, UUID.randomUUID()) }.message)
     }
 
     @Test fun pendingServicesAreEmptyWithoutLots() = assertTrue(services.groups(plant).isEmpty())

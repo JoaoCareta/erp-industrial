@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.math.BigDecimal
+import java.math.MathContext
 import java.util.UUID
 
 /** Composição, Fase 2: o custo por unidade do subproduto sai da ficha publicada, dos preços em uso e do R$/hora das etapas. */
@@ -139,6 +140,68 @@ class CostRollupTest {
         assertEquals(calculated.copy(unitCost = null, amount = null), partial.materials[0])
         assertNull(partial.materialTotal)
         assertEquals(listOf(MissingCost(CostGap.RATE, "Pintura")), partial.missing)
+    }
+
+    /** Peça do plano: a fração de placa pintada que cabe numa peça ([perPlate] peças por placa), com o corte sem minutos. */
+    private fun part(painted: ItemComposition, perPlate: Int, vararg more: CompositionInput): ItemComposition {
+        val share = BigDecimal.ONE.divide(perPlate.toBigDecimal(), MathContext.DECIMAL128)
+        val board = CompositionInput(painted.itemId, "PBP", "Placa branca pintada", raw.unitId, "PL", Quantity.of(share))
+        return ItemComposition(UUID.randomUUID(), 1, listOf(board) + more, mapOf("Corte Laser" to quantity("0")))
+    }
+
+    /**
+     * Composição, 3.3: a peça sobe um nível. O subproduto entra pelo custo calculado da ficha dele e a matéria-prima pelo preço
+     * em uso: com os preços do plano, o Chalé (33 por placa) custa R$ 1,34 e a Casinha (49 por placa), R$ 0,90.
+     */
+    @Test fun aPartCostsItsShareOfTheSubproductAtTheCalculatedCost() {
+        val painted = plate()
+        fun total(perPlate: Int, paintPrice: String): Money? {
+            val priced = prices + (paint.materialId to cost(paintPrice))
+            val calculated = listOf(CostRollup.of(painted, PriceMethod.LAST, priced, emptyMap()))
+            return CostRollup.of(part(painted, perPlate), PriceMethod.LAST, priced, emptyMap(), calculated).total
+        }
+        assertEquals(listOf(money("1.34"), money("0.90")), listOf(total(33, "30.00"), total(49, "30.00")))
+        // A tinta sobe para R$ 40,00 e as peças acompanham, sem republicar nenhuma ficha.
+        assertEquals(listOf(money("1.38"), money("0.93")), listOf(total(33, "40.00"), total(49, "40.00")))
+        val calculated = listOf(CostRollup.of(painted, PriceMethod.LAST, prices, emptyMap()))
+        val chalet = CostRollup.of(part(painted, 33), PriceMethod.LAST, prices, emptyMap(), calculated)
+        val board = InputCost(painted.itemId, "PBP", "Placa branca pintada", "PL", quantity("0.030303"), money("44.10"), money("1.34"))
+        assertEquals(listOf(board), chalet.inputs)
+        assertEquals(listOf(StageLabor("Corte Laser", quantity("0"), null, Money.ZERO)), chalet.stages)
+    }
+
+    /** A matéria-prima solta na peça entra pelo preço em uso, ao lado do subproduto, e os minutos aparecem com seis casas. */
+    @Test fun aRawMaterialOfThePartEntersAtItsPrice() {
+        val painted = plate()
+        val glue = CompositionInput(UUID.randomUUID(), "COLA", "Cola", UUID.randomUUID(), "G", quantity("0.5"))
+        val cut = Quantity.of(57.toBigDecimal().divide(66.toBigDecimal(), MathContext.DECIMAL128))
+        val chalet = part(painted, 33, glue).copy(stageMinutes = mapOf("Corte Laser" to cut))
+        val calculated = listOf(CostRollup.of(painted, PriceMethod.LAST, prices, emptyMap()))
+        val priced = prices + (glue.materialId to cost("0.02"))
+        val cost = CostRollup.of(chalet, PriceMethod.LAST, priced, mapOf("Corte Laser" to "60".toBigDecimal()), calculated)
+        assertEquals(InputCost(glue.materialId, "COLA", "Cola", "G", quantity("0.5"), money("0.02"), money("0.01")), cost.inputs[1])
+        assertEquals(listOf(StageLabor("Corte Laser", quantity("0.863636"), money("60.00"), money("0.86"))), cost.stages)
+        // 1,336364 + 0,01 + 0,863636 = 2,21: os totais somam a precisão cheia.
+        assertEquals(money("1.35"), cost.materials)
+        assertEquals(money("2.21"), cost.total)
+    }
+
+    /**
+     * O subproduto com custo indeterminado deixa a peça sem preço para ele, nunca zero, e o que falta é o que falta no
+     * subproduto (a tinta sem preço), sem repetir o que a peça também pede.
+     */
+    @Test fun anIndeterminateSubproductLeavesThePartIndeterminate() {
+        val painted = plate("10")
+        val unpriced = prices - paint.materialId
+        val calculated = listOf(CostRollup.of(painted, PriceMethod.LAST, unpriced, emptyMap()))
+        val cost = CostRollup.of(part(painted, 33, paint), PriceMethod.LAST, unpriced, emptyMap(), calculated)
+        assertEquals(listOf(null, null), cost.inputs.map { it.unitCost })
+        assertNull(cost.materials)
+        assertNull(cost.total)
+        assertEquals(listOf(MissingCost(CostGap.PRICE, "Tinta branca"), MissingCost(CostGap.RATE, "Pintura")), cost.missing)
+        // Sem ficha publicada (fora de calculated), o subproduto vale o preço de Compras, como a matéria-prima.
+        val typed = CostRollup.of(part(painted, 33), PriceMethod.LAST, prices + (painted.itemId to cost("33.00")), emptyMap())
+        assertEquals(money("1.00"), typed.total)
     }
 
     @Test fun thePriceMethodIsTheSimulationOne() {
