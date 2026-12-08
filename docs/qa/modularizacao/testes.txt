@@ -167,6 +167,9 @@ integration|erp.MaterialPriceTest#competingEqualPricesAuditOnce
 integration|erp.MaterialPriceTest#onlyWhoSeesPricesChangesThem
 integration|erp.MaterialPriceTest#theOpeningCostBecomesATypedPriceOlderThanEveryPurchase
 integration|erp.MaterialPriceTest#thePriceInUseFollowsTheNewestOfTheLastPurchaseAndTheTypedPrice
+integration|erp.OrderShortageFlowTest#releasingAnywayReservesWhatIsFreeAndShowsTheShortage
+integration|erp.OrderShortageFlowTest#theOrderNeedsTheCuttingPlateByWholeCut
+integration|erp.OrderShortageFlowTest#theOrderShowsWhatIsRequiredAvailableAndMissing
 integration|erp.OutdatedProductsFlowTest#aRepublishedPartListsTheProductsThatFreezeTheOldSheetUntilEachIsRepublished
 integration|erp.PartCostTest#thePartsOfThePlanCostTheirShareOfThePaintedPlate
 integration|erp.PartSheetFlowTest#aPartSheetIsDraftedEditedAndPublishedOnce
@@ -185,6 +188,7 @@ integration|erp.PlatformCharacterizationTest#everyPooledConnectionReadsCommitted
 integration|erp.PlatformCharacterizationTest#oneDemandsExactlyOneValueOrRow
 integration|erp.PlatformCharacterizationTest#theServerSwallowsAtMostOneMegabyteAndTrustsTheLocalProxyHeaders
 integration|erp.PlatformCharacterizationTest#unhandledErrorsAnswerWithTheirStatusAndWithoutTheExceptionMessage
+integration|erp.PortContractTest#aMaterialWithoutAccountHasNothingAvailable
 integration|erp.PortContractTest#aMaterialWithoutAccountIsNotStocked
 integration|erp.PortContractTest#aMaterialWithoutPurchaseNorTypedPriceHasNoPriceInUse
 integration|erp.PortContractTest#accountNamesAnswerNullForUnknownAccounts
@@ -268,6 +272,7 @@ integration|erp.ProductionOrderTest#rejectsInvalidConsumptionAndScopesStageRepor
 integration|erp.ProductionOrderTest#rejectsUnpublishedSheetsAndNonIntegralKitCounts
 integration|erp.ProductionOrderTest#rejectsUnrepresentableLotBeforeCreatingOrder
 integration|erp.ProductionOrderTest#releasesOneHundredKitsReservingThirtyOfOneHundredPlates
+integration|erp.ProductionOrderTest#releasingAnywayRacesAPlainReleaseWithoutOverReserving
 integration|erp.ProductionOrderTest#removingAnAuthorMarksOnlyTheirOwnHistoricalReports
 integration|erp.ProductionOrderTest#repeatedRecountsUseTheEffectiveRevisionAndPreserveHistory
 integration|erp.ProductionOrderTest#replenishmentCountsActualConsumptionInTheSelectedInterval
@@ -712,9 +717,11 @@ ui|tests/production-intents.test.ts#apontamento offline aceita só perda e recus
 ui|tests/production.test.tsx#UI-OS conferir 30 kits e retomar a entrada após perder a resposta
 ui|tests/production.test.tsx#UI-OS criar e liberar a ordem de 100 kits confirma a reserva de 30 placas
 ui|tests/production.test.tsx#UI-OS recupera a consulta e atualiza o saldo após recusar um lote
+ui|tests/production.test.tsx#a OS sem saldo mostra o necessário, o disponível e a falta, também antes de criar
 ui|tests/production.test.tsx#a correção da conferência e a fila de divergências só aparecem a quem corrige na unidade inteira
 ui|tests/production.test.tsx#a fila de divergências abre a OS correspondente
 ui|tests/production.test.tsx#a impressão de uma OS setorial usa apenas seu roteiro e omite os totais de materiais da unidade
+ui|tests/production.test.tsx#a liberação recusada por falta oferece liberar mesmo assim e a OS mostra a falta
 ui|tests/production.test.tsx#consulta a diferença do custeio no encerramento da produção conferida
 ui|tests/production.test.tsx#criação rejeitada libera a correção dos dados para uma nova tentativa
 ui|tests/production.test.tsx#dois acionamentos antes da resposta enviam uma só criação e liberação
@@ -1034,6 +1041,7 @@ unit|erp.PhotoContentTest#unreadableContentIsRejected
 unit|erp.ProductOfPartsTest#aCycleCountsTheInputsOfTheParts
 unit|erp.ProductOfPartsTest#aPartWithoutPublishedSheetRefusesThePublication
 unit|erp.ProductOfPartsTest#theDraftPreviewLeavesOutThePartsWithoutPublishedSheet
+unit|erp.ProductOfPartsTest#theKitTellsWhichMaterialIsTheCuttingPlateOfEachPart
 unit|erp.ProductOfPartsTest#theOldFormatLineKeepsItsRouteBesideAPartOfItsSheet
 unit|erp.ProductOfPartsTest#thePublicationFreezesThePartSheetsAndCalculatesTheKit
 unit|erp.ProductionRulesTest#aKitReceiptHasNoLossesAndAtLeastOneKit
@@ -1049,6 +1057,10 @@ unit|erp.ProductionRulesTest#recountIsAppliedOrHeldByTheAvailableBalance
 unit|erp.ProductionRulesTest#stageLossLeavesTheStepWithoutReachingTheNextOne
 unit|erp.ProductionRulesTest#statusFollowsReleaseAndClosure
 unit|erp.ProductionRulesTest#theBalanceOfAnOrderLeavesOutReceivedLostAndPartnerKits
+unit|erp.ProductionRulesTest#theCuttingPlateCountsByWholeCut
+unit|erp.ProductionRulesTest#theOrderReleasedWithShortageShowsIt
+unit|erp.ProductionRulesTest#thePreviewTakesTheLotOfTheCreation
+unit|erp.ProductionRulesTest#theShortageIsWhatTheFreeBalanceDoesNotCover
 unit|erp.ProductionRulesTest#uncheckedKitsAreTheRoutingAndTheSeparationsLessWhatWasCheckedInternally
 unit|erp.PublishedBodyTest#aBodyWithoutKindIsAProductSheetAndStaysAsRecorded
 unit|erp.PublishedBodyTest#actorIsLeftOutWithoutPeopleAccess
@@ -1171,6 +1183,7 @@ unit|erp.stock.domain.PartStockRulesTest#partUsesKeepTheLatestVersionOfEachProdu
 unit|erp.stock.domain.PartStockRulesTest#pieceMovesExplainWhichBalanceIsMissing
 unit|erp.stock.domain.PartStockRulesTest#replaysAndReversalsAreExact
 unit|erp.stock.domain.PartStockRulesTest#theBalancesJoinEveryReading
+unit|erp.stock.domain.StockDomainTest#aPartialReservationTakesWhatIsFree
 unit|erp.stock.domain.StockDomainTest#aReservationChecksEveryLineAgainstTheAccountsReadAtOnce
 unit|erp.stock.domain.StockDomainTest#assemblyAllocationFillsOldestAndReturnsNewestFirst
 unit|erp.stock.domain.StockDomainTest#availableIsThePhysicalThatIsNotReserved

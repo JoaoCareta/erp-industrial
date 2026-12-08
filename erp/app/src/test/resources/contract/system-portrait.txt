@@ -42,10 +42,12 @@ route|GET /api/units/{plant}/planning/replenishment|erp.planning.adapters.web.Pl
 route|GET /api/units/{plant}/planning/weekly|erp.planning.adapters.web.PlanningController#weekly|auth=RequiresAction:planning.open+stock.open|unit=planning
 route|GET /api/units/{plant}/production-orders/corrections|erp.production.adapters.web.ReceiptController#history|auth=RequiresAction:orders.open|unit=orders
 route|GET /api/units/{plant}/production-orders/kanban|erp.production.adapters.web.ExecutionController#board|auth=Authorizer|unit=orders
+route|GET /api/units/{plant}/production-orders/materials|erp.production.adapters.web.OrderMaterialsController#preview|auth=RequiresAction:orders.open|unit=orders
 route|GET /api/units/{plant}/production-orders/products|erp.production.adapters.web.ProductionOrderController#products|auth=RequiresAction:orders.open|unit=orders
 route|GET /api/units/{plant}/production-orders/reports|erp.production.adapters.web.ExecutionController#history|auth=RequiresAction:admin.open|unit=orders
 route|GET /api/units/{plant}/production-orders/{id}/execution|erp.production.adapters.web.ExecutionController#detail|auth=Authorizer|unit=orders
 route|GET /api/units/{plant}/production-orders/{id}/finished-receipts|erp.production.adapters.web.ReceiptController#balance|auth=RequiresAction:orders.open|unit=orders
+route|GET /api/units/{plant}/production-orders/{id}/materials|erp.production.adapters.web.OrderMaterialsController#availability|auth=RequiresAction:orders.open|unit=orders
 route|GET /api/units/{plant}/production-orders/{id}/receipt-lines|erp.production.adapters.web.ReceiptController#lines|auth=Authorizer|unit=orders
 route|GET /api/units/{plant}/production-orders/{id}|erp.production.adapters.web.ProductionOrderController#detail|auth=Authorizer|unit=orders
 route|GET /api/units/{plant}/production-orders|erp.production.adapters.web.ProductionOrderController#list|auth=Authorizer|unit=orders
@@ -220,6 +222,7 @@ bean|migrations|erp.shared.adapters.persistence.Migrations
 bean|openedMaterialAccounts|erp.stock.application.OpenedMaterialAccounts
 bean|operationAuditLog|erp.access.application.OperationAuditLog
 bean|orderLifecycle|erp.production.application.OrderLifecycle
+bean|orderMaterialsController|erp.production.adapters.web.OrderMaterialsController
 bean|orderService|erp.production.application.OrderService
 bean|outsourcedKits|erp.outsourcing.application.OutsourcedKits
 bean|outsourcingController|erp.outsourcing.adapters.web.OutsourcingController
@@ -379,6 +382,7 @@ flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|4|V4__eng
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|5|V5__sales_shift_event_without_cancelled_sales.sql|-1454823158
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|6|V6__purchasing_add_material_price.sql|1472889695
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|7|V7__purchasing_copy_opening_cost.sql|308510280
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|8|V8__production_add_order_shortage.sql|-1550150283
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|-1468979332
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|2|V2__demo_remove_orders_report.sql|-1356965143
@@ -672,6 +676,7 @@ class|erp.engineering.api.ItemPhoto
 class|erp.engineering.api.MaterialReference
 class|erp.engineering.api.ProductionCatalog
 class|erp.engineering.api.ProductionSheet
+class|erp.engineering.api.PublishedCut
 class|erp.engineering.api.PublishedOutput
 class|erp.engineering.api.PublishedPiece
 class|erp.engineering.api.PublishedProduct
@@ -819,6 +824,7 @@ class|erp.production.adapters.persistence.JdbcOrders
 class|erp.production.adapters.persistence.JdbcOrders$order$lambda$0$$inlined$readValue$1
 class|erp.production.adapters.persistence.JdbcOrders$order$lambda$0$$inlined$readValue$2
 class|erp.production.adapters.persistence.JdbcOrders$order$lambda$0$0$$inlined$readValue$1
+class|erp.production.adapters.persistence.JdbcOrders$order$lambda$0$1$$inlined$readValue$1
 class|erp.production.adapters.persistence.JdbcRecounts
 class|erp.production.adapters.persistence.JdbcStageReports
 class|erp.production.adapters.persistence.ProductionRowsKt
@@ -829,10 +835,12 @@ class|erp.production.adapters.web.CloseOrder
 class|erp.production.adapters.web.CreateOrder
 class|erp.production.adapters.web.ExecutionController
 class|erp.production.adapters.web.FinishedTotals
+class|erp.production.adapters.web.OrderMaterialsController
 class|erp.production.adapters.web.ProductionOrderController
 class|erp.production.adapters.web.ReasonInput
 class|erp.production.adapters.web.ReceiptController
 class|erp.production.adapters.web.Recount
+class|erp.production.adapters.web.ReleaseOrder
 class|erp.production.adapters.web.ReportInput
 class|erp.production.api.BoardAmount
 class|erp.production.api.BoardFinances
@@ -844,7 +852,9 @@ class|erp.production.api.FinishedBalance$Companion
 class|erp.production.api.InternalCostGate
 class|erp.production.api.KitReceiving
 class|erp.production.api.KitsReceived
+class|erp.production.api.MaterialAvailability
 class|erp.production.api.MaterialProgress
+class|erp.production.api.MaterialShortage
 class|erp.production.api.OrderClosed
 class|erp.production.api.OrderCreated
 class|erp.production.api.OrderLabel
@@ -881,6 +891,7 @@ class|erp.production.application.OrderLifecycle
 class|erp.production.application.OrderRepository
 class|erp.production.application.OrderRepository$DefaultImpls
 class|erp.production.application.OrderService
+class|erp.production.application.OrderServiceKt
 class|erp.production.application.PreviewCard
 class|erp.production.application.PreviewLane
 class|erp.production.application.ProductionVisibility
@@ -896,8 +907,10 @@ class|erp.production.domain.IntermediateCheck
 class|erp.production.domain.KitRecount
 class|erp.production.domain.KitRecount$Companion
 class|erp.production.domain.MaterialNeed
+class|erp.production.domain.MaterialNeed$Companion
 class|erp.production.domain.ProductionOrder
 class|erp.production.domain.ProductionOrder$Companion
+class|erp.production.domain.ProductionOrderKt
 class|erp.production.domain.ProductionView
 class|erp.production.domain.ProductionView$Companion
 class|erp.production.domain.ProductionViewKt
@@ -1064,6 +1077,7 @@ class|erp.stock.adapters.web.StockController
 class|erp.stock.api.AssemblyEffect
 class|erp.stock.api.AssemblyStock
 class|erp.stock.api.AssemblyStock$DefaultImpls
+class|erp.stock.api.AvailableMaterials
 class|erp.stock.api.Balance
 class|erp.stock.api.CompletedParts
 class|erp.stock.api.FinishedStock
@@ -1094,6 +1108,7 @@ class|erp.stock.api.ReservationRelease
 class|erp.stock.api.Separation
 class|erp.stock.api.StockMaterial
 class|erp.stock.api.StockReservations
+class|erp.stock.api.StockReservations$DefaultImpls
 class|erp.stock.application.AssemblyStockService
 class|erp.stock.application.FinishedAccounts
 class|erp.stock.application.FinishedStockService
@@ -1151,7 +1166,7 @@ class|erp.stock.domain.Posting$Reversal
 class|erp.stock.domain.ReservableAccount
 class|erp.stock.domain.ReservableAccountKt
 class|erp.stock.domain.ReservableAccountKt$reservable$$inlined$sortedBy$1
-class|erp.stock.domain.ReservableAccountKt$reservable$2$3
+class|erp.stock.domain.ReservableAccountKt$reservable$reserved$2$2
 class|erp.stock.domain.StockAccount
 resource|application.properties|9d0cb91c093bda22835f7aed18ea0106fc05c4bed4be30b980cafb26519f907c
 resource|db/callback/beforeEachMigrate.sql|a9077d6db1b7f2e37fbd4be56dcbcdd988f595d47a5fe73442690897c70819b0
@@ -1162,6 +1177,7 @@ resource|db/erp/V4__engineering_add_draft_saved_at.sql|a173fca445fcc8a7317a22022
 resource|db/erp/V5__sales_shift_event_without_cancelled_sales.sql|bbdb9c7967ff4e37790bae6a7a9fdebea6dabb016e68c0f3a9837311b5c027c0
 resource|db/erp/V6__purchasing_add_material_price.sql|4a45b354a89544644e13e93e88b4b0c1364d2ab6a336b334b5be6b05bdc3d50f
 resource|db/erp/V7__purchasing_copy_opening_cost.sql|3b2f4ecaa447a5d86b0df5b68c22e3cbf6582ffbe7dfc7f72c8a19012e4e7295
+resource|db/erp/V8__production_add_order_shortage.sql|664dc51ac7963cd68ee6ca1f1b4c816f0936f3de2f4e08b69dfe77f9e385276e
 resource|db/platform/V1__platform_baseline_tables.sql|6ac6eb890aa8c08fb080e9ac7925fa404cd6af154f2889f96fe96193adbb49a4
 resource|db/platform/V2__platform_baseline_views.sql|e05595a9e53c7fc91b1bd3ff7ff940bf89ce4fd7459146ceaef6d920a7e3994d
 resource|db/platform/V3__platform_baseline_triggers.sql|dde55d12abc959baad415aea312f3bae550a9809890c6dc9ae6d8474836d7419
