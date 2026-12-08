@@ -17,6 +17,8 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
+import erp.stock.api.MaterialBalances
 import erp.stock.api.MovementKind
 import erp.stock.application.MaterialLedgerService
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -46,6 +48,7 @@ import kotlin.random.Random
 class StockLedgerRegressionTest @Autowired constructor(
     private val stock: MaterialLedgerService,
     private val planning: PartPlanning,
+    private val windows: MaterialBalances,
     private val orders: OrderLifecycle,
     private val execution: ExecutionService,
     private val catalog: CatalogService,
@@ -102,7 +105,7 @@ class StockLedgerRegressionTest @Autowired constructor(
                 StockOutput(material, outputUnit),
             ),
         )
-        sheets.publish(GroupId(group), productId, draft.id, draft.revision, "Engenharia")
+        sheets.publish(GroupId(group), productId, draft.id, draft.revision, Actor("teste", "Engenharia"))
         val order = createOrder(productId, 20)
         orders.release(PlantId(plant), order, operator)
         // A conferência só aceita o que a última etapa concluiu (auditoria N1).
@@ -121,7 +124,7 @@ class StockLedgerRegressionTest @Autowired constructor(
             PlantId(plant),
             id,
             UUID.randomUUID(),
-            StageCommand(0, 0, 1, Consumption(material, quantity.toString())),
+            StageCommand(0, 0, 1, Consumption(material, Quantity.of(quantity.toBigDecimal()))),
             operator,
             "Operador",
         )
@@ -134,7 +137,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         put("$receipts/$first", mapOf("quantity" to 4))
         put("$receipts/$second", mapOf("quantity" to 6))
         val before = stock.balance(GroupId(group), PlantId(plant), material)
-        assertEquals("25", before.available)
+        assertEquals("25", before.available.toString())
         put("stock/materials/$material/reversals/${UUID.randomUUID()}", mapOf("sourceId" to opening), 409)
         assertEquals(before, stock.balance(GroupId(group), PlantId(plant), material))
 
@@ -149,7 +152,7 @@ class StockLedgerRegressionTest @Autowired constructor(
             producer,
         ).toMap()
         assertEquals(mapOf(first to 4, second to 3), draws)
-        assertEquals("18", stock.balance(GroupId(group), PlantId(plant), material).available)
+        assertEquals("18", stock.balance(GroupId(group), PlantId(plant), material).available.toString())
     }
 
     @Test fun mismatchedOutputUnitRollsBackTheEntireInternalReceipt() {
@@ -165,7 +168,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         val path = "production-orders/$order/finished-receipts/${UUID.randomUUID()}"
         repeat(2) { put(path, mapOf("quantity" to 3), 409) }
         val current = stock.balance(GroupId(group), PlantId(plant), material)
-        assertEquals("10", current.physical)
+        assertEquals("10", current.physical.toString())
         assertEquals(MovementKind.OPENING, current.movements.single().kind)
         assertEquals(
             0,
@@ -180,7 +183,7 @@ class StockLedgerRegressionTest @Autowired constructor(
 
     @Test fun assemblyUsesFrozenPartsAndOnlyOutstandingKitsOfAReleasedFinishedOrder() {
         val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(part, 2, listOf("Corte"))), emptyList()))
-        sheets.publish(GroupId(group), product, draft.id, 1, "Engenharia")
+        sheets.publish(GroupId(group), product, draft.id, 1, Actor("teste", "Engenharia"))
         val order = createOrder(product, 2)
         val key = UUID.randomUUID()
         val path = "planning/orders/$order/separations/$key"
@@ -211,7 +214,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         val freshMaterial = planning.week(GroupId(group), PlantId(plant), Instant.now()).rows.single()
         assertEquals(
             listOf("0", "0", "0", "0"),
-            listOf(freshMaterial.physical, freshMaterial.reserved, freshMaterial.available, freshMaterial.consumed),
+            listOf(freshMaterial.physical, freshMaterial.reserved, freshMaterial.available, freshMaterial.consumed).map { it.toString() },
         )
     }
 
@@ -229,7 +232,7 @@ class StockLedgerRegressionTest @Autowired constructor(
     private fun publish(perKit: BigDecimal) {
         val sheet = Sheet(listOf(PieceLine(part, 1, listOf("Corte"))), listOf(MaterialLine(material, unit, perKit)))
         val draft = sheets.create(GroupId(group), product, sheet)
-        sheets.publish(GroupId(group), product, draft.id, draft.revision, "Engenharia")
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"))
     }
 
     @Test fun rollingReplenishmentUsesTheLast168HoursAtTheEvaluationInstant() {
@@ -253,7 +256,7 @@ class StockLedgerRegressionTest @Autowired constructor(
                 PlantId(plant),
                 order,
                 report,
-                StageCommand(0, 0, 1, Consumption(material, quantity.toString())),
+                StageCommand(0, 0, 1, Consumption(material, Quantity.of(quantity.toBigDecimal()))),
                 operator,
                 "Operador",
             )
@@ -273,13 +276,28 @@ class StockLedgerRegressionTest @Autowired constructor(
             val week = planning.week(GroupId(group), PlantId(plant), at)
             assertEquals(at, week.asOf)
             val row = week.rows.single { it.materialId == material }
-            assertEquals("2", row.available)
-            assertEquals(consumption, row.consumed, at.toString())
+            assertEquals("2", row.available.toString())
+            assertEquals(consumption, row.consumed.toString(), at.toString())
             assertEquals(alert, row.reorder, at.toString())
         }
         // A baixa de 167h59 ainda conta. Um minuto depois cruza o limite inferior exclusivo.
         check(asOf, "3", true)
         check(asOf.plusSeconds(60), "1", false)
+    }
+
+    /** Volta ao 10/10, 9.4: a reposição de um material lê só o extrato e as reservas dele, com o mesmo saldo. */
+    @Test fun aMaterialWindowReadsOnlyThatMaterial() {
+        val paper = catalog.save(GroupId(group), Kind.CATEGORY, ItemInput("PAP", "Papel"), null).id
+        val other = catalog.save(GroupId(group), Kind.MATERIAL, ItemInput("CX", "Caixa", categoryId = paper, unitId = unit), null).id
+        stock.open(GroupId(group), PlantId(plant), material, UUID.randomUUID(), actor, 5.toBigDecimal(), unit)
+        stock.open(GroupId(group), PlantId(plant), other, UUID.randomUUID(), actor, 7.toBigDecimal(), unit)
+        val end = Instant.now()
+        val start = end.minus(168, ChronoUnit.HOURS)
+        val all = windows.between(GroupId(group), PlantId(plant), start, end)
+        val one = windows.between(GroupId(group), PlantId(plant), start, end, material)
+        assertEquals(setOf(material, other), all.rows.map { it.materialId }.toSet())
+        assertEquals(all.rows.filter { it.materialId == material }, one.rows)
+        assertEquals(listOf("5"), one.rows.map { it.physical.toString() })
     }
 
     private data class LedgerEntry(val kind: MovementKind, val key: UUID, val cents: Int, val origin: UUID? = null)
@@ -310,15 +328,15 @@ class StockLedgerRegressionTest @Autowired constructor(
                 LedgerEntry(
                     it.kind,
                     it.reportId ?: it.requestId,
-                    it.quantity.toBigDecimal().movePointRight(2).intValueExact(),
+                    it.quantity.value.movePointRight(2).intValueExact(),
                     it.orderId ?: it.sourceId,
                 )
             }
             val physical = expected.sumOf { it.cents }
             assertEquals(expected, ledger, trace)
-            assertEquals(physical, balance.physical.toBigDecimal().movePointRight(2).intValueExact(), trace)
-            assertEquals(reserved, balance.reserved.toBigDecimal().movePointRight(2).intValueExact(), trace)
-            assertEquals(physical - reserved, balance.available.toBigDecimal().movePointRight(2).intValueExact(), trace)
+            assertEquals(physical, balance.physical.value.movePointRight(2).intValueExact(), trace)
+            assertEquals(reserved, balance.reserved.value.movePointRight(2).intValueExact(), trace)
+            assertEquals(physical - reserved, balance.available.value.movePointRight(2).intValueExact(), trace)
         }
         fun commit(step: Step) {
             step.submit()
@@ -347,7 +365,7 @@ class StockLedgerRegressionTest @Autowired constructor(
                 ArrayDeque(
                     listOf(
                         Step("entrada $index", entry = LedgerEntry(MovementKind.RECEIPT, receipt, cents)) {
-                            stock.receive(GroupId(group), PlantId(plant), material, receipt, actor, units(cents), unit)
+                            stock.receive(GroupId(group), PlantId(plant), material, receipt, actor, Quantity.of(units(cents)), unit)
                         },
                         Step("estorno $index", entry = LedgerEntry(MovementKind.REVERSAL, reversal, -cents, receipt)) {
                             stock.reverse(GroupId(group), PlantId(plant), material, reversal, actor, receipt)
@@ -360,7 +378,7 @@ class StockLedgerRegressionTest @Autowired constructor(
             val required = kits * 25
             val consumed = random.nextInt(1, required)
             val report = key()
-            val command = StageCommand(0, 0, 1, Consumption(material, units(consumed).stripTrailingZeros().toPlainString()))
+            val command = StageCommand(0, 0, 1, Consumption(material, Quantity.of(units(consumed))))
             chains.add(
                 ArrayDeque(
                     listOf(

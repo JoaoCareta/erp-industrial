@@ -1,13 +1,14 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { loginToFactory } from "./catalog";
+import { checkNotNull } from "../tests/support/checkNotNull";
 
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
 async function verticalGap(above: Locator, below: Locator) {
   await expect(above).toBeVisible();
   await expect(below).toBeVisible();
-  const first = (await above.boundingBox())!;
-  const next = (await below.boundingBox())!;
+  const first = checkNotNull(await above.boundingBox(), "caixa de cima");
+  const next = checkNotNull(await below.boundingBox(), "caixa de baixo");
   return Math.round(next.y - (first.y + first.height));
 }
 

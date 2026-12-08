@@ -20,15 +20,14 @@ class JdbcSeparations(private val db: JdbcTemplate) : Separations {
         Separation(row.getObject("id", UUID::class.java), row.getInt("quantity"), row.getInt("consumed"), row.getBoolean("cancelled"))
     }
 
-    override fun effects(plant: PlantId): Map<UUID, AssemblyEffect> = db.query(
+    override fun effects(plant: PlantId, parts: Set<UUID>?): Map<UUID, AssemblyEffect> = named.query(
         """select c.part_id,sum(c.per_kit*s.consumed) used,
             sum(c.per_kit*case when s.cancelled then 0 else s.quantity-s.consumed end) reserved
         from assembly_separation_balance s join assembly_component c
           on s.plant_id=c.plant_id and s.order_id=c.order_id and s.id=c.separation_id
-        where s.plant_id=? group by c.part_id""",
-        { row, _ -> row.getObject("part_id", UUID::class.java) to AssemblyEffect(row.getLong("used"), row.getLong("reserved")) },
-        plant.value,
-    ).toMap()
+        where s.plant_id=:plant and (:allParts or c.part_id in (:parts)) group by c.part_id""",
+        mapOf("plant" to plant.value, "allParts" to (parts == null), "parts" to parts.orEmpty().ifEmpty { setOf(UUID(0, 0)) }),
+    ) { row, _ -> row.getObject("part_id", UUID::class.java) to AssemblyEffect(row.getLong("used"), row.getLong("reserved")) }.toMap()
 
     override fun forOrders(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<Separation>> {
         if (orders.isEmpty()) return emptyMap()

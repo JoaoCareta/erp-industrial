@@ -4,6 +4,8 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.Caps
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.ensure
+import erp.shared.kernel.forbidden
+import org.springframework.dao.DuplicateKeyException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
@@ -14,6 +16,7 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import tools.jackson.databind.JsonNode
+import java.util.Optional
 
 /** Corpo de erro do contrato (`ValidationError`): a mensagem segue para a interface na língua da fábrica. */
 data class ErrorBody(val error: String?)
@@ -43,14 +46,22 @@ class ErrorHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     fun invalid() = ErrorBody(INVALID_INPUT)
 
+    /**
+     * Rede de segurança: a chave única que a regra do domínio não previu é um conflito, e não um erro do servidor. A
+     * mensagem é fixa, sem a chave nem o valor que o banco cita.
+     */
+    @ExceptionHandler(DuplicateKeyException::class)
+    fun duplicate(): ResponseEntity<ErrorBody> = ResponseEntity.status(HttpStatus.CONFLICT).body(ErrorBody(DUPLICATE))
+
     private companion object {
         const val INVALID_INPUT = "Dados inválidos"
+        const val DUPLICATE = "Já existe um cadastro com esses dados"
     }
 }
 
 /** Conta autenticada da requisição corrente. */
 fun currentActor(): Actor {
-    val jwt = SecurityContextHolder.getContext().authentication?.principal as? Jwt ?: throw DomainError.Forbidden()
+    val jwt = SecurityContextHolder.getContext().authentication?.principal as? Jwt ?: forbidden()
     return Actor(jwt.issuer.toString(), jwt.subject)
 }
 
@@ -62,6 +73,33 @@ fun JsonNode.integerAtLeast(
 ): Int {
     ensure(isIntegralNumber && canConvertToInt() && intValue() in minimum..maximum) { message }
     return intValue()
+}
+
+/**
+ * Inteiro de um PATCH em que `null` limpa o campo: ausente devolve nulo, `null` devolve o [Optional] vazio, e o número
+ * precisa ser inteiro e caber em [Long].
+ */
+fun JsonNode.clearableLong(key: String, message: String): Optional<Long>? {
+    val value = get(key) ?: return null
+    if (value.isNull) return Optional.empty()
+    ensure(value.isIntegralNumber && value.canConvertToLong()) { message }
+    return Optional.of(value.longValue())
+}
+
+/** O corpo é um objeto JSON não vazio só com os [fields] aceitos. */
+fun JsonNode.allow(vararg fields: String) =
+    ensure(isObject && !isEmpty && propertyNames().all { it in fields }) { "Confira os campos informados" }
+
+/** Texto de um PATCH: o membro ausente devolve nulo; outro tipo recusa com [message]. */
+fun JsonNode.optionalText(key: String, message: String): String? = get(key)?.let {
+    ensure(it.isString) { message }
+    it.stringValue()
+}
+
+/** Como [optionalText], para um booleano. */
+fun JsonNode.optionalBoolean(key: String, message: String): Boolean? = get(key)?.let {
+    ensure(it.isBoolean) { message }
+    it.booleanValue()
 }
 
 /** Lê um decimal enviado como texto JSON, como exige o contrato para quantidades e valores. */

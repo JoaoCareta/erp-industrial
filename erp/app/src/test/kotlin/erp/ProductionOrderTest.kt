@@ -1,6 +1,7 @@
 package erp
 
 import erp.costs.api.InternalCostEstimated
+import erp.engineering.api.ProductionCatalog
 import erp.engineering.application.CatalogService
 import erp.engineering.application.SheetService
 import erp.engineering.domain.ItemInput
@@ -9,6 +10,7 @@ import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
+import erp.harness.Races
 import erp.outsourcing.api.LotDispatched
 import erp.outsourcing.api.LotReturned
 import erp.outsourcing.api.LotSupplemented
@@ -28,12 +30,15 @@ import erp.sales.api.SaleCancelled
 import erp.sales.api.SaleConfirmed
 import erp.sales.api.SaleDispatched
 import erp.sales.api.SaleReturned
+import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
+import erp.stock.api.FinishedStock
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
@@ -47,6 +52,7 @@ import org.springframework.test.context.event.ApplicationEvents
 import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.test.web.servlet.*
 import org.springframework.test.web.servlet.request.RequestPostProcessor
+import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import java.util.UUID
@@ -67,6 +73,9 @@ class ProductionOrderTest @Autowired constructor(
     val json: ObjectMapper,
     val catalog: CatalogService,
     val sheets: SheetService,
+    val production: ProductionCatalog,
+    val finished: FinishedStock,
+    val transactions: TransactionTemplate,
 ) {
     private val account = UUID.randomUUID()
     private val group = "os-group-$account"
@@ -105,7 +114,7 @@ class ProductionOrderTest @Autowired constructor(
             lines.map { (id, perKit) -> MaterialLine(id, unit, perKit.toBigDecimal()) },
         )
         val draft = sheets.create(GroupId(group), product, sheet)
-        return sheets.publish(GroupId(group), product, draft.id, draft.revision, "Direção")
+        return sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Direção"))
     }
     private fun stock(material: UUID) = "/api/units/$plant/stock/materials/$material"
     private fun put(path: String, body: Any? = null, status: Int = 200, actor: RequestPostProcessor = admin): JsonNode {
@@ -238,7 +247,7 @@ class ProductionOrderTest @Autowired constructor(
             assertEquals("0.00", get("$dashboard/management/$metric$period", actor = actor)["total"].asString())
         }
         val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 1, listOf("Corte"))), emptyList()))
-        sheets.publish(GroupId(group), product, draft.id, draft.revision, account.toString(), issuer, "Direção de teste")
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor(issuer, account.toString()), "Direção de teste")
         val order = UUID.randomUUID()
         put("$base/$order", command())
         assertTrue(get(dashboard + period, actor = actor).values().any { it["kind"].asString() == "order" })
@@ -302,7 +311,7 @@ class ProductionOrderTest @Autowired constructor(
                 emptyList(),
             ),
         )
-        sheets.publish(GroupId(group), product, draft.id, draft.revision, "Engenharia")
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"))
         val order = UUID.randomUUID()
         val path = "$base/$order"
         put(path, command(kits = 2))
@@ -381,7 +390,7 @@ class ProductionOrderTest @Autowired constructor(
             producer,
             Sheet(listOf(PieceLine(wheel, 1, listOf("Corte"))), emptyList(), StockOutput(plate(), unit)),
         )
-        sheets.publish(GroupId(group), producer, draft.id, draft.revision, "Engenharia")
+        sheets.publish(GroupId(group), producer, draft.id, draft.revision, Actor("teste", "Engenharia"))
         val order = UUID.randomUUID()
         val path = "$base/$order"
         put(path, mapOf("productId" to producer, "version" to 1, "quantity" to 2))
@@ -595,7 +604,7 @@ class ProductionOrderTest @Autowired constructor(
             producer,
             Sheet(listOf(PieceLine(wheel, 1, listOf("Corte"))), emptyList(), StockOutput(plates, unit)),
         )
-        sheets.publish(GroupId(group), producer, draft.id, 1, "Engenharia")
+        sheets.publish(GroupId(group), producer, draft.id, 1, Actor("teste", "Engenharia"))
         val id = UUID.randomUUID()
         val path = "$base/$id"
         val costs = "/api/units/$plant/costs/internal-orders/$id"
@@ -605,6 +614,8 @@ class ProductionOrderTest @Autowired constructor(
         put("$path/release")
         val planning = "/api/units/$plant/planning"
         assertTrue(get("/api/units/$plant/dashboard/current/assembly")["rows"].isEmpty)
+        // Volta ao 10/10, 9.4: a ficha com saída intermediária fica de fora já na leitura, sem desserializar o corpo.
+        assertTrue(production.kitSheets(GroupId(group)).none { it.product.productId == producer })
         assertTrue(get("$planning/products/$producer/versions/1/orders").isEmpty)
         put("$planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 1), 409)
         val receipt = UUID.randomUUID()
@@ -697,7 +708,7 @@ class ProductionOrderTest @Autowired constructor(
         get("/api/units/$plant/costs/internal-orders/$legacyId", 404)
         put("$legacy/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 1, "lost" to 1), 400)
         val version = sheets.create(GroupId(group), product, Sheet(pieces, emptyList(), StockOutput(intermediate, unit)))
-        sheets.publish(GroupId(group), product, version.id, 1, "Engenharia")
+        sheets.publish(GroupId(group), product, version.id, 1, Actor("teste", "Engenharia"))
         val invalid = Sheet(pieces, emptyList(), StockOutput(intermediate, item(Kind.UNIT, "Peso")))
         assertThrows(DomainError::class.java) { sheets.create(GroupId(group), product, invalid) }
         val id = UUID.randomUUID()
@@ -753,7 +764,7 @@ class ProductionOrderTest @Autowired constructor(
         val pieces = listOf(PieceLine(wheel, 1, listOf("Corte")))
         fun version(stockUnit: UUID) =
             sheets.create(GroupId(group), producer, Sheet(pieces, emptyList(), StockOutput(material, stockUnit))).let {
-                sheets.publish(GroupId(group), producer, it.id, it.revision, "Engenharia")
+                sheets.publish(GroupId(group), producer, it.id, it.revision, Actor("teste", "Engenharia"))
             }
         fun order(revision: Int): String {
             val id = UUID.randomUUID()
@@ -836,7 +847,7 @@ class ProductionOrderTest @Autowired constructor(
         val producer = item(Kind.PRODUCT, "Placas cortadas")
         val sheet = Sheet(listOf(PieceLine(wheel, 1, listOf("Corte"))), emptyList(), StockOutput(material, unit))
         val draft = sheets.create(GroupId(group), producer, sheet)
-        val revision = sheets.publish(GroupId(group), producer, draft.id, draft.revision, "Engenharia")
+        val revision = sheets.publish(GroupId(group), producer, draft.id, draft.revision, Actor("teste", "Engenharia"))
         val pair = item(Kind.UNIT, "Par")
         val saved = catalog.get(GroupId(group), material, Kind.MATERIAL)
         catalog.save(GroupId(group), Kind.MATERIAL, saved.value.copy(unitId = pair), material)
@@ -860,7 +871,7 @@ class ProductionOrderTest @Autowired constructor(
             listOf(MaterialLine(white, unit, "0.20".toBigDecimal())),
         )
         val draft = sheets.create(GroupId(group), village, sheet)
-        sheets.publish(GroupId(group), village, draft.id, draft.revision, "Engenharia")
+        sheets.publish(GroupId(group), village, draft.id, draft.revision, Actor("teste", "Engenharia"))
         open(white)
         val path = "$base/${UUID.randomUUID()}"
         put(path, mapOf("productId" to village, "version" to 1, "quantity" to 150))
@@ -891,7 +902,7 @@ class ProductionOrderTest @Autowired constructor(
     @Test fun checkingThirtyVillageKitsReceivesThemOnceAndKeepsOrderOpen() {
         val village = item(Kind.PRODUCT, "Vila Natalina")
         val draft = sheets.create(GroupId(group), village, Sheet(listOf(PieceLine(wheel, 1, listOf("Montagem"))), emptyList()))
-        sheets.publish(GroupId(group), village, draft.id, draft.revision, "Engenharia")
+        sheets.publish(GroupId(group), village, draft.id, draft.revision, Actor("teste", "Engenharia"))
         val order = "$base/${UUID.randomUUID()}"
         put(order, mapOf("productId" to village, "version" to 1, "quantity" to 150))
         val receipts = "$order/finished-receipts"
@@ -1120,6 +1131,19 @@ class ProductionOrderTest @Autowired constructor(
         )
     }
 
+    /** Volta ao 10/10, 3.7: a lista de vendas lê o saldo de todos os produtos numa consulta; quem nunca teve kit mostra zero. */
+    @Test fun salesListEveryProductBalanceInOneRead() {
+        val products = (1..3).map { item(Kind.PRODUCT, "Kit $it") }
+        products.take(2).forEachIndexed { index, id ->
+            put("/api/units/$plant/sales/products/$id/opening/${UUID.randomUUID()}", mapOf("quantity" to index + 4))
+        }
+        val listed = get("/api/units/$plant/sales/products").associate {
+            it["productId"].stringValue() to
+                it["balance"]["available"].intValue()
+        }
+        assertEquals(listOf(4, 5, 0), products.map { listed[it.toString()] })
+    }
+
     /** Caracterização (0.6): a OS de kits não aceita conferência de zero kits. */
     @Test fun kitReceiptNeedsAtLeastOneKit() {
         publish()
@@ -1130,6 +1154,42 @@ class ProductionOrderTest @Autowired constructor(
             "Informe um número inteiro a partir de 1",
             put("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 0), 400)["error"].stringValue(),
         )
+    }
+
+    /** Volta ao 10/10, 3.9: a lista de envios lê as OS da página de uma vez; o envio procura só o material com o nome da peça. */
+    @Test fun outsourcingListReadsThePageOrdersAtOnce() {
+        val intermediate = item(Kind.MATERIAL, "roda", category, unit)
+        item(Kind.MATERIAL, "Tampa", category, unit)
+        open(intermediate, "10")
+        publish()
+        val ids = (1..3).map {
+            UUID.randomUUID().also { id ->
+                put("$base/$id", command())
+                put("$base/$id/release")
+            }
+        }
+        val lots = ids.map { id ->
+            "/api/units/$plant/outsourcing/${UUID.randomUUID()}".also { lot ->
+                put(
+                    lot,
+                    mapOf(
+                        "orderId" to id,
+                        "pieceIndex" to 0,
+                        "quantity" to 10,
+                        "date" to "2026-11-27",
+                        "partner" to "Pintura",
+                        "unitPrice" to "2.00",
+                    ),
+                )
+            }
+        }
+        val listed = get("/api/units/$plant/outsourcing")["items"].toList()
+        assertEquals(
+            ids.associate { it.toString() to get("$base/$it")["number"].longValue() },
+            listed.associate { it["orderId"].stringValue() to it["number"].longValue() },
+        )
+        put("${lots[1]}/returns/${UUID.randomUUID()}", mapOf("date" to "2026-11-27", "returned" to 4, "lost" to 0, "note" to "Parcial"))
+        balances(intermediate, "14", "0", "14")
     }
 
     @Test fun returnsToSupplierLedgerLeaveFortyPiecesOutstanding(events: ApplicationEvents) {
@@ -1192,7 +1252,7 @@ class ProductionOrderTest @Autowired constructor(
                 listOf(MaterialLine(material, unit, "5.5".toBigDecimal())),
             ),
         )
-        sheets.publish(GroupId(group), product, draft.id, draft.revision, "Engenharia")
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"))
         open(material, "75")
         val order = UUID.randomUUID()
         put("$base/$order", command(10))
@@ -1279,13 +1339,13 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(end.plusSeconds(1), snapshot.expiresAt)
         assertNull(planning.week(GroupId(group), PlantId(plant), end.plus(169, java.time.temporal.ChronoUnit.HOURS)).expiresAt)
         val item = snapshot.rows.single()
-        assertEquals("7", item.consumed)
+        assertEquals("7", item.consumed.toString())
         assertFalse(item.reorder)
         val extra = "$base/${UUID.randomUUID()}"
         put(extra, command(180))
         put("$extra/release")
         val updated = planning.week(GroupId(group), PlantId(plant), end).rows.single()
-        assertEquals("5", updated.available)
+        assertEquals("5", updated.available.toString())
         assertTrue(updated.reorder)
         put("$extra/closure", mapOf("reason" to "Liberação da reserva"))
         assertFalse(planning.week(GroupId(group), PlantId(plant), end).rows.single().reorder)
@@ -1294,7 +1354,7 @@ class ProductionOrderTest @Autowired constructor(
     /** Os tetos (peças por kit e kits por OS) mantêm os totais longe do limite do JavaScript e do `Long` (auditoria N6). */
     @Test fun stageTotalsPreserveEveryPieceAtTheCeilings() {
         val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 100_000, listOf("Corte"))), emptyList()))
-        sheets.publish(GroupId(group), product, draft.id, draft.revision, "Engenharia")
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"))
         put("$base/${UUID.randomUUID()}", command(1_000_001), 400)
         repeat(3) {
             val order = "$base/${UUID.randomUUID()}"
@@ -1314,7 +1374,7 @@ class ProductionOrderTest @Autowired constructor(
         val piece = PieceLine(wheel, 2, listOf("Corte"))
         for ((id, parts) in listOf(product to listOf(piece, PieceLine(roof, 1, listOf("Corte"))), other to listOf(piece))) {
             val draft = sheets.create(GroupId(group), id, Sheet(parts, emptyList()))
-            sheets.publish(GroupId(group), id, draft.id, draft.revision, "Engenharia")
+            sheets.publish(GroupId(group), id, draft.id, draft.revision, Actor("teste", "Engenharia"))
         }
         val planning = "/api/units/$plant/planning"
         fun opening(part: UUID, count: Int) = put(
@@ -1374,7 +1434,10 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(foreign.toString(), get("$planning/products/$other/versions/1/orders").single()["orderId"].stringValue())
     }
 
-    @Test fun concurrentAssemblyOrdersCannotSeparateTheLastKitTwice() {
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/planning/orders/{id}/separations/{key}")
+    fun concurrentAssemblyOrdersCannotSeparateTheLastKitTwice() {
         publish()
         val planning = "/api/units/$plant/planning"
         put(
@@ -1410,6 +1473,22 @@ class ProductionOrderTest @Autowired constructor(
         for (invalid in listOf(0, 1.5, "1", 2147483648L)) put(path, mapOf("quantity" to invalid), 400)
         put(path, mapOf("quantity" to 1))
         put("$planning/orders/$loser/separations/${UUID.randomUUID()}/cancellation", status = 404)
+    }
+
+    /** Volta ao 10/10, 3.8: a escolha de OS para separar filtra no SQL e lê os kits conferidos de todas as OS de uma vez. */
+    @Test fun assemblyChoicesReadTheReceivedKitsOfEveryOrderAtOnce() {
+        publish()
+        val ids = (1..3).map {
+            UUID.randomUUID().also { id ->
+                put("$base/$id", command(10))
+                put("$base/$id/release")
+            }
+        }
+        finishRouting("$base/${ids[1]}")
+        put("$base/${ids[1]}/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 4))
+        val choices = get("/api/units/$plant/planning/products/$product/versions/1/orders").toList()
+        assertEquals(ids.reversed().map(UUID::toString), choices.map { it["orderId"].stringValue() })
+        assertEquals(listOf(10, 6, 10), choices.map { it["remaining"].intValue() })
     }
 
     @Test fun recountPreservesQuantityReceivedBeforeTheFirstSeparation() {
@@ -1564,7 +1643,7 @@ class ProductionOrderTest @Autowired constructor(
             stageMinutes = mapOf("Pintura" to "0.3".toBigDecimal()),
         )
         val draft = sheets.create(GroupId(group), product, Sheet(listOf(piece), emptyList()))
-        sheets.publish(GroupId(group), product, draft.id, draft.revision, "Engenharia")
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"))
         val estimate = mapOf(
             "method" to "average",
             "stages" to piece.steps.map { mapOf("name" to it, "rate" to "1", "minutes" to "999") },
@@ -1682,6 +1761,75 @@ class ProductionOrderTest @Autowired constructor(
         stock(listOf(28, 0, 28))
         assertEquals("0.00", totals("2026-11-23")["total"].stringValue())
         get("$dashboard?from=2026-11-24&until=2026-11-23", 400)
+    }
+
+    /** As chamadas (rota e corpo) partem juntas, como dois cliques ao mesmo tempo; devolve os status em ordem crescente. */
+    private fun raced(vararg calls: Pair<String, Any?>): List<Int> {
+        val barrier = CyclicBarrier(calls.size)
+        return Executors.newFixedThreadPool(calls.size).use { pool ->
+            pool.invokeAll(
+                calls.map { (path, body) ->
+                    Callable {
+                        barrier.await(10, TimeUnit.SECONDS)
+                        mvc.put(path) {
+                            with(admin)
+                            if (body != null) {
+                                contentType = MediaType.APPLICATION_JSON
+                                content = json.writeValueAsString(body)
+                            }
+                        }.andReturn().response.status
+                    }
+                },
+            ).map { it.get(20, TimeUnit.SECONDS) }.sorted()
+        }
+    }
+
+    private fun kits(sales: String) =
+        get("$sales/products").single()["balance"].let { b -> listOf("physical", "reserved", "available").map { b[it].intValue() } }
+
+    /** Volta ao 10/10, 2.3: as baixas de acabados têm teto no banco; sem saldo, recusam (409) em vez de estourar o CHECK. */
+    @Test fun finishedDebitsBeyondTheBalanceAreConflictsThatChangeNothing() {
+        put("/api/units/$plant/sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 30))
+        val factory = PlantId(plant)
+        val cancel = assertThrows<DomainError.Conflict> { transactions.execute { finished.cancelSale(factory, product, 1) } }
+        assertEquals("A reserva de kits é menor que a venda cancelada", cancel.message)
+        val inspect = assertThrows<DomainError.Conflict> { transactions.execute { finished.inspectReturn(factory, product, 1) } }
+        assertEquals("A devolução passa dos kits vendidos", inspect.message)
+        assertEquals(
+            listOf(0L, 0L, 0L),
+            db.queryForList("select sale_reserved,sold,sale_returned from finished_stock where plant_id=? and product_id=?", plant, product)
+                .single().values.map { (it as Number).toLong() },
+        )
+    }
+
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/sales/{id}/cancellation")
+    fun competingCancellationsOfASaleReleaseItsReserveOnce() {
+        val sales = "/api/units/$plant/sales"
+        put("$sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 30))
+        val sale = "$sales/${UUID.randomUUID()}"
+        put(sale, saleOf("date" to "2026-11-23", "productId" to product, "quantity" to 10, "channel" to "Loja", "unitPrice" to "40"))
+        assertEquals(listOf(30, 10, 20), kits(sales))
+        val cancellation = "$sale/cancellation" to mapOf("date" to "2026-11-23")
+        assertEquals(listOf(200, 200), raced(cancellation, cancellation))
+        assertEquals(listOf(30, 0, 30), kits(sales))
+    }
+
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/sales/{id}/dispatches/{dispatch}/inspections/{event}")
+    fun competingInspectionsCannotReturnMoreThanWasShipped() {
+        val sales = "/api/units/$plant/sales"
+        put("$sales/products/$product/opening/${UUID.randomUUID()}", mapOf("quantity" to 30))
+        val sale = "$sales/${UUID.randomUUID()}"
+        put(sale, saleOf("date" to "2026-11-23", "productId" to product, "quantity" to 10, "channel" to "Loja", "unitPrice" to "40"))
+        val dispatch = "$sale/dispatches/${UUID.randomUUID()}"
+        put(dispatch, mapOf("date" to "2026-11-24", "quantity" to 10))
+        val returned = mapOf("date" to "2026-11-27", "good" to 8, "damaged" to 0, "reason" to "Inspeção")
+        val inspections = List(2) { "$dispatch/inspections/${UUID.randomUUID()}" to returned }
+        assertEquals(listOf(200, 409), raced(*inspections.toTypedArray()))
+        assertEquals(listOf(28, 0, 28), kits(sales))
     }
 
     /** FA1: a venda cancelada (só a que nada expediu) sai de "Kits vendidos"; a que segue confirmada continua. */
@@ -1867,6 +2015,44 @@ class ProductionOrderTest @Autowired constructor(
         )
     }
 
+    /**
+     * Volta ao 10/10, 9.4: o pendente do resumo é a conta de `ExternalLot.pending` copiada no SQL. Com perda e complemento
+     * nos dois contratos, ele é a soma do pendente de cada lote, que o domínio calcula.
+     */
+    @Test fun theSummaryPendingIsTheSumOfEachLotPending() {
+        publish()
+        val order = UUID.randomUUID()
+        put("$base/$order", command(kits = 10))
+        put("$base/$order/release")
+        val root = "/api/units/$plant/outsourcing"
+        val kits = "$root/${UUID.randomUUID()}"
+        val lot = mapOf("orderId" to order, "contractUnit" to "kit", "unitPrice" to "2", "partner" to "Oficina", "date" to "2026-11-25")
+        put(kits, lot + mapOf("quantity" to 10))
+        put("$kits/returns/${UUID.randomUUID()}", mapOf("date" to "2026-11-26", "returned" to 3, "lost" to 2, "note" to "Conferência"))
+        put("$kits/supplements/${UUID.randomUUID()}", mapOf("date" to "2026-11-27", "quantity" to 1, "note" to "Reposição"))
+        val pieces = UUID.randomUUID()
+        db.update(
+            """insert into external_shipment(plant_id,id,order_id,piece_index,partner,shipped,quantity,unit_price,
+            actor_subject,actor_issuer,contract_unit,release_on_completion)
+            values(?,?,?,0,'Oficina anterior','2026-11-25',10,2,?,?,'piece',false)""",
+            plant,
+            pieces,
+            order,
+            account.toString(),
+            System.getenv("OIDC_ISSUER"),
+        )
+        put("$root/$pieces/returns/${UUID.randomUUID()}", mapOf("date" to "2026-11-26", "returned" to 6, "lost" to 1, "note" to "Parcial"))
+        val lots = get(root)["items"].toList()
+        val summary = get("$root/summary").toList()
+        assertEquals(listOf("kit", "piece"), summary.map { it["contractUnit"].stringValue() })
+        assertEquals(listOf(7L, 3L), summary.map { it["pending"].longValue() })
+        summary.forEach { row ->
+            val unit = row["contractUnit"].stringValue()
+            val each = lots.filter { it["contractUnit"].stringValue() == unit }.sumOf { it["pending"].longValue() }
+            assertEquals(each, row["pending"].longValue())
+        }
+    }
+
     @Test fun managementTotalsAndRowsRequireBothCurrentPlantGrants() {
         val viewerId = UUID.randomUUID()
         val viewer = user(viewerId)
@@ -1914,7 +2100,10 @@ class ProductionOrderTest @Autowired constructor(
         }
     }
 
-    @Test fun closingDuringConsumptionReleasesOnlyTheUnspentReservation() {
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/production-orders/{id}/closure", "PUT /api/units/{plant}/production-orders/{id}/reports/{requestId}")
+    fun closingDuringConsumptionReleasesOnlyTheUnspentReservation() {
         val material = plate()
         open(material)
         publish(material to "0.30")
@@ -1953,7 +2142,14 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("closed", get(path)["status"].stringValue())
     }
 
-    @Test fun simultaneousFinalDeliveriesAndDispatchCancellationUseEachBalanceOnce() {
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/outsourcing/{key}/returns/{event}",
+        "PUT /api/units/{plant}/sales/{id}/dispatches/{event}",
+        "PUT /api/units/{plant}/sales/{id}/cancellation",
+    )
+    fun simultaneousFinalDeliveriesAndDispatchCancellationUseEachBalanceOnce() {
         publish()
         val order = UUID.randomUUID()
         put("$base/$order", command(kits = 5))
@@ -2233,7 +2429,10 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(5, get("$sales/products").single()["balance"]["physical"].intValue())
     }
 
-    @Test fun finishedInventoryAndCompetingSalesNeverOverdraw() {
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/sales/{id}")
+    fun finishedInventoryAndCompetingSalesNeverOverdraw() {
         publish()
         val sales = "/api/units/$plant/sales"
         val opening = "$sales/products/$product/opening/${UUID.randomUUID()}"
@@ -2378,6 +2577,9 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("140.00", get("$sum&from=2026-11-27&until=2026-11-27&supplier=Sul")["amount"].stringValue())
         // B7: o resumo limpa o fornecedor como o histórico (Search.of): espaço e invisível sobrando não mudam o resultado.
         assertEquals("140.00", get("$sum&from=2026-11-27&until=2026-11-27&supplier= Sul\u200B ")["amount"].stringValue())
+        // Volta ao 10/10, 3.10: o filtro roda no banco sem diferenciar caixa, e `%` é texto, não curinga.
+        assertEquals("140.00", get("$sum&from=2026-11-27&until=2026-11-27&supplier=madeiras sul")["amount"].stringValue())
+        assertTrue(get("$sum&from=2026-11-27&until=2026-11-27&supplier=%25")["average"].isNull)
         get("$sum&supplier=${"x".repeat(101)}", 400)
         for (filter in listOf("from=2026-11-28", "until=2026-11-26", "supplier=Nenhum")) assertTrue(get("$sum&$filter")["average"].isNull)
         get("$sum&from=2026-11-28&until=2026-11-27", 400)
@@ -2832,7 +3034,7 @@ class ProductionOrderTest @Autowired constructor(
                 emptyList(),
             )
         val draft = sheets.create(GroupId(group), product, sheet)
-        sheets.publish(GroupId(group), product, draft.id, draft.revision, "Engenharia")
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"))
         val root = "/api/units/$plant/planning"
         val capacity = "$root/products/$product/versions/1/capacity"
         fun move(part: UUID, kind: String, n: Int, reason: String = "Inventário", status: Int = 200) = put(
@@ -2880,7 +3082,7 @@ class ProductionOrderTest @Autowired constructor(
             emptyList(),
         )
         val engineering = sheets.create(GroupId(group), product, sheet)
-        sheets.publish(GroupId(group), product, engineering.id, engineering.revision, "Engenharia")
+        sheets.publish(GroupId(group), product, engineering.id, engineering.revision, Actor("teste", "Engenharia"))
         val order = "$base/${UUID.randomUUID()}"
         fun post(body: Any, status: Int = 200) = put("$order/reports/${UUID.randomUUID()}", body, status)
         put(order, command(kits = 2))
@@ -2967,7 +3169,10 @@ class ProductionOrderTest @Autowired constructor(
         balances(plates, "88", "18", "70")
     }
 
-    @Test fun competingStageReportsCannotOverdrawOrDuplicate() {
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/production-orders/{id}/reports/{requestId}")
+    fun competingStageReportsCannotOverdrawOrDuplicate() {
         val plates = plate()
         open(plates)
         publish(plates to "0.30")
@@ -3091,7 +3296,10 @@ class ProductionOrderTest @Autowired constructor(
         }
     }
 
-    @Test fun concurrentOrdersAndRetriesPreserveAvailableStock() {
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/production-orders/{id}/release")
+    fun concurrentOrdersAndRetriesPreserveAvailableStock() {
         val plates = plate()
         open(plates)
         publish(plates to "0.60")
@@ -3176,7 +3384,7 @@ class ProductionOrderTest @Autowired constructor(
         // Reusing a valid UUID for another published product conflicts as well.
         val other = item(Kind.PRODUCT, "Pião")
         val draft = sheets.create(GroupId(group), other, Sheet(listOf(PieceLine(wheel, 1, listOf("Corte"))), emptyList()))
-        sheets.publish(GroupId(group), other, draft.id, draft.revision, "Direção")
+        sheets.publish(GroupId(group), other, draft.id, draft.revision, Actor("teste", "Direção"))
         put(path, command() + ("productId" to other), 409)
         assertEquals(order, get(path))
     }

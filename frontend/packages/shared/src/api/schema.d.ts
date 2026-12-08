@@ -5846,6 +5846,79 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/units/{plant}/costs/products/{productId}/channels/{channelId}/outcome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Calcular taxas, líquido e margem de uma unidade vendida no canal */
+        get: {
+            parameters: {
+                query: {
+                    /** @description Preço final da unidade em centavos. */
+                    price: number;
+                    /** @description Custo direto da unidade em centavos, o da simulação. Sem ele, não há líquido nem margem. */
+                    direct?: number;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                    productId: string;
+                    channelId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SaleOutcome"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Identidade inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Cadastro ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/sales/channel-terms": {
         parameters: {
             query?: never;
@@ -8637,6 +8710,36 @@ export interface components {
         SalesChannelOption: {
             id: string;
             name: string;
+        };
+        /** @description Centavos de cada taxa do canal numa unidade vendida. Nulo: taxa não configurada ou oculta para quem não vê margens. */
+        ChannelFees: {
+            /** Format: int64 */
+            commission: number | null;
+            /** Format: int64 */
+            fixed: number | null;
+            /** Format: int64 */
+            payment: number | null;
+            /** Format: int64 */
+            tax: number | null;
+        };
+        /** @description Resultado de uma unidade vendida. Sem alguma taxa, não há total, líquido nem margem; sem custo direto, não há líquido nem margem; preço zero não tem margem. */
+        SaleOutcome: {
+            fees: components["schemas"]["ChannelFees"];
+            /**
+             * Format: int64
+             * @description Soma das taxas em centavos.
+             */
+            total: number | null;
+            /**
+             * Format: int64
+             * @description Preço menos custo direto e taxas, em centavos; pode ser negativo.
+             */
+            net: number | null;
+            /**
+             * Format: int64
+             * @description Líquido sobre o preço, em pontos-base (1% = 100); pode ser negativa.
+             */
+            margin: number | null;
         };
         ChannelRates: {
             /**

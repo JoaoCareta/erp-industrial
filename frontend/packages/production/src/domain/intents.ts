@@ -2,6 +2,9 @@ import { isDecimal, isInteger, isKey, isRecord, isText } from "@erp/shared/comma
 import type { ReportData } from "./execution";
 import type { CreateOrder } from "./order";
 
+const PRODUCT_NAME_MAX = 512;
+const UNIT_MAX = 32;
+
 /* Só os campos aceitos por cada comando voltam do armazenamento, com textos e quantidades limitados. */
 
 export type CreateIntent = { id: string; data: CreateOrder; productName: string; unit?: string };
@@ -9,10 +12,11 @@ export type ReportIntent = { orderId: string; requestId: string; data: ReportDat
 export type ReceiptIntent = { id: string; quantity: number };
 
 export function parseCreate(raw: unknown): CreateIntent | null {
-  if (!isRecord(raw) || !isKey(raw.id) || !isText(raw.productName, 512) || !isRecord(raw.data)) return null;
+  if (!isRecord(raw) || !isKey(raw.id) || !isText(raw.productName, PRODUCT_NAME_MAX) || !isRecord(raw.data))
+    return null;
   const { productId, version, quantity } = raw.data;
   if (!isKey(productId) || !isInteger(version, 1) || !isInteger(quantity, 1)) return null;
-  const unit = isText(raw.unit, 32) ? raw.unit : undefined;
+  const unit = isText(raw.unit, UNIT_MAX) ? raw.unit : undefined;
   return { id: raw.id, productName: raw.productName, unit, data: { productId, version, quantity } };
 }
 

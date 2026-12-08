@@ -36,9 +36,9 @@
     "semantic_hash": "839fcb6811d8a55e4c9fc6298ff4accf"
   },
   "docs/openapi.json": {
-    "mtime": 1796481033.2669687,
-    "seen": 1796481554.204634,
-    "ast_hash": "1732708ed9154a87ae24a510603a7439",
+    "mtime": 1796679316.0530963,
+    "seen": 1796695402.7209196,
+    "ast_hash": "47e351074b24d75f8a6b7409a4ce37b7",
     "semantic_hash": ""
   },
   "frontend/.prettierrc.json": {
@@ -48,15 +48,15 @@
     "semantic_hash": "f049892c742980039ccb230343d80fb9"
   },
   "frontend/e2e/access.spec.ts": {
-    "mtime": 1796480497.4534633,
-    "seen": 1796481554.2049677,
-    "ast_hash": "239bab230795b9df73eef0a419dfe56e",
-    "semantic_hash": "239bab230795b9df73eef0a419dfe56e"
+    "mtime": 1796682337.7248583,
+    "seen": 1796695402.7469018,
+    "ast_hash": "6706c46e9da565d67c99c4766c8d594f",
+    "semantic_hash": ""
   },
   "frontend/e2e/assembly.spec.ts": {
-    "mtime": 1796221120.098047,
-    "seen": 1796481554.2049694,
-    "ast_hash": "5af4ae9b8c73aca474b785d57aa2516a",
+    "mtime": 1796682337.7258577,
+    "seen": 1796695402.746904,
+    "ast_hash": "8de5fb9ab6c611e751da59388c99212a",
     "semantic_hash": ""
   },
   "frontend/e2e/catalog.ts": {
@@ -72,10 +72,10 @@
     "semantic_hash": "930ca2c10ff4c99e366ee005ab3622c1"
   },
   "frontend/e2e/dashboard-layout.spec.ts": {
-    "mtime": 1796323911.1781933,
-    "seen": 1796481554.2049751,
-    "ast_hash": "9fe038aa560aa4f6f156d9ee3abd841c",
-    "semantic_hash": "9fe038aa560aa4f6f156d9ee3abd841c"
+    "mtime": 1796682337.7268636,
+    "seen": 1796695402.7473526,
+    "ast_hash": "a22f6d291465b63cfa330d8133d1f7b2",
+    "semantic_hash": ""
   },
   "frontend/e2e/dashboard-live.spec.ts": {
     "mtime": 1796215764.956385,
@@ -108,10 +108,10 @@
     "semantic_hash": "1939649bff301d0fa9eedbf17de8988c"
   },
   "frontend/e2e/internal.spec.ts": {
-    "mtime": 1796435469.0894241,
-    "seen": 1796481554.204985,
-    "ast_hash": "7af406e3098d4545cdf44555e1c5635c",
-    "semantic_hash": "7af406e3098d4545cdf44555e1c5635c"
+    "mtime": 1796682337.727865,
+    "seen": 1796695402.748464,
+    "ast_hash": "9f7de685f4c539640bef435264438252",
+    "semantic_hash": ""
   },
   "frontend/e2e/outsourcing.spec.ts": {
     "mtime": 1796323911.1791947,
@@ -120,16 +120,16 @@
     "semantic_hash": "35b7bf6dc6e1e4ff280d8a3cfc736ddf"
   },
   "frontend/e2e/page-spacing.spec.ts": {
-    "mtime": 1796480497.4544308,
-    "seen": 1796481554.204989,
-    "ast_hash": "7cbde51028e49c98cebceb671e941273",
-    "semantic_hash": "7cbde51028e49c98cebceb671e941273"
+    "mtime": 1796682337.7288618,
+    "seen": 1796695402.7486885,
+    "ast_hash": "d6e6b08d40111cb6ab863d6767ca06ff",
+    "semantic_hash": ""
   },
   "frontend/e2e/pricing-layout.spec.ts": {
-    "mtime": 1796435469.090425,
-    "seen": 1796481554.2049935,
-    "ast_hash": "be2839a69676bae338af30338f8ead2e",
-    "semantic_hash": "be2839a69676bae338af30338f8ead2e"
+    "mtime": 1796682337.7303622,
+    "seen": 1796695402.7489128,
+    "ast_hash": "e549810d8a1d16730ac40939df64887b",
+    "semantic_hash": ""
   },
   "frontend/e2e/production.spec.ts": {
     "mtime": 1796435469.090425,
@@ -138,10 +138,10 @@
     "semantic_hash": "15c23c65aff0c46bf8d0d6765a712151"
   },
   "frontend/e2e/stock-item-photo.spec.ts": {
-    "mtime": 1796435469.0914235,
-    "seen": 1796481554.204997,
-    "ast_hash": "d190af29ac210120cc6d2c96cfb3a7bb",
-    "semantic_hash": "d190af29ac210120cc6d2c96cfb3a7bb"
+    "mtime": 1796682337.7313678,
+    "seen": 1796695402.7491314,
+    "ast_hash": "b0516b4e78b25a5bb719331af37e4497",
+    "semantic_hash": ""
   },
   "frontend/e2e/stock.spec.ts": {
     "mtime": 1796435469.0914235,
@@ -150,16 +150,16 @@
     "semantic_hash": "34feea63e5c5c686528fb8b6658955bf"
   },
   "frontend/e2e/user-administration.spec.ts": {
-    "mtime": 1796323911.1811967,
-    "seen": 1796481554.2050004,
-    "ast_hash": "875db3b4bb8373397a501351c28b6bc9",
-    "semantic_hash": "875db3b4bb8373397a501351c28b6bc9"
+    "mtime": 1796682337.7323663,
+    "seen": 1796695402.7493668,
+    "ast_hash": "19df9a208ac95f3f36561aec1142bb61",
+    "semantic_hash": ""
   },
   "frontend/eslint.config.js": {
-    "mtime": 1796480497.4554615,
-    "seen": 1796481554.2050025,
-    "ast_hash": "8e0e727b75ca90a4605e0b6434cf626a",
-    "semantic_hash": "8e0e727b75ca90a4605e0b6434cf626a"
+    "mtime": 1796682337.732867,
+    "seen": 1796695402.7493691,
+    "ast_hash": "db043da133b167de923a5f2973870ac7",
+    "semantic_hash": ""
   },
   "frontend/operations/playwright.config.ts": {
     "mtime": 1795894346.2090354,
@@ -168,16 +168,16 @@
     "semantic_hash": ""
   },
   "frontend/operations/shift.spec.ts": {
-    "mtime": 1796435469.0929317,
-    "seen": 1796481554.2050076,
-    "ast_hash": "859a4153fd2e86cca5ed90d70308c3b9",
-    "semantic_hash": "859a4153fd2e86cca5ed90d70308c3b9"
+    "mtime": 1796682337.733867,
+    "seen": 1796695402.749855,
+    "ast_hash": "27e0751a819aca2210ef95a5b78f9594",
+    "semantic_hash": ""
   },
   "frontend/package.json": {
-    "mtime": 1796480497.4584308,
-    "seen": 1796481554.2050092,
-    "ast_hash": "fbeb8656c0eca98babe6e30d275ea5c4",
-    "semantic_hash": "fbeb8656c0eca98babe6e30d275ea5c4"
+    "mtime": 1796679316.477511,
+    "seen": 1796695402.7498572,
+    "ast_hash": "e29214b76ccf11e2324797e4901bf745",
+    "semantic_hash": ""
   },
   "frontend/playwright.config.ts": {
     "mtime": 1795644923.4971693,
@@ -198,10 +198,10 @@
     "semantic_hash": "4d8fe18a7a1eff50acc509e079ddb457"
   },
   "frontend/tests/channel-pricing.test.tsx": {
-    "mtime": 1796480497.562852,
-    "seen": 1796481554.2053475,
-    "ast_hash": "2026bf20d2afdbe1f37b98cbcadfc614",
-    "semantic_hash": "2026bf20d2afdbe1f37b98cbcadfc614"
+    "mtime": 1796682337.734867,
+    "seen": 1796695402.782015,
+    "ast_hash": "029cbbb2d9bb81938a0a27aa73bbcfad",
+    "semantic_hash": ""
   },
   "frontend/tests/channel-sale-navigation.test.tsx": {
     "mtime": 1796480497.5658543,
@@ -222,10 +222,10 @@
     "semantic_hash": "ee87c1e436e25a51b7592288904dd134"
   },
   "frontend/tests/dashboard-live.test.tsx": {
-    "mtime": 1796480497.5944474,
-    "seen": 1796481554.205354,
-    "ast_hash": "a2048d4b7acdc911e844204b0416f103",
-    "semantic_hash": "a2048d4b7acdc911e844204b0416f103"
+    "mtime": 1796682337.735368,
+    "seen": 1796695402.7827723,
+    "ast_hash": "d671b8426b7fedee4bc2a297749a7f5c",
+    "semantic_hash": ""
   },
   "frontend/tests/dashboard-regressions.test.tsx": {
     "mtime": 1796480497.5954466,
@@ -240,10 +240,10 @@
     "semantic_hash": "86ee86da6fede6149d336b2816018970"
   },
   "frontend/tests/domain-costs.test.ts": {
-    "mtime": 1796480497.5964458,
-    "seen": 1796481554.205361,
-    "ast_hash": "48465c51b861f9e8dcbee9b7ee33d376",
-    "semantic_hash": "48465c51b861f9e8dcbee9b7ee33d376"
+    "mtime": 1796682337.3798928,
+    "seen": 1796695402.7835004,
+    "ast_hash": "713c88877f8a94962694327329828d03",
+    "semantic_hash": ""
   },
   "frontend/tests/domain-dashboard.test.ts": {
     "mtime": 1796480497.5974464,
@@ -276,22 +276,22 @@
     "semantic_hash": "abf117c47a470933f5c8d6a53c4dc179"
   },
   "frontend/tests/engineering-editor.test.tsx": {
-    "mtime": 1796483157.7322223,
-    "seen": 1796484288.477569,
-    "ast_hash": "de8f2f710e558929adb91589b04c2357",
+    "mtime": 1796682337.7363675,
+    "seen": 1796695402.7849698,
+    "ast_hash": "99b018a19d0a9e3bf441a6a1513b7a40",
     "semantic_hash": ""
   },
   "frontend/tests/factory-dashboard.test.tsx": {
-    "mtime": 1796480497.6024456,
-    "seen": 1796481554.2053742,
-    "ast_hash": "50a6efff5e00cef090262a40666cad70",
-    "semantic_hash": "50a6efff5e00cef090262a40666cad70"
+    "mtime": 1796682337.737367,
+    "seen": 1796695402.7849722,
+    "ast_hash": "9861e4f9ca87852e1db7e76a9fdb524f",
+    "semantic_hash": ""
   },
   "frontend/tests/industrial.test.tsx": {
-    "mtime": 1796480497.603446,
-    "seen": 1796481554.2053761,
-    "ast_hash": "55b0edac30b39e3448eb66f2793286a9",
-    "semantic_hash": "55b0edac30b39e3448eb66f2793286a9"
+    "mtime": 1796682337.7388773,
+    "seen": 1796695402.784974,
+    "ast_hash": "ad9b83e500c5cf6539ed87d74e5564d8",
+    "semantic_hash": ""
   },
   "frontend/tests/item-photo.test.tsx": {
     "mtime": 1796480497.60445,
@@ -300,10 +300,10 @@
     "semantic_hash": "90eb597ca9a94bd63e7985a206984362"
   },
   "frontend/tests/kanban.test.tsx": {
-    "mtime": 1796480497.60445,
-    "seen": 1796481554.2053812,
-    "ast_hash": "fb81b190d1d2ef3cde65ca5fc486dbf8",
-    "semantic_hash": "fb81b190d1d2ef3cde65ca5fc486dbf8"
+    "mtime": 1796682337.7393763,
+    "seen": 1796695402.785426,
+    "ast_hash": "727ca347bd274fdbfa329b57a95388b0",
+    "semantic_hash": ""
   },
   "frontend/tests/laser.test.tsx": {
     "mtime": 1796480497.6054475,
@@ -330,10 +330,10 @@
     "semantic_hash": "7e7af60429ad9b1b6306e3ebb68227d7"
   },
   "frontend/tests/production.test.tsx": {
-    "mtime": 1796480497.6084497,
-    "seen": 1796481554.2053921,
-    "ast_hash": "9225c383c4c67ca594aa9bd230eab47a",
-    "semantic_hash": "9225c383c4c67ca594aa9bd230eab47a"
+    "mtime": 1796682337.7418766,
+    "seen": 1796695402.7866893,
+    "ast_hash": "bfa67b08e1d1848edb9ee15e9a379f0f",
+    "semantic_hash": ""
   },
   "frontend/tests/sale-terms.test.ts": {
     "mtime": 1796480497.6094484,
@@ -342,10 +342,10 @@
     "semantic_hash": "d7f663173aefd4500d1c8c733a0e7e13"
   },
   "frontend/tests/sales.test.tsx": {
-    "mtime": 1796480497.6104488,
-    "seen": 1796481554.2054012,
-    "ast_hash": "3e0a61b5d56bfc36eab144304732202e",
-    "semantic_hash": "3e0a61b5d56bfc36eab144304732202e"
+    "mtime": 1796682337.742378,
+    "seen": 1796695402.78776,
+    "ast_hash": "48ea4a7fa7b0dc6b49b48ae26f933520",
+    "semantic_hash": ""
   },
   "frontend/tests/shared.test.tsx": {
     "mtime": 1796480497.6114473,
@@ -354,16 +354,16 @@
     "semantic_hash": "c6e1e019be3bd52876d5a64927908625"
   },
   "frontend/tests/shift-navigation.test.tsx": {
-    "mtime": 1796480497.6124468,
-    "seen": 1796481554.2054048,
-    "ast_hash": "501ca4b559abb052845f896fe4191ebe",
-    "semantic_hash": "501ca4b559abb052845f896fe4191ebe"
+    "mtime": 1796682337.7433763,
+    "seen": 1796695402.7880304,
+    "ast_hash": "5f53c256293c0018a732ce2acdb80869",
+    "semantic_hash": ""
   },
   "frontend/tests/stock.test.tsx": {
-    "mtime": 1796480497.6134465,
-    "seen": 1796481554.2054062,
-    "ast_hash": "919ecb0c62772dfa4d2521a36ee5043f",
-    "semantic_hash": "919ecb0c62772dfa4d2521a36ee5043f"
+    "mtime": 1796682337.7443779,
+    "seen": 1796695402.788033,
+    "ast_hash": "9f42f1190e1ead320449cb1bb0e99602",
+    "semantic_hash": ""
   },
   "frontend/tests/support/renderWithPlant.tsx": {
     "mtime": 1796480497.6134465,
@@ -384,10 +384,10 @@
     "semantic_hash": "6bc15512ec09c7a0b869d305a30c0118"
   },
   "frontend/tests/ui.test.tsx": {
-    "mtime": 1796480497.615445,
-    "seen": 1796481554.2054121,
-    "ast_hash": "bd7ba3b567abb43b4098d01bb9253cea",
-    "semantic_hash": "bd7ba3b567abb43b4098d01bb9253cea"
+    "mtime": 1796682337.7458756,
+    "seen": 1796695402.7887177,
+    "ast_hash": "e3a8ede740705da5b4f471998cec5ceb",
+    "semantic_hash": ""
   },
   "frontend/tests/unit-field-projections.test.tsx": {
     "mtime": 1796480497.615445,
@@ -396,9 +396,9 @@
     "semantic_hash": "2ebefb07aaafc422dcd37b0247d5eea0"
   },
   "frontend/tests/user-administration.test.tsx": {
-    "mtime": 1796481053.887316,
-    "seen": 1796481554.2054157,
-    "ast_hash": "e8b68f9f550cd45478e564bc39cb0071",
+    "mtime": 1796682337.7473068,
+    "seen": 1796695402.7889464,
+    "ast_hash": "dc5d90d69c409536bd4438c88b51cee1",
     "semantic_hash": ""
   },
   "frontend/tests/workbook-production.test.tsx": {
@@ -570,10 +570,10 @@
     "semantic_hash": "8a9bfcb4d7d3f20213268806b3d16ebb"
   },
   "scripts/rotate_secrets.py": {
-    "mtime": 1796435469.2166197,
-    "seen": 1796481554.205619,
-    "ast_hash": "b4bdf66eed2af05d2a77c13515bd4d95",
-    "semantic_hash": "b4bdf66eed2af05d2a77c13515bd4d95"
+    "mtime": 1796681656.266425,
+    "seen": 1796695402.8116994,
+    "ast_hash": "1a13622ab11182d30560907ac551594a",
+    "semantic_hash": ""
   },
   "scripts/setup.ps1": {
     "mtime": 1796323911.286728,
@@ -618,10 +618,10 @@
     "semantic_hash": "b2803e7d4afd1e7928c93096f85c8cdd"
   },
   "scripts/test_rotate_secrets.py": {
-    "mtime": 1796435469.2196214,
-    "seen": 1796481554.205645,
-    "ast_hash": "6e4f5157382b86580d438ed6a53d68df",
-    "semantic_hash": "6e4f5157382b86580d438ed6a53d68df"
+    "mtime": 1796681632.7542524,
+    "seen": 1796695402.814456,
+    "ast_hash": "24eb5377b5b957189cde8f1af0c36254",
+    "semantic_hash": ""
   },
   "scripts/test_tenants.py": {
     "mtime": 1796435469.2196214,
@@ -654,10 +654,10 @@
     "semantic_hash": "f9f110df7b41f30ff6a474f83714d057"
   },
   "scripts/verify.ps1": {
-    "mtime": 1796480497.7409256,
-    "seen": 1796481554.2056553,
-    "ast_hash": "27ef6f6803adeb1654990f1406bc8b41",
-    "semantic_hash": "27ef6f6803adeb1654990f1406bc8b41"
+    "mtime": 1796679315.8009472,
+    "seen": 1796695402.8155296,
+    "ast_hash": "5ff00612462e12d55f4dfe3b88f6f689",
+    "semantic_hash": ""
   },
   "settings.gradle.kts": {
     "mtime": 1796480497.7409256,
@@ -666,15 +666,15 @@
     "semantic_hash": "4d50652bc8d9fef5dd90a1ff46bfe56e"
   },
   ".github/pull_request_template.md": {
-    "mtime": 1796480497.0828948,
-    "seen": 1796481554.205662,
-    "ast_hash": "22d5e55b8b3d8e459a7a35f61230e8e5",
+    "mtime": 1796679315.763841,
+    "seen": 1796695402.8161898,
+    "ast_hash": "aafc404e977b1e0da5a6cb37cd6e9ebf",
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1796480497.0849264,
-    "seen": 1796481554.2056634,
-    "ast_hash": "bf71b0f2e78b30da54d298f8a65c5e58",
+    "mtime": 1796689010.2082975,
+    "seen": 1796695402.816192,
+    "ast_hash": "c1a524c16b67e686788a74822bc16db2",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
@@ -756,21 +756,21 @@
     "semantic_hash": "649077ae83b588897cd729102933b550"
   },
   "docs/adr/0010-toda-acao-e-atomica.md": {
-    "mtime": 1796435469.0677545,
-    "seen": 1796481554.2056863,
-    "ast_hash": "f92739cbbd27258ab4c6484fe4d3f3fc",
-    "semantic_hash": "f92739cbbd27258ab4c6484fe4d3f3fc"
+    "mtime": 1796679314.5603175,
+    "seen": 1796695402.8189654,
+    "ast_hash": "cf701183b7f36dcedaae3d5e07bbb232",
+    "semantic_hash": ""
   },
   "docs/adr/README.md": {
-    "mtime": 1796480497.0921836,
-    "seen": 1796481554.2056913,
-    "ast_hash": "431ffa7cf1d42b13b5afbd2bbb4d038c",
+    "mtime": 1796648146.6451755,
+    "seen": 1796670627.831113,
+    "ast_hash": "f2125da963c135791c1c412191b09bfa",
     "semantic_hash": ""
   },
   "docs/como-criar-feature.md": {
-    "mtime": 1796480497.093185,
-    "seen": 1796481554.205693,
-    "ast_hash": "50dc1e31a69f75a5e32b0cce4e95e8d0",
+    "mtime": 1796696673.3910596,
+    "seen": 1796696894.2700467,
+    "ast_hash": "ac659f023fd10d01005dab38e06ab678",
     "semantic_hash": ""
   },
   "docs/conferencia-planilha-comercial.md": {
@@ -798,9 +798,9 @@
     "semantic_hash": ""
   },
   "docs/glossario.md": {
-    "mtime": 1796481508.1695688,
-    "seen": 1796481554.2057228,
-    "ast_hash": "b10a92d44e0e55986c91fb5d213bfbd8",
+    "mtime": 1796688994.049481,
+    "seen": 1796695402.8211193,
+    "ast_hash": "d573b43e846a74d26b313f5671e94cad",
     "semantic_hash": ""
   },
   "docs/migracao-mariadb.md": {
@@ -1008,10 +1008,10 @@
     "semantic_hash": "9dcb904f6950c9377efcf79688a57d79"
   },
   "scripts/test_code_rules.py": {
-    "mtime": 1796480497.7125447,
-    "seen": 1796481554.205624,
-    "ast_hash": "8ca07f42158b55743bb604d817913ea2",
-    "semantic_hash": "8ca07f42158b55743bb604d817913ea2"
+    "mtime": 1796686922.168637,
+    "seen": 1796695402.8121269,
+    "ast_hash": "b47b0089ae8a66862132dfba96d6db7a",
+    "semantic_hash": ""
   },
   "scripts/cutover.ps1": {
     "mtime": 1796480497.710545,
@@ -1068,81 +1068,81 @@
     "semantic_hash": "d4c8330fd9b82ddd99ded4130eab4bd1"
   },
   "docs/comportamento/README.md": {
-    "mtime": 1796480497.093185,
-    "seen": 1796481554.205695,
-    "ast_hash": "244eb1cea16c4192666b9bf349ac36da",
-    "semantic_hash": "244eb1cea16c4192666b9bf349ac36da"
+    "mtime": 1796670506.3354611,
+    "seen": 1796670627.8311179,
+    "ast_hash": "2d9e3016b0bb2224314968be915d2b03",
+    "semantic_hash": ""
   },
   "docs/comportamento/acesso.md": {
-    "mtime": 1796481502.826835,
-    "seen": 1796481554.2056968,
-    "ast_hash": "5a54329c36b8261dc6be33daa0d9ca34",
+    "mtime": 1796695355.8178432,
+    "seen": 1796695402.819996,
+    "ast_hash": "96e68ffef0cf9c951955ab674fa226a7",
     "semantic_hash": ""
   },
   "docs/comportamento/compras.md": {
-    "mtime": 1796480497.095188,
-    "seen": 1796481554.2056983,
-    "ast_hash": "a795c5655cc4567bed5d88c6b89f7d5c",
+    "mtime": 1796679314.5633183,
+    "seen": 1796695402.8199983,
+    "ast_hash": "916d13d68073c933be0061ba4686448b",
     "semantic_hash": ""
   },
   "docs/comportamento/custos.md": {
-    "mtime": 1796480497.095188,
-    "seen": 1796481554.2057,
-    "ast_hash": "c19961b7894307c01323beef64af78bb",
+    "mtime": 1796679316.0510974,
+    "seen": 1796695402.8200002,
+    "ast_hash": "c388785fea4ffa02e8a779b53cbdcf09",
     "semantic_hash": ""
   },
   "docs/comportamento/engenharia.md": {
-    "mtime": 1796481502.8932464,
-    "seen": 1796481554.2057014,
-    "ast_hash": "e2679cd8cb5d4025c77b3d80bf581d0e",
+    "mtime": 1796679314.564817,
+    "seen": 1796695402.820002,
+    "ast_hash": "5403631c92b92b55b5567015ffee7473",
     "semantic_hash": ""
   },
   "docs/comportamento/estoque.md": {
-    "mtime": 1796480497.0961835,
-    "seen": 1796481554.205703,
-    "ast_hash": "51fcd318c1313856bde5b613e2e3679c",
+    "mtime": 1796679314.564817,
+    "seen": 1796695402.8200035,
+    "ast_hash": "0f4ba427dc38e06de510a0897ef1019c",
     "semantic_hash": ""
   },
   "docs/comportamento/painel.md": {
-    "mtime": 1796484263.1886191,
-    "seen": 1796484288.5191529,
-    "ast_hash": "b3660287a57543312488f648f378e647",
+    "mtime": 1796681533.7201664,
+    "seen": 1796695402.8200052,
+    "ast_hash": "2dc0f3748ff8a233ee01f2a7bb2c81cb",
     "semantic_hash": ""
   },
   "docs/comportamento/planejamento.md": {
-    "mtime": 1796480497.1029289,
-    "seen": 1796481554.2057066,
-    "ast_hash": "3a57d169401eaaf15af73ed38841678b",
+    "mtime": 1796679314.5663292,
+    "seen": 1796695402.8200068,
+    "ast_hash": "46ccc93abb7dae165629e8e66a684f26",
     "semantic_hash": ""
   },
   "docs/comportamento/plataforma.md": {
-    "mtime": 1796480497.103898,
-    "seen": 1796481554.205708,
-    "ast_hash": "8236b9186e57f2014d2fa5a17f4af493",
+    "mtime": 1796681533.7206664,
+    "seen": 1796695402.8200088,
+    "ast_hash": "23d09030d3f44533c212a28de613aced",
     "semantic_hash": ""
   },
   "docs/comportamento/producao.md": {
-    "mtime": 1796480497.103898,
-    "seen": 1796481554.2057104,
-    "ast_hash": "8a46473c785ee6dbd08e84ce79354f16",
+    "mtime": 1796679314.5668287,
+    "seen": 1796695402.8200104,
+    "ast_hash": "ce20f7718da8b1be1a1dd76cfabf4243",
     "semantic_hash": ""
   },
   "docs/comportamento/telas-producao.md": {
-    "mtime": 1796480497.10493,
-    "seen": 1796481554.2057118,
-    "ast_hash": "79b7b11cd63b8a1cd27787052b9da902",
+    "mtime": 1796670506.3359601,
+    "seen": 1796670627.8311365,
+    "ast_hash": "3abaa72f3198899798590422702a157a",
     "semantic_hash": ""
   },
   "docs/comportamento/terceiros.md": {
-    "mtime": 1796480497.10493,
-    "seen": 1796481554.2057135,
-    "ast_hash": "61cad9ec5764ebb9e425bd41cfa59b20",
+    "mtime": 1796679314.5678358,
+    "seen": 1796695402.8202434,
+    "ast_hash": "a2474572e6a4ae46d4de30df18b4f482",
     "semantic_hash": ""
   },
   "docs/comportamento/vendas.md": {
-    "mtime": 1796480497.1059308,
-    "seen": 1796481554.2057147,
-    "ast_hash": "ca3448e35877ee01b674901d53a71d99",
+    "mtime": 1796679314.5688348,
+    "seen": 1796695402.8202453,
+    "ast_hash": "051ccc5b81904c68dd97c4b444334919",
     "semantic_hash": ""
   },
   "docs/plano-modularizacao.md": {
@@ -1170,16 +1170,16 @@
     "semantic_hash": "4634969e712c50e7e96100bfa3fc9da3"
   },
   "build-logic/src/main/kotlin/erp.app.gradle.kts": {
-    "mtime": 1796480497.0879269,
-    "seen": 1796481554.2046223,
-    "ast_hash": "cd268fbcd40e4f8a180a7c9153245ee0",
-    "semantic_hash": "cd268fbcd40e4f8a180a7c9153245ee0"
+    "mtime": 1796646631.5177145,
+    "seen": 1796670627.7303529,
+    "ast_hash": "7c8d5683828914899ce637e3b694efe4",
+    "semantic_hash": ""
   },
   "build-logic/src/main/kotlin/erp.kotlin.gradle.kts": {
-    "mtime": 1796480497.0889282,
-    "seen": 1796481554.2046244,
-    "ast_hash": "c092ec3e0fcdcc3f207aef56f270cd06",
-    "semantic_hash": "c092ec3e0fcdcc3f207aef56f270cd06"
+    "mtime": 1796679316.470978,
+    "seen": 1796695402.7200098,
+    "ast_hash": "976c5fd136f0b48d3bbc5e541413a55c",
+    "semantic_hash": ""
   },
   "build-logic/src/main/kotlin/erp.spring.gradle.kts": {
     "mtime": 1796480497.0889282,
@@ -1248,10 +1248,10 @@
     "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/AccessDecisionsTest.kt": {
-    "mtime": 1796480497.3099964,
-    "seen": 1796481554.204642,
-    "ast_hash": "fe3c8fe299bcdde889c17bb2a7bda501",
-    "semantic_hash": "fe3c8fe299bcdde889c17bb2a7bda501"
+    "mtime": 1796661910.4764872,
+    "seen": 1796670627.7322483,
+    "ast_hash": "ce77de48fe8d57712ba208ae3770d18f",
+    "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/AccessSchemaTest.kt": {
     "mtime": 1796480497.3099964,
@@ -1266,10 +1266,10 @@
     "semantic_hash": "00d48aae95f141fc73e9ee1b99dd431b"
   },
   "erp/app/src/test/kotlin/erp/BoundariesTest.kt": {
-    "mtime": 1796480497.3109953,
-    "seen": 1796481554.204647,
-    "ast_hash": "775609d78e79f4a3218ad7f826c2bfb4",
-    "semantic_hash": "775609d78e79f4a3218ad7f826c2bfb4"
+    "mtime": 1796688994.0509925,
+    "seen": 1796695402.7227974,
+    "ast_hash": "864c0126d7bd0a564568ac426170543b",
+    "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/ContractTest.kt": {
     "mtime": 1796480497.3109953,
@@ -1290,16 +1290,16 @@
     "semantic_hash": "133d20aed4fee86adf9882bccccc50aa"
   },
   "erp/app/src/test/kotlin/erp/DomainJsonContractTest.kt": {
-    "mtime": 1796480497.330507,
-    "seen": 1796481554.2046533,
-    "ast_hash": "3157f2ff5d22903689b977c878325052",
-    "semantic_hash": "3157f2ff5d22903689b977c878325052"
+    "mtime": 1796679320.1138585,
+    "seen": 1796695402.723502,
+    "ast_hash": "45f8fad2b53317dd37922511c814de19",
+    "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/EngineeringTest.kt": {
-    "mtime": 1796480497.330507,
-    "seen": 1796481554.2046552,
-    "ast_hash": "ec4c6fdc82bc89ff1c4619ba5e7e59f7",
-    "semantic_hash": "ec4c6fdc82bc89ff1c4619ba5e7e59f7"
+    "mtime": 1796666318.3316374,
+    "seen": 1796670627.7337642,
+    "ast_hash": "9c9b56bd68a3327f9c17a9a9bfde0688",
+    "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/EntryIntegrityTest.kt": {
     "mtime": 1796480497.331082,
@@ -1326,10 +1326,10 @@
     "semantic_hash": "f48b3e70df22cbfc124c0a06a686c9cf"
   },
   "erp/app/src/test/kotlin/erp/IndustrialCostingTest.kt": {
-    "mtime": 1796480497.332089,
-    "seen": 1796481554.2046645,
-    "ast_hash": "f69d9f171b303aeea9bd47652af30250",
-    "semantic_hash": "f69d9f171b303aeea9bd47652af30250"
+    "mtime": 1796688994.051493,
+    "seen": 1796695402.724653,
+    "ast_hash": "2c100704a2039d8765348803f7387a2b",
+    "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/ItemPhotoTest.kt": {
     "mtime": 1796480497.332089,
@@ -1368,22 +1368,22 @@
     "semantic_hash": "2d5ba8416c87a4469e19bb3a5158cbbe"
   },
   "erp/app/src/test/kotlin/erp/PortContractTest.kt": {
-    "mtime": 1796480497.3350887,
-    "seen": 1796481554.204676,
-    "ast_hash": "5aa33e8fd1f641f05948cc7afbb86357",
-    "semantic_hash": "5aa33e8fd1f641f05948cc7afbb86357"
+    "mtime": 1796679314.3839362,
+    "seen": 1796695402.726159,
+    "ast_hash": "342b85a075fed658dea12d52e4bf8b5b",
+    "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/ProductionOrderTest.kt": {
-    "mtime": 1796484263.2220697,
-    "seen": 1796484288.3891068,
-    "ast_hash": "e5b0eee76b70704ee117c4e90cdf4b07",
+    "mtime": 1796688994.0540001,
+    "seen": 1796695402.726162,
+    "ast_hash": "fe8952b09defd60889c705af3545d57e",
     "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/PublicationTest.kt": {
-    "mtime": 1796480497.3370879,
-    "seen": 1796481554.2046795,
-    "ast_hash": "c144b082a7403d9e729304281b9be7b5",
-    "semantic_hash": "c144b082a7403d9e729304281b9be7b5"
+    "mtime": 1796666318.3386357,
+    "seen": 1796670627.7363317,
+    "ast_hash": "206ee499b1c30be9abc58d1463c2c95e",
+    "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/QueryLimitsTest.kt": {
     "mtime": 1796480497.3370879,
@@ -1404,10 +1404,10 @@
     "semantic_hash": "7b8f916b07e9732ea149bac6d28cce2c"
   },
   "erp/app/src/test/kotlin/erp/SalesChannelSettingsTest.kt": {
-    "mtime": 1796480497.3380892,
-    "seen": 1796481554.2046864,
-    "ast_hash": "4af0f6ee9ab459336ca87cd2bdba89d8",
-    "semantic_hash": "4af0f6ee9ab459336ca87cd2bdba89d8"
+    "mtime": 1796679317.4724588,
+    "seen": 1796695402.7270882,
+    "ast_hash": "06dbcaed1cb02c120e9c0995d2c32fa8",
+    "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/ServerCollationTest.kt": {
     "mtime": 1796480497.3380892,
@@ -1422,28 +1422,28 @@
     "semantic_hash": "52a49373785228e0a991eb0ad98e3b68"
   },
   "erp/app/src/test/kotlin/erp/StockCategoriesTest.kt": {
-    "mtime": 1796480497.3390882,
-    "seen": 1796481554.2046916,
-    "ast_hash": "f77ca1c9d90ecf38b6d6cabc45fc9fac",
-    "semantic_hash": "f77ca1c9d90ecf38b6d6cabc45fc9fac"
+    "mtime": 1796666318.3441348,
+    "seen": 1796670627.7375607,
+    "ast_hash": "ea27c64a07e20a58961e6e021432b040",
+    "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/StockLedgerRegressionTest.kt": {
-    "mtime": 1796480497.3402407,
-    "seen": 1796481554.204693,
-    "ast_hash": "6e08fc2542599db76efd868909964b59",
-    "semantic_hash": "6e08fc2542599db76efd868909964b59"
+    "mtime": 1796688994.0545018,
+    "seen": 1796695402.727784,
+    "ast_hash": "ed006a07b81c39816bd07f9fc6862caf",
+    "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/StockTest.kt": {
-    "mtime": 1796480497.3402407,
-    "seen": 1796481554.2046947,
-    "ast_hash": "a0eae6c0bb8a4f9722b9b2700cad0ee0",
-    "semantic_hash": "a0eae6c0bb8a4f9722b9b2700cad0ee0"
+    "mtime": 1796688994.0555012,
+    "seen": 1796695402.7277865,
+    "ast_hash": "afe1a7e328a693a00eb41b41768a8bad",
+    "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/TableOwnershipTest.kt": {
-    "mtime": 1796480497.345248,
-    "seen": 1796481554.2046964,
-    "ast_hash": "8571daa4acd3d984c8286230ad011286",
-    "semantic_hash": "8571daa4acd3d984c8286230ad011286"
+    "mtime": 1796649402.6634817,
+    "seen": 1796670627.73757,
+    "ast_hash": "b3043371fda85ccbf0f4a00f42b1b5e1",
+    "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/TenantIsolationTest.kt": {
     "mtime": 1796480497.345248,
@@ -1458,34 +1458,34 @@
     "semantic_hash": "a8b6a71f312a70a00080e0e4042225db"
   },
   "erp/app/src/test/kotlin/erp/UnitFieldProjectionTest.kt": {
-    "mtime": 1796480497.3462477,
-    "seen": 1796481554.2047014,
-    "ast_hash": "77ae42e362e4d39399fe759572718f63",
-    "semantic_hash": "77ae42e362e4d39399fe759572718f63"
+    "mtime": 1796679316.0545964,
+    "seen": 1796695402.728464,
+    "ast_hash": "daef48cc17121f3efa7d7177e51ebeb0",
+    "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/UserAdministrationTest.kt": {
-    "mtime": 1796480581.8862274,
-    "seen": 1796481554.204703,
-    "ast_hash": "b6be96d86b63fdc5782e0a5eb68e4965",
+    "mtime": 1796679314.09802,
+    "seen": 1796695402.7284663,
+    "ast_hash": "c15a2e02c342a55d8b31d3c6a7821866",
     "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/WorkbookCommercialTest.kt": {
-    "mtime": 1796480497.3472466,
-    "seen": 1796481554.204705,
-    "ast_hash": "f47b7d69cffc472798961f607a0c146e",
-    "semantic_hash": "f47b7d69cffc472798961f607a0c146e"
+    "mtime": 1796666318.3481376,
+    "seen": 1796670627.7380881,
+    "ast_hash": "5beea14b14a89d70823f67fbcfabd3fe",
+    "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/WorkbookOperationsTest.kt": {
-    "mtime": 1796480497.3482478,
-    "seen": 1796481554.2047067,
-    "ast_hash": "04fb7e2ea7052b928e90efffc9e4e3af",
-    "semantic_hash": "04fb7e2ea7052b928e90efffc9e4e3af"
+    "mtime": 1796666318.3491354,
+    "seen": 1796670627.7380917,
+    "ast_hash": "226e4f20b693c301c2ffccf8c411d0e4",
+    "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/WorkbookProductionTest.kt": {
-    "mtime": 1796480497.3482478,
-    "seen": 1796481554.204708,
-    "ast_hash": "6b1ce35c815cb921b24b6bf749b1d998",
-    "semantic_hash": "6b1ce35c815cb921b24b6bf749b1d998"
+    "mtime": 1796688994.056002,
+    "seen": 1796695402.7289255,
+    "ast_hash": "d314bfe715f1df2b43e5c9f8e33eb42f",
+    "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/WorkbookReference.kt": {
     "mtime": 1796480497.3482478,
@@ -1506,16 +1506,16 @@
     "semantic_hash": "23b71026c96761ef6d87eb6e1b42ccbc"
   },
   "erp/app/src/test/kotlin/erp/harness/HarnessSelfTest.kt": {
-    "mtime": 1796480497.3502479,
-    "seen": 1796481554.2047153,
-    "ast_hash": "7b54df6d35f3752be8eaaf5e32112d9e",
-    "semantic_hash": "7b54df6d35f3752be8eaaf5e32112d9e"
+    "mtime": 1796688994.0570035,
+    "seen": 1796695402.7296326,
+    "ast_hash": "2f5e134903611a2c175528834ac90104",
+    "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/harness/ModuleGraphTest.kt": {
-    "mtime": 1796480497.3512468,
-    "seen": 1796481554.2047167,
-    "ast_hash": "1d33bb4c09a99e4cf157cfceb91cc3b6",
-    "semantic_hash": "1d33bb4c09a99e4cf157cfceb91cc3b6"
+    "mtime": 1796679316.475984,
+    "seen": 1796695402.729894,
+    "ast_hash": "344d479909289eb786c33daf8474ddfd",
+    "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/harness/RepoFiles.kt": {
     "mtime": 1796480497.3512468,
@@ -1530,16 +1530,16 @@
     "semantic_hash": "912ed265cb671e16006242117f34e5f9"
   },
   "erp/app/src/test/kotlin/erp/portrait/Contracts.kt": {
-    "mtime": 1796480497.3522468,
-    "seen": 1796481554.2047224,
-    "ast_hash": "2f548cffc303ca9c703ead1b36f84331",
-    "semantic_hash": "2f548cffc303ca9c703ead1b36f84331"
+    "mtime": 1796679315.7678642,
+    "seen": 1796695402.7305965,
+    "ast_hash": "15c2dd5820804c322cc052b53bb3066c",
+    "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/portrait/HttpPortraitTest.kt": {
-    "mtime": 1796480497.3522468,
-    "seen": 1796481554.2047243,
-    "ast_hash": "8c7818eef7491eb09db640747022d8ee",
-    "semantic_hash": "8c7818eef7491eb09db640747022d8ee"
+    "mtime": 1796648025.0759895,
+    "seen": 1796670627.739656,
+    "ast_hash": "f79475b6ffe2180c2c697778aa3ca2f9",
+    "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/portrait/Persona.kt": {
     "mtime": 1796480497.3522468,
@@ -1560,10 +1560,10 @@
     "semantic_hash": "556fd2f63d52a436513fe16be1df4413"
   },
   "erp/app/src/test/kotlin/erp/portrait/RouteSamples.kt": {
-    "mtime": 1796480497.3542485,
-    "seen": 1796481554.2047312,
-    "ast_hash": "e0b23f93a0eec86cb7f5a24544a546b6",
-    "semantic_hash": "e0b23f93a0eec86cb7f5a24544a546b6"
+    "mtime": 1796679316.0550969,
+    "seen": 1796695402.7315414,
+    "ast_hash": "e4266ee5d1442cd0482dcc78210aedaf",
+    "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/portrait/SystemPortraitTest.kt": {
     "mtime": 1796480497.3552468,
@@ -1590,10 +1590,10 @@
     "semantic_hash": "b15dff9e94b6638ac66d0ccd5148a5db"
   },
   "erp/app/src/test/kotlin/erp/stock/application/RouteFixture.kt": {
-    "mtime": 1796480497.357248,
-    "seen": 1796481554.2047408,
-    "ast_hash": "207a9eccf212a440fd8a732c2d5fcbe7",
-    "semantic_hash": "207a9eccf212a440fd8a732c2d5fcbe7"
+    "mtime": 1796681378.221653,
+    "seen": 1796695402.7324862,
+    "ast_hash": "7d9690dc48c4999e1a1d988682428738",
+    "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/stock/domain/TransactionalFixture.kt": {
     "mtime": 1796480497.357248,
@@ -1620,10 +1620,10 @@
     "semantic_hash": "603b629ca94ffbec5ca14f74ea427d6a"
   },
   "erp/costs-api/src/main/kotlin/erp/costs/api/CostsApi.kt": {
-    "mtime": 1796480497.3650186,
-    "seen": 1796481554.2047493,
-    "ast_hash": "380661d7810a51f00453a98ab74d43da",
-    "semantic_hash": "380661d7810a51f00453a98ab74d43da"
+    "mtime": 1796679317.47396,
+    "seen": 1796695402.7334225,
+    "ast_hash": "be88f217dfda069ee5373fb7ac284e25",
+    "semantic_hash": ""
   },
   "erp/costs/build.gradle.kts": {
     "mtime": 1796480497.3650186,
@@ -1632,16 +1632,16 @@
     "semantic_hash": "5ca43fd7a5211b1b4f923bcf5c6fd7bd"
   },
   "erp/costs/src/main/kotlin/erp/costs/adapters/persistence/JdbcInternalCosts.kt": {
-    "mtime": 1796480497.3670201,
-    "seen": 1796481554.2047532,
-    "ast_hash": "dd69cc282ad322c2f1ffe6ebecba8983",
-    "semantic_hash": "dd69cc282ad322c2f1ffe6ebecba8983"
+    "mtime": 1796666728.2898803,
+    "seen": 1796670627.7433267,
+    "ast_hash": "efaeaf56f38e8f530598101fdb7a942b",
+    "semantic_hash": ""
   },
   "erp/costs/src/main/kotlin/erp/costs/adapters/persistence/JdbcSalesChannels.kt": {
-    "mtime": 1796480497.3670201,
-    "seen": 1796481554.2047546,
-    "ast_hash": "4218bdc6026bad540027f43c73789bd5",
-    "semantic_hash": "4218bdc6026bad540027f43c73789bd5"
+    "mtime": 1796666728.29038,
+    "seen": 1796670627.7433298,
+    "ast_hash": "65ec915a476b849bb651ef148cc3c68a",
+    "semantic_hash": ""
   },
   "erp/costs/src/main/kotlin/erp/costs/adapters/persistence/JdbcStageRates.kt": {
     "mtime": 1796480497.3680222,
@@ -1650,64 +1650,64 @@
     "semantic_hash": "1ae7ffb4cfddc950bbcaf725387a8b69"
   },
   "erp/costs/src/main/kotlin/erp/costs/adapters/web/CostControllers.kt": {
-    "mtime": 1796480497.369021,
-    "seen": 1796481554.2047586,
-    "ast_hash": "30370886d2cbf9eb37f32cc207ce8c69",
-    "semantic_hash": "30370886d2cbf9eb37f32cc207ce8c69"
+    "mtime": 1796683770.5897143,
+    "seen": 1796695402.7343862,
+    "ast_hash": "6032f4f95f2adb5f40c8380081b285f1",
+    "semantic_hash": ""
   },
   "erp/costs/src/main/kotlin/erp/costs/application/ChannelServices.kt": {
-    "mtime": 1796480497.369021,
-    "seen": 1796481554.2047598,
-    "ast_hash": "0eb1dd009e16b61e795d7a1ae880e934",
-    "semantic_hash": "0eb1dd009e16b61e795d7a1ae880e934"
+    "mtime": 1796679317.4744594,
+    "seen": 1796695402.7343886,
+    "ast_hash": "43833617936ba739df708a0e525a7597",
+    "semantic_hash": ""
   },
   "erp/costs/src/main/kotlin/erp/costs/application/CostServices.kt": {
-    "mtime": 1796480497.3700209,
-    "seen": 1796481554.2047617,
-    "ast_hash": "d577f1728bb54148e6a9382b8d09d7d7",
-    "semantic_hash": "d577f1728bb54148e6a9382b8d09d7d7"
+    "mtime": 1796688994.0595002,
+    "seen": 1796695402.7343903,
+    "ast_hash": "4e6cdbf32fca4d106317a086ac8f3785",
+    "semantic_hash": ""
   },
   "erp/costs/src/main/kotlin/erp/costs/domain/CostFields.kt": {
-    "mtime": 1796480497.3700209,
-    "seen": 1796481554.2047634,
-    "ast_hash": "a37f37ca233073ad13c9c104a4a0a97e",
-    "semantic_hash": "a37f37ca233073ad13c9c104a4a0a97e"
+    "mtime": 1796662773.3916967,
+    "seen": 1796670627.743586,
+    "ast_hash": "084d78ba7947aec28db88127aa11b652",
+    "semantic_hash": ""
   },
   "erp/costs/src/main/kotlin/erp/costs/domain/InternalCost.kt": {
-    "mtime": 1796480497.3710525,
-    "seen": 1796481554.2047656,
-    "ast_hash": "b9f9e390281f369169d73ac064d7c760",
-    "semantic_hash": "b9f9e390281f369169d73ac064d7c760"
+    "mtime": 1796685469.3424613,
+    "seen": 1796695402.7346246,
+    "ast_hash": "6f0ef073bcbf5d038e317b7100598cea",
+    "semantic_hash": ""
   },
   "erp/costs/src/main/kotlin/erp/costs/domain/SalesChannel.kt": {
-    "mtime": 1796480497.3710525,
-    "seen": 1796481554.2047672,
-    "ast_hash": "ec4dbd8f64358d0799aea9201081c1dc",
-    "semantic_hash": "ec4dbd8f64358d0799aea9201081c1dc"
+    "mtime": 1796685470.6483269,
+    "seen": 1796695402.7346265,
+    "ast_hash": "7357c9b5747264407a81d488c526f952",
+    "semantic_hash": ""
   },
   "erp/costs/src/main/kotlin/erp/costs/domain/Simulation.kt": {
-    "mtime": 1796480497.3710525,
-    "seen": 1796481554.2047691,
-    "ast_hash": "5bd9a44759510518a6e949f583560704",
-    "semantic_hash": "5bd9a44759510518a6e949f583560704"
+    "mtime": 1796688994.0610166,
+    "seen": 1796695402.7346284,
+    "ast_hash": "0003a6aa814b8d6c0b1de6c1379f1576",
+    "semantic_hash": ""
   },
   "erp/costs/src/main/kotlin/erp/costs/domain/StageRates.kt": {
-    "mtime": 1796480497.3710525,
-    "seen": 1796481554.2047706,
-    "ast_hash": "23b0aa82e764fafac451868299fcd519",
-    "semantic_hash": "23b0aa82e764fafac451868299fcd519"
+    "mtime": 1796679319.780287,
+    "seen": 1796695402.73463,
+    "ast_hash": "998f54ef441ad218190986877946a91b",
+    "semantic_hash": ""
   },
   "erp/costs/src/test/kotlin/erp/CostRulesTest.kt": {
-    "mtime": 1796480497.3720539,
-    "seen": 1796481554.204772,
-    "ast_hash": "569a201046bc77a859d5165ac6fd3443",
-    "semantic_hash": "569a201046bc77a859d5165ac6fd3443"
+    "mtime": 1796688994.0615184,
+    "seen": 1796695402.7346318,
+    "ast_hash": "b9227f33276fe67d511c861b93f56cb4",
+    "semantic_hash": ""
   },
   "erp/costs/src/test/kotlin/erp/StageRatesTest.kt": {
-    "mtime": 1796480497.3720539,
-    "seen": 1796481554.204774,
-    "ast_hash": "53f8f4261f49f8447649b0262532523d",
-    "semantic_hash": "53f8f4261f49f8447649b0262532523d"
+    "mtime": 1796679319.0930126,
+    "seen": 1796695402.7346358,
+    "ast_hash": "ad2fe064a9716e83239c797383e31ed9",
+    "semantic_hash": ""
   },
   "erp/dashboard/build.gradle.kts": {
     "mtime": 1796480497.3730545,
@@ -1716,46 +1716,46 @@
     "semantic_hash": "f43c23621e2c1011bc6045dce95ab625"
   },
   "erp/dashboard/src/main/kotlin/erp/dashboard/adapters/persistence/JdbcDashboard.kt": {
-    "mtime": 1796480497.375021,
-    "seen": 1796481554.2047777,
-    "ast_hash": "a9341d74cf1948482cd8607f028a716f",
-    "semantic_hash": "a9341d74cf1948482cd8607f028a716f"
+    "mtime": 1796681118.4455743,
+    "seen": 1796695402.734892,
+    "ast_hash": "9e30ef62d6dd064e4f1df364035f7a53",
+    "semantic_hash": ""
   },
   "erp/dashboard/src/main/kotlin/erp/dashboard/adapters/web/DashboardControllers.kt": {
-    "mtime": 1796480497.375527,
-    "seen": 1796481554.2047791,
-    "ast_hash": "b9c872829cf4577c004b37d42c53650c",
-    "semantic_hash": "b9c872829cf4577c004b37d42c53650c"
+    "mtime": 1796683304.7093775,
+    "seen": 1796695402.7348938,
+    "ast_hash": "eb60ece4c382c1437e9bad684b688372",
+    "semantic_hash": ""
   },
   "erp/dashboard/src/main/kotlin/erp/dashboard/application/DashboardQueries.kt": {
-    "mtime": 1796480497.3771393,
-    "seen": 1796481554.204781,
-    "ast_hash": "fbbb784600de003ac66363b01ad37725",
-    "semantic_hash": "fbbb784600de003ac66363b01ad37725"
+    "mtime": 1796685808.0967114,
+    "seen": 1796695402.7348957,
+    "ast_hash": "9a6b5aebc074a128e133f575b21e6680",
+    "semantic_hash": ""
   },
   "erp/dashboard/src/main/kotlin/erp/dashboard/domain/Dashboard.kt": {
-    "mtime": 1796480497.3771393,
-    "seen": 1796481554.204783,
-    "ast_hash": "4e13bdccfebc896dfb6e7e6ad11dc402",
-    "semantic_hash": "4e13bdccfebc896dfb6e7e6ad11dc402"
+    "mtime": 1796683304.7279286,
+    "seen": 1796695402.7348993,
+    "ast_hash": "8ed18a191af877aa29b73c343cf055dc",
+    "semantic_hash": ""
   },
   "erp/dashboard/src/test/kotlin/erp/FactoryChangesLimitTest.kt": {
-    "mtime": 1796480497.3781447,
-    "seen": 1796481554.2047844,
-    "ast_hash": "bb49fa8df8fd436589c5e2bfcecd0cb6",
-    "semantic_hash": "bb49fa8df8fd436589c5e2bfcecd0cb6"
+    "mtime": 1796662867.0218403,
+    "seen": 1796670627.744106,
+    "ast_hash": "a8a491b0ba3578f7ebefacb93297351c",
+    "semantic_hash": ""
   },
   "erp/dashboard/src/test/kotlin/erp/ReportGateTest.kt": {
-    "mtime": 1796480497.3781447,
-    "seen": 1796481554.2047868,
-    "ast_hash": "156b21385844aff546ebcd239cd0b628",
-    "semantic_hash": "156b21385844aff546ebcd239cd0b628"
+    "mtime": 1796681092.1073048,
+    "seen": 1796695402.7353816,
+    "ast_hash": "cbdb8a874adb92c0f62234f3719384d9",
+    "semantic_hash": ""
   },
   "erp/dashboard/src/test/kotlin/erp/dashboard/domain/DashboardRulesTest.kt": {
-    "mtime": 1796480497.3791444,
-    "seen": 1796481554.2047882,
-    "ast_hash": "d99027af80d9dff8a077dee93aea4ddd",
-    "semantic_hash": "d99027af80d9dff8a077dee93aea4ddd"
+    "mtime": 1796683258.5103261,
+    "seen": 1796695402.735384,
+    "ast_hash": "8a4912acd0f7be03ae20f38451ed09f1",
+    "semantic_hash": ""
   },
   "erp/engineering-api/build.gradle.kts": {
     "mtime": 1796480497.3791444,
@@ -1764,10 +1764,10 @@
     "semantic_hash": "b273c0155f04bc92d7af511600d4b45a"
   },
   "erp/engineering-api/src/main/kotlin/erp/engineering/api/EngineeringApi.kt": {
-    "mtime": 1796480497.3811445,
-    "seen": 1796481554.2047918,
-    "ast_hash": "485c5ea65e01694cdca43696e4f5328f",
-    "semantic_hash": "485c5ea65e01694cdca43696e4f5328f"
+    "mtime": 1796688994.0625243,
+    "seen": 1796695402.7358515,
+    "ast_hash": "f7dd5c894b10d77514304104a9bd637d",
+    "semantic_hash": ""
   },
   "erp/engineering/build.gradle.kts": {
     "mtime": 1796480497.3811445,
@@ -1776,10 +1776,10 @@
     "semantic_hash": "3dbba8f1009e7f58ce0310631a38a2ce"
   },
   "erp/engineering/src/main/kotlin/erp/engineering/adapters/persistence/JdbcCatalogRepository.kt": {
-    "mtime": 1796480497.3841462,
-    "seen": 1796481554.2047951,
-    "ast_hash": "9cd828c7881ff8087f8509050efe10f2",
-    "semantic_hash": "9cd828c7881ff8087f8509050efe10f2"
+    "mtime": 1796683340.7808383,
+    "seen": 1796695402.7360754,
+    "ast_hash": "fdd7ccd93b88f2f4abe43f83634e5549",
+    "semantic_hash": ""
   },
   "erp/engineering/src/main/kotlin/erp/engineering/adapters/persistence/JdbcItemPhotoRepository.kt": {
     "mtime": 1796480497.3841462,
@@ -1788,40 +1788,40 @@
     "semantic_hash": "b9128383962bae68d17f8237d5623c09"
   },
   "erp/engineering/src/main/kotlin/erp/engineering/adapters/persistence/JdbcMaterialReferenceRepository.kt": {
-    "mtime": 1796480497.3841462,
-    "seen": 1796481554.2047982,
-    "ast_hash": "6ba92bc84ca9914e554ec6b846c7db3e",
-    "semantic_hash": "6ba92bc84ca9914e554ec6b846c7db3e"
+    "mtime": 1796679319.9495506,
+    "seen": 1796695402.7363224,
+    "ast_hash": "c6f4f0bf77d42c66e27adb20e22a62f7",
+    "semantic_hash": ""
   },
   "erp/engineering/src/main/kotlin/erp/engineering/adapters/persistence/JdbcSheetRepository.kt": {
-    "mtime": 1796480497.3851888,
-    "seen": 1796481554.2048,
-    "ast_hash": "959b66234dc5487c0c3167f2cfa4eaf8",
-    "semantic_hash": "959b66234dc5487c0c3167f2cfa4eaf8"
+    "mtime": 1796686518.0529296,
+    "seen": 1796695402.7363243,
+    "ast_hash": "3e5e0631f5a1deec37124290efa214e8",
+    "semantic_hash": ""
   },
   "erp/engineering/src/main/kotlin/erp/engineering/adapters/web/EngineeringControllers.kt": {
-    "mtime": 1796480617.1672568,
-    "seen": 1796481554.2048018,
-    "ast_hash": "52a920f694a378f0c4d7edf7ff193628",
+    "mtime": 1796667749.6123147,
+    "seen": 1796670627.745142,
+    "ast_hash": "c9dc2404d3d28d753bf9edc371a01bd0",
     "semantic_hash": ""
   },
   "erp/engineering/src/main/kotlin/erp/engineering/application/EngineeringServices.kt": {
-    "mtime": 1796480497.3861465,
-    "seen": 1796481554.2048035,
-    "ast_hash": "7348be97d389794a9bcdb304878b66ea",
-    "semantic_hash": "7348be97d389794a9bcdb304878b66ea"
+    "mtime": 1796696749.6411405,
+    "seen": 1796696893.9143622,
+    "ast_hash": "0126550785c05479b1d090e9002a36b9",
+    "semantic_hash": ""
   },
   "erp/engineering/src/main/kotlin/erp/engineering/application/Ports.kt": {
-    "mtime": 1796480497.3861465,
-    "seen": 1796481554.2048054,
-    "ast_hash": "58a76bae4861fd96d99f4da4ba85c40d",
-    "semantic_hash": "58a76bae4861fd96d99f4da4ba85c40d"
+    "mtime": 1796686446.871904,
+    "seen": 1796695402.7365587,
+    "ast_hash": "3131454c594b5a46475987738da8e22e",
+    "semantic_hash": ""
   },
   "erp/engineering/src/main/kotlin/erp/engineering/domain/Catalog.kt": {
-    "mtime": 1796480497.3861465,
-    "seen": 1796481554.2048101,
-    "ast_hash": "77127b2772781e22a97d03242a6eaad4",
-    "semantic_hash": "77127b2772781e22a97d03242a6eaad4"
+    "mtime": 1796685808.0972114,
+    "seen": 1796695402.7368052,
+    "ast_hash": "08351560070b41d759da770868e86e7b",
+    "semantic_hash": ""
   },
   "erp/engineering/src/main/kotlin/erp/engineering/domain/PhotoContent.kt": {
     "mtime": 1796480497.3871768,
@@ -1836,16 +1836,16 @@
     "semantic_hash": "d0502b9309e02c6173915385632800a9"
   },
   "erp/engineering/src/main/kotlin/erp/engineering/domain/Sheet.kt": {
-    "mtime": 1796480497.3871768,
-    "seen": 1796481554.2048166,
-    "ast_hash": "40421104a58bfcb027a08ad3e3db0efa",
-    "semantic_hash": "40421104a58bfcb027a08ad3e3db0efa"
+    "mtime": 1796679319.0945127,
+    "seen": 1796695402.737285,
+    "ast_hash": "0fedba70aae950840a06a093c7721afe",
+    "semantic_hash": ""
   },
   "erp/engineering/src/test/kotlin/erp/EngineeringRulesTest.kt": {
-    "mtime": 1796480497.3901494,
-    "seen": 1796481554.2048187,
-    "ast_hash": "11b5dc2db009e26584138aec5e53b11e",
-    "semantic_hash": "11b5dc2db009e26584138aec5e53b11e"
+    "mtime": 1796683258.5123258,
+    "seen": 1796695402.7372873,
+    "ast_hash": "7c4f153dc71f2951d511651615dd6ba9",
+    "semantic_hash": ""
   },
   "erp/engineering/src/test/kotlin/erp/PhotoContentTest.kt": {
     "mtime": 1796480497.3901494,
@@ -1854,10 +1854,10 @@
     "semantic_hash": "33839f21a30c1d7d22b295e692099b8c"
   },
   "erp/engineering/src/test/kotlin/erp/PublishedBodyTest.kt": {
-    "mtime": 1796480497.3901494,
-    "seen": 1796481554.204822,
-    "ast_hash": "2e5f0de76bcbc449f4b443f3e60cc6f9",
-    "semantic_hash": "2e5f0de76bcbc449f4b443f3e60cc6f9"
+    "mtime": 1796667711.729024,
+    "seen": 1796670627.7459457,
+    "ast_hash": "12c1d16dbfe100ba1bd90d463454d86b",
+    "semantic_hash": ""
   },
   "erp/engineering/src/test/kotlin/erp/SheetTest.kt": {
     "mtime": 1796480497.3901494,
@@ -1872,10 +1872,10 @@
     "semantic_hash": "a9a984e7ea0e25eee1387bddd5e657c0"
   },
   "erp/outsourcing-api/src/main/kotlin/erp/outsourcing/api/OutsourcingApi.kt": {
-    "mtime": 1796480497.3981469,
-    "seen": 1796481554.2048275,
-    "ast_hash": "2a050cf56d46fb49c54a82c4bfaa12e8",
-    "semantic_hash": "2a050cf56d46fb49c54a82c4bfaa12e8"
+    "mtime": 1796667693.9908695,
+    "seen": 1796670627.7464387,
+    "ast_hash": "6c627fde55749606bfe97cec4f9c62b1",
+    "semantic_hash": ""
   },
   "erp/outsourcing/build.gradle.kts": {
     "mtime": 1796480497.3991785,
@@ -1884,34 +1884,34 @@
     "semantic_hash": "03be8ae9adc5c33682edbd61b0f6bb3b"
   },
   "erp/outsourcing/src/main/kotlin/erp/outsourcing/adapters/persistence/JdbcExternalLots.kt": {
-    "mtime": 1796480497.4001791,
-    "seen": 1796481554.204831,
-    "ast_hash": "6f9307a9662bde4849d631d520885a93",
-    "semantic_hash": "6f9307a9662bde4849d631d520885a93"
+    "mtime": 1796679317.0751429,
+    "seen": 1796695402.738689,
+    "ast_hash": "8017ccafb8e9a07c31d847cccde5dc85",
+    "semantic_hash": ""
   },
   "erp/outsourcing/src/main/kotlin/erp/outsourcing/adapters/web/OutsourcingController.kt": {
-    "mtime": 1796480497.4011762,
-    "seen": 1796481554.2048326,
-    "ast_hash": "ac936bc1c061090ee6bd0bc79f5deb9a",
-    "semantic_hash": "ac936bc1c061090ee6bd0bc79f5deb9a"
+    "mtime": 1796683304.7514873,
+    "seen": 1796695402.7386916,
+    "ast_hash": "a61162997773bd16979e5551cb94b20c",
+    "semantic_hash": ""
   },
   "erp/outsourcing/src/main/kotlin/erp/outsourcing/application/OutsourcingService.kt": {
-    "mtime": 1796480497.4011762,
-    "seen": 1796481554.2048342,
-    "ast_hash": "dab1dfb63e92db961cdbb7d48d9d734e",
-    "semantic_hash": "dab1dfb63e92db961cdbb7d48d9d734e"
+    "mtime": 1796688994.0645232,
+    "seen": 1796695402.7386935,
+    "ast_hash": "34ab1173e3242ef291774d7da7453cf2",
+    "semantic_hash": ""
   },
   "erp/outsourcing/src/main/kotlin/erp/outsourcing/domain/ExternalLot.kt": {
-    "mtime": 1796480497.4021761,
-    "seen": 1796481554.2048357,
-    "ast_hash": "92e146f22ec4e8b33d172edababf514a",
-    "semantic_hash": "92e146f22ec4e8b33d172edababf514a"
+    "mtime": 1796683304.7780561,
+    "seen": 1796695402.7386951,
+    "ast_hash": "176c46e9eb6688d01a8f0ce6dcb9c3fc",
+    "semantic_hash": ""
   },
   "erp/outsourcing/src/test/kotlin/erp/OutsourcingRulesTest.kt": {
-    "mtime": 1796480497.4031453,
-    "seen": 1796481554.2048378,
-    "ast_hash": "b1e0d93dc273116174d302a4ee4bb69d",
-    "semantic_hash": "b1e0d93dc273116174d302a4ee4bb69d"
+    "mtime": 1796683258.5108273,
+    "seen": 1796695402.7386975,
+    "ast_hash": "8c75f3eac6b07d487543504dad090e2a",
+    "semantic_hash": ""
   },
   "erp/planning-api/build.gradle.kts": {
     "mtime": 1796480497.4031453,
@@ -1920,10 +1920,10 @@
     "semantic_hash": "293be644c0ee916565cb45f318610dc2"
   },
   "erp/planning-api/src/main/kotlin/erp/planning/api/PlanningApi.kt": {
-    "mtime": 1796480497.405182,
-    "seen": 1796481554.204842,
-    "ast_hash": "f2b8126eaea2fe5eadd9c78917862187",
-    "semantic_hash": "f2b8126eaea2fe5eadd9c78917862187"
+    "mtime": 1796679360.5218036,
+    "seen": 1796695402.7389426,
+    "ast_hash": "ab3ec4f18a9eff4edec97634f979602d",
+    "semantic_hash": ""
   },
   "erp/planning/build.gradle.kts": {
     "mtime": 1796480497.405182,
@@ -1932,46 +1932,46 @@
     "semantic_hash": "e57180d1003542049fd2911ae4f6e454"
   },
   "erp/planning/src/main/kotlin/erp/planning/adapters/persistence/JdbcPieceMovements.kt": {
-    "mtime": 1796480497.4071784,
-    "seen": 1796481554.204846,
-    "ast_hash": "38be52c6bd99be1d28cb20cb2f7b74e0",
-    "semantic_hash": "38be52c6bd99be1d28cb20cb2f7b74e0"
+    "mtime": 1796664032.928896,
+    "seen": 1796670627.7474444,
+    "ast_hash": "1abf055f22048077a04b630c6f5c5b6a",
+    "semantic_hash": ""
   },
   "erp/planning/src/main/kotlin/erp/planning/adapters/web/PlanningController.kt": {
-    "mtime": 1796480497.4071784,
-    "seen": 1796481554.2048483,
-    "ast_hash": "2647dae5c7ede1a97701b266e943d8a4",
-    "semantic_hash": "2647dae5c7ede1a97701b266e943d8a4"
+    "mtime": 1796684384.353184,
+    "seen": 1796695402.7394156,
+    "ast_hash": "fc5d32675a4824a161ea78702d24e2ac",
+    "semantic_hash": ""
   },
   "erp/planning/src/main/kotlin/erp/planning/application/PartMoveService.kt": {
-    "mtime": 1796480497.4071784,
-    "seen": 1796481554.20485,
-    "ast_hash": "ac6e63c3ef8e2a9c97adec0a2a66ee6a",
-    "semantic_hash": "ac6e63c3ef8e2a9c97adec0a2a66ee6a"
+    "mtime": 1796661066.1506116,
+    "seen": 1796670627.7474499,
+    "ast_hash": "46960fd7fe152373e48d6e2063e8796b",
+    "semantic_hash": ""
   },
   "erp/planning/src/main/kotlin/erp/planning/application/PlanningServices.kt": {
-    "mtime": 1796480497.4081762,
-    "seen": 1796481554.2048516,
-    "ast_hash": "21b490201fb2597eaa6bf5c3cdddd074",
-    "semantic_hash": "21b490201fb2597eaa6bf5c3cdddd074"
+    "mtime": 1796686446.872905,
+    "seen": 1796695402.7396564,
+    "ast_hash": "384f7e186a989455901fe0433c2c0891",
+    "semantic_hash": ""
   },
   "erp/planning/src/main/kotlin/erp/planning/application/SeparationServices.kt": {
-    "mtime": 1796480497.4081762,
-    "seen": 1796481554.2048535,
-    "ast_hash": "4106193cfd932ef77fe9d55dfee4fd21",
-    "semantic_hash": "4106193cfd932ef77fe9d55dfee4fd21"
+    "mtime": 1796688994.065022,
+    "seen": 1796695402.7396724,
+    "ast_hash": "0dcec0f8fbc34c5f3986f02b3c3a9b04",
+    "semantic_hash": ""
   },
   "erp/planning/src/main/kotlin/erp/planning/domain/Parts.kt": {
-    "mtime": 1796480497.4081762,
-    "seen": 1796481554.2048552,
-    "ast_hash": "74071bd5071d5080e8e16ddb567bcb0f",
-    "semantic_hash": "74071bd5071d5080e8e16ddb567bcb0f"
+    "mtime": 1796684384.3526764,
+    "seen": 1796695402.7399118,
+    "ast_hash": "43358a330a303a3a33f5fc7bbfd23141",
+    "semantic_hash": ""
   },
   "erp/planning/src/test/kotlin/erp/planning/domain/PlanningRulesTest.kt": {
-    "mtime": 1796480497.4101467,
-    "seen": 1796481554.2048573,
-    "ast_hash": "b3778f102fc3f5b236c1da1992807bd3",
-    "semantic_hash": "b3778f102fc3f5b236c1da1992807bd3"
+    "mtime": 1796661058.478915,
+    "seen": 1796670627.7474642,
+    "ast_hash": "7d9bb79e7508beffdc6a431fb3802e1e",
+    "semantic_hash": ""
   },
   "erp/production-api/build.gradle.kts": {
     "mtime": 1796480497.4101467,
@@ -1980,10 +1980,10 @@
     "semantic_hash": "36db667c89ebd0bd848c983a3b7755c3"
   },
   "erp/production-api/src/main/kotlin/erp/production/api/ProductionApi.kt": {
-    "mtime": 1796480497.4121797,
-    "seen": 1796481554.2048614,
-    "ast_hash": "9c3561d37094fed23abb8bb91a072388",
-    "semantic_hash": "9c3561d37094fed23abb8bb91a072388"
+    "mtime": 1796688994.0660224,
+    "seen": 1796695402.7404077,
+    "ast_hash": "9e74b49bea778d2558a0238aa06c4804",
+    "semantic_hash": ""
   },
   "erp/production/build.gradle.kts": {
     "mtime": 1796480497.4121797,
@@ -1992,124 +1992,124 @@
     "semantic_hash": "09477576b32a0aa3806afc64577ebf01"
   },
   "erp/production/src/main/kotlin/erp/production/adapters/persistence/JdbcKitReceipts.kt": {
-    "mtime": 1796480497.4141786,
-    "seen": 1796481554.2048647,
-    "ast_hash": "adef71f677029379eb6badf92fa42b4f",
-    "semantic_hash": "adef71f677029379eb6badf92fa42b4f"
+    "mtime": 1796651675.2417963,
+    "seen": 1796670627.7479649,
+    "ast_hash": "2c4ff4f1a143b2c9cfbd721cc8efa91a",
+    "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/adapters/persistence/JdbcOrders.kt": {
-    "mtime": 1796480497.4141786,
-    "seen": 1796481554.2048664,
-    "ast_hash": "b577e82d394c1c6370df85e68144e0da",
-    "semantic_hash": "b577e82d394c1c6370df85e68144e0da"
+    "mtime": 1796652143.7523203,
+    "seen": 1796670627.747968,
+    "ast_hash": "8dc34101f4e4f55593766144847f353d",
+    "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/adapters/persistence/JdbcRecounts.kt": {
-    "mtime": 1796480497.4141786,
-    "seen": 1796481554.2048678,
-    "ast_hash": "5f1f7f6c89b281e4008bc5e9183109b7",
-    "semantic_hash": "5f1f7f6c89b281e4008bc5e9183109b7"
+    "mtime": 1796663808.7676384,
+    "seen": 1796670627.7479708,
+    "ast_hash": "3b17197c5ddaa4e4d22dd884c346d8f9",
+    "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/adapters/persistence/JdbcStageReports.kt": {
-    "mtime": 1796480497.4141786,
-    "seen": 1796481554.2048697,
-    "ast_hash": "c5231d1e107f35d3aea101ffb89a7d54",
-    "semantic_hash": "c5231d1e107f35d3aea101ffb89a7d54"
+    "mtime": 1796688994.092566,
+    "seen": 1796695402.7414613,
+    "ast_hash": "c89730723f9dbf1fb74331d4e0ff5354",
+    "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/adapters/persistence/ProductionRows.kt": {
-    "mtime": 1796480497.415176,
-    "seen": 1796481554.2048717,
-    "ast_hash": "be447d8ae42ef663aea7f3b69440b7a7",
-    "semantic_hash": "be447d8ae42ef663aea7f3b69440b7a7"
+    "mtime": 1796666728.28788,
+    "seen": 1796670627.7479753,
+    "ast_hash": "84c1a2e40e1f64cac72191bea565d698",
+    "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/adapters/web/ProductionControllers.kt": {
-    "mtime": 1796480497.415176,
-    "seen": 1796481554.2048738,
-    "ast_hash": "d7bba65f833bdc78147e7b079f13d38c",
-    "semantic_hash": "d7bba65f833bdc78147e7b079f13d38c"
+    "mtime": 1796688994.093074,
+    "seen": 1796695402.741752,
+    "ast_hash": "2428d426e8d0c1751594c01ce10905d2",
+    "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/application/ExecutionService.kt": {
-    "mtime": 1796480497.415176,
-    "seen": 1796481554.2048757,
-    "ast_hash": "0ebdbae48e0c351b169a9f3740397e4b",
-    "semantic_hash": "0ebdbae48e0c351b169a9f3740397e4b"
+    "mtime": 1796688994.094074,
+    "seen": 1796695402.741754,
+    "ast_hash": "be3acd8610877308f66cd1c6db7066a4",
+    "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/application/IntermediateReceipts.kt": {
-    "mtime": 1796480497.4161763,
-    "seen": 1796481554.2048779,
-    "ast_hash": "d01cf512a3fd456145f460b59c66a65c",
-    "semantic_hash": "d01cf512a3fd456145f460b59c66a65c"
+    "mtime": 1796679317.3221643,
+    "seen": 1796695402.7417564,
+    "ast_hash": "d5155445d6eb6b21604efe7d2c9eebec",
+    "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/application/OrderLifecycle.kt": {
-    "mtime": 1796480497.4161763,
-    "seen": 1796481554.2048795,
-    "ast_hash": "c8fa4138d272470b37cf0aae87932aae",
-    "semantic_hash": "c8fa4138d272470b37cf0aae87932aae"
+    "mtime": 1796688994.0945826,
+    "seen": 1796695402.741758,
+    "ast_hash": "74843e026a48ef7ebd48c0a092bf040e",
+    "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/application/OrderService.kt": {
-    "mtime": 1796480497.4161763,
-    "seen": 1796481554.204882,
-    "ast_hash": "49a5224dfa6ab67759509e25ebbac476",
-    "semantic_hash": "49a5224dfa6ab67759509e25ebbac476"
+    "mtime": 1796654816.7085106,
+    "seen": 1796670627.748777,
+    "ast_hash": "4539287903846ad26759b11fb9135cdd",
+    "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/application/Ports.kt": {
-    "mtime": 1796480497.417149,
-    "seen": 1796481554.2048833,
-    "ast_hash": "c86baac1b56d273c06c15b799dced8d7",
-    "semantic_hash": "c86baac1b56d273c06c15b799dced8d7"
+    "mtime": 1796652143.75182,
+    "seen": 1796670627.7487803,
+    "ast_hash": "e3b586eb12c1b8a5d99b7dcf26fa7f8c",
+    "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/application/ProductionVisibility.kt": {
-    "mtime": 1796480497.4224057,
-    "seen": 1796481554.2048855,
-    "ast_hash": "0befac685108057b1549fb8fa3c8f193",
-    "semantic_hash": "0befac685108057b1549fb8fa3c8f193"
+    "mtime": 1796688994.09558,
+    "seen": 1796695402.7422683,
+    "ast_hash": "6111e11aa2837806380329d393ed46d3",
+    "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/application/ReceiptServices.kt": {
-    "mtime": 1796480497.4224057,
-    "seen": 1796481554.2048874,
-    "ast_hash": "168a19715d2dea5bd9e6cdb49b79533c",
-    "semantic_hash": "168a19715d2dea5bd9e6cdb49b79533c"
+    "mtime": 1796688994.09608,
+    "seen": 1796695402.7422714,
+    "ast_hash": "0fb6ecf834bac8e996025a0cdec7899c",
+    "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/domain/ProductionOrder.kt": {
-    "mtime": 1796480497.4234116,
-    "seen": 1796481554.204889,
-    "ast_hash": "1aaff1657236bb85e739b465dbb0d6d8",
-    "semantic_hash": "1aaff1657236bb85e739b465dbb0d6d8"
+    "mtime": 1796688994.0965817,
+    "seen": 1796695402.7422733,
+    "ast_hash": "c3485cc944949af5741dff67e9dea750",
+    "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/domain/Receipts.kt": {
-    "mtime": 1796480497.4234116,
-    "seen": 1796481554.2048907,
-    "ast_hash": "0f6e54823e2f41cf52877dfefc877292",
-    "semantic_hash": "0f6e54823e2f41cf52877dfefc877292"
+    "mtime": 1796683304.8753252,
+    "seen": 1796695402.742278,
+    "ast_hash": "e950ba732427986989d939029703fa02",
+    "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/domain/Routing.kt": {
-    "mtime": 1796480497.4234116,
-    "seen": 1796481554.2048924,
-    "ast_hash": "cc27d8218fab595403431e4f8591d9d4",
-    "semantic_hash": "cc27d8218fab595403431e4f8591d9d4"
+    "mtime": 1796688994.0980887,
+    "seen": 1796695402.7422805,
+    "ast_hash": "2c68ab4eea1d960449b846604ab68da4",
+    "semantic_hash": ""
   },
   "erp/production/src/main/kotlin/erp/production/domain/StageProjection.kt": {
-    "mtime": 1796480497.4244144,
-    "seen": 1796481554.2048943,
-    "ast_hash": "a5f7cce069398f70d229ac1919618a90",
-    "semantic_hash": "a5f7cce069398f70d229ac1919618a90"
+    "mtime": 1796660933.8866801,
+    "seen": 1796670627.7487972,
+    "ast_hash": "6dae6a6d03598c6bbcf6d5c48dd42301",
+    "semantic_hash": ""
   },
   "erp/production/src/test/kotlin/erp/ProductionRulesTest.kt": {
-    "mtime": 1796480497.425412,
-    "seen": 1796481554.2048962,
-    "ast_hash": "519e8e9b96226f90fc303b2c14066ef9",
-    "semantic_hash": "519e8e9b96226f90fc303b2c14066ef9"
+    "mtime": 1796688994.0990882,
+    "seen": 1796695402.7425344,
+    "ast_hash": "9407c39e66e0b8248894a8907e597267",
+    "semantic_hash": ""
   },
   "erp/production/src/test/kotlin/erp/RoutingRulesTest.kt": {
-    "mtime": 1796480497.425412,
-    "seen": 1796481554.204898,
-    "ast_hash": "f0a0af0ec94b4bbd329d8a911551e0a2",
-    "semantic_hash": "f0a0af0ec94b4bbd329d8a911551e0a2"
+    "mtime": 1796688994.0995946,
+    "seen": 1796695402.7425365,
+    "ast_hash": "df87daa370dc308a9aedeb6f09762497",
+    "semantic_hash": ""
   },
   "erp/production/src/test/kotlin/erp/StageProjectionTest.kt": {
-    "mtime": 1796480497.425412,
-    "seen": 1796481554.2049,
-    "ast_hash": "603c5550c30a2079ede7b07db690c97c",
-    "semantic_hash": "603c5550c30a2079ede7b07db690c97c"
+    "mtime": 1796688994.1021104,
+    "seen": 1796695402.742539,
+    "ast_hash": "060aa9055e129afc3393d813599d60d4",
+    "semantic_hash": ""
   },
   "erp/purchasing-api/build.gradle.kts": {
     "mtime": 1796480497.4264102,
@@ -2118,46 +2118,46 @@
     "semantic_hash": "49de34e494f5aaddcc701d7bf9a949cd"
   },
   "erp/purchasing-api/src/main/kotlin/erp/purchasing/api/PurchasingApi.kt": {
-    "mtime": 1796480497.4274125,
-    "seen": 1796481554.204903,
-    "ast_hash": "7a8267eb54075965372a3ba8c10dc702",
-    "semantic_hash": "7a8267eb54075965372a3ba8c10dc702"
+    "mtime": 1796688994.1031091,
+    "seen": 1796695402.7427876,
+    "ast_hash": "b5b61c3aa46af2f212a21350e0c0d243",
+    "semantic_hash": ""
   },
   "erp/purchasing/build.gradle.kts": {
-    "mtime": 1796480497.4284115,
-    "seen": 1796481554.2049048,
+    "mtime": 1796663808.5846941,
+    "seen": 1796670627.7493405,
     "ast_hash": "052830928931d986769c04e6d86849af",
     "semantic_hash": "052830928931d986769c04e6d86849af"
   },
   "erp/purchasing/src/main/kotlin/erp/purchasing/adapters/persistence/JdbcPurchases.kt": {
-    "mtime": 1796480497.429412,
-    "seen": 1796481554.204906,
-    "ast_hash": "df559275877c0aabd2929346a4202074",
-    "semantic_hash": "df559275877c0aabd2929346a4202074"
+    "mtime": 1796663808.7666373,
+    "seen": 1796670627.7493432,
+    "ast_hash": "b68c0f2b9c12dbeff20c8302236930f4",
+    "semantic_hash": ""
   },
   "erp/purchasing/src/main/kotlin/erp/purchasing/adapters/web/PurchaseController.kt": {
-    "mtime": 1796480497.429412,
-    "seen": 1796481554.2049074,
-    "ast_hash": "3f1cd21765d97608dcd04950661e4c75",
-    "semantic_hash": "3f1cd21765d97608dcd04950661e4c75"
+    "mtime": 1796662421.1687675,
+    "seen": 1796670627.749346,
+    "ast_hash": "711e7b04ad81885b0266516e98361aee",
+    "semantic_hash": ""
   },
   "erp/purchasing/src/main/kotlin/erp/purchasing/application/PurchaseService.kt": {
-    "mtime": 1796480497.4304101,
-    "seen": 1796481554.2049088,
-    "ast_hash": "f67be98f2f00125e489f643158c72064",
-    "semantic_hash": "f67be98f2f00125e489f643158c72064"
+    "mtime": 1796688994.1081157,
+    "seen": 1796695402.7435515,
+    "ast_hash": "fbaa9892d33bc0e2034786a68e575dae",
+    "semantic_hash": ""
   },
   "erp/purchasing/src/main/kotlin/erp/purchasing/domain/Purchase.kt": {
-    "mtime": 1796480497.4304101,
-    "seen": 1796481554.2049105,
-    "ast_hash": "bd182efc4bca399354ad821fe7ce9613",
-    "semantic_hash": "bd182efc4bca399354ad821fe7ce9613"
+    "mtime": 1796688994.1091144,
+    "seen": 1796695402.7435548,
+    "ast_hash": "50baad7fa46516a761198857b54bb62b",
+    "semantic_hash": ""
   },
   "erp/purchasing/src/test/kotlin/erp/purchasing/domain/PurchasingRulesTest.kt": {
-    "mtime": 1796480497.432413,
-    "seen": 1796481554.2049124,
-    "ast_hash": "ddce0dcf187a21115af16f8a1b8bfa91",
-    "semantic_hash": "ddce0dcf187a21115af16f8a1b8bfa91"
+    "mtime": 1796688994.1101158,
+    "seen": 1796695402.7435565,
+    "ast_hash": "20f504f6be0e788d9851d1e1a5998fed",
+    "semantic_hash": ""
   },
   "erp/sales-api/build.gradle.kts": {
     "mtime": 1796480497.432413,
@@ -2172,40 +2172,40 @@
     "semantic_hash": "3b8de8d8efe7f9aa4d84743be3438176"
   },
   "erp/sales/build.gradle.kts": {
-    "mtime": 1796480497.4344122,
-    "seen": 1796481554.204918,
+    "mtime": 1796663808.5851939,
+    "seen": 1796670627.7498693,
     "ast_hash": "f7d84b6e15ab0629ab3f6aefb16d0231",
     "semantic_hash": "f7d84b6e15ab0629ab3f6aefb16d0231"
   },
   "erp/sales/src/main/kotlin/erp/sales/adapters/persistence/JdbcSales.kt": {
-    "mtime": 1796480497.4354117,
-    "seen": 1796481554.2049198,
-    "ast_hash": "17b98bc8f7d52b96d3f5755bc6d5dcd2",
-    "semantic_hash": "17b98bc8f7d52b96d3f5755bc6d5dcd2"
+    "mtime": 1796663808.7661374,
+    "seen": 1796670627.7498722,
+    "ast_hash": "33343e3e9835625fee03c1b07229352d",
+    "semantic_hash": ""
   },
   "erp/sales/src/main/kotlin/erp/sales/adapters/web/SalesController.kt": {
-    "mtime": 1796480497.436412,
-    "seen": 1796481554.2049215,
-    "ast_hash": "e33b7c9b17cbef80f0a8119828d5d324",
-    "semantic_hash": "e33b7c9b17cbef80f0a8119828d5d324"
+    "mtime": 1796662625.2898638,
+    "seen": 1796670627.7498746,
+    "ast_hash": "31074c0c2fb3859cc8d2b017e8f81cb0",
+    "semantic_hash": ""
   },
   "erp/sales/src/main/kotlin/erp/sales/application/SalesService.kt": {
-    "mtime": 1796480497.436412,
-    "seen": 1796481554.2049234,
-    "ast_hash": "3aae4111f2121e4f475dac66533e5c57",
-    "semantic_hash": "3aae4111f2121e4f475dac66533e5c57"
+    "mtime": 1796679317.4759648,
+    "seen": 1796695402.744749,
+    "ast_hash": "61d5b15f1f84d7713dfe351aa00bb1c0",
+    "semantic_hash": ""
   },
   "erp/sales/src/main/kotlin/erp/sales/domain/Sale.kt": {
-    "mtime": 1796480497.436412,
-    "seen": 1796481554.2049263,
-    "ast_hash": "6ddbde076477cd05591ec096a7e1f087",
-    "semantic_hash": "6ddbde076477cd05591ec096a7e1f087"
+    "mtime": 1796679319.0980244,
+    "seen": 1796695402.7447515,
+    "ast_hash": "33fa70254f2be17e59f3a6fd91043d6f",
+    "semantic_hash": ""
   },
   "erp/sales/src/test/kotlin/erp/sales/domain/SalesRulesTest.kt": {
-    "mtime": 1796480497.437919,
-    "seen": 1796481554.2049282,
-    "ast_hash": "e3cab14bc9703a5a4f2ed4a5d641869c",
-    "semantic_hash": "e3cab14bc9703a5a4f2ed4a5d641869c"
+    "mtime": 1796679317.4774761,
+    "seen": 1796695402.7447574,
+    "ast_hash": "5ff531adafd641f7b7d0636ab7647cc8",
+    "semantic_hash": ""
   },
   "erp/stock-api/build.gradle.kts": {
     "mtime": 1796480497.4389257,
@@ -2214,10 +2214,10 @@
     "semantic_hash": "1d8bb7c3095dc5d7ff92874d2a8a187d"
   },
   "erp/stock-api/src/main/kotlin/erp/stock/api/StockApi.kt": {
-    "mtime": 1796480497.4406047,
-    "seen": 1796481554.2049315,
-    "ast_hash": "d3ae82f49fb58f1b63ba488237372376",
-    "semantic_hash": "d3ae82f49fb58f1b63ba488237372376"
+    "mtime": 1796688994.1111145,
+    "seen": 1796695402.7449853,
+    "ast_hash": "d5a8ca608a21e7338edb557c08afbaaf",
+    "semantic_hash": ""
   },
   "erp/stock/build.gradle.kts": {
     "mtime": 1796480497.4406047,
@@ -2226,28 +2226,28 @@
     "semantic_hash": "62efa1bfde49ce7673329cf0c1d10601"
   },
   "erp/stock/src/main/kotlin/erp/stock/adapters/persistence/JdbcFinishedAccounts.kt": {
-    "mtime": 1796480497.442605,
-    "seen": 1796481554.2049353,
-    "ast_hash": "b19066ad2af3d13589e0107023a54702",
-    "semantic_hash": "b19066ad2af3d13589e0107023a54702"
+    "mtime": 1796682339.1909173,
+    "seen": 1796695402.7452223,
+    "ast_hash": "2cdaa19df5577cf321f1832a30b8b66b",
+    "semantic_hash": ""
   },
   "erp/stock/src/main/kotlin/erp/stock/adapters/persistence/JdbcInternalLots.kt": {
-    "mtime": 1796480497.442605,
-    "seen": 1796481554.2049372,
-    "ast_hash": "5a0920fea3df177cb73c825443631da4",
-    "semantic_hash": "5a0920fea3df177cb73c825443631da4"
+    "mtime": 1796688994.1126173,
+    "seen": 1796695402.7452247,
+    "ast_hash": "6ba7d820e125396120911c92c4f0c5be",
+    "semantic_hash": ""
   },
   "erp/stock/src/main/kotlin/erp/stock/adapters/persistence/JdbcMaterialAccounts.kt": {
-    "mtime": 1796480497.442605,
-    "seen": 1796481554.2049394,
-    "ast_hash": "8ce8e526317328e991225f67f409775f",
-    "semantic_hash": "8ce8e526317328e991225f67f409775f"
+    "mtime": 1796688994.114629,
+    "seen": 1796695402.7452264,
+    "ast_hash": "3e469bca753f2c5a835f3fd5de4e6078",
+    "semantic_hash": ""
   },
   "erp/stock/src/main/kotlin/erp/stock/adapters/persistence/JdbcMaterialWindows.kt": {
-    "mtime": 1796480497.4436042,
-    "seen": 1796481554.2049408,
-    "ast_hash": "6af87cefcf482d00e10af88f7d697a4a",
-    "semantic_hash": "6af87cefcf482d00e10af88f7d697a4a"
+    "mtime": 1796679320.5725527,
+    "seen": 1796695402.7452283,
+    "ast_hash": "a1140726aa63c0f22bc681ccfcea0d16",
+    "semantic_hash": ""
   },
   "erp/stock/src/main/kotlin/erp/stock/adapters/persistence/JdbcOpeningCosts.kt": {
     "mtime": 1796480497.4436042,
@@ -2262,10 +2262,10 @@
     "semantic_hash": "e0bc34ae22d3712d8c23218af7cda5ad"
   },
   "erp/stock/src/main/kotlin/erp/stock/adapters/persistence/JdbcSeparations.kt": {
-    "mtime": 1796480497.4474256,
-    "seen": 1796481554.204947,
-    "ast_hash": "d8f91c71a696ef496a9ad213bf52ec35",
-    "semantic_hash": "d8f91c71a696ef496a9ad213bf52ec35"
+    "mtime": 1796650849.938046,
+    "seen": 1796670627.75144,
+    "ast_hash": "e7f2abcb08780783f8bc504f9f8bf27c",
+    "semantic_hash": ""
   },
   "erp/stock/src/main/kotlin/erp/stock/adapters/persistence/MaterialRows.kt": {
     "mtime": 1796480497.4474256,
@@ -2274,34 +2274,34 @@
     "semantic_hash": "82618f1c34ca6680fe9f281565066bfa"
   },
   "erp/stock/src/main/kotlin/erp/stock/adapters/web/StockController.kt": {
-    "mtime": 1796480497.448462,
-    "seen": 1796481554.2049508,
-    "ast_hash": "e6c03153121e88f8c085b6a43afc1353",
-    "semantic_hash": "e6c03153121e88f8c085b6a43afc1353"
+    "mtime": 1796688994.1156342,
+    "seen": 1796695402.746185,
+    "ast_hash": "3337dc04af3b597734c2d72820c68f60",
+    "semantic_hash": ""
   },
   "erp/stock/src/main/kotlin/erp/stock/application/MaterialLedgerService.kt": {
-    "mtime": 1796480497.448462,
-    "seen": 1796481554.2049525,
-    "ast_hash": "7215d464abbf3491951940b42517b6de",
-    "semantic_hash": "7215d464abbf3491951940b42517b6de"
+    "mtime": 1796688994.1166353,
+    "seen": 1796695402.7461877,
+    "ast_hash": "800934114e9313d0c2dd1a4cd4a2b98b",
+    "semantic_hash": ""
   },
   "erp/stock/src/main/kotlin/erp/stock/application/Ports.kt": {
-    "mtime": 1796480497.449432,
-    "seen": 1796481554.2049546,
-    "ast_hash": "30e418a167e66cf2c333d005bf55b876",
-    "semantic_hash": "30e418a167e66cf2c333d005bf55b876"
+    "mtime": 1796682339.191915,
+    "seen": 1796695402.7461898,
+    "ast_hash": "da1cae1dc19c41af57ac4cf8b2f119d8",
+    "semantic_hash": ""
   },
   "erp/stock/src/main/kotlin/erp/stock/application/ProductionStockServices.kt": {
-    "mtime": 1796480497.449432,
-    "seen": 1796481554.2049565,
-    "ast_hash": "1a449b95a1b13344e7dadbc806ba9f15",
-    "semantic_hash": "1a449b95a1b13344e7dadbc806ba9f15"
+    "mtime": 1796688994.1221387,
+    "seen": 1796695402.746192,
+    "ast_hash": "0c8e9172bb431fab8183462273e81769",
+    "semantic_hash": ""
   },
   "erp/stock/src/main/kotlin/erp/stock/application/StockInventoryService.kt": {
-    "mtime": 1796480497.449432,
-    "seen": 1796481554.204958,
-    "ast_hash": "3bc02b329f5788fecdccaeea5596309f",
-    "semantic_hash": "3bc02b329f5788fecdccaeea5596309f"
+    "mtime": 1796688994.1236422,
+    "seen": 1796695402.7461936,
+    "ast_hash": "63265cdc2a9d3d30d9156f41cca0c90c",
+    "semantic_hash": ""
   },
   "erp/stock/src/main/kotlin/erp/stock/domain/Allocation.kt": {
     "mtime": 1796480497.4504519,
@@ -2310,28 +2310,28 @@
     "semantic_hash": "a76d4bce87648959184c0d7011a616b7"
   },
   "erp/stock/src/main/kotlin/erp/stock/domain/Ledger.kt": {
-    "mtime": 1796480497.4504519,
-    "seen": 1796481554.2049615,
-    "ast_hash": "47259c5bfbfe22b58aa7b3ae8849105b",
-    "semantic_hash": "47259c5bfbfe22b58aa7b3ae8849105b"
+    "mtime": 1796679317.3251743,
+    "seen": 1796695402.7466652,
+    "ast_hash": "2f89e79630c7a135b29a0c862e16b93e",
+    "semantic_hash": ""
   },
   "erp/stock/src/test/kotlin/erp/stock/domain/StockDomainTest.kt": {
-    "mtime": 1796480497.45143,
-    "seen": 1796481554.2049634,
-    "ast_hash": "fd7671a2fd9a1c16d20f82d2b047d465",
-    "semantic_hash": "fd7671a2fd9a1c16d20f82d2b047d465"
+    "mtime": 1796688994.1266456,
+    "seen": 1796695402.7466762,
+    "ast_hash": "f021b648d6f57e35d750ad13a608cb90",
+    "semantic_hash": ""
   },
   "frontend/e2e/portrait.spec.ts": {
-    "mtime": 1796480497.4544308,
-    "seen": 1796481554.2049901,
-    "ast_hash": "976af5ea38c739f0b85a5461e4e0de68",
-    "semantic_hash": "976af5ea38c739f0b85a5461e4e0de68"
+    "mtime": 1796682337.7298622,
+    "seen": 1796695402.7486906,
+    "ast_hash": "b2026c50d8ff57cec8b48cef3d1def80",
+    "semantic_hash": ""
   },
   "frontend/e2e/portrait/ui-portrait.json": {
-    "mtime": 1796480497.4554615,
-    "seen": 1796481554.2049923,
+    "mtime": 1796672059.0676212,
+    "seen": 1796673194.9325364,
     "ast_hash": "2afeff9320b557c46de1bd8a6a5a6e32",
-    "semantic_hash": "2afeff9320b557c46de1bd8a6a5a6e32"
+    "semantic_hash": ""
   },
   "frontend/mutation.mjs": {
     "mtime": 1796480497.456467,
@@ -2376,10 +2376,10 @@
     "semantic_hash": "ae2fa72900e0c1f4f82194677dcab2f3"
   },
   "frontend/packages/access/src/components/PeopleDirectory.tsx": {
-    "mtime": 1796480497.4614618,
-    "seen": 1796481554.2050233,
-    "ast_hash": "094297ec26702a9b83c1dbf42d6e19ec",
-    "semantic_hash": "094297ec26702a9b83c1dbf42d6e19ec"
+    "mtime": 1796679926.1530252,
+    "seen": 1796695402.7512205,
+    "ast_hash": "9375b3a48a4036944202d9ac06e42625",
+    "semantic_hash": ""
   },
   "frontend/packages/access/src/components/PersonEditor.tsx": {
     "mtime": 1796480497.4624617,
@@ -2394,9 +2394,9 @@
     "semantic_hash": "6b82b0d2ff70d2ecd27e65855c597d8d"
   },
   "frontend/packages/access/src/components/Sectors.tsx": {
-    "mtime": 1796480733.3257043,
-    "seen": 1796481554.205028,
-    "ast_hash": "0b7406bc5abd43e690f550ffc41731b5",
+    "mtime": 1796484311.2548301,
+    "seen": 1796670627.760305,
+    "ast_hash": "2bbf8c5e5dcfc93335e7d99fafd9caaa",
     "semantic_hash": ""
   },
   "frontend/packages/access/src/components/TeamDirectory.tsx": {
@@ -2430,28 +2430,28 @@
     "semantic_hash": ""
   },
   "frontend/packages/access/src/domain/actionLabels.ts": {
-    "mtime": 1796480497.4644618,
-    "seen": 1796481554.205039,
+    "mtime": 1796689651.6153605,
+    "seen": 1796695402.752993,
     "ast_hash": "c3571a60c64fc5dc71a7dc2cc6633e5b",
     "semantic_hash": "c3571a60c64fc5dc71a7dc2cc6633e5b"
   },
   "frontend/packages/access/src/domain/administration.ts": {
-    "mtime": 1796480713.1276793,
-    "seen": 1796481554.2050405,
-    "ast_hash": "e089fce93c8bfdc55d4e990a16183b66",
+    "mtime": 1796689651.6158595,
+    "seen": 1796695402.7529953,
+    "ast_hash": "97e20f365b68fe63a6d8be0cbc49c34e",
     "semantic_hash": ""
   },
   "frontend/packages/access/src/domain/history.ts": {
-    "mtime": 1796480713.12868,
-    "seen": 1796481554.2050424,
+    "mtime": 1796689651.6158595,
+    "seen": 1796695402.7529972,
     "ast_hash": "b91f399e069abb62acf8ab9beb18b2c3",
     "semantic_hash": ""
   },
   "frontend/packages/access/src/domain/initials.ts": {
-    "mtime": 1796480497.4654315,
-    "seen": 1796481554.205044,
-    "ast_hash": "ff9c17a9a9abcd4420085ea536050d64",
-    "semantic_hash": "ff9c17a9a9abcd4420085ea536050d64"
+    "mtime": 1796689651.6158595,
+    "seen": 1796695402.7529988,
+    "ast_hash": "7adaa83e5c56ccdd7388dac5362158e9",
+    "semantic_hash": ""
   },
   "frontend/packages/access/src/index.ts": {
     "mtime": 1796480497.4654315,
@@ -2472,10 +2472,10 @@
     "semantic_hash": "78d392b5c0f46f46cc5520001e38914e"
   },
   "frontend/packages/app/src/AppShell.tsx": {
-    "mtime": 1796480497.4664333,
-    "seen": 1796481554.2050512,
-    "ast_hash": "4ea3466e7ca95a8f40e11c268a332853",
-    "semantic_hash": "4ea3466e7ca95a8f40e11c268a332853"
+    "mtime": 1796679313.8901577,
+    "seen": 1796695402.7536983,
+    "ast_hash": "acac54a7bc13225914483b8a76eed2f8",
+    "semantic_hash": ""
   },
   "frontend/packages/app/src/PlantWorkspace.tsx": {
     "mtime": 1796480497.467464,
@@ -2490,10 +2490,10 @@
     "semantic_hash": "e26d01a3958f68d7f40e417463861114"
   },
   "frontend/packages/app/src/main.tsx": {
-    "mtime": 1796480497.467464,
-    "seen": 1796481554.2050564,
-    "ast_hash": "eb4e0bc199eec1bd5ea7265f5f685f30",
-    "semantic_hash": "eb4e0bc199eec1bd5ea7265f5f685f30"
+    "mtime": 1796679313.8906586,
+    "seen": 1796695402.754146,
+    "ast_hash": "08dcac8dc9289084c5e6a1a77d2cab86",
+    "semantic_hash": ""
   },
   "frontend/packages/app/src/menu.ts": {
     "mtime": 1796480497.468461,
@@ -2538,22 +2538,22 @@
     "semantic_hash": "c60bb1bb696afb88559c1f5a48b57edf"
   },
   "frontend/packages/costs/src/api.ts": {
-    "mtime": 1796480497.4743907,
-    "seen": 1796481554.205072,
-    "ast_hash": "1f1de6a36064e59074ba189b49700f6e",
-    "semantic_hash": "1f1de6a36064e59074ba189b49700f6e"
+    "mtime": 1796679316.0596113,
+    "seen": 1796695402.7556956,
+    "ast_hash": "965f5d9fe50014c9f35072f38dfe5151",
+    "semantic_hash": ""
   },
   "frontend/packages/costs/src/components/BasePrice.tsx": {
-    "mtime": 1796480497.4743907,
-    "seen": 1796481554.2050736,
-    "ast_hash": "b65c7e717b5daf49edd3f50c03d3fcdd",
-    "semantic_hash": "b65c7e717b5daf49edd3f50c03d3fcdd"
+    "mtime": 1796679320.2842476,
+    "seen": 1796695402.7556982,
+    "ast_hash": "49cc3bef3ecfcff37b23ba1ac83b0d98",
+    "semantic_hash": ""
   },
   "frontend/packages/costs/src/components/ChannelEditor.tsx": {
-    "mtime": 1796480497.4753911,
-    "seen": 1796481554.2050753,
-    "ast_hash": "549b776b19ec07a3c6b3c350e73dd14c",
-    "semantic_hash": "549b776b19ec07a3c6b3c350e73dd14c"
+    "mtime": 1796679320.2847483,
+    "seen": 1796695402.7557,
+    "ast_hash": "250f3dfa6b040f74c7b441714be3f24f",
+    "semantic_hash": ""
   },
   "frontend/packages/costs/src/components/ChannelPricing.tsx": {
     "mtime": 1796480497.4753911,
@@ -2574,10 +2574,10 @@
     "semantic_hash": "6b7b27c9aae76b43fea7c026ede0f437"
   },
   "frontend/packages/costs/src/components/Negotiation.tsx": {
-    "mtime": 1796480497.4812,
-    "seen": 1796481554.2050824,
-    "ast_hash": "9f9ae853006ef620fe75a5ea6508f053",
-    "semantic_hash": "9f9ae853006ef620fe75a5ea6508f053"
+    "mtime": 1796679320.286259,
+    "seen": 1796695402.7563698,
+    "ast_hash": "e6e09724cd700621ef05231bcc2a8703",
+    "semantic_hash": ""
   },
   "frontend/packages/costs/src/components/PriceSimulation.tsx": {
     "mtime": 1796480497.4812,
@@ -2586,10 +2586,10 @@
     "semantic_hash": "50627f987f462e9f9e502e288ca8a7fb"
   },
   "frontend/packages/costs/src/components/PriceSummary.tsx": {
-    "mtime": 1796480497.4812,
-    "seen": 1796481554.205086,
-    "ast_hash": "a850c3af839377a5c37d835d20257554",
-    "semantic_hash": "a850c3af839377a5c37d835d20257554"
+    "mtime": 1796679316.0606115,
+    "seen": 1796695402.7566075,
+    "ast_hash": "ee0802ff9e6e86d4ef96405efbce6eea",
+    "semantic_hash": ""
   },
   "frontend/packages/costs/src/components/ProductSheet.tsx": {
     "mtime": 1796480497.4812,
@@ -2598,16 +2598,16 @@
     "semantic_hash": "7d2c97a797c66da08648d3dc3048fd29"
   },
   "frontend/packages/costs/src/components/SimulationForm.tsx": {
-    "mtime": 1796480497.48224,
-    "seen": 1796481554.2050893,
-    "ast_hash": "357f57b34e4c77300155e841ebb5fc30",
-    "semantic_hash": "357f57b34e4c77300155e841ebb5fc30"
+    "mtime": 1796679320.2867594,
+    "seen": 1796695402.7570302,
+    "ast_hash": "93cbaca6b48613439068d891cb505f87",
+    "semantic_hash": ""
   },
   "frontend/packages/costs/src/components/VisibleChannels.tsx": {
-    "mtime": 1796480497.48224,
-    "seen": 1796481554.2050908,
-    "ast_hash": "b6363fa2c0807485d7edd686fe7686f3",
-    "semantic_hash": "b6363fa2c0807485d7edd686fe7686f3"
+    "mtime": 1796679313.2895155,
+    "seen": 1796695402.7570329,
+    "ast_hash": "09007210f4d4ef100470bdafb72308bc",
+    "semantic_hash": ""
   },
   "frontend/packages/costs/src/components/useChannels.ts": {
     "mtime": 1796480497.48224,
@@ -2616,10 +2616,10 @@
     "semantic_hash": "47a051a21f0115498adfa36386c99704"
   },
   "frontend/packages/costs/src/domain/pricing.ts": {
-    "mtime": 1796480497.4832304,
-    "seen": 1796481554.205094,
-    "ast_hash": "e2c85c30c9fb8843ef5fd8a13ad59e25",
-    "semantic_hash": "e2c85c30c9fb8843ef5fd8a13ad59e25"
+    "mtime": 1796688742.447083,
+    "seen": 1796695402.7573035,
+    "ast_hash": "a476ccc36e48653e3633e06373a8928a",
+    "semantic_hash": ""
   },
   "frontend/packages/costs/src/index.ts": {
     "mtime": 1796480497.4832304,
@@ -2664,10 +2664,10 @@
     "semantic_hash": "eba181b04b1ee13b08a3a4bd36c8f1f5"
   },
   "frontend/packages/dashboard/src/components/ShiftDashboard.tsx": {
-    "mtime": 1796480497.4862323,
-    "seen": 1796481554.2051072,
-    "ast_hash": "acf86433ef15658541beb6d75dc1fa37",
-    "semantic_hash": "acf86433ef15658541beb6d75dc1fa37"
+    "mtime": 1796679313.8926587,
+    "seen": 1796695402.7589073,
+    "ast_hash": "792af8e011646bb451eddb1d203a4607",
+    "semantic_hash": ""
   },
   "frontend/packages/dashboard/src/components/SnapshotBlock.tsx": {
     "mtime": 1796480497.4926705,
@@ -2676,22 +2676,22 @@
     "semantic_hash": "182a083a3d1d471ebb81a5f13f72f8fa"
   },
   "frontend/packages/dashboard/src/domain/access.ts": {
-    "mtime": 1796480497.493822,
-    "seen": 1796481554.2051113,
+    "mtime": 1796688898.999715,
+    "seen": 1796695402.759132,
     "ast_hash": "b99409cdc05614651103a3241d5a8e72",
     "semantic_hash": "b99409cdc05614651103a3241d5a8e72"
   },
   "frontend/packages/dashboard/src/domain/indicators.ts": {
-    "mtime": 1796480497.493822,
-    "seen": 1796481554.2051134,
-    "ast_hash": "d45ced4d178471b735bd3e67002ddd61",
-    "semantic_hash": "d45ced4d178471b735bd3e67002ddd61"
+    "mtime": 1796688898.999715,
+    "seen": 1796695402.7591343,
+    "ast_hash": "5bef9d5b016ee94c7d4ac5f0e32a0a85",
+    "semantic_hash": ""
   },
   "frontend/packages/dashboard/src/hooks/useDashboardChanges.ts": {
-    "mtime": 1796480497.49482,
-    "seen": 1796481554.2051148,
-    "ast_hash": "302ef2d7ec0e2b932d91026f33cdf943",
-    "semantic_hash": "302ef2d7ec0e2b932d91026f33cdf943"
+    "mtime": 1796679313.8931582,
+    "seen": 1796695402.7591362,
+    "ast_hash": "1441fe8db2bee7681722fb995e02f825",
+    "semantic_hash": ""
   },
   "frontend/packages/dashboard/src/index.ts": {
     "mtime": 1796480497.49482,
@@ -2748,9 +2748,9 @@
     "semantic_hash": "33acd291731a694fdabc67b98332c94d"
   },
   "frontend/packages/engineering/src/components/EngineeringPage.tsx": {
-    "mtime": 1796480982.9890985,
-    "seen": 1796481554.205131,
-    "ast_hash": "435363a4ff8eba49f8c9b37f63ae2562",
+    "mtime": 1796679313.1448972,
+    "seen": 1796695402.7611427,
+    "ast_hash": "be0a96b2cd58ae3d9187fbf9bf2f986c",
     "semantic_hash": ""
   },
   "frontend/packages/engineering/src/components/FamilySelect.tsx": {
@@ -2760,16 +2760,16 @@
     "semantic_hash": "98896516b1a36608cc1a76f2f6aa3361"
   },
   "frontend/packages/engineering/src/components/ItemPhotoField.tsx": {
-    "mtime": 1796480497.5050461,
-    "seen": 1796481554.2051346,
-    "ast_hash": "fc2e946ee4d8ea64b04acc06eab530c7",
-    "semantic_hash": "fc2e946ee4d8ea64b04acc06eab530c7"
+    "mtime": 1796679313.893657,
+    "seen": 1796695402.761367,
+    "ast_hash": "0cc87dbf2a8e18cc2709eab36aee148d",
+    "semantic_hash": ""
   },
   "frontend/packages/engineering/src/components/LaserPlanner.tsx": {
-    "mtime": 1796480497.5050461,
-    "seen": 1796481554.205136,
-    "ast_hash": "4f5bd61ae45574c6dfc735f12a724804",
-    "semantic_hash": "4f5bd61ae45574c6dfc735f12a724804"
+    "mtime": 1796679313.8946612,
+    "seen": 1796695402.7613697,
+    "ast_hash": "026d313dc4b343cf937ff2f5c58d23c5",
+    "semantic_hash": ""
   },
   "frontend/packages/engineering/src/components/MaterialPreview.tsx": {
     "mtime": 1796480497.5050461,
@@ -2796,9 +2796,9 @@
     "semantic_hash": "92ceeae3fc552271a671399190d62487"
   },
   "frontend/packages/engineering/src/components/RouteEditor.tsx": {
-    "mtime": 1796480973.1914506,
-    "seen": 1796481554.2051446,
-    "ast_hash": "79c4af4c133ccbb80081c7c995713810",
+    "mtime": 1796655967.4536228,
+    "seen": 1796670627.7724047,
+    "ast_hash": "7161663baa1ef7999ca2e6a44d36ea13",
     "semantic_hash": ""
   },
   "frontend/packages/engineering/src/components/SheetEditor.tsx": {
@@ -2826,39 +2826,39 @@
     "semantic_hash": "5c8009012a4cc314fc9c44c2220fca57"
   },
   "frontend/packages/engineering/src/components/useRun.ts": {
-    "mtime": 1796480497.509046,
-    "seen": 1796481554.2051551,
-    "ast_hash": "d07bd83fae0f4f62e1c94116ba19ae06",
-    "semantic_hash": "d07bd83fae0f4f62e1c94116ba19ae06"
+    "mtime": 1796679313.1448972,
+    "seen": 1796695402.7636087,
+    "ast_hash": "10b944920222c260232b0959f2e1c71d",
+    "semantic_hash": ""
   },
   "frontend/packages/engineering/src/domain/catalog.ts": {
-    "mtime": 1796480497.509046,
-    "seen": 1796481554.205157,
+    "mtime": 1796688989.8250172,
+    "seen": 1796695402.7636113,
     "ast_hash": "1ad71aa9fee2ef89064767d6a66ea6f4",
     "semantic_hash": "1ad71aa9fee2ef89064767d6a66ea6f4"
   },
   "frontend/packages/engineering/src/domain/cutting.ts": {
-    "mtime": 1796480497.509046,
-    "seen": 1796481554.2051587,
+    "mtime": 1796688989.824521,
+    "seen": 1796695402.7636132,
     "ast_hash": "ed3761f29459f8cfa9a868a451041339",
     "semantic_hash": "ed3761f29459f8cfa9a868a451041339"
   },
   "frontend/packages/engineering/src/domain/laserPlan.ts": {
-    "mtime": 1796480497.510045,
-    "seen": 1796481554.2051601,
-    "ast_hash": "a1b1f49e3e9daba89e4889030476108f",
-    "semantic_hash": "a1b1f49e3e9daba89e4889030476108f"
+    "mtime": 1796688989.824521,
+    "seen": 1796695402.763615,
+    "ast_hash": "0b29bce8dd0746c3db89c51353f63364",
+    "semantic_hash": ""
   },
   "frontend/packages/engineering/src/domain/materialFile.ts": {
-    "mtime": 1796480497.510045,
-    "seen": 1796481554.205162,
-    "ast_hash": "cc189497724bf21cf100898c96e775f3",
-    "semantic_hash": "cc189497724bf21cf100898c96e775f3"
+    "mtime": 1796688989.824521,
+    "seen": 1796695402.7636166,
+    "ast_hash": "eff696637df144c24a867086b0f59a2b",
+    "semantic_hash": ""
   },
   "frontend/packages/engineering/src/domain/sheet.ts": {
-    "mtime": 1796480961.1972625,
-    "seen": 1796481554.2051635,
-    "ast_hash": "63577485b386ab92c3d92e8e91118801",
+    "mtime": 1796688989.824521,
+    "seen": 1796695402.7636182,
+    "ast_hash": "a9c5d97f642296268ffd2740080a0a38",
     "semantic_hash": ""
   },
   "frontend/packages/engineering/src/index.ts": {
@@ -2898,10 +2898,10 @@
     "semantic_hash": "fc176f3baf86234971709f5eff75b13f"
   },
   "frontend/packages/outsourcing/src/domain/lots.ts": {
-    "mtime": 1796480497.513046,
-    "seen": 1796481554.2051764,
-    "ast_hash": "5c0b9abafce3f714c14be4e59c4cdbca",
-    "semantic_hash": "5c0b9abafce3f714c14be4e59c4cdbca"
+    "mtime": 1796689165.0310504,
+    "seen": 1796695402.764983,
+    "ast_hash": "eedc4ceff5f96761b4445d9f04030583",
+    "semantic_hash": ""
   },
   "frontend/packages/outsourcing/src/index.ts": {
     "mtime": 1796480497.514044,
@@ -2928,10 +2928,10 @@
     "semantic_hash": "a7e3ab5346cfbd578d04f60143bb058e"
   },
   "frontend/packages/planning/src/components/AssemblySeparation.tsx": {
-    "mtime": 1796480497.516764,
-    "seen": 1796481554.2051852,
-    "ast_hash": "e9181355870f9f0fdea7793bf1fd3a5a",
-    "semantic_hash": "e9181355870f9f0fdea7793bf1fd3a5a"
+    "mtime": 1796679313.2915826,
+    "seen": 1796695402.7658865,
+    "ast_hash": "2fa516564adda1dea788c4f26a03c8dd",
+    "semantic_hash": ""
   },
   "frontend/packages/planning/src/components/ComponentTable.tsx": {
     "mtime": 1796480497.516764,
@@ -2964,20 +2964,20 @@
     "semantic_hash": "d7af6b645398d9250aaf13fe7e7aafcc"
   },
   "frontend/packages/planning/src/components/WeeklyReplenishment.tsx": {
-    "mtime": 1796480497.518842,
-    "seen": 1796481554.2051954,
-    "ast_hash": "f7c5655ed8238cf0b0a1dd02bd335645",
-    "semantic_hash": "f7c5655ed8238cf0b0a1dd02bd335645"
+    "mtime": 1796679313.896171,
+    "seen": 1796695402.767026,
+    "ast_hash": "747284b35ea6b07555e511c4097023a0",
+    "semantic_hash": ""
   },
   "frontend/packages/planning/src/domain/assembly.ts": {
-    "mtime": 1796480497.518842,
-    "seen": 1796481554.205197,
+    "mtime": 1796689231.3201725,
+    "seen": 1796695402.7670286,
     "ast_hash": "9b17df131e97c057ecc77c4a0ca1580f",
     "semantic_hash": "9b17df131e97c057ecc77c4a0ca1580f"
   },
   "frontend/packages/planning/src/domain/pieceMovements.ts": {
-    "mtime": 1796480497.5198493,
-    "seen": 1796481554.2051988,
+    "mtime": 1796689231.3201725,
+    "seen": 1796695402.7670305,
     "ast_hash": "41d991e2c625c1bae354d4106e2374e8",
     "semantic_hash": "41d991e2c625c1bae354d4106e2374e8"
   },
@@ -3036,10 +3036,10 @@
     "semantic_hash": "39efc38c76b1263d34abb3e2ad497fb6"
   },
   "frontend/packages/production/src/components/NewOrder.tsx": {
-    "mtime": 1796480497.5238476,
-    "seen": 1796481554.205216,
-    "ast_hash": "be470afce5dc3dc0fa90375ad0407ccb",
-    "semantic_hash": "be470afce5dc3dc0fa90375ad0407ccb"
+    "mtime": 1796679313.2920818,
+    "seen": 1796695402.7690735,
+    "ast_hash": "546e07ed42cf2e89d401633571b308ab",
+    "semantic_hash": ""
   },
   "frontend/packages/production/src/components/OrderDetail.tsx": {
     "mtime": 1796480497.5238476,
@@ -3066,10 +3066,10 @@
     "semantic_hash": "7176b3eb1f656443f82b3dac339f78fb"
   },
   "frontend/packages/production/src/components/OrderRelease.tsx": {
-    "mtime": 1796480497.5248487,
-    "seen": 1796481554.2052245,
-    "ast_hash": "bc2fc1473c1c0e8fa4388c4afe787f0d",
-    "semantic_hash": "bc2fc1473c1c0e8fa4388c4afe787f0d"
+    "mtime": 1796679313.8971756,
+    "seen": 1796695402.7699468,
+    "ast_hash": "bd10f3ed293492856db35b0cbc4c6dfc",
+    "semantic_hash": ""
   },
   "frontend/packages/production/src/components/ReportArea.tsx": {
     "mtime": 1796480497.525848,
@@ -3078,10 +3078,10 @@
     "semantic_hash": "926f4424948559f972bddc5b576dce21"
   },
   "frontend/packages/production/src/components/ReportForm.tsx": {
-    "mtime": 1796480497.525848,
-    "seen": 1796481554.2052279,
-    "ast_hash": "547b65fb75b76039d302962d84d55c37",
-    "semantic_hash": "547b65fb75b76039d302962d84d55c37"
+    "mtime": 1796679313.2925816,
+    "seen": 1796695402.7701688,
+    "ast_hash": "75c0378272a54e376846e709542a1162",
+    "semantic_hash": ""
   },
   "frontend/packages/production/src/components/ReportHistory.tsx": {
     "mtime": 1796480497.525848,
@@ -3102,26 +3102,26 @@
     "semantic_hash": "3edbaff18e163045431801d2c84c1bdb"
   },
   "frontend/packages/production/src/domain/execution.ts": {
-    "mtime": 1796480497.526848,
-    "seen": 1796481554.2052343,
-    "ast_hash": "3659fc224db0e5f294bfcf3dbb178689",
-    "semantic_hash": "3659fc224db0e5f294bfcf3dbb178689"
+    "mtime": 1796689289.642077,
+    "seen": 1796695402.7708342,
+    "ast_hash": "3cd644eefc8d67d2ac541a8eef0bc874",
+    "semantic_hash": ""
   },
   "frontend/packages/production/src/domain/intents.ts": {
-    "mtime": 1796480497.5278478,
-    "seen": 1796481554.2052364,
-    "ast_hash": "c1ab4a8117b2285d88cc71222abbd765",
-    "semantic_hash": "c1ab4a8117b2285d88cc71222abbd765"
+    "mtime": 1796689289.642077,
+    "seen": 1796695402.7708373,
+    "ast_hash": "f19b395dd691ef15b0d4cdacdf286d37",
+    "semantic_hash": ""
   },
   "frontend/packages/production/src/domain/kanban.ts": {
-    "mtime": 1796480497.5278478,
-    "seen": 1796481554.2052388,
+    "mtime": 1796689289.642077,
+    "seen": 1796695402.7708402,
     "ast_hash": "53b37580d0ce35642227c697074874a0",
     "semantic_hash": "53b37580d0ce35642227c697074874a0"
   },
   "frontend/packages/production/src/domain/order.ts": {
-    "mtime": 1796480497.5278478,
-    "seen": 1796481554.2052402,
+    "mtime": 1796689289.642077,
+    "seen": 1796695402.7708423,
     "ast_hash": "7e4d19657d1a4c2b57ac57fdcb003285",
     "semantic_hash": "7e4d19657d1a4c2b57ac57fdcb003285"
   },
@@ -3210,10 +3210,10 @@
     "semantic_hash": "7c4b92065216c767c4af96f9f4d544a2"
   },
   "frontend/packages/sales/src/domain/terms.ts": {
-    "mtime": 1796480497.5348463,
-    "seen": 1796481554.205266,
-    "ast_hash": "6d7a02797cfeaf01408eebd813241f9a",
-    "semantic_hash": "6d7a02797cfeaf01408eebd813241f9a"
+    "mtime": 1796689416.6766343,
+    "seen": 1796695402.7740014,
+    "ast_hash": "271f6a7ea8213182563dff111dced0ae",
+    "semantic_hash": ""
   },
   "frontend/packages/sales/src/index.ts": {
     "mtime": 1796480497.5348463,
@@ -3234,58 +3234,58 @@
     "semantic_hash": "f24ba9741b74ee8fde1ff761f7aa0fca"
   },
   "frontend/packages/shared/src/api/http.ts": {
-    "mtime": 1796480497.5368483,
-    "seen": 1796481554.2052727,
-    "ast_hash": "3f5651ee43272884f0df738117930293",
-    "semantic_hash": "3f5651ee43272884f0df738117930293"
+    "mtime": 1796679313.8986852,
+    "seen": 1796695402.7746658,
+    "ast_hash": "113b29798353ad0af26de9de3d9190dc",
+    "semantic_hash": ""
   },
   "frontend/packages/shared/src/api/schema.d.ts": {
-    "mtime": 1796483404.1357234,
-    "seen": 1796484288.4649901,
-    "ast_hash": "0797b79a9518e23c86c0233425a930b7",
+    "mtime": 1796695894.2191072,
+    "seen": 1796696894.032298,
+    "ast_hash": "9e60da0a7acf6cc44ea424f6fbd094ea",
     "semantic_hash": ""
   },
   "frontend/packages/shared/src/commands/intent.ts": {
-    "mtime": 1796480497.5388482,
-    "seen": 1796481554.205276,
-    "ast_hash": "9cde20969b13d2f783e0f51b7182acfd",
-    "semantic_hash": "9cde20969b13d2f783e0f51b7182acfd"
+    "mtime": 1796679313.2935824,
+    "seen": 1796695402.774671,
+    "ast_hash": "e1d68e4ec3669de22995c447dcd6daf9",
+    "semantic_hash": ""
   },
   "frontend/packages/shared/src/commands/useIdempotentCommand.ts": {
-    "mtime": 1796480497.5388482,
-    "seen": 1796481554.2052777,
-    "ast_hash": "24ae0ba18a376cf8c388a2882d33f653",
-    "semantic_hash": "24ae0ba18a376cf8c388a2882d33f653"
+    "mtime": 1796679313.899186,
+    "seen": 1796695402.774673,
+    "ast_hash": "b417fc70d2fa7be68f25e1dfab4dd3e0",
+    "semantic_hash": ""
   },
   "frontend/packages/shared/src/domain/decimal.ts": {
-    "mtime": 1796480497.5398476,
-    "seen": 1796481554.2052794,
+    "mtime": 1796689462.8807719,
+    "seen": 1796695402.7746747,
     "ast_hash": "f8d2b5a1f1b3cd246d27baf262873e26",
     "semantic_hash": "f8d2b5a1f1b3cd246d27baf262873e26"
   },
   "frontend/packages/shared/src/domain/plural.ts": {
-    "mtime": 1796480497.5398476,
-    "seen": 1796481554.205281,
+    "mtime": 1796689462.8807719,
+    "seen": 1796695402.7746766,
     "ast_hash": "9e5660bd16cd22a220c0ad72598c66c3",
     "semantic_hash": "9e5660bd16cd22a220c0ad72598c66c3"
   },
   "frontend/packages/shared/src/format/dates.ts": {
-    "mtime": 1796480497.540848,
-    "seen": 1796481554.2052832,
-    "ast_hash": "8a80c5da175bf1be24f4a388580e43a4",
-    "semantic_hash": "8a80c5da175bf1be24f4a388580e43a4"
+    "mtime": 1796679313.900185,
+    "seen": 1796695402.7746787,
+    "ast_hash": "9b520632c3955f8a8b620b5e8468c751",
+    "semantic_hash": ""
   },
   "frontend/packages/shared/src/format/money.ts": {
-    "mtime": 1796480497.540848,
-    "seen": 1796481554.2052846,
-    "ast_hash": "55b51a49e4a57c774df9fb9997a6cc82",
-    "semantic_hash": "55b51a49e4a57c774df9fb9997a6cc82"
+    "mtime": 1796682337.3788939,
+    "seen": 1796695402.7746806,
+    "ast_hash": "f45ef7b104c421bfb8380724de76d999",
+    "semantic_hash": ""
   },
   "frontend/packages/shared/src/format/quantity.ts": {
-    "mtime": 1796480497.540848,
-    "seen": 1796481554.2052865,
-    "ast_hash": "c681f373fadaf6b6389074e7d3e2b16b",
-    "semantic_hash": "c681f373fadaf6b6389074e7d3e2b16b"
+    "mtime": 1796679320.292265,
+    "seen": 1796695402.7746825,
+    "ast_hash": "f812a9e91c2ff3fa0454f40043945321",
+    "semantic_hash": ""
   },
   "frontend/packages/shared/src/navigation/routes.ts": {
     "mtime": 1796480497.5418468,
@@ -3354,10 +3354,10 @@
     "semantic_hash": "46055576ad03163270f92cacc3ddecc9"
   },
   "frontend/packages/shared/src/ui/ItemSearch.tsx": {
-    "mtime": 1796480497.55085,
-    "seen": 1796481554.2053056,
-    "ast_hash": "9e844cb2b1059b7554d73f54334ccd4e",
-    "semantic_hash": "9e844cb2b1059b7554d73f54334ccd4e"
+    "mtime": 1796679313.902187,
+    "seen": 1796695402.7771509,
+    "ast_hash": "de124bbf64062215193828f2ed08a453",
+    "semantic_hash": ""
   },
   "frontend/packages/shared/src/ui/ReadError.tsx": {
     "mtime": 1796480497.55085,
@@ -3456,14 +3456,14 @@
     "semantic_hash": "488037437c08861e8c7f6ce4c2098762"
   },
   "frontend/packages/stock/src/domain/categories.ts": {
-    "mtime": 1796480497.5598478,
-    "seen": 1796481554.2053351,
+    "mtime": 1796689536.1978297,
+    "seen": 1796695402.7808523,
     "ast_hash": "fe9b0686cdcfaf5a64c1d81bc9eacda8",
     "semantic_hash": "fe9b0686cdcfaf5a64c1d81bc9eacda8"
   },
   "frontend/packages/stock/src/domain/movements.ts": {
-    "mtime": 1796480497.5598478,
-    "seen": 1796481554.2053368,
+    "mtime": 1796689536.1978297,
+    "seen": 1796695402.780855,
     "ast_hash": "54f8c9aa2d5c30b4d15fbb6cc90622aa",
     "semantic_hash": "54f8c9aa2d5c30b4d15fbb6cc90622aa"
   },
@@ -3516,10 +3516,10 @@
     "semantic_hash": "ba79739bb6ea2c3c93adfb9ad99e2411"
   },
   "platform/access-api/src/main/kotlin/erp/access/api/Authorization.kt": {
-    "mtime": 1796480497.6589363,
-    "seen": 1796481554.205468,
-    "ast_hash": "c73ce2bd69b85f766ae3afa11ef106d6",
-    "semantic_hash": "c73ce2bd69b85f766ae3afa11ef106d6"
+    "mtime": 1796660153.6017745,
+    "seen": 1796670627.8086586,
+    "ast_hash": "a50620c31d9f6ccb6fb46ff103d98dda",
+    "semantic_hash": ""
   },
   "platform/access-api/src/main/kotlin/erp/access/api/Permission.kt": {
     "mtime": 1796480497.6589363,
@@ -3546,16 +3546,16 @@
     "semantic_hash": "7302a26e22ccc5d34552042f83d85ec9"
   },
   "platform/access/src/main/kotlin/erp/access/adapters/directory/KeycloakDirectory.kt": {
-    "mtime": 1796480497.6619365,
-    "seen": 1796481554.2054758,
-    "ast_hash": "e1fcfe81152e49abbb8ee1c0af5e536a",
-    "semantic_hash": "e1fcfe81152e49abbb8ee1c0af5e536a"
+    "mtime": 1796683330.1051347,
+    "seen": 1796695402.7943635,
+    "ast_hash": "eca6892f7b57c8cd084758fa4c30d793",
+    "semantic_hash": ""
   },
   "platform/access/src/main/kotlin/erp/access/adapters/persistence/JdbcAccess.kt": {
-    "mtime": 1796480497.6629376,
-    "seen": 1796481554.2054772,
-    "ast_hash": "925c796d0bde62c30281a0bbe7c7a418",
-    "semantic_hash": "925c796d0bde62c30281a0bbe7c7a418"
+    "mtime": 1796679319.950555,
+    "seen": 1796695402.7943656,
+    "ast_hash": "128542c05925977ee00e8e5db8c07da8",
+    "semantic_hash": ""
   },
   "platform/access/src/main/kotlin/erp/access/adapters/persistence/JdbcAccountNames.kt": {
     "mtime": 1796480497.6629376,
@@ -3570,10 +3570,10 @@
     "semantic_hash": "6044b1e91e34c579582f41a349c41af2"
   },
   "platform/access/src/main/kotlin/erp/access/adapters/persistence/JdbcPersonPolicies.kt": {
-    "mtime": 1796480497.6629376,
-    "seen": 1796481554.205482,
-    "ast_hash": "b4ee3def232db7e5b6cf8cbe6c577b91",
-    "semantic_hash": "b4ee3def232db7e5b6cf8cbe6c577b91"
+    "mtime": 1796651175.1830504,
+    "seen": 1796670627.81013,
+    "ast_hash": "c07f9c4e665d383980cb395dac3c429c",
+    "semantic_hash": ""
   },
   "platform/access/src/main/kotlin/erp/access/adapters/persistence/JdbcPlantSectors.kt": {
     "mtime": 1796480598.9314764,
@@ -3582,28 +3582,28 @@
     "semantic_hash": ""
   },
   "platform/access/src/main/kotlin/erp/access/adapters/persistence/JdbcPolicies.kt": {
-    "mtime": 1796480598.9314764,
-    "seen": 1796481554.2054853,
-    "ast_hash": "6e0e2278a04820a17b9c92511c5bf4e9",
+    "mtime": 1796654707.8532279,
+    "seen": 1796670627.8103752,
+    "ast_hash": "b29487e684a8329b379b42f69b6b7ce2",
     "semantic_hash": ""
   },
   "platform/access/src/main/kotlin/erp/access/adapters/persistence/JdbcProfiles.kt": {
-    "mtime": 1796480497.6703584,
-    "seen": 1796481554.2054868,
-    "ast_hash": "6b77c86f17fef4a3f618eb0334210ba8",
-    "semantic_hash": "6b77c86f17fef4a3f618eb0334210ba8"
+    "mtime": 1796651963.7656379,
+    "seen": 1796670627.810378,
+    "ast_hash": "0bdb6385c4664bb3f6efb8e861bac39c",
+    "semantic_hash": ""
   },
   "platform/access/src/main/kotlin/erp/access/adapters/persistence/JdbcTeams.kt": {
-    "mtime": 1796481152.214335,
-    "seen": 1796481554.2054887,
-    "ast_hash": "2c96b1675e04cf8cc9dfad0b5a7dc77d",
+    "mtime": 1796655520.5688374,
+    "seen": 1796670627.8103802,
+    "ast_hash": "1cbeca36b4a181eb930abf50f0c5f60f",
     "semantic_hash": ""
   },
   "platform/access/src/main/kotlin/erp/access/adapters/persistence/JdbcTenants.kt": {
-    "mtime": 1796480497.6713648,
-    "seen": 1796481554.20549,
-    "ast_hash": "7deb619c5bb23476a8de97c14fbc00d6",
-    "semantic_hash": "7deb619c5bb23476a8de97c14fbc00d6"
+    "mtime": 1796665058.7173853,
+    "seen": 1796670627.8103824,
+    "ast_hash": "6c10eb4094bcd9ac6eba41ad2df9b064",
+    "semantic_hash": ""
   },
   "platform/access/src/main/kotlin/erp/access/adapters/persistence/PlatformSchema.kt": {
     "mtime": 1796480497.6713648,
@@ -3612,10 +3612,10 @@
     "semantic_hash": "f6430fdbd9247af0d1fed35ab3e1b96f"
   },
   "platform/access/src/main/kotlin/erp/access/adapters/web/AccessWeb.kt": {
-    "mtime": 1796480497.672363,
-    "seen": 1796481554.2054935,
-    "ast_hash": "e4a16a8dcb20ef8bb4ac9e661f309d7f",
-    "semantic_hash": "e4a16a8dcb20ef8bb4ac9e661f309d7f"
+    "mtime": 1796661643.5206528,
+    "seen": 1796670627.8106341,
+    "ast_hash": "72103c7ae96e0a456d8988af083b86b1",
+    "semantic_hash": ""
   },
   "platform/access/src/main/kotlin/erp/access/adapters/web/TenantController.kt": {
     "mtime": 1796480497.672363,
@@ -3624,10 +3624,10 @@
     "semantic_hash": "e3df127e43bec880d7a54876511a2d76"
   },
   "platform/access/src/main/kotlin/erp/access/adapters/web/UnitProjectionGuard.kt": {
-    "mtime": 1796480497.672363,
-    "seen": 1796481554.205497,
-    "ast_hash": "02788b4f06308d00d3ecbf4f8df47b5e",
-    "semantic_hash": "02788b4f06308d00d3ecbf4f8df47b5e"
+    "mtime": 1796661586.1811836,
+    "seen": 1796670627.8108778,
+    "ast_hash": "7f32fc938fda3ba43c058687f4edb5cb",
+    "semantic_hash": ""
   },
   "platform/access/src/main/kotlin/erp/access/adapters/web/UserAdministrationController.kt": {
     "mtime": 1796481196.3805864,
@@ -3636,57 +3636,57 @@
     "semantic_hash": ""
   },
   "platform/access/src/main/kotlin/erp/access/application/AccessPublishedPorts.kt": {
-    "mtime": 1796480497.6733634,
-    "seen": 1796481554.2055,
-    "ast_hash": "5e050d5af1e32d85e2352ccfe462b928",
-    "semantic_hash": "5e050d5af1e32d85e2352ccfe462b928"
+    "mtime": 1796667154.0775452,
+    "seen": 1796670627.8111212,
+    "ast_hash": "3190e8fb2a67d2deca11630962caa401",
+    "semantic_hash": ""
   },
   "platform/access/src/main/kotlin/erp/access/application/AdministrationGate.kt": {
-    "mtime": 1796480497.6733634,
-    "seen": 1796481554.2055018,
-    "ast_hash": "96b69ea7e72acb3564e5309621e0697f",
-    "semantic_hash": "96b69ea7e72acb3564e5309621e0697f"
+    "mtime": 1796667154.0780458,
+    "seen": 1796670627.8111236,
+    "ast_hash": "f5aa4994ff3ada1d4632c069c1a59e86",
+    "semantic_hash": ""
   },
   "platform/access/src/main/kotlin/erp/access/application/AdministrationQuery.kt": {
-    "mtime": 1796480497.6733634,
-    "seen": 1796481554.2055032,
-    "ast_hash": "cfb491098f47883cdfff1b8125837164",
-    "semantic_hash": "cfb491098f47883cdfff1b8125837164"
+    "mtime": 1796651308.9322724,
+    "seen": 1796670627.811126,
+    "ast_hash": "db787c38489d5095ff91618505da0025",
+    "semantic_hash": ""
   },
   "platform/access/src/main/kotlin/erp/access/application/AuthorizationService.kt": {
-    "mtime": 1796480497.6743631,
-    "seen": 1796481554.2055044,
-    "ast_hash": "75b09ba2110407288f77f1bc636e9255",
-    "semantic_hash": "75b09ba2110407288f77f1bc636e9255"
+    "mtime": 1796696647.1807733,
+    "seen": 1796696894.2142334,
+    "ast_hash": "62f63611c500a2fe85acb3bd92329848",
+    "semantic_hash": ""
   },
   "platform/access/src/main/kotlin/erp/access/application/PersonAdministrationService.kt": {
-    "mtime": 1796480497.6743631,
-    "seen": 1796481554.2055063,
-    "ast_hash": "3652a945caf9a8d2366ffd0435c58528",
-    "semantic_hash": "3652a945caf9a8d2366ffd0435c58528"
+    "mtime": 1796665058.718917,
+    "seen": 1796670627.8111298,
+    "ast_hash": "b9e3d2c352210581e66b0b16ad0eae37",
+    "semantic_hash": ""
   },
   "platform/access/src/main/kotlin/erp/access/application/PersonIdentity.kt": {
-    "mtime": 1796480497.6753666,
-    "seen": 1796481554.2055078,
-    "ast_hash": "31b3513ca59379318bd82347f4ef729d",
-    "semantic_hash": "31b3513ca59379318bd82347f4ef729d"
+    "mtime": 1796660180.7830355,
+    "seen": 1796670627.8111324,
+    "ast_hash": "d517dcc94d505c344c876e3f784c6809",
+    "semantic_hash": ""
   },
   "platform/access/src/main/kotlin/erp/access/application/Ports.kt": {
-    "mtime": 1796480598.9295065,
-    "seen": 1796481554.2055097,
-    "ast_hash": "56777fb8533f0f28f4928a1e93a695c2",
+    "mtime": 1796655520.5673394,
+    "seen": 1796670627.8111346,
+    "ast_hash": "25c00971d8ff34a96e3a90989f9a5187",
     "semantic_hash": ""
   },
   "platform/access/src/main/kotlin/erp/access/application/ProfileAdministrationService.kt": {
-    "mtime": 1796480497.6763709,
-    "seen": 1796481554.2055113,
-    "ast_hash": "0d5b7f48eab816b793f64ea37a1a0bac",
-    "semantic_hash": "0d5b7f48eab816b793f64ea37a1a0bac"
+    "mtime": 1796660384.5413344,
+    "seen": 1796670627.811136,
+    "ast_hash": "177dba4eb46de06ace35e9bfdbe1c85c",
+    "semantic_hash": ""
   },
   "platform/access/src/main/kotlin/erp/access/application/TeamAdministrationService.kt": {
-    "mtime": 1796480607.6835575,
-    "seen": 1796481554.2055132,
-    "ast_hash": "b995f9e08c15aec7eee06d27e268637f",
+    "mtime": 1796684522.1820302,
+    "seen": 1796695402.7995071,
+    "ast_hash": "b315a63afd6a2ce8af2aaebec4a33e6e",
     "semantic_hash": ""
   },
   "platform/access/src/main/kotlin/erp/access/application/TenantLoginQuery.kt": {
@@ -3696,34 +3696,28 @@
     "semantic_hash": "b6630e3df367c50f5f91d262929f8dd7"
   },
   "platform/access/src/main/kotlin/erp/access/application/WorkContextQuery.kt": {
-    "mtime": 1796480497.677371,
-    "seen": 1796481554.2055168,
-    "ast_hash": "b2507916bd89b185543b90a58efc35c7",
-    "semantic_hash": "b2507916bd89b185543b90a58efc35c7"
+    "mtime": 1796665311.8452485,
+    "seen": 1796670627.8114579,
+    "ast_hash": "16288b56f38d867e2fda11c1e87da405",
+    "semantic_hash": ""
   },
   "platform/access/src/main/kotlin/erp/access/domain/Access.kt": {
-    "mtime": 1796480598.9275067,
-    "seen": 1796481554.205518,
-    "ast_hash": "e2f800f36cab209f5ab5d54605ed68f6",
+    "mtime": 1796665311.843248,
+    "seen": 1796670627.811461,
+    "ast_hash": "da5e8d4cdb1b2ae514e2bb8c00c59b0a",
     "semantic_hash": ""
   },
   "platform/access/src/main/kotlin/erp/access/domain/Administration.kt": {
-    "mtime": 1796480598.9285088,
-    "seen": 1796481554.2055197,
-    "ast_hash": "8d1caed75358d40edbfbedb15c513513",
+    "mtime": 1796667143.3999915,
+    "seen": 1796670627.8114634,
+    "ast_hash": "accb46430d2ac46d7afc3969615d566e",
     "semantic_hash": ""
   },
   "platform/access/src/main/kotlin/erp/access/domain/AuditAction.kt": {
-    "mtime": 1796480598.9285088,
-    "seen": 1796481554.2055209,
-    "ast_hash": "d0bfdf5918869f75442aa11658bac7f5",
+    "mtime": 1796667143.4035232,
+    "seen": 1796670627.811466,
+    "ast_hash": "2dd90140366794dad5d854654a2e9e0c",
     "semantic_hash": ""
-  },
-  "platform/access/src/main/kotlin/erp/access/domain/Permissions.kt": {
-    "mtime": 1796480497.678372,
-    "seen": 1796481554.2055225,
-    "ast_hash": "af37541cde16d409b76c54d5461a215e",
-    "semantic_hash": "af37541cde16d409b76c54d5461a215e"
   },
   "platform/access/src/main/kotlin/erp/access/domain/Tenants.kt": {
     "mtime": 1796480497.678372,
@@ -3762,16 +3756,16 @@
     "semantic_hash": ""
   },
   "platform/access/src/test/kotlin/erp/AdministrationRulesTest.kt": {
-    "mtime": 1796481314.6360095,
-    "seen": 1796481554.2055264,
-    "ast_hash": "a41dd92d8c58b9584d28aa96a04c3325",
+    "mtime": 1796686027.2933257,
+    "seen": 1796695402.8011143,
+    "ast_hash": "1ba42b66123bc6cc837ca854d2ffd63e",
     "semantic_hash": ""
   },
   "platform/access/src/test/kotlin/erp/AuthorityTest.kt": {
-    "mtime": 1796480497.690163,
-    "seen": 1796481554.2055278,
-    "ast_hash": "2589da81a5fb0bff464f365660e17808",
-    "semantic_hash": "2589da81a5fb0bff464f365660e17808"
+    "mtime": 1796686018.4517221,
+    "seen": 1796695402.8011172,
+    "ast_hash": "3b51e8878dc150f05c63b61f4557164a",
+    "semantic_hash": ""
   },
   "platform/access/src/test/kotlin/erp/DirectoryIdentityTest.kt": {
     "mtime": 1796480497.690163,
@@ -3780,9 +3774,9 @@
     "semantic_hash": "a26f6fa5348337c9da879b2d7482f410"
   },
   "platform/access/src/test/kotlin/erp/PermissionRulesTest.kt": {
-    "mtime": 1796481387.4422224,
-    "seen": 1796481554.205531,
-    "ast_hash": "39f1e29499e0114e8aedc6f36cdb7319",
+    "mtime": 1796686018.451221,
+    "seen": 1796695402.8013804,
+    "ast_hash": "b0bd92aea98f2d0227941137405eae04",
     "semantic_hash": ""
   },
   "platform/access/src/test/kotlin/erp/TenantLoginsTest.kt": {
@@ -3792,10 +3786,10 @@
     "semantic_hash": "3edcd6ecd3a07e10d1ff105781d9e60f"
   },
   "platform/access/src/test/kotlin/erp/UnitProjectionGuardTest.kt": {
-    "mtime": 1796480497.69183,
-    "seen": 1796481554.205534,
-    "ast_hash": "91b8307fca6c9a236698114c28757406",
-    "semantic_hash": "91b8307fca6c9a236698114c28757406"
+    "mtime": 1796661690.8169427,
+    "seen": 1796670627.8122716,
+    "ast_hash": "4fc80d112f43c65b66e947ce80146047",
+    "semantic_hash": ""
   },
   "platform/kernel/build.gradle.kts": {
     "mtime": 1796480497.69183,
@@ -3816,10 +3810,10 @@
     "semantic_hash": "33d5adaa51101ed21973d98b47150d32"
   },
   "platform/kernel/src/main/kotlin/erp/shared/kernel/Inputs.kt": {
-    "mtime": 1796480497.6938357,
-    "seen": 1796481554.2055407,
-    "ast_hash": "65b88abf006546e21dac9b77cb28265c",
-    "semantic_hash": "65b88abf006546e21dac9b77cb28265c"
+    "mtime": 1796679360.521304,
+    "seen": 1796695402.8027422,
+    "ast_hash": "8ff37ef9f5d8f4b18aa13dc9ff8aa941",
+    "semantic_hash": ""
   },
   "platform/kernel/src/main/kotlin/erp/shared/kernel/Keyed.kt": {
     "mtime": 1796480497.6938357,
@@ -3834,28 +3828,28 @@
     "semantic_hash": "220cb312e10042335f9676099012f414"
   },
   "platform/kernel/src/main/kotlin/erp/shared/kernel/Shown.kt": {
-    "mtime": 1796480497.694836,
-    "seen": 1796481554.2055457,
-    "ast_hash": "011b541c88508826db7dd3c44a89847e",
-    "semantic_hash": "011b541c88508826db7dd3c44a89847e"
+    "mtime": 1796686038.021055,
+    "seen": 1796695402.803184,
+    "ast_hash": "9aa1c61c798f8ce3cadbc7422ac30b8d",
+    "semantic_hash": ""
   },
   "platform/kernel/src/main/kotlin/erp/shared/kernel/Values.kt": {
-    "mtime": 1796480497.6968362,
-    "seen": 1796481554.2055473,
-    "ast_hash": "bb4c795b7a4a951755560627c9517fbe",
-    "semantic_hash": "bb4c795b7a4a951755560627c9517fbe"
+    "mtime": 1796696647.158216,
+    "seen": 1796696894.2225544,
+    "ast_hash": "ec2d590c909d14aa6c7e2f7d52358216",
+    "semantic_hash": ""
   },
   "platform/kernel/src/test/kotlin/erp/KernelInputsTest.kt": {
-    "mtime": 1796480497.6968362,
-    "seen": 1796481554.2055488,
-    "ast_hash": "d0f8896f8d364892864f6cdd421a24cc",
-    "semantic_hash": "d0f8896f8d364892864f6cdd421a24cc"
+    "mtime": 1796684343.5565016,
+    "seen": 1796695402.8034089,
+    "ast_hash": "aaff2313ee230f472e902aaa2bc73fe9",
+    "semantic_hash": ""
   },
   "platform/kernel/src/test/kotlin/erp/KernelValuesTest.kt": {
-    "mtime": 1796480497.697836,
-    "seen": 1796481554.2055507,
-    "ast_hash": "6a1ebc388123c01926f6b57573f4dc33",
-    "semantic_hash": "6a1ebc388123c01926f6b57573f4dc33"
+    "mtime": 1796690145.3978643,
+    "seen": 1796695402.8034112,
+    "ast_hash": "b0fb784e1d466a36cacd987cb05b33ca",
+    "semantic_hash": ""
   },
   "platform/persistence/build.gradle.kts": {
     "mtime": 1796480497.697836,
@@ -3894,10 +3888,10 @@
     "semantic_hash": "da1c54f60dbf6c963b2eee19e6e92c06"
   },
   "platform/web/src/main/kotlin/erp/shared/web/ClientAddress.kt": {
-    "mtime": 1796480497.7035391,
-    "seen": 1796481554.2055602,
-    "ast_hash": "b2062c4bceccc16db490e6e70123a712",
-    "semantic_hash": "b2062c4bceccc16db490e6e70123a712"
+    "mtime": 1796667183.4476311,
+    "seen": 1796670627.8149877,
+    "ast_hash": "1382d51edb3cd68d0a2be48622861c2f",
+    "semantic_hash": ""
   },
   "platform/web/src/main/kotlin/erp/shared/web/Readiness.kt": {
     "mtime": 1796480497.7035391,
@@ -3918,16 +3912,16 @@
     "semantic_hash": "9c40e59745c3bb9a5813ee47c56daff7"
   },
   "platform/web/src/main/kotlin/erp/shared/web/ValueJson.kt": {
-    "mtime": 1796480497.7045467,
-    "seen": 1796481554.2055666,
-    "ast_hash": "eb88b90bcee4acd5e34d946b35476120",
-    "semantic_hash": "eb88b90bcee4acd5e34d946b35476120"
+    "mtime": 1796688994.1298473,
+    "seen": 1796695402.805669,
+    "ast_hash": "826e5f91a97523e701664d5e1bd7352d",
+    "semantic_hash": ""
   },
   "platform/web/src/main/kotlin/erp/shared/web/Web.kt": {
-    "mtime": 1796480497.7045467,
-    "seen": 1796481554.2055683,
-    "ast_hash": "73f92b93ea953d2f1bc10b4b7b5d21c0",
-    "semantic_hash": "73f92b93ea953d2f1bc10b4b7b5d21c0"
+    "mtime": 1796685808.0977116,
+    "seen": 1796695402.8056717,
+    "ast_hash": "7e49c18feb4e6bb1bf22c2f6227e36d3",
+    "semantic_hash": ""
   },
   "platform/web/src/test/kotlin/erp/ReadinessTest.kt": {
     "mtime": 1796480497.705547,
@@ -3936,22 +3930,22 @@
     "semantic_hash": "a6e98c93889a257327290d7c7fa5030b"
   },
   "platform/web/src/test/kotlin/erp/WebErrorsTest.kt": {
-    "mtime": 1796480497.705547,
-    "seen": 1796481554.2055717,
-    "ast_hash": "9652fa10878bfd31c35893ec2ef1c855",
-    "semantic_hash": "9652fa10878bfd31c35893ec2ef1c855"
+    "mtime": 1796649732.8672836,
+    "seen": 1796670627.816003,
+    "ast_hash": "17b6fffe3af8c842e64337628f2624e6",
+    "semantic_hash": ""
   },
   "platform/web/src/test/kotlin/erp/shared/web/ValueJsonTest.kt": {
-    "mtime": 1796480497.7065449,
-    "seen": 1796481554.2055733,
-    "ast_hash": "99f6170dd5bb64ad8e2b45f352193cd1",
-    "semantic_hash": "99f6170dd5bb64ad8e2b45f352193cd1"
+    "mtime": 1796688994.1308548,
+    "seen": 1796695402.8061206,
+    "ast_hash": "80e3b641fbe230dd79735f125f3b6f64",
+    "semantic_hash": ""
   },
   "scripts/behavior_map.py": {
-    "mtime": 1796480497.7075455,
-    "seen": 1796481554.205578,
-    "ast_hash": "0a8be51cca7308f410bc6c57cc0156b9",
-    "semantic_hash": "0a8be51cca7308f410bc6c57cc0156b9"
+    "mtime": 1796696647.188294,
+    "seen": 1796696894.2285373,
+    "ast_hash": "c1bede4e54d21f0a5e1ee613312ad851",
+    "semantic_hash": ""
   },
   "scripts/compare_install.py": {
     "mtime": 1796480497.7095466,
@@ -3960,10 +3954,10 @@
     "semantic_hash": ""
   },
   "scripts/inventory.py": {
-    "mtime": 1796480497.710545,
-    "seen": 1796481554.205605,
-    "ast_hash": "544914e28839d149a7f63c6ff5d49860",
-    "semantic_hash": "544914e28839d149a7f63c6ff5d49860"
+    "mtime": 1796696668.1207101,
+    "seen": 1796696894.2323027,
+    "ast_hash": "cde3066aae3e8e181dd4b0c3fb05599a",
+    "semantic_hash": ""
   },
   "scripts/modules.py": {
     "mtime": 1796480497.7115452,
@@ -3978,10 +3972,10 @@
     "semantic_hash": "677d701fd6e2d271d606aaeb4977a41e"
   },
   "scripts/test_behavior_map.py": {
-    "mtime": 1796480497.7115452,
-    "seen": 1796481554.2056224,
-    "ast_hash": "6b37782e5017f27894733a77988d41bb",
-    "semantic_hash": "6b37782e5017f27894733a77988d41bb"
+    "mtime": 1796679315.7994468,
+    "seen": 1796695402.8121245,
+    "ast_hash": "2a790ac6c00d51d833681b80e9f925e5",
+    "semantic_hash": ""
   },
   "scripts/test_compare_install.py": {
     "mtime": 1796480497.7125447,
@@ -3990,10 +3984,10 @@
     "semantic_hash": ""
   },
   "scripts/test_inventory.py": {
-    "mtime": 1796480497.7135446,
-    "seen": 1796481554.2056353,
-    "ast_hash": "9a508285cc9963e05a91341c1cce89e7",
-    "semantic_hash": "9a508285cc9963e05a91341c1cce89e7"
+    "mtime": 1796679316.512578,
+    "seen": 1796695402.8134024,
+    "ast_hash": "b256e5328c267c091474cad76bc0be26",
+    "semantic_hash": ""
   },
   "scripts/test_modules.py": {
     "mtime": 1796480497.7145445,
@@ -4044,9 +4038,9 @@
     "semantic_hash": "34028b55ddccfc1b7f21e5ac0c41bf4b"
   },
   "erp/engineering/src/main/kotlin/erp/engineering/application/RouteSteps.kt": {
-    "mtime": 1796480617.1055145,
-    "seen": 1796481554.2048075,
-    "ast_hash": "0743cf49e5539df28aae12d478422109",
+    "mtime": 1796658824.509992,
+    "seen": 1796670627.7451494,
+    "ast_hash": "fba4ed341da8c859d88dd395c4ff35f0",
     "semantic_hash": ""
   },
   "frontend/packages/engineering/src/components/SectorSteps.ts": {
@@ -4611,6 +4605,474 @@
     "mtime": 1795558448.4017227,
     "seen": 1796481554.2059124,
     "ast_hash": "afce622dc439c7f93ed8c610969a6b41",
+    "semantic_hash": ""
+  },
+  ".github/workflows/ai-review.yml": {
+    "mtime": 1796648462.0205798,
+    "seen": 1796670627.7293122,
+    "ast_hash": "f8589abed8abd7477c40d0ce519f0153",
+    "semantic_hash": ""
+  },
+  "detekt-layers.yml": {
+    "mtime": 1796646631.3347886,
+    "seen": 1796670627.7309628,
+    "ast_hash": "e9e379812cd63dc0377565ac6dabd32c",
+    "semantic_hash": ""
+  },
+  "erp/app/src/test/detekt/erp/stock/adapters/persistence/MagicFixture.kt": {
+    "mtime": 1796646631.426022,
+    "seen": 1796670627.7322414,
+    "ast_hash": "c031b1db0bfd231ac2c6537da615b6cc",
+    "semantic_hash": ""
+  },
+  "erp/app/src/test/detekt/erp/stock/application/LayersFixture.kt": {
+    "mtime": 1796645819.3437893,
+    "seen": 1796670627.732245,
+    "ast_hash": "6dbd031cc1ef3a9c7f797ef2dd787f5a",
+    "semantic_hash": ""
+  },
+  "erp/app/src/test/kotlin/erp/CommandRacesTest.kt": {
+    "mtime": 1796679314.095002,
+    "seen": 1796695402.7228005,
+    "ast_hash": "f5f680938ef3a0276a9550b51927356d",
+    "semantic_hash": ""
+  },
+  "erp/app/src/test/kotlin/erp/harness/KotlinText.kt": {
+    "mtime": 1796646485.2498858,
+    "seen": 1796670627.738875,
+    "ast_hash": "f5f0aa76fed1540045d6395844e1dbb8",
+    "semantic_hash": ""
+  },
+  "erp/app/src/test/kotlin/erp/harness/LoopCalls.kt": {
+    "mtime": 1796687788.7862308,
+    "seen": 1796695402.7298915,
+    "ast_hash": "15411cfa6d95ddb1cbae940313c71be8",
+    "semantic_hash": ""
+  },
+  "erp/app/src/test/kotlin/erp/harness/QueryChecks.kt": {
+    "mtime": 1796687726.1275816,
+    "seen": 1796695402.7298963,
+    "ast_hash": "178ef64e439e810fb2a4d58efc303aaf",
+    "semantic_hash": ""
+  },
+  "erp/app/src/test/kotlin/erp/harness/QueryLog.kt": {
+    "mtime": 1796687726.1280806,
+    "seen": 1796695402.729898,
+    "ast_hash": "d8098f4fc61ddeb09271539ef8fa665b",
+    "semantic_hash": ""
+  },
+  "erp/app/src/test/kotlin/erp/harness/Races.kt": {
+    "mtime": 1796646345.4571395,
+    "seen": 1796670627.7388868,
+    "ast_hash": "d8a864031553ea285a1703a16d7e39f7",
+    "semantic_hash": ""
+  },
+  "erp/app/src/test/kotlin/erp/harness/Racing.kt": {
+    "mtime": 1796679314.09802,
+    "seen": 1796695402.7301307,
+    "ast_hash": "169925b9a412e9df4e3b7605aef3df5b",
+    "semantic_hash": ""
+  },
+  "erp/app/src/test/kotlin/erp/stock/application/LoopFixture.kt": {
+    "mtime": 1796679320.8499658,
+    "seen": 1796695402.7324836,
+    "ast_hash": "e9ee6601ade1b8514ac054b8e1c44dc9",
+    "semantic_hash": ""
+  },
+  "erp/dashboard/src/main/kotlin/erp/dashboard/domain/PanelWaits.kt": {
+    "mtime": 1796662897.7135587,
+    "seen": 1796670627.7441037,
+    "ast_hash": "153a8e4208557073d320df11fbf81586",
+    "semantic_hash": ""
+  },
+  "erp/dashboard/src/test/kotlin/erp/dashboard/domain/PanelWaitsTest.kt": {
+    "mtime": 1796662867.0213392,
+    "seen": 1796670627.7443585,
+    "ast_hash": "9ed423991907880eec89734e4579cc5b",
+    "semantic_hash": ""
+  },
+  "erp/planning/src/main/kotlin/erp/planning/domain/AssemblyRules.kt": {
+    "mtime": 1796657698.6103406,
+    "seen": 1796670627.747457,
+    "ast_hash": "51955a4a03b16b73b2a7c1d0ae680105",
+    "semantic_hash": ""
+  },
+  "erp/planning/src/main/kotlin/erp/planning/domain/RestockQuery.kt": {
+    "mtime": 1796679360.5228157,
+    "seen": 1796695402.739914,
+    "ast_hash": "b570f8fd8b97356a342ae0a9330f6eb1",
+    "semantic_hash": ""
+  },
+  "erp/production/src/main/kotlin/erp/production/domain/ProductionView.kt": {
+    "mtime": 1796688994.0975876,
+    "seen": 1796695402.742276,
+    "ast_hash": "0a31daddf1f16b4ddc1f951cdba02065",
+    "semantic_hash": ""
+  },
+  "erp/stock/src/main/kotlin/erp/stock/domain/FinishedDebit.kt": {
+    "mtime": 1796682339.1934159,
+    "seen": 1796695402.746437,
+    "ast_hash": "c8ec3f0c58365e0e8a933e840537e174",
+    "semantic_hash": ""
+  },
+  "erp/stock/src/main/kotlin/erp/stock/domain/FinishedOpening.kt": {
+    "mtime": 1796660564.5787,
+    "seen": 1796670627.7520173,
+    "ast_hash": "66e62de9f75682d16a231290fd79a61f",
+    "semantic_hash": ""
+  },
+  "erp/stock/src/main/kotlin/erp/stock/domain/ReservableAccount.kt": {
+    "mtime": 1796688994.124645,
+    "seen": 1796695402.7466676,
+    "ast_hash": "9fbbb07c93a82df4825fefd58c9125e5",
+    "semantic_hash": ""
+  },
+  "frontend/tests/lint-rules.test.ts": {
+    "mtime": 1796682337.8340054,
+    "seen": 1796695402.7856605,
+    "ast_hash": "30312b2a83456e82a663ad6274c04eee",
+    "semantic_hash": ""
+  },
+  "platform/access/src/main/kotlin/erp/access/adapters/persistence/JdbcAuthorities.kt": {
+    "mtime": 1796656734.5637956,
+    "seen": 1796670627.8101265,
+    "ast_hash": "e0d2415a7f477002ad57cb3d9e00f62e",
+    "semantic_hash": ""
+  },
+  "platform/access/src/main/kotlin/erp/access/domain/IdentityChange.kt": {
+    "mtime": 1796683330.104134,
+    "seen": 1796695402.8006356,
+    "ast_hash": "d8a85b67ad074f55e80860ebe61ae849",
+    "semantic_hash": ""
+  },
+  "platform/access/src/main/kotlin/erp/access/domain/Workstation.kt": {
+    "mtime": 1796665311.8437493,
+    "seen": 1796670627.8117588,
+    "ast_hash": "787d0869525b7192ad43d4e6f63003cb",
+    "semantic_hash": ""
+  },
+  "platform/kernel/src/main/kotlin/erp/shared/kernel/FilteredQuery.kt": {
+    "mtime": 1796663808.7651365,
+    "seen": 1796670627.8130107,
+    "ast_hash": "19e938da0e4fafe1c2f03243caa1b264",
+    "semantic_hash": ""
+  },
+  "platform/kernel/src/test/kotlin/erp/FilteredQueryTest.kt": {
+    "mtime": 1796663808.7656374,
+    "seen": 1796670627.8135035,
+    "ast_hash": "75d2c1d37298659fb6e8b1d118cceb5e",
+    "semantic_hash": ""
+  },
+  "scripts/ai_review.py": {
+    "mtime": 1796648439.938411,
+    "seen": 1796670627.8164902,
+    "ast_hash": "ae0909b6d0446d69c9999ee90efbfb93",
+    "semantic_hash": ""
+  },
+  "scripts/test_ai_review.py": {
+    "mtime": 1796648445.9978464,
+    "seen": 1796670627.8226805,
+    "ast_hash": "ebf34da90109f384bd12bf64355b0057",
+    "semantic_hash": ""
+  },
+  "docs/adr/0013-harness-confere-o-comportamento.md": {
+    "mtime": 1796688994.0489824,
+    "seen": 1796695402.8195386,
+    "ast_hash": "be73e08644542a61d761d18d09708a1e",
+    "semantic_hash": ""
+  },
+  "docs/plano-volta-ao-10.md": {
+    "mtime": 1796667319.053834,
+    "seen": 1796670627.8345594,
+    "ast_hash": "253f81ffd9303b82ae6e3f901d99d810",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/roteiro.md": {
+    "mtime": 1796656939.511037,
+    "seen": 1796670627.8404515,
+    "ast_hash": "070753a47a7e93337d1be078c2bec169",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/01-engenharia-inicio.jpg": {
+    "mtime": 1796655443.1009426,
+    "seen": 1796670627.8488424,
+    "ast_hash": "8c13c69edb94f91ba6113b5c584a1c5a",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/02-novo-abre-cadastros.jpg": {
+    "mtime": 1796655451.8259332,
+    "seen": 1796670627.848845,
+    "ast_hash": "b63a224fa9b5086137811e044eb7e79c",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/03-tipo-peca-preenchido.jpg": {
+    "mtime": 1796655457.8222215,
+    "seen": 1796670627.848847,
+    "ast_hash": "5554d77bf009c9fb0d32d7005a1bc087",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/04-peca-salva.jpg": {
+    "mtime": 1796655464.38143,
+    "seen": 1796670627.8488486,
+    "ast_hash": "74e0f88675185d7c9281d6aa38d30042",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/05-vila2-produto-preenchido.jpg": {
+    "mtime": 1796655591.804095,
+    "seen": 1796670627.8488512,
+    "ast_hash": "ead257149b7a3598b38ad95aead997a2",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/06-vila2-salvo-composicao-abre.jpg": {
+    "mtime": 1796655598.7797103,
+    "seen": 1796670627.8488529,
+    "ast_hash": "54dee98594d01f02d8174177a300b454",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/07-vila2-composicao-peca-1-vazia.jpg": {
+    "mtime": 1796655601.7434778,
+    "seen": 1796670627.8488543,
+    "ast_hash": "ba9bc1e3a5370f433b0d54d0e660b308",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/08-vila2-sem-composicao-botao-criar.jpg": {
+    "mtime": 1796655726.4072125,
+    "seen": 1796670627.8488557,
+    "ast_hash": "bf30482cd255e374c8631db55a96a99a",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/09-composicao-link-cadastrar-peca.jpg": {
+    "mtime": 1796655740.572723,
+    "seen": 1796670627.8488576,
+    "ast_hash": "c5e2da9705b0d3be55a17ea5736f300b",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/10-painel-abre-no-tipo-peca.jpg": {
+    "mtime": 1796655740.572723,
+    "seen": 1796670627.8488595,
+    "ast_hash": "03695b312a46ad7d16eb5f7174b67045",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/11-peca-chale-preenchida.jpg": {
+    "mtime": 1796655750.6327734,
+    "seen": 1796670627.8488615,
+    "ast_hash": "cb2fd398334b53b9b067ba67a7367786",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/12-peca-chale-salva.jpg": {
+    "mtime": 1796655750.6317735,
+    "seen": 1796670627.8488631,
+    "ast_hash": "90eb891ac79060f00d31439f4168e000",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/13-composicao-continua-aberta.jpg": {
+    "mtime": 1796655757.9965715,
+    "seen": 1796670627.848865,
+    "ast_hash": "425911da59ea9359504d30788e249d2f",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/14-busca-peca-do-kit.jpg": {
+    "mtime": 1796655811.4025855,
+    "seen": 1796670627.8488667,
+    "ast_hash": "a6bf591176d205d4a5d65c8ddba6c002",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/15-peca-escolhida-corte-laser-marcada.jpg": {
+    "mtime": 1796655816.2398865,
+    "seen": 1796670627.8488686,
+    "ast_hash": "d784932f3bcbdbde4da202a44016a198",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/16-nova-etapa-digitada.jpg": {
+    "mtime": 1796655822.3869467,
+    "seen": 1796670627.8488698,
+    "ast_hash": "b880405aa679a47bba004762f90e4bb2",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/17-nova-etapa-incluida.jpg": {
+    "mtime": 1796655822.3874454,
+    "seen": 1796670627.8488715,
+    "ast_hash": "eeb8ea47f120730f94eaaef3aba03130",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/18-pintura-entra-em-primeiro.jpg": {
+    "mtime": 1796655825.985351,
+    "seen": 1796670627.848873,
+    "ast_hash": "a02ada924568e010721e98e4b221923d",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/19-emb-parcial-incluida.jpg": {
+    "mtime": 1796655832.5998173,
+    "seen": 1796670627.848875,
+    "ast_hash": "04d5a2bac775bf9bf0663644fcd3bf83",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/20-ordem-corrigida-com-setas.jpg": {
+    "mtime": 1796655844.9717796,
+    "seen": 1796670627.8488765,
+    "ast_hash": "5cca9837c8fb94f29902e65e93f762ea",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/21-minutos-por-etapa-vazios.jpg": {
+    "mtime": 1796655916.4637883,
+    "seen": 1796670627.848878,
+    "ast_hash": "9d88c5c0aeee8a6adbd46112e9bd2af8",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/22-parametros-de-corte-abertos.jpg": {
+    "mtime": 1796655920.910848,
+    "seen": 1796670627.848879,
+    "ast_hash": "6a34622749584e5755fbe2cc1a0fc1f8",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/23-corte-calculado-pelo-rendimento.jpg": {
+    "mtime": 1796655928.9990618,
+    "seen": 1796670627.848881,
+    "ast_hash": "f962c0594fc931774c2bd5d1eb7b1b87",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/24-minutos-das-demais-etapas.jpg": {
+    "mtime": 1796655937.3245134,
+    "seen": 1796670627.8488824,
+    "ast_hash": "de6b371c63ec54bd018a04f21a60b62e",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/25-botoes-salvar-rascunho-e-publicar.jpg": {
+    "mtime": 1796656020.1734514,
+    "seen": 1796670627.8488839,
+    "ast_hash": "38f837ec167c46c85b60fe1796d89be2",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/26-depois-de-salvar-sem-confirmacao.jpg": {
+    "mtime": 1796656023.6813686,
+    "seen": 1796670627.8488853,
+    "ast_hash": "2e3c8b418f17d9e6af00dc31291bc421",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/27-pagina-recarregada.jpg": {
+    "mtime": 1796656038.6122823,
+    "seen": 1796670627.8488867,
+    "ast_hash": "a2e07de576c043230ae105149297b012",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/28-rascunho-volta-ao-escolher-produto.jpg": {
+    "mtime": 1796656042.9677103,
+    "seen": 1796670627.8488884,
+    "ast_hash": "3c9f9e9e3d8e15d480c4ee41ef7ebed7",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/29-rascunho-volta-completo.jpg": {
+    "mtime": 1796656045.442419,
+    "seen": 1796670627.8488896,
+    "ast_hash": "a9611c8b62f13a2f658fee36c2cbc273",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/30-peca-2-adicionada-sem-etapas-novas.jpg": {
+    "mtime": 1796656089.916863,
+    "seen": 1796670627.848892,
+    "ast_hash": "0241ca43d1af3b16b1438988682e454e",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/31-peca-2-casinha-com-etapas.jpg": {
+    "mtime": 1796656103.7081025,
+    "seen": 1796670627.8488932,
+    "ast_hash": "814d1075de1c0d5a3b410314c4e012c2",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/32-peca-2-corte-e-minutos.jpg": {
+    "mtime": 1796656121.3200214,
+    "seen": 1796670627.8488948,
+    "ast_hash": "d03e4303de0e3bdc0e194f9c33995836",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/33-ficha-publicada-v1.jpg": {
+    "mtime": 1796656344.7271879,
+    "seen": 1796670627.848896,
+    "ast_hash": "169cb70ad78a27604a5a60d653af426d",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/34-material-1-tipo-materia-prima.jpg": {
+    "mtime": 1796656911.147758,
+    "seen": 1796670627.8488972,
+    "ast_hash": "f7fa0e9eb23b99e2aba65e315b7cfacd",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/35-placa-branca-0-07-por-kit.jpg": {
+    "mtime": 1796656924.348088,
+    "seen": 1796670627.8488991,
+    "ast_hash": "1aa2d9864296328a80fd8eea93de5056",
+    "semantic_hash": ""
+  },
+  "output/passo-a-passo-engenharia/36-ficha-v2-com-placa.jpg": {
+    "mtime": 1796656933.0773191,
+    "seen": 1796670627.8489008,
+    "ast_hash": "3d2f9dd0eb63272414675055ae36822f",
+    "semantic_hash": ""
+  },
+  "platform/access/src/main/kotlin/erp/access/domain/Authority.kt": {
+    "mtime": 1796686038.0220551,
+    "seen": 1796695402.8006332,
+    "ast_hash": "659f1048d41db2723e5ab6702b7b8168",
+    "semantic_hash": ""
+  },
+  "platform/access/src/main/kotlin/erp/access/domain/PermissionCatalog.kt": {
+    "mtime": 1796679315.415126,
+    "seen": 1796695402.8006375,
+    "ast_hash": "d637bfafeaf356373932d20f6b96bcee",
+    "semantic_hash": ""
+  },
+  "erp/costs/src/test/kotlin/erp/SaleOutcomeTest.kt": {
+    "mtime": 1796679316.059112,
+    "seen": 1796695402.7346337,
+    "ast_hash": "94b7ac8bd8e8e2f2701d8f7aed5b535d",
+    "semantic_hash": ""
+  },
+  "output/plano-card-composicao.md": {
+    "mtime": 1796672428.0904987,
+    "seen": 1796673195.0386858,
+    "ast_hash": "01254f3f44326e945cdc4723c6e03dbb",
+    "semantic_hash": ""
+  },
+  "erp/app/src/test/kotlin/erp/harness/RaceRoutes.kt": {
+    "mtime": 1796684712.2554932,
+    "seen": 1796695402.7299001,
+    "ast_hash": "97a74618e3ebf186f9cfe66812bce694",
+    "semantic_hash": ""
+  },
+  "erp/app/src/test/kotlin/erp/stock/adapters/persistence/JdbcLoopFixture.kt": {
+    "mtime": 1796687847.1246364,
+    "seen": 1796695402.731779,
+    "ast_hash": "a4e68b67c84eba360d6fd2bc4996f4df",
+    "semantic_hash": ""
+  },
+  "erp/dashboard/src/main/kotlin/erp/dashboard/application/ReportGate.kt": {
+    "mtime": 1796681100.3420942,
+    "seen": 1796695402.7348974,
+    "ast_hash": "46383be7a2a5cc14d6f9370b26a07e9e",
+    "semantic_hash": ""
+  },
+  "erp/stock/src/test/kotlin/erp/stock/application/MaterialWindowQueryTest.kt": {
+    "mtime": 1796688994.125645,
+    "seen": 1796695402.7466695,
+    "ast_hash": "5a4714b22799e787f94f6e1a73e09e4b",
+    "semantic_hash": ""
+  },
+  "frontend/tests/support/checkNotNull.ts": {
+    "mtime": 1796682337.7448764,
+    "seen": 1796695402.7880354,
+    "ast_hash": "0de4dcb685bb37b59551d66aed6c7e9b",
+    "semantic_hash": ""
+  },
+  "platform/web/src/test/kotlin/erp/shared/web/ReadLimitsTest.kt": {
+    "mtime": 1796684801.2786367,
+    "seen": 1796695402.8061173,
+    "ast_hash": "cdbcaa7219869a5718fa83c85f165b11",
+    "semantic_hash": ""
+  },
+  "docs/qa/volta-ao-10.md": {
+    "mtime": 1796695489.0276327,
+    "seen": 1796696894.283784,
+    "ast_hash": "3605966ba2280ccb97b20849d2780679",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

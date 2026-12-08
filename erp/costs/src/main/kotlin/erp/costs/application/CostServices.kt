@@ -1,9 +1,11 @@
 package erp.costs.application
 
 import erp.access.api.AuditedOperation
+import erp.access.api.Authorizer
 import erp.access.api.Correction
 import erp.access.api.CorrectionAudit
 import erp.access.api.OperationAudit
+import erp.access.api.Permission
 import erp.access.api.PlantLock
 import erp.costs.api.InternalCostEstimated
 import erp.costs.api.StageRatesChanged
@@ -26,11 +28,10 @@ import erp.purchasing.api.PriceMethod
 import erp.purchasing.api.PurchasePrices
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
-import erp.shared.kernel.conflict
-import erp.shared.kernel.ensureNoConflict
+import erp.shared.kernel.forbidden
 import erp.shared.kernel.keyed
 import erp.shared.kernel.notFound
 import erp.shared.kernel.plain
@@ -82,7 +83,7 @@ class CostingService(
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun simulate(group: GroupId, plant: PlantId, product: UUID, version: Int, input: Estimate, visible: CostFields): Quote {
         val sheet = sheets.sheet(group, product, version)
-        val materials = sheet.materials.map { RoutedMaterial(it.materialId, it.name, it.unitCode, Quantity.of(it.perKit)) }
+        val materials = sheet.materials.map { RoutedMaterial(it.materialId, it.name, it.unitCode, it.perKit) }
         val method = keyed<PriceMethod>(input.method)
         val ids = materials.map { it.materialId }.toSet()
         // Sem custos visíveis a simulação não lê compras nem estoque: nenhum valor derivado deles chega à resposta.
@@ -92,7 +93,11 @@ class CostingService(
         return CostSimulation.quote(materials, sheet.steps(), sheet.stageMinutes, input, unitCosts, visible)
     }
 
-    fun rates(plant: PlantId): Map<String, String> = rates.stored(plant).mapValues { it.value.toPlainString() }
+    /** Taxas gravadas da fábrica; quem não vê custos ([visible]) recebe a lista vazia, sem consulta. */
+    fun rates(plant: PlantId, visible: CostFields): Map<String, String> {
+        if (!visible.costs) return emptyMap()
+        return rates.stored(plant).mapValues { it.value.toPlainString() }
+    }
 
     /**
      * Só grava e audita as taxas que mudaram: calcular de novo com os mesmos valores não deixa rastro. O bloqueio da
@@ -117,26 +122,35 @@ class CostingService(
 @Service
 class InternalCostLedger(private val costs: InternalCostRepository, private val stock: InternalProductionStock) : InternalCostGate {
     override fun requireEstimate(plant: PlantId, order: UUID) {
-        if (costs.find(plant, order) == null) conflict("Registre a estimativa de custo e sua origem antes da conferência")
+        InternalCost.beforeReceipt(costs.find(plant, order))
     }
 
     /** O custo real integral vem da conferência de Custos; a unidade usa somente o volume aproveitável. */
-    override fun finalize(plant: PlantId, order: UUID, total: String?) {
-        val amount = InternalCost.total(total)
-        val current = costs.find(plant, order) ?: conflict("Registre a estimativa antes de encerrar esta OS")
-        if (current.finalizes(amount, stock.consumptions(plant, order).isNotEmpty())) costs.finalize(plant, order, amount.amount)
+    override fun finalize(plant: PlantId, order: UUID, total: Money) {
+        val current = InternalCost.beforeClosing(costs.find(plant, order))
+        if (current.finalizes(total, stock.consumptions(plant, order).isNotEmpty())) costs.finalize(plant, order, total.amount)
     }
 }
 
 /** Custo das OS de intermediário: estimativa antes da conferência e valorização dos lotes recebidos. */
 @Service
 class InternalCostService(
+    private val authorizer: Authorizer,
     private val costs: InternalCostRepository,
     private val stock: InternalProductionStock,
     private val orders: ProductionOrders,
     private val audit: CorrectionAudit,
     private val events: ApplicationEventPublisher,
 ) {
+    /** Conta sem política gerenciada precisa de Custos; com política, precisa abrir as OS na fábrica inteira e ver o custo delas. */
+    fun requireReader(actor: Actor, plant: PlantId) {
+        if (!authorizer.managed(actor, plant)) {
+            authorizer.require(actor, Permission.COSTS_OPEN, plant)
+        } else if (!authorizer.unitScope(actor, Permission.ORDERS_OPEN, plant).allowsField(Permission.ORDERS_COSTS)) {
+            forbidden()
+        }
+    }
+
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun read(plant: PlantId, order: UUID): InternalValuation {
         requireInternal(orders.get(plant, order))
@@ -153,7 +167,7 @@ class InternalCostService(
         if (existing != null) {
             existing.requireSameEstimate(unitCost, source)
         } else {
-            ensureNoConflict(order.closedAt == null) { "A OS está encerrada" }
+            InternalCost.requireOpen(order.closedAt)
             costs.insert(plant, id, unitCost, source, actor)
             events.publishEvent(InternalCostEstimated(plant, id))
         }
@@ -165,8 +179,8 @@ class InternalCostService(
     fun correctEstimate(plant: PlantId, id: UUID, input: InternalEstimate, reason: Reason, actor: Actor): InternalValuation {
         val order = orders.lock(plant, id)
         requireInternal(order)
-        ensureNoConflict(order.closedAt == null) { "A OS está encerrada" }
-        val existing = costs.find(plant, id) ?: conflict("Registre a estimativa antes de corrigi-la")
+        InternalCost.requireOpen(order.closedAt)
+        val existing = InternalCost.beforeCorrection(costs.find(plant, id))
         val (unitCost, source) = InternalCost.estimate(input)
         if (existing.hasEstimate(unitCost, source)) return value(plant, id)
         costs.correctEstimate(plant, id, unitCost, source)
@@ -177,7 +191,7 @@ class InternalCostService(
 
     private fun value(plant: PlantId, order: UUID): InternalValuation {
         val receipts = stock.receipts(plant, order)
-        val uses = stock.consumptions(plant, order).map { LotUse(it.orderId, it.reportId, it.movementId, Quantity.of(it.quantity)) }
+        val uses = stock.consumptions(plant, order).map { LotUse(it.orderId, it.reportId, it.movementId, it.quantity) }
         return InternalCost.value(costs.find(plant, order), receipts.sumOf { it.quantity }, receipts.sumOf { it.lost }, uses)
     }
 

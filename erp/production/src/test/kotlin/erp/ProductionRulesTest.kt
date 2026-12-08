@@ -1,5 +1,8 @@
 package erp
 
+import erp.access.api.Permission
+import erp.access.api.RecordScope
+import erp.production.api.FinishedBalance
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
@@ -13,15 +16,21 @@ import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
+import erp.production.domain.StepTotal
 import erp.production.domain.recountConflict
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.GroupId
+import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
+import erp.stock.api.Separation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.math.BigDecimal
 import java.time.Instant
 import java.util.UUID
 
@@ -39,6 +48,13 @@ class ProductionRulesTest {
     private val intermediate = released.copy(output = output)
 
     private fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block)
+
+    @Test fun theBalanceOfAnOrderLeavesOutReceivedLostAndPartnerKits() {
+        val ten = Quantity.of(BigDecimal.TEN)
+        assertEquals(FinishedBalance(6, 3, ten, 1), FinishedBalance.of(10, 6, ten, 1))
+        assertEquals(FinishedBalance(6, 4, Quantity.of(BigDecimal.ONE)), FinishedBalance.of(10, 6, Quantity.of(BigDecimal.ONE)))
+        assertEquals(7L, released.receivable(withPartners = 3))
+    }
 
     @Test fun statusFollowsReleaseAndClosure() {
         assertEquals(OrderStatus.DRAFT, draft.status)
@@ -68,6 +84,28 @@ class ProductionRulesTest {
         assertTrue(intermediate.close("Lote concluído", "10.00", 0))
     }
 
+    /**
+     * Volta ao 10/10, 1.6 e 5.3: o intermediário grava o custo final ao encerrar, só quem vê o custo das OS o informa, e
+     * ele segue para Custos já como dinheiro, até o teto de documento.
+     */
+    @Test fun onlyWhoSeesOrderCostsClosesAnIntermediate() {
+        fun reading(costs: Boolean) = RecordScope(GroupId("g"), true, emptySet(), false) { field, _ ->
+            costs && field == Permission.ORDERS_COSTS.key
+        }
+        val sees = reading(costs = true)
+        assertEquals(Money.of("12.30".toBigDecimal()), intermediate.finalCost(sees, "12.3"))
+        assertEquals("100000000000.00", intermediate.finalCost(sees, "100000000000").toString())
+        for (bad in listOf(null, "1.234", "100000000000.01")) {
+            assertEquals(
+                "Informe o custo total apurado da OS em reais, até R$ 100 bilhões",
+                assertThrows<DomainError.Invalid> { intermediate.finalCost(sees, bad) }.message,
+            )
+        }
+        assertThrows<DomainError.Forbidden> { intermediate.finalCost(reading(costs = false), null) }
+        assertNull(released.finalCost(reading(costs = false), "12.3"))
+        assertNull(released.finalCost(sees, null))
+    }
+
     @Test fun materialsSumRepeatedLinesWithinLedgerPrecision() {
         val material = UUID.randomUUID()
         val unit = UUID.randomUUID()
@@ -76,7 +114,7 @@ class ProductionRulesTest {
             MaterialNeed(material, "MDF", unit, "PL", Quantity.of("0.5".toBigDecimal())),
         )
         val line = ProductionOrder.materials(needs, 4).single()
-        assertEquals("0.75" to "3", line.perKit to line.required)
+        assertEquals("0.75" to "3", line.perKit.toString() to line.required.toString())
         assertEquals("MDF" to "PL", line.name to line.unitCode)
         val tooPrecise = listOf(MaterialNeed(material, "MDF", unit, "PL", Quantity.of("0.0000001".toBigDecimal())))
         assertEquals(
@@ -87,6 +125,29 @@ class ProductionRulesTest {
         val part = UUID.randomUUID()
         assertEquals(part, released.partOf(0) { listOf(part) })
         assertEquals(part, released.copy(pieces = listOf(released.pieces[0].copy(partId = part))).partOf(0) { error("não consulta") })
+    }
+
+    /** Volta ao 10/10, 3.2: só a última etapa conta, somada por peça entre as OS; a OS antiga consulta a ficha uma vez. */
+    @Test fun completedPartsCountTheLastStepOfEachOrderByRegisteredPart() {
+        val (wheel, roof) = id() to id()
+        val routed = released.copy(
+            id = id(),
+            pieces = listOf(OrderPiece("Roda", 4, listOf("Corte", "Montagem"), wheel), OrderPiece("Teto", 1, listOf("Corte"), roof)),
+        )
+        val legacy = released.copy(id = id(), pieces = listOf(OrderPiece("Roda", 4, listOf("Corte"))))
+        assertFalse(routed.lacksPartIds())
+        assertTrue(legacy.lacksPartIds())
+        val progress = mapOf(
+            routed.id to listOf(StepTotal(routed.id, 0, 0, 40), StepTotal(routed.id, 0, 1, 12), StepTotal(routed.id, 1, 0, 3)),
+            legacy.id to listOf(StepTotal(legacy.id, 0, 0, 5)),
+        )
+        val asked = mutableListOf<UUID>()
+        val parts = ProductionOrder.completedParts(listOf(routed, legacy, released.copy(id = id())), progress) {
+            asked += it.id
+            listOf(wheel)
+        }
+        assertEquals(mapOf(wheel to 17L, roof to 3L), parts)
+        assertEquals(listOf(legacy.id), asked)
     }
 
     @Test fun kitReceiptsStayWithinTheBatchAndLeaveRoomForPartners() {
@@ -164,6 +225,25 @@ class ProductionRulesTest {
         conflict { ReceiptPolicy.acceptsIntermediate(intermediate.copy(closedAt = now), UUID.randomUUID(), 1, 0, emptyList()) }
     }
 
+    @Test fun aKitReceiptHasNoLossesAndAtLeastOneKit() {
+        ReceiptPolicy.requireKitEntry(quantity = 1, lost = 0)
+        assertEquals(
+            "Perdas nesta conferência exigem um intermediário na ficha",
+            assertThrows<DomainError.Invalid> { ReceiptPolicy.requireKitEntry(quantity = 1, lost = 1) }.message,
+        )
+        assertEquals(
+            "Informe um número inteiro a partir de 1",
+            assertThrows<DomainError.Invalid> { ReceiptPolicy.requireKitEntry(quantity = 0, lost = 0) }.message,
+        )
+    }
+
+    @Test fun uncheckedKitsAreTheRoutingAndTheSeparationsLessWhatWasCheckedInternally() {
+        // Separação cancelada conta só o que chegou a montar: 6 + (5 + 3) - (10 - 4) = 8.
+        val separations = listOf(Separation(id(), 5, 2, cancelled = false), Separation(id(), 4, 3, cancelled = true))
+        assertEquals(8L, ReceiptPolicy.unchecked(received = 10, returned = 4, separations, finished = 6))
+        assertEquals(6L, ReceiptPolicy.unchecked(received = 0, returned = 0, emptyList(), finished = 6))
+    }
+
     @Test fun recountIsAppliedOrHeldByTheAvailableBalance() {
         val line = ReceiptRevision(UUID.randomUUID(), 10, 8, 2)
         val raised = KitRecount.open(line, 2, 9, "Achados", receivedTotal = 8, capacity = 10, available = 0)
@@ -174,13 +254,17 @@ class ProductionRulesTest {
         )
         assertEquals(10, line.quantity)
         assertEquals(1, raised.delta)
+        assertEquals(listOf(true, 0), listOf(raised.adds(), raised.removed()))
         val held = KitRecount.open(line, 2, 5, "Quebra", receivedTotal = 8, capacity = 10, available = 2)
         assertEquals(RecountState.PENDING, held.state)
+        assertEquals(listOf(false, 3), listOf(held.adds(), held.removed()))
         assertEquals(RecountState.APPLIED, KitRecount.open(line, 2, 6, "Quebra", 8, 10, available = 2).state)
         conflict { KitRecount.open(line, 1, 9, "Achados", 8, 10, 0) }
         conflict { KitRecount.open(line, 2, 8, "Igual", 8, 10, 0) }
         conflict { KitRecount.open(line, 2, 11, "Acima", 8, 10, 0) }
         assertEquals(2, KitRecount.open(line, 2, 10, "No limite", 8, 10, 0).delta)
+        assertEquals(RecountState.PENDING, RecountState.parse("pending"))
+        assertEquals("Estado da correção inválido", assertThrows<DomainError.Invalid> { RecountState.parse("open") }.message)
 
         held.requireSameRequest(line.id, 2, 5, "Quebra")
         conflict { held.requireSameRequest(UUID.randomUUID(), 2, 5, "Quebra") }
@@ -208,9 +292,9 @@ class ProductionRulesTest {
         val cut = StageReport(id(), 0, 0, 60, null, "Operador", now, lost = 4)
         val execution = RoutingProgress.of(order, listOf(cut))
         val (laser, cleaning) = execution.pieces.single().steps
-        assertEquals("236", laser.available)
-        assertEquals("4", laser.lost)
-        assertEquals("60", cleaning.available)
+        assertEquals("236", laser.available.toString())
+        assertEquals("4", laser.lost.toString())
+        assertEquals("60", cleaning.available.toString())
         assertTrue(RoutingProgress.accepts(order, execution, id(), StageCommand(0, 1, 0, null, lost = 60)))
         val over = assertThrows<DomainError.Conflict> {
             RoutingProgress.accepts(order, execution, id(), StageCommand(0, 1, 50, null, lost = 11))

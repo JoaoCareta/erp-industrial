@@ -12,11 +12,13 @@ import erp.engineering.domain.Kind
 import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
+import erp.purchasing.api.PriceMethod
 import erp.purchasing.application.PurchaseService
 import erp.purchasing.domain.PurchaseOrder
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -38,6 +40,8 @@ class IndustrialCostingTest @Autowired constructor(
     private val group = "mundo-eduk"
     private val plant = "eduk"
     private val admin = Actor("local", "00000000-0000-4000-8000-000000000002")
+
+    private fun reais(text: String) = Money.of(text.toBigDecimal())
 
     private fun item(kind: Kind, name: String, category: UUID? = null, unit: UUID? = null): UUID = catalog.save(
         GroupId(group),
@@ -70,7 +74,7 @@ class IndustrialCostingTest @Autowired constructor(
         fun publish(first: PieceLine, plates: String): Int {
             val sheet = Sheet(listOf(first, roof), listOf(MaterialLine(material, unit, plates.toBigDecimal())))
             val draft = sheets.create(GroupId(group), product, sheet)
-            return sheets.publish(GroupId(group), product, draft.id, draft.revision, "Engenharia")
+            return sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"))
         }
         val v1 = publish(house, "0.5")
         val v2 = publish(house.copy(quantity = 4), "2")
@@ -107,11 +111,14 @@ class IndustrialCostingTest @Autowired constructor(
         )
 
         val original = quote(v1)
-        assertEquals(listOf(StageCost("Corte Laser", "3.5", "60", "3.50"), StageCost("Pintura", "0.6", "50", "0.50")), original.stages)
-        assertEquals("13.00", original.materials.single().unitCost)
-        assertEquals("6.50", original.materialTotal)
-        assertEquals("10.50", original.direct)
-        assertEquals("13.13", original.price)
+        assertEquals(
+            listOf(StageCost("Corte Laser", "3.5", "60", reais("3.50")), StageCost("Pintura", "0.6", "50", reais("0.50"))),
+            original.stages,
+        )
+        assertEquals(reais("13.00"), original.materials.single().unitCost)
+        assertEquals(reais("6.50"), original.materialTotal)
+        assertEquals(reais("10.50"), original.direct)
+        assertEquals(reais("13.13"), original.price)
         fun simulate(input: Estimate, fields: CostFields = CostFields.ALL) =
             costing.simulate(GroupId(group), PlantId(plant), product, v1, input, fields)
         val base = Estimate("average", listOf(StageRate("Corte Laser", rate = "60"), StageRate("Pintura", rate = "50")), "0")
@@ -120,7 +127,7 @@ class IndustrialCostingTest @Autowired constructor(
         assertEquals(null, industrial.price)
         assertEquals("", industrial.channel)
         val withFee = base.copy(channel = "Loja", commission = "15", tax = "5", margin = "0", fixedFee = "4.00")
-        assertEquals("18.13", simulate(withFee).price)
+        assertEquals(reais("18.13"), simulate(withFee).price)
         val hidden = simulate(withFee, CostFields(costs = false, prices = true, margin = true))
         assertEquals(listOf(null), hidden.materials.map { it.amount })
         assertEquals(listOf(null, null), hidden.stages.map { it.amount })
@@ -133,18 +140,37 @@ class IndustrialCostingTest @Autowired constructor(
         )) {
             assertThrows<DomainError.Invalid> { simulate(invalid) }
         }
-        assertEquals("14.00", quote(v1, "last").materials.single().unitCost)
-        assertEquals("31.50", quote(v2).direct)
+        assertEquals(reais("14.00"), quote(v1, "last").materials.single().unitCost)
+        assertEquals(reais("31.50"), quote(v2).direct)
 
         purchases.reverse(GroupId(group), PlantId(plant), newest, admin)
         purchases.reverse(GroupId(group), PlantId(plant), newest, admin)
         for (method in listOf("average", "last")) {
             val corrected = quote(v1, method)
-            assertEquals("10.00", corrected.materials.single().unitCost)
-            assertEquals("5.00", corrected.materialTotal)
-            assertEquals("4.00", corrected.labor)
-            assertEquals("9.00", corrected.direct)
-            assertEquals("11.25", corrected.price)
+            assertEquals(reais("10.00"), corrected.materials.single().unitCost)
+            assertEquals(reais("5.00"), corrected.materialTotal)
+            assertEquals(reais("4.00"), corrected.labor)
+            assertEquals(reais("9.00"), corrected.direct)
+            assertEquals(reais("11.25"), corrected.price)
         }
+    }
+
+    /** Volta ao 10/10, 3.10: a última compra de cada material vem do banco; a estornada cede o lugar à anterior do mesmo material. */
+    @Test fun lastCostIsTheNewestStandingPurchaseOfEachMaterial() {
+        val unit = item(Kind.UNIT, "Peça")
+        val category = item(Kind.CATEGORY, "Ferragem")
+        val materials = (1..3).map { item(Kind.MATERIAL, "Parafuso $it", category, unit) }
+        fun buy(material: UUID, date: String, amount: String) = purchases.record(
+            GroupId(group),
+            PlantId(plant),
+            PurchaseOrder.of(UUID.randomUUID(), material, unit, "2".toBigDecimal(), amount, LocalDate.parse(date), "Ferragista"),
+            admin,
+        ).id
+        buy(materials[0], "2026-11-20", "10.00")
+        buy(materials[0], "2026-11-25", "12.00")
+        buy(materials[1], "2026-11-20", "20.00")
+        purchases.reverse(GroupId(group), PlantId(plant), buy(materials[1], "2026-11-25", "30.00"), admin)
+        val costs = purchases.unitCosts(PlantId(plant), PriceMethod.LAST, materials.toSet())
+        assertEquals(mapOf(materials[0] to "6", materials[1] to "10"), costs.mapValues { it.value.toString() })
     }
 }

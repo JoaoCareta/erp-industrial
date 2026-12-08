@@ -1,9 +1,12 @@
 package erp.production.domain
 
+import erp.access.api.RecordScope
 import erp.production.api.Execution
 import erp.production.api.OrderView
 import erp.production.api.ProtectedField
 import erp.production.api.StageSectors
+import erp.shared.kernel.DomainError
+import erp.shared.kernel.forbidden
 
 /**
  * Recorte de OS e execuções pelos setores que uma pessoa alcança num módulo (`orders`, `board` ou `dashboard`).
@@ -26,6 +29,21 @@ class StageProjection(
     fun allowsField(key: ProtectedField, stage: String) = field(key, sector(stage))
 
     fun permits(stage: String) = unrestricted || sectors.allows(stage, allowed)
+
+    /**
+     * O setor da etapa que [command] aponta, com a leitura [reading] e o apontamento [writing] da pessoa. Quem alcança só
+     * alguns setores aponta somente nas etapas desses setores, sem consumo de material da OS inteira. A etapa fora do roteiro
+     * é inválida para quem lê e aponta na fábrica inteira; para os demais, é negada como qualquer etapa fora do alcance.
+     */
+    fun reportSector(order: OrderView, command: StageCommand, reading: RecordScope, writing: RecordScope): String? {
+        val whole = reading.unrestricted && writing.unrestricted
+        val stage = order.pieces.getOrNull(command.pieceIndex)?.steps?.getOrNull(command.stepIndex)
+            ?: if (whole) throw DomainError.Invalid("Etapa ausente no roteiro da peça") else forbidden()
+        val outsideSector = !writing.unrestricted && !inSector(stage) { writing.allows(it) }
+        if (!permits(stage) || outsideSector) forbidden()
+        if (command.consumption != null && !whole) forbidden()
+        return sector(stage)
+    }
 
     /** Visão setorial guarda só as etapas permitidas; materiais, encerramento e intermediário valem para a OS inteira. */
     fun order(order: OrderView): OrderView? {

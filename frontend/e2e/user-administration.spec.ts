@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { addCatalogItem, loginToFactory } from "./catalog";
+import { checkNotNull } from "../tests/support/checkNotNull";
 
 test("um administrador cadastra outro administrador, que entra, e revoga seu perfil", async ({ page, browser }) => {
   test.slow();
@@ -30,7 +31,7 @@ test("um administrador cadastra outro administrador, que entra, e revoga seu per
   );
   expect(columns.length).toBeGreaterThan(1);
   expect(columns[0].icon).toBeDefined();
-  expect(columns[0].label).toBeGreaterThan(columns[0].icon!);
+  expect(columns[0].label).toBeGreaterThan(checkNotNull(columns[0].icon, "ícone da primeira coluna"));
   expect(columns.every((cell) => cell.icon === columns[0].icon && cell.label === columns[0].label)).toBeTruthy();
   await page.getByRole("button", { name: "Cadastrar usuário", exact: true }).click();
   await page.getByLabel("Nome", { exact: true }).fill(name);
@@ -232,7 +233,7 @@ for (const kind of ["nova", "existente"] as const) {
           };
           const row = ((await response.json()) as Row[]).find((r) => r.orderId === order.id);
           expect(row?.pieces.map((p) => p.name)).toEqual([order.name]);
-          return row!.pieces[0].steps[0].fields || [];
+          return checkNotNull(row, "linha da ordem").pieces[0].steps[0].fields || [];
         }
         expect(await record()).toContainEqual({ label: order.label, value: "R$ 55,90" });
         await grant("allow", "deny");

@@ -1,10 +1,15 @@
 package erp.dashboard.domain
 
 import erp.access.api.Permission
+import erp.access.api.RecordScope
+import erp.production.api.StageSectors
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.GroupId
 import erp.shared.kernel.stored
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -17,6 +22,46 @@ import java.time.ZoneId
 class DashboardRulesTest {
     private val day = LocalDate.parse("2026-11-02")
 
+    private fun scope(unrestricted: Boolean, vararg sectors: String, prices: Boolean = false) =
+        RecordScope(GroupId("g"), unrestricted, sectors.toSet(), false) { field, _ -> prices && field == Permission.DASHBOARD_PRICES.key }
+
+    /** Volta ao 10/10, 1.6: os tipos de evento do turno seguem os escopos do Painel, do Kanban e dos módulos de origem. */
+    @Test fun shiftKindsFollowTheDashboardTheBoardAndTheSourceScopes() {
+        val whole = scope(true)
+        val none = scope(false)
+        val cut = scope(false, "corte")
+        assertEquals(ShiftEventKind.entries.toSet(), visibleKinds(scope(true, prices = true), whole, whole, whole, whole))
+        assertEquals(setOf(ShiftEventKind.STAGE), visibleKinds(cut, cut, whole, whole, whole))
+        assertEquals(emptySet<ShiftEventKind>(), visibleKinds(whole, none, none, none, whole))
+        assertEquals(setOf(ShiftEventKind.ORDER, ShiftEventKind.FINISHED), visibleKinds(whole, none, whole, cut, whole))
+        assertEquals(setOf(ShiftEventKind.SALE), visibleKinds(whole, none, cut, whole, none))
+        assertEquals(setOf(ShiftEventKind.PURCHASE), visibleKinds(scope(true, prices = true), none, cut, cut, whole))
+        assertEquals(emptySet<ShiftEventKind>(), visibleKinds(scope(true, prices = true), none, cut, cut, cut))
+    }
+
+    /** Volta ao 10/10, 1.6: o apontamento de etapa e a coluna do Kanban só aparecem no setor que os dois escopos alcançam. */
+    @Test fun stagesShowOnlyWhereTheDashboardAndTheBoardReach() {
+        val whole = scope(true)
+        val none = scope(false)
+        val cut = scope(false, "corte")
+        assertTrue(reachesWholePlant(whole, whole))
+        assertFalse(reachesWholePlant(whole, cut))
+        assertFalse(reachesWholePlant(cut, whole))
+        assertTrue(ShiftEventKind.SALE.shownAt(null, cut, none))
+        assertTrue(ShiftEventKind.STAGE.shownAt("corte", cut, whole))
+        assertFalse(ShiftEventKind.STAGE.shownAt("pintura", cut, whole))
+        assertFalse(ShiftEventKind.STAGE.shownAt("corte", whole, none))
+        assertTrue(ShiftEventKind.STAGE.shownAt(null, whole, whole))
+        assertFalse(ShiftEventKind.STAGE.shownAt(null, cut, whole))
+        val sectors = StageSectors(listOf("corte" to "Corte"))
+        assertTrue(sectors.showsColumn("Corte", cut, cut))
+        assertFalse(sectors.showsColumn("Corte", cut, none))
+        assertFalse(sectors.showsColumn("Corte", none, cut))
+        assertFalse(sectors.showsColumn("Pintura", whole, cut))
+        assertTrue(sectors.showsColumn("Pintura", whole, whole))
+        assertFalse(sectors.showsColumn(null, whole, whole))
+    }
+
     @Test fun shiftPeriodUsesThePlantCalendarOrALegacyOffset() {
         val saoPaulo = ShiftPeriod.of(day, day, null) { ZoneId.of("America/Sao_Paulo") }
         assertEquals(LocalDateTime.parse("2026-11-02T03:00"), saoPaulo.start)
@@ -27,9 +72,9 @@ class DashboardRulesTest {
         assertThrows<DomainError.Invalid> { ShiftPeriod.of(day, day, -1081) { ZoneId.of("UTC") } }
         for (limit in listOf(1080, -1080)) assertEquals(day, ShiftPeriod.of(day, day, limit) { error("calendário não usado") }.from)
         assertThrows<DomainError.Invalid> { ShiftPeriod.of(day, day.minusDays(1), null) { ZoneId.of("UTC") } }
-        assertEquals(Permission.SALES_OPEN, ManagementMetric.parse("sales")?.readAction)
+        assertEquals(Permission.SALES_OPEN, ManagementMetric.parse("sales").readAction)
         assertEquals(listOf(Permission.DASHBOARD_PRICES, Permission.DASHBOARD_COSTS), ManagementMetric.entries.map { it.dashboardField })
-        assertNull(ManagementMetric.parse("stock"))
+        assertEquals("Métrica gerencial desconhecida", assertThrows<DomainError.Invalid> { ManagementMetric.parse("stock") }.message)
         assertEquals(listOf("sales", "outsourcing"), ManagementMetric.entries.map { it.toString() })
         assertEquals(listOf("order", "stage", "finished", "sale", "purchase"), ShiftEventKind.entries.map { it.toString() })
         assertEquals(ShiftEventKind.STAGE, stored<ShiftEventKind>(ShiftEventKind.STAGE.key))
@@ -40,5 +85,12 @@ class DashboardRulesTest {
         assertEquals(day.plusYears(1), ShiftPeriod.of(day, day.plusYears(1), null) { ZoneId.of("UTC") }.until)
         val error = assertThrows<DomainError.Invalid> { ShiftPeriod.of(day, day.plusYears(1).plusDays(1), null) { ZoneId.of("UTC") } }
         assertEquals("O período máximo é de 1 ano", error.message)
+    }
+
+    /** Volta ao 10/10, 4.8: a métrica gerencial exige o campo financeiro do Painel só da conta com política gerenciada. */
+    @Test fun onlyAManagedAccountNeedsTheDashboardField() {
+        assertEquals(Permission.DASHBOARD_PRICES, ManagementMetric.SALES.requiredField(managed = true))
+        assertEquals(Permission.DASHBOARD_COSTS, ManagementMetric.OUTSOURCING.requiredField(managed = true))
+        assertNull(ManagementMetric.SALES.requiredField(managed = false))
     }
 }

@@ -10,6 +10,7 @@ import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
 import erp.production.domain.StageCommand
+import erp.production.domain.StepTotal
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
@@ -31,19 +32,22 @@ data class NewOrder(
     val actor: Actor,
 )
 
-/** Progresso de uma linha do roteiro: OS, peça, etapa e quantidade apontada. */
-data class StepTotal(val order: UUID, val piece: Int, val step: Int, val amount: Long)
-
 interface OrderRepository {
     /** Até [limit] OS com número menor que [before], da mais nova para a mais antiga. */
     fun page(plant: PlantId, before: Long?, limit: Int): List<ProductionOrder>
 
     fun released(plant: PlantId): List<ProductionOrder>
 
+    /** As liberadas e abertas de [product] na [version] que ainda entregam kits, da mais nova para a mais antiga. */
+    fun assemblyChoices(plant: PlantId, product: UUID, version: Int): List<ProductionOrder>
+
     fun numbers(plant: PlantId, ids: Set<UUID>): Map<UUID, Long>
 
-    /** OS de montagem já liberadas, abertas ou encerradas. */
-    fun assemblyOrders(plant: PlantId): List<ProductionOrder>
+    /** As OS da fábrica entre [ids], liberadas ou não. */
+    fun orders(plant: PlantId, ids: Collection<UUID>): List<ProductionOrder>
+
+    /** As OS de montagem liberadas entre [ids]: quem pergunta já sabe quais têm apontamento. */
+    fun assemblyOrders(plant: PlantId, ids: Collection<UUID>): List<ProductionOrder>
 
     fun find(plant: PlantId, id: UUID, lock: Boolean): ProductionOrder?
 
@@ -77,6 +81,9 @@ interface StageReports {
 
 interface KitReceiptRepository {
     fun received(plant: PlantId, order: UUID): Int
+
+    /** A soma conferida de cada OS de [orders] que tem conferência. */
+    fun received(plant: PlantId, orders: Collection<UUID>): Map<UUID, Int>
 
     fun quantityOf(plant: PlantId, order: UUID, request: UUID): Int?
 

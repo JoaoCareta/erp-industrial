@@ -1,18 +1,26 @@
 package erp.production.domain
 
+import erp.access.api.Permission
+import erp.access.api.RecordScope
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
 import erp.production.api.OrderView
+import erp.shared.kernel.Caps
+import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
+import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.fitsMaterialLedger
-import erp.shared.kernel.plain
-import java.math.BigDecimal
+import erp.shared.kernel.forbidden
+import erp.shared.kernel.isMoneyText
 import java.time.Instant
 import java.util.UUID
+
+/** Progresso de uma linha do roteiro: OS, peça, etapa e quantidade apontada. */
+data class StepTotal(val order: UUID, val piece: Int, val step: Int, val amount: Long)
 
 /** Linha de material da ficha publicada, antes de multiplicar pelo lote. */
 data class MaterialNeed(val materialId: UUID, val name: String, val unitId: UUID, val unitCode: String, val perKit: Quantity)
@@ -46,6 +54,9 @@ data class ProductionOrder(
 
     val producesIntermediate get() = output != null
 
+    /** Kits que a OS ainda pode receber da fábrica: os encomendados menos os que estão com terceiros. */
+    fun receivable(withPartners: Long) = quantity - withPartners
+
     fun view() = OrderView(
         id, number, productId, productCode, productName, version, quantity, createdAt, releasedAt, pieces, materials,
         closedAt, closureReason, output, status,
@@ -68,19 +79,48 @@ data class ProductionOrder(
         return true
     }
 
+    /**
+     * O custo final que o intermediário grava ao encerrar, em reais até [Caps.DOCUMENT]; nulo para os demais produtos. Só
+     * quem vê o custo das OS ([reading]) o informa.
+     */
+    fun finalCost(reading: RecordScope, totalCost: String?): Money? {
+        if (!producesIntermediate) return null
+        if (!reading.allowsField(Permission.ORDERS_COSTS)) forbidden()
+        val text = ensureNotNull(totalCost?.takeIf { isMoneyText(it, Caps.DOCUMENT) }) {
+            "Informe o custo total apurado da OS em reais, até ${Caps.text(Caps.DOCUMENT)}"
+        }
+        return Money.of(text.toBigDecimal())
+    }
+
     /** Peça cadastrada de cada linha do roteiro. OS antigas sem `partId` recorrem à ficha publicada. */
     fun partOf(index: Int, legacy: () -> List<UUID?>): UUID = pieces[index].partId ?: checkNotNull(legacy()[index])
 
+    /** OS antiga, com alguma linha do roteiro sem a peça cadastrada: a peça vem da ficha publicada. */
+    fun lacksPartIds() = pieces.any { it.partId == null }
+
     companion object {
+        /**
+         * Peças que chegaram à última etapa do roteiro, somadas entre as [orders] por peça cadastrada. [progress] traz os
+         * apontamentos de cada OS; [legacy] dá as peças da ficha publicada de uma OS antiga.
+         */
+        fun completedParts(
+            orders: List<ProductionOrder>,
+            progress: Map<UUID, List<StepTotal>>,
+            legacy: (ProductionOrder) -> List<UUID?>,
+        ): Map<UUID, Long> = orders.flatMap { order ->
+            progress[order.id].orEmpty().filter { it.step == order.pieces[it.piece].steps.lastIndex }
+                .map { order.partOf(it.piece) { legacy(order) } to it.amount }
+        }.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }
+
         /** Soma as linhas repetidas de um material e calcula a necessidade do lote dentro da precisão do estoque. */
         fun materials(needs: List<MaterialNeed>, quantity: Int): List<OrderMaterial> = needs.groupBy { it.materialId }.map { (_, lines) ->
             val first = lines.first()
-            val perKit = lines.fold(Quantity.ZERO) { sum, line -> sum + line.perKit }.value
-            val required = perKit * quantity.toBigDecimal()
+            val perKit = lines.fold(Quantity.ZERO) { sum, line -> sum + line.perKit }
+            val required = perKit.value * quantity.toBigDecimal()
             ensureNoConflict(required.fitsMaterialLedger()) {
                 "A necessidade de ${first.name} excede a precisão do estoque. Revise a ficha ou o lote."
             }
-            OrderMaterial(first.materialId, first.name, first.unitId, first.unitCode, perKit.plain(), required.plain())
+            OrderMaterial(first.materialId, first.name, first.unitId, first.unitCode, perKit, Quantity.of(required))
         }
     }
 }

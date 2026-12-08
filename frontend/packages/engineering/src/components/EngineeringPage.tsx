@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { loadCatalog, loadSectorSteps, materialCatalogs, removeItem, saveItem } from "../api";
@@ -18,16 +18,15 @@ export function EngineeringPage() {
   const [catalog, setCatalog] = useState<{ kind: Kind; key: number } | null>(null);
   const [createdProduct, setCreatedProduct] = useState("");
   const [sectorSteps, setSectorSteps] = useState<string[]>([]);
-  const reload = async () => {
+  // Muda só com o cliente da unidade: o efeito abaixo recarrega o catálogo quando a unidade muda.
+  const reload = useCallback(async () => {
     const [catalog, steps] = await Promise.all([loadCatalog(api), loadSectorSteps(api)]);
     setAll(catalog);
     setSectorSteps(steps);
-  };
+  }, [api]);
   useEffect(() => {
     void run(reload);
-    // Recarrega só quando o cliente da unidade muda.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api]);
+  }, [run, reload]);
   // O erro da gravação volta ao painel; a releitura do catálogo segue o aviso da página.
   const save = async (kind: Kind, id: string, value: ItemValue & { photo?: PhotoChange }) => {
     const saved = await saveItem(api, kind, id, value);

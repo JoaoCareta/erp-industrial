@@ -6,6 +6,7 @@ import erp.shared.kernel.Login
 import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
+import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.keyed
 import java.text.Normalizer
 import java.util.Locale
@@ -41,13 +42,18 @@ class PersonInput(
         ensure(temporaryPassword == null || temporaryPassword.length in PASSWORD_MIN..PASSWORD_MAX) {
             "Use de $PASSWORD_MIN a $PASSWORD_MAX caracteres na senha temporária"
         }
-        ensure(trimmedName.length in 1..NAME_MAX) { "Nome inválido" }
+        ensure(trimmedName.length in 1..RECORD_NAME_MAX) { "Nome inválido" }
         ensure(trimmedLogin.isEmpty() || Login.valid(trimmedLogin)) {
-            "Use no login de 3 a ${Login.MAX} letras minúsculas sem acento, números, ponto, hífen ou sublinhado"
+            "Use no login de ${Login.MIN} a ${Login.MAX} letras minúsculas sem acento, números, ponto, hífen ou sublinhado"
         }
         val email = trimmedEmail
         ensure(email.isNullOrEmpty() || email.length <= EMAIL_MAX && EMAIL.matches(email)) { "E-mail inválido" }
         validateRules(rules, sectors)
+    }
+
+    /** Uma conta nova nasce com login e senha temporária. */
+    fun requireCredentials() = ensure(trimmedLogin.isNotEmpty() && temporaryPassword != null) {
+        "Informe um login e uma senha temporária entre $PASSWORD_MIN e $PASSWORD_MAX caracteres"
     }
 }
 
@@ -69,7 +75,7 @@ data class AdminPerson(
         rules.toSet() == input.rules.toSet() && profileId == input.profileId && email == input.trimmedEmail.orEmpty()
 }
 
-private const val NAME_MAX = 128
+private const val RECORD_NAME_MAX = 128
 private const val EMAIL_MAX = 254
 private val EMAIL = Regex("""[^\s@]+@[^\s@]+\.[^\s@]+""")
 private const val PASSWORD_MIN = 12
@@ -102,11 +108,17 @@ data class ProfileInput(
     val trimmedDescription get() = description.trim()
 
     fun validate() {
-        ensure(trimmedName.length in 1..NAME_MAX && trimmedDescription.length <= DESCRIPTION_MAX && ProfileScope.accepts(scope)) {
+        ensure(trimmedName.length in 1..RECORD_NAME_MAX && trimmedDescription.length <= DESCRIPTION_MAX && ProfileScope.accepts(scope)) {
             "Nome, descrição ou alcance inválido"
         }
         rights.forEach(::validatePermissionKey)
     }
+
+    /** Dois perfis da fábrica não têm o mesmo nome, sem distinguir maiúsculas. */
+    fun requireFreeName(id: UUID, profiles: List<AdminProfile>) =
+        ensureNoConflict(profiles.none { it.id != id && it.name.equals(trimmedName, ignoreCase = true) }) {
+            "Já existe um perfil com esse nome"
+        }
 }
 
 data class AdminProfile(
@@ -134,9 +146,30 @@ data class TeamInput(
     val trimmedName get() = name.trim()
 
     fun validate(sectors: Set<String>) {
-        ensure(trimmedName.length in 1..NAME_MAX && sectorId in sectors) { "Nome ou setor inválido" }
+        ensure(trimmedName.length in 1..RECORD_NAME_MAX && sectorId in sectors) { "Nome ou setor inválido" }
         rights.forEach(::validatePermissionKey)
     }
+
+    /** O nome é único no setor da fábrica, como na chave do banco; [holder] é a equipe que já o usa, se houver. */
+    fun requireFreeName(id: UUID, holder: UUID?) =
+        ensureNoConflict(holder == null || holder == id) { "Já existe uma equipe com esse nome nesse setor" }
+}
+
+/** As regras que materializam o alcance legado [old]; o administrador legado não precisa de nenhuma. */
+fun legacyRules(administrator: Boolean, old: Set<Pair<String, String?>>): List<PersonRule> = if (administrator) {
+    emptyList()
+} else {
+    PermissionCatalog.keys.filterNot { it.startsWith("admin.") }.flatMap { key ->
+        old.filter { it.first == PermissionCatalog.legacy(key) }.map { PersonRule(key, it.second, Decision.ALLOW) }
+    }
+}
+
+/**
+ * Quem entra numa equipe. Com política na fábrica ([managed]) já é conta gerenciada; sem ela, a primeira equipe a torna
+ * gerenciada preservando o administrador, a revisão e as regras que a ficha legada mostrava.
+ */
+data class JoiningMember(val managed: Boolean, val administrator: Boolean, val revision: Int, val old: Set<Pair<String, String?>>) {
+    val rules get() = legacyRules(administrator, old)
 }
 
 data class AdminTeam(
@@ -201,6 +234,16 @@ fun requireRevision(actual: Int, expected: Int?) {
 
 fun staleRecord(): Nothing = conflict("O cadastro foi alterado. Atualize a ficha.")
 
+/**
+ * Criação com id escolhido pelo cliente: a repetição da mesma ficha devolve a gravada ([existing], desta fábrica). O id em
+ * uso com outro conteúdo, nesta ou em outra fábrica ([taken]), recusa como ficha alterada, sem dizer onde ele existe.
+ */
+fun <T : Any> replayedCreation(existing: T?, taken: Boolean, replays: (T) -> Boolean): T? {
+    if (existing != null && replays(existing)) return existing
+    if (taken) staleRecord()
+    return null
+}
+
 /** As permissões `admin.*` só vêm do perfil Administrador, nunca de regra ou equipe. */
 fun validatePermissionKey(key: String) = ensure(key in PermissionCatalog.keys && !key.startsWith("admin.")) { "Permissão inválida" }
 
@@ -229,7 +272,7 @@ data class SectorInput(val name: String, val productionStep: Boolean = true) {
     val id get() = Normalizer.normalize(trimmedName, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
         .lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "-").trim('-')
 
-    fun validate() = ensure(trimmedName.length in 1..NAME_MAX && id.isNotEmpty()) { "Informe o nome do setor" }
+    fun validate() = ensure(trimmedName.length in 1..RECORD_NAME_MAX && id.isNotEmpty()) { "Informe o nome do setor" }
 }
 
 /** Troca da marca "etapa da produção" de um setor já cadastrado. */

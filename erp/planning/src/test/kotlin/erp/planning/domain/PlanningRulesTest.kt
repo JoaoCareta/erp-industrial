@@ -1,16 +1,26 @@
 package erp.planning.domain
 
+import erp.production.api.OrderOutput
+import erp.production.api.OrderStatus
+import erp.production.api.OrderView
 import erp.shared.kernel.DomainError
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
+import erp.stock.api.AssemblyEffect
+import erp.stock.api.Separation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.KotlinModule
+import java.math.BigDecimal
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.UUID
 
 /** Movimentos manuais de peças e capacidade de montagem, sem banco. */
@@ -23,11 +33,96 @@ class PlanningRulesTest {
 
     private fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block)
 
+    private fun invalid(block: () -> Unit) = assertThrows<DomainError.Invalid>(block)
+
+    private fun separation(quantity: Int, consumed: Int = 0, cancelled: Boolean = false) = Separation(id(), quantity, consumed, cancelled)
+
+    private fun order(status: OrderStatus = OrderStatus.RELEASED, output: OrderOutput? = null) = OrderView(
+        id(), 7, id(), "P-1", "Produto", 1, 10, Instant.EPOCH, Instant.EPOCH, emptyList(), emptyList(), output = output, status = status,
+    )
+
+    @Test fun theOrderSeparatesOnlyWhatIsStillMissing() {
+        val active = separation(4, consumed = 1)
+        val rows = listOf(active, separation(5, cancelled = true))
+        assertEquals(4, AssemblyRules.remaining(10, 3, rows))
+        AssemblyRules.requireSeparable(order(), 3, rows, 4)
+        conflict { AssemblyRules.requireSeparable(order(), 3, rows, 5) }
+        conflict { AssemblyRules.requireSeparable(order(OrderStatus.DRAFT), 3, rows, 1) }
+        conflict { AssemblyRules.requireSeparable(order(output = OrderOutput(id(), "M-1", "Material", id(), "kg")), 3, rows, 1) }
+        assertEquals(active, AssemblyRules.replayed(active, 4))
+        conflict { AssemblyRules.replayed(active, 3) }
+    }
+
+    @Test fun everyPartOfTheKitNeedsFreeBalance() {
+        val other = id()
+        val parts = listOf(KitPart(part, "Tampa", 2), KitPart(other, "Base", 1))
+        val balances = mapOf(part to PartBalance(10, 4), other to PartBalance(3, 0))
+        AssemblyRules.requireFree(3, parts, balances)
+        assertEquals("Saldo livre insuficiente para Tampa", conflict { AssemblyRules.requireFree(4, parts, balances) }.message)
+        assertEquals(
+            "Saldo livre insuficiente para Eixo",
+            conflict {
+                AssemblyRules.requireFree(1, listOf(KitPart(id(), "Eixo", 1)), balances)
+            }.message,
+        )
+    }
+
+    @Test fun theBalancesJoinEveryReading() {
+        val manual = id()
+        val separated = id()
+        val outside = id()
+        val all = PartBalance.all(
+            mapOf(part to 10L, outside to 5L),
+            mapOf(manual to PartBalance(3, 1)),
+            mapOf(separated to AssemblyEffect(2, 1), part to AssemblyEffect(4, 2)),
+            setOf(part, manual, separated),
+        )
+        assertEquals(mapOf(part to PartBalance(6, 2), manual to PartBalance(3, 1), separated to PartBalance(-2, 1)), all)
+        assertEquals(mapOf(outside to PartBalance(5, 0)), PartBalance.all(mapOf(outside to 5L), emptyMap(), emptyMap(), null))
+    }
+
+    @Test fun theRestockQueryChecksTheRequestAndComparesTheChosenBalance() {
+        val day = LocalDate.parse("2026-11-20")
+        val available = RestockQuery.of(day, day.plusDays(6), "available", BigDecimal("5"), -180)
+        assertEquals(RestockBasis.AVAILABLE, available.basis)
+        assertEquals(ZoneOffset.ofHours(-3), available.offset)
+        assertTrue(available.needsRestock(physical = BigDecimal("9"), available = BigDecimal("5.00"), consumed = BigDecimal("1")))
+        assertFalse(available.needsRestock(physical = BigDecimal("1"), available = BigDecimal("6"), consumed = BigDecimal("1")))
+        val physical = RestockQuery.of(day, day, "physical", null, null)
+        assertNull(physical.offset)
+        assertTrue(physical.needsRestock(physical = BigDecimal("3"), available = BigDecimal("9"), consumed = BigDecimal("3")))
+        assertFalse(physical.needsRestock(physical = BigDecimal("4"), available = BigDecimal("0"), consumed = BigDecimal("3")))
+        assertEquals(
+            Instant.parse("2026-11-19T23:59:59.999999Z") to Instant.parse("2026-11-20T23:59:59.999999Z"),
+            physical.window(ZoneOffset.UTC),
+        )
+        RestockQuery.of(day, day, "physical", BigDecimal.ZERO, 1080)
+        RestockQuery.of(day, day, "physical", null, -1080)
+        val refusals = listOf(
+            { RestockQuery.of(day, day.minusDays(1), "physical", null, null) },
+            { RestockQuery.of(day, day, "both", null, null) },
+            { RestockQuery.of(day, day, "physical", BigDecimal("-0.01"), null) },
+            { RestockQuery.of(day, day, "physical", null, 1081) },
+            { RestockQuery.of(day, day, "physical", null, -1081) },
+        )
+        for (refused in refusals) assertEquals("Confira o período, a base e o limite da reposição", invalid { refused() }.message)
+        invalid { RestockQuery.of(day, day.plusYears(2), "physical", null, null) }
+    }
+
     private fun move(kind: PartMoveKind, quantity: Int, origin: UUID? = null, id: UUID = UUID.randomUUID()) =
         PartMove(id, part, kind, quantity, "Inventário", origin)
 
     private fun event(move: PartMove, physical: Int, reserved: Int) =
         PartEvent(move.id, part, move.kind, move.quantity, physical, reserved, move.reason, move.origin)
+
+    /** Volta ao 10/10, 3.3: o saldo de uma peça soma o roteiro e os movimentos e desconta o que as separações montaram. */
+    @Test fun aPartBalanceAddsTheRoutingAndManualMovesAndTakesWhatSeparationsUsed() {
+        val balance = PartBalance.of(completed = 40, manual = PartBalance(5, 2), used = 12, separating = 8)
+        assertEquals(PartBalance(33, 10), balance)
+        assertEquals(23, balance.free)
+        assertEquals(PartBalance(0, 0), PartBalance.of(null, null, null, null))
+        assertEquals(PartBalance(7, 0), PartBalance.of(7, null, null, null))
+    }
 
     @Test fun movesApplyTheirEffectWithinFreeAndManualReserve() {
         val empty = PartLedger(emptyList())
@@ -137,5 +232,13 @@ class PlanningRulesTest {
             PartLedger(listOf(opening)).move(PartMove(id(), part, PartMoveKind.OPENING, 5, "De novo", null), PartBalance(5))
         }
         assertEquals("O inventário inicial desta peça já foi registrado", repeated.message)
+    }
+
+    /** Volta ao 10/10, 4.10: o histórico filtra até o teto de linhas de uma ficha técnica. */
+    @Test fun theHistoryFiltersUpToTheLinesOfASheet() {
+        requireHistoryFilter(null)
+        requireHistoryFilter(List(200) { UUID.randomUUID() }.toSet())
+        val wide = assertThrows<DomainError.Invalid> { requireHistoryFilter(List(201) { UUID.randomUUID() }.toSet()) }
+        assertEquals("Filtre até 200 peças", wide.message)
     }
 }

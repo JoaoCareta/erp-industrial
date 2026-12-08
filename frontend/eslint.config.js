@@ -6,8 +6,17 @@ import tseslint from "typescript-eslint";
 
 // As fronteiras entre contextos não são regra de lint: cada pacote de packages/ exporta só o index.ts, e o
 // tests/package-graph.test.ts confere a dependência declarada contra a importada (D1 a D5).
+// Nome de campo que guarda dinheiro ou taxa: a conta com ele (BigInt, arredondamento) mora nos helpers de @erp/shared.
+const MONEY_NAME = "/cents|price|amount|cost|bps|fee|rate|reference|total|commission|payment|tax|margin/i";
+const MONEY_MESSAGE = "Conta de dinheiro só nos helpers de @erp/shared.";
+const MONEY_TEXT = "Dinheiro se formata com @erp/shared.";
+// Conta entre dois valores; um texto de um lado faz da expressão uma concatenação.
+const ARITHMETIC = "BinaryExpression[operator=/^[-+*/%]$/][left.type!='Literal'][right.type!='Literal']";
+
 export default tseslint.config(
   { ignores: ["dist", "coverage", "node_modules", "test-results", "packages/shared/src/api/schema.d.ts"] },
+  // Nenhum comentário cala uma regra (ADR 0013): a correção mora no código, não num eslint-disable.
+  { linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: "error" } },
   js.configs.recommended,
   ...tseslint.configs.strict,
   // As mesmas regras do SonarCloud no código de produção: o smell aparece no Fast, não depois do merge.
@@ -55,6 +64,58 @@ export default tseslint.config(
     rules: { "no-restricted-globals": "off" },
   },
   {
+    // Limites com nome (padrão 10/10, item 8): só 0, 1, -1 e 100 aparecem soltos.
+    files: ["packages/*/src/**/*.{ts,tsx}"],
+    rules: {
+      "@typescript-eslint/no-magic-numbers": [
+        "error",
+        {
+          ignore: [0, 1, -1, 100, "0n", "1n", "-1n", "100n"],
+          ignoreArrayIndexes: true,
+          ignoreDefaultValues: true,
+          ignoreClassFieldInitialValues: true,
+          ignoreEnums: true,
+          ignoreNumericLiteralTypes: true,
+          ignoreReadonlyClassProperties: true,
+          ignoreTypeIndexes: true,
+        },
+      ],
+    },
+  },
+  {
+    // Dinheiro e percentual se formatam e se calculam só em @erp/shared (ADR 0008).
+    files: ["packages/*/src/**/*.{ts,tsx}"],
+    ignores: ["packages/shared/src/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "NewExpression[callee.property.name='NumberFormat'] Property[key.name='style'][value.value=/^(currency|percent)$/]",
+          message: "Dinheiro e percentual se formatam com @erp/shared.",
+        },
+        { selector: `CallExpression[callee.name='BigInt'][arguments.0.name=${MONEY_NAME}]`, message: MONEY_MESSAGE },
+        {
+          selector: `CallExpression[callee.name='BigInt'][arguments.0.property.name=${MONEY_NAME}]`,
+          message: MONEY_MESSAGE,
+        },
+        { selector: "CallExpression[callee.object.name='Math'][callee.property.name='round']", message: MONEY_MESSAGE },
+        // Soma, desconto e conversão de dinheiro: o texto concatenado ("&direct=" + minorUnits(...)) não é conta.
+        { selector: `${ARITHMETIC} > CallExpression[callee.name='minorUnits']`, message: MONEY_MESSAGE },
+        { selector: `${ARITHMETIC} > Identifier[name=${MONEY_NAME}]`, message: MONEY_MESSAGE },
+        { selector: "BinaryExpression[operator=/^[-+*/%]$/] > Identifier[name='WHOLE_BPS']", message: MONEY_MESSAGE },
+        { selector: "CallExpression[callee.property.name='toFixed']", message: MONEY_MESSAGE },
+        // "R$ " seguido de um valor é dinheiro formatado à mão; o rótulo "Compras (R$)" não é.
+        { selector: "BinaryExpression[operator='+'] > Literal[value=/R[$] *$/]", message: MONEY_TEXT },
+        { selector: "TemplateElement[value.raw=/R[$] *$/]", message: MONEY_TEXT },
+        {
+          selector: "MemberExpression[property.name='toLocaleString'] > BinaryExpression:has(Literal[value=100])",
+          message: "Percentual se formata com @erp/shared.",
+        },
+      ],
+    },
+  },
+  {
     files: ["*.mjs"],
     languageOptions: { globals: { ...globals.node } },
   },
@@ -67,7 +128,6 @@ export default tseslint.config(
       "max-lines-per-function": "off",
       "max-params": "off",
       complexity: "off",
-      "@typescript-eslint/no-non-null-assertion": "off",
       "@typescript-eslint/no-explicit-any": "off",
     },
   },

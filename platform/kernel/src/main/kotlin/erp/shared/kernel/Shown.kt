@@ -13,4 +13,34 @@ sealed interface Shown {
     data class Percent(val points: BigDecimal) : Shown
 
     data class Plain(val text: String) : Shown
+
+    /** Nome de uma conta; a removida sai marcada como tal. */
+    data class Account(val name: String, val removed: Boolean) : Shown
+
+    /** A raia das peças que terminaram o roteiro. */
+    data object Finished : Shown
+
+    /** Unidade do contrato de um serviço de terceiro: kit ou peça. */
+    data class ContractUnit(val kit: Boolean) : Shown
+
+    /** Onde um acesso vale: a unidade inteira (sem [sectors]) ou os setores, pelos nomes. */
+    data class Reach(val sectors: List<String>?) : Shown
+
+    /** As ações liberadas num módulo, pelos rótulos; nenhuma é a falta de acesso. */
+    data class Granted(val actions: List<String>) : Shown
+
+    /** Rótulo de um campo do cartão do quadro ou da prévia; o de um canal de venda leva o nome do canal. */
+    sealed interface Label : Shown {
+        data object Count : Label
+
+        data object Product : Label
+
+        data object Responsible : Label
+
+        data object EstimatedCost : Label
+
+        data class ReferencePrice(val channel: String) : Label
+
+        data class Commission(val channel: String) : Label
+    }
 }

@@ -4,9 +4,11 @@ import erp.engineering.api.MaterialReference
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
+import erp.shared.kernel.Money
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
-import java.math.BigDecimal
+import erp.shared.kernel.Quantity
+import erp.shared.kernel.UnitCost
 import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
@@ -31,7 +33,7 @@ data class StockMaterial(val id: UUID, val code: String, val name: String, val u
 
 data class Movement(
     val requestId: UUID,
-    val quantity: String,
+    val quantity: Quantity,
     val occurredAt: Instant,
     val kind: MovementKind,
     val sourceId: UUID?,
@@ -46,13 +48,13 @@ data class Movement(
     val sourceAt: Instant? = null,
 )
 
-data class ReservationRelease(val orderId: UUID, val quantity: String)
+data class ReservationRelease(val orderId: UUID, val quantity: Quantity)
 
 /** Extrato de um material na fábrica: físico, reservado para OS e disponível. */
 data class Balance(
-    val physical: String,
-    val reserved: String,
-    val available: String,
+    val physical: Quantity,
+    val reserved: Quantity,
+    val available: Quantity,
     val unitCode: String,
     /** Uma página do extrato, do mais recente para o mais antigo; [next] pede a anterior. */
     val movements: List<Movement>,
@@ -60,28 +62,29 @@ data class Balance(
     val movementCount: Long = movements.size.toLong(),
     val next: String? = null,
     /** Custo unitário do inventário inicial, só para quem vê `stock.data.costs` ([showsCosts]). */
-    val openingCost: String? = null,
+    val openingCost: Money? = null,
     val showsCosts: Boolean = false,
 )
 
 /** Custo unitário do inventário inicial dos [materials] que o têm; os demais ficam fora do mapa. */
 fun interface OpeningCosts {
-    fun unitCosts(plant: PlantId, materials: Set<UUID>): Map<UUID, BigDecimal>
+    fun unitCosts(plant: PlantId, materials: Set<UUID>): Map<UUID, UnitCost>
 }
 
 /** Contas de matéria-prima por fábrica. Cada lançamento devolve o extrato completo do material. */
 interface MaterialStock {
     fun list(group: GroupId, plant: PlantId): List<StockMaterial>
 
+    /** O [material] como a lista o mostra, lido sozinho; nulo quando nem o cadastro nem a fábrica o conhecem. */
+    fun listed(group: GroupId, plant: PlantId, material: UUID): StockMaterial?
+
     fun balance(group: GroupId, plant: PlantId, material: UUID, cursor: String? = null): Balance
 
-    fun receive(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: BigDecimal, unit: UUID): Balance
+    fun receive(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: Quantity, unit: UUID): Balance
 
     fun reverse(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, source: UUID): Balance
 
-    /** Movimentos da fábrica que já foram estornados, identificados pela chave da movimentação original. */
-
-    /** Quais dos movimentos [among] já foram estornados. */
+    /** Quais dos movimentos [among] da fábrica já foram estornados, pela chave da movimentação original. */
     fun reversedMovements(plant: PlantId, among: Collection<UUID>): Set<UUID>
 }
 
@@ -89,23 +92,24 @@ data class MaterialBalance(
     val materialId: UUID,
     val name: String,
     val unit: String,
-    val physical: String,
-    val reserved: String,
-    val available: String,
-    val consumed: String,
+    val physical: Quantity,
+    val reserved: Quantity,
+    val available: Quantity,
+    val consumed: Quantity,
 ) {
     /** Repor quando o disponível não cobre o consumo da janela. */
-    val reorder get() = available.toBigDecimal() < consumed.toBigDecimal()
+    val reorder get() = available < consumed
 }
 
 data class MaterialWindow(val rows: List<MaterialBalance>, val firstConsumptionAt: Instant?)
 
 /** Saldos de todos os materiais com o consumo real no intervalo (início, fim]. */
-fun interface MaterialBalances {
-    fun between(group: GroupId, plant: PlantId, start: Instant, end: Instant): MaterialWindow
+interface MaterialBalances {
+    /** Com [material], só a linha dele, lida só do extrato e das reservas dele. */
+    fun between(group: GroupId, plant: PlantId, start: Instant, end: Instant, material: UUID? = null): MaterialWindow
 }
 
-data class ReservationLine(val materialId: UUID, val unitId: UUID, val quantity: BigDecimal)
+data class ReservationLine(val materialId: UUID, val unitId: UUID, val quantity: Quantity)
 
 /** Reservas de material por OS. Todos os métodos rodam na transação do chamador. */
 interface StockReservations {
@@ -116,7 +120,7 @@ interface StockReservations {
         orderId: UUID,
         reportId: UUID,
         materialId: UUID,
-        quantity: BigDecimal,
+        quantity: Quantity,
         actor: Actor,
         occurredAt: LocalDateTime,
     )
@@ -135,17 +139,30 @@ data class KitBalance(
 ) {
     val physical get() = opening + produced - sold + returned
     val available get() = (physical - reserved - disputed).coerceAtLeast(0)
+
+    /** O físico que nenhuma venda reservou; a recontagem pendente se resolve contra ele. */
+    val unreserved get() = physical - reserved
 }
 
 /** Conta de acabados por produto. A linha da conta serializa recebimentos, vendas e inventário inicial entre OS. */
 interface FinishedStock {
     fun balance(plant: PlantId, product: UUID): KitBalance
 
+    /** O saldo de cada produto pedido numa leitura só; o que nunca teve kit aparece zerado. */
+    fun balances(plant: PlantId, products: Collection<UUID>): Map<UUID, KitBalance>
+
     fun lock(plant: PlantId, product: UUID)
 
     fun receive(plant: PlantId, product: UUID, quantity: Int)
 
-    fun adjust(plant: PlantId, product: UUID, delta: Int, disputedChange: Int)
+    /** Retém os [kits] que uma recontagem reduziu e o disponível não absorve, até a resolução. */
+    fun hold(plant: PlantId, product: UUID, kits: Int)
+
+    /** Tira os [kits] que uma recontagem reduziu; recusa se o disponível não cobrir. */
+    fun withdraw(plant: PlantId, product: UUID, kits: Int)
+
+    /** Resolve a retenção tirando os [kits] retidos do físico; recusa se o físico sem reserva não cobrir. */
+    fun settle(plant: PlantId, product: UUID, kits: Int)
 
     fun reserveSale(plant: PlantId, product: UUID, quantity: Int)
 
@@ -171,7 +188,8 @@ data class AssemblyEffect(val used: Long, val reserved: Long)
 
 /** Separações de peças para montagem. O bloqueio da OS precede os das contas das peças. */
 interface AssemblyStock {
-    fun effects(plant: PlantId): Map<UUID, AssemblyEffect>
+    /** O que as separações montaram e reservaram de cada peça; com [parts], só delas. */
+    fun effects(plant: PlantId, parts: Set<UUID>? = null): Map<UUID, AssemblyEffect>
 
     fun forOrder(plant: PlantId, order: UUID): List<Separation>
 
@@ -194,13 +212,13 @@ data class InternalReceipt(val id: UUID, val quantity: Int, val lost: Int, val a
 /** Uma conferência de intermediário da OS: a chave da requisição, o material, as unidades aceitas e as perdas. */
 data class InternalReceiving(val order: UUID, val request: UUID, val material: MaterialReference, val quantity: Int, val lost: Int)
 
-data class InternalUse(val orderId: UUID, val reportId: UUID, val movementId: UUID, val quantity: BigDecimal)
+data class InternalUse(val orderId: UUID, val reportId: UUID, val movementId: UUID, val quantity: Quantity)
 
 /** Intermediários produzidos internamente: conferências, perdas e o uso de cada lote. */
 interface InternalProductionStock {
     fun receipts(plant: PlantId, order: UUID): List<InternalReceipt>
 
-    fun available(plant: PlantId, material: UUID): BigDecimal
+    fun available(plant: PlantId, material: UUID): Quantity
 
     /** Na transação do chamador, que conferiu os saldos a receber e a perder da OS. */
     fun receive(plant: PlantId, receiving: InternalReceiving, actor: Actor, actorName: String)

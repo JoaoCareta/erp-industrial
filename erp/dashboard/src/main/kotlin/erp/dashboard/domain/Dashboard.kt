@@ -1,16 +1,17 @@
 package erp.dashboard.domain
 
 import erp.access.api.Permission
+import erp.access.api.RecordScope
+import erp.production.api.StageSectors
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Keyed
-import erp.shared.kernel.ensure
+import erp.shared.kernel.browserOffset
+import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.keyed
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
-
-private const val SECONDS_PER_MINUTE = 60
 
 /**
  * Período do turno em datas da fábrica. Lançamentos com data de negócio (vendas, compras) usam a data; os demais usam o
@@ -18,7 +19,7 @@ private const val SECONDS_PER_MINUTE = 60
  */
 data class ShiftPeriod(val from: LocalDate, val until: LocalDate, val zone: ZoneId) {
     init {
-        ensure(from <= until) { "Confira o período" }
+        BusinessDate.ordered(from, until)
     }
 
     val start: LocalDateTime get() = utc(from)
@@ -30,12 +31,10 @@ data class ShiftPeriod(val from: LocalDate, val until: LocalDate, val zone: Zone
     fun local(occurredAt: LocalDateTime): String = occurredAt.atOffset(ZoneOffset.UTC).atZoneSameInstant(zone).toOffsetDateTime().toString()
 
     companion object {
-        private const val MAX_OFFSET_MINUTES = 1080
-
         fun of(from: LocalDate, until: LocalDate, offset: Int?, calendar: () -> ZoneId): ShiftPeriod {
-            ensure(offset == null || offset in -MAX_OFFSET_MINUTES..MAX_OFFSET_MINUTES) { "Confira o deslocamento do fuso" }
+            val zone = browserOffset(offset) { "Confira o deslocamento do fuso" }
             BusinessDate.period(from, until)
-            return ShiftPeriod(from, until, offset?.let { ZoneOffset.ofTotalSeconds(it * SECONDS_PER_MINUTE) } ?: calendar())
+            return ShiftPeriod(from, until, zone ?: calendar())
         }
     }
 }
@@ -48,8 +47,11 @@ enum class ManagementMetric(override val key: String, val readAction: Permission
 
     override fun toString() = key
 
+    /** O campo financeiro do Painel que a métrica exige, só da conta com política gerenciada; a legada vê todos. */
+    fun requiredField(managed: Boolean): Permission? = dashboardField.takeIf { managed }
+
     companion object {
-        fun parse(text: String): ManagementMetric? = keyed(text)
+        fun parse(text: String): ManagementMetric = ensureNotNull(keyed<ManagementMetric>(text)) { "Métrica gerencial desconhecida" }
     }
 }
 
@@ -63,4 +65,34 @@ enum class ShiftEventKind(override val key: String) : Keyed {
     ;
 
     override fun toString() = key
+
+    /** O evento aparece no turno: o apontamento de etapa só no [sector] que o Kanban ([board]) e o Painel alcançam. */
+    fun shownAt(sector: String?, dashboard: RecordScope, board: RecordScope) =
+        this != STAGE || (board.reaches(sector) && dashboard.reaches(sector))
 }
+
+/**
+ * Tipos de evento do turno que a conta gerenciada vê: OS e concluídos com o Painel e as OS na fábrica inteira; etapas com
+ * o Kanban em algum setor; vendas com o Painel e Vendas inteiros; compras com o preço do Painel e Compras inteiras.
+ */
+fun visibleKinds(
+    dashboard: RecordScope,
+    board: RecordScope,
+    orders: RecordScope,
+    sales: RecordScope,
+    purchases: RecordScope,
+): Set<ShiftEventKind> = buildSet {
+    if (dashboard.unrestricted && orders.unrestricted) addAll(listOf(ShiftEventKind.ORDER, ShiftEventKind.FINISHED))
+    if (board.granted) add(ShiftEventKind.STAGE)
+    if (dashboard.unrestricted && sales.unrestricted) add(ShiftEventKind.SALE)
+    if (dashboard.allowsField(Permission.DASHBOARD_PRICES) && purchases.unrestricted) add(ShiftEventKind.PURCHASE)
+}
+
+/** O Painel ([panel]) e o Kanban ([source]) valem na fábrica inteira: a leitura dispensa o recorte por setor. */
+fun reachesWholePlant(panel: RecordScope, source: RecordScope) = panel.unrestricted && source.unrestricted
+
+/** A coluna do Kanban aparece no Painel quando o setor da etapa está nos dois escopos; a de concluídos (sem etapa), nunca. */
+fun StageSectors.showsColumn(stage: String?, panel: RecordScope, source: RecordScope): Boolean =
+    stage != null && permits(stage, panel) && permits(stage, source)
+
+private fun StageSectors.permits(stage: String, scope: RecordScope) = scope.unrestricted || allows(stage) { scope.allows(it) }

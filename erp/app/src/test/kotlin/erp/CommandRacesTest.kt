@@ -1,0 +1,523 @@
+package erp
+
+import erp.access.application.DirectoryIdentity
+import erp.access.domain.personId
+import erp.engineering.application.CatalogService
+import erp.engineering.application.SheetService
+import erp.engineering.domain.ItemInput
+import erp.engineering.domain.Kind
+import erp.engineering.domain.PieceLine
+import erp.engineering.domain.Sheet
+import erp.engineering.domain.StockOutput
+import erp.harness.Command
+import erp.harness.Races
+import erp.harness.race
+import erp.shared.adapters.persistence.one
+import erp.shared.kernel.Actor
+import erp.shared.kernel.GroupId
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.mockito.Mockito.`when`
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.http.HttpMethod
+import org.springframework.http.MediaType
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.context.bean.override.mockito.MockitoBean
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.put
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
+import java.util.UUID
+
+/**
+ * Volta ao 10/10, 7.1: cada comando corre contra uma repetição ou um rival e a fábrica fica coerente (ADR 0010). Cada teste
+ * abre um grupo e uma fábrica só seus, então as corridas não disputam nada com os outros testes.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class CommandRacesTest @Autowired constructor(
+    val mvc: MockMvc,
+    val db: JdbcTemplate,
+    val json: ObjectMapper,
+    val catalog: CatalogService,
+    val sheets: SheetService,
+) {
+    @MockitoBean lateinit var identity: DirectoryIdentity
+
+    private val account = UUID.randomUUID()
+    private val group = "race-group-$account"
+    private val plant = "race-plant-$account"
+    private val unitPath = "/api/units/$plant"
+    private val base = "$unitPath/production-orders"
+    private val issuer: String = System.getenv("OIDC_ISSUER")
+    private val admin = jwt().jwt { it.subject(account.toString()).issuer(issuer) }
+
+    @BeforeEach fun factory() {
+        db.createGroup(group)
+        db.update("insert into plant(id,group_id,name) values(?,?,?)", plant, group, plant)
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
+            account,
+            group,
+            issuer,
+            account.toString(),
+            "Direção de teste",
+        )
+        db.update("insert into assignment(group_id,account_id,role_id) values(?,?,'admin')", group, account)
+    }
+
+    private fun item(kind: Kind, name: String, categoryId: UUID? = null, unitId: UUID? = null): UUID = catalog.save(
+        GroupId(group),
+        kind,
+        ItemInput(UUID.randomUUID().toString(), name, "contagem", categoryId = categoryId, unitId = unitId),
+        null,
+    ).id
+    private val product by lazy { item(Kind.PRODUCT, "Carrinho de madeira") }
+    private val wheel by lazy { item(Kind.PART, "Roda") }
+    private val unit by lazy { item(Kind.UNIT, "Placa") }
+    private fun plate() = item(Kind.MATERIAL, "Placa de MDF", item(Kind.CATEGORY, "Madeira"), unit)
+    private fun publish(owner: UUID = product, output: StockOutput? = null): Int {
+        val sheet = Sheet(listOf(PieceLine(wheel, 4, listOf("Corte", "Montagem"))), emptyList(), output)
+        val draft = sheets.create(GroupId(group), owner, sheet)
+        return sheets.publish(GroupId(group), owner, draft.id, draft.revision, Actor("teste", "Direção"))
+    }
+    private fun put(path: String, body: Any? = null, status: Int = 200): JsonNode {
+        val response = mvc.put(path) {
+            with(admin)
+            if (body != null) {
+                contentType = MediaType.APPLICATION_JSON
+                content = json.writeValueAsString(body)
+            }
+        }.andReturn().response
+        assertEquals(status, response.status, response.contentAsString)
+        return json.readTree(response.contentAsString.ifEmpty { "null" })
+    }
+    private fun get(path: String): JsonNode {
+        val response = mvc.get(path) { with(admin) }.andReturn().response
+        assertEquals(200, response.status, response.contentAsString)
+        return json.readTree(response.contentAsString)
+    }
+    private fun count(sql: String, vararg args: Any): Int = db.one(sql, Int::class.java, *args)
+    private fun audits(action: String) = count("select count(*) from access_audit where plant_id=? and action=?", plant, action)
+
+    private fun command(method: HttpMethod, path: String, body: Any? = null) = Command(method, path, body?.let(json::writeValueAsString))
+    private fun putting(path: String, body: Any? = null) = command(HttpMethod.PUT, path, body)
+    private fun posting(path: String, body: Any) = command(HttpMethod.POST, path, body)
+    private fun patching(path: String, body: Any) = command(HttpMethod.PATCH, path, body)
+    private fun deleting(path: String) = command(HttpMethod.DELETE, path)
+    private fun race(vararg commands: Command) = mvc.race(admin, *commands)
+    private fun twice(command: Command) = race(command, command)
+
+    /** OS de [kits] kits do produto, liberada e com todas as etapas apontadas. */
+    private fun finishedOrder(kits: Int): String {
+        val order = "$base/${UUID.randomUUID()}"
+        put(order, mapOf("productId" to product, "version" to 1, "quantity" to kits))
+        put("$order/release")
+        for (step in 0..1) put("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to step, "quantity" to kits * 4))
+        return order
+    }
+
+    /** Toda venda sai de um canal cadastrado e habilitado (C8). */
+    private val channel by lazy {
+        command(HttpMethod.PATCH, "$unitPath/costs/channels/whatsapp", mapOf("active" to true)).let { assertEquals(listOf(200), race(it)) }
+        "whatsapp"
+    }
+    private fun sale(quantity: Int) = mapOf(
+        "date" to "2026-11-23",
+        "productId" to product,
+        "quantity" to quantity,
+        "channel" to "Loja",
+        "channelId" to channel,
+        "unitPrice" to "40",
+    )
+
+    @Test
+    @Tag("concurrency")
+    @Races("POST /api/units/{plant}/catalog/{kind}")
+    fun twoCreationsOfOneCodeHaveOneWinner() {
+        val code = "CORRIDA-${account.toString().take(8)}"
+        val created = listOf("Roda A", "Roda B").map { posting("$unitPath/catalog/part", mapOf("code" to code, "name" to it)) }
+        assertEquals(listOf(200, 409), race(*created.toTypedArray()))
+        assertEquals(1, count("select count(*) from item where group_id=? and code=?", group, code))
+    }
+
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/catalog/{kind}/{id}", "DELETE /api/units/{plant}/catalog/{kind}/{id}")
+    fun anItemEditedTwiceKeepsOneWholeEditAndIsRemovedOnce() {
+        val code = "CORRIDA-${account.toString().take(8)}"
+        val id = catalog.save(GroupId(group), Kind.PART, ItemInput(code, "Roda"), null).id
+        val path = "$unitPath/catalog/part/$id"
+        val names = listOf("Roda pintada", "Roda lixada")
+        assertEquals(listOf(200, 200), race(*names.map { putting(path, mapOf("code" to code, "name" to it)) }.toTypedArray()))
+        assertTrue(db.one("select name from item where id=?", String::class.java, id) in names)
+        assertEquals(listOf(204, 404), twice(deleting(path)))
+        assertEquals(0, count("select count(*) from item where id=?", id))
+    }
+
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "POST /api/units/{plant}/products/{product}/drafts",
+        "PUT /api/units/{plant}/products/{product}/drafts/{id}",
+        "POST /api/units/{plant}/products/{product}/drafts/{id}/publication",
+        "DELETE /api/units/{plant}/products/{product}/drafts/{id}",
+    )
+    fun draftsRaceWithoutLosingAnEditOrPublishingTwice() {
+        val drafts = "$unitPath/products/$product/drafts"
+        fun sheet(perKit: Int) = Sheet(listOf(PieceLine(wheel, perKit, listOf("Corte"))), emptyList())
+        assertEquals(listOf(200, 200), twice(posting(drafts, sheet(1))))
+        val ids = db.queryForList("select id from draft where product_id=?", UUID::class.java, product).filterNotNull()
+        assertEquals(2, ids.size)
+        val (kept, dropped) = ids
+        val edits = listOf(2, 3).map { putting("$drafts/$kept", mapOf("revision" to 1, "sheet" to sheet(it))) }
+        assertEquals(listOf(200, 409), race(*edits.toTypedArray()))
+        assertEquals(listOf(200, 200), twice(posting("$drafts/$kept/publication", mapOf("revision" to 2))))
+        assertEquals(1, count("select count(*) from publication where draft_id=?", kept))
+        assertEquals(listOf(204, 404), twice(deleting("$drafts/$dropped?revision=1")))
+    }
+
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PATCH /api/units/{plant}/costs/channels/{channelId}",
+        "PATCH /api/units/{plant}/costs/products/{productId}/channels/{channelId}",
+    )
+    fun partialChannelChangesThatRaceKeepBothValues() {
+        val costs = "$unitPath/costs"
+        val changes = listOf(mapOf("rates" to mapOf("commission" to 1234)), mapOf("active" to true))
+        assertEquals(listOf(200, 200), race(*changes.map { patching("$costs/channels/ml", it) }.toTypedArray()))
+        val listings = listOf(mapOf("ref" to 5300), mapOf("fixedOverride" to 250))
+        assertEquals(listOf(200, 200), race(*listings.map { patching("$costs/products/$product/channels/ml", it) }.toTypedArray()))
+        val ml = get("$costs/channels?productId=$product").single { it["id"].stringValue() == "ml" }
+        assertEquals(
+            listOf(true, 1234L, 5300L, 250L),
+            listOf(
+                ml["active"].booleanValue(),
+                ml["rates"]["commission"].longValue(),
+                ml["ref"].longValue(),
+                ml["fixedOverride"].longValue(),
+            ),
+        )
+        assertEquals(listOf(2, 2), listOf(audits("costs.channel.change"), audits("costs.listing.change")))
+    }
+
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/costs/products/{productId}/base-price",
+        "PUT /api/units/{plant}/costs/stage-rates",
+        "POST /api/units/{plant}/costs/products/{product}/versions/{version}/simulation",
+    )
+    fun equalPricesAndRatesSavedTogetherAuditOnceAndSimulationsAgree() {
+        val costs = "$unitPath/costs"
+        assertEquals(listOf(200, 200), twice(putting("$costs/products/$product/base-price", mapOf("price" to 3590))))
+        assertEquals(listOf(200, 200), twice(putting("$costs/stage-rates", mapOf("Corte" to "10"))))
+        assertEquals(listOf(1, 1), listOf(audits("costs.base-price.change"), audits("costs.stage-rate.change")))
+        publish()
+        val simulation = mapOf(
+            "method" to "average",
+            "stages" to listOf("Corte", "Montagem").map { mapOf("name" to it, "minutes" to "6", "rate" to "60") },
+            "external" to "0",
+            "channel" to "Loja",
+            "commission" to "10",
+            "tax" to "5",
+            "margin" to "25",
+        )
+        assertEquals(listOf(200, 200), twice(posting("$costs/products/$product/versions/1/simulation", simulation)))
+    }
+
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/costs/internal-orders/{id}/estimate",
+        "PUT /api/units/{plant}/costs/internal-orders/{id}/estimate/correction",
+    )
+    fun anInternalOrderTakesOneEstimateAndOneEqualCorrection() {
+        val producer = item(Kind.PRODUCT, "Placas intermediárias")
+        val version = publish(producer, StockOutput(plate(), unit))
+        val id = UUID.randomUUID()
+        put("$base/$id", mapOf("productId" to producer, "quantity" to 10, "version" to version))
+        val estimate = "$unitPath/costs/internal-orders/$id/estimate"
+        val estimates = listOf("0.03", "0.04").map { putting(estimate, mapOf("unitCost" to it, "source" to "Ensaio")) }
+        assertEquals(listOf(200, 409), race(*estimates.toTypedArray()))
+        val fixed = mapOf("unitCost" to "0.05", "source" to "Ensaio refeito", "reason" to "Digitei errado")
+        assertEquals(listOf(200, 200), twice(putting("$estimate/correction", fixed)))
+        assertEquals(1, audits("costs.estimate.correct"))
+    }
+
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/production-orders/{id}",
+        "PUT /api/units/{plant}/production-orders/{id}/finished-receipts/{requestId}",
+        "PUT /api/units/{plant}/production-orders/{id}/corrections/{key}",
+    )
+    fun anOrderIsCreatedOnceAndItsKitsAreReceivedAndRecountedOnce() {
+        publish()
+        val id = UUID.randomUUID()
+        assertEquals(listOf(200, 200), twice(putting("$base/$id", mapOf("productId" to product, "version" to 1, "quantity" to 2))))
+        assertEquals(1, count("select count(*) from production_order where id=?", id))
+        val order = finishedOrder(2)
+        val receipts = List(2) { putting("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 2)) }
+        assertEquals(listOf(200, 409), race(*receipts.toTypedArray()))
+        val receipt = db.one(
+            "select request_id from finished_kit_receipt where order_id=?",
+            UUID::class.java,
+            UUID.fromString(order.substringAfterLast('/')),
+        )
+        val recount = mapOf("receiptId" to receipt, "revision" to 0, "counted" to 1, "reason" to "Recontagem física")
+        assertEquals(listOf(200, 409), race(*List(2) { putting("$order/corrections/${UUID.randomUUID()}", recount) }.toTypedArray()))
+    }
+
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/production-orders/{id}/corrections/{key}/resolution")
+    fun aPendingRecountIsResolvedOnce() {
+        publish()
+        val order = finishedOrder(30)
+        val receipt = UUID.randomUUID()
+        put("$order/finished-receipts/$receipt", mapOf("quantity" to 29))
+        put("$unitPath/sales/${UUID.randomUUID()}", sale(29))
+        val correction = "$order/corrections/${UUID.randomUUID()}"
+        val recount = mapOf("receiptId" to receipt, "revision" to 0, "counted" to 28, "reason" to "Recontagem física")
+        assertEquals("pending", put(correction, recount)["state"].stringValue())
+        put("$order/finished-receipts/${UUID.randomUUID()}", mapOf("quantity" to 1))
+        assertEquals(listOf(200, 200), twice(putting("$correction/resolution", mapOf("reason" to "Conferência complementar"))))
+        assertEquals(29, get("$order/finished-receipts")["received"].intValue())
+    }
+
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/outsourcing/{key}",
+        "PUT /api/units/{plant}/outsourcing/{key}/supplements/{event}",
+    )
+    fun rivalShipmentsAndSupplementsOfOneLotHaveOneWinner() {
+        publish()
+        val order = "$base/${UUID.randomUUID()}"
+        put(order, mapOf("productId" to product, "version" to 1, "quantity" to 5))
+        put("$order/release")
+        val lot = mapOf(
+            "orderId" to UUID.fromString(order.substringAfterLast('/')),
+            "contractUnit" to "kit",
+            "quantity" to 5,
+            "date" to "2026-11-26",
+            "partner" to "Montagem",
+            "unitPrice" to "2",
+        )
+        val shipments = List(2) { putting("$unitPath/outsourcing/${UUID.randomUUID()}", lot) }
+        assertEquals(listOf(200, 409), race(*shipments.toTypedArray()))
+        val shipment = shipments.single {
+            count("select count(*) from external_shipment where id=?", UUID.fromString(it.path.substringAfterLast('/'))) ==
+                1
+        }
+        put(
+            "${shipment.path}/returns/${UUID.randomUUID()}",
+            mapOf("date" to "2026-11-27", "returned" to 3, "lost" to 2, "note" to "Parcial"),
+        )
+        val supply = mapOf("date" to "2026-11-28", "quantity" to 2, "note" to "Complemento")
+        assertEquals(
+            listOf(200, 409),
+            race(
+                *List(2) {
+                    putting("${shipment.path}/supplements/${UUID.randomUUID()}", supply)
+                }.toTypedArray(),
+            ),
+        )
+    }
+
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/planning/movements/{key}",
+        "PUT /api/units/{plant}/planning/orders/{id}/separations/{key}/cancellation",
+    )
+    fun rivalPartMovementsHaveOneWinnerAndASeparationIsCancelledOnce() {
+        publish()
+        val planning = "$unitPath/planning"
+        finishedOrder(10)
+        val assembly = mapOf("partId" to wheel, "kind" to "assembly", "quantity" to 40, "reason" to "Dez kits montados")
+        assertEquals(listOf(200, 409), race(*List(2) { putting("$planning/movements/${UUID.randomUUID()}", assembly) }.toTypedArray()))
+        put(
+            "$planning/movements/${UUID.randomUUID()}",
+            mapOf(
+                "partId" to wheel,
+                "kind" to "opening",
+                "quantity" to 4,
+                "reason" to "Inventário",
+            ),
+        )
+        val id = UUID.randomUUID()
+        put("$base/$id", mapOf("productId" to product, "version" to 1, "quantity" to 1))
+        put("$base/$id/release")
+        val separation = "$planning/orders/$id/separations/${UUID.randomUUID()}"
+        put(separation, mapOf("quantity" to 1))
+        assertEquals(listOf(200, 200), twice(putting("$separation/cancellation")))
+    }
+
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/purchases/{id}", "PUT /api/units/{plant}/purchases/{id}/reversal")
+    fun aRepeatedPurchaseIsRecordedAndReversedOnce() {
+        val material = plate()
+        val purchase = "$unitPath/purchases/${UUID.randomUUID()}"
+        val body = mapOf(
+            "materialId" to material,
+            "unitId" to unit,
+            "quantity" to "10",
+            "amount" to "120",
+            "date" to "2026-11-27",
+            "supplier" to "Fornecedor",
+        )
+        assertEquals(listOf(200, 200), twice(putting(purchase, body)))
+        assertEquals(listOf(200, 200), twice(putting("$purchase/reversal")))
+        val balance = get("$unitPath/stock/materials/$material")
+        assertEquals(listOf("0", "2"), listOf(balance["physical"].stringValue(), balance["movements"].size().toString()))
+    }
+
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/sales/products/{product}/opening/{id}",
+        "PUT /api/units/{plant}/sales/products/{product}/opening/correction",
+        "PUT /api/units/{plant}/sales/{id}/dispatches/{dispatch}/adjustments/{event}",
+    )
+    fun kitOpeningsCorrectionsAndCreditsOfASaleRaceSafely() {
+        publish()
+        val sales = "$unitPath/sales"
+        val opening = "$sales/products/$product/opening"
+        assertEquals(listOf(200, 409), race(*List(2) { putting("$opening/${UUID.randomUUID()}", mapOf("quantity" to 30)) }.toTypedArray()))
+        assertEquals(listOf(200, 200), twice(putting("$opening/correction", mapOf("quantity" to 20, "reason" to "Recontagem"))))
+        assertEquals(1, audits("stock.opening.correct"))
+        val sale = "$sales/${UUID.randomUUID()}"
+        put(sale, sale(10))
+        val dispatch = "$sale/dispatches/${UUID.randomUUID()}"
+        put(dispatch, mapOf("date" to "2026-11-24", "quantity" to 10))
+        val credit = mapOf("date" to "2026-11-26", "quantity" to 6, "reason" to "Estorno comercial")
+        assertEquals(listOf(200, 409), race(*List(2) { putting("$dispatch/adjustments/${UUID.randomUUID()}", credit) }.toTypedArray()))
+    }
+
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/stock/materials/{materialId}/receipts/{requestId}")
+    fun aRepeatedReceiptEntersTheStockOnce() {
+        val material = plate()
+        val receipt =
+            putting("$unitPath/stock/materials/$material/receipts/${UUID.randomUUID()}", mapOf("unitId" to unit, "quantity" to "7"))
+        assertEquals(listOf(200, 200), twice(receipt))
+        val balance = get("$unitPath/stock/materials/$material")
+        assertEquals(listOf("7", "1"), listOf(balance["physical"].stringValue(), balance["movements"].size().toString()))
+    }
+
+    private val administration = "$unitPath/user-administration"
+
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "POST /api/units/{plant}/user-administration/sectors",
+        "PUT /api/units/{plant}/user-administration/sectors/{id}",
+        "DELETE /api/units/{plant}/user-administration/sectors/{id}",
+    )
+    fun sectorsRaceToOneNameOneMarkAndOneRemoval() {
+        val created = listOf("Acabamento", "acabamento").map { posting("$administration/sectors", mapOf("name" to it)) }
+        assertEquals(listOf(200, 409), race(*created.toTypedArray()))
+        val sector = "$administration/sectors/acabamento"
+        assertEquals(listOf(200, 200), twice(putting(sector, mapOf("productionStep" to false))))
+        assertEquals(listOf(204, 404), twice(deleting(sector)))
+        assertEquals(0, count("select count(*) from sector where plant_id=?", plant))
+    }
+
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "POST /api/units/{plant}/user-administration/profiles",
+        "PUT /api/units/{plant}/user-administration/profiles/{id}",
+        "DELETE /api/units/{plant}/user-administration/profiles/{id}",
+    )
+    fun profilesRaceToOneNameOneRevisionAndOneRemoval() {
+        val ids = List(2) { UUID.randomUUID() }
+        val created = ids.map {
+            posting(
+                "$administration/profiles",
+                mapOf(
+                    "id" to it,
+                    "name" to "Fiscal",
+                    "scope" to "unit",
+                    "rights" to listOf("orders.open"),
+                ),
+            )
+        }
+        assertEquals(listOf(200, 409), race(*created.toTypedArray()))
+        val id = ids.single { count("select count(*) from access_profile where id=?", it) == 1 }
+        val profile = "$administration/profiles/$id"
+        val edits = listOf("Fiscal A", "Fiscal B").map {
+            putting(
+                profile,
+                mapOf(
+                    "name" to it,
+                    "scope" to "unit",
+                    "rights" to emptyList<String>(),
+                    "revision" to 1,
+                ),
+            )
+        }
+        assertEquals(listOf(200, 409), race(*edits.toTypedArray()))
+        assertEquals(listOf(204, 404), twice(deleting("$profile?revision=2")))
+    }
+
+    @Test
+    @Tag("concurrency")
+    @Races("DELETE /api/units/{plant}/user-administration/teams/{id}")
+    fun aTeamIsRemovedOnce() {
+        assertEquals(listOf(200), race(posting("$administration/sectors", mapOf("name" to "Corte"))))
+        val team = UUID.randomUUID()
+        val form = mapOf(
+            "id" to team,
+            "name" to "Equipe de corte",
+            "sectorId" to "corte",
+            "rights" to emptyList<String>(),
+            "memberIds" to emptyList<String>(),
+        )
+        assertEquals(listOf(200), race(posting("$administration/teams", form)))
+        assertEquals(listOf(204, 404), twice(deleting("$administration/teams/$team?revision=1")))
+    }
+
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "POST /api/units/{plant}/user-administration/people",
+        "PUT /api/units/{plant}/user-administration/people/{id}",
+        "DELETE /api/units/{plant}/user-administration/people/{id}",
+    )
+    fun peopleRaceToOneLoginOneRevisionAndOneRemoval() {
+        val keys = List(2) { UUID.randomUUID() }
+        val login = "corrida.${account.toString().take(8)}"
+        val password = "temporaria-local-1234"
+        val ids = keys.map { personId(GroupId(group), it) }
+        ids.forEach { `when`(identity.provision(issuer, it, login, "Maria", password)).thenReturn(it.toString()) }
+        fun person(key: UUID, name: String, revision: Int) = mapOf(
+            "id" to key,
+            "login" to login,
+            "name" to name,
+            "administrator" to false,
+            "revision" to revision,
+            "teamIds" to emptyList<String>(),
+            "rules" to emptyList<String>(),
+        )
+        val created = keys.map { posting("$administration/people", person(it, "Maria", 0) + ("temporaryPassword" to password)) }
+        assertEquals(listOf(200, 409), race(*created.toTypedArray()))
+        val winner = keys.indices.single { count("select count(*) from account where id=?", ids[it]) == 1 }
+        val path = "$administration/people/${ids[winner]}"
+        val edits = listOf("Maria A", "Maria B").map { putting(path, person(keys[winner], it, 1)) }
+        assertEquals(listOf(200, 409), race(*edits.toTypedArray()))
+        assertEquals(listOf(204, 404), twice(deleting("$path?revision=2")))
+    }
+}

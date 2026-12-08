@@ -4,6 +4,7 @@ import erp.access.domain.AdminProfile
 import erp.access.domain.AdminTeam
 import erp.access.domain.AuditEntry
 import erp.access.domain.Authority
+import erp.access.domain.JoiningMember
 import erp.access.domain.PersonEntry
 import erp.access.domain.PersonRecord
 import erp.access.domain.PersonRule
@@ -46,8 +47,11 @@ interface PolicyRepository {
     /** Autoridade da conta ativa na fábrica do seu grupo, ou nulo fora dele. */
     fun load(account: UUID, plant: PlantId, knownSectors: List<Sector>? = null): Authority?
 
-    /** Equipes (com setor, revisão e direitos) da conta gerenciada, ou setores da escala legada, em ordem estável. */
-    fun memberships(plant: PlantId, authority: Authority): RevisionFacts
+    /** Como [load], para várias fábricas de uma vez; a fábrica fora do grupo da conta fica de fora. */
+    fun authorities(account: UUID, plants: Collection<PlantId>): Map<PlantId, Authority>
+
+    /** Equipes (com setor, revisão e direitos) da conta gerenciada, ou setores da escala legada, em ordem estável, por fábrica. */
+    fun memberships(authorities: Map<PlantId, Authority>): Map<PlantId, RevisionFacts>
 
     /** Fábricas em que a conta participa. */
     fun plantsOf(account: UUID): List<PlantId>
@@ -57,8 +61,8 @@ interface AccountReader {
     /** Fábricas do grupo da conta em que ela tem papel legado ou política gerenciada. */
     fun units(account: UUID): List<PlantUnit>
 
-    /** Ações legadas anunciadas à interface, sem as administrativas. */
-    fun legacyActions(account: UUID, plant: PlantId): List<String>
+    /** Ações legadas anunciadas à interface, sem as administrativas, em cada uma das [plants]. */
+    fun legacyActions(account: UUID, plants: Collection<PlantId>): Map<PlantId, List<String>>
 
     fun team(plant: PlantId, sector: String): List<TeamMember>
 
@@ -108,6 +112,9 @@ interface PersonPolicyRepository {
 
     fun hasPolicy(plant: PlantId, account: UUID): Boolean
 
+    /** Os integrantes [accounts] que estão na fábrica, numa leitura em lote; quem falta não está no mapa. */
+    fun joining(plant: PlantId, accounts: Collection<UUID>): Map<UUID, JoiningMember>
+
     /** Cria a política; sem [revision], começa na revisão inicial. */
     fun createPolicy(plant: PlantId, account: UUID, administrator: Boolean, revision: Int? = null)
 
@@ -122,9 +129,16 @@ interface PersonPolicyRepository {
 
 /** Equipes da fábrica, seus direitos e integrantes. */
 interface TeamRepository {
-    fun teams(plant: PlantId): List<UUID>
+    /** As equipes da fábrica por nome, com direitos e integrantes, em leitura de tamanho fixo. */
+    fun teams(plant: PlantId): List<AdminTeam>
 
     fun team(plant: PlantId, id: UUID): AdminTeam?
+
+    /** A equipe do setor com exatamente esse nome, como compara a chave do banco. */
+    fun teamNamed(plant: PlantId, sector: String, name: String): UUID?
+
+    /** Se o id já é de uma equipe, em qualquer fábrica. */
+    fun idTaken(id: UUID): Boolean
 
     fun addMember(plant: PlantId, team: UUID, account: UUID)
 
@@ -156,6 +170,9 @@ interface ProfileRepository {
     fun profiles(plant: PlantId): List<AdminProfile>
 
     fun profile(plant: PlantId, id: UUID): AdminProfile?
+
+    /** Se o id já é de um perfil, em qualquer fábrica. */
+    fun idTaken(id: UUID): Boolean
 
     fun createProfile(plant: PlantId, input: ProfileInput, id: UUID)
 

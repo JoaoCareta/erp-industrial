@@ -26,6 +26,8 @@ class ModuleGraphTest {
 
     @Test fun everyModuleHoldsCodeOfItsOwnPackages() = assertEquals(emptyList<String>(), everyModuleHoldsCodeOfItsOwnPackages(graph))
 
+    @Test fun contractsAndFilesStaySmall() = assertEquals(emptyList<String>(), contractsAndFilesStaySmall(graph))
+
     /** Um projeto Gradle: `path` como `:erp:stock`, a pasta e os projetos que o `build.gradle.kts` dele declara. */
     data class Module(val path: String, val dir: File, val dependencies: Set<String>) {
         val tool get() = path.startsWith(":tools:")
@@ -104,6 +106,24 @@ class ModuleGraphTest {
                     .map { (file, pkg) -> "${module.path} guarda $pkg (${file.name}), que é de ${ownerOf(pkg, owners)}" }
             }
         }
+
+        /** Linhas de código, sem brancos nem comentários: um contrato ou arquivo maior que isso pede divisão (ADR 0013). */
+        const val NCLOC_MAX = 250
+
+        /**
+         * Um contrato largo acopla quem o usa a tudo o que ele publica, e um arquivo longo junta regras que mudam por motivos
+         * diferentes. Reprova o módulo `-api` e o arquivo Kotlin de produção acima de [NCLOC_MAX] linhas, contadas como o
+         * `scripts/ncloc.py` (e o `max-lines` do front) contam: sem linhas em branco e sem comentários.
+         */
+        fun contractsAndFilesStaySmall(graph: List<Module>): List<String> = graph.filterNot(Module::tool).flatMap { module ->
+            val files = kotlinFiles(module.dir.resolve("src/main/kotlin")).map { it to ncloc(it.readText()) }
+            val contract = files.sumOf { it.second }.takeIf { module.api && it > NCLOC_MAX }?.let { "${module.path} tem $it linhas" }
+            listOfNotNull(contract) + files.filter { it.second > NCLOC_MAX }.map { (file, lines) -> "${file.name} tem $lines linhas" }
+        }
+
+        /** O `ncloc` do `scripts/ncloc.py`: comentário de bloco vira linhas vazias, e linha em branco ou de `//` não conta. */
+        fun ncloc(text: String): Int = Regex("""/\*[\s\S]*?\*/""").replace(text) { match -> "\n".repeat(match.value.count { it == '\n' }) }
+            .lines().count { it.isNotBlank() && !it.trimStart().startsWith("//") }
 
         /** O pacote raiz de cada módulo; `null` para o `erp:app`, dono de tudo que nenhum outro módulo tem. */
         fun packageOf(path: String): String? = when (path) {

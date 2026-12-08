@@ -67,6 +67,28 @@ class RotateSecretsTest(unittest.TestCase):
         self.assertEqual(["mariadb", "systemctl", "mariadb", "systemctl"], commands)
         self.assertIn(b"PASSWORD('antiga')", self.calls[2][1])
 
+    def test_each_service_is_awaited_on_its_own_loopback_address(self):
+        kc = Path(self.tmp.name) / "kc.env"
+        kc.write_text("KC_HTTP_PORT=8180\nKC_HTTP_RELATIVE_PATH=/auth/\n", encoding="utf-8")
+        urls = []
+
+        class Up:
+            status = 200
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *error):
+                return False
+
+        def opener(url, timeout):
+            urls.append(url)
+            return Up()
+        with patch.object(rotate_secrets, "API_ENV", str(self.api)), patch.object(rotate_secrets, "KC_ENV", str(kc)):
+            rotate_secrets.ready({"service": "erp-api"}, opener=opener)
+            rotate_secrets.ready({"service": "erp-keycloak"}, opener=opener)
+        self.assertEqual(["http://127.0.0.1:8080/api/ready", "http://127.0.0.1:8180/auth/realms/industrial"], urls)
+
     def test_a_refused_change_touches_no_file(self):
         with self.assertRaises(RotationError):
             rotate("app", run=self.run_fake(failing=("mariadb",)), check=lambda target: None)

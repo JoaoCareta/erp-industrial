@@ -2,7 +2,6 @@ package erp.production.application
 
 import erp.access.api.AuditedOperation
 import erp.access.api.OperationAudit
-import erp.access.api.Permission
 import erp.access.api.PlantLock
 import erp.access.api.RecordScope
 import erp.engineering.api.ProductionCatalog
@@ -19,9 +18,7 @@ import erp.production.domain.ProductionOrder
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
-import erp.shared.kernel.forbidden
 import erp.stock.api.AssemblyStock
 import erp.stock.api.ReservationLine
 import erp.stock.api.StockReservations
@@ -54,7 +51,7 @@ class OrderLifecycle(
         val sheet = catalog.sheet(group, productId, version)
         val materials = ProductionOrder.materials(
             sheet.materials.map {
-                MaterialNeed(it.materialId, it.name, it.unitId, it.unitCode, Quantity.of(it.perKit))
+                MaterialNeed(it.materialId, it.name, it.unitId, it.unitCode, it.perKit)
             },
             quantity,
         )
@@ -78,7 +75,7 @@ class OrderLifecycle(
     fun release(plant: PlantId, id: UUID, actor: Actor): OrderView {
         val order = orders.required(plant, id, lock = true)
         if (order.releasedAt != null) return order.view()
-        reservations.reserve(plant, id, order.materials.map { ReservationLine(it.materialId, it.unitId, it.required.toBigDecimal()) })
+        reservations.reserve(plant, id, order.materials.map { ReservationLine(it.materialId, it.unitId, it.required) })
         orders.markReleased(plant, id, actor)
         audit.record(actor, AuditedOperation.ORDER_RELEASE, "$plant/$id", "OS ${order.number}")
         events.publishEvent(OrderReleased(plant, id))
@@ -89,10 +86,8 @@ class OrderLifecycle(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun close(plant: PlantId, id: UUID, actor: Actor, reason: Reason, totalCost: String?, reading: RecordScope): OrderView {
         val order = orders.required(plant, id, lock = true)
-        if (order.producesIntermediate) {
-            if (!reading.allowsField(Permission.ORDERS_COSTS)) forbidden()
-            costs.finalize(plant, id, totalCost)
-        }
+        val finalCost = order.finalCost(reading, totalCost)
+        if (finalCost != null) costs.finalize(plant, id, finalCost)
         if (!order.close(reason.text, totalCost, external.outstandingKits(plant, id))) return order.view()
         reservations.releaseRemaining(plant, id, order.materials.map { it.materialId })
         assembly.close(plant, id)

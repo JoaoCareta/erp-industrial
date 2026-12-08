@@ -1,12 +1,18 @@
 package erp.stock.domain
 
+import erp.access.api.Permission
+import erp.access.api.RecordScope
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
+import erp.stock.api.KitBalance
 import erp.stock.api.MovementKind
+import erp.stock.api.ReservationLine
 import erp.stock.api.Separation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -19,8 +25,69 @@ class StockDomainTest {
     private val account = StockAccount(UUID.randomUUID(), "MAD", "Madeira", unit, "PL")
     private fun id() = UUID.randomUUID()
     private fun q(text: String) = Quantity.of(BigDecimal(text))
-    private fun ledger(vararg entries: LedgerEntry, reserved: String = "0", unspent: String = "0") =
-        MaterialLedger(account, entries.toList(), q(reserved)) { q(unspent) }
+    private fun ledger(vararg entries: LedgerEntry, reserved: String = "0", unspent: String = "0") = MaterialLedger(
+        account,
+        entries.toList(),
+        entries.fold(Quantity.ZERO) { sum, entry -> sum + entry.quantity },
+        entries.size.toLong(),
+        q(reserved),
+    ) { q(unspent) }
+
+    /** Volta ao 10/10, 9.4: o disponível é o físico que nenhuma reserva prende, contado no domínio e não no serviço. */
+    @Test fun availableIsThePhysicalThatIsNotReserved() {
+        assertEquals(q("7.5"), MaterialLedger.available(q("10"), q("2.5")))
+        assertEquals(6L, KitBalance(opening = 10, produced = 0, sold = 3, disputed = 2, reserved = 4, returned = 3).unreserved)
+    }
+
+    /** Volta ao 10/10, 3.1: o saldo e o tamanho do extrato vêm do banco; os lançamentos, só os das chaves do pedido. */
+    @Test fun theLedgerTrustsTheSummedBalanceAndAsksOnlyForThePostingKeys() {
+        val receipt = LedgerEntry(id(), MovementKind.RECEIPT, q("10"), null)
+        val reversal = Posting.Reversal(id(), receipt.requestId)
+        assertEquals(setOf(reversal.request, receipt.requestId), reversal.keys())
+        assertEquals(setOf(receipt.requestId), Posting.Incoming(receipt.requestId, MovementKind.RECEIPT, q("1"), unit).keys())
+        val summed = { physical: String, movements: Long ->
+            MaterialLedger(account, listOf(receipt), q(physical), movements, q("0")) { q("0") }
+        }
+        assertEquals(-q("10"), summed("10", 1).post(reversal, unit))
+        assertEquals("Saldo disponível insuficiente", assertThrows<DomainError.Conflict> { summed("4", 3).post(reversal, unit) }.message)
+        val opening = Posting.Incoming(id(), MovementKind.OPENING, q("1"), unit)
+        assertEquals(q("1"), MaterialLedger(account, emptyList(), q("0"), 0, q("0")) { q("0") }.post(opening, unit))
+        assertThrows<DomainError.Conflict> { MaterialLedger(account, emptyList(), q("0"), 2, q("0")) { q("0") }.post(opening, unit) }
+    }
+
+    /** Volta ao 10/10, 2.3: a baixa de acabados que não achou saldo no banco vira recusa, e a que gravou passa. */
+    @Test fun finishedDebitsThatFoundNoBalanceAreConflicts() {
+        FinishedDebit.cancelled(true)
+        FinishedDebit.returned(true)
+        FinishedDebit.withdrawn(true)
+        FinishedDebit.settled(true)
+        assertEquals("Saldo de acabados insuficiente", assertThrows<DomainError.Conflict> { FinishedDebit.withdrawn(false) }.message)
+        assertEquals(
+            "Saldo físico comprometido pelas vendas",
+            assertThrows<DomainError.Conflict> { FinishedDebit.settled(false) }.message,
+        )
+        assertEquals(
+            "A reserva de kits é menor que a venda cancelada",
+            assertThrows<DomainError.Conflict> { FinishedDebit.cancelled(false) }.message,
+        )
+        assertEquals("A devolução passa dos kits vendidos", assertThrows<DomainError.Conflict> { FinishedDebit.returned(false) }.message)
+    }
+
+    /** Volta ao 10/10, 4.5: a correção do inventário inicial não tira kits comprometidos e só vale depois do registro. */
+    @Test fun theOpeningCorrectionKeepsWhatSalesAndRecountsHold() {
+        // Físico 10 - 3 + 1 = 8 com abertura 10; reservado 4 e disputado 2 pedem ao menos abertura 8.
+        val current = KitBalance(opening = 10, produced = 0, sold = 3, disputed = 2, reserved = 4, returned = 1)
+        FinishedOpening.requireCorrectable(current, 8)
+        assertEquals(
+            "As vendas já comprometem mais kits do que a correção deixa",
+            assertThrows<DomainError.Conflict> { FinishedOpening.requireCorrectable(current, 7) }.message,
+        )
+        FinishedOpening.corrected(true)
+        assertEquals(
+            "Registre o inventário inicial antes de corrigi-lo",
+            assertThrows<DomainError.Conflict> { FinishedOpening.corrected(false) }.message,
+        )
+    }
 
     @Test fun incomingPostingsRespectUnitOpeningAndReplay() {
         val opening = LedgerEntry(id(), MovementKind.OPENING, q("10"), null)
@@ -100,5 +167,62 @@ class StockDomainTest {
         for (text in listOf("35.901", "-1", "", "1e3", "1000000000.01")) {
             assertEquals(OpeningCost.INVALID, assertThrows<DomainError.Invalid>(text) { OpeningCost.change(null, text) }.message)
         }
+    }
+
+    /** Volta ao 10/10, 4.10: só quem vê o custo do estoque na fábrica inteira informa o custo de abertura. */
+    @Test fun theOpeningCostNeedsTheStockCostField() {
+        fun scope(legacy: Boolean, costs: Boolean) =
+            RecordScope(GroupId("g"), true, emptySet(), legacy) { field, _ -> costs && field == Permission.STOCK_COSTS.key }
+        val seen = scope(legacy = false, costs = true)
+        assertSame(seen, OpeningCost.requireVisible(seen))
+        val legacy = scope(legacy = true, costs = false)
+        assertSame(legacy, OpeningCost.requireVisible(legacy))
+        assertThrows<DomainError.Forbidden> { OpeningCost.requireVisible(scope(legacy = false, costs = false)) }
+    }
+
+    /** Volta ao 10/10, 3.13: a reserva confere todas as linhas com as contas e saldos lidos de uma vez, na ordem dos materiais. */
+    @Test fun aReservationChecksEveryLineAgainstTheAccountsReadAtOnce() {
+        val (first, second) = listOf(id(), id()).sorted()
+        val accounts = mapOf(first to ReservableAccount(unit, BigDecimal("10")), second to ReservableAccount(unit, BigDecimal("3")))
+        val lines = listOf(ReservationLine(second, unit, q("3")), ReservationLine(first, unit, q("4")))
+        assertEquals(listOf(first, second), reservable(lines, accounts).map { it.materialId })
+        fun refused(vararg asked: ReservationLine) = assertThrows<DomainError.Conflict> { reservable(asked.toList(), accounts) }.message
+        assertEquals("Material sem saldo nesta fábrica", refused(ReservationLine(id(), unit, q("1"))))
+        assertEquals("A unidade de medida da ficha difere da unidade do estoque", refused(ReservationLine(first, id(), q("1"))))
+        assertEquals("Saldo disponível insuficiente para a reserva", refused(ReservationLine(second, unit, q("3.000001"))))
+        assertEquals(
+            "Saldo disponível insuficiente para a reserva",
+            refused(ReservationLine(first, unit, q("6")), ReservationLine(first, unit, q("5"))),
+        )
+    }
+
+    /** Volta ao 10/10, 4.10: as baixas condicionais e as contas ausentes viram recusas no domínio. */
+    @Test fun conditionalDebitsAndMissingAccountsAreRefusedInTheDomain() {
+        fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block).message
+        FinishedDebit.reserved(true)
+        FinishedDebit.dispatched(true)
+        assertEquals("Saldo de acabados insuficiente", conflict { FinishedDebit.reserved(false) })
+        assertEquals("Saldo físico comprometido pela recontagem", conflict { FinishedDebit.dispatched(false) })
+        FinishedOpening.registered(true) { error("não consulta") }
+        FinishedOpening.registered(false) { true }
+        assertEquals("Inventário inicial já registrado", conflict { FinishedOpening.registered(false) { false } })
+        requireAccount(account)
+        assertEquals("Material sem saldo nesta fábrica", conflict { requireAccount(null) })
+        requireReservedConsumed(true)
+        assertEquals("Saldo reservado insuficiente para esta OS", conflict { requireReservedConsumed(false) })
+        requireFreeKey(false)
+        assertEquals("Chave já utilizada para outro material", conflict { requireFreeKey(true) })
+        account.requireUnit(unit)
+        assertEquals("A unidade de estoque difere da unidade da ficha publicada", conflict { account.requireUnit(id()) })
+    }
+
+    /** Sem conta não há estoque a valorizar; sem conta e fora do cadastro do grupo, o material é ausente. */
+    @Test fun theOpeningCostNeedsAnAccount() {
+        OpeningCost.requireOpened(account) { error("não consulta") }
+        val missing = assertThrows<DomainError.Conflict> { OpeningCost.requireOpened(null) { true } }
+        assertEquals("Registre o inventário inicial antes de informar o custo", missing.message)
+        assertEquals("Material ausente", assertThrows<DomainError.NotFound> { OpeningCost.requireOpened(null) { false } }.message)
+        assertEquals("sem custo -> 1.50", OpeningCost.audited(null, Money.of(BigDecimal("1.5"))))
+        assertEquals("1.20 -> 1.50", OpeningCost.audited(BigDecimal("1.2"), Money.of(BigDecimal("1.5"))))
     }
 }

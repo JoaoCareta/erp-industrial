@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import { promisify } from "node:util";
 import { expect, test, type APIRequestContext, type APIResponse } from "@playwright/test";
 import { addCatalogItem, countingUnit, loginToFactory } from "../e2e/catalog";
+import { checkNotNull } from "../tests/support/checkNotNull";
 
 const orders = "/api/units/eduk/production-orders";
 const initialStock = 128;
@@ -198,7 +199,7 @@ test("restaura a OS parcial em MariaDB vazio e retoma o consumo sem duplicação
     cwd: root,
     timeout: 180_000,
   });
-  const copy = stdout.trim().split(/\r?\n/).at(-1)!;
+  const copy = checkNotNull(stdout.trim().split(/\r?\n/).at(-1), "endereço da cópia");
   expect(copy).toMatch(/^https:\/\/127\.0\.0\.1:\d+$/);
   expect(await reconcile(request, authorization, order, [firstReport], copy)).toEqual(before);
   await json(await postCut(request, authorization, order, firstReport, copy));

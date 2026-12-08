@@ -4,6 +4,7 @@ import erp.purchasing.api.PriceMethod
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.UnitCost
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -35,8 +36,8 @@ class PurchasingRulesTest {
             Money.of(amount.toBigDecimal()), LocalDate.parse(date), "Madeireira", id(), id(), false,
         )
         val rows = listOf(purchase("6", "84.00", "2026-11-27"), purchase("2", "20.00", "2026-11-26"))
-        assertEquals(0, "14".toBigDecimal().compareTo(PurchaseMath.unitCosts(rows, PriceMethod.LAST).getValue(material)))
-        assertEquals(0, "13".toBigDecimal().compareTo(PurchaseMath.unitCosts(rows, PriceMethod.AVERAGE).getValue(material)))
+        assertEquals(UnitCost.of("14".toBigDecimal()), PurchaseMath.unitCosts(rows, PriceMethod.LAST).getValue(material))
+        assertEquals(UnitCost.of("13".toBigDecimal()), PurchaseMath.unitCosts(rows, PriceMethod.AVERAGE).getValue(material))
         val summary = PurchaseMath.summary(rows)
         assertEquals("104.00", summary.amount.toString())
         assertEquals("13.00", summary.average.toString())
@@ -62,5 +63,23 @@ class PurchasingRulesTest {
         val row = """{"id":"$key","materialId":"$key","unitId":"$key","quantity":"6","amount":"84.00","date":"2026-11-02",""" +
             """"supplier":"Madeireira","movementId":"$key","reversalId":"$key","reversed":"""
         assertEquals("[${row}false},${row}true}]", json.writeValueAsString(listOf(purchase, purchase.copy(reversed = true))))
+    }
+
+    /** Volta ao 10/10, 4.8: sem datas, o resumo vale o último ano até hoje; o período nunca passa de 1 ano. */
+    @Test fun theSummaryWindowDefaultsToTheLastYear() {
+        val today = LocalDate.parse("2026-12-07")
+        val asked = mutableListOf<LocalDate>()
+        val clock = { today.also { asked += it } }
+        assertEquals(LocalDate.parse("2025-12-07") to today, PurchasePeriod.summary(null, null, clock))
+        assertEquals(day to today, PurchasePeriod.summary(day, null, clock))
+        assertEquals(listOf(today, today), asked)
+        val early = LocalDate.parse("2025-01-10")
+        assertEquals(early to LocalDate.parse("2026-01-10"), PurchasePeriod.summary(early, null, clock))
+        assertEquals(LocalDate.parse("2025-11-02") to day, PurchasePeriod.summary(null, day) { error("com o fim, não lê o dia") })
+        val start = LocalDate.parse("2026-01-10")
+        assertEquals(start to day, PurchasePeriod.summary(start, day) { error("com o fim, não lê o dia") })
+        assertEquals(3, asked.size)
+        val longer = assertThrows<DomainError.Invalid> { PurchasePeriod.summary(early.minusDays(1), LocalDate.parse("2026-01-10"), clock) }
+        assertEquals("O período máximo é de 1 ano", longer.message)
     }
 }

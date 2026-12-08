@@ -17,30 +17,19 @@ import java.util.UUID
 
 @Repository
 class JdbcTeams(private val db: JdbcTemplate) : TeamRepository {
-    override fun teams(plant: PlantId): List<UUID> =
-        db.queryForList("select id from access_team where plant_id=? order by name,id", UUID::class.java, plant.value).filterNotNull()
+    override fun teams(plant: PlantId): List<AdminTeam> = db.teams(plant, null)
 
-    override fun team(plant: PlantId, id: UUID): AdminTeam? {
-        val rights = db.queryForList(
-            """select r.permission_key from access_team_right r join access_team t on t.id=r.team_id
-                where t.plant_id=? and t.id=? order by r.permission_key""",
-            String::class.java,
-            plant.value,
-            id,
-        ).filterNotNull().toSet()
-        val members = db.queryForList(
-            "select account_id from access_team_member where plant_id=? and team_id=? order by account_id",
-            UUID::class.java,
-            plant.value,
-            id,
-        ).filterNotNull().toSet()
-        return db.query(
-            "select name,sector_id,revision from access_team where plant_id=? and id=?",
-            { row, _ -> AdminTeam(id, row.getString(1), row.getString(2), rights, members, row.getInt(3)) },
-            plant.value,
-            id,
-        ).firstOrNull()
-    }
+    override fun team(plant: PlantId, id: UUID): AdminTeam? = db.teams(plant, id).firstOrNull()
+
+    override fun teamNamed(plant: PlantId, sector: String, name: String): UUID? = db.queryForList(
+        "select id from access_team where plant_id=? and sector_id=? and name=?",
+        UUID::class.java,
+        plant.value,
+        sector,
+        name,
+    ).singleOrNull()
+
+    override fun idTaken(id: UUID) = db.one("select count(*) from access_team where id=?", Int::class.java, id) > 0
 
     override fun addMember(plant: PlantId, team: UUID, account: UUID) {
         db.update("insert into access_team_member(plant_id,team_id,account_id) values(?,?,?)", plant.value, team, account)
@@ -112,4 +101,30 @@ class JdbcTeams(private val db: JdbcTemplate) : TeamRepository {
     override fun removeSector(plant: PlantId, id: String) {
         db.update("delete from sector where plant_id=? and id=?", plant.value, id)
     }
+}
+
+/** As equipes da fábrica, ou só [id], com direitos e integrantes: três consultas, qualquer que seja o número de equipes. */
+private fun JdbcTemplate.teams(plant: PlantId, id: UUID?): List<AdminTeam> {
+    val only = if (id == null) "" else " and t.id=?"
+    val keys = listOfNotNull<Any>(plant.value, id).toTypedArray()
+    val teams = query(
+        "select t.id,t.name,t.sector_id,t.revision from access_team t where t.plant_id=?$only order by t.name,t.id",
+        { row, _ ->
+            AdminTeam(row.getObject(1, UUID::class.java), row.getString(2), row.getString(3), emptySet(), emptySet(), row.getInt(4))
+        },
+        *keys,
+    )
+    if (teams.isEmpty()) return teams
+    val rights = query(
+        "select t.id,r.permission_key from access_team_right r join access_team t on t.id=r.team_id where t.plant_id=?$only order by r.permission_key",
+        { row, _ -> row.getObject(1, UUID::class.java) to row.getString(2) },
+        *keys,
+    ).groupBy({ it.first }, { it.second })
+    val members = query(
+        """select t.id,m.account_id from access_team_member m join access_team t on t.id=m.team_id and t.plant_id=m.plant_id
+            where t.plant_id=?$only order by m.account_id""",
+        { row, _ -> row.getObject(1, UUID::class.java) to row.getObject(2, UUID::class.java) },
+        *keys,
+    ).groupBy({ it.first }, { it.second })
+    return teams.map { it.copy(rights = rights[it.id].orEmpty().toSet(), memberIds = members[it.id].orEmpty().toSet()) }
 }

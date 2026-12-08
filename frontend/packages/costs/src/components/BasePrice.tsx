@@ -1,12 +1,12 @@
 import React, { useState } from "react";
-import { moneyText, moneyValue } from "@erp/shared/format/money";
+import { centsDecimal, moneyText, moneyValue } from "@erp/shared/format/money";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { costPaths, saveBasePrice, type CostedProduct } from "../api";
 import { formText } from "@erp/shared/ui/forms";
-import { asUnits, decimal } from "../domain/pricing";
+import { asUnits } from "../domain/pricing";
 
 type Status = { ok: boolean; text: string } | null;
 
@@ -51,7 +51,7 @@ export function BasePrice({ product }: Readonly<{ product: CostedProduct }>) {
         <div className="row pricing-fields">
           <label>
             Preço base por kit (R$)
-            <AmountInput name="base" defaultValue={saved === null ? "" : moneyText(decimal(saved))} />
+            <AmountInput name="base" defaultValue={saved === null ? "" : moneyText(centsDecimal(saved))} />
           </label>
           <button type="submit">Salvar preço base</button>
         </div>

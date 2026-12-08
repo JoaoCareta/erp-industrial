@@ -1,3 +1,4 @@
+import { INT_MAX } from "@erp/shared/commands/intent";
 import { cutCapacity, isCuttingName, type CutParameters } from "./cutting";
 
 export type LaserPiece = CutParameters & { name: string };
@@ -37,5 +38,5 @@ export function totalMinutes(rows: LaserRow[]): number | null {
 
 export function validLot(text: string): number | null {
   const kits = Number(text);
-  return Number.isSafeInteger(kits) && kits > 0 && kits <= 2147483647 ? kits : null;
+  return Number.isSafeInteger(kits) && kits > 0 && kits <= INT_MAX ? kits : null;
 }

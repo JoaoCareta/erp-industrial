@@ -84,3 +84,13 @@ tasks.jacocoTestReport {
     }
 }
 tasks.withType<dev.detekt.gradle.Detekt>().configureEach { jvmTarget = "21" }
+// ADR 0013: fora do domínio, o método só carrega, chama a regra e grava, e o adaptador só converte. Uma segunda passada
+// do detekt, com o detekt-layers.yml, olha só application e adapters; o domínio segue o detekt.yml.
+val detektLayers = tasks.register<dev.detekt.gradle.Detekt>("detektLayers") {
+    description = "Complexidade baixa em application e adapters (ADR 0013)."
+    config.setFrom(rootDir.resolve("detekt-layers.yml"))
+    buildUponDefaultConfig = false
+    setSource(files("src/main/kotlin"))
+    include("**/application/**", "**/adapters/**")
+}
+tasks.named("detekt") { dependsOn(detektLayers) }

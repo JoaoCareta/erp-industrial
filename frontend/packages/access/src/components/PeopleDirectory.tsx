@@ -150,9 +150,10 @@ export function PeopleOverview({
   const list = usePagedRead<PersonEntry>(api, administrationPaths.people(useDebounced(search)), version, byName);
   const first = Array.isArray(list.items) ? list.items[0]?.id : undefined;
   const { personId, setPerson } = admin;
-  // Sem pessoa escolhida, a primeira da lista aparece no detalhe.
+  // Sem pessoa escolhida, a primeira da lista aparece no detalhe. O valor atual decide, não o desta renderização: um
+  // clique feito antes de o efeito rodar já escolheu outra pessoa, e ela fica.
   useEffect(() => {
-    if (!personId && first) setPerson(first);
+    if (!personId && first) setPerson((current) => current || first);
   }, [personId, first, setPerson]);
   return (
     <>

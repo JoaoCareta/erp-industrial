@@ -5,6 +5,9 @@ import { forgetPlant, rememberPlant, rememberedPlant } from "./plantPreference";
 import { PlantWorkspace, StationHeader } from "./PlantWorkspace";
 import { useRoute } from "./navigation";
 
+/** Intervalo da conferência do contexto da sessão, com a aba visível. */
+const CONTEXT_CHECK_MS = 10_000;
+
 type Context = { accountId: string; units: Plant[] };
 
 /**
@@ -52,7 +55,7 @@ function useAccountContext(token: () => Promise<string>) {
       if (document.visibilityState === "visible") void refresh();
     };
     void refresh();
-    const timer = window.setInterval(visible, 10_000);
+    const timer = window.setInterval(visible, CONTEXT_CHECK_MS);
     window.addEventListener("focus", visible);
     document.addEventListener("visibilitychange", visible);
     return () => {

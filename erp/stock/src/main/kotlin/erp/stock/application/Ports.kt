@@ -13,6 +13,8 @@ import erp.stock.api.MovementKind
 import erp.stock.api.ReservationRelease
 import erp.stock.api.Separation
 import erp.stock.domain.InternalLot
+import erp.stock.domain.LedgerEntry
+import erp.stock.domain.ReservableAccount
 import erp.stock.domain.StockAccount
 import java.math.BigDecimal
 import java.time.Instant
@@ -43,7 +45,11 @@ interface MaterialAccounts {
     /** Bloqueia a conta; serializa todos os lançamentos do material na fábrica. */
     fun lock(plant: PlantId, material: UUID): StockAccount?
 
-    fun movements(plant: PlantId, material: UUID): List<Movement>
+    /** Bloqueia de uma vez, na ordem dos materiais, as contas que existem entre [materials] e lê o saldo livre de cada uma. */
+    fun lockForReservation(plant: PlantId, materials: Collection<UUID>): Map<UUID, ReservableAccount>
+
+    /** Os lançamentos do material cuja chave ou origem está em [keys], sem ler o resto do extrato. */
+    fun keyed(plant: PlantId, material: UUID, keys: Collection<UUID>): List<LedgerEntry>
 
     /** Até [limit] movimentos anteriores à sequência [before], do mais recente para o mais antigo, com a sequência de cada um. */
     fun movementPage(plant: PlantId, material: UUID, before: Long?, limit: Int): List<Pair<Long, Movement>>
@@ -76,9 +82,11 @@ interface OpeningCostRepository {
 data class LedgerTotals(val physical: BigDecimal, val consumed: BigDecimal, val firstConsumptionAt: Instant?)
 
 interface MaterialWindows {
-    fun totals(plant: PlantId, start: Instant, end: Instant): Map<UUID, LedgerTotals>
+    /** Com [material], só o extrato dele. */
+    fun totals(plant: PlantId, start: Instant, end: Instant, material: UUID? = null): Map<UUID, LedgerTotals>
 
-    fun reservedByMaterial(plant: PlantId): Map<UUID, BigDecimal>
+    /** Com [material], só as reservas dele. */
+    fun reservedByMaterial(plant: PlantId, material: UUID? = null): Map<UUID, BigDecimal>
 }
 
 interface Reservations {
@@ -107,6 +115,9 @@ interface InternalLots {
 interface FinishedAccounts {
     fun balance(plant: PlantId, product: UUID): KitBalance?
 
+    /** As contas de acabados que existem entre [products]. */
+    fun balances(plant: PlantId, products: Collection<UUID>): Map<UUID, KitBalance>
+
     /** Produtos com conta de acabados na fábrica, ou só [product] quando informado. */
     fun products(plant: PlantId, product: UUID?): Set<UUID>
 
@@ -114,7 +125,13 @@ interface FinishedAccounts {
 
     fun addProduced(plant: PlantId, product: UUID, quantity: Int)
 
-    fun adjust(plant: PlantId, product: UUID, delta: Int, disputedChange: Int)
+    fun hold(plant: PlantId, product: UUID, kits: Int)
+
+    /** Falso quando o disponível não cobre a redução. */
+    fun withdraw(plant: PlantId, product: UUID, kits: Int): Boolean
+
+    /** Falso quando a retenção ou o físico sem reserva não cobrem a resolução. */
+    fun settle(plant: PlantId, product: UUID, kits: Int): Boolean
 
     /** Falso quando o disponível não cobre a reserva. */
     fun reserveSale(plant: PlantId, product: UUID, quantity: Int): Boolean
@@ -122,9 +139,11 @@ interface FinishedAccounts {
     /** Falso quando a reserva ou o físico não cobrem a expedição. */
     fun dispatchSale(plant: PlantId, product: UUID, quantity: Int): Boolean
 
-    fun cancelSale(plant: PlantId, product: UUID, quantity: Int)
+    /** Falso quando a reserva da venda é menor que [quantity]: nada é gravado. */
+    fun cancelSale(plant: PlantId, product: UUID, quantity: Int): Boolean
 
-    fun inspectReturn(plant: PlantId, product: UUID, good: Int)
+    /** Falso quando os kits vendidos são menos que [good]: nada é gravado. */
+    fun inspectReturn(plant: PlantId, product: UUID, good: Int): Boolean
 
     /** Falso quando o inventário inicial já foi registrado. */
     fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor): Boolean
@@ -136,7 +155,7 @@ interface FinishedAccounts {
 }
 
 interface Separations {
-    fun effects(plant: PlantId): Map<UUID, AssemblyEffect>
+    fun effects(plant: PlantId, parts: Set<UUID>?): Map<UUID, AssemblyEffect>
 
     fun forOrders(plant: PlantId, orders: Collection<UUID>): Map<UUID, List<Separation>>
 

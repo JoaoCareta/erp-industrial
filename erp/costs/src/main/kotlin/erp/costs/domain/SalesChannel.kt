@@ -1,10 +1,19 @@
 package erp.costs.domain
 
+import erp.costs.api.SaleTerms
+import erp.production.api.BoardAmount
+import erp.production.api.ProtectedField
+import erp.shared.kernel.BasisPoints
 import erp.shared.kernel.Caps
+import erp.shared.kernel.Money
+import erp.shared.kernel.Shown
 import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
+import erp.shared.kernel.dividedToNearest
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNotNull
+import erp.shared.kernel.notFound
+import java.math.BigDecimal
 
 private const val CHANNEL_NAME_MAX = 70
 
@@ -25,13 +34,56 @@ data class ChannelSettings(
         fixedOverride = change.fixedOverride.applyTo(fixedOverride, "fixedOverride", MAX_CENTS),
     )
 
+    /** As condições de venda: a referência do canal prevalece sobre o preço base [base] e a taxa fixa do produto, sobre a do canal. */
+    fun terms(base: Long?) = SaleTerms(
+        id,
+        name,
+        (ref ?: base)?.let(Money::ofCents),
+        rates.commission?.let(::BasisPoints),
+        (fixedOverride ?: rates.fixed)?.let(Money::ofCents),
+        rates.payment?.let(::BasisPoints),
+        rates.tax?.let(::BasisPoints),
+    )
+
     /** Sem preços, oculta a referência; sem margem, oculta as taxas do canal e a taxa fixa do produto. */
     fun visibleTo(fields: CostFields) = copy(
         ref = ref.takeIf { fields.prices },
         rates = if (fields.margin) rates else ChannelRates(),
         fixedOverride = fixedOverride.takeIf { fields.margin },
     )
+
+    /**
+     * Uma unidade vendida por [price] com o custo direto [direct], em centavos ([SaleOutcome]): cada taxa sobre o preço, a fixa
+     * do produto no lugar da do canal, o total, o líquido e a margem. É a conta que a tela de Custos mostra a cada ajuste.
+     */
+    fun outcome(price: Long, direct: Long?): SaleOutcome {
+        ensure(price in 0..MAX_CENTS && (direct ?: 0) in 0..MAX_CENTS) { "Informe preço e custo em centavos, de zero ao teto" }
+        val fees = ChannelFees(
+            share(price, rates.commission),
+            fixedOverride ?: rates.fixed,
+            share(price, rates.payment),
+            share(price, rates.tax),
+        )
+        val amounts = listOf(fees.commission, fees.fixed, fees.payment, fees.tax)
+        val total = amounts.takeIf { null !in it }?.sumOf { it ?: 0 }
+        val net = if (total == null || direct == null) null else price - direct - total
+        val margin = net?.takeIf { price > 0 }?.let { (it * BasisPoints.WHOLE).dividedToNearest(price) }
+        return SaleOutcome(fees, total, net, margin)
+    }
 }
+
+/** O valor de cada taxa do canal numa unidade vendida, em centavos; nulo é a taxa que o canal não configurou. */
+data class ChannelFees(val commission: Long?, val fixed: Long?, val payment: Long?, val tax: Long?)
+
+/**
+ * O resultado de uma unidade vendida: as taxas, o [total] delas e o líquido ([net], o preço menos o custo direto e as taxas),
+ * em centavos, e a [margin] do líquido sobre o preço, em pontos-base. Sem alguma taxa, total, líquido e margem ficam
+ * indisponíveis; sem custo, líquido e margem; preço zero não tem margem.
+ */
+data class SaleOutcome(val fees: ChannelFees, val total: Long?, val net: Long?, val margin: Long?)
+
+/** A parte [bps] de [cents], ao centavo mais próximo. */
+private fun share(cents: Long, bps: Long?) = bps?.let { (cents * it).dividedToNearest(BasisPoints.WHOLE) }
 
 /** Novo valor de um campo opcional: ausente no pedido (nulo aqui) conserva o atual; presente, mesmo nulo, substitui só aquele campo. */
 data class Replacement<out T>(val value: T)
@@ -47,9 +99,12 @@ data class ChannelChange(val name: String? = null, val active: Boolean? = null, 
 
 data class ListingChange(val ref: Replacement<Long?>? = null, val fixedOverride: Replacement<Long?>? = null)
 
+/* Inline como o `notFound` do kernel: o desvio que termina na recusa fica no método de quem chama. */
+@Suppress("NOTHING_TO_INLINE")
+inline fun missingChannel(): Nothing = notFound("Canal não encontrado")
+
 /** Preço e taxa fixa em centavos seguem o teto de preço unitário do kernel. */
 val MAX_CENTS = Caps.UNIT_PRICE_CENTS
-private const val WHOLE = 10_000L
 
 private fun Replacement<Long?>?.applyTo(previous: Long?, key: String, max: Long, min: Long = 0): Long? {
     if (this == null) return previous
@@ -72,12 +127,43 @@ object SalesChannels {
     /** Chave de unicidade do nome: sem acentos e sem distinguir maiúsculas. */
     fun nameKey(name: String) = Text.key(name)
 
+    /** O custo unitário estimado da OS, no quadro. */
+    fun estimatedCost(value: BigDecimal) = BoardAmount(ProtectedField.COSTS, Shown.Label.EstimatedCost, Shown.Reais(Money.of(value)))
+
+    /** O que o quadro mostra de um [channel] na OS: a referência (centavos) e a comissão (pontos-base) gravadas. */
+    fun boardTerms(channel: String, referenceCents: BigDecimal?, commissionBp: BigDecimal?): List<BoardAmount> = listOfNotNull(
+        referenceCents?.let {
+            BoardAmount(ProtectedField.PRICES, Shown.Label.ReferencePrice(channel), Shown.Reais(Money.of(it.movePointLeft(2))))
+        },
+        commissionBp?.let { BoardAmount(ProtectedField.MARGIN, Shown.Label.Commission(channel), Shown.Percent(it.movePointLeft(2))) },
+    )
+
     /** Canais iniciais seguidos dos personalizados; um canal gravado substitui o inicial de mesma chave, na mesma posição. */
     fun merge(stored: List<ChannelSettings>): List<ChannelSettings> {
         val result = DEFAULTS.mapValuesTo(linkedMapOf()) { (id, name) -> ChannelSettings(id, name) }
         stored.forEach { result[it.id] = it }
         return result.values.toList()
     }
+
+    /** Os canais da fábrica com a referência e a taxa fixa que um produto tem gravadas em [listed]. */
+    fun listing(plant: List<ChannelSettings>, listed: List<ChannelSettings>): List<ChannelSettings> {
+        val own = listed.associateBy { it.id }
+        return plant.map { own[it.id] ?: it }
+    }
+
+    /** O canal que vende: o gravado ([stored]: nome e habilitação) ou, sem linha, o inicial, que nasce desabilitado. */
+    fun sellingName(id: String, stored: Pair<String, Boolean>?): String {
+        val (name, active) = stored ?: DEFAULTS[id]?.let { it to false } ?: missingChannel()
+        ensure(active) { "Canal de venda desabilitado" }
+        return name
+    }
+
+    /** Preço base positivo, em centavos, até o teto; nulo apaga. */
+    fun requireBasePrice(cents: Long?) =
+        ensure(cents == null || cents in 1..MAX_CENTS) { "Informe um preço base positivo com até duas casas decimais" }
+
+    /** O canal [id] entre os [channels] lidos; um identificador desconhecido falha com "Canal não encontrado". */
+    fun pick(channels: List<ChannelSettings>, id: String) = channels.find { it.id == id } ?: missingChannel()
 
     fun requireValidId(id: String) = ensure(id in DEFAULTS || CUSTOM_ID.matches(id)) { "Identificador de canal inválido" }
 
@@ -91,14 +177,14 @@ object SalesChannels {
         val old = previous?.rates ?: ChannelRates()
         val rates = change.rates?.let {
             ChannelRates(
-                it.commission.applyTo(old.commission, "commission", WHOLE),
+                it.commission.applyTo(old.commission, "commission", BasisPoints.WHOLE),
                 it.fixed.applyTo(old.fixed, "fixed", MAX_CENTS),
-                it.payment.applyTo(old.payment, "payment", WHOLE),
-                it.tax.applyTo(old.tax, "tax", WHOLE),
+                it.payment.applyTo(old.payment, "payment", BasisPoints.WHOLE),
+                it.tax.applyTo(old.tax, "tax", BasisPoints.WHOLE),
             )
         } ?: old
-        ensure(listOf(rates.commission, rates.payment, rates.tax).sumOf { it ?: 0 } <= WHOLE) {
-            "Comissão, pagamento e imposto somam no máximo 100%"
+        ensure(listOf(rates.commission, rates.payment, rates.tax).sumOf { it ?: 0 } <= BasisPoints.WHOLE) {
+            "Comissão, pagamento e imposto somam no máximo ${BasisPoints.WHOLE_TEXT}"
         }
         return ChannelSettings(id, name, change.active ?: previous?.active ?: false, rates)
     }

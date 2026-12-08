@@ -54,7 +54,7 @@ class ExecutionService(
         if (!RoutingProgress.accepts(order, before, request, command)) return before
         val occurredAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)
         command.consumption?.let {
-            reservations.consume(plant, id, request, it.materialId, it.quantity.toBigDecimal(), actor, occurredAt)
+            reservations.consume(plant, id, request, it.materialId, it.quantity, actor, occurredAt)
         }
         reports.insert(plant, id, request, command, actor, actorName, occurredAt)
         events.publishEvent(StageReported(plant, id, command.pieceIndex, command.stepIndex, command.quantity, command.lost))

@@ -1,6 +1,7 @@
-param([string]$Base, [ValidateSet('All','Fast','Integration','E2E','Operations')][string]$Stage = 'All',
-    [ValidateRange(1,65535)][int]$DatabasePort = 55433, [ValidateRange(1,65535)][int]$WebPort = 18081)
+param([string]$Base, [ValidateSet('All','Fast','Integration','E2E','Operations','Portraits')][string]$Stage = 'All',
+    [ValidateRange(1,65535)][int]$DatabasePort = 55433, [ValidateRange(1,65535)][int]$WebPort = 18081, [switch]$Update)
 . "$PSScriptRoot/common.ps1"
+if ($Update -and $Stage -ne 'Portraits') { throw '-Update só vale com -Stage Portraits' }
 # Estágio rápido, sem Docker: estilo, arquitetura, regras de domínio, scripts e front. Roda antes de cada push.
 if ($Stage -eq 'Fast') {
     Get-ChildItem scripts/test_*.py | ForEach-Object { python $_.FullName }
@@ -73,6 +74,27 @@ try {
     if ($Stage -in 'All','Integration') { & "$PSScriptRoot/upgrade.ps1" -Project $project }
     if ($Stage -eq 'Integration') {
         Use-DataAccount { Invoke-Portrait; & $Gradle test --rerun jacocoTestReport '-PtestSuite=integration' }
+        return
+    }
+    # Custo fixo por feature: os três retratos e, com -Update, também o inventário, o mapa e o grafo. Quem implementa só
+    # revisa a diferença. O inventário vem antes, dos resultados que os estágios anteriores deixaram: o Gradle dos retratos
+    # os apaga. Sem -Update, o estágio só compara os retratos.
+    if ($Stage -eq 'Portraits') {
+        if ($Update) { python scripts/inventory.py --update }
+        $env:ERP_PORTRAIT_UPDATE = "$($Update.IsPresent)".ToLowerInvariant()
+        try {
+            Use-DataAccount { Invoke-Portrait }
+            Build-Erp
+            Start-Erp $project $WebPort
+            Frontend @('exec','--','playwright','install','chromium')
+            $env:PLAYWRIGHT_JUNIT_OUTPUT_NAME = '../reports/portrait.xml'
+            Frontend @('run','e2e','--','portrait.spec.ts')
+        }
+        finally { $env:ERP_PORTRAIT_UPDATE = $null }
+        if ($Update) {
+            python scripts/behavior_map.py --write
+            python -m graphify update .
+        }
         return
     }
     if ($Stage -eq 'All') {

@@ -2,18 +2,11 @@ import { describe, expect, test } from "vitest";
 import {
   actualRate,
   asUnits,
-  currency,
-  decimal,
-  feeAt,
   isPartial,
   isPercent,
   negotiate,
   offerInput,
   offerPrice,
-  outcome,
-  percent,
-  percentageOf,
-  portion,
   rateKeys,
   rateLabels,
   settingChanges,
@@ -22,6 +15,22 @@ import {
   targetTerms,
   type Channel,
 } from "../packages/costs/src/domain/pricing";
+import {
+  UNIT_PRICE_CENTS,
+  bpsDecimal,
+  centsDecimal,
+  currency,
+  discountCents,
+  discountOf,
+  discounted,
+  netOf,
+  percent,
+  percentageOf,
+  portion,
+  priceOf,
+  totalCents,
+} from "../packages/shared/src/format/money";
+import { shareOf } from "../packages/shared/src/format/quantity";
 
 const channel: Channel = {
   id: "shopee",
@@ -50,11 +59,25 @@ describe("formatação e unidades", () => {
   });
 
   test("valores em reais e percentuais", () => {
-    expect(decimal(123456)).toBe("1234.56");
-    expect(decimal(5)).toBe("0.05");
+    expect(centsDecimal(123456)).toBe("1234.56");
+    expect(centsDecimal(5)).toBe("0.05");
+    expect(centsDecimal(-5)).toBe("-0.05");
     expect(currency(123456)).toBe("R$ 1.234,56");
     expect(currency(-5n)).toBe("R$ -0,05");
     expect(percent(1550)).toBe("15,50%");
+  });
+
+  test("bpsDecimal soma pontos-base no percentual decimal da API, o mesmo texto do centsDecimal da soma", () => {
+    expect(bpsDecimal(2000, 500)).toBe("25.00");
+    expect(bpsDecimal(1550)).toBe("15.50");
+    expect(bpsDecimal(1, 0)).toBe("0.01");
+    expect(bpsDecimal(0)).toBe("0.00");
+    for (const [first, second] of [
+      [2000, 500],
+      [1, 9999],
+      [3333, 3334],
+    ] as const)
+      expect(bpsDecimal(first, second)).toBe(centsDecimal(first + second));
   });
 
   test("percentuais são comissão, pagamento e imposto", () => {
@@ -63,7 +86,7 @@ describe("formatação e unidades", () => {
     );
   });
 
-  test("asUnits aceita até treze dígitos e duas casas, até o máximo", () => {
+  test("asUnits aceita duas casas até o teto do preço unitário do back (R$ 1 bilhão)", () => {
     expect(asUnits("12.5")).toBe(1250);
     expect(asUnits("0")).toBe(0);
     expect(asUnits("100", 10000)).toBe(10000);
@@ -73,17 +96,36 @@ describe("formatação e unidades", () => {
     expect(asUnits("")).toBeNull();
     expect(asUnits("-1")).toBeNull();
     expect(asUnits("12,50")).toBeNull();
-    expect(asUnits("1234567890123")).toBe(123456789012300);
-    expect(asUnits("12345678901234")).toBeNull();
+    expect(asUnits("999999999.99")).toBe(99999999999);
+    expect(asUnits("1000000000")).toBe(UNIT_PRICE_CENTS);
+    expect(asUnits("1000000000.01")).toBeNull();
+    expect(asUnits("1234567890123")).toBeNull();
   });
 });
 
 describe("arredondamento", () => {
   test("portion arredonda ao centavo mais próximo, meio centavo para cima", () => {
-    expect(portion(2000, 2000)).toBe(400);
-    expect(portion(2, 2500)).toBe(1);
-    expect(portion(1, 4999)).toBe(0);
-    expect(portion(1, 5000)).toBe(1);
+    expect(portion(2000, 2000)).toBe(400n);
+    expect(portion(2, 2500)).toBe(1n);
+    expect(portion(1, 4999)).toBe(0n);
+    expect(portion(1, 5000)).toBe(1n);
+    expect(portion(5n, 5000)).toBe(3n);
+  });
+
+  test("as contas de dinheiro das telas moram no @erp/shared", () => {
+    expect(totalCents(["10.50", "-2.25", "0.1"])).toBe(835n);
+    expect(totalCents([])).toBe(0n);
+    expect(priceOf("2.50", 4)).toBe(1000n);
+    expect(netOf(1000n, [200n, 50n])).toBe(750n);
+    expect(netOf(1000, [])).toBe(1000n);
+    expect(discountCents(2800, 2660)).toBe(140);
+    expect(discountOf(2800, 2660)).toBe(500n);
+    expect(discountOf(2800, 2900)).toBe(-357n);
+    expect(discounted(2800, 500)).toBe(2660n);
+    expect(discounted(2801, 0)).toBe(2801n);
+    expect(shareOf(1, 3)).toBe("33,3");
+    expect(shareOf(10, 10)).toBe("100");
+    expect(shareOf(1, 8)).toBe("12,5");
   });
 
   test("percentageOf com resultados positivos, nulos e negativos", () => {
@@ -93,6 +135,7 @@ describe("arredondamento", () => {
     expect(percentageOf(0n, 2800)).toBe(0n);
     expect(percentageOf(-150n, 1000)).toBe(-1500n);
     expect(percentageOf(-2n, 3)).toBe(-6667n);
+    expect(percentageOf(150, 1000)).toBe(1500n);
   });
 });
 
@@ -102,14 +145,6 @@ describe("taxas do canal", () => {
     expect(actualRate({ ...channel, fixedOverride: 250 }, "fixed")).toBe(250);
     expect(actualRate({ ...channel, fixedOverride: 0 }, "fixed")).toBe(0);
     expect(actualRate({ ...channel, fixedOverride: 250 }, "commission")).toBe(2000);
-  });
-
-  test("feeAt calcula percentuais sobre o preço e repete a taxa fixa", () => {
-    expect(feeAt(channel, "commission", 2000)).toBe(400);
-    expect(feeAt(channel, "fixed", 2000)).toBe(400);
-    expect(feeAt(channel, "fixed", 99999)).toBe(400);
-    expect(feeAt(channel, "commission", null)).toBeNull();
-    expect(feeAt(withRates({ tax: null }), "tax", 2000)).toBeNull();
   });
 
   test("settingValue lê referência, taxa fixa do produto e taxas", () => {
@@ -194,53 +229,19 @@ describe("oferta", () => {
   });
 });
 
-describe("resultado", () => {
-  test("taxas, líquido, margem e diferença para a referência", () => {
-    expect(outcome(channel, 2000, "5.00")).toStrictEqual({
-      amounts: [400, 400, 100, 220],
-      fees: 1120n,
-      net: 380n,
-      margin: 1900n,
-      difference: 800,
-    });
-  });
-
-  test("sem alguma taxa, custo, preço ou referência", () => {
-    expect(outcome(withRates({ payment: null }), 2000, "5.00")).toStrictEqual({
-      amounts: [400, 400, null, 220],
-      fees: null,
-      net: null,
-      margin: null,
-      difference: 800,
-    });
-    expect(outcome(channel, 2000, null)).toMatchObject({ fees: 1120n, net: null, margin: null });
-    expect(outcome({ ...channel, ref: null }, 2000, "5.00")).toMatchObject({ net: 380n, difference: null });
-    expect(outcome(channel, null, "5.00")).toStrictEqual({
-      amounts: [null, null, null, null],
-      fees: null,
-      net: null,
-      margin: null,
-      difference: null,
-    });
-  });
-
-  test("preço zero não tem margem", () => {
-    expect(outcome(channel, 0, "0")).toStrictEqual({
-      amounts: [0, 400, 0, 0],
-      fees: 400n,
-      net: -400n,
-      margin: null,
-      difference: 2800,
-    });
-    expect(outcome(withRates({ fixed: 0 }), 1, "0")).toMatchObject({ net: 1n, margin: 10000n });
-  });
+// Taxas, líquido e margem do preço vêm do back: os casos que ficavam aqui estão no SaleOutcomeTest.
+test("diferença para a referência", () => {
+  expect(negotiate(channel, { mode: "price", input: "20" }, null, null).difference).toBe(800);
+  expect(negotiate(channel, { mode: "price", input: "30" }, null, null).difference).toBe(-200);
+  expect(negotiate({ ...channel, ref: null }, { mode: "price", input: "20" }, null, null).difference).toBeNull();
+  expect(negotiate(channel, { mode: "price", input: "x" }, null, null).difference).toBeNull();
 });
 
 describe("negociação", () => {
   const inputs = { method: "m", external: "1.00", stages: [] };
 
   test("modo preço parte da referência", () => {
-    const state = negotiate(channel, { mode: "price" }, { inputs, direct: "5.00" }, null);
+    const state = negotiate(channel, { mode: "price" }, { inputs }, null);
     expect(state).toStrictEqual({
       input: "28.00",
       driver: 2800,
@@ -248,10 +249,6 @@ describe("negociação", () => {
       price: 2800,
       terms: { channel: "Shopee", commission: "25.00", tax: "11.00", margin: "28.00", fixedFee: "4.00" },
       complete: true,
-      amounts: [560, 400, 140, 308],
-      fees: 1408n,
-      net: 892n,
-      margin: 3186n,
       difference: 0,
     });
   });
@@ -268,7 +265,7 @@ describe("negociação", () => {
   test("margem usa o preço sugerido só com a mesma chave", () => {
     const offer = { mode: "margin" as const, input: "20" };
     const key = JSON.stringify([null, "shopee", [2000, 400, 500, 1100], "20"]);
-    expect(negotiate(channel, offer, null, { key, price: 3500 })).toMatchObject({ key, price: 3500, net: null });
+    expect(negotiate(channel, offer, null, { key, price: 3500 })).toMatchObject({ key, price: 3500 });
     expect(negotiate(channel, offer, null, { key: key + "x", price: 3500 }).price).toBeNull();
   });
 

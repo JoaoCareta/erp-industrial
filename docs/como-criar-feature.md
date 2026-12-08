@@ -4,13 +4,16 @@ Receita em sete passos, na ordem em que as dependências apontam: do domínio pa
 
 Comece pelo teste que demonstra o comportamento (regra do [AGENTS.md](../AGENTS.md)). Cada contexto tem dois módulos do Gradle, `erp/<contexto>-api` e `erp/<contexto>` (o acesso fica em `platform/access-api` e `platform/access`), e um pacote do npm, `frontend/packages/<contexto>` ([ADR 0012](adr/0012-modulos-por-contexto.md)). Rode só o módulo com `./gradlew :erp:<contexto>:test`.
 
+Em qualquer passo, nada cala o lint: nenhum `@Suppress` do detekt ou do ktlint (`BoundariesTest.lintIsNeverSilenced`), nenhum comentário do SonarCloud (`sonarIsNeverSilenced` no `scripts/test_code_rules.py`) e nenhum `eslint-disable` (`noInlineConfig`). Uma regra que atrapalha é revista por um ADR, nunca calada no arquivo.
+
 ## 1. Regra e tipos em `domain`, com teste unitário
 
 - Onde: `erp/<contexto>/src/main/kotlin/erp/<contexto>/domain/` (no acesso, `platform/access/...`).
 - A regra fica em método do agregado ou do tipo, com `ensure`/`ensureNoConflict` do kernel (`platform/kernel`). Sem Spring, sem JDBC, sem Jackson.
-- Fábrica e grupo são `PlantId` e `GroupId` ([ADR 0005](adr/0005-identificadores-tipados.md)). Valores em reais são `Money`, sempre com duas casas, e quantidades decimais são `Quantity`; no JSON eles saem como texto. Dinheiro digitado passa por `moneyText` do kernel ([ADR 0008](adr/0008-dinheiro-com-duas-casas.md)). Limites ganham nome (`NAME_MAX`), valores fechados viram enum (`ProfileScope`).
-- Exemplo: `ProfileInput.validate()` e `AdminProfile.replays()` em `access/domain/Administration.kt`; `Authority.unitWide` em `access/domain/Permissions.kt`.
+- Fábrica e grupo são `PlantId` e `GroupId` ([ADR 0005](adr/0005-identificadores-tipados.md)). Valores em reais são `Money`, sempre com duas casas, e quantidades decimais são `Quantity`; no JSON eles saem como texto. Dinheiro digitado passa por `moneyText` do kernel ([ADR 0008](adr/0008-dinheiro-com-duas-casas.md)). Arredondar a centavos ou dividir ao inteiro é só com o kernel (`Money.of`, `roundedToCents`, `dividedToCents`, `dividedToNearest`). Limites ganham nome (`NAME_MAX`), e o teto que o kernel já tem vem do kernel, nunca de uma cópia com outro nome; valores fechados viram enum (`ProfileScope`). A recusa usa os atalhos do kernel (`notFound`, `conflict`, `forbidden`), e o número em texto, o `plain()`.
+- Exemplo: `ProfileInput.validate()` e `AdminProfile.replays()` em `access/domain/Administration.kt`; `Authority.unitWide` em `access/domain/Authority.kt`.
 - Teste: classe com `@Tag("unit")` em `erp/<contexto>/src/test/kotlin/erp/`, no mesmo módulo, sem banco (`AuthorityTest`, `CostRulesTest`). Sem a tag, `BoundariesTest` falha e a regra fica fora da mutação noturna (`mutation.yml`).
+- Regras que cobram este passo ([ADR 0013](adr/0013-harness-confere-o-comportamento.md)): `refusalsAreBornInTheDomain` (recusa só aqui), `balancesAreCountedInTheDomain` (conta de saldo só aqui), `screenTextStaysOutOfTheBack` (`R$`, `%`, rótulo de tela e lista juntada com `", "` não nascem no back: o rótulo vai como `Shown.Label`, o resumo de acesso como `Shown.Reach` e `Shown.Granted`), `moneyTravelsTypedInContracts` (dinheiro do contrato é `Money`), `moneyIsRoundedInTheKernel` (arredondamento a centavos fora do kernel), `kernelHelpersAreReused` (`throw DomainError.NotFound` e `stripTrailingZeros().toPlainString()` à mão) e, no `scripts/test_code_rules.py`, `constantsHaveOneHome` e `capsComeFromTheKernel` (constante copiada entre módulos ou teto escrito à mão numa mensagem).
 
 ## 2. Serviço e porta em `application`
 
@@ -19,14 +22,16 @@ Comece pelo teste que demonstra o comportamento (regra do [AGENTS.md](../AGENTS.
 - **Toda ação é atômica** ([ADR 0010](adr/0010-toda-acao-e-atomica.md)): a primeira coisa do comando é a trava do dono do dado (`PlantLock.lock`, `AdministrationGate.lockedGroup`, `aggregate(..., lock = true)`, o `lock` da conta). Ler, decidir e só depois travar deixa duas chamadas simultâneas passarem pela mesma conferência. Saldo que não pode ficar negativo baixa com `update ... where saldo >= ?` e confere a contagem.
 - Comando que muda a fábrica publica o seu fato (um `PlantEvent` na `api` do contexto) **depois** de gravar; uma repetição idempotente não grava e não publica. O `FactDiscipline` (`erp/app/src/test/kotlin/erp/`) cerca todo método `@Transactional` nos testes de integração e falha se o fato sair antes da gravação ou sem gravação. Na administração de acesso, o comando termina em `AdministrationGate.done`, que audita e publica juntos.
 - A porta é uma interface em `Ports.kt`. Leituras de lista devolvem direto o tipo de resposta ([ADR 0001](adr/0001-leitura-por-sql-direto.md)).
-- Se outro contexto precisa do dado, publique na `api`, que mora no módulo `erp/<contexto>-api`; se você precisa do dado de outro, declare a SPI na sua `api` ([ADR 0002](adr/0002-spi-na-api-do-consumidor.md)). O módulo que usa o `-api` de outro contexto declara a dependência no próprio `build.gradle.kts`, igual aos `import` (`ModuleGraphTest`). Porta nova entra em `PortContractTest` (`erp/app/src/test/kotlin/erp/`) com a resposta para dado ausente e o erro que o consumidor espera.
+- Se outro contexto precisa do dado, publique na `api`, que mora no módulo `erp/<contexto>-api`, com os valores tipados: dinheiro é `Money`, quantidade (minutos inclusive) é `Quantity` e custo unitário é `UnitCost`. `decimalsTravelTypedInContracts` reprova `BigDecimal` em qualquer posição do contrato, mesmo dentro de um `Map`, e quantidade em `String`; se você precisa do dado de outro, declare a SPI na sua `api` ([ADR 0002](adr/0002-spi-na-api-do-consumidor.md)). O módulo que usa o `-api` de outro contexto declara a dependência no próprio `build.gradle.kts`, igual aos `import` (`ModuleGraphTest`). Porta nova entra em `PortContractTest` (`erp/app/src/test/kotlin/erp/`) com a resposta para dado ausente e o erro que o consumidor espera.
 - Exemplo: `ProfileAdministrationService.createProfile`/`updateProfile` e a porta `ProfileRepository` em `access/application/Ports.kt`.
+- Regras que cobram este passo: a passada `detektLayers` (método com complexidade até 3 e condição com até 2 termos: o serviço que decide reprova), `noQueryInALoop` (porta de leitura dentro de laço), `batchesUseInChunk` (lote só com `IN_CHUNK`), `debitsHaveACeiling` (baixa com teto e contagem conferida, nunca soma de delta com sinal) e `commandsRace` do `scripts/inventory.py`: toda rota `POST`, `PUT`, `PATCH` ou `DELETE` tem um teste `@Tag("concurrency")` com `@Races("PUT /api/...")` logo abaixo da tag, a rota escrita como no `openapi.json`. Na integração, o `RaceRoutes` confere que o teste chama cada rota declarada (`racesCallTheirRoutes`) e que a chamada sai de outra thread que a do teste (`racesCountOnlyOtherThreads`): a chamada feita antes da corrida, para preparar o dado, não conta.
 
 ## 3. Repositório JDBC e migração Flyway
 
-- Repositório: `erp/<contexto>/src/main/kotlin/erp/<contexto>/adapters/persistence/`. O argumento SQL da fábrica é `plant.value`. Enum grava a `.key` e é lido com `stored<E>(texto)`, que falha numa chave desconhecida (dado corrompido, não entrada inválida). Leitura que sempre devolve um valor (`count`, `coalesce`) usa `one(...)` do `platform/persistence`, sem `!!` e sem ramo de nulo para cobrir.
+- Repositório: `erp/<contexto>/src/main/kotlin/erp/<contexto>/adapters/persistence/`. O argumento SQL da fábrica é `plant.value`. Enum grava a `.key` e é lido com `stored<E>(texto)`, que falha numa chave desconhecida (dado corrompido, não entrada inválida). Leitura que sempre devolve um valor (`count`, `coalesce`) usa `one(...)` do `platform/persistence`, sem `!!` e sem ramo de nulo para cobrir. O repositório não recusa: a chave única que o banco barra volta como `false` e a regra do domínio recusa (`CatalogRules.requireUniqueCode`).
 - Migração: `platform/access/src/main/resources/db/platform/` ou `erp/app/src/main/resources/db/erp/`, `V<n>__<contexto>_<o_que_muda>.sql`, na sintaxe do MariaDB, no módulo dono da tabela (`access` em `db/platform`, o resto em `db/erp`) e com o próximo número desse módulo. Ela não é editada depois do merge e precisa funcionar com a versão anterior da API ainda no ar. [ADR 0011](adr/0011-migracoes-por-modulo.md)
-- **Tabela nova entra em `owners` no `erp/app/src/test/kotlin/erp/TableOwnershipTest.kt`**, no contexto dono. Sem isso, `everyTableHasExactlyOneOwner` e `onlyTheOwnerQueriesItsTables` falham.
+- **Tabela nova entra em `owners` no `erp/app/src/test/kotlin/erp/TableOwnershipTest.kt`**, no contexto dono, e em `grows` (cresce com o uso: movimentos, eventos, OS, vendas, compras, auditoria) ou em `bounded` (cadastro). Sem isso, `everyTableHasExactlyOneOwner`, `onlyTheOwnerQueriesItsTables` e `everyTableDeclaresItsGrowth` falham.
+- Regras que cobram este passo: `mappersOnlyReadColumns` (o `RowMapper` só lê coluna), `MagicNumber` da passada `detektLayers` (só índices de coluna de 1 a 9), `sqlNumbersHaveNames` (número de dois dígitos ou de um `interval` dentro do SQL vai como parâmetro ou constante com nome), `noQueryInALoop` também aqui (leitura do `JdbcTemplate` ou `one` dentro de laço, com qualquer número de linhas; o laço sobre os lotes de um `chunked` fica de fora) e, na integração, o `QueryChecks`: `noQueryPerRow` reprova a requisição que repete a mesma leitura mais de duas vezes, e `readsUseAKey` passa cada `select` pelo `EXPLAIN` e reprova a varredura de tabela `grows` sem índice que sirva. Índice novo só onde o `EXPLAIN` pedir, no módulo dono (ADR 0011). Arquivo com mais de 250 linhas de código reprova em `contractsAndFilesStaySmall`.
 - Exemplo: o próximo arquivo de `db/platform` seria `V4__access_<o_que_muda>.sql`; repositórios `JdbcProfiles`, `JdbcPolicies`.
 
 ## 4. Controller
@@ -35,17 +40,19 @@ Comece pelo teste que demonstra o comportamento (regra do [AGENTS.md](../AGENTS.
 - Toda rota declara a ação com `@RequiresAction(Permission.X)` ou chama o `Authorizer` (no controller ou no serviço). Rota sem ação é `@SignedInRoute` (só a própria conta) ou `@PublicRoute` (sem token, e o caminho entra em `PUBLIC_ROUTES`). `BoundariesTest.everyRouteDeclaresItsAuthorization` falha na rota que não fizer nenhum dos quatro. Rota que filtra linhas ou campos por setor leva `@ScopedProjection`; sem a marca, o `UnitProjectionGuard` exige a fábrica inteira ([ADR 0003](adr/0003-modelo-de-autorizacao.md)).
 - Enum na rota ou na query chega como texto e passa pelo `parse` do enum (`Kind.parse(kind)`): a conversão do Spring aceitaria também o nome da constante. `BoundariesTest.routesReceiveEnumKeysAsText` barra o parâmetro tipado.
 - Controller com rotas `/api/units/{plant}/...` declara o módulo com `@UnitRoutes(UnitModule.X)`; é por ele que o `UnitProjectionGuard` exige o módulo inteiro da conta gerenciada. `BoundariesTest.unitRoutesDeclareTheirModule` falha sem a marca.
+- O controller só converte e repassa: `controllersOnlyConvert` reprova comparação, aritmética e `if` além da conversão de nulo, e `refusalsAreBornInTheDomain` reprova a recusa no adaptador. O tipo e os campos do JSON são conferidos pelos conversores de `platform/web` (`allow`, `optionalText`, `integerAtLeast`).
 - Exemplo: `UserAdministrationController.createProfile`.
 - Teste de fluxo HTTP com MariaDB: `UserAdministrationTest`.
 
 ## 5. Contrato
 
-- Rota e esquemas em `docs/openapi.json`.
+- Rota e esquemas em `docs/openapi.json`. Um módulo `-api` com mais de 250 linhas de código reprova em `ModuleGraphTest.contractsAndFilesStaySmall`: divida o contrato pelo consumidor ([ADR 0002](adr/0002-spi-na-api-do-consumidor.md)).
 - Regenerar os tipos do front: em `frontend/`, `npm run api:types` (grava `packages/shared/src/api/schema.d.ts`). Os dois arquivos vão no mesmo commit.
 
 ## 6. Front
 
 - `frontend/packages/<contexto>/src/domain/` (regras e tipos de tela), `api.ts` (chamadas), `components/` (telas), e o que outros contextos usam sai pelo `index.ts`. Outro contexto só pelo pacote dele (`@erp/<contexto>`), declarado no `package.json` e no `tsconfig.json` do pacote. O `frontend/tests/package-graph.test.ts` reprova o import fora do `index.ts` e a dependência declarada diferente da importada. Arquivo até 200 linhas (ESLint).
+- O ESLint reprova número solto (salvo 0, 1, -1 e 100: limite ganha nome), `Intl.NumberFormat` de moeda ou porcentagem e conta de dinheiro (`BigInt` sobre valor, `Math.round`) fora de `@erp/shared`; nenhum `eslint-disable` funciona (`noInlineConfig`). O caso errado de cada regra está em `frontend/tests/lint-rules.test.ts`.
 - Exemplo: `packages/access/src/domain/administration.ts`, `packages/access/src/api.ts`, `packages/access/src/components/Profiles.tsx`.
 - Testes: `frontend/tests/user-administration.test.tsx` e a jornada `frontend/e2e/user-administration.spec.ts`.
 
@@ -53,9 +60,9 @@ Comece pelo teste que demonstra o comportamento (regra do [AGENTS.md](../AGENTS.
 
 - **Termo novo em `docs/glossario.md`**, com o nome da tela, o nome do código e o contexto dono.
 - Dependência nova em `docs/versoes.md`.
-- KDoc/TSDoc nas regras não óbvias.
+- KDoc/TSDoc nas regras não óbvias, colado na declaração que descreve: seguido de linha em branco ou de outro KDoc, `BoundariesTest.docsSitOnTheirDeclaration` reprova. O teste novo entra depois do KDoc do vizinho, nunca entre o KDoc e o teste dele.
 - ADR em `docs/adr/` se a feature tomou uma decisão de arquitetura.
-- **Mapa de comportamento e retratos no mesmo PR.** Tela, botão, rota ou permissão nova ganha a linha em `docs/comportamento/<contexto>.md`, com o teste que a prova; `python scripts/behavior_map.py` reprova lacuna. Se a mudança altera o retrato do sistema, o HTTP ou o das telas, regenere-o e revise a diferença no PR.
+- **Mapa de comportamento e retratos no mesmo PR.** Tela, botão, rota ou permissão nova ganha a linha em `docs/comportamento/<contexto>.md`, com o teste que a prova; `python scripts/behavior_map.py` reprova lacuna. Depois dos estágios que rodou, `./scripts/verify.ps1 -Stage Portraits -Update` regenera de uma vez os três retratos (sistema, HTTP e telas), o inventário de testes, o grafo e o mapa: rota e fato novos ganham a linha no arquivo do contexto dono, com `**a descrever**` e `**sem prova**` para você preencher, e permissão e página novas saem listadas. Quem implementa só revisa a diferença no PR. O retrato HTTP traz quantos comandos SQL cada rota executa (`q=`): uma consulta a mais aparece ali.
 
 ## Contexto novo
 
@@ -72,7 +79,7 @@ A feature foi entregue com dois itens desta receita faltando, e os dois só apar
 1. **Glossário (passo 7):** "Perfil de acesso" e a troca de nome para "Tipo de acesso" não entraram no glossário, que ainda chamava a conta com política de "Perfil gerenciado".
 2. **`TableOwnershipTest` (passo 3):** `access_profile` e `access_profile_right` não foram registradas, e as duas regras de arquitetura ficaram vermelhas na branch.
 
-Antes de abrir o PR, rode `./scripts/verify.ps1 -Stage Fast` (sem Docker) e depois `./scripts/verify.ps1`, e confira o checklist do [template de PR](../.github/pull_request_template.md).
+Dos dois esquecimentos, o segundo hoje reprova por teste (`TableOwnershipTest`); o glossário segue no checklist do [template de PR](../.github/pull_request_template.md). Antes de abrir o PR, rode `./scripts/verify.ps1 -Stage Fast` (sem Docker) e depois `./scripts/verify.ps1`.
 
 ## Exportação para planilha
 

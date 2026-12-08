@@ -24,3 +24,23 @@ tasks.named<JacocoReport>("jacocoTestReport") {
         executionData.from(module.layout.buildDirectory.file("jacoco/test.exec"))
     }
 }
+
+// O HarnessSelfTest das passadas do detekt (ADR 0013): cada uma reprova o exemplo ruim de src/test/detekt, que não é
+// compilado. Uma configuração que deixasse de acusar (regra desligada, pasta errada) apareceria aqui.
+val detektFixtures = tasks.register<dev.detekt.gradle.Detekt>("detektLayersFixture") {
+    config.setFrom(rootDir.resolve("detekt-layers.yml"))
+    buildUponDefaultConfig = false
+    setSource(files("src/test/detekt"))
+    ignoreFailures = true
+}
+val detektSelfTest = tasks.register("detektLayersSelfTest") {
+    val report = detektFixtures.flatMap { it.reports.checkstyle.outputLocation }
+    dependsOn(detektFixtures)
+    doLast {
+        val found = report.get().asFile.readText()
+        listOf("CyclomaticComplexMethod", "ComplexCondition", "MagicNumber").forEach { rule ->
+            check("detekt.$rule" in found) { "A passada das camadas não acusou $rule em src/test/detekt" }
+        }
+    }
+}
+tasks.named("detekt") { dependsOn(detektSelfTest) }

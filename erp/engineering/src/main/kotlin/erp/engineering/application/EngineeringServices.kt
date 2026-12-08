@@ -16,6 +16,7 @@ import erp.engineering.api.PublishedOutput
 import erp.engineering.api.PublishedPiece
 import erp.engineering.api.PublishedProduct
 import erp.engineering.api.PublishedRequirement
+import erp.engineering.api.SheetVersion
 import erp.engineering.api.StockCatalog
 import erp.engineering.api.StockItemReference
 import erp.engineering.api.StockMaterialUse
@@ -33,7 +34,8 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.ensureNoConflict
+import erp.shared.kernel.Quantity
+import erp.shared.kernel.Shown
 import erp.shared.kernel.notFound
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
@@ -60,7 +62,11 @@ class CatalogService(
 
     private fun Item.entry() = CatalogEntry(id, value.code, value.name)
 
-    fun get(group: GroupId, id: UUID, kind: Kind): Item = items.find(group, id, kind) ?: notFound("Cadastro ausente: $kind")
+    fun get(group: GroupId, id: UUID, kind: Kind): Item = items.find(group, id, kind) ?: CatalogRules.missing(kind)
+
+    /** Os itens do grupo entre [ids] numa leitura, por id, para conferir com [CatalogRules.pick]. */
+    fun found(group: GroupId, ids: Collection<UUID>): Map<UUID, Item> =
+        if (ids.isEmpty()) emptyMap() else items.found(group, ids).associateBy { it.id }
 
     /**
      * Sem [photo], a foto gravada não muda; com `dataUrl` nulo, ela é removida. Atômico: o item fica travado antes de
@@ -68,22 +74,31 @@ class CatalogService(
      */
     @Transactional
     fun save(group: GroupId, kind: Kind, input: ItemInput, existing: UUID?, photo: ItemPhoto? = null): Item {
-        val current = existing?.let { items.lock(group, it, kind) ?: notFound("Cadastro ausente: $kind") }
-        if (photo != null) CatalogRules.requirePhotoAllowed(kind)
-        val content = photo?.dataUrl?.let(PhotoContent::decode)
-        CatalogRules.validate(kind, input) { id, type -> get(group, id, type) }
-        if (current != null && kind == Kind.MATERIAL) {
-            ensureNoConflict(current.value.unitId == input.unitId || !stocked.stocked(current.id)) {
-                "Este material já tem estoque lançado nesta unidade. Para usar outra unidade, cadastre um material novo"
-            }
-        }
-        val normalized = CatalogRules.normalized(input)
-        val id = existing ?: UUID.randomUUID()
-        if (existing == null) items.insert(group, id, kind, normalized) else items.update(group, id, kind, normalized)
-        val saved = get(group, id, kind)
+        val current = locked(group, existing, kind)
+        val content = content(kind, photo)
+        val references = found(group, listOfNotNull(input.categoryId, input.unitId))
+        CatalogRules.validate(kind, input) { id, type -> CatalogRules.pick(references, id, type) }
+        CatalogRules.requireUnitKept(kind, current, input) { stocked.stocked(it) }
+        val saved = get(group, write(group, existing, kind, CatalogRules.normalized(input)), kind)
         if (photo != null) photos.replace(saved.id, content)
         events.publishEvent(CatalogChanged(group))
         return saved
+    }
+
+    private fun locked(group: GroupId, id: UUID?, kind: Kind): Item? = id?.let { items.lock(group, it, kind) ?: CatalogRules.missing(kind) }
+
+    /** A foto enviada, já conferida e decodificada; sem `dataUrl`, nenhuma. */
+    private fun content(kind: Kind, photo: ItemPhoto?): PhotoContent? = photo?.let {
+        CatalogRules.requirePhotoAllowed(kind)
+        it.dataUrl?.let(PhotoContent::decode)
+    }
+
+    private fun write(group: GroupId, existing: UUID?, kind: Kind, item: ItemInput): UUID {
+        if (existing != null) {
+            CatalogRules.requireUniqueCode(items.update(group, existing, kind, item))
+            return existing
+        }
+        return UUID.randomUUID().also { CatalogRules.requireUniqueCode(items.insert(group, it, kind, item)) }
     }
 
     /**
@@ -93,7 +108,7 @@ class CatalogService(
     @Transactional
     fun remove(group: GroupId, plant: PlantId, kind: Kind, id: UUID, actor: Actor) {
         sheets.lockCatalog(group)
-        val item = items.lock(group, id, kind) ?: notFound("Cadastro ausente: $kind")
+        val item = items.lock(group, id, kind) ?: CatalogRules.missing(kind)
         CatalogRules.requireRemovable(item, sheets.mentions(group, id))
         CatalogRules.requireDeleted(item, items.delete(group, id, kind))
         audit.record(actor, AuditedOperation.CATALOG_REMOVE, "$plant/catalog/$kind/$id", "${item.value.code} · ${item.value.name}")
@@ -117,8 +132,14 @@ class SheetService(
     private val materials: MaterialReferenceRepository,
     private val events: ApplicationEventPublisher,
 ) {
-    private fun snapshot(group: GroupId, product: UUID, sheet: Sheet) =
-        PublicationSnapshot.of(catalog.get(group, product, Kind.PRODUCT), sheet) { id, kind -> catalog.get(group, id, kind) }
+    /** Os cadastros que a ficha cita saem numa leitura, e as categorias dos materiais, noutra. */
+    private fun snapshot(group: GroupId, product: UUID, sheet: Sheet): PublicationSnapshot {
+        val cited = catalog.found(group, sheet.references() + product)
+        val found = cited + catalog.found(group, cited.values.mapNotNull { it.value.categoryId }.toSet() - cited.keys)
+        return PublicationSnapshot.of(CatalogRules.pick(found, product, Kind.PRODUCT), sheet) { id, kind ->
+            CatalogRules.pick(found, id, kind)
+        }
+    }
 
     private fun lockDraft(product: UUID, id: UUID) = sheets.lockDraft(product, id) ?: notFound("Rascunho ausente")
 
@@ -157,15 +178,7 @@ class SheetService(
      * de cada vez. Isso serializa a numeração de versões e a conferência de ciclos entre fichas de produtos diferentes.
      */
     @Transactional
-    fun publish(
-        group: GroupId,
-        product: UUID,
-        id: UUID,
-        revision: Int,
-        actor: String,
-        issuer: String? = null,
-        authorName: String? = null,
-    ): Int {
+    fun publish(group: GroupId, product: UUID, id: UUID, revision: Int, actor: Actor, authorName: String? = null): Int {
         sheets.lockCatalog(group)
         catalog.get(group, product, Kind.PRODUCT)
         val draft = lockDraft(product, id)
@@ -177,7 +190,7 @@ class SheetService(
             .groupBy({ it.first }) { it.second }.mapValues { it.value.toSet() }
         Composition.requireAcyclic(draft.sheet, uses)
         val version = sheets.nextVersion(product)
-        sheets.publish(product, version, id, PublicationAuthor(actor, issuer, authorName), snapshot)
+        sheets.publish(product, version, id, PublicationAuthor(actor.subject, actor.issuer, authorName), snapshot)
         events.publishEvent(CatalogChanged(group))
         return version
     }
@@ -195,14 +208,16 @@ class SheetService(
     }
 }
 
-data class PublishedVersion(val record: PublicationRecord, val actor: String?)
+data class PublishedVersion(val record: PublicationRecord, val actor: Shown?)
 
 /**
- * Nome exibido do autor: o nome gravado na publicação ou, nas antigas, o assunto do token.
- * Uma conta removida mantém o nome histórico com o sufixo " (Removido)".
+ * Nome exibido do autor: o nome gravado na publicação ou, nas antigas, o assunto do token; a conta removida, o nome dela.
+ * A marca de removida é escrita pelo adaptador web.
  */
-fun PublicationAuthor.display(account: AccountName?): String =
-    if (account?.removed == true) "${snapshot ?: account.name} (Removido)" else snapshot ?: subject
+fun PublicationAuthor.display(account: AccountName?): Shown {
+    val removed = account?.takeIf { it.removed }
+    return Shown.Account(listOfNotNull(snapshot, removed?.name, subject).first(), removed != null)
+}
 
 @Service
 class PublishedSheets(private val sheets: SheetRepository) : ProductionCatalog {
@@ -213,23 +228,28 @@ class PublishedSheets(private val sheets: SheetRepository) : ProductionCatalog {
     override fun sheet(group: GroupId, product: UUID, version: Int): ProductionSheet =
         sheets.publication(group, product, version)?.snapshot?.published(product, version) ?: notFound("Ficha publicada ausente")
 
-    override fun sheets(group: GroupId): List<ProductionSheet> =
-        sheets.publications(group).map { it.snapshot.published(it.product, it.version) }
+    override fun kitSheets(group: GroupId): List<ProductionSheet> =
+        sheets.kitPublications(group).map { it.snapshot.published(it.product, it.version) }
+
+    override fun sheets(group: GroupId, versions: Set<SheetVersion>): List<ProductionSheet> =
+        sheets.publications(group, versions).map { it.snapshot.published(it.product, it.version) }
 
     private fun PublicationSnapshot.published(productId: UUID, version: Int): ProductionSheet {
         val pieces = sheet.pieces.zip(parts) { line, part -> PublishedPiece(part.value.name, line.quantity, line.steps, line.partId) }
         val requirements = sheet.materials.zip(materials) { line, names ->
-            PublishedRequirement(line.materialId, names.material.value.name, line.unitId, names.unit.value.code, line.quantity)
+            PublishedRequirement(line.materialId, names.material.value.name, line.unitId, names.unit.value.code, Quantity.of(line.quantity))
         }
         val published = output?.let { PublishedOutput(it.materialId, it.materialCode, it.materialName, it.unitId, it.unitCode) }
         val header = PublishedProduct(productId, product.value.code, product.value.name, version, output?.unitCode)
-        return ProductionSheet(header, pieces, requirements, stageMinutes(), published)
+        return ProductionSheet(header, pieces, requirements, stageMinutes().mapValues { Quantity.of(it.value) }, published)
     }
 }
 
 @Service
 class MaterialReferences(private val materials: MaterialReferenceRepository, private val catalog: CatalogService) : StockCatalog {
     override fun list(group: GroupId): List<MaterialReference> = materials.active(group)
+
+    override fun named(group: GroupId, names: Collection<String>): List<MaterialReference> = materials.named(group, names)
 
     override fun find(group: GroupId, id: UUID): MaterialReference? = materials.active(group, id)
 

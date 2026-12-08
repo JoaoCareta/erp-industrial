@@ -1,5 +1,8 @@
 package erp.outsourcing.domain
 
+import erp.production.api.OrderPiece
+import erp.production.api.OrderStatus
+import erp.production.api.OrderView
 import erp.shared.kernel.Caps
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Limits
@@ -9,7 +12,8 @@ import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
-import erp.shared.kernel.isMoneyText
+import erp.shared.kernel.keyed
+import erp.shared.kernel.moneyText
 import java.time.LocalDate
 import java.util.UUID
 
@@ -20,6 +24,10 @@ enum class ContractUnit(override val key: String) : Keyed {
     ;
 
     override fun toString() = key
+
+    companion object {
+        fun parse(text: String) = ensureNotNull(keyed<ContractUnit>(text)) { "Unidade de contrato inválida" }
+    }
 }
 
 data class Delivery(val id: UUID, val date: LocalDate, val returned: Int, val lost: Int, val note: String, val kitReceiptId: UUID? = null) {
@@ -57,15 +65,31 @@ data class Dispatch(
             unitPrice: String,
         ): Dispatch {
             val name = Text.clean(partner)
-            ensure(name.length in 1..Limits.PARTY_NAME && isMoneyText(unitPrice, Caps.UNIT_PRICE)) {
-                "Confira o terceiro e o preço unitário (até R$ 1 bilhão)"
-            }
+            val refusal = { "Confira o terceiro e o preço unitário (até ${Caps.text(Caps.UNIT_PRICE)})" }
+            ensure(name.length in 1..Limits.NAME, refusal)
+            val price = moneyText(unitPrice, Caps.UNIT_PRICE, refusal)
             val index = when (unit) {
                 ContractUnit.KIT -> -1
                 ContractUnit.PIECE -> ensureNotNull(pieceIndex?.takeIf { it >= 0 }) { "Selecione a peça" }
             }
-            return Dispatch(orderId, index, name, date, quantity, Money.of(unitPrice.toBigDecimal()), unit)
+            return Dispatch(orderId, index, name, date, quantity, price, unit)
         }
+    }
+
+    /** A peça da OS que vai ao terceiro; em kits, nenhuma. */
+    fun piece(order: OrderView): OrderPiece? =
+        if (unit == ContractUnit.KIT) null else ensureNotNull(order.pieces.getOrNull(pieceIndex)) { "Peça ausente da OS" }
+
+    /** Nome gravado no lote: o da peça enviada ou, em kits, o do produto da OS. */
+    fun name(order: OrderView): String = piece(order)?.name ?: order.productName
+
+    /**
+     * Recusa o envio acima do que a OS ainda pode mandar: os kits ainda a receber ([toReceive], lido só em kits) ou as peças
+     * de todos os kits, descontado o que já está com terceiros ([withPartners]).
+     */
+    fun requireFits(order: OrderView, toReceive: () -> Long, withPartners: () -> Long) {
+        val limit = piece(order)?.let { order.quantity.toLong() * it.perKit } ?: toReceive()
+        requireFits(order.status == OrderStatus.RELEASED, order.output != null, limit - withPartners())
     }
 
     /**
@@ -127,6 +151,12 @@ data class ExternalLot(
         supplements.sumOf { it.quantity.toLong() }
     val pending get() = if (releaseOnCompletion) quantity.toLong() - delivered else withPartner
     val serviceOnReturned: Money get() = unitPrice * delivered
+
+    /** Material que recebe as peças desta devolução: só em peças, com peças devolvidas e o destino fixado no envio. */
+    fun stocking(delivery: Delivery): ReturnTarget? = target.takeIf { unit == ContractUnit.PIECE && delivery.returned > 0 }
+
+    /** Kits prontos que esta devolução entrega à OS: só em kits, com kits devolvidos. */
+    fun kitsIn(delivery: Delivery): Int? = delivery.returned.takeIf { unit == ContractUnit.KIT && it > 0 }
 
     /** Uma repetição do envio só é aceita com os mesmos dados. */
     fun requireSameAs(dispatch: Dispatch) = ensureNoConflict(

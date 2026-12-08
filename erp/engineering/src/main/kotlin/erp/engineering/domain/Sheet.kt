@@ -1,12 +1,16 @@
 package erp.engineering.domain
 
+import erp.access.api.PlantSector
 import erp.engineering.api.SHEET_LINES
+import erp.shared.kernel.Limits
 import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.fitsMaterialLedger
 import java.math.BigDecimal
 import java.math.MathContext
+import java.text.Collator
+import java.util.Locale
 import java.util.UUID
 
 /** Duas placas são cortadas juntas em cada ciclo do laser. */
@@ -50,8 +54,8 @@ data class PieceLine(
         ensure(quantity in 1..SheetLimits.PIECES_PER_KIT && steps.size in 1..SheetLimits.STEPS) {
             "Peça $position: confira a quantidade e use de 1 a ${SheetLimits.STEPS} etapas"
         }
-        ensure(steps.all { it.isNotEmpty() && it.length <= SheetLimits.STEP_NAME && Text.clean(it) == it }) {
-            "Peça $position: use nomes de etapa com até ${SheetLimits.STEP_NAME} caracteres"
+        ensure(steps.all { it.isNotEmpty() && it.length <= Limits.STEP_NAME && Text.clean(it) == it }) {
+            "Peça $position: use nomes de etapa com até ${Limits.STEP_NAME} caracteres"
         }
         ensure(steps.toSet().size == steps.size) { "Peça $position: etapa repetida no roteiro" }
         ensure(stageMinutes.all { (step, time) -> step in steps && time.signum() >= 0 && time.fits(SheetLimits.MINUTES) }) {
@@ -81,7 +85,6 @@ data class StockOutput(val materialId: UUID, val unitId: UUID)
 object SheetLimits {
     const val LINES = SHEET_LINES
     const val STEPS = 50
-    const val STEP_NAME = 80
     const val PIECES_PER_KIT = 100_000
     const val PIECES_PER_PLATE = 100_000
     val MINUTES = BigDecimal("100000")
@@ -94,6 +97,10 @@ private fun BigDecimal.fits(max: BigDecimal) = this <= max && stripTrailingZeros
 
 /** Composição do produto: peças com roteiro, materiais e o destino opcional da produção. */
 data class Sheet(val pieces: List<PieceLine>, val materials: List<MaterialLine>, val output: StockOutput? = null) {
+    /** Os cadastros que a ficha cita: peças, materiais e unidades das linhas e o intermediário que ela produz. */
+    fun references(): Set<UUID> = pieces.map { it.partId }.toSet() + materials.flatMap { listOf(it.materialId, it.unitId) } +
+        listOfNotNull(output?.materialId, output?.unitId)
+
     fun validate() {
         ensure(pieces.isNotEmpty()) { "Inclua uma peça" }
         ensure(pieces.size + materials.size <= SheetLimits.LINES) { "Use no máximo ${SheetLimits.LINES} linhas na ficha" }
@@ -109,6 +116,13 @@ data class Sheet(val pieces: List<PieceLine>, val materials: List<MaterialLine>,
         }
         pieces.forEachIndexed { index, line -> line.validate(index + 1) }
     }
+}
+
+/** Etapas que o roteiro oferece além das padrão. */
+object Routing {
+    /** Setores da fábrica marcados como etapa da produção, pelo nome, na ordem alfabética do português. */
+    fun sectorSteps(sectors: List<PlantSector>): List<String> =
+        sectors.filter { it.productionStep }.map { it.name }.sortedWith(Collator.getInstance(Locale.forLanguageTag("pt-BR")))
 }
 
 /**

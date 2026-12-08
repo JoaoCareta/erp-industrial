@@ -50,8 +50,17 @@ object Limits {
     /** Observação, motivo ou origem digitados por uma pessoa. */
     const val NOTE = 500
 
-    /** Nome de terceiro ou de fornecedor. */
-    const val PARTY_NAME = 160
+    /**
+     * Nome de um cadastro, de um fornecedor, de um terceiro ou da pessoa na auditoria, VARCHAR(160); a OS e o extrato
+     * copiam o nome do item.
+     */
+    const val NAME = 160
+
+    /** Nome de uma etapa do roteiro, na ficha e na taxa por etapa dos custos, VARCHAR(80). */
+    const val STEP_NAME = 80
+
+    /** Canal de venda digitado numa venda ou numa simulação, VARCHAR(120). */
+    const val SALE_CHANNEL = 120
 
     /** Casas decimais do razão de estoque, DECIMAL(18,6). */
     const val LEDGER_SCALE = 6
@@ -68,8 +77,18 @@ fun BigDecimal.fitsMaterialLedger(): Boolean = signum() > 0 && this < ledgerLimi
 /** Representação decimal canônica usada nos contratos: sem zeros à direita e sem notação científica. */
 fun BigDecimal.plain(): String = stripTrailingZeros().toPlainString()
 
-/** Valor monetário em reais com centavos, arredondado meio para cima. */
-fun BigDecimal.money(): String = setScale(2, RoundingMode.HALF_UP).toPlainString()
+/** Valor em reais arredondado a centavos, meio para cima. */
+fun BigDecimal.roundedToCents(): BigDecimal = setScale(2, RoundingMode.HALF_UP)
+
+/** Valor em reais dividido por [divisor], arredondado a centavos meio para cima. */
+fun BigDecimal.dividedToCents(divisor: BigDecimal): BigDecimal = divide(divisor, 2, RoundingMode.HALF_UP)
+
+/**
+ * Inteiro dividido por [divisor], ao inteiro mais próximo, meio para longe do zero: os centavos de uma parte em pontos-base
+ * (`centavos × pontos ÷ 10.000`) ou os pontos-base de uma razão entre centavos, como a margem, que pode ser negativa.
+ */
+fun Long.dividedToNearest(divisor: Long): Long =
+    BigDecimal.valueOf(this).divide(BigDecimal.valueOf(divisor), 0, RoundingMode.HALF_UP).longValueExact()
 
 /** Quantidade decimal exata, sem arredondamento. Iguais pelo valor, não pela escala; no contrato, texto sem zeros à direita. */
 class Quantity private constructor(val value: BigDecimal) : Comparable<Quantity> {
@@ -93,6 +112,35 @@ class Quantity private constructor(val value: BigDecimal) : Comparable<Quantity>
         val ZERO = Quantity(BigDecimal.ZERO)
 
         fun of(value: BigDecimal) = Quantity(value)
+    }
+}
+
+/**
+ * Custo unitário em reais com a precisão intermediária ([Limits.UNIT_COST_SCALE] casas, meio para cima), antes do
+ * arredondamento final a centavos (`Money.of`, ADR 0008). É o que Compras e o Estoque publicam para a simulação de custos.
+ * Iguais pelo valor, não pela escala.
+ */
+class UnitCost private constructor(val amount: BigDecimal) {
+    override fun equals(other: Any?) = other is UnitCost && amount.compareTo(other.amount) == 0
+
+    override fun hashCode() = amount.stripTrailingZeros().hashCode()
+
+    override fun toString() = amount.plain()
+
+    companion object {
+        fun of(amount: BigDecimal) = UnitCost(amount.setScale(Limits.UNIT_COST_SCALE, RoundingMode.HALF_UP))
+    }
+}
+
+/** Percentual em pontos-base: 10.000 pontos são 100%. No contrato, o número inteiro de pontos. */
+@JvmInline
+value class BasisPoints(val value: Long) {
+    companion object {
+        /** Os 100%: comissão, pagamento e imposto de um canal somam no máximo isto. */
+        const val WHOLE = 10_000L
+
+        /** Os 100% como as mensagens o escrevem. */
+        const val WHOLE_TEXT = "100%"
     }
 }
 

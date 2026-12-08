@@ -1,6 +1,7 @@
 package erp
 
 import erp.access.api.AccountNames
+import erp.access.api.PlantSector
 import erp.access.api.PlantSectors
 import erp.costs.api.SalesChannelDirectory
 import erp.engineering.api.StockedMaterials
@@ -14,6 +15,7 @@ import erp.purchasing.api.PriceMethod
 import erp.purchasing.api.PurchasePrices
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
 import erp.shared.web.TrustedIssuers
 import erp.stock.api.OpeningCosts
@@ -24,6 +26,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
@@ -48,6 +51,7 @@ class PortContractTest @Autowired constructor(
     private val channels: SalesChannelDirectory,
     private val stocked: StockedMaterials,
     private val issuers: TrustedIssuers,
+    private val db: JdbcTemplate,
 ) {
     private val plant = PlantId("contrato-" + UUID.randomUUID())
     private val order = UUID.randomUUID()
@@ -67,11 +71,10 @@ class PortContractTest @Autowired constructor(
         assertEquals(emptyMap<UUID, Any>(), finances.values(plant, mapOf(order to UUID.randomUUID())))
     }
 
-    /** A conferência e o encerramento de OS de intermediário param com conflito sem estimativa, e com 400 num total malformado. */
+    /** A conferência e o encerramento de OS de intermediário param com conflito sem estimativa; o total já chega como dinheiro. */
     @Test fun internalCostGateRefusesOrdersWithoutEstimate() {
         assertThrows<DomainError.Conflict> { costGate.requireEstimate(plant, order) }
-        assertThrows<DomainError.Conflict> { costGate.finalize(plant, order, "10.00") }
-        assertThrows<DomainError.Invalid> { costGate.finalize(plant, order, "1.234") }
+        assertThrows<DomainError.Conflict> { costGate.finalize(plant, order, Money.of("10.00".toBigDecimal())) }
     }
 
     /** O Painel recorta apontamentos por setor; etapa sem setor cadastrado não casa com nenhum. */
@@ -99,6 +102,20 @@ class PortContractTest @Autowired constructor(
 
     @Test fun plantSectorsAreEmptyForANewPlant() = assertTrue(sectors.sectors(plant).isEmpty())
 
+    /** Volta ao 10/10, 7.2: a Engenharia oferece como etapa só o setor de produção; a marca chega pela porta. */
+    @Test fun plantSectorsCarryTheProductionStepMark() {
+        db.update("insert into plant(id,group_id,name) values(?,'mundo-eduk',?)", plant.value, plant.value)
+        db.update(
+            "insert into sector(plant_id,id,name,production_step) values(?,'corte','Corte',true),(?,'financeiro','Financeiro',false)",
+            plant.value,
+            plant.value,
+        )
+        assertEquals(
+            setOf(PlantSector("corte", "Corte", true), PlantSector("financeiro", "Financeiro", false)),
+            sectors.sectors(plant).toSet(),
+        )
+    }
+
     /** O histórico mostra o assunto gravado quando a conta não é encontrada. */
     @Test fun accountNamesAnswerNullForUnknownAccounts() {
         assertNull(accounts.find(GroupId("mundo-eduk"), null, "sem-conta-" + UUID.randomUUID()))
@@ -109,7 +126,7 @@ class PortContractTest @Autowired constructor(
     @Test fun salesChannelsRefuseUnknownChannels() {
         assertThrows<DomainError.NotFound> { channels.activeName(plant, "canal-" + UUID.randomUUID()) }
         assertNull(channels.referencePrice(plant, order, "site"))
-        assertTrue(channels.terms(plant, order).isEmpty())
+        assertTrue(channels.terms(plant, listOf(order)).getValue(order).isEmpty())
         assertTrue(channels.active(plant).none { it.id.isBlank() || it.name.isBlank() })
     }
 }

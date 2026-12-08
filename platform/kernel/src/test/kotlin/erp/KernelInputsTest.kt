@@ -10,6 +10,7 @@ import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.Search
 import erp.shared.kernel.Text
+import erp.shared.kernel.browserOffset
 import erp.shared.kernel.isMoneyText
 import erp.shared.kernel.moneyText
 import erp.shared.kernel.pageCursor
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.time.LocalDate
+import java.time.ZoneOffset
 
 /** Auditoria 1.2: o que a auditoria tentou digitar é recusado pelos tipos do núcleo, com mensagem fixa. */
 @Tag("unit")
@@ -46,6 +48,28 @@ class KernelInputsTest {
         assertThrows<DomainError.Invalid> { BusinessDate.period(BusinessDate.FIRST, BusinessDate.LAST_QUERY) }
         assertThrows<DomainError.Invalid> { BusinessDate.period(LocalDate.MIN, today) }
         assertThrows<DomainError.Invalid> { BusinessDate.period(today, LocalDate.MAX) }
+    }
+
+    /** Volta ao 10/10, 9.4: o fuso que o navegador informa é conferido no núcleo, a até 18 horas de UTC. */
+    @Test fun theBrowserOffsetStaysWithinEighteenHoursOfUtc() {
+        assertNull(browserOffset(null) { "fuso" })
+        assertEquals(ZoneOffset.ofHours(-3), browserOffset(-180) { "fuso" })
+        assertEquals(ZoneOffset.ofHours(18), browserOffset(1080) { "fuso" })
+        assertEquals(ZoneOffset.ofHours(-18), browserOffset(-1080) { "fuso" })
+        for (minutes in listOf(1081, -1081)) {
+            assertEquals("Confira o fuso", assertThrows<DomainError.Invalid> { browserOffset(minutes) { "Confira o fuso" } }.message)
+        }
+    }
+
+    /** Volta ao 10/10, 4.8: o início não passa do fim; sem uma das datas, não há o que conferir. */
+    @Test fun aPeriodStartsNoLaterThanItEnds() {
+        BusinessDate.ordered(today, today)
+        BusinessDate.ordered(today.minusDays(1), today)
+        BusinessDate.ordered(null, today)
+        BusinessDate.ordered(today, null)
+        BusinessDate.ordered(null, null)
+        val reversed = assertThrows<DomainError.Invalid> { BusinessDate.ordered(today, today.minusDays(1)) }
+        assertEquals("Confira o período", reversed.message)
     }
 
     @Test fun queryPeriodsMayTouchBothEndsOfTheSupportedRange() {
@@ -86,9 +110,9 @@ class KernelInputsTest {
     }
 
     @Test fun loginsAreLowercaseAsciiOnly() {
-        for (ok in listOf("ana", "ana.silva", "op_01", "a-b", "x".repeat(Login.MAX))) assertTrue(Login.valid(ok), ok)
+        for (ok in listOf("ana", "ana.silva", "op_01", "a-b", "x".repeat(Login.MIN), "x".repeat(Login.MAX))) assertTrue(Login.valid(ok), ok)
         for (bad in listOf(
-            "ab",
+            "x".repeat(Login.MIN - 1),
             "Ana",
             "a\u200Bdmin",
             "joão",
@@ -106,6 +130,12 @@ class KernelInputsTest {
         for (bad in listOf("-1", "1.234", "1e18", "NaN", "abc", "1000000000.01", "9999999999999")) {
             assertEquals("Preço", assertThrows<DomainError.Invalid> { moneyText(bad, Caps.UNIT_PRICE) { "Preço" } }.message, bad)
         }
+    }
+
+    /** Volta ao 10/10, 5.3: a mensagem de recusa escreve o teto a partir do próprio `Caps`. */
+    @Test fun aCeilingIsWrittenInBillions() {
+        assertEquals("R$ 1 bilhão", Caps.text(Caps.UNIT_PRICE))
+        assertEquals("R$ 100 bilhões", Caps.text(Caps.DOCUMENT))
     }
 
     @Test fun centsAreExactAndShareTheUnitPriceCeiling() {

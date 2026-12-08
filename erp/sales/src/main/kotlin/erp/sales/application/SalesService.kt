@@ -7,7 +7,6 @@ import erp.access.api.OperationAudit
 import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.costs.api.ActiveSalesChannel
-import erp.costs.api.SaleTerms
 import erp.costs.api.SalesChannelDirectory
 import erp.engineering.api.CatalogLookup
 import erp.sales.api.KitStockCorrected
@@ -21,8 +20,11 @@ import erp.sales.domain.ReturnRecord
 import erp.sales.domain.Sale
 import erp.sales.domain.SaleDispatch
 import erp.sales.domain.requireSameDispatch
+import erp.sales.domain.shipment
 import erp.shared.kernel.Actor
+import erp.shared.kernel.BasisPoints
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
@@ -64,6 +66,14 @@ interface SaleRepository {
     fun insertReturn(plant: PlantId, sale: UUID, dispatch: UUID, id: UUID, record: ReturnRecord, actor: Actor)
 }
 
+/** Taxas do canal para o produto: percentuais em pontos-base e taxa fixa em centavos; nulo é taxa não configurada. */
+data class SaleChannelRates(val commission: BasisPoints?, val fixed: Long?, val payment: BasisPoints?, val tax: BasisPoints?)
+
+/** Canal habilitado com o preço sugerido (referência do canal ou preço base) e as taxas, nulos quando ocultos. */
+data class SaleChannelTerms(val id: String, val name: String, val price: Money?, val rates: SaleChannelRates?)
+
+data class ProductChannelTerms(val productId: UUID, val channels: List<SaleChannelTerms>)
+
 data class ProductBalance(val productId: UUID, val name: String, val balance: KitBalance)
 
 /** Vendas de kits acabados. A reserva existe da confirmação até a expedição ou o cancelamento. */
@@ -87,12 +97,27 @@ class SalesService(
     }
 
     /**
-     * Condições de venda de cada produto nos canais habilitados, para o registro já sugerir preço e taxas.
-     * ponytail: uma leitura por produto; uma consulta única se o catálogo passar de algumas centenas de produtos.
+     * Condições de venda de cada produto nos canais habilitados, lidas de uma vez, para o registro já sugerir preço e taxas.
+     * Pelo [scope]: sem preços de Vendas não há preço; sem margem, não há taxas.
      */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun terms(group: GroupId, plant: PlantId): Map<UUID, List<SaleTerms>> =
-        catalog.products(group).associate { it.id to channels.terms(plant, it.id) }
+    fun terms(group: GroupId, plant: PlantId, scope: RecordScope): List<ProductChannelTerms> {
+        val prices = scope.shows(Permission.SALES_PRICES)
+        val margin = scope.shows(Permission.SALES_MARGIN)
+        return channels.terms(plant, catalog.products(group).map { it.id }).map { (product, terms) ->
+            ProductChannelTerms(
+                product,
+                terms.map {
+                    SaleChannelTerms(
+                        it.id,
+                        it.name,
+                        it.price?.takeIf { prices },
+                        SaleChannelRates(it.commission, it.fixed?.cents, it.payment, it.tax).takeIf { margin },
+                    )
+                },
+            )
+        }
+    }
 
     @Transactional(readOnly = true)
     fun channels(plant: PlantId): List<ActiveSalesChannel> = channels.active(plant)
@@ -103,8 +128,11 @@ class SalesService(
     private fun prices(scope: RecordScope, sale: Sale) = if (scope.shows(Permission.SALES_PRICES)) sale else sale.withoutPrices()
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun products(group: GroupId, plant: PlantId): List<ProductBalance> =
-        catalog.products(group).map { ProductBalance(it.id, it.name, stock.balance(plant, it.id)) }
+    fun products(group: GroupId, plant: PlantId): List<ProductBalance> {
+        val products = catalog.products(group)
+        val balances = stock.balances(plant, products.map { it.id })
+        return products.map { ProductBalance(it.id, it.name, balances.getValue(it.id)) }
+    }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun open(group: GroupId, plant: PlantId, product: UUID, request: UUID, kits: Int, actor: Actor): KitBalance {
@@ -179,7 +207,7 @@ class SalesService(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun recordReturn(plant: PlantId, id: UUID, dispatch: UUID, event: UUID, record: ReturnRecord, actor: Actor): Sale {
         val sale = sale(plant, id, lock = true)
-        val shipment = sales.dispatches(plant, id).find { it.id == dispatch } ?: notFound("Expedição ausente nesta venda")
+        val shipment = sales.dispatches(plant, id).shipment(dispatch)
         if (!record.accepts(shipment, sales.returnEvent(plant, id, dispatch, record.kind, event))) return sale
         sales.insertReturn(plant, id, dispatch, event, record, actor)
         if (record.kind == ReturnKind.INSPECTION) stock.inspectReturn(plant, sale.productId, record.good)

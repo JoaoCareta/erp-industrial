@@ -1,3 +1,5 @@
+const HEADER = ["código", "descrição", "unidade"];
+
 export type Reference = { id: string; value: { code: string; name: string; active: boolean; unitId?: string } };
 type RecordLine = { line: number; fields: string[] };
 export type Comparison = RecordLine & { result: string };
@@ -54,7 +56,7 @@ export function parseCsv(text: string): RecordLine[] {
 function occurrencesByCode(rows: RecordLine[]): Map<string, number[]> {
   const occurrences = new Map<string, number[]>();
   for (const { fields, line } of rows) {
-    if (fields.length !== 3) throw new Error("Esperadas três colunas na linha " + line);
+    if (fields.length !== HEADER.length) throw new Error("Esperadas três colunas na linha " + line);
     occurrences.set(fields[0], [...(occurrences.get(fields[0]) ?? []), line]);
   }
   return occurrences;
@@ -71,7 +73,7 @@ function catalogResult(code: string, name: string, unit: Reference, materials: M
 /** Confere cada linha do CSV contra o cadastro, sem gravar nada. */
 export function compareFile(text: string, materials: Reference[], units: Reference[]): Comparison[] {
   const [header, ...rows] = parseCsv(text);
-  if (header?.fields.join(",") !== "código,descrição,unidade" || header.fields.length !== 3) {
+  if (header?.fields.join(",") !== HEADER.join(",") || header.fields.length !== HEADER.length) {
     throw new Error("Use o cabeçalho código,descrição,unidade");
   }
   const occurrences = occurrencesByCode(rows);

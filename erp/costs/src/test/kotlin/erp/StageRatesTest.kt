@@ -2,6 +2,7 @@ package erp
 
 import erp.costs.domain.StageRates
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.Limits
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -15,7 +16,7 @@ class StageRatesTest {
             StageRates.validate(mapOf("Corte" to "10", "Limpeza" to "0.5", "Montagem" to "1000000000"))
                 .mapValues { it.value.toPlainString() },
         )
-        val tooMany = (0..StageRates.MAX).associate { "E$it" to "1" }
+        val tooMany = (0..StageRates.STAGES_MAX).associate { "E$it" to "1" }
         for (input in listOf(
             emptyMap(),
             tooMany,
@@ -25,11 +26,13 @@ class StageRatesTest {
             mapOf("Corte" to "12345678901234"),
             mapOf("Corte" to "1000000000.01"),
             mapOf(" " to "1"),
-            mapOf("x".repeat(StageRates.NAME_MAX + 1) to "1"),
+            mapOf("x".repeat(Limits.STEP_NAME + 1) to "1"),
         )) {
             assertThrows<DomainError.Invalid>(input.toString()) { StageRates.validate(input) }
         }
-        assertEquals(StageRates.MAX, StageRates.validate(tooMany - "E0").size)
-        assertEquals(1, StageRates.validate(mapOf("x".repeat(StageRates.NAME_MAX) to "0")).size)
+        assertEquals(StageRates.STAGES_MAX, StageRates.validate(tooMany - "E0").size)
+        assertEquals(1, StageRates.validate(mapOf("x".repeat(Limits.STEP_NAME) to "0")).size)
+        val cents = assertThrows<DomainError.Invalid> { StageRates.validate(mapOf("Corte" to "0.001")) }
+        assertEquals("Informe o R$/hora de Corte com até duas casas decimais", cents.message)
     }
 }

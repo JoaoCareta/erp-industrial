@@ -7,15 +7,12 @@ import erp.engineering.api.StockCatalog
 import erp.engineering.api.StockedMaterials
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
-import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
-import erp.shared.kernel.conflict
-import erp.shared.kernel.ensureNoConflict
+import erp.shared.kernel.UnitCost
 import erp.shared.kernel.notFound
 import erp.shared.kernel.pageCursor
-import erp.shared.kernel.plain
 import erp.stock.api.Balance
 import erp.stock.api.MaterialBalance
 import erp.stock.api.MaterialBalances
@@ -26,12 +23,12 @@ import erp.stock.api.MovementKind
 import erp.stock.api.OpeningCostChanged
 import erp.stock.api.OpeningCosts
 import erp.stock.api.StockMaterial
-import erp.stock.domain.LedgerEntry
 import erp.stock.domain.MaterialLedger
 import erp.stock.domain.OpeningCost
 import erp.stock.domain.Posting
 import erp.stock.domain.StockAccount
 import erp.stock.domain.listedAccounts
+import erp.stock.domain.requireFreeKey
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -41,6 +38,24 @@ import java.time.Instant
 import java.util.UUID
 
 private fun MaterialReference.account() = StockAccount(id, code, name, unitId, unitCode)
+
+private fun StockAccount.reference() = MaterialReference(materialId, code, name, unitId, unitCode)
+
+/** Os materiais ativos do cadastro e as contas da fábrica, com o nome e o código vigentes, em ordem de código. */
+private fun materials(catalogued: List<MaterialReference>, opened: List<StockAccount>): List<StockMaterial> {
+    val active = catalogued.associate { it.id to it.account() }
+    val historical = opened.associateBy { it.materialId }
+    return listedAccounts(active, historical).map { material ->
+        StockMaterial(
+            material.materialId,
+            material.code,
+            material.name,
+            material.unitId,
+            material.unitCode,
+            active[material.materialId]?.unitId == material.unitId,
+        )
+    }.sortedWith(compareBy({ it.code }, { it.id }))
+}
 
 /** A unidade de uma conta aberta fica fixa; o Cadastro recusa trocá-la (auditoria 2.15). */
 @Service
@@ -60,20 +75,11 @@ class MaterialLedgerService(
 ) : MaterialStock,
     OpeningCosts {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    override fun list(group: GroupId, plant: PlantId): List<StockMaterial> {
-        val active = catalog.list(group).associate { it.id to it.account() }
-        val historical = accounts.all(plant).associateBy { it.materialId }
-        return listedAccounts(active, historical).map { material ->
-            StockMaterial(
-                material.materialId,
-                material.code,
-                material.name,
-                material.unitId,
-                material.unitCode,
-                active[material.materialId]?.unitId == material.unitId,
-            )
-        }.sortedWith(compareBy({ it.code }, { it.id }))
-    }
+    override fun list(group: GroupId, plant: PlantId): List<StockMaterial> = materials(catalog.list(group), accounts.all(plant))
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    override fun listed(group: GroupId, plant: PlantId, material: UUID): StockMaterial? =
+        materials(listOfNotNull(catalog.find(group, material)), listOfNotNull(accounts.find(plant, material))).singleOrNull()
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun balance(group: GroupId, plant: PlantId, material: UUID, cursor: String?): Balance {
@@ -86,8 +92,8 @@ class MaterialLedgerService(
         post(group, plant, material, Posting.Incoming(request, MovementKind.OPENING, Quantity.of(quantity), unit), actor)
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    override fun receive(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: BigDecimal, unit: UUID) =
-        post(group, plant, material, Posting.Incoming(request, MovementKind.RECEIPT, Quantity.of(quantity), unit), actor)
+    override fun receive(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, quantity: Quantity, unit: UUID) =
+        post(group, plant, material, Posting.Incoming(request, MovementKind.RECEIPT, quantity, unit), actor)
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     override fun reverse(group: GroupId, plant: PlantId, material: UUID, request: UUID, actor: Actor, source: UUID): Balance =
@@ -95,7 +101,7 @@ class MaterialLedgerService(
 
     override fun reversedMovements(plant: PlantId, among: Collection<UUID>): Set<UUID> = accounts.reversedSources(plant, among)
 
-    override fun unitCosts(plant: PlantId, materials: Set<UUID>) = costs.stored(plant, materials)
+    override fun unitCosts(plant: PlantId, materials: Set<UUID>) = costs.stored(plant, materials).mapValues { UnitCost.of(it.value) }
 
     /**
      * Grava o custo do inventário inicial sob o bloqueio da conta, que nasce no primeiro lançamento: sem ele não há estoque a
@@ -104,10 +110,7 @@ class MaterialLedgerService(
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun setOpeningCost(group: GroupId, plant: PlantId, material: UUID, text: String, actor: Actor) {
-        if (accounts.lock(plant, material) == null) {
-            if (catalog.find(group, material) == null) notFound("Material ausente")
-            conflict("Registre o inventário inicial antes de informar o custo")
-        }
+        OpeningCost.requireOpened(accounts.lock(plant, material)) { catalog.find(group, material) != null }
         val current = costs.stored(plant, listOf(material))[material]
         val cost = OpeningCost.change(current, text) ?: return
         costs.store(plant, material, cost.amount)
@@ -115,7 +118,7 @@ class MaterialLedgerService(
             actor,
             AuditedOperation.STOCK_OPENING_COST_CHANGE,
             "$plant/$material",
-            "${current?.let { Money.of(it) } ?: "sem custo"} -> $cost",
+            OpeningCost.audited(current, cost),
         )
         events.publishEvent(OpeningCostChanged(plant, material))
     }
@@ -126,11 +129,9 @@ class MaterialLedgerService(
      */
     private fun post(group: GroupId, plant: PlantId, material: UUID, posting: Posting, actor: Actor): Balance {
         val active = catalog.lockForReceipt(group, material)
-        val account = accounts.open(plant, active ?: accounts.find(plant, material)?.reference() ?: missing())
-        ensureNoConflict(!accounts.requestUsedByOtherMaterial(plant, posting.request, material)) {
-            "Chave já utilizada para outro material"
-        }
-        val delta = ledger(plant, account).post(posting, active?.unitId) ?: return statement(plant, account)
+        val account = opened(plant, material, active)
+        requireFreeKey(accounts.requestUsedByOtherMaterial(plant, posting.request, material))
+        val delta = ledger(plant, account, posting).post(posting, active?.unitId) ?: return statement(plant, account)
         accounts.append(
             NewMovement(plant, material, posting.request, kindOf(posting), delta.value, actor, (posting as? Posting.Reversal)?.source),
         )
@@ -147,29 +148,34 @@ class MaterialLedgerService(
         return statement(plant, account)
     }
 
+    /** O cadastro ativo trava o recebimento; sem ele, vale a conta já gravada na fábrica. */
+    private fun opened(plant: PlantId, material: UUID, active: MaterialReference?) =
+        accounts.open(plant, active ?: accounts.find(plant, material)?.reference() ?: missing())
+
     private fun kindOf(posting: Posting) = when (posting) {
         is Posting.Incoming -> posting.kind
         is Posting.Reversal -> MovementKind.REVERSAL
     }
 
-    private fun ledger(plant: PlantId, account: StockAccount) = MaterialLedger(
+    /** O livro-razão sob a trava da conta, com o saldo somado no banco e só os lançamentos das chaves do [posting]. */
+    private fun ledger(plant: PlantId, account: StockAccount, posting: Posting) = MaterialLedger(
         account,
-        accounts.movements(plant, account.materialId).map {
-            LedgerEntry(it.requestId, it.kind, Quantity.of(it.quantity.toBigDecimal()), it.sourceId)
-        },
+        accounts.keyed(plant, account.materialId, posting.keys()),
+        Quantity.of(accounts.physical(plant, account.materialId)),
+        accounts.movementCount(plant, account.materialId),
         Quantity.of(accounts.reserved(plant, account.materialId)),
     ) { lots.remaining(plant, account.materialId).fold(Quantity.ZERO) { sum, lot -> sum + lot.remainder } }
 
     /** Saldo somado no banco e uma página do extrato, a partir da sequência [before] (a primeira página quando nulo). */
     private fun statement(plant: PlantId, account: StockAccount, before: Long? = null): Balance {
         val material = account.materialId
-        val physical = accounts.physical(plant, material)
-        val reserved = accounts.reserved(plant, material)
+        val physical = Quantity.of(accounts.physical(plant, material))
+        val reserved = Quantity.of(accounts.reserved(plant, material))
         val page = Page.of(accounts.movementPage(plant, material, before, Page.SIZE + 1)) { listOf(it.first) }
         return Balance(
-            physical.plain(),
-            reserved.plain(),
-            (physical - reserved).plain(),
+            physical,
+            reserved,
+            MaterialLedger.available(physical, reserved),
             account.unitCode,
             page.items.map { it.second },
             accounts.releases(plant, material),
@@ -178,8 +184,6 @@ class MaterialLedgerService(
         )
     }
 
-    private fun StockAccount.reference() = MaterialReference(materialId, code, name, unitId, unitCode)
-
     private fun missing(): Nothing = notFound("Material ou movimento ausente")
 }
 
@@ -187,21 +191,23 @@ class MaterialLedgerService(
 class MaterialWindowQuery(private val stock: MaterialStock, private val windows: MaterialWindows) : MaterialBalances {
     /** O físico inclui o extrato inteiro. Somente as baixas reais no intervalo (início, fim] compõem o consumo. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    override fun between(group: GroupId, plant: PlantId, start: Instant, end: Instant): MaterialWindow {
-        val ledger = windows.totals(plant, start, end)
-        val held = windows.reservedByMaterial(plant)
-        val rows = stock.list(group, plant).map { item ->
-            val physical = ledger[item.id]?.physical ?: BigDecimal.ZERO
-            val consumed = ledger[item.id]?.consumed ?: BigDecimal.ZERO
-            val reserved = held[item.id] ?: BigDecimal.ZERO
+    override fun between(group: GroupId, plant: PlantId, start: Instant, end: Instant, material: UUID?): MaterialWindow {
+        val ledger = windows.totals(plant, start, end, material)
+        val held = windows.reservedByMaterial(plant, material)
+        val untouched = LedgerTotals(BigDecimal.ZERO, BigDecimal.ZERO, null)
+        val items = if (material == null) stock.list(group, plant) else listOfNotNull(stock.listed(group, plant, material))
+        val rows = items.map { item ->
+            val totals = ledger.getOrDefault(item.id, untouched)
+            val physical = Quantity.of(totals.physical)
+            val reserved = Quantity.of(held[item.id] ?: BigDecimal.ZERO)
             MaterialBalance(
                 item.id,
                 item.name,
                 item.unitCode,
-                physical.plain(),
-                reserved.plain(),
-                (physical - reserved).plain(),
-                consumed.plain(),
+                physical,
+                reserved,
+                MaterialLedger.available(physical, reserved),
+                Quantity.of(totals.consumed),
             )
         }
         return MaterialWindow(rows, ledger.values.mapNotNull { it.firstConsumptionAt }.minOrNull())

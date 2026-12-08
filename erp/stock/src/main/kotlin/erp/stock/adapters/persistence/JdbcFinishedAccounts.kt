@@ -2,6 +2,7 @@ package erp.stock.adapters.persistence
 
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
 import erp.stock.api.AssemblyEffect
 import erp.stock.api.KitBalance
@@ -23,6 +24,19 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
         product,
     ).singleOrNull()
 
+    override fun balances(plant: PlantId, products: Collection<UUID>): Map<UUID, KitBalance> = products.chunked(IN_CHUNK).flatMap { chunk ->
+        db.query(
+            """select product_id,opening,produced,sold+sale_returned,disputed,sale_reserved,sale_returned from finished_stock
+                where plant_id=? and product_id in (${chunk.joinToString(",") { "?" }})""",
+            { row, _ ->
+                row.getObject(1, UUID::class.java) to
+                    KitBalance(row.getLong(2), row.getLong(3), row.getLong(4), row.getLong(5), row.getLong(6), row.getLong(7))
+            },
+            plant.value,
+            *chunk.toTypedArray(),
+        )
+    }.toMap()
+
     override fun products(plant: PlantId, product: UUID?): Set<UUID> = db.queryForList(
         "select product_id from finished_stock where plant_id=? and (? is null or product_id=?)",
         UUID::class.java,
@@ -43,15 +57,31 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
         db.update("update finished_stock set produced=produced+? where plant_id=? and product_id=?", quantity, plant.value, product)
     }
 
-    override fun adjust(plant: PlantId, product: UUID, delta: Int, disputedChange: Int) {
-        db.update(
-            "update finished_stock set produced=produced+?,disputed=disputed+? where plant_id=? and product_id=?",
-            delta,
-            disputedChange,
-            plant.value,
-            product,
-        )
+    override fun hold(plant: PlantId, product: UUID, kits: Int) {
+        db.update("update finished_stock set disputed=disputed+? where plant_id=? and product_id=?", kits, plant.value, product)
     }
+
+    override fun withdraw(plant: PlantId, product: UUID, kits: Int) = db.update(
+        """update finished_stock set produced=produced-? where plant_id=? and product_id=?
+            and produced>=? and opening+produced-sold-sale_reserved-disputed>=?""",
+        kits,
+        plant.value,
+        product,
+        kits,
+        kits,
+    ) == 1
+
+    override fun settle(plant: PlantId, product: UUID, kits: Int) = db.update(
+        """update finished_stock set produced=produced-?,disputed=disputed-? where plant_id=? and product_id=?
+            and produced>=? and disputed>=? and opening+produced-sold-sale_reserved>=?""",
+        kits,
+        kits,
+        plant.value,
+        product,
+        kits,
+        kits,
+        kits,
+    ) == 1
 
     override fun reserveSale(plant: PlantId, product: UUID, quantity: Int) = db.update(
         """update finished_stock set sale_reserved=sale_reserved+? where plant_id=? and product_id=?
@@ -73,24 +103,22 @@ class JdbcFinishedAccounts(private val db: JdbcTemplate) : FinishedAccounts {
         quantity,
     ) == 1
 
-    override fun cancelSale(plant: PlantId, product: UUID, quantity: Int) {
-        db.update(
-            "update finished_stock set sale_reserved=sale_reserved-? where plant_id=? and product_id=?",
-            quantity,
-            plant.value,
-            product,
-        )
-    }
+    override fun cancelSale(plant: PlantId, product: UUID, quantity: Int) = db.update(
+        "update finished_stock set sale_reserved=sale_reserved-? where plant_id=? and product_id=? and sale_reserved>=?",
+        quantity,
+        plant.value,
+        product,
+        quantity,
+    ) == 1
 
-    override fun inspectReturn(plant: PlantId, product: UUID, good: Int) {
-        db.update(
-            "update finished_stock set sold=sold-?,sale_returned=sale_returned+? where plant_id=? and product_id=?",
-            good,
-            good,
-            plant.value,
-            product,
-        )
-    }
+    override fun inspectReturn(plant: PlantId, product: UUID, good: Int) = db.update(
+        "update finished_stock set sold=sold-?,sale_returned=sale_returned+? where plant_id=? and product_id=? and sold>=?",
+        good,
+        good,
+        plant.value,
+        product,
+        good,
+    ) == 1
 
     override fun open(plant: PlantId, product: UUID, request: UUID, quantity: Int, actor: Actor) = db.update(
         """update finished_stock set opening=?,opening_request=?,opening_actor=?,opening_issuer=?,

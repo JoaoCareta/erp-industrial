@@ -1,0 +1,119 @@
+package erp.harness
+
+import jakarta.servlet.http.HttpServletRequest
+import org.springframework.web.context.request.RequestAttributes
+import org.springframework.web.context.request.RequestContextHolder
+import org.springframework.web.context.request.ServletRequestAttributes
+import org.springframework.web.servlet.DispatcherServlet
+import org.springframework.web.servlet.HandlerMapping
+import java.lang.reflect.InvocationTargetException
+import java.lang.reflect.Method
+import java.lang.reflect.Proxy
+import java.sql.CallableStatement
+import java.sql.Connection
+import java.sql.PreparedStatement
+import java.sql.Statement
+import java.util.concurrent.ConcurrentHashMap
+import javax.sql.DataSource
+
+/**
+ * Os comandos SQL de cada requisição da integração (ADR 0013, item 7). O `DataSource` dos testes do Spring passa por
+ * este proxy ([QueryChecks]), que anota cada execução na requisição que o `DispatcherServlet` atende, achada pelo
+ * `RequestContextHolder`. Fora dela (semente, filtro, asserção do próprio teste) nada é anotado.
+ */
+object QueryLog {
+    private const val ATTRIBUTE = "erp.harness.queries"
+
+    /**
+     * Uma mesma leitura feita com mais parâmetros diferentes que isso numa requisição é uma consulta por linha: com 20
+     * registros ela roda 20 vezes, e a contagem cresce com os dados. A repetição com os mesmos parâmetros custa o mesmo
+     * com 1 ou com 20 registros, e só aparece na contagem do retrato.
+     */
+    const val REPEAT_MAX = 2
+    private const val SHOWN = 160
+    private val whitespace = Regex("""\s+""")
+
+    /** Cada `select` distinto feito numa requisição, com os parâmetros da última execução, para o `EXPLAIN`. */
+    val selects = ConcurrentHashMap<String, List<Any?>>()
+
+    /** "GET /rota repete select ...": a requisição que fez a mesma leitura com mais de [REPEAT_MAX] parâmetros diferentes. */
+    val repeated: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** Os comandos que [request] executou, na ordem. */
+    fun of(request: HttpServletRequest): List<String> = (request.getAttribute(ATTRIBUTE) as? Queries).orEmpty().map(Query::sql)
+
+    fun wrap(target: DataSource): DataSource = proxy(target, DataSource::class.java) { method, args ->
+        val result = method.invoke(target, *args)
+        if (result is Connection) connection(result) else result
+    }
+
+    private fun connection(target: Connection): Connection = proxy(target, Connection::class.java) { method, args ->
+        val result = method.invoke(target, *args)
+        val sql = args.firstOrNull() as? String
+        when (result) {
+            is CallableStatement -> statement(result, CallableStatement::class.java, sql)
+            is PreparedStatement -> statement(result, PreparedStatement::class.java, sql)
+            is Statement -> statement(result, Statement::class.java, null)
+            else -> result
+        }
+    }
+
+    /** [prepared] é o SQL do `prepareStatement`; sem ele, o SQL vem no próprio `execute`. */
+    private fun <T : Statement> statement(target: T, type: Class<T>, prepared: String?): T {
+        val parameters = sortedMapOf<Int, Any?>()
+        return proxy(target, type) { method, args ->
+            val index = args.firstOrNull() as? Int
+            when {
+                method.name == "clearParameters" -> parameters.clear()
+                method.name == "setNull" && index != null -> parameters[index] = null
+                method.name.startsWith("set") && index != null && args.size >= 2 -> parameters[index] = args[1]
+                method.name.startsWith("execute") -> record(prepared ?: args.firstOrNull() as? String, parameters.values.toList())
+            }
+            method.invoke(target, *args)
+        }
+    }
+
+    private fun record(sql: String?, parameters: List<Any?>) {
+        // O Spring põe uma requisição de mentira no `RequestContextHolder` de todo teste web; só conta a que o
+        // `DispatcherServlet` atende.
+        val attributes = RequestContextHolder.getRequestAttributes()
+            ?.takeIf { it.getAttribute(DispatcherServlet.WEB_APPLICATION_CONTEXT_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST) != null }
+            ?: return
+        val text = sql?.trim()?.replace(whitespace, " ") ?: return
+        val queries = attributes.getAttribute(ATTRIBUTE, RequestAttributes.SCOPE_REQUEST) as? Queries ?: Queries().also { queries ->
+            attributes.setAttribute(ATTRIBUTE, queries, RequestAttributes.SCOPE_REQUEST)
+            attributes.registerDestructionCallback(ATTRIBUTE, { finished(attributes, queries) }, RequestAttributes.SCOPE_REQUEST)
+        }
+        queries += Query(text, parameters)
+        if (reads(text)) selects[text] = parameters
+    }
+
+    private fun finished(attributes: RequestAttributes, queries: Queries) {
+        val request = (attributes as? ServletRequestAttributes)?.request ?: return
+        val route = "${request.method} ${request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE) ?: request.requestURI}"
+        repeated += repeatedReads(route, queries)
+    }
+
+    fun repeatedReads(route: String, queries: List<Query>): List<String> = queries.filter { reads(it.sql) }.groupBy(Query::sql)
+        .filterValues { runs -> runs.map(Query::comparable).distinct().size > REPEAT_MAX }.keys.map { "$route repete ${it.take(SHOWN)}" }
+
+    /** Um comando executado: o SQL e os parâmetros da execução. */
+    data class Query(val sql: String, val parameters: List<Any?>) {
+        /** Os parâmetros comparáveis por valor: `byte[]` não tem `equals` de conteúdo. */
+        val comparable get() = parameters.map { if (it is ByteArray) it.toList() else it }
+    }
+
+    private fun reads(sql: String) = sql.startsWith("select", ignoreCase = true)
+
+    private fun <T : Any> proxy(target: T, type: Class<T>, handle: (Method, Array<Any?>) -> Any?): T = type.cast(
+        Proxy.newProxyInstance(QueryLog::class.java.classLoader, arrayOf(type)) { _, method, args ->
+            try {
+                handle(method, args ?: emptyArray())
+            } catch (e: InvocationTargetException) {
+                throw e.targetException
+            }
+        },
+    )
+
+    private class Queries : ArrayList<Query>()
+}

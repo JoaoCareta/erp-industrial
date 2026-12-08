@@ -11,6 +11,7 @@ import erp.access.api.UnitRoutes
 import erp.costs.api.ActiveSalesChannel
 import erp.costs.api.SalesChannelDirectory
 import erp.sales.application.ProductBalance
+import erp.sales.application.ProductChannelTerms
 import erp.sales.application.SalesService
 import erp.sales.domain.ReturnKind
 import erp.sales.domain.ReturnRecord
@@ -43,14 +44,6 @@ data class SaleInput(
     val unitPrice: String,
     val channelId: String? = null,
 )
-
-/** Taxas do canal para o produto: percentuais em pontos-base e taxa fixa em centavos; nulo é taxa não configurada. */
-data class SaleChannelRates(val commission: Long?, val fixed: Long?, val payment: Long?, val tax: Long?)
-
-/** Canal habilitado com o preço sugerido (referência do canal ou preço base) e as taxas, nulos quando ocultos. */
-data class SaleChannelTerms(val id: String, val name: String, val price: String?, val rates: SaleChannelRates?)
-
-data class ProductChannelTerms(val productId: UUID, val channels: List<SaleChannelTerms>)
 
 data class OpeningInput(val quantity: JsonNode)
 
@@ -99,21 +92,7 @@ class SalesController(private val sales: SalesService, private val authorizer: A
     @RequiresAction(Permission.SALES_OPEN)
     fun terms(access: PlantAccess): List<ProductChannelTerms> {
         val scope = authorizer.unitScope(access.actor, Permission.SALES_OPEN, access.plant)
-        val prices = scope.shows(Permission.SALES_PRICES)
-        val margin = scope.shows(Permission.SALES_MARGIN)
-        return sales.terms(access.group, access.plant).map { (product, channels) ->
-            ProductChannelTerms(
-                product,
-                channels.map {
-                    SaleChannelTerms(
-                        it.id,
-                        it.name,
-                        it.price?.toPlainString()?.takeIf { prices },
-                        SaleChannelRates(it.commission, it.fixed, it.payment, it.tax).takeIf { margin },
-                    )
-                },
-            )
-        }
+        return sales.terms(access.group, access.plant, scope)
     }
 
     @ScopedProjection

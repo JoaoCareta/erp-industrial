@@ -1,25 +1,26 @@
 package erp.costs.api
 
+import erp.shared.kernel.BasisPoints
+import erp.shared.kernel.Money
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
-import java.math.BigDecimal
 import java.util.UUID
 
 /** Canal habilitado na fábrica, oferecido no registro de vendas. */
 data class ActiveSalesChannel(val id: String, val name: String)
 
 /**
- * Condições para vender um produto num canal habilitado: preço sugerido em reais (referência do canal ou, sem ela,
- * preço base do produto) e taxas vigentes, com percentuais em pontos-base e a taxa fixa em centavos.
+ * Condições para vender um produto num canal habilitado: preço sugerido (referência do canal ou, sem ela, preço base do
+ * produto), taxa fixa e taxas percentuais vigentes.
  */
 data class SaleTerms(
     val id: String,
     val name: String,
-    val price: BigDecimal?,
-    val commission: Long?,
-    val fixed: Long?,
-    val payment: Long?,
-    val tax: Long?,
+    val price: Money?,
+    val commission: BasisPoints?,
+    val fixed: Money?,
+    val payment: BasisPoints?,
+    val tax: BasisPoints?,
 )
 
 /** Canais de venda configurados em Custos, para o registro de vendas. */
@@ -36,10 +37,10 @@ interface SalesChannelDirectory {
      * Preço de referência do produto no canal, em reais: a referência gravada no canal ou, sem ela, o preço base do produto;
      * nulo sem nenhum dos dois (auditoria 1.7).
      */
-    fun referencePrice(plant: PlantId, product: UUID, channelId: String): BigDecimal?
+    fun referencePrice(plant: PlantId, product: UUID, channelId: String): Money?
 
-    /** Canais habilitados com as condições de venda do produto; vazio sem canal habilitado. */
-    fun terms(plant: PlantId, product: UUID): List<SaleTerms>
+    /** Canais habilitados com as condições de venda de cada um dos [products]; a lista é vazia sem canal habilitado. */
+    fun terms(plant: PlantId, products: Collection<UUID>): Map<UUID, List<SaleTerms>>
 }
 
 /** As taxas ou a situação de um canal de venda mudaram. */

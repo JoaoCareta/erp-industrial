@@ -3834,6 +3834,86 @@
         }
       }
     },
+    "/api/units/{plant}/costs/products/{productId}/channels/{channelId}/outcome": {
+      "get": {
+        "summary": "Calcular taxas, líquido e margem de uma unidade vendida no canal",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "price",
+            "in": "query",
+            "required": true,
+            "description": "Preço final da unidade em centavos.",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0,
+              "maximum": 100000000000
+            }
+          },
+          {
+            "name": "direct",
+            "in": "query",
+            "required": false,
+            "description": "Custo direto da unidade em centavos, o da simulação. Sem ele, não há líquido nem margem.",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0,
+              "maximum": 100000000000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaleOutcome"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Identidade inválida"
+          },
+          "403": {
+            "description": "Sem concessão na unidade"
+          },
+          "404": {
+            "description": "Cadastro ausente"
+          }
+        }
+      }
+    },
     "/api/units/{plant}/sales/channel-terms": {
       "get": {
         "summary": "Cada produto com os canais habilitados, o preço sugerido (referência do canal ou preço base) e as taxas; preço oculto sem sales.data.prices e taxas ocultas sem sales.data.margin",
@@ -7550,6 +7630,71 @@
         "required": [
           "id",
           "name"
+        ]
+      },
+      "ChannelFees": {
+        "type": "object",
+        "description": "Centavos de cada taxa do canal numa unidade vendida. Nulo: taxa não configurada ou oculta para quem não vê margens.",
+        "properties": {
+          "commission": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "fixed": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "payment": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "tax": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          }
+        },
+        "required": [
+          "commission",
+          "fixed",
+          "payment",
+          "tax"
+        ]
+      },
+      "SaleOutcome": {
+        "type": "object",
+        "description": "Resultado de uma unidade vendida. Sem alguma taxa, não há total, líquido nem margem; sem custo direto, não há líquido nem margem; preço zero não tem margem.",
+        "properties": {
+          "fees": {
+            "$ref": "#/components/schemas/ChannelFees"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Soma das taxas em centavos."
+          },
+          "net": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Preço menos custo direto e taxas, em centavos; pode ser negativo."
+          },
+          "margin": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Líquido sobre o preço, em pontos-base (1% = 100); pode ser negativa."
+          }
+        },
+        "required": [
+          "fees",
+          "total",
+          "net",
+          "margin"
         ]
       },
       "ChannelRates": {

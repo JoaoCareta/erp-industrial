@@ -1,0 +1,91 @@
+import { ESLint, type Linter } from "eslint";
+import { resolve } from "node:path";
+import { beforeAll, describe, expect, it } from "vitest";
+
+/**
+ * O caso errado de cada regra do lint do front (padrão 10/10, item 8): número solto, dinheiro formatado ou calculado
+ * fora de `@erp/shared`, e um `eslint-disable` que não cala mais nada. O texto é lido como se fosse de um pacote; sem os
+ * tipos do projeto, que um arquivo de mentira não tem, a única regra tipada da configuração fica de fora.
+ */
+const untyped: Linter.Config = {
+  files: ["**/*.{ts,tsx}"],
+  languageOptions: { parserOptions: { projectService: false } },
+  rules: { "@typescript-eslint/prefer-optional-chain": "off" },
+};
+const eslint = new ESLint({ cwd: resolve(import.meta.dirname, ".."), overrideConfig: untyped });
+// A primeira análise carrega a configuração e os plugins: sob carga passa dos 5 s de um caso, então acontece antes deles.
+const LOAD_MILLIS = 60_000;
+
+async function rules(text: string, path = "packages/sales/src/fixture.ts"): Promise<string[]> {
+  const [result] = await eslint.lintText(text, { filePath: path });
+  return result.messages.map((message) => message.ruleId ?? message.message);
+}
+
+describe("lint do front", () => {
+  beforeAll(() => eslint.lintText("", { filePath: "packages/sales/src/fixture.ts" }), LOAD_MILLIS);
+
+  it("reprova número solto e aceita 0, 1, -1 e 100", async () => {
+    expect(await rules("export const late = (days: number) => days > 7;\n")).toContain(
+      "@typescript-eslint/no-magic-numbers",
+    );
+    expect(await rules("export const share = (part: number) => (part * 100) / 1 - 0;\n")).toEqual([]);
+  });
+
+  it("reprova moeda e porcentagem formatadas fora de @erp/shared", async () => {
+    const text = 'export const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });\n';
+    expect(await rules(text)).toContain("no-restricted-syntax");
+    expect(await rules(text, "packages/shared/src/fixture.ts")).toEqual([]);
+  });
+
+  it("reprova conta de dinheiro fora de @erp/shared", async () => {
+    expect(await rules("export const cents = (item: { priceCents: string }) => BigInt(item.priceCents);\n")).toContain(
+      "no-restricted-syntax",
+    );
+    expect(await rules("export const whole = (value: number) => Math.round(value);\n")).toContain(
+      "no-restricted-syntax",
+    );
+    expect(await rules("export const id = (key: string) => BigInt(key);\n")).toEqual([]);
+  });
+
+  it("reprova soma, desconto e texto de dinheiro montados fora de @erp/shared", async () => {
+    const units = 'import { minorUnits } from "@erp/shared/format/money";\n';
+    const wrong = [
+      units + "export const total = (values: string[]) => values.reduce((sum, v) => sum + minorUnits(v), 0n);\n",
+      "export const discount = (ref: number, price: number) => ref - price;\n",
+      "export const fees = (commission: number, payment: number) => commission + payment;\n",
+      "export const net = (margin: number, tax: number) => margin - tax;\n",
+      'import { WHOLE_BPS } from "@erp/shared/format/money";\nexport const rest = (bps: number) => WHOLE_BPS - bps;\n',
+      "export const text = (value: number) => value.toFixed(1);\n",
+      'export const brl = (text: string) => "Total · R$ " + text;\n',
+      "export const brl = (text: string) => `R$ ${text}`;\n",
+      'export const share = (part: number, whole: number) => ((100 * part) / whole).toLocaleString("pt-BR");\n',
+    ];
+    for (const text of wrong) expect(await rules(text), text).toContain("no-restricted-syntax");
+    const right = [
+      units + 'export const query = (direct: string) => "&direct=" + minorUnits(direct);\n',
+      units + "export const above = (cost: string, price: string) => minorUnits(cost) > minorUnits(price);\n",
+      'import { bpsDecimal } from "@erp/shared/format/money";\n' +
+        "export const fees = (commission: number, payment: number) => bpsDecimal(commission, payment);\n",
+      'export const label = "Compras líquidas (R$)";\n',
+      'export const amount = (value: string) => Number(value).toLocaleString("pt-BR", { maximumFractionDigits: 1 });\n',
+    ];
+    for (const text of right) expect(await rules(text), text).toEqual([]);
+  });
+
+  it("reprova o ! de não nulo também em testes, e2e e operações", async () => {
+    const wrong = "export const last = (lines: string[]) => lines.at(-1)!;\n";
+    const right =
+      'import { checkNotNull } from "../tests/support/checkNotNull";\n' +
+      'export const last = (lines: string[]) => checkNotNull(lines.at(-1), "última linha");\n';
+    for (const path of ["tests/fixture.test.ts", "e2e/fixture.spec.ts", "operations/fixture.spec.ts"]) {
+      expect(await rules(wrong, path), path).toContain("@typescript-eslint/no-non-null-assertion");
+      expect(await rules(right, path), path).toEqual([]);
+    }
+  });
+
+  it("não deixa comentário calar uma regra", async () => {
+    const text =
+      "// eslint-disable-next-line @typescript-eslint/no-magic-numbers\nexport const late = (days: number) => days > 7;\n";
+    expect(await rules(text)).toContain("@typescript-eslint/no-magic-numbers");
+  });
+});

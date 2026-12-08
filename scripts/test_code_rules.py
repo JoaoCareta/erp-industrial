@@ -1,17 +1,32 @@
 """Regras do SonarCloud que nem o detekt nem o ESLint cobrem, checadas antes do push."""
 import ast
 import re
+import subprocess
+from itertools import combinations
 import tempfile
 import unittest
 from pathlib import Path
 
-from modules import build_files
+from modules import build_files, main_roots
 
 ROOT = Path(__file__).resolve().parent.parent
+KERNEL = "platform/kernel"
+# Constante do Kotlin (const ou val em maiúsculas) com valor numérico, BigDecimal("...") ou texto.
+CONSTANT = re.compile(r'^\s*(?:(?:private|internal)\s+)?(?:const\s+)?val\s+([A-Z][A-Z0-9_]*)\s*(?::\s*[\w.?]+)?\s*=\s*(.+)$',
+                      re.MULTILINE)
+NUMBER = re.compile(r'^(?:BigDecimal\("(\d+)"\)|(\d[\d_]*)L?)$')
+# Teto escrito à mão numa mensagem: "R$ 1 bilhão", "até 100 mil".
+HAND_CAP = re.compile(r'"[^"\n]*(?:R\$\s*)?\d+\s*(?:mil|milhão|milhões|bilhão|bilhões)\b[^"\n]*"')
+# Palavras de teto que não dizem o conceito: STAGE_NAME_MAX e STEP_NAME dividem NAME; CODE_MAX e NAME_MAX, só MAX.
+LIMIT_WORDS = {"MAX", "MIN", "LIMIT", "SIZE", "LENGTH", "COUNT"}
 # python:S7494: dict()/list()/set() sobre um gerador vira compreensão.
 BUILDERS = {"dict", "list", "set"}
 # kotlin:S6624: versão de dependência mora no gradle/libs.versions.toml.
 PINNED = re.compile(r'"[\w.-]+:[\w.-]+:\d[^"]*"')
+# Comentário que cala o SonarCloud: a correção mora no código (AGENTS.md, item 8). Montado em partes para não citar a si mesmo.
+SILENCED = re.compile(r"\b" + "NO" + r"SONAR\b")
+# Arquivos rastreados que o SonarCloud analisa: o código, os scripts e a configuração.
+ANALYZED = {".py", ".kt", ".kts", ".java", ".ts", ".tsx", ".js", ".mjs", ".cjs", ".ps1", ".sh", ".sql", ".yml", ".yaml", ".xml"}
 
 
 def generator_builders(source):
@@ -27,22 +42,103 @@ def pinned_versions(source):
     return [number for number, line in enumerate(source.splitlines(), 1) if PINNED.search(line)]
 
 
+def silenced(source):
+    return [number for number, line in enumerate(source.splitlines(), 1) if SILENCED.search(line)]
+
+
+def analyzed_files(root):
+    tracked = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True).stdout.splitlines()
+    return [root / name for name in tracked if Path(name).suffix in ANALYZED and (root / name).is_file()]
+
+
+def constants(root):
+    """(módulo, arquivo, nome, valor) de cada constante do código de produção."""
+    found = []
+    for main in main_roots(root):
+        module = main.parent.parent.parent.relative_to(root).as_posix()
+        for source in sorted(main.rglob("*.kt")):
+            found += [(module, source.name, name, value.strip())
+                      for name, value in CONSTANT.findall(source.read_text(encoding="utf-8"))]
+    return found
+
+
+def number(value):
+    match = NUMBER.match(value)
+    return int((match.group(1) or match.group(2)).replace("_", "")) if match else None
+
+
+def concept(name):
+    return set(name.split("_")) - LIMIT_WORDS
+
+
+def duplicated_constants(found):
+    """O mesmo nome de constante em dois módulos, um valor que repete um teto do kernel (`Caps`, `IN_CHUNK`; abaixo de um
+    milhão, só o comprimento com outro nome, como `SUPPLIER_LENGTH` = 160 contra `NAME`), ou o mesmo número com o mesmo
+    conceito no nome em dois módulos (`STAGE_NAME_MAX` e `STEP_NAME`, 80): o teto mora num lugar só."""
+    modules_by_name = {}
+    for module, _, name, _ in found:
+        modules_by_name.setdefault(name, set()).add(module)
+    repeated = [f"{name} em {', '.join(sorted(modules))}" for name, modules in sorted(modules_by_name.items()) if len(modules) > 1]
+    kernel = {number(value): name for module, _, name, value in found if module == KERNEL and number(value)}
+    copies = [f"{source}: {name} = {value} repete {kernel[number(value)]}" for module, source, name, value in found
+              if module != KERNEL and number(value) in kernel and (number(value) >= 1_000_000 or "LENGTH" in name.split("_"))]
+    numeric = [(module, source, name, number(value)) for module, source, name, value in found if number(value)]
+    twins = [f"{name_a} ({source_a}) e {name_b} ({source_b}) valem {value_a}"
+             for (module_a, source_a, name_a, value_a), (module_b, source_b, name_b, value_b) in combinations(numeric, 2)
+             if module_a != module_b and value_a == value_b and concept(name_a) & concept(name_b)]
+    return repeated + copies + twins
+
+
+def hand_caps(root):
+    """Mensagem com teto escrito à mão; o valor vem do `Caps` do kernel, que o escreve uma vez."""
+    return [f"{source.name}: {match}" for main in main_roots(root) if not main.as_posix().startswith((root / KERNEL).as_posix())
+            for source in sorted(main.rglob("*.kt")) for match in HAND_CAP.findall(source.read_text(encoding="utf-8"))]
+
+
 class Rules(unittest.TestCase):
     def test_rules_catch_the_old_code(self):
         self.assertEqual([1], generator_builders('props = dict(l.split("=", 1) for l in lines if "=" in l)'))
         self.assertEqual([], generator_builders('props = {k: v for k, v in (l.split("=", 1) for l in lines)}'))
         self.assertEqual([1], pinned_versions('    testImplementation("com.tngtech.archunit:archunit:1.4.1")'))
         self.assertEqual([], pinned_versions('    testImplementation(libs.archunit)'))
+        self.assertEqual([1], silenced('url = "http://%s/api/ready" % host  # ' + "NO" + "SONAR loopback"))
+        self.assertEqual([], silenced('url = urlunsplit(("http", host, "/api/ready", "", ""))'))
 
     def test_python_builds_collections_with_comprehensions(self):
         for path in sorted(ROOT.glob("scripts/**/*.py")):
             with self.subTest(path=path.name):
                 self.assertEqual([], generator_builders(path.read_text(encoding="utf-8")))
 
+    def test_sonar_is_never_silenced(self):
+        for path in analyzed_files(ROOT):
+            with self.subTest(path=path.relative_to(ROOT).as_posix()):
+                self.assertEqual([], silenced(path.read_text(encoding="utf-8", errors="replace")))
+
     def test_gradle_dependency_versions_live_in_the_catalog(self):
         for path in build_files(ROOT):
             with self.subTest(path=path.name):
                 self.assertEqual([], pinned_versions(path.read_text(encoding="utf-8")))
+
+    def test_constant_rules_catch_copies(self):
+        found = [("platform/kernel", "Inputs.kt", "KITS", "1_000_000"), ("erp/stock", "Ledger.kt", "MAX", "50"),
+                 ("platform/web", "Web.kt", "MAX", "45"), ("erp/sales", "Sale.kt", "KIT_LIMIT", "1_000_000"),
+                 ("erp/costs", "Simulation.kt", "HOUR", "60.toBigDecimal()")]
+        self.assertEqual(["MAX em erp/stock, platform/web", "Sale.kt: KIT_LIMIT = 1_000_000 repete KITS"], duplicated_constants(found))
+        twins = [("erp/costs", "StageRates.kt", "STAGE_NAME_MAX", "80"), ("erp/engineering", "Sheet.kt", "STEP_NAME", "80"),
+                 ("erp/engineering", "Catalog.kt", "DIMENSION_MAX", "80"), ("erp/costs", "Simulation.kt", "CODE_MAX", "40"),
+                 ("erp/engineering", "Catalog.kt", "NAME_MAX", "40")]
+        self.assertEqual(["STAGE_NAME_MAX (StageRates.kt) e STEP_NAME (Sheet.kt) valem 80"], duplicated_constants(twins))
+        renamed = [("platform/kernel", "Values.kt", "NAME", "160"), ("erp/purchasing", "Supplier.kt", "SUPPLIER_LENGTH", "160"),
+                   ("erp/costs", "Simulation.kt", "SUPPLIERS", "160"), ("platform/access", "Administration.kt", "PASSWORD_MIN", "160")]
+        self.assertEqual(["Supplier.kt: SUPPLIER_LENGTH = 160 repete NAME"], duplicated_constants(renamed))
+        self.assertEqual(1000000000, number('BigDecimal("1000000000")'))
+        self.assertEqual(['"Informe um preço, até R$ 1 bilhão"'], HAND_CAP.findall('ensure(ok) { "Informe um preço, até R$ 1 bilhão" }'))
+
+    def test_constants_have_one_home_and_reuse_the_kernel(self):
+        self.assertEqual([], duplicated_constants(constants(ROOT)))
+
+    def test_caps_in_messages_come_from_the_kernel(self):
+        self.assertEqual([], hand_caps(ROOT))
 
     def test_no_build_file_fails(self):
         with tempfile.TemporaryDirectory() as folder, self.assertRaises(SystemExit):

@@ -11,14 +11,15 @@ import erp.production.api.RecountResolved
 import erp.production.domain.KitRecount
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptPolicy
+import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
 import erp.production.domain.RoutingProgress
 import erp.production.domain.recountConflict
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
-import erp.shared.kernel.ensure
 import erp.shared.kernel.notFound
 import erp.stock.api.AssemblyStock
 import erp.stock.api.FinishedStock
@@ -42,7 +43,7 @@ class ReceiptService(
 ) : KitReceiving {
     override fun balance(plant: PlantId, order: OrderView): FinishedBalance {
         val received = receipts.received(plant, order.id)
-        return FinishedBalance(received, order.quantity - received, finished.balance(plant, order.productId).available.toBigDecimal())
+        return FinishedBalance.of(order.quantity, received, Quantity.of(finished.balance(plant, order.productId).available.toBigDecimal()))
     }
 
     private fun balance(plant: PlantId, order: ProductionOrder): FinishedBalance {
@@ -63,8 +64,7 @@ class ReceiptService(
         val order = orders.aggregate(plant, id, lock = true)
         val output = order.output
         if (output == null) {
-            ensure(lost == 0) { "Perdas nesta conferência exigem um intermediário na ficha" }
-            ensure(quantity >= 1) { "Informe um número inteiro a partir de 1" }
+            ReceiptPolicy.requireKitEntry(quantity, lost)
             return receiveKits(plant, order, request, quantity, actor, actorName, external = false)
         }
         val finished = RoutingProgress.finished(order, reports.forOrder(plant, order.id))
@@ -98,9 +98,12 @@ class ReceiptService(
             { this.external.outstandingKits(plant, order.id) },
             external,
         ) {
-            val internallyChecked = current.received - this.external.returnedKits(plant, order.id)
-            val separated = assembly.forOrder(plant, order.id).sumOf { (if (it.cancelled) it.consumed else it.quantity).toLong() }
-            RoutingProgress.finished(order, reports.forOrder(plant, order.id)) + separated - internallyChecked
+            ReceiptPolicy.unchecked(
+                current.received,
+                this.external.returnedKits(plant, order.id),
+                assembly.forOrder(plant, order.id),
+                RoutingProgress.finished(order, reports.forOrder(plant, order.id)),
+            )
         }
         if (!accepted) return current
         receipts.insert(plant, order.id, request, quantity, actor, actorName)
@@ -160,8 +163,8 @@ class RecountService(
             return it.view()
         }
         val lines = receipts.lines(plant, id)
-        val line = lines.find { it.id == request.receiptId } ?: missing()
-        val capacity = order.quantity - external.outstandingKits(plant, id)
+        val line = line(lines, request.receiptId)
+        val capacity = order.receivable(external.outstandingKits(plant, id))
         finished.lock(plant, order.productId)
         val recount = KitRecount.open(
             line,
@@ -173,11 +176,7 @@ class RecountService(
             finished.balance(plant, order.productId).available,
         )
         recounts.insert(plant, id, key, recount, actor)
-        if (recount.state == RecountState.PENDING) {
-            finished.adjust(plant, order.productId, 0, -recount.delta)
-        } else {
-            apply(plant, order, recount, holdChange = 0)
-        }
+        book(plant, order, recount)
         events.publishEvent(ReceiptRecounted(plant, id, request.receiptId, request.counted))
         return recounts.find(plant, id, key)?.view() ?: recountConflict()
     }
@@ -185,18 +184,30 @@ class RecountService(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun resolve(plant: PlantId, id: UUID, key: UUID, reason: Reason, actor: Actor): Correction {
         val order = orders.aggregate(plant, id, lock = true)
-        val stored = recounts.find(plant, id, key) ?: missing()
+        val stored = stored(plant, id, key)
         if (stored.recount.state == RecountState.PENDING) finished.lock(plant, order.productId)
         val stock = finished.balance(plant, order.productId)
-        if (!stored.recount.resolves(reason.text, stock.physical - stock.reserved)) return stored.view()
-        apply(plant, order, stored.recount, holdChange = stored.recount.delta)
+        if (!stored.recount.resolves(reason.text, stock.unreserved)) return stored.view()
+        finished.settle(plant, order.productId, stored.recount.removed())
+        revise(plant, order, stored.recount)
         recounts.resolve(plant, id, key, reason.text, actor)
         events.publishEvent(RecountResolved(plant, id))
-        return recounts.find(plant, id, key)?.view() ?: missing()
+        return stored(plant, id, key).view()
     }
 
-    private fun apply(plant: PlantId, order: ProductionOrder, recount: KitRecount, holdChange: Int) {
-        finished.adjust(plant, order.productId, recount.delta, holdChange)
+    private fun stored(plant: PlantId, id: UUID, key: UUID) = recounts.find(plant, id, key) ?: missing()
+
+    private fun line(lines: List<ReceiptRevision>, receipt: UUID) = lines.find { it.id == receipt } ?: missing()
+
+    /** A redução que o disponível não absorve fica retida até a resolução; o resto se aplica de imediato. */
+    private fun book(plant: PlantId, order: ProductionOrder, recount: KitRecount) {
+        if (recount.state == RecountState.PENDING) return finished.hold(plant, order.productId, recount.removed())
+        val product = order.productId
+        if (recount.adds()) finished.receive(plant, product, recount.delta) else finished.withdraw(plant, product, recount.removed())
+        revise(plant, order, recount)
+    }
+
+    private fun revise(plant: PlantId, order: ProductionOrder, recount: KitRecount) {
         assembly.receive(plant, order.id, recount.receiptId, recount.counted, recount.delta)
         receipts.revise(plant, order.id, recount.receiptId, recount.counted)
     }

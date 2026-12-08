@@ -1,4 +1,4 @@
-import { formatCents, minorUnits } from "@erp/shared/format/money";
+import { formatCents, totalCents } from "@erp/shared/format/money";
 import type { Action } from "@erp/shared/session/PlantSession";
 import { counted } from "@erp/shared/domain/plural";
 
@@ -24,7 +24,7 @@ export const eventGroups: { kind: string; label: string; action: Action }[] = [
 
 /** Compras somam centavos; os demais grupos somam quantidades inteiras. */
 export function eventTotal(kind: string, rows: ShiftEvent[]): string {
-  if (kind === "purchase") return formatCents(rows.reduce((sum, e) => sum + minorUnits(e.quantity), 0n));
+  if (kind === "purchase") return formatCents(totalCents(rows.map((e) => e.quantity)));
   return rows.reduce((sum, e) => sum + BigInt(e.quantity), 0n).toLocaleString("pt-BR");
 }
 

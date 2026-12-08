@@ -3,6 +3,7 @@ package erp
 import com.tngtech.archunit.core.domain.Dependency
 import com.tngtech.archunit.core.domain.JavaClass
 import com.tngtech.archunit.core.domain.JavaClasses
+import com.tngtech.archunit.core.domain.JavaCodeUnit
 import com.tngtech.archunit.core.domain.JavaMethod
 import com.tngtech.archunit.core.importer.ClassFileImporter
 import com.tngtech.archunit.core.importer.ImportOption
@@ -23,6 +24,8 @@ import erp.access.api.UnitRoutes
 import erp.access.application.AdministrationGate
 import erp.access.application.AuthorizationService
 import erp.access.domain.PermissionCatalog
+import erp.harness.KotlinText
+import erp.harness.LoopCalls
 import erp.harness.RepoFiles
 import erp.shared.kernel.Keyed
 import erp.shared.web.PUBLIC_ROUTES
@@ -102,9 +105,34 @@ class BoundariesTest {
         assertEquals(emptyList<String>(), unitRoutesDeclareTheirModule(classes))
     }
 
-    @Test fun plantTravelsAsPlantId() {
-        assertEquals(emptyList<String>(), plantTravelsAsPlantId(RepoFiles.kotlinMain()))
-    }
+    @Test fun plantTravelsAsPlantId() = assertEquals(emptyList<String>(), plantTravelsAsPlantId(RepoFiles.kotlinMain()))
+
+    @Test fun screenTextStaysOutOfTheBack() = assertEquals(
+        emptyList<String>(),
+        screenTextStaysOutOfTheBack(RepoFiles.kotlinMain()),
+    )
+
+    @Test fun moneyTravelsTypedInContracts() = assertEquals(
+        emptyList<String>(),
+        moneyTravelsTypedInContracts(RepoFiles.kotlinMain()),
+    )
+
+    @Test fun decimalsTravelTypedInContracts() = assertEquals(
+        emptyList<String>(),
+        decimalsTravelTypedInContracts(RepoFiles.kotlinMain()),
+    )
+
+    @Test fun lintIsNeverSilenced() = assertEquals(
+        emptyList<String>(),
+        lintIsNeverSilenced(RepoFiles.kotlinMain() + RepoFiles.kotlinTest()),
+    )
+
+    @Test fun docsSitOnTheirDeclaration() = assertEquals(
+        emptyList<String>(),
+        docsSitOnTheirDeclaration(RepoFiles.kotlinMain() + RepoFiles.kotlinTest()),
+    )
+
+    @Test fun moneyIsRoundedInTheKernel() = assertEquals(emptyList<String>(), moneyIsRoundedInTheKernel(RepoFiles.kotlinMain()))
 
     @Test fun moneyTextLivesInTheKernel() {
         assertEquals(emptyList<String>(), moneyTextLivesInTheKernel(RepoFiles.kotlinMain()))
@@ -117,6 +145,24 @@ class BoundariesTest {
     @Test fun springFreeTestsAreTagged() {
         assertEquals(emptyList<String>(), springFreeTestsAreTagged(RepoFiles.kotlinTest()))
     }
+
+    @Test fun batchesUseInChunk() = assertEquals(emptyList<String>(), batchesUseInChunk(RepoFiles.kotlinMain()))
+
+    @Test fun noQueryInALoop() = assertEquals(emptyList<String>(), noQueryInALoop(classes))
+
+    @Test fun mappersOnlyReadColumns() = assertEquals(emptyList<String>(), mappersOnlyReadColumns(RepoFiles.kotlinMain()))
+
+    @Test fun sqlNumbersHaveNames() = assertEquals(emptyList<String>(), sqlNumbersHaveNames(RepoFiles.kotlinMain()))
+
+    @Test fun controllersOnlyConvert() = assertEquals(emptyList<String>(), controllersOnlyConvert(RepoFiles.kotlinMain()))
+
+    @Test fun debitsHaveACeiling() = assertEquals(emptyList<String>(), debitsHaveACeiling(RepoFiles.kotlinMain()))
+
+    @Test fun refusalsAreBornInTheDomain() = assertEquals(emptyList<String>(), refusalsAreBornInTheDomain(RepoFiles.kotlinMain()))
+
+    @Test fun kernelHelpersAreReused() = assertEquals(emptyList<String>(), kernelHelpersAreReused(RepoFiles.kotlinMain()))
+
+    @Test fun balancesAreCountedInTheDomain() = assertEquals(emptyList<String>(), balancesAreCountedInTheDomain(RepoFiles.kotlinMain()))
 
     companion object {
         private val contexts =
@@ -280,25 +326,147 @@ class BoundariesTest {
 
         private val authorizers = listOf(Authorizer::class.java, PersonScopes::class.java, AuthorizationService::class.java)
 
-        private fun authorizes(method: JavaMethod, seen: MutableSet<JavaMethod> = mutableSetOf()): Boolean = seen.add(method) &&
-            method.methodCallsFromSelf.any { call ->
-                val owner = call.targetOwner
+        /** Segue também as referências: o corpo de uma lambda do Kotlin é um método à parte, que a chamada só referencia. */
+        private fun authorizes(method: JavaCodeUnit, seen: MutableSet<JavaCodeUnit> = mutableSetOf()): Boolean = seen.add(method) &&
+            (method.methodCallsFromSelf + method.methodReferencesFromSelf).any { access ->
+                val owner = access.targetOwner
                 authorizers.any { owner.isAssignableTo(it) } ||
-                    owner.packageName.startsWith("erp.") && call.target.resolveMember().map { authorizes(it, seen) }.orElse(false)
+                    owner.packageName.startsWith("erp.") && access.target.resolveMember().map { authorizes(it, seen) }.orElse(false)
             }
 
         private fun lines(files: List<File>, pattern: Regex) = files.flatMap { file ->
             file.readLines().withIndex().filter { pattern.containsMatchIn(it.value) }.map { "${file.name}:${it.index + 1}" }
         }
 
-        /** A fábrica trafega como `PlantId`. O texto só existe no `@PathVariable` do adaptador web e no parâmetro do SQL. */
-        fun plantTravelsAsPlantId(files: List<File>): List<String> = lines(files, Regex("""(?<!@PathVariable )\bplant: String\b"""))
+        /**
+         * A fábrica trafega como `PlantId`: o texto só existe no `@PathVariable` do adaptador web e no parâmetro do SQL. O
+         * mesmo vale para o id dos tipos que representam uma fábrica (`PlantUnit`, `WorkUnit`) e para quem age: o `Actor`
+         * chega inteiro, nunca desmontado num parâmetro `actor: String`.
+         */
+        fun plantTravelsAsPlantId(files: List<File>): List<String> = lines(files, Regex("""(?<!@PathVariable )\bplant: String\b""")) +
+            files.flatMap { file ->
+                val text = file.readText()
+                plantTypes.findAll(text).map { "${file.name}: ${it.groupValues[1]}.id é String" } +
+                    cases(listOf(file), Regex("""(?<!val |var )\bactor: String\b"""))
+            }
+
+        /**
+         * Texto de tela (`R$`, percentual, rótulo como `" (Removido)"` ou `"Concluído"`, lista juntada com `", "`) não é
+         * montado em `domain` nem em `application` de um contexto: sai pelo `Shown`/`ValueJson` do kernel e da web, ou pelo
+         * front. Um teto citado numa mensagem vem do kernel (`Caps`), que escreve o valor. O rótulo de um campo mostrado é um
+         * `Shown.Label`, nunca um texto fixo embrulhado em `Shown.Plain`.
+         */
+        fun screenTextStaysOutOfTheBack(files: List<File>): List<String> {
+            val core = files.filter { contextCore.matches(RepoFiles.packageOf(it)) }
+            return core.flatMap { file ->
+                KotlinText.codeLiterals(file.readText()).filter { screenText.containsMatchIn(it) }.map { "${file.name}: $it" }
+            }.distinct() + cases(core, fixedPlainText) + cases(core, joinedList)
+        }
+
+        private val fixedPlainText = Regex("""\bPlain\(\s*["]""")
+
+        private val joinedList = Regex("""\bjoinToString\(\s*["], ["]""")
+
+        private val contextCore = Regex("""erp\.\w+\.(domain|application)""")
+        private val screenText = Regex("""R\$|[\d}]%|\(Removido\)|^"Concluído"$""")
+
+        private val plantTypes = Regex("""class (PlantUnit|WorkUnit)\(\s*val id: String\b""")
+
+        /**
+         * Nos contratos (`-api`), dinheiro e taxa trafegam com tipo do kernel (`Money`, pontos-base com nome): um campo ou
+         * parâmetro de dinheiro (`total`, `price`, `cost`, `amount`, `rate`, `value` e as taxas de canal), ou o retorno de
+         * uma função de dinheiro (`referencePrice()`), não é `String`, `BigDecimal`, `Long` nem `Double`. Em `application` e no
+         * `domain` de um contexto, o dinheiro de uma resposta ou de um tipo do domínio é `Money`, que sai no JSON como texto
+         * com duas casas, nunca `String`. Ficam de fora o texto digitado, o corpo de requisição (`@RequestBody`) que chega cru
+         * ao domínio para o `moneyText` validar, e, no domínio, o custo unitário com mais casas da conta intermediária
+         * (`BigDecimal`, ADR 0008); no contrato ele é `UnitCost` ([decimalsTravelTypedInContracts]).
+         */
+        fun moneyTravelsTypedInContracts(files: List<File>): List<String> {
+            val contracts = contractsIn(files)
+            val core = (files - contracts.toSet()).filter { contextCore.matches(RepoFiles.packageOf(it)) }
+            val bodies = files.flatMap { file -> requestBody.findAll(file.readText()).map { it.groupValues[1] } }.toSet()
+            return cases(contracts, untypedMoney) + cases(contracts, untypedMoneyResult) + core.flatMap { moneyAsTextIn(it, bodies) }
+        }
+
+        /** As linhas de [file] com dinheiro em texto, fora do construtor de um corpo de requisição ([bodies]). */
+        private fun moneyAsTextIn(file: File, bodies: Set<String>): List<String> {
+            val text = bodies.fold(file.readText()) { text, body -> text.replace(Regex("""\bclass $body\([^)]*\)"""), "") }
+            return text.lines().filter { moneyAsText.containsMatchIn(it) }.map { "${file.name}: ${it.trim()}" }
+        }
+
+        private val requestBody = Regex("""@RequestBody\s+\w+\s*:\s*(\w+)""")
+
+        private val untypedMoneyResult = Regex(
+            """\bfun\s+\w*(?:[pP]rice|[cC]ost|[tT]otal|[aA]mount|[vV]alue)\s*\([^)]*\)\s*:\s*(?:String|BigDecimal|Long|Double)\b""",
+        )
+
+        private val moneyAsText = Regex(
+            """\b(?:val|var)\s+(?:\w*(?:Total|Price|Cost|Amount|Value|Fee|Margin|Adjustment)|total|price|cost|amount|value|fee|margin|""" +
+                """adjustment|labor|direct|external)\s*:\s*String\b""",
+        )
+
+        private fun contractsIn(files: List<File>) = files.filter { "-api" in it.invariantSeparatorsPath.substringBefore("/src/") }
+
+        /**
+         * Nos contratos (`-api`), decimal viaja tipado: quantidade (minutos inclusive) é `Quantity` e custo unitário é
+         * `UnitCost`. `BigDecimal` não aparece em posição nenhuma (campo, parâmetro, retorno, dentro de um genérico como
+         * `Map<UUID, BigDecimal>`), e nenhuma quantidade (`quantity`, `physical`, `reserved`, `available`, `consumed`,
+         * `remaining`, `required`, `perKit`, `stock`...) é `String`. Dentro do módulo, a conta segue em `BigDecimal`.
+         */
+        fun decimalsTravelTypedInContracts(files: List<File>): List<String> = cases(contractsIn(files), untypedDecimal)
+
+        private val untypedDecimal = Regex(
+            """\bBigDecimal\b|\b(?:\w*(?:Quantity|Physical|Reserved|Available|Consumed|Remaining|Required|PerKit|Stock|Minutes)|""" +
+                """quantity|physical|reserved|available|consumed|remaining|required|perKit|stock|initial|completed|lost|""" +
+                """minutes)\s*:\s*String\b""",
+        )
+
+        private val untypedMoney = Regex(
+            """\b(?:\w*(?:Total|Price|Cost|Amount|Rate|Value|Fee|Commission|Tax|Payment|Margin)|total|price|cost|amount|rate|value|""" +
+                """fee|commission|tax|payment|fixed|margin)s?\s*:\s*(?:String|BigDecimal|Long|Double)\b""",
+        )
+
+        /**
+         * Arredondar a centavos (`setScale(2, ...)` ou uma divisão com duas casas) é do kernel: `Money.of`, `Money.per`,
+         * `roundedToCents` e `dividedToCents`; a divisão ao inteiro (zero casas, meio para cima), que dá centavos de uma parte
+         * em pontos-base, também: `dividedToNearest`. Uma cópia fora dele pode escolher outro modo de arredondar.
+         */
+        fun moneyIsRoundedInTheKernel(files: List<File>): List<String> =
+            cases(files.filter { "platform/kernel/" !in it.invariantSeparatorsPath }, centsRounding)
+
+        private val centsRounding = Regex("""setScale\(\s*2\b|,\s*[02]\s*,\s*(?:RoundingMode\.)?HALF_UP""")
 
         /** Dinheiro digitado tem duas casas e passa por `isMoneyText`/`moneyText` do kernel; uma cópia do regex diverge no teto. */
         fun moneyTextLivesInTheKernel(files: List<File>): List<String> {
             val copy = Regex("""\\d\{1,2\}\)\?""")
             return files.filter { it.name != "Inputs.kt" }.filter { copy.containsMatchIn(it.readText()) }.map { it.name }
         }
+
+        /**
+         * Nenhuma anotação cala o detekt ou o ktlint (o id de uma regra, como `CyclomaticComplexMethod`, `ktlint:` ou o `all`
+         * que cala todas num `Suppress`): a regra que atrapalha muda por ADR, e o código que ela reprova muda de forma. O aviso do compilador
+         * (`NOTHING_TO_INLINE`) não é regra do harness e pode ser calado.
+         */
+        fun lintIsNeverSilenced(files: List<File>): List<String> = cases(files, silencedLint)
+
+        private val silencedLint =
+            Regex("""@(?:file:)?Suppress(?:Warnings)?\([^)]*["](?:detekt[.:]\w+|ktlint\b[^"]*|[A-Z][a-z]\w*|all|ALL)["]""")
+
+        /**
+         * O comentário de documentação descreve a declaração logo abaixo dele. Seguido de linha em branco ou de outro
+         * comentário de documentação, ficou órfão: a declaração mudou de lugar ou um teste novo entrou no meio. O comentário
+         * comum, de uma estrela só, pode ficar solto (o cabeçalho de um arquivo).
+         */
+        fun docsSitOnTheirDeclaration(files: List<File>): List<String> = files.flatMap { file ->
+            orphanDoc.findAll(file.readText().replace("\r\n", "\n")).map { "${file.name}: ${firstLine(it.value)}" }.toList()
+        }
+
+        private val orphanDoc = Regex("""/\*\*(?:(?!\*/)[\s\S])*\*/[ \t]*\n[ \t]*(?=\n|/\*\*)""")
+
+        private fun firstLine(doc: String) = doc.lineSequence()
+            .map { it.trim().removePrefix("/**").removePrefix("*").removeSuffix("*/").trim() }
+            .firstOrNull { it.isNotEmpty() }
+            .orEmpty()
 
         /** O projeto não usa `!!`: nulo impossível vira `checkNotNull` com mensagem, ou `one(...)` nas consultas JDBC. */
         fun noNotNullAssertion(files: List<File>): List<String> = lines(files, Regex("""[\w)\]]""" + "!".repeat(2)))
@@ -313,5 +481,174 @@ class BoundariesTest {
         }.map { it.name }
 
         private val junitTest = Regex("""@Test\b""")
+
+        /** A linha de [files] que casa com [pattern], sem número: o caso continua o mesmo quando o arquivo muda acima dele. */
+        private fun cases(files: List<File>, pattern: Regex) = files.flatMap { file ->
+            file.readLines().filter { pattern.containsMatchIn(it) }.map { "${file.name}: ${it.trim()}" }
+        }
+
+        private fun outsideTheKernel(files: List<File>) = files.filter { RepoFiles.packageOf(it) != "erp.shared.kernel" }
+
+        /**
+         * O kernel já tem o atalho: `notFound`, `conflict` e `forbidden` lançam o erro do domínio, e `plain()` escreve o
+         * decimal sem zeros à direita. Fora dele, o `throw` ou a conversão escritos à mão são um segundo jeito de fazer o mesmo.
+         */
+        fun kernelHelpersAreReused(files: List<File>): List<String> = cases(outsideTheKernel(files), rewrittenHelper)
+
+        private val rewrittenHelper =
+            Regex("""throw DomainError\.(?:NotFound|Conflict|Forbidden)\b|stripTrailingZeros\(\)\s*\.toPlainString\(\)""")
+
+        /** Lote de ids num `in (...)` usa o `IN_CHUNK` do kernel: um tamanho escrito à mão, ou outra constante, diverge dele. */
+        fun batchesUseInChunk(files: List<File>): List<String> =
+            cases(outsideTheKernel(files), Regex("""\.chunked\(\s*\d|const val \w*CHUNK"""))
+
+        /**
+         * Leitura dentro de laço é N+1: a consulta roda uma vez por elemento. Reprova, em `application`, a chamada a uma
+         * porta (interface de `application` ou da `api` de um contexto) e, nos `adapters`, a leitura do `JdbcTemplate` ou o
+         * `one`, dentro de `for`, `forEach` ou `map`, direta ou por outro método da classe ([LoopCalls]). Vale com uma linha
+         * só, onde o teto do `noQueryPerRow` não alcança. Gravar e travar em laço não são leituras, e o laço sobre os lotes
+         * de um `chunked` lê um lote inteiro por volta: ficam fora.
+         */
+        fun noQueryInALoop(classes: JavaClasses): List<String> = classes
+            .filter { type -> listOf(useCases, adapters).any { it.matches(type.packageName) } }
+            .flatMap { type ->
+                LoopCalls.of(type.reflect(), ::isRead).map { call ->
+                    "${type.name.substringAfterLast('.')}.${call.method} lê ${call.owner.substringAfterLast('/')}.${call.name} num laço"
+                }
+            }
+
+        /**
+         * A recusa de uma regra de negócio (`ensure`, `ensureNoConflict`, `ensureNotNull`, `conflict`, `throw DomainError`)
+         * nasce no domínio: em `application`, o serviço só carrega, chama a regra e grava; o contrato `api` só descreve o
+         * que o contexto publica; e o adaptador (`adapters`) só traduz HTTP, SQL ou a resposta do diretório e chama a regra
+         * com nome. A forma da entrada JSON (tipo, campos aceitos) mora nos conversores de `platform/web` (`erp.shared.web`),
+         * fora destes pacotes. `notFound` e `forbidden` ficam: são o resultado da carga e da autorização, não uma regra.
+         */
+        fun refusalsAreBornInTheDomain(files: List<File>): List<String> = cases(
+            files.filter { RepoFiles.packageOf(it).let { name -> listOf(useCases, contracts, adapters).any { it.matches(name) } } },
+            refusal,
+        )
+
+        private val contracts = Regex("""erp\.\w+\.api""")
+
+        private val adapters = Regex("""erp\.\w+\.adapters(?:\.\w+)*""")
+
+        /**
+         * A conta de saldo (físico, reservado, recebido, perdido, encomendado...) é regra de negócio: em `application`, o
+         * serviço não subtrai saldos, chama a regra com nome do domínio ou do tipo da `api` (`MaterialLedger.available`,
+         * `KitBalance.unreserved`, `FinishedBalance.of`, `ProductionOrder.receivable`). Vale também o nome com prefixo ou
+         * sufixo (`totalReceived`, `reservedKits`), o `minus` escrito por extenso e a soma (`sumOf { }`) seguida de subtração.
+         */
+        fun balancesAreCountedInTheDomain(files: List<File>): List<String> =
+            cases(files.filter { useCases.matches(RepoFiles.packageOf(it)) }, balanceArithmetic)
+
+        private val balanceArithmetic = Regex(
+            """(?:physical|reserved|available|received|quantity|delivered|lost|sold|produced|consumed|held|opening|returned|""" +
+                """ordered|remaining|shipped|pending)\w*\)?\s*(?:-\s*[\w(]|\.minus\()|\bsumOf\s*\{[^{}]*}\s*-\s*[\w(]""",
+            RegexOption.IGNORE_CASE,
+        )
+
+        private val refusal = Regex("""\bensure(NoConflict|NotNull)?\s*\(|throw DomainError\.(Invalid|Conflict)\b|\bconflict\(""")
+
+        /**
+         * Número dentro do SQL é número mágico que o detekt não vê: um tamanho, um teto ou uma janela de tempo vai como
+         * parâmetro (`?`) ou como constante com nome interpolada. Ficam de fora os de um dígito (`limit 1`, `select 1`,
+         * `utc_timestamp(6)`), menos o de um `interval`.
+         */
+        fun sqlNumbersHaveNames(files: List<File>): List<String> =
+            files.filter { ".adapters.persistence" in RepoFiles.packageOf(it) }.flatMap { file ->
+                KotlinText.codeLiterals(file.readText()).filter { sqlCommand.containsMatchIn(it) }.flatMap { sql ->
+                    looseNumber.findAll(sql.replace(interpolation, "")).map { "${file.name}: ${it.value}" }
+                }
+            }
+
+        private val sqlCommand = Regex("""\b(?:select|insert|update|delete)\b""", RegexOption.IGNORE_CASE)
+        private val interpolation = Regex("""\$\{[^}]*}|\$\w+""")
+        private val looseNumber = Regex("""(?<![\w$.])\d{2,}(?!\w)|\binterval\s+\d+""", RegexOption.IGNORE_CASE)
+
+        /**
+         * O repositório só lê colunas: o corpo de um `RowMapper` (a lambda cujo parâmetro chama um `get…` do `ResultSet`)
+         * ou de uma função que recebe `ResultSet` não decide com `when`, `if` ou `takeIf`, a não ser para tratar coluna
+         * nula. A decisão (status, tipo) mora no domínio, que recebe as colunas.
+         */
+        fun mappersOnlyReadColumns(files: List<File>): List<String> = files.filter { ".adapters.persistence" in RepoFiles.packageOf(it) }
+            .flatMap { file ->
+                mappers(KotlinText.code(file.readText())).flatMap(KotlinText::decisions).distinct().map { "${file.name}: $it" }
+            }
+
+        private val lambdaHead = Regex("""\{\s*(\w+)\s*(?:,\s*\w+\s*)?->""")
+        private val resultSetFunction = Regex("""fun\s+(?:ResultSet\.\w+|\w+\s*\([^)]*\bResultSet\b)""")
+
+        private fun mappers(code: String): List<String> {
+            val lambdas = lambdaHead.findAll(code).mapNotNull { head ->
+                KotlinText.enclosed(code, head.range.first).takeIf { Regex("""\b${head.groupValues[1]}\.get[A-Z]\w*\(""") in it }
+            }
+            val functions = resultSetFunction.findAll(code).map { KotlinText.declaration(code, it.range.first) }
+            return (lambdas + functions).toList()
+        }
+
+        /**
+         * O controller só converte e repassa: em `adapters/web`, nenhum `if` além da conversão de nulo, nenhum `when`,
+         * nenhuma comparação (`<`, `<=`, `in setOf`, faixa `a..b`) e nenhuma conta (`*`, `/`, `%`, `+`/`-` com número).
+         * O que decide ou calcula (um limite, minutos em segundos) mora no domínio.
+         */
+        fun controllersOnlyConvert(files: List<File>): List<String> = files.filter { ".adapters.web" in RepoFiles.packageOf(it) }
+            .flatMap { file ->
+                val code = KotlinText.code(file.readText())
+                val reckoning = reckonings.findAll(code).map { KotlinText.lineAt(code, it.range.first) }
+                (KotlinText.decisions(code) + reckoning).distinct().map { "${file.name}: $it" }
+            }
+
+        private val reckonings = Regex(
+            """\s(?:<|<=|>|>=)\s|!?\bin\s+(?:setOf|listOf|arrayOf)\b|!?\bin\s+[\w.()]+\s*\.\.|\s[*/%]\s|\s[+-]\s*\d|\d\s*[+-]\s""",
+        )
+
+        /**
+         * ADR 0010: saldo baixa com teto. Todo `update ... set x = x - ?` tem `x >= ?` no mesmo comando, e a chamada que o
+         * executa confere a contagem (`db.update(...) == 1`): sem a conferência, a baixa recusada pelo teto passaria calada.
+         * Nem baixa disfarçada de soma: a função do adaptador não recebe delta com sinal (`delta`, `…Change`), que somado
+         * (`x = x + ?`) tiraria saldo sem teto; quem tira chama a baixa.
+         */
+        fun debitsHaveACeiling(files: List<File>): List<String> = files.filter { ".adapters.persistence" in RepoFiles.packageOf(it) }
+            .flatMap { file ->
+                val text = file.readText().replace("\r\n", "\n")
+                KotlinText.literals(text).filter { "update" in it.value.lowercase() }.flatMap { sql ->
+                    debit.findAll(sql.value).map { it.groupValues[1] }.filter { column ->
+                        !Regex("""\b$column\s*>=\s*\?""").containsMatchIn(sql.value) || !counted(text, sql.range.first)
+                    }.map { "${file.name}: ${sql.value.lines().first().trim()}" }
+                }.distinct() + signedDelta.findAll(text).map { "${file.name}: ${it.groupValues[1]} recebe delta com sinal" }
+            }
+
+        private val debit = Regex("""\b(\w+)\s*=\s*\1\s*-\s*\?""")
+        private val signedDelta = Regex("""fun (\w+)\([^)]*\b(?:delta|\w+Change)\s*:\s*(?:Int|Long|BigDecimal)\b""")
+
+        /** A chamada `.update(` que contém a posição [at] é comparada com 1 logo depois de fechar. */
+        private fun counted(text: String, at: Int): Boolean {
+            val call = text.lastIndexOf(".update(", at)
+            if (call < 0) return false
+            val open = call + ".update".length
+            val end = open + KotlinText.enclosed(text, open).length + 1
+            return Regex("""^\s*==\s*1\b""").containsMatchIn(text.substring(end + 1))
+        }
+
+        private val useCases = Regex("""erp\.\w+\.application""")
+        private val port = Regex("""erp/\w+/(application|api)/\w+""")
+
+        /**
+         * O verbo de gravação inteiro, no começo do nome: `reserve` e `reserveAll` gravam; `reserved`, `released`, `stored` e
+         * `opened` são leituras e entram na regra.
+         */
+        private val writes = Regex(
+            """^(insert|save|record|store|update|delete|remove|add|append|write|lock|open|publish|create|mark|replace|reserve|""" +
+                """release|relinquish|consume|register|close|cancel|link|assign|advance|changed|notify)(?![a-z])""",
+        )
+
+        /** Leitura é a chamada a uma porta que devolve algo e cujo nome não é de gravação nem de trava. */
+        private fun isRead(owner: String, name: String, descriptor: String) = isReadPort(owner, name, descriptor) ||
+            owner.startsWith("org/springframework/jdbc/core/") && name.startsWith("query") ||
+            owner == "erp/shared/adapters/persistence/JdbcKt" && name == "one"
+
+        private fun isReadPort(owner: String, name: String, descriptor: String) = port.matches(owner) && !descriptor.endsWith(")V") &&
+            !writes.containsMatchIn(name) && runCatching { Class.forName(owner.replace('/', '.')).isInterface }.getOrDefault(false)
     }
 }

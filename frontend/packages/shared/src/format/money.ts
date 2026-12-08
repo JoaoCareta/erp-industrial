@@ -1,21 +1,81 @@
+/** Pontos-base no todo: 10.000 pontos são 100%. Taxas de canal trafegam em pontos-base. */
+export const WHOLE_BPS = 10_000;
+const WHOLE = BigInt(WHOLE_BPS);
+/** O teto de um preço ou custo unitário, em centavos: o `Caps.UNIT_PRICE` do back, R$ 1 bilhão. */
+export const UNIT_PRICE_CENTS = 100_000_000_000;
+/** Casas dos centavos. */
+export const CENT_DIGITS = 2;
+/** A metade do divisor, no arredondamento ao mais próximo. */
+const HALVES = 2n;
+
+/** Divide arredondando ao mais próximo, a metade exata para cima (como o `HALF_UP` do back), para quocientes positivos. */
+const rounded = (numerator: bigint, denominator: bigint) => (numerator + denominator / HALVES) / denominator;
+
 /** Valores comerciais chegam como texto decimal. Preserva cada centavo, inclusive além do inteiro seguro. */
 export function minorUnits(value: string): bigint {
   const [whole, fraction = ""] = value.replace(/^-/, "").split(".");
-  const units = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0").slice(0, 2));
+  const units = BigInt(whole) * 100n + BigInt(fraction.padEnd(CENT_DIGITS, "0").slice(0, CENT_DIGITS));
   return value.startsWith("-") ? -units : units;
 }
 
 export function formatCents(units: bigint): string {
   const absolute = units < 0n ? -units : units;
   return (
-    (units < 0n ? "-" : "") + (absolute / 100n).toLocaleString("pt-BR") + "," + String(absolute % 100n).padStart(2, "0")
+    (units < 0n ? "-" : "") +
+    (absolute / 100n).toLocaleString("pt-BR") +
+    "," +
+    String(absolute % 100n).padStart(CENT_DIGITS, "0")
   );
 }
+
+/** Centavos como o decimal da API: `1250` vira `12.50`. */
+export const centsDecimal = (cents: number) => (cents / 100).toFixed(CENT_DIGITS);
+
+/** Taxas em pontos-base, somadas, como o percentual decimal da API: `2000` e `500` viram `25.00`. */
+export const bpsDecimal = (...bps: readonly number[]) => centsDecimal(bps.reduce((sum, rate) => sum + rate, 0));
+
+/** A soma, em centavos, de valores em reais vindos da API. */
+export const totalCents = (values: readonly string[]) => values.reduce((sum, value) => sum + minorUnits(value), 0n);
+
+/** O valor de [units] unidades a [unitPrice] cada, em centavos. */
+export const priceOf = (unitPrice: string, units: number) => minorUnits(unitPrice) * BigInt(units);
+
+/** O que sobra de [cents] depois de cada uma das [fees], em centavos. */
+export const netOf = (cents: number | bigint, fees: readonly bigint[]) =>
+  fees.reduce((rest, fee) => rest - fee, BigInt(cents));
 
 /** `R$ 1.234,50`. */
 export function money(value: string): string {
   return "R$ " + formatCents(minorUnits(value));
 }
+
+/** Centavos como a tela os mostra: `R$ 1.234,50`. */
+export const currency = (cents: number | bigint) => "R$ " + formatCents(BigInt(cents));
+
+/** Pontos-base como a tela os mostra: `15,50%`. */
+export const percent = (bps: number | bigint) => formatCents(BigInt(bps)) + "%";
+
+/** A parte [bps] de [cents], arredondada ao centavo mais próximo, inclusive meio centavo exato (como o back). */
+export function portion(cents: number | bigint, bps: number): bigint {
+  return rounded(BigInt(cents) * BigInt(bps), WHOLE);
+}
+
+/** Percentual, em pontos-base, de [amount] sobre uma base positiva, inclusive resultados negativos. */
+export function percentageOf(amount: number | bigint, basis: number): bigint {
+  const value = BigInt(amount);
+  const share = rounded((value < 0n ? -value : value) * WHOLE, BigInt(basis));
+  return value < 0n ? -share : share;
+}
+
+/** Quanto [price] fica abaixo de [reference], em centavos; negativo quando fica acima. */
+export const discountCents = (reference: number, price: number) => reference - price;
+
+/** O desconto de [price] sobre [reference], em pontos-base. */
+export const discountOf = (reference: number, price: number) =>
+  percentageOf(discountCents(reference, price), reference);
+
+/** [cents] com desconto de [bps] pontos-base, arredondado ao centavo como o `portion`. */
+export const discounted = (cents: number, bps: number) => portion(cents, WHOLE_BPS - bps);
 
 /** Texto de um campo em reais: ponto vira vírgula, só dígitos e uma vírgula, no máximo duas casas. */
 export function moneyText(raw: string): string {
@@ -23,7 +83,7 @@ export function moneyText(raw: string): string {
     .replaceAll(".", ",")
     .replace(/[^\d,]/g, "")
     .split(",");
-  return rest.length ? whole + "," + rest.join("").slice(0, 2) : whole;
+  return rest.length ? whole + "," + rest.join("").slice(0, CENT_DIGITS) : whole;
 }
 
 /** Rascunho de um campo em reais enquanto se digita: `10,` vira `10.` e a vírgula final continua na tela. */

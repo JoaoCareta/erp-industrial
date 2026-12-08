@@ -20,6 +20,7 @@ import erp.engineering.domain.PhotoContent
 import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.conflict
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.JdbcTemplate
@@ -30,6 +31,9 @@ import tools.jackson.databind.node.ObjectNode
 import tools.jackson.module.kotlin.readValue
 import java.time.LocalDateTime
 import java.util.UUID
+
+/** Um UUID em texto, como a coluna `char(36)` dos ids. */
+private const val UUID_TEXT = 36
 
 @Repository
 class JdbcMaterialReferenceRepository(private val db: JdbcTemplate) : MaterialReferenceRepository {
@@ -52,6 +56,18 @@ class JdbcMaterialReferenceRepository(private val db: JdbcTemplate) : MaterialRe
     override fun active(group: GroupId, id: UUID): MaterialReference? =
         db.query("$activeMaterials and m.id=?", reference, group.value, id).singleOrNull()
 
+    override fun named(group: GroupId, names: Collection<String>): List<MaterialReference> = names.chunked(IN_CHUNK).flatMap { chunk ->
+        // A coluna é binária: os dois lados passam por `lower` para não perder o nome que só muda a caixa.
+        db.query(
+            "$activeMaterials and lower(m.name) in (${chunk.joinToString(",") {
+                "lower(?)"
+            }})",
+            reference,
+            group.value,
+            *chunk.toTypedArray(),
+        )
+    }
+
     override fun lockActive(group: GroupId, id: UUID): MaterialReference? =
         db.query("$activeMaterials and m.id=? lock in share mode", reference, group.value, id).singleOrNull()
 
@@ -72,7 +88,7 @@ class JdbcMaterialReferenceRepository(private val db: JdbcTemplate) : MaterialRe
         """select distinct m.id as input_id,m.code as input_code,m.name as input_name,i.id,i.code,i.name,
                   output_item.id as output_id,output_item.code as output_code,output_item.name as output_name
            from item i join publication p on p.product_id=i.id and $latestPublication
-           cross join json_table(p.body, '$.sheet.materials[*]' columns(material_id char(36) path '$.materialId')) used
+           cross join json_table(p.body, '$.sheet.materials[*]' columns(material_id char($UUID_TEXT) path '$.materialId')) used
            join item m on m.id=used.material_id and m.group_id=i.group_id and m.kind='material'
            left join item output_item on output_item.id=json_value(p.body,'$.output.materialId')
                and output_item.group_id=i.group_id and output_item.kind='material'

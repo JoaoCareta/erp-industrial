@@ -16,6 +16,10 @@ class TableOwnershipTest {
         assertEquals(emptyList<String>(), everyTableHasExactlyOneOwner(SQL))
     }
 
+    @Test fun everyTableDeclaresItsGrowth() {
+        assertEquals(emptyList<String>(), everyTableDeclaresItsGrowth(SQL))
+    }
+
     @Test fun onlyTheOwnerQueriesItsTables() {
         assertEquals(emptyList<String>(), onlyTheOwnerQueriesItsTables(RepoFiles.kotlinMain()))
     }
@@ -140,6 +144,36 @@ class TableOwnershipTest {
                     .filter { it in schema && ownerOf[it] != ownerOf[view] && it !in published }
                     .map { "$view lê $it" }.toSet()
             }
+        }
+
+        /**
+         * Tabelas (e visões) que crescem com o uso: movimentos, eventos, OS, vendas, compras e auditoria. O `EXPLAIN` de
+         * cada `select` da integração (QueryChecks) reprova a leitura sem chave nelas. As demais são cadastros, `BOUNDED`.
+         */
+        val grows = setOf(
+            "access_audit", "operational_decision", "removed_record", "internal_order_cost", "management_posting", "shift_event",
+            "draft", "publication", "external_lot_balance", "external_return", "external_shipment", "external_supplement",
+            "outsourcing_management_posting", "piece_movement", "finished_kit_receipt", "kit_correction", "kit_correction_author",
+            "order_label", "production_order", "production_shift_event", "production_stage_report", "stage_report_author",
+            "material_purchase", "purchasing_shift_event", "product_sale", "sale_dispatch", "sale_return_event",
+            "sales_management_posting", "sales_shift_event", "assembly_component", "assembly_receipt", "assembly_separation",
+            "assembly_separation_balance", "internal_consumption", "internal_receipt", "internal_receipt_author", "stock_movement",
+            "stock_reservation", "stock_reversal",
+        )
+        val bounded = setOf(
+            "account", "assignment", "business_group", "effective_action", "effective_role", "job_role", "operational_action",
+            "operational_grant", "plant", "plant_calendar", "role_action", "sector", "team_member", "user_policy", "person_rule",
+            "access_team", "access_team_member", "access_team_right", "access_profile", "access_profile_right", "account_display",
+            "tenant", "sales_channel", "product_channel_price", "cost_stage_rate", "product_base_price", "catalog_lock", "item",
+            "item_label", "item_photo", "finished_stock", "piece_account", "stock_account",
+        )
+
+        /** Toda tabela diz se cresce com o uso ou se é cadastro; tabela nova sem marcação reprova. */
+        fun everyTableDeclaresItsGrowth(files: List<File>): List<String> {
+            val tables = schema(files)
+            return (tables - grows - bounded).map { "$it sem GROWS nem BOUNDED" } +
+                (grows intersect bounded).map { "$it em GROWS e BOUNDED" } +
+                (grows + bounded - tables).map { "$it marcada e não existe" }
         }
     }
 }

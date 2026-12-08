@@ -10,6 +10,7 @@ import erp.access.domain.Capability
 import erp.access.domain.Decision
 import erp.access.domain.DirectoryView
 import erp.access.domain.EffectiveModule
+import erp.access.domain.IdentityChange
 import erp.access.domain.MembershipChange
 import erp.access.domain.PermissionCatalog
 import erp.access.domain.PersonEntry
@@ -19,14 +20,21 @@ import erp.access.domain.PersonRule
 import erp.access.domain.ProfileInput
 import erp.access.domain.ProfileScope
 import erp.access.domain.Sector
+import erp.access.domain.SectorChange
 import erp.access.domain.SectorInput
 import erp.access.domain.TeamInput
+import erp.access.domain.identityInUse
+import erp.access.domain.identityRefused
+import erp.access.domain.replayedCreation
+import erp.access.domain.requireFreeLogin
 import erp.access.domain.requireRevision
+import erp.access.domain.requireSectorUnused
 import erp.access.domain.ruleChanges
 import erp.access.domain.staleRecord
 import erp.access.domain.validatePermissionKey
 import erp.access.domain.validateRules
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.Shown
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -179,6 +187,30 @@ class AdministrationRulesTest {
         assertThrows<DomainError.Conflict> { staleRecord() }
     }
 
+    /** Volta ao 10/10, 9.4: o adaptador do diretório só traduz o status; a recusa e a mensagem têm nome aqui. */
+    @Test fun directoryRefusalsHaveNames() {
+        assertEquals("Login ou e-mail em uso", assertThrows<DomainError.Conflict> { identityInUse() }.message)
+        assertEquals("Cadastro recusado pelo diretório", assertThrows<DomainError.Invalid> { identityRefused() }.message)
+    }
+
+    /** Volta ao 10/10, 2.1: o nome da equipe é único no setor, e a própria equipe não conflita com ela mesma. */
+    @Test fun aTeamNameIsFreeOnlyForTheTeamThatHoldsIt() {
+        val input = TeamInput("Solda", "corte")
+        assertDoesNotThrow { input.requireFreeName(team, holder = null) }
+        assertDoesNotThrow { input.requireFreeName(team, holder = team) }
+        val refusal = assertThrows<DomainError.Conflict> { input.requireFreeName(team, holder = id()) }
+        assertEquals("Já existe uma equipe com esse nome nesse setor", refusal.message)
+    }
+
+    /** Volta ao 10/10, 2.2: a criação repetida devolve a ficha gravada; o id em uso com outro conteúdo, onde for, recusa. */
+    @Test fun aCreationReplaysTheSavedRecordAndRefusesAnIdTakenElsewhere() {
+        assertEquals("gravada", replayedCreation("gravada", taken = true) { it == "gravada" })
+        assertEquals(null, replayedCreation<String>(null, taken = false) { true })
+        val changed = assertThrows<DomainError.Conflict> { replayedCreation("gravada", taken = true) { false } }
+        assertEquals("O cadastro foi alterado. Atualize a ficha.", changed.message)
+        assertThrows<DomainError.Conflict> { replayedCreation<String>(null, taken = true) { true } }
+    }
+
     @Test fun ruleChangesListEachScopeThatChanged() {
         val before =
             listOf(PersonRule(key, null, Decision.ALLOW), PersonRule(key, "corte", Decision.DENY), PersonRule(other, null, Decision.ALLOW))
@@ -266,7 +298,7 @@ class AdministrationRulesTest {
             2,
             setOf(uuid(1)),
             listOf(PersonRule("planning.open", "corte", Decision.ALLOW)),
-            listOf(EffectiveModule("planning", "Consultar", "Corte")),
+            listOf(EffectiveModule("planning", Shown.Granted(listOf("Consultar")), Shown.Reach(listOf("Corte")))),
             uuid(3),
             "ana@fabrica.example",
         )
@@ -334,5 +366,72 @@ class AdministrationRulesTest {
         assertThrows<DomainError> { SectorInput(" ").validate() }
         assertThrows<DomainError> { SectorInput("***").validate() }
         assertThrows<DomainError> { SectorInput("a".repeat(129)).validate() }
+    }
+
+    @Test fun aSectorIsCreatedOnceAndItsMarkChangesOnlyWhenDifferent() {
+        val sectors = listOf(Sector("corte", "Corte"), Sector("vendas", "Vendas", false))
+        assertFalse(Sector("corte", "Corte").isNewAmong(sectors))
+        assertTrue(Sector("costura", "Costura").isNewAmong(sectors))
+        assertTrue(Sector("costura", "Costura").isNewAmong(emptyList()))
+        val taken = assertThrows<DomainError.Conflict> { Sector("corte", "Corte", false).isNewAmong(sectors) }
+        assertEquals("Já existe um setor com esse nome", taken.message)
+        assertThrows<DomainError.Conflict> { Sector("outro", "CORTE").isNewAmong(sectors) }
+        assertEquals(null, Sector("corte", "Corte").marked(SectorChange(true)))
+        assertEquals(Sector("corte", "Corte", false), Sector("corte", "Corte").marked(SectorChange(false)))
+        assertDoesNotThrow { requireSectorUnused(false) }
+        assertEquals(
+            "Setor em uso por equipes ou regras pessoais",
+            assertThrows<DomainError.Conflict> { requireSectorUnused(true) }.message,
+        )
+    }
+
+    @Test fun anIdentityChangeKnowsWhatChangedAndKeepsTheLoginRequired() {
+        val prior = AdminPerson(id(), "Ana", "ana", false, 1, emptySet(), emptyList(), emptyList(), email = "ana@x.com")
+        val same = IdentityChange(prior, PersonInput(" Ana "))
+        assertTrue(same.none)
+        assertFalse(same.renamed)
+        assertEquals(listOf(null, null, null, null), listOf(same.newLogin, same.newName, same.newEmail, same.password))
+        assertEquals("ana" to "ana@x.com", same.storedLogin to same.storedEmail)
+        val all = IdentityChange(prior, PersonInput(" Bia ", " bia ", temporaryPassword = "x".repeat(12), email = " "))
+        assertEquals(listOf("bia", "Bia", "", "x".repeat(12)), listOf(all.newLogin, all.newName, all.newEmail, all.password))
+        assertEquals("Bia", all.name)
+        assertEquals("bia" to null, all.storedLogin to all.storedEmail)
+        assertTrue(all.renamed)
+        assertFalse(all.none)
+        assertTrue(IdentityChange(prior, PersonInput("Ana", "outra")).renamed)
+        assertTrue(IdentityChange(prior, PersonInput("Bea")).renamed)
+        assertTrue(IdentityChange(prior, PersonInput("Ana", email = "a@b.com")).renamed)
+        val reset = IdentityChange(prior, PersonInput("Ana", temporaryPassword = "y".repeat(12)))
+        assertFalse(reset.renamed)
+        assertFalse(reset.none)
+        val blank = assertThrows<DomainError.Invalid> { IdentityChange(prior, PersonInput("Ana", " ")) }
+        assertEquals("Informe o login do usuário", blank.message)
+        assertEquals(null, IdentityChange(prior.copy(login = ""), PersonInput("Ana", "")).storedLogin)
+    }
+
+    @Test fun aNewPersonNeedsALoginAndAPasswordAndAProfileNameIsUnique() {
+        PersonInput("Ana", "ana", temporaryPassword = "x".repeat(12)).requireCredentials()
+        val message = "Informe um login e uma senha temporária entre 12 e 128 caracteres"
+        val noLogin = assertThrows<DomainError.Invalid> { PersonInput("Ana", " ", temporaryPassword = "x".repeat(12)).requireCredentials() }
+        assertEquals(message, noLogin.message)
+        assertEquals(message, assertThrows<DomainError.Invalid> { PersonInput("Ana", "ana").requireCredentials() }.message)
+        val profiles = listOf(AdminProfile(uuid(1), "Líder", "", "unit", emptySet(), 1))
+        val input = ProfileInput(" líder ", scope = "unit")
+        input.requireFreeName(uuid(1), profiles)
+        input.requireFreeName(uuid(2), emptyList())
+        val taken = assertThrows<DomainError.Conflict> { input.requireFreeName(uuid(2), profiles) }
+        assertEquals("Já existe um perfil com esse nome", taken.message)
+    }
+
+    @Test fun onlyTheOwnerResetsAnAdministratorsPasswordAndALoginIsUnique() {
+        val prior = AdminPerson(id(), "Ana", "ana", true, 1, emptySet(), emptyList(), emptyList())
+        val reset = IdentityChange(prior, PersonInput("Ana", temporaryPassword = "x".repeat(12)))
+        assertDoesNotThrow { reset.requirePasswordReset({ true }) { error("não consulta") } }
+        assertDoesNotThrow { reset.requirePasswordReset({ false }) { false } }
+        val other = assertThrows<DomainError.Conflict> { reset.requirePasswordReset({ false }) { true } }
+        assertEquals("Um administrador não redefine a senha de outro administrador", other.message)
+        assertDoesNotThrow { IdentityChange(prior, PersonInput("Bia")).requirePasswordReset({ error("não consulta") }) { true } }
+        assertDoesNotThrow { requireFreeLogin(false) }
+        assertEquals("Login já cadastrado", assertThrows<DomainError.Conflict> { requireFreeLogin(true) }.message)
     }
 }

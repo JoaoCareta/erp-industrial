@@ -1,0 +1,25 @@
+# Segunda passada do detekt, só em application e adapters (ADR 0013): o serviço carrega, chama a regra do domínio e grava;
+# o adaptador só converte. A decisão mora no domínio, que segue o detekt.yml.
+complexity:
+  CyclomaticComplexMethod:
+    active: true
+    allowedComplexity: 3
+  ComplexCondition:
+    active: true
+    allowedConditions: 2
+style:
+  # O repositório só aceita número solto como índice de coluna do JDBC (1 a 9); o resto ganha nome (IN_CHUNK, Page.SIZE).
+  MagicNumber:
+    active: true
+    includes: ['**/adapters/persistence/**']
+    ignoreNumbers: ['-1', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
+    ignoreHashCodeFunction: true
+    ignorePropertyDeclaration: true
+    ignoreLocalVariableDeclaration: true
+    ignoreConstantDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+    ignoreAnnotation: false
+    ignoreNamedArgument: true
+    ignoreEnums: false
+    ignoreRanges: false
+    ignoreExtensionFunctions: true

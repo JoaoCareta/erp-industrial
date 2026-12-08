@@ -11,14 +11,15 @@ import erp.production.application.NewOrder
 import erp.production.application.OrderRepository
 import erp.production.application.RecountRepository
 import erp.production.application.StageReports
-import erp.production.application.StepTotal
 import erp.production.application.StoredRecount
 import erp.production.domain.KitRecount
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
 import erp.production.domain.StageCommand
+import erp.production.domain.StepTotal
 import erp.shared.kernel.Actor
+import erp.shared.kernel.FilteredQuery
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.pageCursor
@@ -56,27 +57,12 @@ class JdbcRecounts(private val db: JdbcTemplate) : RecountRepository {
 
     override fun page(plant: PlantId, order: UUID?, state: RecountState?, cursor: String?): Page<StoredRecount> {
         val after = pageCursor(cursor, 2) { listOf(LocalDateTime.parse(it[0]), UUID.fromString(it[1])) }
-        val sql = StringBuilder("select * from kit_correction_author where plant_id=?")
-        val args = mutableListOf<Any>(plant.value)
-        if (order != null) {
-            sql.append(" and order_id=?")
-            args.add(order)
-        }
-        if (state != null) {
-            sql.append(" and state=?")
-            args.add(state.key)
-        }
-        if (after != null) {
-            sql.append(" and (created_at,id)<(?,?)")
-            args.addAll(after)
-        }
-        sql.append(" order by created_at desc,id desc limit ?")
-        args.add(Page.SIZE + 1)
-        val rows = db.query(
-            sql.toString(),
-            { row, n -> recount.mapRow(row, n) to row.getObject("created_at", LocalDateTime::class.java) },
-            *args.toTypedArray(),
-        )
+        val (sql, args) = FilteredQuery("select * from kit_correction_author where plant_id=?", plant.value)
+            .and("order_id=?", order)
+            .and("state=?", state?.key)
+            .andAll("(created_at,id)<(?,?)", after)
+            .page("created_at desc,id desc", Page.SIZE + 1)
+        val rows = db.query(sql, { row, n -> recount.mapRow(row, n) to row.getObject("created_at", LocalDateTime::class.java) }, *args)
         return Page.ofKeyed(rows) { stored, created -> listOf(created, stored.id) }
     }
 

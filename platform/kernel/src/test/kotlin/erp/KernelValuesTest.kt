@@ -12,13 +12,16 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
 import erp.shared.kernel.Shown
+import erp.shared.kernel.UnitCost
+import erp.shared.kernel.dividedToCents
+import erp.shared.kernel.dividedToNearest
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.keyed
-import erp.shared.kernel.money
 import erp.shared.kernel.plain
+import erp.shared.kernel.roundedToCents
 import erp.shared.kernel.stored
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -72,10 +75,25 @@ class KernelValuesTest {
         assertTrue(Quantity.of(d("0.1")) < Quantity.of(d("0.2")))
     }
 
+    /** Volta ao 10/10, 9.4: o custo unitário viaja tipado entre os contextos, com as 12 casas da conta intermediária. */
+    @Test fun unitCostKeepsTheIntermediatePrecision() {
+        assertEquals(d("2.000000000000"), UnitCost.of(d("2")).amount)
+        assertEquals(d("0.000000000001"), UnitCost.of(d("0.0000000000005")).amount)
+        assertEquals(d("0.333333333333"), UnitCost.of(d("0.3333333333334")).amount)
+        assertEquals("0.004", UnitCost.of(d("0.004")).toString())
+        assertEquals(UnitCost.of(d("12.34")), UnitCost.of(d("12.340")))
+        assertEquals(d("12.34").hashCode(), UnitCost.of(d("12.3400")).hashCode())
+        assertNotEquals(UnitCost.of(d("12.34")), UnitCost.of(d("12.35")))
+        assertFalse(UnitCost.of(d("1")).equals(Money.of(d("1"))))
+    }
+
     @Test fun decimalHelpersAndReason() {
         assertEquals("1.5", d("1.500").plain())
         assertEquals("100", d("1E+2").plain())
-        assertEquals("1.01", d("1.005").money())
+        assertEquals(d("1.01"), d("1.005").roundedToCents())
+        assertEquals(d("-1.01"), d("-1.005").roundedToCents())
+        assertEquals(d("0.67"), d("2").dividedToCents(d("3")))
+        assertEquals(d("0.33"), d("1").dividedToCents(d("3")))
         assertTrue(d("999999999999.999999").fitsMaterialLedger())
         assertFalse(d("1000000000000").fitsMaterialLedger())
         assertFalse(d("0.0000001").fitsMaterialLedger())
@@ -91,6 +109,16 @@ class KernelValuesTest {
         assertThrows<DomainError.Invalid> { Reason.of("r".repeat(501)) }
         assertEquals("fábrica" to "grupo", PlantId("fábrica").toString() to GroupId("grupo").toString())
         assertEquals("fábrica" to "grupo", (PlantId("fábrica") as Any).toString() to (GroupId("grupo") as Any).toString())
+    }
+
+    /** Volta ao 10/10, 9.4: as taxas e a margem dos canais (centavos e pontos-base inteiros) arredondam aqui. */
+    @Test fun wholeDivisionRoundsHalfAwayFromZero() {
+        assertEquals(250L, 2_498_750L.dividedToNearest(10_000))
+        assertEquals(400L, 4_000_000L.dividedToNearest(10_000))
+        assertEquals(3L to -3L, 5L.dividedToNearest(2) to (-5L).dividedToNearest(2))
+        assertEquals(1L to -1L, 1L.dividedToNearest(2) to (-1L).dividedToNearest(2))
+        assertEquals(0L to 0L, 1L.dividedToNearest(3) to (-1L).dividedToNearest(3))
+        assertEquals(6667L to -6667L, 20_000L.dividedToNearest(3) to (-20_000L).dividedToNearest(3))
     }
 
     @Test fun reasonRefusalNamesTheLimit() {
@@ -128,6 +156,13 @@ class KernelValuesTest {
         assertEquals("https://idp/realms/industrial" to "conta-1", actor.issuer to actor.subject)
         assertEquals(GroupId("grupo"), CatalogChanged(GroupId("grupo")).group)
         assertEquals("Sem custo", Shown.Plain("Sem custo").text)
+        assertEquals("Ana" to true, Shown.Account("Ana", true).let { it.name to it.removed })
+        assertEquals(false, Shown.Account("Ana", false).removed)
+        assertEquals(listOf(true, false), listOf(Shown.ContractUnit(true).kit, Shown.ContractUnit(false).kit))
+        assertEquals(listOf("Corte"), Shown.Reach(listOf("Corte")).sectors)
+        assertEquals(listOf("Ver"), Shown.Granted(listOf("Ver")).actions)
+        assertEquals("Loja", Shown.Label.ReferencePrice("Loja").channel)
+        assertEquals("Loja", Shown.Label.Commission("Loja").channel)
     }
 
     @Test fun reasonDropsInvisibleCharacters() {

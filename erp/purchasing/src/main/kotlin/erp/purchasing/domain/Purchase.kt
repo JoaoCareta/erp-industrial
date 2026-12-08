@@ -1,17 +1,30 @@
 package erp.purchasing.domain
 
 import erp.purchasing.api.PriceMethod
+import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Caps
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Text
+import erp.shared.kernel.UnitCost
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
-import erp.shared.kernel.isMoneyText
+import erp.shared.kernel.moneyText
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
+
+/** Período do resumo de compras de um material. */
+object PurchasePeriod {
+    /** Sem datas, vale o último ano até hoje; só com o início, um ano a partir dele, até hoje. Nunca passa de 1 ano. */
+    fun summary(from: LocalDate?, until: LocalDate?, today: () -> LocalDate): Pair<LocalDate, LocalDate> {
+        val end = until ?: from?.plusYears(1)?.coerceAtMost(today()) ?: today()
+        val start = from ?: end.minusYears(1)
+        BusinessDate.period(start, end)
+        return start to end
+    }
+}
 
 /** Compra de matéria-prima. A entrada no estoque é a movimentação `movementId`; o estorno usa a chave `reversalId`. */
 data class Purchase(
@@ -54,10 +67,9 @@ data class PurchaseOrder(
             supplier: String,
         ): PurchaseOrder {
             val name = Text.clean(supplier)
-            ensure(name.length in 1..Limits.PARTY_NAME && isMoneyText(amount, Caps.DOCUMENT)) {
-                "Confira o fornecedor e o valor da compra (até R$ 100 bilhões)"
-            }
-            return PurchaseOrder(id, material, unit, Quantity.of(quantity), Money.of(amount.toBigDecimal()), date, name)
+            val refusal = { "Confira o fornecedor e o valor da compra (até ${Caps.text(Caps.DOCUMENT)})" }
+            ensure(name.length in 1..Limits.NAME, refusal)
+            return PurchaseOrder(id, material, unit, Quantity.of(quantity), moneyText(amount, Caps.DOCUMENT, refusal), date, name)
         }
     }
 }
@@ -86,12 +98,14 @@ object PurchaseMath {
     }
 
     /** Custo unitário por material, na unidade de referência, pela última compra ou pela média ponderada. */
-    fun unitCosts(rows: List<Purchase>, method: PriceMethod): Map<UUID, BigDecimal> =
+    fun unitCosts(rows: List<Purchase>, method: PriceMethod): Map<UUID, UnitCost> =
         rows.groupBy { it.materialId }.mapValues { (_, purchases) ->
             val first = purchases.first()
-            when (method) {
-                PriceMethod.LAST -> first.amount.per(first.quantity, Limits.UNIT_COST_SCALE)
-                PriceMethod.AVERAGE -> purchases.amount().per(purchases.quantity(), Limits.UNIT_COST_SCALE)
-            }
+            UnitCost.of(
+                when (method) {
+                    PriceMethod.LAST -> first.amount.per(first.quantity, Limits.UNIT_COST_SCALE)
+                    PriceMethod.AVERAGE -> purchases.amount().per(purchases.quantity(), Limits.UNIT_COST_SCALE)
+                },
+            )
         }
 }

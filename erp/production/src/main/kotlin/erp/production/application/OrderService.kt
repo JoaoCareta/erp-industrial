@@ -1,6 +1,7 @@
 package erp.production.application
 
 import erp.engineering.api.ProductionCatalog
+import erp.engineering.api.SheetVersion
 import erp.production.api.OrderView
 import erp.production.api.ProductionOrders
 import erp.production.domain.ProductionOrder
@@ -23,11 +24,16 @@ class OrderService(
 
     override fun released(plant: PlantId): List<OrderView> = orders.released(plant).map { it.view() }
 
+    override fun assemblyChoices(plant: PlantId, product: UUID, version: Int): List<OrderView> =
+        orders.assemblyChoices(plant, product, version).map { it.view() }
+
     override fun numbers(plant: PlantId, ids: Set<UUID>): Map<UUID, Long> = orders.numbers(plant, ids)
 
     fun page(plant: PlantId, before: Long?, limit: Int): List<OrderView> = orders.page(plant, before, limit).map { it.view() }
 
     override fun get(plant: PlantId, id: UUID): OrderView = aggregate(plant, id).view()
+
+    override fun views(plant: PlantId, ids: Set<UUID>): Map<UUID, OrderView> = orders.orders(plant, ids).associate { it.id to it.view() }
 
     /** Comandos operacionais bloqueiam a OS antes dos materiais e do produto acabado. */
     @Transactional(propagation = Propagation.MANDATORY)
@@ -35,18 +41,17 @@ class OrderService(
 
     override fun receivedKits(plant: PlantId, order: UUID): Int = receipts.received(plant, order)
 
+    override fun receivedKits(plant: PlantId, ids: Collection<UUID>): Map<UUID, Int> =
+        receipts.received(plant, ids).let { found -> ids.associateWith { found[it] ?: 0 } }
+
     /** Uma peça de montagem entra na última etapa. A OS de intermediário abastece exclusivamente o material na conferência. */
     override fun completedParts(group: GroupId, plant: PlantId): Map<UUID, Long> {
         val progress = reports.assemblyProgress(plant).groupBy { it.order }
-        val legacy by lazy { catalog.sheets(group).associateBy { it.product.productId to it.product.version } }
-        val totals = mutableMapOf<UUID, Long>()
-        for (order in orders.assemblyOrders(plant)) {
-            for (line in progress[order.id].orEmpty()) {
-                if (line.step != order.pieces[line.piece].steps.lastIndex) continue
-                val part = order.partOf(line.piece) { legacy.getValue(order.productId to order.version).pieces.map { it.partId } }
-                totals.merge(part, line.amount, Long::plus)
-            }
+        val reported = orders.assemblyOrders(plant, progress.keys)
+        val legacy = catalog.sheets(group, reported.filter { it.lacksPartIds() }.map { SheetVersion(it.productId, it.version) }.toSet())
+            .associateBy { SheetVersion(it.product.productId, it.product.version) }
+        return ProductionOrder.completedParts(reported, progress) { order ->
+            legacy.getValue(SheetVersion(order.productId, order.version)).pieces.map { it.partId }
         }
-        return totals
     }
 }

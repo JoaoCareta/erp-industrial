@@ -142,6 +142,26 @@ class SalesChannelSettingsTest @Autowired constructor(
         assertEquals(1, db.queryForObject(audited, Int::class.java, "$plant/$custom"))
     }
 
+    @Test fun theOutcomeOfASaleUsesTheStoredRatesOfTheProductInTheChannel() {
+        val p = product()
+        update("shopee", """{"active":true,"rates":{"commission":2000,"fixed":400,"payment":500,"tax":1100}}""")
+        fun outcome(query: String, status: Int = 200, product: UUID = p, channel: String = "shopee") =
+            get("$plant/costs/products/$product/channels/$channel/outcome?$query", status)
+        assertEquals(
+            json.readTree("""{"fees":{"commission":400,"fixed":400,"payment":100,"tax":220},"total":1120,"net":380,"margin":1900}"""),
+            outcome("price=2000&direct=500"),
+        )
+        listing(p, "shopee", """{"fixedOverride":250}""")
+        val withoutCost = outcome("price=2000")
+        assertEquals(250L, withoutCost["fees"]["fixed"].longValue())
+        assertEquals(970L, withoutCost["total"].longValue())
+        assertTrue(withoutCost["net"].isNull && withoutCost["margin"].isNull)
+        outcome("price=-1", 400)
+        outcome("direct=500", 400)
+        outcome("price=2000", 404, channel = UUID.randomUUID().toString())
+        outcome("price=2000", 404, product = UUID.randomUUID())
+    }
+
     @Test fun validatesAllChangesBeforeWritingAndRejectsDuplicateNames() {
         val p = product()
         for (body in listOf(
@@ -241,8 +261,8 @@ class SalesChannelSettingsTest @Autowired constructor(
         assertEquals(1500L, terms.getValue("ml")["rates"]["commission"].longValue())
         assertEquals(250L, terms.getValue("ml")["rates"]["fixed"].longValue())
         assertEquals("35.90", terms.getValue("site")["price"].stringValue())
-        assertEquals("35.90", channels.referencePrice(PlantId(plant), p, "site")?.toPlainString())
-        assertEquals("53.00", channels.referencePrice(PlantId(plant), p, "ml")?.toPlainString())
+        assertEquals("35.90", channels.referencePrice(PlantId(plant), p, "site")?.toString())
+        assertEquals("53.00", channels.referencePrice(PlantId(plant), p, "ml")?.toString())
         for (body in listOf("{}", """{"price":0}""", """{"price":"10"}""", """{"price":1.5}""", """{"other":1}""")) {
             basePrice(p, body, 400)
         }
@@ -290,5 +310,22 @@ class SalesChannelSettingsTest @Autowired constructor(
             contentType = MediaType.APPLICATION_JSON
             content = """{"Corte":"10"}"""
         }.andExpect { status { isForbidden() } }
+    }
+
+    /** Volta ao 10/10, 3.13: os termos de todos os produtos saem de uma leitura, e cada um segue com o próprio anúncio e preço base. */
+    @Test fun channelTermsReadEveryProductAtOnce() {
+        val listed = product()
+        val based = product()
+        update("ml", """{"active":true,"rates":{"commission":1500,"fixed":400}}""")
+        listing(listed, "ml", """{"ref":5300,"fixedOverride":250}""")
+        basePrice(based, """{"price":3590}""")
+        val terms = get("$plant/sales/channel-terms").toList().associate {
+            it["productId"].stringValue() to it["channels"].single { channel -> channel["id"].stringValue() == "ml" }
+        }
+        assertEquals("53.00", terms.getValue(listed.toString())["price"].stringValue())
+        assertEquals(250L, terms.getValue(listed.toString())["rates"]["fixed"].longValue())
+        assertEquals("35.90", terms.getValue(based.toString())["price"].stringValue())
+        assertEquals(400L, terms.getValue(based.toString())["rates"]["fixed"].longValue())
+        assertEquals(1500L, terms.getValue(based.toString())["rates"]["commission"].longValue())
     }
 }

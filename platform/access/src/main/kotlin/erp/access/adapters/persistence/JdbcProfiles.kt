@@ -6,6 +6,7 @@ import erp.access.domain.AdminTeam
 import erp.access.domain.PersonRecord
 import erp.access.domain.PersonRule
 import erp.access.domain.ProfileInput
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -15,26 +16,11 @@ import java.util.UUID
 
 @Repository
 class JdbcProfiles(private val db: JdbcTemplate) : ProfileRepository {
-    override fun profiles(plant: PlantId): List<AdminProfile> = db.queryForList(
-        "select id from access_profile where plant_id=? order by name,id",
-        UUID::class.java,
-        plant.value,
-    ).filterNotNull().mapNotNull { profile(plant, it) }
+    override fun profiles(plant: PlantId): List<AdminProfile> = db.profiles(plant, null)
 
-    override fun profile(plant: PlantId, id: UUID): AdminProfile? {
-        val rights = db.queryForList(
-            "select permission_key from access_profile_right where profile_id=? order by permission_key",
-            String::class.java,
-            id,
-        ).filterNotNull().toSet()
-        return db.query(
-            """select f.name,f.description,f.scope,f.revision,(select count(*) from user_policy u join account a on a.id=u.account_id
-                where a.active and u.plant_id=f.plant_id and u.profile_id=f.id) from access_profile f where f.plant_id=? and f.id=?""",
-            { row, _ -> AdminProfile(id, row.getString(1), row.getString(2), row.getString(3), rights, row.getInt(4), row.getInt(5)) },
-            plant.value,
-            id,
-        ).firstOrNull()
-    }
+    override fun profile(plant: PlantId, id: UUID): AdminProfile? = db.profiles(plant, id).firstOrNull()
+
+    override fun idTaken(id: UUID) = db.one("select count(*) from access_profile where id=?", Int::class.java, id) > 0
 
     private fun replaceProfileRights(id: UUID, rights: Set<String>) {
         db.update("delete from access_profile_right where profile_id=?", id)
@@ -79,4 +65,34 @@ class JdbcProfiles(private val db: JdbcTemplate) : ProfileRepository {
         db.update("update user_policy set profile_id=null,revision=revision+1 where plant_id=? and profile_id=?", plant.value, id)
         db.update("delete from access_profile where plant_id=? and id=?", plant.value, id)
     }
+}
+
+/** Os perfis da fábrica, ou só [id], com permissões e quantas pessoas ativas os usam: duas consultas no total. */
+private fun JdbcTemplate.profiles(plant: PlantId, id: UUID?): List<AdminProfile> {
+    val only = if (id == null) "" else " and f.id=?"
+    val keys = listOfNotNull<Any>(plant.value, id).toTypedArray()
+    val profiles = query(
+        """select f.id,f.name,f.description,f.scope,f.revision,(select count(*) from user_policy u join account a on a.id=u.account_id
+            where a.active and u.plant_id=f.plant_id and u.profile_id=f.id) from access_profile f where f.plant_id=?$only order by f.name,f.id""",
+        { row, _ ->
+            AdminProfile(
+                row.getObject(1, UUID::class.java),
+                row.getString(2),
+                row.getString(3),
+                row.getString(4),
+                emptySet(),
+                row.getInt(5),
+                row.getInt(6),
+            )
+        },
+        *keys,
+    )
+    if (profiles.isEmpty()) return profiles
+    val rights = query(
+        """select f.id,r.permission_key from access_profile_right r join access_profile f on f.id=r.profile_id
+            where f.plant_id=?$only order by r.permission_key""",
+        { row, _ -> row.getObject(1, UUID::class.java) to row.getString(2) },
+        *keys,
+    ).groupBy({ it.first }, { it.second })
+    return profiles.map { it.copy(rights = rights[it.id].orEmpty().toSet()) }
 }

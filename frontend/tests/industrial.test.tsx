@@ -14,6 +14,7 @@ import { ApiError } from "../packages/shared/src/api/http";
 import { EntryForm } from "../packages/shared/src/ui/EntryForm";
 import { renderWithPlant } from "./support/renderWithPlant";
 import type { Action } from "../packages/shared/src/session/PlantSession";
+import { checkNotNull } from "./support/checkNotNull";
 
 const key = "7f480b4c-bde2-4585-8ad8-369ba08c3300";
 const product = { productId: "toy", name: "Kit", version: 1 };
@@ -33,7 +34,7 @@ async function field(label: string, value: string) {
 }
 async function send(label: string) {
   const button = await screen.findByRole("button", { name: label, hidden: true });
-  fireEvent.submit(button.closest("form")!);
+  fireEvent.submit(checkNotNull(button.closest("form"), "formulário"));
 }
 async function sent(fn: ReturnType<typeof vi.fn>, path: string, body: unknown) {
   await waitFor(() => expect(fn).toHaveBeenCalledWith(expect.stringContaining(path), "PUT", body));
@@ -807,7 +808,9 @@ test("planejamento exige OS para simular, explica o movimento e mostra a reposi�
   await field("Peça", "r");
   await field("Operação", "reserve");
   await field("Quantidade de peças", "20");
-  fireEvent.change(screen.getByLabelText("Quantidade de peças", { exact: true }).closest("form")!);
+  fireEvent.change(
+    checkNotNull(screen.getByLabelText("Quantidade de peças", { exact: true }).closest("form"), "formulário"),
+  );
   expect(
     await screen.findByText("De: Livre (12) → Para: Reservado. Saldo livre insuficiente: 12 livres, 20 pedidas."),
   ).toBeTruthy();

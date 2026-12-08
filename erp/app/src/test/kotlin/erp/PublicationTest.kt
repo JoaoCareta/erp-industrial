@@ -7,6 +7,7 @@ import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
+import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import org.junit.jupiter.api.Assertions.*
@@ -51,7 +52,7 @@ class PublicationTest @Autowired constructor(
                 }
             }
             assertTrue(held.await(10, TimeUnit.SECONDS))
-            val waiting = pool.submit(Callable { sheets.publish(group, product.id, draft.id, draft.revision, "teste") })
+            val waiting = pool.submit(Callable { sheets.publish(group, product.id, draft.id, draft.revision, Actor("teste", "teste")) })
             Thread.sleep(500)
             assertFalse(waiting.isDone, "a publicação não pode correr junto com outra do mesmo grupo")
             release.countDown()
@@ -77,7 +78,7 @@ class PublicationTest @Autowired constructor(
                     pool.submit(
                         Callable {
                             barrier.await(10, TimeUnit.SECONDS)
-                            sheets.publish(GroupId("mundo-eduk"), product.id, candidate.id, candidate.revision, "teste")
+                            sheets.publish(GroupId("mundo-eduk"), product.id, candidate.id, candidate.revision, Actor("teste", "teste"))
                         },
                     )
                 }
@@ -95,7 +96,7 @@ class PublicationTest @Autowired constructor(
         assertEquals(listOf(2, 3), publishTogether(second, third))
         val invalidated = sheets.create(GroupId("mundo-eduk"), product.id, sheet)
         catalog.save(GroupId("mundo-eduk"), Kind.PART, part.value.copy(active = false), part.id)
-        assertThrows<DomainError> { sheets.publish(GroupId("mundo-eduk"), product.id, invalidated.id, 1, "teste") }
+        assertThrows<DomainError> { sheets.publish(GroupId("mundo-eduk"), product.id, invalidated.id, 1, Actor("teste", "teste")) }
         assertEquals(listOf(1, 2, 3), sheets.versions(GroupId("mundo-eduk"), product.id))
     }
 }

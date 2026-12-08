@@ -20,8 +20,6 @@ import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Text
-import erp.shared.kernel.ensureNotNull
-import erp.shared.kernel.keyed
 import erp.shared.web.currentActor
 import erp.shared.web.integerAtLeast
 import org.springframework.web.bind.annotation.GetMapping
@@ -87,10 +85,9 @@ class OutsourcingController(
     @PutMapping("/{key}")
     @RequiresAction(Permission.OUTSOURCING_OPEN, Permission.OUTSOURCING_WRITE)
     fun dispatch(access: PlantAccess, @PathVariable key: UUID, @RequestBody input: ShipmentInput): Shipment {
-        val unit = ensureNotNull(keyed<ContractUnit>(input.contractUnit)) { "Unidade de contrato inválida" }
         val dispatch = Dispatch.of(
             input.orderId,
-            unit,
+            ContractUnit.parse(input.contractUnit),
             input.pieceIndex?.integerAtLeast(0, "Selecione a peça"),
             Text.clean(input.partner),
             access.day(input.date),

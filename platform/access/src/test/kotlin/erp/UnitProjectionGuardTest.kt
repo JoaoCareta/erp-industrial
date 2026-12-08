@@ -15,7 +15,6 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.Mockito.clearInvocations
-import org.mockito.Mockito.doReturn
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
@@ -89,21 +88,16 @@ class UnitProjectionGuardTest {
         verifyNoInteractions(access)
     }
 
-    @Test fun theControllerModuleUsesTheWholeUnitGuard() {
-        for ((controller, module) in listOf(Orders() to "orders", Stock() to "stock")) {
+    /** O guarda só converte: o módulo declarado no controller (ou a falta dele) segue para a autorização decidir. */
+    @Test fun theControllerModuleGoesToTheWholeRecordsCheck() {
+        val marked = listOf(Orders() to UnitModule.ORDERS, Stock() to UnitModule.STOCK, Administration() to UnitModule.ADMINISTRATION)
+        for ((controller, module) in marked) {
             assertTrue(run(request(), controller))
-            verify(access).requireUnprojected(actor, plant, module)
+            verify(access).requireWholeRecords(actor, plant, module)
             clearInvocations(access)
         }
-    }
-
-    @Test fun administrationUsesItsOwnGuardAndUnmarkedManagedRoutesFailClosed() {
-        assertTrue(run(request(), Administration()))
-        verify(access).requireAdmin(actor, plant)
-        doReturn(true).`when`(access).managed(actor, plant)
-        assertThrows<DomainError.Forbidden> { run(request()) }
-        doReturn(false).`when`(access).managed(actor, plant)
         assertTrue(run(request()))
+        verify(access).requireWholeRecords(actor, plant, null)
     }
 
     @Test fun explicitProjectionsOwnTheirChecksAndMissingResourcesKeepTheirStatus() {

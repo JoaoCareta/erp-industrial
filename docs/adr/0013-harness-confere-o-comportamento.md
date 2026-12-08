@@ -1,0 +1,50 @@
+# 0013: o harness confere o comportamento
+
+Data: 07/12/2026. Situação: aceita.
+
+## Contexto
+
+A análise de 07/12/2026 achou o projeto abaixo do [Padrão 10/10](../../AGENTS.md) justamente nos itens que dependiam de revisão: regra de negócio em `application`, controller e repositório (item 2), duas baixas de saldo sem teto (item 3), consultas por linha e leituras sem limite (item 7), números mágicos, constantes copiadas e um `eslint-disable` (item 8). Os testes de arquitetura conferiam onde o código mora (camadas, módulos, tabelas), e o checklist do PR pedia o resto. Cada entrega passava pelo checklist, e mesmo assim o projeto escorregava.
+
+## Decisão
+
+Todo item do padrão que dá para reconhecer no código vira uma regra que reprova, com o nome abaixo. Cada regra tem um caso errado que prova que ela reprova: no `HarnessSelfTest`, em `scripts/test_code_rules.py`, em `scripts/test_inventory.py`, em `frontend/tests/lint-rules.test.ts` ou na passada `detektLayersSelfTest`.
+
+| Item | Regra | Onde |
+|---|---|---|
+| 2 | Recusa (`ensure`, `ensureNoConflict`, `throw DomainError`) só no `domain`, nunca em `application`, `api` ou `adapters`; a forma da entrada JSON fica nos conversores de `platform/web` | `BoundariesTest.refusalsAreBornInTheDomain` |
+| 2 | Em `application`, nenhuma conta de saldo (físico − reservado, encomendado − recebido, também com prefixo ou sufixo no nome, `minus` por extenso ou soma seguida de subtração): a conta tem nome no domínio ou no tipo da `api` | `BoundariesTest.balancesAreCountedInTheDomain` |
+| 2 | Fora do domínio, método com complexidade até 3 e condição com até 2 termos | `detekt-layers.yml` (`detektLayers`) |
+| 2 | `RowMapper` sem `when` nem `if`, salvo o `if` de coluna nula | `BoundariesTest.mappersOnlyReadColumns` |
+| 2 | Controller sem comparação, aritmética nem `if` além de conversão de nulo | `BoundariesTest.controllersOnlyConvert` |
+| 3 | `update ... set x = x - ?` tem `where ... x >= ?` e confere a contagem; nenhuma função do adaptador recebe delta com sinal, que somado tiraria saldo sem teto | `BoundariesTest.debitsHaveACeiling` |
+| 3 | Toda rota `POST`, `PUT`, `PATCH` e `DELETE` tem teste `@Tag("concurrency")` com `@Races`, e o teste chama as rotas que declara de outra thread que a dele, a da corrida | `scripts/inventory.py` (`commandsRace`) e `RaceRoutes` (`racesCallTheirRoutes`, `racesCountOnlyOtherThreads`), em toda a integração |
+| 6 | Dinheiro nos contratos (campo, parâmetro e retorno), nas respostas de `application` e nos tipos do `domain` é `Money` (fica de fora o corpo de requisição, texto digitado que o `moneyText` valida); fábrica é `PlantId`, e o `Actor` não chega desmontado | `BoundariesTest.moneyTravelsTypedInContracts`, `plantTravelsAsPlantId` |
+| 6 | Nos contratos (`-api`), decimal viaja tipado: nenhum `BigDecimal` (campo, parâmetro, retorno e dentro de genérico, como `Map<UUID, BigDecimal>`) e nenhuma quantidade (`quantity`, `physical`, `available`, `perKit`, `stock`...) em `String`; quantidade, minutos inclusive, é `Quantity`, e custo unitário é `UnitCost` | `BoundariesTest.decimalsTravelTypedInContracts` |
+| 6 | `R$`, `%`, rótulo de tela e lista juntada com `", "` fora de `domain` e `application` (o rótulo de campo é `Shown.Label`; o resumo de acesso, `Shown.Reach` e `Shown.Granted`) | `BoundariesTest.screenTextStaysOutOfTheBack` |
+| 6 | Arredondar a centavos, ou dividir ao inteiro com zero casas e meio para cima (centavos de uma parte em pontos-base), só no kernel (`Money.of`, `roundedToCents`, `dividedToCents`, `dividedToNearest`) | `BoundariesTest.moneyIsRoundedInTheKernel` |
+| 7 | Nenhuma requisição repete a mesma leitura mais de duas vezes (consulta por linha) | `QueryChecks` (`noQueryPerRow`), em toda a integração |
+| 7 | Quantos comandos SQL cada rota executa | `HttpPortraitTest` (`q=` no retrato) |
+| 7 | O `EXPLAIN` de cada `select` não varre tabela `GROWS` sem índice que sirva | `QueryChecks` (`readsUseAKey`) e `TableOwnershipTest.everyTableDeclaresItsGrowth` |
+| 7 | Lote só com `IN_CHUNK`; nenhuma leitura dentro de laço, com qualquer número de linhas: a porta de leitura em `application` (gravação é o nome que começa com o verbo inteiro: `reserve` grava, `reserved` lê) e a leitura do `JdbcTemplate` ou o `one` nos `adapters`. O laço sobre os lotes de um `chunked` lê um lote por volta e fica de fora | `BoundariesTest.batchesUseInChunk`, `noQueryInALoop` |
+| 8 | `MagicNumber` também em `adapters/persistence` (só índices de coluna de 1 a 9) | `detekt-layers.yml` |
+| 8 | Número de dois dígitos ou mais, ou de um `interval`, dentro do SQL vai como parâmetro ou constante com nome | `BoundariesTest.sqlNumbersHaveNames` |
+| 8 | Nenhum `Suppress` cala o detekt ou o ktlint, no código e nos testes, nem com `"all"` | `BoundariesTest.lintIsNeverSilenced` |
+| 8 | Nenhum comentário cala o SonarCloud em arquivo rastreado que ele analisa (código, scripts, configuração) | `scripts/test_code_rules.py` (`sonarIsNeverSilenced`) |
+| 8 | Constante com o mesmo nome em dois módulos, que repete um teto do kernel (abaixo de um milhão, o comprimento com outro nome, como `SUPPLIER_LENGTH` contra `NAME`), ou o mesmo número com o mesmo conceito no nome em dois módulos; teto escrito à mão numa mensagem | `scripts/test_code_rules.py` (`constantsHaveOneHome`, `capsComeFromTheKernel`) |
+| 8 | Front: número solto (salvo 0, 1, -1 e 100), dinheiro formatado ou calculado fora de `@erp/shared` (soma, desconto, `toFixed`, `"R$ " +` e percentual à mão), e nenhum comentário cala regra (`noInlineConfig`) | `frontend/eslint.config.js` |
+| 8 | Módulo `-api` e arquivo Kotlin com até 250 linhas de código | `ModuleGraphTest.contractsAndFilesStaySmall` |
+| 8 | Fora do kernel, nada de `throw DomainError.NotFound`, `Conflict` ou `Forbidden` (os atalhos `notFound`, `conflict` e `forbidden` já lançam) nem de `stripTrailingZeros().toPlainString()` (é o `plain()`) | `BoundariesTest.kernelHelpersAreReused` |
+| 10 | O comentário de documentação fica colado na declaração que descreve, no código e nos testes: seguido de linha em branco ou de outro comentário de documentação, reprova | `BoundariesTest.docsSitOnTheirDeclaration` |
+
+O que nenhuma regra alcança (nome ruim, regra óbvia sem teste unitário) fica com a revisão por IA no CI, que comenta o PR e não reprova, e com a revisão humana da diferença nos retratos.
+
+Não há lista de exceções. Uma regra que atrapalha uma feature é revista por um ADR novo, que muda a regra para todos; nunca por um caso aceito em silêncio.
+
+## Consequências
+
+- O checklist do PR encolhe para o que continua manual: o nome no glossário e a diferença nos retratos.
+- A integração fica mais lenta: cada `select` distinto passa uma vez pelo `EXPLAIN`, e o `DataSource` dos testes conta cada comando.
+- Regra de texto erra para os dois lados. Um falso positivo se resolve mudando a regra (com o caso no `HarnessSelfTest`), não o código para escapar dela.
+- O `noQueryPerRow` só vê a repetição quando a requisição tem mais linhas que o teto. A consulta por linha com uma ou duas linhas fica com o `noQueryInALoop`, que lê o laço no bytecode do serviço e do repositório e não depende dos dados. Uma regra que comparasse a mesma rota entre requisições (uma leitura contra duas) foi medida na integração em 07/12/2026 e descartada: os 31 casos que ela acusou eram a autoridade de duas contas na mesma requisição (quem age e a pessoa editada), não linhas. Escapa das duas a leitura por elemento feita por outra classe chamada dentro do laço. (A baixa escrita como soma de um valor negativo, o outro ponto cego da mesma revisão, o `debitsHaveACeiling` passou a reprovar.)
+- O `EXPLAIN` roda sobre a base de teste, pequena: o otimizador pode escolher varrer uma tabela que tem índice. Por isso a regra olha os índices que serviriam (`possible_keys`), e não só o tipo de acesso escolhido.

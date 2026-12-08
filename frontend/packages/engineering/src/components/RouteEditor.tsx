@@ -20,7 +20,7 @@ function NewStep({ add }: Readonly<{ add: (step: string) => void }>) {
     setName("");
   };
   return (
-    <div className="row route-new-step">
+    <div className="row pricing-fields">
       <label>
         Nova etapa{" "}
         <input

@@ -1,5 +1,6 @@
 import { formatDate } from "@erp/shared/format/dates";
-import { formatCents, minorUnits } from "@erp/shared/format/money";
+import { currency, money, priceOf } from "@erp/shared/format/money";
+import { shareOf } from "@erp/shared/format/quantity";
 
 /** `registered`: a peça da OS está ligada a uma peça cadastrada; sem vínculo, não vai a terceiros. */
 export type SourceOrder = {
@@ -74,20 +75,18 @@ export function lost(lot: Shipment): number {
 }
 
 export function completion(lot: Shipment): string {
-  return ((100 * lot.delivered) / lot.quantity).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+  return shareOf(lot.delivered, lot.quantity);
 }
 
 /** Pagamento: valor integral liberado na conclusão, ou serviço pago sobre as peças devolvidas. Sem valor visível, só a data. */
 export function paymentText(lot: Shipment): string | null {
   if (lot.releasedOn) {
-    const amount = lot.unitPrice == null ? null : minorUnits(lot.unitPrice) * BigInt(lot.quantity);
+    const amount = lot.unitPrice == null ? null : priceOf(lot.unitPrice, lot.quantity);
     return (
-      (amount === null ? "Serviço liberado" : "R$ " + formatCents(amount) + " liberados") +
-      " em " +
-      formatDate(lot.releasedOn)
+      (amount === null ? "Serviço liberado" : currency(amount) + " liberados") + " em " + formatDate(lot.releasedOn)
     );
   }
   if (lot.releaseOnCompletion) return "A liberação aguarda a conclusão do lote.";
   if (lot.serviceOnReturned == null) return null;
-  return "Serviço sobre peças devolvidas · R$ " + formatCents(minorUnits(lot.serviceOnReturned));
+  return "Serviço sobre peças devolvidas · " + money(lot.serviceOnReturned);
 }

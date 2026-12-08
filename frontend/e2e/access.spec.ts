@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { test, expect, type Page } from "@playwright/test";
+import { checkNotNull } from "../tests/support/checkNotNull";
 async function login(page: Page, user: string) {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Acessar estação", exact: true })).toBeVisible();
@@ -30,17 +31,19 @@ async function checkModuleHeader(page: Page) {
   await expect(buttons).toHaveCount(labels.length);
   for (const width of [320, 736, 1572]) {
     await page.setViewportSize({ width, height: 800 });
-    const [context, logout, navigation, content] = await Promise.all([
-      banner.locator(".station-context").boundingBox(),
-      banner.getByRole("button", { name: "Sair" }).boundingBox(),
-      menu.boundingBox(),
-      page.getByRole("main").boundingBox(),
-    ]);
-    expect(Math.abs(context!.y + context!.height / 2 - logout!.y - logout!.height / 2)).toBeLessThanOrEqual(1);
-    expect(logout!.x).toBeGreaterThan(context!.x + context!.width);
-    expect(logout!.x + logout!.width).toBeGreaterThan(width * 0.9);
-    expect(navigation!.y).toBeGreaterThanOrEqual(Math.max(context!.y + context!.height, logout!.y + logout!.height));
-    expect(navigation!.y + navigation!.height).toBeLessThanOrEqual(content!.y);
+    const [context, logout, navigation, content] = (
+      await Promise.all([
+        banner.locator(".station-context").boundingBox(),
+        banner.getByRole("button", { name: "Sair" }).boundingBox(),
+        menu.boundingBox(),
+        page.getByRole("main").boundingBox(),
+      ])
+    ).map((box) => checkNotNull(box, "caixa do cabeçalho"));
+    expect(Math.abs(context.y + context.height / 2 - logout.y - logout.height / 2)).toBeLessThanOrEqual(1);
+    expect(logout.x).toBeGreaterThan(context.x + context.width);
+    expect(logout.x + logout.width).toBeGreaterThan(width * 0.9);
+    expect(navigation.y).toBeGreaterThanOrEqual(Math.max(context.y + context.height, logout.y + logout.height));
+    expect(navigation.y + navigation.height).toBeLessThanOrEqual(content.y);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 
     const modules = await buttons.evaluateAll((nodes) =>

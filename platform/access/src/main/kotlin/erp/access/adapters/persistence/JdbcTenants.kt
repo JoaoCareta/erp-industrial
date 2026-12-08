@@ -23,7 +23,10 @@ class JdbcTenants(private val db: JdbcTemplate, private val own: OwnInstallation
         "select jwks_uri from tenant where issuer=? and active limit 1",
         String::class.java,
         issuer,
-    ).firstOrNull()?.let { stored -> own.jwks.takeIf { own.owns(issuer) && it.isNotBlank() } ?: stored }
+    ).firstOrNull()?.let { stored -> ownJwks(issuer) ?: stored }
+
+    /** As chaves da própria instalação, no endereço do processo; nulas para outro emissor ou sem esse endereço. */
+    private fun ownJwks(issuer: String): String? = own.jwks.takeIf { own.owns(issuer) && it.isNotBlank() }
 
     override fun realm(issuer: String): TenantRealm? = db.query(
         "select group_id,realm,directory_client from tenant where issuer=? and active order by group_id limit 1",

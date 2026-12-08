@@ -7,6 +7,7 @@ A suíte não depende de qual execução gerou o XML, para o inventário valer e
 Um teste pulado numa execução e aprovado em outra conta como aprovado, como no mapa de comportamento.
 """
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -15,6 +16,11 @@ from behavior_map import junit_cases, report_files
 from modules import ROOT, modules
 
 INVENTORY = Path("docs/qa/modularizacao/testes.txt")
+OPENAPI = Path("docs/openapi.json")
+COMMANDS = {"post", "put", "patch", "delete"}
+# O teste de concorrência leva @Tag("concurrency") e, logo abaixo, @Races("PUT /api/...").
+RACED = re.compile(r'@Tag\("concurrency"\)\s+@Races\(([^)]*)\)')
+ROUTE = re.compile(r'"([A-Z]+ /[^"]+)"')
 TAG = re.compile(r'@Tag\("(\w+)"\)\s*(?:@\w+(?:\([^)]*\))?\s*)*(?:\w+\s+)*class\s+(\w+)')
 GRADLE_SUITES = {"unit", "architecture", "portrait"}
 FRONTEND = re.compile(r"\.(?:spec|test)\.tsx?$")
@@ -41,6 +47,23 @@ def results(root):
     return {line: next(o for o in ("falhou", "aprovada", "pulada") if o in outcomes) for line, outcomes in found.items()}
 
 
+def command_routes(root):
+    """As rotas de comando do contrato, `MÉTODO /caminho` como no openapi.json."""
+    paths = json.loads((root / OPENAPI).read_text(encoding="utf-8"))["paths"]
+    return {f"{method.upper()} {path}" for path, operations in paths.items() for method in operations if method in COMMANDS}
+
+
+def raced_routes(root):
+    """As rotas do `@Races(...)` logo abaixo do `@Tag("concurrency")` de cada teste."""
+    return {route for module in modules(root) for source in (module / "src/test/kotlin").rglob("*.kt")
+            for routes in RACED.findall(source.read_text(encoding="utf-8")) for route in ROUTE.findall(routes)}
+
+
+def unraced(root):
+    """Toda rota de comando tem um teste de concorrência (ADR 0010)."""
+    return sorted(command_routes(root) - raced_routes(root))
+
+
 def check(root):
     """(problemas, testes novos) da execução atual contra o inventário."""
     path = root / INVENTORY
@@ -54,17 +77,35 @@ def check(root):
     return problems, new
 
 
+def updated(root):
+    """O inventário com a execução atual, para o `verify.ps1 -Stage Portraits -Update` depois de qualquer estágio: entra o
+    teste aprovado agora e sai o que a classe ou a spec, rodando, não tem mais. A classe que não rodou fica como estava."""
+    path = root / INVENTORY
+    known = set(path.read_text(encoding="utf-8").splitlines()) - {""} if path.is_file() else set()
+    found = results(root)
+    ran = {line.split("#", 1)[0] for line in found}
+    kept = {line for line in known if line in found or line.split("#", 1)[0] not in ran}
+    return sorted(kept | {line for line, outcome in found.items() if outcome == "aprovada"})
+
+
+def save(lines):
+    (ROOT / INVENTORY).parent.mkdir(parents=True, exist_ok=True)
+    (ROOT / INVENTORY).write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+    print(f"{len(lines)} testes gravados em {INVENTORY}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--write", action="store_true")
+    action.add_argument("--update", action="store_true")
     action.add_argument("--check", action="store_true")
     args = parser.parse_args()
     if args.write:
-        lines = sorted(line for line, outcome in results(ROOT).items() if outcome == "aprovada")
-        (ROOT / INVENTORY).parent.mkdir(parents=True, exist_ok=True)
-        (ROOT / INVENTORY).write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
-        print(f"{len(lines)} testes aprovados gravados em {INVENTORY}")
+        save(sorted(line for line, outcome in results(ROOT).items() if outcome == "aprovada"))
+        return
+    if args.update:
+        save(updated(ROOT))
         return
     problems, new = check(ROOT)
     for line in new:

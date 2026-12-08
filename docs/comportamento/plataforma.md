@@ -71,7 +71,7 @@ A plataforma não tem tela. A interface não consulta `GET /api/ready` nem `GET 
 |---|---|---|
 | `Money` e `Quantity` trafegam como texto decimal (`"10.00"`, `"0.5"`). | — | `ValueJsonTest#valuesTravelAsDecimalText()` |
 | Enums trafegam pelo `toString` (chave `Keyed`), na leitura e na escrita. | — | `DomainJsonContractTest#domainJsonMatchesTheRecordedContract()` |
-| `Shown` é escrito em português: `Reais` → `R$ 1.234,50` (pt-BR, `#,##0.00`), `Percent` → `12,5%`, `Plain` → o texto. | — | `ValueJsonTest#shownMoneyIsWrittenInBrazilianPortugueseWithThousands()`; `ProductionOrderTest#checksPartialInternalProductionAndReconcilesTheConsumedPlatesAtClosure()` |
+| `Shown` é escrito em português: `Reais` → `R$ 1.234,50` (pt-BR, `#,##0.00`), `Percent` → `12,5%`, `Plain` → o texto, `Label` → o rótulo do campo (`Comissão · Loja`). | — | `ValueJsonTest#shownMoneyIsWrittenInBrazilianPortugueseWithThousands()`; `ValueJsonTest#fieldLabelsAreWrittenHere()`; `ProductionOrderTest#checksPartialInternalProductionAndReconcilesTheConsumedPlatesAtClosure()` |
 | Limites de leitura (auditoria 2.13): documento 4 MiB, texto 1 MiB, número 40 dígitos, aninhamento 64, nome 256. | 400 "Dados inválidos" | `ValueJsonTest#jsonReadingHasLimits()` |
 | Corpo recusado não é lido além de 1 MB (`server.tomcat.max-swallow-size`, auditoria 4.5). O teste fixa a configuração: o MockMvc não passa pelo Tomcat. | — | `PlatformCharacterizationTest#theServerSwallowsAtMostOneMegabyteAndTrustsTheLocalProxyHeaders()` |
 
@@ -101,7 +101,7 @@ O corte do ADR 0011 (linhas de base da plataforma e do ERP aplicadas sobre o ban
 | Regra | Erro e mensagem | Prova |
 |---|---|---|
 | Nenhuma consulta passa de 30 s (`connection-init-sql=set session max_statement_time=30`, auditoria P5.3). | erro do banco | `QueryLimitsTest#everyConnectionStopsAQueryAfterThirtySeconds()` |
-| Pool de 10 conexões (`hikari.maximum-pool-size`); o Painel usa no máximo 3. | 503 "Painel ocupado; tente de novo em instantes" | `ReportGateTest#reportsBeyondTheSlotsWaitAndThenGiveUp()` |
+| Pool de 10 conexões (`hikari.maximum-pool-size`); o Painel usa no máximo 3, e quem espera a vaga não segura conexão. | 503 "Painel ocupado; tente de novo em instantes" | `ReportGateTest#reportsBeyondTheSlotsWaitAndThenGiveUp()`; `ReportGateTest#whoWaitsForASlotHoldsNoConnection()` |
 | Isolamento padrão `READ_COMMITTED`: quem esperou uma trava vê o commit anterior. | — | `PlatformCharacterizationTest#everyPooledConnectionReadsCommittedData()` |
 | `one(...)` exige exatamente um valor/linha; nulo é invariante quebrada (o projeto não usa `!!`). | 500 "Consulta sem valor: …" (`IllegalStateException`); com o `RowMapper`, nenhuma ou mais de uma linha também falha | `PlatformCharacterizationTest#oneDemandsExactlyOneValueOrRow()` |
 | `Clock` da aplicação em UTC (`Application.clock()`), substituível nos testes. | — | `FoundationRulesTest#applicationClockIsUtc()` |

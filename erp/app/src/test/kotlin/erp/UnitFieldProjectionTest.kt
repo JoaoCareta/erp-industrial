@@ -7,6 +7,7 @@ import erp.engineering.domain.Kind
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.shared.adapters.persistence.one
+import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -54,7 +55,7 @@ class UnitFieldProjectionTest @Autowired constructor(
         val product = catalog.save(GroupId(group), Kind.PRODUCT, ItemInput("PR-$id", "Kit do ensaio"), null).id
         val part = catalog.save(GroupId(group), Kind.PART, ItemInput("PE-$id", "Peça do ensaio"), null).id
         val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(part, 1, listOf("Corte"))), emptyList()))
-        val version = sheets.publish(GroupId(group), product, draft.id, draft.revision, "Engenharia de teste")
+        val version = sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia de teste"))
         val sale = UUID.randomUUID()
         db.update("insert into finished_stock(plant_id,product_id,opening) values ('eduk',?,2)", product)
         db.update(
@@ -85,6 +86,11 @@ class UnitFieldProjectionTest @Autowired constructor(
         ).let { it["items"] ?: it }
             .first { it["id"].stringValue() == rowId }
         val channels = "costs/channels?productId=$product"
+        fun outcome() = json.readTree(
+            mvc.get("/api/units/eduk/costs/products/$product/channels/$channel/outcome?price=11900&direct=2300") {
+                with(user)
+            }.andExpect { status { isOk() } }.andReturn().response.contentAsByteArray,
+        )
         val simulation = "/api/units/eduk/costs/products/$product/versions/$version/simulation"
         fun simulate() = mvc.post(simulation) {
             with(user)
@@ -120,8 +126,10 @@ class UnitFieldProjectionTest @Autowired constructor(
         val prices = row(channels, channel)
         assertEquals(11900, prices["ref"].intValue())
         assertTrue(prices["rates"]["commission"].isNull)
+        assertTrue(outcome()["fees"].all { it.isNull })
         allow("costs.data.margin")
         assertEquals(725, row(channels, channel)["rates"]["commission"].intValue())
+        assertEquals(863, outcome()["fees"]["commission"].intValue())
         simulate().andExpect { status { isForbidden() } }
         allow("costs.simulate")
         mvc.get("/api/units/eduk/costs/stage-rates") { with(user) }.andExpect { content { json("{}") } }
@@ -227,7 +235,7 @@ class UnitFieldProjectionTest @Autowired constructor(
         val product = catalog.save(GroupId(group), Kind.PRODUCT, ItemInput("P-$id", "Kit do lote"), null).id
         val part = catalog.save(GroupId(group), Kind.PART, ItemInput("T-$id", "Peça do lote"), null).id
         val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(part, 1, listOf("Montagem"))), emptyList()))
-        sheets.publish(GroupId(group), product, draft.id, draft.revision, "Engenharia de teste")
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia de teste"))
         val order = UUID.randomUUID()
         command("production-orders/$order", mapOf("productId" to product, "version" to 1, "quantity" to 2))
         command("production-orders/$order/release")

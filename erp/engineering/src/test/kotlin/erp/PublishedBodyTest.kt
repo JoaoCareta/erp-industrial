@@ -1,6 +1,8 @@
 package erp
 
 import erp.engineering.adapters.web.publishedVersion
+import erp.shared.kernel.Shown
+import erp.shared.web.ValueJson
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -10,7 +12,7 @@ import java.time.LocalDateTime
 /** ADR 0004: a versão publicada sai com o corpo gravado pela release que publicou, sem reserializar pelo tipo atual. */
 @Tag("unit")
 class PublishedBodyTest {
-    private val json = JsonMapper.builder().build()
+    private val json = JsonMapper.builder().addModule(ValueJson().kernelValues()).build()
 
     /**
      * Corpo de uma release antiga: sem `output` (campo novo de `PublicationSnapshot`), com uma chave que o tipo atual
@@ -25,8 +27,8 @@ class PublishedBodyTest {
             """"legacyNote":"campo de uma release anterior","parts":[],"materials":[]}"""
 
     @Test fun publishedBodyIsReturnedAsRecorded() {
-        val published = json.publishedVersion(oldRelease, 3, LocalDateTime.of(2026, 11, 30, 14, 5, 9), "Ana")
-        val added = ""","version":3,"publishedAt":"2026-11-30T14:05:09+00:00","actor":"Ana"}"""
+        val published = json.publishedVersion(oldRelease, 3, LocalDateTime.of(2026, 11, 30, 14, 5, 9), Shown.Account("Ana", removed = true))
+        val added = ""","version":3,"publishedAt":"2026-11-30T14:05:09+00:00","actor":"Ana (Removido)"}"""
         assertEquals(oldRelease.dropLast(1) + added, json.writeValueAsString(published))
     }
 

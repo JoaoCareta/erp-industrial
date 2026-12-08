@@ -10,6 +10,9 @@ import { useDashboardChanges } from "../hooks/useDashboardChanges";
 import { CurrentSituation } from "./CurrentSituation";
 import { ManagementIndicator } from "./ManagementIndicator";
 import { PeriodEvents } from "./PeriodEvents";
+
+const REFRESH_MS = 30_000;
+
 import "../dashboard.css";
 
 /** Movimentos do período, a consulta em andamento ou a falha com nova tentativa. */
@@ -29,7 +32,7 @@ export function ShiftDashboard() {
   const timeZone = useTimeZone();
   const [from, setFrom] = useState(() => todayIn(timeZone));
   const [until, setUntil] = useState(() => todayIn(timeZone));
-  const { revision: refresh, refresh: update } = useLiveRefresh(30_000);
+  const { revision: refresh, refresh: update } = useLiveRefresh(REFRESH_MS);
   const { whole, metrics: visible } = dashboardAccess(plant);
   const crowded = useDashboardChanges(api, update, whole);
   const ordered = Boolean(from && until && from <= until);

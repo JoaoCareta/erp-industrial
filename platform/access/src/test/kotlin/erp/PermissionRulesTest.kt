@@ -3,6 +3,7 @@ package erp
 import erp.access.domain.Authority
 import erp.access.domain.Decision
 import erp.access.domain.EffectiveModule
+import erp.access.domain.JoiningMember
 import erp.access.domain.PermissionCatalog
 import erp.access.domain.PersonRule
 import erp.access.domain.PlantUnit
@@ -12,6 +13,7 @@ import erp.access.domain.WorkContext
 import erp.access.domain.WorkUnit
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Shown
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -171,22 +173,30 @@ class PermissionRulesTest {
             inherited = setOf("orders.open" to "b"),
         )
         val summary = actor.summary().associateBy { it.moduleId }
-        assertEquals(EffectiveModule("sales", "Consultar, Registrar vendas", "Toda a unidade"), summary["sales"])
-        assertEquals(EffectiveModule("orders", "Consultar", "A, B"), summary["orders"])
-        assertEquals(EffectiveModule("stock", "Sem acesso", ""), summary["stock"])
+        assertEquals(EffectiveModule("sales", Shown.Granted(listOf("Consultar", "Registrar vendas")), Shown.Reach(null)), summary["sales"])
+        assertEquals(EffectiveModule("orders", Shown.Granted(listOf("Consultar")), Shown.Reach(listOf("A", "B"))), summary["orders"])
+        assertEquals(EffectiveModule("stock", Shown.Granted(emptyList()), Shown.Reach(emptyList())), summary["stock"])
         assertEquals(PermissionCatalog.modules.map { it.id }, actor.summary().map { it.moduleId })
     }
 
     @Test fun summaryNamesEachModuleAndItsGrantedActions() {
         assertEquals("Planejamento", PermissionCatalog.modules.single { it.id == "planning" }.name)
         val actor = managed.copy(personal = listOf(on("sales.open"), on("sales.write")))
-        assertEquals("Consultar, Registrar vendas", actor.summary().single { it.moduleId == "sales" }.access)
+        assertEquals(Shown.Granted(listOf("Consultar", "Registrar vendas")), actor.summary().single { it.moduleId == "sales" }.access)
     }
 
     @Test fun workContextTravelsWithEachUnitItsMenuAndItsRevision() {
         val account = UUID.fromString("00000000-0000-0000-0000-000000000001")
-        val unit =
-            WorkUnit("p1", "Fábrica 1", "Grupo", listOf("orders.open", null), listOf(Sector("a", "A")), "America/Sao_Paulo", true, "r1")
+        val unit = WorkUnit(
+            PlantId("p1"),
+            "Fábrica 1",
+            "Grupo",
+            listOf("orders.open", null),
+            listOf(Sector("a", "A")),
+            "America/Sao_Paulo",
+            true,
+            "r1",
+        )
         assertEquals(
             """{"accountId":"$account","units":[{"id":"p1","name":"Fábrica 1","groupName":"Grupo","actions":["orders.open",null],""" +
                 """"sectors":[{"id":"a","name":"A","productionStep":true}],""" +
@@ -198,7 +208,7 @@ class PermissionRulesTest {
         )
         assertEquals(
             """{"id":"p2","name":"Fábrica 2","groupName":"Grupo","timeZone":"America/Manaus"}""",
-            json.writeValueAsString(PlantUnit("p2", "Fábrica 2", "Grupo", "America/Manaus")),
+            json.writeValueAsString(PlantUnit(PlantId("p2"), "Fábrica 2", "Grupo", "America/Manaus")),
         )
         assertEquals("""{"id":"$account","name":"Ana","role":"Líder"}""", json.writeValueAsString(TeamMember(account, "Ana", "Líder")))
     }
@@ -212,6 +222,13 @@ class PermissionRulesTest {
             listOf(on("board.report", "a"), on("stock.open"), on("stock.data.people")),
             managed.copy(managed = false, old = old).editableRules(),
         )
+    }
+
+    /** Volta ao 10/10, 3.4: quem entra numa equipe sem política leva as regras que a ficha legada mostraria. */
+    @Test fun aJoiningMemberKeepsTheRulesItsLegacyRecordShows() {
+        val old = setOf("stock.read" to null, "production.report" to "a")
+        assertEquals(managed.copy(managed = false, old = old).editableRules(), JoiningMember(false, false, 3, old).rules)
+        assertEquals(emptyList<PersonRule>(), JoiningMember(false, true, 3, old).rules)
     }
 
     @Test fun revisionHashesACanonicalTextOfEverythingThatDefinesTheAuthority() {

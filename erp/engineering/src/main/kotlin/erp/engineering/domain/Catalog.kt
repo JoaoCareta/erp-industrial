@@ -1,13 +1,14 @@
 package erp.engineering.domain
 
-import erp.shared.kernel.DomainError
 import erp.shared.kernel.Keyed
+import erp.shared.kernel.Limits
 import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.keyed
+import erp.shared.kernel.notFound
 import java.util.UUID
 
 /** Tipos de cadastro. Os nomes em minúsculas são o valor gravado e o segmento da rota. */
@@ -20,6 +21,9 @@ enum class Kind(override val key: String) : Keyed {
     ;
 
     override fun toString() = key
+
+    /** Somente matérias-primas têm classificação de subproduto: nos demais cadastros, a coluna gravada não vale. */
+    fun subproduct(stored: Boolean): Boolean? = stored.takeIf { this == MATERIAL }
 
     companion object {
         fun parse(text: String) = ensureNotNull(keyed<Kind>(text)) { "Tipo de cadastro desconhecido" }
@@ -50,17 +54,21 @@ data class Item(val id: UUID, val kind: Kind, val value: ItemInput) {
  */
 object CatalogRules {
     const val CODE_MAX = 40
-    const val NAME_MAX = 160
     const val DIMENSION_MAX = 80
 
     /** Fotos pertencem só aos itens de estoque: materiais e produtos. */
     fun requirePhotoAllowed(kind: Kind) =
         ensure(kind == Kind.MATERIAL || kind == Kind.PRODUCT) { "Fotos são exclusivas de materiais e produtos" }
 
+    /** O cadastro [id] do tipo [kind] entre os já lidos ([found]); o que falta, ou é de outro tipo, está ausente. */
+    fun pick(found: Map<UUID, Item>, id: UUID, kind: Kind): Item = found[id]?.takeIf { it.kind == kind } ?: missing(kind)
+
+    fun missing(kind: Kind): Nothing = notFound("Cadastro ausente: $kind")
+
     fun validate(kind: Kind, input: ItemInput, references: (UUID, Kind) -> Item) {
         val clean = normalized(input)
-        ensure(clean.code.length in 1..CODE_MAX && clean.name.length in 1..NAME_MAX) {
-            "Informe código de até $CODE_MAX caracteres e descrição de até $NAME_MAX"
+        ensure(clean.code.length in 1..CODE_MAX && clean.name.length in 1..Limits.NAME) {
+            "Informe código de até $CODE_MAX caracteres e descrição de até ${Limits.NAME}"
         }
         ensure(clean.dimension.length <= DIMENSION_MAX) { "Informe a dimensão com até $DIMENSION_MAX caracteres" }
         ensure(kind == Kind.MATERIAL || input.isSubproduct != true) { "Somente materiais podem ser classificados como subprodutos" }
@@ -84,6 +92,17 @@ object CatalogRules {
     fun requireDeleted(item: Item, deleted: Boolean) =
         ensureNoConflict(deleted) { "${item.value.code} já foi usado em outros registros. Desative o cadastro em vez de excluí-lo" }
 
+    /** O código é único no grupo, sem caixa, acento nem invisíveis; o banco barra a repetição e a recusa nasce aqui. */
+    fun requireUniqueCode(written: Boolean) = ensureNoConflict(written) { "Código já cadastrado" }
+
+    /** Material com estoque lançado não troca de unidade; o cadastro novo e os demais tipos não têm essa trava. */
+    fun requireUnitKept(kind: Kind, current: Item?, input: ItemInput, stocked: (UUID) -> Boolean) {
+        if (current == null || kind != Kind.MATERIAL) return
+        ensureNoConflict(current.value.unitId == input.unitId || !stocked(current.id)) {
+            "Este material já tem estoque lançado nesta unidade. Para usar outra unidade, cadastre um material novo"
+        }
+    }
+
     fun normalized(input: ItemInput) =
         input.copy(code = Text.clean(input.code), name = Text.clean(input.name), dimension = Text.clean(input.dimension))
 }
@@ -97,7 +116,7 @@ data class Draft(val id: UUID, val revision: Int, val sheet: Sheet) {
 
     /** Editar ou excluir pede a revisão que a pessoa viu e um rascunho ainda não publicado (a publicação o referencia). */
     fun requireChangeable(expectedRevision: Int, published: Boolean) {
-        if (revision != expectedRevision || published) throw DomainError.Conflict("O rascunho foi alterado ou já publicado")
+        if (revision != expectedRevision || published) conflict("O rascunho foi alterado ou já publicado")
     }
 
     fun requireRevision(expected: Int) {

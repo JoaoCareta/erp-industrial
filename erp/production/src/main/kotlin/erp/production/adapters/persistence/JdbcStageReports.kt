@@ -11,16 +11,17 @@ import erp.production.application.NewOrder
 import erp.production.application.OrderRepository
 import erp.production.application.RecountRepository
 import erp.production.application.StageReports
-import erp.production.application.StepTotal
 import erp.production.application.StoredRecount
 import erp.production.domain.KitRecount
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReceiptRevision
 import erp.production.domain.RecountState
 import erp.production.domain.StageCommand
+import erp.production.domain.StepTotal
 import erp.shared.kernel.Actor
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.plain
+import erp.shared.kernel.Quantity
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.stereotype.Repository
@@ -38,7 +39,7 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
         row.getInt("piece_index"),
         row.getInt("step_index"),
         row.getInt("quantity"),
-        row.getObject("material_id", UUID::class.java)?.let { Consumption(it, row.getBigDecimal("consumed").plain()) },
+        row.getObject("material_id", UUID::class.java)?.let { Consumption(it, Quantity.of(row.getBigDecimal("consumed"))) },
         row.getString("display_actor"),
         row.moment("occurred_at"),
         row.getInt("lost"),
@@ -93,7 +94,7 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
 
     override fun stageNames(plant: PlantId, reports: Collection<Pair<UUID, UUID>>): Map<Pair<UUID, UUID>, String> {
         val wanted = reports.toSet()
-        return wanted.map { it.second }.distinct().chunked(CHUNK).flatMap { requests ->
+        return wanted.map { it.second }.distinct().chunked(IN_CHUNK).flatMap { requests ->
             db.query(
                 """select r.order_id,r.request_id,json_unquote(json_extract(o.pieces,
                 concat('${'$'}[',r.piece_index,'].steps[',r.step_index,']'))) as stage from production_stage_report r
@@ -121,7 +122,7 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
             """insert into production_stage_report(plant_id, order_id, request_id, piece_index, step_index,
             quantity, lost, material_id, consumed, actor_name, actor_issuer, actor_subject, occurred_at) values(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             plant.value, order, request, command.pieceIndex, command.stepIndex, command.quantity, command.lost,
-            command.consumption?.materialId, command.consumption?.quantity?.toBigDecimal(), actorName, actor.issuer,
+            command.consumption?.materialId, command.consumption?.quantity?.value, actorName, actor.issuer,
             actor.subject, at,
         )
     }

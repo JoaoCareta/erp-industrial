@@ -9,7 +9,6 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Search
-import erp.shared.kernel.notFound
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
@@ -28,10 +27,9 @@ class AdministrationQuery(
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun view(actor: Actor, plant: PlantId): DirectoryView {
         authorization.requireAdmin(actor, plant)
-        val listed = teams.teams(plant).map { teams.team(plant, it) ?: notFound("Equipe não encontrada") }
         return DirectoryView(
             PermissionCatalog.capabilities,
-            listed,
+            teams.teams(plant),
             policies.sectors(plant),
             PermissionCatalog.modules,
             profiles.profiles(plant),

@@ -1,5 +1,8 @@
 import React, { useState } from "react";
+import { INT_MAX } from "@erp/shared/commands/intent";
 import { laserRows, totalMinutes, validLot, type LaserPiece, type LaserRow } from "../domain/laserPlan";
+
+const MINUTES_PER_HOUR = 60;
 
 const format = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
 const columns = [
@@ -54,7 +57,12 @@ function Load({ rows }: Readonly<{ rows: LaserRow[] }>) {
       </div>
       <output>
         {minutes !== null
-          ? format.format(minutes) + " min · " + Math.floor(minutes / 60) + " h " + format.format(minutes % 60) + " min"
+          ? format.format(minutes) +
+            " min · " +
+            Math.floor(minutes / MINUTES_PER_HOUR) +
+            " h " +
+            format.format(minutes % MINUTES_PER_HOUR) +
+            " min"
           : "Total pendente. Confira os parâmetros de corte de cada peça."}
       </output>
     </>
@@ -76,7 +84,7 @@ export function LaserPlanner({ pieces }: Readonly<{ pieces: LaserPiece[] }>) {
       <summary>Planejamento laser</summary>
       <label>
         Quantidade de kits{" "}
-        <input type="number" min="1" max="2147483647" step="1" value={lot} onChange={(e) => setLot(e.target.value)} />
+        <input type="number" min="1" max={INT_MAX} step="1" value={lot} onChange={(e) => setLot(e.target.value)} />
       </label>
       <LaserLoad rows={rows} kits={kits} />
     </details>

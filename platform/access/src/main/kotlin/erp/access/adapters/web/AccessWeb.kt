@@ -5,6 +5,7 @@ import erp.access.api.PlantAccess
 import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
 import erp.access.application.AuthorizationService
+import erp.access.application.RouteAccess
 import erp.access.application.TeamQuery
 import erp.access.application.WorkContextQuery
 import erp.access.domain.TeamMember
@@ -37,7 +38,7 @@ private const val ACCESS_ATTRIBUTE = "erp.access.grant"
  * a última concessão chega ao parâmetro [PlantAccess]. A negativa é auditada e interrompe a requisição antes da leitura do corpo.
  */
 @Configuration
-class AccessWebConfiguration(private val authorization: AuthorizationService) : WebMvcConfigurer {
+class AccessWebConfiguration(private val authorization: AuthorizationService, private val routes: RouteAccess) : WebMvcConfigurer {
     override fun addInterceptors(registry: InterceptorRegistry) {
         registry.addInterceptor(UnitProjectionGuard(authorization)).addPathPatterns("/api/units/**")
         registry.addInterceptor(object : HandlerInterceptor {
@@ -45,12 +46,8 @@ class AccessWebConfiguration(private val authorization: AuthorizationService) : 
                 val required = (handler as? HandlerMethod)?.getMethodAnnotation(RequiresAction::class.java) ?: return true
                 val variables = request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) as Map<*, *>
                 val plant = PlantId(variables["plant"] as String)
-                val sector = if (required.sector) variables["sector"] as String else null
-                val actor = currentActor()
-                val grants = required.actions.map {
-                    if (required.group) authorization.requireGroup(actor, it, plant) else authorization.require(actor, it, plant, sector)
-                }
-                request.setAttribute(ACCESS_ATTRIBUTE, grants.last())
+                val access = routes.require(currentActor(), plant, required, variables["sector"] as String?)
+                request.setAttribute(ACCESS_ATTRIBUTE, access)
                 return true
             }
         })

@@ -1,20 +1,9 @@
-import React, { useState } from "react";
-import { moneyDraft, moneyText } from "@erp/shared/format/money";
+import React, { useEffect, useState } from "react";
+import { centsDecimal, currency, moneyDraft, moneyText, percent, percentageOf } from "@erp/shared/format/money";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
 import { useApi } from "@erp/shared/session/PlantSession";
-import { simulate } from "../api";
-import {
-  asUnits,
-  currency,
-  decimal,
-  negotiate,
-  percent,
-  percentageOf,
-  switchMode,
-  type Channel,
-  type Offer,
-  type Target,
-} from "../domain/pricing";
+import { saleOutcome, simulate, type SaleOutcome } from "../api";
+import { asUnits, negotiate, switchMode, type Channel, type Offer, type Target } from "../domain/pricing";
 import { useEditorSlots, type EditorSlots } from "./ChannelEditor";
 import type { PricingProps } from "./ChannelPricing";
 import { PriceSummary } from "./PriceSummary";
@@ -30,6 +19,32 @@ type FieldsProps = {
   change: (offer: Offer) => void;
   calculate: () => void;
 };
+
+const PENDING: SaleOutcome = {
+  fees: { commission: null, fixed: null, payment: null, tax: null },
+  total: null,
+  net: null,
+  margin: null,
+};
+
+/** Taxas, líquido e margem que o back calcula para o preço e o custo atuais; até a resposta chegar, nada aparece. */
+function useSaleOutcome(productId: string, channel: Channel, price: number | null, direct: string | null) {
+  const api = useApi();
+  const key = JSON.stringify([productId, channel.id, channel.rates, channel.fixedOverride, price, direct]);
+  const [result, setResult] = useState<{ key: string; outcome: SaleOutcome }>();
+  useEffect(() => {
+    if (price === null) return;
+    let current = true;
+    const keep = (outcome: SaleOutcome) => {
+      if (current) setResult({ key, outcome });
+    };
+    saleOutcome(api, productId, channel.id, { price, direct }).then(keep, () => keep(PENDING));
+    return () => {
+      current = false;
+    };
+  }, [api, key, productId, channel.id, price, direct]);
+  return result?.key === key ? result.outcome : PENDING;
+}
 
 const inputLabels = { price: "Preço final (R$)", discount: "Desconto (%)", margin: "Margem desejada (%)" };
 
@@ -86,7 +101,7 @@ function Difference({ difference, reference }: Readonly<{ difference: number | n
       <strong>
         {amount === null || reference === null
           ? "—"
-          : currency(amount) + " · " + percent(percentageOf(BigInt(amount), reference))}
+          : currency(amount) + " · " + percent(percentageOf(amount, reference))}
       </strong>
     </div>
   );
@@ -114,7 +129,8 @@ export function Negotiation(props: Readonly<Props>) {
   const [error, setError] = useState("");
   const reference = channel.ref;
   const direct = costing ? costing.quote.direct : null;
-  const deal = negotiate(channel, offer, costing && { inputs: costing.inputs, direct }, target);
+  const deal = negotiate(channel, offer, costing && { inputs: costing.inputs }, target);
+  const outcome = useSaleOutcome(product.productId, channel, deal.price, direct);
   async function calculateTarget(inputs: object, terms: object) {
     const key = deal.key;
     setError("");
@@ -160,8 +176,8 @@ export function Negotiation(props: Readonly<Props>) {
                 productId: product.productId,
                 channelId: channel.id,
                 channel: channel.name,
-                unitPrice: decimal(price),
-                referencePrice: reference === null ? null : decimal(reference),
+                unitPrice: centsDecimal(price),
+                referencePrice: reference === null ? null : centsDecimal(reference),
               })
             }
           >
@@ -174,7 +190,7 @@ export function Negotiation(props: Readonly<Props>) {
         productName={product.name}
         price={price}
         direct={direct}
-        result={deal}
+        result={outcome}
         complete={deal.complete}
         slots={slots}
       />

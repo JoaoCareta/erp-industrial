@@ -17,7 +17,8 @@ test("58 placas aprovadas abastecem outra OS e recebem custo final de cinco reai
     const canvas = document.createElement("canvas");
     canvas.width = 2;
     canvas.height = 1;
-    const context = canvas.getContext("2d")!;
+    const context = canvas.getContext("2d");
+    if (context === null) throw new Error("canvas sem contexto 2d");
     context.fillStyle = "white";
     context.fillRect(0, 0, 2, 1);
     return canvas.toDataURL("image/png");

@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from behavior_map import check
+from behavior_map import check, write
 
 PORTRAIT = """\
 route|GET /api/units/{plant}/stock/materials|erp.stock.StockController#materials|auth=RequiresAction:stock.open|unit=STOCK
@@ -139,6 +139,39 @@ class BehaviorMapTest(unittest.TestCase):
             "permissão stock.write: em nenhum arquivo do mapa",
             "página kanban (Kanban): em nenhum arquivo do mapa",
         ])
+
+    def test_write_adds_new_routes_and_facts_to_their_context_and_lists_the_rest(self):
+        self.files["erp/app/src/test/resources/contract/system-portrait.txt"] += (
+            "route|DELETE /api/units/{plant}/stock/materials/{id}|erp.stock.adapters.web.StockController#remove|auth=-|unit=-\n"
+            "route|GET /api/health|org.springframework.Health#get|auth=-|unit=-\n"
+            "event|erp.stock.api.MaterialRemoved\n"
+            "permission|stock.write\n")
+        self.files["docs/comportamento/plataforma.md"] = (
+            "# Plataforma\n\n## Rotas\n\n| Rota | Autorização | O que faz e regras | Prova |\n|---|---|---|---|\n")
+        # Sem relatório nenhum: o --write só lê o retrato, o menu e o mapa.
+        del self.files["build/test-results/test/TEST-erp.stock.StockTest.xml"]
+        self.save()
+        self.assertEqual(write(self.root), [
+            "estoque.md: rota DELETE /api/units/{plant}/stock/materials/{id} (descreva e prove)",
+            "plataforma.md: rota GET /api/health (descreva e prove)",
+            "estoque.md: fato MaterialRemoved (descreva e prove)",
+            "permissão stock.write: em nenhum arquivo do mapa",
+        ])
+        stock = (self.root / "docs/comportamento/estoque.md").read_text(encoding="utf-8")
+        self.assertIn("`StockTest#lists()`; `stock.spec.ts › inventário` |\n"
+                      "| `DELETE /api/units/{plant}/stock/materials/{id}` | **a descrever** | **a descrever** | **sem prova** |\n\n"
+                      "## Regras de negócio", stock)
+        self.assertIn("| `PlantChangeRelay` | `StockTest#lists()` |\n"
+                      "| `MaterialRemoved` | **a descrever** | **a descrever** | **sem prova** |\n", stock)
+        self.assertTrue((self.root / "docs/comportamento/plataforma.md").read_text(encoding="utf-8").endswith(
+            "|---|---|---|---|\n| `GET /api/health` | **a descrever** | **a descrever** | **sem prova** |\n"))
+        self.assertEqual(write(self.root), ["permissão stock.write: em nenhum arquivo do mapa"])
+
+    def save(self):
+        for name, text in self.files.items():
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8", newline="\n")
 
     def test_missing_portrait_is_reported(self):
         del self.files["erp/app/src/test/resources/contract/system-portrait.txt"]

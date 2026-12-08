@@ -1,6 +1,9 @@
 import { decimalFromNumber, JsonDecimal, parsePositiveDecimal } from "@erp/shared/domain/decimal";
 import type { Item } from "./catalog";
 
+/** Placas por corte nas fichas antigas, que guardavam peças por corte. */
+const PLATES_PER_CUT = 2;
+
 export type Piece = {
   partId: string;
   quantity: number;
@@ -60,8 +63,8 @@ export const isPiece = (item: Piece | MaterialLine): item is Piece => "partId" i
 export function editPublishedSheet(sheet: PublishedSheet): EditableSheet {
   const pieces = structuredClone(sheet.pieces).map((piece) => {
     // Fichas antigas guardam peças por corte; o editor trabalha com peças por placa (duas placas por corte).
-    if (!piece.piecesPerPlate && piece.piecesPerCut && piece.piecesPerCut % 2 === 0)
-      piece.piecesPerPlate = piece.piecesPerCut / 2;
+    if (!piece.piecesPerPlate && piece.piecesPerCut && piece.piecesPerCut % PLATES_PER_CUT === 0)
+      piece.piecesPerPlate = piece.piecesPerCut / PLATES_PER_CUT;
     delete piece.piecesPerCut;
     return piece;
   });

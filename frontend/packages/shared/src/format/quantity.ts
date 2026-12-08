@@ -1,3 +1,6 @@
+/** Dígitos por grupo de milhar. */
+const GROUP = 3;
+
 /** Formata decimais do banco sem perder precisão em ponto flutuante: `1234.50` vira `1.234,5 PL`. */
 export function displayQuantity(quantity: string, unit: string): string {
   const [whole, decimals = ""] = quantity.split(".");
@@ -12,11 +15,15 @@ function groupThousands(whole: string): string {
   const sign = whole.startsWith("-") ? "-" : "";
   const digits = whole.slice(sign.length);
   const groups: string[] = [];
-  for (let end = digits.length; end > 0; end -= 3) groups.unshift(digits.slice(Math.max(0, end - 3), end));
+  for (let end = digits.length; end > 0; end -= GROUP) groups.unshift(digits.slice(Math.max(0, end - GROUP), end));
   return sign + groups.join(".");
 }
 
 export const integerFormat = new Intl.NumberFormat("pt-BR");
+
+/** Percentual de [part] em [whole], com no máximo uma casa e sem o `%`: `33,3`. */
+export const shareOf = (part: number, whole: number) =>
+  ((100 * part) / whole).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 
 /** Inteiros grandes chegam como texto para não perder as últimas unidades. */
 export function displayInteger(value: string | number | bigint): string {

@@ -8,11 +8,9 @@ import erp.shared.kernel.Text
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.moneyText
-import java.math.BigDecimal
+import erp.shared.kernel.notFound
 import java.time.LocalDate
 import java.util.UUID
-
-private const val CHANNEL_NAME_MAX = 120
 
 enum class SaleStatus(override val key: String) : Keyed {
     CONFIRMED("confirmed"),
@@ -69,15 +67,23 @@ data class Sale(
     }
 
     /** Uma confirmação já gravada conserva o nome original do canal e continua repetível depois que o canal é desabilitado. */
-    fun ofChannel(previous: Sale?, currentName: (channelId: String) -> String, reference: (channelId: String) -> BigDecimal?): Sale {
+    fun ofChannel(previous: Sale?, currentName: (channelId: String) -> String, reference: (channelId: String) -> Money?): Sale {
         val id = checkNotNull(channelId) { "A confirmação sempre traz o canal" }
         return copy(
             channel = previous?.channel ?: currentName(id),
-            referencePrice = if (previous != null) previous.referencePrice else reference(id)?.let(Money::of),
+            referencePrice = if (previous != null) previous.referencePrice else reference(id),
         )
     }
 
     companion object {
+        /** A situação da venda gravada: a antiga fica antiga, a cancelada fica cancelada e a expedida por inteiro, expedida. */
+        fun status(legacy: Boolean, cancelled: Boolean, shipped: Int, quantity: Int): SaleStatus = when {
+            legacy -> SaleStatus.LEGACY
+            cancelled -> SaleStatus.CANCELLED
+            shipped == quantity -> SaleStatus.SHIPPED
+            else -> SaleStatus.CONFIRMED
+        }
+
         /**
          * Pedido de venda de um canal cadastrado em Custos ([channelId], obrigatório): a venda guarda o nome vigente dele
          * (veja [ofChannel]). Vendas antigas, de antes do cadastro de canais, ficam sem [channelId].
@@ -92,7 +98,7 @@ data class Sale(
             channelId: String?,
         ): Sale {
             val name = Text.clean(channel)
-            ensure(name.length in 1..CHANNEL_NAME_MAX) { "Confira o canal" }
+            ensure(name.length in 1..Limits.SALE_CHANNEL) { "Confira o canal" }
             ensure(!channelId.isNullOrBlank()) { "Escolha um canal de venda cadastrado" }
             return Sale(
                 id,
@@ -106,7 +112,7 @@ data class Sale(
         }
 
         private fun normalizedPrice(value: String): Money =
-            moneyText(value, Caps.UNIT_PRICE) { "Informe um preço com até duas casas decimais, até R$ 1 bilhão" }
+            moneyText(value, Caps.UNIT_PRICE) { "Informe um preço com até duas casas decimais, até ${Caps.text(Caps.UNIT_PRICE)}" }
     }
 }
 
@@ -151,6 +157,9 @@ data class ReturnRecord(val kind: ReturnKind, val date: LocalDate, val quantity:
         }
     }
 }
+
+/** A expedição [id] desta venda, entre as dela; outra chave é ausente. */
+fun List<SaleDispatch>.shipment(id: UUID): SaleDispatch = find { it.id == id } ?: notFound("Expedição ausente nesta venda")
 
 fun requireSameDispatch(existing: SaleDispatch, on: LocalDate, kits: Int) =
     ensureNoConflict(existing.date == on && existing.quantity == kits) { SALE_CONFLICT }

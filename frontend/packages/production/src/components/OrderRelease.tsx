@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { ApiError, refusalDetail } from "@erp/shared/api/http";
+import { ApiError, refusalDetail, Status } from "@erp/shared/api/http";
 import { formatDateTime } from "@erp/shared/format/dates";
 import { integerFormat } from "@erp/shared/format/quantity";
 import { routes } from "@erp/shared/navigation/routes";
@@ -9,7 +9,7 @@ import { releaseOrder } from "../api";
 import { lotUnit, releaseHeading, releaseText, type Order } from "../domain/order";
 
 function releaseFailure(error: unknown): string {
-  if (error instanceof ApiError && error.status === 409)
+  if (error instanceof ApiError && error.status === Status.CONFLICT)
     return "A reserva foi recusada. " + refusalDetail(error, "Confira o saldo disponível dos materiais no Estoque.");
   if (error instanceof ApiError && error.refused)
     return "A liberação foi recusada. " + refusalDetail(error, "Confira a OS atualizada.");

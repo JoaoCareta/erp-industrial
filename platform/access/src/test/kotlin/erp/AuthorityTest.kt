@@ -1,11 +1,22 @@
 package erp
 
 import erp.access.api.Permission
+import erp.access.api.UnitModule
 import erp.access.domain.Authority
 import erp.access.domain.Decision
+import erp.access.domain.OPERATIONS_ADMINISTRATION
+import erp.access.domain.PermissionCatalog
 import erp.access.domain.PersonRule
 import erp.access.domain.Sector
+import erp.access.domain.WorkUnit
+import erp.access.domain.groupWideOnly
+import erp.access.domain.opensUnprojected
+import erp.access.domain.visibleActions
+import erp.access.domain.wholeRecordsDenial
+import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.Shown
 import erp.shared.kernel.keyed
 import erp.shared.kernel.stored
 import org.junit.jupiter.api.Assertions.*
@@ -69,7 +80,7 @@ class AuthorityTest {
         assertFalse(grant.unrestricted)
         assertEquals(setOf("a"), grant.sectors)
         assertFalse(grant.allowsField(Permission.BOARD_COSTS, "a"))
-        assertEquals("A", actor.summary().single { it.moduleId == "board" }.scope)
+        assertEquals(Shown.Reach(listOf("A")), actor.summary().single { it.moduleId == "board" }.scope)
         assertEquals(actor.personal, actor.editableRules())
     }
 
@@ -137,5 +148,70 @@ class AuthorityTest {
         assertEquals(null, keyed<Decision>("DENY"))
         assertEquals("Chave desconhecida: DENY", assertThrows<IllegalStateException> { stored<Decision>("DENY") }.message)
         assertEquals("Chave desconhecida: null", assertThrows<IllegalStateException> { stored<Decision>(null) }.message)
+    }
+
+    @Test fun theWorkstationShowsAdvertisedActionsOrTheLegacyOnesWithAdministration() {
+        val managed = base.copy(personal = listOf(on("board.open")))
+        assertEquals(managed.advertised(), managed.visibleActions(listOf("pcp")))
+        val administrator = base.copy(administrator = true)
+        assertEquals(administrator.advertised(), administrator.visibleActions(listOf("pcp")))
+        val legacy = base.copy(managed = false)
+        assertEquals(listOf("pcp"), legacy.visibleActions(listOf("pcp")))
+        assertEquals(
+            listOf("pcp", OPERATIONS_ADMINISTRATION, Permission.ADMIN_OPEN.key),
+            legacy.copy(administrator = true).visibleActions(listOf("pcp")),
+        )
+    }
+
+    @Test fun aRouteWithoutProjectionNeedsTheWholeModuleWithEveryField() {
+        assertTrue(base.copy(managed = false).opensUnprojected("board"))
+        assertTrue(base.copy(administrator = true).opensUnprojected("unknown"))
+        assertFalse(base.copy(personal = listOf(on("board.open"))).opensUnprojected("unknown"))
+        assertTrue(base.copy(personal = listOf(on("planning.open"))).opensUnprojected("planning"))
+        assertFalse(base.copy(personal = listOf(on("planning.open", "a"))).opensUnprojected("planning"))
+        val fields = PermissionCatalog.modules.single { it.id == "board" }.fields.map { on(it.key.key) }
+        assertFalse(base.copy(personal = listOf(on("board.open")) + fields.drop(1)).opensUnprojected("board"))
+        assertTrue(base.copy(personal = listOf(on("board.open")) + fields).opensUnprojected("board"))
+    }
+
+    @Test fun withoutASectorTheGrantMustReachTheWholePlant() {
+        val some = base.copy(personal = listOf(on("board.open", "a"))).scope(Permission.BOARD_OPEN)
+        assertFalse(some.reaches(null))
+        assertTrue(some.reaches("a"))
+        assertFalse(some.reaches("b"))
+        val whole = base.copy(personal = listOf(on("board.open"))).scope(Permission.BOARD_OPEN)
+        assertTrue(whole.reaches(null))
+        assertTrue(whole.reaches("b"))
+    }
+
+    @Test fun catalogEditingShowsOnlyWhereTheWholeGroupMayEdit() {
+        fun plants(vararg ids: String) = ids.map(::PlantId)
+        fun unit(id: String, vararg actions: String) = WorkUnit(PlantId(id), id, "Grupo", actions.toList(), emptyList(), "UTC", true, "1")
+        val edit = Permission.ENGINEERING_EDIT.key
+        val publish = Permission.ENGINEERING_PUBLISH.key
+        val everywhere = listOf(unit("a", edit, publish, "board.open"), unit("b", edit, publish))
+        assertEquals(everywhere, groupWideOnly(everywhere, plants("a", "b")))
+        assertEquals(
+            listOf(listOf("board.open"), emptyList()),
+            groupWideOnly(everywhere, plants("a", "b", "c")).map { it.actions },
+        )
+        assertEquals(
+            listOf(listOf<String?>(publish, "board.open"), listOf(publish)),
+            groupWideOnly(listOf(unit("a", edit, publish, "board.open"), unit("b", publish)), plants("a", "b")).map { it.actions },
+        )
+        assertEquals(emptyList<WorkUnit>(), groupWideOnly(emptyList(), plants("a")))
+    }
+
+    /** Volta ao 10/10, 4.10: o que barra uma rota de unidade que devolve registros completos. */
+    @Test fun aWholeRecordRouteNeedsTheModuleOrTheAdministrator() {
+        val legacy = base.copy(managed = false)
+        assertEquals(null, legacy.wholeRecordsDenial(null))
+        assertThrows<DomainError.Forbidden> { base.wholeRecordsDenial(null) }
+        assertEquals(Permission.ADMIN_OPEN.key, base.wholeRecordsDenial(UnitModule.ADMINISTRATION))
+        assertEquals(Permission.ADMIN_OPEN.key, legacy.wholeRecordsDenial(UnitModule.ADMINISTRATION))
+        assertEquals(null, base.copy(administrator = true).wholeRecordsDenial(UnitModule.ADMINISTRATION))
+        assertEquals("planning", base.wholeRecordsDenial(UnitModule.PLANNING))
+        assertEquals(null, base.copy(personal = listOf(on("planning.open"))).wholeRecordsDenial(UnitModule.PLANNING))
+        assertEquals(null, legacy.wholeRecordsDenial(UnitModule.PLANNING))
     }
 }

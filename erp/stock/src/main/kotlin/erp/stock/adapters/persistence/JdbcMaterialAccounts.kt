@@ -4,13 +4,15 @@ import erp.engineering.api.MaterialReference
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
-import erp.shared.kernel.plain
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.stored
 import erp.stock.api.Movement
 import erp.stock.api.MovementKind
 import erp.stock.api.ReservationRelease
 import erp.stock.application.MaterialAccounts
 import erp.stock.application.NewMovement
+import erp.stock.domain.LedgerEntry
+import erp.stock.domain.ReservableAccount
 import erp.stock.domain.StockAccount
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
@@ -56,22 +58,49 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
     override fun lock(plant: PlantId, material: UUID) =
         db.query("select * from stock_account where plant_id=? and material_id=? for update", account, plant.value, material).singleOrNull()
 
-    override fun movements(plant: PlantId, material: UUID): List<Movement> = db.query(
-        """select m.request_id,m.quantity,m.occurred_at,m.kind,m.source_id,
-            coalesce(r.order_id,m.order_id) as order_id,m.report_id,r.request_id as receipt_id,r.display_actor as actor_name
-            from stock_movement m left join internal_receipt_author r on r.plant_id=m.plant_id and r.movement_id=m.request_id
-            where m.plant_id=? and m.material_id=? order by m.sequence_id""",
-        { row, _ ->
-            Movement(
-                row.getObject("request_id", UUID::class.java), row.getBigDecimal("quantity").plain(),
-                row.getObject("occurred_at", LocalDateTime::class.java).utc(), stored<MovementKind>(row.getString("kind")),
-                row.getObject("source_id", UUID::class.java), row.getObject("order_id", UUID::class.java),
-                row.getObject("report_id", UUID::class.java), row.getObject("receipt_id", UUID::class.java), row.getString("actor_name"),
+    override fun lockForReservation(plant: PlantId, materials: Collection<UUID>): Map<UUID, ReservableAccount> =
+        materials.sorted().chunked(IN_CHUNK).flatMap { chunk ->
+            val marks = chunk.joinToString(",") { "?" }
+            val units = db.query(
+                "select material_id,unit_id from stock_account where plant_id=? and material_id in ($marks) order by material_id for update",
+                { row, _ -> row.getObject(1, UUID::class.java) to row.getObject(2, UUID::class.java) },
+                plant.value,
+                *chunk.toTypedArray(),
             )
-        },
-        plant.value,
-        material,
-    )
+            val free = db.query(
+                """select material_id,sum(quantity) from (
+                    select material_id,quantity from stock_movement where plant_id=? and material_id in ($marks)
+                    union all
+                    select material_id,-(quantity - consumed - relinquished) from stock_reservation where plant_id=? and material_id in ($marks)
+                ) balance group by material_id""",
+                { row, _ -> row.getObject(1, UUID::class.java) to row.getBigDecimal(2) },
+                plant.value,
+                *chunk.toTypedArray(),
+                plant.value,
+                *chunk.toTypedArray(),
+            ).toMap()
+            units.map { (material, unit) -> material to ReservableAccount(unit, free[material] ?: BigDecimal.ZERO) }
+        }.toMap()
+
+    override fun keyed(plant: PlantId, material: UUID, keys: Collection<UUID>): List<LedgerEntry> {
+        val marks = keys.joinToString(",") { "?" }
+        return db.query(
+            """select request_id,kind,quantity,source_id from stock_movement where plant_id=? and material_id=?
+                and (request_id in ($marks) or source_id in ($marks))""",
+            { row, _ ->
+                LedgerEntry(
+                    row.getObject("request_id", UUID::class.java),
+                    stored<MovementKind>(row.getString("kind")),
+                    Quantity.of(row.getBigDecimal("quantity")),
+                    row.getObject("source_id", UUID::class.java),
+                )
+            },
+            plant.value,
+            material,
+            *keys.toTypedArray(),
+            *keys.toTypedArray(),
+        )
+    }
 
     override fun movementPage(plant: PlantId, material: UUID, before: Long?, limit: Int): List<Pair<Long, Movement>> = db.query(
         """select m.sequence_id,m.request_id,m.quantity,m.occurred_at,m.kind,m.source_id,
@@ -83,7 +112,7 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
             where m.plant_id=? and m.material_id=? and m.sequence_id<? order by m.sequence_id desc limit ?""",
         { row, _ ->
             row.getLong("sequence_id") to Movement(
-                row.getObject("request_id", UUID::class.java), row.getBigDecimal("quantity").plain(),
+                row.getObject("request_id", UUID::class.java), Quantity.of(row.getBigDecimal("quantity")),
                 row.getObject("occurred_at", LocalDateTime::class.java).utc(), stored<MovementKind>(row.getString("kind")),
                 row.getObject("source_id", UUID::class.java), row.getObject("order_id", UUID::class.java),
                 row.getObject("report_id", UUID::class.java), row.getObject("receipt_id", UUID::class.java), row.getString("actor_name"),
@@ -106,7 +135,7 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
 
     override fun releases(plant: PlantId, material: UUID): List<ReservationRelease> = db.query(
         "select order_id,relinquished from stock_reservation where plant_id=? and material_id=? and relinquished>0 order by order_id",
-        { row, _ -> ReservationRelease(row.getObject("order_id", UUID::class.java), row.getBigDecimal("relinquished").plain()) },
+        { row, _ -> ReservationRelease(row.getObject("order_id", UUID::class.java), Quantity.of(row.getBigDecimal("relinquished"))) },
         plant.value,
         material,
     )

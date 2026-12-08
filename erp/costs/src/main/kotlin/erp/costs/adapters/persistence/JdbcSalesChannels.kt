@@ -6,6 +6,7 @@ import erp.costs.domain.ChannelRates
 import erp.costs.domain.ChannelSettings
 import erp.costs.domain.SalesChannels
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
@@ -14,25 +15,37 @@ import java.util.UUID
 
 private fun ResultSet.amount(column: String) = getLong(column).takeUnless { wasNull() }
 
+private fun ResultSet.channel() = ChannelSettings(
+    getString("channel_id"),
+    getString("name"),
+    getBoolean("active"),
+    ChannelRates(amount("commission_bp"), amount("fixed_cents"), amount("payment_bp"), amount("tax_bp")),
+    amount("reference_cents"),
+    amount("fixed_override_cents"),
+)
+
 @Repository
 class JdbcSalesChannels(private val db: JdbcTemplate) : SalesChannelRepository {
     override fun stored(plant: PlantId, product: UUID?): List<ChannelSettings> = db.query(
         """select c.*,p.reference_cents,p.fixed_override_cents from sales_channel c
         left join product_channel_price p on p.plant_id=c.plant_id and p.channel_id=c.channel_id and p.product_id=?
         where c.plant_id=? order by c.name_key,c.channel_id""",
-        { row, _ ->
-            ChannelSettings(
-                row.getString("channel_id"),
-                row.getString("name"),
-                row.getBoolean("active"),
-                ChannelRates(row.amount("commission_bp"), row.amount("fixed_cents"), row.amount("payment_bp"), row.amount("tax_bp")),
-                row.amount("reference_cents"),
-                row.amount("fixed_override_cents"),
-            )
-        },
+        { row, _ -> row.channel() },
         product,
         plant.value,
     )
+
+    override fun listed(plant: PlantId, products: Collection<UUID>): Map<UUID, List<ChannelSettings>> =
+        products.chunked(IN_CHUNK).flatMap { chunk ->
+            db.query(
+                """select p.product_id,c.*,p.reference_cents,p.fixed_override_cents from product_channel_price p
+                join sales_channel c on c.plant_id=p.plant_id and c.channel_id=p.channel_id
+                where p.plant_id=? and p.product_id in (${chunk.joinToString(",") { "?" }})""",
+                { row, _ -> row.getObject("product_id", UUID::class.java) to row.channel() },
+                plant.value,
+                *chunk.toTypedArray(),
+            )
+        }.groupBy({ it.first }, { it.second })
 
     override fun lockState(plant: PlantId, channelId: String): Pair<String, Boolean>? = db.query(
         "select name,active from sales_channel where plant_id=? and channel_id=? for update",
@@ -73,6 +86,15 @@ class JdbcSalesChannels(private val db: JdbcTemplate) : SalesChannelRepository {
         product,
     ).singleOrNull()
 
+    override fun basePrices(plant: PlantId, products: Collection<UUID>): Map<UUID, Long> = products.chunked(IN_CHUNK).flatMap { chunk ->
+        db.query(
+            "select product_id,price_cents from product_base_price where plant_id=? and product_id in (${chunk.joinToString(",") { "?" }})",
+            { row, _ -> row.getObject(1, UUID::class.java) to row.getLong(2) },
+            plant.value,
+            *chunk.toTypedArray(),
+        )
+    }.toMap()
+
     override fun storeBasePrice(group: GroupId, plant: PlantId, product: UUID, cents: Long?) {
         if (cents == null) {
             db.update("delete from product_base_price where plant_id=? and product_id=?", plant.value, product)
@@ -88,7 +110,7 @@ class JdbcSalesChannels(private val db: JdbcTemplate) : SalesChannelRepository {
         }
     }
 
-    override fun activeTerms(plant: PlantId, products: Collection<UUID>): List<ChannelTerms> = products.chunked(250).flatMap { ids ->
+    override fun activeTerms(plant: PlantId, products: Collection<UUID>): List<ChannelTerms> = products.chunked(IN_CHUNK).flatMap { ids ->
         db.query(
             """select p.product_id,c.name,p.reference_cents,c.commission_bp from product_channel_price p
             join sales_channel c on c.plant_id=p.plant_id and c.channel_id=p.channel_id

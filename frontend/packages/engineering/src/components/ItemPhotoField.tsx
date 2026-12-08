@@ -2,13 +2,17 @@ import React, { useEffect, useId, useRef, useState } from "react";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import type { PhotoChange } from "../domain/catalog";
+
+/** 512 KiB, o teto da foto no back. */
+const PHOTO_MAX_BYTES = 524_288;
+
 import "../photo.css";
 
 const photoTypes = new Set(["image/png", "image/jpeg"]);
 
 function photoError(file: File): string {
   if (!photoTypes.has(file.type)) return "Escolha uma foto PNG ou JPEG.";
-  return file.size > 512 * 1024 ? "A foto deve ter até 512 KiB." : "";
+  return file.size > PHOTO_MAX_BYTES ? "A foto deve ter até 512 KiB." : "";
 }
 
 type Props = { path: string | null; change?: PhotoChange; onChange: (photo?: PhotoChange) => void };

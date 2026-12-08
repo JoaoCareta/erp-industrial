@@ -14,11 +14,14 @@ import erp.access.api.RecordScope
 import erp.access.domain.AuditAction
 import erp.access.domain.Authority
 import erp.access.domain.DEFAULT_TIME_ZONE
-import erp.access.domain.OPERATIONS_ADMINISTRATION
 import erp.access.domain.PermissionCatalog
+import erp.access.domain.PlantUnit
+import erp.access.domain.RevisionFacts
 import erp.access.domain.TeamMember
 import erp.access.domain.WorkContext
 import erp.access.domain.WorkUnit
+import erp.access.domain.groupWideOnly
+import erp.access.domain.visibleActions
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
@@ -45,46 +48,40 @@ class WorkContextQuery(private val policies: PolicyRepository, private val accou
             denials.record(actor, AuditAction.CONTEXT_READ.key, "login")
             forbidden()
         }
-        val units = accounts.units(account).map { unit ->
-            val plant = PlantId(unit.id)
-            val person = checkNotNull(policies.load(account, plant)) { "Conta fora do grupo da fábrica $plant" }
-            val actions = if (person.managed) {
-                person.advertised()
-            } else {
-                accounts.legacyActions(account, plant) +
-                    if (person.administrator) listOf(OPERATIONS_ADMINISTRATION, Permission.ADMIN_OPEN.key) else emptyList()
-            }
-            val team = person.scope(Permission.TEAM_OPEN)
-            person.group to WorkUnit(
-                unit.id,
-                unit.name,
-                unit.groupName,
-                actions,
-                person.sectors.filter { team.allows(it.id) },
-                unit.timeZone,
-                person.managed,
-                person.revision(plant, policies.memberships(plant, person)),
-            )
+        val units = accounts.units(account)
+        val plants = units.map { it.id }
+        val authorities = policies.authorities(account, plants)
+        val legacy = accounts.legacyActions(account, authorities.filterValues { !it.managed }.keys)
+        val facts = policies.memberships(authorities)
+        val listed = units.map { unit ->
+            val person = checkNotNull(authorities[unit.id]) { "Conta fora do grupo da fábrica ${unit.id}" }
+            person.group to unit(unit, person, legacy, facts)
         }
-        return WorkContext(account, groupWideOnlyEverywhere(units))
+        return WorkContext(account, groupWideOnlyEverywhere(listed))
     }
 
-    /** Catálogo e fichas valem para o grupo: a tela só oferece editar e publicar a quem pode em todas as unidades dele. */
+    private fun unit(unit: PlantUnit, person: Authority, legacy: Map<PlantId, List<String>>, facts: Map<PlantId, RevisionFacts>): WorkUnit {
+        val plant = unit.id
+        val actions = person.visibleActions(legacy[plant].orEmpty())
+        val team = person.scope(Permission.TEAM_OPEN)
+        return WorkUnit(
+            unit.id,
+            unit.name,
+            unit.groupName,
+            actions,
+            person.sectors.filter { team.allows(it.id) },
+            unit.timeZone,
+            person.managed,
+            person.revision(plant, facts[plant].orEmpty()),
+        )
+    }
+
+    /** As unidades da conta são todas do grupo dela. */
     private fun groupWideOnlyEverywhere(units: List<Pair<GroupId, WorkUnit>>): List<WorkUnit> {
-        val byGroup = units.groupBy({ it.first }, { it.second })
-        return units.map { (group, unit) ->
-            val peers = byGroup.getValue(group).associateBy { it.id }
-            val plants = accounts.plants(group).map { it.value }
-            unit.copy(
-                actions = unit.actions.filter { action ->
-                    action !in GROUP_WIDE_ACTIONS || plants.all { peers[it]?.actions?.contains(action) == true }
-                },
-            )
-        }
+        val group = units.firstOrNull()?.first ?: return emptyList()
+        return groupWideOnly(units.map { it.second }, accounts.plants(group))
     }
 }
-
-private val GROUP_WIDE_ACTIONS = setOf(Permission.ENGINEERING_EDIT.key, Permission.ENGINEERING_PUBLISH.key)
 
 /** Integrantes do setor. Os nomes são um campo protegido (`team.data.people`) do mesmo setor. */
 @Service

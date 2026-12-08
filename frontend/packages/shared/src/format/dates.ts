@@ -1,3 +1,9 @@
+const ISO_DATE_LENGTH = 10;
+const DAYS_PER_WEEK = 7;
+/** A quinta-feira, que decide o ano da semana ISO. */
+const THURSDAY = 4;
+const DAY_MS = 86_400_000;
+
 /** Fuso usado quando a unidade não informa o seu. */
 export const DEFAULT_TIME_ZONE = "America/Sao_Paulo";
 
@@ -20,7 +26,7 @@ export function currentWeek(timeZone: string, now = new Date()): { from: string;
   const end = new Date(todayIn(timeZone, now) + "T00:00:00Z");
   const start = new Date(end);
   start.setUTCDate(end.getUTCDate() - end.getUTCDay());
-  const civil = (date: Date) => date.toISOString().slice(0, 10);
+  const civil = (date: Date) => date.toISOString().slice(0, ISO_DATE_LENGTH);
   return { from: civil(start), until: civil(end) };
 }
 
@@ -34,11 +40,11 @@ export function withinYear(from: string, until: string): boolean {
 /** Semana ISO `semana/ano`. A semana pertence ao ano da sua quinta-feira. */
 export function isoWeek(date: string): string {
   const thursday = new Date(date + "T00:00:00Z");
-  const weekday = thursday.getUTCDay() || 7;
-  thursday.setUTCDate(thursday.getUTCDate() + 4 - weekday);
+  const weekday = thursday.getUTCDay() || DAYS_PER_WEEK;
+  thursday.setUTCDate(thursday.getUTCDate() + THURSDAY - weekday);
   const year = thursday.getUTCFullYear();
   const firstDay = new Date(Date.UTC(year, 0, 1));
-  const week = 1 + Math.floor((thursday.getTime() - firstDay.getTime()) / (7 * 86400000));
+  const week = 1 + Math.floor((thursday.getTime() - firstDay.getTime()) / (DAYS_PER_WEEK * DAY_MS));
   return week + "/" + year;
 }
 

@@ -17,12 +17,20 @@ from xml.etree import ElementTree
 
 from modules import ROOT, junit_reports
 
-SECTIONS = ("## Telas e ações", "## Rotas", "## Regras de negócio", "## Fatos publicados")
+ROUTES, FACTS = "## Rotas", "## Fatos publicados"
+SECTIONS = ("## Telas e ações", ROUTES, "## Regras de negócio", FACTS)
 OUTSIDE = {"README.md", "telas-producao.md"}
 CODE = re.compile(r"`([^`]+)`")
 # `*` é a rota de erro do Spring (`* /error`), que aceita todo método.
 ROUTE = re.compile(r"(GET|POST|PUT|PATCH|DELETE|\*) (/\S+)")
 JUNIT = re.compile(r"([\w$.]+)#(\w+)\(\)")
+# Pacote do dono (erp.<contexto>.…) → arquivo do mapa; o resto (a base comum, o Spring) é da plataforma.
+CONTEXTS = {"access": "acesso.md", "engineering": "engenharia.md", "stock": "estoque.md", "production": "producao.md",
+            "purchasing": "compras.md", "planning": "planejamento.md", "outsourcing": "terceiros.md", "costs": "custos.md",
+            "sales": "vendas.md", "dashboard": "painel.md"}
+NEW_ROW = "| `{}` | **a descrever** | **a descrever** | **sem prova** |"
+NEW_ROWS = {"rota": ROUTES, "fato": FACTS}
+PORTRAIT = Path("erp/app/src/test/resources/contract/system-portrait.txt")
 SCREEN = re.compile(r"(\S+\.(?:spec|test)\.tsx?) › (.+)")
 
 
@@ -109,8 +117,8 @@ def places(section, row, pages):
     routes = [" ".join(code.split()).split("?")[0] for code in CODE.findall(row.get("Rota", ""))]
     label = re.split(r" › | \(", row.get("Tela", ""))[0].strip()
     return {
-        "rota": [key for key in routes if ROUTE.fullmatch(key)] if section == "## Rotas" else [],
-        "fato": [simple(code) for code in CODE.findall(row.get("Fato", ""))[:1]] if section == "## Fatos publicados" else [],
+        "rota": [key for key in routes if ROUTE.fullmatch(key)] if section == ROUTES else [],
+        "fato": [simple(code) for code in CODE.findall(row.get("Fato", ""))[:1]] if section == FACTS else [],
         "permissão": CODE.findall(row.get("Ações", "") + row.get("Campos protegidos", "")),
         "página": [pages[label]] if section == "## Telas e ações" and label in pages else [],
     }
@@ -139,14 +147,13 @@ def coverage_gaps(expected, found):
     return sorted(gaps)
 
 
-def check(root=ROOT):
-    root = Path(root)
-    expected = portrait(root / "erp/app/src/test/resources/contract/system-portrait.txt")
+def mapped(root):
+    """O que o retrato e o menu esperam, onde o mapa põe cada item e as linhas de tabela de cada arquivo."""
+    expected = portrait(root / PORTRAIT)
     menu = (root / "frontend/packages/app/src/menu.ts").read_text(encoding="utf-8")
     pages = {label: f"{page} ({label})" for page, label in re.findall(r'page:\s*"(\w+)",\s*label:\s*"([^"]+)"', menu)}
     expected["página"] = set(pages.values())
-    cases = test_cases(root)
-    found, gaps = defaultdict(lambda: defaultdict(set)), []
+    found, table = defaultdict(lambda: defaultdict(set)), []
     for path in sorted((root / "docs/comportamento").glob("*.md")):
         if path.name in OUTSIDE:
             continue
@@ -154,12 +161,61 @@ def check(root=ROOT):
             for kind, keys in places(section, row, pages).items():
                 for key in keys:
                     found[kind][key].add(path.name)
-            gaps += proof_gaps(path, number, row, cases)
-    return coverage_gaps(expected, found) + gaps
+            table.append((path, number, row))
+    return expected, found, table
+
+
+def check(root=ROOT):
+    root = Path(root)
+    cases = test_cases(root)
+    expected, found, table = mapped(root)
+    return coverage_gaps(expected, found) + [gap for path, number, row in table for gap in proof_gaps(path, number, row, cases)]
+
+
+def owners(root):
+    """Rota e fato do retrato → arquivo do mapa do contexto dono, pelo pacote da classe."""
+    files = {}
+    for line in (root / PORTRAIT).read_text(encoding="utf-8").splitlines():
+        kind, value, *rest = line.split("|") + [""]
+        key = {"route": ("rota", " ".join(value.split())), "event": ("fato", simple(value))}.get(kind)
+        if key:
+            owner = re.match(r"erp\.(\w+)\.", rest[0] if kind == "route" else value)
+            files[key] = CONTEXTS.get(owner[1] if owner else "", "plataforma.md")
+    return files
+
+
+def append_row(path, section, row):
+    """Põe [row] no fim da primeira tabela de [section]."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    end = lines.index(section) + 1
+    while not lines[end].startswith("|"):
+        end += 1
+    while end < len(lines) and lines[end].startswith("|"):
+        end += 1
+    lines.insert(end, row)
+    path.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8", newline="\n")
+
+
+def write(root=ROOT):
+    """Linha nova, para descrever e provar, de cada rota e fato do retrato que o mapa não tem, no arquivo do contexto dono.
+    Devolve o que gravou e as lacunas que ficam com quem implementa: permissão, página e item repetido."""
+    root = Path(root)
+    expected, found, _ = mapped(root)
+    files, written = owners(root), []
+    for kind, section in NEW_ROWS.items():
+        for key in sorted(expected[kind] - found[kind].keys()):
+            append_row(root / "docs/comportamento" / files[kind, key], section, NEW_ROW.format(key))
+            written.append(f"{files[kind, key]}: {kind} {key} (descreva e prove)")
+    return written + coverage_gaps(*mapped(root)[:2])
 
 
 def main():
-    argparse.ArgumentParser(description=__doc__.splitlines()[0]).parse_args()
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--write", action="store_true", help="acrescenta a linha de cada rota e fato novo do retrato")
+    if parser.parse_args().write:
+        for line in write():
+            print(line)
+        return
     gaps = check()
     for gap in gaps:
         print(gap)

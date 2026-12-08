@@ -2,6 +2,7 @@ import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { AppShell as Workspace } from "../packages/app/src/AppShell";
+import { checkNotNull } from "./support/checkNotNull";
 
 const grants = ["production.read", "production.create", "production.release"];
 const product = { productId: "toy", code: "CAR", name: "Carrinho de madeira", version: 1 };
@@ -212,12 +213,13 @@ test("UI-OS criar e liberar a ordem de 100 kits confirma a reserva de 30 placas"
     if (path === catalog) return [{ ...product, version: 2 }, product];
     if (init.method === "PUT" && !path.endsWith("/release")) {
       expect(JSON.parse(String(init.body))).toEqual({ productId: "toy", version: 1, quantity: 100 });
-      saved = { ...draft, id: path.split("/").pop()! };
+      saved = { ...draft, id: checkNotNull(path.split("/").pop(), "ordem na rota") };
     }
     if (path.endsWith("/release")) {
-      expect(path).toBe(base + "/" + saved!.id + "/release");
+      const order = checkNotNull(saved, "ordem criada");
+      expect(path).toBe(base + "/" + order.id + "/release");
       releaseCount++;
-      return { ...saved!, status: "released", releasedAt: released.releasedAt };
+      return { ...order, status: "released", releasedAt: released.releasedAt };
     }
     return saved;
   });
@@ -394,14 +396,14 @@ test("dois acionamentos antes da resposta enviam uma só criação e liberação
     });
   });
   await newOrder();
-  const form = screen.getByRole("button", { name: "Criar OS" }).closest("form")!;
+  const form = checkNotNull(screen.getByRole("button", { name: "Criar OS" }).closest("form"), "formulário");
   await act(async () => {
     fireEvent.submit(form);
     fireEvent.submit(form);
   });
   expect(puts).toHaveLength(1);
   // A delayed reply must leave a newer intent belonging to this same tab intact.
-  const key = sessionStorage.key(0)!;
+  const key = checkNotNull(sessionStorage.key(0), "intenção guardada");
   sessionStorage.setItem(key, JSON.stringify({ id: "subsequent" }));
   await act(async () => finishCreate(draft));
   expect(sessionStorage.getItem(key)).toContain("subsequent");

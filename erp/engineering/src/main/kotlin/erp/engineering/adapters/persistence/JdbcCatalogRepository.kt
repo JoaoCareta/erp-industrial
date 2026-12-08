@@ -20,7 +20,7 @@ import erp.engineering.domain.PhotoContent
 import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
 import erp.shared.kernel.GroupId
-import erp.shared.kernel.conflict
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.stored
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.dao.DuplicateKeyException
@@ -36,9 +36,10 @@ import java.util.UUID
 @Repository
 class JdbcCatalogRepository(private val db: JdbcTemplate) : CatalogRepository {
     private val mapper = RowMapper { row, _ ->
+        val kind = stored<Kind>(row.getString("kind"))
         Item(
             row.getObject("id", UUID::class.java),
-            stored<Kind>(row.getString("kind")),
+            kind,
             ItemInput(
                 row.getString("code"),
                 row.getString("name"),
@@ -46,7 +47,7 @@ class JdbcCatalogRepository(private val db: JdbcTemplate) : CatalogRepository {
                 row.getBoolean("active"),
                 row.getObject("category_id", UUID::class.java),
                 row.getObject("unit_id", UUID::class.java),
-                if (row.getString("kind") == Kind.MATERIAL.key) row.getBoolean("is_subproduct") else null,
+                kind.subproduct(row.getBoolean("is_subproduct")),
             ),
         )
     }
@@ -56,6 +57,17 @@ class JdbcCatalogRepository(private val db: JdbcTemplate) : CatalogRepository {
 
     override fun find(group: GroupId, id: UUID, kind: Kind): Item? =
         db.query("select * from item where group_id=? and id=? and kind=?", mapper, group.value, id, kind.key).firstOrNull()
+
+    override fun found(group: GroupId, ids: Collection<UUID>): List<Item> = ids.chunked(IN_CHUNK).flatMap { chunk ->
+        db.query(
+            "select * from item where group_id=? and id in (${chunk.joinToString(",") {
+                "?"
+            }})",
+            mapper,
+            group.value,
+            *chunk.toTypedArray(),
+        )
+    }
 
     override fun lock(group: GroupId, id: UUID, kind: Kind): Item? =
         db.query("select * from item where group_id=? and id=? and kind=? for update", mapper, group.value, id, kind.key).firstOrNull()
@@ -86,11 +98,10 @@ class JdbcCatalogRepository(private val db: JdbcTemplate) : CatalogRepository {
         false
     }
 
-    private fun uniqueCode(write: () -> Int) {
-        try {
-            write()
-        } catch (_: DuplicateKeyException) {
-            conflict("Código já cadastrado")
-        }
+    private fun uniqueCode(write: () -> Int): Boolean = try {
+        write()
+        true
+    } catch (_: DuplicateKeyException) {
+        false
     }
 }

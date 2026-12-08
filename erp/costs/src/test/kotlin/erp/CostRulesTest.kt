@@ -1,5 +1,6 @@
 package erp
 
+import erp.costs.api.SaleTerms
 import erp.costs.domain.ChannelChange
 import erp.costs.domain.ChannelRates
 import erp.costs.domain.ChannelSettings
@@ -19,11 +20,17 @@ import erp.costs.domain.RoutedMaterial
 import erp.costs.domain.SalesChannels
 import erp.costs.domain.StageCost
 import erp.costs.domain.StageRate
+import erp.production.api.BoardAmount
+import erp.production.api.ProtectedField
+import erp.shared.kernel.BasisPoints
 import erp.shared.kernel.Caps
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.Shown
+import erp.shared.kernel.UnitCost
+import erp.shared.kernel.plain
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -36,6 +43,7 @@ import org.junit.jupiter.api.assertThrows
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.KotlinModule
 import java.math.BigDecimal
+import java.time.Instant
 import java.util.UUID
 
 /** Simulação de preço do kit e estimativa do custo interno, sem banco. */
@@ -49,7 +57,7 @@ class CostRulesTest {
     private val mdf = RoutedMaterial(UUID.randomUUID(), "MDF", "PL", Quantity.of(BigDecimal("0.5")))
     private val glue = RoutedMaterial(UUID.randomUUID(), "Cola", "g", Quantity.of(BigDecimal("0.25")))
     private val prices = mapOf(mdf.materialId to BigDecimal("10"), glue.materialId to BigDecimal("4"))
-    private val minutes = mapOf("Corte" to BigDecimal("3"), "Pintura" to BigDecimal("1.5"))
+    private val minutes = mapOf("Corte" to Quantity.of(BigDecimal("3")), "Pintura" to Quantity.of(BigDecimal("1.5")))
     private val shop = Estimate(
         "average",
         listOf(StageRate("Corte", rate = "60"), StageRate("Pintura", rate = "40")),
@@ -66,16 +74,22 @@ class CostRulesTest {
 
     private fun invalid(block: () -> Unit) = assertThrows<DomainError.Invalid>(block)
 
+    private fun reais(text: String) = Money.of(text.toBigDecimal())
+
+    /** Volta ao 10/10, 9.4: o custo unitário chega tipado de Compras e do Estoque; a compra vale antes do inventário inicial. */
     @Test fun priceDividesDirectCostPlusFeeByWhatTheChannelLeaves() {
         assertEquals(
             Quote(
-                listOf(CostLine("MDF", "0.5", "PL", "10.00", "5.00"), CostLine("Cola", "0.25", "g", "4.00", "1.00")),
-                listOf(StageCost("Corte", "3", "60", "3.00"), StageCost("Pintura", "1.5", "40", "1.00")),
-                "average", "1.00", "Loja", "6.00", "4.00", "11.00", "15.00",
+                listOf(
+                    CostLine("MDF", "0.5", "PL", reais("10.00"), reais("5.00")),
+                    CostLine("Cola", "0.25", "g", reais("4.00"), reais("1.00")),
+                ),
+                listOf(StageCost("Corte", "3", "60", reais("3.00")), StageCost("Pintura", "1.5", "40", reais("1.00"))),
+                "average", reais("1.00"), "Loja", reais("6.00"), reais("4.00"), reais("11.00"), reais("15.00"),
             ),
             quote(),
         )
-        assertEquals("120000.00", quote(shop.copy(commission = "50", tax = "25", margin = "24.99")).price)
+        assertEquals(reais("120000.00"), quote(shop.copy(commission = "50", tax = "25", margin = "24.99")).price)
         assertEquals(" x ", quote(shop.copy(channel = " x ")).channel)
         quote(shop.copy(channel = "x".repeat(120)))
     }
@@ -97,6 +111,24 @@ class CostRulesTest {
         }
         assertEquals(CostFields.ALL, CostFields.of(scope(legacy = true)))
         assertEquals(CostFields(costs = false, prices = true, margin = false), CostFields.of(scope(legacy = false)))
+        assertEquals(CostFields(costs = false, prices = true, margin = false), CostFields.informed(scope(legacy = false)))
+        assertNull(CostFields.informed(scope(legacy = true)))
+        assertEquals(7L, CostFields(costs = false, prices = true, margin = false).price(7L))
+        assertNull(CostFields(costs = true, prices = false, margin = true).price(7L))
+    }
+
+    /** Volta ao 10/10, 4.10: o quadro mostra a estimativa da OS e, de cada canal, a referência e a comissão gravadas. */
+    @Test fun theBoardShowsTheEstimateAndTheStoredChannelTerms() {
+        assertEquals(
+            BoardAmount(ProtectedField.COSTS, Shown.Label.EstimatedCost, Shown.Reais(Money.of(BigDecimal("12.50")))),
+            SalesChannels.estimatedCost(BigDecimal("12.50")),
+        )
+        val reference = BoardAmount(ProtectedField.PRICES, Shown.Label.ReferencePrice("Loja"), Shown.Reais(Money.of(BigDecimal("19.90"))))
+        val commission = BoardAmount(ProtectedField.MARGIN, Shown.Label.Commission("Loja"), Shown.Percent(BigDecimal("12.50")))
+        assertEquals(listOf(reference, commission), SalesChannels.boardTerms("Loja", BigDecimal("1990"), BigDecimal("1250")))
+        assertEquals(listOf(reference), SalesChannels.boardTerms("Loja", BigDecimal("1990"), null))
+        assertEquals(listOf(commission), SalesChannels.boardTerms("Loja", null, BigDecimal("1250")))
+        assertEquals(emptyList<BoardAmount>(), SalesChannels.boardTerms("Loja", null, null))
     }
 
     @Test fun hiddenFieldsLeaveOnlyTheRecipe() {
@@ -108,14 +140,14 @@ class CostRulesTest {
         )
         assertEquals("Loja" to "average", hidden.channel to hidden.method)
         val noMargin = quote(visible = CostFields(costs = true, prices = true, margin = false))
-        assertEquals("11.00" to null, noMargin.direct to noMargin.price)
+        assertEquals(reais("11.00") to null, noMargin.direct to noMargin.price)
         assertEquals(null, quote(visible = CostFields(costs = true, prices = false, margin = true)).price)
     }
 
     @Test fun withoutChannelTheSimulationIsOnlyIndustrial() {
         val industrial = shop.copy(channel = null, commission = null, tax = null, margin = null, fixedFee = "0")
         assertEquals("" to null, quote(industrial).let { it.channel to it.price })
-        assertEquals("11.00", quote(industrial).direct)
+        assertEquals(reais("11.00"), quote(industrial).direct)
         invalid { quote(industrial.copy(fixedFee = "1")) }
         invalid { quote(industrial.copy(commission = "1")) }
         invalid { quote(industrial.copy(tax = "1")) }
@@ -159,8 +191,6 @@ class CostRulesTest {
         // Auditoria N6: tetos de negócio na estimativa e no custo total; zero só sem consumo.
         InternalCost.estimate(InternalEstimate("1000000000", "Ficha"))
         invalid { InternalCost.estimate(InternalEstimate("1000000000.01", "Ficha")) }
-        assertEquals("100000000000.00", InternalCost.total("100000000000").toString())
-        invalid { InternalCost.total("100000000000.01") }
         val open = InternalCost(BigDecimal.ONE, "Ficha", null)
         assertTrue(open.finalizes(Money.ZERO))
         invalid { open.finalizes(Money.ZERO, consumed = true) }
@@ -169,57 +199,79 @@ class CostRulesTest {
         val basis = InternalCost(BigDecimal("1.50"), "Ficha", null)
         basis.requireSameEstimate(BigDecimal("1.5"), "Ficha")
         assertThrows<DomainError.Conflict> { basis.requireSameEstimate(BigDecimal("1.5"), "Outra") }
-        assertEquals(Money.of(BigDecimal("12.34")), InternalCost.total("12.34"))
-        assertEquals("12.30", InternalCost.total("12.3").toString())
     }
 
     @Test fun valuationReportsEstimateFinalCostAndRemainder() {
         val valuation = InternalCost.value(InternalCost(BigDecimal("2.50"), "Ficha", Money.of(BigDecimal("100"))), 4, 1, emptyList())
         with(valuation) {
-            assertEquals(listOf("2.50", "Ficha", "100.00", "25.00"), listOf(estimatedUnitCost, estimateSource, finalTotal, finalUnitCost))
-            assertEquals(listOf("10.00", "90.00", "4", "100.00"), listOf(provisionalValue, adjustment, remainingQuantity, remainingValue))
+            assertEquals(
+                listOf(reais("2.50"), "Ficha", reais("100.00"), reais("25.00")),
+                listOf(estimatedUnitCost, estimateSource, finalTotal, finalUnitCost),
+            )
+            assertEquals(
+                listOf(reais("10.00"), reais("90.00"), "4", reais("100.00")),
+                listOf(provisionalValue, adjustment, remainingQuantity, remainingValue),
+            )
         }
         assertEquals(4 to 1, valuation.received to valuation.lost)
         val unknown = InternalCost.value(null, 2, 0, emptyList())
         with(unknown) {
             assertEquals(
-                listOf(null, null, null, null, "0.00", "0.00"),
+                listOf(null, null, null, null, Money.ZERO, Money.ZERO),
                 listOf(estimatedUnitCost, estimateSource, finalTotal, finalUnitCost, provisionalValue, lossValue),
             )
         }
+    }
+
+    /** Volta ao 10/10, 9.4: os valores da valoração são `Money` e saem no JSON com o mesmo texto de antes, duas casas. */
+    @Test fun valuationTravelsWithTwoDecimalsInEveryAmount() {
+        val use = LotUse(UUID(0, 1), UUID(0, 2), UUID(0, 3), Quantity.of("3".toBigDecimal()))
+        val closed = InternalCost.value(InternalCost("1.25".toBigDecimal(), "Ensaio", Money.of("11".toBigDecimal())), 10, 2, listOf(use))
+        assertEquals(
+            """{"estimatedUnitCost":"1.25","estimateSource":"Ensaio","finalTotal":"11.00","finalUnitCost":"1.10","received":10,""" +
+                """"lost":2,"provisionalValue":"12.50","adjustment":"-1.50","remainingQuantity":"7","remainingValue":"7.70",""" +
+                """"consumptions":[{"orderId":"00000000-0000-0000-0000-000000000001","reportId":"00000000-0000-0000-0000-000000000002",""" +
+                """"movementId":"00000000-0000-0000-0000-000000000003","quantity":"3","value":"3.30","adjustment":"-0.45"}],""" +
+                """"lossValue":"0.00"}""",
+            json.writeValueAsString(closed),
+        )
+        assertEquals(
+            """{"estimatedUnitCost":null,"estimateSource":null,"finalTotal":null,"finalUnitCost":null,"received":0,"lost":0,""" +
+                """"provisionalValue":"0.00","adjustment":"0.00","remainingQuantity":"0","remainingValue":"0.00","consumptions":[],""" +
+                """"lossValue":"0.00"}""",
+            json.writeValueAsString(InternalCost.value(null, 0, 0, emptyList())),
+        )
     }
 
     @Test fun internalCostSpreadsTheFinalTotalOverApprovedUnits() {
         val basis = InternalCost("1.25".toBigDecimal(), "Ensaio", null)
         val uses = listOf(LotUse(id(), id(), id(), Quantity.of("3".toBigDecimal())))
         val provisional = InternalCost.value(basis, 10, 2, uses)
-        assertEquals("12.50", provisional.provisionalValue)
-        assertEquals("3.75", provisional.consumptions.single().value)
+        assertEquals(reais("12.50"), provisional.provisionalValue)
+        assertEquals(reais("3.75"), provisional.consumptions.single().value)
         assertEquals("3", provisional.consumptions.single().quantity)
-        assertEquals("8.75", provisional.remainingValue)
+        assertEquals(reais("8.75"), provisional.remainingValue)
 
         val closed = InternalCost.value(basis.copy(total = Money.of("20".toBigDecimal())), 10, 2, uses)
-        assertEquals("2.00", closed.finalUnitCost)
-        assertEquals("6.00", closed.consumptions.single().value)
-        assertEquals("2.25", closed.consumptions.single().adjustment)
-        assertEquals("0.00", closed.lossValue)
-        assertEquals("20.00", InternalCost.value(basis.copy(total = Money.of("20".toBigDecimal())), 0, 4, emptyList()).lossValue)
+        assertEquals(reais("2.00"), closed.finalUnitCost)
+        assertEquals(reais("6.00"), closed.consumptions.single().value)
+        assertEquals(reais("2.25"), closed.consumptions.single().adjustment)
+        assertEquals(Money.ZERO, closed.lossValue)
+        assertEquals(reais("20.00"), InternalCost.value(basis.copy(total = Money.of("20".toBigDecimal())), 0, 4, emptyList()).lossValue)
 
         assertTrue(basis.finalizes(Money.of(BigDecimal.TEN)))
         assertFalse(basis.copy(total = Money.of(BigDecimal.TEN)).finalizes(Money.of("10.0".toBigDecimal())))
         assertThrows<DomainError.Conflict> { basis.copy(total = Money.of(BigDecimal.TEN)).finalizes(Money.of(BigDecimal.ONE)) }
-        assertThrows<DomainError.Invalid> { InternalCost.total("1.234") }
-        assertThrows<DomainError.Invalid> { InternalCost.total(null) }
         assertThrows<DomainError.Conflict> { basis.requireSameEstimate("1.26".toBigDecimal(), "Ensaio") }
     }
 
     @Test fun quoteLeavesThePriceOpenWithoutPurchasesAndRejectsFullDeductions() {
         val material = RoutedMaterial(id(), "MDF", "PL", Quantity.of("0.5".toBigDecimal()))
         val estimate = Estimate("average", listOf(StageRate("Corte", rate = "60")), "1", "Loja", "10", "5", "5")
-        val minutes = mapOf("Corte" to "3".toBigDecimal())
+        val minutes = mapOf("Corte" to Quantity.of("3".toBigDecimal()))
         val open = CostSimulation.quote(listOf(material), listOf("Corte"), minutes, estimate, emptyMap(), CostFields.ALL)
         assertNull(open.price)
-        assertEquals("3.00", open.labor)
+        assertEquals(reais("3.00"), open.labor)
         val priced = CostSimulation.quote(
             listOf(material),
             listOf("Corte"),
@@ -228,11 +280,15 @@ class CostRulesTest {
             mapOf(material.materialId to BigDecimal.TEN),
             CostFields.ALL,
         )
-        assertEquals("9.00", priced.direct)
-        assertEquals("11.25", priced.price)
+        assertEquals(reais("9.00"), priced.direct)
+        assertEquals(reais("11.25"), priced.price)
         assertThrows<DomainError.Invalid> {
             CostSimulation.quote(listOf(material), listOf("Corte", "Pintura"), minutes, estimate, emptyMap(), CostFields.ALL)
         }
+        val full = assertThrows<DomainError.Invalid> {
+            CostSimulation.quote(listOf(material), listOf("Corte"), minutes, estimate.copy(margin = "90"), emptyMap(), CostFields.ALL)
+        }
+        assertEquals("As deduções do canal devem ficar abaixo de 100%", full.message)
         assertThrows<DomainError.Invalid> {
             CostSimulation.quote(listOf(material), listOf("Corte"), minutes, estimate.copy(margin = "85"), emptyMap(), CostFields.ALL)
         }
@@ -240,11 +296,9 @@ class CostRulesTest {
 
     @Test fun aPurchasePricesTheMaterialBeforeItsOpeningCost() {
         val (bought, opened, missing) = List(3) { id() }
-        val prices = CostSimulation.prices(
-            mapOf(bought to "14".toBigDecimal()),
-            mapOf(bought to "9.00".toBigDecimal(), opened to "35.90".toBigDecimal()),
-        )
-        assertEquals(mapOf(bought to "14".toBigDecimal(), opened to "35.90".toBigDecimal()), prices)
+        fun cost(text: String) = UnitCost.of(text.toBigDecimal())
+        val prices = CostSimulation.prices(mapOf(bought to cost("14")), mapOf(bought to cost("9.00"), opened to cost("35.90")))
+        assertEquals(mapOf(bought to "14", opened to "35.9"), prices.mapValues { it.value.plain() })
         assertNull(prices[missing])
     }
 
@@ -260,6 +314,39 @@ class CostRulesTest {
         SalesChannels.requireValidId(custom)
         invalid { SalesChannels.requireValidId("amazon") }
         invalid { SalesChannels.requireValidId(custom.uppercase()) }
+    }
+
+    /** Volta ao 10/10, 4.7: só o canal habilitado vende; o inicial ainda sem linha gravada nasce desabilitado. */
+    @Test fun onlyAnEnabledChannelSells() {
+        assertEquals("Feira", SalesChannels.sellingName(custom, "Feira" to true))
+        assertEquals("Shopee BR", SalesChannels.sellingName("shopee", "Shopee BR" to true))
+        assertEquals("Canal de venda desabilitado", invalid { SalesChannels.sellingName("shopee", null) }.message)
+        invalid { SalesChannels.sellingName("ml", "Mercado Livre" to false) }
+        assertEquals("Canal não encontrado", assertThrows<DomainError.NotFound> { SalesChannels.sellingName(custom, null) }.message)
+    }
+
+    /** Volta ao 10/10, 4.7: o preço base é positivo, em centavos, até o teto; nulo apaga. */
+    @Test fun aBasePriceIsPositiveUpToTheCap() {
+        for (cents in listOf(null, 1L, MAX_CENTS)) SalesChannels.requireBasePrice(cents)
+        for (cents in listOf(0L, -1L, MAX_CENTS + 1)) {
+            val refused = invalid { SalesChannels.requireBasePrice(cents) }
+            assertEquals("Informe um preço base positivo com até duas casas decimais", refused.message)
+        }
+    }
+
+    /** Volta ao 10/10, 3.13: o produto leva o próprio anúncio sobre os canais da fábrica; sem referência, vale o preço base. */
+    @Test fun aProductListingOverridesThePlantChannelAndTheBasePriceFillsTheGap() {
+        val rates = ChannelRates(commission = 1500, fixed = 400)
+        val plant = listOf(ChannelSettings("ml", "Mercado Livre", true, rates), ChannelSettings(custom, "Feira", true))
+        val listed = listOf(ChannelSettings("ml", "Mercado Livre", true, rates, ref = 5300, fixedOverride = 250))
+        val (ml, fair) = SalesChannels.listing(plant, listed)
+        assertEquals(
+            SaleTerms("ml", "Mercado Livre", Money.ofCents(5300), BasisPoints(1500), Money.ofCents(250), null, null),
+            ml.terms(3590),
+        )
+        assertEquals(SaleTerms(custom, "Feira", Money.ofCents(3590), null, null, null, null), fair.terms(3590))
+        assertNull(fair.terms(null).price)
+        assertEquals(Money.ofCents(400), plant.first().terms(null).fixed)
     }
 
     @Test fun channelChangesValidateNameAndRatesBeforeSaving() {
@@ -310,5 +397,19 @@ class CostRulesTest {
         assertEquals(ChannelRates(), noMargin.rates)
         assertNull(noMargin.fixedOverride)
         assertEquals(4990L, noMargin.ref)
+    }
+
+    /** Volta ao 10/10, 4.10: a conferência, o encerramento e a correção exigem a estimativa, e a OS encerrada não muda. */
+    @Test fun theEstimateComesFirstAndAClosedOrderKeepsIt() {
+        fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block).message
+        val cost = InternalCost(BigDecimal("2.50"), "Ensaio", null)
+        InternalCost.beforeReceipt(cost)
+        assertEquals("Registre a estimativa de custo e sua origem antes da conferência", conflict { InternalCost.beforeReceipt(null) })
+        assertEquals(cost, InternalCost.beforeClosing(cost))
+        assertEquals("Registre a estimativa antes de encerrar esta OS", conflict { InternalCost.beforeClosing(null) })
+        assertEquals(cost, InternalCost.beforeCorrection(cost))
+        assertEquals("Registre a estimativa antes de corrigi-la", conflict { InternalCost.beforeCorrection(null) })
+        InternalCost.requireOpen(null)
+        assertEquals("A OS está encerrada", conflict { InternalCost.requireOpen(Instant.EPOCH) })
     }
 }

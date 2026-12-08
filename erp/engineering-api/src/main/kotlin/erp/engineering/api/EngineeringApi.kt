@@ -1,7 +1,7 @@
 package erp.engineering.api
 
 import erp.shared.kernel.GroupId
-import java.math.BigDecimal
+import erp.shared.kernel.Quantity
 import java.util.UUID
 
 /** Linguagem publicada de Engenharia: versões imutáveis das fichas e referências de material para os demais contextos. */
@@ -9,7 +9,7 @@ data class PublishedProduct(val productId: UUID, val code: String, val name: Str
 
 data class PublishedPiece(val name: String, val perKit: Int, val steps: List<String>, val partId: UUID? = null)
 
-data class PublishedRequirement(val materialId: UUID, val name: String, val unitId: UUID, val unitCode: String, val perKit: BigDecimal)
+data class PublishedRequirement(val materialId: UUID, val name: String, val unitId: UUID, val unitCode: String, val perKit: Quantity)
 
 data class PublishedOutput(
     val materialId: UUID,
@@ -26,7 +26,7 @@ data class ProductionSheet(
     val product: PublishedProduct,
     val pieces: List<PublishedPiece>,
     val materials: List<PublishedRequirement>,
-    val stageMinutes: Map<String, BigDecimal>,
+    val stageMinutes: Map<String, Quantity>,
     val output: PublishedOutput? = null,
 ) {
     /** Etapas do roteiro sem repetição, na ordem em que aparecem nas peças. */
@@ -36,14 +36,20 @@ data class ProductionSheet(
 /** Material e unidade de referência que o Estoque usa para abrir e movimentar contas. */
 data class MaterialReference(val id: UUID, val code: String, val name: String, val unitId: UUID, val unitCode: String)
 
+/** Uma versão publicada da ficha de um produto. */
+data class SheetVersion(val productId: UUID, val version: Int)
+
 /** Leitura das publicações imutáveis, inclusive os nomes e as unidades vigentes em cada versão. */
 interface ProductionCatalog {
     fun products(group: GroupId): List<PublishedProduct>
 
     fun sheet(group: GroupId, product: UUID, version: Int): ProductionSheet
 
-    /** Todas as versões de todas as fichas do grupo, lidas de uma vez para comparar alternativas de montagem. */
-    fun sheets(group: GroupId): List<ProductionSheet>
+    /** As versões das fichas de kit (sem saída intermediária), lidas de uma vez para comparar alternativas de montagem. */
+    fun kitSheets(group: GroupId): List<ProductionSheet>
+
+    /** Só as [versions] pedidas, de uma vez; a que não existe no grupo fica de fora. */
+    fun sheets(group: GroupId, versions: Set<SheetVersion>): List<ProductionSheet>
 }
 
 /** Identificação de um material ou produto nas classificações do Estoque. */
@@ -58,6 +64,9 @@ data class ItemPhoto(val dataUrl: String?)
 /** Materiais ativos do grupo na unidade de medida de referência e as relações entre fichas que o Estoque exibe. */
 interface StockCatalog {
     fun list(group: GroupId): List<MaterialReference>
+
+    /** Os materiais ativos com algum dos [names]; o banco compara sem caixa, e quem pergunta confere o nome exato. */
+    fun named(group: GroupId, names: Collection<String>): List<MaterialReference>
 
     fun find(group: GroupId, id: UUID): MaterialReference?
 

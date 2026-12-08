@@ -22,7 +22,8 @@ test("a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque
     const canvas = document.createElement("canvas");
     canvas.width = 3;
     canvas.height = 2;
-    const context = canvas.getContext("2d")!;
+    const context = canvas.getContext("2d");
+    if (context === null) throw new Error("canvas sem contexto 2d");
     context.fillStyle = "white";
     context.fillRect(0, 0, 3, 2);
     return canvas.toDataURL("image/png");

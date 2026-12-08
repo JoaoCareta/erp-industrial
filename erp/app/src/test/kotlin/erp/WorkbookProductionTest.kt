@@ -61,7 +61,7 @@ class WorkbookProductionTest @Autowired constructor(
             )
         } + PieceLine(item(Kind.PART, "Finalização"), 1, listOf("Conferir", "Embalar", "Etiquetar"))
         val draft = sheets.create(GroupId(group), product, Sheet(pieces, materials))
-        val version = sheets.publish(GroupId(group), product, draft.id, draft.revision, "Responsável de ensaio")
+        val version = sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Responsável de ensaio"))
         val order = orders.create(
             GroupId(group),
             PlantId(plant),
@@ -76,7 +76,7 @@ class WorkbookProductionTest @Autowired constructor(
             workbookNumber("4!${column}5").setScale(6, RoundingMode.HALF_UP).stripTrailingZeros()
         }
         for ((index, line) in order.materials.withIndex()) {
-            assertEquals(requirements[index], line.required.toBigDecimal().stripTrailingZeros())
+            assertEquals(requirements[index], line.required.value.stripTrailingZeros())
             stock.open(
                 GroupId(group),
                 PlantId(plant),
@@ -90,16 +90,16 @@ class WorkbookProductionTest @Autowired constructor(
         orders.release(PlantId(plant), order.id, Actor("ensaio", "responsável"))
         for ((index, line) in order.materials.withIndex()) {
             val balance = stock.balance(GroupId(group), PlantId(plant), line.materialId)
-            assertEquals(requirements[index], balance.reserved.toBigDecimal().stripTrailingZeros())
-            assertEquals("0", balance.available)
+            assertEquals(requirements[index], balance.reserved.value.stripTrailingZeros())
+            assertEquals("0", balance.available.toString())
         }
         val board = execution.detail(PlantId(plant), order.id)
         assertEquals(12, board.pieces.size)
         for ((index, piece) in board.pieces.withIndex()) {
             val printed = workbookNumber("6!D${11 + index}").intValueExact().toString()
             val kanban = workbookNumber("5!F${7 + index}").intValueExact().toString()
-            assertEquals(printed, piece.total)
-            assertEquals(kanban, piece.steps.first().available)
+            assertEquals(printed, piece.total.toString())
+            assertEquals(kanban, piece.steps.first().available.toString())
             assertEquals(pieces[index].steps, piece.steps.map { it.name })
         }
     }

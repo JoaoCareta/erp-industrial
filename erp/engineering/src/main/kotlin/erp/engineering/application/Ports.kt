@@ -1,6 +1,7 @@
 package erp.engineering.application
 
 import erp.engineering.api.MaterialReference
+import erp.engineering.api.SheetVersion
 import erp.engineering.api.StockItemReference
 import erp.engineering.api.StockMaterialUse
 import erp.engineering.domain.Draft
@@ -19,12 +20,17 @@ interface CatalogRepository {
 
     fun find(group: GroupId, id: UUID, kind: Kind): Item?
 
+    /** Os itens do grupo entre [ids], de qualquer tipo; o id que não existe no grupo fica de fora. */
+    fun found(group: GroupId, ids: Collection<UUID>): List<Item>
+
     /** Trava o item até o fim da transação; abrir uma conta de estoque espera (chave estrangeira para `item`). */
     fun lock(group: GroupId, id: UUID, kind: Kind): Item?
 
-    fun insert(group: GroupId, id: UUID, kind: Kind, input: ItemInput)
+    /** Grava o item novo; `false`, sem gravar, quando o código já existe no grupo (`code_key`). */
+    fun insert(group: GroupId, id: UUID, kind: Kind, input: ItemInput): Boolean
 
-    fun update(group: GroupId, id: UUID, kind: Kind, input: ItemInput)
+    /** Como [insert], para o item que já existe. */
+    fun update(group: GroupId, id: UUID, kind: Kind, input: ItemInput): Boolean
 
     /** Apaga o item e a foto; `false`, sem apagar nada, quando outro registro aponta para ele (chave estrangeira). */
     fun delete(group: GroupId, id: UUID, kind: Kind): Boolean
@@ -75,7 +81,11 @@ interface SheetRepository {
 
     fun publication(group: GroupId, product: UUID, version: Int): PublicationRecord?
 
-    fun publications(group: GroupId): List<StoredPublication>
+    /** Só as [versions] pedidas, das publicações do grupo. */
+    fun publications(group: GroupId, versions: Collection<SheetVersion>): List<StoredPublication>
+
+    /** As publicações do grupo sem saída intermediária (as de kit); o banco filtra antes de o corpo ser lido. */
+    fun kitPublications(group: GroupId): List<StoredPublication>
 
     fun publishedProducts(group: GroupId): List<PublishedProductRow>
 }
@@ -86,6 +96,8 @@ interface MaterialReferenceRepository {
     fun active(group: GroupId): List<MaterialReference>
 
     fun active(group: GroupId, id: UUID): MaterialReference?
+
+    fun named(group: GroupId, names: Collection<String>): List<MaterialReference>
 
     fun lockActive(group: GroupId, id: UUID): MaterialReference?
 

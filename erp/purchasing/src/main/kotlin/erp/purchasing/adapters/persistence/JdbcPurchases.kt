@@ -5,6 +5,7 @@ import erp.purchasing.application.PurchaseRepository
 import erp.purchasing.domain.Purchase
 import erp.purchasing.domain.PurchaseOrder
 import erp.shared.kernel.Actor
+import erp.shared.kernel.FilteredQuery
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.Money
 import erp.shared.kernel.Page
@@ -46,43 +47,45 @@ class JdbcPurchases(private val db: JdbcTemplate) : PurchaseRepository {
         )
     }
 
+    override fun latest(plant: PlantId, materials: Set<UUID>): List<Purchase> = materials.chunked(IN_CHUNK).flatMap { chunk ->
+        db.query(
+            """select * from (select p.*,row_number() over (partition by material_id order by purchase_date desc,created_at desc,id desc) recency
+                from material_purchase p where plant_id=? and material_id in (${chunk.joinToString(",") { "?" }})) p where recency=1""",
+            purchase,
+            plant.value,
+            *chunk.toTypedArray(),
+        )
+    }
+
     override fun page(plant: PlantId, query: PurchaseQuery, cursor: String?): Page<Purchase> {
         val after = pageCursor(cursor, 3) { listOf(LocalDate.parse(it[0]), LocalDateTime.parse(it[1]), UUID.fromString(it[2])) }
-        val sql = StringBuilder("select * from material_purchase where plant_id=?")
-        val args = mutableListOf<Any>(plant.value)
-        fun where(condition: String, value: Any?) {
-            if (value == null) return
-            sql.append(" and ").append(condition)
-            args.add(value)
-        }
-        where("id=?", query.id)
-        where("material_id=?", query.material)
-        where("lower(supplier) like ?", query.supplier?.let { Search.contains(it.lowercase()) })
-        where("purchase_date>=?", query.from)
-        where("purchase_date<=?", query.until)
-        if (after != null) {
-            sql.append(" and (purchase_date,created_at,id)<(?,?,?)")
-            args.addAll(after)
-        }
-        sql.append(" order by purchase_date desc,created_at desc,id desc limit ?")
-        args.add(Page.SIZE + 1)
-        val rows = db.query(
-            sql.toString(),
-            { row, n -> purchase.mapRow(row, n) to row.getObject("created_at", LocalDateTime::class.java) },
-            *args.toTypedArray(),
-        )
+        val (sql, args) = FilteredQuery("select * from material_purchase where plant_id=?", plant.value)
+            .and("id=?", query.id)
+            .and("material_id=?", query.material)
+            .and("lower(supplier) like ?", query.supplier?.let { Search.contains(it.lowercase()) })
+            .and("purchase_date>=?", query.from)
+            .and("purchase_date<=?", query.until)
+            .andAll("(purchase_date,created_at,id)<(?,?,?)", after)
+            .page("purchase_date desc,created_at desc,id desc", Page.SIZE + 1)
+        val rows = db.query(sql, { row, n -> purchase.mapRow(row, n) to row.getObject("created_at", LocalDateTime::class.java) }, *args)
         return Page.ofKeyed(rows) { bought, created -> listOf(bought.date, created, bought.id) }
     }
 
-    override fun ofMaterial(plant: PlantId, material: UUID, from: LocalDate, until: LocalDate): List<Purchase> = db.query(
-        """select * from material_purchase where plant_id=? and material_id=? and purchase_date between ? and ?
-        order by purchase_date desc,created_at desc,id desc""",
-        purchase,
-        plant.value,
-        material,
-        from,
-        until,
-    )
+    /** O fornecedor filtra como no histórico ([page]): sem diferenciar caixa e com `%` e `_` tratados como texto. */
+    override fun ofMaterial(plant: PlantId, material: UUID, from: LocalDate, until: LocalDate, supplier: String?): List<Purchase> {
+        val pattern = supplier?.let { Search.contains(it.lowercase()) }
+        return db.query(
+            """select * from material_purchase where plant_id=? and material_id=? and purchase_date between ? and ?
+            and (? is null or lower(supplier) like ?) order by purchase_date desc,created_at desc,id desc""",
+            purchase,
+            plant.value,
+            material,
+            from,
+            until,
+            pattern,
+            pattern,
+        )
+    }
 
     override fun find(plant: PlantId, id: UUID): Purchase? =
         db.query("select * from material_purchase where plant_id=? and id=?", purchase, plant.value, id).singleOrNull()

@@ -2,7 +2,9 @@ import React from "react";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { PriceSimulation } from "../packages/costs/src";
-import { asUnits, type Channel } from "../packages/costs/src/domain/pricing";
+import { actualRate, asUnits, type Channel, type RateKey } from "../packages/costs/src/domain/pricing";
+import { percentageOf, portion } from "../packages/shared/src/format/money";
+import { checkNotNull } from "./support/checkNotNull";
 import { renderWithPlant } from "./support/renderWithPlant";
 
 afterEach(cleanup);
@@ -22,6 +24,28 @@ const unconfigured: Channel = {
   fixedOverride: null,
   rates: { commission: null, fixed: null, payment: null, tax: null },
 };
+/** A rota de resultado do back, como o SaleOutcomeTest a prova: taxas, total, líquido e margem do canal da linha. */
+function outcomeOf(rows: Channel[], path: string) {
+  const [route, query] = path.split("?");
+  const row = checkNotNull(
+    rows.find((r) => r.id === route.split("/")[4]),
+    "canal da rota",
+  );
+  const params = new URLSearchParams(query);
+  const price = Number(params.get("price"));
+  const direct = params.get("direct");
+  const fee = (key: RateKey) => {
+    const rate = actualRate(row, key);
+    if (rate === null) return null;
+    return key === "fixed" ? rate : Number(portion(price, rate));
+  };
+  const fees = { commission: fee("commission"), fixed: fee("fixed"), payment: fee("payment"), tax: fee("tax") };
+  const values = Object.values(fees);
+  const total = values.includes(null) ? null : values.reduce((sum: number, v) => sum + (v ?? 0), 0);
+  const net = total === null || direct === null ? null : price - Number(direct) - total;
+  const margin = net === null || price === 0 ? null : Number(percentageOf(net, price));
+  return { fees, total, net, margin };
+}
 function fixture(initial?: Channel[], canManage = true, canSell = true) {
   const rows: Channel[] = initial ?? [
     structuredClone(channel),
@@ -57,8 +81,9 @@ function fixture(initial?: Channel[], canManage = true, canSell = true) {
         price: body.margin === "99.99" ? null : body.margin ? "26.05" : null,
       };
     if (path.startsWith("costs/channels?") || path === "costs/channels") return structuredClone(rows);
+    if (path.includes("/outcome?")) return outcomeOf(rows, path);
     if (method === "PATCH") {
-      const id = path.split("/").pop()!;
+      const id = checkNotNull(path.split("/").pop(), "canal na rota");
       let row = rows.find((r) => r.id === id);
       if (!row) {
         row = { ...structuredClone(unconfigured), id };
@@ -94,6 +119,7 @@ test("um custo por ficha alimenta o desconto e o resultado do canal selecionado"
   fireEvent.click(button("Preços por canal"));
   fireEvent.change(await screen.findByLabelText("Canal de venda"), { target: { value: "shopee" } });
   expect(await screen.findByText("R$ 9,16")).toBeTruthy();
+  expect(api).toHaveBeenCalledWith("costs/products/p/channels/shopee/outcome?price=2800&direct=616");
   fireEvent.change(screen.getByLabelText("Ajustar por"), { target: { value: "discount" } });
   fireEvent.change(screen.getByLabelText("Desconto (%)"), { target: { value: "10" } });
   expect(await screen.findByText("R$ 7,23")).toBeTruthy();
@@ -289,8 +315,8 @@ test("sem gestão consulta valores pendentes, sem canal habilitado e falha de le
   expect(screen.queryByRole("button", { name: /Editar/ })).toBeNull();
 });
 test("interpreta limites decimais do contrato sem arredondar uma taxa inválida", () => {
-  expect(asUnits("9999999999999.99")).toBe(999999999999999);
-  expect(asUnits("10000000000000")).toBeNull();
+  expect(asUnits("1000000000")).toBe(100000000000);
+  expect(asUnits("1000000000.01")).toBeNull();
   expect(asUnits("100.01", 10000)).toBeNull();
   expect(asUnits("-0.01")).toBeNull();
 });

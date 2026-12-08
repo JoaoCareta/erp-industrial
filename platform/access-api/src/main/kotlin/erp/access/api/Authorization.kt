@@ -73,8 +73,10 @@ class RecordScope(
 
     fun allows(sector: String): Boolean = unrestricted || sector in sectors
 
-    fun allowsField(field: Permission, sector: String? = null): Boolean =
-        (if (sector == null) unrestricted else allows(sector)) && fieldPermission(field.key, sector)
+    /** Sem setor, a ação precisa valer na fábrica inteira; com setor, naquele setor. */
+    fun reaches(sector: String?): Boolean = if (sector == null) unrestricted else allows(sector)
+
+    fun allowsField(field: Permission, sector: String? = null): Boolean = reaches(sector) && fieldPermission(field.key, sector)
 
     /** O campo aparece na resposta: a conta legada vê todos; a gerenciada, só os que a política libera na fábrica inteira. */
     fun shows(vararg fields: Permission): Boolean = legacy || fields.all { allowsField(it) }

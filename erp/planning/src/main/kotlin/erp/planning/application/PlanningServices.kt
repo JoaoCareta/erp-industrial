@@ -33,7 +33,8 @@ interface PieceMovements {
     /** Histórico do mais novo para o mais antigo, só das peças em [parts] quando informadas. */
     fun page(plant: PlantId, parts: Set<UUID>?, cursor: String?): Page<PartEntry>
 
-    fun totals(plant: PlantId): Map<UUID, PartBalance>
+    /** O saldo manual de cada peça; com [parts], só delas. */
+    fun totals(plant: PlantId, parts: Set<UUID>? = null): Map<UUID, PartBalance>
 
     fun insert(plant: PlantId, event: PartEvent, actor: Actor)
 }
@@ -59,20 +60,9 @@ class PartPlanning(
         return PlanningWeek(at, usage.rows, usage.firstConsumptionAt?.plus(WEEK))
     }
 
-    /** Peças concluídas no roteiro, mais os movimentos manuais, menos o que as separações já montaram. */
-    fun balances(group: GroupId, plant: PlantId): Map<UUID, PartBalance> {
-        val completed = orders.completedParts(group, plant)
-        val manual = movements.totals(plant)
-        val separations = assembly.effects(plant)
-        return (completed.keys + manual.keys + separations.keys).associateWith { part ->
-            val current = manual[part] ?: PartBalance()
-            val separated = separations[part]
-            PartBalance(
-                completed.getOrDefault(part, 0) + current.physical - (separated?.used ?: 0),
-                current.reserved + (separated?.reserved ?: 0),
-            )
-        }
-    }
+    /** O saldo de cada peça ([PartBalance.of]); com [parts], só o delas, com os movimentos e as separações lidos só delas. */
+    fun balances(group: GroupId, plant: PlantId, parts: Set<UUID>? = null): Map<UUID, PartBalance> =
+        PartBalance.all(orders.completedParts(group, plant), movements.totals(plant, parts), assembly.effects(plant, parts), parts)
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun capacity(group: GroupId, plant: PlantId, product: UUID, version: Int): Capacity =
@@ -81,7 +71,7 @@ class PartPlanning(
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun assembly(group: GroupId, plant: PlantId): List<AssemblyOption> {
         val balances = balances(group, plant)
-        return sheets.sheets(group).filter { it.output == null }.map { sheet ->
+        return sheets.kitSheets(group).map { sheet ->
             val capacity = capacity(sheet.parts(), balances)
             AssemblyOption(
                 sheet.product.productId,

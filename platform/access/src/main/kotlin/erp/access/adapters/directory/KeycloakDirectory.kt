@@ -4,11 +4,14 @@ import erp.access.adapters.OwnInstallation
 import erp.access.application.DirectoryIdentity
 import erp.access.application.TenantRepository
 import erp.access.domain.TenantRealm
+import erp.access.domain.identityInUse
+import erp.access.domain.identityRefused
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.web.DirectoryStatus
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
+import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import java.io.IOException
 import java.net.HttpURLConnection.HTTP_BAD_REQUEST
@@ -47,10 +50,17 @@ class DirectorySettings(
 
     /** Segredo do diretório no realm do cliente, ou nulo sem configuração para ele. */
     fun secretFor(issuer: String, group: GroupId): String? {
-        val file = secrets.takeIf { it.isNotBlank() }?.let { Path.of(it, group.value + ".secret") }
-        if (file != null && Files.isRegularFile(file)) return Files.readString(file).trim().ifBlank { null }
+        val file = realmFile(group)
+        if (file != null) return Files.readString(file).trim().ifBlank { null }
         return secret.takeIf { own.owns(issuer) && it.isNotBlank() }
     }
+
+    /** O cliente de serviço do realm: o da instalação original ou o cadastrado para o cliente. */
+    fun clientFor(issuer: String, tenant: TenantRealm): String = if (own.owns(issuer)) clientId else tenant.directoryClient
+
+    /** O arquivo do segredo do realm do grupo, quando há pasta de segredos e ele existe nela. */
+    private fun realmFile(group: GroupId): Path? =
+        secrets.takeIf { it.isNotBlank() }?.let { Path.of(it, group.value + ".secret") }?.takeIf { Files.isRegularFile(it) }
 }
 
 /** Provisiona logins no realm do emissor. Só o atributo de correlação, mantido pelo administrador, retoma uma criação. */
@@ -67,8 +77,6 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
 
     private fun segment(value: String) = URLEncoder.encode(value, Charsets.UTF_8).replace("+", "%20")
 
-    private fun unavailable(): Nothing = throw DomainError.Unavailable("Diretório de identidades indisponível")
-
     private fun exchange(request: HttpRequest.Builder): HttpResponse<String> = try {
         http.send(request.timeout(TIMEOUT).build(), HttpResponse.BodyHandlers.ofString())
     } catch (_: IOException) {
@@ -80,21 +88,14 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
 
     private fun send(request: HttpRequest.Builder, accepted: Set<Int>): HttpResponse<String> {
         val response = exchange(request)
-        if (response.statusCode() !in accepted) {
-            when (response.statusCode()) {
-                HTTP_BAD_REQUEST -> throw DomainError.Invalid("Cadastro recusado pelo diretório")
-                HTTP_CONFLICT -> throw DomainError.Conflict(IN_USE)
-                else -> unavailable()
-            }
-        }
+        if (response.statusCode() !in accepted) refuse(response.statusCode())
         return response
     }
 
     private fun token(issuer: String): String {
         val tenant = realmOf(issuer)
-        val secret = settings.secretFor(issuer, tenant.group)
-        if (base.isBlank() || secret == null) unavailable()
-        val client = if (settings.own.owns(issuer)) settings.clientId else tenant.directoryClient
+        val secret = settings.secretFor(issuer, tenant.group)?.takeIf { base.isNotBlank() } ?: unavailable()
+        val client = settings.clientFor(issuer, tenant)
         val body = "grant_type=client_credentials&client_id=" + segment(client) + "&client_secret=" + segment(secret)
         val realm = segment(tenant.realm)
         val request = HttpRequest.newBuilder(URI.create("$base/realms/$realm/protocol/openid-connect/token"))
@@ -131,35 +132,31 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
         if (result.statusCode() == HTTP_CREATED) {
             return result.headers().firstValue("Location").orElse("").substringAfterLast("/").ifBlank { unavailable() }
         }
+        return resumed(issuer, bearer, login, accountId)
+    }
+
+    /** O diretório já tem o login: retoma a criação só quando ele traz o atributo de correlação desta conta. */
+    private fun resumed(issuer: String, bearer: String, login: String, accountId: UUID): String {
         val existing =
             send(request(users(issuer) + "?exact=true&briefRepresentation=false&username=" + segment(login), bearer).GET(), setOf(HTTP_OK))
-        val match = json.readTree(existing.body()).singleOrNull()
-        if (match != null && match.path("username").asString("").equals(login, ignoreCase = true) &&
-            match.path("attributes").path("erpAccountId").singleOrNull()?.asString("") == accountId.toString()
-        ) {
-            return match.path("id").asString("").ifBlank { unavailable() }
-        }
-        throw DomainError.Conflict(IN_USE)
+        val match = json.readTree(existing.body()).singleOrNull()?.takeIf { it.correlates(login, accountId) }
+            ?: identityInUse()
+        return match.path("id").asString("").ifBlank { unavailable() }
     }
 
     private fun temporaryCredentials(password: String) = listOf(mapOf("type" to "password", "value" to password, "temporary" to true))
 
     /** O diretório aplica as mudanças juntas. Uma credencial temporária acrescenta UPDATE_PASSWORD às ações exigidas. */
     override fun update(issuer: String, subject: String, login: String?, name: String?, temporaryPassword: String?, email: String?) {
-        val changes = buildMap<String, Any> {
-            putAll(emailChange(email))
-            if (login != null) put("username", login)
-            if (name != null) put("firstName", name)
-            if (temporaryPassword != null) put("credentials", temporaryCredentials(temporaryPassword))
-        }
-        put(issuer, subject, changes, setOf(HTTP_NO_CONTENT))
+        val fields = mapOf("username" to login, "firstName" to name, "credentials" to temporaryPassword?.let(::temporaryCredentials))
+        put(issuer, subject, emailChange(email) + fields.filterValues { it != null }, setOf(HTTP_NO_CONTENT))
     }
 
     /** O administrador digitou o e-mail, então ele vale como confirmado: é para ele que vai o link de "Esqueceu sua senha?". */
-    private fun emailChange(email: String?): Map<String, Any> = when {
-        email == null -> emptyMap()
-        email.isEmpty() -> mapOf("email" to "")
-        else -> mapOf("email" to email, "emailVerified" to true)
+    private fun emailChange(email: String?): Map<String, Any> {
+        if (email == null) return emptyMap()
+        if (email.isEmpty()) return mapOf("email" to "")
+        return mapOf("email" to email, "emailVerified" to true)
     }
 
     /** Desativa o login e libera usuário e e-mail para um novo cadastro; o id do diretório continua ligado à ficha removida. */
@@ -170,7 +167,7 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
         setOf(HTTP_NO_CONTENT, HTTP_NOT_FOUND),
     )
 
-    private fun put(issuer: String, subject: String, changes: Map<String, Any>, statuses: Set<Int>) {
+    private fun put(issuer: String, subject: String, changes: Map<String, Any?>, statuses: Set<Int>) {
         val bearer = token(issuer)
         send(
             request(
@@ -182,4 +179,15 @@ class KeycloakDirectory(private val json: ObjectMapper, private val settings: Di
     }
 }
 
-private const val IN_USE = "Login ou e-mail em uso"
+private fun unavailable(): Nothing = throw DomainError.Unavailable("Diretório de identidades indisponível")
+
+/** Status fora dos aceitos: 400 é cadastro recusado, 409 é login ou e-mail em uso e o resto, diretório indisponível. */
+private fun refuse(status: Int): Nothing {
+    if (status == HTTP_BAD_REQUEST) identityRefused()
+    if (status == HTTP_CONFLICT) identityInUse()
+    unavailable()
+}
+
+/** O login achado é o desta conta: o mesmo usuário e o atributo de correlação com o id dela. */
+private fun JsonNode.correlates(login: String, accountId: UUID): Boolean = path("username").asString("").equals(login, ignoreCase = true) &&
+    path("attributes").path("erpAccountId").singleOrNull()?.asString("") == accountId.toString()

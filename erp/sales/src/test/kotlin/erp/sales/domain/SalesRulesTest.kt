@@ -1,5 +1,8 @@
 package erp.sales.domain
 
+import erp.sales.application.SaleChannelRates
+import erp.sales.application.SaleChannelTerms
+import erp.shared.kernel.BasisPoints
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Money
 import erp.shared.web.ValueJson
@@ -27,6 +30,14 @@ class SalesRulesTest {
 
     private fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block)
 
+    @Test fun theStatusComesFromWhatWasRecorded() {
+        assertEquals(SaleStatus.LEGACY, Sale.status(legacy = true, cancelled = true, shipped = 10, quantity = 10))
+        assertEquals(SaleStatus.CANCELLED, Sale.status(legacy = false, cancelled = true, shipped = 10, quantity = 10))
+        assertEquals(SaleStatus.SHIPPED, Sale.status(legacy = false, cancelled = false, shipped = 10, quantity = 10))
+        assertEquals(SaleStatus.CONFIRMED, Sale.status(legacy = false, cancelled = false, shipped = 9, quantity = 10))
+        assertEquals(SaleStatus.CONFIRMED, Sale.status(legacy = false, cancelled = false, shipped = 0, quantity = 10))
+    }
+
     @Test fun saleNormalizesPricesAndKeepsTheChannelSnapshot() {
         val product = UUID.randomUUID()
         val sale = Sale.confirm(UUID.randomUUID(), product, day, " Loja ", 10, "12.5", "ml")
@@ -48,7 +59,7 @@ class SalesRulesTest {
 
         // Auditoria 1.7: a referência vem de Custos pelo canal; a repetição conserva a referência gravada.
         val viaChannel = Sale.confirm(sale.id, product, day, "-", 1, "1", channelId = "ml")
-        val fresh = viaChannel.ofChannel(null, { mapOf("ml" to "Mercado Livre").getValue(it) }) { "15".toBigDecimal() }
+        val fresh = viaChannel.ofChannel(null, { mapOf("ml" to "Mercado Livre").getValue(it) }) { Money.of("15".toBigDecimal()) }
         assertEquals("Mercado Livre", fresh.channel)
         assertEquals("15.00", fresh.referencePrice.toString())
         assertNull(viaChannel.ofChannel(null, { "ML" }) { null }.referencePrice)
@@ -109,6 +120,15 @@ class SalesRulesTest {
         conflict { requireSameDispatch(shipment, day.plusDays(1), 5) }
     }
 
+    /** Volta ao 10/10, 1.6: a devolução aponta uma expedição desta venda; outra chave é ausente. */
+    @Test fun aReturnPointsToAShipmentOfThisSale() {
+        val shipment = SaleDispatch(UUID.randomUUID(), day, 5, 0, 0)
+        val other = SaleDispatch(UUID.randomUUID(), day, 1, 0, 0)
+        assertEquals(shipment, listOf(other, shipment).shipment(shipment.id))
+        val error = assertThrows<DomainError.NotFound> { listOf(other).shipment(shipment.id) }
+        assertEquals("Expedição ausente nesta venda", error.message)
+    }
+
     @Test fun returnsStayWithinWhatEachShipmentDelivered() {
         val shipment = SaleDispatch(UUID.randomUUID(), day, 5, adjusted = 2, inspected = 4)
         val adjustment = ReturnRecord(ReturnKind.ADJUSTMENT, day, 3, 0, "Desconto")
@@ -135,5 +155,14 @@ class SalesRulesTest {
         invalid { ReturnRecord.inspection(day, Int.MAX_VALUE, 1, "Estouro") }
         invalid { ReturnRecord.inspection(day, 0, 0, "Vazia") }
         assertEquals(1, ReturnRecord.inspection(day, 0, 1, "Avaria").quantity)
+    }
+
+    /** Volta ao 10/10, 5.2: as taxas viajam como pontos-base com nome, e a tela segue recebendo números. */
+    @Test fun channelRatesTravelAsBasisPointsAndReachTheScreenAsNumbers() {
+        val rates = SaleChannelRates(BasisPoints(1500), 250, null, BasisPoints(600))
+        assertEquals(
+            """{"id":"ml","name":"Mercado Livre","price":"53.00","rates":{"commission":1500,"fixed":250,"payment":null,"tax":600}}""",
+            json.writeValueAsString(SaleChannelTerms("ml", "Mercado Livre", Money.of("53".toBigDecimal()), rates)),
+        )
     }
 }

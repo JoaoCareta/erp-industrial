@@ -95,7 +95,7 @@ class JdbcInternalLots(private val db: JdbcTemplate) : InternalLots {
                 row.getObject(1, UUID::class.java),
                 row.getObject(2, UUID::class.java),
                 row.getObject(3, UUID::class.java),
-                row.getBigDecimal(4),
+                Quantity.of(row.getBigDecimal(4)),
             )
         },
         plant.value,

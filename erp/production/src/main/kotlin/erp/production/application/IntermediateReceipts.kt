@@ -35,7 +35,7 @@ class IntermediateReceipts(
         val entries = internal.receipts(plant, order.id)
         val received = entries.sumOf { it.quantity }
         val lost = entries.sumOf { it.lost }
-        return FinishedBalance(received, order.quantity - received - lost, internal.available(plant, output.materialId), lost)
+        return FinishedBalance.of(order.quantity, received, internal.available(plant, output.materialId), lost)
     }
 
     /** Uma repetição idempotente ou uma conferência recusada pela [ReceiptPolicy] não grava nem publica. */

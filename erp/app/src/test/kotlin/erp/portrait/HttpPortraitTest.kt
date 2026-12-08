@@ -1,5 +1,6 @@
 package erp.portrait
 
+import erp.harness.QueryLog
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -19,7 +20,8 @@ import tools.jackson.databind.SerializationFeature
 import tools.jackson.databind.json.JsonMapper
 
 /**
- * Retrato HTTP: cada rota, para cada perfil e fábrica, com o status e o hash do corpo. Primeiro todas as leituras, depois
+ * Retrato HTTP: cada rota, para cada perfil e fábrica, com o status, o hash do corpo e quantos comandos SQL ela executou
+ * (`q=`, do [QueryLog]): uma consulta a mais aparece como diferença no retrato. Primeiro todas as leituras, depois
  * as escritas com corpo `{}`: a negativa (401/403) sai do interceptor antes de ler o corpo e não grava nada; a permitida
  * mostra o 400 de validação, ou o 2xx de uma escrita que aceita `{}` e grava. As leituras vêm antes para que nenhuma
  * escrita mude o que elas mostram; a ordem das escritas é fixa, então o que uma grava e a seguinte lê também é.
@@ -62,8 +64,10 @@ class HttpPortraitTest @Autowired constructor(
         val builder = request(HttpMethod.valueOf(method), path)
         if (method != "GET") builder.contentType(MediaType.APPLICATION_JSON).content("{}")
         persona.auth()?.let { builder.with(it) }
-        val response = mvc.perform(builder).andReturn().response
-        return "${response.status}|${sha256(normalized(response.contentAsByteArray, UNSTABLE[key].orEmpty()))}"
+        val result = mvc.perform(builder).andReturn()
+        val response = result.response
+        val body = sha256(normalized(response.contentAsByteArray, UNSTABLE[key].orEmpty()))
+        return "${response.status}|$body|q=${QueryLog.of(result.request).size}"
     }
 
     private fun variables(template: String) = VARIABLE.findAll(template).map { it.groupValues[1] }.toList()

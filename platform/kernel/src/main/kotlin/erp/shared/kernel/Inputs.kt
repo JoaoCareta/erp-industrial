@@ -1,9 +1,15 @@
 package erp.shared.kernel
 
 import java.math.BigDecimal
+import java.math.BigInteger
 import java.text.Normalizer
+import java.time.Duration
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.Locale
+
+/** O símbolo do real nas mensagens, como em "R$/hora"; o valor formatado sai pelo [Caps.text] ou pelo `Shown`. */
+const val REAL_SYMBOL = "R$"
 
 /** Tetos de negócio para o que uma pessoa digita. Acima deles o valor é quase certamente um erro de digitação. */
 object Caps {
@@ -21,6 +27,14 @@ object Caps {
 
     /** Valor total de um documento (compra, encerramento de OS) em reais. */
     val DOCUMENT = BigDecimal("100000000000")
+
+    private val BILLION = BigDecimal("1000000000")
+
+    /** O teto [cap], múltiplo de um bilhão de reais, como as mensagens o escrevem: "R$ 1 bilhão", "R$ 100 bilhões". */
+    fun text(cap: BigDecimal): String {
+        val billions = cap.divide(BILLION).toBigIntegerExact()
+        return "$REAL_SYMBOL $billions " + if (billions == BigInteger.ONE) "bilhão" else "bilhões"
+    }
 }
 
 /** Data de um fato de negócio: entre [FIRST] e o dia corrente no fuso da fábrica. */
@@ -40,6 +54,21 @@ object BusinessDate {
         ensure(from in FIRST..LAST_QUERY && until in FIRST..LAST_QUERY) { "Informe um período entre 2000 e 2100" }
         ensure(!until.isAfter(from.plusYears(1))) { "O período máximo é de 1 ano" }
     }
+
+    /** O início não passa do fim; sem uma das datas, não há o que conferir. */
+    fun ordered(from: LocalDate?, until: LocalDate?) = ensure(from == null || until == null || from <= until) { "Confira o período" }
+}
+
+/** Quantos minutos o fuso que o navegador informa pode se afastar de UTC: 18 horas. */
+const val MAX_OFFSET_MINUTES = 1080
+
+/**
+ * O fuso que o navegador informa em [minutes], como no Planejamento e no Painel; nulo sem deslocamento. Além de
+ * [MAX_OFFSET_MINUTES], recusa com [refusal].
+ */
+fun browserOffset(minutes: Int?, refusal: () -> String): ZoneOffset? {
+    ensure(minutes == null || minutes in -MAX_OFFSET_MINUTES..MAX_OFFSET_MINUTES, refusal)
+    return minutes?.let { ZoneOffset.ofTotalSeconds(Duration.ofMinutes(it.toLong()).toSeconds().toInt()) }
 }
 
 /** Texto digitado por uma pessoa: NFKC, sem caracteres de controle ou invisíveis e sem espaços nas pontas. */
@@ -62,8 +91,9 @@ object Text {
 
 /** Login do diretório: só minúsculas sem acento, dígitos, ponto, sublinhado e hífen. */
 object Login {
+    const val MIN = 3
     const val MAX = 64
-    private val pattern = Regex("""[a-z0-9._-]{3,64}""")
+    private val pattern = Regex("""[a-z0-9._-]{$MIN,$MAX}""")
 
     fun valid(login: String) = pattern.matches(login)
 }
