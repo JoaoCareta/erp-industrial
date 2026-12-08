@@ -1,6 +1,6 @@
 # Plano: composição em camadas e custo calculado (matéria-prima → subproduto → peça → produto)
 
-> **Para quem executa:** use `superpowers:subagent-driven-development` ou `superpowers:executing-plans`, uma fase por vez. Os passos usam caixas (`- [ ]`). O cliente aprovou o modelo e as decisões tomadas em 07/12/2026. Cada decisão em aberto trava só as fases indicadas nela.
+> **Para quem executa:** use `superpowers:subagent-driven-development` ou `superpowers:executing-plans`, uma fase por vez. Os passos usam caixas (`- [ ]`). O cliente aprovou o modelo e as decisões tomadas em 07/12/2026. As quatro decisões que ficaram em aberto foram tomadas no mesmo dia (seção "Decisões da segunda rodada").
 
 **Objetivo:** cada coisa é cadastrada uma vez, no nível em que existe, e o custo sobe sozinho de um nível para o outro. A matéria-prima é a única coisa que se compra e a única com preço próprio. Cada nível usa o de baixo:
 - o subproduto é feito de matérias-primas;
@@ -56,12 +56,12 @@ A mão de obra soma do mesmo jeito: os minutos de cada etapa × o R$/hora da eta
 5. **A mão de obra entra no custo** de cada nível que tem etapas: o subproduto e a peça. O produto soma as peças.
 6. **O custo é sempre calculado, nunca digitado.** Ele usa as quantidades da versão publicada e o preço do dia. Vale também para o subproduto, cujo custo hoje é digitado na OS interna.
 
-### Decisões em aberto
+### Decisões da segunda rodada (07/12/2026)
 
-1. **Falta de material na liberação** (Fase 5): continuar bloqueando, agora com aviso antes e com a mensagem dizendo o que falta (recomendado), ou liberar com reserva parcial?
-2. **Baixa da placa** (Fases 5 e 7): pela fração ou pela placa inteira que sai da pilha a cada corte? O exemplo abaixo mostra a diferença. Recomendado: a placa inteira, que bate com o estoque físico.
-3. **Baixa automática** (Fase 7): cada insumo sai na etapa marcada na ficha (a placa no corte, a tinta na pintura)? O operador pode informar um ajuste opcional para sobra ou perda?
-4. **Fichas que já existem** (Fase 4): converter com ajuda da tela (recomendado) ou recadastrar?
+1. **Falta de material na liberação** (Fase 5): as duas coisas. A liberação continua bloqueando, com aviso antes e com a mensagem dizendo o que falta. Se o usuário decidir seguir, a OS é liberada com o que há: reserva o disponível e fica com um aviso da falta.
+2. **Baixa da placa** (Fases 5 e 7): pela placa inteira que sai da pilha a cada corte, que bate com o estoque físico. O exemplo abaixo mostra a diferença.
+3. **Baixa automática** (Fase 7): cada insumo sai na etapa marcada na ficha (a placa no corte, a tinta na pintura), e o operador pode informar um ajuste opcional para sobra ou perda.
+4. **Fichas que já existem** (Fase 4): conversão assistida pela tela.
 
 **Exemplo: OS de 100 kits da Vila Natalina 2**
 
@@ -269,7 +269,7 @@ Levantamento feito em 07/12/2026 na `fix/volta-ao-10`.
   - Testes: R$ 5,14 no exemplo e R$ 5,24 com a tinta a R$ 40,00.
 - [ ] **4.5 Produtos desatualizados.** Quando a ficha de uma peça é republicada, a tela lista os produtos cuja última versão usa a versão anterior dela, cada um com o botão **Publicar nova versão**.
 - [ ] **4.6 Corpos antigos.** O formato antigo, com etapas na linha da peça e materiais no produto, continua sendo lido igual em `PublishedBodyTest`, `production.spec.ts` e no Planejamento laser.
-- [ ] **4.7 Conversão assistida**, se a decisão em aberto 4 confirmar. O produto no formato antigo ganha o botão "Converter para fichas de peça", que:
+- [ ] **4.7 Conversão assistida** (decisão 4). O produto no formato antigo ganha o botão "Converter para fichas de peça", que:
   - cria o rascunho da ficha de cada peça com as etapas e o corte da linha (minutos por peça = minutos por kit ÷ quantidade);
   - mostra lado a lado os roteiros diferentes da mesma peça em dois produtos, para o cliente escolher;
   - leva as matérias-primas do produto para "Distribuir nas peças ou manter como item direto".
@@ -297,12 +297,18 @@ Levantamento feito em 07/12/2026 na `fix/volta-ao-10`.
 - [ ] **5.2 Leitura do disponível.**
   - Nova porta na `stock-api`, `available(plant, materialIds)`, que devolve, em `IN_CHUNK`, o saldo livre de cada material (físico − reservado).
   - Entra no `PortContractTest`.
-- [ ] **5.3 Regra no domínio da Produção:** `MaterialNeed.shortage(available)`, com teste unitário. Com a placa inteira (decisão em aberto 2), a necessidade conta por corte.
+- [ ] **5.3 Regra no domínio da Produção:** `MaterialNeed.shortage(available)`, com teste unitário. Com a placa inteira (decisão 2), a necessidade conta por corte.
 - [ ] **5.4 Rota de leitura da OS** com Necessário, Disponível e Falta. Entra no retrato HTTP com a contagem `q=`.
 - [ ] **5.5 Front.**
   - `OrderMaterials` ganha as colunas Disponível e Falta.
-  - A OS em rascunho ganha a faixa de alerta "Faltam materiais: a liberação será recusada", com a lista.
+  - A OS em rascunho ganha a faixa de alerta "Faltam materiais", com a lista.
   - O mesmo alerta aparece ao criar a OS.
+- [ ] **5.5a Liberar mesmo assim** (decisão 1).
+  - A liberação continua recusando quando falta material, com o que falta na mensagem.
+  - O botão **Liberar mesmo assim** pede confirmação e repete a liberação com a escolha explícita, na mesma rota e com a mesma permissão.
+  - Na mesma transação, reserva o disponível de cada material (o menor entre o necessário e o livre) e grava a falta na OS.
+  - A OS mostra "Liberada com falta: …" enquanto a falta não for coberta.
+  - Teste unitário da regra, teste de concorrência da liberação e E2E da OS liberada com falta.
 - [ ] **5.6 Fechamento:** E2E da OS sem saldo, `docs/comportamento/producao.md` e retratos.
 
 ## Fase 6: OS de subproduto
@@ -328,8 +334,9 @@ Levantamento feito em 07/12/2026 na `fix/volta-ao-10`.
   - OS no formato antigo, sem `inputs`, continuam com o consumo manual.
 - [ ] **7.2 Regra no domínio da Produção.**
   - Apontar N peças (feitas + perdidas) na etapa S consome Σ insumo × N de cada insumo marcado em S.
-  - Com a placa inteira (decisão em aberto 2), a placa sai por corte apontado.
+  - Com a placa inteira (decisão 2), a placa sai por corte apontado.
   - A baixa sai da reserva da OS, na mesma transação, pela porta de consumo que já tem teto.
+  - Numa OS liberada com falta (decisão 1), o que passar da reserva sai do saldo livre; sem reserva nem saldo, o apontamento é recusado com o que falta.
   - Teste unitário e teste de concorrência.
 - [ ] **7.3 Ajuste manual.** O campo "Material consumido" do `ReportForm` vira "Ajuste de material (sobra ou perda)", opcional.
 - [ ] **7.4 Visões.**
