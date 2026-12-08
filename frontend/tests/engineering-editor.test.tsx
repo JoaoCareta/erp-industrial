@@ -15,7 +15,7 @@ const button = (name: string) => screen.getByRole("button", { name });
 const change = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
 
-async function openProduct(published = true) {
+async function openProduct(published = true, sheet: object = { pieces: [], materials: [savedMaterial] }) {
   const write = vi.fn();
   const reads: Record<string, unknown> = {
     "catalog/product": [product],
@@ -30,8 +30,8 @@ async function openProduct(published = true) {
     "products/kit/versions/1": {
       version: 1,
       product,
-      sheet: { pieces: [], materials: [savedMaterial] },
-      parts: [],
+      sheet,
+      parts: [part],
       materials: [{ material, unit }],
     },
   };
@@ -293,4 +293,16 @@ test("o roteiro do produto aceita Limpeza e Embalagem depois das peças", async 
       ],
     }),
   );
+});
+
+test("o setor gravado fora da lista aparece no cartão como está no estado", async () => {
+  await openProduct(true, {
+    pieces: [{ partId: "lat", quantity: 1, steps: [{ name: "Solda", sectorId: "antigo" }] }],
+    materials: [],
+  });
+  const sector = card("Solda").getByLabelText<HTMLSelectElement>("Setor");
+  expect(sector.value).toBe("antigo");
+  expect(card("Solda").getByRole("option", { name: "antigo (fora da lista)" })).toBeTruthy();
+  fireEvent.change(sector, { target: { value: "pintura" } });
+  expect(card("Solda").queryByRole("option", { name: "antigo (fora da lista)" })).toBeNull();
 });

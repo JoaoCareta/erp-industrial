@@ -30,6 +30,9 @@ export function StepCard({ step, handle, update, remove, all, onCatalog, childre
           Setor{" "}
           <select value={step.sectorId ?? ""} onChange={(e) => update({ ...step, sectorId: e.target.value || null })}>
             <option value="">Escolha o setor</option>
+            {step.sectorId && !sectors.some((sector) => sector.id === step.sectorId) && (
+              <option value={step.sectorId}>{step.sectorId} (fora da lista)</option>
+            )}
             {sectors.map((sector) => (
               <option key={sector.id} value={sector.id}>
                 {sector.name}

@@ -285,6 +285,30 @@ describe("ficha técnica", () => {
     expect(editPublishedSheet({ pieces: [], materials: [] }, sectors).productSteps).toEqual([]);
   });
 
+  test("com parâmetros de corte, os minutos antigos da etapa de corte ficam de fora, como no servidor", () => {
+    const time = (minutes: number) => [{ kind: "time", name: "Tempo da etapa", minutes }] as never;
+    const legacy = {
+      partId: "a",
+      quantity: 2,
+      steps: ["lixa", "corte", "montagem"],
+      stageMinutes: { lixa: 1, corte: 5, montagem: 3 },
+    };
+    const lines = (piece: object) => editPublishedSheet({ pieces: [piece as never], materials: [] }, []).lines;
+    expect(lines({ ...legacy, piecesPerCut: 4, minutesPerCut: 2 })[0].item).toStrictEqual({
+      partId: "a",
+      quantity: 2,
+      minutesPerCut: 2,
+      piecesPerPlate: 2,
+      steps: [step("lixa", null, time(1)), step("corte"), step("montagem", null, time(3))],
+    });
+    expect(lines({ ...legacy, piecesPerPlate: 3, minutesPerCut: 2 })[0].item).toMatchObject({
+      steps: [step("lixa", null, time(1)), step("corte"), step("montagem", null, time(3))],
+    });
+    const kept = [step("lixa", null, time(1)), step("corte", null, time(5)), step("montagem", null, time(3))];
+    expect(lines({ ...legacy, piecesPerPlate: 3 })[0].item).toMatchObject({ steps: kept });
+    expect(lines({ ...legacy, minutesPerCut: 2 })[0].item).toMatchObject({ steps: kept });
+  });
+
   test("editor volta agrupado por tipo com decimais exatos e o roteiro do produto", () => {
     const piece = { partId: "a", quantity: 2, steps: [step("corte")] };
     const editor = {

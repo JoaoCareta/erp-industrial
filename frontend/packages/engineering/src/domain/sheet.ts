@@ -1,6 +1,7 @@
 import type { components } from "@erp/shared/api/schema";
 import { decimalFromNumber, JsonDecimal, parsePositiveDecimal } from "@erp/shared/domain/decimal";
 import type { Item } from "./catalog";
+import { cutCapacity, cuttingStep } from "./cutting";
 
 export type RouteStep = components["schemas"]["RouteStep"];
 export type StepParameter = components["schemas"]["StepParameter"];
@@ -108,7 +109,11 @@ export function normalizeSteps(
 /** O editor mantém a ordem de inclusão entre tipos de item. A API agrupa as linhas por tipo. */
 export function editPublishedSheet(sheet: PublishedSheet, sectors: RouteSector[]): EditableSheet {
   const pieces = structuredClone(sheet.pieces).map(({ stageMinutes, ...stored }): Piece => {
-    const piece = { ...stored, steps: normalizeSteps(stored.steps, stageMinutes, sectors) };
+    // Com parâmetros de corte, o servidor ignora o minuto antigo da etapa de corte: vale o tempo calculado.
+    const named = { ...stored, steps: normalizeSteps(stored.steps, undefined, []) };
+    const cutting = cutCapacity(named) && named.minutesPerCut ? cuttingStep(named.steps) : undefined;
+    const minutes = Object.fromEntries(Object.entries(stageMinutes ?? {}).filter(([name]) => name !== cutting));
+    const piece = { ...stored, steps: normalizeSteps(stored.steps, minutes, sectors) };
     // Fichas antigas guardam peças por corte; o editor trabalha com peças por placa (duas placas por corte).
     if (!piece.piecesPerPlate && piece.piecesPerCut && piece.piecesPerCut % PLATES_PER_CUT === 0)
       piece.piecesPerPlate = piece.piecesPerCut / PLATES_PER_CUT;
