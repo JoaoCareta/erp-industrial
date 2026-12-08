@@ -10,7 +10,25 @@ data class PublishedProduct(val productId: UUID, val code: String, val name: Str
 
 data class PublishedPiece(val name: String, val perKit: Int, val steps: List<String>, val partId: UUID? = null)
 
-data class PublishedRequirement(val materialId: UUID, val name: String, val unitId: UUID, val unitCode: String, val perKit: Quantity)
+/**
+ * A placa do corte de uma peça pela ficha dela (composição, decisão 2): a peça entra [piecesPerKit] vezes no kit, cada placa
+ * rende [piecesPerPlate] peças e cada corte leva [platesPerCut] placas inteiras.
+ */
+data class PublishedCut(val piecesPerKit: Int, val piecesPerPlate: Int, val platesPerCut: Int)
+
+/**
+ * Material da ficha por kit, com as seis casas do estoque. Quando ele é a placa do corte de alguma peça, [cuts] traz cada uma, e
+ * [loosePerKit] é só a parte que não é placa do corte (o item direto, o insumo por peça), que segue a fração.
+ */
+data class PublishedRequirement(
+    val materialId: UUID,
+    val name: String,
+    val unitId: UUID,
+    val unitCode: String,
+    val perKit: Quantity,
+    val cuts: List<PublishedCut> = emptyList(),
+    val loosePerKit: Quantity = perKit,
+)
 
 data class PublishedOutput(
     val materialId: UUID,

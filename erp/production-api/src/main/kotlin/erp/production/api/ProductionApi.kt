@@ -39,6 +39,19 @@ data class OrderMaterial(
     val required: Quantity,
 )
 
+/** O que falta de um material da OS: o que o saldo livre não cobre ou o que a liberação "mesmo assim" não reservou (composição, 5). */
+data class MaterialShortage(val materialId: UUID, val name: String, val unitCode: String, val quantity: Quantity)
+
+/** Material da OS diante do saldo livre do Estoque: o necessário, o disponível e a falta (composição, 5.4). */
+data class MaterialAvailability(
+    val materialId: UUID,
+    val name: String,
+    val unitCode: String,
+    val required: Quantity,
+    val available: Quantity,
+    val shortage: Quantity,
+)
+
 data class OrderView(
     val id: UUID,
     val number: Long,

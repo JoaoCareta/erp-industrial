@@ -1,5 +1,6 @@
 package erp
 
+import erp.engineering.api.PublishedCut
 import erp.engineering.domain.CatalogRules
 import erp.engineering.domain.Composition
 import erp.engineering.domain.Item
@@ -97,6 +98,21 @@ class ProductOfPartsTest {
         assertEquals(0, 2.toBigDecimal().compareTo(minutes.getValue("Montagem")))
         assertEquals(listOf(listOf("Corte Laser", "Montagem"), listOf("Corte Laser")), sheet.pieces.map(snapshot::steps))
         assertEquals(listOf("1", "0.071119", "0.5"), snapshot.kitMaterials().map { it.ledger().stripTrailingZeros().toPlainString() })
+    }
+
+    /**
+     * Composição, 5.3 (decisão 2): a placa do corte de cada peça vai com as peças por kit, as peças por placa e as 2 placas de
+     * cada corte, para a OS contar a placa inteira; a parte que não é placa do corte (o item direto, a cola) segue a fração.
+     */
+    @Test fun theKitTellsWhichMaterialIsTheCuttingPlateOfEachPart() {
+        val kit = PublicationSnapshot.of(product, sheet, ::lookup).freezing(published).kitMaterials()
+        assertEquals(listOf(listOf(), listOf(PublishedCut(1, 33, 2), PublishedCut(2, 49, 2)), listOf()), kit.map { it.cuts })
+        assertEquals(listOf("1", "0", "0.5"), kit.map { it.looseLedger().stripTrailingZeros().toPlainString() })
+        val mixed = Sheet(sheet.pieces, listOf(MaterialLine(painted.id, plate.id, "0.25".toBigDecimal())))
+        val board = PublicationSnapshot.of(product, mixed, ::lookup).freezing(published).kitMaterials().first()
+        val ledgers = listOf(board.looseLedger(), board.ledger()).map { it.stripTrailingZeros().toPlainString() }
+        assertEquals(listOf("0.25", "0.321119"), ledgers)
+        assertEquals(2, board.cuts.size)
     }
 
     /** Composição, 4.3: a peça sem ficha publicada recusa a publicação do produto, pelo nome dela. */

@@ -2,6 +2,9 @@ package erp.production.domain
 
 import erp.access.api.Permission
 import erp.access.api.RecordScope
+import erp.engineering.api.PublishedCut
+import erp.production.api.MaterialAvailability
+import erp.production.api.MaterialShortage
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
@@ -22,8 +25,38 @@ import java.util.UUID
 /** Progresso de uma linha do roteiro: OS, peça, etapa e quantidade apontada. */
 data class StepTotal(val order: UUID, val piece: Int, val step: Int, val amount: Long)
 
-/** Linha de material da ficha publicada, antes de multiplicar pelo lote. */
-data class MaterialNeed(val materialId: UUID, val name: String, val unitId: UUID, val unitCode: String, val perKit: Quantity)
+/**
+ * Linha de material da ficha publicada, antes de multiplicar pelo lote. Na placa do corte das peças (composição, decisão 2),
+ * [cuts] traz o corte de cada peça e [loosePerKit] só a parte que não é placa do corte; nos demais, [loosePerKit] é [perKit].
+ */
+data class MaterialNeed(
+    val materialId: UUID,
+    val name: String,
+    val unitId: UUID,
+    val unitCode: String,
+    val perKit: Quantity,
+    val loosePerKit: Quantity = perKit,
+    val cuts: List<PublishedCut> = emptyList(),
+) {
+    companion object {
+        /** O necessário, o disponível ([available]; sem valor, zero) e a falta de cada material da OS (composição, 5.3). */
+        fun availability(materials: List<OrderMaterial>, available: Map<UUID, Quantity>): List<MaterialAvailability> =
+            materials.map { material ->
+                val free = available[material.materialId] ?: Quantity.ZERO
+                val missing = (material.required - free).takeIf { it > Quantity.ZERO } ?: Quantity.ZERO
+                MaterialAvailability(material.materialId, material.name, material.unitCode, material.required, free, missing)
+            }
+
+        /** Só os materiais que [available] não cobre, com o que falta de cada um. */
+        fun shortage(materials: List<OrderMaterial>, available: Map<UUID, Quantity>): List<MaterialShortage> =
+            availability(materials, available).filterNot { it.shortage.isZero }
+                .map { MaterialShortage(it.materialId, it.name, it.unitCode, it.shortage) }
+    }
+}
+
+/** As placas inteiras de [kits] kits: os cortes que cobrem as peças, arredondados para cima, × as placas de cada corte. */
+private fun PublishedCut.plates(kits: Int): Long =
+    Math.ceilDiv(piecesPerKit.toLong() * kits, piecesPerPlate.toLong() * platesPerCut) * platesPerCut
 
 /**
  * Ordem de produção. Fixa o roteiro e os materiais da ficha publicada; a liberação reserva os materiais e o encerramento
@@ -112,11 +145,16 @@ data class ProductionOrder(
                 .map { order.partOf(it.piece) { legacy(order) } to it.amount }
         }.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }
 
-        /** Soma as linhas repetidas de um material e calcula a necessidade do lote dentro da precisão do estoque. */
+        /**
+         * Soma as linhas repetidas de um material e calcula a necessidade do lote dentro da precisão do estoque: a fração por
+         * kit × os kits e, na placa do corte, as placas inteiras de cada peça (composição, decisão 2).
+         */
         fun materials(needs: List<MaterialNeed>, quantity: Int): List<OrderMaterial> = needs.groupBy { it.materialId }.map { (_, lines) ->
             val first = lines.first()
             val perKit = lines.fold(Quantity.ZERO) { sum, line -> sum + line.perKit }
-            val required = perKit.value * quantity.toBigDecimal()
+            val loose = lines.fold(Quantity.ZERO) { sum, line -> sum + line.loosePerKit }
+            val plates = lines.flatMap { it.cuts }.sumOf { it.plates(quantity) }
+            val required = loose.value * quantity.toBigDecimal() + plates.toBigDecimal()
             ensureNoConflict(required.fitsMaterialLedger()) {
                 "A necessidade de ${first.name} excede a precisão do estoque. Revise a ficha ou o lote."
             }

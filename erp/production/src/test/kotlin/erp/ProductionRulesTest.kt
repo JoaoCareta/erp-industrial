@@ -2,7 +2,11 @@ package erp
 
 import erp.access.api.Permission
 import erp.access.api.RecordScope
+import erp.engineering.api.PublishedCut
 import erp.production.api.FinishedBalance
+import erp.production.api.MaterialAvailability
+import erp.production.api.MaterialShortage
+import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
@@ -38,6 +42,7 @@ import java.util.UUID
 @Tag("unit")
 class ProductionRulesTest {
     private fun id() = UUID.randomUUID()
+    private fun q(text: String) = Quantity.of(text.toBigDecimal())
     private val now = Instant.parse("2026-12-02T12:00:00Z")
     private val output = OrderOutput(UUID.randomUUID(), "MDF-C", "MDF cortado", UUID.randomUUID(), "UN")
     private val draft = ProductionOrder(
@@ -104,6 +109,50 @@ class ProductionRulesTest {
         assertThrows<DomainError.Forbidden> { intermediate.finalCost(reading(costs = false), null) }
         assertNull(released.finalCost(reading(costs = false), "12.3"))
         assertNull(released.finalCost(sees, null))
+    }
+
+    /**
+     * Composição, 5.3 (decisão 2): a placa do corte conta pelo corte inteiro. Na OS de 100 Vilas Natalinas 2, o Chalé (100
+     * peças, 33 por placa) pede 2 cortes = 4 placas e a Casinha (200 peças, 49 por placa) 3 cortes = 6: 10 placas, e não 7,11. A
+     * parte que não é placa do corte (o item direto) segue a fração.
+     */
+    @Test fun theCuttingPlateCountsByWholeCut() {
+        val (board, box, unit) = listOf(id(), id(), id())
+        val cuts = listOf(PublishedCut(1, 33, 2), PublishedCut(2, 49, 2))
+        fun needs(loose: String) = listOf(
+            MaterialNeed(board, "Placa branca pintada", unit, "PL", q("0.071119"), q(loose), cuts),
+            MaterialNeed(box, "Caixa", unit, "CX", q("1")),
+        )
+        fun required(kits: Int, loose: String = "0") = ProductionOrder.materials(needs(loose), kits).map { "${it.required}" }
+        assertEquals(listOf("10", "100"), required(100))
+        assertEquals("0.071119", ProductionOrder.materials(needs("0"), 100).first().perKit.toString())
+        assertEquals(listOf("6", "66"), required(66))
+        assertEquals(listOf("8", "67"), required(67))
+        assertEquals(listOf("35", "100"), required(100, "0.25"))
+        val fraction = ProductionOrder.materials(listOf(MaterialNeed(board, "Placa", unit, "PL", q("0.071119"))), 100)
+        assertEquals(listOf("7.1119"), fraction.map { "${it.required}" })
+    }
+
+    /** Composição, 5.3: com 6 placas pintadas livres, a OS de 100 Vilas tem falta de 4 PL; o material sem saldo falta inteiro. */
+    @Test fun theShortageIsWhatTheFreeBalanceDoesNotCover() {
+        val (board, box, unit) = listOf(id(), id(), id())
+        val materials = listOf(
+            OrderMaterial(board, "Placa branca pintada", unit, "PL", q("0.071119"), q("10")),
+            OrderMaterial(box, "Caixa", unit, "CX", q("1"), q("100")),
+        )
+        val rows = MaterialNeed.availability(materials, mapOf(board to q("6")))
+        assertEquals(
+            listOf(
+                MaterialAvailability(board, "Placa branca pintada", "PL", q("10"), q("6"), q("4")),
+                MaterialAvailability(box, "Caixa", "CX", q("100"), Quantity.ZERO, q("100")),
+            ),
+            rows,
+        )
+        assertEquals(
+            listOf(MaterialShortage(board, "Placa branca pintada", "PL", q("4"))),
+            MaterialNeed.shortage(materials, mapOf(board to q("6"), box to q("100"))),
+        )
+        assertEquals(listOf<MaterialShortage>(), MaterialNeed.shortage(materials, mapOf(board to q("12"), box to q("100"))))
     }
 
     @Test fun materialsSumRepeatedLinesWithinLedgerPrecision() {

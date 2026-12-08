@@ -51,7 +51,7 @@ class OrderLifecycle(
         val sheet = catalog.sheet(group, productId, version)
         val materials = ProductionOrder.materials(
             sheet.materials.map {
-                MaterialNeed(it.materialId, it.name, it.unitId, it.unitCode, it.perKit)
+                MaterialNeed(it.materialId, it.name, it.unitId, it.unitCode, it.perKit, it.loosePerKit, it.cuts)
             },
             quantity,
         )
@@ -75,7 +75,13 @@ class OrderLifecycle(
     fun release(plant: PlantId, id: UUID, actor: Actor): OrderView {
         val order = orders.required(plant, id, lock = true)
         if (order.releasedAt != null) return order.view()
-        reservations.reserve(plant, id, order.materials.map { ReservationLine(it.materialId, it.unitId, it.required, it.name, it.unitCode) })
+        reservations.reserve(
+            plant,
+            id,
+            order.materials.map {
+                ReservationLine(it.materialId, it.unitId, it.required, it.name, it.unitCode)
+            },
+        )
         orders.markReleased(plant, id, actor)
         audit.record(actor, AuditedOperation.ORDER_RELEASE, "$plant/$id", "OS ${order.number}")
         events.publishEvent(OrderReleased(plant, id))

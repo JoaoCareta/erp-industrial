@@ -82,6 +82,8 @@ class PublishedBodyTest {
         assertEquals(mapOf("Corte Laser" to "0.4", "Pintura" to "2"), minutes)
         val materials = old.kitMaterials().map { it.names.material.value.name to it.ledger().toPlainString() }
         assertEquals(listOf("MDF 3 mm" to "0.123456"), materials)
+        // Composição, 5.3: sem ficha de peça, nenhum material é placa do corte, e a OS segue a fração.
+        assertEquals(listOf("0.123456" to 0), old.kitMaterials().map { it.looseLedger().toPlainString() to it.cuts.size })
         val at = LocalDateTime.of(2026, 12, 8, 9, 30)
         assertEquals(
             beforeComposition.dropLast(1) + ""","version":2,"publishedAt":"2026-12-08T09:30:00+00:00"}""",

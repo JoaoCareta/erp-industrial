@@ -1,5 +1,6 @@
 package erp.engineering.domain
 
+import erp.engineering.api.PublishedCut
 import erp.shared.kernel.Limits
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
@@ -26,13 +27,24 @@ data class OutputMaterial(val materialId: UUID, val materialCode: String, val ma
 /** A ficha publicada de uma peça, congelada na versão do produto que a usa (composição, 4.2; ADR 0004). */
 data class PartVersion(val version: Int, val snapshot: PartSnapshot)
 
-/** Material do kit calculado da ficha: os nomes da publicação e a quantidade por kit, com a precisão cheia. */
-data class KitMaterial(val names: MaterialNames, val perKit: BigDecimal) {
+/**
+ * Material do kit calculado da ficha: os nomes da publicação e a quantidade por kit, com a precisão cheia. Na placa do corte de
+ * uma peça, [cuts] traz o corte de cada peça (composição, 5.3), e [loose] é só a parte que não é placa do corte.
+ */
+data class KitMaterial(
+    val names: MaterialNames,
+    val perKit: BigDecimal,
+    val loose: BigDecimal = perKit,
+    val cuts: List<PublishedCut> = emptyList(),
+) {
     /**
      * A quantidade por kit que a OS reserva, com as seis casas do estoque: a OS a multiplica pelos kits e o resultado cabe no
      * razão de materiais. O custo do kit usa a cheia ([perKit]), e só a saída arredonda (ADR 0008).
      */
     fun ledger(): BigDecimal = perKit.setScale(Limits.LEDGER_SCALE, RoundingMode.HALF_UP)
+
+    /** A parte que não é placa do corte ([loose]), com as seis casas do estoque, como [ledger]. */
+    fun looseLedger(): BigDecimal = loose.setScale(Limits.LEDGER_SCALE, RoundingMode.HALF_UP)
 }
 
 /**
@@ -75,10 +87,17 @@ data class PublicationSnapshot(
         val fromParts = sheet.pieces.flatMap { piece ->
             val part = frozen(piece) ?: return@flatMap emptyList()
             val pieces = piece.quantity.toBigDecimal()
-            part.sheet.inputs.zip(part.materials) { input, names -> KitMaterial(names, part.sheet.consumed(input, pieces)) }
+            part.sheet.inputs.zip(part.materials) { input, names ->
+                val consumed = part.sheet.consumed(input, pieces)
+                val cut = part.sheet.piecesPerPlate?.takeIf {
+                    input.plate
+                }?.let { PublishedCut(piece.quantity, it, PLATES_PER_CUT.toInt()) }
+                cut?.let { KitMaterial(names, consumed, BigDecimal.ZERO, listOf(it)) } ?: KitMaterial(names, consumed)
+            }
         }
         return (direct + fromParts).groupBy { it.names.material.id }.values.map { lines ->
-            KitMaterial(lines.first().names, lines.fold(BigDecimal.ZERO) { sum, line -> sum + line.perKit })
+            fun sum(amount: (KitMaterial) -> BigDecimal) = lines.fold(BigDecimal.ZERO) { total, line -> total + amount(line) }
+            KitMaterial(lines.first().names, sum { it.perKit }, sum { it.loose }, lines.flatMap { it.cuts })
         }
     }
 

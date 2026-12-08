@@ -167,7 +167,15 @@ class PublishedSheets(private val sheets: SheetRepository) : ProductionCatalog {
         val pieces = sheet.pieces.zip(parts) { line, part -> PublishedPiece(part.value.name, line.quantity, steps(line), line.partId) }
         val requirements = kitMaterials().map { line ->
             val (material, unit) = line.names
-            PublishedRequirement(material.id, material.value.name, unit.id, unit.value.code, Quantity.of(line.ledger()))
+            PublishedRequirement(
+                material.id,
+                material.value.name,
+                unit.id,
+                unit.value.code,
+                Quantity.of(line.ledger()),
+                line.cuts,
+                Quantity.of(line.looseLedger()),
+            )
         }
         val published = output?.let { PublishedOutput(it.materialId, it.materialCode, it.materialName, it.unitId, it.unitCode) }
         val header = PublishedProduct(productId, product.value.code, product.value.name, version, output?.unitCode)
