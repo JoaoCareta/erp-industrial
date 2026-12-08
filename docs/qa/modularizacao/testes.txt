@@ -112,6 +112,7 @@ integration|erp.CommandRacesTest#profilesRaceToOneNameOneRevisionAndOneRemoval
 integration|erp.CommandRacesTest#rivalPartMovementsHaveOneWinnerAndASeparationIsCancelledOnce
 integration|erp.CommandRacesTest#rivalShipmentsAndSupplementsOfOneLotHaveOneWinner
 integration|erp.CommandRacesTest#sectorsRaceToOneNameOneMarkAndOneRemoval
+integration|erp.CommandRacesTest#subproductDraftsRaceWithoutLosingAnEditOrARawMaterial
 integration|erp.CommandRacesTest#twoCreationsOfOneCodeHaveOneWinner
 integration|erp.ContractTest#declaredResponsesAreTheOnesTheRoutesProduce
 integration|erp.ContractTest#directoryRequestsAndProjectedResponsesRemainDistinct
@@ -137,6 +138,10 @@ integration|erp.EntryIntegrityTest#theReferencePriceComesFromTheChannelNotFromTh
 integration|erp.FactDisciplineTest#factsNeedAWriteBeforeAndNoneAfter
 integration|erp.IndustrialCostingTest#lastCostIsTheNewestStandingPurchaseOfEachMaterial
 integration|erp.IndustrialCostingTest#quotesFrozenVersionsUsingEffectiveWeightedPurchases
+integration|erp.ItemCostTest#aMissingRateOrAHiddenCostShowsNoValue
+integration|erp.ItemCostTest#aSubproductWithAPublishedSheetTakesNoTypedPrice
+integration|erp.ItemCostTest#thePaintedPlateCostsItsRawMaterialsAndItsPainting
+integration|erp.ItemCostTest#theSavedDraftShowsItsCostBeforePublishing
 integration|erp.ItemPhotoTest#stockReadersCanViewThePhotoWithoutEngineeringAccess
 integration|erp.ItemPhotoTest#storesReplacesAndRemovesPhotosWithoutChangingPublishedOrListResponses
 integration|erp.ItemPhotoTest#validatesContentBeforeSavingAndRequiresAStockItem
@@ -164,6 +169,7 @@ integration|erp.PortContractTest#aMaterialWithoutAccountIsNotStocked
 integration|erp.PortContractTest#aMaterialWithoutPurchaseNorTypedPriceHasNoPriceInUse
 integration|erp.PortContractTest#accountNamesAnswerNullForUnknownAccounts
 integration|erp.PortContractTest#boardFinancesOmitOrdersWithoutValues
+integration|erp.PortContractTest#compositionsOmitItemsWithoutAPublishedSheet
 integration|erp.PortContractTest#externalBacklogIsZeroWithoutShipments
 integration|erp.PortContractTest#internalCostGateRefusesOrdersWithoutEstimate
 integration|erp.PortContractTest#partsAreEmptyForANewPlant
@@ -298,6 +304,13 @@ integration|erp.StockTest#rejectsIncompatibleReservationsWithoutHoldingMaterial
 integration|erp.StockTest#serializesCompetingFirstMovements
 integration|erp.StockTest#serializesReservationAndReversalOfTheSameStock
 integration|erp.StockTest#thePriceInUseIsShownOnlyWithTheCostsField
+integration|erp.SubproductSheetFlowTest#aRawMaterialOfASubproductSheetStaysInTheCatalog
+integration|erp.SubproductSheetFlowTest#aSubproductSheetIsDraftedEditedAndPublishedOnce
+integration|erp.SubproductSheetFlowTest#onlyRawMaterialsOfTheRegistrationGoIntoTheSubproduct
+integration|erp.SubproductSheetFlowTest#theCompositionIsTheLastPublishedSubproductSheet
+integration|erp.SubproductSheetFlowTest#theProductSheetRoutesDoNotShowASubproductSheet
+integration|erp.SubproductSheetFlowTest#theProductionCatalogReadsOnlyProductSheets
+integration|erp.SubproductSheetFlowTest#theStockReadingsKeepOnlyProductSheets
 integration|erp.TenantIsolationTest#aSuspendedClientLosesAccessAtOnceAndComesBackWhenReactivated
 integration|erp.TenantIsolationTest#aTokenOfOneClientReachesNoPlantOfTheOther
 integration|erp.TenantIsolationTest#anAccountOnlyCountsWithTheIssuerOfItsOwnGroup
@@ -539,6 +552,12 @@ ui|tests/domain-production.test.ts#ordem de produção > produtos pela versão m
 ui|tests/domain-production.test.ts#ordem de produção > rótulos e unidade do lote
 ui|tests/domain-production.test.ts#ordem de produção > texto da liberação
 ui|tests/domain-production.test.ts#ordem de produção > título da liberação
+ui|tests/domain-subproduct.test.ts#custo por unidade > diz o que falta para calcular, preços antes das etapas
+ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > abre a versão publicada com quantidades e minutos em texto
+ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > começa com uma matéria-prima em branco e sem etapas
+ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > envia quantidade e minutos como número JSON exato; a etapa sem minutos fica de fora e conta zero
+ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > recusa quantidade ou minutos fora do formato antes de enviar
+ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > tirar uma etapa do roteiro descarta os minutos dela
 ui|tests/engineering-draft.test.tsx#o rascunho esquecido pode ser excluído depois de confirmar
 ui|tests/engineering-draft.test.tsx#o rascunho salvo volta depois de recarregar e continua na mesma revisão
 ui|tests/engineering-draft.test.tsx#quem não edita fichas não consulta o rascunho
@@ -549,6 +568,10 @@ ui|tests/engineering-editor.test.tsx#cancelar a composição volta à publicaç�
 ui|tests/engineering-editor.test.tsx#cancelar a primeira composição permite recomeçar no mesmo produto
 ui|tests/engineering-editor.test.tsx#classifica um material já cadastrado como subproduto
 ui|tests/engineering-editor.test.tsx#o roteiro oferece os setores-etapa da fábrica e inclui etapa nova sem enviar a ficha
+ui|tests/engineering-subproduct.test.tsx#a ficha do subproduto leva só matéria-prima, as etapas com minutos, e grava rascunho e publicação
+ui|tests/engineering-subproduct.test.tsx#a versão publicada mostra a composição e o custo por unidade a quem vê custos
+ui|tests/engineering-subproduct.test.tsx#o rascunho salvo mostra o custo antes de publicar; sem o campo de custos o bloco some
+ui|tests/engineering-subproduct.test.tsx#quem não abre Custos não consulta o custo calculado
 ui|tests/factory-dashboard.test.tsx#etapa formata a quantidade inteira das três ordens sem arredondar as últimas peças
 ui|tests/factory-dashboard.test.tsx#operador vê etapas e uma falha pode ser recuperada sem apresentar saldo zero
 ui|tests/factory-dashboard.test.tsx#reabre expedição, liberação e compra estornada e recupera a consulta da Gestão
@@ -799,6 +822,12 @@ unit|erp.AuthorityTest#storedKeysResolveAndAnUnknownOneIsCorruptData
 unit|erp.AuthorityTest#theWorkstationShowsAdvertisedActionsOrTheLegacyOnesWithAdministration
 unit|erp.AuthorityTest#unitFlagsDoNotAdvertiseDashboardFieldsHiddenInAnySector
 unit|erp.AuthorityTest#withoutASectorTheGrantMustReachTheWholePlant
+unit|erp.CostRollupTest#aMissingPriceLeavesTheCostIndeterminateNeverZero
+unit|erp.CostRollupTest#aMissingRateLeavesTheCostIndeterminateNeverZero
+unit|erp.CostRollupTest#laborIsTheMinutesAtTheStageRate
+unit|erp.CostRollupTest#theCostKeepsFullPrecisionUntilTheOutput
+unit|erp.CostRollupTest#thePaintedPlateCostsFortyFourReaisAndTenCents
+unit|erp.CostRollupTest#thePriceMethodIsTheSimulationOne
 unit|erp.CostRulesTest#aBasePriceIsPositiveUpToTheCap
 unit|erp.CostRulesTest#aProductListingOverridesThePlantChannelAndTheBasePriceFillsTheGap
 unit|erp.CostRulesTest#channelChangesValidateNameAndRatesBeforeSaving
@@ -924,6 +953,7 @@ unit|erp.ProductionRulesTest#stageLossLeavesTheStepWithoutReachingTheNextOne
 unit|erp.ProductionRulesTest#statusFollowsReleaseAndClosure
 unit|erp.ProductionRulesTest#theBalanceOfAnOrderLeavesOutReceivedLostAndPartnerKits
 unit|erp.ProductionRulesTest#uncheckedKitsAreTheRoutingAndTheSeparationsLessWhatWasCheckedInternally
+unit|erp.PublishedBodyTest#aBodyWithoutKindIsAProductSheetAndStaysAsRecorded
 unit|erp.PublishedBodyTest#actorIsLeftOutWithoutPeopleAccess
 unit|erp.PublishedBodyTest#publishedBodyIsReturnedAsRecorded
 unit|erp.ReadinessTest#notReadyWhileAnyModuleLacksMigrations
@@ -963,6 +993,15 @@ unit|erp.StageProjectionTest#onlyTheWholeUnitSeesMaterialConsumption
 unit|erp.StageProjectionTest#removesUnknownAndAmbiguousStepsAndOrphanReports
 unit|erp.StageProjectionTest#sectorialOrdersKeepOnlyPermittedStepsAndLeaveOrderWideDataOut
 unit|erp.StageRatesTest#keepsCentsAndRejectsMoreDecimalsOrInvalidNames
+unit|erp.SubproductSheetTest#aRawMaterialIsNotRepeatedAndItsQuantityFitsTheStock
+unit|erp.SubproductSheetTest#aSubproductNeedsARawMaterialAndAStep
+unit|erp.SubproductSheetTest#onlyAClassifiedSubproductHasASubproductSheet
+unit|erp.SubproductSheetTest#onlyRawMaterialsGoIntoASubproduct
+unit|erp.SubproductSheetTest#thePaintedPlateNamesItsReferencesAndMinutes
+unit|erp.SubproductSheetTest#thePublishedCopyKeepsTheRegistrationsInForce
+unit|erp.SubproductSheetTest#theStepsFollowTheRouteRules
+unit|erp.SubproductSheetTest#theSubproductDraftKeepsTheRevisionRules
+unit|erp.SubproductSheetTest#theUnitIsTheRegisteredOneAndEverythingIsActive
 unit|erp.TenantLoginsTest#aSingleClientAnswersAnyAddressButNotWhenAnotherIsSuspended
 unit|erp.TenantLoginsTest#theAddressChoosesItsClientIgnoringCase
 unit|erp.TenantLoginsTest#theLoginCarriesTheShownNameAndTheRealm
@@ -985,6 +1024,7 @@ unit|erp.planning.domain.PlanningRulesTest#theOrderSeparatesOnlyWhatIsStillMissi
 unit|erp.planning.domain.PlanningRulesTest#theRestockQueryChecksTheRequestAndComparesTheChosenBalance
 unit|erp.purchasing.domain.PurchasingRulesTest#aPriceTypedAfterTheLastPurchaseIsUsedByBothMethods
 unit|erp.purchasing.domain.PurchasingRulesTest#aPurchaseAfterTheTypedPriceUsesTheChosenMethod
+unit|erp.purchasing.domain.PurchasingRulesTest#aSubproductWithAPublishedSheetTakesNoTypedPrice
 unit|erp.purchasing.domain.PurchasingRulesTest#aTypedPriceKeepsCentsAndNamesThePreviousValue
 unit|erp.purchasing.domain.PurchasingRulesTest#onATieThePurchaseWins
 unit|erp.purchasing.domain.PurchasingRulesTest#purchaseHistoryTravelsWithItsAmountsAndTheReversalMark
