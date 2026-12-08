@@ -483,14 +483,18 @@ class BoundariesTest {
 
         /**
          * Leitura dentro de laço é N+1: a consulta roda uma vez por elemento. Reprova, em `application`, a chamada a uma
-         * porta (interface de `application` ou da `api` de um contexto) dentro de `for`, `forEach` ou `map`, direta ou por
-         * outro método da classe ([LoopCalls]). Gravar e travar em laço não são leituras e ficam fora.
+         * porta (interface de `application` ou da `api` de um contexto) e, nos `adapters`, a leitura do `JdbcTemplate` ou o
+         * `one`, dentro de `for`, `forEach` ou `map`, direta ou por outro método da classe ([LoopCalls]). Vale com uma linha
+         * só, onde o teto do `noQueryPerRow` não alcança. Gravar e travar em laço não são leituras, e o laço sobre os lotes
+         * de um `chunked` lê um lote inteiro por volta: ficam fora.
          */
-        fun noQueryInALoop(classes: JavaClasses): List<String> = classes.filter { useCases.matches(it.packageName) }.flatMap { type ->
-            LoopCalls.of(type.reflect(), ::isReadPort).map { call ->
-                "${type.name.substringAfterLast('.')}.${call.method} lê ${call.owner.substringAfterLast('/')}.${call.name} num laço"
+        fun noQueryInALoop(classes: JavaClasses): List<String> = classes
+            .filter { type -> listOf(useCases, adapters).any { it.matches(type.packageName) } }
+            .flatMap { type ->
+                LoopCalls.of(type.reflect(), ::isRead).map { call ->
+                    "${type.name.substringAfterLast('.')}.${call.method} lê ${call.owner.substringAfterLast('/')}.${call.name} num laço"
+                }
             }
-        }
 
         /**
          * A recusa de uma regra de negócio (`ensure`, `ensureNoConflict`, `ensureNotNull`, `conflict`, `throw DomainError`)
@@ -619,6 +623,10 @@ class BoundariesTest {
         )
 
         /** Leitura é a chamada a uma porta que devolve algo e cujo nome não é de gravação nem de trava. */
+        private fun isRead(owner: String, name: String, descriptor: String) = isReadPort(owner, name, descriptor) ||
+            owner.startsWith("org/springframework/jdbc/core/") && name.startsWith("query") ||
+            owner == "erp/shared/adapters/persistence/JdbcKt" && name == "one"
+
         private fun isReadPort(owner: String, name: String, descriptor: String) = port.matches(owner) && !descriptor.endsWith(")V") &&
             !writes.containsMatchIn(name) && runCatching { Class.forName(owner.replace('/', '.')).isInterface }.getOrDefault(false)
     }

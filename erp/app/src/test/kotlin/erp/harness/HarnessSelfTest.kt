@@ -7,6 +7,7 @@ import erp.PermissionKeysTest
 import erp.TableOwnershipTest
 import erp.access.application.AdministrationFixture
 import erp.costs.api.CycleBackFixture
+import erp.stock.adapters.persistence.JdbcLoopFixture
 import erp.stock.application.CycleFixture
 import erp.stock.application.JdbcFixture
 import erp.stock.application.LeakFixture
@@ -221,6 +222,14 @@ class HarnessSelfTest {
         assertCites("LoopFixture.indirect lê MaterialAccounts.physical num laço", violations)
         assertCites("LoopFixture.participle lê MaterialAccounts.reserved num laço", violations)
         assertTrue(violations.none { "lock" in it }, "travar em laço não é leitura: $violations")
+    }
+
+    /** No repositório, a leitura JDBC por elemento reprova com qualquer número de linhas; o lote do `chunked` não. */
+    @Test fun noQueryInALoopInTheRepository() {
+        val violations = BoundariesTest.noQueryInALoop(classes(JdbcLoopFixture::class.java))
+        assertCites("JdbcLoopFixture.perRow lê JdbcTemplate.queryForList num laço", violations)
+        assertCites("JdbcLoopFixture.counted lê JdbcKt.one num laço", violations)
+        assertTrue(violations.none { "batched" in it }, "o lote do IN_CHUNK lê um lote por volta: $violations")
     }
 
     /** O `@Races` que cita uma rota que o teste nunca chamou reprova, mesmo com a outra rota chamada. */

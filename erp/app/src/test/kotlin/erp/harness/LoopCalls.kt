@@ -9,7 +9,8 @@ import org.springframework.asm.SpringAsmInfo
 /**
  * As chamadas que um método faz dentro de um laço, lidas do bytecode. `for`, `while`, `forEach` e `map` (inline) viram,
  * no próprio método, um salto para trás: o que fica entre o alvo do salto e o salto roda uma vez por volta. Uma chamada a
- * outro método da mesma classe dentro do laço conta com tudo o que esse método chama, em qualquer profundidade.
+ * outro método da mesma classe dentro do laço conta com tudo o que esse método chama, em qualquer profundidade. O laço
+ * que começa logo depois de um `chunked`, sem outro laço no meio, percorre lotes, não elementos, e fica de fora.
  */
 object LoopCalls {
     /**
@@ -64,8 +65,16 @@ object LoopCalls {
             jumps += at++ to label
         }
 
-        /** As chamadas entre o alvo e a origem de cada salto para trás. */
-        fun looped(): List<Invocation> = jumps.mapNotNull { (jump, label) -> labels[label]?.takeIf { it <= jump }?.let { it until jump } }
-            .flatMap { loop -> calls.filter { it.at in loop } }.distinct()
+        /** As chamadas entre o alvo e a origem de cada salto para trás, salvo o laço sobre os lotes. */
+        fun looped(): List<Invocation> {
+            val loops = jumps.mapNotNull { (jump, label) -> labels[label]?.takeIf { it <= jump }?.let { it until jump } }
+            val starts = loops.map { it.first }
+            return loops.filterNot { batches(it.first, starts) }.flatMap { loop -> calls.filter { it.at in loop } }.distinct()
+        }
+
+        private fun batches(start: Int, starts: List<Int>): Boolean {
+            val chunked = calls.lastOrNull { it.at < start && it.name == "chunked" }?.at ?: return false
+            return starts.none { it in chunked + 1 until start }
+        }
     }
 }
