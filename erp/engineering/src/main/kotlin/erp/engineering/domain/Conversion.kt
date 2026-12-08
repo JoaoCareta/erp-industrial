@@ -1,8 +1,11 @@
 package erp.engineering.domain
 
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.ParameterKind
+import erp.shared.kernel.RouteStep
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
+import erp.shared.kernel.materials
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
@@ -42,19 +45,49 @@ object Conversion {
      * A ficha da peça que a linha com roteiro vira: o roteiro e o corte da linha, sem insumos, e os minutos por kit ÷ a
      * quantidade, com a precisão cheia arredondada só no fim, nas seis casas da ficha (ADR 0008). A ficha antiga que só
      * guarda as peças por corte leva o corte por peça para os minutos da etapa de corte, porque a ficha da peça conta o
-     * corte pelas peças por placa.
+     * corte pelas peças por placa. Cada etapa mantém o setor e os parâmetros, com o tempo por peça; o material da etapa (por
+     * kit) vira insumo da peça "Consumido em" a etapa, por peça, porque a ficha da peça não tem material na etapa (D1). O mesmo
+     * material em duas etapas fica num insumo só, na primeira.
      */
     fun partSheet(line: PieceLine): PartSheet {
         val quantity = line.quantity.toBigDecimal()
         val minutes = line.stageMinutes.mapValues { perPiece(it.value, quantity) }
+        val steps = line.steps.map { step ->
+            step.copy(
+                parameters = step.parameters.filter { it.kind != ParameterKind.MATERIAL }
+                    .map {
+                        if (it.kind ==
+                            ParameterKind.TIME
+                        ) {
+                            it.copy(minutes = it.minutes?.let { time -> perPiece(time, quantity) })
+                        } else {
+                            it
+                        }
+                    },
+            )
+        }
+        val inputs = stepInputs(line.steps, quantity)
         val legacy = line.minutesPerCut?.takeIf { line.piecesPerPlate == null }
         val capacity = line.cutCapacity()
         if (legacy == null || capacity == null) {
-            return PartSheet(emptyList(), line.steps, minutes, line.thicknessMm, line.piecesPerPlate, line.minutesPerCut)
+            return PartSheet(inputs, steps, minutes, line.thicknessMm, line.piecesPerPlate, line.minutesPerCut)
         }
         val cut = line.cuttingStep() to perPiece(legacy, capacity.toBigDecimal())
-        return PartSheet(emptyList(), line.steps, minutes + cut, line.thicknessMm)
+        return PartSheet(inputs, steps, minutes + cut, line.thicknessMm)
     }
+
+    /** O material das etapas da linha, por kit, como insumo por peça "Consumido em" a etapa; o repetido soma na primeira. */
+    private fun stepInputs(steps: List<RouteStep>, quantity: BigDecimal): List<PartInput> =
+        steps.flatMap { step -> step.materials().map { step.name to it } }.groupBy { (_, use) -> use.materialId }
+            .mapNotNull { (material, uses) ->
+                val (step, first) = uses.first()
+                val perKit = uses.fold(BigDecimal.ZERO) { sum, (_, use) -> sum + (use.quantity ?: BigDecimal.ZERO) }
+                material?.let { id -> first.unitId?.let { unit -> PartInput(id, unit, perPiece(perKit, quantity), step) } }
+            }
+
+    /** Os materiais das etapas das linhas com roteiro, que saem do produto com a conversão. */
+    private fun Sheet.routedStepMaterials(): Set<UUID> =
+        pieces.filter(PieceLine::routed).flatMap { line -> line.steps.flatMap { it.materials() } }.mapNotNull { it.materialId }.toSet()
 
     private fun perPiece(perKit: BigDecimal, quantity: BigDecimal): BigDecimal =
         perKit.divide(quantity, MathContext.DECIMAL128).setScale(DECIMAL_PLACES, RoundingMode.HALF_UP)
@@ -91,7 +124,8 @@ object Conversion {
      * A nova ficha do produto: cada linha com roteiro aponta para a ficha da peça, que ganha rascunho ([drafted]) ou, sem
      * rascunho, usa a ficha publicada dela ([latest]); a linha que já era pela ficha fica como estava e, dos itens diretos,
      * ficam só os [direct]. O item que sai do produto tem de entrar nos insumos de alguma peça (do rascunho ou, sem ele, da
-     * ficha publicada), senão o kit perderia o material.
+     * ficha publicada), senão o kit perderia o material; o mesmo vale para o material das etapas da linha com roteiro. O
+     * roteiro do produto fica como estava.
      */
     fun converted(
         published: PublicationSnapshot,
@@ -106,14 +140,15 @@ object Conversion {
             "Mande a ficha de cada peça com roteiro na linha que não tem ficha publicada, e só de peças com roteiro"
         }
         val inParts = (latest.filterKeys(routed::contains) + drafted).values.flatMap { part -> part.inputs.map { it.materialId } }.toSet()
-        val lost = sheet.materials.zip(published.materials).filter { (line, _) ->
-            line.materialId !in direct && line.materialId !in inParts
+        val leaving = sheet.materials.map { it.materialId }.filterNot(direct::contains) + sheet.routedStepMaterials()
+        val lost = sheet.materialTotals().zip(published.materials).filter { (line, _) ->
+            line.materialId in leaving && line.materialId !in inParts
         }
         ensure(lost.isEmpty()) {
             "Distribua ${lost.first().second.material.value.name} nos insumos de alguma peça ou mantenha como item direto"
         }
         val pieces = sheet.pieces.map { if (it.routed()) PieceLine(it.partId, it.quantity) else it }
-        return Sheet(pieces, sheet.materials.filter { it.materialId in direct }, sheet.output)
+        return Sheet(pieces, sheet.materials.filter { it.materialId in direct }, sheet.output, sheet.productSteps)
     }
 
     /** A ficha de [part] conferida como na tela da peça; a recusa de formato diz de qual peça é, entre as várias da conversão. */
