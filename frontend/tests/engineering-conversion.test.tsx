@@ -173,6 +173,15 @@ test("só converte a última versão do formato antigo, e só quem edita fichas"
   expect(screen.queryByRole("button", { name: "Converter para fichas de peça" })).toBeNull();
 });
 
+/** Revisão final do PR #44: enquanto a proposta não chega, a conversão diz que está consultando, como as outras telas. */
+test("a conversão mostra que está consultando enquanto a proposta não chega", async () => {
+  await openVillage(oldFormat, ["engineering.edit", "engineering.publish"], new Promise(() => {}));
+  await act(async () => {
+    fireEvent.click(button("Converter para fichas de peça"));
+  });
+  expect(await screen.findByText("Consultando a conversão…")).toBeTruthy();
+});
+
 test("quem não edita fichas não vê a conversão", async () => {
   await openVillage(oldFormat, []);
   await screen.findByRole("button", { name: "Consultar V2" });

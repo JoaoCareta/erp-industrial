@@ -4,6 +4,7 @@ import { displayQuantity } from "@erp/shared/format/quantity";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { conversionPath, convertProduct } from "../api";
 import type { Catalog, Kind } from "../domain/catalog";
 import {
@@ -86,7 +87,7 @@ export function ConversionPanel({ product, all, run, close, done, onCatalog }: R
   const read = useRead<ConversionProposal>(api, conversionPath(product));
   const [edited, setEdited] = useState<Conversion | null>(null);
   if (read.value === "error") return <ReadError retry={read.reload} message="Não foi possível ler a conversão." />;
-  if (!read.value) return null;
+  if (!read.value) return <StatusLine>Consultando a conversão…</StatusLine>;
   const { materials } = read.value;
   const conversion = edited ?? startConversion(read.value);
   const replace = (next: ConvertingPart) =>
