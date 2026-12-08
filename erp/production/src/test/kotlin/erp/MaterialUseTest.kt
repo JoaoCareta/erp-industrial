@@ -7,6 +7,7 @@ import erp.production.api.PieceInput
 import erp.production.api.StageReport
 import erp.production.domain.MaterialUse
 import erp.production.domain.ProductionOrder
+import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.Quantity
@@ -113,5 +114,28 @@ class MaterialUseTest {
             },
         )
         assertEquals(emptyMap<UUID, Any>(), MaterialUse.automatic(old, listOf(report(0, 0, 100))))
+    }
+
+    /**
+     * Composição, 7.4: a OS mostra a baixa automática e os ajustes em separado. 70 Chalés cortados (4 PL), 10 montados com
+     * sobra de 1 g (5 g automáticos) e a perda de 1 caixa; a reserva restante não fica negativa quando a perda passa dela.
+     */
+    @Test fun theOrderShowsTheAutomaticUseAndTheAdjustmentsApart() {
+        val reports = listOf(
+            report(0, 0, 70),
+            report(0, 1, 10, used = Consumption(glue.materialId, q("-1"))),
+            report(0, 1, 1, used = Consumption(carton.materialId, q("101"))),
+        )
+        val totals = RoutingProgress.of(order, reports).materials.map {
+            listOf(it.name, it.automatic.toString(), it.adjusted.toString(), it.consumed.toString(), it.remaining.toString())
+        }
+        assertEquals(
+            listOf(
+                listOf("Caixa", "0", "101", "101", "0"),
+                listOf("Placa branca pintada", "4", "0", "4", "6"),
+                listOf("Cola", "5.5", "-1", "4.5", "45.5"),
+            ),
+            totals,
+        )
     }
 }

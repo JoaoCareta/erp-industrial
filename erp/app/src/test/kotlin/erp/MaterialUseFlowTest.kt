@@ -183,7 +183,7 @@ class MaterialUseFlowTest @Autowired constructor(
 
     /**
      * Composição, 7.3: o ajuste é opcional e tem sinal. A sobra (negativa) desconta do automático do apontamento e a perda
-     * (positiva) sai a mais; a OS mostra o automático e o ajuste em separado no apontamento.
+     * (positiva) sai a mais; a OS mostra o automático e o ajuste em separado (7.4).
      */
     @Test fun theOperatorAdjustsTheAutomaticUseWithALeftoverOrALoss() {
         publishVillage()
@@ -201,6 +201,9 @@ class MaterialUseFlowTest @Autowired constructor(
         assertEquals(mapOf("Caixa" to "0", "Placa branca pintada" to "2", "Cola" to "9.5"), used(order))
         val adjustments = read("$order/execution")["reports"].values().mapNotNull { it["consumption"]?.get("quantity")?.stringValue() }
         assertEquals(listOf("-1", "0.5"), adjustments.sorted())
+        // Composição, 7.4: a OS mostra a baixa automática e os ajustes em separado.
+        val glueUse = read("$order/execution")["materials"].values().single { it["name"].stringValue() == "Cola" }
+        assertEquals(listOf("10", "-0.5", "9.5"), listOf("automatic", "adjusted", "consumed").map { glueUse[it].stringValue() })
     }
 
     private fun JsonNode.texts(vararg fields: String) = fields.map { this[it]?.takeUnless(JsonNode::isNull)?.asString() }

@@ -9872,6 +9872,10 @@ export interface components {
             initial: components["schemas"]["StockQuantity"];
             consumed: components["schemas"]["StockQuantity"];
             remaining: components["schemas"]["StockQuantity"];
+            /** @description Baixa automática dos insumos das peças nos apontamentos (composição, 7.4); zero na OS antiga */
+            automatic?: components["schemas"]["StockQuantity"];
+            /** @description Soma dos ajustes do operador: a perda positiva, a sobra negativa; na OS antiga, o consumo informado. consumed = automatic + adjusted */
+            adjusted?: string;
         };
         StageReportEntry: {
             /** Format: uuid */

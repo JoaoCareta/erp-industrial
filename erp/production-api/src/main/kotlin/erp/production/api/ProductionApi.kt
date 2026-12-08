@@ -150,6 +150,10 @@ data class PieceProgress(
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val includesLastStep: Boolean? = null,
 )
 
+/**
+ * O material da OS na execução: [consumed] é a baixa [automatic] dos insumos das peças mais os ajustes do operador
+ * ([adjusted], a perda positiva e a sobra negativa; na OS antiga, o consumo informado), em separado (composição, 7.4).
+ */
 data class MaterialProgress(
     val materialId: UUID,
     val name: String,
@@ -157,6 +161,8 @@ data class MaterialProgress(
     val initial: Quantity,
     val consumed: Quantity,
     val remaining: Quantity,
+    val automatic: Quantity = Quantity.ZERO,
+    val adjusted: Quantity = consumed,
 )
 
 data class Execution(

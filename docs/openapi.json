@@ -7948,6 +7948,19 @@
           },
           "remaining": {
             "$ref": "#/components/schemas/StockQuantity"
+          },
+          "automatic": {
+            "description": "Baixa automática dos insumos das peças nos apontamentos (composição, 7.4); zero na OS antiga",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StockQuantity"
+              }
+            ]
+          },
+          "adjusted": {
+            "description": "Soma dos ajustes do operador: a perda positiva, a sobra negativa; na OS antiga, o consumo informado. consumed = automatic + adjusted",
+            "type": "string",
+            "pattern": "^-?[0-9]{1,12}(\\.[0-9]{1,6})?$"
           }
         }
       },
