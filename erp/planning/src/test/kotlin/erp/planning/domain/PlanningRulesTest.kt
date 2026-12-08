@@ -1,6 +1,7 @@
 package erp.planning.domain
 
 import erp.engineering.api.PublishedPiece
+import erp.engineering.api.PublishedProduct
 import erp.production.api.OrderOutput
 import erp.production.api.OrderStatus
 import erp.production.api.OrderView
@@ -108,6 +109,18 @@ class PlanningRulesTest {
         val wheel = id()
         val pieces = listOf(PublishedPiece("Casinha", 2, listOf("Corte"), part), PublishedPiece("Roda", 4, listOf("Corte"), wheel))
         assertEquals(listOf(KitPart(part, "Casinha", 2), KitPart(wheel, "Roda", 4)), kitParts(pieces))
-        assertThrows<IllegalStateException> { kitParts(listOf(PublishedPiece("Sem peça", 1, listOf("Corte")))) }
+        val subproduct =
+            assertThrows<DomainError.NotFound> { kitParts(listOf(PublishedPiece("Placa branca pintada", 1, listOf("Pintura")))) }
+        assertEquals("Ficha de kit ausente", subproduct.message)
+    }
+
+    /**
+     * Composição, 6.1: a ficha do subproduto entra nas fichas publicadas da OS, com uma peça sem peça cadastrada e o próprio
+     * subproduto como saída. O Planejamento monta kits: lista só as fichas sem saída, e a do subproduto não tem capacidade.
+     */
+    @Test fun planningListsOnlyKitSheets() {
+        val kit = PublishedProduct(id(), "VN2", "Vila Natalina 2", 1)
+        val painted = PublishedProduct(id(), "PBP", "Placa branca pintada", 1, "PL")
+        assertEquals(listOf(kit), kitProducts(listOf(painted, kit)))
     }
 }

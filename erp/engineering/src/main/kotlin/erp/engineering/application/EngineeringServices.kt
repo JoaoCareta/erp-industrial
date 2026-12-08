@@ -147,14 +147,27 @@ fun PublicationAuthor.display(account: AccountName?): Shown {
     return Shown.Account(listOfNotNull(snapshot, removed?.name, subject).first(), removed != null)
 }
 
+/** As fichas publicadas para a OS: as dos produtos e, sem produto de mentira, as dos subprodutos (composição, 6.1). */
 @Service
-class PublishedSheets(private val sheets: SheetRepository) : ProductionCatalog {
-    override fun products(group: GroupId): List<PublishedProduct> = sheets.publishedProducts(group).map {
-        PublishedProduct(it.productId, it.code, it.name, it.version, it.outputUnit)
-    }
+class PublishedSheets(
+    private val sheets: SheetRepository,
+    private val subproducts: SubproductSheetRepository,
+    private val catalog: CatalogService,
+) : ProductionCatalog {
+    override fun products(group: GroupId): List<PublishedProduct> =
+        (sheets.publishedProducts(group) + subproducts.publishedSubproducts(group)).map {
+            PublishedProduct(it.productId, it.code, it.name, it.version, it.outputUnit)
+        }
 
     override fun sheet(group: GroupId, product: UUID, version: Int): ProductionSheet =
-        sheets.publication(group, product, version)?.snapshot?.published(product, version) ?: notFound("Ficha publicada ausente")
+        sheets.publication(group, product, version)?.snapshot?.published(product, version) ?: subproduct(group, product, version)
+
+    /** A unidade do subproduto é a de agora: a de um material com estoque não muda (auditoria 2.15). */
+    private fun subproduct(group: GroupId, product: UUID, version: Int): ProductionSheet {
+        val snapshot = subproducts.publication(group, product, version)?.snapshot ?: notFound("Ficha publicada ausente")
+        val unit = checkNotNull(snapshot.subproduct.value.unitId) { "Subproduto sem unidade" }
+        return snapshot.production(version, catalog.get(group, unit, Kind.UNIT).value.code)
+    }
 
     override fun kitSheets(group: GroupId): List<ProductionSheet> =
         sheets.kitPublications(group).map { it.snapshot.published(it.product, it.version) }

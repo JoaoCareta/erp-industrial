@@ -125,7 +125,10 @@ interface ItemSheetRepository<S, P> {
     fun latest(group: GroupId, owners: Collection<UUID>): List<StoredPublication<P>>
 }
 
-typealias SubproductSheetRepository = ItemSheetRepository<SubproductSheet, SubproductSnapshot>
+interface SubproductSheetRepository : ItemSheetRepository<SubproductSheet, SubproductSnapshot> {
+    /** As versões publicadas das fichas de subproduto do grupo, com os nomes da publicação e a unidade de agora (composição, 6.1). */
+    fun publishedSubproducts(group: GroupId): List<PublishedProductRow>
+}
 
 typealias PartSheetRepository = ItemSheetRepository<PartSheet, PartSnapshot>
 

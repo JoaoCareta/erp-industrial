@@ -158,15 +158,22 @@ class SubproductSheetFlowTest @Autowired constructor(
         return product
     }
 
-    /** Composição, 2.2: o catálogo publicado para a produção (`ProductionCatalog`) só lê fichas de produto. */
-    @Test fun theProductionCatalogReadsOnlyProductSheets() {
+    /**
+     * Composição, 2.2 e 6.1: o catálogo publicado para a produção (`ProductionCatalog`) lista a ficha do subproduto para a OS de
+     * subproduto, sem produto de mentira: ela é lida como uma ficha que produz o próprio subproduto, na unidade dele. As leituras
+     * de kit (as fichas de kit e as versões pedidas pelas peças concluídas) continuam só com fichas de produto.
+     */
+    @Test fun theProductionCatalogReadsTheSubproductSheetAsItsOwnOutput() {
         val product = publishBoth()
-        val published = production.products(group).map { it.productId }
-        assertEquals(listOf(product.id), published.filter { it in setOf(product.id, painted.id) })
+        val published = production.products(group).filter { it.productId in setOf(product.id, painted.id) }
+        assertEquals(listOf(product.id to null, painted.id to plate.value.code), published.map { it.productId to it.outputUnitCode })
         assertTrue(production.kitSheets(group).none { it.product.productId == painted.id })
         val versions = setOf(SheetVersion(painted.id, 1), SheetVersion(product.id, 1))
         assertEquals(listOf(product.id), production.sheets(group, versions).map { it.product.productId })
-        assertThrows<DomainError.NotFound> { production.sheet(group, painted.id, 1) }
+        val order = production.sheet(group, painted.id, 1)
+        assertEquals(painted.id to plate.id, order.output?.let { it.materialId to it.unitId })
+        assertEquals(listOf(raw.id, paint.id), order.materials.map { it.materialId })
+        assertThrows<DomainError.NotFound> { production.sheet(group, painted.id, 2) }
     }
 
     /** Composição, 2.2: as rotas da ficha do produto (`JdbcSheetRepository`) não mostram a ficha do subproduto. */

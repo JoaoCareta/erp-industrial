@@ -3,7 +3,9 @@ package erp.engineering.adapters.persistence
 import erp.engineering.application.ItemSheetRepository
 import erp.engineering.application.PublicationAuthor
 import erp.engineering.application.PublicationRecord
+import erp.engineering.application.PublishedProductRow
 import erp.engineering.application.StoredPublication
+import erp.engineering.application.SubproductSheetRepository
 import erp.engineering.domain.ItemDraft
 import erp.engineering.domain.Kind
 import erp.engineering.domain.PartSheet
@@ -26,7 +28,7 @@ import java.util.UUID
  * leituras da publicação ficam nos cadastros do tipo [ownerKind] que atendem hoje a [owner], condição sobre `i`.
  */
 abstract class JdbcItemSheetRepository<S : Any, P : Any>(
-    private val db: JdbcTemplate,
+    protected val db: JdbcTemplate,
     private val json: ObjectMapper,
     sheet: Class<S>,
     snapshot: Class<P>,
@@ -110,7 +112,25 @@ class JdbcSubproductSheetRepository(db: JdbcTemplate, json: ObjectMapper) :
         "subproduct",
         Kind.MATERIAL,
         " and i.is_subproduct",
+    ),
+    SubproductSheetRepository {
+    override fun publishedSubproducts(group: GroupId): List<PublishedProductRow> = db.query(
+        """select p.product_id,p.version,json_unquote(json_extract(p.body,'$.subproduct.value.code')) as code,
+            json_unquote(json_extract(p.body,'$.subproduct.value.name')) as name,u.code as unit_code
+            from publication p join item i on i.id=p.product_id join item u on u.id=i.unit_id
+            where i.group_id=? and i.kind='material' and i.is_subproduct order by name,code,p.product_id,p.version desc""",
+        { row, _ ->
+            PublishedProductRow(
+                row.getObject("product_id", UUID::class.java),
+                row.getInt("version"),
+                row.getString("code"),
+                row.getString("name"),
+                row.getString("unit_code"),
+            )
+        },
+        group.value,
     )
+}
 
 /** Ficha da peça: `body.kind = "part"`, no cadastro de peça. */
 @Repository

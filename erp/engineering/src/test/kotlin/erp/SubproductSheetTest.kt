@@ -1,5 +1,9 @@
 package erp
 
+import erp.engineering.api.PublishedOutput
+import erp.engineering.api.PublishedPiece
+import erp.engineering.api.PublishedProduct
+import erp.engineering.api.PublishedRequirement
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
@@ -11,6 +15,7 @@ import erp.engineering.domain.SubproductSheet
 import erp.engineering.domain.SubproductSnapshot
 import erp.engineering.domain.asSubproduct
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.Quantity
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Tag
@@ -142,5 +147,25 @@ class SubproductSheetTest {
         assertEquals(changed, assertThrows<DomainError.Conflict> { draft.edit(3, published = true, next) }.message)
         draft.requireRevision(3)
         assertEquals("O rascunho foi alterado", assertThrows<DomainError.Conflict> { draft.requireRevision(4) }.message)
+    }
+
+    /**
+     * Composição, 6.1: a OS de subproduto lê a ficha publicada como uma ficha de produção, sem produto de mentira: uma peça
+     * só, com o nome do subproduto, 1 por unidade e as etapas dele, sem peça cadastrada; as matérias-primas por unidade; os
+     * minutos por unidade; e o próprio subproduto como saída, na unidade dele.
+     */
+    @Test fun thePublishedSubproductReadsAsAProductionSheet() {
+        val published = snapshot(sheet).production(3, "PL")
+        assertEquals(PublishedProduct(painted.id, "PBP", "Placa branca pintada", 3, "PL"), published.product)
+        assertEquals(listOf(PublishedPiece("Placa branca pintada", 1, listOf("Pintura"), null)), published.pieces)
+        assertEquals(
+            listOf(
+                PublishedRequirement(raw.id, "Placa MDF crua 2,5 mm", plate.id, "PL", Quantity.of(BigDecimal.ONE)),
+                PublishedRequirement(paint.id, "Tinta branca", liter.id, "L", Quantity.of("0.15".toBigDecimal())),
+            ),
+            published.materials,
+        )
+        assertEquals(mapOf("Pintura" to Quantity.of(BigDecimal.TEN)), published.stageMinutes)
+        assertEquals(PublishedOutput(painted.id, "PBP", "Placa branca pintada", plate.id, "PL"), published.output)
     }
 }

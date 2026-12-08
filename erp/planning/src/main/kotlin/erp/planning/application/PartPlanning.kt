@@ -2,12 +2,14 @@ package erp.planning.application
 
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.ProductionSheet
+import erp.engineering.api.PublishedProduct
 import erp.planning.api.AssemblyOption
 import erp.planning.api.PlanningQueries
 import erp.planning.api.PlanningWeek
 import erp.planning.domain.Capacity
 import erp.planning.domain.capacity
 import erp.planning.domain.kitParts
+import erp.planning.domain.kitProducts
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.stock.api.MaterialBalances
@@ -38,6 +40,9 @@ class PartPlanning(
         val usage = materials.between(group, plant, at.minus(WEEK), at)
         return PlanningWeek(at, usage.rows, usage.firstConsumptionAt?.plus(WEEK))
     }
+
+    /** As fichas publicadas que montam kits (composição, 6.1: a do subproduto fica de fora). */
+    fun products(group: GroupId): List<PublishedProduct> = kitProducts(sheets.products(group))
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun capacity(group: GroupId, plant: PlantId, product: UUID, version: Int): Capacity =

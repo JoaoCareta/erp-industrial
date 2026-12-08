@@ -35,6 +35,7 @@ Termos da fábrica (interface, em português) e o nome usado no código (em ingl
 | Histórico de apontamentos | `StageReportEntry`, `HISTORY_LIMIT` | Production | Os últimos 500 apontamentos da fábrica, com OS, peça, etapa e quem apontou. |
 | Conferência de kits | `KitReceipt`, `KitRecount`; casos de uso `ReceiptService` (a de intermediário em `IntermediateReceipts`) e `RecountService` | Production | |
 | Intermediário | `OrderOutput`, `InternalReceipt` | Production / Stock | Material fabricado internamente, usado por outra OS. |
+| OS de subproduto | `SubproductSnapshot.production`, `ProductionSheet.output` | Engineering / Production | A OS aberta pela ficha publicada do subproduto: uma peça com o nome dele, as matérias-primas da ficha e o próprio subproduto como destino (intermediário). |
 | Movimentação / estorno | `Movement`, `Posting.Reversal` | Stock | |
 | Reserva | `Reservation` | Stock | |
 | Conta reservável | `ReservableAccount`, `reservable` | Stock | A conta do material travada para a reserva da OS: unidade e saldo livre (físico menos reservado). Cada linha da reserva desconta o que as anteriores do mesmo material já tomaram. Sem saldo, recusa dizendo o que falta de cada material; com `partial`, toma o que há livre. |

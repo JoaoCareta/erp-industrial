@@ -6,7 +6,6 @@ import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
 import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
-import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.PublishedProduct
 import erp.planning.api.PlanningWeek
 import erp.planning.application.AssemblyOrder
@@ -39,7 +38,6 @@ data class SeparateKits(val quantity: JsonNode)
 @RequestMapping("/api/units/{plant}/planning")
 @UnitRoutes(UnitModule.PLANNING)
 class PlanningController(
-    private val sheets: ProductionCatalog,
     private val planning: PartPlanning,
     private val separations: SeparationService,
     private val replenishment: Replenishment,
@@ -47,7 +45,7 @@ class PlanningController(
     @ScopedProjection
     @GetMapping("/products")
     @RequiresAction(Permission.PLANNING_OPEN)
-    fun products(access: PlantAccess): List<PublishedProduct> = sheets.products(access.group)
+    fun products(access: PlantAccess): List<PublishedProduct> = planning.products(access.group)
 
     @ScopedProjection
     @GetMapping("/products/{product}/versions/{version}/capacity")

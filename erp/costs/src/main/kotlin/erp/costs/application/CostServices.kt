@@ -79,7 +79,8 @@ class CostingService(
     private val itemCosts: ItemCostService,
     private val compositions: CompositionCatalog,
 ) {
-    fun products(group: GroupId): List<PublishedProduct> = sheets.products(group)
+    /** Só as fichas de kit: a de subproduto (e a antiga com destino) tem o custo calculado dela (composição, 6.1). */
+    fun products(group: GroupId): List<PublishedProduct> = sheets.products(group).filter { it.outputUnitCode == null }
 
     fun stages(group: GroupId, product: UUID, version: Int): List<String> = sheets.sheet(group, product, version).steps()
 

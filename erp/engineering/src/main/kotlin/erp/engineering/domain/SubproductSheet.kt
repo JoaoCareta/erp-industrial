@@ -1,5 +1,11 @@
 package erp.engineering.domain
 
+import erp.engineering.api.ProductionSheet
+import erp.engineering.api.PublishedOutput
+import erp.engineering.api.PublishedPiece
+import erp.engineering.api.PublishedProduct
+import erp.engineering.api.PublishedRequirement
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.ensure
 import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.notFound
@@ -45,6 +51,25 @@ fun Item?.asSubproduct(): Item =
 
 /** Cópia imutável da ficha publicada do subproduto, com os cadastros vigentes na publicação (ADR 0004). */
 data class SubproductSnapshot(val subproduct: Item, val sheet: SubproductSheet, val materials: List<MaterialNames>) {
+    /**
+     * Composição, 6.1: a ficha como a OS de subproduto a lê, na [version] publicada, sem produto de mentira. Uma peça só, com o
+     * nome do subproduto, 1 por unidade e as etapas dele, sem peça cadastrada; as matérias-primas e os minutos por unidade; e o
+     * próprio subproduto como saída, na unidade dele ([unitCode], a de agora: a unidade de um material com estoque não muda).
+     */
+    fun production(version: Int, unitCode: String): ProductionSheet {
+        val (code, name) = subproduct.value.code to subproduct.value.name
+        val requirements = sheet.materials.zip(materials) { line, names ->
+            PublishedRequirement(line.materialId, names.material.value.name, line.unitId, names.unit.value.code, Quantity.of(line.perUnit))
+        }
+        return ProductionSheet(
+            PublishedProduct(subproduct.id, code, name, version, unitCode),
+            listOf(PublishedPiece(name, 1, sheet.steps)),
+            requirements,
+            sheet.minutesPerUnit().mapValues { Quantity.of(it.value) },
+            PublishedOutput(subproduct.id, code, name, checkNotNull(subproduct.value.unitId) { "Subproduto sem unidade" }, unitCode),
+        )
+    }
+
     companion object {
         /**
          * Valida a ficha contra os cadastros já lidos ([found]) e monta a cópia. [subproducts] são os materiais classificados
