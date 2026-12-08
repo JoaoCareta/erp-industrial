@@ -41,6 +41,7 @@ class OrderLifecycle(
     private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
     private val plants: PlantLock,
+    private val reports: StageReports,
 ) {
     /**
      * A chave de criação é o UUID escolhido pelo cliente. A OS fixa materiais e roteiro antes da liberação. O bloqueio
@@ -77,8 +78,12 @@ class OrderLifecycle(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun release(plant: PlantId, id: UUID, actor: Actor, withShortage: Boolean = false): OrderView {
         val order = orders.required(plant, id, lock = true)
-        // A repetição mostra a falta que resta: a OS pode ter reservado depois, quando o material chegou (composição, 5.7).
-        if (order.releasedAt != null) return order.view(reservations.reserved(plant, listOf(id))[id].orEmpty())
+        // A repetição mostra a falta que resta, com a conta da consulta ([OrderService.views]): a OS pode ter reservado depois,
+        // quando o material chegou (composição, 5.7), e a perda líquida soma ao necessário (Correção 1 da Fase 7).
+        if (order.releasedAt != null) {
+            val ids = listOf(id)
+            return order.view(reservations.reserved(plant, ids)[id].orEmpty(), reports.adjusted(plant, ids)[id].orEmpty())
+        }
         val lines = order.materials.map { ReservationLine(it.materialId, it.unitId, it.required, it.name, it.unitCode) }
         val reserved = reservations.reserve(plant, id, lines, withShortage).groupBy({ it.materialId }) { it.quantity }
             .mapValues { (_, quantities) -> quantities.reduce(Quantity::plus) }

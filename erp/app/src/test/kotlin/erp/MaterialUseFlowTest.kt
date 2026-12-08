@@ -224,6 +224,8 @@ class MaterialUseFlowTest @Autowired constructor(
         ok(report(order, 0, 0, 100))
         ok(report(order, 0, 1, 1, painted to "2"))
         assertEquals(listOf("6"), shortage())
+        // Revisão final do PR #44: a liberação repetida responde a mesma falta da consulta, com a perda.
+        assertEquals(listOf("6"), ok(put("$order/release"))["shortages"]?.values()?.map { it["quantity"].stringValue() })
         ok(put("$units/stock/materials/${painted.id}/receipts/${UUID.randomUUID()}", mapOf("unitId" to plate.id, "quantity" to "6")))
         assertEquals(null, shortage())
         assertEquals(listOf("6", "6", "0"), balance(painted))
