@@ -23,7 +23,7 @@ import java.util.UUID
 /**
  * Ficha de um cadastro que não é produto nas tabelas da ficha do produto. O corpo gravado leva `kind` ([kind]), que as
  * classes do domínio não declaram; o corpo sem `kind` é de ficha de produto, como todos os gravados antes da composição. As
- * leituras da publicação ficam nos cadastros do tipo [ownerKind].
+ * leituras da publicação ficam nos cadastros do tipo [ownerKind] que atendem hoje a [owner], condição sobre `i`.
  */
 abstract class JdbcItemSheetRepository<S : Any, P : Any>(
     private val db: JdbcTemplate,
@@ -32,10 +32,11 @@ abstract class JdbcItemSheetRepository<S : Any, P : Any>(
     snapshot: Class<P>,
     private val kind: String,
     ownerKind: Kind,
+    owner: String = "",
 ) : ItemSheetRepository<S, P> {
     private val sheets = json.readerFor(sheet).without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
     private val snapshots = json.readerFor(snapshot).without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-    private val owned = "from publication p join item i on i.id=p.product_id where i.group_id=? and i.kind='${ownerKind.key}'"
+    private val owned = "from publication p join item i on i.id=p.product_id where i.group_id=? and i.kind='${ownerKind.key}'$owner"
 
     private fun body(value: Any): String = json.writeValueAsString(json.valueToTree<ObjectNode>(value).put("kind", kind))
 
@@ -94,7 +95,11 @@ abstract class JdbcItemSheetRepository<S : Any, P : Any>(
         }
 }
 
-/** Ficha do subproduto: `body.kind = "subproduct"`, no material. */
+/**
+ * Ficha do subproduto: `body.kind = "subproduct"`, no material classificado como subproduto agora. O que voltou a matéria-prima
+ * guarda a ficha, que não vale (nem custo calculado nem a marca de calculado em Compras) até ele voltar a subproduto (lacuna
+ * inversa, Fase 4).
+ */
 @Repository
 class JdbcSubproductSheetRepository(db: JdbcTemplate, json: ObjectMapper) :
     JdbcItemSheetRepository<SubproductSheet, SubproductSnapshot>(
@@ -104,6 +109,7 @@ class JdbcSubproductSheetRepository(db: JdbcTemplate, json: ObjectMapper) :
         SubproductSnapshot::class.java,
         "subproduct",
         Kind.MATERIAL,
+        " and i.is_subproduct",
     )
 
 /** Ficha da peça: `body.kind = "part"`, no cadastro de peça. */

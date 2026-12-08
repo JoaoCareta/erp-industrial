@@ -231,6 +231,24 @@ class SubproductSheetFlowTest @Autowired constructor(
         ok(put("/api/units/eduk/catalog/material/${varnish.id}", body + ("isSubproduct" to true)))
     }
 
+    /**
+     * Lacuna inversa (Fase 4): o subproduto que volta a matéria-prima guarda a ficha publicada, sem uso. Custos não o custeia por
+     * ela, e Compras não o marca calculado: aceita o preço digitado. Voltando a subproduto, sem recusa nova, a ficha vale de novo.
+     */
+    @Test fun aSubproductReclassifiedAsRawKeepsItsSheetStoredButUnused() {
+        assertEquals(1, publish())
+        val catalogPath = "/api/units/eduk/catalog/material/${painted.id}"
+        val body = with(painted.value) { mapOf("code" to code, "name" to name, "categoryId" to categoryId, "unitId" to plate.id) }
+        ok(put(catalogPath, body + ("isSubproduct" to false)))
+        assertEquals(emptyMap<UUID, Any>(), compositions.compositions(group, setOf(painted.id)))
+        refused(mvc.get("/api/units/eduk/costs/items/${painted.id}?method=last") { with(actor) }, 404, "Ficha publicada ausente")
+        val price = json.readTree(ok(put("/api/units/eduk/purchases/prices/${painted.id}", mapOf("unitPrice" to "50"))))
+        assertEquals("typed", price["source"].stringValue())
+        ok(put(catalogPath, body + ("isSubproduct" to true)))
+        assertEquals(setOf(painted.id), compositions.compositions(group, setOf(painted.id)).keys)
+        assertEquals("[1]", read("$path/versions").toString())
+    }
+
     /** Lacuna da Fase 2: a saída da ficha de produto vira subproduto; a matéria-prima de um subproduto publicado não pode sê-la. */
     @Test fun aRawMaterialOfAPublishedSubproductIsNotTheOutputOfAProductSheet() {
         assertEquals(1, publish())
