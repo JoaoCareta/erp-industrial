@@ -39,8 +39,10 @@ test("a ficha do subproduto calcula o custo por unidade no rascunho salvo e na v
   expect(rate.ok(), await rate.text()).toBe(true);
 
   await page.getByRole("button", { name: "Engenharia", exact: true }).click();
-  await page.getByLabel("Ficha de", { exact: true }).selectOption("subproduct");
-  await page.getByLabel("Subproduto", { exact: true }).selectOption(painted);
+  // O rótulo de um <select> embrulhado inclui o texto das opções no Playwright: o campo se acha pelo papel.
+  const select = (name: string) => page.getByRole("combobox", { name, exact: true });
+  await select("Ficha de").selectOption("subproduct");
+  await select("Subproduto").selectOption(painted);
   const choose = async (index: number, code: string, name: string) => {
     await page
       .getByLabel("Matéria-prima do subproduto", { exact: true })
@@ -65,7 +67,7 @@ test("a ficha do subproduto calcula o custo por unidade no rascunho salvo e na v
   await expect(page.getByRole("heading", { name: "Placa branca pintada " + suffix + " · V1" })).toBeVisible();
   await expect(cost.getByText("Custo da V1", { exact: true })).toBeVisible();
   await expect(cost.getByRole("definition")).toHaveText(["R$ 44,10", "R$ 5,00", "R$ 49,10"]);
-  await cost.getByLabel("Custo dos materiais").selectOption("last");
+  await cost.getByRole("combobox", { name: "Custo dos materiais", exact: true }).selectOption("last");
   await expect(cost.getByRole("definition").last()).toHaveText("R$ 49,10");
 
   // Publicada a ficha, o custo do subproduto é calculado: Compras recusa o preço digitado.
