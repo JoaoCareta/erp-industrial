@@ -72,13 +72,25 @@ object RoutingProgress {
         val informed = reports.mapNotNull { it.consumption }.groupBy { it.materialId }
             .mapValues { (_, uses) -> uses.fold(Quantity.ZERO) { sum, use -> sum + use.quantity } }
         val automatic = MaterialUse.automatic(order, reports)
+        val automated = order.pieces.any { it.inputs.isNotEmpty() }
         val materials = order.materials.map { material ->
             val adjusted = informed.getOrDefault(material.materialId, Quantity.ZERO)
             val auto = Quantity.of(automatic[material.materialId] ?: BigDecimal.ZERO)
             val used = auto + adjusted
             // A perda que passou da reserva saiu do saldo livre (composição, 7.2): a reserva restante não fica negativa.
             val remaining = if (order.closedAt == null) maxOf(material.required - used, Quantity.ZERO) else Quantity.ZERO
-            MaterialProgress(material.materialId, material.name, material.unitCode, material.required, used, remaining, auto, adjusted)
+            MaterialProgress(
+                material.materialId,
+                material.name,
+                material.unitCode,
+                material.required,
+                used,
+                remaining,
+                auto.takeIf {
+                    automated
+                },
+                adjusted,
+            )
         }
         return Execution(
             order.id, order.number, order.productName, order.quantity, order.version, pieces, materials, reports,

@@ -120,9 +120,10 @@ test.each([
 /** Composição, 7.3: a sobra sai a menos que a baixa automática; o formulário envia o ajuste negativo. */
 test("UI-KAN ajuste de sobra envia a quantidade negativa", async () => {
   let sent: unknown;
+  const automatic = { ...initial, materials: [{ ...initial.materials[0], automatic: "0", adjusted: "0" }] };
   portal((path, method, body) => {
-    if (path === board) return [initial];
-    if (path === execution) return initial;
+    if (path === board) return [automatic];
+    if (path === execution) return automatic;
     sent = JSON.parse(checkNotNull(body, "corpo do apontamento")).consumption;
     return afterCut;
   });
@@ -136,6 +137,16 @@ test("UI-KAN ajuste de sobra envia a quantidade negativa", async () => {
   await click("Registrar apontamento");
   expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
   expect(sent).toEqual({ materialId: "branca", quantity: "-1.5" });
+});
+
+/** Correção 1 da Fase 7: a OS antiga, sem baixa automática, não oferece a sobra, que o servidor sempre recusa. */
+test("UI-KAN OS antiga sem baixa automática não oferece a sobra", async () => {
+  portal((path) => (path === board ? [initial] : initial));
+  await click("Kanban");
+  await click(cut);
+  await change("Ajuste de material (sobra ou perda)", "branca");
+  expect(await screen.findByLabelText("Quantidade do ajuste")).toBeTruthy();
+  expect(screen.queryByLabelText("Tipo do ajuste")).toBeNull();
 });
 
 test("UI-KAN corte da Casinha Branca consome 12 placas e libera peças para limpeza", async () => {

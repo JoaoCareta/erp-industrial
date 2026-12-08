@@ -22,6 +22,8 @@ export function ReportForm({ materials, available, save }: Readonly<Props>) {
   const [kind, setKind] = useState<"perda" | "sobra">("perda");
   const [error, setError] = useState("");
   const max = Math.min(Number(available), INT_MAX);
+  // A OS antiga não tem baixa automática (`automatic` ausente): o ajuste é o consumo informado, sem sobra a descontar.
+  const automatic = materials.some((m) => m.automatic !== undefined);
   function submit(e: React.FormEvent) {
     e.preventDefault();
     const quantity = Number(pieces || 0);
@@ -64,7 +66,7 @@ export function ReportForm({ materials, available, save }: Readonly<Props>) {
           </select>
         </label>
       )}
-      {material && (
+      {material && automatic && (
         <label>
           Tipo do ajuste{" "}
           <select value={kind} onChange={(e) => setKind(e.target.value === "sobra" ? "sobra" : "perda")}>

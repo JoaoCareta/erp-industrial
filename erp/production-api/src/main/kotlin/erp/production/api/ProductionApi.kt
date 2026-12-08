@@ -161,7 +161,8 @@ data class MaterialProgress(
     val initial: Quantity,
     val consumed: Quantity,
     val remaining: Quantity,
-    val automatic: Quantity = Quantity.ZERO,
+    /** Ausente na OS antiga, sem baixa automática: ali o ajuste é o consumo informado e não há sobra a descontar. */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val automatic: Quantity? = null,
     val adjusted: Quantity = consumed,
 )
 

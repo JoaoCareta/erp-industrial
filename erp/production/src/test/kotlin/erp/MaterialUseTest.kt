@@ -115,6 +115,9 @@ class MaterialUseTest {
             },
         )
         assertEquals(emptyMap<UUID, Any>(), MaterialUse.automatic(old, listOf(report(0, 0, 100))))
+        // Correção 1 da Fase 7: a OS antiga não tem baixa automática a mostrar, e a tela não oferece a sobra.
+        assertEquals(listOf(null, null, null), RoutingProgress.of(old, listOf(report(0, 0, 100))).materials.map { it.automatic })
+        assertEquals("0", RoutingProgress.of(order, emptyList()).materials.first().automatic.toString())
     }
 
     /**
