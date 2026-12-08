@@ -172,6 +172,9 @@ erp.engineering.domain.Sheet
 erp.engineering.domain.StockOutput
   {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc"}
   {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce"}
+erp.engineering.domain.SubproductDraft
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","revision":7,"sheet":{"materials":[{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","perUnit":7.25}],"steps":["steps-a"],"stageMinutes":{"stageMinutes-a":7.25}}}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","revision":3,"sheet":{"materials":[{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","perUnit":3.50}],"steps":["steps-b"],"stageMinutes":{"stageMinutes-b":3.50}}}
 erp.engineering.domain.SubproductMaterial
   {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","perUnit":7.25}
   {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","perUnit":3.50}

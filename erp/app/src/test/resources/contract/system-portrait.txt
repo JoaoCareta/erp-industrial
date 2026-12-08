@@ -65,6 +65,9 @@ route|GET /api/units/{plant}/stock/parts/{partId}|erp.stock.adapters.web.PartSto
 route|GET /api/units/{plant}/stock/parts|erp.stock.adapters.web.PartStockController#list|auth=RequiresAction:stock.open|unit=stock
 route|GET /api/units/{plant}/stock/products/{productId}|erp.stock.adapters.web.ProductStockController#balance|auth=RequiresAction:stock.open|unit=stock
 route|GET /api/units/{plant}/stock/products|erp.stock.adapters.web.ProductStockController#products|auth=RequiresAction:stock.open|unit=stock
+route|GET /api/units/{plant}/subproducts/{subproduct}/draft|erp.engineering.adapters.web.SubproductSheetController#openDraft|auth=RequiresAction:engineering.edit/group|unit=engineering
+route|GET /api/units/{plant}/subproducts/{subproduct}/versions/{version}|erp.engineering.adapters.web.SubproductSheetController#version|auth=RequiresAction:engineering.open|unit=engineering
+route|GET /api/units/{plant}/subproducts/{subproduct}/versions|erp.engineering.adapters.web.SubproductSheetController#versions|auth=RequiresAction:engineering.open|unit=engineering
 route|GET /api/units/{plant}/user-administration/history|erp.access.adapters.web.UserAdministrationController#history|auth=Authorizer|unit=administration
 route|GET /api/units/{plant}/user-administration/people/{id}/preview|erp.production.adapters.web.BoardPreviewController#preview|auth=Authorizer|unit=administration
 route|GET /api/units/{plant}/user-administration/people/{id}|erp.access.adapters.web.UserAdministrationController#person|auth=Authorizer|unit=administration
@@ -76,6 +79,8 @@ route|POST /api/units/{plant}/catalog/{kind}|erp.engineering.adapters.web.Catalo
 route|POST /api/units/{plant}/costs/products/{product}/versions/{version}/simulation|erp.costs.adapters.web.CostingController#simulate|auth=RequiresAction:costs.open+costs.simulate|unit=costs
 route|POST /api/units/{plant}/products/{product}/drafts/{id}/publication|erp.engineering.adapters.web.SheetController#publish|auth=RequiresAction:engineering.publish/group|unit=engineering
 route|POST /api/units/{plant}/products/{product}/drafts|erp.engineering.adapters.web.SheetController#create|auth=RequiresAction:engineering.edit/group|unit=engineering
+route|POST /api/units/{plant}/subproducts/{subproduct}/drafts/{id}/publication|erp.engineering.adapters.web.SubproductSheetController#publish|auth=RequiresAction:engineering.publish/group|unit=engineering
+route|POST /api/units/{plant}/subproducts/{subproduct}/drafts|erp.engineering.adapters.web.SubproductSheetController#create|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|POST /api/units/{plant}/user-administration/people|erp.access.adapters.web.UserAdministrationController#createPerson|auth=Authorizer|unit=administration
 route|POST /api/units/{plant}/user-administration/profiles|erp.access.adapters.web.UserAdministrationController#createProfile|auth=Authorizer|unit=administration
 route|POST /api/units/{plant}/user-administration/sectors|erp.access.adapters.web.SectorAdministrationController#createSector|auth=Authorizer|unit=administration
@@ -112,6 +117,7 @@ route|PUT /api/units/{plant}/stock/materials/{materialId}/opening/{requestId}|er
 route|PUT /api/units/{plant}/stock/materials/{materialId}/receipts/{requestId}|erp.stock.adapters.web.StockController#receipt|auth=RequiresAction:stock.open+stock.write|unit=stock
 route|PUT /api/units/{plant}/stock/materials/{materialId}/reversals/{requestId}|erp.stock.adapters.web.StockController#reverse|auth=RequiresAction:stock.open+stock.write|unit=stock
 route|PUT /api/units/{plant}/stock/parts/{partId}/movements/{key}|erp.stock.adapters.web.PartStockController#move|auth=RequiresAction:stock.open+stock.write+admin.open|unit=stock
+route|PUT /api/units/{plant}/subproducts/{subproduct}/drafts/{id}|erp.engineering.adapters.web.SubproductSheetController#edit|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|PUT /api/units/{plant}/user-administration/people/{id}|erp.access.adapters.web.UserAdministrationController#updatePerson|auth=Authorizer|unit=administration
 route|PUT /api/units/{plant}/user-administration/profiles/{id}|erp.access.adapters.web.UserAdministrationController#updateProfile|auth=Authorizer|unit=administration
 route|PUT /api/units/{plant}/user-administration/sectors/{id}|erp.access.adapters.web.SectorAdministrationController#markSector|auth=Authorizer|unit=administration
@@ -184,6 +190,7 @@ bean|jdbcSeparations|erp.stock.adapters.persistence.JdbcSeparations
 bean|jdbcSheetRepository|erp.engineering.adapters.persistence.JdbcSheetRepository
 bean|jdbcStageRates|erp.costs.adapters.persistence.JdbcStageRates
 bean|jdbcStageReports|erp.production.adapters.persistence.JdbcStageReports
+bean|jdbcSubproductSheetRepository|erp.engineering.adapters.persistence.JdbcSubproductSheetRepository
 bean|jdbcTeams|erp.access.adapters.persistence.JdbcTeams
 bean|jdbcTenants|erp.access.adapters.persistence.JdbcTenants
 bean|keycloakDirectory|erp.access.adapters.directory.KeycloakDirectory
@@ -241,6 +248,8 @@ bean|sheetService|erp.engineering.application.SheetService
 bean|shiftQuery|erp.dashboard.application.ShiftQuery
 bean|stockController|erp.stock.adapters.web.StockController
 bean|stockInventoryService|erp.stock.application.StockInventoryService
+bean|subproductSheetController|erp.engineering.adapters.web.SubproductSheetController
+bean|subproductSheetService|erp.engineering.application.SubproductSheetService
 bean|teamAdministrationService|erp.access.application.TeamAdministrationService
 bean|teamQuery|erp.access.application.TeamQuery
 bean|tenantController|erp.access.adapters.web.TenantController
@@ -594,19 +603,23 @@ class|erp.engineering.adapters.persistence.JdbcItemPhotoRepository
 class|erp.engineering.adapters.persistence.JdbcMaterialReferenceRepository
 class|erp.engineering.adapters.persistence.JdbcMaterialReferenceRepositoryKt
 class|erp.engineering.adapters.persistence.JdbcSheetRepository
-class|erp.engineering.adapters.persistence.JdbcSheetRepository$lockDraft$lambda$0$$inlined$readValue$1
-class|erp.engineering.adapters.persistence.JdbcSheetRepository$openDraft$lambda$0$$inlined$readValue$1
-class|erp.engineering.adapters.persistence.JdbcSheetRepository$publication_PC8cKqI$lambda$0$$inlined$readValue$1
+class|erp.engineering.adapters.persistence.JdbcSheetRepository$draftRow$lambda$0$$inlined$readValue$1
+class|erp.engineering.adapters.persistence.JdbcSheetRepository$publication_PC8cKqI$lambda$0$0$$inlined$readValue$1
 class|erp.engineering.adapters.persistence.JdbcSheetRepository$stored$lambda$0$$inlined$readValue$1
+class|erp.engineering.adapters.persistence.JdbcSubproductSheetRepository
+class|erp.engineering.adapters.persistence.SheetTables
 class|erp.engineering.adapters.web.CatalogController
 class|erp.engineering.adapters.web.EditRequest
 class|erp.engineering.adapters.web.EngineeringControllersKt
 class|erp.engineering.adapters.web.ItemRequest
 class|erp.engineering.adapters.web.OpenDraft
+class|erp.engineering.adapters.web.OpenSubproductDraft
 class|erp.engineering.adapters.web.PhotoRequest
 class|erp.engineering.adapters.web.RevisionRequest
 class|erp.engineering.adapters.web.RouteStepController
 class|erp.engineering.adapters.web.SheetController
+class|erp.engineering.adapters.web.SubproductEditRequest
+class|erp.engineering.adapters.web.SubproductSheetController
 class|erp.engineering.api.CatalogEntry
 class|erp.engineering.api.CatalogLookup
 class|erp.engineering.api.EngineeringApiKt
@@ -641,6 +654,9 @@ class|erp.engineering.application.SheetRepository
 class|erp.engineering.application.SheetService
 class|erp.engineering.application.StoredPhoto
 class|erp.engineering.application.StoredPublication
+class|erp.engineering.application.SubproductSheetRepository
+class|erp.engineering.application.SubproductSheetService
+class|erp.engineering.domain.CatalogKt
 class|erp.engineering.domain.CatalogRules
 class|erp.engineering.domain.Composition
 class|erp.engineering.domain.Draft
@@ -662,6 +678,7 @@ class|erp.engineering.domain.Sheet
 class|erp.engineering.domain.SheetKt
 class|erp.engineering.domain.SheetLimits
 class|erp.engineering.domain.StockOutput
+class|erp.engineering.domain.SubproductDraft
 class|erp.engineering.domain.SubproductMaterial
 class|erp.engineering.domain.SubproductSheet
 class|erp.engineering.domain.SubproductSheetKt

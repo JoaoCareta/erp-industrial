@@ -9,6 +9,8 @@ import erp.engineering.domain.Kind
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
+import erp.engineering.domain.SubproductMaterial
+import erp.engineering.domain.SubproductSheet
 import erp.harness.Command
 import erp.harness.Races
 import erp.harness.race
@@ -34,6 +36,7 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.put
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
+import java.math.BigDecimal
 import java.util.UUID
 
 /**
@@ -182,6 +185,36 @@ class CommandRacesTest @Autowired constructor(
         assertEquals(listOf(200, 200), twice(posting("$drafts/$kept/publication", mapOf("revision" to 2))))
         assertEquals(1, count("select count(*) from publication where draft_id=?", kept))
         assertEquals(listOf(204, 404), twice(deleting("$drafts/$dropped?revision=1")))
+    }
+
+    /** Composição, 2.2: a ficha do subproduto corre como a do produto, e a trava do catálogo barra excluir o insumo citado. */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "POST /api/units/{plant}/subproducts/{subproduct}/drafts",
+        "PUT /api/units/{plant}/subproducts/{subproduct}/drafts/{id}",
+        "POST /api/units/{plant}/subproducts/{subproduct}/drafts/{id}/publication",
+    )
+    fun subproductDraftsRaceWithoutLosingAnEditOrARawMaterial() {
+        val family = item(Kind.CATEGORY, "Madeira")
+        val (raw, paint) = listOf("Placa crua", "Tinta").map { item(Kind.MATERIAL, it, family, unit) }
+        val input = ItemInput(UUID.randomUUID().toString(), "Placa pintada", categoryId = family, unitId = unit, isSubproduct = true)
+        val subproduct = "$unitPath/subproducts/${catalog.save(GroupId(group), Kind.MATERIAL, input, null).id}"
+        val drafts = "$subproduct/drafts"
+        fun sheet(minutes: Int, vararg inputs: UUID) = SubproductSheet(
+            inputs.map { SubproductMaterial(it, unit, BigDecimal.ONE) },
+            listOf("Pintura"),
+            mapOf("Pintura" to minutes.toBigDecimal()),
+        )
+        assertEquals(listOf(200, 200), twice(posting(drafts, sheet(1, raw))))
+        val kept = get("$subproduct/draft")["draft"]["id"].stringValue()
+        val edits = listOf(2, 3).map { putting("$drafts/$kept", mapOf("revision" to 1, "sheet" to sheet(it, raw))) }
+        assertEquals(listOf(200, 409), race(*edits.toTypedArray()))
+        assertEquals(listOf(200, 200), twice(posting("$drafts/$kept/publication", mapOf("revision" to 2))))
+        assertEquals(1, count("select count(*) from publication where draft_id=?", UUID.fromString(kept)))
+        // Sem a trava, o rascunho leria a tinta antes de a exclusão gravar, e os dois passariam (200 e 204).
+        val outcome = race(posting(drafts, sheet(1, raw, paint)), deleting("$unitPath/catalog/material/$paint"))
+        assertTrue(outcome in listOf(listOf(200, 409), listOf(204, 404)), outcome.toString())
     }
 
     @Test

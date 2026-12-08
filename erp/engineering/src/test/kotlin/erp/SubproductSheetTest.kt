@@ -5,6 +5,7 @@ import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.engineering.domain.MaterialNames
 import erp.engineering.domain.SheetLimits
+import erp.engineering.domain.SubproductDraft
 import erp.engineering.domain.SubproductMaterial
 import erp.engineering.domain.SubproductSheet
 import erp.engineering.domain.SubproductSnapshot
@@ -126,8 +127,20 @@ class SubproductSheetTest {
 
     @Test fun onlyAClassifiedSubproductHasASubproductSheet() {
         assertSame(painted, painted.asSubproduct())
-        for (other in listOf(raw, part)) {
+        for (other in listOf(raw, part, null)) {
             assertEquals("Cadastro ausente: subproduto", assertThrows<DomainError.NotFound> { other.asSubproduct() }.message)
         }
+    }
+
+    /** O rascunho da ficha do subproduto segue a revisão do rascunho da ficha do produto. */
+    @Test fun theSubproductDraftKeepsTheRevisionRules() {
+        val draft = SubproductDraft(UUID.randomUUID(), 3, sheet)
+        val next = sheet.copy(stageMinutes = emptyMap())
+        assertEquals(SubproductDraft(draft.id, 4, next), draft.edit(3, published = false, next))
+        val changed = "O rascunho foi alterado ou já publicado"
+        assertEquals(changed, assertThrows<DomainError.Conflict> { draft.edit(2, published = false, next) }.message)
+        assertEquals(changed, assertThrows<DomainError.Conflict> { draft.edit(3, published = true, next) }.message)
+        draft.requireRevision(3)
+        assertEquals("O rascunho foi alterado", assertThrows<DomainError.Conflict> { draft.requireRevision(4) }.message)
     }
 }

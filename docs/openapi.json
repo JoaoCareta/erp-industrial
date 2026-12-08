@@ -2091,6 +2091,404 @@
         }
       }
     },
+    "/api/units/{plant}/subproducts/{subproduct}/draft": {
+      "get": {
+        "summary": "Ler o rascunho em aberto mais recente da ficha do subproduto",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subproduct",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rascunho ainda não publicado gravado por último, ou nulo sem rascunho em aberto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "draft"
+                  ],
+                  "properties": {
+                    "draft": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/SubproductDraft"
+                        }
+                      ],
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem acesso efetivo"
+          },
+          "404": {
+            "description": "Subproduto, rascunho ou versão ausente"
+          },
+          "409": {
+            "description": "Conflito de revisão"
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/subproducts/{subproduct}/drafts": {
+      "post": {
+        "summary": "Criar rascunho da ficha do subproduto",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subproduct",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubproductDraft"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem acesso efetivo"
+          },
+          "404": {
+            "description": "Subproduto, rascunho ou versão ausente"
+          },
+          "409": {
+            "description": "Conflito de revisão"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubproductSheet"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/subproducts/{subproduct}/drafts/{id}": {
+      "put": {
+        "summary": "Atualizar revisão do rascunho da ficha do subproduto",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subproduct",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubproductDraft"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem acesso efetivo"
+          },
+          "404": {
+            "description": "Subproduto, rascunho ou versão ausente"
+          },
+          "409": {
+            "description": "Conflito de revisão"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer"
+                  },
+                  "sheet": {
+                    "$ref": "#/components/schemas/SubproductSheet"
+                  }
+                },
+                "required": [
+                  "revision",
+                  "sheet"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/subproducts/{subproduct}/drafts/{id}/publication": {
+      "post": {
+        "summary": "Publicar revisão da ficha do subproduto de forma idempotente",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subproduct",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem acesso efetivo"
+          },
+          "404": {
+            "description": "Subproduto, rascunho ou versão ausente"
+          },
+          "409": {
+            "description": "Conflito de revisão"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "revision"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/subproducts/{subproduct}/versions": {
+      "get": {
+        "summary": "Listar versões da ficha do subproduto",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subproduct",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem acesso efetivo"
+          },
+          "404": {
+            "description": "Subproduto, rascunho ou versão ausente"
+          },
+          "409": {
+            "description": "Conflito de revisão"
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/subproducts/{subproduct}/versions/{version}": {
+      "get": {
+        "summary": "Consultar a ficha histórica do subproduto",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subproduct",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubproductPublication"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem acesso efetivo"
+          },
+          "404": {
+            "description": "Subproduto, rascunho ou versão ausente"
+          },
+          "409": {
+            "description": "Conflito de revisão"
+          }
+        }
+      }
+    },
     "/api/me/context": {
       "get": {
         "summary": "Contexto autorizado da pessoa autenticada",
@@ -7629,6 +8027,144 @@
           "product",
           "sheet",
           "parts",
+          "materials"
+        ]
+      },
+      "SubproductMaterial": {
+        "type": "object",
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unitId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "perUnit": {
+            "type": "number",
+            "minimum": 1e-06,
+            "exclusiveMinimum": false,
+            "multipleOf": 1e-06,
+            "maximum": 1000000000000,
+            "exclusiveMaximum": true,
+            "description": "Quantidade da matéria-prima por unidade do subproduto, na unidade do cadastro dela"
+          }
+        },
+        "required": [
+          "materialId",
+          "unitId",
+          "perUnit"
+        ]
+      },
+      "SubproductSheet": {
+        "type": "object",
+        "properties": {
+          "materials": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubproductMaterial"
+            },
+            "minItems": 1,
+            "description": "Só matérias-primas, sem repetição; nenhum subproduto entra"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 50,
+            "description": "Etapas que a fábrica faz para produzir o subproduto, em ordem"
+          },
+          "stageMinutes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number",
+              "minimum": 0
+            },
+            "description": "Minutos por unidade do subproduto em cada etapa; a etapa sem tempo conta zero"
+          }
+        },
+        "required": [
+          "materials",
+          "steps"
+        ]
+      },
+      "SubproductDraft": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "sheet": {
+            "$ref": "#/components/schemas/SubproductSheet"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "sheet"
+        ]
+      },
+      "SubproductPublication": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "subproduct"
+            ]
+          },
+          "version": {
+            "type": "integer"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "subproduct": {
+            "$ref": "#/components/schemas/Item"
+          },
+          "sheet": {
+            "$ref": "#/components/schemas/SubproductSheet"
+          },
+          "materials": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "material": {
+                  "$ref": "#/components/schemas/Item"
+                },
+                "category": {
+                  "$ref": "#/components/schemas/Item"
+                },
+                "unit": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              },
+              "required": [
+                "material",
+                "category",
+                "unit"
+              ]
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "version",
+          "publishedAt",
+          "subproduct",
+          "sheet",
           "materials"
         ]
       },

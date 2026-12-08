@@ -1,0 +1,185 @@
+package erp
+
+import erp.engineering.adapters.web.RevisionRequest
+import erp.engineering.adapters.web.SubproductEditRequest
+import erp.engineering.api.ProductionCatalog
+import erp.engineering.api.SheetVersion
+import erp.engineering.api.StockCatalog
+import erp.engineering.application.CatalogService
+import erp.engineering.application.SheetService
+import erp.engineering.domain.Item
+import erp.engineering.domain.ItemInput
+import erp.engineering.domain.Kind
+import erp.engineering.domain.PieceLine
+import erp.engineering.domain.Sheet
+import erp.engineering.domain.SubproductDraft
+import erp.engineering.domain.SubproductMaterial
+import erp.engineering.domain.SubproductSheet
+import erp.shared.adapters.persistence.one
+import erp.shared.kernel.Actor
+import erp.shared.kernel.DomainError
+import erp.shared.kernel.GroupId
+import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.http.MediaType
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.web.servlet.*
+import org.springframework.transaction.annotation.Transactional
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.module.kotlin.readValue
+import java.math.BigDecimal
+import java.util.UUID
+
+/** Composição, Fase 2: a ficha do subproduto usa as tabelas da ficha do produto, e nenhuma leitura de produto a enxerga. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class SubproductSheetFlowTest @Autowired constructor(
+    val mvc: MockMvc,
+    val json: ObjectMapper,
+    val catalog: CatalogService,
+    val sheets: SheetService,
+    val production: ProductionCatalog,
+    val stock: StockCatalog,
+    val db: JdbcTemplate,
+) {
+    private val group = GroupId("mundo-eduk")
+    private val actor = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000002").issuer(System.getenv("OIDC_ISSUER")) }
+    private val leader = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000001").issuer(System.getenv("OIDC_ISSUER")) }
+    private val code = UUID.randomUUID().toString().take(8)
+
+    private fun item(kind: Kind, name: String, unit: Item? = null, subproduct: Boolean = false): Item {
+        val family = unit?.let { catalog.save(group, Kind.CATEGORY, ItemInput("F-$name-$code", "Família $name"), null) }
+        val input = ItemInput("$name-$code", name, "contagem", categoryId = family?.id, unitId = unit?.id, isSubproduct = subproduct)
+        return catalog.save(group, kind, if (unit != null) input.copy(dimension = "") else input, null)
+    }
+
+    private val plate = item(Kind.UNIT, "PL")
+    private val liter = item(Kind.UNIT, "L")
+    private val raw = item(Kind.MATERIAL, "Placa crua", plate)
+    private val paint = item(Kind.MATERIAL, "Tinta branca", liter)
+    private val painted = item(Kind.MATERIAL, "Placa branca pintada", plate, subproduct = true)
+    private val path = "/api/units/eduk/subproducts/${painted.id}"
+
+    private fun line(material: Item, perUnit: String) =
+        SubproductMaterial(material.id, checkNotNull(material.value.unitId), perUnit.toBigDecimal())
+    private val sheet = SubproductSheet(listOf(line(raw, "1"), line(paint, "0.15")), listOf("Pintura"), mapOf("Pintura" to BigDecimal.TEN))
+
+    private fun send(request: MockHttpServletRequestDsl, body: Any?) {
+        request.with(actor)
+        if (body != null) {
+            request.contentType = MediaType.APPLICATION_JSON
+            request.content = json.writeValueAsString(body)
+        }
+    }
+    private fun post(path: String, body: Any) = mvc.post(path) { send(this, body) }
+    private fun put(path: String, body: Any) = mvc.put(path) { send(this, body) }
+    private fun read(path: String): JsonNode = json.readTree(
+        mvc.get(path) { with(actor) }.andExpect { status { isOk() } }.andReturn().response.contentAsString,
+    )
+    private fun ok(result: ResultActionsDsl): String = result.andExpect { status { isOk() } }.andReturn().response.contentAsString
+    private fun refused(result: ResultActionsDsl, status: Int, message: String) = result.andExpect {
+        status { isEqualTo(status) }
+        jsonPath("$.error") { value(message) }
+    }
+    private fun publish(): Int {
+        val draft: SubproductDraft = json.readValue(ok(post("$path/drafts", sheet)))
+        return ok(post("$path/drafts/${draft.id}/publication", RevisionRequest(draft.revision))).toInt()
+    }
+    private fun kind(table: String, id: UUID) =
+        db.one("select json_value(body,'$.kind') from $table where ${if (table == "draft") "id" else "draft_id"}=?", String::class.java, id)
+
+    @Test fun aSubproductSheetIsDraftedEditedAndPublishedOnce() {
+        assertTrue(read("$path/draft")["draft"].isNull)
+        val created: SubproductDraft = json.readValue(ok(post("$path/drafts", sheet)))
+        assertEquals("subproduct", kind("draft", created.id))
+        val edited = sheet.copy(stageMinutes = mapOf("Pintura" to "12.5".toBigDecimal()))
+        val saved: SubproductDraft = json.readValue(ok(put("$path/drafts/${created.id}", SubproductEditRequest(1, edited))))
+        assertEquals(2, saved.revision)
+        refused(put("$path/drafts/${created.id}", SubproductEditRequest(1, sheet)), 409, "O rascunho foi alterado ou já publicado")
+        val open = read("$path/draft")["draft"]
+        assertEquals(created.id.toString(), open["id"].stringValue())
+        assertEquals(0, "0.15".toBigDecimal().compareTo(open["sheet"]["materials"][1]["perUnit"].decimalValue()))
+        refused(post("$path/drafts/${created.id}/publication", RevisionRequest(1)), 409, "O rascunho foi alterado")
+        repeat(2) { assertEquals("1", ok(post("$path/drafts/${created.id}/publication", RevisionRequest(2)))) }
+        assertEquals("subproduct", kind("publication", created.id))
+        assertTrue(read("$path/draft")["draft"].isNull)
+        assertEquals("[1]", read("$path/versions").toString())
+        val version = read("$path/versions/1")
+        assertEquals("subproduct", version["kind"].stringValue())
+        assertEquals(1, version["version"].intValue())
+        assertEquals("Placa branca pintada", version["subproduct"]["value"]["name"].stringValue())
+        assertEquals("Tinta branca", version["materials"][1]["material"]["value"]["name"].stringValue())
+        assertEquals(0, "12.5".toBigDecimal().compareTo(version["sheet"]["stageMinutes"]["Pintura"].decimalValue()))
+        mvc.get("$path/versions/2") { with(actor) }.andExpect { status { isNotFound() } }
+    }
+
+    @Test fun onlyRawMaterialsOfTheRegistrationGoIntoTheSubproduct() {
+        refused(post("$path/drafts", sheet.copy(materials = listOf(line(painted, "1")))), 400, "O subproduto é feito só de matéria-prima")
+        val wrongUnit = SubproductMaterial(paint.id, plate.id, BigDecimal.ONE)
+        refused(post("$path/drafts", sheet.copy(materials = listOf(wrongUnit))), 400, "Matéria-prima 1: confira a unidade")
+        refused(post("$path/drafts", sheet.copy(steps = emptyList(), stageMinutes = emptyMap())), 400, "Inclua de 1 a 50 etapas")
+        for (other in listOf(raw, item(Kind.PRODUCT, "Vila"))) {
+            refused(post("/api/units/eduk/subproducts/${other.id}/drafts", sheet), 404, "Cadastro ausente: subproduto")
+        }
+        val draft: SubproductDraft = json.readValue(ok(post("$path/drafts", sheet)))
+        val other = item(Kind.MATERIAL, "Outra pintada", plate, subproduct = true)
+        refused(put("/api/units/eduk/subproducts/${other.id}/drafts/${draft.id}", SubproductEditRequest(1, sheet)), 404, "Rascunho ausente")
+        mvc.post("$path/drafts") {
+            with(leader)
+            contentType = MediaType.APPLICATION_JSON
+            content = json.writeValueAsString(sheet)
+        }.andExpect { status { isForbidden() } }
+        mvc.get("/api/units/birigui/subproducts/${painted.id}/versions") { with(actor) }.andExpect { status { isForbidden() } }
+    }
+
+    /** Um produto com ficha de kit publicada e o subproduto com a ficha dele publicada, para as leituras abaixo. */
+    private fun publishBoth(): Item {
+        val product = item(Kind.PRODUCT, "Vila")
+        val kit = sheets.create(group, product.id, Sheet(listOf(PieceLine(item(Kind.PART, "Chalé").id, 1, listOf("Corte"))), emptyList()))
+        sheets.publish(group, product.id, kit.id, kit.revision, Actor("teste", "Direção"))
+        assertEquals(1, publish())
+        return product
+    }
+
+    /** Composição, 2.2: o catálogo publicado para a produção (`ProductionCatalog`) só lê fichas de produto. */
+    @Test fun theProductionCatalogReadsOnlyProductSheets() {
+        val product = publishBoth()
+        val published = production.products(group).map { it.productId }
+        assertEquals(listOf(product.id), published.filter { it in setOf(product.id, painted.id) })
+        assertTrue(production.kitSheets(group).none { it.product.productId == painted.id })
+        val versions = setOf(SheetVersion(painted.id, 1), SheetVersion(product.id, 1))
+        assertEquals(listOf(product.id), production.sheets(group, versions).map { it.product.productId })
+        assertThrows<DomainError.NotFound> { production.sheet(group, painted.id, 1) }
+    }
+
+    /** Composição, 2.2: as rotas da ficha do produto (`JdbcSheetRepository`) não mostram a ficha do subproduto. */
+    @Test fun theProductSheetRoutesDoNotShowASubproductSheet() {
+        publishBoth()
+        assertEquals("[]", read("/api/units/eduk/products/${painted.id}/versions").toString())
+        mvc.get("/api/units/eduk/products/${painted.id}/versions/1") { with(actor) }.andExpect { status { isNotFound() } }
+    }
+
+    /** Composição, 2.2: as leituras do estoque (`JdbcMaterialReferenceRepository`) já filtravam o cadastro do produto. */
+    @Test fun theStockReadingsKeepOnlyProductSheets() {
+        publishBoth()
+        assertTrue(stock.materialUses(group).none { it.parent.id == painted.id })
+        assertTrue(stock.finishedProducts(group, emptySet()).none { it.id == painted.id })
+        assertTrue(painted.id in stock.subproducts(group))
+    }
+
+    /** Composição, 2.2: o insumo da ficha do subproduto, em rascunho ou publicado, não sai do cadastro (`mentions`). */
+    @Test fun aRawMaterialOfASubproductSheetStaysInTheCatalog() {
+        val draft: SubproductDraft = json.readValue(ok(post("$path/drafts", sheet)))
+        val deleting = { mvc.delete("/api/units/eduk/catalog/material/${paint.id}") { with(actor) } }
+        refused(deleting(), 409, "Tinta branca-$code está em uma ficha técnica. Desative o cadastro em vez de excluí-lo")
+        ok(post("$path/drafts/${draft.id}/publication", RevisionRequest(draft.revision)))
+        refused(deleting(), 409, "Tinta branca-$code está em uma ficha técnica. Desative o cadastro em vez de excluí-lo")
+    }
+}

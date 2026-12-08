@@ -68,6 +68,12 @@ class CatalogService(
     fun found(group: GroupId, ids: Collection<UUID>): Map<UUID, Item> =
         if (ids.isEmpty()) emptyMap() else items.found(group, ids).associateBy { it.id }
 
+    /** Os cadastros que uma ficha cita saem numa leitura, e as categorias dos materiais entre eles, noutra. */
+    fun cited(group: GroupId, ids: Set<UUID>): Map<UUID, Item> {
+        val cited = found(group, ids)
+        return cited + found(group, cited.values.mapNotNull { it.value.categoryId }.toSet() - cited.keys)
+    }
+
     /**
      * Sem [photo], a foto gravada não muda; com `dataUrl` nulo, ela é removida. Atômico: o item fica travado antes de
      * conferir o estoque, então nenhuma conta abre com a unidade antiga enquanto a nova é gravada.
@@ -132,10 +138,8 @@ class SheetService(
     private val materials: MaterialReferenceRepository,
     private val events: ApplicationEventPublisher,
 ) {
-    /** Os cadastros que a ficha cita saem numa leitura, e as categorias dos materiais, noutra. */
     private fun snapshot(group: GroupId, product: UUID, sheet: Sheet): PublicationSnapshot {
-        val cited = catalog.found(group, sheet.references() + product)
-        val found = cited + catalog.found(group, cited.values.mapNotNull { it.value.categoryId }.toSet() - cited.keys)
+        val found = catalog.cited(group, sheet.references() + product)
         return PublicationSnapshot.of(CatalogRules.pick(found, product, Kind.PRODUCT), sheet) { id, kind ->
             CatalogRules.pick(found, id, kind)
         }
@@ -197,18 +201,20 @@ class SheetService(
 
     fun versions(group: GroupId, product: UUID) = sheets.versions(group, product)
 
-    fun version(group: GroupId, product: UUID, version: Int): PublicationRecord =
+    fun version(group: GroupId, product: UUID, version: Int): PublicationRecord<PublicationSnapshot> =
         sheets.publication(group, product, version) ?: notFound("Versão publicada ausente")
 
-    /** Versão com o nome exibido do autor, que só aparece para quem vê `engineering.data.people`. */
-    fun publishedVersion(scope: RecordScope, product: UUID, version: Int): PublishedVersion {
-        val record = version(scope.group, product, version)
-        val author = record.author.takeIf { scope.allowsField(Permission.ENGINEERING_PEOPLE) }
-        return PublishedVersion(record, author?.display(accounts.find(scope.group, author.issuer, author.subject)))
-    }
+    fun publishedVersion(scope: RecordScope, product: UUID, version: Int): PublishedVersion =
+        accounts.published(scope, version(scope.group, product, version))
 }
 
-data class PublishedVersion(val record: PublicationRecord, val actor: Shown?)
+data class PublishedVersion(val record: PublicationRecord<*>, val actor: Shown?)
+
+/** Versão com o nome exibido do autor, que só aparece para quem vê `engineering.data.people`. */
+fun AccountNames.published(scope: RecordScope, record: PublicationRecord<*>): PublishedVersion {
+    val author = record.author.takeIf { scope.allowsField(Permission.ENGINEERING_PEOPLE) }
+    return PublishedVersion(record, author?.display(find(scope.group, author.issuer, author.subject)))
+}
 
 /**
  * Nome exibido do autor: o nome gravado na publicação ou, nas antigas, o assunto do token; a conta removida, o nome dela.

@@ -11,6 +11,9 @@ import erp.engineering.domain.Kind
 import erp.engineering.domain.PhotoContent
 import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
+import erp.engineering.domain.SubproductDraft
+import erp.engineering.domain.SubproductSheet
+import erp.engineering.domain.SubproductSnapshot
 import erp.shared.kernel.GroupId
 import java.time.LocalDateTime
 import java.util.UUID
@@ -36,14 +39,15 @@ interface CatalogRepository {
     fun delete(group: GroupId, id: UUID, kind: Kind): Boolean
 }
 
-data class StoredPublication(val product: UUID, val version: Int, val snapshot: PublicationSnapshot)
+/** Publicação lida para outro contexto: o cadastro dono da ficha ([product]), a versão e a cópia publicada. */
+data class StoredPublication<S>(val product: UUID, val version: Int, val snapshot: S)
 
 /** Autoria gravada: o assunto do token, o emissor (ausente em publicações antigas) e o nome da pessoa na publicação. */
 data class PublicationAuthor(val subject: String, val issuer: String?, val snapshot: String?)
 
 /** [body] é o JSON gravado na publicação, exatamente como a release que publicou o escreveu. */
-data class PublicationRecord(
-    val snapshot: PublicationSnapshot,
+data class PublicationRecord<S>(
+    val snapshot: S,
     val body: String,
     val version: Int,
     val publishedAt: LocalDateTime,
@@ -79,15 +83,35 @@ interface SheetRepository {
 
     fun versions(group: GroupId, product: UUID): List<Int>
 
-    fun publication(group: GroupId, product: UUID, version: Int): PublicationRecord?
+    fun publication(group: GroupId, product: UUID, version: Int): PublicationRecord<PublicationSnapshot>?
 
     /** Só as [versions] pedidas, das publicações do grupo. */
-    fun publications(group: GroupId, versions: Collection<SheetVersion>): List<StoredPublication>
+    fun publications(group: GroupId, versions: Collection<SheetVersion>): List<StoredPublication<PublicationSnapshot>>
 
     /** As publicações do grupo sem saída intermediária (as de kit); o banco filtra antes de o corpo ser lido. */
-    fun kitPublications(group: GroupId): List<StoredPublication>
+    fun kitPublications(group: GroupId): List<StoredPublication<PublicationSnapshot>>
 
     fun publishedProducts(group: GroupId): List<PublishedProductRow>
+}
+
+/**
+ * Ficha do subproduto nas mesmas tabelas da ficha do produto (`draft` e `publication`, com `product_id` = o subproduto e
+ * `body.kind = "subproduct"`). A trava do catálogo, a versão seguinte e a publicação do rascunho vêm de [SheetRepository].
+ */
+interface SubproductSheetRepository {
+    fun insertDraft(draft: SubproductDraft, subproduct: UUID)
+
+    fun lockDraft(subproduct: UUID, id: UUID): SubproductDraft?
+
+    fun updateDraft(draft: SubproductDraft)
+
+    fun openDraft(subproduct: UUID): SubproductDraft?
+
+    fun publish(subproduct: UUID, version: Int, draft: UUID, author: PublicationAuthor, snapshot: SubproductSnapshot)
+
+    fun versions(group: GroupId, subproduct: UUID): List<Int>
+
+    fun publication(group: GroupId, subproduct: UUID, version: Int): PublicationRecord<SubproductSnapshot>?
 }
 
 data class PublishedProductRow(val productId: UUID, val version: Int, val code: String, val name: String, val outputUnit: String?)
@@ -125,3 +149,5 @@ interface ItemPhotoRepository {
 
 /** Rascunho criado a partir de uma ficha já validada. */
 fun newDraft(sheet: Sheet) = Draft(UUID.randomUUID(), 1, sheet)
+
+fun newDraft(sheet: SubproductSheet) = SubproductDraft(UUID.randomUUID(), 1, sheet)

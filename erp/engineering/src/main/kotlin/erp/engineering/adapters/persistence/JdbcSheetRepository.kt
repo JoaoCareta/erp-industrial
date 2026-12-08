@@ -31,6 +31,7 @@ import org.springframework.stereotype.Repository
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
 import tools.jackson.module.kotlin.readValue
+import java.sql.ResultSet
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -38,39 +39,24 @@ import java.util.UUID
 class JdbcSheetRepository(private val db: JdbcTemplate, private val json: ObjectMapper) : SheetRepository {
     private val ownedPublication = "from publication p join item i on i.id=p.product_id where i.group_id=?"
 
+    /** Só as publicações de ficha de produto; a do subproduto mora na mesma tabela (composição, 2.2). */
+    private val productPublication = "$ownedPublication and i.kind='product'"
+
     override fun insertDraft(draft: Draft, product: UUID) {
-        db.update(
-            "insert into draft(id,product_id,revision,body) values(?,?,?,?)",
-            draft.id,
-            product,
-            draft.revision,
-            json.writeValueAsString(draft.sheet),
-        )
+        db.update(SheetTables.INSERT_DRAFT, draft.id, product, draft.revision, json.writeValueAsString(draft.sheet))
     }
 
-    override fun lockDraft(product: UUID, id: UUID): Draft? = db.query(
-        "select * from draft where product_id=? and id=? for update",
-        { row, _ -> Draft(id, row.getInt("revision"), json.readValue<Sheet>(row.getString("body"))) },
-        product,
-        id,
-    ).firstOrNull()
+    private val draftRow = RowMapper { row, _ ->
+        Draft(row.getObject("id", UUID::class.java), row.getInt("revision"), json.readValue<Sheet>(row.getString("body")))
+    }
+
+    override fun lockDraft(product: UUID, id: UUID): Draft? = db.query(SheetTables.LOCK_DRAFT, draftRow, product, id).firstOrNull()
 
     override fun updateDraft(draft: Draft) {
-        db.update(
-            "update draft set revision=?,body=?,saved_at=utc_timestamp(6) where id=?",
-            draft.revision,
-            json.writeValueAsString(draft.sheet),
-            draft.id,
-        )
+        db.update(SheetTables.UPDATE_DRAFT, draft.revision, json.writeValueAsString(draft.sheet), draft.id)
     }
 
-    override fun openDraft(product: UUID): Draft? = db.query(
-        """select d.id,d.revision,d.body from draft d
-           where d.product_id=? and not exists(select 1 from publication p where p.draft_id=d.id)
-           order by d.saved_at desc,d.id desc limit 1""",
-        { row, _ -> Draft(row.getObject("id", UUID::class.java), row.getInt("revision"), json.readValue<Sheet>(row.getString("body"))) },
-        product,
-    ).firstOrNull()
+    override fun openDraft(product: UUID): Draft? = db.query(SheetTables.OPEN_DRAFT, draftRow, product).firstOrNull()
 
     override fun deleteDraft(id: UUID) {
         db.update("delete from draft where id=?", id)
@@ -102,37 +88,19 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
     override fun publish(product: UUID, version: Int, draft: UUID, author: PublicationAuthor, snapshot: PublicationSnapshot) {
         val body = json.valueToTree<ObjectNode>(snapshot)
         if (snapshot.output == null) body.remove("output")
-        db.update(
-            "insert into publication(product_id,version,draft_id,actor,body,actor_issuer,actor_snapshot) values(?,?,?,?,?,?,?)",
-            product,
-            version,
-            draft,
-            author.subject,
-            json.writeValueAsString(body),
-            author.issuer,
-            author.snapshot,
-        )
+        SheetTables.publish(db, product, version, draft, author, json.writeValueAsString(body))
     }
 
     override fun versions(group: GroupId, product: UUID): List<Int> = db.query(
-        "select version from publication where product_id in (select id from item where group_id=? and id=?) order by version",
+        "select p.version $productPublication and p.product_id=? order by p.version",
         { row, _ -> row.getInt(1) },
         group.value,
         product,
     )
 
-    override fun publication(group: GroupId, product: UUID, version: Int): PublicationRecord? = db.query(
-        """select p.body,p.version,p.published_at,p.actor,p.actor_issuer,p.actor_snapshot
-            $ownedPublication and p.product_id=? and p.version=?""",
-        { row, _ ->
-            PublicationRecord(
-                json.readValue<PublicationSnapshot>(row.getString("body")),
-                row.getString("body"),
-                row.getInt("version"),
-                row.getObject("published_at", LocalDateTime::class.java),
-                PublicationAuthor(row.getString("actor"), row.getString("actor_issuer"), row.getString("actor_snapshot")),
-            )
-        },
+    override fun publication(group: GroupId, product: UUID, version: Int): PublicationRecord<PublicationSnapshot>? = db.query(
+        "select ${SheetTables.RECORD} $productPublication and p.product_id=? and p.version=?",
+        { row, _ -> SheetTables.record(row) { json.readValue<PublicationSnapshot>(it) } },
         group.value,
         product,
         version,
@@ -146,11 +114,11 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
         )
     }
 
-    override fun publications(group: GroupId, versions: Collection<SheetVersion>): List<StoredPublication> = versions
+    override fun publications(group: GroupId, versions: Collection<SheetVersion>): List<StoredPublication<PublicationSnapshot>> = versions
         .chunked(IN_CHUNK)
         .flatMap { chunk ->
             db.query(
-                "select p.product_id,p.version,p.body $ownedPublication and (p.product_id,p.version) in (${chunk.joinToString(",") {
+                "select p.product_id,p.version,p.body $productPublication and (p.product_id,p.version) in (${chunk.joinToString(",") {
                     "(?,?)"
                 }})",
                 stored,
@@ -159,8 +127,8 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
             )
         }
 
-    override fun kitPublications(group: GroupId): List<StoredPublication> = db.query(
-        """select p.product_id,p.version,p.body $ownedPublication and json_extract(p.body,'$.output.materialId') is null
+    override fun kitPublications(group: GroupId): List<StoredPublication<PublicationSnapshot>> = db.query(
+        """select p.product_id,p.version,p.body $productPublication and json_extract(p.body,'$.output.materialId') is null
             order by i.code,p.product_id,p.version desc""",
         stored,
         group.value,
@@ -170,7 +138,7 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
         """select p.product_id,p.version,json_unquote(json_extract(p.body,'$.product.value.code')) as code,
             json_unquote(json_extract(p.body,'$.product.value.name')) as name,
             json_unquote(json_extract(p.body,'$.output.unitCode')) as output_unit
-            $ownedPublication order by name,code,p.product_id,p.version desc""",
+            $productPublication order by name,code,p.product_id,p.version desc""",
         { row, _ ->
             PublishedProductRow(
                 row.getObject("product_id", UUID::class.java),
@@ -181,5 +149,41 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
             )
         },
         group.value,
+    )
+}
+
+/** O rascunho e a publicação das fichas do produto e do subproduto: as mesmas instruções, com o corpo já serializado. */
+internal object SheetTables {
+    const val INSERT_DRAFT = "insert into draft(id,product_id,revision,body) values(?,?,?,?)"
+    const val LOCK_DRAFT = "select id,revision,body from draft where product_id=? and id=? for update"
+    const val UPDATE_DRAFT = "update draft set revision=?,body=?,saved_at=utc_timestamp(6) where id=?"
+
+    /** O rascunho ainda não publicado gravado por último no cadastro. */
+    const val OPEN_DRAFT = """select d.id,d.revision,d.body from draft d
+           where d.product_id=? and not exists(select 1 from publication p where p.draft_id=d.id)
+           order by d.saved_at desc,d.id desc limit 1"""
+
+    /** As colunas de [record], da publicação `p`. */
+    const val RECORD = "p.body,p.version,p.published_at,p.actor,p.actor_issuer,p.actor_snapshot"
+
+    fun publish(db: JdbcTemplate, owner: UUID, version: Int, draft: UUID, author: PublicationAuthor, body: String) {
+        db.update(
+            "insert into publication(product_id,version,draft_id,actor,body,actor_issuer,actor_snapshot) values(?,?,?,?,?,?,?)",
+            owner,
+            version,
+            draft,
+            author.subject,
+            body,
+            author.issuer,
+            author.snapshot,
+        )
+    }
+
+    fun <S> record(row: ResultSet, snapshot: (String) -> S) = PublicationRecord(
+        snapshot(row.getString("body")),
+        row.getString("body"),
+        row.getInt("version"),
+        row.getObject("published_at", LocalDateTime::class.java),
+        PublicationAuthor(row.getString("actor"), row.getString("actor_issuer"), row.getString("actor_snapshot")),
     )
 }
