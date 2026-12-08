@@ -1,6 +1,7 @@
 package erp.engineering.domain
 
 import erp.engineering.api.ProductionSheet
+import erp.engineering.api.PublishedInput
 import erp.engineering.api.PublishedOutput
 import erp.engineering.api.PublishedPiece
 import erp.engineering.api.PublishedProduct
@@ -53,8 +54,9 @@ fun Item?.asSubproduct(): Item =
 data class SubproductSnapshot(val subproduct: Item, val sheet: SubproductSheet, val materials: List<MaterialNames>) {
     /**
      * Composição, 6.1: a ficha como a OS de subproduto a lê, na [version] publicada, sem produto de mentira. Uma peça só, com o
-     * nome do subproduto, 1 por unidade e as etapas dele, sem peça cadastrada; as matérias-primas e os minutos por unidade; e o
-     * próprio subproduto como saída, na unidade dele ([unitCode], a de agora: a unidade de um material com estoque não muda).
+     * nome do subproduto, 1 por unidade e as etapas dele, sem peça cadastrada, com as matérias-primas baixadas na primeira etapa
+     * (7.1); as matérias-primas e os minutos por unidade; e o próprio subproduto como saída, na unidade dele ([unitCode], a de
+     * agora: a unidade de um material com estoque não muda).
      */
     fun production(version: Int, unitCode: String): ProductionSheet {
         val (code, name) = subproduct.value.code to subproduct.value.name
@@ -63,12 +65,14 @@ data class SubproductSnapshot(val subproduct: Item, val sheet: SubproductSheet, 
         }
         return ProductionSheet(
             PublishedProduct(subproduct.id, code, name, version, unitCode),
-            listOf(PublishedPiece(name, 1, sheet.steps)),
+            listOf(PublishedPiece(name, 1, sheet.steps, inputs = inputs())),
             requirements,
             sheet.minutesPerUnit().mapValues { Quantity.of(it.value) },
             PublishedOutput(subproduct.id, code, name, checkNotNull(subproduct.value.unitId) { "Subproduto sem unidade" }, unitCode),
         )
     }
+
+    private fun inputs() = sheet.materials.map { PublishedInput(it.materialId, sheet.steps.first(), Quantity.of(it.perUnit)) }
 
     companion object {
         /**

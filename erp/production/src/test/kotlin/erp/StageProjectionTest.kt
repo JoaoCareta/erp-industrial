@@ -11,6 +11,7 @@ import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
 import erp.production.api.OrderView
+import erp.production.api.PieceInput
 import erp.production.api.PieceProgress
 import erp.production.api.ProtectedField
 import erp.production.api.StageProgress
@@ -32,6 +33,8 @@ import java.util.UUID
 
 @Tag("unit")
 class StageProjectionTest {
+    private val ink = PieceInput(UUID.randomUUID(), "Pintura", Quantity.of("0.01".toBigDecimal()))
+
     private fun q(text: String) = Quantity.of(text.toBigDecimal())
     private val cut = StageProgress(0, "Corte", q("4"), q("2"))
     private val paint = StageProgress(1, "Pintura", q("2"), q("1"))
@@ -81,7 +84,8 @@ class StageProjectionTest {
     private val output = OrderOutput(UUID.randomUUID(), "INT", "Intermediário", UUID.randomUUID(), "un")
     private val order = OrderView(
         UUID.randomUUID(), 7, UUID.randomUUID(), "KIT", "Carrinho", 1, 6, Instant.EPOCH, Instant.EPOCH,
-        listOf(OrderPiece("Roda", 4, listOf("Corte", "Pintura")), OrderPiece("Eixo", 1, listOf("Corte"))),
+        // Composição, 7.1: os insumos da peça (a tinta na pintura) são da OS inteira e saem da visão setorial.
+        listOf(OrderPiece("Roda", 4, listOf("Corte", "Pintura"), inputs = listOf(ink)), OrderPiece("Eixo", 1, listOf("Corte"))),
         listOf(OrderMaterial(UUID.randomUUID(), "MDF", UUID.randomUUID(), "pl", q("1"), q("6"))),
         closureReason = "Concluída", output = output, status = OrderStatus.CLOSED,
         shortages = listOf(MaterialShortage(UUID.randomUUID(), "MDF", "pl", q("2"))),

@@ -24,8 +24,29 @@ enum class OrderStatus(override val key: String) : Keyed {
     override fun toString() = key
 }
 
-/** Peça do roteiro copiada da ficha publicada no momento da criação da OS. */
-data class OrderPiece(val name: String, val perKit: Int, val steps: List<String>, val partId: UUID? = null)
+/**
+ * Insumo de uma peça da OS (composição, 7.1), copiado da ficha dela: sai na etapa [step] ("Consumido em"), [perPiece] por peça
+ * ou, na placa do corte, por corte inteiro de [platesPerCut] placas, com [piecesPerPlate] peças por placa.
+ */
+data class PieceInput(
+    val materialId: UUID,
+    val step: String,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val perPiece: Quantity? = null,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val piecesPerPlate: Int? = null,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val platesPerCut: Int? = null,
+)
+
+/**
+ * Peça do roteiro copiada da ficha publicada no momento da criação da OS. [inputs] são os insumos que o apontamento baixa
+ * sozinho; a OS antiga, ou a peça do formato antigo, não os tem e segue com o consumo informado pelo operador.
+ */
+data class OrderPiece(
+    val name: String,
+    val perKit: Int,
+    val steps: List<String>,
+    val partId: UUID? = null,
+    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val inputs: List<PieceInput> = emptyList(),
+)
 
 /** Intermediário que a OS abastece no estoque, copiado da ficha publicada. */
 data class OrderOutput(val materialId: UUID, val materialCode: String, val materialName: String, val unitId: UUID, val unitCode: String)

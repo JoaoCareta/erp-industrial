@@ -8304,6 +8304,43 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "inputs": {
+            "type": "array",
+            "description": "Insumos da ficha da peça que o apontamento baixa sozinho (composição, 7.1); ausente na OS antiga e na peça do formato antigo, que seguem com o consumo informado",
+            "items": {
+              "$ref": "#/components/schemas/PieceInput"
+            }
+          }
+        }
+      },
+      "PieceInput": {
+        "type": "object",
+        "description": "Insumo de uma peça da OS: sai na etapa step (Consumido em), perPiece por peça ou, na placa do corte, por corte inteiro de platesPerCut placas com piecesPerPlate peças por placa",
+        "required": [
+          "materialId",
+          "step"
+        ],
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "step": {
+            "type": "string"
+          },
+          "perPiece": {
+            "$ref": "#/components/schemas/StockQuantity"
+          },
+          "piecesPerPlate": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "platesPerCut": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
           }
         }
       },

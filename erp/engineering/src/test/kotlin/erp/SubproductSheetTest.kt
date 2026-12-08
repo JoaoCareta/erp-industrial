@@ -1,5 +1,6 @@
 package erp
 
+import erp.engineering.api.PublishedInput
 import erp.engineering.api.PublishedOutput
 import erp.engineering.api.PublishedPiece
 import erp.engineering.api.PublishedProduct
@@ -157,7 +158,12 @@ class SubproductSheetTest {
     @Test fun thePublishedSubproductReadsAsAProductionSheet() {
         val published = snapshot(sheet).production(3, "PL")
         assertEquals(PublishedProduct(painted.id, "PBP", "Placa branca pintada", 3, "PL"), published.product)
-        assertEquals(listOf(PublishedPiece("Placa branca pintada", 1, listOf("Pintura"), null)), published.pieces)
+        // Composição, 7.1: a OS de subproduto baixa as matérias-primas na primeira etapa, por unidade.
+        val inputs = listOf(
+            PublishedInput(raw.id, "Pintura", Quantity.of(BigDecimal.ONE)),
+            PublishedInput(paint.id, "Pintura", Quantity.of("0.15".toBigDecimal())),
+        )
+        assertEquals(listOf(PublishedPiece("Placa branca pintada", 1, listOf("Pintura"), null, inputs)), published.pieces)
         assertEquals(
             listOf(
                 PublishedRequirement(raw.id, "Placa MDF crua 2,5 mm", plate.id, "PL", Quantity.of(BigDecimal.ONE)),

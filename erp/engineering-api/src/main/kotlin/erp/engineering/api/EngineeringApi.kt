@@ -8,7 +8,26 @@ import java.util.UUID
 /** Linguagem publicada de Engenharia: versões imutáveis das fichas e referências de material para os demais contextos. */
 data class PublishedProduct(val productId: UUID, val code: String, val name: String, val version: Int, val outputUnitCode: String? = null)
 
-data class PublishedPiece(val name: String, val perKit: Int, val steps: List<String>, val partId: UUID? = null)
+/**
+ * Insumo da peça para a baixa automática (composição, 7.1): sai na etapa [step] ("Consumido em"), [perPiece] por peça ou, na
+ * placa do corte, por corte inteiro: [piecesPerPlate] peças por placa e [platesPerCut] placas em cada corte (decisão 2).
+ */
+data class PublishedInput(
+    val materialId: UUID,
+    val step: String,
+    val perPiece: Quantity? = null,
+    val piecesPerPlate: Int? = null,
+    val platesPerCut: Int? = null,
+)
+
+/** Peça do roteiro; [inputs] são os insumos da ficha dela, vazios no formato antigo (a linha com roteiro próprio). */
+data class PublishedPiece(
+    val name: String,
+    val perKit: Int,
+    val steps: List<String>,
+    val partId: UUID? = null,
+    val inputs: List<PublishedInput> = emptyList(),
+)
 
 /**
  * A placa do corte de uma peça pela ficha dela (composição, decisão 2): a peça entra [piecesPerKit] vezes no kit, cada placa

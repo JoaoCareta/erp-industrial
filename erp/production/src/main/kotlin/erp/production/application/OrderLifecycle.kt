@@ -13,6 +13,7 @@ import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderReleased
 import erp.production.api.OrderView
+import erp.production.api.PieceInput
 import erp.production.domain.MaterialNeed
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
@@ -50,7 +51,10 @@ class OrderLifecycle(
         plants.lock(plant)
         val sheet = catalog.sheet(group, productId, version)
         val materials = sheet.orderMaterials(quantity)
-        val pieces = sheet.pieces.map { OrderPiece(it.name, it.perKit, it.steps, it.partId) }
+        val pieces = sheet.pieces.map { piece ->
+            val inputs = piece.inputs.map { PieceInput(it.materialId, it.step, it.perPiece, it.piecesPerPlate, it.platesPerCut) }
+            OrderPiece(piece.name, piece.perKit, piece.steps, piece.partId, inputs)
+        }
         val output = sheet.output?.let { OrderOutput(it.materialId, it.materialCode, it.materialName, it.unitId, it.unitCode) }
         val created = orders.find(plant, id, lock = false) == null
         orders.insertIfAbsent(

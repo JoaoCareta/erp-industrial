@@ -9987,6 +9987,19 @@ export interface components {
             steps: string[];
             /** Format: uuid */
             partId?: string | null;
+            /** @description Insumos da ficha da peça que o apontamento baixa sozinho (composição, 7.1); ausente na OS antiga e na peça do formato antigo, que seguem com o consumo informado */
+            inputs?: components["schemas"]["PieceInput"][];
+        };
+        /** @description Insumo de uma peça da OS: sai na etapa step (Consumido em), perPiece por peça ou, na placa do corte, por corte inteiro de platesPerCut placas com piecesPerPlate peças por placa */
+        PieceInput: {
+            /** Format: uuid */
+            materialId: string;
+            step: string;
+            perPiece?: components["schemas"]["StockQuantity"];
+            /** Format: int32 */
+            piecesPerPlate?: number;
+            /** Format: int32 */
+            platesPerCut?: number;
         };
         ProductionOrder: {
             /** Format: uuid */

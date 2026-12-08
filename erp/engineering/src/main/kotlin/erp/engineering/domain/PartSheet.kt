@@ -1,5 +1,7 @@
 package erp.engineering.domain
 
+import erp.engineering.api.PublishedInput
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.ensure
 import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.notFound
@@ -50,6 +52,18 @@ data class PartSheet(
 
     /** "Consumido em": a etapa marcada no insumo; sem ela, a etapa de corte para a placa e a primeira etapa para os demais. */
     fun consumedAt(input: PartInput): String = input.step ?: if (input.plate) cuttingStep(steps) else steps.first()
+
+    /**
+     * Os insumos como a OS os baixa (composição, 7.1): cada um na etapa "Consumido em"; a placa do corte pelas peças por placa e
+     * as placas de cada corte ([PLATES_PER_CUT]), os demais pela quantidade por peça.
+     */
+    fun published(): List<PublishedInput> = inputs.map { input ->
+        if (input.plate) {
+            PublishedInput(input.materialId, consumedAt(input), piecesPerPlate = piecesPerPlate, platesPerCut = PLATES_PER_CUT.toInt())
+        } else {
+            PublishedInput(input.materialId, consumedAt(input), input.perPiece?.let(Quantity::of))
+        }
+    }
 
     fun validate() {
         ensure(steps.size in 1..SheetLimits.STEPS) { "Inclua de 1 a ${SheetLimits.STEPS} etapas" }

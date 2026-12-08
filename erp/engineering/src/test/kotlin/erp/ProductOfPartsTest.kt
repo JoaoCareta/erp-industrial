@@ -1,6 +1,7 @@
 package erp
 
 import erp.engineering.api.PublishedCut
+import erp.engineering.api.PublishedInput
 import erp.engineering.domain.CatalogRules
 import erp.engineering.domain.Composition
 import erp.engineering.domain.Item
@@ -16,6 +17,7 @@ import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.Quantity
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -113,6 +115,29 @@ class ProductOfPartsTest {
         val ledgers = listOf(board.looseLedger(), board.ledger()).map { it.stripTrailingZeros().toPlainString() }
         assertEquals(listOf("0.25", "0.321119"), ledgers)
         assertEquals(2, board.cuts.size)
+    }
+
+    /**
+     * Composição, 7.1: cada peça pela ficha dela leva à OS os insumos com a etapa "Consumido em" — a placa do corte no corte,
+     * pelas peças por placa e as 2 placas de cada corte; a cola na etapa marcada, por peça. A linha antiga não tem insumos.
+     */
+    @Test fun eachPartTellsTheOrderWhatItConsumesAtWhichStep() {
+        val glued = chaletSheet.copy(inputs = listOf(chaletSheet.inputs[0], chaletSheet.inputs[1].copy(step = "Montagem")))
+        val frozen = mapOf(chalet.id to PartVersion(3, PartSnapshot.of(chalet, glued, found))) + (house.id to published.getValue(house.id))
+        val snapshot = PublicationSnapshot.of(product, sheet, ::lookup).freezing(frozen)
+        assertEquals(
+            listOf(
+                listOf(
+                    PublishedInput(painted.id, "Corte Laser", null, 33, 2),
+                    PublishedInput(glue.id, "Montagem", Quantity.of("0.5".toBigDecimal())),
+                ),
+                listOf(PublishedInput(painted.id, "Corte Laser", null, 49, 2)),
+            ),
+            sheet.pieces.map(snapshot::inputs),
+        )
+        val routed = PieceLine(chalet.id, 2, listOf("Corte", "Pintura"))
+        val old = PublicationSnapshot.of(product, sheet.copy(pieces = listOf(routed)), ::lookup).freezing(published)
+        assertEquals(emptyList<PublishedInput>(), old.inputs(routed))
     }
 
     /** Composição, 4.3: a peça sem ficha publicada recusa a publicação do produto, pelo nome dela. */

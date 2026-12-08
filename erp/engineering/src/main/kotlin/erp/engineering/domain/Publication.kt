@@ -1,6 +1,7 @@
 package erp.engineering.domain
 
 import erp.engineering.api.PublishedCut
+import erp.engineering.api.PublishedInput
 import erp.shared.kernel.Limits
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
@@ -61,6 +62,9 @@ data class PublicationSnapshot(
     val partSheets: List<PartVersion> = emptyList(),
 ) {
     private fun frozen(piece: PieceLine): PartSnapshot? = partSheets.firstOrNull { it.snapshot.part.id == piece.partId }?.snapshot
+
+    /** Os insumos da peça para a baixa na OS (composição, 7.1): os da ficha congelada; no formato antigo, nenhum. */
+    fun inputs(piece: PieceLine): List<PublishedInput> = frozen(piece)?.sheet?.published().orEmpty()
 
     /** O roteiro da peça: o da ficha congelada dela ou, no formato antigo, o da linha. */
     fun steps(piece: PieceLine): List<String> = frozen(piece)?.sheet?.steps ?: piece.steps

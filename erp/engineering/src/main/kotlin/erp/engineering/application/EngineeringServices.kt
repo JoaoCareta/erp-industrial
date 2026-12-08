@@ -177,7 +177,9 @@ class PublishedSheets(
 
     /** Na peça pela ficha dela, o roteiro, os materiais e os minutos saem da ficha congelada na versão (composição, 4.2). */
     private fun PublicationSnapshot.published(productId: UUID, version: Int): ProductionSheet {
-        val pieces = sheet.pieces.zip(parts) { line, part -> PublishedPiece(part.value.name, line.quantity, steps(line), line.partId) }
+        val pieces = sheet.pieces.zip(parts) { line, part ->
+            PublishedPiece(part.value.name, line.quantity, steps(line), line.partId, inputs(line))
+        }
         val requirements = kitMaterials().map { line ->
             val (material, unit) = line.names
             PublishedRequirement(
