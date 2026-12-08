@@ -69,6 +69,7 @@ data class PartSheet(
     fun validate() {
         ensure(steps.size in 1..SheetLimits.STEPS) { "Inclua de 1 a ${SheetLimits.STEPS} etapas" }
         requireRoute(OWNER, steps, stageMinutes)
+        requireNoStepMaterial(OWNER, steps, "use o insumo com Consumido em")
         requireCut(OWNER, thicknessMm, minutesPerCut, piecesPerPlate)
         ensure(inputs.isNotEmpty()) { "Inclua um insumo" }
         ensure(inputs.size <= SheetLimits.LINES) { "Use no máximo ${SheetLimits.LINES} insumos na ficha" }

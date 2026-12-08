@@ -59,6 +59,15 @@ internal object RouteRules {
 }
 
 /**
+ * A etapa da ficha da peça e da de subproduto não tem parâmetro Material (decisão D1): o material vai no insumo da peça, com
+ * "Consumido em", ou na matéria-prima do subproduto. Só Tempo e Informativo.
+ */
+internal fun requireNoStepMaterial(owner: String, steps: List<RouteStep>, instead: String) {
+    val withMaterial = steps.firstOrNull { it.materials().isNotEmpty() }
+    ensure(withMaterial == null) { "$owner: a etapa ${withMaterial?.name} não leva material; $instead" }
+}
+
+/**
  * Roteiro de [owner] ("Peça 2", "Subproduto"): as regras das etapas ([RouteRules]) e o tempo antigo ([stageMinutes]) só em etapa
  * dele, com teto. Quantas etapas o roteiro precisa ter fica com quem chama.
  */

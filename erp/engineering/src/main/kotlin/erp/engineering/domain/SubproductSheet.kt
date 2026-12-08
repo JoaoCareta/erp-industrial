@@ -43,6 +43,7 @@ data class SubproductSheet(
         }
         ensure(steps.size in 1..SheetLimits.STEPS) { "Inclua de 1 a ${SheetLimits.STEPS} etapas" }
         requireRoute("Subproduto", steps, stageMinutes)
+        requireNoStepMaterial("Subproduto", steps, "use a matéria-prima da ficha")
     }
 }
 
