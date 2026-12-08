@@ -69,6 +69,7 @@ e2e|history.spec.ts#histórico após reiniciar a API
 e2e|internal.spec.ts#58 placas aprovadas abastecem outra OS e recebem custo final de cinco reais
 e2e|outsourcing.spec.ts#lote de 100 kits mantém cinco a entregar e libera R$ 200 uma única vez
 e2e|page-spacing.spec.ts#separa os formulários dos históricos de compras e vendas
+e2e|part-cost.spec.ts#a ficha da peça com subproduto e matéria-prima mostra o custo por peça no rascunho e na versão publicada
 e2e|portrait.spec.ts#retrato das telas por perfil
 e2e|pricing-layout.spec.ts#abre o editor imediatamente após a taxa acionada e devolve o foco ao fechar
 e2e|pricing-layout.spec.ts#alinha o cálculo industrial aos campos e permite a quebra de linha no celular
