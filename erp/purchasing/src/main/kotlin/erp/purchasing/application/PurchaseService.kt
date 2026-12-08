@@ -3,12 +3,14 @@ package erp.purchasing.application
 import erp.access.api.AuditedOperation
 import erp.access.api.OperationAudit
 import erp.access.api.Permission
+import erp.access.api.PlantDirectory
 import erp.access.api.PlantLock
 import erp.access.api.RecordScope
 import erp.purchasing.api.PriceMethod
 import erp.purchasing.api.PurchasePrices
 import erp.purchasing.api.PurchaseRecorded
 import erp.purchasing.api.PurchaseReversed
+import erp.purchasing.domain.MaterialPrice
 import erp.purchasing.domain.Purchase
 import erp.purchasing.domain.PurchaseMath
 import erp.purchasing.domain.PurchaseOrder
@@ -16,11 +18,13 @@ import erp.purchasing.domain.PurchaseSummary
 import erp.shared.kernel.Actor
 import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Money
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.UnitCost
 import erp.shared.kernel.notFound
 import erp.stock.api.MaterialStock
+import erp.stock.api.PriceInUse
 import erp.stock.api.StockMaterial
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
@@ -56,14 +60,24 @@ interface PurchaseRepository {
     fun insert(plant: PlantId, order: PurchaseOrder, movement: UUID, reversal: UUID, actor: Actor)
 }
 
+/** O preço digitado de cada matéria-prima, um por fábrica. */
+interface MaterialPriceRepository {
+    fun stored(plant: PlantId, materials: Set<UUID>): Map<UUID, MaterialPrice>
+
+    /** Grava o [price] no instante atual, no lugar do anterior. */
+    fun store(plant: PlantId, material: UUID, price: Money, actor: Actor)
+}
+
 private const val PURCHASE_MISSING = "Compra ausente nesta fábrica"
 
 /** Compras de matéria-prima: cada compra gera uma entrada no estoque e pode ser estornada uma única vez. */
 @Service
 class PurchaseService(
     private val purchases: PurchaseRepository,
+    private val prices: MaterialPriceRepository,
     private val stock: MaterialStock,
     private val plants: PlantLock,
+    private val calendar: PlantDirectory,
     private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
 ) : PurchasePrices {
@@ -93,16 +107,35 @@ class PurchaseService(
         until: LocalDate,
         supplier: String?,
         scope: RecordScope,
+        inUse: () -> PriceInUse?,
     ): PurchaseSummary {
         BusinessDate.ordered(from, until)
         return PurchaseMath.summary(
             markReversed(plant, purchases.ofMaterial(plant, material, from, until, supplier)).filterNot { it.reversed },
             showsPrices(scope),
+            inUse,
         )
     }
 
-    override fun unitCosts(plant: PlantId, method: PriceMethod, materials: Set<UUID>): Map<UUID, UnitCost> =
-        PurchaseMath.unitCosts(if (method == PriceMethod.LAST) lastPurchases(plant, materials) else standing(plant, materials), method)
+    override fun unitCosts(plant: PlantId, method: PriceMethod, materials: Set<UUID>): Map<UUID, UnitCost> = PurchaseMath.unitCosts(
+        if (method == PriceMethod.LAST) lastPurchases(plant, materials) else standing(plant, materials),
+        method,
+        prices.stored(plant, materials),
+        calendar.timeZone(plant),
+    )
+
+    /** O preço em uso contra a última compra não estornada (o método LAST), com a origem. */
+    fun inUse(plant: PlantId, material: UUID): PriceInUse? = PurchaseMath.inUse(
+        lastPurchases(plant, setOf(material)).firstOrNull(),
+        prices.stored(plant, setOf(material))[material],
+        calendar.timeZone(plant),
+    )
+
+    /** A última compra não estornada de [material], que precisa estar na lista de materiais da fábrica. */
+    fun lastPurchase(group: GroupId, plant: PlantId, material: UUID): Purchase? {
+        stock.listed(group, plant, material) ?: notFound("Material ausente")
+        return lastPurchases(plant, setOf(material)).firstOrNull()
+    }
 
     /** As compras não estornadas dos [materials], da mais recente para a mais antiga. */
     private fun standing(plant: PlantId, materials: Set<UUID>) =

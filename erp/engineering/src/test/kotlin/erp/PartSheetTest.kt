@@ -1,0 +1,176 @@
+package erp
+
+import erp.engineering.domain.Item
+import erp.engineering.domain.ItemInput
+import erp.engineering.domain.Kind
+import erp.engineering.domain.MaterialNames
+import erp.engineering.domain.PartDraft
+import erp.engineering.domain.PartInput
+import erp.engineering.domain.PartSheet
+import erp.engineering.domain.PartSnapshot
+import erp.engineering.domain.SheetLimits
+import erp.engineering.domain.asPart
+import erp.shared.kernel.DomainError
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import java.math.BigDecimal
+import java.math.MathContext
+import java.util.UUID
+
+/** Composição, Fase 3: a ficha da peça diz o que ela consome (subproduto ou matéria-prima), as etapas e o corte. */
+@Tag("unit")
+class PartSheetTest {
+    private val category = Item(UUID.randomUUID(), Kind.CATEGORY, ItemInput("MAD", "Madeira"))
+    private val plate = Item(UUID.randomUUID(), Kind.UNIT, ItemInput("PL", "Placa", dimension = "contagem"))
+    private val gram = Item(UUID.randomUUID(), Kind.UNIT, ItemInput("G", "Grama", dimension = "massa"))
+    private val painted = material("PBP", "Placa branca pintada", plate, subproduct = true)
+    private val glue = material("COLA", "Cola", gram)
+    private val chalet = Item(UUID.randomUUID(), Kind.PART, ItemInput("CHA", "Chalé A Branca"))
+    private val found = listOf(category, plate, gram, painted, glue, chalet).associateBy { it.id }
+
+    private fun material(code: String, name: String, unit: Item, subproduct: Boolean = false) =
+        Item(UUID.randomUUID(), Kind.MATERIAL, ItemInput(code, name, categoryId = category.id, unitId = unit.id, isSubproduct = subproduct))
+
+    private val board = PartInput(painted.id, plate.id, plate = true)
+    private val drop = PartInput(glue.id, gram.id, perPiece = "0.5".toBigDecimal())
+
+    /** O Chalé do plano: a placa pintada, 33 peças por placa, cortada a 57 min por corte, e cola na montagem. */
+    private val sheet = PartSheet(
+        listOf(board, drop),
+        listOf("Corte Laser", "Limpeza", "Montagem"),
+        mapOf("Limpeza" to "0.4".toBigDecimal()),
+        thicknessMm = "2.5".toBigDecimal(),
+        piecesPerPlate = 33,
+        minutesPerCut = 57.toBigDecimal(),
+    )
+
+    private fun problem(sheet: PartSheet) = assertThrows<DomainError.Invalid> { sheet.validate() }.message
+
+    @Test fun thePlateIsCountedByThePiecesPerPlate() {
+        sheet.validate()
+        assertEquals(0, BigDecimal.ONE.compareTo(sheet.consumed(board, 33.toBigDecimal())))
+        assertEquals(0, BigDecimal.ONE.divide(33.toBigDecimal(), MathContext.DECIMAL128).compareTo(sheet.consumed(board, BigDecimal.ONE)))
+        assertEquals(0, "50".toBigDecimal().compareTo(sheet.consumed(drop, 100.toBigDecimal())))
+        assertEquals(setOf(painted.id, plate.id, glue.id, gram.id), sheet.references())
+    }
+
+    /** Os minutos de corte por peça são os minutos por corte ÷ (2 × peças por placa), como na ficha do produto. */
+    @Test fun theCutMinutesComeFromTwoPlatesPerCut() {
+        val minutes = sheet.minutesPerPiece()
+        assertEquals(listOf("Corte Laser", "Limpeza", "Montagem"), minutes.keys.toList())
+        assertEquals(0, 57.toBigDecimal().divide(66.toBigDecimal(), MathContext.DECIMAL128).compareTo(minutes["Corte Laser"]))
+        assertEquals("0.4".toBigDecimal(), minutes["Limpeza"])
+        assertEquals(BigDecimal.ZERO, minutes["Montagem"])
+        assertEquals(BigDecimal.ZERO, sheet.copy(minutesPerCut = null).minutesPerPiece()["Corte Laser"])
+        assertEquals(BigDecimal.ZERO, sheet.copy(piecesPerPlate = null, inputs = listOf(drop)).minutesPerPiece()["Corte Laser"])
+    }
+
+    /** "Consumido em": a etapa marcada; sem ela, a de corte para a placa e a primeira etapa para os outros insumos. */
+    @Test fun eachInputIsConsumedAtAStepOfTheRoute() {
+        assertEquals("Corte Laser", sheet.copy(steps = listOf("Limpeza", "Corte Laser")).consumedAt(board))
+        assertEquals("Limpeza", sheet.copy(steps = listOf("Limpeza", "Corte Laser")).consumedAt(drop))
+        assertEquals("Montagem", sheet.consumedAt(drop.copy(step = "Montagem")))
+        sheet.copy(inputs = listOf(board, drop.copy(step = "Montagem"))).validate()
+        assertEquals(
+            "Insumo 2: em Consumido em, escolha uma etapa do roteiro",
+            problem(sheet.copy(inputs = listOf(board, drop.copy(step = "Pintura")))),
+        )
+    }
+
+    @Test fun aPartNeedsAStepAndAnInput() {
+        assertEquals("Inclua um insumo", problem(sheet.copy(inputs = emptyList())))
+        val steps = "Inclua de 1 a ${SheetLimits.STEPS} etapas"
+        assertEquals(steps, problem(sheet.copy(steps = emptyList(), stageMinutes = emptyMap())))
+        val many = (1..SheetLimits.STEPS).map { "Etapa $it" }
+        sheet.copy(steps = many, stageMinutes = emptyMap()).validate()
+        assertEquals(steps, problem(sheet.copy(steps = many + "Etapa extra", stageMinutes = emptyMap())))
+        assertEquals("Peça: etapa repetida no roteiro", problem(sheet.copy(steps = listOf("Limpeza", "Limpeza"))))
+        val time = "Tempo de etapa inválido: até 100000 minutos com seis casas"
+        assertEquals(time, problem(sheet.copy(stageMinutes = mapOf("Pintura" to BigDecimal.ONE))))
+    }
+
+    @Test fun anInputIsNotRepeatedAndItsQuantityFitsTheStock() {
+        assertEquals("Insumo repetido", problem(sheet.copy(inputs = listOf(board, drop, drop.copy(perPiece = BigDecimal.TEN)))))
+        for (value in listOf("0.000001", "999999999999.999999")) {
+            sheet.copy(inputs = listOf(board, drop.copy(perPiece = value.toBigDecimal()))).validate()
+        }
+        val quantity = "Insumo 2: informe uma quantidade por peça positiva com até 12 inteiros e seis casas decimais"
+        for (value in listOf("0", "-1", "0.0000001", "1000000000000")) {
+            assertEquals(quantity, problem(sheet.copy(inputs = listOf(board, drop.copy(perPiece = value.toBigDecimal())))))
+        }
+        assertEquals(quantity, problem(sheet.copy(inputs = listOf(board, drop.copy(perPiece = null)))))
+        val lines = (1..SheetLimits.LINES).map { PartInput(UUID.randomUUID(), gram.id, BigDecimal.ONE) }
+        sheet.copy(inputs = lines).validate()
+        val more = lines + PartInput(UUID.randomUUID(), gram.id, BigDecimal.ONE)
+        assertEquals("Use no máximo ${SheetLimits.LINES} insumos na ficha", problem(sheet.copy(inputs = more)))
+    }
+
+    /** A placa do corte não leva quantidade por peça, e é uma só: a fração sai das peças por placa. */
+    @Test fun thePlateOfTheCutNeedsThePiecesPerPlate() {
+        val counted = "Insumo 1: a placa do corte é contada pelas peças por placa; informe-as e deixe a quantidade por peça vazia"
+        assertEquals(counted, problem(sheet.copy(piecesPerPlate = null)))
+        assertEquals(counted, problem(sheet.copy(inputs = listOf(board.copy(perPiece = BigDecimal.ONE), drop))))
+        val twoPlates = sheet.copy(inputs = listOf(board, drop.copy(plate = true, perPiece = null)))
+        assertEquals("Marque uma placa só para o corte", problem(twoPlates))
+        sheet.copy(inputs = listOf(drop), piecesPerPlate = null).validate()
+    }
+
+    @Test fun theCutParametersFollowTheProductSheetRules() {
+        assertEquals("Peça: parâmetros de corte devem ser positivos", problem(sheet.copy(thicknessMm = BigDecimal.ZERO)))
+        assertEquals("Peça: parâmetros de corte devem ser positivos", problem(sheet.copy(piecesPerPlate = 0)))
+        assertEquals("Peça: parâmetros de corte devem ser positivos", problem(sheet.copy(minutesPerCut = "-1".toBigDecimal())))
+        val limits = "Peça: confira espessura, minutos por corte e peças por placa"
+        assertEquals(limits, problem(sheet.copy(thicknessMm = "1000.000001".toBigDecimal())))
+        assertEquals(limits, problem(sheet.copy(minutesPerCut = "100000.5".toBigDecimal())))
+        assertEquals(limits, problem(sheet.copy(piecesPerPlate = SheetLimits.PIECES_PER_PLATE + 1)))
+        val most = SheetLimits.PIECES_PER_PLATE
+        sheet.copy(thicknessMm = "1000".toBigDecimal(), minutesPerCut = "100000".toBigDecimal(), piecesPerPlate = most).validate()
+    }
+
+    @Test fun thePublishedCopyKeepsTheRegistrationsInForce() {
+        val copy = PartSnapshot.of(chalet, sheet, found)
+        assertSame(chalet, copy.part)
+        assertSame(sheet, copy.sheet)
+        assertEquals(listOf(MaterialNames(painted, plate, category), MaterialNames(glue, gram, category)), copy.materials)
+        assertThrows<DomainError.Invalid> { PartSnapshot.of(chalet, sheet.copy(inputs = emptyList()), found) }
+    }
+
+    /** Matéria-prima ou subproduto, ativo e na unidade do cadastro; peça, produto ou cadastro ausente não é insumo. */
+    @Test fun anInputIsAnActiveMaterialInItsUnit() {
+        val wrong = sheet.copy(inputs = listOf(board, drop.copy(unitId = plate.id)))
+        assertEquals("Insumo 2: confira a unidade", assertThrows<DomainError.Invalid> { PartSnapshot.of(chalet, wrong, found) }.message)
+        for (other in listOf(chalet.id, UUID.randomUUID())) {
+            val missing = sheet.copy(inputs = listOf(board, drop.copy(materialId = other)))
+            val error = assertThrows<DomainError.NotFound> { PartSnapshot.of(chalet, missing, found) }
+            assertEquals("Cadastro ausente: material", error.message)
+        }
+        fun inactive(item: Item) = found + (item.id to item.copy(value = item.value.copy(active = false)))
+        assertEquals("Cadastro inativo: COLA", assertThrows<DomainError.Invalid> { PartSnapshot.of(chalet, sheet, inactive(glue)) }.message)
+        assertEquals("Cadastro inativo: G", assertThrows<DomainError.Invalid> { PartSnapshot.of(chalet, sheet, inactive(gram)) }.message)
+        val stopped = chalet.copy(value = chalet.value.copy(active = false))
+        assertEquals("Cadastro inativo: CHA", assertThrows<DomainError.Invalid> { PartSnapshot.of(stopped, sheet, found) }.message)
+    }
+
+    /** Só o cadastro de peça tem ficha de peça; para os demais cadastros, e sem cadastro, ela não existe. */
+    @Test fun onlyAPartHasAPartSheet() {
+        assertSame(chalet, chalet.asPart())
+        for (other in listOf(glue, painted, plate, null)) {
+            assertEquals("Cadastro ausente: peça", assertThrows<DomainError.NotFound> { other.asPart() }.message)
+        }
+    }
+
+    /** O rascunho da ficha da peça segue a revisão do rascunho da ficha do produto. */
+    @Test fun thePartDraftKeepsTheRevisionRules() {
+        val draft = PartDraft(UUID.randomUUID(), 3, sheet)
+        val next = sheet.copy(stageMinutes = emptyMap())
+        assertEquals(PartDraft(draft.id, 4, next), draft.edit(3, published = false, next))
+        val changed = "O rascunho foi alterado ou já publicado"
+        assertEquals(changed, assertThrows<DomainError.Conflict> { draft.edit(2, published = false, next) }.message)
+        assertEquals(changed, assertThrows<DomainError.Conflict> { draft.edit(3, published = true, next) }.message)
+        draft.requireRevision(3)
+        assertEquals("O rascunho foi alterado", assertThrows<DomainError.Conflict> { draft.requireRevision(4) }.message)
+    }
+}

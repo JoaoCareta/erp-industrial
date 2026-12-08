@@ -13,11 +13,12 @@ import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderReleased
 import erp.production.api.OrderView
+import erp.production.api.PieceInput
 import erp.production.domain.MaterialNeed
-import erp.production.domain.ProductionOrder
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
 import erp.stock.api.AssemblyStock
 import erp.stock.api.ReservationLine
@@ -40,6 +41,7 @@ class OrderLifecycle(
     private val audit: OperationAudit,
     private val events: ApplicationEventPublisher,
     private val plants: PlantLock,
+    private val reports: StageReports,
 ) {
     /**
      * A chave de criação é o UUID escolhido pelo cliente. A OS fixa materiais e roteiro antes da liberação. O bloqueio
@@ -49,13 +51,11 @@ class OrderLifecycle(
     fun create(group: GroupId, plant: PlantId, id: UUID, productId: UUID, version: Int, quantity: Int, actor: Actor): OrderView {
         plants.lock(plant)
         val sheet = catalog.sheet(group, productId, version)
-        val materials = ProductionOrder.materials(
-            sheet.materials.map {
-                MaterialNeed(it.materialId, it.name, it.unitId, it.unitCode, it.perKit)
-            },
-            quantity,
-        )
-        val pieces = sheet.pieces.map { OrderPiece(it.name, it.perKit, it.steps, it.partId) }
+        val materials = sheet.orderMaterials(quantity)
+        val pieces = sheet.pieces.map { piece ->
+            val inputs = piece.inputs.map { PieceInput(it.materialId, it.step, it.perPiece, it.piecesPerPlate, it.platesPerCut) }
+            OrderPiece(piece.name, piece.perKit, piece.steps, piece.partId, inputs)
+        }
         val output = sheet.output?.let { OrderOutput(it.materialId, it.materialCode, it.materialName, it.unitId, it.unitCode) }
         val created = orders.find(plant, id, lock = false) == null
         orders.insertIfAbsent(
@@ -70,13 +70,24 @@ class OrderLifecycle(
         return order.view()
     }
 
-    /** O bloqueio da OS precede os dos materiais. A reserva e a liberação confirmam ou revertem juntas. */
+    /**
+     * O bloqueio da OS precede os dos materiais. A reserva e a liberação confirmam ou revertem juntas. Sem material bastante, a
+     * reserva recusa dizendo o que falta; com [withShortage] ("Liberar mesmo assim", composição, 5.5a), ela reserva o
+     * disponível de cada material e a OS grava a falta, na mesma transação.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun release(plant: PlantId, id: UUID, actor: Actor): OrderView {
+    fun release(plant: PlantId, id: UUID, actor: Actor, withShortage: Boolean = false): OrderView {
         val order = orders.required(plant, id, lock = true)
-        if (order.releasedAt != null) return order.view()
-        reservations.reserve(plant, id, order.materials.map { ReservationLine(it.materialId, it.unitId, it.required) })
-        orders.markReleased(plant, id, actor)
+        // A repetição mostra a falta que resta, com a conta da consulta ([OrderService.views]): a OS pode ter reservado depois,
+        // quando o material chegou (composição, 5.7), e a perda líquida soma ao necessário (Correção 1 da Fase 7).
+        if (order.releasedAt != null) {
+            val ids = listOf(id)
+            return order.view(reservations.reserved(plant, ids)[id].orEmpty(), reports.adjusted(plant, ids)[id].orEmpty())
+        }
+        val lines = order.materials.map { ReservationLine(it.materialId, it.unitId, it.required, it.name, it.unitCode) }
+        val reserved = reservations.reserve(plant, id, lines, withShortage).groupBy({ it.materialId }) { it.quantity }
+            .mapValues { (_, quantities) -> quantities.reduce(Quantity::plus) }
+        orders.markReleased(plant, id, actor, MaterialNeed.shortage(order.materials, reserved))
         audit.record(actor, AuditedOperation.ORDER_RELEASE, "$plant/$id", "OS ${order.number}")
         events.publishEvent(OrderReleased(plant, id))
         return orders.required(plant, id).view()

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { currency, minorUnits, money, moneyText, moneyValue, totalCents } from "@erp/shared/format/money";
+import { moneyText, moneyValue } from "@erp/shared/format/money";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
@@ -7,6 +7,7 @@ import { ReadError } from "@erp/shared/ui/ReadError";
 import { costPaths, saveStageRates, simulate, type CostedProduct, type Quote } from "../api";
 import { formText } from "@erp/shared/ui/forms";
 import type { CostInputs } from "../domain/pricing";
+import { QuoteMemory } from "./QuoteMemory";
 
 /** O custo calculado e os parâmetros que o geraram, reaproveitados na sugestão de preço por margem. */
 export type Costing = { quote: Quote; inputs: CostInputs };
@@ -29,46 +30,6 @@ export function ProductRoute({ product }: Readonly<{ product: CostedProduct }>) 
           <li key={stage}>{stage}</li>
         ))}
       </ol>
-    </section>
-  );
-}
-
-/** Quantidade e minutos com vírgula e no máximo quatro casas, sem a cauda do cálculo exato. */
-const amount = (value: string) => Number(value).toLocaleString("pt-BR", { maximumFractionDigits: 4 });
-
-function QuoteMemory({ quote }: Readonly<{ quote: Quote }>) {
-  const unpriced = quote.materials.filter((m) => m.amount === null).map((m) => m.name);
-  // Sem compra nem custo do inventário de algum material o servidor não fecha o total: mostra o que já se sabe e diz o que falta.
-  const known = totalCents([quote.labor, quote.external, ...quote.materials.map((m) => m.amount ?? "0")]);
-  return (
-    <section>
-      <h2>Custo direto por kit</h2>
-      <strong className="price-result">{currency(quote.direct === null ? known : minorUnits(quote.direct))}</strong>
-      {unpriced.length > 0 && (
-        <output>
-          Valor parcial, sem {unpriced.join(", ")}: esses materiais não têm compra registrada nem custo do inventário
-          inicial. Lance uma compra em Compras ou informe o custo do inventário inicial em Estoque.
-        </output>
-      )}
-      <ul>
-        {quote.materials.map((m) => (
-          <li key={m.name + "|" + m.unit}>
-            {m.name} · {amount(m.quantity)} {m.unit} ×{" "}
-            {m.unitCost === null ? "sem custo" : currency(minorUnits(m.unitCost))} ={" "}
-            {m.amount === null ? "pendente" : money(m.amount)}
-          </li>
-        ))}
-        {quote.stages.map((s) => (
-          <li key={s.name}>
-            {s.name} · {amount(s.minutes)} min × {money(s.rate)}/h ÷ 60 = {money(s.amount)}
-          </li>
-        ))}
-      </ul>
-      <p>
-        Materiais: {quote.materialTotal === null ? "pendente" : money(quote.materialTotal)} · Mão de obra:{" "}
-        {money(quote.labor)} · Serviço externo: {money(quote.external)}
-      </p>
-      <p>Os totais somam os valores antes do arredondamento para centavos.</p>
     </section>
   );
 }

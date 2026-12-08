@@ -2,7 +2,11 @@ package erp
 
 import erp.access.api.Permission
 import erp.access.api.RecordScope
+import erp.engineering.api.PublishedCut
 import erp.production.api.FinishedBalance
+import erp.production.api.MaterialAvailability
+import erp.production.api.MaterialShortage
+import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderStatus
@@ -23,6 +27,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.stock.api.Separation
+import erp.stock.api.WaitingReservation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -38,6 +43,7 @@ import java.util.UUID
 @Tag("unit")
 class ProductionRulesTest {
     private fun id() = UUID.randomUUID()
+    private fun q(text: String) = Quantity.of(text.toBigDecimal())
     private val now = Instant.parse("2026-12-02T12:00:00Z")
     private val output = OrderOutput(UUID.randomUUID(), "MDF-C", "MDF cortado", UUID.randomUUID(), "UN")
     private val draft = ProductionOrder(
@@ -104,6 +110,95 @@ class ProductionRulesTest {
         assertThrows<DomainError.Forbidden> { intermediate.finalCost(reading(costs = false), null) }
         assertNull(released.finalCost(reading(costs = false), "12.3"))
         assertNull(released.finalCost(sees, null))
+    }
+
+    /**
+     * Composição, 5.3 (decisão 2): a placa do corte conta pelo corte inteiro. Na OS de 100 Vilas Natalinas 2, o Chalé (100
+     * peças, 33 por placa) pede 2 cortes = 4 placas e a Casinha (200 peças, 49 por placa) 3 cortes = 6: 10 placas, e não 7,11. A
+     * parte que não é placa do corte (o item direto) segue a fração.
+     */
+    @Test fun theCuttingPlateCountsByWholeCut() {
+        val (board, box, unit) = listOf(id(), id(), id())
+        val cuts = listOf(PublishedCut(1, 33, 2), PublishedCut(2, 49, 2))
+        fun needs(loose: String) = listOf(
+            MaterialNeed(board, "Placa branca pintada", unit, "PL", q("0.071119"), q(loose), cuts),
+            MaterialNeed(box, "Caixa", unit, "CX", q("1")),
+        )
+        fun required(kits: Int, loose: String = "0") = ProductionOrder.materials(needs(loose), kits).map { "${it.required}" }
+        assertEquals(listOf("10", "100"), required(100))
+        assertEquals("0.071119", ProductionOrder.materials(needs("0"), 100).first().perKit.toString())
+        assertEquals(listOf("6", "66"), required(66))
+        assertEquals(listOf("8", "67"), required(67))
+        assertEquals(listOf("35", "100"), required(100, "0.25"))
+        val fraction = ProductionOrder.materials(listOf(MaterialNeed(board, "Placa", unit, "PL", q("0.071119"))), 100)
+        assertEquals(listOf("7.1119"), fraction.map { "${it.required}" })
+    }
+
+    /** Composição, 5.5a: a OS liberada com falta mostra o que faltou, até ser encerrada. */
+    @Test fun theOrderReleasedWithShortageShowsIt() {
+        val missing = listOf(MaterialShortage(id(), "Placa branca pintada", "PL", q("4")))
+        assertEquals(missing, released.copy(shortages = missing).view().shortages)
+        assertEquals(listOf<MaterialShortage>(), released.view().shortages)
+        assertEquals(listOf<MaterialShortage>(), released.copy(shortages = missing, closedAt = now).view().shortages)
+    }
+
+    /**
+     * Composição, 5.7: a OS liberada com falta espera os materiais que faltaram, e a falta que resta é o necessário menos o já
+     * reservado; coberta, ela sai do aviso. Rascunho e OS encerrada não esperam.
+     */
+    @Test fun theShortageShrinksAsTheOrderReservesWhatArrives() {
+        val (board, box, unit) = listOf(id(), id(), id())
+        val materials = listOf(
+            OrderMaterial(board, "Placa branca pintada", unit, "PL", q("0.1"), q("10")),
+            OrderMaterial(box, "Caixa", unit, "CX", q("1"), q("100")),
+        )
+        val missing = listOf(MaterialShortage(board, "Placa branca pintada", "PL", q("4")), MaterialShortage(box, "Caixa", "CX", q("100")))
+        val waiting = released.copy(materials = materials, shortages = missing)
+        assertTrue(waiting.waits)
+        assertEquals(
+            listOf(WaitingReservation(waiting.id, board, unit, q("10")), WaitingReservation(waiting.id, box, unit, q("100"))),
+            waiting.waiting(setOf(board, box, id())),
+        )
+        assertEquals(listOf(box), waiting.waiting(setOf(box)).map { it.materialId })
+        assertEquals(listOf(q("1"), q("100")), waiting.view(mapOf(board to q("9"))).shortages.map { it.quantity })
+        assertEquals(listOf("Caixa" to q("40")), waiting.remaining(mapOf(board to q("10"), box to q("60"))).map { it.name to it.quantity })
+        assertEquals(listOf<MaterialShortage>(), waiting.view(mapOf(board to q("12"), box to q("100"))).shortages)
+        assertEquals(missing, waiting.view().shortages)
+        for (still in listOf(waiting.copy(releasedAt = null), waiting.copy(closedAt = now), released)) {
+            assertFalse(still.waits)
+            assertEquals(listOf<WaitingReservation>(), still.waiting(setOf(board, box)))
+        }
+    }
+
+    /** Composição, 5.4: a prévia da falta antes de criar a OS aceita o mesmo lote que a criação, de 1 a 1.000.000. */
+    @Test fun thePreviewTakesTheLotOfTheCreation() {
+        assertEquals(listOf(1, 1_000_000), listOf(ProductionOrder.lot(1), ProductionOrder.lot(1_000_000)))
+        for (wrong in listOf(0, 1_000_001)) {
+            val refused = assertThrows<DomainError.Invalid> { ProductionOrder.lot(wrong) }
+            assertEquals("Informe de 1 a 1000000 unidades na OS", refused.message)
+        }
+    }
+
+    /** Composição, 5.3: com 6 placas pintadas livres, a OS de 100 Vilas tem falta de 4 PL; o material sem saldo falta inteiro. */
+    @Test fun theShortageIsWhatTheFreeBalanceDoesNotCover() {
+        val (board, box, unit) = listOf(id(), id(), id())
+        val materials = listOf(
+            OrderMaterial(board, "Placa branca pintada", unit, "PL", q("0.071119"), q("10")),
+            OrderMaterial(box, "Caixa", unit, "CX", q("1"), q("100")),
+        )
+        val rows = MaterialNeed.availability(materials, mapOf(board to q("6")))
+        assertEquals(
+            listOf(
+                MaterialAvailability(board, "Placa branca pintada", "PL", q("10"), q("6"), q("4")),
+                MaterialAvailability(box, "Caixa", "CX", q("100"), Quantity.ZERO, q("100")),
+            ),
+            rows,
+        )
+        assertEquals(
+            listOf(MaterialShortage(board, "Placa branca pintada", "PL", q("4"))),
+            MaterialNeed.shortage(materials, mapOf(board to q("6"), box to q("100"))),
+        )
+        assertEquals(listOf<MaterialShortage>(), MaterialNeed.shortage(materials, mapOf(board to q("12"), box to q("100"))))
     }
 
     @Test fun materialsSumRepeatedLinesWithinLedgerPrecision() {

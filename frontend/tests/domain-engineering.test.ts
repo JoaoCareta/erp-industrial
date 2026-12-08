@@ -8,7 +8,6 @@ import {
   kindLabels,
   kinds,
   matches,
-  outputMaterials,
   storedKind,
   withClassification,
   type Catalog,
@@ -34,9 +33,14 @@ import {
   blankPiece,
   editPublishedSheet,
   firstSheet,
+  frozenPart,
+  isRouted,
+  lineRoute,
+  pieceRoute,
   standardSteps,
   toSheet,
   withSteps,
+  type Snapshot,
 } from "../packages/engineering/src/domain/sheet";
 import { JsonDecimal } from "../packages/shared/src/domain/decimal";
 
@@ -69,25 +73,6 @@ describe("catálogo", () => {
     expect(emptyCatalog()).toStrictEqual({ category: [], unit: [], material: [], product: [], part: [] });
     expect(storedKind("subproduct")).toBe("material");
     expect(storedKind("part")).toBe("part");
-  });
-
-  test("destinos de produção exigem material ativo com unidade ativa", () => {
-    const kg = item("u1", "unit", { code: "KG" });
-    const catalog: Catalog = {
-      ...emptyCatalog(),
-      unit: [kg, item("u2", "unit", { code: "L", active: false }), item("u3", "unit", { code: "PC" })],
-      material: [
-        item("m1", "material", { unitId: "u1" }),
-        item("m2", "material", { unitId: "u1", active: false }),
-        item("m3", "material", { unitId: "u2" }),
-        item("m4", "material", { unitId: "u9" }),
-        item("m5", "material", { unitId: "u3" }),
-      ],
-    };
-    expect(outputMaterials(catalog)).toEqual([
-      { item: catalog.material[0], unitCode: "KG" },
-      { item: catalog.material[4], unitCode: "PC" },
-    ]);
   });
 
   test("itens por tipo do formulário", () => {
@@ -220,8 +205,8 @@ describe("ficha técnica", () => {
       materials: [{ materialId: "m1", quantity: 0.1, unitId: "u1" }],
     };
     const before = structuredClone(sheet);
+    // Composição, 6.4: o editor não tem destino da produção; a versão nova de uma ficha antiga com destino sai sem ele.
     expect(editPublishedSheet(sheet)).toStrictEqual({
-      output: { materialId: "m9", unitId: "u9" },
       lines: [
         { key: 1, item: { partId: "a", quantity: 1, steps: [], piecesPerPlate: 2 } },
         { key: 2, item: { partId: "b", quantity: 1, steps: [] } },
@@ -236,7 +221,6 @@ describe("ficha técnica", () => {
   test("editor volta agrupado por tipo com decimais exatos", () => {
     const piece = { partId: "a", quantity: 2, steps: ["corte"] };
     const editor = {
-      output: null,
       lines: [
         { key: 1, item: { materialId: "m1", quantity: " 0,5 ", unitId: "u1" } },
         { key: 2, item: piece },
@@ -245,7 +229,6 @@ describe("ficha técnica", () => {
     expect(toSheet(editor)).toEqual({
       pieces: [piece],
       materials: [{ materialId: "m1", quantity: new JsonDecimal("0.5"), unitId: "u1" }],
-      output: null,
     });
     const zero = { lines: [{ key: 1, item: { materialId: "m1", quantity: "0", unitId: "u1" } }] };
     expect(() => toSheet(zero)).toThrow(
@@ -262,5 +245,32 @@ describe("ficha técnica", () => {
       steps: ["a"],
       stageMinutes: {},
     });
+  });
+
+  test("a linha sem roteiro segue a ficha da peça; a antiga que perde as etapas também", () => {
+    const old = { partId: "p", quantity: 2, steps: ["corte"], piecesPerPlate: 4, minutesPerCut: 3, stageMinutes: {} };
+    expect([isRouted(old), isRouted(blankPiece())]).toEqual([true, false]);
+    expect(lineRoute(old)).toBe(old);
+    expect(lineRoute({ ...old, steps: [] })).toStrictEqual({ partId: "p", quantity: 2, steps: [] });
+  });
+
+  test("o roteiro e o corte da peça vêm da ficha congelada na versão ou, no formato antigo, da linha", () => {
+    const part = item("chale", "part", {});
+    const sheet = { inputs: [], steps: ["Corte Laser", "Limpeza"], stageMinutes: { Limpeza: 1 }, thicknessMm: 2.5 };
+    const frozen = { version: 3, snapshot: { part, sheet: { ...sheet, piecesPerPlate: 33, minutesPerCut: 60 } } };
+    const old = { partId: "casa", quantity: 2, steps: ["corte"], piecesPerCut: 98, minutesPerCut: 57 };
+    const view = { partSheets: [frozen] } as unknown as Snapshot;
+    const line = { partId: "chale", quantity: 1, steps: [] };
+    expect(frozenPart(view, line)).toBe(frozen);
+    expect(pieceRoute(view, line)).toStrictEqual({
+      quantity: 1,
+      steps: ["Corte Laser", "Limpeza"],
+      thicknessMm: 2.5,
+      piecesPerPlate: 33,
+      minutesPerCut: 60,
+    });
+    expect(pieceRoute(view, old)).toBe(old);
+    expect(pieceRoute({} as Snapshot, line)).toBe(line);
+    expect(frozenPart({} as Snapshot, line)).toBeUndefined();
   });
 });

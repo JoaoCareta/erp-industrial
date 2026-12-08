@@ -3,12 +3,17 @@ package erp
 import erp.access.application.DirectoryIdentity
 import erp.access.domain.personId
 import erp.engineering.application.CatalogService
+import erp.engineering.application.PartSheetService
 import erp.engineering.application.SheetService
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.engineering.domain.PartInput
+import erp.engineering.domain.PartSheet
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
+import erp.engineering.domain.SubproductMaterial
+import erp.engineering.domain.SubproductSheet
 import erp.harness.Command
 import erp.harness.Races
 import erp.harness.race
@@ -34,6 +39,7 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.put
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
+import java.math.BigDecimal
 import java.util.UUID
 
 /**
@@ -48,6 +54,7 @@ class CommandRacesTest @Autowired constructor(
     val json: ObjectMapper,
     val catalog: CatalogService,
     val sheets: SheetService,
+    val parts: PartSheetService,
 ) {
     @MockitoBean lateinit var identity: DirectoryIdentity
 
@@ -182,6 +189,106 @@ class CommandRacesTest @Autowired constructor(
         assertEquals(listOf(200, 200), twice(posting("$drafts/$kept/publication", mapOf("revision" to 2))))
         assertEquals(1, count("select count(*) from publication where draft_id=?", kept))
         assertEquals(listOf(204, 404), twice(deleting("$drafts/$dropped?revision=1")))
+    }
+
+    /** Composição, 2.2: a ficha do subproduto corre como a do produto, e a trava do catálogo barra excluir o insumo citado. */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "POST /api/units/{plant}/subproducts/{subproduct}/drafts",
+        "PUT /api/units/{plant}/subproducts/{subproduct}/drafts/{id}",
+        "POST /api/units/{plant}/subproducts/{subproduct}/drafts/{id}/publication",
+    )
+    fun subproductDraftsRaceWithoutLosingAnEditOrARawMaterial() {
+        val family = item(Kind.CATEGORY, "Madeira")
+        val (raw, paint) = listOf("Placa crua", "Tinta").map { item(Kind.MATERIAL, it, family, unit) }
+        val input = ItemInput(UUID.randomUUID().toString(), "Placa pintada", categoryId = family, unitId = unit, isSubproduct = true)
+        val subproduct = "$unitPath/subproducts/${catalog.save(GroupId(group), Kind.MATERIAL, input, null).id}"
+        val drafts = "$subproduct/drafts"
+        fun sheet(minutes: Int, vararg inputs: UUID) = SubproductSheet(
+            inputs.map { SubproductMaterial(it, unit, BigDecimal.ONE) },
+            listOf("Pintura"),
+            mapOf("Pintura" to minutes.toBigDecimal()),
+        )
+        assertEquals(listOf(200, 200), twice(posting(drafts, sheet(1, raw))))
+        val kept = get("$subproduct/draft")["draft"]["id"].stringValue()
+        val edits = listOf(2, 3).map { putting("$drafts/$kept", mapOf("revision" to 1, "sheet" to sheet(it, raw))) }
+        assertEquals(listOf(200, 409), race(*edits.toTypedArray()))
+        assertEquals(listOf(200, 200), twice(posting("$drafts/$kept/publication", mapOf("revision" to 2))))
+        assertEquals(1, count("select count(*) from publication where draft_id=?", UUID.fromString(kept)))
+        // Sem a trava, o rascunho leria a tinta antes de a exclusão gravar, e os dois passariam (200 e 204).
+        val outcome = race(posting(drafts, sheet(1, raw, paint)), deleting("$unitPath/catalog/material/$paint"))
+        assertTrue(outcome in listOf(listOf(200, 409), listOf(204, 404)), outcome.toString())
+    }
+
+    /** Composição, 3.2: a ficha da peça corre como a do subproduto, e a trava do catálogo barra excluir o insumo citado. */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "POST /api/units/{plant}/parts/{part}/drafts",
+        "PUT /api/units/{plant}/parts/{part}/drafts/{id}",
+        "POST /api/units/{plant}/parts/{part}/drafts/{id}/publication",
+    )
+    fun partDraftsRaceWithoutLosingAnEditOrAnInput() {
+        val family = item(Kind.CATEGORY, "Madeira")
+        val (board, glue) = listOf("Placa pintada", "Cola").map { item(Kind.MATERIAL, it, family, unit) }
+        val part = "$unitPath/parts/$wheel"
+        val drafts = "$part/drafts"
+        fun sheet(minutes: Int, vararg inputs: UUID) = PartSheet(
+            inputs.map { PartInput(it, unit, BigDecimal.ONE) },
+            listOf("Montagem"),
+            mapOf("Montagem" to minutes.toBigDecimal()),
+        )
+        assertEquals(listOf(200, 200), twice(posting(drafts, sheet(1, board))))
+        val kept = get("$part/draft")["draft"]["id"].stringValue()
+        val edits = listOf(2, 3).map { putting("$drafts/$kept", mapOf("revision" to 1, "sheet" to sheet(it, board))) }
+        assertEquals(listOf(200, 409), race(*edits.toTypedArray()))
+        assertEquals(listOf(200, 200), twice(posting("$drafts/$kept/publication", mapOf("revision" to 2))))
+        assertEquals(1, count("select count(*) from publication where draft_id=?", UUID.fromString(kept)))
+        // Sem a trava, o rascunho leria a cola antes de a exclusão gravar, e os dois passariam (200 e 204).
+        val outcome = race(posting(drafts, sheet(1, board, glue)), deleting("$unitPath/catalog/material/$glue"))
+        assertTrue(outcome in listOf(listOf(200, 409), listOf(204, 404)), outcome.toString())
+    }
+
+    /**
+     * Composição, 4.5: duas telas pedem a nova versão do mesmo produto desatualizado. A trava do catálogo deixa uma publicar
+     * com a ficha de hoje da peça; a outra vê que a versão já não é a última e recebe 409, sem uma terceira versão.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races("POST /api/units/{plant}/products/{product}/versions/{version}/republication")
+    fun twoRepublicationsOfTheSameVersionPublishOnce() {
+        val board = item(Kind.MATERIAL, "Placa pintada", item(Kind.CATEGORY, "Madeira"), unit)
+        val author = Actor("teste", "Direção")
+        fun publishPart(perPiece: String) {
+            val sheet = PartSheet(listOf(PartInput(board, unit, perPiece.toBigDecimal())), listOf("Corte"))
+            val draft = parts.create(GroupId(group), wheel, sheet)
+            parts.publish(GroupId(group), wheel, draft.id, draft.revision, author)
+        }
+        publishPart("0.1")
+        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 4)), emptyList()))
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, author)
+        publishPart("0.2")
+        val republication = command(HttpMethod.POST, "$unitPath/products/$product/versions/1/republication")
+        assertEquals(listOf(200, 409), twice(republication))
+        assertEquals(listOf(1, 2), sheets.versions(GroupId(group), product))
+    }
+
+    /**
+     * Composição, 4.7: a conversão cria o rascunho da ficha da peça com a cola enquanto outra tela exclui a cola. A trava do
+     * catálogo põe uma antes da outra: ou o rascunho nasce e a exclusão recusa (409), ou a cola some antes e a conversão não a
+     * encontra (404). Nunca um rascunho com um cadastro excluído.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races("POST /api/units/{plant}/products/{product}/conversion")
+    fun aConversionRacingTheRemovalOfAnInputKeepsTheInputOrRefuses() {
+        val glue = item(Kind.MATERIAL, "Cola", item(Kind.CATEGORY, "Química"), unit)
+        assertEquals(1, publish())
+        val sheet = PartSheet(listOf(PartInput(glue, unit, BigDecimal.ONE)), listOf("Corte", "Montagem"))
+        val body = mapOf("version" to 1, "parts" to mapOf(wheel to sheet), "direct" to emptyList<UUID>())
+        val outcome = race(posting("$unitPath/products/$product/conversion", body), deleting("$unitPath/catalog/material/$glue"))
+        assertTrue(outcome in listOf(listOf(200, 409), listOf(204, 404)), outcome.toString())
     }
 
     @Test
@@ -337,30 +444,44 @@ class CommandRacesTest @Autowired constructor(
     @Test
     @Tag("concurrency")
     @Races(
-        "PUT /api/units/{plant}/planning/movements/{key}",
+        "PUT /api/units/{plant}/stock/parts/{partId}/movements/{key}",
         "PUT /api/units/{plant}/planning/orders/{id}/separations/{key}/cancellation",
     )
     fun rivalPartMovementsHaveOneWinnerAndASeparationIsCancelledOnce() {
         publish()
         val planning = "$unitPath/planning"
+        val moves = "$unitPath/stock/parts/$wheel/movements"
         finishedOrder(10)
-        val assembly = mapOf("partId" to wheel, "kind" to "assembly", "quantity" to 40, "reason" to "Dez kits montados")
-        assertEquals(listOf(200, 409), race(*List(2) { putting("$planning/movements/${UUID.randomUUID()}", assembly) }.toTypedArray()))
-        put(
-            "$planning/movements/${UUID.randomUUID()}",
-            mapOf(
-                "partId" to wheel,
-                "kind" to "opening",
-                "quantity" to 4,
-                "reason" to "Inventário",
-            ),
-        )
+        val assembly = mapOf("kind" to "assembly", "quantity" to 40, "reason" to "Dez kits montados")
+        assertEquals(listOf(200, 409), race(*List(2) { putting("$moves/${UUID.randomUUID()}", assembly) }.toTypedArray()))
+        put("$moves/${UUID.randomUUID()}", mapOf("kind" to "opening", "quantity" to 4, "reason" to "Inventário"))
         val id = UUID.randomUUID()
         put("$base/$id", mapOf("productId" to product, "version" to 1, "quantity" to 1))
         put("$base/$id/release")
         val separation = "$planning/orders/$id/separations/${UUID.randomUUID()}"
         put(separation, mapOf("quantity" to 1))
         assertEquals(listOf(200, 200), twice(putting("$separation/cancellation")))
+    }
+
+    /** O lançamento do administrador e a separação travam a mesma conta da peça: só um leva a última peça livre. */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/stock/parts/{partId}/movements/{key}",
+        "PUT /api/units/{plant}/planning/orders/{id}/separations/{key}",
+    )
+    fun aMoveAndASeparationCannotTakeTheLastFreePartTwice() {
+        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 1, listOf("Corte"))), emptyList()))
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Direção"))
+        val part = "$unitPath/stock/parts/$wheel"
+        put("$part/movements/${UUID.randomUUID()}", mapOf("kind" to "opening", "quantity" to 1, "reason" to "Última peça"))
+        val id = UUID.randomUUID()
+        put("$base/$id", mapOf("productId" to product, "version" to 1, "quantity" to 1))
+        put("$base/$id/release")
+        val assembly = putting("$part/movements/${UUID.randomUUID()}", mapOf("kind" to "assembly", "quantity" to 1, "reason" to "Avulsa"))
+        val separation = putting("$unitPath/planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 1))
+        assertEquals(listOf(200, 409), race(assembly, separation))
+        assertEquals(0, get(part)["free"].intValue())
     }
 
     @Test

@@ -94,6 +94,7 @@ export function useProductSheet(initialProduct: string, run: Run) {
   const canStartEditing = !sheet && (!!view || versions?.length === 0);
   return {
     product,
+    draft,
     sheet,
     versions,
     view,

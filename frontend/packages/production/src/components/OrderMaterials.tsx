@@ -1,15 +1,77 @@
 import React from "react";
-import { displayQuantity } from "@erp/shared/format/quantity";
+import { displayQuantity, integerFormat } from "@erp/shared/format/quantity";
+import { routes } from "@erp/shared/navigation/routes";
 import type { Execution } from "../domain/execution";
-import type { Order } from "../domain/order";
+import { useRead } from "@erp/shared/reads/useRead";
+import { useApi, useNavigate, usePermission } from "@erp/shared/session/PlantSession";
+import { productionPaths } from "../api";
+import {
+  missing,
+  shortageText,
+  subproductOrders,
+  type MaterialAvailability,
+  type MaterialShortage,
+  type Order,
+  type PublishedProduct,
+} from "../domain/order";
 import { MaterialTotals, ProductionError } from "./common";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 
 type Progress = { value: Execution | "error" | null; reload: () => void };
 
-function Planned({ order }: Readonly<{ order: Order }>) {
-  return order.materials.map((m) => (
-    <div className="order-material" key={m.materialId}>
+type Availability = MaterialAvailability[] | "error" | null;
+
+/** Composição, 6.3: na falta de um subproduto com ficha publicada, o atalho para a OS dele, pela quantidade que falta. */
+function SubproductOrders({ items }: Readonly<{ items: MaterialShortage[] }>) {
+  const navigate = useNavigate();
+  const catalog = useRead<PublishedProduct[]>(useApi(), productionPaths.products);
+  const lines = Array.isArray(catalog.value) ? subproductOrders(items, catalog.value) : [];
+  if (!lines.length) return null;
+  return (
+    <ul className="order-shortage-actions">
+      {lines.map((m) => (
+        <li key={m.materialId}>
+          <span>{m.name}</span>{" "}
+          <button type="button" className="order-action" onClick={() => navigate(routes.newOrder(m.materialId, m.lot))}>
+            {"Criar OS de subproduto (" + integerFormat.format(m.lot) + " " + m.unitCode + ")"}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Aviso de falta (composição, 5.5): os materiais que o saldo livre da fábrica não cobre; na OS, com o atalho do 6.3. */
+function ShortageNotice({ items, actions }: Readonly<{ items: MaterialShortage[]; actions: boolean }>) {
+  const canCreate = usePermission("production.create");
+  if (!items.length) return null;
+  return (
+    <section aria-label="Faltam materiais" className="order-shortage">
+      <h3>Faltam materiais</h3>
+      <p>{shortageText(items)}</p>
+      {actions && canCreate && <SubproductOrders items={items} />}
+    </section>
+  );
+}
+
+/** O aviso antes de criar a OS, sem o atalho: a OS ainda não existe. */
+export function ShortageAlert({ rows }: Readonly<{ rows: Availability }>) {
+  return <ShortageNotice items={Array.isArray(rows) ? missing(rows) : []} actions={false} />;
+}
+
+function Planned({ order, rows }: Readonly<{ order: Order; rows: Availability }>) {
+  return order.materials.map((m) => {
+    const known = Array.isArray(rows) ? rows.find((r) => r.materialId === m.materialId) : undefined;
+    return <PlannedMaterial key={m.materialId} material={m} known={known} />;
+  });
+}
+
+function PlannedMaterial({
+  material: m,
+  known,
+}: Readonly<{ material: Order["materials"][number]; known?: MaterialAvailability }>) {
+  return (
+    <div className="order-material">
       <h3>{m.name}</h3>
       <dl>
         <div>
@@ -20,9 +82,21 @@ function Planned({ order }: Readonly<{ order: Order }>) {
           <dt>Necessário para a OS</dt>
           <dd>{displayQuantity(m.required, m.unitCode)}</dd>
         </div>
+        {known && (
+          <>
+            <div>
+              <dt>Disponível</dt>
+              <dd>{displayQuantity(known.available, m.unitCode)}</dd>
+            </div>
+            <div>
+              <dt>Falta</dt>
+              <dd>{displayQuantity(known.shortage, m.unitCode)}</dd>
+            </div>
+          </>
+        )}
       </dl>
     </div>
-  ));
+  );
 }
 
 function Reserved({ order, progress }: Readonly<{ order: Order; progress: Progress }>) {
@@ -40,15 +114,19 @@ function Reserved({ order, progress }: Readonly<{ order: Order; progress: Progre
 /** Antes da liberação mostra o necessário; depois, a reserva e o consumo apontado. */
 export function OrderMaterials({ order, progress }: Readonly<{ order: Order; progress: Progress }>) {
   const hasMaterials = order.materials.length > 0;
+  const draft = order.status === "draft" && hasMaterials;
+  const availability = useRead<MaterialAvailability[]>(useApi(), draft ? productionPaths.materials(order.id) : null);
   return (
     <>
       <section aria-label="Materiais da ordem" className="order-materials">
         <h2 className="order-label">Materiais da ordem</h2>
         {!hasMaterials && <p>Esta ficha não exige reserva de material.</p>}
+        {draft && Array.isArray(availability.value) && <ShortageNotice items={missing(availability.value)} actions />}
+        {order.status === "released" && <ShortageNotice items={order.shortages ?? []} actions />}
         {order.status === "released" && hasMaterials ? (
           <Reserved order={order} progress={progress} />
         ) : (
-          <Planned order={order} />
+          <Planned order={order} rows={availability.value} />
         )}
       </section>
       <section className="print-materials">

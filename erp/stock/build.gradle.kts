@@ -8,4 +8,5 @@ dependencies {
     implementation(project(":platform:persistence"))
     implementation(project(":platform:web"))
     implementation(project(":platform:access-api"))
+    testImplementation("tools.jackson.module:jackson-module-kotlin")
 }

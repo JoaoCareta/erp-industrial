@@ -8,8 +8,10 @@ import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
 import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
+import erp.purchasing.application.MaterialPriceService
 import erp.purchasing.application.PurchaseQuery
 import erp.purchasing.application.PurchaseService
+import erp.purchasing.domain.MaterialPrice
 import erp.purchasing.domain.Purchase
 import erp.purchasing.domain.PurchaseOrder
 import erp.purchasing.domain.PurchasePeriod
@@ -18,7 +20,9 @@ import erp.shared.kernel.BusinessDate
 import erp.shared.kernel.Page
 import erp.shared.kernel.Search
 import erp.shared.kernel.Text
+import erp.shared.web.decimalText
 import erp.shared.web.materialQuantity
+import erp.stock.api.PriceInUse
 import erp.stock.api.StockMaterial
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -42,11 +46,15 @@ data class PurchaseInput(
     val supplier: String,
 )
 
+/** Preço em texto decimal (`35.90`); número JSON é recusado, como nos valores das compras. */
+data class MaterialPriceInput(val unitPrice: JsonNode)
+
 @RestController
 @RequestMapping("/api/units/{plant}/purchases")
 @UnitRoutes(UnitModule.PURCHASES)
 class PurchaseController(
     private val purchases: PurchaseService,
+    private val prices: MaterialPriceService,
     private val authorizer: Authorizer,
     private val json: ObjectMapper,
     private val calendar: PlantDirectory,
@@ -87,7 +95,9 @@ class PurchaseController(
         @RequestParam(required = false) supplier: String?,
     ): PurchaseSummary {
         val (start, end) = PurchasePeriod.summary(from, until) { calendar.today(access.plant) }
-        return purchases.summary(access.plant, materialId, start, end, Search.of(supplier), scope(access))
+        return purchases.summary(access.plant, materialId, start, end, Search.of(supplier), scope(access)) {
+            prices.inUse(access.group, access.plant, materialId)
+        }
     }
 
     @PutMapping("/{id}")
@@ -108,6 +118,12 @@ class PurchaseController(
     @PutMapping("/{id}/reversal")
     @RequiresAction(Permission.PURCHASES_OPEN, Permission.PURCHASES_WRITE)
     fun reverse(access: PlantAccess, @PathVariable id: UUID): Purchase = purchases.reverse(access.group, access.plant, id, access.actor)
+
+    /** Sem `@ScopedProjection`: altera o preço quem vê a fábrica inteira e todos os campos de Compras, o de preços inclusive. */
+    @PutMapping("/prices/{materialId}")
+    @RequiresAction(Permission.PURCHASES_OPEN, Permission.PURCHASES_WRITE)
+    fun price(access: PlantAccess, @PathVariable materialId: UUID, @RequestBody input: MaterialPriceInput): PriceInUse =
+        prices.setPrice(access.group, access.plant, materialId, input.unitPrice.decimalText(MaterialPrice.INVALID), access.actor)
 
     private fun scope(access: PlantAccess) = authorizer.unitScope(access.actor, Permission.PURCHASES_OPEN, access.plant)
 }

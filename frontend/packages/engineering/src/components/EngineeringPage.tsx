@@ -1,15 +1,20 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { loadCatalog, loadSectorSteps, materialCatalogs, removeItem, saveItem } from "../api";
 import { emptyCatalog, type Catalog, type ItemValue, type Kind, type PhotoChange } from "../domain/catalog";
 import { CatalogPanel } from "./CatalogPanel";
 import { MaterialPreview } from "./MaterialPreview";
-import { SectorSteps } from "./SectorSteps";
+import { PartSheetPage } from "./PartSheetPage";
+import { SectorSteps, TypedSteps } from "./SectorSteps";
 import { SheetPage } from "./SheetPage";
+import { SubproductSheetPage } from "./SubproductSheetPage";
 import { LOADING, useRun } from "./useRun";
 
-/** Engenharia do produto: cadastros, prévia de materiais e ficha técnica com roteiro. */
+const sheetsOf = ["product", "subproduct", "part"] as const;
+type SheetOf = (typeof sheetsOf)[number];
+
+/** Engenharia do produto: cadastros, prévia de materiais e a ficha técnica com roteiro do produto, do subproduto ou da peça. */
 export function EngineeringPage() {
   const api = useApi();
   const { notice, run, notify } = useRun();
@@ -17,7 +22,13 @@ export function EngineeringPage() {
   // A chave remonta o painel a cada abertura, com o tipo pedido e campos limpos.
   const [catalog, setCatalog] = useState<{ kind: Kind; key: number } | null>(null);
   const [createdProduct, setCreatedProduct] = useState("");
+  const [sheetOf, setSheetOf] = useState<SheetOf>("product");
   const [sectorSteps, setSectorSteps] = useState<string[]>([]);
+  const [typedSteps, setTypedSteps] = useState<string[]>([]);
+  const typed = useMemo(
+    () => ({ steps: typedSteps, add: (step: string) => setTypedSteps((steps) => [...steps, step]) }),
+    [typedSteps],
+  );
   // Muda só com o cliente da unidade: o efeito abaixo recarrega o catálogo quando a unidade muda.
   const reload = useCallback(async () => {
     const [catalog, steps] = await Promise.all([loadCatalog(api), loadSectorSteps(api)]);
@@ -33,6 +44,7 @@ export function EngineeringPage() {
     await run(reload);
     if (kind === "product" && !id) {
       setCreatedProduct(saved.id);
+      setSheetOf("product");
       setCatalog(null);
       notify("Produto cadastrado: " + value.code + " · " + value.name + ". Monte a ficha abaixo.");
     }
@@ -42,6 +54,7 @@ export function EngineeringPage() {
     await removeItem(api, kind, id);
     await run(reload);
   };
+  const openCatalog = (kind: Kind) => setCatalog({ kind, key: Date.now() });
   const panel = catalog && (
     <CatalogPanel
       key={catalog.key}
@@ -54,18 +67,37 @@ export function EngineeringPage() {
   );
   return (
     <SectorSteps.Provider value={sectorSteps}>
-      <StatusLine>{notice && <span key={notice}>{notice}</span>}</StatusLine>
-      <fieldset className="engineering-workspace" disabled={notice === LOADING}>
-        <MaterialPreview run={run} catalogs={() => materialCatalogs(api)} />
-        <SheetPage
-          key={createdProduct}
-          initialProduct={createdProduct}
-          all={all}
-          catalog={panel}
-          run={run}
-          onCatalog={(kind) => setCatalog({ kind, key: Date.now() })}
-        />
-      </fieldset>
+      <TypedSteps.Provider value={typed}>
+        <StatusLine>{notice && <span key={notice}>{notice}</span>}</StatusLine>
+        <fieldset className="engineering-workspace" disabled={notice === LOADING}>
+          <MaterialPreview run={run} catalogs={() => materialCatalogs(api)} />
+          <label>
+            Ficha de{" "}
+            <select
+              value={sheetOf}
+              onChange={(e) => setSheetOf(sheetsOf.find((kind) => kind === e.target.value) ?? "product")}
+            >
+              <option value="product">Produto</option>
+              <option value="subproduct">Subproduto</option>
+              <option value="part">Peça</option>
+            </select>
+          </label>
+          {sheetOf === "product" && (
+            <SheetPage
+              key={createdProduct}
+              initialProduct={createdProduct}
+              all={all}
+              catalog={panel}
+              run={run}
+              onCatalog={openCatalog}
+            />
+          )}
+          {sheetOf === "subproduct" && (
+            <SubproductSheetPage all={all} catalog={panel} run={run} onCatalog={openCatalog} />
+          )}
+          {sheetOf === "part" && <PartSheetPage all={all} catalog={panel} run={run} onCatalog={openCatalog} />}
+        </fieldset>
+      </TypedSteps.Provider>
     </SectorSteps.Provider>
   );
 }

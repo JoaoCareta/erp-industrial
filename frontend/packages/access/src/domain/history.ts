@@ -30,6 +30,7 @@ const historyLabels: Record<string, string> = {
   "stock.reverse": "Estornou movimento de estoque",
   "stock.opening-cost.change": "Alterou custo do inventário inicial",
   "purchasing.reverse": "Estornou compra",
+  "purchasing.price.change": "Alterou preço da matéria-prima",
   "sales.cancel": "Cancelou venda",
   "costs.channel.change": "Alterou canal de venda",
   "costs.listing.change": "Alterou preço de referência",

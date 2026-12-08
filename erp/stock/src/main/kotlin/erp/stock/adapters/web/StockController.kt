@@ -10,14 +10,12 @@ import erp.access.api.UnitRoutes
 import erp.engineering.api.ItemPhoto
 import erp.engineering.api.StockItemReference
 import erp.shared.kernel.Quantity
-import erp.shared.web.decimalText
 import erp.shared.web.materialQuantity
 import erp.stock.api.Balance
 import erp.stock.application.InventoryMaterial
 import erp.stock.application.InventoryProduct
 import erp.stock.application.MaterialLedgerService
 import erp.stock.application.StockInventoryService
-import erp.stock.domain.OpeningCost
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PutMapping
@@ -35,9 +33,6 @@ data class IncomingStock(val quantity: JsonNode, val unitId: UUID) {
 }
 
 data class ReverseStock(val sourceId: UUID)
-
-/** Custo em texto decimal (`35.90`); número JSON é recusado, como nas quantidades. */
-data class OpeningCostInput(val unitCost: JsonNode)
 
 @RestController
 @RequestMapping("/api/units/{plant}/stock/materials")
@@ -92,16 +87,6 @@ class StockController(
     ): Balance {
         stock.reverse(access.group, access.plant, materialId, requestId, access.actor, input.sourceId)
         return shown(access, materialId)
-    }
-
-    /** Só o administrador informa o custo unitário do inventário inicial, usado em Custos enquanto o material não tem compra. */
-    @ScopedProjection
-    @PutMapping("/{materialId}/opening-cost")
-    @RequiresAction(Permission.STOCK_OPEN, Permission.STOCK_WRITE, Permission.ADMIN_OPEN)
-    fun openingCost(access: PlantAccess, @PathVariable materialId: UUID, @RequestBody input: OpeningCostInput): Balance {
-        val scope = OpeningCost.requireVisible(authorizer.unitScope(access.actor, Permission.STOCK_OPEN, access.plant))
-        stock.setOpeningCost(access.group, access.plant, materialId, input.unitCost.decimalText(OpeningCost.INVALID), access.actor)
-        return inventory.balance(scope, access.plant, materialId)
     }
 
     /** O extrato devolvido após o lançamento passa pelo mesmo recorte de campos da leitura. */

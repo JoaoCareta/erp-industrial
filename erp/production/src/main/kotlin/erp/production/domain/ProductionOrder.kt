@@ -2,6 +2,9 @@ package erp.production.domain
 
 import erp.access.api.Permission
 import erp.access.api.RecordScope
+import erp.engineering.api.PublishedCut
+import erp.production.api.MaterialAvailability
+import erp.production.api.MaterialShortage
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
@@ -16,14 +19,45 @@ import erp.shared.kernel.ensureNotNull
 import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.forbidden
 import erp.shared.kernel.isMoneyText
+import erp.stock.api.WaitingReservation
 import java.time.Instant
 import java.util.UUID
 
 /** Progresso de uma linha do roteiro: OS, peça, etapa e quantidade apontada. */
 data class StepTotal(val order: UUID, val piece: Int, val step: Int, val amount: Long)
 
-/** Linha de material da ficha publicada, antes de multiplicar pelo lote. */
-data class MaterialNeed(val materialId: UUID, val name: String, val unitId: UUID, val unitCode: String, val perKit: Quantity)
+/**
+ * Linha de material da ficha publicada, antes de multiplicar pelo lote. Na placa do corte das peças (composição, decisão 2),
+ * [cuts] traz o corte de cada peça e [loosePerKit] só a parte que não é placa do corte; nos demais, [loosePerKit] é [perKit].
+ */
+data class MaterialNeed(
+    val materialId: UUID,
+    val name: String,
+    val unitId: UUID,
+    val unitCode: String,
+    val perKit: Quantity,
+    val loosePerKit: Quantity = perKit,
+    val cuts: List<PublishedCut> = emptyList(),
+) {
+    companion object {
+        /** O necessário, o disponível ([available]; sem valor, zero) e a falta de cada material da OS (composição, 5.3). */
+        fun availability(materials: List<OrderMaterial>, available: Map<UUID, Quantity>): List<MaterialAvailability> =
+            materials.map { material ->
+                val free = available[material.materialId] ?: Quantity.ZERO
+                val missing = (material.required - free).takeIf { it > Quantity.ZERO } ?: Quantity.ZERO
+                MaterialAvailability(material.materialId, material.name, material.unitCode, material.required, free, missing)
+            }
+
+        /** Só os materiais que [available] não cobre, com o que falta de cada um. */
+        fun shortage(materials: List<OrderMaterial>, available: Map<UUID, Quantity>): List<MaterialShortage> =
+            availability(materials, available).filterNot { it.shortage.isZero }
+                .map { MaterialShortage(it.materialId, it.name, it.unitCode, it.shortage) }
+    }
+}
+
+/** As placas inteiras de [kits] kits: os cortes que cobrem as peças, arredondados para cima, × as placas de cada corte. */
+private fun PublishedCut.plates(kits: Int): Long =
+    Math.ceilDiv(piecesPerKit.toLong() * kits, piecesPerPlate.toLong() * platesPerCut) * platesPerCut
 
 /**
  * Ordem de produção. Fixa o roteiro e os materiais da ficha publicada; a liberação reserva os materiais e o encerramento
@@ -44,6 +78,11 @@ data class ProductionOrder(
     val closedAt: Instant? = null,
     val closureReason: String? = null,
     val output: OrderOutput? = null,
+    /**
+     * O que faltou na liberação "mesmo assim" (composição, 5.5a), gravado na liberação. A falta que resta é menor quando o
+     * material chega e a OS reserva sozinha ([remaining], composição, 5.7).
+     */
+    val shortages: List<MaterialShortage> = emptyList(),
 ) {
     val status: OrderStatus
         get() = when {
@@ -57,10 +96,39 @@ data class ProductionOrder(
     /** Kits que a OS ainda pode receber da fábrica: os encomendados menos os que estão com terceiros. */
     fun receivable(withPartners: Long) = quantity - withPartners
 
-    fun view() = OrderView(
+    /** Com [reserved] (o total reservado de cada material), a falta que resta; sem ele, a gravada na liberação. */
+    fun view(reserved: Map<UUID, Quantity>? = null, adjusted: Map<UUID, Quantity> = emptyMap()) = OrderView(
         id, number, productId, productCode, productName, version, quantity, createdAt, releasedAt, pieces, materials,
         closedAt, closureReason, output, status,
+        shortages = (reserved?.let { remaining(it, adjusted) } ?: shortages).takeIf { status == OrderStatus.RELEASED }.orEmpty(),
     )
+
+    /** Liberada e aberta, ficou com falta na liberação: espera as entradas dos materiais que faltaram (composição, 5.7). */
+    val waits get() = status == OrderStatus.RELEASED && shortages.isNotEmpty()
+
+    /**
+     * O necessário de cada material mais a perda líquida da OS (Correção 1 da Fase 7): a soma dos ajustes do operador
+     * ([adjusted], a perda positiva e a sobra negativa), nunca abaixo de zero. Na OS antiga, sem baixa automática, o ajuste é o
+     * consumo informado e não soma.
+     */
+    private fun needed(material: OrderMaterial, adjusted: Map<UUID, Quantity>): Quantity {
+        val lost = adjusted[material.materialId]?.takeIf { pieces.any { it.inputs.isNotEmpty() } } ?: Quantity.ZERO
+        return material.required + maxOf(lost, Quantity.ZERO)
+    }
+
+    /** Cada material de [among] que faltou na liberação, com o necessário dele (e a perda), enquanto a OS [waits]. */
+    fun waiting(among: Set<UUID>, adjusted: Map<UUID, Quantity> = emptyMap()): List<WaitingReservation> =
+        shortages.filter { waits && it.materialId in among }.map { short ->
+            val material = materials.first { it.materialId == short.materialId }
+            WaitingReservation(id, material.materialId, material.unitId, needed(material, adjusted))
+        }
+
+    /** A falta que resta de cada material que faltou na liberação: o necessário (e a perda) menos o já reservado. */
+    fun remaining(reserved: Map<UUID, Quantity>, adjusted: Map<UUID, Quantity> = emptyMap()): List<MaterialShortage> =
+        shortages.mapNotNull { short ->
+            val required = needed(materials.first { it.materialId == short.materialId }, adjusted)
+            (required - (reserved[short.materialId] ?: Quantity.ZERO)).takeIf { it > Quantity.ZERO }?.let { short.copy(quantity = it) }
+        }
 
     /** A chave de criação escolhida pelo cliente só pode ser repetida com o mesmo produto, versão e lote. */
     fun requireCreatedWith(productId: UUID, version: Int, quantity: Int) = ensureNoConflict(
@@ -112,11 +180,22 @@ data class ProductionOrder(
                 .map { order.partOf(it.piece) { legacy(order) } to it.amount }
         }.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }
 
-        /** Soma as linhas repetidas de um material e calcula a necessidade do lote dentro da precisão do estoque. */
+        /** O lote de uma OS, de 1 a [Caps.KITS] como na criação: a prévia da falta recusa o lote que a criação recusaria. */
+        fun lot(quantity: Int): Int {
+            ensure(quantity in 1..Caps.KITS) { "Informe de 1 a ${Caps.KITS} unidades na OS" }
+            return quantity
+        }
+
+        /**
+         * Soma as linhas repetidas de um material e calcula a necessidade do lote dentro da precisão do estoque: a fração por
+         * kit × os kits e, na placa do corte, as placas inteiras de cada peça (composição, decisão 2).
+         */
         fun materials(needs: List<MaterialNeed>, quantity: Int): List<OrderMaterial> = needs.groupBy { it.materialId }.map { (_, lines) ->
             val first = lines.first()
             val perKit = lines.fold(Quantity.ZERO) { sum, line -> sum + line.perKit }
-            val required = perKit.value * quantity.toBigDecimal()
+            val loose = lines.fold(Quantity.ZERO) { sum, line -> sum + line.loosePerKit }
+            val plates = lines.flatMap { it.cuts }.sumOf { it.plates(quantity) }
+            val required = loose.value * quantity.toBigDecimal() + plates.toBigDecimal()
             ensureNoConflict(required.fitsMaterialLedger()) {
                 "A necessidade de ${first.name} excede a precisão do estoque. Revise a ficha ou o lote."
             }

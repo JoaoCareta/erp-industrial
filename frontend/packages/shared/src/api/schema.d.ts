@@ -1360,7 +1360,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Apontar peças no Kanban e consumo opcional, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa. Reenviar a mesma chave com os mesmos dados preserva peças e saldos. */
+        /** Apontar peças no Kanban e consumo opcional, com board.open e board.report (production.read e production.report na conta legada) no setor da etapa. O apontamento baixa sozinho os insumos das peças marcados na etapa (composição, 7.2): da reserva da OS e, no que passar dela, do saldo livre. Reenviar a mesma chave com os mesmos dados preserva peças e saldos. */
         put: {
             parameters: {
                 query?: never;
@@ -1415,7 +1415,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description OS não liberada, quantidade indisponível na etapa, reserva insuficiente ou chave reutilizada com outros dados */
+                /** @description OS não liberada, quantidade indisponível na etapa, material sem reserva nem saldo livre ("Faltam {quantidade} {unidade} de {material} para apontar") ou chave reutilizada com outros dados */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1668,7 +1668,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Liberar a ordem e reservar todos os materiais em uma transação, com production.read e production.release. Repetir conserva a reserva. */
+        /** Liberar a ordem e reservar todos os materiais em uma transação, com production.read e production.release. Sem saldo bastante, recusa dizendo o que falta; com withShortage ("Liberar mesmo assim"), reserva o disponível de cada material e grava a falta na OS. Repetir conserva a reserva. */
         put: {
             parameters: {
                 query?: never;
@@ -1679,7 +1679,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ReleaseOrder"];
+                };
+            };
             responses: {
                 /** @description Operação confirmada */
                 200: {
@@ -1718,7 +1722,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Saldo, unidade ou precisão incompatível com a reserva solicitada */
+                /** @description Saldo, unidade ou precisão incompatível com a reserva solicitada; a mensagem diz o que falta de cada material */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2140,92 +2144,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/units/{plant}/stock/materials/{materialId}/opening-cost": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Informar o custo unitário do inventário inicial (só administrador)
-         * @description Custos usa este valor enquanto o material não tiver compra. Repetir o custo gravado não grava nem audita.
-         */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    plant: string;
-                    materialId: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @description Reais por unidade do material, com até duas casas decimais */
-                        unitCost: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Extrato com o custo gravado */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["StockStatement"];
-                    };
-                };
-                /** @description Custo inválido */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Credencial inválida */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Sem permissão de lançar estoque ou sem acesso aos custos do Estoque */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Material ausente */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description O material ainda não tem lançamento nesta unidade */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/units/{plant}/stock/materials/{materialId}/receipts/{requestId}": {
         parameters: {
             query?: never;
@@ -2377,6 +2295,216 @@ export interface paths {
                     content?: never;
                 };
                 /** @description Conflito com o histórico ou com a chave do lançamento */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/stock/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar as peças com saldo e onde cada uma é usada
+         * @description As peças ativas e as inativas com movimento na fábrica (mesmo com o saldo zerado), na ordem alfabética do português; usedIn vem da última versão publicada de cada produto ativo, e o produto cuja última versão tem saída (subproduto) fica de fora.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Peças ordenadas por nome */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartStockRow"][];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem permissão de Estoque nesta unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/stock/parts/{partId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar saldo e histórico de uma peça
+         * @description Físico = produzidas na última etapa do roteiro + inventário e ajustes - usadas na montagem; reservado = reserva manual + separações em aberto.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Valor de next da página anterior do histórico */
+                    after?: string;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                    partId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Saldo da peça e uma página do histórico */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartDetail"];
+                    };
+                };
+                /** @description Identificador ou cursor inválido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem permissão de Estoque nesta unidade */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Peça ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/stock/parts/{partId}/movements/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Lançar movimento de peça (só administrador)
+         * @description Inventário, reserva, liberação, montagem, perda ou estorno. Reenviar a mesma chave com os mesmos dados devolve o mesmo saldo sem gravar de novo.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    partId: string;
+                    key: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PartMoveInput"];
+                };
+            };
+            responses: {
+                /** @description Saldo da peça depois do lançamento */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartDetail"];
+                    };
+                };
+                /** @description Identificador ou lançamento inválido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem permissão de lançar estoque ou sem acesso de administrador */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Peça ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Saldo insuficiente, estorno repetido, origem inexistente ou chave usada em outro lançamento */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3293,6 +3421,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/products/{product}/drafts/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Calcular o kit do rascunho salvo, para o editor: materiais e minutos por etapa (composição, 4.8) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    product: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Os materiais e os minutos do kit, com as peças que já têm ficha publicada; as demais vão pelo nome em pending */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["KitPreview"];
+                    };
+                };
+                /** @description Cadastro inativo na ficha */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem permissão de editar fichas em todas as unidades do grupo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Produto ou rascunho ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/products/{product}/versions": {
         parameters: {
             query?: never;
@@ -3419,6 +3615,203 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/products/{product}/conversion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Propor a conversão da última versão do produto para as fichas das peças, sem gravar nada (composição, 4.7) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    product: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação concluída */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConversionProposal"];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem acesso efetivo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Produto sem versão publicada */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        /** Criar os rascunhos da conversão: a ficha de cada peça com roteiro e a do produto pelas fichas das peças; nada é publicado (composição, 4.7) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    product: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConversionRequest"];
+                };
+            };
+            responses: {
+                /** @description Os rascunhos criados */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConvertedDrafts"];
+                    };
+                };
+                /** @description Ficha de peça inválida, peça com roteiro sem ficha (nem publicada) ou item direto sem destino */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem acesso efetivo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Produto, versão ou cadastro ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description A versão não é mais a última, ou o produto já é feito pelas fichas das peças */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/products/{product}/versions/{version}/republication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publicar nova versão do produto com a ficha da última versão e a ficha publicada de hoje de cada peça (composição, 4.5) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    product: string;
+                    version: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A versão publicada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": number;
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem acesso efetivo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Produto ou versão ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description A versão não é mais a última, ou a publicação recusa */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/products/{product}/versions/{version}": {
         parameters: {
             query?: never;
@@ -3478,6 +3871,991 @@ export interface paths {
                     content?: never;
                 };
                 /** @description Conflito de código ou revisão */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/subproducts/{subproduct}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ler o rascunho em aberto mais recente da ficha do subproduto */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    subproduct: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Rascunho ainda não publicado gravado por último, ou nulo sem rascunho em aberto */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            draft: components["schemas"]["SubproductDraft"] | null;
+                        };
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem acesso efetivo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Subproduto, rascunho ou versão ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflito de revisão */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/subproducts/{subproduct}/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Criar rascunho da ficha do subproduto */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    subproduct: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SubproductSheet"];
+                };
+            };
+            responses: {
+                /** @description Operação concluída */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SubproductDraft"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem acesso efetivo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Subproduto, rascunho ou versão ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflito de revisão */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/subproducts/{subproduct}/drafts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Atualizar revisão do rascunho da ficha do subproduto */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    subproduct: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        revision: number;
+                        sheet: components["schemas"]["SubproductSheet"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Operação concluída */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SubproductDraft"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem acesso efetivo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Subproduto, rascunho ou versão ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflito de revisão */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/subproducts/{subproduct}/drafts/{id}/publication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publicar revisão da ficha do subproduto de forma idempotente */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    subproduct: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        revision: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Operação concluída */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": number;
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem acesso efetivo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Subproduto, rascunho ou versão ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflito de revisão */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/subproducts/{subproduct}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar versões da ficha do subproduto */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    subproduct: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação concluída */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": number[];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem acesso efetivo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Subproduto, rascunho ou versão ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflito de revisão */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/subproducts/{subproduct}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consultar a ficha histórica do subproduto */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    subproduct: string;
+                    version: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação concluída */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SubproductPublication"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem acesso efetivo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Subproduto, rascunho ou versão ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflito de revisão */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/parts/{part}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ler o rascunho em aberto mais recente da ficha da peça */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    part: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Rascunho ainda não publicado gravado por último, ou nulo sem rascunho em aberto */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            draft: components["schemas"]["PartDraft"] | null;
+                        };
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem acesso efetivo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Peça, rascunho ou versão ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflito de revisão */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/parts/{part}/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Criar rascunho da ficha da peça */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    part: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PartSheet"];
+                };
+            };
+            responses: {
+                /** @description Operação concluída */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartDraft"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem acesso efetivo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Peça, rascunho ou versão ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflito de revisão */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/parts/{part}/drafts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Atualizar revisão do rascunho da ficha da peça */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    part: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        revision: number;
+                        sheet: components["schemas"]["PartSheet"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Operação concluída */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartDraft"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem acesso efetivo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Peça, rascunho ou versão ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflito de revisão */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/parts/{part}/drafts/{id}/publication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publicar revisão da ficha da peça de forma idempotente */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    part: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        revision: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Operação concluída */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": number;
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem acesso efetivo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Peça, rascunho ou versão ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflito de revisão */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/parts/{part}/outdated-products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar os produtos ativos cuja última versão congela uma ficha anterior à publicada da peça (composição, 4.5) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    part: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação concluída */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OutdatedProduct"][];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem acesso efetivo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/parts/{part}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar versões da ficha da peça */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    part: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação concluída */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": number[];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem acesso efetivo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Peça, rascunho ou versão ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflito de revisão */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/parts/{part}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consultar a ficha histórica da peça */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    part: string;
+                    version: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação concluída */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartPublication"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem acesso efetivo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Peça, rascunho ou versão ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflito de revisão */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4242,6 +5620,136 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/production-orders/materials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Aviso de falta antes de criar a OS (composição, 5.4): necessário, disponível (físico menos reservado) e falta de cada material de quantity kits da versão escolhida, com a placa do corte pelo corte inteiro. Exige orders.open na unidade inteira. */
+        get: {
+            parameters: {
+                query: {
+                    productId: string;
+                    version: number;
+                    quantity: number;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Consulta confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MaterialAvailability"][];
+                    };
+                };
+                /** @description Lote fora de 1 a 1.000.000 kits */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Ação não concedida na fábrica inteira */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Ficha publicada ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/production-orders/{id}/materials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Aviso de falta da OS (composição, 5.4): necessário, disponível (físico menos reservado) e falta de cada material da OS. Exige orders.open na unidade inteira. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Consulta confirmada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MaterialAvailability"][];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Ação não concedida na fábrica inteira */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description OS ausente nesta unidade */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/production-orders/{id}/receipt-lines": {
         parameters: {
             query?: never;
@@ -4790,6 +6298,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/purchases/prices/{materialId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Alterar o preço por unidade da matéria-prima
+         * @description Pede purchases.write e o campo purchases.data.prices. Vale sobre as compras enquanto for mais recente que a última delas; no mesmo dia, vale a compra. Repetir o preço gravado que já está em uso não grava, não audita e não publica; se uma compra o passou para trás, grava de novo. O subproduto com ficha publicada tem o custo calculado pela ficha (GET /api/units/{plant}/costs/items/{id}) e recusa o preço digitado com 409; o subproduto ainda sem ficha publicada aceita.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    materialId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Reais por unidade de referência do material, com até duas casas decimais */
+                        unitPrice: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Preço em uso depois da alteração */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PriceInUse"];
+                    };
+                };
+                /** @description Preço inválido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem permissão de registrar compras ou sem acesso aos preços de Compras */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Material ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Subproduto com ficha publicada: o custo é calculado e não aceita preço digitado */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/purchases/{id}": {
         parameters: {
             query?: never;
@@ -5301,162 +6895,6 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/units/{plant}/planning/movements": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Histórico de peças */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description Ids das peças separados por vírgula, até 200 */
-                    parts?: string;
-                    /** @description Valor de next da página anterior */
-                    after?: string;
-                };
-                header?: never;
-                path: {
-                    plant: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Operação confirmada */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["PartEntryPage"];
-                    };
-                };
-                /** @description Dados inválidos */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Identidade inválida */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Sem concessão na fábrica */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Registro ausente */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Conflito de saldo, chave ou revisão */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/units/{plant}/planning/movements/{key}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Movimentar peças */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    plant: string;
-                    key: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["PieceMove"];
-                };
-            };
-            responses: {
-                /** @description Operação confirmada */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["PartEvent"];
-                    };
-                };
-                /** @description Dados inválidos */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Identidade inválida */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Sem concessão na fábrica */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Registro ausente */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Conflito de saldo, chave ou revisão */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
         post?: never;
         delete?: never;
         options?: never;
@@ -6538,6 +7976,82 @@ export interface paths {
                 };
                 /** @description Sem concessão gerencial ou acesso à origem nesta fábrica */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/costs/items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Custo por unidade calculado da ficha do item (subproduto), da última ficha publicada ou do rascunho salvo
+         * @description Pede costs.open; os valores só vêm com o campo costs.data.costs, e sem ele a resposta é {"cost": null}, sem leitura de preço. As matérias-primas valem o preço em uso de Compras no método da simulação (última compra ou média) e as etapas, os minutos por unidade ao R$/hora gravado. Soma com precisão cheia e arredonda só na saída; preço ou R$/hora ausente deixa o custo indeterminado (nulo) e entra em missing, nunca vale zero. A etapa sem minutos custa zero e não pede R$/hora.
+         */
+        get: {
+            parameters: {
+                query: {
+                    method: "last" | "average";
+                    /** @description Rascunho salvo da ficha do item, para ver o custo antes de publicar */
+                    draft?: string;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Custo calculado, ou nulo para quem não vê custos */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            cost: components["schemas"]["ItemCost"] | null;
+                        };
+                    };
+                };
+                /** @description Método de preço inválido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Item sem ficha publicada, subproduto ou rascunho ausente */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -8308,7 +9822,7 @@ export interface components {
         StageConsumption: {
             /** Format: uuid */
             materialId: string;
-            /** @description Consumo real positivo, na unidade de referência do material da OS. */
+            /** @description Ajuste do operador sobre a baixa automática (composição, 7.3), na unidade de referência do material da OS: positivo na perda, negativo na sobra, nunca zero. Na OS antiga, sem insumos nas peças, é o consumo informado. */
             quantity: string;
         } | null;
         ReportStageInput: {
@@ -8358,6 +9872,10 @@ export interface components {
             initial: components["schemas"]["StockQuantity"];
             consumed: components["schemas"]["StockQuantity"];
             remaining: components["schemas"]["StockQuantity"];
+            /** @description Baixa automática dos insumos das peças e dos itens diretos do produto nos apontamentos (composição, 7.4); ausente na OS antiga, que não tem baixa automática nem sobra */
+            automatic?: components["schemas"]["StockQuantity"];
+            /** @description Soma dos ajustes do operador: a perda positiva, a sobra negativa; na OS antiga, o consumo informado. consumed = automatic + adjusted */
+            adjusted?: string;
         };
         StageReportEntry: {
             /** Format: uuid */
@@ -8427,6 +9945,33 @@ export interface components {
             /** Format: int32 */
             quantity: number;
         };
+        ReleaseOrder: {
+            /**
+             * @description Liberar mesmo assim: reserva o disponível de cada material e grava a falta na OS.
+             * @default false
+             */
+            withShortage: boolean;
+        };
+        MaterialShortage: {
+            /** Format: uuid */
+            materialId: string;
+            name: string;
+            unitCode: string;
+            /** @description O que falta reservar do material. */
+            quantity: string;
+        };
+        MaterialAvailability: {
+            /** Format: uuid */
+            materialId: string;
+            name: string;
+            unitCode: string;
+            /** @description Necessário para a OS, com a placa do corte pelo corte inteiro. */
+            required: string;
+            /** @description Saldo livre na fábrica (físico menos reservado); zero sem conta. */
+            available: string;
+            /** @description O que o disponível não cobre; zero quando cobre. */
+            shortage: string;
+        };
         OrderMaterial: {
             /** Format: uuid */
             materialId: string;
@@ -8446,6 +9991,19 @@ export interface components {
             steps: string[];
             /** Format: uuid */
             partId?: string | null;
+            /** @description Insumos da ficha da peça que o apontamento baixa sozinho (composição, 7.1); ausente na OS antiga e na peça do formato antigo, que seguem com o consumo informado */
+            inputs?: components["schemas"]["PieceInput"][];
+        };
+        /** @description Insumo de uma peça da OS: sai na etapa step (Consumido em), perPiece por peça ou, na placa do corte, por corte inteiro de platesPerCut placas com piecesPerPlate peças por placa */
+        PieceInput: {
+            /** Format: uuid */
+            materialId: string;
+            step: string;
+            perPiece?: components["schemas"]["StockQuantity"];
+            /** Format: int32 */
+            piecesPerPlate?: number;
+            /** Format: int32 */
+            platesPerCut?: number;
         };
         ProductionOrder: {
             /** Format: uuid */
@@ -8487,6 +10045,8 @@ export interface components {
             partial: boolean;
             /** @description Indica a visibilidade de custos internos quando aplicável à OS. */
             canSeeInternalCosts?: boolean;
+            /** @description Liberada com falta: o que ainda falta reservar de cada material que faltou na liberação "mesmo assim" (o necessário menos o já reservado; a OS reserva sozinha quando o material chega). Só na OS liberada; ausente sem falta. */
+            shortages?: components["schemas"]["MaterialShortage"][];
         };
         /** @description Saldos do material na fábrica consultada e extrato em ordem de lançamento. */
         StockBalance: {
@@ -8510,10 +10070,98 @@ export interface components {
         InventoryMaterial: components["schemas"]["StockMaterial"] & {
             /** @enum {string} */
             category: "raw" | "subproduct";
-            /** @description Produtos ativos cuja última ficha publicada utiliza o material. */
-            parents: components["schemas"]["StockItemReference"][];
-            /** @description Subprodutos gerados por fichas vigentes que utilizam o material. */
-            subproducts: components["schemas"]["StockItemReference"][];
+            /** @description Fichas vigentes que usam o material: a do subproduto, a da peça e a do produto ativos (no produto, também os insumos das fichas das peças congeladas na versão), nessa ordem. */
+            usedIn: components["schemas"]["UsedIn"][];
+        };
+        /** @description A ficha da peça que a linha com roteiro vira: o roteiro e o corte da linha e os minutos por kit ÷ a quantidade, em seis casas */
+        ProposedPartSheet: {
+            /** @description Vazio: os insumos são distribuídos pelo cliente na conversão */
+            inputs: components["schemas"]["PartInput"][];
+            /** @description Etapas que a fábrica faz para produzir a peça, em ordem */
+            steps: string[];
+            /** @description Minutos por peça em cada etapa; a etapa sem tempo conta zero. O corte usa minutos por corte ÷ (2 × peças por placa) quando há parâmetros de corte. */
+            stageMinutes?: {
+                [key: string]: number;
+            };
+            thicknessMm?: number | null;
+            piecesPerPlate?: number | null;
+            minutesPerCut?: number | null;
+        };
+        /** @description O roteiro da mesma peça na última versão de outro produto do formato antigo */
+        RouteChoice: {
+            /** Format: uuid */
+            productId: string;
+            productName: string;
+            version: number;
+            sheet: components["schemas"]["ProposedPartSheet"];
+        };
+        PartProposal: {
+            /** Format: uuid */
+            partId: string;
+            name: string;
+            /** @description Peças por kit */
+            quantity: number;
+            sheet: components["schemas"]["ProposedPartSheet"];
+            /** @description Roteiros diferentes da mesma peça noutros produtos, um de cada */
+            alternatives: components["schemas"]["RouteChoice"][];
+            /** @description A última ficha publicada da peça, a opção padrão: escolhida, a peça fica fora de `parts` e não ganha rascunho */
+            published?: components["schemas"]["PublishedPartSheet"] | null;
+        };
+        PublishedPartSheet: {
+            version: number;
+            sheet: components["schemas"]["PartSheet"];
+        };
+        DirectMaterial: {
+            /** Format: uuid */
+            materialId: string;
+            code: string;
+            name: string;
+            unitCode: string;
+            /** @description Por kit */
+            quantity: number;
+        };
+        ConversionProposal: {
+            /** @description A última versão do produto, a convertida */
+            version: number;
+            /** @description As peças com roteiro na linha */
+            parts: components["schemas"]["PartProposal"][];
+            /** @description Os itens diretos: a distribuir nas peças ou manter */
+            materials: components["schemas"]["DirectMaterial"][];
+        };
+        ConversionRequest: {
+            /** @description A versão que a tela mostrou; tem de ser a última */
+            version: number;
+            /** @description A ficha de cada peça com roteiro na linha que ganha rascunho, pelo id da peça; a que fica de fora usa a ficha publicada dela */
+            parts: {
+                [key: string]: components["schemas"]["PartSheet"];
+            };
+            /** @description Os itens diretos que ficam no produto; os demais têm de estar nos insumos de alguma peça */
+            direct: string[];
+        };
+        ConvertedDrafts: {
+            /** Format: uuid */
+            productDraft: string;
+            /** @description O rascunho da ficha de cada peça, pelo id da peça */
+            partDrafts: {
+                [key: string]: string;
+            };
+        };
+        OutdatedProduct: {
+            /** Format: uuid */
+            productId: string;
+            code: string;
+            name: string;
+            /** @description A última versão publicada do produto. */
+            version: number;
+            /** @description A versão da ficha da peça congelada nela. */
+            partVersion: number;
+        };
+        UsedIn: components["schemas"]["StockItemReference"] & {
+            /**
+             * @description A ficha que usa o material.
+             * @enum {string}
+             */
+            kind: "subproduct" | "part" | "product";
         };
         InventoryProductBalance: components["schemas"]["KitBalance"] & {
             /** @description Subprodutos utilizados na versão publicada mais recente do produto. */
@@ -8591,9 +10239,9 @@ export interface components {
             movementCount: number;
             /** @description Pede a página anterior do extrato; nulo na última */
             next: string | null;
-            /** @description Custo unitário do inventário inicial em reais; nulo sem custo informado ou para quem não vê stock.data.costs */
-            openingCost?: string | null;
-            /** @description A conta vê o custo do inventário inicial (stock.data.costs); só o administrador altera */
+            /** @description Preço em uso da matéria-prima em Compras, só para leitura; nulo sem compra nem preço digitado ou para quem não vê stock.data.costs */
+            priceInUse?: components["schemas"]["PriceInUse"] | null;
+            /** @description A conta vê o preço em uso das matérias-primas (stock.data.costs); o preço muda em Compras */
             showsCosts?: boolean;
             /** @description Uma página do extrato, do mais recente para o mais antigo */
             movements: components["schemas"]["StockMovement"][];
@@ -8631,8 +10279,8 @@ export interface components {
             /** Format: uuid */
             partId: string;
             quantity: number;
-            /** @description Ordem de execução por peça */
-            steps: string[];
+            /** @description Ordem de execução por peça, no formato antigo. Vazia (ou ausente) na peça pela ficha publicada dela (composição, 4.1): etapas, corte, minutos e insumos vêm da ficha da peça, e a linha não leva roteiro nem corte */
+            steps?: string[];
             thicknessMm?: number | null;
             piecesPerPlate?: number | null;
             /** @description Com peças por placa, a capacidade corresponde a duas placas. Somente fichas históricas podem conter exclusivamente o valor por corte. */
@@ -8659,6 +10307,25 @@ export interface components {
                 /** Format: uuid */
                 unitId: string;
             } | null;
+        };
+        /** @description O calculado do kit do rascunho salvo (composição, 4.8). */
+        KitPreview: {
+            materials: components["schemas"]["PreviewMaterial"][];
+            /** @description Minutos por kit em cada etapa, na ordem do roteiro. */
+            stageMinutes: {
+                [key: string]: string;
+            };
+            /** @description Nome das peças sem ficha publicada, fora da conta. */
+            pending: string[];
+        };
+        PreviewMaterial: {
+            /** Format: uuid */
+            materialId: string;
+            code: string;
+            name: string;
+            unitCode: string;
+            /** @description Quantidade por kit que a OS reservaria, com as seis casas do estoque. */
+            perKit: string;
         };
         Draft: {
             /** Format: uuid */
@@ -8688,6 +10355,107 @@ export interface components {
                 materialName: string;
                 unitCode: string;
             } | null;
+            /** @description Composição, 4.2: a ficha publicada de cada peça sem roteiro na linha, congelada na versão do produto (a versão da ficha da peça e a cópia publicada dela). Ausente no formato antigo */
+            partSheets?: {
+                version: number;
+                snapshot: {
+                    part: components["schemas"]["Item"];
+                    sheet: components["schemas"]["PartSheet"];
+                    materials: {
+                        material: components["schemas"]["Item"];
+                        category: components["schemas"]["Item"];
+                        unit: components["schemas"]["Item"];
+                    }[];
+                };
+            }[];
+        };
+        SubproductMaterial: {
+            /** Format: uuid */
+            materialId: string;
+            /** Format: uuid */
+            unitId: string;
+            /** @description Quantidade da matéria-prima por unidade do subproduto, na unidade do cadastro dela */
+            perUnit: number;
+        };
+        SubproductSheet: {
+            /** @description Só matérias-primas, sem repetição; nenhum subproduto entra */
+            materials: components["schemas"]["SubproductMaterial"][];
+            /** @description Etapas que a fábrica faz para produzir o subproduto, em ordem */
+            steps: string[];
+            /** @description Minutos por unidade do subproduto em cada etapa; a etapa sem tempo conta zero */
+            stageMinutes?: {
+                [key: string]: number;
+            };
+        };
+        SubproductDraft: {
+            /** Format: uuid */
+            id: string;
+            revision: number;
+            sheet: components["schemas"]["SubproductSheet"];
+        };
+        SubproductPublication: {
+            /** @enum {string} */
+            kind: "subproduct";
+            version: number;
+            actor?: string;
+            /** Format: date-time */
+            publishedAt: string;
+            subproduct: components["schemas"]["Item"];
+            sheet: components["schemas"]["SubproductSheet"];
+            materials: {
+                material: components["schemas"]["Item"];
+                category: components["schemas"]["Item"];
+                unit: components["schemas"]["Item"];
+            }[];
+        };
+        PartInput: {
+            /**
+             * Format: uuid
+             * @description Matéria-prima ou subproduto; peça e produto não são insumo
+             */
+            materialId: string;
+            /** Format: uuid */
+            unitId: string;
+            /** @description Quantidade do insumo por peça, na unidade do cadastro dele; vazia na placa do corte */
+            perPiece?: number | null;
+            /** @description Consumido em: a etapa do roteiro que consome o insumo; sem ela, a etapa de corte para a placa e a primeira etapa para os demais */
+            step?: string | null;
+            /** @description Placa do corte: contada pelas peças por placa da ficha, só na hora da conta; no máximo uma por ficha */
+            plate?: boolean;
+        };
+        PartSheet: {
+            /** @description Insumos da peça, sem repetição */
+            inputs: components["schemas"]["PartInput"][];
+            /** @description Etapas que a fábrica faz para produzir a peça, em ordem */
+            steps: string[];
+            /** @description Minutos por peça em cada etapa; a etapa sem tempo conta zero. O corte usa minutos por corte ÷ (2 × peças por placa) quando há parâmetros de corte. */
+            stageMinutes?: {
+                [key: string]: number;
+            };
+            thicknessMm?: number | null;
+            piecesPerPlate?: number | null;
+            minutesPerCut?: number | null;
+        };
+        PartDraft: {
+            /** Format: uuid */
+            id: string;
+            revision: number;
+            sheet: components["schemas"]["PartSheet"];
+        };
+        PartPublication: {
+            /** @enum {string} */
+            kind: "part";
+            version: number;
+            actor?: string;
+            /** Format: date-time */
+            publishedAt: string;
+            part: components["schemas"]["Item"];
+            sheet: components["schemas"]["PartSheet"];
+            materials: {
+                material: components["schemas"]["Item"];
+                category: components["schemas"]["Item"];
+                unit: components["schemas"]["Item"];
+            }[];
         };
         KitBalance: {
             /** Format: int64 */
@@ -8939,11 +10707,25 @@ export interface components {
             date: string;
             supplier: string;
         };
+        /** @description Preço por unidade em uso: o da última compra (purchase, na data dela) ou o digitado em Compras (typed, no dia em que foi digitado), o mais recente; no mesmo dia, a compra. O subproduto com ficha publicada tem o custo calculado em Custos (calculated, sem valor nem dia em Compras) */
+        PriceInUse: {
+            /** @description Reais por unidade de referência do material; nulo no custo calculado */
+            unitPrice: string | null;
+            /** @enum {string} */
+            source: "purchase" | "typed" | "calculated";
+            /**
+             * Format: date
+             * @description Nulo no custo calculado
+             */
+            date: string | null;
+        };
         PurchaseSummary: {
             quantity: string;
             amount: string | null;
             average?: string | null;
             last?: string | null;
+            /** @description Preço em uso, independente do período; nulo sem compra nem preço digitado ou para quem não vê purchases.data.prices */
+            priceInUse?: components["schemas"]["PriceInUse"] | null;
         };
         ShipmentInput: {
             /** Format: uuid */
@@ -9013,30 +10795,66 @@ export interface components {
             releasedOn?: string | null;
             releaseOnCompletion?: boolean;
         };
-        PieceMove: {
-            /** Format: uuid */
-            partId: string;
-            kind: string;
+        PartMoveInput: {
+            /** @enum {string} */
+            kind: "opening" | "reserve" | "release" | "assembly" | "assembleReserved" | "loss" | "reversal";
             quantity: number;
             reason: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description Movimento estornado; só no estorno
+             */
             origin?: string | null;
         };
-        PartEvent: {
+        PartUse: {
             /** Format: uuid */
-            id: string;
+            productId: string;
+            productName: string;
+            /** Format: int32 */
+            perKit: number;
+        };
+        PartStockRow: {
             /** Format: uuid */
             partId: string;
-            kind: string;
-            /** Format: int32 */
-            quantity: number;
-            /** Format: int32 */
+            code: string;
+            name: string;
+            /** Format: int64 */
             physical: number;
-            /** Format: int32 */
+            /** Format: int64 */
             reserved: number;
-            reason: string;
+            /** Format: int64 */
+            free: number;
+            usedIn: components["schemas"]["PartUse"][];
+        };
+        PartDetail: {
             /** Format: uuid */
-            origin?: string | null;
+            partId: string;
+            code: string;
+            name: string;
+            /**
+             * Format: int64
+             * @description Concluídas na última etapa do roteiro
+             */
+            produced: number;
+            /**
+             * Format: int64
+             * @description Inventário e ajustes: efeito físico dos lançamentos manuais que não são de montagem (inventário inicial, perda confirmada e os estornos deles)
+             */
+            adjusted: number;
+            /**
+             * Format: int64
+             * @description Usadas na montagem: consumidas pelas separações mais as baixas manuais de montagem, líquidas dos estornos delas
+             */
+            assembled: number;
+            /** Format: int64 */
+            physical: number;
+            /** Format: int64 */
+            reserved: number;
+            /** Format: int64 */
+            free: number;
+            /** @description Produtos cuja ficha vigente usa a peça */
+            usedIn: components["schemas"]["PartUse"][];
+            history: components["schemas"]["PartEntryPage"];
         };
         PartCapacity: {
             /** Format: uuid */
@@ -9097,6 +10915,8 @@ export interface components {
             unit: string;
             unitCost?: string | null;
             amount?: string | null;
+            /** @description Subproduto com ficha publicada, preçado pelo custo calculado dela, nunca pelo preço de Compras */
+            calculated: boolean;
         };
         StageCost: {
             name: string;
@@ -9114,6 +10934,54 @@ export interface components {
             labor: string | null;
             direct?: string | null;
             price?: string | null;
+            /** @description O que falta ao custo calculado dos subprodutos com ficha publicada: preço de matéria-prima ou R$/hora de etapa */
+            missing: components["schemas"]["MissingCost"][];
+        };
+        ItemCost: {
+            /** Format: uuid */
+            itemId: string;
+            /** @description Versão da ficha publicada; nula no rascunho */
+            version: number | null;
+            /** @enum {string} */
+            method: "last" | "average";
+            inputs: components["schemas"]["InputCost"][];
+            stages: components["schemas"]["StageLabor"][];
+            /** @description Reais com duas casas; nulo sem preço ou sem R$/hora */
+            materials: string | null;
+            /** @description Reais com duas casas; nulo sem preço ou sem R$/hora */
+            labor: string | null;
+            /** @description Reais com duas casas; nulo sem preço ou sem R$/hora */
+            total: string | null;
+            /** @description Preços e R$/hora ausentes, que deixam o custo indeterminado */
+            missing: components["schemas"]["MissingCost"][];
+        };
+        InputCost: {
+            /** Format: uuid */
+            materialId: string;
+            code: string;
+            name: string;
+            /** @description Nulo na linha da peça do kit (composição, 4.4), que não tem unidade */
+            unitCode: string | null;
+            /** @description Quantidade decimal em texto, até seis casas */
+            quantity: string;
+            /** @description Reais com duas casas; nulo sem preço ou sem R$/hora */
+            unitCost: string | null;
+            /** @description Reais com duas casas; nulo sem preço ou sem R$/hora */
+            amount: string | null;
+        };
+        StageLabor: {
+            name: string;
+            /** @description Quantidade decimal em texto, até seis casas */
+            minutes: string;
+            /** @description Reais com duas casas; nulo sem preço ou sem R$/hora */
+            rate: string | null;
+            /** @description Reais com duas casas; nulo sem preço ou sem R$/hora */
+            amount: string | null;
+        };
+        MissingCost: {
+            /** @enum {string} */
+            gap: "price" | "rate";
+            name: string;
         };
         ShiftEvent: {
             kind: string;
@@ -9200,6 +11068,14 @@ export interface components {
             remainingValue: string;
             consumptions: components["schemas"]["ValuedUse"][];
             lossValue: string;
+            /** @description Sem estimativa e com a OS aberta: o custo calculado da ficha do subproduto produzido (composição, 6.2); nulo sem ficha ou sem preço. */
+            suggestion: components["schemas"]["EstimateSuggestion"] | null;
+        };
+        EstimateSuggestion: {
+            /** @description Reais com 2 casas. */
+            unitCost: string;
+            /** @description "Ficha do subproduto V<n>". */
+            source: string;
         };
         SaleDispatch: {
             /** Format: uuid */

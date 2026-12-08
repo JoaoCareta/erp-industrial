@@ -60,6 +60,20 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
         plant.value,
     ).groupBy({ it.first }, { it.second })
 
+    override fun adjusted(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>> =
+        orders.distinct().chunked(IN_CHUNK).flatMap { chunk ->
+            db.query(
+                """select order_id,material_id,sum(consumed) from production_stage_report
+                    where plant_id=? and material_id is not null and order_id in (${chunk.joinToString(",") { "?" }})
+                    group by order_id,material_id""",
+                { row, _ ->
+                    Triple(row.getObject(1, UUID::class.java), row.getObject(2, UUID::class.java), Quantity.of(row.getBigDecimal(3)))
+                },
+                plant.value,
+                *chunk.toTypedArray(),
+            )
+        }.groupBy({ it.first }) { it.second to it.third }.mapValues { (_, rows) -> rows.toMap() }
+
     override fun recent(plant: PlantId, limit: Int): List<StageReportEntry> = db.query(
         """select r.*,o.plant_number as number,
             coalesce(json_unquote(json_extract(o.pieces,concat('${'$'}[',r.piece_index,'].name'))),'') as piece_name,

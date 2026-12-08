@@ -8,8 +8,8 @@ import erp.shared.kernel.Money
 import erp.shared.kernel.PlantEvent
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
-import erp.shared.kernel.UnitCost
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -61,14 +61,37 @@ data class Balance(
     val releases: List<ReservationRelease>,
     val movementCount: Long = movements.size.toLong(),
     val next: String? = null,
-    /** Custo unitário do inventário inicial, só para quem vê `stock.data.costs` ([showsCosts]). */
-    val openingCost: Money? = null,
+    /** Preço em uso da matéria-prima em Compras, só para leitura e só para quem vê `stock.data.costs` ([showsCosts]). */
+    val priceInUse: PriceInUse? = null,
     val showsCosts: Boolean = false,
 )
 
-/** Custo unitário do inventário inicial dos [materials] que o têm; os demais ficam fora do mapa. */
-fun interface OpeningCosts {
-    fun unitCosts(plant: PlantId, materials: Set<UUID>): Map<UUID, UnitCost>
+/**
+ * De onde vem o preço em uso de uma matéria-prima: da última compra ou do preço digitado em Compras. O subproduto com ficha
+ * publicada tem o custo calculado em Custos (composição, decisão 6), e nenhum preço de Compras vale para ele.
+ */
+enum class PriceSource(override val key: String) : Keyed {
+    PURCHASE("purchase"),
+    TYPED("typed"),
+    CALCULATED("calculated"),
+    ;
+
+    override fun toString() = key
+}
+
+/**
+ * Preço por unidade de uma matéria-prima, em reais, com a origem e o dia: o da compra ou o dia em que foi digitado. No custo
+ * calculado ([PriceSource.CALCULATED]) não há valor nem dia em Compras: o valor sai da ficha publicada, em Custos.
+ */
+data class PriceInUse(val unitPrice: Money?, val source: PriceSource, val date: LocalDate?) {
+    companion object {
+        val CALCULATED = PriceInUse(null, PriceSource.CALCULATED, null)
+    }
+}
+
+/** Implementado por Compras: o preço em uso de um material na fábrica; nulo sem compra nem preço digitado. */
+fun interface PricesInUse {
+    fun inUse(group: GroupId, plant: PlantId, material: UUID): PriceInUse?
 }
 
 /** Contas de matéria-prima por fábrica. Cada lançamento devolve o extrato completo do material. */
@@ -109,23 +132,54 @@ interface MaterialBalances {
     fun between(group: GroupId, plant: PlantId, start: Instant, end: Instant, material: UUID? = null): MaterialWindow
 }
 
-data class ReservationLine(val materialId: UUID, val unitId: UUID, val quantity: Quantity)
+/** Uma linha da reserva de uma OS, com o nome e a unidade que a recusa usa para dizer o que falta (composição, 5.1). */
+data class ReservationLine(val materialId: UUID, val unitId: UUID, val quantity: Quantity, val name: String, val unitCode: String)
+
+/**
+ * O saldo livre (o físico menos o reservado) de cada material na fábrica, para o aviso de falta da OS (composição, 5.2). Cada
+ * material pedido vem no mapa; o que não tem conta na fábrica vem com zero.
+ */
+fun interface AvailableMaterials {
+    fun available(plant: PlantId, materialIds: Collection<UUID>): Map<UUID, Quantity>
+}
+
+/** Uma OS liberada com falta de um material (composição, 5.7): a unidade e o necessário dele na OS. */
+data class WaitingReservation(val orderId: UUID, val materialId: UUID, val unitId: UUID, val required: Quantity)
+
+/**
+ * Implementado pela Produção (ADR 0002): as OS liberadas e abertas da fábrica que ficaram com falta de algum dos [materials],
+ * na ordem de liberação (a mais antiga primeiro), uma linha por material que faltou. Lida na transação de uma entrada de saldo
+ * livre, sob a trava da conta do material, para a OS reservar o que chegou (composição, 5.7).
+ */
+fun interface WaitingOrders {
+    fun waiting(plant: PlantId, materials: Collection<UUID>): List<WaitingReservation>
+}
 
 /** Reservas de material por OS. Todos os métodos rodam na transação do chamador. */
 interface StockReservations {
-    fun reserve(plant: PlantId, orderId: UUID, lines: List<ReservationLine>)
+    /**
+     * Reserva todas as [lines] ou recusa dizendo o que falta. Com [partial] ("Liberar mesmo assim", composição, 5.5a), reserva
+     * de cada material o menor entre o pedido e o livre e devolve o que reservou; a linha sem saldo não volta.
+     */
+    fun reserve(plant: PlantId, orderId: UUID, lines: List<ReservationLine>, partial: Boolean = false): List<ReservationLine>
 
-    fun consume(
-        plant: PlantId,
-        orderId: UUID,
-        reportId: UUID,
-        materialId: UUID,
-        quantity: Quantity,
-        actor: Actor,
-        occurredAt: LocalDateTime,
-    )
+    /**
+     * A baixa de um apontamento ([reportId]), um movimento por material de [lines]. Cada material sai da reserva da OS e, no que
+     * passar dela, do saldo livre; sem os dois, recusa dizendo o que falta, e nada sai (composição, 7.2).
+     */
+    fun consume(plant: PlantId, orderId: UUID, reportId: UUID, lines: List<ReservationLine>, actor: Actor, occurredAt: LocalDateTime)
 
+    /**
+     * Devolve o que sobrou da reserva de cada material; o material que nunca teve conta na fábrica não tem o que devolver. O
+     * que volta ao livre cobre a falta das outras OS liberadas com falta (composição, 5.7).
+     */
     fun releaseRemaining(plant: PlantId, order: UUID, materials: List<UUID>)
+
+    /**
+     * O total já reservado (inclusive o que foi baixado) de cada material de cada OS entre [orders]; a OS sem reserva fica de
+     * fora. A falta que resta de uma OS liberada com falta é o necessário menos esse total (composição, 5.7).
+     */
+    fun reserved(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>>
 }
 
 /** Saldo de kits acabados de um produto na fábrica. */
@@ -228,6 +282,3 @@ interface InternalProductionStock {
 
 /** Uma abertura, entrada ou estorno foi lançado no razão de um material. */
 data class MaterialPosted(override val plant: PlantId, val materialId: UUID) : PlantEvent
-
-/** O custo unitário do inventário inicial de um material mudou. */
-data class OpeningCostChanged(override val plant: PlantId, val materialId: UUID) : PlantEvent

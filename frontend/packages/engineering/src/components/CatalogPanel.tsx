@@ -18,6 +18,7 @@ import {
 } from "../domain/catalog";
 import { ActiveCheckbox, ReferenceSelects, SaveFeedback, TextInput, useSaveFeedback } from "./CatalogFields";
 import { ItemPhotoField } from "./ItemPhotoField";
+import { useMaterialPrice } from "./MaterialPriceField";
 import { CatalogList } from "./CatalogList";
 import { RemoveItem } from "./RemoveItem";
 
@@ -31,6 +32,21 @@ type Props = {
   close: () => void;
 };
 
+function KindSelect({ kind, choose }: Readonly<{ kind: FormKind; choose: (next: FormKind) => void }>) {
+  return (
+    <label>
+      Tipo{" "}
+      <select value={kind} onChange={(e) => choose(e.target.value as FormKind)}>
+        {formKinds.map((k) => (
+          <option key={k} value={k}>
+            {formLabels[k]}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 /** Cadastros de categorias, unidades, matérias-primas, subprodutos, produtos e peças. */
 export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly<Props>) {
   const canEdit = usePermission("engineering.edit");
@@ -42,6 +58,10 @@ export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly
   // A chave remonta o campo de foto, descartando leitura e erro do arquivo anterior.
   const [photoEditor, setPhotoEditor] = useState(0);
   const { feedback, saving, send } = useSaveFeedback();
+  const stored = storedKind(kind);
+  const editing = all[stored].find((i) => i.id === id);
+  const unitCode = all.unit.find((u) => u.id === value.unitId)?.value.code;
+  const price = useMaterialPrice(kind, unitCode, editing);
   const panel = useRef<HTMLElement>(null);
   // Aberto por um botão longe do topo (Cadastrar peça na composição), o painel vem até quem clicou.
   useEffect(() => {
@@ -57,10 +77,9 @@ export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly
     setValue(blankValue());
     setId("");
     setQuery("");
+    price.clear();
   };
-  const stored = storedKind(kind);
   const items = itemsOf(all, kind);
-  const editing = all[stored].find((i) => i.id === id);
   const removeEditing = (item: Item) =>
     send(remove(stored, item.id), "Cadastro excluído: " + item.value.code + " · " + item.value.name, reset);
   return (
@@ -72,27 +91,22 @@ export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly
           e.preventDefault();
           const classified = withClassification(kind, value);
           const done = (editing ? "Alterações salvas: " : "Cadastro salvo: ") + value.code + " · " + value.name;
-          send(save(stored, id, photo === undefined ? classified : { ...classified, photo }), done, reset);
+          const saved = save(stored, id, photo === undefined ? classified : { ...classified, photo });
+          send(
+            saved.then((item) => price.save(item, reset)),
+            (note) => done + note,
+            reset,
+          );
         }}
       >
-        <label>
-          Tipo{" "}
-          <select
-            value={kind}
-            onChange={(e) => {
-              const next = e.target.value as FormKind;
-              setKind(next);
-              // Entre matéria-prima e subproduto o cadastro em edição é o mesmo: trocar o tipo só reclassifica.
-              if (!(editing && storedKind(next) === "material" && stored === "material")) reset();
-            }}
-          >
-            {formKinds.map((k) => (
-              <option key={k} value={k}>
-                {formLabels[k]}
-              </option>
-            ))}
-          </select>
-        </label>
+        <KindSelect
+          kind={kind}
+          choose={(next) => {
+            setKind(next);
+            // Entre matéria-prima e subproduto o cadastro em edição é o mesmo: trocar o tipo só reclassifica.
+            if (!(editing && storedKind(next) === "material" && stored === "material")) reset();
+          }}
+        />
         {canEdit && (
           <>
             <TextInput label="Código" value={value.code} max={40} set={(code) => setValue({ ...value, code })} />
@@ -108,6 +122,7 @@ export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly
             {stored === "material" && (
               <ReferenceSelects all={all} value={value} set={setValue} saveUnit={(unit) => save("unit", "", unit)} />
             )}
+            {price.field}
             {(stored === "material" || stored === "product") && (
               <ItemPhotoField
                 key={photoEditor}
@@ -146,6 +161,7 @@ export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly
         setQuery={setQuery}
         open={(i) => {
           resetPhoto();
+          price.clear();
           setId(i.id);
           setValue(i.value);
         }}

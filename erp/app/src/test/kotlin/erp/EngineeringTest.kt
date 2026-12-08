@@ -266,7 +266,7 @@ class EngineeringTest @Autowired constructor(
             sheet.copy(pieces = emptyList()),
             sheet.copy(pieces = listOf(line, line)),
             sheet.copy(pieces = listOf(line.copy(quantity = 0))),
-            sheet.copy(pieces = listOf(line.copy(steps = emptyList()))),
+            sheet.copy(pieces = listOf(line.copy(steps = emptyList(), piecesPerPlate = 33))),
             sheet.copy(pieces = listOf(line.copy(steps = listOf("")))),
             sheet.copy(pieces = listOf(line.copy(minutesPerCut = (-1).toBigDecimal()))),
         )) {

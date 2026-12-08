@@ -17,8 +17,8 @@ import erp.costs.domain.InternalEstimate
 import erp.costs.domain.InternalValuation
 import erp.costs.domain.LotUse
 import erp.costs.domain.Quote
-import erp.costs.domain.RoutedMaterial
 import erp.costs.domain.StageRates
+import erp.engineering.api.CompositionCatalog
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.PublishedProduct
 import erp.production.api.InternalCostGate
@@ -36,7 +36,6 @@ import erp.shared.kernel.keyed
 import erp.shared.kernel.notFound
 import erp.shared.kernel.plain
 import erp.stock.api.InternalProductionStock
-import erp.stock.api.OpeningCosts
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -65,32 +64,37 @@ interface StageRateRepository {
     fun store(plant: PlantId, rates: Map<String, BigDecimal>)
 }
 
-/** Simulação de preço de um kit a partir da ficha publicada, das compras da fábrica e do custo do inventário inicial. */
+/**
+ * Simulação de preço de um kit a partir da ficha publicada e do preço em uso de cada matéria-prima em Compras; o subproduto
+ * com ficha publicada entra pelo custo calculado dela ([ItemCostService.calculated]).
+ */
 @Service
 class CostingService(
     private val sheets: ProductionCatalog,
     private val prices: PurchasePrices,
-    private val openingCosts: OpeningCosts,
     private val rates: StageRateRepository,
     private val audit: OperationAudit,
     private val plants: PlantLock,
     private val events: ApplicationEventPublisher,
+    private val itemCosts: ItemCostService,
+    private val compositions: CompositionCatalog,
 ) {
-    fun products(group: GroupId): List<PublishedProduct> = sheets.products(group)
+    /** Só as fichas de kit: a de subproduto (e a antiga com destino) tem o custo calculado dela (composição, 6.1). */
+    fun products(group: GroupId): List<PublishedProduct> = sheets.products(group).filter { it.outputUnitCode == null }
 
     fun stages(group: GroupId, product: UUID, version: Int): List<String> = sheets.sheet(group, product, version).steps()
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun simulate(group: GroupId, plant: PlantId, product: UUID, version: Int, input: Estimate, visible: CostFields): Quote {
         val sheet = sheets.sheet(group, product, version)
-        val materials = sheet.materials.map { RoutedMaterial(it.materialId, it.name, it.unitCode, it.perKit) }
-        val method = keyed<PriceMethod>(input.method)
+        // A conta usa a precisão cheia da versão (composição, 4.4): a ficha da OS leva a quantidade com as seis casas do estoque.
+        val (materials, minutes) = CostSimulation.routed(compositions.kit(group, product, version))
+        // Sem custos visíveis a simulação não lê os preços de Compras: nenhum valor derivado deles chega à resposta.
+        val method = keyed<PriceMethod>(input.method)?.takeIf { visible.costs }
         val ids = materials.map { it.materialId }.toSet()
-        // Sem custos visíveis a simulação não lê compras nem estoque: nenhum valor derivado deles chega à resposta.
-        val unitCosts = method?.takeIf {
-            visible.costs
-        }?.let { CostSimulation.prices(prices.unitCosts(plant, it, ids), openingCosts.unitCosts(plant, ids)) }.orEmpty()
-        return CostSimulation.quote(materials, sheet.steps(), sheet.stageMinutes, input, unitCosts, visible)
+        val unitCosts = method?.let { prices.unitCosts(plant, it, ids) }.orEmpty().mapValues { it.value.amount }
+        val calculated = method?.let { itemCosts.calculated(group, plant, it, ids) }.orEmpty()
+        return CostSimulation.quote(materials, sheet.steps(), minutes, input, unitCosts, visible, calculated)
     }
 
     /** Taxas gravadas da fábrica; quem não vê custos ([visible]) recebe a lista vazia, sem consulta. */
@@ -141,20 +145,27 @@ class InternalCostService(
     private val orders: ProductionOrders,
     private val audit: CorrectionAudit,
     private val events: ApplicationEventPublisher,
+    private val itemCosts: ItemCostService,
 ) {
-    /** Conta sem política gerenciada precisa de Custos; com política, precisa abrir as OS na fábrica inteira e ver o custo delas. */
-    fun requireReader(actor: Actor, plant: PlantId) {
-        if (!authorizer.managed(actor, plant)) {
-            authorizer.require(actor, Permission.COSTS_OPEN, plant)
-        } else if (!authorizer.unitScope(actor, Permission.ORDERS_OPEN, plant).allowsField(Permission.ORDERS_COSTS)) {
-            forbidden()
-        }
+    /**
+     * Conta sem política gerenciada precisa de Custos; com política, precisa abrir as OS na fábrica inteira e ver o custo delas.
+     * Devolve o grupo da fábrica, que a sugestão da estimativa lê.
+     */
+    fun requireReader(actor: Actor, plant: PlantId): GroupId {
+        if (!authorizer.managed(actor, plant)) return authorizer.require(actor, Permission.COSTS_OPEN, plant).group
+        val scope = authorizer.unitScope(actor, Permission.ORDERS_OPEN, plant)
+        return scope.group.takeIf { scope.allowsField(Permission.ORDERS_COSTS) } ?: forbidden()
     }
 
+    /** Sem estimativa e com a OS aberta, sugere o custo calculado do material produzido, se ele for subproduto com ficha. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun read(plant: PlantId, order: UUID): InternalValuation {
-        requireInternal(orders.get(plant, order))
-        return value(plant, order)
+    fun read(group: GroupId, plant: PlantId, order: UUID): InternalValuation {
+        val view = orders.get(plant, order)
+        val output = view.output ?: notFound("A OS não abastece um intermediário")
+        val valuation = value(plant, order)
+        if (!InternalCost.wantsSuggestion(valuation, view.closedAt)) return valuation
+        val cost = itemCosts.calculated(group, plant, PriceMethod.AVERAGE, setOf(output.materialId)).singleOrNull()
+        return valuation.copy(suggestion = InternalCost.suggestion(cost))
     }
 
     /** Fixa a origem e o custo unitário do ensaio sob o bloqueio da OS. */

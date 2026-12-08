@@ -305,6 +305,12 @@ fieldset.order-confirm {
   margin-block: 1rem;
   color: #ffc5b9;
 }
+.order-shortage {
+  margin-block: 1rem;
+  border-left: 3px solid #ffc5b9;
+  padding-left: 0.75rem;
+  color: #ffc5b9;
+}
 @media (max-width: 48rem) {
   .order-columns,
   .order-summary {

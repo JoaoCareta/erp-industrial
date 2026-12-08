@@ -2,11 +2,20 @@ import { urlPath, type ApiClient } from "@erp/shared/api/http";
 import type { components } from "@erp/shared/api/schema";
 import { minorUnits } from "@erp/shared/format/money";
 import type { Channel, ChannelPatch, CostFields } from "./domain/pricing";
+import type { MissingCost } from "./domain/unitCost";
 
 /** `visibleFields` ausente: a unidade não restringe campos financeiros. */
 export type CostedProduct = { productId: string; name: string; version: number; visibleFields?: CostFields };
+/** O subproduto com ficha publicada ([calculated]) entra pelo custo calculado; [missing] diz o que falta a esse custo. */
 export type Quote = {
-  materials: { name: string; quantity: string; unit: string; unitCost: string | null; amount: string | null }[];
+  materials: {
+    name: string;
+    quantity: string;
+    unit: string;
+    unitCost: string | null;
+    amount: string | null;
+    calculated: boolean;
+  }[];
   stages: { name: string; minutes: string; rate: string; amount: string }[];
   method: string;
   channel: string;
@@ -15,6 +24,7 @@ export type Quote = {
   labor: string;
   direct: string | null;
   price: string | null;
+  missing: MissingCost[];
 };
 export type Valuation = {
   estimatedUnitCost: string | null;
@@ -26,6 +36,8 @@ export type Valuation = {
   remainingValue: string;
   adjustment: string;
   lossValue: string;
+  /** Sem estimativa: o custo calculado da ficha do subproduto produzido (composição, 6.2). */
+  suggestion?: { unitCost: string; source: string } | null;
   consumptions: {
     orderId: string;
     reportId: string;
@@ -45,6 +57,9 @@ export const costPaths = {
   basePrice: (productId: string) => urlPath("costs", "products", productId, "base-price"),
   stages: (productId: string, v: string) => version(productId, v) + "/stages",
   internalOrder,
+  /** Custo por unidade calculado da ficha do item; com `draft`, o do rascunho salvo. */
+  itemCost: (itemId: string, method: string, draft?: string) =>
+    urlPath("costs", "items", itemId) + "?method=" + method + (draft ? "&draft=" + encodeURIComponent(draft) : ""),
   channels: (productId?: string) => "costs/channels" + (productId ? "?productId=" + encodeURIComponent(productId) : ""),
 };
 

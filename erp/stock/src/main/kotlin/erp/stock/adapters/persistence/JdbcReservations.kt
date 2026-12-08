@@ -2,6 +2,7 @@ package erp.stock.adapters.persistence
 
 import erp.engineering.api.MaterialReference
 import erp.shared.kernel.Actor
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.plain
 import erp.stock.api.InternalReceipt
@@ -56,4 +57,39 @@ class JdbcReservations(private val db: JdbcTemplate) : Reservations {
             order,
         )
     }
+
+    override fun left(plant: PlantId, order: UUID, materials: Collection<UUID>): Map<UUID, BigDecimal> =
+        materials.distinct().chunked(IN_CHUNK).flatMap { chunk ->
+            db.query(
+                """select material_id,quantity-consumed-relinquished from stock_reservation
+                    where plant_id=? and material_id in (${chunk.marks()}) and order_id=?""",
+                { row, _ -> row.getObject(1, UUID::class.java) to row.getBigDecimal(2) },
+                plant.value,
+                *chunk.toTypedArray(),
+                order,
+            )
+        }.toMap()
+
+    override fun add(plant: PlantId, material: UUID, order: UUID, quantity: BigDecimal) {
+        db.update(
+            """insert into stock_reservation(plant_id, material_id, order_id, quantity) values(?,?,?,?)
+                on duplicate key update quantity=quantity+values(quantity)""",
+            plant.value,
+            material,
+            order,
+            quantity,
+        )
+    }
+
+    override fun totals(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, BigDecimal>> =
+        orders.distinct().chunked(IN_CHUNK).flatMap { chunk ->
+            db.query(
+                "select order_id,material_id,quantity from stock_reservation where plant_id=? and order_id in (${chunk.marks()})",
+                { row, _ ->
+                    Triple(row.getObject(1, UUID::class.java), row.getObject(2, UUID::class.java), row.getBigDecimal(3))
+                },
+                plant.value,
+                *chunk.toTypedArray(),
+            )
+        }.groupBy({ it.first }) { it.second to it.third }.mapValues { (_, rows) -> rows.toMap() }
 }

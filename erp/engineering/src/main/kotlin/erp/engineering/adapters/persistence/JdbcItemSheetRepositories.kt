@@ -1,0 +1,138 @@
+package erp.engineering.adapters.persistence
+
+import erp.engineering.application.ItemSheetRepository
+import erp.engineering.application.PublicationAuthor
+import erp.engineering.application.PublicationRecord
+import erp.engineering.application.PublishedProductRow
+import erp.engineering.application.StoredPublication
+import erp.engineering.application.SubproductSheetRepository
+import erp.engineering.domain.ItemDraft
+import erp.engineering.domain.Kind
+import erp.engineering.domain.PartSheet
+import erp.engineering.domain.PartSnapshot
+import erp.engineering.domain.SubproductSheet
+import erp.engineering.domain.SubproductSnapshot
+import erp.shared.kernel.GroupId
+import erp.shared.kernel.IN_CHUNK
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.core.RowMapper
+import org.springframework.stereotype.Repository
+import tools.jackson.databind.DeserializationFeature
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.node.ObjectNode
+import java.util.UUID
+
+/**
+ * Ficha de um cadastro que não é produto nas tabelas da ficha do produto. O corpo gravado leva `kind` ([kind]), que as
+ * classes do domínio não declaram; o corpo sem `kind` é de ficha de produto, como todos os gravados antes da composição. As
+ * leituras da publicação ficam nos cadastros do tipo [ownerKind] que atendem hoje a [owner], condição sobre `i`.
+ */
+abstract class JdbcItemSheetRepository<S : Any, P : Any>(
+    protected val db: JdbcTemplate,
+    private val json: ObjectMapper,
+    sheet: Class<S>,
+    snapshot: Class<P>,
+    private val kind: String,
+    ownerKind: Kind,
+    owner: String = "",
+) : ItemSheetRepository<S, P> {
+    private val sheets = json.readerFor(sheet).without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+    private val snapshots = json.readerFor(snapshot).without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+    private val owned = "from publication p join item i on i.id=p.product_id where i.group_id=? and i.kind='${ownerKind.key}'$owner"
+
+    private fun body(value: Any): String = json.writeValueAsString(json.valueToTree<ObjectNode>(value).put("kind", kind))
+
+    private val draftRow = RowMapper { row, _ ->
+        ItemDraft(row.getObject("id", UUID::class.java), row.getInt("revision"), sheets.readValue<S>(row.getString("body")))
+    }
+
+    override fun insertDraft(draft: ItemDraft<S>, owner: UUID) {
+        db.update(SheetTables.INSERT_DRAFT, draft.id, owner, draft.revision, body(draft.sheet))
+    }
+
+    override fun lockDraft(owner: UUID, id: UUID): ItemDraft<S>? = db.query(SheetTables.LOCK_DRAFT, draftRow, owner, id).firstOrNull()
+
+    override fun draft(owner: UUID, id: UUID): ItemDraft<S>? = db.query(SheetTables.FIND_DRAFT, draftRow, owner, id).firstOrNull()
+
+    override fun updateDraft(draft: ItemDraft<S>) {
+        db.update(SheetTables.UPDATE_DRAFT, draft.revision, body(draft.sheet), draft.id)
+    }
+
+    override fun openDraft(owner: UUID): ItemDraft<S>? = db.query(SheetTables.OPEN_DRAFT, draftRow, owner).firstOrNull()
+
+    override fun publish(owner: UUID, version: Int, draft: UUID, author: PublicationAuthor, snapshot: P) =
+        SheetTables.publish(db, owner, version, draft, author, body(snapshot))
+
+    override fun versions(group: GroupId, owner: UUID): List<Int> = db.query(
+        "select p.version $owned and p.product_id=? order by p.version",
+        { row, _ -> row.getInt(1) },
+        group.value,
+        owner,
+    )
+
+    override fun publication(group: GroupId, owner: UUID, version: Int): PublicationRecord<P>? = db.query(
+        "select ${SheetTables.RECORD} $owned and p.product_id=? and p.version=?",
+        { row, _ -> SheetTables.record(row) { snapshots.readValue<P>(it) } },
+        group.value,
+        owner,
+        version,
+    ).firstOrNull()
+
+    override fun latest(group: GroupId, owners: Collection<UUID>): List<StoredPublication<P>> = owners
+        .chunked(IN_CHUNK)
+        .flatMap { chunk ->
+            db.query(
+                """select p.product_id,p.version,p.body $owned and p.product_id in (${chunk.joinToString(",") { "?" }})
+                   and p.version=(select max(v.version) from publication v where v.product_id=p.product_id)""",
+                { row, _ ->
+                    StoredPublication(
+                        row.getObject("product_id", UUID::class.java),
+                        row.getInt("version"),
+                        snapshots.readValue<P>(row.getString("body")),
+                    )
+                },
+                group.value,
+                *chunk.toTypedArray(),
+            )
+        }
+}
+
+/**
+ * Ficha do subproduto: `body.kind = "subproduct"`, no material classificado como subproduto agora. O que voltou a matéria-prima
+ * guarda a ficha, que não vale (nem custo calculado nem a marca de calculado em Compras) até ele voltar a subproduto (lacuna
+ * inversa, Fase 4).
+ */
+@Repository
+class JdbcSubproductSheetRepository(db: JdbcTemplate, json: ObjectMapper) :
+    JdbcItemSheetRepository<SubproductSheet, SubproductSnapshot>(
+        db,
+        json,
+        SubproductSheet::class.java,
+        SubproductSnapshot::class.java,
+        "subproduct",
+        Kind.MATERIAL,
+        " and i.is_subproduct",
+    ),
+    SubproductSheetRepository {
+    override fun publishedSubproducts(group: GroupId): List<PublishedProductRow> = db.query(
+        """select p.product_id,p.version,json_unquote(json_extract(p.body,'$.subproduct.value.code')) as code,
+            json_unquote(json_extract(p.body,'$.subproduct.value.name')) as name,u.code as unit_code
+            from publication p join item i on i.id=p.product_id join item u on u.id=i.unit_id
+            where i.group_id=? and i.kind='material' and i.is_subproduct order by name,code,p.product_id,p.version desc""",
+        { row, _ ->
+            PublishedProductRow(
+                row.getObject("product_id", UUID::class.java),
+                row.getInt("version"),
+                row.getString("code"),
+                row.getString("name"),
+                row.getString("unit_code"),
+            )
+        },
+        group.value,
+    )
+}
+
+/** Ficha da peça: `body.kind = "part"`, no cadastro de peça. */
+@Repository
+class JdbcPartSheetRepository(db: JdbcTemplate, json: ObjectMapper) :
+    JdbcItemSheetRepository<PartSheet, PartSnapshot>(db, json, PartSheet::class.java, PartSnapshot::class.java, "part", Kind.PART)

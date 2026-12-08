@@ -96,3 +96,15 @@
 .info-tip:focus-within [role="tooltip"] {
   visibility: visible;
 }
+/* Os roteiros da mesma peça lado a lado na conversão para as fichas das peças (composição, 4.7). */
+.route-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.6rem;
+}
+.route-choices label {
+  display: block;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--control-edge);
+  border-radius: 0.3rem;
+}

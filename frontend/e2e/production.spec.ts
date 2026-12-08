@@ -1,89 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
-import { expect, test, type APIRequestContext } from "@playwright/test";
-import { addCatalogItem, countingUnit, finishRouting, loginToFactory } from "./catalog";
+import { expect, test, type Page } from "@playwright/test";
+import { finishRouting, loginToFactory } from "./catalog";
+import { plant, prepareVillage, productName } from "./village";
 
-const productName = "Vila Natalina 1 -Vermelha (Montagem Interna)";
-const plant = "/api/units/eduk";
-
-/** Workbook fixture: Estrutura Roteiros rows 7–18, Ficha Tecnica (BOM) row 5, Planejamento Laser PCP C3:C4. */
-async function prepareVillage(request: APIRequestContext, authorization: string) {
-  const prefix = "VILA-" + randomUUID().slice(0, 8);
-  const headers = { authorization };
-  const item = (kind: string, code: string, name: string, links: Record<string, string> = {}) =>
-    addCatalogItem(request, authorization, kind, { code: prefix + "-" + code, name, ...links });
-  const productId = await item("product", "VM", productName);
-  const plates = await countingUnit(request, authorization, "PL", "Placa");
-  const boxes = await countingUnit(request, authorization, "CX", "Caixa");
-  const wood = await item("category", "MDF", "MDF");
-  const packaging = await item("category", "EMB", "Embalagem");
-  const materials = [];
-  const stock = [];
-  for (const [code, name, perKit, unitId, categoryId, opening, reserved] of [
-    ["BR", "Placa MDF 2,5mm UF Branca", "0.2", plates, wood, "100", "30"],
-    ["VM", "Placa MDF 2,5mm UF Vermelha", "0.13333", plates, wood, "100", "19.9995"],
-    ["VD", "Placa MDF 2,5mm UF Verde", "0.0164", plates, wood, "100", "2.46"],
-    ["CX", "Caixa 29x18x11", "1", boxes, packaging, "150", "150"],
-  ] as const) {
-    const materialId = await item("material", code, name, { categoryId, unitId });
-    const path = plant + "/stock/materials/" + materialId;
-    const response = await request.put(path + "/opening/" + randomUUID(), {
-      headers,
-      data: { unitId, quantity: opening },
-    });
-    expect(response.ok()).toBe(true);
-    materials.push({ materialId, unitId, quantity: perKit });
-    stock.push({ materialId, path, opening, reserved });
-  }
-  const pieces = [];
-  const cutting = ["Corte Laser", "Limpeza", "Emb. Parcial"];
-  for (const [name, quantity, piecesPerPlate, minutesPerCut] of [
-    ["Casinha Branca", 2, 49, 57],
-    ["Casinha Vermelha", 2, 68, 57],
-    ["Moinho Branco", 1, 16, 93],
-    ["Moinho Vermelho", 1, 30, 95],
-    ["Igreja Branca", 1, 15, 57],
-    ["Igreja Vermelha", 1, 56, 94],
-    ["Chalé A Branca", 1, 33, 60],
-    ["Chalé A Vermelha", 1, 49, 93],
-    ["Chalé B Branca", 1, 52, 74],
-    ["Chalé B Vermelha", 1, 70, 80],
-    ["Arvore Verde", 2, 61, 54],
-  ] as const) {
-    const partId = await item("part", String(pieces.length + 1), name);
-    pieces.push({
-      partId,
-      quantity,
-      steps: cutting,
-      thicknessMm: 2.5,
-      piecesPerPlate,
-      piecesPerCut: piecesPerPlate * 2,
-      minutesPerCut,
-    });
-  }
-  const finalAssembly = await item("part", "FINAL", "[MONTAGEM FINAL]");
-  pieces.push({ partId: finalAssembly, quantity: 1, steps: ["Checklist", "Embalagem Final", "Etiquetagem"] });
-  const drafts = plant + "/products/" + productId + "/drafts";
-  const draft = await request.post(drafts, { headers, data: { pieces, materials } });
-  expect(draft.ok()).toBe(true);
-  const publication = await request.post(drafts + "/" + (await draft.json()).id + "/publication", {
-    headers,
-    data: { revision: 1 },
-  });
-  expect(await publication.json()).toBe(1);
-  return { productId, stock };
-}
-
-test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disponíveis", async ({ page }) => {
-  test.slow(); // Publish a 12-line sheet and open stock for each material before exercising the UI.
-  const authorization = await loginToFactory(page);
-  const headers = { authorization };
-  const { productId, stock } = await prepareVillage(page.request, authorization);
-  const button = (name: string) => page.getByRole("button", { name, exact: true });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await button("Engenharia").click();
-  await page.getByRole("combobox", { name: "Produto pai", exact: true }).selectOption(productId);
+/** O Planejamento laser da Vila para o lote de 150 kits, aberto na ficha publicada do produto escolhido. */
+async function checkLaserLoad(page: Page) {
   await page.getByText("Planejamento laser", { exact: true }).click();
   await page.getByLabel("Quantidade de kits").fill("150");
   const laser = page.getByRole("table", { name: "Carga por peça da ficha publicada" });
@@ -113,6 +36,18 @@ test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disp
     await expect(cells.nth(7)).toHaveText(String(minutes));
   }
   await expect(page.getByText("2.458 min · 40 h 58 min", { exact: true })).toBeVisible();
+}
+
+test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disponíveis", async ({ page }) => {
+  test.slow(); // Publish a 12-line sheet and open stock for each material before exercising the UI.
+  const authorization = await loginToFactory(page);
+  const headers = { authorization };
+  const { productId, stock } = await prepareVillage(page.request, authorization);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await button("Engenharia").click();
+  await page.getByRole("combobox", { name: "Produto pai", exact: true }).selectOption(productId);
+  await checkLaserLoad(page);
   await button("Ordens de produção").click();
   await button("Nova OS").click();
   await page.getByRole("combobox", { name: "Produto", exact: true }).selectOption(productId);
@@ -210,6 +145,17 @@ test("liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disp
         .locator("dd"),
     ).toHaveText(quantity);
   }
+});
+
+test("o Planejamento laser da Vila feita pelas fichas das peças lê o corte congelado na versão", async ({ page }) => {
+  test.slow(); // Publish twelve part sheets and the product before exercising the UI.
+  const authorization = await loginToFactory(page);
+  const { productId } = await prepareVillage(page.request, authorization, true);
+  await page.getByRole("button", { name: "Engenharia", exact: true }).click();
+  await page.getByRole("combobox", { name: "Produto pai", exact: true }).selectOption(productId);
+  const route = "Chalé A Branca · 1 por kit · Corte Laser → Limpeza → Emb. Parcial · ficha da peça V1";
+  await expect(page.getByText(route, { exact: true })).toBeVisible();
+  await checkLaserLoad(page);
 });
 
 test("o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza", async ({ page }) => {

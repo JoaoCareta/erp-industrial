@@ -34,7 +34,7 @@ import erp.shared.kernel.Reason
 import erp.shared.kernel.forbidden
 import erp.shared.web.currentActor
 import erp.shared.web.integerAtLeast
-import erp.shared.web.positiveDecimal
+import erp.shared.web.nonZeroDecimal
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PutMapping
@@ -73,6 +73,9 @@ data class FinishedTotals(val received: Int, val remaining: Int, val stock: BigD
 data class Recount(val receiptId: UUID, val revision: JsonNode, val counted: JsonNode, val reason: String)
 
 data class ReasonInput(val reason: String)
+
+/** "Liberar mesmo assim" (composição, 5.5a): com [withShortage], a liberação reserva o disponível e grava a falta. */
+data class ReleaseOrder(val withShortage: Boolean = false)
 
 @RestController
 @RequestMapping("/api/units/{plant}/production-orders")
@@ -132,11 +135,12 @@ class ProductionOrderController(
 
     @ScopedProjection
     @PutMapping("/{id}/release")
-    fun release(@PathVariable plant: String, @PathVariable id: UUID): OrderView {
+    fun release(@PathVariable plant: String, @PathVariable id: UUID, @RequestBody(required = false) input: ReleaseOrder?): OrderView {
         val actor = currentActor()
         val reading = authorizer.unitScope(actor, Permission.ORDERS_OPEN, PlantId(plant))
         authorizer.require(actor, Permission.ORDERS_RELEASE, PlantId(plant))
-        return visibility.fullOrder(PlantId(plant), reading, lifecycle.release(PlantId(plant), id, actor))
+        val released = lifecycle.release(PlantId(plant), id, actor, input?.withShortage == true)
+        return visibility.fullOrder(PlantId(plant), reading, released)
     }
 }
 
@@ -177,7 +181,8 @@ class ExecutionController(private val visibility: ProductionVisibility, private 
         return visibility.report(currentActor(), PlantId(plant), id, requestId, command)
     }
 
-    private fun JsonNode.consumed() = positiveDecimal("Informe o consumo em até seis casas decimais", "Informe um consumo positivo")
+    /** O ajuste do operador sobre a baixa automática: a perda é positiva, a sobra negativa (composição, 7.3). */
+    private fun JsonNode.consumed() = nonZeroDecimal("Informe o ajuste em até seis casas decimais", "Informe um ajuste diferente de zero")
 }
 
 /** Prévia do Kanban de outra pessoa, para o administrador conferir a concessão. */

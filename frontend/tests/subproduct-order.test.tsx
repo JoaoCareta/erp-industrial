@@ -1,0 +1,102 @@
+import React from "react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { AppShell as Workspace } from "../packages/app/src/AppShell";
+
+/** Composição, 6.3: a falta de um subproduto com ficha publicada abre a OS dele, já preenchida com o que falta. */
+const kit = { productId: "vila", code: "VN2", name: "Vila Natalina 2", version: 1 };
+const painted = (version: number) => ({
+  productId: "pintada",
+  code: "PBP",
+  name: "Placa branca pintada",
+  version,
+  outputUnitCode: "PL",
+});
+const order = {
+  id: "kits",
+  number: 21,
+  productId: "vila",
+  productCode: "VN2",
+  productName: kit.name,
+  quantity: 100,
+  version: 1,
+  status: "released",
+  createdAt: "2026-12-08T12:30:00Z",
+  releasedAt: "2026-12-08T13:00:00Z",
+  materials: [
+    { materialId: "pintada", name: "Placa branca pintada", unitCode: "PL", perKit: "0.071119", required: "10" },
+    { materialId: "caixa", name: "Caixa", unitCode: "CX", perKit: "1", required: "100" },
+  ],
+  pieces: [{ name: "Chalé", perKit: 1, steps: ["Corte"] }],
+  shortages: [
+    { materialId: "caixa", name: "Caixa", unitCode: "CX", quantity: "50" },
+    { materialId: "pintada", name: "Placa branca pintada", unitCode: "PL", quantity: "3.5" },
+  ],
+};
+const availability = [
+  {
+    materialId: "pintada",
+    name: "Placa branca pintada",
+    unitCode: "PL",
+    required: "10",
+    available: "6",
+    shortage: "4",
+  },
+];
+
+afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
+});
+
+function portal(shown: object, actions = ["production.read", "production.create", "production.release"]) {
+  const units = [{ id: "eduk", groupName: "Grupo", name: "Fábrica", sectors: [], actions, managed: false }];
+  const replies: Record<string, unknown> = {
+    "production-orders": { items: [shown], next: null },
+    "production-orders/products": [kit, painted(1), painted(2)],
+    "production-orders/kits": shown,
+    "production-orders/kits/materials": availability,
+    "production-orders/kits/execution": { reports: [], materials: [] },
+    "production-orders/kits/finished-receipts": { received: 0, remaining: 100, stock: 0 },
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url === "/api/me/context") return new Response(JSON.stringify({ accountId: "operator", units }));
+      return new Response(JSON.stringify(replies[url.replace("/api/units/eduk/", "")] ?? []));
+    }),
+  );
+  render(<Workspace token={async () => "token"} logout={() => {}} />);
+}
+
+async function openOrder() {
+  fireEvent.click(await screen.findByRole("button", { name: "Ordens de produção" }));
+  fireEvent.click(await screen.findByRole("button", { name: /OS-0021/ }));
+  return screen.findByRole("region", { name: "Materiais da ordem" });
+}
+
+test("a OS liberada com falta da placa pintada cria a OS de subproduto com a falta arredondada para cima", async () => {
+  portal(order);
+  const materials = await openOrder();
+  const shortage = await within(materials).findByRole("region", { name: "Faltam materiais" });
+  fireEvent.click(await within(shortage).findByRole("button", { name: "Criar OS de subproduto (4 PL)" }));
+  expect(within(shortage).queryAllByRole("button")).toHaveLength(1);
+  expect(await screen.findByRole("heading", { name: "Nova ordem de produção" })).toBeTruthy();
+  expect(await screen.findByRole("combobox", { name: "Produto" })).toHaveProperty("value", "pintada");
+  expect(screen.getByRole("combobox", { name: "Versão da ficha" })).toHaveProperty("value", "2");
+  expect(screen.getByLabelText("Quantidade a produzir (PL)")).toHaveProperty("value", "4");
+  expect(window.location.search).toBe("?page=newOrder&productId=pintada&quantity=4");
+});
+
+test("a OS em rascunho oferece a OS de subproduto pela falta; sem criar OS, o atalho não aparece", async () => {
+  portal({ ...order, status: "draft", releasedAt: null, shortages: undefined });
+  const materials = await openOrder();
+  expect(await within(materials).findByRole("button", { name: "Criar OS de subproduto (4 PL)" })).toBeTruthy();
+  cleanup();
+  portal({ ...order, status: "draft", releasedAt: null, shortages: undefined }, ["production.read"]);
+  const readOnly = await openOrder();
+  expect(await within(readOnly).findByRole("region", { name: "Faltam materiais" })).toBeTruthy();
+  expect(within(readOnly).queryByRole("button")).toBeNull();
+});

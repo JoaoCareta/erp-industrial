@@ -10,8 +10,10 @@ import {
 import { parseCreate, parseReceipt, parseReport } from "../packages/production/src/domain/intents";
 import { finishedLabel, laneKey, lanesFor } from "../packages/production/src/domain/kanban";
 import {
+  initialChoice,
   lotUnit,
   publishedChoices,
+  subproductOrders,
   releaseHeading,
   releaseText,
   statusLabels,
@@ -263,5 +265,32 @@ describe("kanban", () => {
   test("chave da raia", () => {
     expect(laneKey({ name: "Concluído", cards: [], finished: true })).toBe("#finished");
     expect(laneKey({ name: "corte", cards: [], finished: false })).toBe("corte");
+  });
+});
+
+describe("OS de subproduto pela falta (composição, 6.3)", () => {
+  const published = [
+    { productId: "vila", code: "VN2", name: "Vila", version: 1 },
+    { productId: "pintada", code: "PBP", name: "Placa branca pintada", version: 1, outputUnitCode: "PL" },
+    { productId: "pintada", code: "PBP", name: "Placa branca pintada", version: 2, outputUnitCode: "PL" },
+    { productId: "antiga", code: "ANT", name: "Intermediário antigo", version: 1, outputUnitCode: null },
+  ];
+  const line = (materialId: string, quantity: string) => ({ materialId, name: materialId, unitCode: "PL", quantity });
+
+  test("só a falta de um subproduto com ficha vira OS, pela quantidade inteira para cima", () => {
+    const items = [line("caixa", "50"), line("pintada", "3.000001"), line("antiga", "2"), line("vila", "1")];
+    expect(subproductOrders(items, published)).toEqual([{ ...line("pintada", "3.000001"), lot: 4 }]);
+    expect(subproductOrders([line("pintada", "4")], published).map((m) => m.lot)).toEqual([4]);
+  });
+
+  test("a Nova OS abre com a última versão e a quantidade; sem ficha, em branco", () => {
+    const blank = { productId: "", version: "", quantity: "" };
+    expect(initialChoice(published, { productId: "pintada", quantity: 4 })).toEqual({
+      productId: "pintada",
+      version: "2",
+      quantity: "4",
+    });
+    expect(initialChoice(published, { productId: "sumiu", quantity: 4 })).toEqual(blank);
+    expect(initialChoice(published)).toEqual(blank);
   });
 });

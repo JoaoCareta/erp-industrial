@@ -2,12 +2,13 @@ import React from "react";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useApi } from "@erp/shared/session/PlantSession";
 import { stockPaths } from "../api";
-import { relationLabels } from "../domain/categories";
-import type { StockCategory, StockItem } from "../domain/movements";
+import { itemLabels, relationLabels } from "../domain/categories";
+import type { StockCategory, StockItem, UsedIn } from "../domain/movements";
 
 const iconPaths: Record<StockCategory, string> = {
   raw: "M2 8l10-5 10 5-10 5z M2 12l10 5 10-5 M2 16l10 5 10-5",
   subproduct: "M2 11l9-5 11 6-9 5z M2 11v3l11 6 9-5v-3 M13 17v3",
+  part: "M4 4h16v16H4z M9 9h6v6H9z",
   product: "M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5",
 };
 
@@ -74,7 +75,11 @@ export function StockSummary({ item, category, physical, reserved, available }: 
   );
 }
 
-export function RelatedItems({ category, items }: Readonly<{ category: StockCategory; items: StockItem[] }>) {
+/** Itens ligados ao saldo; o que é usado em outra ficha leva o tipo dela (subproduto, peça ou produto). */
+export function RelatedItems({
+  category,
+  items,
+}: Readonly<{ category: StockCategory; items: (StockItem | UsedIn)[] }>) {
   const [title, emptyMessage] = relationLabels[category];
   return (
     <section className="stock-relations" aria-labelledby="stock-relations-title">
@@ -83,6 +88,7 @@ export function RelatedItems({ category, items }: Readonly<{ category: StockCate
         <ul>
           {items.map((item) => (
             <li key={item.id}>
+              {"kind" in item && itemLabels[item.kind] + " · "}
               {item.code} · {item.name}
             </li>
           ))}

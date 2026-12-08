@@ -113,6 +113,17 @@
   border: 1px solid var(--edge);
   border-radius: 0.25rem;
 }
+/* A peça aberta no detalhe fica marcada na tabela, como a linha escolhida do extrato. */
+.stock-parts tr[aria-current="true"] {
+  background: var(--panel);
+}
+.stock-parts .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 
 @media (max-width: 30rem) {
   .stock-tabs [role="tab"] {

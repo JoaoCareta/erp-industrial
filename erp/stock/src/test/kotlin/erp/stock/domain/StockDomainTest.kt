@@ -1,10 +1,6 @@
 package erp.stock.domain
 
-import erp.access.api.Permission
-import erp.access.api.RecordScope
 import erp.shared.kernel.DomainError
-import erp.shared.kernel.GroupId
-import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.stock.api.KitBalance
 import erp.stock.api.MovementKind
@@ -12,7 +8,6 @@ import erp.stock.api.ReservationLine
 import erp.stock.api.Separation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -159,41 +154,46 @@ class StockDomainTest {
         assertEquals(stored, removed)
     }
 
-    @Test fun openingCostKeepsCentsAndSkipsTheValueAlreadyStored() {
-        assertEquals(Money.of("35.9".toBigDecimal()), OpeningCost.change(null, "35.9"))
-        assertEquals(Money.of("36".toBigDecimal()), OpeningCost.change("35.90".toBigDecimal(), "36"))
-        assertEquals(Money.ZERO, OpeningCost.change(null, "0"))
-        assertNull(OpeningCost.change("35.90".toBigDecimal(), "35.9"))
-        for (text in listOf("35.901", "-1", "", "1e3", "1000000000.01")) {
-            assertEquals(OpeningCost.INVALID, assertThrows<DomainError.Invalid>(text) { OpeningCost.change(null, text) }.message)
-        }
-    }
+    private fun line(material: UUID, quantity: String, unitId: UUID = unit, name: String = "Placa branca pintada") =
+        ReservationLine(material, unitId, q(quantity), name, "PL")
 
-    /** Volta ao 10/10, 4.10: só quem vê o custo do estoque na fábrica inteira informa o custo de abertura. */
-    @Test fun theOpeningCostNeedsTheStockCostField() {
-        fun scope(legacy: Boolean, costs: Boolean) =
-            RecordScope(GroupId("g"), true, emptySet(), legacy) { field, _ -> costs && field == Permission.STOCK_COSTS.key }
-        val seen = scope(legacy = false, costs = true)
-        assertSame(seen, OpeningCost.requireVisible(seen))
-        val legacy = scope(legacy = true, costs = false)
-        assertSame(legacy, OpeningCost.requireVisible(legacy))
-        assertThrows<DomainError.Forbidden> { OpeningCost.requireVisible(scope(legacy = false, costs = false)) }
-    }
-
-    /** Volta ao 10/10, 3.13: a reserva confere todas as linhas com as contas e saldos lidos de uma vez, na ordem dos materiais. */
+    /**
+     * Volta ao 10/10, 3.13: a reserva confere todas as linhas com as contas e saldos lidos de uma vez, na ordem dos materiais.
+     * Composição, 5.1: a recusa diz o que falta de cada material, e o material sem conta na fábrica falta inteiro.
+     */
     @Test fun aReservationChecksEveryLineAgainstTheAccountsReadAtOnce() {
         val (first, second) = listOf(id(), id()).sorted()
         val accounts = mapOf(first to ReservableAccount(unit, BigDecimal("10")), second to ReservableAccount(unit, BigDecimal("3")))
-        val lines = listOf(ReservationLine(second, unit, q("3")), ReservationLine(first, unit, q("4")))
+        val lines = listOf(line(second, "3"), line(first, "4"))
         assertEquals(listOf(first, second), reservable(lines, accounts).map { it.materialId })
         fun refused(vararg asked: ReservationLine) = assertThrows<DomainError.Conflict> { reservable(asked.toList(), accounts) }.message
-        assertEquals("Material sem saldo nesta fábrica", refused(ReservationLine(id(), unit, q("1"))))
-        assertEquals("A unidade de medida da ficha difere da unidade do estoque", refused(ReservationLine(first, id(), q("1"))))
-        assertEquals("Saldo disponível insuficiente para a reserva", refused(ReservationLine(second, unit, q("3.000001"))))
+        assertEquals("Faltam 1 PL de Caixa para reservar", refused(line(id(), "1", name = "Caixa")))
+        assertEquals("A unidade de medida da ficha difere da unidade do estoque", refused(line(first, "1", unitId = id())))
+        assertEquals("Faltam 0,000001 PL de Placa branca pintada para reservar", refused(line(second, "3.000001")))
+        assertEquals("Faltam 1 PL de Placa branca pintada para reservar", refused(line(first, "6"), line(first, "5")))
         assertEquals(
-            "Saldo disponível insuficiente para a reserva",
-            refused(ReservationLine(first, unit, q("6")), ReservationLine(first, unit, q("5"))),
+            "Faltam 2 PL de Caixa e 4 PL de Placa branca pintada para reservar",
+            refused(line(second, "7"), line(first, "12", name = "Caixa")),
         )
+    }
+
+    /**
+     * Composição, 5.5a: "Liberar mesmo assim" reserva de cada material o menor entre o pedido e o livre, contando o que as
+     * linhas anteriores do mesmo material tomaram; a linha sem saldo, ou sem conta, fica de fora. A unidade continua conferida.
+     */
+    @Test fun aPartialReservationTakesWhatIsFree() {
+        val (first, second) = listOf(id(), id()).sorted()
+        val accounts = mapOf(first to ReservableAccount(unit, BigDecimal("10")), second to ReservableAccount(unit, BigDecimal("6")))
+        fun taken(vararg asked: ReservationLine) =
+            reservable(asked.toList(), accounts, partial = true).map { it.materialId to "${it.quantity}" }
+        assertEquals(listOf(first to "4", second to "6"), taken(line(second, "10"), line(first, "4")))
+        assertEquals(listOf(first to "6", first to "4"), taken(line(first, "6"), line(first, "5"), line(first, "1")))
+        assertEquals(listOf(second to "6"), taken(line(id(), "3"), line(second, "6")))
+        assertEquals(listOf(second to "0.5"), taken(line(second, "0.5")))
+        val wrongUnit = assertThrows<DomainError.Conflict> { reservable(listOf(line(first, "1", unitId = id())), accounts, partial = true) }
+        assertEquals("A unidade de medida da ficha difere da unidade do estoque", wrongUnit.message)
+        val tooPrecise = assertThrows<DomainError.Conflict> { reservable(listOf(line(first, "0.0000001")), accounts, partial = true) }
+        assertEquals("Informe uma quantidade positiva com até 12 dígitos inteiros e seis casas decimais", tooPrecise.message)
     }
 
     /** Volta ao 10/10, 4.10: as baixas condicionais e as contas ausentes viram recusas no domínio. */
@@ -206,23 +206,11 @@ class StockDomainTest {
         FinishedOpening.registered(true) { error("não consulta") }
         FinishedOpening.registered(false) { true }
         assertEquals("Inventário inicial já registrado", conflict { FinishedOpening.registered(false) { false } })
-        requireAccount(account)
-        assertEquals("Material sem saldo nesta fábrica", conflict { requireAccount(null) })
         requireReservedConsumed(true)
         assertEquals("Saldo reservado insuficiente para esta OS", conflict { requireReservedConsumed(false) })
         requireFreeKey(false)
         assertEquals("Chave já utilizada para outro material", conflict { requireFreeKey(true) })
         account.requireUnit(unit)
         assertEquals("A unidade de estoque difere da unidade da ficha publicada", conflict { account.requireUnit(id()) })
-    }
-
-    /** Sem conta não há estoque a valorizar; sem conta e fora do cadastro do grupo, o material é ausente. */
-    @Test fun theOpeningCostNeedsAnAccount() {
-        OpeningCost.requireOpened(account) { error("não consulta") }
-        val missing = assertThrows<DomainError.Conflict> { OpeningCost.requireOpened(null) { true } }
-        assertEquals("Registre o inventário inicial antes de informar o custo", missing.message)
-        assertEquals("Material ausente", assertThrows<DomainError.NotFound> { OpeningCost.requireOpened(null) { false } }.message)
-        assertEquals("sem custo -> 1.50", OpeningCost.audited(null, Money.of(BigDecimal("1.5"))))
-        assertEquals("1.20 -> 1.50", OpeningCost.audited(BigDecimal("1.2"), Money.of(BigDecimal("1.5"))))
     }
 }

@@ -10,5 +10,4 @@ dependencies {
     implementation(project(":platform:web"))
     implementation(project(":platform:access-api"))
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
-    testImplementation("tools.jackson.module:jackson-module-kotlin")
 }

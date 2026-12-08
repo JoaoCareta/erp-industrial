@@ -53,9 +53,9 @@ test("painel abre a ficha de montagem, simula um kit e confirma a separação pe
       ["reserve", reserved],
     ]) {
       await expect(
-        await page.request.put(unit + "/planning/movements/" + randomUUID(), {
+        await page.request.put(unit + "/stock/parts/" + partId + "/movements/" + randomUUID(), {
           headers,
-          data: { partId, kind, quantity: total, reason: "Estoque de montagem do ensaio" },
+          data: { kind, quantity: total, reason: "Estoque de montagem do ensaio" },
         }),
       ).toBeOK();
     }

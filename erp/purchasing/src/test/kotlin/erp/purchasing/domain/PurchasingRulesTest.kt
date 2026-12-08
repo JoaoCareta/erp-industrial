@@ -7,8 +7,12 @@ import erp.shared.kernel.Quantity
 import erp.shared.kernel.UnitCost
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
+import erp.stock.api.PriceInUse
+import erp.stock.api.PriceSource
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -16,6 +20,9 @@ import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.KotlinModule
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
 import java.util.UUID
 
 /** Preço das compras e ordem de compra, sem banco. */
@@ -36,13 +43,21 @@ class PurchasingRulesTest {
             Money.of(amount.toBigDecimal()), LocalDate.parse(date), "Madeireira", id(), id(), false,
         )
         val rows = listOf(purchase("6", "84.00", "2026-11-27"), purchase("2", "20.00", "2026-11-26"))
-        assertEquals(UnitCost.of("14".toBigDecimal()), PurchaseMath.unitCosts(rows, PriceMethod.LAST).getValue(material))
-        assertEquals(UnitCost.of("13".toBigDecimal()), PurchaseMath.unitCosts(rows, PriceMethod.AVERAGE).getValue(material))
+        assertEquals(UnitCost.of("14".toBigDecimal()), PurchaseMath.unitCosts(rows, PriceMethod.LAST, emptyMap(), zone).getValue(material))
+        assertEquals(
+            UnitCost.of("13".toBigDecimal()),
+            PurchaseMath.unitCosts(rows, PriceMethod.AVERAGE, emptyMap(), zone).getValue(material),
+        )
         val summary = PurchaseMath.summary(rows)
         assertEquals("104.00", summary.amount.toString())
         assertEquals("13.00", summary.average.toString())
         assertEquals("14.00", summary.last.toString())
         assertNull(PurchaseMath.summary(emptyList()).average)
+        val inUse = PriceInUse(Money.of("14".toBigDecimal()), PriceSource.PURCHASE, rows[0].date)
+        assertEquals(inUse, PurchaseMath.summary(rows) { inUse }.priceInUse)
+        val hidden = PurchaseMath.summary(rows, false) { error("sem o campo de preços, não lê o preço em uso") }
+        assertEquals(listOf(null, null, null, null), listOf(hidden.amount, hidden.average, hidden.last, hidden.priceInUse))
+        assertEquals("8", hidden.quantity.toString())
 
         val order = PurchaseOrder.of(rows[0].id, material, rows[0].unitId, "6".toBigDecimal(), "84", rows[0].date, " Madeireira ")
         order.requireSameAs(rows[0])
@@ -63,6 +78,150 @@ class PurchasingRulesTest {
         val row = """{"id":"$key","materialId":"$key","unitId":"$key","quantity":"6","amount":"84.00","date":"2026-11-02",""" +
             """"supplier":"Madeireira","movementId":"$key","reversalId":"$key","reversed":"""
         assertEquals("[${row}false},${row}true}]", json.writeValueAsString(listOf(purchase, purchase.copy(reversed = true))))
+    }
+
+    private val zone = ZoneId.of("America/Sao_Paulo")
+    private val material = id()
+    private fun bought(date: String, quantity: String, amount: String) = Purchase(
+        id(), material, id(), Quantity.of(quantity.toBigDecimal()), Money.of(amount.toBigDecimal()), LocalDate.parse(date), "Madeireira",
+        id(), id(), false,
+    )
+
+    /** Digitado às 12h (UTC) do dia [date]; no fuso da fábrica, o mesmo dia. */
+    private fun typed(price: String, date: String) = MaterialPrice(Money.of(price.toBigDecimal()), LocalDate.parse(date).atTime(12, 0))
+    private fun cost(text: String) = UnitCost.of(text.toBigDecimal())
+
+    /** Duas compras: a de 05/12 a R$ 14 e a de 01/12 a R$ 10, média R$ 13. */
+    private val purchases = listOf(bought("2026-12-05", "6", "84.00"), bought("2026-12-01", "2", "20.00"))
+
+    /** Composição, 1.1: o preço digitado depois da última compra vale nos dois métodos. */
+    @Test fun aPriceTypedAfterTheLastPurchaseIsUsedByBothMethods() {
+        val typed = mapOf(material to typed("12.50", "2026-12-07"))
+        for (method in PriceMethod.entries) {
+            assertEquals(
+                mapOf(material to cost("12.5")),
+                PurchaseMath.unitCosts(purchases, method, typed, zone),
+            )
+        }
+    }
+
+    /** Composição, 1.1: a compra depois do preço digitado devolve o método escolhido. */
+    @Test fun aPurchaseAfterTheTypedPriceUsesTheChosenMethod() {
+        val typed = mapOf(material to typed("12.50", "2026-12-04"))
+        assertEquals(mapOf(material to cost("14")), PurchaseMath.unitCosts(purchases, PriceMethod.LAST, typed, zone))
+        assertEquals(mapOf(material to cost("13")), PurchaseMath.unitCosts(purchases, PriceMethod.AVERAGE, typed, zone))
+    }
+
+    /** Composição, 1.1: sem compra, vale o preço digitado; sem nenhum dos dois, o material fica fora do mapa. */
+    @Test fun withoutPurchasesTheTypedPriceIsUsed() {
+        val other = id()
+        val typed = mapOf(other to typed("35.90", "2020-01-01"))
+        val bought = mapOf(PriceMethod.LAST to cost("14"), PriceMethod.AVERAGE to cost("13"))
+        for ((method, price) in bought) {
+            assertEquals(mapOf(material to price, other to cost("35.9")), PurchaseMath.unitCosts(purchases, method, typed, zone))
+            assertEquals(emptyMap<UUID, UnitCost>(), PurchaseMath.unitCosts(emptyList(), method, emptyMap(), zone))
+        }
+    }
+
+    /** Composição, 1.1: digitado no mesmo dia da última compra é empate, e o empate fica com a compra. */
+    @Test fun onATieThePurchaseWins() {
+        val typed = mapOf(material to typed("12.50", "2026-12-05"))
+        assertEquals(mapOf(material to cost("14")), PurchaseMath.unitCosts(purchases, PriceMethod.LAST, typed, zone))
+        assertEquals(mapOf(material to cost("13")), PurchaseMath.unitCosts(purchases, PriceMethod.AVERAGE, typed, zone))
+    }
+
+    /** O dia do preço é o da fábrica: 01h (UTC) de 08/12 ainda é 07/12 em São Paulo, e empata com a compra de 07/12. */
+    @Test fun theTypedDayIsThePlantDay() {
+        val late = MaterialPrice(Money.of(BigDecimal.TEN), LocalDateTime.parse("2026-12-08T01:00"))
+        assertEquals(LocalDate.parse("2026-12-07"), late.date(zone))
+        assertEquals(LocalDate.parse("2026-12-08"), late.date(ZoneOffset.UTC))
+        assertFalse(late.prevailsOver(bought("2026-12-07", "1", "1"), zone))
+        assertTrue(late.prevailsOver(bought("2026-12-06", "1", "1"), zone))
+        assertTrue(late.prevailsOver(null, zone))
+    }
+
+    /** O preço digitado tem duas casas, até R$ 1 bilhão; a auditoria guarda o anterior. */
+    @Test fun aTypedPriceKeepsCentsAndNamesThePreviousValue() {
+        val stored = typed("35.90", "2026-12-07")
+        val last = purchases.first()
+        assertEquals(Money.of("35.9".toBigDecimal()), MaterialPrice.change(null, "35.9", last, zone))
+        assertEquals(Money.of("36".toBigDecimal()), MaterialPrice.change(stored, "36", last, zone))
+        assertEquals(Money.ZERO, MaterialPrice.change(null, "0", null, zone))
+        assertEquals(Money.of("1000000000".toBigDecimal()), MaterialPrice.change(null, "1000000000", null, zone))
+        for (text in listOf("1.001", "-1", "", "1000000000.01", "1,5")) {
+            assertEquals(
+                MaterialPrice.INVALID,
+                assertThrows<DomainError.Invalid>(text) { MaterialPrice.change(null, text, null, zone) }.message,
+            )
+        }
+        assertEquals("sem preço -> 1.50", MaterialPrice.audited(null, Money.of("1.5".toBigDecimal())))
+        assertEquals("35.90 -> 36.00", MaterialPrice.audited(stored, Money.of("36".toBigDecimal())))
+    }
+
+    /** Composição, decisão 6: o subproduto com ficha publicada tem o custo calculado e não aceita preço digitado. */
+    @Test fun aSubproductWithAPublishedSheetTakesNoTypedPrice() {
+        MaterialPrice.requireTypable(calculated = false)
+        val refused = assertThrows<DomainError.Conflict> { MaterialPrice.requireTypable(calculated = true) }
+        assertEquals("O custo deste subproduto é calculado pela ficha publicada; ele não aceita preço digitado", refused.message)
+    }
+
+    /**
+     * Correção 1 da Fase 2: o subproduto com ficha publicada tem o custo calculado em Custos; nenhum preço de Compras (o
+     * digitado antes da ficha ou o de uma compra) fica em uso para ele, e nem é lido.
+     */
+    @Test fun aSubproductWithAPublishedSheetHasACalculatedPriceInUse() {
+        val typed = PriceInUse(Money.of("44".toBigDecimal()), PriceSource.TYPED, LocalDate.parse("2026-12-07"))
+        assertEquals(PriceInUse(null, PriceSource.CALCULATED, null), MaterialPrice.inUse(calculated = true) { error("não lê") })
+        assertEquals(typed, MaterialPrice.inUse(calculated = false) { typed })
+        assertNull(MaterialPrice.inUse(calculated = false) { null })
+    }
+
+    /** Correção 1: repetir o preço digitado que já está em uso (mais recente que a última compra, ou sem compra) não grava. */
+    @Test fun repeatingThePriceInUseChangesNothing() {
+        assertNull(MaterialPrice.change(typed("35.90", "2026-12-07"), "35.9", purchases.first(), zone))
+        assertNull(MaterialPrice.change(typed("35.90", "2026-12-01"), "35.90", null, zone))
+    }
+
+    /** Correção 1: vale o mais recente; repetir o preço que uma compra posterior passou para trás grava de novo, e audita. */
+    @Test fun repeatingAPriceOvertakenByAPurchaseStoresItAgain() {
+        val overtaken = typed("35.90", "2026-12-01")
+        assertEquals(Money.of("35.9".toBigDecimal()), MaterialPrice.change(overtaken, "35.9", purchases.first(), zone))
+        assertEquals("35.90 -> 35.90", MaterialPrice.audited(overtaken, Money.of("35.9".toBigDecimal())))
+    }
+
+    /** Correção 1: digitado no dia da última compra é empate e vale a compra; repetir esse preço grava de novo. */
+    @Test fun repeatingAPriceTiedWithThePurchaseStoresItAgain() {
+        val tied = typed("35.90", "2026-12-05")
+        assertFalse(tied.prevailsOver(purchases.first(), zone))
+        assertEquals(Money.of("35.9".toBigDecimal()), MaterialPrice.change(tied, "35.90", purchases.first(), zone))
+    }
+
+    /**
+     * Composição, 1.3: o preço em uso, com a origem, segue a regra do mais recente contra a última compra (o método LAST):
+     * a compra vale o próprio preço por unidade, em reais, e a data dela; o digitado vale o dia em que foi digitado.
+     */
+    @Test fun thePriceInUseNamesItsSource() {
+        val last = purchases.first()
+        assertEquals(
+            PriceInUse(Money.of("14".toBigDecimal()), PriceSource.PURCHASE, LocalDate.parse("2026-12-05")),
+            PurchaseMath.inUse(last, null, zone),
+        )
+        val newer = typed("12.5", "2026-12-07")
+        assertEquals(
+            PriceInUse(Money.of("12.50".toBigDecimal()), PriceSource.TYPED, LocalDate.parse("2026-12-07")),
+            PurchaseMath.inUse(last, newer, zone),
+        )
+        assertEquals(
+            PriceInUse(Money.of("12.50".toBigDecimal()), PriceSource.TYPED, LocalDate.parse("2026-12-07")),
+            PurchaseMath.inUse(null, newer, zone),
+        )
+        assertEquals(PurchaseMath.inUse(last, null, zone), PurchaseMath.inUse(last, typed("12.5", "2026-12-05"), zone))
+        assertEquals(Money.of("3.33".toBigDecimal()), PurchaseMath.inUse(bought("2026-12-01", "3", "10"), null, zone)?.unitPrice)
+        assertNull(PurchaseMath.inUse(null, null, zone))
+        assertEquals(
+            """{"unitPrice":"12.50","source":"typed","date":"2026-12-07"}""",
+            json.writeValueAsString(PurchaseMath.inUse(null, newer, zone)),
+        )
     }
 
     /** Volta ao 10/10, 4.8: sem datas, o resumo vale o último ano até hoje; o período nunca passa de 1 ano. */

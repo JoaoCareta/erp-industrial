@@ -27,10 +27,11 @@ async function openProduct(draft: unknown, actions: Action[] = ["engineering.edi
     "catalog/unit": [unit],
     "products/kit/versions": [1],
     "products/kit/versions/1": { version: 1, product, sheet: published, parts: [], materials: [{ material, unit }] },
+    "products/kit/drafts/d1/preview": { materials: [], stageMinutes: {}, pending: [] },
   };
   const api = vi.fn(async (path: string, method?: string, data?: unknown) => {
     if (method === "DELETE") open = null;
-    if (method) {
+    if (method && method !== "GET") {
       write(path, method, data === undefined ? undefined : JSON.parse(toJson(data)));
       return { id: "d1", revision: 3 };
     }
@@ -48,7 +49,7 @@ test("o rascunho salvo volta depois de recarregar e continua na mesma revisão",
   const { write } = await openProduct(saved);
   fireEvent.click(button("Retomar rascunho"));
   expect(screen.getByDisplayValue("5")).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("Quantidade por produto", { exact: true }), { target: { value: "6" } });
+  fireEvent.change(screen.getByLabelText("Quantidade por kit", { exact: true }), { target: { value: "6" } });
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
   });

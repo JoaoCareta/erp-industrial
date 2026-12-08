@@ -15,6 +15,8 @@
 - [Rodada do painel geral da fábrica e da entrada de intermediários](plano-painel-geral-fabrica.md)
 - [Validação do ERP contra as células da planilha da fábrica](validacao-planilha-fabrica.md)
 - [Plano anterior e resultado das quatro entregas de 26/11](plano-quatro-entregas.md)
+- [Estoque de peças no Estoque: aba Peças para consulta e lançamento só de administradores](plano-estoque-de-pecas.md)
+- [Composição em camadas e custo calculado: matéria-prima → subproduto → peça → produto, com aviso de falta e baixa automática](plano-composicao-por-peca.md)
 - [Transferir e conferir os dados de uma instalação PostgreSQL no MariaDB](migracao-mariadb.md)
 - [Publicação na hospedagem da Mundo Eduk e deploy após merge](deploy.md)
 - [Versões e referências oficiais](versoes.md)

@@ -1,0 +1,216 @@
+package erp
+
+import erp.engineering.application.CatalogService
+import erp.engineering.application.SheetService
+import erp.engineering.domain.ItemInput
+import erp.engineering.domain.Kind
+import erp.engineering.domain.PieceLine
+import erp.engineering.domain.Sheet
+import erp.engineering.domain.StockOutput
+import erp.shared.kernel.Actor
+import erp.shared.kernel.GroupId
+import erp.stock.api.PartMoved
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.http.MediaType
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.context.event.ApplicationEvents
+import org.springframework.test.context.event.RecordApplicationEvents
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.put
+import org.springframework.test.web.servlet.request.RequestPostProcessor
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
+import java.util.UUID
+
+/** O estoque de peças no Estoque: saldo com a origem do físico, histórico por peça e lançamento só do administrador. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@RecordApplicationEvents
+class PartStockTest @Autowired constructor(
+    val mvc: MockMvc,
+    val db: JdbcTemplate,
+    val json: ObjectMapper,
+    val catalog: CatalogService,
+    val sheets: SheetService,
+) {
+    private val account = UUID.randomUUID()
+    private val group = "parts-group-$account"
+    private val plant = "parts-plant-$account"
+    private val issuer: String = System.getenv("OIDC_ISSUER")
+    private fun user(id: UUID) = jwt().jwt { it.subject(id.toString()).issuer(issuer) }
+    private val admin = user(account)
+
+    @BeforeEach fun factory() {
+        db.createGroup(group)
+        db.update("insert into plant(id,group_id,name) values(?,?,?)", plant, group, plant)
+        db.update(
+            "insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)",
+            account,
+            group,
+            issuer,
+            account.toString(),
+            "Direção de teste",
+        )
+        db.update("insert into assignment(group_id,account_id,role_id) values(?,?,'admin')", group, account)
+    }
+
+    private fun item(kind: Kind, name: String, category: UUID? = null, unit: UUID? = null): UUID = catalog.save(
+        GroupId(group),
+        kind,
+        ItemInput(UUID.randomUUID().toString(), name, "contagem", categoryId = category, unitId = unit),
+        null,
+    ).id
+    private val village by lazy { item(Kind.PRODUCT, "Vila Natalina 2") }
+    private val chalet by lazy { item(Kind.PART, "Chalé A Branca") }
+    private val parts = "/api/units/$plant/stock/parts"
+
+    /** Conta gerenciada da fábrica com as [keys] liberadas na unidade inteira. */
+    private fun person(vararg keys: String): RequestPostProcessor {
+        val id = UUID.randomUUID()
+        db.update("insert into account(id,group_id,issuer,subject,name) values(?,?,?,?,?)", id, group, issuer, id.toString(), "Pessoa")
+        db.update("insert into user_policy(plant_id,account_id) values(?,?)", plant, id)
+        for (key in keys) {
+            db.update("insert into person_rule(plant_id,account_id,permission_key,decision) values(?,?,?,'allow')", plant, id, key)
+        }
+        return user(id)
+    }
+
+    private fun put(path: String, body: Any? = null, status: Int = 200, actor: RequestPostProcessor = admin): JsonNode {
+        val response = mvc.put(path) {
+            with(actor)
+            if (body != null) {
+                contentType = MediaType.APPLICATION_JSON
+                content = json.writeValueAsString(body)
+            }
+        }.andReturn().response
+        assertEquals(status, response.status, response.contentAsString)
+        return json.readTree(response.contentAsString.ifEmpty { "null" })
+    }
+
+    private fun get(path: String, status: Int = 200, actor: RequestPostProcessor = admin): JsonNode {
+        val response = mvc.get(path) { with(actor) }.andReturn().response
+        assertEquals(status, response.status, response.contentAsString)
+        return json.readTree(response.contentAsString.ifEmpty { "null" })
+    }
+
+    private fun move(part: UUID, kind: String, n: Int, key: UUID = UUID.randomUUID(), origin: UUID? = null, status: Int = 200) =
+        put("$parts/$part/movements/$key", mapOf("kind" to kind, "quantity" to n, "reason" to "Contagem", "origin" to origin), status)
+
+    private fun balance(detail: JsonNode, vararg fields: String) = fields.map { detail[it].longValue() }
+
+    @Test fun onlyAdministratorsMovePartsAndStockReadersSeeThem() {
+        val opening = mapOf("kind" to "opening", "quantity" to 20, "reason" to "Contagem")
+        val path = "$parts/$chalet/movements/${UUID.randomUUID()}"
+        put(path, opening, 403, person("stock.open", "stock.write"))
+        put(path, opening, 403, person("planning.open", "planning.write"))
+        assertEquals(listOf(20L, 20L), balance(put(path, opening), "physical", "free"))
+        assertEquals(listOf(20L), balance(get("$parts/$chalet", actor = person("stock.open")), "physical"))
+        get("$parts/${UUID.randomUUID()}", 404)
+        put("$parts/${UUID.randomUUID()}/movements/${UUID.randomUUID()}", opening, 404)
+    }
+
+    private fun publish(product: UUID, perKit: Int, output: StockOutput? = null) {
+        val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(chalet, perKit, listOf("Corte"))), emptyList(), output))
+        sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"))
+    }
+
+    /**
+     * Foco de revisão 1: a desativada com movimento na fábrica fica, na lista e no detalhe, mesmo com o saldo zerado; a
+     * desativada sem movimento some; a ativa sem movimento entra com zero.
+     */
+    @Test fun listsEveryActivePartAndThoseWithStock() {
+        publish(village, 1)
+        val casinha = item(Kind.PART, "Casinha Branca")
+        val stocked = item(Kind.PART, "Beiral Antigo")
+        val emptied = item(Kind.PART, "Porta Antiga")
+        val gone = item(Kind.PART, "Telhado Antigo")
+        move(stocked, "opening", 5)
+        move(emptied, "opening", 5)
+        move(emptied, "loss", 5)
+        for (inactive in listOf(stocked, emptied, gone)) db.update("update item set active=false where id=?", inactive)
+        val rows = get(parts).toList()
+        assertEquals(listOf("Beiral Antigo", "Casinha Branca", "Chalé A Branca", "Porta Antiga"), rows.map { it["name"].stringValue() })
+        assertEquals(listOf(5L, 0L, 0L, 0L), rows.map { it["physical"].longValue() })
+        assertEquals(listOf(5L, 0L, 0L, 0L), rows.map { it["free"].longValue() })
+        assertEquals(casinha.toString(), rows[1]["partId"].stringValue())
+        assertTrue(rows[0]["usedIn"].isEmpty)
+        assertEquals(
+            listOf("Vila Natalina 2" to 1),
+            rows[2]["usedIn"].toList().map { it["productName"].stringValue() to it["perKit"].intValue() },
+        )
+        assertEquals(listOf(5L), balance(get("$parts/$stocked"), "physical"))
+        get(parts, 403, person("planning.open"))
+        assertEquals(4, get(parts, actor = person("stock.open")).size())
+    }
+
+    /** "Usada em" lê só a última versão publicada de cada produto ativo: o produto desativado e o que virou subproduto saem. */
+    @Test fun usedInKeepsOnlyTheLatestKitSheetOfActiveProducts() {
+        val old = item(Kind.PRODUCT, "Vila Natalina 1")
+        publish(village, 1)
+        publish(old, 2)
+        val usedIn = { get(parts).single()["usedIn"].toList().map { it["productName"].stringValue() } }
+        assertEquals(listOf("Vila Natalina 1", "Vila Natalina 2"), usedIn())
+        db.update("update item set active=false where id=?", old)
+        assertEquals(listOf("Vila Natalina 2"), usedIn())
+        val unit = item(Kind.UNIT, "Placa")
+        publish(village, 1, StockOutput(item(Kind.MATERIAL, "Placa de MDF", item(Kind.CATEGORY, "Madeira"), unit), unit))
+        assertEquals(emptyList<String>(), usedIn())
+        assertTrue(get("$parts/$chalet")["usedIn"].isEmpty)
+    }
+
+    @Test fun aPartDetailSplitsProducedAdjustedAndAssembled() {
+        val draft = sheets.create(GroupId(group), village, Sheet(listOf(PieceLine(chalet, 1, listOf("Corte", "Montagem"))), emptyList()))
+        sheets.publish(GroupId(group), village, draft.id, draft.revision, Actor("teste", "Engenharia"))
+        val id = UUID.randomUUID()
+        val order = "/api/units/$plant/production-orders/$id"
+        put(order, mapOf("productId" to village, "version" to 1, "quantity" to 30))
+        put("$order/release")
+        for (step in 0..1) put("$order/reports/${UUID.randomUUID()}", mapOf("pieceIndex" to 0, "stepIndex" to step, "quantity" to 30))
+        move(chalet, "opening", 20)
+        put("/api/units/$plant/planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 10))
+        // A montagem lançada à mão conta como montada, e o estorno dela devolve; o inventário fica em "ajustes".
+        move(chalet, "assembly", 4)
+        val mistake = UUID.randomUUID()
+        move(chalet, "assembly", 1, mistake)
+        move(chalet, "reversal", 1, origin = mistake)
+        val detail = get("$parts/$chalet")
+        assertEquals("Chalé A Branca", detail["name"].stringValue())
+        val usedIn = detail["usedIn"].toList().map { it["productName"].stringValue() to it["perKit"].intValue() }
+        assertEquals(listOf("Vila Natalina 2" to 1), usedIn)
+        val fields = arrayOf("produced", "adjusted", "assembled", "physical", "reserved", "free")
+        val (produced, adjusted, assembled, physical) = balance(detail, *fields)
+        assertEquals(listOf(30L, 20L, 4L, 46L, 10L, 36L), balance(detail, *fields))
+        assertEquals(physical, produced + adjusted - assembled)
+    }
+
+    @Test fun historyIsPagedAndMarksReversals() {
+        move(chalet, "opening", 12)
+        val reserve = UUID.randomUUID()
+        move(chalet, "reserve", 2, reserve)
+        move(chalet, "reversal", 2, origin = reserve)
+        val rows = get("$parts/$chalet")["history"]["items"].toList()
+        assertEquals(listOf("reversal", "reserve", "opening"), rows.map { it["kind"].stringValue() })
+        assertEquals(listOf(false, true, false), rows.map { it["reversed"].booleanValue() })
+        assertTrue(get("$parts/${item(Kind.PART, "Casinha Branca")}")["history"]["items"].isEmpty)
+        assertTrue(get("$parts/$chalet?after=2000-01-01T00:00~${UUID.randomUUID()}")["history"]["items"].isEmpty)
+        assertEquals(3, get("$parts/$chalet?after=2999-01-01T00:00~${UUID.randomUUID()}")["history"]["items"].size())
+        get("$parts/$chalet?after=x", 400)
+        // Um segundo estorno da mesma origem conflita.
+        move(chalet, "reversal", 2, origin = reserve, status = 409)
+    }
+
+    @Test fun replayingAMoveAnswersTheSameAndPublishesOnce(events: ApplicationEvents) {
+        val key = UUID.randomUUID()
+        val first = move(chalet, "opening", 5, key)
+        assertEquals(first, move(chalet, "opening", 5, key))
+        assertEquals(listOf(chalet), events.stream(PartMoved::class.java).map { it.partId }.toList())
+    }
+}

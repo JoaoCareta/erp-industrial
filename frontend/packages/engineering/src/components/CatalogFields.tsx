@@ -157,14 +157,15 @@ export function SaveFeedback({ feedback }: Readonly<{ feedback: Feedback }>) {
 export function useSaveFeedback() {
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [saving, setSaving] = useState(false);
-  const send = (request: Promise<unknown>, text: string, done: () => void) => {
+  /** [text] pode depender do que [request] devolve, como o aviso do preço gravado junto com o cadastro. */
+  const send = <T,>(request: Promise<T>, text: string | ((value: T) => string), done: () => void) => {
     setSaving(true);
     setFeedback(null);
     request
       .then(
-        () => {
+        (value) => {
           done();
-          setFeedback({ role: "status", text });
+          setFeedback({ role: "status", text: typeof text === "string" ? text : text(value) });
         },
         (error: Error) => setFeedback({ role: "alert", text: error.message }),
       )

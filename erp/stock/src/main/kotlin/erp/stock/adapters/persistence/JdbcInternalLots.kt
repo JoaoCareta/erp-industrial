@@ -2,6 +2,7 @@ package erp.stock.adapters.persistence
 
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.plain
@@ -65,15 +66,21 @@ class JdbcInternalLots(private val db: JdbcTemplate) : InternalLots {
         )
     }
 
-    override fun remaining(plant: PlantId, material: UUID): List<InternalLot> = db.query(
-        """select r.movement_id,r.accepted-coalesce((select sum(c.quantity) from internal_consumption c
-                where c.plant_id=r.plant_id and c.receipt_movement=r.movement_id),0) as remainder
-            from internal_receipt r join stock_movement m on m.plant_id=r.plant_id and m.request_id=r.movement_id
-            where r.plant_id=? and r.material_id=? having remainder>0 order by m.sequence_id""",
-        { row, _ -> InternalLot(row.getObject(1, UUID::class.java), Quantity.of(row.getBigDecimal(2))) },
-        plant.value,
-        material,
-    )
+    override fun remaining(plant: PlantId, materials: Collection<UUID>): Map<UUID, List<InternalLot>> =
+        materials.distinct().chunked(IN_CHUNK).flatMap { chunk ->
+            db.query(
+                """select r.material_id,r.movement_id,r.accepted-coalesce((select sum(c.quantity) from internal_consumption c
+                    where c.plant_id=r.plant_id and c.receipt_movement=r.movement_id),0) as remainder
+                from internal_receipt r join stock_movement m on m.plant_id=r.plant_id and m.request_id=r.movement_id
+                where r.plant_id=? and r.material_id in (${chunk.marks()}) having remainder>0 order by m.sequence_id""",
+                { row, _ ->
+                    row.getObject(1, UUID::class.java) to
+                        InternalLot(row.getObject(2, UUID::class.java), Quantity.of(row.getBigDecimal(3)))
+                },
+                plant.value,
+                *chunk.toTypedArray(),
+            )
+        }.groupBy({ it.first }, { it.second })
 
     override fun link(plant: PlantId, receipt: UUID, consumption: UUID, quantity: BigDecimal) {
         db.update(

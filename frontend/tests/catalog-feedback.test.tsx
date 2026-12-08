@@ -10,7 +10,7 @@ afterEach(cleanup);
 const unit = { id: "un", kind: "unit", value: { code: "UN", name: "Unidade", active: true, dimension: "contagem" } };
 const category = { id: "cat", kind: "category", value: { code: "CAT", name: "Chapas", active: true, dimension: "" } };
 const raw = { id: "mdf", code: "MDF", name: "Placa MDF", unitId: "un", unitCode: "UN", canReceive: true };
-const stockMaterial = { ...raw, category: "raw", parents: [], subproducts: [] };
+const stockMaterial = { ...raw, category: "raw", usedIn: [] };
 
 /** API em memória: o catálogo responde às leituras e `write` decide o resultado da gravação. */
 function catalogApi(write: (path: string, body: { code: string }) => unknown, materials = [stockMaterial]) {
@@ -81,6 +81,7 @@ test.each([
   ["Matéria-prima", "Cadastrar material", "material"],
   ["Subprodutos", "Cadastrar subproduto", "subproduct"],
   ["Produtos", "Cadastrar produto", "product"],
+  ["Peças", "Cadastrar peça", "part"],
 ])("a aba %s abre o cadastro da Engenharia com o tipo certo", async (tab, button, kind) => {
   renderWithPlant(<StockPage />, { api: catalogApi(() => ({})), actions: ["stock.read", "engineering.edit"] });
   await act(async () => {});
@@ -288,4 +289,110 @@ test("excluído pelo cadastro do estoque, o material sai do menu de materiais", 
   expect(screen.getByText("Cadastro excluído: PIN · Pinus")).toBeTruthy();
   const menu = screen.getByLabelText("Material") as HTMLSelectElement;
   expect([...menu.options].map((option) => option.value)).toEqual(["", "mdf"]);
+});
+
+/** Abre o cadastro de matéria-prima da Engenharia e preenche o material Pinus, na unidade UN. */
+async function newMaterial(api: ReturnType<typeof catalogApi>, actions: string[]) {
+  renderWithPlant(<EngineeringPage />, { api, actions: actions as never[] });
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Novo" }));
+  type("Tipo", "material");
+  type("Código", "PIN");
+  type("Descrição", "Pinus");
+  type("Família do material", "cat");
+}
+
+test("o preço por unidade vai para Compras na fábrica em uso, depois de salvar a matéria-prima", async () => {
+  const writes: [string, unknown][] = [];
+  const api = catalogApi((path, body) => {
+    writes.push([path, body]);
+    return path === "catalog/material"
+      ? { id: "pinus", kind: "material", value: body }
+      : { unitPrice: "12.50", source: "typed", date: "2026-12-08" };
+  });
+  await newMaterial(api, ["engineering.edit", "purchases.write"]);
+  expect(screen.getByLabelText("Preço por unidade (R$ por unidade)")).toBeTruthy();
+  type("Unidade de referência", "un");
+  type("Preço por unidade (R$ por UN)", "12,5");
+  await submit();
+  expect(writes.map(([path]) => path)).toEqual(["catalog/material", "purchases/prices/pinus"]);
+  expect(writes[1][1]).toEqual({ unitPrice: "12.5" });
+  expect(screen.getByText("Cadastro salvo: PIN · Pinus. Preço salvo.")).toBeTruthy();
+  expect((screen.getByLabelText("Preço por unidade (R$ por unidade)") as HTMLInputElement).value).toBe("");
+  type("Tipo", "subproduct");
+  expect(screen.queryByLabelText(/Preço por unidade/)).toBeNull();
+});
+
+test("se a compra do mesmo dia continua valendo, o cadastro diz isso junto com o salvo", async () => {
+  const api = catalogApi((path, body) =>
+    path === "catalog/material"
+      ? { id: "pinus", kind: "material", value: body }
+      : { unitPrice: "13.00", source: "purchase", date: "2026-12-07" },
+  );
+  await newMaterial(api, ["engineering.edit", "purchases.write"]);
+  type("Unidade de referência", "un");
+  type("Preço por unidade (R$ por UN)", "11");
+  await submit();
+  expect(
+    screen.getByText("Cadastro salvo: PIN · Pinus. Preço salvo, mas a compra de 07/12/2026 continua valendo."),
+  ).toBeTruthy();
+});
+
+test("em branco o preço fica como está em Compras, e quem não altera preços não vê o campo", async () => {
+  const paths: string[] = [];
+  const api = catalogApi((path, body) => {
+    paths.push(path);
+    return { id: "pinus", kind: "material", value: body };
+  });
+  await newMaterial(api, ["engineering.edit", "purchases.write"]);
+  type("Unidade de referência", "un");
+  await submit();
+  expect(paths).toEqual(["catalog/material"]);
+  cleanup();
+  await newMaterial(api, ["engineering.edit"]);
+  expect(screen.queryByLabelText(/Preço por unidade/)).toBeNull();
+});
+
+test("se Compras recusa o preço, o painel avisa que o cadastro foi salvo sem ele", async () => {
+  const api = catalogApi((path, body) => {
+    if (path.startsWith("purchases/")) throw new Error("Sem concessão na fábrica");
+    return { id: "pinus", kind: "material", value: body };
+  });
+  await newMaterial(api, ["engineering.edit", "purchases.write"]);
+  type("Unidade de referência", "un");
+  type("Preço por unidade (R$ por UN)", "12,5");
+  await submit();
+  expect(screen.getByRole("alert").textContent).toBe(
+    "Cadastro salvo, mas o preço não foi gravado: Sem concessão na fábrica. Informe o preço em Compras.",
+  );
+  expect((screen.getByLabelText("Código") as HTMLInputElement).value).toBe("");
+});
+
+test("o subproduto com ficha publicada não leva preço no cadastro: o aviso diz que o custo é calculado pela ficha", async () => {
+  const value = { code: "PBP", name: "Placa branca pintada", active: true, unitId: "un", isSubproduct: true };
+  const painted = { id: "pintada", kind: "material", value };
+  const loose = { id: "solta", kind: "material", value: { ...value, code: "PBS", name: "Placa sem ficha" } };
+  const api = vi.fn(async (path: string) => {
+    if (path === "catalog/unit") return [unit];
+    if (path === "catalog/material") return [painted, loose];
+    if (path === "subproducts/pintada/versions") return [1];
+    return [];
+  });
+  renderWithPlant(<EngineeringPage />, { api, actions: ["engineering.edit", "purchases.write"] });
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Novo" }));
+  type("Tipo", "subproduct");
+  fireEvent.click(screen.getByRole("button", { name: "PBP · Placa branca pintada" }));
+  const notice = "O custo deste subproduto é calculado pela ficha publicada; ele não aceita preço digitado.";
+  expect(await screen.findByText(notice)).toBeTruthy();
+  // Reclassificado como matéria-prima sem salvar, ele continua com a ficha publicada: o campo de preço não aparece.
+  type("Tipo", "material");
+  expect(screen.getByText(notice)).toBeTruthy();
+  expect(screen.queryByLabelText(/Preço por unidade/)).toBeNull();
+  type("Tipo", "subproduct");
+  fireEvent.click(screen.getByRole("button", { name: "PBS · Placa sem ficha" }));
+  await act(async () => {});
+  expect(screen.queryByText(notice)).toBeNull();
+  const reads = api.mock.calls.map(([path]) => path).filter((path) => path.startsWith("subproducts/"));
+  expect(new Set(reads)).toEqual(new Set(["subproducts/pintada/versions", "subproducts/solta/versions"]));
 });

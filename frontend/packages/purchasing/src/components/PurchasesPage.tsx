@@ -15,6 +15,7 @@ import {
   type PurchaseMaterial,
   type PurchaseSummary,
 } from "../api";
+import { MaterialPrice } from "./MaterialPrice";
 
 function PurchaseForm({ materials, done }: Readonly<{ materials: PurchaseMaterial[]; done: () => void }>) {
   const api = useApi();
@@ -104,24 +105,29 @@ function Row({ purchase: p, name, done }: Readonly<{ purchase: Purchase; name?: 
   );
 }
 
-/** Resumo do material filtrado. Relido a cada mudança de filtro e a cada registro. */
-function Summary({ filter, revision }: Readonly<{ filter: PurchaseFilter; revision: number }>) {
+/** Resumo do material filtrado, com o preço em uso. Relido a cada mudança de filtro e a cada registro. */
+function Summary({ filter, unit, revision }: Readonly<{ filter: PurchaseFilter; unit: string; revision: number }>) {
   const api = useApi();
   const summary = useRead<PurchaseSummary>(api, purchasePaths.summary(filter), revision);
   const s = summary.value;
   if (s === "error") return <ReadError retry={summary.reload} />;
   if (!s) return null;
   return (
-    <p>
-      Quantidade: {s.quantity}
+    <>
+      <p>
+        Quantidade: {s.quantity}
+        {s.amount != null && (
+          <>
+            {" "}
+            · Gasto: {money(s.amount)} · Último preço: {s.last == null ? "—" : money(s.last)} · Custo médio:{" "}
+            {s.average == null ? "—" : money(s.average)}
+          </>
+        )}
+      </p>
       {s.amount != null && (
-        <>
-          {" "}
-          · Gasto: {money(s.amount)} · Último preço: {s.last == null ? "—" : money(s.last)} · Custo médio:{" "}
-          {s.average == null ? "—" : money(s.average)}
-        </>
+        <MaterialPrice materialId={filter.material} unit={unit} price={s.priceInUse ?? null} saved={summary.refresh} />
       )}
-    </p>
+    </>
   );
 }
 
@@ -156,7 +162,13 @@ export function PurchasesPage({ purchaseId = "" }: Readonly<{ purchaseId?: strin
       <h2>Histórico de compras</h2>
       {selected && <button onClick={() => setSelected("")}>Ver todas as compras</button>}
       <Filters filter={filter} set={setFilter} materials={all} />
-      {filter.material && <Summary filter={{ ...filter, supplier }} revision={revision} />}
+      {filter.material && (
+        <Summary
+          filter={{ ...filter, supplier }}
+          unit={all.find((m) => m.id === filter.material)?.unitCode ?? ""}
+          revision={revision}
+        />
+      )}
       <ul>
         {history.items.map((p) => (
           <Row key={p.id} purchase={p} name={all.find((m) => m.id === p.materialId)?.name} done={reload} />

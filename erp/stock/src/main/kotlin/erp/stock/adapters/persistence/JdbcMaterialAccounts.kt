@@ -60,25 +60,13 @@ class JdbcMaterialAccounts(private val db: JdbcTemplate) : MaterialAccounts {
 
     override fun lockForReservation(plant: PlantId, materials: Collection<UUID>): Map<UUID, ReservableAccount> =
         materials.sorted().chunked(IN_CHUNK).flatMap { chunk ->
-            val marks = chunk.joinToString(",") { "?" }
             val units = db.query(
-                "select material_id,unit_id from stock_account where plant_id=? and material_id in ($marks) order by material_id for update",
+                "select material_id,unit_id from stock_account where plant_id=? and material_id in (${chunk.marks()}) order by material_id for update",
                 { row, _ -> row.getObject(1, UUID::class.java) to row.getObject(2, UUID::class.java) },
                 plant.value,
                 *chunk.toTypedArray(),
             )
-            val free = db.query(
-                """select material_id,sum(quantity) from (
-                    select material_id,quantity from stock_movement where plant_id=? and material_id in ($marks)
-                    union all
-                    select material_id,-(quantity - consumed - relinquished) from stock_reservation where plant_id=? and material_id in ($marks)
-                ) balance group by material_id""",
-                { row, _ -> row.getObject(1, UUID::class.java) to row.getBigDecimal(2) },
-                plant.value,
-                *chunk.toTypedArray(),
-                plant.value,
-                *chunk.toTypedArray(),
-            ).toMap()
+            val free = db.freeBalances(plant, chunk)
             units.map { (material, unit) -> material to ReservableAccount(unit, free[material] ?: BigDecimal.ZERO) }
         }.toMap()
 

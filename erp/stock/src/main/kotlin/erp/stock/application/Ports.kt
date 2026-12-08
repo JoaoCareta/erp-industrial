@@ -2,6 +2,7 @@ package erp.stock.application
 
 import erp.engineering.api.MaterialReference
 import erp.shared.kernel.Actor
+import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.stock.api.AssemblyEffect
 import erp.stock.api.InternalReceipt
@@ -10,10 +11,14 @@ import erp.stock.api.InternalUse
 import erp.stock.api.KitBalance
 import erp.stock.api.Movement
 import erp.stock.api.MovementKind
+import erp.stock.api.PartBalance
 import erp.stock.api.ReservationRelease
 import erp.stock.api.Separation
 import erp.stock.domain.InternalLot
 import erp.stock.domain.LedgerEntry
+import erp.stock.domain.PartEntry
+import erp.stock.domain.PartEvent
+import erp.stock.domain.PartMoveTotal
 import erp.stock.domain.ReservableAccount
 import erp.stock.domain.StockAccount
 import java.math.BigDecimal
@@ -72,13 +77,6 @@ interface MaterialAccounts {
     fun append(movement: NewMovement)
 }
 
-/** Custo unitário do inventário inicial, guardado na conta do material; quem grava já travou a conta. */
-interface OpeningCostRepository {
-    fun stored(plant: PlantId, materials: Collection<UUID>): Map<UUID, BigDecimal>
-
-    fun store(plant: PlantId, material: UUID, cost: BigDecimal)
-}
-
 data class LedgerTotals(val physical: BigDecimal, val consumed: BigDecimal, val firstConsumptionAt: Instant?)
 
 interface MaterialWindows {
@@ -87,6 +85,9 @@ interface MaterialWindows {
 
     /** Com [material], só as reservas dele. */
     fun reservedByMaterial(plant: PlantId, material: UUID? = null): Map<UUID, BigDecimal>
+
+    /** O saldo livre (físico menos reservado) dos materiais entre [materials] que têm movimento ou reserva na fábrica. */
+    fun free(plant: PlantId, materials: Collection<UUID>): Map<UUID, BigDecimal>
 }
 
 interface Reservations {
@@ -96,6 +97,15 @@ interface Reservations {
     fun consume(plant: PlantId, material: UUID, order: UUID, quantity: BigDecimal): Boolean
 
     fun relinquishRemaining(plant: PlantId, material: UUID, order: UUID)
+
+    /** O que resta da reserva da OS [order] em cada um dos [materials] (o reservado menos o baixado e o devolvido), em lotes. */
+    fun left(plant: PlantId, order: UUID, materials: Collection<UUID>): Map<UUID, BigDecimal>
+
+    /** Acrescenta [quantity] à reserva da OS no material, criando-a quando a liberação não reservou nada dele (composição, 5.7). */
+    fun add(plant: PlantId, material: UUID, order: UUID, quantity: BigDecimal)
+
+    /** O total já reservado de cada material de cada OS entre [orders], em lotes. */
+    fun totals(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, BigDecimal>>
 }
 
 interface InternalLots {
@@ -105,7 +115,10 @@ interface InternalLots {
 
     fun record(plant: PlantId, receiving: InternalReceiving, movement: UUID?, actor: Actor, actorName: String, at: LocalDateTime)
 
-    fun remaining(plant: PlantId, material: UUID): List<InternalLot>
+    fun remaining(plant: PlantId, material: UUID): List<InternalLot> = remaining(plant, listOf(material))[material].orEmpty()
+
+    /** O que resta de cada entrada interna de cada um dos [materials], em lotes, na ordem física do extrato. */
+    fun remaining(plant: PlantId, materials: Collection<UUID>): Map<UUID, List<InternalLot>>
 
     fun link(plant: PlantId, receipt: UUID, consumption: UUID, quantity: BigDecimal)
 
@@ -170,4 +183,21 @@ interface Separations {
     fun assigned(plant: PlantId, order: UUID, receipt: UUID): Map<UUID, Int>
 
     fun assign(plant: PlantId, order: UUID, separation: UUID, receipt: UUID, quantity: Int)
+}
+
+/** Lançamentos manuais de peças; quem grava já travou a conta da peça. */
+interface PieceMovements {
+    /** O movimento com [id] (repetição) e todos os da peça [part]: o que o [erp.stock.domain.PartLedger] confere. */
+    fun forMove(plant: PlantId, id: UUID, part: UUID): List<PartEvent>
+
+    /** Histórico da peça [part], do mais novo para o mais antigo. */
+    fun page(plant: PlantId, part: UUID, cursor: String?): Page<PartEntry>
+
+    /** O saldo manual de cada peça; com [parts], só delas. */
+    fun totals(plant: PlantId, parts: Set<UUID>? = null): Map<UUID, PartBalance>
+
+    /** Os lançamentos da peça [part] somados por tipo e, no estorno, pelo tipo da origem. */
+    fun byKind(plant: PlantId, part: UUID): List<PartMoveTotal>
+
+    fun insert(plant: PlantId, event: PartEvent, actor: Actor)
 }

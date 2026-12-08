@@ -2,22 +2,18 @@ package erp.planning.application
 
 import erp.engineering.api.ProductionCatalog
 import erp.engineering.api.ProductionSheet
+import erp.engineering.api.PublishedProduct
 import erp.planning.api.AssemblyOption
 import erp.planning.api.PlanningQueries
 import erp.planning.api.PlanningWeek
 import erp.planning.domain.Capacity
-import erp.planning.domain.KitPart
-import erp.planning.domain.PartBalance
-import erp.planning.domain.PartEntry
-import erp.planning.domain.PartEvent
 import erp.planning.domain.capacity
-import erp.production.api.ProductionOrders
-import erp.shared.kernel.Actor
+import erp.planning.domain.kitParts
+import erp.planning.domain.kitProducts
 import erp.shared.kernel.GroupId
-import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
-import erp.stock.api.AssemblyStock
 import erp.stock.api.MaterialBalances
+import erp.stock.api.PartStock
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
@@ -26,29 +22,14 @@ import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
-interface PieceMovements {
-    /** O movimento com [id] (repetição) e todos os da peça [part]: o que o [erp.planning.domain.PartLedger] confere. */
-    fun forMove(plant: PlantId, id: UUID, part: UUID): List<PartEvent>
-
-    /** Histórico do mais novo para o mais antigo, só das peças em [parts] quando informadas. */
-    fun page(plant: PlantId, parts: Set<UUID>?, cursor: String?): Page<PartEntry>
-
-    /** O saldo manual de cada peça; com [parts], só delas. */
-    fun totals(plant: PlantId, parts: Set<UUID>? = null): Map<UUID, PartBalance>
-
-    fun insert(plant: PlantId, event: PartEvent, actor: Actor)
-}
-
 private val WEEK = Duration.ofHours(168)
 
-/** Saldos de peças, capacidade de montagem e consumo semanal de materiais. */
+/** Capacidade de montagem com o saldo de peças do Estoque e consumo semanal de materiais. */
 @Service
 class PartPlanning(
     private val sheets: ProductionCatalog,
-    private val orders: ProductionOrders,
-    private val assembly: AssemblyStock,
+    private val partStock: PartStock,
     private val materials: MaterialBalances,
-    private val movements: PieceMovements,
     private val clock: Clock,
 ) : PlanningQueries {
     override fun week(group: GroupId, plant: PlantId): PlanningWeek = week(group, plant, Instant.now(clock))
@@ -60,17 +41,16 @@ class PartPlanning(
         return PlanningWeek(at, usage.rows, usage.firstConsumptionAt?.plus(WEEK))
     }
 
-    /** O saldo de cada peça ([PartBalance.of]); com [parts], só o delas, com os movimentos e as separações lidos só delas. */
-    fun balances(group: GroupId, plant: PlantId, parts: Set<UUID>? = null): Map<UUID, PartBalance> =
-        PartBalance.all(orders.completedParts(group, plant), movements.totals(plant, parts), assembly.effects(plant, parts), parts)
+    /** As fichas publicadas que montam kits (composição, 6.1: a do subproduto fica de fora). */
+    fun products(group: GroupId): List<PublishedProduct> = kitProducts(sheets.products(group))
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun capacity(group: GroupId, plant: PlantId, product: UUID, version: Int): Capacity =
-        capacity(sheets.sheet(group, product, version).parts(), balances(group, plant))
+        capacity(sheets.sheet(group, product, version).parts(), partStock.balances(group, plant))
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun assembly(group: GroupId, plant: PlantId): List<AssemblyOption> {
-        val balances = balances(group, plant)
+        val balances = partStock.balances(group, plant)
         return sheets.kitSheets(group).map { sheet ->
             val capacity = capacity(sheet.parts(), balances)
             AssemblyOption(
@@ -83,5 +63,5 @@ class PartPlanning(
         }.sortedWith(compareBy({ it.productName }, { it.productId }, { -it.version }))
     }
 
-    private fun ProductionSheet.parts() = pieces.map { KitPart(checkNotNull(it.partId), it.name, it.perKit) }
+    private fun ProductionSheet.parts() = kitParts(pieces)
 }

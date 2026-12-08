@@ -23,16 +23,12 @@ export type ReplenishmentResult = {
 
 export const planningPaths = {
   products: "planning/products",
-  movements: "planning/movements",
   weekly: "planning/weekly",
   stockMaterials: "stock/materials",
   capacity: (productId: string, version: string) => sheet(productId, version) + "/capacity",
   orders: (productId: string, version: string) => sheet(productId, version) + "/orders",
   replenishment: (query: URLSearchParams) => "planning/replenishment?" + query,
 };
-
-export const movePieces = (api: ApiClient, id: string, body: unknown) =>
-  api(urlPath("planning", "movements", id), "PUT", body);
 
 export const separate = (api: ApiClient, orderId: string, id: string, quantity: number) =>
   api(urlPath("planning", "orders", orderId, "separations", id), "PUT", { quantity });

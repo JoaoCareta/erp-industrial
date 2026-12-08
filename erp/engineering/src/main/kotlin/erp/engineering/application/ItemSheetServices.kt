@@ -1,0 +1,126 @@
+package erp.engineering.application
+
+import erp.access.api.AccountNames
+import erp.access.api.RecordScope
+import erp.engineering.domain.Item
+import erp.engineering.domain.ItemDraft
+import erp.engineering.domain.PartSheet
+import erp.engineering.domain.PartSnapshot
+import erp.engineering.domain.SubproductSheet
+import erp.engineering.domain.SubproductSnapshot
+import erp.engineering.domain.asPart
+import erp.engineering.domain.asSubproduct
+import erp.shared.kernel.Actor
+import erp.shared.kernel.CatalogChanged
+import erp.shared.kernel.GroupId
+import erp.shared.kernel.notFound
+import org.springframework.context.ApplicationEventPublisher
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
+
+/**
+ * Rascunhos e publicações da ficha de um cadastro que não é produto ([S], com a cópia publicada [P]), com a revisão e a
+ * numeração da ficha do produto. Criar, editar e publicar tomam primeiro a trava do catálogo do grupo, a mesma de excluir
+ * um cadastro e de publicar a ficha do produto: o insumo citado não sai do cadastro no meio. Os métodos são `open` para o
+ * proxy do Spring alcançá-los nas subclasses.
+ */
+abstract class ItemSheetService<S, P>(
+    private val sheets: SheetRepository,
+    private val drafts: ItemSheetRepository<S, P>,
+    private val accounts: AccountNames,
+    private val events: ApplicationEventPublisher,
+) {
+    /** O cadastro dono da ficha; o de outro tipo, ou fora do grupo, está ausente. */
+    protected abstract fun owner(group: GroupId, id: UUID): Item
+
+    /** A cópia que [sheet] publicaria no cadastro [owner], conferida com os cadastros de hoje. */
+    protected abstract fun snapshot(group: GroupId, owner: UUID, sheet: S): P
+
+    private fun lockDraft(owner: UUID, id: UUID) = drafts.lockDraft(owner, id) ?: notFound("Rascunho ausente")
+
+    @Transactional
+    open fun create(group: GroupId, owner: UUID, sheet: S): ItemDraft<S> {
+        sheets.lockCatalog(group)
+        snapshot(group, owner, sheet)
+        return ItemDraft(UUID.randomUUID(), 1, sheet).also { drafts.insertDraft(it, owner) }
+    }
+
+    @Transactional
+    open fun edit(group: GroupId, owner: UUID, id: UUID, revision: Int, sheet: S): ItemDraft<S> {
+        sheets.lockCatalog(group)
+        owner(group, owner)
+        val next = lockDraft(owner, id).edit(revision, sheets.publishedVersion(id) != null, sheet)
+        snapshot(group, owner, sheet)
+        drafts.updateDraft(next)
+        return next
+    }
+
+    /** Rascunho em aberto mais recente do cadastro, para a tela retomar a edição. */
+    open fun openDraft(group: GroupId, owner: UUID): ItemDraft<S>? {
+        owner(group, owner)
+        return drafts.openDraft(owner)
+    }
+
+    /** Publicar de novo o mesmo rascunho devolve a versão já gravada, como na ficha do produto. */
+    @Transactional
+    open fun publish(group: GroupId, owner: UUID, id: UUID, revision: Int, actor: Actor, authorName: String? = null): Int {
+        sheets.lockCatalog(group)
+        owner(group, owner)
+        val draft = lockDraft(owner, id)
+        draft.requireRevision(revision)
+        sheets.publishedVersion(id)?.let { return it }
+        val snapshot = snapshot(group, owner, draft.sheet)
+        val version = sheets.nextVersion(owner)
+        drafts.publish(owner, version, id, PublicationAuthor(actor.subject, actor.issuer, authorName), snapshot)
+        events.publishEvent(CatalogChanged(group))
+        return version
+    }
+
+    /** A cópia que o rascunho salvo [id] publicaria agora, conferida com os cadastros de hoje, para Custos antes de publicar. */
+    open fun draftSnapshot(group: GroupId, owner: UUID, id: UUID): P {
+        owner(group, owner)
+        val draft = drafts.draft(owner, id) ?: notFound("Rascunho ausente")
+        return snapshot(group, owner, draft.sheet)
+    }
+
+    open fun versions(group: GroupId, owner: UUID) = drafts.versions(group, owner)
+
+    open fun publishedVersion(scope: RecordScope, owner: UUID, version: Int): PublishedVersion =
+        accounts.published(scope, drafts.publication(scope.group, owner, version) ?: notFound("Versão publicada ausente"))
+}
+
+/** Ficha do subproduto (composição, decisão 3): só o material classificado como subproduto, feito só de matéria-prima. */
+@Service
+class SubproductSheetService(
+    sheets: SheetRepository,
+    subproducts: SubproductSheetRepository,
+    private val catalog: CatalogService,
+    private val materials: MaterialReferenceRepository,
+    accounts: AccountNames,
+    events: ApplicationEventPublisher,
+) : ItemSheetService<SubproductSheet, SubproductSnapshot>(sheets, subproducts, accounts, events) {
+    override fun owner(group: GroupId, id: UUID): Item = catalog.found(group, setOf(id))[id].asSubproduct()
+
+    override fun snapshot(group: GroupId, owner: UUID, sheet: SubproductSheet): SubproductSnapshot {
+        val found = catalog.cited(group, sheet.references() + owner)
+        return SubproductSnapshot.of(found[owner].asSubproduct(), sheet, found, materials.subproducts(group))
+    }
+}
+
+/** Ficha da peça (composição, decisão 1): só o cadastro de peça, com matérias-primas e subprodutos como insumos. */
+@Service
+class PartSheetService(
+    sheets: SheetRepository,
+    parts: PartSheetRepository,
+    private val catalog: CatalogService,
+    accounts: AccountNames,
+    events: ApplicationEventPublisher,
+) : ItemSheetService<PartSheet, PartSnapshot>(sheets, parts, accounts, events) {
+    override fun owner(group: GroupId, id: UUID): Item = catalog.found(group, setOf(id))[id].asPart()
+
+    override fun snapshot(group: GroupId, owner: UUID, sheet: PartSheet): PartSnapshot {
+        val found = catalog.cited(group, sheet.references() + owner)
+        return PartSnapshot.of(found[owner].asPart(), sheet, found)
+    }
+}
