@@ -385,6 +385,8 @@ flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|5|V5__sal
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|6|V6__purchasing_add_material_price.sql|1472889695
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|7|V7__purchasing_copy_opening_cost.sql|308510280
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|8|V8__production_add_order_shortage.sql|-1550150283
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|9|V9__production_allow_signed_material_adjustment.sql|1573954213
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|10|V10__stock_allow_one_consumption_per_material_of_report.sql|940824427
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|-1468979332
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|2|V2__demo_remove_orders_report.sql|-1356965143
@@ -680,6 +682,7 @@ class|erp.engineering.api.MaterialReference
 class|erp.engineering.api.ProductionCatalog
 class|erp.engineering.api.ProductionSheet
 class|erp.engineering.api.PublishedCut
+class|erp.engineering.api.PublishedInput
 class|erp.engineering.api.PublishedOutput
 class|erp.engineering.api.PublishedPiece
 class|erp.engineering.api.PublishedProduct
@@ -868,6 +871,7 @@ class|erp.production.api.OrderPiece
 class|erp.production.api.OrderReleased
 class|erp.production.api.OrderStatus
 class|erp.production.api.OrderView
+class|erp.production.api.PieceInput
 class|erp.production.api.PieceProgress
 class|erp.production.api.PreviewField
 class|erp.production.api.ProductionOrders
@@ -913,6 +917,7 @@ class|erp.production.domain.KitRecount
 class|erp.production.domain.KitRecount$Companion
 class|erp.production.domain.MaterialNeed
 class|erp.production.domain.MaterialNeed$Companion
+class|erp.production.domain.MaterialUse
 class|erp.production.domain.ProductionOrder
 class|erp.production.domain.ProductionOrder$Companion
 class|erp.production.domain.ProductionOrderKt
@@ -1120,6 +1125,7 @@ class|erp.stock.application.AssemblyStockService
 class|erp.stock.application.FinishedAccounts
 class|erp.stock.application.FinishedStockService
 class|erp.stock.application.InternalLots
+class|erp.stock.application.InternalLots$DefaultImpls
 class|erp.stock.application.InternalStockService
 class|erp.stock.application.InventoryMaterial
 class|erp.stock.application.InventoryProduct
@@ -1171,14 +1177,17 @@ class|erp.stock.domain.PartsKt$partUses$$inlined$thenBy$1
 class|erp.stock.domain.Posting
 class|erp.stock.domain.Posting$Incoming
 class|erp.stock.domain.Posting$Reversal
+class|erp.stock.domain.ReportDebit
 class|erp.stock.domain.ReservableAccount
 class|erp.stock.domain.ReservableAccountKt
+class|erp.stock.domain.ReservableAccountKt$consumable$$inlined$sortedBy$1
 class|erp.stock.domain.ReservableAccountKt$reservable$$inlined$sortedBy$1
-class|erp.stock.domain.ReservableAccountKt$reservable$reserved$2$2
+class|erp.stock.domain.ReservableAccountKt$reservable$reserved$2$1
 class|erp.stock.domain.ShortageCover
 class|erp.stock.domain.StockAccount
 resource|application.properties|9d0cb91c093bda22835f7aed18ea0106fc05c4bed4be30b980cafb26519f907c
 resource|db/callback/beforeEachMigrate.sql|a9077d6db1b7f2e37fbd4be56dcbcdd988f595d47a5fe73442690897c70819b0
+resource|db/erp/V10__stock_allow_one_consumption_per_material_of_report.sql|d0b9cb4e6f08f1df3edf24fda68ff42ef0f03f701eb88cea13de3b98eec289ac
 resource|db/erp/V1__erp_baseline_tables.sql|a84df6a9523b1597b395783a5ab504d0881b493f3364dae472c181c0e26843ab
 resource|db/erp/V2__erp_baseline_views.sql|b5c74b745837ff39b9408ad322655b6362191cc89a808d839b3e0cf10b2e9f70
 resource|db/erp/V3__erp_baseline_triggers.sql|b0e7f6cdaa8a87d3c4e991266021edcebfdb2e0ba323b828ca1dfd9088c68003
@@ -1187,6 +1196,7 @@ resource|db/erp/V5__sales_shift_event_without_cancelled_sales.sql|bbdb9c7967ff4e
 resource|db/erp/V6__purchasing_add_material_price.sql|4a45b354a89544644e13e93e88b4b0c1364d2ab6a336b334b5be6b05bdc3d50f
 resource|db/erp/V7__purchasing_copy_opening_cost.sql|3b2f4ecaa447a5d86b0df5b68c22e3cbf6582ffbe7dfc7f72c8a19012e4e7295
 resource|db/erp/V8__production_add_order_shortage.sql|664dc51ac7963cd68ee6ca1f1b4c816f0936f3de2f4e08b69dfe77f9e385276e
+resource|db/erp/V9__production_allow_signed_material_adjustment.sql|866df2ae9c00a2d5f35c009d5050114a2903d1bead10b361f2e914b4f5ca2852
 resource|db/platform/V1__platform_baseline_tables.sql|6ac6eb890aa8c08fb080e9ac7925fa404cd6af154f2889f96fe96193adbb49a4
 resource|db/platform/V2__platform_baseline_views.sql|e05595a9e53c7fc91b1bd3ff7ff940bf89ce4fd7459146ceaef6d920a7e3994d
 resource|db/platform/V3__platform_baseline_triggers.sql|dde55d12abc959baad415aea312f3bae550a9809890c6dc9ae6d8474836d7419

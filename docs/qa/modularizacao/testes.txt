@@ -171,6 +171,10 @@ integration|erp.MaterialPriceTest#competingEqualPricesAuditOnce
 integration|erp.MaterialPriceTest#onlyWhoSeesPricesChangesThem
 integration|erp.MaterialPriceTest#theOpeningCostBecomesATypedPriceOlderThanEveryPurchase
 integration|erp.MaterialPriceTest#thePriceInUseFollowsTheNewestOfTheLastPurchaseAndTheTypedPrice
+integration|erp.MaterialUseFlowTest#eachReportConsumesTheInputsOfItsStepFromTheReservation
+integration|erp.MaterialUseFlowTest#theOperatorAdjustsTheAutomaticUseWithALeftoverOrALoss
+integration|erp.MaterialUseFlowTest#theOrderCopiesTheInputsOfEachPartWithTheirStep
+integration|erp.MaterialUseFlowTest#withoutReservationNorFreeBalanceTheReportIsRefusedWithWhatIsMissing
 integration|erp.OrderShortageFlowTest#releasingAnywayReservesWhatIsFreeAndShowsTheShortage
 integration|erp.OrderShortageFlowTest#theOrderNeedsTheCuttingPlateByWholeCut
 integration|erp.OrderShortageFlowTest#theOrderReleasedWithShortageReservesWhatArrivesOldestFirst
@@ -286,6 +290,7 @@ integration|erp.ProductionOrderTest#repeatedRecountsUseTheEffectiveRevisionAndPr
 integration|erp.ProductionOrderTest#replenishmentCountsActualConsumptionInTheSelectedInterval
 integration|erp.ProductionOrderTest#replenishmentWithoutOffsetUsesTheFactoryCalendar
 integration|erp.ProductionOrderTest#reportsOnlyAvailablePiecesInTheirPublishedRoute
+integration|erp.ProductionOrderTest#reportsRacingForTheLastFreePlateNeverOverdraw
 integration|erp.ProductionOrderTest#returnedIntermediateCreditsSixExactlyOnceAndLossCreditsNothing
 integration|erp.ProductionOrderTest#returnsStayWithinEachDispatchAndOnlyGoodKitsCanBeSoldAgain
 integration|erp.ProductionOrderTest#returnsToSupplierLedgerLeaveFortyPiecesOutstanding
@@ -690,6 +695,7 @@ ui|tests/item-photo.test.tsx#a foto salva que não carrega oferece Tentar novame
 ui|tests/item-photo.test.tsx#descarta a leitura com erro sem reenviar a seleção anterior
 ui|tests/item-photo.test.tsx#mostra a foto, preserva ao salvar dados e remove somente por ação explícita
 ui|tests/item-photo.test.tsx#valida formato e tamanho e envia a nova foto junto com o cadastro
+ui|tests/kanban.test.tsx#UI-KAN ajuste de sobra envia a quantidade negativa
 ui|tests/kanban.test.tsx#UI-KAN corte da Casinha Branca consome 12 placas e libera peças para limpeza
 ui|tests/kanban.test.tsx#a perda de acesso à etapa entre a lista e o detalhe permite voltar ao quadro
 ui|tests/kanban.test.tsx#a perda de acesso à peça entre a lista e o detalhe permite voltar ao quadro
@@ -717,6 +723,8 @@ ui|tests/lint-rules.test.ts#lint do front > reprova o ! de não nulo também em 
 ui|tests/lint-rules.test.ts#lint do front > reprova soma, desconto e texto de dinheiro montados fora de @erp/shared
 ui|tests/material-preview.test.tsx#abre e corrige o arquivo de prévia
 ui|tests/material-preview.test.tsx#prévia de materiais por linha
+ui|tests/material-totals.test.tsx#a OS antiga mostra só o consumo apontado
+ui|tests/material-totals.test.tsx#a OS mostra a baixa automática e o ajuste em separado
 ui|tests/new-unit-dialog.test.tsx#Esc tira o foco do ⓘ da família, e as outras teclas não
 ui|tests/new-unit-dialog.test.tsx#no modo estrito a janela abre uma vez só e, sem unidades, diz que não há nenhuma
 ui|tests/new-unit-dialog.test.tsx#o erro do servidor fica na janela e Cancelar fecha sem escolher unidade
@@ -727,6 +735,7 @@ ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > D5: depend�
 ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > aceita o grafo válido
 ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > o contexto exporta só o index.ts, com o nome da pasta
 ui|tests/package-graph.test.ts#pacotes do front > seguem D1 a D5
+ui|tests/production-intents.test.ts#apontamento offline aceita ajuste de sobra negativo
 ui|tests/production-intents.test.ts#apontamento offline aceita só perda e recusa contagens vazias ou negativas
 ui|tests/production.test.tsx#UI-OS conferir 30 kits e retomar a entrada após perder a resposta
 ui|tests/production.test.tsx#UI-OS criar e liberar a ordem de 100 kits confirma a reserva de 30 placas
@@ -982,6 +991,7 @@ unit|erp.FoundationRulesTest#applicationClockIsUtc
 unit|erp.FoundationRulesTest#clientAddressIsTheCurrentRequestAddressUpTo45Characters
 unit|erp.FoundationRulesTest#positiveDecimalsRejectZero
 unit|erp.FoundationRulesTest#requestsWithoutTokenAreForbidden
+unit|erp.FoundationRulesTest#signedDecimalsKeepTheSignAndRejectZero
 unit|erp.FoundationRulesTest#unavailableDependencyAnswers503WithMessage
 unit|erp.KernelInputsTest#aCeilingIsWrittenInBillions
 unit|erp.KernelInputsTest#aPeriodStartsNoLaterThanItEnds
@@ -1009,6 +1019,11 @@ unit|erp.KernelValuesTest#wholeDivisionRoundsHalfAwayFromZero
 unit|erp.KitCostTest#theKitOfThePlanCostsFiveReaisAndFourteenCents
 unit|erp.KitCostTest#theLaborOfThePartsCountsInTheKitStages
 unit|erp.KitCostTest#theSimulationSumsTheKitMaterialsWithFullPrecision
+unit|erp.MaterialUseTest#anOldOrderWithoutInputsKeepsTheInformedConsumption
+unit|erp.MaterialUseTest#eachInputLeavesOnlyAtItsStepForTheDoneAndLostPieces
+unit|erp.MaterialUseTest#theAdjustmentAddsALossOrSubtractsALeftoverUpToTheAutomaticUse
+unit|erp.MaterialUseTest#theCuttingPlateLeavesByWholeCutAsTheCutsAreReported
+unit|erp.MaterialUseTest#theOrderShowsTheAutomaticUseAndTheAdjustmentsApart
 unit|erp.MigrationsTest#platformFirstAndOnlyItRefusesAnUnknownDatabase
 unit|erp.MigrationsTest#twoModulesWithTheSameKeyAreRefused
 unit|erp.OutsourcingRulesTest#aRepeatedDispatchMustCarryTheSameData
@@ -1060,6 +1075,7 @@ unit|erp.PhotoContentTest#sizeIsLimitedTo512KiBIncludingTheLastByte
 unit|erp.PhotoContentTest#unreadableContentIsRejected
 unit|erp.ProductOfPartsTest#aCycleCountsTheInputsOfTheParts
 unit|erp.ProductOfPartsTest#aPartWithoutPublishedSheetRefusesThePublication
+unit|erp.ProductOfPartsTest#eachPartTellsTheOrderWhatItConsumesAtWhichStep
 unit|erp.ProductOfPartsTest#theDraftPreviewLeavesOutThePartsWithoutPublishedSheet
 unit|erp.ProductOfPartsTest#theKitTellsWhichMaterialIsTheCuttingPlateOfEachPart
 unit|erp.ProductOfPartsTest#theOldFormatLineKeepsItsRouteBesideAPartOfItsSheet
@@ -1207,6 +1223,8 @@ unit|erp.stock.domain.PartStockRulesTest#partUsesKeepTheLatestVersionOfEachProdu
 unit|erp.stock.domain.PartStockRulesTest#pieceMovesExplainWhichBalanceIsMissing
 unit|erp.stock.domain.PartStockRulesTest#replaysAndReversalsAreExact
 unit|erp.stock.domain.PartStockRulesTest#theBalancesJoinEveryReading
+unit|erp.stock.domain.ReportDebitTest#theReservationGoesFirstAndTheFreeBalanceTakesWhatPassesIt
+unit|erp.stock.domain.ReportDebitTest#withoutReservationNorFreeBalanceTheReportIsRefusedWithWhatIsMissing
 unit|erp.stock.domain.ShortageCoverTest#nothingIsCoveredWithoutFreeBalanceAccountOrTheSameUnit
 unit|erp.stock.domain.ShortageCoverTest#theCoverNeverGoesBeyondTheShortageNorTheFreeBalance
 unit|erp.stock.domain.ShortageCoverTest#theOldestOrderIsCoveredFirstAndTheNewestTakesWhatIsLeft
