@@ -71,6 +71,8 @@ data class OrderView(
     /** A OS aparece recortada pelos setores da pessoa: sem materiais, encerramento e intermediário. */
     @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val partial: Boolean = false,
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val canSeeInternalCosts: Boolean? = null,
+    /** O que faltou quando a OS foi liberada mesmo assim (composição, 5.5a); vazia sem falta. */
+    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val shortages: List<MaterialShortage> = emptyList(),
 )
 
 data class Consumption(val materialId: UUID, val quantity: Quantity)

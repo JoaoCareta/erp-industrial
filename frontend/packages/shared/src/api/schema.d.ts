@@ -1668,7 +1668,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Liberar a ordem e reservar todos os materiais em uma transação, com production.read e production.release. Repetir conserva a reserva. */
+        /** Liberar a ordem e reservar todos os materiais em uma transação, com production.read e production.release. Sem saldo bastante, recusa dizendo o que falta; com withShortage ("Liberar mesmo assim"), reserva o disponível de cada material e grava a falta na OS. Repetir conserva a reserva. */
         put: {
             parameters: {
                 query?: never;
@@ -1679,7 +1679,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ReleaseOrder"];
+                };
+            };
             responses: {
                 /** @description Operação confirmada */
                 200: {
@@ -1718,7 +1722,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Saldo, unidade ou precisão incompatível com a reserva solicitada */
+                /** @description Saldo, unidade ou precisão incompatível com a reserva solicitada; a mensagem diz o que falta de cada material */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -9937,6 +9941,21 @@ export interface components {
             /** Format: int32 */
             quantity: number;
         };
+        ReleaseOrder: {
+            /**
+             * @description Liberar mesmo assim: reserva o disponível de cada material e grava a falta na OS.
+             * @default false
+             */
+            withShortage: boolean;
+        };
+        MaterialShortage: {
+            /** Format: uuid */
+            materialId: string;
+            name: string;
+            unitCode: string;
+            /** @description O que falta reservar do material. */
+            quantity: string;
+        };
         MaterialAvailability: {
             /** Format: uuid */
             materialId: string;
@@ -10009,6 +10028,8 @@ export interface components {
             partial: boolean;
             /** @description Indica a visibilidade de custos internos quando aplicável à OS. */
             canSeeInternalCosts?: boolean;
+            /** @description Liberada com falta: o que a liberação "mesmo assim" não reservou de cada material. Só na OS liberada; ausente sem falta. */
+            shortages?: components["schemas"]["MaterialShortage"][];
         };
         /** @description Saldos do material na fábrica consultada e extrato em ordem de lançamento. */
         StockBalance: {

@@ -74,6 +74,9 @@ data class Recount(val receiptId: UUID, val revision: JsonNode, val counted: Jso
 
 data class ReasonInput(val reason: String)
 
+/** "Liberar mesmo assim" (composição, 5.5a): com [withShortage], a liberação reserva o disponível e grava a falta. */
+data class ReleaseOrder(val withShortage: Boolean = false)
+
 @RestController
 @RequestMapping("/api/units/{plant}/production-orders")
 @UnitRoutes(UnitModule.ORDERS)
@@ -132,11 +135,12 @@ class ProductionOrderController(
 
     @ScopedProjection
     @PutMapping("/{id}/release")
-    fun release(@PathVariable plant: String, @PathVariable id: UUID): OrderView {
+    fun release(@PathVariable plant: String, @PathVariable id: UUID, @RequestBody(required = false) input: ReleaseOrder?): OrderView {
         val actor = currentActor()
         val reading = authorizer.unitScope(actor, Permission.ORDERS_OPEN, PlantId(plant))
         authorizer.require(actor, Permission.ORDERS_RELEASE, PlantId(plant))
-        return visibility.fullOrder(PlantId(plant), reading, lifecycle.release(PlantId(plant), id, actor))
+        val released = lifecycle.release(PlantId(plant), id, actor, input?.withShortage == true)
+        return visibility.fullOrder(PlantId(plant), reading, released)
     }
 }
 

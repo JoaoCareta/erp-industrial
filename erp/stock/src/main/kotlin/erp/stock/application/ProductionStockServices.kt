@@ -47,9 +47,11 @@ class ReservationService(
 
     /** O chamador bloqueou a OS e conferiu que ela ainda é rascunho. */
     @Transactional(propagation = MANDATORY)
-    override fun reserve(plant: PlantId, orderId: UUID, lines: List<ReservationLine>) {
+    override fun reserve(plant: PlantId, orderId: UUID, lines: List<ReservationLine>, partial: Boolean): List<ReservationLine> {
         val locked = accounts.lockForReservation(plant, lines.map { it.materialId }.toSet())
-        for ((material, _, quantity) in reservable(lines, locked)) reservations.insert(plant, material, orderId, quantity.value)
+        return reservable(lines, locked, partial).onEach { (material, _, quantity) ->
+            reservations.insert(plant, material, orderId, quantity.value)
+        }
     }
 
     /** A baixa reduz físico e reservado na mesma quantidade e vincula o movimento ao apontamento. */
@@ -81,8 +83,8 @@ class ReservationService(
     @Transactional(propagation = MANDATORY)
     override fun releaseRemaining(plant: PlantId, order: UUID, materials: List<UUID>) {
         for (material in materials.sorted()) {
-            lockAccount(plant, material)
-            reservations.relinquishRemaining(plant, material, order)
+            // A OS liberada com falta pode ter material sem conta na fábrica (composição, 5.5a): não há reserva a devolver.
+            if (accounts.lock(plant, material) != null) reservations.relinquishRemaining(plant, material, order)
         }
     }
 

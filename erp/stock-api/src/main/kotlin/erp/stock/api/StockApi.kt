@@ -145,7 +145,11 @@ fun interface AvailableMaterials {
 
 /** Reservas de material por OS. Todos os métodos rodam na transação do chamador. */
 interface StockReservations {
-    fun reserve(plant: PlantId, orderId: UUID, lines: List<ReservationLine>)
+    /**
+     * Reserva todas as [lines] ou recusa dizendo o que falta. Com [partial] ("Liberar mesmo assim", composição, 5.5a), reserva
+     * de cada material o menor entre o pedido e o livre e devolve o que reservou; a linha sem saldo não volta.
+     */
+    fun reserve(plant: PlantId, orderId: UUID, lines: List<ReservationLine>, partial: Boolean = false): List<ReservationLine>
 
     fun consume(
         plant: PlantId,
@@ -157,6 +161,7 @@ interface StockReservations {
         occurredAt: LocalDateTime,
     )
 
+    /** Devolve o que sobrou da reserva de cada material; o material que nunca teve conta na fábrica não tem o que devolver. */
     fun releaseRemaining(plant: PlantId, order: UUID, materials: List<UUID>)
 }
 

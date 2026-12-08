@@ -1,5 +1,6 @@
 package erp.production.application
 
+import erp.production.api.MaterialShortage
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
@@ -58,7 +59,8 @@ interface OrderRepository {
     /** Insere a OS ou mantém a existente com a mesma chave. */
     fun insertIfAbsent(order: NewOrder)
 
-    fun markReleased(plant: PlantId, id: UUID, actor: Actor)
+    /** Marca a OS liberada com a falta que a liberação "mesmo assim" deixou ([shortages]; vazia, nada é gravado). */
+    fun markReleased(plant: PlantId, id: UUID, actor: Actor, shortages: List<MaterialShortage> = emptyList())
 
     fun markClosed(plant: PlantId, id: UUID, actor: Actor, reason: String)
 }

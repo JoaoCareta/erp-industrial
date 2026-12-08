@@ -5,6 +5,7 @@ import erp.access.api.RecordScope
 import erp.production.api.Consumption
 import erp.production.api.Execution
 import erp.production.api.MaterialProgress
+import erp.production.api.MaterialShortage
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
@@ -83,6 +84,7 @@ class StageProjectionTest {
         listOf(OrderPiece("Roda", 4, listOf("Corte", "Pintura")), OrderPiece("Eixo", 1, listOf("Corte"))),
         listOf(OrderMaterial(UUID.randomUUID(), "MDF", UUID.randomUUID(), "pl", q("1"), q("6"))),
         closureReason = "Concluída", output = output, status = OrderStatus.CLOSED,
+        shortages = listOf(MaterialShortage(UUID.randomUUID(), "MDF", "pl", q("2"))),
     )
 
     @Test fun sectorialOrdersKeepOnlyPermittedStepsAndLeaveOrderWideDataOut() {
@@ -95,6 +97,7 @@ class StageProjectionTest {
                 closureReason = null,
                 output = null,
                 partial = true,
+                shortages = emptyList(),
             ),
             painter.order(order),
         )

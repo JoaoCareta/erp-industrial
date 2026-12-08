@@ -747,7 +747,7 @@
     },
     "/api/units/{plant}/production-orders/{id}/release": {
       "put": {
-        "summary": "Liberar a ordem e reservar todos os materiais em uma transação, com production.read e production.release. Repetir conserva a reserva.",
+        "summary": "Liberar a ordem e reservar todos os materiais em uma transação, com production.read e production.release. Sem saldo bastante, recusa dizendo o que falta; com withShortage (\"Liberar mesmo assim\"), reserva o disponível de cada material e grava a falta na OS. Repetir conserva a reserva.",
         "parameters": [
           {
             "name": "plant",
@@ -767,6 +767,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseOrder"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Operação confirmada",
@@ -791,7 +801,7 @@
             "description": "Ordem ausente nesta fábrica"
           },
           "409": {
-            "description": "Saldo, unidade ou precisão incompatível com a reserva solicitada"
+            "description": "Saldo, unidade ou precisão incompatível com a reserva solicitada; a mensagem diz o que falta de cada material"
           }
         }
       }
@@ -8162,6 +8172,41 @@
           }
         }
       },
+      "ReleaseOrder": {
+        "type": "object",
+        "properties": {
+          "withShortage": {
+            "type": "boolean",
+            "default": false,
+            "description": "Liberar mesmo assim: reserva o disponível de cada material e grava a falta na OS."
+          }
+        }
+      },
+      "MaterialShortage": {
+        "type": "object",
+        "required": [
+          "materialId",
+          "name",
+          "unitCode",
+          "quantity"
+        ],
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unitCode": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string",
+            "description": "O que falta reservar do material."
+          }
+        }
+      },
       "MaterialAvailability": {
         "type": "object",
         "required": [
@@ -8385,6 +8430,13 @@
           "canSeeInternalCosts": {
             "type": "boolean",
             "description": "Indica a visibilidade de custos internos quando aplicável à OS."
+          },
+          "shortages": {
+            "type": "array",
+            "description": "Liberada com falta: o que a liberação \"mesmo assim\" não reservou de cada material. Só na OS liberada; ausente sem falta.",
+            "items": {
+              "$ref": "#/components/schemas/MaterialShortage"
+            }
           }
         }
       },

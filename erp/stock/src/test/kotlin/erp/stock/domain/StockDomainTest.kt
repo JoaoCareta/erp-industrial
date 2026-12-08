@@ -177,6 +177,25 @@ class StockDomainTest {
         )
     }
 
+    /**
+     * Composição, 5.5a: "Liberar mesmo assim" reserva de cada material o menor entre o pedido e o livre, contando o que as
+     * linhas anteriores do mesmo material tomaram; a linha sem saldo, ou sem conta, fica de fora. A unidade continua conferida.
+     */
+    @Test fun aPartialReservationTakesWhatIsFree() {
+        val (first, second) = listOf(id(), id()).sorted()
+        val accounts = mapOf(first to ReservableAccount(unit, BigDecimal("10")), second to ReservableAccount(unit, BigDecimal("6")))
+        fun taken(vararg asked: ReservationLine) =
+            reservable(asked.toList(), accounts, partial = true).map { it.materialId to "${it.quantity}" }
+        assertEquals(listOf(first to "4", second to "6"), taken(line(second, "10"), line(first, "4")))
+        assertEquals(listOf(first to "6", first to "4"), taken(line(first, "6"), line(first, "5"), line(first, "1")))
+        assertEquals(listOf(second to "6"), taken(line(id(), "3"), line(second, "6")))
+        assertEquals(listOf(second to "0.5"), taken(line(second, "0.5")))
+        val wrongUnit = assertThrows<DomainError.Conflict> { reservable(listOf(line(first, "1", unitId = id())), accounts, partial = true) }
+        assertEquals("A unidade de medida da ficha difere da unidade do estoque", wrongUnit.message)
+        val tooPrecise = assertThrows<DomainError.Conflict> { reservable(listOf(line(first, "0.0000001")), accounts, partial = true) }
+        assertEquals("Informe uma quantidade positiva com até 12 dígitos inteiros e seis casas decimais", tooPrecise.message)
+    }
+
     /** Volta ao 10/10, 4.10: as baixas condicionais e as contas ausentes viram recusas no domínio. */
     @Test fun conditionalDebitsAndMissingAccountsAreRefusedInTheDomain() {
         fun conflict(block: () -> Unit) = assertThrows<DomainError.Conflict>(block).message

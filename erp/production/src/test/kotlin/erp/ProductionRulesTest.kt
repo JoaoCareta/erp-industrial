@@ -133,6 +133,14 @@ class ProductionRulesTest {
         assertEquals(listOf("7.1119"), fraction.map { "${it.required}" })
     }
 
+    /** Composição, 5.5a: a OS liberada com falta mostra o que faltou, até ser encerrada. */
+    @Test fun theOrderReleasedWithShortageShowsIt() {
+        val missing = listOf(MaterialShortage(id(), "Placa branca pintada", "PL", q("4")))
+        assertEquals(missing, released.copy(shortages = missing).view().shortages)
+        assertEquals(listOf<MaterialShortage>(), released.view().shortages)
+        assertEquals(listOf<MaterialShortage>(), released.copy(shortages = missing, closedAt = now).view().shortages)
+    }
+
     /** Composição, 5.4: a prévia da falta antes de criar a OS aceita o mesmo lote que a criação, de 1 a 1.000.000. */
     @Test fun thePreviewTakesTheLotOfTheCreation() {
         assertEquals(listOf(1, 1_000_000), listOf(ProductionOrder.lot(1), ProductionOrder.lot(1_000_000)))

@@ -77,6 +77,8 @@ data class ProductionOrder(
     val closedAt: Instant? = null,
     val closureReason: String? = null,
     val output: OrderOutput? = null,
+    /** O que faltou na liberação "mesmo assim" (composição, 5.5a): a OS mostra a falta até ser encerrada. */
+    val shortages: List<MaterialShortage> = emptyList(),
 ) {
     val status: OrderStatus
         get() = when {
@@ -92,7 +94,7 @@ data class ProductionOrder(
 
     fun view() = OrderView(
         id, number, productId, productCode, productName, version, quantity, createdAt, releasedAt, pieces, materials,
-        closedAt, closureReason, output, status,
+        closedAt, closureReason, output, status, shortages = shortages.takeIf { status == OrderStatus.RELEASED }.orEmpty(),
     )
 
     /** A chave de criação escolhida pelo cliente só pode ser repetida com o mesmo produto, versão e lote. */

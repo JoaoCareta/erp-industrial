@@ -3255,6 +3255,27 @@ class ProductionOrderTest @Autowired constructor(
         balances(plates, "100", "60", "40")
     }
 
+    /**
+     * Composição, 5.5a: "Liberar mesmo assim" disputa o mesmo material com uma liberação comum. Quem trava primeiro leva o
+     * saldo; a liberação com falta sempre passa e reserva só o que sobrou livre, e o estoque nunca fica reservado além do físico.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races("PUT /api/units/{plant}/production-orders/{id}/release")
+    fun releasingAnywayRacesAPlainReleaseWithoutOverReserving() {
+        val plates = plate()
+        open(plates)
+        publish(plates to "0.60")
+        val (plain, anyway) = List(2) { "$base/${UUID.randomUUID()}" }
+        listOf(plain, anyway).forEach { put(it, command()) }
+        val statuses = raced("$plain/release" to null, "$anyway/release" to mapOf("withShortage" to true))
+        val order = get(anyway)
+        val plainWon = get(plain)["status"].stringValue() == "released"
+        assertEquals((if (plainWon) listOf(200, 200) else listOf(200, 409)) to "released", statuses to order["status"].stringValue())
+        assertEquals(if (plainWon) "20" else null, order["shortages"]?.single()?.get("quantity")?.stringValue())
+        if (plainWon) balances(plates, "100", "100", "0") else balances(plates, "100", "60", "40")
+    }
+
     @Test fun limitsOrdersToFactoryAndRequiresSeparateGrants() {
         val plates = plate()
         open(plates)

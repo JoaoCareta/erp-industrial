@@ -13,9 +13,11 @@ import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
 import erp.production.api.OrderReleased
 import erp.production.api.OrderView
+import erp.production.domain.MaterialNeed
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.Reason
 import erp.stock.api.AssemblyStock
 import erp.stock.api.ReservationLine
@@ -63,19 +65,19 @@ class OrderLifecycle(
         return order.view()
     }
 
-    /** O bloqueio da OS precede os dos materiais. A reserva e a liberação confirmam ou revertem juntas. */
+    /**
+     * O bloqueio da OS precede os dos materiais. A reserva e a liberação confirmam ou revertem juntas. Sem material bastante, a
+     * reserva recusa dizendo o que falta; com [withShortage] ("Liberar mesmo assim", composição, 5.5a), ela reserva o
+     * disponível de cada material e a OS grava a falta, na mesma transação.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun release(plant: PlantId, id: UUID, actor: Actor): OrderView {
+    fun release(plant: PlantId, id: UUID, actor: Actor, withShortage: Boolean = false): OrderView {
         val order = orders.required(plant, id, lock = true)
         if (order.releasedAt != null) return order.view()
-        reservations.reserve(
-            plant,
-            id,
-            order.materials.map {
-                ReservationLine(it.materialId, it.unitId, it.required, it.name, it.unitCode)
-            },
-        )
-        orders.markReleased(plant, id, actor)
+        val lines = order.materials.map { ReservationLine(it.materialId, it.unitId, it.required, it.name, it.unitCode) }
+        val reserved = reservations.reserve(plant, id, lines, withShortage).groupBy({ it.materialId }) { it.quantity }
+            .mapValues { (_, quantities) -> quantities.reduce(Quantity::plus) }
+        orders.markReleased(plant, id, actor, MaterialNeed.shortage(order.materials, reserved))
         audit.record(actor, AuditedOperation.ORDER_RELEASE, "$plant/$id", "OS ${order.number}")
         events.publishEvent(OrderReleased(plant, id))
         return orders.required(plant, id).view()

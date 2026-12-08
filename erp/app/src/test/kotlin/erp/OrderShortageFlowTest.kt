@@ -10,6 +10,7 @@ import erp.engineering.domain.PartSheet
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -142,5 +143,35 @@ class OrderShortageFlowTest @Autowired constructor(
         val refused = mvc.get("$orders/materials?productId=${product.id}&version=1&quantity=0") { with(admin) }.andReturn().response
         val error = json.readTree(refused.contentAsString)["error"].stringValue()
         assertEquals(400 to "Informe de 1 a 1000000 unidades na OS", refused.status to error)
+    }
+
+    private fun stock(material: Item) = read("$units/stock/materials/${material.id}")
+
+    /**
+     * Composição, 5.5a (decisão 1): a liberação continua recusando, com o que falta de cada material na mensagem. "Liberar
+     * mesmo assim" repete a liberação na mesma rota e reserva o disponível de cada material (6 PL), e a OS grava e mostra a
+     * falta (4 PL de placa pintada e as 100 caixas, que nunca tiveram conta). Repetir devolve a mesma OS; encerrar devolve a
+     * reserva e tira o aviso.
+     */
+    @Test fun releasingAnywayReservesWhatIsFreeAndShowsTheShortage() {
+        publishVillage()
+        stockOf(painted, plate, "6")
+        val path = create(100)
+        val refused = put("$path/release")
+        assertEquals(409, refused.status)
+        val message = json.readTree(refused.contentAsString)["error"].stringValue()
+        val (pl, cx) = plate.value.code to box.value.code
+        assertTrue("4 $pl de Placa branca pintada" in message && "100 $cx de Caixa" in message && message.startsWith("Faltam "), message)
+        assertEquals("draft", read(path)["status"].stringValue())
+        val released = ok(put("$path/release", mapOf("withShortage" to true)))
+        val missing = listOf(listOf("Caixa", cx, "100"), listOf("Placa branca pintada", pl, "4"))
+        assertEquals("released" to missing, released["status"].stringValue() to released["shortages"].rows("name", "unitCode", "quantity"))
+        assertEquals(listOf("6", "6", "0"), listOf("physical", "reserved", "available").map { stock(painted)[it].stringValue() })
+        assertEquals(released, ok(put("$path/release", mapOf("withShortage" to true))))
+        assertEquals(released, ok(put("$path/release")))
+        assertEquals(released, read(path))
+        val closed = ok(put("$path/closure", mapOf("reason" to "Falta de placa")))
+        assertEquals("closed" to null, closed["status"].stringValue() to closed["shortages"])
+        assertEquals("0", stock(painted)["reserved"].stringValue())
     }
 }
