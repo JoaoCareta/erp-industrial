@@ -8339,6 +8339,9 @@ export interface components {
             canReport?: boolean;
             /** @description Peças perdidas na etapa, em inteiro decimal exato. */
             lost: string;
+            /** @description Setor gravado na etapa; a etapa antiga, só com o nome, resolve o setor pelo nome */
+            sectorId?: string | null;
+            parameters?: components["schemas"]["StepParameter"][];
         };
         ExecutionPiece: {
             /** Format: int32 */
@@ -8349,6 +8352,8 @@ export interface components {
             steps: components["schemas"]["OrderStage"][];
             /** @description Indica se a última etapa real está incluída na projeção da peça. */
             includesLastStep?: boolean;
+            /** @description Roteiro do produto: vem por último, com pieceIndex igual ao número de peças, o nome do produto e o lote como total. Omitido nas peças. */
+            product?: boolean;
         };
         ExecutionMaterial: {
             /** Format: uuid */
@@ -9268,6 +9273,8 @@ export interface components {
             /** Format: int32 */
             stepIndex: number | null;
             quantity: string;
+            /** @description Cartão do roteiro do produto, com o nome do produto. Omitido nas peças. */
+            product?: boolean;
         };
         StageTotal: {
             stage: string | null;
@@ -9275,6 +9282,8 @@ export interface components {
             cardCount: number;
             quantity: string;
             cards: components["schemas"]["StageCard"][];
+            /** @description Coluna do roteiro do produto, depois das colunas das peças. Omitido nas peças. */
+            product?: boolean;
         };
         AssemblyOption: {
             /** Format: uuid */

@@ -14,8 +14,10 @@ import erp.production.domain.ProductionOrder
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
 import erp.shared.kernel.DomainError
+import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepParameter
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -137,5 +139,97 @@ class RoutingRulesTest {
         // Uma peça sem etapas visíveis não gera cartão de concluídas.
         val hidden = before.pieces.first().copy(pieceIndex = 2, steps = emptyList())
         assertEquals(columns, RoutingProgress.columns(listOf(before.copy(pieces = before.pieces + hidden))))
+    }
+    private val cloth = StepParameter(ParameterKind.INFO, "Pano", text = "seco")
+
+    /** Peça A (2 por kit) e B (1 por kit) pintadas em setores diferentes; o kit passa por Limpeza e Embalagem. */
+    private val kit = order.copy(
+        pieces = listOf(
+            OrderPiece("A", 2, listOf(RouteStep("Pintura", "s1"))),
+            OrderPiece("B", 1, listOf(RouteStep("Pintura", "s2"))),
+        ),
+        productSteps = listOf(RouteStep("Limpeza", "s3", listOf(cloth)), RouteStep("Embalagem")),
+    )
+    private val painted = listOf(report(0, 0, 8), report(1, 0, 5))
+
+    private fun card(piece: Int, name: String, step: Int?, quantity: String, product: Boolean = false, on: ProductionOrder = kit) =
+        StageCard(on.id, 7, piece, name, step, q(quantity), product)
+
+    @Test fun productRouteReceivesTheKitsThePiecesCompleted() {
+        val work = RoutingProgress.of(kit, painted)
+        assertEquals(listOf(false, false, true), work.pieces.map { it.product })
+        assertEquals(StageProgress(0, "Pintura", q("12"), q("8"), lost = q("0"), sectorId = "s1"), work.pieces[0].steps.single())
+        assertEquals(
+            PieceProgress(
+                2,
+                "Vila",
+                pieces(10),
+                listOf(
+                    StageProgress(0, "Limpeza", q("4"), q("0"), lost = q("0"), sectorId = "s3", parameters = listOf(cloth)),
+                    StageProgress(1, "Embalagem", q("0"), q("0"), lost = q("0")),
+                ),
+                product = true,
+            ),
+            work.pieces.last(),
+        )
+        // Peças sem etapa: o roteiro do produto recebe o lote inteiro.
+        val loose = kit.copy(pieces = listOf(OrderPiece("A", 2, emptyList())))
+        assertEquals(q("10"), RoutingProgress.of(loose, emptyList()).pieces.last().steps.first().available)
+    }
+
+    @Test fun finishedFollowsTheLastProductStepWithLosses() {
+        assertEquals(0L, RoutingProgress.finished(kit, painted))
+        assertEquals(0L, RoutingProgress.finished(kit, painted + report(2, 0, 4)))
+        assertEquals(3L, RoutingProgress.finished(kit, painted + report(2, 0, 4) + report(2, 1, 3, lost = 1)))
+        assertEquals(4L, RoutingProgress.finished(kit.copy(productSteps = emptyList()), painted))
+    }
+
+    @Test fun acceptsProductStepReportsWithinBalance() {
+        val work = RoutingProgress.of(kit, painted)
+        assertTrue(RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(2, 0, 3, null, lost = 1)))
+        assertEquals(
+            "Peças concluídas e perdidas acima do saldo disponível nesta etapa (4)",
+            conflict { RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(2, 0, 5, null)) }.message,
+        )
+        conflict { RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(2, 1, 1, null)) }
+        assertThrows<DomainError> { RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(2, 2, 1, null)) }
+        assertThrows<DomainError> { RoutingProgress.accepts(kit, work, UUID.randomUUID(), StageCommand(3, 0, 1, null)) }
+    }
+
+    @Test fun productColumnsComeAfterPiecesEvenWithTheSameName() {
+        val paintedKit = order.copy(
+            pieces = listOf(OrderPiece("A", 1, listOf(RouteStep("Pintura")))),
+            productSteps = listOf(RouteStep("Pintura")),
+        )
+        val plain = order.copy(id = UUID.randomUUID(), pieces = listOf(OrderPiece("Roda", 1, listOf(RouteStep("Montagem")))))
+        val board = listOf(RoutingProgress.of(paintedKit, listOf(report(0, 0, 6))), RoutingProgress.of(plain, emptyList()))
+        assertEquals(
+            listOf(
+                StageTotal("Pintura", listOf(card(0, "A", 0, "4", on = paintedKit))),
+                StageTotal("Montagem", listOf(card(0, "Roda", 0, "10", on = plain))),
+                StageTotal("Pintura", listOf(card(1, "Vila", 0, "6", product = true, on = paintedKit)), product = true),
+                StageTotal(null, emptyList()),
+            ),
+            RoutingProgress.columns(board),
+        )
+    }
+
+    @Test fun finalColumnHoldsOnlyFinishedKitsWhenThereIsAProductRoute() {
+        val work = RoutingProgress.of(kit, painted + report(2, 0, 4) + report(2, 1, 3))
+        assertEquals(
+            listOf(
+                StageTotal("Pintura", listOf(card(0, "A", 0, "12"), card(1, "B", 0, "5"))),
+                StageTotal("Limpeza", emptyList(), product = true),
+                StageTotal("Embalagem", listOf(card(2, "Vila", 1, "1", product = true)), product = true),
+                StageTotal(null, listOf(card(2, "Vila", null, "3", product = true))),
+            ),
+            RoutingProgress.columns(listOf(work)),
+        )
+    }
+
+    @Test fun sameStepWithDifferentSectorsSharesOneColumn() {
+        val columns = RoutingProgress.columns(listOf(RoutingProgress.of(kit.copy(productSteps = emptyList()), painted)))
+        assertEquals(StageTotal("Pintura", listOf(card(0, "A", 0, "12"), card(1, "B", 0, "5"))), columns.first())
+        assertEquals(listOf("Pintura", null), columns.map { it.stage })
     }
 }

@@ -11,6 +11,7 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.Shown
+import erp.shared.kernel.StepParameter
 import java.time.Instant
 import java.util.Locale
 import java.util.UUID
@@ -106,14 +107,21 @@ data class StageProgress(
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val fields: List<PreviewField> = emptyList(),
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val canReport: Boolean? = null,
     val lost: Quantity = Quantity.ZERO,
+    val sectorId: String? = null,
+    val parameters: List<StepParameter> = emptyList(),
 )
 
+/**
+ * Trecho do roteiro na execução; [product] marca o roteiro do produto, que vem por último, com `pieceIndex` igual ao número
+ * de peças.
+ */
 data class PieceProgress(
     val pieceIndex: Int,
     val name: String,
     val total: Quantity,
     val steps: List<StageProgress>,
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val includesLastStep: Boolean? = null,
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val product: Boolean = false,
 )
 
 data class MaterialProgress(
@@ -145,9 +153,15 @@ data class StageCard(
     val pieceName: String,
     val stepIndex: Int?,
     val quantity: Quantity,
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val product: Boolean = false,
 )
 
-data class StageTotal(val stage: String?, val cards: List<StageCard>) {
+/** Coluna do Kanban: a etapa pelo nome, separada entre peças e roteiro do produto ([product]); `stage` nulo é a coluna final. */
+data class StageTotal(
+    val stage: String?,
+    val cards: List<StageCard>,
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val product: Boolean = false,
+) {
     val cardCount get() = cards.size
 
     /** O total de várias OS pode exceder 64 bits: a soma é decimal exata, e o contrato a leva em texto, como no Kanban. */

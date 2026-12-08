@@ -109,15 +109,15 @@ data class ProductionOrder(
 
     companion object {
         /**
-         * Peças que chegaram à última etapa do roteiro, somadas entre as [orders] por peça cadastrada. [progress] traz os
-         * apontamentos de cada OS; [legacy] dá as peças da ficha publicada de uma OS antiga.
+         * Peças que chegaram à última etapa do roteiro, somadas entre as [orders] por peça cadastrada; o roteiro do produto não
+         * conta. [progress] traz os apontamentos de cada OS; [legacy] dá as peças da ficha publicada de uma OS antiga.
          */
         fun completedParts(
             orders: List<ProductionOrder>,
             progress: Map<UUID, List<StepTotal>>,
             legacy: (ProductionOrder) -> List<UUID?>,
         ): Map<UUID, Long> = orders.flatMap { order ->
-            progress[order.id].orEmpty().filter { it.step == order.pieces[it.piece].steps.lastIndex }
+            progress[order.id].orEmpty().filter { it.step == order.pieces.getOrNull(it.piece)?.steps?.lastIndex }
                 .map { order.partOf(it.piece) { legacy(order) } to it.amount }
         }.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }
 

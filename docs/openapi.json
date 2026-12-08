@@ -6544,6 +6544,17 @@
             "type": "string",
             "pattern": "^[0-9]+$",
             "description": "Peças perdidas na etapa, em inteiro decimal exato."
+          },
+          "sectorId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Setor gravado na etapa; a etapa antiga, só com o nome, resolve o setor pelo nome"
+          },
+          "parameters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StepParameter"
+            }
           }
         }
       },
@@ -6578,6 +6589,10 @@
           "includesLastStep": {
             "type": "boolean",
             "description": "Indica se a última etapa real está incluída na projeção da peça."
+          },
+          "product": {
+            "type": "boolean",
+            "description": "Roteiro do produto: vem por último, com pieceIndex igual ao número de peças, o nome do produto e o lote como total. Omitido nas peças."
           }
         }
       },
@@ -9228,6 +9243,10 @@
           "quantity": {
             "type": "string",
             "pattern": "^[0-9]+$"
+          },
+          "product": {
+            "type": "boolean",
+            "description": "Cartão do roteiro do produto, com o nome do produto. Omitido nas peças."
           }
         }
       },
@@ -9257,6 +9276,10 @@
             "items": {
               "$ref": "#/components/schemas/StageCard"
             }
+          },
+          "product": {
+            "type": "boolean",
+            "description": "Coluna do roteiro do produto, depois das colunas das peças. Omitido nas peças."
           }
         }
       },
