@@ -31,6 +31,9 @@ route|GET /api/units/{plant}/outsourcing/orders|erp.outsourcing.adapters.web.Out
 route|GET /api/units/{plant}/outsourcing/summary|erp.outsourcing.adapters.web.OutsourcingController#summary|auth=RequiresAction:outsourcing.open|unit=outsourcing
 route|GET /api/units/{plant}/outsourcing/{key}|erp.outsourcing.adapters.web.OutsourcingController#shipment|auth=Authorizer|unit=outsourcing
 route|GET /api/units/{plant}/outsourcing|erp.outsourcing.adapters.web.OutsourcingController#list|auth=Authorizer|unit=outsourcing
+route|GET /api/units/{plant}/parts/{part}/draft|erp.engineering.adapters.web.PartSheetController#openDraft|auth=RequiresAction:engineering.edit/group|unit=engineering
+route|GET /api/units/{plant}/parts/{part}/versions/{version}|erp.engineering.adapters.web.PartSheetController#version|auth=RequiresAction:engineering.open|unit=engineering
+route|GET /api/units/{plant}/parts/{part}/versions|erp.engineering.adapters.web.PartSheetController#versions|auth=RequiresAction:engineering.open|unit=engineering
 route|GET /api/units/{plant}/planning/products/{product}/versions/{version}/capacity|erp.planning.adapters.web.PlanningController#capacity|auth=RequiresAction:planning.open|unit=planning
 route|GET /api/units/{plant}/planning/products/{product}/versions/{version}/orders|erp.planning.adapters.web.PlanningController#choices|auth=RequiresAction:planning.open|unit=planning
 route|GET /api/units/{plant}/planning/products|erp.planning.adapters.web.PlanningController#products|auth=RequiresAction:planning.open|unit=planning
@@ -78,6 +81,8 @@ route|PATCH /api/units/{plant}/costs/channels/{channelId}|erp.costs.adapters.web
 route|PATCH /api/units/{plant}/costs/products/{productId}/channels/{channelId}|erp.costs.adapters.web.ChannelController#listing|auth=RequiresAction:costs.open+costs.write|unit=costs
 route|POST /api/units/{plant}/catalog/{kind}|erp.engineering.adapters.web.CatalogController#create|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|POST /api/units/{plant}/costs/products/{product}/versions/{version}/simulation|erp.costs.adapters.web.CostingController#simulate|auth=RequiresAction:costs.open+costs.simulate|unit=costs
+route|POST /api/units/{plant}/parts/{part}/drafts/{id}/publication|erp.engineering.adapters.web.PartSheetController#publish|auth=RequiresAction:engineering.publish/group|unit=engineering
+route|POST /api/units/{plant}/parts/{part}/drafts|erp.engineering.adapters.web.PartSheetController#create|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|POST /api/units/{plant}/products/{product}/drafts/{id}/publication|erp.engineering.adapters.web.SheetController#publish|auth=RequiresAction:engineering.publish/group|unit=engineering
 route|POST /api/units/{plant}/products/{product}/drafts|erp.engineering.adapters.web.SheetController#create|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|POST /api/units/{plant}/subproducts/{subproduct}/drafts/{id}/publication|erp.engineering.adapters.web.SubproductSheetController#publish|auth=RequiresAction:engineering.publish/group|unit=engineering
@@ -94,6 +99,7 @@ route|PUT /api/units/{plant}/costs/stage-rates|erp.costs.adapters.web.CostingCon
 route|PUT /api/units/{plant}/outsourcing/{key}/returns/{event}|erp.outsourcing.adapters.web.OutsourcingController#receive|auth=RequiresAction:outsourcing.open+outsourcing.write|unit=outsourcing
 route|PUT /api/units/{plant}/outsourcing/{key}/supplements/{event}|erp.outsourcing.adapters.web.OutsourcingController#supplement|auth=RequiresAction:outsourcing.open+outsourcing.write|unit=outsourcing
 route|PUT /api/units/{plant}/outsourcing/{key}|erp.outsourcing.adapters.web.OutsourcingController#dispatch|auth=RequiresAction:outsourcing.open+outsourcing.write|unit=outsourcing
+route|PUT /api/units/{plant}/parts/{part}/drafts/{id}|erp.engineering.adapters.web.PartSheetController#edit|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|PUT /api/units/{plant}/planning/orders/{id}/separations/{key}/cancellation|erp.planning.adapters.web.PlanningController#cancel|auth=RequiresAction:planning.open+planning.write|unit=planning
 route|PUT /api/units/{plant}/planning/orders/{id}/separations/{key}|erp.planning.adapters.web.PlanningController#separate|auth=RequiresAction:planning.open+planning.write|unit=planning
 route|PUT /api/units/{plant}/production-orders/{id}/closure|erp.production.adapters.web.ProductionOrderController#close|auth=Authorizer|unit=orders
@@ -177,6 +183,7 @@ bean|jdbcMaterialPrices|erp.purchasing.adapters.persistence.JdbcMaterialPrices
 bean|jdbcMaterialReferenceRepository|erp.engineering.adapters.persistence.JdbcMaterialReferenceRepository
 bean|jdbcMaterialWindows|erp.stock.adapters.persistence.JdbcMaterialWindows
 bean|jdbcOrders|erp.production.adapters.persistence.JdbcOrders
+bean|jdbcPartSheetRepository|erp.engineering.adapters.persistence.JdbcPartSheetRepository
 bean|jdbcPersonPolicies|erp.access.adapters.persistence.JdbcPersonPolicies
 bean|jdbcPieceMovements|erp.stock.adapters.persistence.JdbcPieceMovements
 bean|jdbcPlantLockRepository|erp.access.adapters.persistence.JdbcPlantLockRepository
@@ -211,6 +218,8 @@ bean|outsourcingController|erp.outsourcing.adapters.web.OutsourcingController
 bean|outsourcingService|erp.outsourcing.application.OutsourcingService
 bean|ownInstallation|erp.access.adapters.OwnInstallation
 bean|partPlanning|erp.planning.application.PartPlanning
+bean|partSheetController|erp.engineering.adapters.web.PartSheetController
+bean|partSheetService|erp.engineering.application.PartSheetService
 bean|partStockController|erp.stock.adapters.web.PartStockController
 bean|partStockService|erp.stock.application.PartStockService
 bean|pendingServiceQuery|erp.outsourcing.application.PendingServiceQuery
@@ -612,8 +621,10 @@ class|erp.dashboard.domain.ShiftPeriod
 class|erp.dashboard.domain.ShiftPeriod$Companion
 class|erp.engineering.adapters.persistence.JdbcCatalogRepository
 class|erp.engineering.adapters.persistence.JdbcItemPhotoRepository
+class|erp.engineering.adapters.persistence.JdbcItemSheetRepository
 class|erp.engineering.adapters.persistence.JdbcMaterialReferenceRepository
 class|erp.engineering.adapters.persistence.JdbcMaterialReferenceRepositoryKt
+class|erp.engineering.adapters.persistence.JdbcPartSheetRepository
 class|erp.engineering.adapters.persistence.JdbcSheetRepository
 class|erp.engineering.adapters.persistence.JdbcSheetRepository$draftRow$lambda$0$$inlined$readValue$1
 class|erp.engineering.adapters.persistence.JdbcSheetRepository$publication_PC8cKqI$lambda$0$0$$inlined$readValue$1
@@ -625,7 +636,10 @@ class|erp.engineering.adapters.web.EditRequest
 class|erp.engineering.adapters.web.EngineeringControllersKt
 class|erp.engineering.adapters.web.ItemRequest
 class|erp.engineering.adapters.web.OpenDraft
+class|erp.engineering.adapters.web.OpenPartDraft
 class|erp.engineering.adapters.web.OpenSubproductDraft
+class|erp.engineering.adapters.web.PartEditRequest
+class|erp.engineering.adapters.web.PartSheetController
 class|erp.engineering.adapters.web.PhotoRequest
 class|erp.engineering.adapters.web.RevisionRequest
 class|erp.engineering.adapters.web.RouteStepController
@@ -656,8 +670,11 @@ class|erp.engineering.application.CatalogRepository
 class|erp.engineering.application.CatalogService
 class|erp.engineering.application.EngineeringServicesKt
 class|erp.engineering.application.ItemPhotoRepository
+class|erp.engineering.application.ItemSheetRepository
+class|erp.engineering.application.ItemSheetService
 class|erp.engineering.application.MaterialReferenceRepository
 class|erp.engineering.application.MaterialReferences
+class|erp.engineering.application.PartSheetService
 class|erp.engineering.application.PortsKt
 class|erp.engineering.application.PublicationAuthor
 class|erp.engineering.application.PublicationRecord
@@ -670,13 +687,13 @@ class|erp.engineering.application.SheetRepository
 class|erp.engineering.application.SheetService
 class|erp.engineering.application.StoredPhoto
 class|erp.engineering.application.StoredPublication
-class|erp.engineering.application.SubproductSheetRepository
 class|erp.engineering.application.SubproductSheetService
 class|erp.engineering.domain.CatalogKt
 class|erp.engineering.domain.CatalogRules
 class|erp.engineering.domain.Composition
 class|erp.engineering.domain.Draft
 class|erp.engineering.domain.Item
+class|erp.engineering.domain.ItemDraft
 class|erp.engineering.domain.ItemInput
 class|erp.engineering.domain.Kind
 class|erp.engineering.domain.Kind$Companion
@@ -684,10 +701,10 @@ class|erp.engineering.domain.MaterialLine
 class|erp.engineering.domain.MaterialNames
 class|erp.engineering.domain.MaterialNames$Companion
 class|erp.engineering.domain.OutputMaterial
-class|erp.engineering.domain.PartDraft
 class|erp.engineering.domain.PartInput
 class|erp.engineering.domain.PartSheet
 class|erp.engineering.domain.PartSheet$Companion
+class|erp.engineering.domain.PartSheetKt
 class|erp.engineering.domain.PartSnapshot
 class|erp.engineering.domain.PartSnapshot$Companion
 class|erp.engineering.domain.PhotoContent
@@ -701,7 +718,6 @@ class|erp.engineering.domain.Sheet
 class|erp.engineering.domain.SheetKt
 class|erp.engineering.domain.SheetLimits
 class|erp.engineering.domain.StockOutput
-class|erp.engineering.domain.SubproductDraft
 class|erp.engineering.domain.SubproductMaterial
 class|erp.engineering.domain.SubproductSheet
 class|erp.engineering.domain.SubproductSheetKt

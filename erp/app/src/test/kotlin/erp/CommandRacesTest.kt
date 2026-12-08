@@ -6,6 +6,8 @@ import erp.engineering.application.CatalogService
 import erp.engineering.application.SheetService
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.engineering.domain.PartInput
+import erp.engineering.domain.PartSheet
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
@@ -214,6 +216,35 @@ class CommandRacesTest @Autowired constructor(
         assertEquals(1, count("select count(*) from publication where draft_id=?", UUID.fromString(kept)))
         // Sem a trava, o rascunho leria a tinta antes de a exclusão gravar, e os dois passariam (200 e 204).
         val outcome = race(posting(drafts, sheet(1, raw, paint)), deleting("$unitPath/catalog/material/$paint"))
+        assertTrue(outcome in listOf(listOf(200, 409), listOf(204, 404)), outcome.toString())
+    }
+
+    /** Composição, 3.2: a ficha da peça corre como a do subproduto, e a trava do catálogo barra excluir o insumo citado. */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "POST /api/units/{plant}/parts/{part}/drafts",
+        "PUT /api/units/{plant}/parts/{part}/drafts/{id}",
+        "POST /api/units/{plant}/parts/{part}/drafts/{id}/publication",
+    )
+    fun partDraftsRaceWithoutLosingAnEditOrAnInput() {
+        val family = item(Kind.CATEGORY, "Madeira")
+        val (board, glue) = listOf("Placa pintada", "Cola").map { item(Kind.MATERIAL, it, family, unit) }
+        val part = "$unitPath/parts/$wheel"
+        val drafts = "$part/drafts"
+        fun sheet(minutes: Int, vararg inputs: UUID) = PartSheet(
+            inputs.map { PartInput(it, unit, BigDecimal.ONE) },
+            listOf("Montagem"),
+            mapOf("Montagem" to minutes.toBigDecimal()),
+        )
+        assertEquals(listOf(200, 200), twice(posting(drafts, sheet(1, board))))
+        val kept = get("$part/draft")["draft"]["id"].stringValue()
+        val edits = listOf(2, 3).map { putting("$drafts/$kept", mapOf("revision" to 1, "sheet" to sheet(it, board))) }
+        assertEquals(listOf(200, 409), race(*edits.toTypedArray()))
+        assertEquals(listOf(200, 200), twice(posting("$drafts/$kept/publication", mapOf("revision" to 2))))
+        assertEquals(1, count("select count(*) from publication where draft_id=?", UUID.fromString(kept)))
+        // Sem a trava, o rascunho leria a cola antes de a exclusão gravar, e os dois passariam (200 e 204).
+        val outcome = race(posting(drafts, sheet(1, board, glue)), deleting("$unitPath/catalog/material/$glue"))
         assertTrue(outcome in listOf(listOf(200, 409), listOf(204, 404)), outcome.toString())
     }
 

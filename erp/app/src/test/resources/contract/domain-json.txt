@@ -160,6 +160,9 @@ erp.engineering.domain.Draft
 erp.engineering.domain.Item
   {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","kind":"category","value":{"code":"code-a","name":"name-a","dimension":"dimension-a","active":true,"categoryId":"e1ac0dda-27e9-3f2d-8bfd-388fd1fbbce3","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","isSubproduct":true}}
   {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","kind":"part","value":{"code":"code-b","name":"name-b","dimension":"dimension-b","active":false,"categoryId":"e49d69d0-7197-3b45-ad5e-865d4f8d9788","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","isSubproduct":false}}
+erp.engineering.domain.ItemDraft
+  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","revision":7,"sheet":"sheet-a"}
+  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","revision":3,"sheet":"sheet-b"}
 erp.engineering.domain.ItemInput
   {"code":"code-a","name":"name-a","dimension":"dimension-a","active":true,"categoryId":"e1ac0dda-27e9-3f2d-8bfd-388fd1fbbce3","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","isSubproduct":true}
   {"code":"code-b","name":"name-b","dimension":"dimension-b","active":false,"categoryId":"e49d69d0-7197-3b45-ad5e-865d4f8d9788","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","isSubproduct":false}
@@ -172,9 +175,6 @@ erp.engineering.domain.MaterialNames
 erp.engineering.domain.OutputMaterial
   {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","materialCode":"materialCode-a","materialName":"materialName-a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","unitCode":"unitCode-a"}
   {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","materialCode":"materialCode-b","materialName":"materialName-b","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","unitCode":"unitCode-b"}
-erp.engineering.domain.PartDraft
-  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","revision":7,"sheet":{"inputs":[{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","perPiece":7.25,"step":"step-a","plate":true}],"steps":["steps-a"],"stageMinutes":{"stageMinutes-a":7.25},"thicknessMm":7.25,"piecesPerPlate":7,"minutesPerCut":7.25}}
-  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","revision":3,"sheet":{"inputs":[{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","perPiece":3.50,"step":"step-b","plate":false}],"steps":["steps-b"],"stageMinutes":{"stageMinutes-b":3.50},"thicknessMm":3.50,"piecesPerPlate":3,"minutesPerCut":3.50}}
 erp.engineering.domain.PartInput
   {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","perPiece":7.25,"step":"step-a","plate":true}
   {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","perPiece":3.50,"step":"step-b","plate":false}
@@ -196,9 +196,6 @@ erp.engineering.domain.Sheet
 erp.engineering.domain.StockOutput
   {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc"}
   {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce"}
-erp.engineering.domain.SubproductDraft
-  {"id":"97eec02a-aeb3-3880-b313-add2d2f40d3e","revision":7,"sheet":{"materials":[{"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","perUnit":7.25}],"steps":["steps-a"],"stageMinutes":{"stageMinutes-a":7.25}}}
-  {"id":"b881c66d-25f8-363d-aec2-8f1468006b1f","revision":3,"sheet":{"materials":[{"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","perUnit":3.50}],"steps":["steps-b"],"stageMinutes":{"stageMinutes-b":3.50}}}
 erp.engineering.domain.SubproductMaterial
   {"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","perUnit":7.25}
   {"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","perUnit":3.50}

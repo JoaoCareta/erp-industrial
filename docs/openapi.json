@@ -2489,6 +2489,404 @@
         }
       }
     },
+    "/api/units/{plant}/parts/{part}/draft": {
+      "get": {
+        "summary": "Ler o rascunho em aberto mais recente da ficha da peça",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rascunho ainda não publicado gravado por último, ou nulo sem rascunho em aberto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "draft"
+                  ],
+                  "properties": {
+                    "draft": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/PartDraft"
+                        }
+                      ],
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem acesso efetivo"
+          },
+          "404": {
+            "description": "Peça, rascunho ou versão ausente"
+          },
+          "409": {
+            "description": "Conflito de revisão"
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/parts/{part}/drafts": {
+      "post": {
+        "summary": "Criar rascunho da ficha da peça",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDraft"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem acesso efetivo"
+          },
+          "404": {
+            "description": "Peça, rascunho ou versão ausente"
+          },
+          "409": {
+            "description": "Conflito de revisão"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartSheet"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/parts/{part}/drafts/{id}": {
+      "put": {
+        "summary": "Atualizar revisão do rascunho da ficha da peça",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDraft"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem acesso efetivo"
+          },
+          "404": {
+            "description": "Peça, rascunho ou versão ausente"
+          },
+          "409": {
+            "description": "Conflito de revisão"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer"
+                  },
+                  "sheet": {
+                    "$ref": "#/components/schemas/PartSheet"
+                  }
+                },
+                "required": [
+                  "revision",
+                  "sheet"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/parts/{part}/drafts/{id}/publication": {
+      "post": {
+        "summary": "Publicar revisão da ficha da peça de forma idempotente",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem acesso efetivo"
+          },
+          "404": {
+            "description": "Peça, rascunho ou versão ausente"
+          },
+          "409": {
+            "description": "Conflito de revisão"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "revision"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/parts/{part}/versions": {
+      "get": {
+        "summary": "Listar versões da ficha da peça",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem acesso efetivo"
+          },
+          "404": {
+            "description": "Peça, rascunho ou versão ausente"
+          },
+          "409": {
+            "description": "Conflito de revisão"
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/parts/{part}/versions/{version}": {
+      "get": {
+        "summary": "Consultar a ficha histórica da peça",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartPublication"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem acesso efetivo"
+          },
+          "404": {
+            "description": "Peça, rascunho ou versão ausente"
+          },
+          "409": {
+            "description": "Conflito de revisão"
+          }
+        }
+      }
+    },
     "/api/me/context": {
       "get": {
         "summary": "Contexto autorizado da pessoa autenticada",
@@ -8249,6 +8647,167 @@
           "version",
           "publishedAt",
           "subproduct",
+          "sheet",
+          "materials"
+        ]
+      },
+      "PartInput": {
+        "type": "object",
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Matéria-prima ou subproduto; peça e produto não são insumo"
+          },
+          "unitId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "perPiece": {
+            "type": "number",
+            "minimum": 1e-06,
+            "exclusiveMinimum": false,
+            "multipleOf": 1e-06,
+            "maximum": 1000000000000,
+            "exclusiveMaximum": true,
+            "nullable": true,
+            "description": "Quantidade do insumo por peça, na unidade do cadastro dele; vazia na placa do corte"
+          },
+          "step": {
+            "type": "string",
+            "nullable": true,
+            "description": "Consumido em: a etapa do roteiro que consome o insumo; sem ela, a etapa de corte para a placa e a primeira etapa para os demais"
+          },
+          "plate": {
+            "type": "boolean",
+            "description": "Placa do corte: contada pelas peças por placa da ficha, só na hora da conta; no máximo uma por ficha"
+          }
+        },
+        "required": [
+          "materialId",
+          "unitId"
+        ]
+      },
+      "PartSheet": {
+        "type": "object",
+        "properties": {
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartInput"
+            },
+            "minItems": 1,
+            "maxItems": 200,
+            "description": "Insumos da peça, sem repetição"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 50,
+            "description": "Etapas que a fábrica faz para produzir a peça, em ordem"
+          },
+          "stageMinutes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number",
+              "minimum": 0
+            },
+            "description": "Minutos por peça em cada etapa; a etapa sem tempo conta zero. O corte usa minutos por corte ÷ (2 × peças por placa) quando há parâmetros de corte."
+          },
+          "thicknessMm": {
+            "type": "number",
+            "nullable": true
+          },
+          "piecesPerPlate": {
+            "type": "integer",
+            "nullable": true
+          },
+          "minutesPerCut": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "inputs",
+          "steps"
+        ]
+      },
+      "PartDraft": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "sheet": {
+            "$ref": "#/components/schemas/PartSheet"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "sheet"
+        ]
+      },
+      "PartPublication": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "part"
+            ]
+          },
+          "version": {
+            "type": "integer"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "part": {
+            "$ref": "#/components/schemas/Item"
+          },
+          "sheet": {
+            "$ref": "#/components/schemas/PartSheet"
+          },
+          "materials": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "material": {
+                  "$ref": "#/components/schemas/Item"
+                },
+                "category": {
+                  "$ref": "#/components/schemas/Item"
+                },
+                "unit": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              },
+              "required": [
+                "material",
+                "category",
+                "unit"
+              ]
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "version",
+          "publishedAt",
+          "part",
           "sheet",
           "materials"
         ]

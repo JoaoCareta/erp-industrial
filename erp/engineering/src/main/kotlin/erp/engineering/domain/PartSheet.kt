@@ -2,6 +2,7 @@ package erp.engineering.domain
 
 import erp.shared.kernel.ensure
 import erp.shared.kernel.fitsMaterialLedger
+import erp.shared.kernel.notFound
 import java.math.BigDecimal
 import java.math.MathContext
 import java.util.UUID
@@ -78,6 +79,11 @@ data class PartSheet(
         const val OWNER = "Peça"
     }
 }
+
+typealias PartDraft = ItemDraft<PartSheet>
+
+/** Só o cadastro de peça tem ficha de peça; para os demais cadastros, e sem cadastro, ela não existe. */
+fun Item?.asPart(): Item = this?.takeIf { it.kind == Kind.PART } ?: notFound("Cadastro ausente: peça")
 
 /** Cópia imutável da ficha publicada da peça, com os cadastros vigentes na publicação (ADR 0004). */
 data class PartSnapshot(val part: Item, val sheet: PartSheet, val materials: List<MaterialNames>) {

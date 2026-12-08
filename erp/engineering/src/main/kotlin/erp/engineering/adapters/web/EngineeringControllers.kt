@@ -107,7 +107,7 @@ data class OpenDraft(val draft: Draft?)
  * para que versões publicadas por releases anteriores continuem idênticas. Sem acesso a
  * `engineering.data.people`, a chave `actor` não aparece.
  */
-private fun ObjectMapper.publishedVersion(published: PublishedVersion): ObjectNode =
+internal fun ObjectMapper.publishedVersion(published: PublishedVersion): ObjectNode =
     publishedVersion(published.record.body, published.record.version, published.record.publishedAt, published.actor)
 
 internal fun ObjectMapper.publishedVersion(body: String, version: Int, publishedAt: LocalDateTime, author: Shown?): ObjectNode =

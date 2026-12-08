@@ -9,6 +9,7 @@ import erp.engineering.domain.PartInput
 import erp.engineering.domain.PartSheet
 import erp.engineering.domain.PartSnapshot
 import erp.engineering.domain.SheetLimits
+import erp.engineering.domain.asPart
 import erp.shared.kernel.DomainError
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
@@ -151,6 +152,14 @@ class PartSheetTest {
         assertEquals("Cadastro inativo: G", assertThrows<DomainError.Invalid> { PartSnapshot.of(chalet, sheet, inactive(gram)) }.message)
         val stopped = chalet.copy(value = chalet.value.copy(active = false))
         assertEquals("Cadastro inativo: CHA", assertThrows<DomainError.Invalid> { PartSnapshot.of(stopped, sheet, found) }.message)
+    }
+
+    /** Só o cadastro de peça tem ficha de peça; para os demais cadastros, e sem cadastro, ela não existe. */
+    @Test fun onlyAPartHasAPartSheet() {
+        assertSame(chalet, chalet.asPart())
+        for (other in listOf(glue, painted, plate, null)) {
+            assertEquals("Cadastro ausente: peça", assertThrows<DomainError.NotFound> { other.asPart() }.message)
+        }
     }
 
     /** O rascunho da ficha da peça segue a revisão do rascunho da ficha do produto. */

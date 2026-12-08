@@ -120,21 +120,11 @@ data class Draft(val id: UUID, val revision: Int, val sheet: Sheet) {
     fun requireRevision(expected: Int) = requireRevision(revision, expected)
 }
 
-/** Rascunho da ficha de um subproduto, com a mesma revisão do rascunho da ficha do produto. */
-data class SubproductDraft(val id: UUID, val revision: Int, val sheet: SubproductSheet) {
-    fun edit(expectedRevision: Int, published: Boolean, next: SubproductSheet): SubproductDraft {
+/** Rascunho da ficha de um subproduto ou de uma peça ([sheet]), com a mesma revisão do rascunho da ficha do produto. */
+data class ItemDraft<S>(val id: UUID, val revision: Int, val sheet: S) {
+    fun edit(expectedRevision: Int, published: Boolean, next: S): ItemDraft<S> {
         requireChangeable(revision, expectedRevision, published)
-        return SubproductDraft(id, revision + 1, next)
-    }
-
-    fun requireRevision(expected: Int) = requireRevision(revision, expected)
-}
-
-/** Rascunho da ficha de uma peça, com a mesma revisão do rascunho da ficha do produto. */
-data class PartDraft(val id: UUID, val revision: Int, val sheet: PartSheet) {
-    fun edit(expectedRevision: Int, published: Boolean, next: PartSheet): PartDraft {
-        requireChangeable(revision, expectedRevision, published)
-        return PartDraft(id, revision + 1, next)
+        return ItemDraft(id, revision + 1, next)
     }
 
     fun requireRevision(expected: Int) = requireRevision(revision, expected)

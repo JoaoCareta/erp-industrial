@@ -25,6 +25,7 @@ object RouteSamples {
         "dispatch" to "00000000-0000-4000-8000-00000000a006",
         "partId" to "00000000-0000-4000-8000-00000000a007",
         "subproduct" to "00000000-0000-4000-8000-00000000a008",
+        "part" to "00000000-0000-4000-8000-00000000a009",
     )
 
     /** Parâmetros obrigatórios das leituras: sem eles, todas as respostas seriam o mesmo 400. */

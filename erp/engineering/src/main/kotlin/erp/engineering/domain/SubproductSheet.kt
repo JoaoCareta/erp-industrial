@@ -37,6 +37,8 @@ data class SubproductSheet(
     }
 }
 
+typealias SubproductDraft = ItemDraft<SubproductSheet>
+
 /** Só o material classificado como subproduto tem ficha de subproduto; para os demais cadastros, e sem cadastro, ela não existe. */
 fun Item?.asSubproduct(): Item =
     this?.takeIf { it.kind == Kind.MATERIAL && it.value.isSubproduct == true } ?: notFound("Cadastro ausente: subproduto")

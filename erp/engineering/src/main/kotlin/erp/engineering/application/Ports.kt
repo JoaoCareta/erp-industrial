@@ -6,12 +6,14 @@ import erp.engineering.api.StockItemReference
 import erp.engineering.api.StockMaterialUse
 import erp.engineering.domain.Draft
 import erp.engineering.domain.Item
+import erp.engineering.domain.ItemDraft
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.engineering.domain.PartSheet
+import erp.engineering.domain.PartSnapshot
 import erp.engineering.domain.PhotoContent
 import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
-import erp.engineering.domain.SubproductDraft
 import erp.engineering.domain.SubproductSheet
 import erp.engineering.domain.SubproductSnapshot
 import erp.shared.kernel.GroupId
@@ -95,30 +97,35 @@ interface SheetRepository {
 }
 
 /**
- * Ficha do subproduto nas mesmas tabelas da ficha do produto (`draft` e `publication`, com `product_id` = o subproduto e
- * `body.kind = "subproduct"`). A trava do catálogo, a versão seguinte e a publicação do rascunho vêm de [SheetRepository].
+ * Ficha de um cadastro que não é produto (o subproduto [S] = `SubproductSheet`, a peça [S] = `PartSheet`), nas mesmas
+ * tabelas da ficha do produto: `draft` e `publication`, com `product_id` = o cadastro dono e `body.kind` dizendo o tipo.
+ * A trava do catálogo, a versão seguinte e a publicação do rascunho vêm de [SheetRepository].
  */
-interface SubproductSheetRepository {
-    fun insertDraft(draft: SubproductDraft, subproduct: UUID)
+interface ItemSheetRepository<S, P> {
+    fun insertDraft(draft: ItemDraft<S>, owner: UUID)
 
-    fun lockDraft(subproduct: UUID, id: UUID): SubproductDraft?
+    fun lockDraft(owner: UUID, id: UUID): ItemDraft<S>?
 
-    /** O rascunho [id] do subproduto, sem trava, publicado ou não. */
-    fun draft(subproduct: UUID, id: UUID): SubproductDraft?
+    /** O rascunho [id] do cadastro, sem trava, publicado ou não. */
+    fun draft(owner: UUID, id: UUID): ItemDraft<S>?
 
-    fun updateDraft(draft: SubproductDraft)
+    fun updateDraft(draft: ItemDraft<S>)
 
-    fun openDraft(subproduct: UUID): SubproductDraft?
+    fun openDraft(owner: UUID): ItemDraft<S>?
 
-    fun publish(subproduct: UUID, version: Int, draft: UUID, author: PublicationAuthor, snapshot: SubproductSnapshot)
+    fun publish(owner: UUID, version: Int, draft: UUID, author: PublicationAuthor, snapshot: P)
 
-    fun versions(group: GroupId, subproduct: UUID): List<Int>
+    fun versions(group: GroupId, owner: UUID): List<Int>
 
-    fun publication(group: GroupId, subproduct: UUID, version: Int): PublicationRecord<SubproductSnapshot>?
+    fun publication(group: GroupId, owner: UUID, version: Int): PublicationRecord<P>?
 
-    /** A última versão publicada de cada um dos [subproducts] do grupo, em lotes de `IN_CHUNK`. */
-    fun latest(group: GroupId, subproducts: Collection<UUID>): List<StoredPublication<SubproductSnapshot>>
+    /** A última versão publicada de cada um dos [owners] do grupo, em lotes de `IN_CHUNK`. */
+    fun latest(group: GroupId, owners: Collection<UUID>): List<StoredPublication<P>>
 }
+
+typealias SubproductSheetRepository = ItemSheetRepository<SubproductSheet, SubproductSnapshot>
+
+typealias PartSheetRepository = ItemSheetRepository<PartSheet, PartSnapshot>
 
 data class PublishedProductRow(val productId: UUID, val version: Int, val code: String, val name: String, val outputUnit: String?)
 
@@ -155,5 +162,3 @@ interface ItemPhotoRepository {
 
 /** Rascunho criado a partir de uma ficha já validada. */
 fun newDraft(sheet: Sheet) = Draft(UUID.randomUUID(), 1, sheet)
-
-fun newDraft(sheet: SubproductSheet) = SubproductDraft(UUID.randomUUID(), 1, sheet)
