@@ -3,6 +3,9 @@ import { expect, test } from "@playwright/test";
 import { addCatalogItem, countingUnit, loginToFactory } from "./catalog";
 import { checkNotNull } from "../tests/support/checkNotNull";
 
+// Aberto, o "Alterar preço" desliza 4 px por 180 ms: medir campo e botão no meio disso compara posições de quadros diferentes.
+test.use({ contextOptions: { reducedMotion: "reduce" } });
+
 test("o preço digitado em Compras vale até uma compra no mesmo dia ou depois", async ({ page }) => {
   const authorization = await loginToFactory(page);
   const suffix = randomUUID().slice(0, 8);
