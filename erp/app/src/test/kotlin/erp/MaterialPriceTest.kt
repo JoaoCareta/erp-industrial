@@ -148,19 +148,28 @@ class MaterialPriceTest @Autowired constructor(
         assertEquals("Material ausente", price(UUID.randomUUID(), "1", 404)["error"].stringValue())
     }
 
-    /** Composição, 1.3: o preço em uso segue o mais recente entre a última compra e o digitado; no empate, a compra. */
-    @Test fun thePriceInUseFollowsTheNewestOfTheLastPurchaseAndTheTypedPrice() {
+    /**
+     * Composição, 1.3 e correção 1: vale o mais recente entre a última compra e o digitado; no empate, a compra. Repetir o
+     * preço que uma compra passou para trás grava de novo, com novo instante, audita e publica; repetir o que está em uso, não.
+     */
+    @Test fun thePriceInUseFollowsTheNewestOfTheLastPurchaseAndTheTypedPrice(events: ApplicationEvents) {
         val material = material()
         assertTrue(inUse(material).isNull)
         purchase(material, "2026-11-05", "125")
         assertEquals(shown("12.50", "purchase", "2026-11-05"), inUse(material))
         price(material, "11")
         assertEquals(shown("11.00", "typed", today), inUse(material))
+        // O preço passa a ter sido digitado antes da compra de 05/11: a compra fica à frente dele.
+        db.update("update material_price set set_at='2026-11-01 12:00:00' where plant_id=? and material_id=?", plant, material)
+        assertEquals(shown("12.50", "purchase", "2026-11-05"), inUse(material))
+        assertEquals(shown("11.00", "typed", today), price(material, "11"))
+        assertTrue(stored(material, "set_at", LocalDateTime::class.java) > LocalDateTime.parse("2026-11-02T00:00"))
+        assertEquals(listOf("sem preço -> 11.00", "11.00 -> 11.00"), audited(material))
+        // Compra no mesmo dia: repetir o preço grava e audita, mas a compra continua valendo, e a resposta diz isso.
         purchase(material, today.toString(), "130")
-        assertEquals(shown("13.00", "purchase", today), inUse(material))
-        price(material, "11")
-        assertEquals(shown("13.00", "purchase", today), inUse(material))
-        assertEquals(listOf("sem preço -> 11.00"), audited(material))
+        assertEquals(shown("13.00", "purchase", today), price(material, "11"))
+        assertEquals(listOf("sem preço -> 11.00", "11.00 -> 11.00", "11.00 -> 11.00"), audited(material))
+        assertEquals(3, events.stream(MaterialPriceChanged::class.java).filter { it.materialId == material }.count())
     }
 
     /** Alterar o preço pede `purchases.write` e o campo `purchases.data.prices`; sem o campo, o resumo vem sem o preço em uso. */

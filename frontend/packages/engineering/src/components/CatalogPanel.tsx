@@ -93,7 +93,7 @@ export function CatalogPanel({ all, initialKind, save, remove, close }: Readonly
           const saved = save(stored, id, photo === undefined ? classified : { ...classified, photo });
           send(
             saved.then((item) => price.save(item, reset)),
-            done,
+            (note) => done + note,
             reset,
           );
         }}

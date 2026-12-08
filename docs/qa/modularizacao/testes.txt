@@ -77,6 +77,7 @@ e2e|production.spec.ts#liberar a Vila Natalina reserva 30 de 100 placas brancas 
 e2e|production.spec.ts#o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza
 e2e|stock-item-photo.spec.ts#a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque
 e2e|stock.spec.ts#inventário inicial preserva 100 placas após perder a resposta e reenviar
+e2e|stock.spec.ts#o preço em uso de Compras aparece no Estoque só para leitura
 e2e|stock.spec.ts#peças da Vila Natalina produzidas na OS aparecem no Estoque e o administrador lança o inventário
 e2e|user-administration.spec.ts#a sessão da conta existente acompanha concessão, retirada do preço e revogação do Kanban
 e2e|user-administration.spec.ts#a sessão da conta nova acompanha concessão, retirada do preço e revogação do Kanban
@@ -377,6 +378,7 @@ ui|tests/catalog-feedback.test.tsx#o estoque relê a lista e abre o material cad
 ui|tests/catalog-feedback.test.tsx#o preço por unidade vai para Compras na fábrica em uso, depois de salvar a matéria-prima
 ui|tests/catalog-feedback.test.tsx#quem só consulta o estoque não vê o botão de cadastro
 ui|tests/catalog-feedback.test.tsx#se Compras recusa o preço, o painel avisa que o cadastro foi salvo sem ele
+ui|tests/catalog-feedback.test.tsx#se a compra do mesmo dia continua valendo, o cadastro diz isso junto com o salvo
 ui|tests/catalog-feedback.test.tsx#só o administrador vê Excluir cadastro
 ui|tests/channel-pricing.test.tsx#a gestão salva o R$/hora, que volta preenchido ao reabrir o produto com o ponto virando vírgula
 ui|tests/channel-pricing.test.tsx#cadastro com resposta perdida pode ser reenviado usando o mesmo ID
@@ -644,6 +646,7 @@ ui|tests/purchases-summary.test.tsx#Alterar preço mostra a recusa do servidor
 ui|tests/purchases-summary.test.tsx#o resumo de compras espera a digitação do fornecedor, como a lista
 ui|tests/purchases-summary.test.tsx#o resumo de compras mostra último preço e custo médio em reais
 ui|tests/purchases-summary.test.tsx#o resumo mostra o preço em uso com a origem; sem o campo de preços, não mostra preço nenhum
+ui|tests/purchases-summary.test.tsx#se a compra do mesmo dia continua valendo, Alterar preço diz isso em vez de só confirmar
 ui|tests/purchases.test.tsx#a compra com resposta perdida é reenviada com a mesma chave e os mesmos dados
 ui|tests/purchases.test.tsx#o histórico de compras anda para as mais antigas pelo cursor e volta às mais recentes
 ui|tests/reload-tab.test.tsx#clicar de novo na aba aberta recarrega a tela sem perguntar quando nada foi alterado
@@ -678,6 +681,7 @@ ui|tests/shared.test.tsx#dinheiro preserva centavos além do inteiro seguro
 ui|tests/shared.test.tsx#formatos e chaves > chave pelo conteúdo numera as repetições
 ui|tests/shared.test.tsx#formatos e chaves > quantidade agrupa milhares e corta zeros finais
 ui|tests/shared.test.tsx#o pedido nunca sai de /api/ na própria origem
+ui|tests/shared.test.tsx#preço em uso > ao salvar, diz quando a compra continua valendo no lugar do preço digitado
 ui|tests/shared.test.tsx#preço em uso > mostra reais por unidade e a origem: a compra, na data dela, ou o digitado, no dia em que foi digitado
 ui|tests/shared.test.tsx#preço em uso > sem compra nem preço digitado, diz que não há preço
 ui|tests/shared.test.tsx#refresh mantém o valor na tela até a nova leitura; reload volta a consultar
@@ -980,10 +984,13 @@ unit|erp.planning.domain.PlanningRulesTest#theOrderSeparatesOnlyWhatIsStillMissi
 unit|erp.planning.domain.PlanningRulesTest#theRestockQueryChecksTheRequestAndComparesTheChosenBalance
 unit|erp.purchasing.domain.PurchasingRulesTest#aPriceTypedAfterTheLastPurchaseIsUsedByBothMethods
 unit|erp.purchasing.domain.PurchasingRulesTest#aPurchaseAfterTheTypedPriceUsesTheChosenMethod
-unit|erp.purchasing.domain.PurchasingRulesTest#aTypedPriceKeepsCentsAndSkipsTheValueAlreadyStored
+unit|erp.purchasing.domain.PurchasingRulesTest#aTypedPriceKeepsCentsAndNamesThePreviousValue
 unit|erp.purchasing.domain.PurchasingRulesTest#onATieThePurchaseWins
 unit|erp.purchasing.domain.PurchasingRulesTest#purchaseHistoryTravelsWithItsAmountsAndTheReversalMark
 unit|erp.purchasing.domain.PurchasingRulesTest#purchasePricesUseTheNewestOrTheWeightedAverage
+unit|erp.purchasing.domain.PurchasingRulesTest#repeatingAPriceOvertakenByAPurchaseStoresItAgain
+unit|erp.purchasing.domain.PurchasingRulesTest#repeatingAPriceTiedWithThePurchaseStoresItAgain
+unit|erp.purchasing.domain.PurchasingRulesTest#repeatingThePriceInUseChangesNothing
 unit|erp.purchasing.domain.PurchasingRulesTest#thePriceInUseNamesItsSource
 unit|erp.purchasing.domain.PurchasingRulesTest#theSummaryWindowDefaultsToTheLastYear
 unit|erp.purchasing.domain.PurchasingRulesTest#theTypedDayIsThePlantDay

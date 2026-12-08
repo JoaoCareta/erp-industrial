@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { priceInUseText, type PriceInUse } from "@erp/shared/domain/priceInUse";
+import { priceInUseText, priceSavedText, type PriceInUse } from "@erp/shared/domain/priceInUse";
 import { moneyValue } from "@erp/shared/format/money";
 import { useAllowed, useApi } from "@erp/shared/session/PlantSession";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
@@ -24,8 +24,7 @@ export function MaterialPrice({ materialId, unit, price, saved }: Readonly<Props
     setBusy(true);
     setStatus(null);
     try {
-      await saveMaterialPrice(api, materialId, text);
-      setStatus({ ok: true, text: "Preço salvo." });
+      setStatus({ ok: true, text: priceSavedText(await saveMaterialPrice(api, materialId, text)) });
       saved();
     } catch (error) {
       setStatus({ ok: false, text: (error as Error).message || "Não foi possível salvar o preço." });

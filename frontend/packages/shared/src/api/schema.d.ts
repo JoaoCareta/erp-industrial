@@ -4924,7 +4924,7 @@ export interface paths {
         get?: never;
         /**
          * Alterar o preço por unidade da matéria-prima
-         * @description Pede purchases.write e o campo purchases.data.prices. Vale sobre as compras enquanto for mais recente que a última delas; no mesmo dia, vale a compra. Repetir o preço gravado não grava, não audita e não publica.
+         * @description Pede purchases.write e o campo purchases.data.prices. Vale sobre as compras enquanto for mais recente que a última delas; no mesmo dia, vale a compra. Repetir o preço gravado que já está em uso não grava, não audita e não publica; se uma compra o passou para trás, grava de novo.
          */
         put: {
             parameters: {

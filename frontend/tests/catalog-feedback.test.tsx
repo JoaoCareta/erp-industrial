@@ -306,7 +306,9 @@ test("o preço por unidade vai para Compras na fábrica em uso, depois de salvar
   const writes: [string, unknown][] = [];
   const api = catalogApi((path, body) => {
     writes.push([path, body]);
-    return path === "catalog/material" ? { id: "pinus", kind: "material", value: body } : {};
+    return path === "catalog/material"
+      ? { id: "pinus", kind: "material", value: body }
+      : { unitPrice: "12.50", source: "typed", date: "2026-12-08" };
   });
   await newMaterial(api, ["engineering.edit", "purchases.write"]);
   expect(screen.getByLabelText("Preço por unidade (R$ por unidade)")).toBeTruthy();
@@ -315,10 +317,25 @@ test("o preço por unidade vai para Compras na fábrica em uso, depois de salvar
   await submit();
   expect(writes.map(([path]) => path)).toEqual(["catalog/material", "purchases/prices/pinus"]);
   expect(writes[1][1]).toEqual({ unitPrice: "12.5" });
-  expect(screen.getByText("Cadastro salvo: PIN · Pinus")).toBeTruthy();
+  expect(screen.getByText("Cadastro salvo: PIN · Pinus. Preço salvo.")).toBeTruthy();
   expect((screen.getByLabelText("Preço por unidade (R$ por unidade)") as HTMLInputElement).value).toBe("");
   type("Tipo", "subproduct");
   expect(screen.queryByLabelText(/Preço por unidade/)).toBeNull();
+});
+
+test("se a compra do mesmo dia continua valendo, o cadastro diz isso junto com o salvo", async () => {
+  const api = catalogApi((path, body) =>
+    path === "catalog/material"
+      ? { id: "pinus", kind: "material", value: body }
+      : { unitPrice: "13.00", source: "purchase", date: "2026-12-07" },
+  );
+  await newMaterial(api, ["engineering.edit", "purchases.write"]);
+  type("Unidade de referência", "un");
+  type("Preço por unidade (R$ por UN)", "11");
+  await submit();
+  expect(
+    screen.getByText("Cadastro salvo: PIN · Pinus. Preço salvo, mas a compra de 07/12/2026 continua valendo."),
+  ).toBeTruthy();
 });
 
 test("em branco o preço fica como está em Compras, e quem não altera preços não vê o campo", async () => {

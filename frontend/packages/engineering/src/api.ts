@@ -1,4 +1,5 @@
 import { urlPath, type ApiClient } from "@erp/shared/api/http";
+import type { PriceInUse } from "@erp/shared/domain/priceInUse";
 import { kinds, type Catalog, type Item, type ItemValue, type Kind, type PhotoChange } from "./domain/catalog";
 import { toSheet, type EditableSheet, type PublishedSheet, type Snapshot } from "./domain/sheet";
 import type { Reference } from "./domain/materialFile";
@@ -29,7 +30,7 @@ export const itemPhotoPath = (kind: Kind, id: string) => urlPath("catalog", kind
 
 /** O preço por unidade da matéria-prima (`12.5`) vale para a fábrica em uso e é gravado em Compras. */
 export const saveMaterialPrice = (api: ApiClient, materialId: string, unitPrice: string) =>
-  api(urlPath("purchases", "prices", materialId), "PUT", { unitPrice });
+  api<PriceInUse>(urlPath("purchases", "prices", materialId), "PUT", { unitPrice });
 
 export function materialCatalogs(api: ApiClient): Promise<[Reference[], Reference[]]> {
   return Promise.all([api<Reference[]>("catalog/material"), api<Reference[]>("catalog/unit")]);

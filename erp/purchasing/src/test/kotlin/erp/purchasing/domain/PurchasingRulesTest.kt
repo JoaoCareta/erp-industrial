@@ -140,19 +140,42 @@ class PurchasingRulesTest {
         assertTrue(late.prevailsOver(null, zone))
     }
 
-    /** O preço digitado tem duas casas, até R$ 1 bilhão; repetir o gravado não muda nada, e a auditoria guarda o anterior. */
-    @Test fun aTypedPriceKeepsCentsAndSkipsTheValueAlreadyStored() {
-        val stored = typed("35.90", "2026-12-01")
-        assertEquals(Money.of("35.9".toBigDecimal()), MaterialPrice.change(null, "35.9"))
-        assertEquals(Money.of("36".toBigDecimal()), MaterialPrice.change(stored, "36"))
-        assertEquals(Money.ZERO, MaterialPrice.change(null, "0"))
-        assertEquals(Money.of("1000000000".toBigDecimal()), MaterialPrice.change(null, "1000000000"))
-        assertNull(MaterialPrice.change(stored, "35.9"))
+    /** O preço digitado tem duas casas, até R$ 1 bilhão; a auditoria guarda o anterior. */
+    @Test fun aTypedPriceKeepsCentsAndNamesThePreviousValue() {
+        val stored = typed("35.90", "2026-12-07")
+        val last = purchases.first()
+        assertEquals(Money.of("35.9".toBigDecimal()), MaterialPrice.change(null, "35.9", last, zone))
+        assertEquals(Money.of("36".toBigDecimal()), MaterialPrice.change(stored, "36", last, zone))
+        assertEquals(Money.ZERO, MaterialPrice.change(null, "0", null, zone))
+        assertEquals(Money.of("1000000000".toBigDecimal()), MaterialPrice.change(null, "1000000000", null, zone))
         for (text in listOf("1.001", "-1", "", "1000000000.01", "1,5")) {
-            assertEquals(MaterialPrice.INVALID, assertThrows<DomainError.Invalid>(text) { MaterialPrice.change(null, text) }.message)
+            assertEquals(
+                MaterialPrice.INVALID,
+                assertThrows<DomainError.Invalid>(text) { MaterialPrice.change(null, text, null, zone) }.message,
+            )
         }
         assertEquals("sem preço -> 1.50", MaterialPrice.audited(null, Money.of("1.5".toBigDecimal())))
         assertEquals("35.90 -> 36.00", MaterialPrice.audited(stored, Money.of("36".toBigDecimal())))
+    }
+
+    /** Correção 1: repetir o preço digitado que já está em uso (mais recente que a última compra, ou sem compra) não grava. */
+    @Test fun repeatingThePriceInUseChangesNothing() {
+        assertNull(MaterialPrice.change(typed("35.90", "2026-12-07"), "35.9", purchases.first(), zone))
+        assertNull(MaterialPrice.change(typed("35.90", "2026-12-01"), "35.90", null, zone))
+    }
+
+    /** Correção 1: vale o mais recente; repetir o preço que uma compra posterior passou para trás grava de novo, e audita. */
+    @Test fun repeatingAPriceOvertakenByAPurchaseStoresItAgain() {
+        val overtaken = typed("35.90", "2026-12-01")
+        assertEquals(Money.of("35.9".toBigDecimal()), MaterialPrice.change(overtaken, "35.9", purchases.first(), zone))
+        assertEquals("35.90 -> 35.90", MaterialPrice.audited(overtaken, Money.of("35.9".toBigDecimal())))
+    }
+
+    /** Correção 1: digitado no dia da última compra é empate e vale a compra; repetir esse preço grava de novo. */
+    @Test fun repeatingAPriceTiedWithThePurchaseStoresItAgain() {
+        val tied = typed("35.90", "2026-12-05")
+        assertFalse(tied.prevailsOver(purchases.first(), zone))
+        assertEquals(Money.of("35.9".toBigDecimal()), MaterialPrice.change(tied, "35.90", purchases.first(), zone))
     }
 
     /**

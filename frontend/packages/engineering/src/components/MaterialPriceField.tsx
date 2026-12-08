@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { priceSavedText } from "@erp/shared/domain/priceInUse";
 import { moneyValue } from "@erp/shared/format/money";
 import { useAllowed, useApi } from "@erp/shared/session/PlantSession";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
@@ -20,11 +21,14 @@ export function useMaterialPrice(kind: FormKind, unitCode: string | undefined) {
       <AmountInput value={price} onValue={setPrice} />
     </label>
   );
-  /** Se Compras recusar, o cadastro já está salvo: [restart] recomeça o painel e o aviso manda informar o preço lá. */
-  const save = async (item: Item, restart: () => void) => {
-    if (!shown || price === "") return;
+  /**
+   * Devolve o que acrescentar ao aviso do cadastro: nada sem preço, ou se o preço passou a valer ou se a compra continua
+   * valendo. Se Compras recusar, o cadastro já está salvo: [restart] recomeça o painel e o aviso manda informar o preço lá.
+   */
+  const save = async (item: Item, restart: () => void): Promise<string> => {
+    if (!shown || price === "") return "";
     try {
-      await saveMaterialPrice(api, item.id, moneyValue(price));
+      return ". " + priceSavedText(await saveMaterialPrice(api, item.id, moneyValue(price)));
     } catch (error) {
       restart();
       const reason = (error as Error).message;

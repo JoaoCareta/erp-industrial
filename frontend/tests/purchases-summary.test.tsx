@@ -81,6 +81,18 @@ test("Alterar preço grava o preço digitado em reais e relê o preço em uso", 
   expect(await screen.findByText("Preço em uso: R$ 12,50 por PL · digitado em 07/12/2026")).toBeTruthy();
 });
 
+test("se a compra do mesmo dia continua valendo, Alterar preço diz isso em vez de só confirmar", async () => {
+  renderWithPlant(<PurchasesPage />, {
+    api: api(undefined, () => ({ unitPrice: "13.00", source: "purchase", date: "2026-12-07" })),
+    actions: ["purchases.write"],
+  });
+  await field("Material", "mdf");
+  fireEvent.click(await screen.findByText("Alterar preço"));
+  await field("Preço por unidade (R$ por PL)", "11");
+  fireEvent.click(screen.getByRole("button", { name: "Salvar preço" }));
+  expect(await screen.findByText("Preço salvo, mas a compra de 07/12/2026 continua valendo.")).toBeTruthy();
+});
+
 test("Alterar preço mostra a recusa do servidor", async () => {
   const refusals = [new Error("Informe o preço por unidade em reais, com até duas casas decimais"), new Error("")];
   renderWithPlant(<PurchasesPage />, {

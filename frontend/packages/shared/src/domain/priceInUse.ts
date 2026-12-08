@@ -11,3 +11,9 @@ export function priceInUseText(price: PriceInUse | null | undefined, unit: strin
   const source = price.source === "purchase" ? "compra de " : "digitado em ";
   return money(price.unitPrice) + " por " + unit + " · " + source + formatDate(price.date);
 }
+
+/** O retorno de salvar um preço: vale o mais recente, mas no dia de uma compra quem vale é a compra, e a tela diz isso. */
+export function priceSavedText(price: PriceInUse): string {
+  if (price.source !== "purchase") return "Preço salvo.";
+  return "Preço salvo, mas a compra de " + formatDate(price.date) + " continua valendo.";
+}

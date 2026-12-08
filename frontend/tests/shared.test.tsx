@@ -7,7 +7,7 @@ import { fromSearch, toSearch } from "../packages/app/src/navigation";
 import { ApiError, apiUrl, createHttpClient } from "../packages/shared/src/api/http";
 import { forgetAllCommands, useIdempotentCommand } from "../packages/shared/src/commands/useIdempotentCommand";
 import { parseDecimal, parsePositiveDecimal } from "../packages/shared/src/domain/decimal";
-import { priceInUseText } from "../packages/shared/src/domain/priceInUse";
+import { priceInUseText, priceSavedText } from "../packages/shared/src/domain/priceInUse";
 import { currentWeek, isoWeek, todayIn, withinYear } from "../packages/shared/src/format/dates";
 import { money } from "../packages/shared/src/format/money";
 import { displayQuantity } from "../packages/shared/src/format/quantity";
@@ -38,6 +38,12 @@ describe("preço em uso", () => {
   test("sem compra nem preço digitado, diz que não há preço", () => {
     expect(priceInUseText(null, "PL")).toBe("sem preço");
     expect(priceInUseText(undefined, "PL")).toBe("sem preço");
+  });
+  test("ao salvar, diz quando a compra continua valendo no lugar do preço digitado", () => {
+    expect(priceSavedText({ unitPrice: "11.00", source: "typed", date: "2026-12-08" })).toBe("Preço salvo.");
+    expect(priceSavedText({ unitPrice: "13.00", source: "purchase", date: "2026-12-07" })).toBe(
+      "Preço salvo, mas a compra de 07/12/2026 continua valendo.",
+    );
   });
 });
 

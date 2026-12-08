@@ -22,9 +22,14 @@ data class MaterialPrice(val unitPrice: Money, val setAt: LocalDateTime) {
     companion object {
         const val INVALID = "Informe o preço por unidade em reais, com até duas casas decimais"
 
-        /** O preço a gravar, ou `null` quando [text] repete o preço [current]: a repetição não grava nem audita. */
-        fun change(current: MaterialPrice?, text: String): Money? =
-            moneyText(text, Caps.UNIT_PRICE) { INVALID }.takeUnless { it == current?.unitPrice }
+        /**
+         * O preço a gravar, ou `null` quando [text] repete o preço [current] e ele já está em uso (vence a última compra
+         * [last]): essa repetição não grava nem audita. Vale o mais recente: o mesmo valor que uma compra passou para trás,
+         * ou empatou no mesmo dia, grava de novo, com novo instante.
+         */
+        fun change(current: MaterialPrice?, text: String, last: Purchase?, zone: ZoneId): Money? =
+            moneyText(text, Caps.UNIT_PRICE) { INVALID }
+                .takeUnless { current != null && it == current.unitPrice && current.prevailsOver(last, zone) }
 
         /** O que a auditoria registra: o preço anterior e o novo. */
         fun audited(current: MaterialPrice?, price: Money) = "${current?.unitPrice ?: "sem preço"} -> $price"
