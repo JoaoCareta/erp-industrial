@@ -2089,6 +2089,110 @@
         }
       }
     },
+    "/api/units/{plant}/products/{product}/conversion": {
+      "get": {
+        "summary": "Propor a conversão da última versão do produto para as fichas das peças, sem gravar nada (composição, 4.7)",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "product",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversionProposal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem acesso efetivo"
+          },
+          "404": {
+            "description": "Produto sem versão publicada"
+          }
+        }
+      },
+      "post": {
+        "summary": "Criar os rascunhos da conversão: a ficha de cada peça com roteiro e a do produto pelas fichas das peças; nada é publicado (composição, 4.7)",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "product",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Os rascunhos criados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConvertedDrafts"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ficha de peça inválida, peça com roteiro sem ficha ou item direto sem destino"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem acesso efetivo"
+          },
+          "404": {
+            "description": "Produto, versão ou cadastro ausente"
+          },
+          "409": {
+            "description": "A versão não é mais a última, ou o produto já é feito pelas fichas das peças"
+          }
+        }
+      }
+    },
     "/api/units/{plant}/products/{product}/versions/{version}/republication": {
       "post": {
         "summary": "Publicar nova versão do produto com a ficha da última versão e a ficha publicada de hoje de cada peça (composição, 4.5)",
@@ -8182,6 +8286,218 @@
             "usedIn":{"type":"array","description":"Fichas vigentes que usam o material: a do subproduto, a da peça e a do produto ativos (no produto, também os insumos das fichas das peças congeladas na versão), nessa ordem.","items":{"$ref":"#/components/schemas/UsedIn"}}
           }}
         ]
+      },
+      "ProposedPartSheet": {
+        "type": "object",
+        "properties": {
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartInput"
+            },
+            "maxItems": 0,
+            "description": "Vazio: os insumos são distribuídos pelo cliente na conversão"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 50,
+            "description": "Etapas que a fábrica faz para produzir a peça, em ordem"
+          },
+          "stageMinutes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number",
+              "minimum": 0
+            },
+            "description": "Minutos por peça em cada etapa; a etapa sem tempo conta zero. O corte usa minutos por corte ÷ (2 × peças por placa) quando há parâmetros de corte."
+          },
+          "thicknessMm": {
+            "type": "number",
+            "nullable": true
+          },
+          "piecesPerPlate": {
+            "type": "integer",
+            "nullable": true
+          },
+          "minutesPerCut": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "inputs",
+          "steps"
+        ],
+        "description": "A ficha da peça que a linha com roteiro vira: o roteiro e o corte da linha e os minutos por kit ÷ a quantidade, em seis casas"
+      },
+      "RouteChoice": {
+        "type": "object",
+        "required": [
+          "productId",
+          "productName",
+          "version",
+          "sheet"
+        ],
+        "description": "O roteiro da mesma peça na última versão de outro produto do formato antigo",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "sheet": {
+            "$ref": "#/components/schemas/ProposedPartSheet"
+          }
+        }
+      },
+      "PartProposal": {
+        "type": "object",
+        "required": [
+          "partId",
+          "name",
+          "quantity",
+          "sheet",
+          "alternatives"
+        ],
+        "properties": {
+          "partId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "description": "Peças por kit"
+          },
+          "sheet": {
+            "$ref": "#/components/schemas/ProposedPartSheet"
+          },
+          "alternatives": {
+            "type": "array",
+            "description": "Roteiros diferentes da mesma peça noutros produtos, um de cada",
+            "items": {
+              "$ref": "#/components/schemas/RouteChoice"
+            }
+          }
+        }
+      },
+      "DirectMaterial": {
+        "type": "object",
+        "required": [
+          "materialId",
+          "code",
+          "name",
+          "unitCode",
+          "quantity"
+        ],
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unitCode": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Por kit"
+          }
+        }
+      },
+      "ConversionProposal": {
+        "type": "object",
+        "required": [
+          "version",
+          "parts",
+          "materials"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "description": "A última versão do produto, a convertida"
+          },
+          "parts": {
+            "type": "array",
+            "description": "As peças com roteiro na linha",
+            "items": {
+              "$ref": "#/components/schemas/PartProposal"
+            }
+          },
+          "materials": {
+            "type": "array",
+            "description": "Os itens diretos: a distribuir nas peças ou manter",
+            "items": {
+              "$ref": "#/components/schemas/DirectMaterial"
+            }
+          }
+        }
+      },
+      "ConversionRequest": {
+        "type": "object",
+        "required": [
+          "version",
+          "parts",
+          "direct"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "description": "A versão que a tela mostrou; tem de ser a última"
+          },
+          "parts": {
+            "type": "object",
+            "description": "A ficha de cada peça com roteiro na linha, pelo id da peça",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PartSheet"
+            }
+          },
+          "direct": {
+            "type": "array",
+            "description": "Os itens diretos que ficam no produto; os demais têm de estar nos insumos de alguma peça",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "ConvertedDrafts": {
+        "type": "object",
+        "required": [
+          "productDraft",
+          "partDrafts"
+        ],
+        "properties": {
+          "productDraft": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "partDrafts": {
+            "type": "object",
+            "description": "O rascunho da ficha de cada peça, pelo id da peça",
+            "additionalProperties": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
       },
       "OutdatedProduct": {
         "type": "object",

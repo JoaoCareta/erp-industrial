@@ -129,10 +129,13 @@ typealias SubproductSheetRepository = ItemSheetRepository<SubproductSheet, Subpr
 
 typealias PartSheetRepository = ItemSheetRepository<PartSheet, PartSnapshot>
 
-/** Leituras da composição pelas fichas das peças (composição, 4.5). */
+/** Leituras da composição pelas fichas das peças (composição, 4.5 e 4.7). */
 interface CompositionReads {
     /** Os produtos ativos do grupo cuja última versão congela a ficha de [part], com a versão congelada, pelo código. */
     fun frozen(group: GroupId, part: UUID): List<FrozenPart>
+
+    /** A última versão de cada produto ativo do grupo que tem alguma das [parts] numa linha, em lotes de `IN_CHUNK`. */
+    fun citing(group: GroupId, parts: Collection<UUID>): List<SheetVersion>
 }
 
 data class PublishedProductRow(val productId: UUID, val version: Int, val code: String, val name: String, val outputUnit: String?)

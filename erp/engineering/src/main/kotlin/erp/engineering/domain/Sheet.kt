@@ -113,7 +113,8 @@ object SheetLimits {
     val THICKNESS_MM = BigDecimal("1000")
 }
 
-private const val DECIMAL_PLACES = 6
+/** Casas decimais dos minutos e dos parâmetros de corte da ficha. */
+internal const val DECIMAL_PLACES = 6
 
 private fun BigDecimal.fits(max: BigDecimal) = this <= max && stripTrailingZeros().scale() <= DECIMAL_PLACES
 

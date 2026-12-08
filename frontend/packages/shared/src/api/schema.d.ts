@@ -3611,6 +3611,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/products/{product}/conversion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Propor a conversão da última versão do produto para as fichas das peças, sem gravar nada (composição, 4.7) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    product: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operação concluída */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConversionProposal"];
+                    };
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem acesso efetivo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Produto sem versão publicada */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        /** Criar os rascunhos da conversão: a ficha de cada peça com roteiro e a do produto pelas fichas das peças; nada é publicado (composição, 4.7) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    product: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConversionRequest"];
+                };
+            };
+            responses: {
+                /** @description Os rascunhos criados */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConvertedDrafts"];
+                    };
+                };
+                /** @description Ficha de peça inválida, peça com roteiro sem ficha ou item direto sem destino */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem acesso efetivo */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Produto, versão ou cadastro ausente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description A versão não é mais a última, ou o produto já é feito pelas fichas das peças */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/products/{product}/versions/{version}/republication": {
         parameters: {
             query?: never;
@@ -9770,6 +9892,73 @@ export interface components {
             category: "raw" | "subproduct";
             /** @description Fichas vigentes que usam o material: a do subproduto, a da peça e a do produto ativos (no produto, também os insumos das fichas das peças congeladas na versão), nessa ordem. */
             usedIn: components["schemas"]["UsedIn"][];
+        };
+        /** @description A ficha da peça que a linha com roteiro vira: o roteiro e o corte da linha e os minutos por kit ÷ a quantidade, em seis casas */
+        ProposedPartSheet: {
+            /** @description Vazio: os insumos são distribuídos pelo cliente na conversão */
+            inputs: components["schemas"]["PartInput"][];
+            /** @description Etapas que a fábrica faz para produzir a peça, em ordem */
+            steps: string[];
+            /** @description Minutos por peça em cada etapa; a etapa sem tempo conta zero. O corte usa minutos por corte ÷ (2 × peças por placa) quando há parâmetros de corte. */
+            stageMinutes?: {
+                [key: string]: number;
+            };
+            thicknessMm?: number | null;
+            piecesPerPlate?: number | null;
+            minutesPerCut?: number | null;
+        };
+        /** @description O roteiro da mesma peça na última versão de outro produto do formato antigo */
+        RouteChoice: {
+            /** Format: uuid */
+            productId: string;
+            productName: string;
+            version: number;
+            sheet: components["schemas"]["ProposedPartSheet"];
+        };
+        PartProposal: {
+            /** Format: uuid */
+            partId: string;
+            name: string;
+            /** @description Peças por kit */
+            quantity: number;
+            sheet: components["schemas"]["ProposedPartSheet"];
+            /** @description Roteiros diferentes da mesma peça noutros produtos, um de cada */
+            alternatives: components["schemas"]["RouteChoice"][];
+        };
+        DirectMaterial: {
+            /** Format: uuid */
+            materialId: string;
+            code: string;
+            name: string;
+            unitCode: string;
+            /** @description Por kit */
+            quantity: number;
+        };
+        ConversionProposal: {
+            /** @description A última versão do produto, a convertida */
+            version: number;
+            /** @description As peças com roteiro na linha */
+            parts: components["schemas"]["PartProposal"][];
+            /** @description Os itens diretos: a distribuir nas peças ou manter */
+            materials: components["schemas"]["DirectMaterial"][];
+        };
+        ConversionRequest: {
+            /** @description A versão que a tela mostrou; tem de ser a última */
+            version: number;
+            /** @description A ficha de cada peça com roteiro na linha, pelo id da peça */
+            parts: {
+                [key: string]: components["schemas"]["PartSheet"];
+            };
+            /** @description Os itens diretos que ficam no produto; os demais têm de estar nos insumos de alguma peça */
+            direct: string[];
+        };
+        ConvertedDrafts: {
+            /** Format: uuid */
+            productDraft: string;
+            /** @description O rascunho da ficha de cada peça, pelo id da peça */
+            partDrafts: {
+                [key: string]: string;
+            };
         };
         OutdatedProduct: {
             /** Format: uuid */

@@ -274,6 +274,23 @@ class CommandRacesTest @Autowired constructor(
         assertEquals(listOf(1, 2), sheets.versions(GroupId(group), product))
     }
 
+    /**
+     * Composição, 4.7: a conversão cria o rascunho da ficha da peça com a cola enquanto outra tela exclui a cola. A trava do
+     * catálogo põe uma antes da outra: ou o rascunho nasce e a exclusão recusa (409), ou a cola some antes e a conversão não a
+     * encontra (404). Nunca um rascunho com um cadastro excluído.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races("POST /api/units/{plant}/products/{product}/conversion")
+    fun aConversionRacingTheRemovalOfAnInputKeepsTheInputOrRefuses() {
+        val glue = item(Kind.MATERIAL, "Cola", item(Kind.CATEGORY, "Química"), unit)
+        assertEquals(1, publish())
+        val sheet = PartSheet(listOf(PartInput(glue, unit, BigDecimal.ONE)), listOf("Corte", "Montagem"))
+        val body = mapOf("version" to 1, "parts" to mapOf(wheel to sheet), "direct" to emptyList<UUID>())
+        val outcome = race(posting("$unitPath/products/$product/conversion", body), deleting("$unitPath/catalog/material/$glue"))
+        assertTrue(outcome in listOf(listOf(200, 409), listOf(204, 404)), outcome.toString())
+    }
+
     @Test
     @Tag("concurrency")
     @Races(

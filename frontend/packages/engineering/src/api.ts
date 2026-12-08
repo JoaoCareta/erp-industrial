@@ -2,6 +2,7 @@ import { urlPath, type ApiClient } from "@erp/shared/api/http";
 import type { SavedPrice } from "@erp/shared/domain/priceInUse";
 import { kinds, type Catalog, type Item, type ItemValue, type Kind, type PhotoChange } from "./domain/catalog";
 import { toSheet, type EditableSheet, type PublishedSheet, type Snapshot } from "./domain/sheet";
+import type { conversionRequest } from "./domain/conversion";
 import type { Reference } from "./domain/materialFile";
 
 export type DraftRef = { id: string; revision: number };
@@ -72,6 +73,13 @@ export const outdatedProductsPath = (part: string) => urlPath("parts", part, "ou
 /** Publica de novo a ficha da última versão do produto, com a ficha publicada de hoje de cada peça. */
 export const republishProduct = (api: ApiClient, product: OutdatedProduct) =>
   api<number>(urlPath("products", product.productId, "versions", product.version, "republication"), "POST");
+
+/** A proposta da conversão do produto no formato antigo para as fichas das peças, lida e enviada (composição, 4.7). */
+export const conversionPath = (product: string) => urlPath("products", product, "conversion");
+
+/** Cria o rascunho da ficha de cada peça e o do produto; nada é publicado. */
+export const convertProduct = (api: ApiClient, product: string, request: ReturnType<typeof conversionRequest>) =>
+  api<{ productDraft: string; partDrafts: Record<string, string> }>(conversionPath(product), "POST", request);
 
 /** Cadastro com ficha própria que não é produto: o subproduto e a peça, com as mesmas rotas de rascunho e versões. */
 export type SheetOwner = "subproducts" | "parts";
