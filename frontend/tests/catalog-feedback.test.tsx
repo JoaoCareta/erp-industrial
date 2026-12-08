@@ -290,3 +290,63 @@ test("excluído pelo cadastro do estoque, o material sai do menu de materiais", 
   const menu = screen.getByLabelText("Material") as HTMLSelectElement;
   expect([...menu.options].map((option) => option.value)).toEqual(["", "mdf"]);
 });
+
+/** Abre o cadastro de matéria-prima da Engenharia e preenche o material Pinus, na unidade UN. */
+async function newMaterial(api: ReturnType<typeof catalogApi>, actions: string[]) {
+  renderWithPlant(<EngineeringPage />, { api, actions: actions as never[] });
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Novo" }));
+  type("Tipo", "material");
+  type("Código", "PIN");
+  type("Descrição", "Pinus");
+  type("Família do material", "cat");
+}
+
+test("o preço por unidade vai para Compras na fábrica em uso, depois de salvar a matéria-prima", async () => {
+  const writes: [string, unknown][] = [];
+  const api = catalogApi((path, body) => {
+    writes.push([path, body]);
+    return path === "catalog/material" ? { id: "pinus", kind: "material", value: body } : {};
+  });
+  await newMaterial(api, ["engineering.edit", "purchases.write"]);
+  expect(screen.getByLabelText("Preço por unidade (R$ por unidade)")).toBeTruthy();
+  type("Unidade de referência", "un");
+  type("Preço por unidade (R$ por UN)", "12,5");
+  await submit();
+  expect(writes.map(([path]) => path)).toEqual(["catalog/material", "purchases/prices/pinus"]);
+  expect(writes[1][1]).toEqual({ unitPrice: "12.5" });
+  expect(screen.getByText("Cadastro salvo: PIN · Pinus")).toBeTruthy();
+  expect((screen.getByLabelText("Preço por unidade (R$ por unidade)") as HTMLInputElement).value).toBe("");
+  type("Tipo", "subproduct");
+  expect(screen.queryByLabelText(/Preço por unidade/)).toBeNull();
+});
+
+test("em branco o preço fica como está em Compras, e quem não altera preços não vê o campo", async () => {
+  const paths: string[] = [];
+  const api = catalogApi((path, body) => {
+    paths.push(path);
+    return { id: "pinus", kind: "material", value: body };
+  });
+  await newMaterial(api, ["engineering.edit", "purchases.write"]);
+  type("Unidade de referência", "un");
+  await submit();
+  expect(paths).toEqual(["catalog/material"]);
+  cleanup();
+  await newMaterial(api, ["engineering.edit"]);
+  expect(screen.queryByLabelText(/Preço por unidade/)).toBeNull();
+});
+
+test("se Compras recusa o preço, o painel avisa que o cadastro foi salvo sem ele", async () => {
+  const api = catalogApi((path, body) => {
+    if (path.startsWith("purchases/")) throw new Error("Sem concessão na fábrica");
+    return { id: "pinus", kind: "material", value: body };
+  });
+  await newMaterial(api, ["engineering.edit", "purchases.write"]);
+  type("Unidade de referência", "un");
+  type("Preço por unidade (R$ por UN)", "12,5");
+  await submit();
+  expect(screen.getByRole("alert").textContent).toBe(
+    "Cadastro salvo, mas o preço não foi gravado: Sem concessão na fábrica. Informe o preço em Compras.",
+  );
+  expect((screen.getByLabelText("Código") as HTMLInputElement).value).toBe("");
+});

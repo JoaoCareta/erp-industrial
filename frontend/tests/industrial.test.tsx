@@ -486,7 +486,9 @@ test("custos exigem taxas por etapa e identificam material sem compra", async ()
   // O servidor manda o preço por unidade já em centavos; o total usa o preço exato (8 × 0,045 = 0,36).
   expect(screen.getByText(/Parafuso · 8 un × R\$ 0,05 = R\$ 0,36/)).toBeTruthy();
   expect(screen.getByText(/Cola · 1 un × R\$ 0,04 = R\$ 0,04/)).toBeTruthy();
-  expect(screen.getByRole("status").textContent).toContain("Valor parcial, sem MDF:");
+  expect(screen.getByRole("status").textContent).toBe(
+    "Valor parcial, sem MDF: esses materiais não têm compra registrada nem preço digitado. Lance uma compra ou informe o preço por unidade em Compras.",
+  );
   expect(screen.getByText(/Corte · 6 min × R\$ 60,00\/h ÷ 60 = R\$ 6,00/)).toBeTruthy();
   expect(screen.getByText(/Materiais: pendente · Mão de obra: R\$ 6,00/)).toBeTruthy();
   await field("Custo dos materiais", "last");

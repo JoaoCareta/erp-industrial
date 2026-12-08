@@ -27,6 +27,10 @@ export async function removeItem(api: ApiClient, kind: Kind, id: string): Promis
 
 export const itemPhotoPath = (kind: Kind, id: string) => urlPath("catalog", kind, id, "photo");
 
+/** O preço por unidade da matéria-prima (`12.5`) vale para a fábrica em uso e é gravado em Compras. */
+export const saveMaterialPrice = (api: ApiClient, materialId: string, unitPrice: string) =>
+  api(urlPath("purchases", "prices", materialId), "PUT", { unitPrice });
+
 export function materialCatalogs(api: ApiClient): Promise<[Reference[], Reference[]]> {
   return Promise.all([api<Reference[]>("catalog/material"), api<Reference[]>("catalog/unit")]);
 }

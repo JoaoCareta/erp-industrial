@@ -7,6 +7,7 @@ import { fromSearch, toSearch } from "../packages/app/src/navigation";
 import { ApiError, apiUrl, createHttpClient } from "../packages/shared/src/api/http";
 import { forgetAllCommands, useIdempotentCommand } from "../packages/shared/src/commands/useIdempotentCommand";
 import { parseDecimal, parsePositiveDecimal } from "../packages/shared/src/domain/decimal";
+import { priceInUseText } from "../packages/shared/src/domain/priceInUse";
 import { currentWeek, isoWeek, todayIn, withinYear } from "../packages/shared/src/format/dates";
 import { money } from "../packages/shared/src/format/money";
 import { displayQuantity } from "../packages/shared/src/format/quantity";
@@ -23,6 +24,20 @@ describe("decimal", () => {
   test("positivo exige um dígito diferente de zero", () => {
     expect(parsePositiveDecimal("0,000001")).toBe("0.000001");
     expect(parsePositiveDecimal("0.000000")).toBeNull();
+  });
+});
+
+describe("preço em uso", () => {
+  test("mostra reais por unidade e a origem: a compra, na data dela, ou o digitado, no dia em que foi digitado", () => {
+    const price = { unitPrice: "1234.5", source: "purchase", date: "2026-12-05" } as const;
+    expect(priceInUseText(price, "PL")).toBe("R$ 1.234,50 por PL · compra de 05/12/2026");
+    expect(priceInUseText({ ...price, source: "typed", date: "2026-12-07" }, "KG")).toBe(
+      "R$ 1.234,50 por KG · digitado em 07/12/2026",
+    );
+  });
+  test("sem compra nem preço digitado, diz que não há preço", () => {
+    expect(priceInUseText(null, "PL")).toBe("sem preço");
+    expect(priceInUseText(undefined, "PL")).toBe("sem preço");
   });
 });
 

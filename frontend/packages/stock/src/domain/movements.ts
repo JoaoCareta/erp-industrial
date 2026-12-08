@@ -1,4 +1,5 @@
 import { isDecimal, isKey, isRecord } from "@erp/shared/commands/intent";
+import type { PriceInUse } from "@erp/shared/domain/priceInUse";
 
 export type StockItem = { id: string; code: string; name: string };
 export type StockCategory = "raw" | "subproduct" | "product" | "part";
@@ -46,8 +47,8 @@ export type Balance = {
   movementCount: number;
   next: string | null;
   releases?: { orderId: string; quantity: string }[];
-  /** Custo unitário do inventário inicial (`35.90`), presente só quando `showsCosts`. */
-  openingCost?: string | null;
+  /** Preço em uso da matéria-prima em Compras, só para leitura e presente só quando `showsCosts`. */
+  priceInUse?: PriceInUse | null;
   showsCosts?: boolean;
 };
 /** A unidade da entrada é a do material na hora do envio: nada que veio do servidor fica guardado na aba. */

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { formatDateTime } from "@erp/shared/format/dates";
 import { displayQuantity as display } from "@erp/shared/format/quantity";
+import { priceInUseText } from "@erp/shared/domain/priceInUse";
 import { PageNav, withCursor } from "@erp/shared/reads/usePagedRead";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useAllowed, useApi, useTimeZone } from "@erp/shared/session/PlantSession";
@@ -9,7 +10,6 @@ import { stockPaths } from "../api";
 import { relatedItems } from "../domain/categories";
 import { originLabels as labelsOf, STOCK_READ_ERROR, type Balance, type StockMaterial } from "../domain/movements";
 import { MaterialLedger } from "./MaterialLedger";
-import { OpeningCost } from "./OpeningCost";
 import { StockEntry } from "./StockEntry";
 import { RelatedItems, StockSummary } from "./StockSummary";
 import { useStockCommand } from "./useStockCommand";
@@ -28,6 +28,16 @@ function Releases({ balance }: Readonly<{ balance: Balance }>) {
         ))}
       </ul>
     </section>
+  );
+}
+
+/** O preço em uso de Compras, só para leitura e só para quem vê os custos do Estoque. */
+function PriceInUseLine({ balance }: Readonly<{ balance: Balance }>) {
+  if (!balance.showsCosts) return null;
+  return (
+    <p className="price-in-use">
+      Preço em uso: {priceInUseText(balance.priceInUse, balance.unitCode)}. O preço muda em Compras.
+    </p>
   );
 }
 
@@ -62,7 +72,7 @@ export function MaterialStock({ material }: Readonly<{ material: StockMaterial }
         available={display(balance.available, balance.unitCode)}
       />
       <RelatedItems category={material.category} items={relatedItems(material)} />
-      <OpeningCost materialId={material.id} balance={balance} saved={current.setValue} />
+      <PriceInUseLine balance={balance} />
       {notice && <StatusLine>{notice}</StatusLine>}
       {canWrite && (
         <section key={open?.requestId ?? source?.requestId ?? "entry"} aria-label="Lançamentos de estoque">

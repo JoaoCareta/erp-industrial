@@ -1,4 +1,5 @@
 import { urlPath, type ApiClient } from "@erp/shared/api/http";
+import type { PriceInUse } from "@erp/shared/domain/priceInUse";
 
 export type PurchaseMaterial = { id: string; name: string; unitId: string; unitCode: string; canReceive: boolean };
 export type Purchase = {
@@ -11,7 +12,14 @@ export type Purchase = {
   amount?: string | null;
   reversed: boolean;
 };
-export type PurchaseSummary = { quantity: string; amount: string | null; last: string | null; average: string | null };
+export type PurchaseSummary = {
+  quantity: string;
+  amount: string | null;
+  last: string | null;
+  average: string | null;
+  /** O preço em uso, independente do período; nulo sem o campo de preços ou sem compra nem preço digitado. */
+  priceInUse?: PriceInUse | null;
+};
 export type PurchaseFilter = { material: string; supplier: string; from: string; until: string };
 
 export const purchasePaths = {
@@ -38,3 +46,7 @@ export const registerPurchase = (api: ApiClient, id: string, body: unknown) =>
   api(urlPath("purchases", id), "PUT", body);
 
 export const reversePurchase = (api: ApiClient, id: string) => api(urlPath("purchases", id, "reversal"), "PUT");
+
+/** Grava o preço por unidade digitado (`12.5`) e devolve o preço em uso. */
+export const saveMaterialPrice = (api: ApiClient, materialId: string, unitPrice: string) =>
+  api<PriceInUse>(urlPath("purchases", "prices", materialId), "PUT", { unitPrice });

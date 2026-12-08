@@ -38,7 +38,7 @@ const amount = (value: string) => Number(value).toLocaleString("pt-BR", { maximu
 
 function QuoteMemory({ quote }: Readonly<{ quote: Quote }>) {
   const unpriced = quote.materials.filter((m) => m.amount === null).map((m) => m.name);
-  // Sem compra nem custo do inventário de algum material o servidor não fecha o total: mostra o que já se sabe e diz o que falta.
+  // Sem preço em uso (compra ou preço digitado) de algum material o servidor não fecha o total: mostra o que já se sabe e o que falta.
   const known = totalCents([quote.labor, quote.external, ...quote.materials.map((m) => m.amount ?? "0")]);
   return (
     <section>
@@ -46,8 +46,8 @@ function QuoteMemory({ quote }: Readonly<{ quote: Quote }>) {
       <strong className="price-result">{currency(quote.direct === null ? known : minorUnits(quote.direct))}</strong>
       {unpriced.length > 0 && (
         <output>
-          Valor parcial, sem {unpriced.join(", ")}: esses materiais não têm compra registrada nem custo do inventário
-          inicial. Lance uma compra em Compras ou informe o custo do inventário inicial em Estoque.
+          Valor parcial, sem {unpriced.join(", ")}: esses materiais não têm compra registrada nem preço digitado. Lance
+          uma compra ou informe o preço por unidade em Compras.
         </output>
       )}
       <ul>

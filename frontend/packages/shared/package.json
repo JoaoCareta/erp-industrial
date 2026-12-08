@@ -10,6 +10,7 @@
     "./commands/useIdempotentCommand": "./src/commands/useIdempotentCommand.ts",
     "./domain/decimal": "./src/domain/decimal.ts",
     "./domain/plural": "./src/domain/plural.ts",
+    "./domain/priceInUse": "./src/domain/priceInUse.ts",
     "./format/dates": "./src/format/dates.ts",
     "./format/money": "./src/format/money.ts",
     "./format/quantity": "./src/format/quantity.ts",

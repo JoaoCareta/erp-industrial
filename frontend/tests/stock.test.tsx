@@ -573,73 +573,29 @@ test("o item recém-cadastrado abre na aba da sua categoria", () => {
   expect(registeredTab(item("category"))).toBeNull();
 });
 
-test("custo do inventário inicial é salvo em reais e volta com duas casas", async () => {
-  const sent: unknown[] = [];
-  const costed = { ...balance, showsCosts: true, openingCost: null as string | null };
-  const api = vi.fn(async (path: string, _method?: string, body?: unknown) => {
-    if (path === "stock/materials") return [material];
-    if (path === "stock/items/mdf/photo") return { dataUrl: null };
-    if (path === "stock/materials/mdf/opening-cost") {
-      sent.push(body);
-      return { ...costed, openingCost: "35.90" };
-    }
-    if (path === "stock/materials/mdf") return costed;
-    throw Error(path);
-  });
-  renderWithPlant(<StockPage materialId="mdf" />, { api, actions: ["stock.read", "stock.write", "admin.open"] });
-  const field = await screen.findByLabelText("Custo unitário (R$ por PL)");
-  click("Salvar custo");
-  expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Informe o custo unitário.");
-  fireEvent.change(field, { target: { value: "35,9" } });
-  click("Salvar custo");
-  await screen.findByText("Custo salvo.");
-  expect(sent).toEqual([{ unitCost: "35.9" }]);
-  expect((screen.getByLabelText("Custo unitário (R$ por PL)") as HTMLInputElement).value).toBe("35,90");
-});
-
-test("custo do inventário inicial mostra a recusa do servidor e, sem custo, 'não informado' para quem só consulta", async () => {
-  const refusals = [Error("Registre o inventário inicial antes de informar o custo"), Error("")];
-  const costed = { ...balance, showsCosts: true, openingCost: null as string | null };
-  const api = vi.fn(async (path: string) => {
-    if (path === "stock/materials") return [material];
-    if (path === "stock/items/mdf/photo") return { dataUrl: null };
-    if (path === "stock/materials/mdf/opening-cost") throw refusals.shift();
-    if (path === "stock/materials/mdf") return costed;
-    throw Error(path);
-  });
-  const view = renderWithPlant(<StockPage materialId="mdf" />, {
-    api,
-    actions: ["stock.read", "stock.write", "admin.open"],
-  });
-  fireEvent.change(await screen.findByLabelText("Custo unitário (R$ por PL)"), { target: { value: "10" } });
-  click("Salvar custo");
-  expect(await screen.findByRole("alert")).toHaveProperty(
-    "textContent",
-    "Registre o inventário inicial antes de informar o custo",
-  );
-  click("Salvar custo");
-  await screen.findByText("Não foi possível salvar o custo.");
-  view.unmount();
-  renderWithPlant(<StockPage materialId="mdf" />, { api, actions: ["stock.read"] });
-  await screen.findByText(/Custo do inventário inicial: não informado\./);
-});
-
-test("custo do inventário inicial some sem o campo de custos e é só leitura para quem não é administrador", async () => {
-  let shown = { ...balance, showsCosts: false, openingCost: null as string | null };
+test("o preço em uso de Compras aparece só para leitura a quem vê os custos do Estoque", async () => {
+  let shown: object = { ...balance, showsCosts: false, priceInUse: null };
   const api = vi.fn(async (path: string) => {
     if (path === "stock/materials") return [material];
     if (path === "stock/items/mdf/photo") return { dataUrl: null };
     if (path === "stock/materials/mdf") return shown;
     throw Error(path);
   });
-  const view = renderWithPlant(<StockPage materialId="mdf" />, { api, actions: ["stock.read", "stock.write"] });
+  const open = () =>
+    renderWithPlant(<StockPage materialId="mdf" />, { api, actions: ["stock.read", "stock.write", "admin.open"] });
+  let view = open();
   await screen.findByText("Inventário inicial");
-  expect(screen.queryByText(/Custo do inventário inicial/)).toBeNull();
+  expect(screen.queryByText(/Preço em uso/)).toBeNull();
   view.unmount();
-  shown = { ...balance, showsCosts: true, openingCost: "35.90" };
-  renderWithPlant(<StockPage materialId="mdf" />, { api, actions: ["stock.read", "stock.write"] });
-  await screen.findByText(/Custo do inventário inicial: R\$ 35,90 por PL\./);
-  expect(screen.queryByRole("button", { name: "Salvar custo" })).toBeNull();
+  shown = { ...balance, showsCosts: true, priceInUse: null };
+  view = open();
+  await screen.findByText("Preço em uso: sem preço. O preço muda em Compras.");
+  view.unmount();
+  shown = { ...balance, showsCosts: true, priceInUse: { unitPrice: "35.90", source: "typed", date: "2026-12-07" } };
+  open();
+  await screen.findByText("Preço em uso: R$ 35,90 por PL · digitado em 07/12/2026. O preço muda em Compras.");
+  expect(screen.queryByLabelText(/Preço por unidade|Custo unitário/)).toBeNull();
+  expect(screen.queryByRole("button", { name: /Salvar (custo|preço)/ })).toBeNull();
 });
 
 const chale = { partId: "chale", code: "P-1", name: "Chalé A Branca", physical: 120, reserved: 20, free: 100 };
