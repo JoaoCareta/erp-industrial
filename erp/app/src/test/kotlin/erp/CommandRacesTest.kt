@@ -266,7 +266,7 @@ class CommandRacesTest @Autowired constructor(
         fun publishPart(perPiece: String) {
             val sheet = PartSheet(listOf(PartInput(board, unit, perPiece.toBigDecimal())), listOf(RouteStep("Corte")))
             val draft = parts.create(GroupId(group), wheel, sheet)
-            parts.publish(GroupId(group), wheel, draft.id, draft.revision, author)
+            parts.publish(GroupId(group), wheel, draft.id, draft.revision, author, PlantId("eduk"))
         }
         publishPart("0.1")
         val draft = sheets.create(GroupId(group), product, Sheet(listOf(PieceLine(wheel, 4)), emptyList()))

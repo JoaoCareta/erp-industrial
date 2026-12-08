@@ -107,6 +107,14 @@ class SubproductSheetFlowTest @Autowired constructor(
     private fun kind(table: String, id: UUID) =
         db.one("select json_value(body,'$.kind') from $table where ${if (table == "draft") "id" else "draft_id"}=?", String::class.java, id)
 
+    /** Decisão D3: a ficha do subproduto só publica com o setor de cada etapa. */
+    @Test fun aSubproductSheetPublishesOnlyWithTheSectorOfEachStep() {
+        val draft: SubproductDraft = json.readValue(
+            ok(post("$path/drafts", sheet.copy(steps = listOf(RouteStep("Verniz")), stageMinutes = emptyMap()))),
+        )
+        refused(post("$path/drafts/${draft.id}/publication", RevisionRequest(1)), 409, "Escolha o setor da etapa Verniz")
+    }
+
     @Test fun aSubproductSheetIsDraftedEditedAndPublishedOnce() {
         assertTrue(read("$path/draft")["draft"].isNull)
         val created: SubproductDraft = json.readValue(ok(post("$path/drafts", sheet)))

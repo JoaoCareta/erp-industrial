@@ -90,7 +90,7 @@ class ItemCostTest @Autowired constructor(
     /** Publica a ficha da placa pintada; o rascunho seguinte fica salvo, sem publicar. */
     private fun publish(): UUID {
         val draft = sheets.create(GroupId(group), painted.id, sheet())
-        sheets.publish(GroupId(group), painted.id, draft.id, draft.revision, Actor("teste", "Direção"))
+        sheets.publish(GroupId(group), painted.id, draft.id, draft.revision, Actor("teste", "Direção"), PlantId("eduk"))
         return draft.id
     }
 

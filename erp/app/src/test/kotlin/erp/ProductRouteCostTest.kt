@@ -106,7 +106,7 @@ class ProductRouteCostTest @Autowired constructor(
             chalet.id,
             PartSheet(listOf(PartInput(glue.id, unit.id, perPiece = 1.toBigDecimal())), listOf(RouteStep("Montagem"))),
         )
-        partSheets.publish(group, chalet.id, partDraft.id, partDraft.revision, author)
+        partSheets.publish(group, chalet.id, partDraft.id, partDraft.revision, author, PlantId("eduk"))
         val house = item(Kind.PART, "Casinha")
         val routed = PieceLine(house.id, 2, listOf(RouteStep("Montagem", parameters = listOf(uses(glue, "0.5")))))
         val packing = RouteStep("Pintura", parameters = listOf(minutes, uses(box, "1")))

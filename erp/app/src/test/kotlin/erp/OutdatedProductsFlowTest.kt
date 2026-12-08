@@ -69,7 +69,7 @@ class OutdatedProductsFlowTest @Autowired constructor(
             part.id,
             PartSheet(listOf(PartInput(board.id, plate.id, perPiece.toBigDecimal())), listOf(RouteStep("Corte"))),
         )
-        parts.publish(group, part.id, draft.id, draft.revision, author)
+        parts.publish(group, part.id, draft.id, draft.revision, author, PlantId("eduk"))
     }
 
     private fun product(name: String, part: Item): Item = item(Kind.PRODUCT, name).also {

@@ -9,6 +9,7 @@ import erp.engineering.domain.PartInput
 import erp.engineering.domain.PartSheet
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -92,7 +93,7 @@ class MaterialUseFlowTest @Autowired constructor(
             minutesPerCut = (perPlate * 2).toBigDecimal().movePointLeft(1),
         )
         val draft = parts.create(group, part.id, sheet)
-        parts.publish(group, part.id, draft.id, draft.revision, Actor("teste", "Engenharia"))
+        parts.publish(group, part.id, draft.id, draft.revision, Actor("teste", "Engenharia"), PlantId("eduk"))
     }
 
     /** A Vila Natalina 2: 1 Chalé (placa no corte, cola na montagem), 2 Casinhas (placa no corte) e a caixa direta. */

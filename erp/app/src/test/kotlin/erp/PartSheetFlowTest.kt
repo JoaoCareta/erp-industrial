@@ -140,6 +140,19 @@ class PartSheetFlowTest @Autowired constructor(
         mvc.get("$path/versions/2") { with(actor) }.andExpect { status { isNotFound() } }
     }
 
+    /**
+     * Decisão D3: a ficha da peça só publica com o setor de cada etapa, como a do produto. O rascunho grava; a publicação
+     * recusa a etapa sem setor conhecido. A etapa em texto acha o setor pelo nome.
+     */
+    @Test fun aPartSheetPublishesOnlyWithTheSectorOfEachStep() {
+        val unknown = sheet.copy(steps = listOf(RouteStep("Corte Laser"), RouteStep("Montagem"), RouteStep("Serigrafia")))
+        val draft: PartDraft = json.readValue(ok(post("$path/drafts", unknown)))
+        refused(post("$path/drafts/${draft.id}/publication", RevisionRequest(1)), 409, "Escolha o setor da etapa Serigrafia")
+        val chosen = unknown.copy(steps = unknown.steps.dropLast(1) + RouteStep("Serigrafia", "pintura"))
+        ok(put("$path/drafts/${draft.id}", edit(1, chosen)))
+        assertEquals("1", ok(post("$path/drafts/${draft.id}/publication", RevisionRequest(2))))
+    }
+
     /** Insumo é matéria-prima ou subproduto do cadastro, na unidade dele; a ficha é só do cadastro de peça. */
     @Test fun onlyMaterialsOfTheRegistrationGoIntoThePart() {
         for (other in listOf(item(Kind.PART, "Telhado"), item(Kind.PRODUCT, "Vila"))) {

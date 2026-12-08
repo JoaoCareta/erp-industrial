@@ -80,7 +80,7 @@ class UsedInFlowTest @Autowired constructor(
 
     private fun publishPart(part: Item, sheet: PartSheet) {
         val draft = parts.create(group, part.id, sheet)
-        parts.publish(group, part.id, draft.id, draft.revision, author)
+        parts.publish(group, part.id, draft.id, draft.revision, author, PlantId("eduk"))
     }
 
     private fun publish(product: Item, sheet: Sheet): Int {
@@ -103,7 +103,7 @@ class UsedInFlowTest @Autowired constructor(
             listOf(RouteStep("Pintura")),
         )
         val draft = subproducts.create(group, painted.id, made)
-        subproducts.publish(group, painted.id, draft.id, draft.revision, author)
+        subproducts.publish(group, painted.id, draft.id, draft.revision, author, PlantId("eduk"))
         publishPart(
             chalet,
             PartSheet(listOf(PartInput(painted.id, plate.id, plate = true)), listOf(RouteStep("Corte Laser")), piecesPerPlate = 33),

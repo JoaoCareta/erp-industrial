@@ -190,7 +190,7 @@ class ConversionFlowTest @Autowired constructor(
         )
         val draft = checkNotNull(parts.openDraft(group, chalet.id))
         assertEquals(drafts["partDrafts"][chalet.id.toString()].stringValue(), draft.id.toString())
-        parts.publish(group, chalet.id, draft.id, draft.revision, Actor("teste", "Engenharia"))
+        parts.publish(group, chalet.id, draft.id, draft.revision, Actor("teste", "Engenharia"), PlantId("eduk"))
 
         val proposal = ok("products/${castle.id}/conversion")["parts"][0]
         assertEquals(1, proposal["published"]["version"].intValue())

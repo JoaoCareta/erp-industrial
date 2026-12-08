@@ -12,6 +12,7 @@ import erp.engineering.domain.SubproductMaterial
 import erp.engineering.domain.SubproductSheet
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -86,7 +87,7 @@ class PartCostTest @Autowired constructor(
     private fun publishPart(name: String, perPlate: Int): Item {
         val part = item(Kind.PART, name)
         val draft = parts.create(group, part.id, partSheet(perPlate))
-        parts.publish(group, part.id, draft.id, draft.revision, author)
+        parts.publish(group, part.id, draft.id, draft.revision, author, PlantId("eduk"))
         return part
     }
 
@@ -98,7 +99,7 @@ class PartCostTest @Autowired constructor(
     @Test fun thePartsOfThePlanCostTheirShareOfThePaintedPlate() {
         val materialsOnly = SubproductSheet(listOf(line(raw, "1"), line(paint, "0.15")), listOf(RouteStep("Pintura")))
         val draft = subproducts.create(group, painted.id, materialsOnly)
-        subproducts.publish(group, painted.id, draft.id, draft.revision, author)
+        subproducts.publish(group, painted.id, draft.id, draft.revision, author, PlantId("eduk"))
         price(raw, "39.60")
         price(paint, "30")
         val plan = listOf(publishPart("Chalé A Branca", 33), publishPart("Casinha Branca", 49))

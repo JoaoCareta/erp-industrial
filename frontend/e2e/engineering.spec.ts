@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { loginToFactory } from "./catalog";
+import { loginToFactory, stepSectors } from "./catalog";
 
 /**
  * Composição, 4.8: o produto leva as peças pela ficha publicada delas e o item direto. A V1 congela a ficha da Roda; a
@@ -77,6 +77,8 @@ test("publica V1 e V2 pelas fichas das peças e preserva a composição e o rote
     });
     expect(published.ok(), await published.text()).toBe(true);
   };
+  // A ficha da peça só publica com o setor de cada etapa: o lixamento da Roda V2 ganha o setor dele.
+  await stepSectors(page.request, headers.authorization, ["lixamento"]);
   await publishPart("RO", ["corte", "pintura"]);
   await publishPart("BA", ["montagem"]);
   await field("Produto pai").selectOption({ label: "Kit" });

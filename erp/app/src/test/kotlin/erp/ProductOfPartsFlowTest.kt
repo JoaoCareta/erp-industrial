@@ -13,6 +13,7 @@ import erp.engineering.domain.SubproductMaterial
 import erp.engineering.domain.SubproductSheet
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -92,7 +93,7 @@ class ProductOfPartsFlowTest @Autowired constructor(
 
     private fun publishPart(part: Item, perPlate: Int): Int {
         val draft = parts.create(group, part.id, partSheet(perPlate))
-        return parts.publish(group, part.id, draft.id, draft.revision, author)
+        return parts.publish(group, part.id, draft.id, draft.revision, author, PlantId("eduk"))
     }
 
     /** A Vila Natalina 2 do plano: 1 Chalé, 2 Casinhas e a caixa como item direto. */
@@ -111,7 +112,7 @@ class ProductOfPartsFlowTest @Autowired constructor(
             listOf(RouteStep("Pintura")),
         )
         val sheet = subproducts.create(group, painted.id, materialsOnly)
-        subproducts.publish(group, painted.id, sheet.id, sheet.revision, author)
+        subproducts.publish(group, painted.id, sheet.id, sheet.revision, author, PlantId("eduk"))
         publishPart(chalet, 33)
         publishPart(house, 49)
         return ok(publication(draft(kit()))).intValue()

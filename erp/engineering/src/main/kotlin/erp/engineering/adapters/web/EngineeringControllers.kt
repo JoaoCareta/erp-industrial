@@ -208,7 +208,7 @@ class SubproductSheetController(
     @PostMapping("/drafts/{id}/publication")
     @RequiresAction(Permission.ENGINEERING_PUBLISH, group = true)
     fun publish(access: PlantAccess, @PathVariable subproduct: UUID, @PathVariable id: UUID, @RequestBody revision: RevisionRequest) =
-        sheets.publish(access.group, subproduct, id, revision.revision, access.actor, access.actorName)
+        sheets.publish(access.group, subproduct, id, revision.revision, access.actor, access.plant, access.actorName)
 
     @ScopedProjection
     @GetMapping("/versions")
