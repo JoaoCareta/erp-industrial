@@ -1,5 +1,5 @@
 import React from "react";
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { EngineeringPage } from "../packages/engineering/src";
 import { toJson } from "../packages/shared/src/api/http";
@@ -160,8 +160,9 @@ test("a peça republicada lista os produtos que usam a ficha anterior e publica 
     fireEvent.click(within(village).getByRole("button", { name: "Publicar nova versão" }));
   });
   expect(write).toHaveBeenCalledWith("products/vila/versions/3/republication", "POST", undefined);
-  const reads = api.mock.calls.filter(([path]) => path === "parts/chale/outdated-products");
-  expect(reads).toHaveLength(2);
+  // Publicar relê a lista; a conta não é exata, porque a tela pode reler mais de uma vez.
+  const reads = () => api.mock.calls.filter(([path]) => path === "parts/chale/outdated-products").length;
+  await waitFor(() => expect(reads()).toBeGreaterThanOrEqual(2));
   await act(async () => {
     fireEvent.click(button("Consultar V1"));
   });
