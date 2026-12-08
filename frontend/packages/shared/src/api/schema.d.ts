@@ -3690,7 +3690,7 @@ export interface paths {
                         "application/json": components["schemas"]["ConvertedDrafts"];
                     };
                 };
-                /** @description Ficha de peça inválida, peça com roteiro sem ficha ou item direto sem destino */
+                /** @description Ficha de peça inválida, peça com roteiro sem ficha (nem publicada) ou item direto sem destino */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -9924,6 +9924,12 @@ export interface components {
             sheet: components["schemas"]["ProposedPartSheet"];
             /** @description Roteiros diferentes da mesma peça noutros produtos, um de cada */
             alternatives: components["schemas"]["RouteChoice"][];
+            /** @description A última ficha publicada da peça, a opção padrão: escolhida, a peça fica fora de `parts` e não ganha rascunho */
+            published?: components["schemas"]["PublishedPartSheet"] | null;
+        };
+        PublishedPartSheet: {
+            version: number;
+            sheet: components["schemas"]["PartSheet"];
         };
         DirectMaterial: {
             /** Format: uuid */
@@ -9945,7 +9951,7 @@ export interface components {
         ConversionRequest: {
             /** @description A versão que a tela mostrou; tem de ser a última */
             version: number;
-            /** @description A ficha de cada peça com roteiro na linha, pelo id da peça */
+            /** @description A ficha de cada peça com roteiro na linha que ganha rascunho, pelo id da peça; a que fica de fora usa a ficha publicada dela */
             parts: {
                 [key: string]: components["schemas"]["PartSheet"];
             };

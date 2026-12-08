@@ -66,6 +66,7 @@ const version = (n: number, sheet: object) => ({
 async function openVillage(
   latest: object = oldFormat,
   actions: Action[] = ["engineering.edit", "engineering.publish"],
+  conversion: object = proposal,
 ) {
   const write = vi.fn();
   let draft: unknown = null;
@@ -77,7 +78,7 @@ async function openVillage(
     "products/vila/versions": [1, 2],
     "products/vila/versions/1": version(1, oldFormat),
     "products/vila/versions/2": version(2, latest),
-    "products/vila/conversion": proposal,
+    "products/vila/conversion": conversion,
   };
   const api = vi.fn(async (path: string, method?: string, data?: unknown) => {
     if (method && method !== "GET") {
@@ -176,4 +177,34 @@ test("quem não edita fichas não vê a conversão", async () => {
   await openVillage(oldFormat, []);
   await screen.findByRole("button", { name: "Consultar V2" });
   expect(screen.queryByRole("button", { name: "Converter para fichas de peça" })).toBeNull();
+});
+
+test("a peça com ficha publicada usa essa ficha por padrão, sem rascunho; criar rascunho novo é escolha explícita", async () => {
+  const publishedSheet = { inputs: [{ materialId: "cola", unitId: "kg", perPiece: 0.002 }], steps: ["Corte"] };
+  const [chaletProposal, houseProposal] = proposal.parts;
+  const withPublished = {
+    ...proposal,
+    parts: [{ ...chaletProposal, published: { version: 3, sheet: publishedSheet } }, houseProposal],
+  };
+  const write = await openVillage(oldFormat, undefined, withPublished);
+  await act(async () => {
+    fireEvent.click(button("Converter para fichas de peça"));
+  });
+  const form = await screen.findByRole("form", { name: "Converter para fichas de peça" });
+  const chaletPart = within(form).getByRole("group", { name: "Chalé · 3 por kit" });
+  const published = within(chaletPart).getByRole<HTMLInputElement>("radio", { name: "Ficha publicada V3 Corte" });
+  expect(published.checked).toBe(true);
+  expect(within(chaletPart).getByText("Usa a ficha publicada V3; nenhum rascunho desta peça é criado.")).toBeTruthy();
+  expect(within(chaletPart).queryByRole("button", { name: "Adicionar insumo" })).toBeNull();
+  fireEvent.click(within(chaletPart).getByRole("radio", { name: "Desta ficha Corte → Montagem 0,666667 min" }));
+  expect(within(chaletPart).getByRole("button", { name: "Adicionar insumo" })).toBeTruthy();
+  fireEvent.click(published);
+  await act(async () => {
+    fireEvent.click(within(form).getByRole("button", { name: "Criar rascunhos" }));
+  });
+  expect(write).toHaveBeenCalledWith("products/vila/conversion", "POST", {
+    version: 2,
+    parts: { casinha: { inputs: [], steps: ["Corte"], stageMinutes: {} } },
+    direct: ["caixa", "cola"],
+  });
 });

@@ -30,6 +30,8 @@ import tools.jackson.databind.ObjectMapper
 import java.math.BigDecimal
 import java.util.UUID
 
+private const val MISSING = "Mande a ficha de cada peça com roteiro na linha que não tem ficha publicada, e só de peças com roteiro"
+
 /**
  * Composição, 4.7: a conversão assistida lê a proposta do produto no formato antigo e, com o clique, cria os rascunhos da
  * ficha de cada peça e do produto. Nada é publicado e a versão publicada fica como foi gravada. Cadastros e fichas nascem
@@ -160,9 +162,49 @@ class ConversionFlowTest @Autowired constructor(
         assertEquals(chaletSheet.copy(inputs = boardInput), chaletDraft.sheet)
         assertEquals(emptyList<Int>(), parts.versions(group, chalet.id))
         val nothing = mapOf("version" to 1, "parts" to emptyMap<UUID, PartSheet>(), "direct" to emptyList<UUID>())
-        refused("products/${village.id}/conversion", nothing, 400, "Mande a ficha de cada peça com roteiro na linha, e só delas")
+        refused("products/${village.id}/conversion", nothing, 400, MISSING)
         publish(village, villageSheet)
         refused("products/${village.id}/conversion", request, 409, "A versão 1 não é mais a última do produto; recarregue a ficha")
+    }
+
+    /**
+     * Correção 1: convertida a Vila e publicada a ficha do Chalé, a conversão do Castelo oferece a ficha publicada do Chalé e,
+     * escolhida, aponta a linha para ela sem criar rascunho do Chalé; a ficha publicada da peça fica a mesma.
+     */
+    @Test fun aPublishedPartSheetIsChosenWithoutANewDraftOfThePart() {
+        val boardInput = listOf(PartInput(board.id, plate.id, plate = true))
+        publish(village, Sheet(listOf(line(chalet, 3, listOf("Corte Laser", "Montagem"), 33, mapOf("Montagem" to 2))), emptyList()))
+        publish(castle, Sheet(listOf(line(chalet, 1, listOf("Corte Laser", "Pintura"), 33, mapOf("Pintura" to 5))), emptyList()))
+        val first = ok("products/${village.id}/conversion")["parts"][0]
+        assertEquals(true, first["published"].isNull)
+        val chaletSheet = json.treeToValue(first["sheet"], PartSheet::class.java).copy(inputs = boardInput)
+        val drafts = ok(
+            "products/${village.id}/conversion",
+            mapOf(
+                "version" to 1,
+                "parts" to mapOf(chalet.id to chaletSheet),
+                "direct" to emptyList<UUID>(),
+            ),
+        )
+        val draft = checkNotNull(parts.openDraft(group, chalet.id))
+        assertEquals(drafts["partDrafts"][chalet.id.toString()].stringValue(), draft.id.toString())
+        parts.publish(group, chalet.id, draft.id, draft.revision, Actor("teste", "Engenharia"))
+
+        val proposal = ok("products/${castle.id}/conversion")["parts"][0]
+        assertEquals(1, proposal["published"]["version"].intValue())
+        assertEquals(chaletSheet, json.treeToValue(proposal["published"]["sheet"], PartSheet::class.java))
+        val converted = ok(
+            "products/${castle.id}/conversion",
+            mapOf(
+                "version" to 1,
+                "parts" to emptyMap<UUID, PartSheet>(),
+                "direct" to emptyList<UUID>(),
+            ),
+        )
+        assertEquals(0, converted["partDrafts"].size())
+        assertEquals(null, parts.openDraft(group, chalet.id))
+        assertEquals(listOf(1), parts.versions(group, chalet.id))
+        assertEquals(Sheet(listOf(PieceLine(chalet.id, 1)), emptyList()), checkNotNull(sheets.openDraft(group, castle.id)).sheet)
     }
 
     /** O produto sem versão publicada não tem o que converter. */

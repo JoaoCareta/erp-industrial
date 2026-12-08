@@ -11,8 +11,21 @@ import java.util.UUID
 /** O roteiro da mesma peça na última versão de outro produto do formato antigo, para a escolha lado a lado. */
 data class RouteChoice(val productId: UUID, val productName: String, val version: Int, val sheet: PartSheet)
 
-/** Peça com roteiro na linha: a ficha que a linha vira e os roteiros diferentes dela noutros produtos ([alternatives]). */
-data class PartProposal(val partId: UUID, val name: String, val quantity: Int, val sheet: PartSheet, val alternatives: List<RouteChoice>)
+/** A última ficha publicada da peça: a opção padrão da conversão, que a linha usa sem rascunho novo (correção 1). */
+data class PublishedPartSheet(val version: Int, val sheet: PartSheet)
+
+/**
+ * Peça com roteiro na linha: a ficha que a linha vira, os roteiros diferentes dela noutros produtos ([alternatives]) e a
+ * ficha publicada dela ([published]), se houver.
+ */
+data class PartProposal(
+    val partId: UUID,
+    val name: String,
+    val quantity: Int,
+    val sheet: PartSheet,
+    val alternatives: List<RouteChoice>,
+    val published: PublishedPartSheet? = null,
+)
 
 /** Item direto do produto, por kit, a distribuir nas peças ou manter como item direto. */
 data class DirectMaterial(val materialId: UUID, val code: String, val name: String, val unitCode: String, val quantity: BigDecimal)
@@ -48,9 +61,15 @@ object Conversion {
 
     /**
      * A proposta: cada peça com roteiro na linha de [published], com os roteiros diferentes dela na última versão de outros
-     * produtos ([others], a versão e a cópia), um de cada, e os itens diretos com os nomes da publicação.
+     * produtos ([others], a versão e a cópia), um de cada, a última ficha publicada de cada peça ([latest]) e os itens diretos
+     * com os nomes da publicação.
      */
-    fun propose(published: PublicationSnapshot, version: Int, others: List<Pair<Int, PublicationSnapshot>>): ConversionProposal {
+    fun propose(
+        published: PublicationSnapshot,
+        version: Int,
+        others: List<Pair<Int, PublicationSnapshot>>,
+        latest: Map<UUID, PartVersion>,
+    ): ConversionProposal {
         val elsewhere = others.filter { (_, other) -> other.product.id != published.product.id }
         val parts = published.sheet.pieces.zip(published.parts).filter { (line, _) -> line.routed() }.map { (line, part) ->
             val sheet = partSheet(line)
@@ -58,7 +77,9 @@ object Conversion {
                 other.sheet.pieces.filter { it.partId == line.partId && it.routed() }
                     .map { RouteChoice(other.product.id, other.product.value.name, otherVersion, partSheet(it)) }
             }
-            PartProposal(part.id, part.value.name, line.quantity, sheet, alternatives.filter { it.sheet != sheet }.distinctBy { it.sheet })
+            val choices = alternatives.filter { it.sheet != sheet }.distinctBy { it.sheet }
+            val current = latest[part.id]?.let { PublishedPartSheet(it.version, it.snapshot.sheet) }
+            PartProposal(part.id, part.value.name, line.quantity, sheet, choices, current)
         }
         val materials = published.sheet.materials.zip(published.materials) { line, (material, unit) ->
             DirectMaterial(material.id, material.value.code, material.value.name, unit.value.code, line.quantity)
@@ -67,16 +88,24 @@ object Conversion {
     }
 
     /**
-     * A nova ficha do produto: cada linha com roteiro aponta para a ficha da peça, que ganha rascunho ([drafted], uma por
-     * peça com roteiro), a linha que já era pela ficha fica como estava e, dos itens diretos, ficam só os [direct]. O item que
-     * sai do produto tem de entrar nos insumos de alguma peça, senão o kit perderia o material.
+     * A nova ficha do produto: cada linha com roteiro aponta para a ficha da peça, que ganha rascunho ([drafted]) ou, sem
+     * rascunho, usa a ficha publicada dela ([latest]); a linha que já era pela ficha fica como estava e, dos itens diretos,
+     * ficam só os [direct]. O item que sai do produto tem de entrar nos insumos de alguma peça (do rascunho ou, sem ele, da
+     * ficha publicada), senão o kit perderia o material.
      */
-    fun converted(published: PublicationSnapshot, drafted: Map<UUID, PartSheet>, direct: Set<UUID>): Sheet {
+    fun converted(
+        published: PublicationSnapshot,
+        drafted: Map<UUID, PartSheet>,
+        direct: Set<UUID>,
+        latest: Map<UUID, PartSheet> = emptyMap(),
+    ): Sheet {
         val sheet = published.sheet
         val routed = sheet.pieces.filter(PieceLine::routed).map { it.partId }.toSet()
         ensureNoConflict(routed.isNotEmpty()) { "O produto já é feito pelas fichas das peças" }
-        ensure(drafted.keys == routed) { "Mande a ficha de cada peça com roteiro na linha, e só delas" }
-        val inParts = drafted.values.flatMap { part -> part.inputs.map { it.materialId } }.toSet()
+        ensure(routed.containsAll(drafted.keys) && latest.keys.containsAll(routed - drafted.keys)) {
+            "Mande a ficha de cada peça com roteiro na linha que não tem ficha publicada, e só de peças com roteiro"
+        }
+        val inParts = (latest.filterKeys(routed::contains) + drafted).values.flatMap { part -> part.inputs.map { it.materialId } }.toSet()
         val lost = sheet.materials.zip(published.materials).filter { (line, _) ->
             line.materialId !in direct && line.materialId !in inParts
         }

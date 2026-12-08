@@ -2176,7 +2176,7 @@
             }
           },
           "400": {
-            "description": "Ficha de peça inválida, peça com roteiro sem ficha ou item direto sem destino"
+            "description": "Ficha de peça inválida, peça com roteiro sem ficha (nem publicada) ou item direto sem destino"
           },
           "401": {
             "description": "Credencial inválida"
@@ -8389,6 +8389,30 @@
             "items": {
               "$ref": "#/components/schemas/RouteChoice"
             }
+          },
+          "published": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublishedPartSheet"
+              }
+            ],
+            "nullable": true,
+            "description": "A última ficha publicada da peça, a opção padrão: escolhida, a peça fica fora de `parts` e não ganha rascunho"
+          }
+        }
+      },
+      "PublishedPartSheet": {
+        "type": "object",
+        "required": [
+          "version",
+          "sheet"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer"
+          },
+          "sheet": {
+            "$ref": "#/components/schemas/PartSheet"
           }
         }
       },
@@ -8463,7 +8487,7 @@
           },
           "parts": {
             "type": "object",
-            "description": "A ficha de cada peça com roteiro na linha, pelo id da peça",
+            "description": "A ficha de cada peça com roteiro na linha que ganha rascunho, pelo id da peça; a que fica de fora usa a ficha publicada dela",
             "additionalProperties": {
               "$ref": "#/components/schemas/PartSheet"
             }

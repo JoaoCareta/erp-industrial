@@ -7,6 +7,7 @@ import {
   routeOptions,
   routeText,
   startConversion,
+  usesPublished,
   type ConversionProposal,
 } from "../packages/engineering/src/domain/conversion";
 
@@ -64,7 +65,9 @@ describe("conversão para as fichas das peças", () => {
 
   test("os roteiros lado a lado: o desta ficha e os de outros produtos, com etapas, minutos e corte", () => {
     expect(routeOptions(proposal.parts[0]).map((option) => option.label)).toEqual(["Desta ficha", "Castelo V4"]);
-    expect(routeOptions(proposal.parts[1])).toEqual([{ label: "Desta ficha", sheet: proposal.parts[1].sheet }]);
+    expect(routeOptions(proposal.parts[1])).toEqual([
+      { label: "Desta ficha", sheet: proposal.parts[1].sheet, published: false },
+    ]);
     expect(routeText(own)).toBe(
       "Corte Laser → Montagem 0,666667 min · 2,5 mm · 33 peças por placa · 6,6 min por corte",
     );
@@ -89,6 +92,29 @@ describe("conversão para as fichas das peças", () => {
     expect(painted.editor.lines).toEqual([{ ...glue, step: "" }]);
     const back = chooseRoute(painted, 0);
     expect([back.route, back.editor.route.steps]).toEqual([0, own.steps]);
+  });
+
+  test("a ficha publicada da peça vem primeiro e é o padrão; escolhida, a peça fica fora do pedido e não ganha rascunho", () => {
+    const publishedSheet = { inputs: [{ materialId: "cola", unitId: "kg", perPiece: 0.002 }], steps: ["Corte Laser"] };
+    const withPublished = {
+      ...proposal,
+      parts: [{ ...proposal.parts[0], published: { version: 2, sheet: publishedSheet } }, proposal.parts[1]],
+    };
+    const options = routeOptions(withPublished.parts[0]);
+    expect(options.map((option) => [option.label, option.published])).toEqual([
+      ["Ficha publicada V2", true],
+      ["Desta ficha", false],
+      ["Castelo V4", false],
+    ]);
+    expect(options[0].sheet).toBe(publishedSheet);
+    expect(routeOptions(proposal.parts[0]).map((option) => option.label)).toEqual(["Desta ficha", "Castelo V4"]);
+    const conversion = startConversion(withPublished);
+    const [chalet, house] = conversion.parts;
+    expect([chalet.route, usesPublished(chalet), usesPublished(house)]).toEqual([0, true, false]);
+    expect(Object.keys(conversionRequest(conversion).parts)).toEqual(["casinha"]);
+    const own = chooseRoute(chalet, 1);
+    expect([usesPublished(own), own.editor.route.steps]).toEqual([false, own.proposal.sheet.steps]);
+    expect(Object.keys(conversionRequest({ ...conversion, parts: [own, house] }).parts)).toEqual(["chale", "casinha"]);
   });
 
   test("o item direto fica no produto ou vai para as peças, sem repetir", () => {

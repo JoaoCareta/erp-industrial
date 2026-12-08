@@ -9,8 +9,11 @@ import erp.engineering.domain.Kind
 import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PartInput
 import erp.engineering.domain.PartSheet
+import erp.engineering.domain.PartSnapshot
+import erp.engineering.domain.PartVersion
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.PublicationSnapshot
+import erp.engineering.domain.PublishedPartSheet
 import erp.engineering.domain.RouteChoice
 import erp.engineering.domain.Sheet
 import erp.engineering.domain.StockOutput
@@ -26,6 +29,8 @@ import java.util.UUID
  * Composição, 4.7: a conversão assistida propõe, do produto no formato antigo, a ficha de cada peça com o roteiro e o corte da
  * linha, mostra os roteiros diferentes da mesma peça noutros produtos e leva os itens diretos para a escolha do cliente.
  */
+private const val MISSING = "Mande a ficha de cada peça com roteiro na linha que não tem ficha publicada, e só de peças com roteiro"
+
 @Tag("unit")
 class ConversionTest {
     private val category = Item(UUID.randomUUID(), Kind.CATEGORY, ItemInput("MAD", "Madeira"))
@@ -115,7 +120,7 @@ class ConversionTest {
             3 to published(again, Sheet(listOf(painting), emptyList())),
             7 to snapshot,
         )
-        val proposal = Conversion.propose(snapshot, 7, others)
+        val proposal = Conversion.propose(snapshot, 7, others, emptyMap())
         assertEquals(7, proposal.version)
         val part = proposal.parts.single()
         assertEquals(listOf(chalet.id, "Chalé A Branca", 3), listOf(part.partId, part.name, part.quantity))
@@ -151,10 +156,37 @@ class ConversionTest {
         val done = assertThrows<DomainError.Conflict> { Conversion.converted(converted, emptyMap(), emptySet()) }
         assertEquals("O produto já é feito pelas fichas das peças", done.message)
         val snapshot = published(village, old)
-        val message = "Mande a ficha de cada peça com roteiro na linha, e só delas"
+        val message = MISSING
         listOf(emptyMap(), mapOf(chalet.id to chaletSheet, house.id to chaletSheet)).forEach { drafted ->
             assertEquals(message, assertThrows<DomainError.Invalid> { Conversion.converted(snapshot, drafted, setOf(carton.id)) }.message)
         }
+    }
+
+    /**
+     * A peça que já tem ficha publicada a oferece como opção (correção 1): uma peça é a mesma em qualquer produto. Escolhida, a
+     * linha aponta para ela sem rascunho novo, e o item distribuído pode estar nos insumos dela.
+     */
+    @Test fun aPartWithAPublishedSheetIsOfferedAndUsedWithoutANewDraft() {
+        val publishedChalet = withBoard(chaletSheet).copy(inputs = listOf(PartInput(carton.id, box.id, BigDecimal.ONE)))
+        val latest = PartVersion(2, PartSnapshot.of(chalet, publishedChalet, found))
+        val snapshot = published(village, old)
+        val proposal = Conversion.propose(snapshot, 7, emptyList(), mapOf(chalet.id to latest))
+        assertEquals(PublishedPartSheet(2, publishedChalet), proposal.parts.single().published)
+        assertEquals(listOf(2), proposal.parts.map { it.published?.version })
+        assertEquals(null, Conversion.propose(snapshot, 7, emptyList(), emptyMap()).parts.single().published)
+        val kept = Conversion.converted(snapshot, emptyMap(), emptySet(), mapOf(chalet.id to publishedChalet))
+        assertEquals(Sheet(listOf(PieceLine(chalet.id, 3), PieceLine(house.id, 2)), emptyList()), kept)
+        // Rascunho escolhido explicitamente vale mais que a ficha publicada: a caixa tem de estar nele.
+        val drafted = mapOf(chalet.id to withBoard(chaletSheet))
+        val refused = assertThrows<DomainError.Invalid> {
+            Conversion.converted(snapshot, drafted, emptySet(), mapOf(chalet.id to publishedChalet))
+        }
+        assertEquals("Distribua Caixa do kit nos insumos de alguma peça ou mantenha como item direto", refused.message)
+        // A ficha publicada de uma peça sem roteiro na linha não conta.
+        val other = assertThrows<DomainError.Invalid> {
+            Conversion.converted(snapshot, emptyMap(), emptySet(), mapOf(house.id to publishedChalet))
+        }
+        assertEquals(MISSING, other.message)
     }
 
     /** O item direto que sai do produto tem de entrar na ficha de alguma peça: senão o kit perderia o material. */

@@ -4,6 +4,7 @@ import erp.engineering.domain.Conversion
 import erp.engineering.domain.ConversionProposal
 import erp.engineering.domain.ItemDraft
 import erp.engineering.domain.PartSheet
+import erp.engineering.domain.PartVersion
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Republication
 import erp.engineering.domain.asPart
@@ -34,20 +35,24 @@ class ConversionService(
         val published = service.version(group, product, version).snapshot
         val routed = published.sheet.pieces.filter(PieceLine::routed).map { it.partId }
         val others = sheets.publications(group, reads.citing(group, routed)).map { it.version to it.snapshot }
-        return Conversion.propose(published, version, others)
+        val latest = partSheets.latest(group, routed).associate { it.product to PartVersion(it.version, it.snapshot) }
+        return Conversion.propose(published, version, others, latest)
     }
 
     /**
      * Cria, numa transação e sob a trava do catálogo do grupo, o rascunho da ficha de cada peça com roteiro ([parts], já com
-     * o roteiro escolhido e os insumos distribuídos) e o do produto pelas fichas das peças, com os itens [direct]. A versão
-     * [version] tem de ser a última; os cadastros citados são lidos de uma vez.
+     * o roteiro escolhido e os insumos distribuídos) e o do produto pelas fichas das peças, com os itens [direct]. A peça com
+     * roteiro fora de [parts] usa a ficha publicada dela, sem rascunho novo. A versão [version] tem de ser a última; os
+     * cadastros citados e as fichas publicadas das peças são lidos de uma vez.
      */
     @Transactional
     fun convert(group: GroupId, product: UUID, version: Int, parts: Map<UUID, PartSheet>, direct: Set<UUID>): ConvertedDrafts {
         sheets.lockCatalog(group)
         val published = service.version(group, product, version).snapshot
         Republication.requireLatest(version, sheets.versions(group, product).maxOrNull())
-        val sheet = Conversion.converted(published, parts, direct)
+        val routed = published.sheet.pieces.filter(PieceLine::routed).map { it.partId }
+        val latest = partSheets.latest(group, routed).associate { it.product to it.snapshot.sheet }
+        val sheet = Conversion.converted(published, parts, direct, latest)
         val found = catalog.cited(group, parts.keys + parts.values.flatMap { it.references() })
         val drafts = parts.mapValues { (part, partSheet) ->
             Conversion.partSnapshot(found[part].asPart(), partSheet, found)

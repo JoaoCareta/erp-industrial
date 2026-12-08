@@ -13,18 +13,34 @@ export type ConvertingPart = { proposal: PartProposal; route: number; editor: Ed
 /** A conversão em edição: as peças e os itens diretos que ficam no produto ([direct]); os demais vão para as peças. */
 export type Conversion = { version: number; parts: ConvertingPart[]; direct: string[] };
 
-/** Começa pelo roteiro desta ficha em cada peça, sem insumos, e com todos os itens mantidos diretos. */
+/**
+ * Começa pela primeira opção de cada peça (a ficha publicada, se houver; senão o roteiro desta ficha, sem insumos) e com
+ * todos os itens mantidos diretos.
+ */
 export const startConversion = (proposal: ConversionProposal): Conversion => ({
   version: proposal.version,
   parts: proposal.parts.map((part) => ({ proposal: part, route: 0, editor: editPart(part.sheet) })),
   direct: proposal.materials.map((material) => material.materialId),
 });
 
-/** Os roteiros da peça lado a lado: o da linha desta ficha e os diferentes da mesma peça noutros produtos. */
+/**
+ * Os roteiros da peça lado a lado: a ficha publicada dela, quando há, primeiro e padrão (a peça é a mesma em qualquer
+ * produto), o da linha desta ficha e os diferentes da mesma peça noutros produtos. Só a ficha publicada não ganha rascunho.
+ */
 export const routeOptions = (part: PartProposal) => [
-  { label: "Desta ficha", sheet: part.sheet },
-  ...part.alternatives.map((choice) => ({ label: choice.productName + " V" + choice.version, sheet: choice.sheet })),
+  ...(part.published
+    ? [{ label: "Ficha publicada V" + part.published.version, sheet: part.published.sheet, published: true }]
+    : []),
+  { label: "Desta ficha", sheet: part.sheet, published: false },
+  ...part.alternatives.map((choice) => ({
+    label: choice.productName + " V" + choice.version,
+    sheet: choice.sheet,
+    published: false,
+  })),
 ];
+
+/** A peça usa a ficha publicada dela: fica fora do pedido e não ganha rascunho. */
+export const usesPublished = (part: ConvertingPart) => routeOptions(part.proposal)[part.route].published;
 
 const minutes = (value: number) => displayQuantity(decimalFromNumber(value), "min");
 
@@ -54,14 +70,16 @@ export function keepDirect(conversion: Conversion, materialId: string, keep: boo
   return { ...conversion, direct: keep ? [...others, materialId] : others };
 }
 
-/** O pedido: a ficha de cada peça pelo id dela; a recusa do editor diz de qual peça é, entre as várias da conversão. */
+/** O pedido: a ficha de cada peça que ganha rascunho, pelo id dela; a recusa do editor diz de qual peça é, entre as várias da conversão. */
 export function conversionRequest(conversion: Conversion) {
-  const parts = conversion.parts.map(({ proposal, editor }) => {
-    try {
-      return [proposal.partId, toPartSheet(editor)] as const;
-    } catch (error) {
-      throw new Error(proposal.name + ": " + (error as Error).message, { cause: error });
-    }
-  });
+  const parts = conversion.parts
+    .filter((part) => !usesPublished(part))
+    .map(({ proposal, editor }) => {
+      try {
+        return [proposal.partId, toPartSheet(editor)] as const;
+      } catch (error) {
+        throw new Error(proposal.name + ": " + (error as Error).message, { cause: error });
+      }
+    });
   return { version: conversion.version, parts: Object.fromEntries(parts), direct: conversion.direct };
 }

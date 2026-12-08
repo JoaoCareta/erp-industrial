@@ -13,6 +13,7 @@ import {
   routeOptions,
   routeText,
   startConversion,
+  usesPublished,
   type Conversion,
   type ConversionProposal,
   type ConvertingPart,
@@ -108,19 +109,26 @@ export function ConversionPanel({ product, all, run, close, done, onCatalog }: R
       }}
     >
       <h3 id="conversion-title">Converter para fichas de peça</h3>
-      <p>Cada peça ganha o rascunho da ficha dela, com os minutos por peça; a versão publicada não muda.</p>
+      <p>
+        Cada peça usa a ficha publicada dela ou ganha o rascunho de uma ficha nova, com os minutos por peça; nada é
+        publicado.
+      </p>
       {conversion.parts.map((part) => (
         <fieldset key={part.proposal.partId}>
           <legend>
             {part.proposal.name} · {part.proposal.quantity} por kit
           </legend>
           <RouteChoices part={part} change={replace} />
-          <PartEditor
-            sheet={part.editor}
-            all={all}
-            change={(editor) => replace({ ...part, editor })}
-            onCatalog={onCatalog}
-          />
+          {usesPublished(part) ? (
+            <p>Usa a ficha publicada V{part.proposal.published?.version}; nenhum rascunho desta peça é criado.</p>
+          ) : (
+            <PartEditor
+              sheet={part.editor}
+              all={all}
+              change={(editor) => replace({ ...part, editor })}
+              onCatalog={onCatalog}
+            />
+          )}
         </fieldset>
       ))}
       {materials.length > 0 && (
