@@ -168,3 +168,13 @@ test("o roteiro oferece os setores-etapa da fábrica e inclui etapa nova sem env
   expect(document.querySelector(".route-preview")?.textContent).toBe("Estampa");
   expect(write).not.toHaveBeenCalled();
 });
+
+test("a etapa nova digitada numa peça do kit vira opção nas outras peças", async () => {
+  await openProduct();
+  fireEvent.click(button("Adicionar item"));
+  fireEvent.change(screen.getByLabelText("Nova etapa"), { target: { value: "Serigrafia" } });
+  fireEvent.click(button("Incluir etapa"));
+  fireEvent.click(button("Adicionar item"));
+  const second = within(screen.getByRole("group", { name: "Peça 2" }));
+  expect(second.getByRole<HTMLInputElement>("checkbox", { name: "Serigrafia" }).checked).toBe(false);
+});

@@ -1,6 +1,6 @@
 import React, { useContext, useRef, useState } from "react";
 import { standardSteps, stepChoices, STEP_NAME_MAX } from "../domain/sheet";
-import { SectorSteps } from "./SectorSteps";
+import { SectorSteps, TypedSteps } from "./SectorSteps";
 
 /** Inclui a etapa respeitando a ordem da lista de escolhas. */
 function insertStep(steps: string[], choices: string[], step: string): string[] {
@@ -45,13 +45,13 @@ type Props = { steps: string[]; update: (steps: string[]) => void; title?: strin
 
 export function RouteEditor({ steps, update, title = "Etapas da peça" }: Readonly<Props>) {
   const sectors = useContext(SectorSteps);
+  const typed = useContext(TypedSteps);
   // As etapas gravadas entram uma vez: desmarcar uma etapa antiga não a tira da lista.
   const [saved] = useState(steps);
-  const [added, setAdded] = useState<string[]>([]);
-  const choices = stepChoices(standardSteps, sectors, saved, added);
+  const choices = stepChoices(standardSteps, sectors, saved, typed.steps);
   function add(step: string) {
     const known = choices.find((c) => c.toLocaleLowerCase("pt-BR") === step.toLocaleLowerCase("pt-BR"));
-    if (!known) setAdded([...added, step]);
+    if (!known) typed.add(step);
     const choice = known ?? step;
     if (!steps.includes(choice)) update(insertStep(steps, [...choices, step], choice));
   }

@@ -1,6 +1,7 @@
 import React, { useRef } from "react";
 import { outputMaterials, type Catalog, type Kind } from "../domain/catalog";
 import { blankPiece, isPiece, type EditableSheet, type Piece, type MaterialLine } from "../domain/sheet";
+import { SheetForm } from "./SheetForm";
 import { SheetLineFields } from "./SheetLineFields";
 
 type Props = {
@@ -51,13 +52,7 @@ export function SheetEditor({ sheet, all, canPublish, change, submit, cancel, on
   const replace = (key: number, item: Piece | MaterialLine) =>
     change({ ...sheet, lines: sheet.lines.map((line) => (line.key === key ? { key, item } : line)) });
   return (
-    <form
-      className="sheet-editor"
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit((e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "publish");
-      }}
-    >
+    <SheetForm canPublish={canPublish} submit={submit} cancel={cancel}>
       <h3>Composição do produto</h3>
       <OutputSelect sheet={sheet} all={all} change={change} />
       {sheet.lines.map(({ key, item }, index) => (
@@ -88,19 +83,6 @@ export function SheetEditor({ sheet, all, canPublish, change, submit, cancel, on
       >
         <span aria-hidden="true">+ </span>Adicionar item
       </button>
-      <div className="row">
-        <button type="submit" value="save">
-          Salvar rascunho
-        </button>
-        {canPublish && (
-          <button type="submit" value="publish">
-            Publicar ficha
-          </button>
-        )}
-        <button type="button" onClick={cancel}>
-          Cancelar edição
-        </button>
-      </div>
-    </form>
+    </SheetForm>
   );
 }

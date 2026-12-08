@@ -3,12 +3,6 @@ import type { SavedPrice } from "@erp/shared/domain/priceInUse";
 import { kinds, type Catalog, type Item, type ItemValue, type Kind, type PhotoChange } from "./domain/catalog";
 import { toSheet, type EditableSheet, type PublishedSheet, type Snapshot } from "./domain/sheet";
 import type { Reference } from "./domain/materialFile";
-import {
-  toSubproductSheet,
-  type EditableSubproduct,
-  type PublishedSubproduct,
-  type SubproductSnapshot,
-} from "./domain/subproduct";
 
 export type DraftRef = { id: string; revision: number };
 
@@ -66,23 +60,21 @@ export const removeDraft = (api: ApiClient, product: string, draft: DraftRef) =>
 export const publishDraft = (api: ApiClient, product: string, draft: DraftRef) =>
   api(urlPath("products", product, "drafts", draft.id, "publication"), "POST", { revision: draft.revision });
 
-export const subproductVersionsPath = (id: string) => urlPath("subproducts", id, "versions");
-export const subproductVersions = (api: ApiClient, id: string) => api<number[]>(subproductVersionsPath(id));
+/** Cadastro com ficha própria que não é produto: o subproduto e a peça, com as mesmas rotas de rascunho e versões. */
+export type SheetOwner = "subproducts" | "parts";
 
-export const subproductVersion = (api: ApiClient, id: string, version: number) =>
-  api<SubproductSnapshot>(urlPath("subproducts", id, "versions", version));
+export const itemVersionsPath = (owner: SheetOwner, id: string) => urlPath(owner, id, "versions");
 
-/** Rascunho em aberto mais recente da ficha do subproduto. */
-export const openSubproductDraft = (api: ApiClient, id: string) =>
-  api<{ draft: (DraftRef & { sheet: PublishedSubproduct }) | null }>(urlPath("subproducts", id, "draft"));
-
-/** Cria o rascunho da ficha do subproduto ou grava nova revisão dele. */
-export function saveSubproductDraft(api: ApiClient, id: string, draft: DraftRef | null, editor: EditableSubproduct) {
-  const sheet = toSubproductSheet(editor);
-  return draft
-    ? api<DraftRef>(urlPath("subproducts", id, "drafts", draft.id), "PUT", { revision: draft.revision, sheet })
-    : api<DraftRef>(urlPath("subproducts", id, "drafts"), "POST", sheet);
-}
-
-export const publishSubproductDraft = (api: ApiClient, id: string, draft: DraftRef) =>
-  api(urlPath("subproducts", id, "drafts", draft.id, "publication"), "POST", { revision: draft.revision });
+/** As rotas da ficha do cadastro [owner]: versões publicadas, rascunho em aberto, gravação e publicação do rascunho. */
+export const itemSheetApi = (api: ApiClient, owner: SheetOwner) => ({
+  versions: (id: string) => api<number[]>(itemVersionsPath(owner, id)),
+  version: <V>(id: string, version: number) => api<V>(urlPath(owner, id, "versions", version)),
+  openDraft: <S>(id: string) => api<{ draft: (DraftRef & { sheet: S }) | null }>(urlPath(owner, id, "draft")),
+  /** Cria o rascunho ou grava nova revisão dele; [sheet] já é o pedido do contrato. */
+  saveDraft: (id: string, draft: DraftRef | null, sheet: unknown) =>
+    draft
+      ? api<DraftRef>(urlPath(owner, id, "drafts", draft.id), "PUT", { revision: draft.revision, sheet })
+      : api<DraftRef>(urlPath(owner, id, "drafts"), "POST", sheet),
+  publishDraft: (id: string, draft: DraftRef) =>
+    api(urlPath(owner, id, "drafts", draft.id, "publication"), "POST", { revision: draft.revision }),
+});

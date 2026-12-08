@@ -13,10 +13,7 @@ import { RouteEditor } from "./RouteEditor";
 type Props = {
   sheet: EditableSubproduct;
   all: Catalog;
-  canPublish: boolean;
   change: (sheet: EditableSubproduct) => void;
-  submit: (publish: boolean) => void;
-  cancel: () => void;
   onCatalog: (kind: Kind) => void;
 };
 type LineProps = Pick<Props, "all" | "onCatalog"> & {
@@ -59,18 +56,12 @@ function MaterialFields({ line, legend, all, replace, remove, onCatalog }: Reado
   );
 }
 
-/** Editor da ficha do subproduto: matérias-primas e minutos de cada etapa, tudo por unidade do subproduto. */
-export function SubproductEditor({ sheet, all, canPublish, change, submit, cancel, onCatalog }: Readonly<Props>) {
+/** Campos da ficha do subproduto: matérias-primas e minutos de cada etapa, tudo por unidade do subproduto. */
+export function SubproductEditor({ sheet, all, change, onCatalog }: Readonly<Props>) {
   const replace = (next: SubproductLine) =>
     change({ ...sheet, lines: sheet.lines.map((line) => (line.key === next.key ? next : line)) });
   return (
-    <form
-      className="sheet-editor"
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit((e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "publish");
-      }}
-    >
+    <>
       <h3>Composição do subproduto</h3>
       <p>Quantidades e minutos por unidade do subproduto.</p>
       {sheet.lines.map((line, index) => (
@@ -111,19 +102,6 @@ export function SubproductEditor({ sheet, all, canPublish, change, submit, cance
           />
         </label>
       ))}
-      <div className="row">
-        <button type="submit" value="save">
-          Salvar rascunho
-        </button>
-        {canPublish && (
-          <button type="submit" value="publish">
-            Publicar ficha
-          </button>
-        )}
-        <button type="button" onClick={cancel}>
-          Cancelar edição
-        </button>
-      </div>
-    </form>
+    </>
   );
 }

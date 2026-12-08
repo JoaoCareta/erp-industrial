@@ -9,7 +9,10 @@ const cutFields = [
   ["minutesPerCut", "Minutos por corte"],
 ] as const;
 
-export function PieceRouteFields({ piece, update }: Readonly<{ piece: Piece; update: (piece: Piece) => void }>) {
+type Props = { piece: Piece; update: (piece: Piece) => void; per?: "kit" | "peça" };
+
+/** Roteiro de uma peça, com os minutos de cada etapa por kit da ficha do produto ou por peça da ficha da peça ([per]). */
+export function PieceRouteFields({ piece, update, per = "kit" }: Readonly<Props>) {
   return (
     <>
       <RouteEditor steps={piece.steps} update={(steps) => update(withSteps(piece, steps))} />
@@ -17,7 +20,7 @@ export function PieceRouteFields({ piece, update }: Readonly<{ piece: Piece; upd
         const derived = cuttingMinutesPerKit(piece, step);
         return (
           <label key={step}>
-            Minutos por kit em {step}
+            Minutos por {per} em {step}
             <input
               type="number"
               min="0"

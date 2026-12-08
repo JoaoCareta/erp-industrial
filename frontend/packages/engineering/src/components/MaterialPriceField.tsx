@@ -4,7 +4,7 @@ import { moneyValue } from "@erp/shared/format/money";
 import { useRead } from "@erp/shared/reads/useRead";
 import { useAllowed, useApi } from "@erp/shared/session/PlantSession";
 import { AmountInput } from "@erp/shared/ui/AmountInput";
-import { saveMaterialPrice, subproductVersionsPath } from "../api";
+import { itemVersionsPath, saveMaterialPrice } from "../api";
 import type { FormKind, Item } from "../domain/catalog";
 
 /**
@@ -18,7 +18,7 @@ export function useMaterialPrice(kind: FormKind, unitCode: string | undefined, e
   const canPrice = useAllowed("purchases.write.unit", "purchases.write");
   const [price, setPrice] = useState("");
   const subproduct = editing?.value.isSubproduct ? editing.id : null;
-  const versions = useRead<number[]>(api, subproduct && subproductVersionsPath(subproduct));
+  const versions = useRead<number[]>(api, subproduct && itemVersionsPath("subproducts", subproduct));
   const calculated = Array.isArray(versions.value) && versions.value.length > 0;
   const shown = kind === "material" && canPrice;
   const notice = calculated && (

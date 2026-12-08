@@ -8,19 +8,21 @@ import { StatusLine } from "@erp/shared/ui/StatusLine";
 import { costPaths } from "../api";
 import { missingText, type ItemCost } from "../domain/unitCost";
 
-type Props = { itemId: string; draft?: string; revision?: number };
+/** O que a ficha descreve: uma unidade do subproduto ou uma peça. */
+type Per = "unidade" | "peça";
+type Props = { itemId: string; draft?: string; revision?: number; per?: Per };
 type Read = { cost: ItemCost | null } | "error" | null;
 
 const cell = (value: string | null, suffix = "") => (value === null ? "—" : money(value) + suffix);
 const sum = (value: string | null) => (value === null ? "Indeterminado" : money(value));
 
-function CostLines({ cost }: Readonly<{ cost: ItemCost }>) {
+function CostLines({ cost, per }: Readonly<{ cost: ItemCost; per: Per }>) {
   return (
     <table>
       <thead>
         <tr>
           <th>Item</th>
-          <th>Por unidade</th>
+          <th>Por {per}</th>
           <th>Custo unitário</th>
           <th>Valor</th>
         </tr>
@@ -47,14 +49,15 @@ function CostLines({ cost }: Readonly<{ cost: ItemCost }>) {
   );
 }
 
-function CostBody({ value, retry }: Readonly<{ value: Read; retry: () => void }>) {
-  if (value === "error") return <ReadError retry={retry} message="Não foi possível calcular o custo por unidade." />;
+function CostBody({ value, retry, per }: Readonly<{ value: Read; retry: () => void; per: Per }>) {
+  if (value === "error")
+    return <ReadError retry={retry} message={"Não foi possível calcular o custo por " + per + "."} />;
   if (!value?.cost) return <StatusLine>Calculando o custo…</StatusLine>;
   const { cost } = value;
   return (
     <>
       <p>{cost.version === null ? "Custo do rascunho salvo" : "Custo da V" + cost.version}</p>
-      <CostLines cost={cost} />
+      <CostLines cost={cost} per={per} />
       <dl className="order-log">
         <div>
           <dt>Materiais</dt>
@@ -65,7 +68,7 @@ function CostBody({ value, retry }: Readonly<{ value: Read; retry: () => void }>
           <dd>{sum(cost.labor)}</dd>
         </div>
         <div>
-          <dt>Total por unidade</dt>
+          <dt>Total por {per}</dt>
           <dd>{sum(cost.total)}</dd>
         </div>
       </dl>
@@ -75,11 +78,11 @@ function CostBody({ value, retry }: Readonly<{ value: Read; retry: () => void }>
 }
 
 /**
- * Custo por unidade calculado da ficha do item: a última publicada ou, com [draft], o rascunho salvo. Só consulta quem
+ * Custo por unidade ([per]) calculado da ficha do item: a última publicada ou, com [draft], o rascunho salvo. Só consulta quem
  * abre Custos (`costs.open` no perfil; na unidade sem perfil, a concessão `costs.read`, como a rota); quem não vê o campo de
  * custos recebe nulo do servidor e o bloco não aparece.
  */
-export function UnitCost({ itemId, draft, revision = 0 }: Readonly<Props>) {
+export function UnitCost({ itemId, draft, revision = 0, per = "unidade" }: Readonly<Props>) {
   const api = useApi();
   const canOpen = useAllowed("costs.open", "costs.read");
   // Sem escolha, a primeira leitura ainda não disse se a pessoa vê custos: até lá o bloco fica fora da tela.
@@ -94,8 +97,8 @@ export function UnitCost({ itemId, draft, revision = 0 }: Readonly<Props>) {
   const hidden = value === null ? chosen === null : value !== "error" && value.cost === null;
   if (!canOpen || hidden) return null;
   return (
-    <section className="unit-cost" aria-label="Custo por unidade">
-      <h4>Custo por unidade</h4>
+    <section className="unit-cost" aria-label={"Custo por " + per}>
+      <h4>Custo por {per}</h4>
       <label>
         Custo dos materiais{" "}
         <select value={method} onChange={(e) => setChosen(e.target.value)}>
@@ -103,7 +106,7 @@ export function UnitCost({ itemId, draft, revision = 0 }: Readonly<Props>) {
           <option value="last">Última compra</option>
         </select>
       </label>
-      <CostBody value={value} retry={result.reload} />
+      <CostBody value={value} retry={result.reload} per={per} />
     </section>
   );
 }
