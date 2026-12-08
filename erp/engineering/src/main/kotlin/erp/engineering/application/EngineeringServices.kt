@@ -27,7 +27,9 @@ import erp.engineering.domain.Draft
 import erp.engineering.domain.Item
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.engineering.domain.PartVersion
 import erp.engineering.domain.PhotoContent
+import erp.engineering.domain.PieceLine
 import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
 import erp.shared.kernel.Actor
@@ -141,12 +143,19 @@ class SheetService(
     private val accounts: AccountNames,
     private val materials: MaterialReferenceRepository,
     private val events: ApplicationEventPublisher,
+    private val partSheets: PartSheetRepository,
 ) {
     private fun snapshot(group: GroupId, product: UUID, sheet: Sheet): PublicationSnapshot {
         val found = catalog.cited(group, sheet.references() + product)
         return PublicationSnapshot.of(CatalogRules.pick(found, product, Kind.PRODUCT), sheet) { id, kind ->
             CatalogRules.pick(found, id, kind)
         }
+    }
+
+    /** A cópia com a última ficha publicada de cada peça sem roteiro na linha, congelada na versão (composição, 4.2). */
+    private fun frozen(group: GroupId, snapshot: PublicationSnapshot): PublicationSnapshot {
+        val parts = snapshot.sheet.pieces.filterNot(PieceLine::routed).map { it.partId }
+        return snapshot.freezing(partSheets.latest(group, parts).associate { it.product to PartVersion(it.version, it.snapshot) })
     }
 
     private fun lockDraft(product: UUID, id: UUID) = sheets.lockDraft(product, id) ?: notFound("Rascunho ausente")
@@ -192,11 +201,11 @@ class SheetService(
         val draft = lockDraft(product, id)
         draft.requireRevision(revision)
         sheets.publishedVersion(id)?.let { return it }
-        val snapshot = snapshot(group, product, draft.sheet)
+        val snapshot = frozen(group, snapshot(group, product, draft.sheet))
         val uses = materials.materialUses(group, null).filter { it.parent.id != product }
             .mapNotNull { use -> use.output?.let { use.input.id to it.id } }
             .groupBy({ it.first }) { it.second }.mapValues { it.value.toSet() }
-        Composition.requireAcyclic(draft.sheet, uses)
+        Composition.requireAcyclic(draft.sheet, uses, snapshot.kitMaterials().map { it.names.material.id }.toSet())
         Composition.requireOutputNotRaw(draft.sheet) { materials.inSubproductSheet(group, it) }
         val version = sheets.nextVersion(product)
         sheets.publish(product, version, id, PublicationAuthor(actor.subject, actor.issuer, authorName), snapshot)
@@ -245,10 +254,12 @@ class PublishedSheets(private val sheets: SheetRepository) : ProductionCatalog {
     override fun sheets(group: GroupId, versions: Set<SheetVersion>): List<ProductionSheet> =
         sheets.publications(group, versions).map { it.snapshot.published(it.product, it.version) }
 
+    /** Na peça pela ficha dela, o roteiro, os materiais e os minutos saem da ficha congelada na versão (composição, 4.2). */
     private fun PublicationSnapshot.published(productId: UUID, version: Int): ProductionSheet {
-        val pieces = sheet.pieces.zip(parts) { line, part -> PublishedPiece(part.value.name, line.quantity, line.steps, line.partId) }
-        val requirements = sheet.materials.zip(materials) { line, names ->
-            PublishedRequirement(line.materialId, names.material.value.name, line.unitId, names.unit.value.code, Quantity.of(line.quantity))
+        val pieces = sheet.pieces.zip(parts) { line, part -> PublishedPiece(part.value.name, line.quantity, steps(line), line.partId) }
+        val requirements = kitMaterials().map { line ->
+            val (material, unit) = line.names
+            PublishedRequirement(material.id, material.value.name, unit.id, unit.value.code, Quantity.of(line.ledger()))
         }
         val published = output?.let { PublishedOutput(it.materialId, it.materialCode, it.materialName, it.unitId, it.unitCode) }
         val header = PublishedProduct(productId, product.value.code, product.value.name, version, output?.unitCode)

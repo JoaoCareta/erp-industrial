@@ -1,7 +1,9 @@
 package erp.engineering.domain
 
+import erp.shared.kernel.Limits
 import erp.shared.kernel.ensure
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.util.UUID
 
 /** Nomes vigentes de uma linha de material no momento da publicação. */
@@ -20,9 +22,22 @@ data class MaterialNames(val material: Item, val unit: Item, val category: Item)
 /** Destino da produção copiado do cadastro, com código e unidade vigentes na publicação. */
 data class OutputMaterial(val materialId: UUID, val materialCode: String, val materialName: String, val unitId: UUID, val unitCode: String)
 
+/** A ficha publicada de uma peça, congelada na versão do produto que a usa (composição, 4.2; ADR 0004). */
+data class PartVersion(val version: Int, val snapshot: PartSnapshot)
+
+/** Material do kit calculado da ficha: os nomes da publicação e a quantidade por kit, com a precisão cheia. */
+data class KitMaterial(val names: MaterialNames, val perKit: BigDecimal) {
+    /**
+     * A quantidade por kit que a OS reserva, com as seis casas do estoque: a OS a multiplica pelos kits e o resultado cabe no
+     * razão de materiais. O custo do kit usa a cheia ([perKit]), e só a saída arredonda (ADR 0008).
+     */
+    fun ledger(): BigDecimal = perKit.setScale(Limits.LEDGER_SCALE, RoundingMode.HALF_UP)
+}
+
 /**
  * Cópia imutável de uma ficha publicada, com os cadastros vigentes naquele momento.
- * Uma OS fixa esta cópia; mudanças posteriores no cadastro não alteram versões já publicadas.
+ * Uma OS fixa esta cópia; mudanças posteriores no cadastro não alteram versões já publicadas. A peça pela ficha dela leva a
+ * ficha publicada congelada em [partSheets]; no formato antigo, a lista fica vazia.
  */
 data class PublicationSnapshot(
     val product: Item,
@@ -30,13 +45,42 @@ data class PublicationSnapshot(
     val parts: List<Item>,
     val materials: List<MaterialNames>,
     val output: OutputMaterial? = null,
+    val partSheets: List<PartVersion> = emptyList(),
 ) {
-    /** Minutos por kit somados por etapa entre todas as peças do roteiro. */
+    private fun frozen(piece: PieceLine): PartSnapshot? = partSheets.firstOrNull { it.snapshot.part.id == piece.partId }?.snapshot
+
+    /** O roteiro da peça: o da ficha congelada dela ou, no formato antigo, o da linha. */
+    fun steps(piece: PieceLine): List<String> = frozen(piece)?.sheet?.steps ?: piece.steps
+
+    /** Minutos por kit somados por etapa entre todas as peças: a quantidade por kit × os minutos por peça da ficha congelada. */
     fun stageMinutes(): Map<String, BigDecimal> {
         val minutes = mutableMapOf<String, BigDecimal>()
-        sheet.pieces.forEach { piece -> piece.minutesPerKit().forEach { (step, time) -> minutes.merge(step, time, BigDecimal::add) } }
+        sheet.pieces.forEach { piece ->
+            val perKit = frozen(piece)?.sheet?.minutesPerPiece()?.mapValues { it.value * piece.quantity.toBigDecimal() }
+            (perKit ?: piece.minutesPerKit()).forEach { (step, time) -> minutes.merge(step, time, BigDecimal::add) }
+        }
         return minutes
     }
+
+    /**
+     * Os materiais do kit (composição, 4.2): os itens diretos mais a quantidade por kit × o insumo por peça de cada ficha
+     * congelada, somados por material, com a precisão cheia (a placa entra como a fração das peças por placa).
+     */
+    fun kitMaterials(): List<KitMaterial> {
+        val direct = sheet.materials.zip(materials) { line, names -> KitMaterial(names, line.quantity) }
+        val fromParts = sheet.pieces.flatMap { piece ->
+            val part = frozen(piece) ?: return@flatMap emptyList()
+            val pieces = piece.quantity.toBigDecimal()
+            part.sheet.inputs.zip(part.materials) { input, names -> KitMaterial(names, part.sheet.consumed(input, pieces)) }
+        }
+        return (direct + fromParts).groupBy { it.names.material.id }.values.map { lines ->
+            KitMaterial(lines.first().names, lines.fold(BigDecimal.ZERO) { sum, line -> sum + line.perKit })
+        }
+    }
+
+    /** A cópia com a ficha publicada ([published]) de cada peça sem roteiro na linha, congelada na versão (composição, 4.2). */
+    fun freezing(published: Map<UUID, PartVersion>): PublicationSnapshot =
+        copy(partSheets = sheet.pieces.filterNot(PieceLine::routed).mapNotNull { published[it.partId] })
 
     companion object {
         /** Valida a ficha contra os cadastros ativos e monta a cópia que será publicada. */

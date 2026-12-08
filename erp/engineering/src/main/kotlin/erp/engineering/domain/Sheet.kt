@@ -163,10 +163,12 @@ object Routing {
  * uma ficha que fecha um ciclo faria uma OS gerar material do nada (auditoria N2).
  */
 object Composition {
-    /** [uses] liga cada material consumido às saídas das fichas que o consomem, sem a ficha sendo publicada. */
-    fun requireAcyclic(sheet: Sheet, uses: Map<UUID, Set<UUID>>) {
+    /**
+     * [uses] liga cada material consumido às saídas das fichas que o consomem, sem a ficha sendo publicada. [inputs] são os
+     * materiais que a ficha consome: os itens diretos e, na peça pela ficha dela, os insumos da peça (composição, 4.2).
+     */
+    fun requireAcyclic(sheet: Sheet, uses: Map<UUID, Set<UUID>>, inputs: Set<UUID> = sheet.materials.map { it.materialId }.toSet()) {
         val output = sheet.output?.materialId ?: return
-        val inputs = sheet.materials.map { it.materialId }.toSet()
         val seen = mutableSetOf<UUID>()
         val pending = ArrayDeque(listOf(output))
         while (pending.isNotEmpty()) {

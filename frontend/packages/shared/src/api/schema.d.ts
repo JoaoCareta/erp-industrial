@@ -9750,6 +9750,19 @@ export interface components {
                 materialName: string;
                 unitCode: string;
             } | null;
+            /** @description Composição, 4.2: a ficha publicada de cada peça sem roteiro na linha, congelada na versão do produto (a versão da ficha da peça e a cópia publicada dela). Ausente no formato antigo */
+            partSheets?: {
+                version: number;
+                snapshot: {
+                    part: components["schemas"]["Item"];
+                    sheet: components["schemas"]["PartSheet"];
+                    materials: {
+                        material: components["schemas"]["Item"];
+                        category: components["schemas"]["Item"];
+                        unit: components["schemas"]["Item"];
+                    }[];
+                };
+            }[];
         };
         SubproductMaterial: {
             /** Format: uuid */

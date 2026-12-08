@@ -8499,6 +8499,60 @@
               }
             },
             "nullable": true
+          },
+          "partSheets": {
+            "type": "array",
+            "description": "Composição, 4.2: a ficha publicada de cada peça sem roteiro na linha, congelada na versão do produto (a versão da ficha da peça e a cópia publicada dela). Ausente no formato antigo",
+            "items": {
+              "type": "object",
+              "required": [
+                "version",
+                "snapshot"
+              ],
+              "properties": {
+                "version": {
+                  "type": "integer"
+                },
+                "snapshot": {
+                  "type": "object",
+                  "required": [
+                    "part",
+                    "sheet",
+                    "materials"
+                  ],
+                  "properties": {
+                    "part": {
+                      "$ref": "#/components/schemas/Item"
+                    },
+                    "sheet": {
+                      "$ref": "#/components/schemas/PartSheet"
+                    },
+                    "materials": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "material": {
+                            "$ref": "#/components/schemas/Item"
+                          },
+                          "category": {
+                            "$ref": "#/components/schemas/Item"
+                          },
+                          "unit": {
+                            "$ref": "#/components/schemas/Item"
+                          }
+                        },
+                        "required": [
+                          "material",
+                          "category",
+                          "unit"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "required": [

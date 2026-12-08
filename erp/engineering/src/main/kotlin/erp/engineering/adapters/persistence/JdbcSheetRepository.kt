@@ -84,10 +84,14 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
     override fun nextVersion(product: UUID): Int =
         db.one("select coalesce(max(version),0)+1 from publication where product_id=?", Int::class.java, product)
 
-    /** Uma ficha sem destino de estoque não grava a chave `output`, como nas publicações já existentes. */
+    /**
+     * Uma ficha sem destino de estoque não grava a chave `output`, e a do formato antigo, sem peça pela ficha dela, não grava
+     * `partSheets`, como nas publicações já existentes.
+     */
     override fun publish(product: UUID, version: Int, draft: UUID, author: PublicationAuthor, snapshot: PublicationSnapshot) {
         val body = json.valueToTree<ObjectNode>(snapshot)
         if (snapshot.output == null) body.remove("output")
+        if (snapshot.partSheets.isEmpty()) body.remove("partSheets")
         SheetTables.publish(db, product, version, draft, author, json.writeValueAsString(body))
     }
 
