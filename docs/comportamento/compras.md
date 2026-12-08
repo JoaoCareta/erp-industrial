@@ -66,7 +66,7 @@ A entrada e o estorno no estoque também publicam `MaterialPosted` (ver [estoque
 
 ## Dados
 
-Tabela `material_price` (V6): o preço digitado, um por fábrica e material (`unit_price decimal(18,2)` ≥ 0, `set_at` em UTC e quem digitou); a V7 copiou para ela o custo do inventário inicial (`stock_account.opening_cost`) com `set_at` na véspera da primeira compra do material, ou no instante da cópia sem compra (`MaterialPriceTest#theOpeningCostBecomesATypedPriceOlderThanEveryPurchase()`). Tabela: `material_purchase` (gatilhos `material_purchase_append_only_delete` e `material_purchase_append_only_update`, "Lançamento só aceita inclusão; corrija por estorno"; `AuditTrailTest#historyAndLedgersOnlyAcceptNewRows()`). Visão publicada: `purchasing_shift_event` (compras e estornos para o painel do turno; lê `item_label` e `stock_reversal`).
+Tabela `material_price` (V6): o preço digitado, um por fábrica e material (`unit_price decimal(18,2)` ≥ 0, `set_at` em UTC e quem digitou); a V7 copiou para ela o custo do inventário inicial (`stock_account.opening_cost`) com `set_at` fixo em 31/12/1999 12:00 UTC, antes de qualquer data de compra aceita (01/01/2000): a compra, quando houver, vale sobre ele (`MaterialPriceTest#theOpeningCostBecomesATypedPriceOlderThanEveryPurchase()`). Tabela: `material_purchase` (gatilhos `material_purchase_append_only_delete` e `material_purchase_append_only_update`, "Lançamento só aceita inclusão; corrija por estorno"; `AuditTrailTest#historyAndLedgersOnlyAcceptNewRows()`). Visão publicada: `purchasing_shift_event` (compras e estornos para o painel do turno; lê `item_label` e `stock_reversal`).
 
 ## Integrações e configuração
 

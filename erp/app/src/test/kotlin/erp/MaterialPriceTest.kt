@@ -202,8 +202,9 @@ class MaterialPriceTest @Autowired constructor(
         db.one("select $column from material_price where plant_id=? and material_id=?", type, plant, material)
 
     /**
-     * Composição, 1.2: a V7 copia o custo do inventário inicial como preço digitado, com o `set_at` na véspera da primeira
-     * compra do material (a compra continua vencendo) ou, sem compra, no instante da cópia; rodar de novo não copia nada.
+     * Composição, 1.2 e correção 1: a V7 copia o custo do inventário inicial como preço digitado, num instante fixo (meio-dia
+     * UTC de 31/12/1999) anterior a qualquer data de compra aceita (`BusinessDate.FIRST`, 01/01/2000): a compra continua
+     * vencendo, inclusive a lançada depois da migração com data passada. Rodar de novo não copia nada.
      */
     @Test fun theOpeningCostBecomesATypedPriceOlderThanEveryPurchase() {
         val (bought, opened) = List(2) { material() }
@@ -223,8 +224,11 @@ class MaterialPriceTest @Autowired constructor(
         assertEquals(0, db.update(copy))
         for (material in listOf(bought, opened)) {
             assertEquals(0, BigDecimal("35.90").compareTo(stored(material, "unit_price", BigDecimal::class.java)))
+            assertEquals(LocalDateTime.parse("1999-12-31T12:00"), stored(material, "set_at", LocalDateTime::class.java))
         }
-        assertEquals(LocalDateTime.parse("2026-11-02T00:00"), stored(bought, "set_at", LocalDateTime::class.java))
-        assertTrue(stored(opened, "set_at", LocalDateTime::class.java) > LocalDateTime.parse("2026-11-05T00:00"))
+        assertEquals(shown("10.00", "purchase", "2026-11-05"), inUse(bought))
+        assertEquals(shown("35.90", "typed", "1999-12-31"), inUse(opened))
+        purchase(opened, "2000-01-01")
+        assertEquals(shown("10.00", "purchase", "2000-01-01"), inUse(opened))
     }
 }

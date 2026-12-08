@@ -347,7 +347,7 @@ flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|3|V3__erp
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|4|V4__engineering_add_draft_saved_at.sql|-2035180220
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|5|V5__sales_shift_event_without_cancelled_sales.sql|-1454823158
 flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|6|V6__purchasing_add_material_price.sql|1472889695
-flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|7|V7__purchasing_copy_opening_cost.sql|1097289790
+flyway|2|erp|classpath:db/callback,classpath:db/erp|flyway_history_erp|7|V7__purchasing_copy_opening_cost.sql|308510280
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|0|<< Flyway Baseline >>|null
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|1|V1__demo.sql|-1468979332
 flyway|3|demo|classpath:db/callback,classpath:seed/demo|flyway_history_demo|2|V2__demo_remove_orders_report.sql|-1356965143
@@ -1065,7 +1065,7 @@ resource|db/erp/V3__erp_baseline_triggers.sql|b0e7f6cdaa8a87d3c4e991266021edcebf
 resource|db/erp/V4__engineering_add_draft_saved_at.sql|a173fca445fcc8a7317a220222162075822cdb12cc830e63ec538a42126b2164
 resource|db/erp/V5__sales_shift_event_without_cancelled_sales.sql|bbdb9c7967ff4e37790bae6a7a9fdebea6dabb016e68c0f3a9837311b5c027c0
 resource|db/erp/V6__purchasing_add_material_price.sql|4a45b354a89544644e13e93e88b4b0c1364d2ab6a336b334b5be6b05bdc3d50f
-resource|db/erp/V7__purchasing_copy_opening_cost.sql|06cc34c333cb720d5cb241304e32728257a66b7dc1b23b9e17e3d7019c1cfa75
+resource|db/erp/V7__purchasing_copy_opening_cost.sql|3b2f4ecaa447a5d86b0df5b68c22e3cbf6582ffbe7dfc7f72c8a19012e4e7295
 resource|db/platform/V1__platform_baseline_tables.sql|6ac6eb890aa8c08fb080e9ac7925fa404cd6af154f2889f96fe96193adbb49a4
 resource|db/platform/V2__platform_baseline_views.sql|e05595a9e53c7fc91b1bd3ff7ff940bf89ce4fd7459146ceaef6d920a7e3994d
 resource|db/platform/V3__platform_baseline_triggers.sql|dde55d12abc959baad415aea312f3bae550a9809890c6dc9ae6d8474836d7419
