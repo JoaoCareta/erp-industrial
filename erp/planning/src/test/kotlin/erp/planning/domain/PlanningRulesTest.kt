@@ -1,5 +1,6 @@
 package erp.planning.domain
 
+import erp.engineering.api.PublishedPiece
 import erp.production.api.OrderOutput
 import erp.production.api.OrderStatus
 import erp.production.api.OrderView
@@ -92,11 +93,21 @@ class PlanningRulesTest {
     @Test fun capacityIsLimitedByTheScarcestPart() {
         val wheel = UUID.randomUUID()
         val parts = listOf(KitPart(part, "Casinha", 2), KitPart(wheel, "Roda", 4))
-        val result = capacity(parts, mapOf(part to PartBalance(9, 1), wheel to PartBalance(13, 0)))
+        val balances = mapOf(part to PartBalance(9, 1), wheel to PartBalance(13, 0))
+        val result = capacity(parts, balances)
         assertEquals(3L, result.kits)
+        assertEquals(3L, capacity(parts.reversed(), balances).kits)
         assertEquals(listOf(4L, 3L), result.parts.map { it.kits })
         assertEquals(listOf(8L, 13L), result.parts.map { it.free })
         assertEquals(listOf<Any>("Casinha", 2, 9L, 1L), result.parts.first().let { listOf(it.name, it.perKit, it.ready, it.reserved) })
         assertEquals(0L, capacity(parts, mapOf(part to PartBalance(9, 1))).kits)
+        assertThrows<NoSuchElementException> { capacity(emptyList(), emptyMap()) }
+    }
+
+    @Test fun kitPartsComeFromThePublishedLinesAndEachLinePointsToItsPart() {
+        val wheel = id()
+        val pieces = listOf(PublishedPiece("Casinha", 2, listOf("Corte"), part), PublishedPiece("Roda", 4, listOf("Corte"), wheel))
+        assertEquals(listOf(KitPart(part, "Casinha", 2), KitPart(wheel, "Roda", 4)), kitParts(pieces))
+        assertThrows<IllegalStateException> { kitParts(listOf(PublishedPiece("Sem peça", 1, listOf("Corte")))) }
     }
 }
