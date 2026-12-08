@@ -1027,6 +1027,23 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(6, put("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 6))["received"].intValue())
     }
 
+    /** Etapas 10: quem só aponta o setor de uma etapa da peça não aponta o roteiro do produto, de outro setor. */
+    @Test fun pieceSectorOperatorCannotReportTheProductRoute() {
+        db.update("insert into sector(plant_id,id,name) values(?,'corte','Corte'),(?,'acabamento','Acabamento')", plant, plant)
+        val pieces = listOf(PieceLine(wheel, 4, listOf(RouteStep("Corte", "corte"))))
+        val sheet = Sheet(pieces, emptyList(), productSteps = listOf(RouteStep("Embalagem", "acabamento")))
+        val draft = sheets.create(GroupId(group), product, sheet)
+        sheets.publishIn(db, plant, GroupId(group), product, draft, draft.revision, Actor("teste", "Direção"))
+        val path = "$base/${UUID.randomUUID()}"
+        put(path, command(kits = 10))
+        put("$path/release")
+        finishRouting(path)
+        val cutter = sectorOperator("corte", "board.open", "board.report")
+        put("$path/reports/${UUID.randomUUID()}", work(pieces.size, 0, 1), 403, cutter)
+        val packer = sectorOperator("acabamento", "board.open", "board.report")
+        put("$path/reports/${UUID.randomUUID()}", work(pieces.size, 0, 1), actor = packer)
+    }
+
     @Test fun cuttingTheVillageConsumesTwelveWhitePlatesOnce() {
         val village = item(Kind.PRODUCT, "Vila Natalina 1 - Vermelha (Montagem Interna)")
         val house = item(Kind.PART, "Casinha Branca")
