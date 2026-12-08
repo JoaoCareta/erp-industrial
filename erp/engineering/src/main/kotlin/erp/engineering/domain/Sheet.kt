@@ -161,9 +161,7 @@ data class Sheet(
         listOfNotNull(output?.materialId, output?.unitId)
 
     /** Recusa a ficha com uma etapa sem setor conhecido ([known] diz se o setor da etapa existe), nomeando a primeira. */
-    fun requireSectors(known: (RouteStep) -> Boolean) {
-        allSteps().firstOrNull { !known(it) }?.let { conflict("Escolha o setor da etapa ${it.name}") }
-    }
+    fun requireSectors(known: (RouteStep) -> Boolean) = Routing.requireSectors(allSteps(), known)
 
     fun validate() {
         ensure(pieces.isNotEmpty()) { "Inclua uma peça" }
@@ -203,6 +201,11 @@ object Routing {
         val byName = sectors.flatMap { listOf(it.id, it.name).map { key -> key.trim().lowercase(Locale.ROOT) to it.id } }
             .groupBy({ it.first }, { it.second }).filterValues { it.distinct().size == 1 }.keys
         return { step -> step.sectorId in ids || step.name.trim().lowercase(Locale.ROOT) in byName }
+    }
+
+    /** Recusa [steps] com uma etapa sem setor conhecido ([known]), nomeando a primeira; vale para toda ficha (D3). */
+    fun requireSectors(steps: List<RouteStep>, known: (RouteStep) -> Boolean) {
+        steps.firstOrNull { !known(it) }?.let { conflict("Escolha o setor da etapa ${it.name}") }
     }
 }
 

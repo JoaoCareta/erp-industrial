@@ -17,7 +17,6 @@ import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
-import erp.shared.kernel.conflict
 import erp.shared.kernel.notFound
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
@@ -80,8 +79,7 @@ abstract class ItemSheetService<S, P>(
         val draft = lockDraft(owner, id)
         draft.requireRevision(revision)
         sheets.publishedVersion(id)?.let { return it }
-        val known = Routing.knownSector(sectors.sectors(plant))
-        steps(draft.sheet).firstOrNull { !known(it) }?.let { conflict("Escolha o setor da etapa ${it.name}") }
+        Routing.requireSectors(steps(draft.sheet), Routing.knownSector(sectors.sectors(plant)))
         val snapshot = snapshot(group, owner, draft.sheet)
         val version = sheets.nextVersion(owner)
         drafts.publish(owner, version, id, PublicationAuthor(actor.subject, actor.issuer, authorName), snapshot)
