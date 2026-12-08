@@ -172,6 +172,7 @@ integration|erp.MaterialPriceTest#onlyWhoSeesPricesChangesThem
 integration|erp.MaterialPriceTest#theOpeningCostBecomesATypedPriceOlderThanEveryPurchase
 integration|erp.MaterialPriceTest#thePriceInUseFollowsTheNewestOfTheLastPurchaseAndTheTypedPrice
 integration|erp.MaterialUseFlowTest#eachReportConsumesTheInputsOfItsStepFromTheReservation
+integration|erp.MaterialUseFlowTest#theLossAddsToTheShortageAndTheArrivalCoversIt
 integration|erp.MaterialUseFlowTest#theOperatorAdjustsTheAutomaticUseWithALeftoverOrALoss
 integration|erp.MaterialUseFlowTest#theOrderCopiesTheInputsOfEachPartWithTheirStep
 integration|erp.MaterialUseFlowTest#withoutReservationNorFreeBalanceTheReportIsRefusedWithWhatIsMissing
@@ -695,6 +696,7 @@ ui|tests/item-photo.test.tsx#a foto salva que não carrega oferece Tentar novame
 ui|tests/item-photo.test.tsx#descarta a leitura com erro sem reenviar a seleção anterior
 ui|tests/item-photo.test.tsx#mostra a foto, preserva ao salvar dados e remove somente por ação explícita
 ui|tests/item-photo.test.tsx#valida formato e tamanho e envia a nova foto junto com o cadastro
+ui|tests/kanban.test.tsx#UI-KAN OS antiga sem baixa automática não oferece a sobra
 ui|tests/kanban.test.tsx#UI-KAN ajuste de sobra envia a quantidade negativa
 ui|tests/kanban.test.tsx#UI-KAN corte da Casinha Branca consome 12 placas e libera peças para limpeza
 ui|tests/kanban.test.tsx#a perda de acesso à etapa entre a lista e o detalhe permite voltar ao quadro
@@ -1023,6 +1025,8 @@ unit|erp.MaterialUseTest#anOldOrderWithoutInputsKeepsTheInformedConsumption
 unit|erp.MaterialUseTest#eachInputLeavesOnlyAtItsStepForTheDoneAndLostPieces
 unit|erp.MaterialUseTest#theAdjustmentAddsALossOrSubtractsALeftoverUpToTheAutomaticUse
 unit|erp.MaterialUseTest#theCuttingPlateLeavesByWholeCutAsTheCutsAreReported
+unit|erp.MaterialUseTest#theDirectItemLeavesAtTheLastStepByTheFinishedKits
+unit|erp.MaterialUseTest#theNetLossOfTheOrderIsAddedToItsShortage
 unit|erp.MaterialUseTest#theOrderShowsTheAutomaticUseAndTheAdjustmentsApart
 unit|erp.MigrationsTest#platformFirstAndOnlyItRefusesAnUnknownDatabase
 unit|erp.MigrationsTest#twoModulesWithTheSameKeyAreRefused
