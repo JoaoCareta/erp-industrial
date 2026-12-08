@@ -3068,10 +3068,12 @@ class ProductionOrderTest @Autowired constructor(
         val before = get("$order/execution")
         for (bad in listOf(0, -1, "2", 0.5, 2147483648L)) put(report, work() + ("quantity" to bad), 400)
         for (bad in listOf(work(piece = -1), work(piece = 1), work(step = -1), work(step = 2))) put(report, bad, 400)
-        for (bad in listOf(-12, "-12", "0", "12,1", "1.1234567", "1000000000000")) {
+        for (bad in listOf(-12, "-0", "0", "-", "12,1", "1.1234567", "-1.1234567", "1000000000000")) {
             put(report, work() + ("consumption" to mapOf("materialId" to plates, "quantity" to bad)), 400)
         }
         put(report, work(material = UUID.randomUUID()), 409)
+        // Composição, 7.3: a sobra é o ajuste negativo; na OS sem baixa automática não há do que descontar.
+        put(report, work(material = plates, used = "-12"), 409)
         // Composição, 7.2: o que passa das 30 reservadas sai das 70 livres; além das 100, nada sai.
         put(report, work(material = plates, used = "100.000001"), 409)
         val unknown = "$base/${UUID.randomUUID()}"

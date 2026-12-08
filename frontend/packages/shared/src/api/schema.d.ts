@@ -9822,7 +9822,7 @@ export interface components {
         StageConsumption: {
             /** Format: uuid */
             materialId: string;
-            /** @description Consumo real positivo, na unidade de referência do material da OS. */
+            /** @description Ajuste do operador sobre a baixa automática (composição, 7.3), na unidade de referência do material da OS: positivo na perda, negativo na sobra, nunca zero. Na OS antiga, sem insumos nas peças, é o consumo informado. */
             quantity: string;
         } | null;
         ReportStageInput: {

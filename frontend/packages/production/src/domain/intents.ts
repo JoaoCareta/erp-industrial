@@ -22,7 +22,11 @@ export function parseCreate(raw: unknown): CreateIntent | null {
 
 function parseConsumption(raw: unknown): ReportData["consumption"] | undefined {
   if (raw === null) return null;
-  return isRecord(raw) && isKey(raw.materialId) && isDecimal(raw.quantity)
+  // Composição, 7.3: o ajuste guarda o sinal da sobra.
+  return isRecord(raw) &&
+    isKey(raw.materialId) &&
+    typeof raw.quantity === "string" &&
+    isDecimal(raw.quantity.replace(/^-/, ""))
     ? { materialId: raw.materialId, quantity: raw.quantity }
     : undefined;
 }

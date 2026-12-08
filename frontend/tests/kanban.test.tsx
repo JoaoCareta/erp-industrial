@@ -117,6 +117,27 @@ test.each([
   expect(await screen.findByRole("button", { name: cut })).toBeTruthy();
 });
 
+/** Composição, 7.3: a sobra sai a menos que a baixa automática; o formulário envia o ajuste negativo. */
+test("UI-KAN ajuste de sobra envia a quantidade negativa", async () => {
+  let sent: unknown;
+  portal((path, method, body) => {
+    if (path === board) return [initial];
+    if (path === execution) return initial;
+    sent = JSON.parse(checkNotNull(body, "corpo do apontamento")).consumption;
+    return afterCut;
+  });
+  await click("Kanban");
+  await click(cut);
+  await change("Peças concluídas", "60");
+  await change("Ajuste de material (sobra ou perda)", "branca");
+  expect((await screen.findByLabelText("Tipo do ajuste")) as HTMLSelectElement).toHaveProperty("value", "perda");
+  await change("Tipo do ajuste", "sobra");
+  await change("Quantidade do ajuste", "1,5");
+  await click("Registrar apontamento");
+  expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
+  expect(sent).toEqual({ materialId: "branca", quantity: "-1.5" });
+});
+
 test("UI-KAN corte da Casinha Branca consome 12 placas e libera peças para limpeza", async () => {
   let saved = false;
   portal((path, method, body) => {
@@ -136,8 +157,8 @@ test("UI-KAN corte da Casinha Branca consome 12 placas e libera peças para limp
   await click("Kanban");
   await click(cut);
   await change("Peças concluídas", "60");
-  await change("Material consumido", "branca");
-  await change("Quantidade consumida", "12");
+  await change("Ajuste de material (sobra ou perda)", "branca");
+  await change("Quantidade do ajuste", "12");
   await click("Registrar apontamento");
   expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
   const materials = screen.getByRole("region", { name: "Materiais da etapa" });
@@ -238,19 +259,19 @@ test("valida quantidade e consumo, atualiza saldos recusados e registra uma etap
   fireEvent.submit(form);
   expect((await screen.findByRole("alert")).textContent).toMatch(/inteira/);
   await change("Peças concluídas", "1");
-  await change("Material consumido", "branca");
-  await change("Quantidade consumida", "0");
+  await change("Ajuste de material (sobra ou perda)", "branca");
+  await change("Quantidade do ajuste", "0");
   fireEvent.submit(form);
-  expect((await screen.findByRole("alert")).textContent).toMatch(/consumo positivo/);
-  await change("Quantidade consumida", "0,0000007");
+  expect((await screen.findByRole("alert")).textContent).toMatch(/ajuste positivo/);
+  await change("Quantidade do ajuste", "0,0000007");
   fireEvent.submit(form);
   expect(put).toBe(0);
-  await change("Quantidade consumida", "1,25");
+  await change("Quantidade do ajuste", "1,25");
   await click("Registrar apontamento");
   expect((await screen.findByRole("alert")).textContent).toMatch(/recusado/i);
   expect(sessionStorage).toHaveLength(0);
   await screen.findByText("Esta ficha não exige reserva de material.");
-  expect(screen.queryByRole("combobox", { name: "Material consumido" })).toBeNull();
+  expect(screen.queryByRole("combobox", { name: "Ajuste de material (sobra ou perda)" })).toBeNull();
   await change("Peças concluídas", "1");
   await click("Registrar apontamento");
   await screen.findByText("Apontamento registrado.");

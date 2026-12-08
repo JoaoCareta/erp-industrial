@@ -7797,8 +7797,8 @@
           },
           "quantity": {
             "type": "string",
-            "pattern": "^[0-9]{1,12}(\\.[0-9]{1,6})?$",
-            "description": "Consumo real positivo, na unidade de referência do material da OS."
+            "pattern": "^-?[0-9]{1,12}(\\.[0-9]{1,6})?$",
+            "description": "Ajuste do operador sobre a baixa automática (composição, 7.3), na unidade de referência do material da OS: positivo na perda, negativo na sobra, nunca zero. Na OS antiga, sem insumos nas peças, é o consumo informado."
           }
         },
         "nullable": true

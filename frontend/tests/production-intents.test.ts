@@ -26,3 +26,12 @@ test("apontamento offline aceita só perda e recusa contagens vazias ou negativa
   }
   expect(parseReport({ orderId: "o1" })).toBeNull();
 });
+
+/** Composição, 7.3: o ajuste offline guarda o sinal da sobra e recusa o que não é decimal. */
+test("apontamento offline aceita ajuste de sobra negativo", () => {
+  const consumption = { materialId: "m1", quantity: "-1.5" };
+  expect(parseReport(intent({ quantity: 1, consumption }))?.data.consumption).toEqual(consumption);
+  for (const quantity of ["--1", "-", "1-", -1]) {
+    expect(parseReport(intent({ quantity: 1, consumption: { materialId: "m1", quantity } }))).toBeNull();
+  }
+});

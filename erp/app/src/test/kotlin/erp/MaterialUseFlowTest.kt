@@ -181,6 +181,28 @@ class MaterialUseFlowTest @Autowired constructor(
         assertEquals(mapOf("Caixa" to "0", "Placa branca pintada" to "6", "Cola" to "51"), used(order))
     }
 
+    /**
+     * Composição, 7.3: o ajuste é opcional e tem sinal. A sobra (negativa) desconta do automático do apontamento e a perda
+     * (positiva) sai a mais; a OS mostra o automático e o ajuste em separado no apontamento.
+     */
+    @Test fun theOperatorAdjustsTheAutomaticUseWithALeftoverOrALoss() {
+        publishVillage()
+        stockOf(painted, plate, "10")
+        stockOf(glue, gram, "50")
+        stockOf(carton, box, "100")
+        val order = create(100)
+        ok(put("$order/release"))
+        ok(report(order, 0, 0, 33))
+        ok(report(order, 0, 1, 10, glue to "-1"))
+        assertEquals(listOf("46", "46", "0"), balance(glue))
+        ok(report(order, 0, 1, 10, glue to "0.5"))
+        assertEquals(listOf("40.5", "40.5", "0"), balance(glue))
+        assertEquals(409, report(order, 0, 1, 2, glue to "-1.01").status)
+        assertEquals(mapOf("Caixa" to "0", "Placa branca pintada" to "2", "Cola" to "9.5"), used(order))
+        val adjustments = read("$order/execution")["reports"].values().mapNotNull { it["consumption"]?.get("quantity")?.stringValue() }
+        assertEquals(listOf("-1", "0.5"), adjustments.sorted())
+    }
+
     private fun JsonNode.texts(vararg fields: String) = fields.map { this[it]?.takeUnless(JsonNode::isNull)?.asString() }
 
     /**

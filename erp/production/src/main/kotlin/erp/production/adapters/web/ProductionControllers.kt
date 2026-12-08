@@ -34,7 +34,7 @@ import erp.shared.kernel.Reason
 import erp.shared.kernel.forbidden
 import erp.shared.web.currentActor
 import erp.shared.web.integerAtLeast
-import erp.shared.web.positiveDecimal
+import erp.shared.web.nonZeroDecimal
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PutMapping
@@ -181,7 +181,8 @@ class ExecutionController(private val visibility: ProductionVisibility, private 
         return visibility.report(currentActor(), PlantId(plant), id, requestId, command)
     }
 
-    private fun JsonNode.consumed() = positiveDecimal("Informe o consumo em até seis casas decimais", "Informe um consumo positivo")
+    /** O ajuste do operador sobre a baixa automática: a perda é positiva, a sobra negativa (composição, 7.3). */
+    private fun JsonNode.consumed() = nonZeroDecimal("Informe o ajuste em até seis casas decimais", "Informe um ajuste diferente de zero")
 }
 
 /** Prévia do Kanban de outra pessoa, para o administrador conferir a concessão. */

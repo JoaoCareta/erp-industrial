@@ -117,5 +117,13 @@ fun JsonNode.positiveDecimal(format: String, positive: String): java.math.BigDec
     return value
 }
 
+/** Decimal com sinal e diferente de zero, como texto com até 12 inteiros e seis casas: o ajuste de material (composição, 7.3). */
+fun JsonNode.nonZeroDecimal(format: String, zero: String): java.math.BigDecimal {
+    val text = decimalText(format)
+    val value = erp.shared.kernel.DecimalText.parse(text.removePrefix("-")) { format }
+    ensure(value.signum() != 0) { zero }
+    return if (text.startsWith("-")) value.negate() else value
+}
+
 /** Quantidade de material de uma entrada no estoque. */
 fun JsonNode.materialQuantity() = positiveDecimal("Informe uma quantidade com até seis casas decimais", "Informe uma quantidade positiva")
