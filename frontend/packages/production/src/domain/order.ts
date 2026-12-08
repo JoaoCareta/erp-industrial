@@ -1,3 +1,5 @@
+import { displayQuantity } from "@erp/shared/format/quantity";
+
 export type OutputMaterial = {
   materialId: string;
   materialCode: string;
@@ -15,6 +17,8 @@ export type PublishedProduct = {
 export type CreateOrder = { productId: string; version: number; quantity: number };
 export type OrderStatus = "draft" | "released" | "closed";
 export type OrderMaterial = { materialId: string; name: string; unitCode: string; perKit: string; required: string };
+export type MaterialShortage = { materialId: string; name: string; unitCode: string; quantity: string };
+export type MaterialAvailability = Omit<OrderMaterial, "perKit"> & { available: string; shortage: string };
 export type Order = CreateOrder & {
   /** Visão do setor: só o roteiro autorizado, sem materiais, conferência, custos nem encerramento. */
   partial?: boolean;
@@ -32,6 +36,8 @@ export type Order = CreateOrder & {
   materials: OrderMaterial[];
   pieces: { name: string; perKit: number; steps: string[] }[];
   output?: OutputMaterial | null;
+  /** Liberada com falta: o que a liberação "mesmo assim" não reservou. Ausente sem falta. */
+  shortages?: MaterialShortage[];
 };
 export type Correction = { id: string; orderId: string; state: string; reason: string };
 
@@ -40,6 +46,14 @@ export const statusLabels: Record<OrderStatus, string> = {
   released: "Liberada",
   closed: "Encerrada",
 };
+
+/** Os materiais que o disponível não cobre, com a quantidade que falta. */
+export const missing = (rows: MaterialAvailability[]): MaterialShortage[] =>
+  rows.filter((m) => Number(m.shortage) > 0).map((m) => ({ ...m, quantity: m.shortage }));
+
+/** "4 PL de Placa branca pintada, 100 CX de Caixa". */
+export const shortageText = (items: MaterialShortage[]) =>
+  items.map((m) => displayQuantity(m.quantity, m.unitCode) + " de " + m.name).join(", ");
 
 /** Unidade do lote: o intermediário produzido, kits ou, na visão parcial do setor, unidades. */
 export const lotUnit = (order: { output?: { unitCode: string } | null; partial?: boolean }) =>
@@ -68,6 +82,8 @@ export function releaseText(order: Order): string | undefined {
   if (order.partial) return "Roteiro do setor autorizado para esta ordem.";
   if (order.status === "closed") return order.closureReason;
   if (!order.materials.length) return "A liberação desta OS mantém os saldos de estoque.";
+  if (order.status === "released" && order.shortages?.length)
+    return "Liberada com falta: " + shortageText(order.shortages) + ".";
   if (order.status === "released") return "Acompanhe os saldos de material e as etapas das peças desta OS.";
   return "A liberação reserva os materiais da ficha para este lote e mantém o saldo físico.";
 }

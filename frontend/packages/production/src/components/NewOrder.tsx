@@ -8,8 +8,9 @@ import { useRead } from "@erp/shared/reads/useRead";
 import { useApi, useCommandKey, useNavigate } from "@erp/shared/session/PlantSession";
 import { createOrder, productionPaths } from "../api";
 import { parseCreate, type CreateIntent } from "../domain/intents";
-import { publishedChoices, type CreateOrder, type PublishedProduct } from "../domain/order";
+import { publishedChoices, type CreateOrder, type MaterialAvailability, type PublishedProduct } from "../domain/order";
 import { BackToOrders, ProductionError } from "./common";
+import { ShortageAlert } from "./OrderMaterials";
 import { StatusLine } from "@erp/shared/ui/StatusLine";
 
 /** Criação idempotente da OS: o identificador nasce no navegador e sobrevive a recarga até a confirmação. */
@@ -53,6 +54,21 @@ export function NewOrder() {
       )}
     </div>
   );
+}
+
+/** O mesmo aviso de falta da OS, antes de criá-la: a versão e o lote escolhidos contra o saldo livre de hoje. */
+function ShortagePreview({
+  productId,
+  version,
+  quantity,
+}: Readonly<{ productId: string; version: number; quantity: string }>) {
+  const lot = Number(quantity);
+  const valid = Number.isInteger(lot) && lot >= 1 && lot <= INT_MAX;
+  const preview = useRead<MaterialAvailability[]>(
+    useApi(),
+    valid ? productionPaths.preview(productId, version, quantity) : null,
+  );
+  return <ShortageAlert rows={preview.value} />;
 }
 
 function CreateForm({ save }: Readonly<{ save: (data: CreateOrder, productName: string, unit?: string) => void }>) {
@@ -129,6 +145,7 @@ function CreateForm({ save }: Readonly<{ save: (data: CreateOrder, productName: 
             onChange={(e) => setQuantity(e.target.value)}
           />
         </label>
+        {selected && <ShortagePreview productId={productId} version={selected.version} quantity={quantity} />}
         <button type="submit" disabled={!version}>
           Criar OS
         </button>

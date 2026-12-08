@@ -35,11 +35,18 @@ export const productionPaths = {
   execution: (id: string) => order(id) + "/execution",
   finishedReceipts: (id: string) => order(id) + "/finished-receipts",
   receiptLines: (id: string) => order(id) + "/receipt-lines",
+  /** Necessário, disponível e falta de cada material da OS (composição, 5.4). */
+  materials: (id: string) => order(id) + "/materials",
+  /** O mesmo aviso antes de criar a OS, pela versão e pelo lote escolhidos. */
+  preview: (productId: string, version: number, quantity: string) =>
+    orders + "/materials?" + new URLSearchParams({ productId, version: String(version), quantity }).toString(),
 };
 
 export const createOrder = (api: ApiClient, intent: CreateIntent) => api<Order>(order(intent.id), "PUT", intent.data);
 
-export const releaseOrder = (api: ApiClient, id: string) => api<Order>(order(id) + "/release", "PUT");
+/** Com [withShortage], "Liberar mesmo assim": o servidor reserva o disponível de cada material e grava a falta na OS. */
+export const releaseOrder = (api: ApiClient, id: string, withShortage = false) =>
+  api<Order>(order(id) + "/release", "PUT", withShortage ? { withShortage } : undefined);
 
 export const closeOrder = (api: ApiClient, id: string, body: unknown) => api(order(id) + "/closure", "PUT", body);
 

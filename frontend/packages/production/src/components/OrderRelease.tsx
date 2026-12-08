@@ -16,6 +16,25 @@ function releaseFailure(error: unknown): string {
   return "Não foi possível confirmar a liberação. Tente novamente para conferir o resultado.";
 }
 
+/** "Liberar mesmo assim" (composição, 5.5a): depois da recusa por falta, libera reservando só o disponível. */
+function ReleaseAnyway({ busy, release }: Readonly<{ busy: boolean; release: () => void }>) {
+  const [confirm, setConfirm] = useState(false);
+  if (!confirm)
+    return (
+      <button type="button" disabled={busy} onClick={() => setConfirm(true)}>
+        Liberar mesmo assim
+      </button>
+    );
+  return (
+    <>
+      <p>A OS será liberada com falta: reserva só o disponível de cada material e mostra o que faltou.</p>
+      <button type="button" className="order-action" disabled={busy} onClick={release}>
+        Confirmar liberação com falta
+      </button>
+    </>
+  );
+}
+
 function History({ order }: Readonly<{ order: Order }>) {
   const timeZone = useTimeZone();
   const format = (instant: string) => formatDateTime(instant, timeZone);
@@ -66,17 +85,19 @@ export function OrderRelease({
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
   const [error, setError] = useState("");
+  const [short, setShort] = useState(false);
   const amount = integerFormat.format(order.quantity) + " " + lotUnit(order);
-  async function release() {
+  async function release(withShortage = false) {
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
     setError("");
     try {
-      update(await releaseOrder(api, order.id));
+      update(await releaseOrder(api, order.id, withShortage));
       setConfirm(false);
     } catch (reason) {
       setError(releaseFailure(reason));
+      setShort(reason instanceof ApiError && reason.status === Status.CONFLICT);
     } finally {
       sending.current = false;
       setBusy(false);
@@ -100,6 +121,7 @@ export function OrderRelease({
               {order.materials.length ? "Confirmar a reserva" : "Confirmar a liberação"} para {amount}?
             </p>
             {error && <p role="alert">{error}</p>}
+            {short && <ReleaseAnyway busy={busy} release={() => void release(true)} />}
             <div className="row">
               <button
                 type="button"
@@ -116,6 +138,7 @@ export function OrderRelease({
                 onClick={() => {
                   setConfirm(false);
                   setError("");
+                  setShort(false);
                 }}
               >
                 Cancelar
