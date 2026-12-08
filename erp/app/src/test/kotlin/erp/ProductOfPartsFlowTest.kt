@@ -134,4 +134,22 @@ class ProductOfPartsFlowTest @Autowired constructor(
         val next = ok(publication(draft(kit()))).intValue()
         assertEquals("0.07415", production.sheet(group, product.id, next).materials[1].perKit.toString())
     }
+
+    private fun refused(response: MockHttpServletResponse, status: Int, message: String) {
+        assertEquals(status, response.status, response.contentAsString)
+        assertEquals(message, json.readTree(response.contentAsString)["error"].stringValue())
+    }
+
+    /**
+     * Composição, 4.3: o rascunho com uma peça sem ficha publicada é gravado, mas a publicação do produto recusa, pelo nome
+     * da peça; a peça inativa recusa como sempre recusou.
+     */
+    @Test fun aPartWithoutPublishedSheetOrInactiveRefusesThePublication() {
+        publishPart(chalet, 33)
+        val draft = draft(kit())
+        refused(publication(draft), 409, "Publique a ficha da peça Casinha Branca antes de publicar o produto")
+        publishPart(house, 49)
+        catalog.save(group, Kind.PART, house.value.copy(active = false), house.id)
+        refused(publication(draft), 400, "Cadastro inativo: ${house.value.code}")
+    }
 }

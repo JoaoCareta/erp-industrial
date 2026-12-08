@@ -99,6 +99,13 @@ class ProductOfPartsTest {
         assertEquals(listOf("1", "0.071119", "0.5"), snapshot.kitMaterials().map { it.ledger().stripTrailingZeros().toPlainString() })
     }
 
+    /** Composição, 4.3: a peça sem ficha publicada recusa a publicação do produto, pelo nome dela. */
+    @Test fun aPartWithoutPublishedSheetRefusesThePublication() {
+        val draft = PublicationSnapshot.of(product, sheet, ::lookup)
+        val refused = assertThrows<DomainError.Conflict> { draft.freezing(published - house.id) }
+        assertEquals("Publique a ficha da peça Casinha Branca antes de publicar o produto", refused.message)
+    }
+
     /** O ciclo entre fichas conta os insumos das peças: a saída que uma peça consome, por outra ficha, fecha o ciclo. */
     @Test fun aCycleCountsTheInputsOfTheParts() {
         val output = StockOutput(carton.id, box.id)

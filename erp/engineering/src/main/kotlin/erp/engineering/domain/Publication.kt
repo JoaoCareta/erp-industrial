@@ -1,6 +1,7 @@
 package erp.engineering.domain
 
 import erp.shared.kernel.Limits
+import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -78,9 +79,15 @@ data class PublicationSnapshot(
         }
     }
 
-    /** A cópia com a ficha publicada ([published]) de cada peça sem roteiro na linha, congelada na versão (composição, 4.2). */
-    fun freezing(published: Map<UUID, PartVersion>): PublicationSnapshot =
-        copy(partSheets = sheet.pieces.filterNot(PieceLine::routed).mapNotNull { published[it.partId] })
+    /**
+     * A cópia com a ficha publicada ([published]) de cada peça sem roteiro na linha, congelada na versão (composição, 4.2). A
+     * peça sem ficha publicada recusa a publicação do produto (4.3).
+     */
+    fun freezing(published: Map<UUID, PartVersion>): PublicationSnapshot = copy(
+        partSheets = sheet.pieces.zip(parts).filterNot { (line, _) -> line.routed() }.map { (line, part) ->
+            published[line.partId] ?: conflict("Publique a ficha da peça ${part.value.name} antes de publicar o produto")
+        },
+    )
 
     companion object {
         /** Valida a ficha contra os cadastros ativos e monta a cópia que será publicada. */
