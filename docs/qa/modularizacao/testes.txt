@@ -80,6 +80,7 @@ e2e|stock-item-photo.spec.ts#a foto da placa cadastrada em Engenharia acompanha 
 e2e|stock.spec.ts#inventário inicial preserva 100 placas após perder a resposta e reenviar
 e2e|stock.spec.ts#o preço em uso de Compras aparece no Estoque só para leitura
 e2e|stock.spec.ts#peças da Vila Natalina produzidas na OS aparecem no Estoque e o administrador lança o inventário
+e2e|subproduct-cost.spec.ts#a ficha do subproduto calcula o custo por unidade no rascunho salvo e na versão publicada
 e2e|user-administration.spec.ts#a sessão da conta existente acompanha concessão, retirada do preço e revogação do Kanban
 e2e|user-administration.spec.ts#a sessão da conta nova acompanha concessão, retirada do preço e revogação do Kanban
 e2e|user-administration.spec.ts#um administrador cadastra outro administrador, que entra, e revoga seu perfil
