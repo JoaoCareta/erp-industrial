@@ -19,8 +19,10 @@ import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
+import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepParameter
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -154,6 +156,33 @@ class IndustrialCostingTest @Autowired constructor(
             assertEquals(reais("9.00"), corrected.direct)
             assertEquals(reais("11.25"), corrected.price)
         }
+    }
+
+    /** Etapas 3: o custo soma o tempo dos parâmetros, a etapa do produto e a tinta somada das etapas. */
+    @Test fun costCountsStepTimesProductStepsAndStepMaterials() {
+        val unit = item(Kind.UNIT, "Litro")
+        val paint = item(Kind.MATERIAL, "Tinta", item(Kind.CATEGORY, "Química"), unit)
+        val product = item(Kind.PRODUCT, "Casinha")
+        val time = { minutes: String -> StepParameter(ParameterKind.TIME, "Tempo", minutes = minutes.toBigDecimal()) }
+        val ink = StepParameter(ParameterKind.MATERIAL, "Tinta", materialId = paint, unitId = unit, quantity = "0.1".toBigDecimal())
+        val sheet = Sheet(
+            listOf(PieceLine(item(Kind.PART, "Casa"), 1, listOf(RouteStep("Pintura", "pintura", listOf(time("2"), ink))))),
+            emptyList(),
+            productSteps = listOf(RouteStep("Embalagem", "expedicao", listOf(time("3")))),
+        )
+        val draft = sheets.create(GroupId(group), product, sheet)
+        val version = sheets.publish(GroupId(group), product, draft.id, draft.revision, Actor("teste", "Engenharia"))
+        purchases.record(
+            GroupId(group),
+            PlantId(plant),
+            PurchaseOrder.of(UUID.randomUUID(), paint, unit, "2".toBigDecimal(), "20.00", LocalDate.parse("2026-11-26"), "Tintas"),
+            admin,
+        )
+        val estimate = Estimate("average", listOf(StageRate("Pintura", rate = "60"), StageRate("Embalagem", rate = "60")), "0")
+        val quote = costing.simulate(GroupId(group), PlantId(plant), product, version, estimate, CostFields.ALL)
+        assertEquals(listOf(reais("2.00"), reais("3.00")), quote.stages.map { it.amount })
+        assertEquals(reais("1.00"), quote.materialTotal)
+        assertEquals(reais("6.00"), quote.direct)
     }
 
     /** Volta ao 10/10, 3.10: a última compra de cada material vem do banco; a estornada cede o lugar à anterior do mesmo material. */

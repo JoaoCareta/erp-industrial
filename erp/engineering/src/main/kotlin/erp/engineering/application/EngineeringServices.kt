@@ -5,6 +5,7 @@ import erp.access.api.AccountNames
 import erp.access.api.AuditedOperation
 import erp.access.api.OperationAudit
 import erp.access.api.Permission
+import erp.access.api.PlantSectors
 import erp.access.api.RecordScope
 import erp.engineering.api.CatalogEntry
 import erp.engineering.api.CatalogLookup
@@ -29,6 +30,7 @@ import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.engineering.domain.PhotoContent
 import erp.engineering.domain.PublicationSnapshot
+import erp.engineering.domain.Routing
 import erp.engineering.domain.Sheet
 import erp.shared.kernel.Actor
 import erp.shared.kernel.CatalogChanged
@@ -130,6 +132,7 @@ class SheetService(
     private val catalog: CatalogService,
     private val accounts: AccountNames,
     private val materials: MaterialReferenceRepository,
+    private val sectors: PlantSectors,
     private val events: ApplicationEventPublisher,
 ) {
     /** Os cadastros que a ficha cita saem numa leitura, e as categorias dos materiais, noutra. */
@@ -139,6 +142,12 @@ class SheetService(
         return PublicationSnapshot.of(CatalogRules.pick(found, product, Kind.PRODUCT), sheet) { id, kind ->
             CatalogRules.pick(found, id, kind)
         }
+    }
+
+    /** ponytail: sem [plant] (chamada interna, sem rota de fábrica) os setores não são conferidos. */
+    private fun requireSectors(sheet: Sheet, plant: PlantId?) {
+        plant ?: return
+        sheet.requireSectors(Routing.knownSector(sectors.sectors(plant)))
     }
 
     private fun lockDraft(product: UUID, id: UUID) = sheets.lockDraft(product, id) ?: notFound("Rascunho ausente")
@@ -178,12 +187,21 @@ class SheetService(
      * de cada vez. Isso serializa a numeração de versões e a conferência de ciclos entre fichas de produtos diferentes.
      */
     @Transactional
-    fun publish(group: GroupId, product: UUID, id: UUID, revision: Int, actor: Actor, authorName: String? = null): Int {
+    fun publish(
+        group: GroupId,
+        product: UUID,
+        id: UUID,
+        revision: Int,
+        actor: Actor,
+        authorName: String? = null,
+        plant: PlantId? = null,
+    ): Int {
         sheets.lockCatalog(group)
         catalog.get(group, product, Kind.PRODUCT)
         val draft = lockDraft(product, id)
         draft.requireRevision(revision)
         sheets.publishedVersion(id)?.let { return it }
+        requireSectors(draft.sheet, plant)
         val snapshot = snapshot(group, product, draft.sheet)
         val uses = materials.materialUses(group, null).filter { it.parent.id != product }
             .mapNotNull { use -> use.output?.let { use.input.id to it.id } }
@@ -236,14 +254,23 @@ class PublishedSheets(private val sheets: SheetRepository) : ProductionCatalog {
 
     private fun PublicationSnapshot.published(productId: UUID, version: Int): ProductionSheet {
         val pieces = sheet.pieces.zip(parts) { line, part ->
-            PublishedPiece(part.value.name, line.quantity, line.steps.map { it.name }, line.partId)
+            PublishedPiece(part.value.name, line.quantity, line.steps, line.partId)
         }
         val requirements = sheet.materialTotals().zip(materials) { line, names ->
             PublishedRequirement(line.materialId, names.material.value.name, line.unitId, names.unit.value.code, Quantity.of(line.quantity))
         }
         val published = output?.let { PublishedOutput(it.materialId, it.materialCode, it.materialName, it.unitId, it.unitCode) }
         val header = PublishedProduct(productId, product.value.code, product.value.name, version, output?.unitCode)
-        return ProductionSheet(header, pieces, requirements, stageMinutes().mapValues { Quantity.of(it.value) }, published)
+        return ProductionSheet(
+            header,
+            pieces,
+            requirements,
+            stageMinutes().mapValues {
+                Quantity.of(it.value)
+            },
+            published,
+            sheet.productSteps,
+        )
     }
 }
 

@@ -6,7 +6,10 @@ import type { Reference } from "./domain/materialFile";
 export type DraftRef = { id: string; revision: number };
 
 /** Setores da fábrica que são etapa da produção; os administrativos ficam de fora. */
-export const loadSectorSteps = (api: ApiClient) => api<string[]>("route-steps");
+export const loadSectorSteps = async (api: ApiClient) => {
+  const sectors = await api<{ id: string; name: string }[]>("route-steps");
+  return sectors.map((sector) => sector.name);
+};
 
 export async function loadCatalog(api: ApiClient): Promise<Catalog> {
   const lists = await Promise.all(kinds.map((k) => api<Item[]>(urlPath("catalog", k))));

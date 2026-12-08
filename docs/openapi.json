@@ -1896,12 +1896,12 @@
     },
     "/api/units/{plant}/route-steps": {
       "get": {
-        "summary": "Listar os setores da fábrica que são etapa da produção, para o roteiro da peça",
+        "summary": "Listar os setores da fábrica que são etapa da produção, para escolher o setor de cada etapa do roteiro",
         "parameters": [{"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}}],
         "responses": {
           "200": {
             "description": "Operação concluída",
-            "content": {"application/json": {"schema": {"type": "array", "items": {"type": "string"}}}}
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/RouteSector"}}}}
           },
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Sem acesso efetivo"}
@@ -7346,6 +7346,36 @@
           "value"
         ]
       },
+      "RouteSector": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"}
+        }
+      },
+      "RouteStep": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": {"type": "string"},
+          "sectorId": {"type": "string", "nullable": true, "description": "Setor responsável; a ficha antiga, só com o nome, resolve o setor pelo nome"},
+          "parameters": {"type": "array", "items": {"$ref": "#/components/schemas/StepParameter"}}
+        }
+      },
+      "StepParameter": {
+        "type": "object",
+        "required": ["kind", "name"],
+        "properties": {
+          "kind": {"type": "string", "enum": ["time", "material", "info"]},
+          "name": {"type": "string"},
+          "minutes": {"type": "number", "nullable": true},
+          "materialId": {"type": "string", "format": "uuid", "nullable": true},
+          "unitId": {"type": "string", "format": "uuid", "nullable": true},
+          "quantity": {"type": "number", "nullable": true},
+          "text": {"type": "string", "nullable": true}
+        }
+      },
       "PieceLine": {
         "type": "object",
         "properties": {
@@ -7360,7 +7390,7 @@
           "steps": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/RouteStep"
             },
             "minItems": 1,
             "description": "Ordem de execução por peça"
@@ -7438,6 +7468,13 @@
             "items": {
               "$ref": "#/components/schemas/MaterialLine"
             }
+          },
+          "productSteps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteStep"
+            },
+            "description": "Roteiro do produto, depois das etapas das peças"
           },
           "output": {
             "type": "object",

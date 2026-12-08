@@ -614,6 +614,7 @@ class|erp.engineering.api.PublishedOutput
 class|erp.engineering.api.PublishedPiece
 class|erp.engineering.api.PublishedProduct
 class|erp.engineering.api.PublishedRequirement
+class|erp.engineering.api.RouteSector
 class|erp.engineering.api.SheetVersion
 class|erp.engineering.api.StockCatalog
 class|erp.engineering.api.StockCatalog$DefaultImpls
@@ -653,7 +654,12 @@ class|erp.engineering.domain.PieceLine
 class|erp.engineering.domain.PublicationSnapshot
 class|erp.engineering.domain.PublicationSnapshot$Companion
 class|erp.engineering.domain.PublicationSnapshot$stageMinutes$1$1$1
+class|erp.engineering.domain.PublicationSnapshot$stageMinutes$2$1
+class|erp.engineering.domain.RouteRules
+class|erp.engineering.domain.RouteRules$WhenMappings
+class|erp.engineering.domain.RouteRulesKt
 class|erp.engineering.domain.Routing
+class|erp.engineering.domain.Routing$sectorSteps$$inlined$compareBy$1
 class|erp.engineering.domain.Sheet
 class|erp.engineering.domain.SheetKt
 class|erp.engineering.domain.SheetLimits
@@ -911,12 +917,15 @@ class|erp.shared.kernel.Money$Companion
 class|erp.shared.kernel.Page
 class|erp.shared.kernel.Page$Companion
 class|erp.shared.kernel.PagingKt
+class|erp.shared.kernel.ParameterKind
 class|erp.shared.kernel.PlantEvent
 class|erp.shared.kernel.PlantId
 class|erp.shared.kernel.Quantity
 class|erp.shared.kernel.Quantity$Companion
 class|erp.shared.kernel.Reason
 class|erp.shared.kernel.Reason$Companion
+class|erp.shared.kernel.RouteKt
+class|erp.shared.kernel.RouteStep
 class|erp.shared.kernel.Search
 class|erp.shared.kernel.Shown
 class|erp.shared.kernel.Shown$Account
@@ -934,6 +943,7 @@ class|erp.shared.kernel.Shown$Percent
 class|erp.shared.kernel.Shown$Plain
 class|erp.shared.kernel.Shown$Reach
 class|erp.shared.kernel.Shown$Reais
+class|erp.shared.kernel.StepParameter
 class|erp.shared.kernel.Text
 class|erp.shared.kernel.UnitCost
 class|erp.shared.kernel.UnitCost$Companion
@@ -947,6 +957,7 @@ class|erp.shared.web.PublicRoute
 class|erp.shared.web.QuantityText
 class|erp.shared.web.ReadLimits
 class|erp.shared.web.Readiness
+class|erp.shared.web.RouteStepText
 class|erp.shared.web.RoutesKt
 class|erp.shared.web.Security
 class|erp.shared.web.ShownText

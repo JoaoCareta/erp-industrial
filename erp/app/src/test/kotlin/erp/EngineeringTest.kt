@@ -2,6 +2,7 @@ package erp
 
 import erp.engineering.adapters.web.EditRequest
 import erp.engineering.adapters.web.RevisionRequest
+import erp.engineering.api.ProductionCatalog
 import erp.engineering.application.CatalogService
 import erp.engineering.application.SheetService
 import erp.engineering.domain.Draft
@@ -11,12 +12,15 @@ import erp.engineering.domain.Kind
 import erp.engineering.domain.MaterialLine
 import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
+import erp.engineering.domain.StockOutput
 import erp.shared.adapters.persistence.one
 import erp.shared.kernel.Actor
 import erp.shared.kernel.CatalogChanged
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.StepParameter
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -46,6 +50,7 @@ class EngineeringTest @Autowired constructor(
     val catalog: CatalogService,
     val sheets: SheetService,
     val db: JdbcTemplate,
+    val published: ProductionCatalog,
 ) {
     val actor = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000002").issuer(System.getenv("OIDC_ISSUER")) }
     fun post(path: String, body: Any): String = mvc.post("/api/units/eduk/$path") {
@@ -76,6 +81,85 @@ class EngineeringTest @Autowired constructor(
             contentType = MediaType.APPLICATION_JSON
             content = """{"code":"PA","name":"Quadro","isSubproduct":true}"""
         }.andExpect { status { isBadRequest() } }
+    }
+
+    private fun publishRequest(product: Item, sheet: Sheet) = mvc.post("/api/units/eduk/products/${product.id}/drafts") {
+        with(actor)
+        contentType = MediaType.APPLICATION_JSON
+        content = json.writeValueAsString(sheet)
+    }.andReturn().response.contentAsString.let { json.readValue<Draft>(it) }.let { draft ->
+        mvc.post("/api/units/eduk/products/${product.id}/drafts/${draft.id}/publication") {
+            with(actor)
+            contentType = MediaType.APPLICATION_JSON
+            content = json.writeValueAsString(RevisionRequest(draft.revision))
+        }
+    }
+
+    private fun stocked(): Pair<Item, Item> {
+        val category = item(Kind.CATEGORY)
+        val unit = item(Kind.UNIT, ItemInput("LT", "Litro", "contagem"))
+        return item(Kind.MATERIAL, ItemInput("TNT", "Tinta", categoryId = category.id, unitId = unit.id)) to unit
+    }
+
+    private fun paint(material: Item, unit: Item, quantity: String) =
+        StepParameter(ParameterKind.MATERIAL, "Tinta", materialId = material.id, unitId = unit.id, quantity = quantity.toBigDecimal())
+
+    /** Etapas 3: a versão publicada leva setor e parâmetros das etapas, o roteiro do produto e a tinta somada. */
+    @Test fun publishesStepsWithSectorParametersAndProductRoute() {
+        val (material, unit) = stocked()
+        val part = item(Kind.PART)
+        val product = item(Kind.PRODUCT)
+        val time = StepParameter(ParameterKind.TIME, "Secagem", minutes = 2.toBigDecimal())
+        val painting = RouteStep("Pintura", "pintura", listOf(time, paint(material, unit, "0.1")))
+        val packing = RouteStep("Embalagem", "montagem", listOf(StepParameter(ParameterKind.TIME, "Caixa", minutes = 3.toBigDecimal())))
+        val sheet = Sheet(listOf(PieceLine(part.id, 1, listOf(painting))), emptyList(), productSteps = listOf(packing))
+        publishRequest(product, sheet).andExpect { status { isOk() } }
+        val version = published.sheet(GroupId("mundo-eduk"), product.id, 1)
+        assertEquals(listOf(painting), version.pieces.single().steps)
+        assertEquals(listOf(packing), version.productSteps)
+        assertEquals(listOf("Pintura", "Embalagem"), version.steps())
+        assertEquals(0, 3.toBigDecimal().compareTo(version.stageMinutes.getValue("Embalagem").value))
+        assertEquals(0, "0.1".toBigDecimal().compareTo(version.materials.single().perKit.value))
+        assertEquals(material.id, version.materials.single().materialId)
+    }
+
+    @Test fun refusesToPublishAStepWithoutAKnownSector() {
+        val part = item(Kind.PART)
+        val product = item(Kind.PRODUCT)
+        publishRequest(product, Sheet(listOf(PieceLine(part.id, 1, listOf(RouteStep("Furação")))), emptyList())).andExpect {
+            status { isConflict() }
+            jsonPath("$.error") { value("Escolha o setor da etapa Furação") }
+        }
+        val other = item(Kind.PRODUCT, ItemInput("OUTRO", "Outro"))
+        publishRequest(other, Sheet(listOf(PieceLine(part.id, 1, listOf(RouteStep("Furação", "inexistente")))), emptyList()))
+            .andExpect { status { isConflict() } }
+    }
+
+    @Test fun legacyStepNamedAfterASectorStillPublishes() {
+        val part = item(Kind.PART)
+        val product = item(Kind.PRODUCT)
+        publishRequest(product, Sheet(listOf(PieceLine(part.id, 1, listOf(RouteStep("Pintura")))), emptyList()))
+            .andExpect { status { isOk() } }
+    }
+
+    /** R4: o insumo de uma etapa conta nos usos do material, então um ciclo por parâmetro de etapa é recusado. */
+    @Test fun aCycleThroughStepMaterialsIsRefused() {
+        val category = item(Kind.CATEGORY)
+        val unit = item(Kind.UNIT, ItemInput("LT", "Litro", "contagem"))
+        fun material(code: String) = item(Kind.MATERIAL, ItemInput(code, code, categoryId = category.id, unitId = unit.id))
+        val (outA, outB) = material("SAIDA-A") to material("SAIDA-B")
+        val part = item(Kind.PART)
+        val (a, b) = item(Kind.PRODUCT, ItemInput("PA", "A")) to item(Kind.PRODUCT, ItemInput("PB", "B"))
+        fun sheet(consumes: Item, produces: Item) = Sheet(
+            listOf(PieceLine(part.id, 1, listOf(RouteStep("Pintura", "pintura", listOf(paint(consumes, unit, "1")))))),
+            emptyList(),
+            StockOutput(produces.id, unit.id),
+        )
+        publishRequest(a, sheet(outB, outA)).andExpect { status { isOk() } }
+        publishRequest(b, sheet(outA, outB)).andExpect {
+            status { isConflict() }
+            jsonPath("$.error") { value("A ficha forma um ciclo com outra ficha publicada") }
+        }
     }
 
     /** Sem estoque lançado, o material ainda troca de unidade; um id inexistente não vira cadastro novo. */
@@ -161,7 +245,7 @@ class EngineeringTest @Autowired constructor(
                 PieceLine(
                     part.id,
                     4,
-                    listOf(RouteStep("corte"), RouteStep("lixa"), RouteStep("pintura")),
+                    listOf(RouteStep("corte"), RouteStep("lixa", "pintura"), RouteStep("pintura")),
                     3.toBigDecimal(),
                     20,
                     40,

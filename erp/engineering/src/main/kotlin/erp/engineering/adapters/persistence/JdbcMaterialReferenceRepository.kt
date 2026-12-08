@@ -88,8 +88,11 @@ class JdbcMaterialReferenceRepository(private val db: JdbcTemplate) : MaterialRe
         """select distinct m.id as input_id,m.code as input_code,m.name as input_name,i.id,i.code,i.name,
                   output_item.id as output_id,output_item.code as output_code,output_item.name as output_name
            from item i join publication p on p.product_id=i.id and $latestPublication
-           cross join json_table(p.body, '$.sheet.materials[*]' columns(material_id char($UUID_TEXT) path '$.materialId')) used
-           join item m on m.id=used.material_id and m.group_id=i.group_id and m.kind='material'
+           cross join json_table(p.body, '$.sheet' columns(
+               nested path '$.materials[*]' columns(line_id char($UUID_TEXT) path '$.materialId'),
+               nested path '$.pieces[*].steps[*].parameters[*]' columns(piece_step_id char($UUID_TEXT) path '$.materialId'),
+               nested path '$.productSteps[*].parameters[*]' columns(product_step_id char($UUID_TEXT) path '$.materialId'))) used
+           join item m on m.id=coalesce(used.line_id,used.piece_step_id,used.product_step_id) and m.group_id=i.group_id and m.kind='material'
            left join item output_item on output_item.id=json_value(p.body,'$.output.materialId')
                and output_item.group_id=i.group_id and output_item.kind='material'
            where i.group_id=? and i.kind='product' and ((? is null and i.active) or i.id=?)

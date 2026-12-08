@@ -3374,7 +3374,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Listar os setores da fábrica que são etapa da produção, para o roteiro da peça */
+        /** Listar os setores da fábrica que são etapa da produção, para escolher o setor de cada etapa do roteiro */
         get: {
             parameters: {
                 query?: never;
@@ -3392,7 +3392,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": string[];
+                        "application/json": components["schemas"]["RouteSector"][];
                     };
                 };
                 /** @description Credencial inválida */
@@ -8627,12 +8627,34 @@ export interface components {
             kind: components["schemas"]["Kind"];
             value: components["schemas"]["ItemInput"];
         };
+        RouteSector: {
+            id: string;
+            name: string;
+        };
+        RouteStep: {
+            name: string;
+            /** @description Setor responsável; a ficha antiga, só com o nome, resolve o setor pelo nome */
+            sectorId?: string | null;
+            parameters?: components["schemas"]["StepParameter"][];
+        };
+        StepParameter: {
+            /** @enum {string} */
+            kind: "time" | "material" | "info";
+            name: string;
+            minutes?: number | null;
+            /** Format: uuid */
+            materialId?: string | null;
+            /** Format: uuid */
+            unitId?: string | null;
+            quantity?: number | null;
+            text?: string | null;
+        };
         PieceLine: {
             /** Format: uuid */
             partId: string;
             quantity: number;
             /** @description Ordem de execução por peça */
-            steps: string[];
+            steps: components["schemas"]["RouteStep"][];
             thicknessMm?: number | null;
             piecesPerPlate?: number | null;
             /** @description Com peças por placa, a capacidade corresponde a duas placas. Somente fichas históricas podem conter exclusivamente o valor por corte. */
@@ -8653,6 +8675,8 @@ export interface components {
         Sheet: {
             pieces: components["schemas"]["PieceLine"][];
             materials: components["schemas"]["MaterialLine"][];
+            /** @description Roteiro do produto, depois das etapas das peças */
+            productSteps?: components["schemas"]["RouteStep"][];
             output?: {
                 /** Format: uuid */
                 materialId: string;

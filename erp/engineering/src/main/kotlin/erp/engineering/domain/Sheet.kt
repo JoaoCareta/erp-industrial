@@ -161,9 +161,20 @@ data class Sheet(
 
 /** Etapas que o roteiro oferece além das padrão. */
 object Routing {
-    /** Setores da fábrica marcados como etapa da produção, pelo nome, na ordem alfabética do português. */
-    fun sectorSteps(sectors: List<PlantSector>): List<String> =
-        sectors.filter { it.productionStep }.map { it.name }.sortedWith(Collator.getInstance(Locale.forLanguageTag("pt-BR")))
+    /** Setores da fábrica marcados como etapa da produção, na ordem alfabética do português. */
+    fun sectorSteps(sectors: List<PlantSector>): List<PlantSector> =
+        sectors.filter { it.productionStep }.sortedWith(compareBy(Collator.getInstance(Locale.forLanguageTag("pt-BR"))) { it.name })
+
+    /**
+     * Etapa com setor conhecido: o `sectorId` é de um setor de produção da fábrica ou, na etapa antiga (sem setor), o
+     * nome casa com o id ou o nome de um único setor, como o Kanban resolve (`StageSectors`).
+     */
+    fun knownSector(sectors: List<PlantSector>): (RouteStep) -> Boolean {
+        val ids = sectors.filter { it.productionStep }.map { it.id }.toSet()
+        val byName = sectors.flatMap { listOf(it.id, it.name).map { key -> key.trim().lowercase(Locale.ROOT) to it.id } }
+            .groupBy({ it.first }, { it.second }).filterValues { it.distinct().size == 1 }.keys
+        return { step -> if (step.sectorId == null) step.name.trim().lowercase(Locale.ROOT) in byName else step.sectorId in ids }
+    }
 }
 
 /**

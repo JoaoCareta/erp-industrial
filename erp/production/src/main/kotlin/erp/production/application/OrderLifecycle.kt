@@ -55,7 +55,7 @@ class OrderLifecycle(
             },
             quantity,
         )
-        val pieces = sheet.pieces.map { OrderPiece(it.name, it.perKit, it.steps, it.partId) }
+        val pieces = sheet.pieces.map { OrderPiece(it.name, it.perKit, it.steps.map { step -> step.name }, it.partId) }
         val output = sheet.output?.let { OrderOutput(it.materialId, it.materialCode, it.materialName, it.unitId, it.unitCode) }
         val created = orders.find(plant, id, lock = false) == null
         orders.insertIfAbsent(

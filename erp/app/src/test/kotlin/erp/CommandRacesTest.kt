@@ -172,6 +172,7 @@ class CommandRacesTest @Autowired constructor(
         "DELETE /api/units/{plant}/products/{product}/drafts/{id}",
     )
     fun draftsRaceWithoutLosingAnEditOrPublishingTwice() {
+        db.update("insert into sector(plant_id,id,name) values(?,'corte','Corte')", plant)
         val drafts = "$unitPath/products/$product/drafts"
         fun sheet(perKit: Int) = Sheet(listOf(PieceLine(wheel, perKit, listOf(RouteStep("Corte")))), emptyList())
         assertEquals(listOf(200, 200), twice(posting(drafts, sheet(1))))

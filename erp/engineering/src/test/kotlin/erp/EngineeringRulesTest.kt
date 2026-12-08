@@ -29,7 +29,9 @@ import erp.shared.kernel.StepParameter
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -104,13 +106,30 @@ class EngineeringRulesTest {
     /** Volta ao 10/10, 4.6: o roteiro oferece, pelo nome, só os setores marcados como etapa da produção. */
     @Test fun theRouteOffersTheProductionStepSectors() {
         val sectors = listOf(PlantSector("s2", "Pintura"), PlantSector("s1", "Corte"), PlantSector("s3", "Expedição", false))
-        assertEquals(listOf("Corte", "Pintura"), Routing.sectorSteps(sectors))
+        assertEquals(listOf("Corte", "Pintura"), Routing.sectorSteps(sectors).map { it.name })
+    }
+
+    /** Etapa nova vale com o setor de produção da fábrica; a antiga, só se o nome casa com um único setor. */
+    @Test fun aStepIsKnownByItsSectorOrByTheNameOfASingleSector() {
+        val sectors = listOf(
+            PlantSector("pintura", "Pintura"),
+            PlantSector("adm", "Financeiro", false),
+            PlantSector("a", "Dupla"),
+            PlantSector("b", "dupla"),
+        )
+        val known = Routing.knownSector(sectors)
+        assertTrue(known(RouteStep("Qualquer", "pintura")))
+        assertFalse(known(RouteStep("Qualquer", "adm")))
+        assertFalse(known(RouteStep("Pintura", "inexistente")))
+        assertTrue(known(RouteStep(" PINTURA ")))
+        assertFalse(known(RouteStep("Furação")))
+        assertFalse(known(RouteStep("Dupla")))
     }
 
     /** Volta ao 10/10, 7.3: a ordem alfabética das etapas é a do português, sem separar acento nem maiúscula. */
     @Test fun routeStepsFollowThePortugueseAlphabet() {
         val sectors = listOf("corte", "Brasagem", "Ácido", "Zincagem").mapIndexed { index, name -> PlantSector("s$index", name) }
-        assertEquals(listOf("Ácido", "Brasagem", "corte", "Zincagem"), Routing.sectorSteps(sectors))
+        assertEquals(listOf("Ácido", "Brasagem", "corte", "Zincagem"), Routing.sectorSteps(sectors).map { it.name })
     }
 
     /** Volta ao 10/10, 3.13: a ficha diz que cadastros cita, e a busca entre os já lidos confere o tipo como o banco conferia. */
@@ -272,12 +291,19 @@ class EngineeringRulesTest {
     /** A ficha publicada sem material de saída lista cada etapa uma vez, na ordem das peças. */
     @Test fun publishedSheetListsStepsOnceInRouteOrder() {
         val pieces = listOf(
-            PublishedPiece("Casinha", 1, listOf("Corte", "Pintura")),
-            PublishedPiece("Telhado", 2, listOf("Corte", "Montagem")),
+            PublishedPiece("Casinha", 1, listOf(RouteStep("Corte"), RouteStep("Pintura"))),
+            PublishedPiece("Telhado", 2, listOf(RouteStep("Corte"), RouteStep("Montagem"))),
         )
-        val sheet = ProductionSheet(PublishedProduct(product.id, "VN1", "Vila", 1), pieces, emptyList(), emptyMap())
+        val sheet =
+            ProductionSheet(
+                PublishedProduct(product.id, "VN1", "Vila", 1),
+                pieces,
+                emptyList(),
+                emptyMap(),
+                productSteps = listOf(RouteStep("Pintura"), RouteStep("Embalagem")),
+            )
         assertEquals(null, sheet.output)
-        assertEquals(listOf("Corte", "Pintura", "Montagem"), sheet.steps())
+        assertEquals(listOf("Corte", "Pintura", "Montagem", "Embalagem"), sheet.steps())
     }
 
     @Test fun staleDraftRevisionConflicts() {

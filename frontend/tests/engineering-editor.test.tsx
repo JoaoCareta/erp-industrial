@@ -20,7 +20,10 @@ async function openProduct(published = true) {
     "catalog/product": [product],
     "catalog/material": [material],
     "catalog/unit": [unit],
-    "route-steps": ["Pintura", "Estampa"],
+    "route-steps": [
+      { id: "pintura", name: "Pintura" },
+      { id: "estampa", name: "Estampa" },
+    ],
     "products/kit/versions": published ? [1] : [],
     "products/kit/versions/1": {
       version: 1,

@@ -2,12 +2,13 @@ package erp.engineering.api
 
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Quantity
+import erp.shared.kernel.RouteStep
 import java.util.UUID
 
 /** Linguagem publicada de Engenharia: versões imutáveis das fichas e referências de material para os demais contextos. */
 data class PublishedProduct(val productId: UUID, val code: String, val name: String, val version: Int, val outputUnitCode: String? = null)
 
-data class PublishedPiece(val name: String, val perKit: Int, val steps: List<String>, val partId: UUID? = null)
+data class PublishedPiece(val name: String, val perKit: Int, val steps: List<RouteStep>, val partId: UUID? = null)
 
 data class PublishedRequirement(val materialId: UUID, val name: String, val unitId: UUID, val unitCode: String, val perKit: Quantity)
 
@@ -28,10 +29,14 @@ data class ProductionSheet(
     val materials: List<PublishedRequirement>,
     val stageMinutes: Map<String, Quantity>,
     val output: PublishedOutput? = null,
+    val productSteps: List<RouteStep> = emptyList(),
 ) {
-    /** Etapas do roteiro sem repetição, na ordem em que aparecem nas peças. */
-    fun steps(): List<String> = pieces.flatMap { it.steps }.distinct()
+    /** Nomes das etapas sem repetição: as das peças, na ordem em que aparecem, e depois as do roteiro do produto. */
+    fun steps(): List<String> = (pieces.flatMap { it.steps } + productSteps).map { it.name }.distinct()
 }
+
+/** Setor da fábrica que a Engenharia oferece como responsável por uma etapa do roteiro. */
+data class RouteSector(val id: String, val name: String)
 
 /** Material e unidade de referência que o Estoque usa para abrir e movimentar contas. */
 data class MaterialReference(val id: UUID, val code: String, val name: String, val unitId: UUID, val unitCode: String)
