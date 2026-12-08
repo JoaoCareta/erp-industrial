@@ -32,24 +32,19 @@ test("58 placas aprovadas abastecem outra OS e recebem custo final de cinco reai
   const producer = await item("product", "PRO", producerName);
   const consumer = await item("product", "CON", "Kit consumidor " + prefix);
   const pieces = [{ partId, quantity: 1, steps: ["Corte"] }];
-  async function publish(product: string, materials: object[]) {
+  async function publish(product: string, materials: object[], output?: object) {
     const drafts = plant + "/products/" + product + "/drafts";
-    const result = await page.request.post(drafts, { headers, data: { pieces, materials } });
+    const result = await page.request.post(drafts, { headers, data: { pieces, materials, output } });
     expect(result.ok()).toBe(true);
     const draft = await result.json();
     expect(
       (await page.request.post(drafts + "/" + draft.id + "/publication", { headers, data: { revision: 1 } })).ok(),
     ).toBe(true);
   }
-  await publish(producer, []);
+  // Composição, 6.4: o editor não tem mais destino da produção; a ficha antiga com destino vem pela API e segue produzindo.
+  await publish(producer, [], { materialId, unitId });
   await publish(consumer, [{ materialId, unitId, quantity: 1 }]);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  await button("Engenharia").click();
-  await page.getByLabel("Produto pai").selectOption(producer);
-  await button("Editar composição").click();
-  await page.getByLabel("Destino da produção").selectOption(materialId);
-  await button("Publicar ficha").click();
-  await expect(page.getByText(/Intermediário produzido/)).toContainText("Placa intermediária " + prefix);
   const orders = plant + "/production-orders";
   async function release(product: string, version: number, quantity: number) {
     const path = orders + "/" + randomUUID();
@@ -59,7 +54,7 @@ test("58 placas aprovadas abastecem outra OS e recebem custo final de cinco reai
     expect((await page.request.put(path + "/release", { headers })).ok()).toBe(true);
     return path;
   }
-  const path = await release(producer, 2, 100);
+  const path = await release(producer, 1, 100);
   await finishRouting(page.request, authorization, path);
   await page.setViewportSize({ width: 768, height: 1024 });
   await button("Ordens de produção").click();

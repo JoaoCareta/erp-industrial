@@ -8,7 +8,6 @@ import {
   kindLabels,
   kinds,
   matches,
-  outputMaterials,
   storedKind,
   withClassification,
   type Catalog,
@@ -74,25 +73,6 @@ describe("catálogo", () => {
     expect(emptyCatalog()).toStrictEqual({ category: [], unit: [], material: [], product: [], part: [] });
     expect(storedKind("subproduct")).toBe("material");
     expect(storedKind("part")).toBe("part");
-  });
-
-  test("destinos de produção exigem material ativo com unidade ativa", () => {
-    const kg = item("u1", "unit", { code: "KG" });
-    const catalog: Catalog = {
-      ...emptyCatalog(),
-      unit: [kg, item("u2", "unit", { code: "L", active: false }), item("u3", "unit", { code: "PC" })],
-      material: [
-        item("m1", "material", { unitId: "u1" }),
-        item("m2", "material", { unitId: "u1", active: false }),
-        item("m3", "material", { unitId: "u2" }),
-        item("m4", "material", { unitId: "u9" }),
-        item("m5", "material", { unitId: "u3" }),
-      ],
-    };
-    expect(outputMaterials(catalog)).toEqual([
-      { item: catalog.material[0], unitCode: "KG" },
-      { item: catalog.material[4], unitCode: "PC" },
-    ]);
   });
 
   test("itens por tipo do formulário", () => {
@@ -225,8 +205,8 @@ describe("ficha técnica", () => {
       materials: [{ materialId: "m1", quantity: 0.1, unitId: "u1" }],
     };
     const before = structuredClone(sheet);
+    // Composição, 6.4: o editor não tem destino da produção; a versão nova de uma ficha antiga com destino sai sem ele.
     expect(editPublishedSheet(sheet)).toStrictEqual({
-      output: { materialId: "m9", unitId: "u9" },
       lines: [
         { key: 1, item: { partId: "a", quantity: 1, steps: [], piecesPerPlate: 2 } },
         { key: 2, item: { partId: "b", quantity: 1, steps: [] } },
@@ -241,7 +221,6 @@ describe("ficha técnica", () => {
   test("editor volta agrupado por tipo com decimais exatos", () => {
     const piece = { partId: "a", quantity: 2, steps: ["corte"] };
     const editor = {
-      output: null,
       lines: [
         { key: 1, item: { materialId: "m1", quantity: " 0,5 ", unitId: "u1" } },
         { key: 2, item: piece },
@@ -250,7 +229,6 @@ describe("ficha técnica", () => {
     expect(toSheet(editor)).toEqual({
       pieces: [piece],
       materials: [{ materialId: "m1", quantity: new JsonDecimal("0.5"), unitId: "u1" }],
-      output: null,
     });
     const zero = { lines: [{ key: 1, item: { materialId: "m1", quantity: "0", unitId: "u1" } }] };
     expect(() => toSheet(zero)).toThrow(

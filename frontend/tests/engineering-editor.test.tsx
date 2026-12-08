@@ -77,6 +77,22 @@ test("adiciona o item ao fim da composição mista e permite trocar seu tipo no 
   expect(write).not.toHaveBeenCalled();
 });
 
+test("a composição não tem destino da produção: a ficha antiga com destino vira rascunho sem ele (composição, 6.4)", async () => {
+  const old = {
+    version: 1,
+    product,
+    sheet: { pieces: [], materials: [savedMaterial], output: { materialId: "mdf", unitId: "pl" } },
+  };
+  const write = await openProduct(true, [], {
+    "products/kit/versions/1": { ...old, parts: [], materials: [{ material, unit }] },
+  });
+  expect(screen.queryByLabelText("Destino da produção")).toBeNull();
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  expect(write).toHaveBeenCalledWith("products/kit/drafts", "POST", { pieces: [], materials: [savedMaterial] });
+});
+
 test("classifica um material já cadastrado como subproduto", async () => {
   const write = await openProduct();
   fireEvent.click(button("Novo"));

@@ -36,11 +36,11 @@ export type Snapshot = {
 /** No editor a quantidade de material é texto decimal: `0.1` não passa por ponto flutuante até o servidor. */
 export type MaterialLine = { materialId: string; quantity: string; unitId: string };
 export type SheetLine = { key: number; item: Piece | MaterialLine };
-export type EditableSheet = { lines: SheetLine[]; output?: Output };
+/** Composição, 6.4: o editor não tem destino da produção; a ficha antiga com destino continua lida pela publicação. */
+export type EditableSheet = { lines: SheetLine[] };
 type SheetRequest = {
   pieces: Piece[];
   materials: { materialId: string; quantity: JsonDecimal; unitId: string }[];
-  output?: Output;
 };
 
 export const standardSteps = ["corte", "lixamento", "pintura", "montagem"];
@@ -92,14 +92,11 @@ export function editPublishedSheet(sheet: PublishedSheet): EditableSheet {
     return piece;
   });
   const materials = sheet.materials.map((m) => ({ ...m, quantity: decimalFromNumber(m.quantity) }));
-  return {
-    output: sheet.output,
-    lines: [...pieces, ...materials].map((item, index) => ({ key: index + 1, item })),
-  };
+  return { lines: [...pieces, ...materials].map((item, index) => ({ key: index + 1, item })) };
 }
 
 export function toSheet(editor: EditableSheet): SheetRequest {
-  const sheet: SheetRequest = { pieces: [], materials: [], output: editor.output };
+  const sheet: SheetRequest = { pieces: [], materials: [] };
   for (const { item } of editor.lines) {
     if (isPiece(item)) {
       sheet.pieces.push(item);
