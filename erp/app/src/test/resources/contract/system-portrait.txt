@@ -224,6 +224,7 @@ bean|operationAuditLog|erp.access.application.OperationAuditLog
 bean|orderLifecycle|erp.production.application.OrderLifecycle
 bean|orderMaterialsController|erp.production.adapters.web.OrderMaterialsController
 bean|orderService|erp.production.application.OrderService
+bean|orderWaitingList|erp.production.application.OrderWaitingList
 bean|outsourcedKits|erp.outsourcing.application.OutsourcedKits
 bean|outsourcingController|erp.outsourcing.adapters.web.OutsourcingController
 bean|outsourcingService|erp.outsourcing.application.OutsourcingService
@@ -271,6 +272,7 @@ bean|separationService|erp.planning.application.SeparationService
 bean|sheetController|erp.engineering.adapters.web.SheetController
 bean|sheetService|erp.engineering.application.SheetService
 bean|shiftQuery|erp.dashboard.application.ShiftQuery
+bean|shortageCoverage|erp.stock.application.ShortageCoverage
 bean|stockController|erp.stock.adapters.web.StockController
 bean|stockInventoryService|erp.stock.application.StockInventoryService
 bean|subproductSheetController|erp.engineering.adapters.web.SubproductSheetController
@@ -584,6 +586,7 @@ class|erp.costs.domain.CostRollupKt
 class|erp.costs.domain.CostRollupKt$kitMinutes$1$1$1
 class|erp.costs.domain.CostSimulation
 class|erp.costs.domain.Estimate
+class|erp.costs.domain.EstimateSuggestion
 class|erp.costs.domain.InputCost
 class|erp.costs.domain.InternalCost
 class|erp.costs.domain.InternalCost$Companion
@@ -715,6 +718,7 @@ class|erp.engineering.application.SheetRepository
 class|erp.engineering.application.SheetService
 class|erp.engineering.application.StoredPhoto
 class|erp.engineering.application.StoredPublication
+class|erp.engineering.application.SubproductSheetRepository
 class|erp.engineering.application.SubproductSheetService
 class|erp.engineering.domain.CatalogKt
 class|erp.engineering.domain.CatalogRules
@@ -892,6 +896,7 @@ class|erp.production.application.OrderRepository
 class|erp.production.application.OrderRepository$DefaultImpls
 class|erp.production.application.OrderService
 class|erp.production.application.OrderServiceKt
+class|erp.production.application.OrderWaitingList
 class|erp.production.application.PreviewCard
 class|erp.production.application.PreviewLane
 class|erp.production.application.ProductionVisibility
@@ -1109,6 +1114,8 @@ class|erp.stock.api.Separation
 class|erp.stock.api.StockMaterial
 class|erp.stock.api.StockReservations
 class|erp.stock.api.StockReservations$DefaultImpls
+class|erp.stock.api.WaitingOrders
+class|erp.stock.api.WaitingReservation
 class|erp.stock.application.AssemblyStockService
 class|erp.stock.application.FinishedAccounts
 class|erp.stock.application.FinishedStockService
@@ -1131,6 +1138,7 @@ class|erp.stock.application.PieceMovements$DefaultImpls
 class|erp.stock.application.ReservationService
 class|erp.stock.application.Reservations
 class|erp.stock.application.Separations
+class|erp.stock.application.ShortageCoverage
 class|erp.stock.application.StockCategory
 class|erp.stock.application.StockInventoryService
 class|erp.stock.application.UsedIn
@@ -1167,6 +1175,7 @@ class|erp.stock.domain.ReservableAccount
 class|erp.stock.domain.ReservableAccountKt
 class|erp.stock.domain.ReservableAccountKt$reservable$$inlined$sortedBy$1
 class|erp.stock.domain.ReservableAccountKt$reservable$reserved$2$2
+class|erp.stock.domain.ShortageCover
 class|erp.stock.domain.StockAccount
 resource|application.properties|9d0cb91c093bda22835f7aed18ea0106fc05c4bed4be30b980cafb26519f907c
 resource|db/callback/beforeEachMigrate.sql|a9077d6db1b7f2e37fbd4be56dcbcdd988f595d47a5fe73442690897c70819b0

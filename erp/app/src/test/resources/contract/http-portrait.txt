@@ -102,7 +102,7 @@ OPERADOR|GET /api/units/eduk/costs/products|403|e3b0c44298fc1c149afbf4c8996fb924
 LIDER|GET /api/units/eduk/costs/products|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
 REGIONAL|GET /api/units/eduk/costs/products|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 GERENTE_BIRIGUI|GET /api/units/eduk/costs/products|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
-ADMIN|GET /api/units/eduk/costs/products|200|4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945|q=14
+ADMIN|GET /api/units/eduk/costs/products|200|4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945|q=15
 ANONYMOUS|GET /api/units/birigui/costs/products|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0
 NO_GRANT|GET /api/units/birigui/costs/products|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=3
 OPERADOR|GET /api/units/birigui/costs/products|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
@@ -144,7 +144,7 @@ OPERADOR|GET /api/units/eduk/costs/products/00000000-0000-4000-8000-00000000a001
 LIDER|GET /api/units/eduk/costs/products/00000000-0000-4000-8000-00000000a001/versions/1/stages|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
 REGIONAL|GET /api/units/eduk/costs/products/00000000-0000-4000-8000-00000000a001/versions/1/stages|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 GERENTE_BIRIGUI|GET /api/units/eduk/costs/products/00000000-0000-4000-8000-00000000a001/versions/1/stages|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
-ADMIN|GET /api/units/eduk/costs/products/00000000-0000-4000-8000-00000000a001/versions/1/stages|404|d0b50ca1f1ccd26af46f18df4ea96bdb30140d276bd53ffa687cbd3f5ae65de5|q=8
+ADMIN|GET /api/units/eduk/costs/products/00000000-0000-4000-8000-00000000a001/versions/1/stages|404|d0b50ca1f1ccd26af46f18df4ea96bdb30140d276bd53ffa687cbd3f5ae65de5|q=9
 ANONYMOUS|GET /api/units/birigui/costs/products/00000000-0000-4000-8000-00000000a001/versions/1/stages|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0
 NO_GRANT|GET /api/units/birigui/costs/products/00000000-0000-4000-8000-00000000a001/versions/1/stages|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=3
 OPERADOR|GET /api/units/birigui/costs/products/00000000-0000-4000-8000-00000000a001/versions/1/stages|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
@@ -368,7 +368,7 @@ OPERADOR|GET /api/units/eduk/planning/products|403|e3b0c44298fc1c149afbf4c8996fb
 LIDER|GET /api/units/eduk/planning/products|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
 REGIONAL|GET /api/units/eduk/planning/products|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 GERENTE_BIRIGUI|GET /api/units/eduk/planning/products|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
-ADMIN|GET /api/units/eduk/planning/products|200|4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945|q=8
+ADMIN|GET /api/units/eduk/planning/products|200|4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945|q=9
 ANONYMOUS|GET /api/units/birigui/planning/products|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0
 NO_GRANT|GET /api/units/birigui/planning/products|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=3
 OPERADOR|GET /api/units/birigui/planning/products|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
@@ -382,7 +382,7 @@ OPERADOR|GET /api/units/eduk/planning/products/00000000-0000-4000-8000-00000000a
 LIDER|GET /api/units/eduk/planning/products/00000000-0000-4000-8000-00000000a001/versions/1/capacity|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
 REGIONAL|GET /api/units/eduk/planning/products/00000000-0000-4000-8000-00000000a001/versions/1/capacity|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 GERENTE_BIRIGUI|GET /api/units/eduk/planning/products/00000000-0000-4000-8000-00000000a001/versions/1/capacity|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
-ADMIN|GET /api/units/eduk/planning/products/00000000-0000-4000-8000-00000000a001/versions/1/capacity|404|d0b50ca1f1ccd26af46f18df4ea96bdb30140d276bd53ffa687cbd3f5ae65de5|q=8
+ADMIN|GET /api/units/eduk/planning/products/00000000-0000-4000-8000-00000000a001/versions/1/capacity|404|d0b50ca1f1ccd26af46f18df4ea96bdb30140d276bd53ffa687cbd3f5ae65de5|q=9
 ANONYMOUS|GET /api/units/birigui/planning/products/00000000-0000-4000-8000-00000000a001/versions/1/capacity|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0
 NO_GRANT|GET /api/units/birigui/planning/products/00000000-0000-4000-8000-00000000a001/versions/1/capacity|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=3
 OPERADOR|GET /api/units/birigui/planning/products/00000000-0000-4000-8000-00000000a001/versions/1/capacity|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
@@ -494,12 +494,12 @@ OPERADOR|GET /api/units/eduk/production-orders/products|403|e3b0c44298fc1c149afb
 LIDER|GET /api/units/eduk/production-orders/products|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
 REGIONAL|GET /api/units/eduk/production-orders/products|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 GERENTE_BIRIGUI|GET /api/units/eduk/production-orders/products|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
-ADMIN|GET /api/units/eduk/production-orders/products|200|4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945|q=8
+ADMIN|GET /api/units/eduk/production-orders/products|200|4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945|q=9
 ANONYMOUS|GET /api/units/birigui/production-orders/products|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0
 NO_GRANT|GET /api/units/birigui/production-orders/products|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=3
 OPERADOR|GET /api/units/birigui/production-orders/products|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 LIDER|GET /api/units/birigui/production-orders/products|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
-REGIONAL|GET /api/units/birigui/production-orders/products|200|4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945|q=8
+REGIONAL|GET /api/units/birigui/production-orders/products|200|4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945|q=9
 GERENTE_BIRIGUI|GET /api/units/birigui/production-orders/products|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
 ADMIN|GET /api/units/birigui/production-orders/products|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 ANONYMOUS|GET /api/units/eduk/production-orders/reports|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0
@@ -858,12 +858,12 @@ OPERADOR|GET /api/units/eduk/stock/parts|403|e3b0c44298fc1c149afbf4c8996fb92427a
 LIDER|GET /api/units/eduk/stock/parts|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
 REGIONAL|GET /api/units/eduk/stock/parts|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 GERENTE_BIRIGUI|GET /api/units/eduk/stock/parts|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
-ADMIN|GET /api/units/eduk/stock/parts|200|4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945|q=13
+ADMIN|GET /api/units/eduk/stock/parts|200|4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945|q=14
 ANONYMOUS|GET /api/units/birigui/stock/parts|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0
 NO_GRANT|GET /api/units/birigui/stock/parts|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=3
 OPERADOR|GET /api/units/birigui/stock/parts|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 LIDER|GET /api/units/birigui/stock/parts|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
-REGIONAL|GET /api/units/birigui/stock/parts|200|4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945|q=13
+REGIONAL|GET /api/units/birigui/stock/parts|200|4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945|q=14
 GERENTE_BIRIGUI|GET /api/units/birigui/stock/parts|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=8
 ADMIN|GET /api/units/birigui/stock/parts|403|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=4
 ANONYMOUS|GET /api/units/eduk/stock/parts/00000000-0000-4000-8000-00000000a007|401|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|q=0

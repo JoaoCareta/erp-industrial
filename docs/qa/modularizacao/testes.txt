@@ -171,6 +171,7 @@ integration|erp.MaterialPriceTest#theOpeningCostBecomesATypedPriceOlderThanEvery
 integration|erp.MaterialPriceTest#thePriceInUseFollowsTheNewestOfTheLastPurchaseAndTheTypedPrice
 integration|erp.OrderShortageFlowTest#releasingAnywayReservesWhatIsFreeAndShowsTheShortage
 integration|erp.OrderShortageFlowTest#theOrderNeedsTheCuttingPlateByWholeCut
+integration|erp.OrderShortageFlowTest#theOrderReleasedWithShortageReservesWhatArrivesOldestFirst
 integration|erp.OrderShortageFlowTest#theOrderShowsWhatIsRequiredAvailableAndMissing
 integration|erp.OutdatedProductsFlowTest#aRepublishedPartListsTheProductsThatFreezeTheOldSheetUntilEachIsRepublished
 integration|erp.PartCostTest#thePartsOfThePlanCostTheirShareOfThePaintedPlate
@@ -195,10 +196,12 @@ integration|erp.PortContractTest#aMaterialWithoutAccountIsNotStocked
 integration|erp.PortContractTest#aMaterialWithoutPurchaseNorTypedPriceHasNoPriceInUse
 integration|erp.PortContractTest#accountNamesAnswerNullForUnknownAccounts
 integration|erp.PortContractTest#anItemWithoutAPublishedSheetUsesNoMaterial
+integration|erp.PortContractTest#anOrderWithoutReservationIsLeftOutOfTheReserved
 integration|erp.PortContractTest#boardFinancesOmitOrdersWithoutValues
 integration|erp.PortContractTest#compositionsOmitItemsWithoutAPublishedSheet
 integration|erp.PortContractTest#externalBacklogIsZeroWithoutShipments
 integration|erp.PortContractTest#internalCostGateRefusesOrdersWithoutEstimate
+integration|erp.PortContractTest#noOrderWaitsForAMaterialInANewPlant
 integration|erp.PortContractTest#partsAreEmptyForANewPlant
 integration|erp.PortContractTest#pendingServicesAreEmptyWithoutLots
 integration|erp.PortContractTest#plantSectorsAreEmptyForANewPlant
@@ -232,6 +235,7 @@ integration|erp.ProductionOrderTest#costsUsePublishedTimesAndRoundAfterSumming
 integration|erp.ProductionOrderTest#currentDashboardExplainsStagesAndRollingMaterialShortages
 integration|erp.ProductionOrderTest#cuttingTheVillageConsumesTwelveWhitePlatesOnce
 integration|erp.ProductionOrderTest#dashboardAggregatesOnlyTheStagesVisibleInBothModules
+integration|erp.ProductionOrderTest#entriesRacingAReleaseCoverTheOldestShortageFirstWithoutOverReserving
 integration|erp.ProductionOrderTest#externalShipmentRejectsExcessAndConflictingReplays
 integration|erp.ProductionOrderTest#factoryCalendarIncludesLocalMidnightAndPreservesExplicitLegacyOffset
 integration|erp.ProductionOrderTest#filtersPurchasesAndCalculatesReplenishmentFromActualMovements
@@ -336,6 +340,9 @@ integration|erp.StockTest#rejectsIncompatibleReservationsWithoutHoldingMaterial
 integration|erp.StockTest#serializesCompetingFirstMovements
 integration|erp.StockTest#serializesReservationAndReversalOfTheSameStock
 integration|erp.StockTest#thePriceInUseIsShownOnlyWithTheCostsField
+integration|erp.SubproductOrderFlowTest#theSubproductOrderEstimateComesFilledWithTheCalculatedCost
+integration|erp.SubproductOrderFlowTest#theSubproductOrderOpenedFromTheShortageCoversIt
+integration|erp.SubproductOrderFlowTest#theSubproductSheetOpensAnOrderThatProducesTheSubproduct
 integration|erp.SubproductSheetFlowTest#aRawMaterialOfAPublishedSubproductIsNotReclassified
 integration|erp.SubproductSheetFlowTest#aRawMaterialOfAPublishedSubproductIsNotTheOutputOfAProductSheet
 integration|erp.SubproductSheetFlowTest#aRawMaterialOfASubproductSheetStaysInTheCatalog
@@ -344,7 +351,7 @@ integration|erp.SubproductSheetFlowTest#aSubproductSheetIsDraftedEditedAndPublis
 integration|erp.SubproductSheetFlowTest#onlyRawMaterialsOfTheRegistrationGoIntoTheSubproduct
 integration|erp.SubproductSheetFlowTest#theCompositionIsTheLastPublishedSubproductSheet
 integration|erp.SubproductSheetFlowTest#theProductSheetRoutesDoNotShowASubproductSheet
-integration|erp.SubproductSheetFlowTest#theProductionCatalogReadsOnlyProductSheets
+integration|erp.SubproductSheetFlowTest#theProductionCatalogReadsTheSubproductSheetAsItsOwnOutput
 integration|erp.SubproductSheetFlowTest#theStockReadingsSeeTheSubproductSheetAsItsOwnOutput
 integration|erp.TenantIsolationTest#aSuspendedClientLosesAccessAtOnceAndComesBackWhenReactivated
 integration|erp.TenantIsolationTest#aTokenOfOneClientReachesNoPlantOfTheOther
@@ -522,7 +529,6 @@ ui|tests/domain-dashboard.test.ts#indicadores > plural simples
 ui|tests/domain-dashboard.test.ts#indicadores > totais em centavos ou inteiros
 ui|tests/domain-engineering.test.ts#catálogo > a classificação só acompanha materiais
 ui|tests/domain-engineering.test.ts#catálogo > busca por código e nome sem diferenciar maiúsculas
-ui|tests/domain-engineering.test.ts#catálogo > destinos de produção exigem material ativo com unidade ativa
 ui|tests/domain-engineering.test.ts#catálogo > itens por tipo do formulário
 ui|tests/domain-engineering.test.ts#catálogo > rótulos, tipos e valores iniciais
 ui|tests/domain-engineering.test.ts#corte > capacidade do corte
@@ -568,6 +574,8 @@ ui|tests/domain-part.test.ts#ficha da peça no editor > começa com um insumo em
 ui|tests/domain-part.test.ts#ficha da peça no editor > envia a quantidade por peça como número JSON exato; a placa vai sem quantidade e o padrão sem etapa
 ui|tests/domain-part.test.ts#ficha da peça no editor > recusa a quantidade por peça fora do formato antes de enviar
 ui|tests/domain-part.test.ts#ficha da peça no editor > tirar do roteiro a etapa escolhida em Consumido em volta o insumo ao padrão
+ui|tests/domain-production.test.ts#OS de subproduto pela falta (composição, 6.3) > a Nova OS abre com a última versão e a quantidade; sem ficha, em branco
+ui|tests/domain-production.test.ts#OS de subproduto pela falta (composição, 6.3) > só a falta de um subproduto com ficha vira OS, pela quantidade inteira para cima
 ui|tests/domain-production.test.ts#execução > material consumido na unidade da reserva
 ui|tests/domain-production.test.ts#execução > número da OS e peças no lote
 ui|tests/domain-production.test.ts#execução > percentual truncado da etapa
@@ -619,6 +627,7 @@ ui|tests/engineering-draft.test.tsx#o rascunho esquecido pode ser excluído depo
 ui|tests/engineering-draft.test.tsx#o rascunho salvo volta depois de recarregar e continua na mesma revisão
 ui|tests/engineering-draft.test.tsx#quem não edita fichas não consulta o rascunho
 ui|tests/engineering-editor.test.tsx#Cadastrar peça traz o painel de cadastros até quem clicou, já no tipo peça
+ui|tests/engineering-editor.test.tsx#a composição não tem destino da produção: a ficha antiga com destino vira rascunho sem ele (composição, 6.4)
 ui|tests/engineering-editor.test.tsx#a etapa nova digitada numa linha antiga vira opção nas outras linhas antigas
 ui|tests/engineering-editor.test.tsx#a linha antiga reordena o roteiro arrastando e pelo teclado e deriva o tempo do corte
 ui|tests/engineering-editor.test.tsx#a peça nova leva só a peça e a quantidade por kit; a linha antiga sem etapas passa a seguir a ficha da peça
@@ -672,6 +681,7 @@ ui|tests/industrial.test.tsx#só o administrador corrige o inventário inicial d
 ui|tests/industrial.test.tsx#terceiros exibem remessa parcial e lançam o retorno
 ui|tests/industrial.test.tsx#terceiros somam as perdas do lote e mostram datas no formato brasileiro
 ui|tests/industrial.test.tsx#vendas abre inventário inicial e filtra o histórico
+ui|tests/intermediate-cost.test.tsx#a OS de subproduto traz a estimativa preenchida com o custo calculado da ficha
 ui|tests/intermediate-cost.test.tsx#o administrador corrige a estimativa da OS aberta, com motivo
 ui|tests/intermediate-cost.test.tsx#sem administração, ou com a OS encerrada, a correção da estimativa não aparece
 ui|tests/item-photo.test.tsx#a foto salva que não carrega oferece Tentar novamente e aparece na nova consulta
@@ -782,6 +792,7 @@ ui|tests/shared.test.tsx#preço em uso > o subproduto com ficha publicada não t
 ui|tests/shared.test.tsx#preço em uso > sem compra nem preço digitado, diz que não há preço
 ui|tests/shared.test.tsx#refresh mantém o valor na tela até a nova leitura; reload volta a consultar
 ui|tests/shared.test.tsx#rotas na URL > ida e volta de { page: 'kanban', stage: '#finished' }
+ui|tests/shared.test.tsx#rotas na URL > ida e volta de { page: 'newOrder', …(2) }
 ui|tests/shared.test.tsx#rotas na URL > ida e volta de { page: 'order', orderId: 'os/1' }
 ui|tests/shared.test.tsx#rotas na URL > ida e volta de { page: 'planning', …(2) }
 ui|tests/shared.test.tsx#rotas na URL > ida e volta de { page: 'sales', saleId: 's', …(1) }
@@ -813,6 +824,8 @@ ui|tests/stock.test.tsx#permite reler separadamente o saldo do produto e sua fot
 ui|tests/stock.test.tsx#recuperação por extrato reconhece entrada já registrada pelo servidor
 ui|tests/stock.test.tsx#uma resposta antiga de abertura preserva o reenvio pendente de uma entrada posterior
 ui|tests/stock.test.tsx#uma resposta perdida conserva a intenção após recarregar, incluindo o estorno
+ui|tests/subproduct-order.test.tsx#a OS em rascunho oferece a OS de subproduto pela falta; sem criar OS, o atalho não aparece
+ui|tests/subproduct-order.test.tsx#a OS liberada com falta da placa pintada cria a OS de subproduto com a falta arredondada para cima
 ui|tests/tenant.test.ts#endereço sem empresa não inicia login, e falha da API não vira empresa
 ui|tests/tenant.test.ts#o endereço leva à empresa e ao realm do seu login
 ui|tests/ui.test.tsx#Estoque e Ordens de produção seguem a ação antiga na unidade legada e a do perfil na gerenciada
@@ -957,6 +970,9 @@ unit|erp.EngineeringRulesTest#snapshotCopiesActiveRegistrationsAndSumsStageMinut
 unit|erp.EngineeringRulesTest#staleDraftRevisionConflicts
 unit|erp.EngineeringRulesTest#theRouteOffersTheProductionStepSectors
 unit|erp.ErpSchemaTest#demoOnlyWhenEnabled
+unit|erp.EstimateSuggestionTest#onlyAnOpenOrderWithoutEstimateWantsTheSuggestion
+unit|erp.EstimateSuggestionTest#theSuggestionIsTheCalculatedCostRoundedOnlyAtTheEnd
+unit|erp.EstimateSuggestionTest#withoutACalculatedCostThereIsNoSuggestion
 unit|erp.FactoryChangesLimitTest#eachPersonKeepsAtMostTenWaits
 unit|erp.FactoryChangesLimitTest#theFactoryKeepsAtMostTwoHundredWaits
 unit|erp.FilteredQueryTest#onlyTheFiltersWithAValueEnterTheTextAndTheArguments
@@ -1063,6 +1079,7 @@ unit|erp.ProductionRulesTest#theCuttingPlateCountsByWholeCut
 unit|erp.ProductionRulesTest#theOrderReleasedWithShortageShowsIt
 unit|erp.ProductionRulesTest#thePreviewTakesTheLotOfTheCreation
 unit|erp.ProductionRulesTest#theShortageIsWhatTheFreeBalanceDoesNotCover
+unit|erp.ProductionRulesTest#theShortageShrinksAsTheOrderReservesWhatArrives
 unit|erp.ProductionRulesTest#uncheckedKitsAreTheRoutingAndTheSeparationsLessWhatWasCheckedInternally
 unit|erp.PublishedBodyTest#aBodyWithoutKindIsAProductSheetAndStaysAsRecorded
 unit|erp.PublishedBodyTest#actorIsLeftOutWithoutPeopleAccess
@@ -1116,6 +1133,7 @@ unit|erp.SubproductSheetTest#onlyAClassifiedSubproductHasASubproductSheet
 unit|erp.SubproductSheetTest#onlyRawMaterialsGoIntoASubproduct
 unit|erp.SubproductSheetTest#thePaintedPlateNamesItsReferencesAndMinutes
 unit|erp.SubproductSheetTest#thePublishedCopyKeepsTheRegistrationsInForce
+unit|erp.SubproductSheetTest#thePublishedSubproductReadsAsAProductionSheet
 unit|erp.SubproductSheetTest#theStepsFollowTheRouteRules
 unit|erp.SubproductSheetTest#theSubproductDraftKeepsTheRevisionRules
 unit|erp.SubproductSheetTest#theUnitIsTheRegisteredOneAndEverythingIsActive
@@ -1138,6 +1156,7 @@ unit|erp.dashboard.domain.PanelWaitsTest#whoIsBehindGetsTheCurrentRevisionAndWho
 unit|erp.planning.domain.PlanningRulesTest#capacityIsLimitedByTheScarcestPart
 unit|erp.planning.domain.PlanningRulesTest#everyPartOfTheKitNeedsFreeBalance
 unit|erp.planning.domain.PlanningRulesTest#kitPartsComeFromThePublishedLinesAndEachLinePointsToItsPart
+unit|erp.planning.domain.PlanningRulesTest#planningListsOnlyKitSheets
 unit|erp.planning.domain.PlanningRulesTest#theOrderSeparatesOnlyWhatIsStillMissing
 unit|erp.planning.domain.PlanningRulesTest#theRestockQueryChecksTheRequestAndComparesTheChosenBalance
 unit|erp.purchasing.domain.PurchasingRulesTest#aPriceTypedAfterTheLastPurchaseIsUsedByBothMethods
@@ -1186,6 +1205,9 @@ unit|erp.stock.domain.PartStockRulesTest#partUsesKeepTheLatestVersionOfEachProdu
 unit|erp.stock.domain.PartStockRulesTest#pieceMovesExplainWhichBalanceIsMissing
 unit|erp.stock.domain.PartStockRulesTest#replaysAndReversalsAreExact
 unit|erp.stock.domain.PartStockRulesTest#theBalancesJoinEveryReading
+unit|erp.stock.domain.ShortageCoverTest#nothingIsCoveredWithoutFreeBalanceAccountOrTheSameUnit
+unit|erp.stock.domain.ShortageCoverTest#theCoverNeverGoesBeyondTheShortageNorTheFreeBalance
+unit|erp.stock.domain.ShortageCoverTest#theOldestOrderIsCoveredFirstAndTheNewestTakesWhatIsLeft
 unit|erp.stock.domain.StockDomainTest#aPartialReservationTakesWhatIsFree
 unit|erp.stock.domain.StockDomainTest#aReservationChecksEveryLineAgainstTheAccountsReadAtOnce
 unit|erp.stock.domain.StockDomainTest#assemblyAllocationFillsOldestAndReturnsNewestFirst
