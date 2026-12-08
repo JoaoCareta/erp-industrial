@@ -256,6 +256,9 @@ erp.shared.kernel.CatalogChanged
 erp.shared.kernel.Page
   {"items":["items-a"],"next":"next-a"}
   {"items":["items-b"],"next":"next-b"}
+erp.shared.kernel.RouteStep
+  {"name":"name-a","sectorId":"sectorId-a","parameters":[{"kind":"time","name":"name-a","minutes":7.25,"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","quantity":7.25,"text":"text-a"}]}
+  {"name":"name-b","sectorId":"sectorId-b","parameters":[{"kind":"info","name":"name-b","minutes":3.50,"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","quantity":3.50,"text":"text-b"}]}
 erp.shared.kernel.Shown.Account
   "name-a (Removido)"
   "name-b"
@@ -298,6 +301,9 @@ erp.shared.kernel.Shown.Reach
 erp.shared.kernel.Shown.Reais
   "R$ 7,25"
   "R$ 3,50"
+erp.shared.kernel.StepParameter
+  {"kind":"time","name":"name-a","minutes":7.25,"materialId":"036011f1-48e8-3e5d-ae6a-010a50d5453a","unitId":"e6a8cc16-c0c4-3f67-84fd-4057ba0755cc","quantity":7.25,"text":"text-a"}
+  {"kind":"info","name":"name-b","minutes":3.50,"materialId":"590f5d80-f5c7-3d26-aef1-22185b0332e5","unitId":"d4b198eb-12c4-30b9-a959-c5867d0a79ce","quantity":3.50,"text":"text-b"}
 erp.stock.domain.InternalLot
   {"movement":"d0d39376-6825-39df-a67a-14cb7aa3b356","remainder":"7.25"}
   {"movement":"68ca2fa9-c94f-3d44-a917-99a0dae99fd4","remainder":"3.5"}
