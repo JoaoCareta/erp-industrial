@@ -68,6 +68,8 @@ e2e|engineering.spec.ts#publica V1 e V2 pelas fichas das peças e preserva a com
 e2e|financial.spec.ts#a Gestão abre os lançamentos da expedição e do estorno que somam R$ 320
 e2e|history.spec.ts#histórico após reiniciar a API
 e2e|internal.spec.ts#58 placas aprovadas abastecem outra OS e recebem custo final de cinco reais
+e2e|order-shortage.spec.ts#a OS de 200 Vilas com 150 caixas avisa a falta antes de criar e na OS em rascunho
+e2e|order-shortage.spec.ts#liberar mesmo assim a OS de 200 Vilas reserva as 150 caixas e mostra a falta
 e2e|outdated-products.spec.ts#a ficha republicada da peça lista o produto desatualizado e publica a nova versão dele
 e2e|outsourcing.spec.ts#lote de 100 kits mantém cinco a entregar e libera R$ 200 uma única vez
 e2e|page-spacing.spec.ts#separa os formulários dos históricos de compras e vendas
