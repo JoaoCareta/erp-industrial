@@ -23,13 +23,13 @@ data class MaterialPrice(val unitPrice: Money, val setAt: LocalDateTime) {
 
     companion object {
         const val INVALID = "Informe o preço por unidade em reais, com até duas casas decimais"
-        const val CALCULATED = "O custo deste subproduto é calculado pela ficha publicada; ele não aceita preço digitado"
+        const val NOT_TYPABLE = "O custo deste subproduto é calculado pela ficha publicada; ele não aceita preço digitado"
 
         /**
          * Composição, decisão 6: o subproduto com ficha publicada ([calculated]) tem o custo calculado pela ficha e recusa o
          * preço digitado. O subproduto ainda sem ficha publicada aceita, como o preço que a V7 copiou do inventário.
          */
-        fun requireTypable(calculated: Boolean) = ensureNoConflict(!calculated) { CALCULATED }
+        fun requireTypable(calculated: Boolean) = ensureNoConflict(!calculated) { NOT_TYPABLE }
 
         /**
          * O preço em uso que Compras e o Estoque mostram. O subproduto com ficha publicada ([calculated]) tem o custo
