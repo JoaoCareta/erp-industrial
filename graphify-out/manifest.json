@@ -1086,9 +1086,9 @@
     "semantic_hash": ""
   },
   "docs/comportamento/custos.md": {
-    "mtime": 1796715489.4775176,
-    "seen": 1796717208.2878718,
-    "ast_hash": "9881589b9d2cc80398ffbff4ad5444c5",
+    "mtime": 1796718023.383324,
+    "seen": 1796719311.9461536,
+    "ast_hash": "756adcd195ad88d0dc453fe60e379f34",
     "semantic_hash": ""
   },
   "docs/comportamento/engenharia.md": {
@@ -1686,9 +1686,9 @@
     "semantic_hash": ""
   },
   "erp/costs/src/main/kotlin/erp/costs/domain/Simulation.kt": {
-    "mtime": 1796708454.0573642,
-    "seen": 1796711382.6531947,
-    "ast_hash": "8515e4d8ff2c15dffcc53e326fbb3179",
+    "mtime": 1796717574.3767576,
+    "seen": 1796719311.807424,
+    "ast_hash": "e79e97cdea044e927ba4c0a618855497",
     "semantic_hash": ""
   },
   "erp/costs/src/main/kotlin/erp/costs/domain/StageRates.kt": {
@@ -3198,8 +3198,8 @@
     "semantic_hash": ""
   },
   "frontend/packages/shared/src/api/schema.d.ts": {
-    "mtime": 1796716008.5384228,
-    "seen": 1796717208.2259812,
+    "mtime": 1796718355.2327976,
+    "seen": 1796719311.8864696,
     "ast_hash": "c3da1b849506fee625a4f65dd19fa2d2",
     "semantic_hash": ""
   },
@@ -4380,9 +4380,9 @@
     "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/ItemCostTest.kt": {
-    "mtime": 1796713815.03954,
-    "seen": 1796717208.1401484,
-    "ast_hash": "84e7d9604e50ca35ec546fc22e6b7ceb",
+    "mtime": 1796718023.3823195,
+    "seen": 1796719311.790046,
+    "ast_hash": "8e6f51484fd04c49d544e25cbaf49faa",
     "semantic_hash": ""
   },
   "erp/app/src/test/kotlin/erp/SubproductSheetFlowTest.kt": {
@@ -4392,21 +4392,21 @@
     "semantic_hash": ""
   },
   "erp/costs/src/main/kotlin/erp/costs/application/ItemCostService.kt": {
-    "mtime": 1796713932.27695,
-    "seen": 1796717208.1559913,
-    "ast_hash": "6830acdfd70f35060e1aed68ce7941fe",
+    "mtime": 1796717574.376282,
+    "seen": 1796719311.8067193,
+    "ast_hash": "5b2f203b70dd302298485fdc07922350",
     "semantic_hash": ""
   },
   "erp/costs/src/main/kotlin/erp/costs/domain/CostRollup.kt": {
-    "mtime": 1796713914.9387574,
-    "seen": 1796717208.15625,
-    "ast_hash": "4ab62cc5e9ebc41065fd6f95ef0e24af",
+    "mtime": 1796717594.267462,
+    "seen": 1796719311.8069541,
+    "ast_hash": "d40260aef5198479dc9cc3b32aaf1671",
     "semantic_hash": ""
   },
   "erp/costs/src/test/kotlin/erp/CostRollupTest.kt": {
-    "mtime": 1796713782.9704523,
-    "seen": 1796717208.1572547,
-    "ast_hash": "23a92e74cb83c60342a79281d276524e",
+    "mtime": 1796717574.3900714,
+    "seen": 1796719311.8076544,
+    "ast_hash": "3c779e0b8772d690472280094956ff29",
     "semantic_hash": ""
   },
   "erp/engineering/src/main/kotlin/erp/engineering/domain/SubproductSheet.kt": {
@@ -4575,6 +4575,12 @@
     "mtime": 1796715075.2406564,
     "seen": 1796717208.2415698,
     "ast_hash": "5b969e7c186a5eb115567a24d9e803c4",
+    "semantic_hash": ""
+  },
+  "erp/app/src/test/kotlin/erp/PartCostTest.kt": {
+    "mtime": 1796718016.9482434,
+    "seen": 1796719311.7912865,
+    "ast_hash": "374f6e0d88fbe81bc93a32a09238daf0",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

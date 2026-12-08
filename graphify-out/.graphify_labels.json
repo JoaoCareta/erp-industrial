@@ -1,7 +1,6 @@
 {
   "0": "Front: produção",
   "1": "Front: shell e testes",
-  "5": "Front: acesso e administração",
   "12": "Front: editor de canais",
   "14": "Script do diretório (Keycloak)",
   "15": "Vendas: persistência",
@@ -33,7 +32,6 @@
   "129": "frontend/stryker.config.json: stryker.config.json",
   "137": "Conceitos: app/src/test/kotlin/erp/StageR",
   "147": "erp/app: ModuleGraphTest.kt",
-  "154": "docs/comportamento: Banco e transações",
   "156": "erp/app: app/src/test/kotlin/erp/Cutove",
   "157": "platform/web: httpstatus",
   "161": "scripts/cutover.ps1: common",
