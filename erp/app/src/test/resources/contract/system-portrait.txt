@@ -48,6 +48,7 @@ route|GET /api/units/{plant}/production-orders/{id}/finished-receipts|erp.produc
 route|GET /api/units/{plant}/production-orders/{id}/receipt-lines|erp.production.adapters.web.ReceiptController#lines|auth=Authorizer|unit=orders
 route|GET /api/units/{plant}/production-orders/{id}|erp.production.adapters.web.ProductionOrderController#detail|auth=Authorizer|unit=orders
 route|GET /api/units/{plant}/production-orders|erp.production.adapters.web.ProductionOrderController#list|auth=Authorizer|unit=orders
+route|GET /api/units/{plant}/products/{product}/drafts/{id}/preview|erp.engineering.adapters.web.SheetController#preview|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|GET /api/units/{plant}/products/{product}/draft|erp.engineering.adapters.web.SheetController#openDraft|auth=RequiresAction:engineering.edit/group|unit=engineering
 route|GET /api/units/{plant}/products/{product}/versions/{version}|erp.engineering.adapters.web.SheetController#version|auth=RequiresAction:engineering.open|unit=engineering
 route|GET /api/units/{plant}/products/{product}/versions|erp.engineering.adapters.web.SheetController#versions|auth=RequiresAction:engineering.open|unit=engineering
@@ -568,6 +569,7 @@ class|erp.costs.domain.CostLine
 class|erp.costs.domain.CostRollup
 class|erp.costs.domain.CostRollup$Sums
 class|erp.costs.domain.CostSimulation
+class|erp.costs.domain.CostSimulation$routed$1$1$1
 class|erp.costs.domain.Estimate
 class|erp.costs.domain.InputCost
 class|erp.costs.domain.InternalCost
@@ -674,10 +676,12 @@ class|erp.engineering.application.EngineeringServicesKt
 class|erp.engineering.application.ItemPhotoRepository
 class|erp.engineering.application.ItemSheetRepository
 class|erp.engineering.application.ItemSheetService
+class|erp.engineering.application.KitPreview
 class|erp.engineering.application.MaterialReferenceRepository
 class|erp.engineering.application.MaterialReferences
 class|erp.engineering.application.PartSheetService
 class|erp.engineering.application.PortsKt
+class|erp.engineering.application.PreviewMaterial
 class|erp.engineering.application.PublicationAuthor
 class|erp.engineering.application.PublicationRecord
 class|erp.engineering.application.PublishedCompositions
@@ -699,6 +703,7 @@ class|erp.engineering.domain.ItemDraft
 class|erp.engineering.domain.ItemInput
 class|erp.engineering.domain.Kind
 class|erp.engineering.domain.Kind$Companion
+class|erp.engineering.domain.KitMaterial
 class|erp.engineering.domain.MaterialLine
 class|erp.engineering.domain.MaterialNames
 class|erp.engineering.domain.MaterialNames$Companion
@@ -709,6 +714,7 @@ class|erp.engineering.domain.PartSheet$Companion
 class|erp.engineering.domain.PartSheetKt
 class|erp.engineering.domain.PartSnapshot
 class|erp.engineering.domain.PartSnapshot$Companion
+class|erp.engineering.domain.PartVersion
 class|erp.engineering.domain.PhotoContent
 class|erp.engineering.domain.PhotoContent$Companion
 class|erp.engineering.domain.PieceLine

@@ -191,6 +191,10 @@ integration|erp.PortContractTest#purchasePricesListOnlyBoughtMaterials
 integration|erp.PortContractTest#salesChannelsRefuseUnknownChannels
 integration|erp.PortContractTest#stageLocatorAnswersEmptyForUnknownReports
 integration|erp.PortContractTest#trustedIssuersIgnoreUnknownIssuers
+integration|erp.ProductOfPartsFlowTest#aPartWithoutPublishedSheetOrInactiveRefusesThePublication
+integration|erp.ProductOfPartsFlowTest#theEditorPreviewsTheKitOfTheSavedDraft
+integration|erp.ProductOfPartsFlowTest#theKitOfThePlanCostsTheSameByItsPartsAndInTheSimulation
+integration|erp.ProductOfPartsFlowTest#thePublicationFreezesThePartSheetsAndProductionReadsTheKit
 integration|erp.ProductionOrderTest#assemblyChoicesReadTheReceivedKitsOfEveryOrderAtOnce
 integration|erp.ProductionOrderTest#backdatedKitDeliveryReconcilesDailySupplierStockBeforeRecognizingTheWholeLot
 integration|erp.ProductionOrderTest#cancellingAPartialSeparationPreservesUsedPiecesUntilRecount
@@ -318,6 +322,7 @@ integration|erp.StockTest#thePriceInUseIsShownOnlyWithTheCostsField
 integration|erp.SubproductSheetFlowTest#aRawMaterialOfAPublishedSubproductIsNotReclassified
 integration|erp.SubproductSheetFlowTest#aRawMaterialOfAPublishedSubproductIsNotTheOutputOfAProductSheet
 integration|erp.SubproductSheetFlowTest#aRawMaterialOfASubproductSheetStaysInTheCatalog
+integration|erp.SubproductSheetFlowTest#aSubproductReclassifiedAsRawKeepsItsSheetStoredButUnused
 integration|erp.SubproductSheetFlowTest#aSubproductSheetIsDraftedEditedAndPublishedOnce
 integration|erp.SubproductSheetFlowTest#onlyRawMaterialsOfTheRegistrationGoIntoTheSubproduct
 integration|erp.SubproductSheetFlowTest#theCompositionIsTheLastPublishedSubproductSheet
@@ -498,8 +503,10 @@ ui|tests/domain-engineering.test.ts#catálogo > rótulos, tipos e valores inicia
 ui|tests/domain-engineering.test.ts#corte > capacidade do corte
 ui|tests/domain-engineering.test.ts#corte > etapa de corte pelo nome ou a primeira do roteiro
 ui|tests/domain-engineering.test.ts#corte > minutos por kit só na etapa de corte com rendimento e tempo
+ui|tests/domain-engineering.test.ts#ficha técnica > a linha sem roteiro segue a ficha da peça; a antiga que perde as etapas também
 ui|tests/domain-engineering.test.ts#ficha técnica > editor volta agrupado por tipo com decimais exatos
 ui|tests/domain-engineering.test.ts#ficha técnica > ficha publicada vira editor com peças por placa
+ui|tests/domain-engineering.test.ts#ficha técnica > o roteiro e o corte da peça vêm da ficha congelada na versão ou, no formato antigo, da linha
 ui|tests/domain-engineering.test.ts#ficha técnica > trocar etapas descarta minutos de etapas removidas
 ui|tests/domain-engineering.test.ts#ficha técnica > valores iniciais
 ui|tests/domain-engineering.test.ts#plano do laser > cortes completos por peça e minutos totais
@@ -582,13 +589,16 @@ ui|tests/engineering-draft.test.tsx#o rascunho esquecido pode ser excluído depo
 ui|tests/engineering-draft.test.tsx#o rascunho salvo volta depois de recarregar e continua na mesma revisão
 ui|tests/engineering-draft.test.tsx#quem não edita fichas não consulta o rascunho
 ui|tests/engineering-editor.test.tsx#Cadastrar peça traz o painel de cadastros até quem clicou, já no tipo peça
-ui|tests/engineering-editor.test.tsx#a etapa nova digitada numa peça do kit vira opção nas outras peças
+ui|tests/engineering-editor.test.tsx#a etapa nova digitada numa linha antiga vira opção nas outras linhas antigas
+ui|tests/engineering-editor.test.tsx#a linha antiga reordena o roteiro arrastando e pelo teclado e deriva o tempo do corte
+ui|tests/engineering-editor.test.tsx#a peça nova leva só a peça e a quantidade por kit; a linha antiga sem etapas passa a seguir a ficha da peça
 ui|tests/engineering-editor.test.tsx#adiciona o item ao fim da composição mista e permite trocar seu tipo no lugar
 ui|tests/engineering-editor.test.tsx#cancelar Novo fecha o cadastro e mantém as alterações da composição
 ui|tests/engineering-editor.test.tsx#cancelar a composição volta à publicação e preserva somente o rascunho salvo
 ui|tests/engineering-editor.test.tsx#cancelar a primeira composição permite recomeçar no mesmo produto
 ui|tests/engineering-editor.test.tsx#classifica um material já cadastrado como subproduto
-ui|tests/engineering-editor.test.tsx#o roteiro oferece os setores-etapa da fábrica e inclui etapa nova sem enviar a ficha
+ui|tests/engineering-editor.test.tsx#o rascunho salvo mostra os materiais e os minutos do kit calculados e o custo do kit
+ui|tests/engineering-editor.test.tsx#o roteiro da linha antiga oferece os setores-etapa da fábrica e inclui etapa nova sem enviar a ficha
 ui|tests/engineering-part.test.tsx#a etapa nova digitada numa peça vira opção na outra; tirá-la do roteiro volta o insumo ao padrão
 ui|tests/engineering-part.test.tsx#a ficha da peça leva subproduto e matéria-prima, com Consumido em e a placa do corte, e grava a publicação
 ui|tests/engineering-part.test.tsx#a versão publicada mostra os insumos, onde são consumidos e o custo por peça
@@ -653,6 +663,7 @@ ui|tests/kanban.test.tsx#valida quantidade e consumo, atualiza saldos recusados 
 ui|tests/laser.test.tsx#arredonda cada peça para cortes inteiros antes de somar os minutos
 ui|tests/laser.test.tsx#contabiliza somente as operações de corte do roteiro
 ui|tests/laser.test.tsx#explica parâmetros incompletos e lote inválido
+ui|tests/laser.test.tsx#lê o corte da peça congelado na versão ao lado da linha antiga, que traz o próprio corte
 ui|tests/laser.test.tsx#recalcula cortes inteiros por peça nos limites de fichas atuais e antigas
 ui|tests/lint-rules.test.ts#lint do front > não deixa comentário calar uma regra
 ui|tests/lint-rules.test.ts#lint do front > reprova conta de dinheiro fora de @erp/shared
@@ -935,6 +946,9 @@ unit|erp.KernelValuesTest#reasonDropsInvisibleCharacters
 unit|erp.KernelValuesTest#reasonRefusalNamesTheLimit
 unit|erp.KernelValuesTest#unitCostKeepsTheIntermediatePrecision
 unit|erp.KernelValuesTest#wholeDivisionRoundsHalfAwayFromZero
+unit|erp.KitCostTest#theKitOfThePlanCostsFiveReaisAndFourteenCents
+unit|erp.KitCostTest#theLaborOfThePartsGoesUpWithThem
+unit|erp.KitCostTest#theSimulationSumsTheKitMaterialsWithFullPrecision
 unit|erp.MigrationsTest#platformFirstAndOnlyItRefusesAnUnknownDatabase
 unit|erp.MigrationsTest#twoModulesWithTheSameKeyAreRefused
 unit|erp.OutsourcingRulesTest#aRepeatedDispatchMustCarryTheSameData
@@ -984,6 +998,11 @@ unit|erp.PhotoContentTest#acceptsPngAndJpegMatchingTheDeclaredFormat
 unit|erp.PhotoContentTest#pixelsAreLimitedTo4Megapixels
 unit|erp.PhotoContentTest#sizeIsLimitedTo512KiBIncludingTheLastByte
 unit|erp.PhotoContentTest#unreadableContentIsRejected
+unit|erp.ProductOfPartsTest#aCycleCountsTheInputsOfTheParts
+unit|erp.ProductOfPartsTest#aPartWithoutPublishedSheetRefusesThePublication
+unit|erp.ProductOfPartsTest#theDraftPreviewLeavesOutThePartsWithoutPublishedSheet
+unit|erp.ProductOfPartsTest#theOldFormatLineKeepsItsRouteBesideAPartOfItsSheet
+unit|erp.ProductOfPartsTest#thePublicationFreezesThePartSheetsAndCalculatesTheKit
 unit|erp.ProductionRulesTest#aKitReceiptHasNoLossesAndAtLeastOneKit
 unit|erp.ProductionRulesTest#closingNeedsAReleasedOrderWithNothingAtPartners
 unit|erp.ProductionRulesTest#completedPartsCountTheLastStepOfEachOrderByRegisteredPart
@@ -1001,6 +1020,7 @@ unit|erp.ProductionRulesTest#uncheckedKitsAreTheRoutingAndTheSeparationsLessWhat
 unit|erp.PublishedBodyTest#aBodyWithoutKindIsAProductSheetAndStaysAsRecorded
 unit|erp.PublishedBodyTest#actorIsLeftOutWithoutPeopleAccess
 unit|erp.PublishedBodyTest#publishedBodyIsReturnedAsRecorded
+unit|erp.PublishedBodyTest#theOldFormatWithRouteOnThePieceReadsTheSame
 unit|erp.ReadinessTest#notReadyWhileAnyModuleLacksMigrations
 unit|erp.ReadinessTest#notReadyWithAFailedMigration
 unit|erp.ReadinessTest#notReadyWithoutAppliedMigrationsOrDirectory
@@ -1019,6 +1039,7 @@ unit|erp.SaleOutcomeTest#feesNetAndMarginFollowThePrice
 unit|erp.SaleOutcomeTest#priceAndCostStayWithinTheUnitPriceCap
 unit|erp.SaleOutcomeTest#theProductFixedFeeReplacesTheChannelOne
 unit|erp.SaleOutcomeTest#whoDoesNotSeeTheChannelRatesGetsNoFees
+unit|erp.SheetTest#aPieceWithoutRouteFollowsItsPartSheet
 unit|erp.SheetTest#acceptsOrderedStepsAndPositiveQuantities
 unit|erp.SheetTest#limitsAreInclusiveAndErrorsNameThePosition
 unit|erp.SheetTest#materialPrecisionMatchesStock

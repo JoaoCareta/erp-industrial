@@ -76,7 +76,9 @@ class DomainJsonContractTest {
 
         /** [bound] liga os parâmetros de tipo da classe aos argumentos de quem a usa (`Replacement<Long?>`). */
         fun build(type: KClass<*>, depth: Int, bound: Map<KClassifier, KType> = emptyMap()): Any {
-            check(depth < 5) { "aninhamento profundo demais em ${type.simpleName}" }
+            // A versão do produto congela a ficha da peça: PublicationSnapshot › PartVersion › PartSnapshot ›
+            // MaterialNames › Item › ItemInput.
+            check(depth < 6) { "aninhamento profundo demais em ${type.simpleName}" }
             type.objectInstance?.let { return it }
             if (type.isSealed) return build(type.sealedSubclasses.first(), depth + 1)
             val constructor = type.primaryConstructor ?: error("sem construtor primário em ${type.simpleName}")
