@@ -192,10 +192,8 @@ test("o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza
   expect((await details).status()).toBe(200);
   await expect(page.locator(".work-detail")).not.toHaveCSS("animation-name", "none");
   await page.getByLabel("Peças concluídas", { exact: true }).fill("60");
-  await page
-    .getByRole("combobox", { name: "Ajuste de material (sobra ou perda)", exact: true })
-    .selectOption(stock[0].materialId);
-  await page.getByLabel("Quantidade do ajuste", { exact: true }).fill("12");
+  await page.getByRole("combobox", { name: "Material consumido", exact: true }).selectOption(stock[0].materialId);
+  await page.getByLabel("Quantidade consumida", { exact: true }).fill("12");
 
   // Commit the report, then lose its first response. A retry must reuse the same request ID.
   const puts: string[] = [];

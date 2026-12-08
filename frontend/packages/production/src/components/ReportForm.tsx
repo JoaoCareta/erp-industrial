@@ -11,7 +11,8 @@ type Props = {
 
 /**
  * Peças concluídas e perdidas na etapa e, opcionalmente, o ajuste de material sobre a baixa automática (composição, 7.3):
- * a perda sai a mais, a sobra sai a menos.
+ * a perda sai a mais, a sobra sai a menos. A OS sem baixa automática (antiga, ou de produto ainda sem ficha por peça)
+ * mantém o consumo informado de antes: só o material ainda reservado, e nada sai se o operador não informar.
  */
 export function ReportForm({ materials, available, save }: Readonly<Props>) {
   const [pieces, setPieces] = useState("");
@@ -24,6 +25,8 @@ export function ReportForm({ materials, available, save }: Readonly<Props>) {
   const max = Math.min(Number(available), INT_MAX);
   // A OS antiga não tem baixa automática (`automatic` ausente): o ajuste é o consumo informado, sem sobra a descontar.
   const automatic = materials.some((m) => m.automatic !== undefined);
+  const offered = automatic ? materials : materials.filter((m) => m.remaining !== "0");
+  const amountLabel = automatic ? "Quantidade do ajuste" : "Quantidade consumida";
   function submit(e: React.FormEvent) {
     e.preventDefault();
     const quantity = Number(pieces || 0);
@@ -34,7 +37,8 @@ export function ReportForm({ materials, available, save }: Readonly<Props>) {
       );
     if (!material) return save(quantity, null, lost);
     const decimal = parsePositiveDecimal(amount);
-    if (decimal === null) return setError("Informe um ajuste positivo com até seis casas decimais.");
+    if (decimal === null)
+      return setError("Informe " + (automatic ? "um ajuste" : "um consumo") + " positivo com até seis casas decimais.");
     save(quantity, { materialId: material.materialId, quantity: kind === "sobra" ? "-" + decimal : decimal }, lost);
   }
   return (
@@ -49,7 +53,7 @@ export function ReportForm({ materials, available, save }: Readonly<Props>) {
       </label>
       {materials.length > 0 && (
         <label>
-          Ajuste de material (sobra ou perda){" "}
+          {automatic ? "Ajuste de material (sobra ou perda)" : "Material consumido"}{" "}
           <select
             value={material?.materialId ?? ""}
             onChange={(e) => {
@@ -57,8 +61,8 @@ export function ReportForm({ materials, available, save }: Readonly<Props>) {
               setAmount("");
             }}
           >
-            <option value="">Sem ajuste de material</option>
-            {materials.map((m) => (
+            <option value="">{automatic ? "Sem ajuste de material" : "Sem consumo de material"}</option>
+            {offered.map((m) => (
               <option key={m.materialId} value={m.materialId}>
                 {m.name}
               </option>
@@ -77,7 +81,7 @@ export function ReportForm({ materials, available, save }: Readonly<Props>) {
       )}
       {material && (
         <label className="work-amount">
-          Quantidade do ajuste{" "}
+          {amountLabel}{" "}
           <span>
             <input
               type="text"
@@ -85,7 +89,7 @@ export function ReportForm({ materials, available, save }: Readonly<Props>) {
               required
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              aria-label="Quantidade do ajuste"
+              aria-label={amountLabel}
             />{" "}
             {material.unitCode}
           </span>
