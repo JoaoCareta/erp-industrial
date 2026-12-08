@@ -158,6 +158,13 @@ class PurchasingRulesTest {
         assertEquals("35.90 -> 36.00", MaterialPrice.audited(stored, Money.of("36".toBigDecimal())))
     }
 
+    /** Composição, decisão 6: o subproduto com ficha publicada tem o custo calculado e não aceita preço digitado. */
+    @Test fun aSubproductWithAPublishedSheetTakesNoTypedPrice() {
+        MaterialPrice.requireTypable(calculated = false)
+        val refused = assertThrows<DomainError.Conflict> { MaterialPrice.requireTypable(calculated = true) }
+        assertEquals("O custo deste subproduto é calculado pela ficha publicada; ele não aceita preço digitado", refused.message)
+    }
+
     /** Correção 1: repetir o preço digitado que já está em uso (mais recente que a última compra, ou sem compra) não grava. */
     @Test fun repeatingThePriceInUseChangesNothing() {
         assertNull(MaterialPrice.change(typed("35.90", "2026-12-07"), "35.9", purchases.first(), zone))

@@ -8,6 +8,7 @@ import erp.access.api.RequiresAction
 import erp.access.api.ScopedProjection
 import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
+import erp.purchasing.application.MaterialPriceService
 import erp.purchasing.application.PurchaseQuery
 import erp.purchasing.application.PurchaseService
 import erp.purchasing.domain.MaterialPrice
@@ -53,6 +54,7 @@ data class MaterialPriceInput(val unitPrice: JsonNode)
 @UnitRoutes(UnitModule.PURCHASES)
 class PurchaseController(
     private val purchases: PurchaseService,
+    private val prices: MaterialPriceService,
     private val authorizer: Authorizer,
     private val json: ObjectMapper,
     private val calendar: PlantDirectory,
@@ -119,7 +121,7 @@ class PurchaseController(
     @PutMapping("/prices/{materialId}")
     @RequiresAction(Permission.PURCHASES_OPEN, Permission.PURCHASES_WRITE)
     fun price(access: PlantAccess, @PathVariable materialId: UUID, @RequestBody input: MaterialPriceInput): PriceInUse =
-        purchases.setPrice(access.group, access.plant, materialId, input.unitPrice.decimalText(MaterialPrice.INVALID), access.actor)
+        prices.setPrice(access.group, access.plant, materialId, input.unitPrice.decimalText(MaterialPrice.INVALID), access.actor)
 
     private fun scope(access: PlantAccess) = authorizer.unitScope(access.actor, Permission.PURCHASES_OPEN, access.plant)
 }

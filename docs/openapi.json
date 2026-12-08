@@ -3556,7 +3556,7 @@
     "/api/units/{plant}/purchases/prices/{materialId}": {
       "put": {
         "summary": "Alterar o preço por unidade da matéria-prima",
-        "description": "Pede purchases.write e o campo purchases.data.prices. Vale sobre as compras enquanto for mais recente que a última delas; no mesmo dia, vale a compra. Repetir o preço gravado que já está em uso não grava, não audita e não publica; se uma compra o passou para trás, grava de novo.",
+        "description": "Pede purchases.write e o campo purchases.data.prices. Vale sobre as compras enquanto for mais recente que a última delas; no mesmo dia, vale a compra. Repetir o preço gravado que já está em uso não grava, não audita e não publica; se uma compra o passou para trás, grava de novo. O subproduto com ficha publicada tem o custo calculado pela ficha (GET /api/units/{plant}/costs/items/{id}) e recusa o preço digitado com 409; o subproduto ainda sem ficha publicada aceita.",
         "parameters": [
           {"name": "plant", "in": "path", "required": true, "schema": {"type": "string"}},
           {"name": "materialId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
@@ -3590,7 +3590,8 @@
           },
           "401": {"description": "Credencial inválida"},
           "403": {"description": "Sem permissão de registrar compras ou sem acesso aos preços de Compras"},
-          "404": {"description": "Material ausente"}
+          "404": {"description": "Material ausente"},
+          "409": {"description": "Subproduto com ficha publicada: o custo é calculado e não aceita preço digitado"}
         }
       }
     },
@@ -4851,6 +4852,90 @@
           },
           "403": {
             "description": "Sem concessão gerencial ou acesso à origem nesta fábrica"
+          }
+        }
+      }
+    },
+    "/api/units/{plant}/costs/items/{id}": {
+      "get": {
+        "summary": "Custo por unidade calculado da ficha do item (subproduto), da última ficha publicada ou do rascunho salvo",
+        "description": "Pede costs.open; os valores só vêm com o campo costs.data.costs, e sem ele a resposta é {\"cost\": null}, sem leitura de preço. As matérias-primas valem o preço em uso de Compras no método da simulação (última compra ou média) e as etapas, os minutos por unidade ao R$/hora gravado. Soma com precisão cheia e arredonda só na saída; preço ou R$/hora ausente deixa o custo indeterminado (nulo) e entra em missing, nunca vale zero. A etapa sem minutos custa zero e não pede R$/hora.",
+        "parameters": [
+          {
+            "name": "plant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "last",
+                "average"
+              ]
+            }
+          },
+          {
+            "name": "draft",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Rascunho salvo da ficha do item, para ver o custo antes de publicar"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Custo calculado, ou nulo para quem não vê custos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "cost"
+                  ],
+                  "properties": {
+                    "cost": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/ItemCost"
+                        }
+                      ],
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Método de preço inválido"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
+          "403": {
+            "description": "Sem concessão na fábrica"
+          },
+          "404": {
+            "description": "Item sem ficha publicada, subproduto ou rascunho ausente"
           }
         }
       }
@@ -9481,6 +9566,160 @@
           "external",
           "channel",
           "labor"
+        ]
+      },
+      "ItemCost": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Versão da ficha publicada; nula no rascunho"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "last",
+              "average"
+            ]
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InputCost"
+            }
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StageLabor"
+            }
+          },
+          "materials": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reais com duas casas; nulo sem preço ou sem R$/hora"
+          },
+          "labor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reais com duas casas; nulo sem preço ou sem R$/hora"
+          },
+          "total": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reais com duas casas; nulo sem preço ou sem R$/hora"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MissingCost"
+            },
+            "description": "Preços e R$/hora ausentes, que deixam o custo indeterminado"
+          }
+        },
+        "required": [
+          "itemId",
+          "version",
+          "method",
+          "inputs",
+          "stages",
+          "materials",
+          "labor",
+          "total",
+          "missing"
+        ]
+      },
+      "InputCost": {
+        "type": "object",
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unitCode": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string",
+            "description": "Quantidade decimal em texto, até seis casas"
+          },
+          "unitCost": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reais com duas casas; nulo sem preço ou sem R$/hora"
+          },
+          "amount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reais com duas casas; nulo sem preço ou sem R$/hora"
+          }
+        },
+        "required": [
+          "materialId",
+          "code",
+          "name",
+          "unitCode",
+          "quantity",
+          "unitCost",
+          "amount"
+        ]
+      },
+      "StageLabor": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "minutes": {
+            "type": "string",
+            "description": "Quantidade decimal em texto, até seis casas"
+          },
+          "rate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reais com duas casas; nulo sem preço ou sem R$/hora"
+          },
+          "amount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reais com duas casas; nulo sem preço ou sem R$/hora"
+          }
+        },
+        "required": [
+          "name",
+          "minutes",
+          "rate",
+          "amount"
+        ]
+      },
+      "MissingCost": {
+        "type": "object",
+        "properties": {
+          "gap": {
+            "type": "string",
+            "enum": [
+              "price",
+              "rate"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "gap",
+          "name"
         ]
       },
       "ShiftEvent": {

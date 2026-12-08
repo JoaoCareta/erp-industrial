@@ -103,6 +103,9 @@ interface SubproductSheetRepository {
 
     fun lockDraft(subproduct: UUID, id: UUID): SubproductDraft?
 
+    /** O rascunho [id] do subproduto, sem trava, publicado ou não. */
+    fun draft(subproduct: UUID, id: UUID): SubproductDraft?
+
     fun updateDraft(draft: SubproductDraft)
 
     fun openDraft(subproduct: UUID): SubproductDraft?

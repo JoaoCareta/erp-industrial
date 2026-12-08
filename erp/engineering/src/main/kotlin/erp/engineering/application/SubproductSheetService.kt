@@ -81,6 +81,13 @@ class SubproductSheetService(
         return version
     }
 
+    /** A cópia que o rascunho salvo [id] publicaria agora, conferida com os cadastros de hoje, para Custos antes de publicar. */
+    fun draftSnapshot(group: GroupId, subproduct: UUID, id: UUID): SubproductSnapshot {
+        subproduct(group, subproduct)
+        val draft = subproducts.draft(subproduct, id) ?: notFound("Rascunho ausente")
+        return snapshot(group, subproduct, draft.sheet)
+    }
+
     fun versions(group: GroupId, subproduct: UUID) = subproducts.versions(group, subproduct)
 
     fun publishedVersion(scope: RecordScope, subproduct: UUID, version: Int): PublishedVersion =
@@ -89,11 +96,15 @@ class SubproductSheetService(
 
 /** A composição publicada para Custos: a última ficha de cada subproduto, com os nomes e as unidades da publicação. */
 @Service
-class PublishedCompositions(private val subproducts: SubproductSheetRepository) : CompositionCatalog {
+class PublishedCompositions(private val subproducts: SubproductSheetRepository, private val sheets: SubproductSheetService) :
+    CompositionCatalog {
     override fun compositions(group: GroupId, items: Set<UUID>): Map<UUID, ItemComposition> =
         subproducts.latest(group, items).associate { it.product to it.snapshot.composition(it.product, it.version) }
 
-    private fun SubproductSnapshot.composition(item: UUID, version: Int): ItemComposition {
+    override fun draft(group: GroupId, item: UUID, draft: UUID): ItemComposition =
+        sheets.draftSnapshot(group, item, draft).composition(item, null)
+
+    private fun SubproductSnapshot.composition(item: UUID, version: Int?): ItemComposition {
         val inputs = sheet.materials.zip(materials) { line, names ->
             val material = names.material.value
             CompositionInput(line.materialId, material.code, material.name, line.unitId, names.unit.value.code, Quantity.of(line.perUnit))

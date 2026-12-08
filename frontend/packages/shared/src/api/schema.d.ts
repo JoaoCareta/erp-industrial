@@ -5390,7 +5390,7 @@ export interface paths {
         get?: never;
         /**
          * Alterar o preço por unidade da matéria-prima
-         * @description Pede purchases.write e o campo purchases.data.prices. Vale sobre as compras enquanto for mais recente que a última delas; no mesmo dia, vale a compra. Repetir o preço gravado que já está em uso não grava, não audita e não publica; se uma compra o passou para trás, grava de novo.
+         * @description Pede purchases.write e o campo purchases.data.prices. Vale sobre as compras enquanto for mais recente que a última delas; no mesmo dia, vale a compra. Repetir o preço gravado que já está em uso não grava, não audita e não publica; se uma compra o passou para trás, grava de novo. O subproduto com ficha publicada tem o custo calculado pela ficha (GET /api/units/{plant}/costs/items/{id}) e recusa o preço digitado com 409; o subproduto ainda sem ficha publicada aceita.
          */
         put: {
             parameters: {
@@ -5445,6 +5445,13 @@ export interface paths {
                 };
                 /** @description Material ausente */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Subproduto com ficha publicada: o custo é calculado e não aceita preço digitado */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -7051,6 +7058,82 @@ export interface paths {
                 };
                 /** @description Sem concessão gerencial ou acesso à origem nesta fábrica */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/units/{plant}/costs/items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Custo por unidade calculado da ficha do item (subproduto), da última ficha publicada ou do rascunho salvo
+         * @description Pede costs.open; os valores só vêm com o campo costs.data.costs, e sem ele a resposta é {"cost": null}, sem leitura de preço. As matérias-primas valem o preço em uso de Compras no método da simulação (última compra ou média) e as etapas, os minutos por unidade ao R$/hora gravado. Soma com precisão cheia e arredonda só na saída; preço ou R$/hora ausente deixa o custo indeterminado (nulo) e entra em missing, nunca vale zero. A etapa sem minutos custa zero e não pede R$/hora.
+         */
+        get: {
+            parameters: {
+                query: {
+                    method: "last" | "average";
+                    /** @description Rascunho salvo da ficha do item, para ver o custo antes de publicar */
+                    draft?: string;
+                };
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Custo calculado, ou nulo para quem não vê custos */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            cost: components["schemas"]["ItemCost"] | null;
+                        };
+                    };
+                };
+                /** @description Método de preço inválido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sem concessão na fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Item sem ficha publicada, subproduto ou rascunho ausente */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -9713,6 +9796,51 @@ export interface components {
             labor: string | null;
             direct?: string | null;
             price?: string | null;
+        };
+        ItemCost: {
+            /** Format: uuid */
+            itemId: string;
+            /** @description Versão da ficha publicada; nula no rascunho */
+            version: number | null;
+            /** @enum {string} */
+            method: "last" | "average";
+            inputs: components["schemas"]["InputCost"][];
+            stages: components["schemas"]["StageLabor"][];
+            /** @description Reais com duas casas; nulo sem preço ou sem R$/hora */
+            materials: string | null;
+            /** @description Reais com duas casas; nulo sem preço ou sem R$/hora */
+            labor: string | null;
+            /** @description Reais com duas casas; nulo sem preço ou sem R$/hora */
+            total: string | null;
+            /** @description Preços e R$/hora ausentes, que deixam o custo indeterminado */
+            missing: components["schemas"]["MissingCost"][];
+        };
+        InputCost: {
+            /** Format: uuid */
+            materialId: string;
+            code: string;
+            name: string;
+            unitCode: string;
+            /** @description Quantidade decimal em texto, até seis casas */
+            quantity: string;
+            /** @description Reais com duas casas; nulo sem preço ou sem R$/hora */
+            unitCost: string | null;
+            /** @description Reais com duas casas; nulo sem preço ou sem R$/hora */
+            amount: string | null;
+        };
+        StageLabor: {
+            name: string;
+            /** @description Quantidade decimal em texto, até seis casas */
+            minutes: string;
+            /** @description Reais com duas casas; nulo sem preço ou sem R$/hora */
+            rate: string | null;
+            /** @description Reais com duas casas; nulo sem preço ou sem R$/hora */
+            amount: string | null;
+        };
+        MissingCost: {
+            /** @enum {string} */
+            gap: "price" | "rate";
+            name: string;
         };
         ShiftEvent: {
             kind: string;

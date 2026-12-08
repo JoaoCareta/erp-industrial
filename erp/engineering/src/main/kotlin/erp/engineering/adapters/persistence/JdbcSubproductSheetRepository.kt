@@ -40,6 +40,9 @@ class JdbcSubproductSheetRepository(private val db: JdbcTemplate, private val js
     override fun lockDraft(subproduct: UUID, id: UUID): SubproductDraft? =
         db.query(SheetTables.LOCK_DRAFT, draftRow, subproduct, id).firstOrNull()
 
+    override fun draft(subproduct: UUID, id: UUID): SubproductDraft? =
+        db.query(SheetTables.FIND_DRAFT, draftRow, subproduct, id).firstOrNull()
+
     override fun updateDraft(draft: SubproductDraft) {
         db.update(SheetTables.UPDATE_DRAFT, draft.revision, body(draft.sheet), draft.id)
     }

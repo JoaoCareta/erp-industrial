@@ -14,6 +14,7 @@ route|GET /api/units/{plant}/catalog/{kind}/{id}/photo|erp.engineering.adapters.
 route|GET /api/units/{plant}/catalog/{kind}|erp.engineering.adapters.web.CatalogController#list|auth=RequiresAction:engineering.open|unit=engineering
 route|GET /api/units/{plant}/costs/channels|erp.costs.adapters.web.ChannelController#list|auth=RequiresAction:costs.open|unit=costs
 route|GET /api/units/{plant}/costs/internal-orders/{id}|erp.costs.adapters.web.InternalCostController#read|auth=Authorizer|unit=costs
+route|GET /api/units/{plant}/costs/items/{id}|erp.costs.adapters.web.CostingController#itemCost|auth=RequiresAction:costs.open|unit=costs
 route|GET /api/units/{plant}/costs/products/{productId}/base-price|erp.costs.adapters.web.ChannelController#basePrice|auth=RequiresAction:costs.open|unit=costs
 route|GET /api/units/{plant}/costs/products/{productId}/channels/{channelId}/outcome|erp.costs.adapters.web.ChannelController#outcome|auth=RequiresAction:costs.open|unit=costs
 route|GET /api/units/{plant}/costs/products/{product}/versions/{version}/stages|erp.costs.adapters.web.CostingController#stages|auth=RequiresAction:costs.open|unit=costs
@@ -158,6 +159,7 @@ bean|internalCostController|erp.costs.adapters.web.InternalCostController
 bean|internalCostLedger|erp.costs.application.InternalCostLedger
 bean|internalCostService|erp.costs.application.InternalCostService
 bean|internalStockService|erp.stock.application.InternalStockService
+bean|itemCostService|erp.costs.application.ItemCostService
 bean|jdbcAccountNames|erp.access.adapters.persistence.JdbcAccountNames
 bean|jdbcAccountReader|erp.access.adapters.persistence.JdbcAccountReader
 bean|jdbcAccounts|erp.access.adapters.persistence.JdbcAccounts
@@ -196,6 +198,7 @@ bean|jdbcTenants|erp.access.adapters.persistence.JdbcTenants
 bean|keycloakDirectory|erp.access.adapters.directory.KeycloakDirectory
 bean|managementQuery|erp.dashboard.application.ManagementQuery
 bean|materialLedgerService|erp.stock.application.MaterialLedgerService
+bean|materialPriceService|erp.purchasing.application.MaterialPriceService
 bean|materialReferences|erp.engineering.application.MaterialReferences
 bean|materialWindowQuery|erp.stock.application.MaterialWindowQuery
 bean|migrations|erp.shared.adapters.persistence.Migrations
@@ -525,6 +528,7 @@ class|erp.costs.adapters.web.CostProduct
 class|erp.costs.adapters.web.CostingController
 class|erp.costs.adapters.web.EstimateCorrection
 class|erp.costs.adapters.web.InternalCostController
+class|erp.costs.adapters.web.ItemCostView
 class|erp.costs.api.ActiveSalesChannel
 class|erp.costs.api.BasePriceChanged
 class|erp.costs.api.ChannelChanged
@@ -539,6 +543,7 @@ class|erp.costs.application.CostingService
 class|erp.costs.application.InternalCostLedger
 class|erp.costs.application.InternalCostRepository
 class|erp.costs.application.InternalCostService
+class|erp.costs.application.ItemCostService
 class|erp.costs.application.SalesChannelRepository
 class|erp.costs.application.SalesChannelService
 class|erp.costs.application.StageRateRepository
@@ -861,6 +866,7 @@ class|erp.purchasing.api.PurchasePrices
 class|erp.purchasing.api.PurchaseRecorded
 class|erp.purchasing.api.PurchaseReversed
 class|erp.purchasing.application.MaterialPriceRepository
+class|erp.purchasing.application.MaterialPriceService
 class|erp.purchasing.application.PurchaseQuery
 class|erp.purchasing.application.PurchaseRepository
 class|erp.purchasing.application.PurchaseService

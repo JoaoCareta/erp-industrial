@@ -11,6 +11,7 @@ import erp.access.api.UnitModule
 import erp.access.api.UnitRoutes
 import erp.costs.application.CostingService
 import erp.costs.application.InternalCostService
+import erp.costs.application.ItemCostService
 import erp.costs.application.SalesChannelService
 import erp.costs.domain.ChannelChange
 import erp.costs.domain.ChannelSettings
@@ -18,6 +19,7 @@ import erp.costs.domain.CostFields
 import erp.costs.domain.Estimate
 import erp.costs.domain.InternalEstimate
 import erp.costs.domain.InternalValuation
+import erp.costs.domain.ItemCost
 import erp.costs.domain.ListingChange
 import erp.costs.domain.Quote
 import erp.costs.domain.RatesChange
@@ -51,6 +53,9 @@ data class CostProduct(
 
 data class BasePrice(val price: Long?)
 
+/** O custo por unidade calculado; nulo para quem não vê custos. */
+data class ItemCostView(val cost: ItemCost?)
+
 data class ChannelView(
     @get:JsonUnwrapped val channel: ChannelSettings,
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val visibleFields: CostFields?,
@@ -59,7 +64,7 @@ data class ChannelView(
 @RestController
 @RequestMapping("/api/units/{plant}/costs")
 @UnitRoutes(UnitModule.COSTS)
-class CostingController(private val costing: CostingService, private val authorizer: Authorizer) {
+class CostingController(private val costing: CostingService, private val itemCosts: ItemCostService, private val authorizer: Authorizer) {
     @ScopedProjection
     @GetMapping("/products")
     @RequiresAction(Permission.COSTS_OPEN)
@@ -80,6 +85,20 @@ class CostingController(private val costing: CostingService, private val authori
     fun simulate(access: PlantAccess, @PathVariable product: UUID, @PathVariable version: Int, @RequestBody input: Estimate): Quote {
         val scope = authorizer.unitScope(access.actor, Permission.COSTS_OPEN, access.plant)
         return costing.simulate(access.group, access.plant, product, version, input, CostFields.of(scope))
+    }
+
+    /** Custo por unidade calculado da ficha do item, publicada ou o rascunho salvo [draft]; nulo para quem não vê custos. */
+    @ScopedProjection
+    @GetMapping("/items/{id}")
+    @RequiresAction(Permission.COSTS_OPEN)
+    fun itemCost(
+        access: PlantAccess,
+        @PathVariable id: UUID,
+        @RequestParam(required = false) method: String?,
+        @RequestParam(required = false) draft: UUID?,
+    ): ItemCostView {
+        val fields = CostFields.of(authorizer.unitScope(access.actor, Permission.COSTS_OPEN, access.plant))
+        return ItemCostView(itemCosts.itemCost(access.group, access.plant, id, method, draft, fields))
     }
 
     /** Taxas gravadas da fábrica; quem não vê custos recebe a lista vazia. */

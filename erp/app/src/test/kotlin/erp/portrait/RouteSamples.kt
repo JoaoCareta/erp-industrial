@@ -29,6 +29,7 @@ object RouteSamples {
 
     /** Parâmetros obrigatórios das leituras: sem eles, todas as respostas seriam o mesmo 400. */
     val queries = mapOf(
+        "GET /api/units/{plant}/costs/items/{id}" to "method=last",
         "GET /api/units/{plant}/costs/products/{productId}/channels/{channelId}/outcome" to "price=2000&direct=500",
         "GET /api/units/{plant}/dashboard" to "from=2026-11-01&until=2026-11-30",
         "GET /api/units/{plant}/dashboard/management/{metric}" to "from=2026-11-01&until=2026-11-30",

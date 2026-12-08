@@ -155,7 +155,8 @@ class JdbcSheetRepository(private val db: JdbcTemplate, private val json: Object
 /** O rascunho e a publicação das fichas do produto e do subproduto: as mesmas instruções, com o corpo já serializado. */
 internal object SheetTables {
     const val INSERT_DRAFT = "insert into draft(id,product_id,revision,body) values(?,?,?,?)"
-    const val LOCK_DRAFT = "select id,revision,body from draft where product_id=? and id=? for update"
+    const val FIND_DRAFT = "select id,revision,body from draft where product_id=? and id=?"
+    const val LOCK_DRAFT = "$FIND_DRAFT for update"
     const val UPDATE_DRAFT = "update draft set revision=?,body=?,saved_at=utc_timestamp(6) where id=?"
 
     /** O rascunho ainda não publicado gravado por último no cadastro. */

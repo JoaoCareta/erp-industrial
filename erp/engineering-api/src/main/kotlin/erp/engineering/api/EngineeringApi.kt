@@ -62,13 +62,16 @@ data class CompositionInput(
     val perUnit: Quantity,
 )
 
-/** A última ficha publicada de um item: as matérias-primas e os minutos em cada etapa, tudo por unidade do item. */
-data class ItemComposition(val itemId: UUID, val version: Int, val inputs: List<CompositionInput>, val stageMinutes: Map<String, Quantity>)
+/** A ficha de um item: as matérias-primas e os minutos em cada etapa, tudo por unidade do item; [version] nula no rascunho. */
+data class ItemComposition(val itemId: UUID, val version: Int?, val inputs: List<CompositionInput>, val stageMinutes: Map<String, Quantity>)
 
 /** Composição publicada dos itens que outro contexto custeia (composição, Fase 2: a ficha do subproduto). */
 interface CompositionCatalog {
     /** A última versão publicada da ficha de cada um dos [items], lidos em lotes; o que não tem ficha publicada fica de fora. */
     fun compositions(group: GroupId, items: Set<UUID>): Map<UUID, ItemComposition>
+
+    /** O rascunho salvo [draft] de [item], conferido com os cadastros de agora, para ver o custo antes de publicar. */
+    fun draft(group: GroupId, item: UUID, draft: UUID): ItemComposition
 }
 
 /** Identificação de um material ou produto nas classificações do Estoque. */

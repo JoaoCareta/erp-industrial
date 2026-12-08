@@ -2,6 +2,7 @@ package erp.purchasing.domain
 
 import erp.shared.kernel.Caps
 import erp.shared.kernel.Money
+import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.moneyText
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -21,6 +22,13 @@ data class MaterialPrice(val unitPrice: Money, val setAt: LocalDateTime) {
 
     companion object {
         const val INVALID = "Informe o preço por unidade em reais, com até duas casas decimais"
+        const val CALCULATED = "O custo deste subproduto é calculado pela ficha publicada; ele não aceita preço digitado"
+
+        /**
+         * Composição, decisão 6: o subproduto com ficha publicada ([calculated]) tem o custo calculado pela ficha e recusa o
+         * preço digitado. O subproduto ainda sem ficha publicada aceita, como o preço que a V7 copiou do inventário.
+         */
+        fun requireTypable(calculated: Boolean) = ensureNoConflict(!calculated) { CALCULATED }
 
         /**
          * O preço a gravar, ou `null` quando [text] repete o preço [current] e ele já está em uso (vence a última compra

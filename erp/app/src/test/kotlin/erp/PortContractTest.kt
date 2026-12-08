@@ -115,6 +115,8 @@ class PortContractTest @Autowired constructor(
         val group = GroupId("mundo-eduk")
         assertEquals(emptyMap<UUID, Any>(), compositions.compositions(group, emptySet()))
         assertEquals(emptyMap<UUID, Any>(), compositions.compositions(group, setOf(UUID.randomUUID())))
+        // O custo do rascunho salvo: sem o rascunho, ausente.
+        assertThrows<DomainError.NotFound> { compositions.draft(group, UUID.randomUUID(), UUID.randomUUID()) }
     }
 
     @Test fun pendingServicesAreEmptyWithoutLots() = assertTrue(services.groups(plant).isEmpty())

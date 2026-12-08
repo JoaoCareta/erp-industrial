@@ -6,7 +6,6 @@ import erp.access.api.Permission
 import erp.access.api.PlantDirectory
 import erp.access.api.PlantLock
 import erp.access.api.RecordScope
-import erp.purchasing.api.MaterialPriceChanged
 import erp.purchasing.api.PriceMethod
 import erp.purchasing.api.PurchasePrices
 import erp.purchasing.api.PurchaseRecorded
@@ -132,25 +131,10 @@ class PurchaseService(
         calendar.timeZone(plant),
     )
 
-    /**
-     * Grava o preço digitado sob o bloqueio da fábrica, que vem antes da leitura: dois pedidos iguais simultâneos gravam,
-     * auditam e publicam uma vez só. Repetir o preço que já está em uso não grava, não audita e não publica
-     * ([MaterialPrice.change]). Devolve o preço em uso, que pode continuar sendo o da compra (empate no mesmo dia).
-     */
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun setPrice(group: GroupId, plant: PlantId, material: UUID, text: String, actor: Actor): PriceInUse {
-        plants.lock(plant)
+    /** A última compra não estornada de [material], que precisa estar na lista de materiais da fábrica. */
+    fun lastPurchase(group: GroupId, plant: PlantId, material: UUID): Purchase? {
         stock.listed(group, plant, material) ?: notFound("Material ausente")
-        val last = lastPurchases(plant, setOf(material)).firstOrNull()
-        val zone = calendar.timeZone(plant)
-        val current = prices.stored(plant, setOf(material))[material]
-        MaterialPrice.change(current, text, last, zone)?.let { price ->
-            prices.store(plant, material, price, actor)
-            audit.record(actor, AuditedOperation.PURCHASE_PRICE_CHANGE, "$plant/$material", MaterialPrice.audited(current, price))
-            events.publishEvent(MaterialPriceChanged(plant, material))
-        }
-        val price = PurchaseMath.inUse(last, prices.stored(plant, setOf(material))[material], zone)
-        return checkNotNull(price) { "Preço gravado sem preço em uso" }
+        return lastPurchases(plant, setOf(material)).firstOrNull()
     }
 
     /** As compras não estornadas dos [materials], da mais recente para a mais antiga. */

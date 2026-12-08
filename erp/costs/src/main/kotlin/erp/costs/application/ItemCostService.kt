@@ -1,0 +1,42 @@
+package erp.costs.application
+
+import erp.costs.domain.CostFields
+import erp.costs.domain.CostRollup
+import erp.costs.domain.ItemCost
+import erp.engineering.api.CompositionCatalog
+import erp.engineering.api.ItemComposition
+import erp.purchasing.api.PurchasePrices
+import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
+import erp.shared.kernel.notFound
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Isolation
+import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
+
+/** Custo por unidade calculado da ficha do item (composição, decisão 6), pelo preço em uso no método da simulação. */
+@Service
+class ItemCostService(
+    private val compositions: CompositionCatalog,
+    private val prices: PurchasePrices,
+    private val rates: StageRateRepository,
+) {
+    /**
+     * O custo da última ficha publicada de [item] ou, com [draft], o do rascunho salvo, conferido com os cadastros de agora.
+     * Quem não vê custos ([visible]) recebe nulo, sem leitura de ficha nem de preço.
+     */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun itemCost(group: GroupId, plant: PlantId, item: UUID, method: String?, draft: UUID?, visible: CostFields): ItemCost? {
+        val priceMethod = CostRollup.method(method)
+        if (!visible.costs) return null
+        val composition = composition(group, item, draft)
+        val unitCosts = prices.unitCosts(plant, priceMethod, composition.inputs.map { it.materialId }.toSet())
+        return CostRollup.of(composition, priceMethod, unitCosts, rates.stored(plant))
+    }
+
+    private fun composition(group: GroupId, item: UUID, draft: UUID?): ItemComposition = if (draft == null) {
+        compositions.compositions(group, setOf(item))[item] ?: notFound("Ficha publicada ausente")
+    } else {
+        compositions.draft(group, item, draft)
+    }
+}

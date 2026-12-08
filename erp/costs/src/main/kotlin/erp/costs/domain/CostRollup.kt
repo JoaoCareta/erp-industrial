@@ -38,10 +38,13 @@ data class InputCost(
 /** Etapa no custo por unidade: sem R$/hora, [rate] e [amount] ficam nulos, salvo na etapa sem minutos, que custa zero. */
 data class StageLabor(val name: String, val minutes: Quantity, val rate: Money?, val amount: Money?)
 
-/** Custo por unidade de um item com ficha publicada; os totais ficam nulos enquanto [missing] não estiver vazio. */
+/**
+ * Custo por unidade de um item pela ficha publicada [version], ou pelo rascunho salvo, com [version] nula. Os totais ficam
+ * nulos enquanto [missing] não estiver vazio.
+ */
 data class ItemCost(
     val itemId: UUID,
-    val version: Int,
+    val version: Int?,
     val method: PriceMethod,
     val inputs: List<InputCost>,
     val stages: List<StageLabor>,
