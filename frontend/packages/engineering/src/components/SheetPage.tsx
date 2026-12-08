@@ -1,7 +1,12 @@
-import React from "react";
+import React, { useState } from "react";
+import { UnitCost } from "@erp/costs";
 import { usePermission } from "@erp/shared/session/PlantSession";
+import { StatusLine } from "@erp/shared/ui/StatusLine";
 import type { Catalog, Item, Kind } from "../domain/catalog";
+import type { EditableSheet } from "../domain/sheet";
+import { ConversionPanel } from "./ConversionPanel";
 import { DiscardDraft } from "./DiscardDraft";
+import { KitPreview } from "./KitPreview";
 import { PublishedSheet } from "./PublishedSheet";
 import { SheetEditor } from "./SheetEditor";
 import { useProductSheet } from "./useProductSheet";
@@ -24,14 +29,77 @@ const activeOptions = (items: Item[]) =>
       </option>
     ));
 
-function ProductSheet({
-  state,
-  all,
-  onCatalog,
-}: Readonly<Pick<Props, "all" | "onCatalog"> & { state: ReturnType<typeof useProductSheet> }>) {
-  const canEdit = usePermission("engineering.edit");
+type SheetProps = Readonly<Pick<Props, "all" | "onCatalog"> & { state: ReturnType<typeof useProductSheet> }>;
+type State = SheetProps["state"];
+
+/** A última versão em consulta, ainda no formato antigo: alguma peça com roteiro na linha (composição, 4.7). */
+const convertible = ({ view, versions, resumable }: State) =>
+  !resumable &&
+  view?.version === Math.max(...(versions ?? [])) &&
+  view.sheet.pieces.some((piece) => piece.steps.length > 0);
+
+/** Os botões de começar: editar ou retomar o rascunho, excluí-lo e converter o formato antigo. */
+function StartEditing({ state, convert }: Readonly<{ state: State; convert: () => void }>) {
+  if (!state.canStartEditing) return null;
+  return (
+    <>
+      <button type="button" onClick={state.edit}>
+        {state.editLabel}
+      </button>
+      {state.resumable && <DiscardDraft discard={state.discard} />}
+      {convertible(state) && (
+        <button type="button" onClick={convert}>
+          Converter para fichas de peça
+        </button>
+      )}
+    </>
+  );
+}
+
+/** A composição em edição e, depois de salvo o rascunho, o calculado do kit e o custo do kit (composição, 4.8). */
+function Editing({ state, all, onCatalog, sheet }: SheetProps & { sheet: EditableSheet }) {
   const canPublish = usePermission("engineering.publish");
+  const { product, draft } = state;
+  return (
+    <>
+      <SheetEditor
+        sheet={sheet}
+        all={all}
+        canPublish={canPublish}
+        change={state.setSheet}
+        submit={state.submit}
+        cancel={() => state.setSheet(null)}
+        onCatalog={onCatalog}
+      />
+      {draft && (
+        <KitPreview product={product} draft={draft}>
+          <UnitCost itemId={product} draft={draft.id} revision={draft.revision} per="kit" />
+        </KitPreview>
+      )}
+    </>
+  );
+}
+
+function ProductSheet({ state, all, run, onCatalog }: SheetProps & Readonly<{ run: Run }>) {
+  const canEdit = usePermission("engineering.edit");
+  const [conversion, setConversion] = useState<"open" | "done" | null>(null);
   const { sheet, view, versions } = state;
+  if (conversion === "open") {
+    const done = () => {
+      setConversion("done");
+      state.choose(state.product);
+    };
+    return (
+      <ConversionPanel
+        product={state.product}
+        all={all}
+        run={run}
+        close={() => setConversion(null)}
+        done={done}
+        onCatalog={onCatalog}
+      />
+    );
+  }
   return (
     <>
       <div className="row">
@@ -42,23 +110,11 @@ function ProductSheet({
         ))}
       </div>
       {view && !sheet && <PublishedSheet key={view.version} view={view} />}
-      {canEdit && state.canStartEditing && (
-        <button type="button" onClick={state.edit}>
-          {state.editLabel}
-        </button>
+      {canEdit && <StartEditing state={state} convert={() => setConversion("open")} />}
+      {conversion === "done" && (
+        <StatusLine>Rascunhos criados: publique a ficha de cada peça e depois a do produto.</StatusLine>
       )}
-      {canEdit && state.canStartEditing && state.resumable && <DiscardDraft discard={state.discard} />}
-      {canEdit && sheet && (
-        <SheetEditor
-          sheet={sheet}
-          all={all}
-          canPublish={canPublish}
-          change={state.setSheet}
-          submit={state.submit}
-          cancel={() => state.setSheet(null)}
-          onCatalog={onCatalog}
-        />
-      )}
+      {canEdit && sheet && <Editing state={state} all={all} onCatalog={onCatalog} sheet={sheet} />}
     </>
   );
 }
@@ -82,7 +138,7 @@ export function SheetPage({ all, initialProduct, catalog, run, onCatalog }: Read
         {canEdit && <button onClick={() => onCatalog("product")}>Novo</button>}
       </div>
       {catalog}
-      {state.product && <ProductSheet state={state} all={all} onCatalog={onCatalog} />}
+      {state.product && <ProductSheet key={state.product} state={state} all={all} run={run} onCatalog={onCatalog} />}
     </section>
   );
 }

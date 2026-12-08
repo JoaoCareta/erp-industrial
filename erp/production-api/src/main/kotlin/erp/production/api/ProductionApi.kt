@@ -3,7 +3,6 @@ package erp.production.api
 import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonInclude
 import erp.shared.kernel.Actor
-import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Money
 import erp.shared.kernel.PlantEvent
@@ -27,8 +26,29 @@ enum class OrderStatus(override val key: String) : Keyed {
     override fun toString() = key
 }
 
-/** Peça do roteiro copiada da ficha publicada no momento da criação da OS. */
-data class OrderPiece(val name: String, val perKit: Int, val steps: List<RouteStep>, val partId: UUID? = null)
+/**
+ * Insumo de uma peça da OS (composição, 7.1), copiado da ficha dela: sai na etapa [step] ("Consumido em"), [perPiece] por peça
+ * ou, na placa do corte, por corte inteiro de [platesPerCut] placas, com [piecesPerPlate] peças por placa.
+ */
+data class PieceInput(
+    val materialId: UUID,
+    val step: String,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val perPiece: Quantity? = null,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val piecesPerPlate: Int? = null,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val platesPerCut: Int? = null,
+)
+
+/**
+ * Peça do roteiro copiada da ficha publicada no momento da criação da OS. [inputs] são os insumos que o apontamento baixa
+ * sozinho; a OS antiga, ou a peça do formato antigo, não os tem e segue com o consumo informado pelo operador.
+ */
+data class OrderPiece(
+    val name: String,
+    val perKit: Int,
+    val steps: List<RouteStep>,
+    val partId: UUID? = null,
+    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val inputs: List<PieceInput> = emptyList(),
+)
 
 /** Intermediário que a OS abastece no estoque, copiado da ficha publicada. */
 data class OrderOutput(val materialId: UUID, val materialCode: String, val materialName: String, val unitId: UUID, val unitCode: String)
@@ -40,6 +60,19 @@ data class OrderMaterial(
     val unitCode: String,
     val perKit: Quantity,
     val required: Quantity,
+)
+
+/** O que falta de um material da OS: o que o saldo livre não cobre ou o que a liberação "mesmo assim" não reservou (composição, 5). */
+data class MaterialShortage(val materialId: UUID, val name: String, val unitCode: String, val quantity: Quantity)
+
+/** Material da OS diante do saldo livre do Estoque: o necessário, o disponível e a falta (composição, 5.4). */
+data class MaterialAvailability(
+    val materialId: UUID,
+    val name: String,
+    val unitCode: String,
+    val required: Quantity,
+    val available: Quantity,
+    val shortage: Quantity,
 )
 
 data class OrderView(
@@ -61,6 +94,8 @@ data class OrderView(
     /** A OS aparece recortada pelos setores da pessoa: sem materiais, encerramento e intermediário. */
     @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val partial: Boolean = false,
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val canSeeInternalCosts: Boolean? = null,
+    /** O que ainda falta reservar da OS liberada mesmo assim (composição, 5.5a e 5.7); vazia sem falta. */
+    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val shortages: List<MaterialShortage> = emptyList(),
     /** Roteiro do produto, copiado da ficha; apontado no índice original na OS inteira; na visão setorial use a execução. */
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val productSteps: List<RouteStep> = emptyList(),
 ) {
@@ -135,6 +170,10 @@ data class PieceProgress(
     @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val product: Boolean = false,
 )
 
+/**
+ * O material da OS na execução: [consumed] é a baixa [automatic] dos insumos das peças mais os ajustes do operador
+ * ([adjusted], a perda positiva e a sobra negativa; na OS antiga, o consumo informado), em separado (composição, 7.4).
+ */
 data class MaterialProgress(
     val materialId: UUID,
     val name: String,
@@ -142,6 +181,9 @@ data class MaterialProgress(
     val initial: Quantity,
     val consumed: Quantity,
     val remaining: Quantity,
+    /** Ausente na OS antiga, sem baixa automática: ali o ajuste é o consumo informado e não há sobra a descontar. */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val automatic: Quantity? = null,
+    val adjusted: Quantity = consumed,
 )
 
 data class Execution(
@@ -206,9 +248,6 @@ interface ProductionOrders {
     fun views(plant: PlantId, ids: Set<UUID>): Map<UUID, OrderView>
 
     fun lock(plant: PlantId, id: UUID): OrderView
-
-    /** Peças de montagem que passaram pela última etapa do roteiro, por peça cadastrada. */
-    fun completedParts(group: GroupId, plant: PlantId): Map<UUID, Long>
 
     /** Kits já conferidos da OS, depois das recontagens aplicadas. */
     fun receivedKits(plant: PlantId, order: UUID): Int

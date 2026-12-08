@@ -196,15 +196,7 @@ class StockLedgerRegressionTest @Autowired constructor(
         put(path, one, 409)
         // Legacy OS rows have no component UUID; the pinned publication determines what can be reserved.
         db.update("update production_order set pieces=json_remove(pieces,'$[0].partId') where plant_id=? and id=?", plant, order)
-        put(
-            "planning/movements/${UUID.randomUUID()}",
-            mapOf(
-                "partId" to part,
-                "kind" to "opening",
-                "quantity" to 4,
-                "reason" to "Contagem física",
-            ),
-        )
+        put("stock/parts/$part/movements/${UUID.randomUUID()}", mapOf("kind" to "opening", "quantity" to 4, "reason" to "Contagem física"))
         val separated = put(path, one)
         assertEquals(separated, put(path, one))
         put(path, mapOf("quantity" to 2), 409)

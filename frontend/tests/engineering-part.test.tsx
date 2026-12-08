@@ -1,0 +1,192 @@
+import React from "react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { expect, test, vi } from "vitest";
+import { EngineeringPage } from "../packages/engineering/src";
+import { toJson } from "../packages/shared/src/api/http";
+import type { Action } from "../packages/shared/src/session/PlantSession";
+import { renderWithPlant } from "./support/renderWithPlant";
+
+const item = (id: string, code: string, name: string, more: object = {}) => ({
+  id,
+  value: { code, name, active: true, ...more },
+});
+const plate = item("pl", "PL", "Placa");
+const kilo = item("kg", "KG", "Quilo");
+const painted = item("pintada", "PBP", "Placa branca pintada", { unitId: "pl", isSubproduct: true });
+const glue = item("cola", "COLA", "Cola", { unitId: "kg" });
+const chalet = item("chale", "CHA", "Chalé");
+const house = item("casinha", "CAS", "Casinha");
+const sheet = {
+  inputs: [
+    { materialId: "pintada", unitId: "pl", plate: true },
+    { materialId: "cola", unitId: "kg", perPiece: 0.002, step: "montagem" },
+  ],
+  steps: [{ name: "corte" }, { name: "montagem" }],
+  stageMinutes: { montagem: 2 },
+  piecesPerPlate: 33,
+  minutesPerCut: 57,
+};
+/** O rascunho grava a etapa em registro, com o tempo da montagem no parâmetro. */
+const sent = {
+  inputs: sheet.inputs,
+  steps: [
+    { name: "corte", sectorId: null, parameters: [] },
+    { name: "montagem", sectorId: null, parameters: [{ kind: "time", name: "Montar", minutes: 2 }] },
+  ],
+  piecesPerPlate: 33,
+  minutesPerCut: 57,
+};
+const snapshot = {
+  kind: "part",
+  version: 1,
+  publishedAt: "2026-12-08T10:00:00Z",
+  part: chalet,
+  sheet,
+  materials: [
+    { material: painted, unit: plate, category: plate },
+    { material: glue, unit: kilo, category: plate },
+  ],
+};
+const cost = {
+  cost: {
+    itemId: "chale",
+    version: 1,
+    method: "average",
+    inputs: [
+      { materialId: "pintada", code: "PBP", name: "Placa branca pintada", unitCode: "PL", quantity: "0.030303" },
+      { materialId: "cola", code: "COLA", name: "Cola", unitCode: "KG", quantity: "0.002" },
+    ].map((line) => ({ ...line, unitCost: "1.00", amount: "0.03" })),
+    stages: [{ name: "corte", minutes: "0.863636", rate: "60.00", amount: "0.86" }],
+    materials: "0.48",
+    labor: "0.86",
+    total: "1.34",
+    missing: [],
+  },
+};
+const button = (name: string) => screen.getByRole("button", { name });
+const change = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
+const consumedIn = () => screen.getAllByLabelText<HTMLSelectElement>("Consumido em").map((select) => select.value);
+
+/** Abre a Engenharia na ficha da peça Chalé, com [versions] publicadas e as leituras de custo [costs]. */
+async function openPart(versions: number[], actions: Action[], costs: Record<string, unknown> = {}) {
+  const write = vi.fn();
+  const reads: Record<string, unknown> = {
+    "catalog/material": [painted, glue],
+    "catalog/unit": [plate, kilo],
+    "catalog/part": [chalet, house],
+    "parts/chale/versions": versions,
+    "parts/chale/versions/1": snapshot,
+    "parts/chale/draft": { draft: null },
+    "parts/casinha/draft": { draft: null },
+    ...costs,
+  };
+  const api = vi.fn(async (path: string, method?: string, data?: unknown) => {
+    if (method && method !== "GET") {
+      write(path, method, data === undefined ? undefined : JSON.parse(toJson(data)));
+      return { id: "d1", revision: 1 };
+    }
+    return reads[path] ?? [];
+  });
+  renderWithPlant(<EngineeringPage />, { actions, api, managed: true });
+  change("Ficha de", "part");
+  await screen.findByRole("option", { name: "Chalé" });
+  await act(async () => {
+    change("Peça", "chale");
+  });
+  return { write, api };
+}
+
+test("a ficha da peça leva subproduto e matéria-prima, com Consumido em e a placa do corte, e grava a publicação", async () => {
+  const { write } = await openPart([], ["engineering.edit", "engineering.publish"]);
+  fireEvent.change(screen.getByLabelText("Insumo da peça"), { target: { value: "placa" } });
+  fireEvent.click(button("PBP · Placa branca pintada"));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Placa do corte" }));
+  expect(screen.queryByLabelText("Quantidade por peça")).toBeNull();
+  expect(screen.getByText("Contada pelas peças por placa")).toBeTruthy();
+  fireEvent.click(button("Adicionar insumo"));
+  fireEvent.change(screen.getAllByLabelText("Insumo da peça")[1], { target: { value: "cola" } });
+  fireEvent.click(button("COLA · Cola"));
+  change("Quantidade por peça", "0.002");
+  expect(screen.getByText("KG")).toBeTruthy();
+  fireEvent.click(screen.getByRole("checkbox", { name: "montagem" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "corte" }));
+  expect(consumedIn()).toEqual(["corte", "corte"]);
+  fireEvent.change(screen.getAllByLabelText("Consumido em")[1], { target: { value: "montagem" } });
+  change("Peças por placa", "33");
+  change("Minutos por corte", "57");
+  const assembly = within(screen.getByRole("group", { name: "montagem" }));
+  fireEvent.click(assembly.getByRole("button", { name: "Incluir parâmetro" }));
+  // O material da peça vai no insumo, com "Consumido em": a etapa só tem tempo e informativo.
+  expect(assembly.queryByRole("option", { name: "Material" })).toBeNull();
+  fireEvent.change(assembly.getByLabelText("Nome do parâmetro"), { target: { value: "Montar" } });
+  fireEvent.change(assembly.getByLabelText("Minutos por peça"), { target: { value: "2" } });
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  expect(write).toHaveBeenCalledWith("parts/chale/drafts", "POST", sent);
+  await act(async () => {
+    fireEvent.click(button("Publicar ficha"));
+  });
+  expect(write).toHaveBeenLastCalledWith("parts/chale/drafts/d1/publication", "POST", { revision: 1 });
+  expect(write).toHaveBeenCalledTimes(2);
+});
+
+test("a versão publicada mostra os insumos, onde são consumidos e o custo por peça", async () => {
+  await openPart([1], ["costs.open"], { "costs/items/chale?method=average": cost });
+  const published = screen.getByRole("article");
+  expect(within(published).getByText("Placa branca pintada · 1 PL a cada 33 peças · Consumido em corte")).toBeTruthy();
+  expect(within(published).getByText("Cola · 0,002 KG · Consumido em montagem")).toBeTruthy();
+  expect(within(published).getByText("Roteiro: corte → montagem")).toBeTruthy();
+  const block = await screen.findByRole("region", { name: "Custo por peça" });
+  expect(within(block).getByRole("columnheader", { name: "Por peça" })).toBeTruthy();
+  expect(within(block).getByText("Total por peça")).toBeTruthy();
+  expect(within(block).getByText("R$ 1,34")).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Custo por unidade" })).toBeNull();
+});
+
+test("a etapa nova digitada numa peça vira opção na outra; tirá-la do roteiro volta o insumo ao padrão", async () => {
+  await openPart([], ["engineering.edit"]);
+  fireEvent.click(screen.getByRole("checkbox", { name: "corte" }));
+  fireEvent.change(screen.getByLabelText("Nova etapa"), { target: { value: "Serigrafia" } });
+  fireEvent.click(button("Incluir etapa"));
+  fireEvent.change(screen.getByLabelText("Consumido em"), { target: { value: "Serigrafia" } });
+  expect(consumedIn()).toEqual(["Serigrafia"]);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Serigrafia" }));
+  expect(consumedIn()).toEqual(["corte"]);
+  await act(async () => {
+    change("Peça", "casinha");
+  });
+  const serigraphy = screen.getByRole<HTMLInputElement>("checkbox", { name: "Serigrafia" });
+  expect(serigraphy.checked).toBe(false);
+});
+
+test("a peça republicada lista os produtos que usam a ficha anterior e publica a nova versão de cada um", async () => {
+  const outdated = [
+    { productId: "casa", code: "CS", name: "Casa", version: 1, partVersion: 1 },
+    { productId: "vila", code: "VN2", name: "Vila Natalina 2", version: 3, partVersion: 1 },
+  ];
+  const latest = { "parts/chale/versions/2": { ...snapshot, version: 2 }, "parts/chale/outdated-products": outdated };
+  const { write, api } = await openPart([1, 2], ["engineering.publish"], latest);
+  const block = await screen.findByRole("region", { name: "Produtos desatualizados" });
+  expect(within(block).getByText("Vila Natalina 2 · V3 usa a ficha V1 desta peça")).toBeTruthy();
+  const village = within(block).getAllByRole("listitem")[1];
+  await act(async () => {
+    fireEvent.click(within(village).getByRole("button", { name: "Publicar nova versão" }));
+  });
+  expect(write).toHaveBeenCalledWith("products/vila/versions/3/republication", "POST", undefined);
+  // Publicar relê a lista; a conta não é exata, porque a tela pode reler mais de uma vez.
+  const reads = () => api.mock.calls.filter(([path]) => path === "parts/chale/outdated-products").length;
+  await waitFor(() => expect(reads()).toBeGreaterThanOrEqual(2));
+  await act(async () => {
+    fireEvent.click(button("Consultar V1"));
+  });
+  expect(screen.queryByRole("region", { name: "Produtos desatualizados" })).toBeNull();
+});
+
+test("quem não publica fichas vê os produtos desatualizados sem o botão", async () => {
+  const outdated = [{ productId: "vila", code: "VN2", name: "Vila Natalina 2", version: 3, partVersion: 1 }];
+  await openPart([1], ["engineering.edit"], { "parts/chale/outdated-products": outdated });
+  const block = await screen.findByRole("region", { name: "Produtos desatualizados" });
+  expect(within(block).queryByRole("button")).toBeNull();
+});

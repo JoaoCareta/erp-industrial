@@ -1,7 +1,7 @@
 import type { components } from "@erp/shared/api/schema";
 import { decimalFromNumber, JsonDecimal, parsePositiveDecimal } from "@erp/shared/domain/decimal";
 import type { Item } from "./catalog";
-import { cutCapacity, cuttingStep } from "./cutting";
+import { cutCapacity, cuttingStep, type CutParameters } from "./cutting";
 
 export type RouteStep = components["schemas"]["RouteStep"];
 export type StepParameter = components["schemas"]["StepParameter"];
@@ -33,6 +33,8 @@ export type PublishedSheet = {
   output?: Output;
   productSteps?: StoredStep[];
 };
+/** A ficha publicada de uma peça, congelada na versão do produto que a usa pela ficha dela (composição, 4.2). */
+export type FrozenPart = { version: number; snapshot: { part: Item; sheet: components["schemas"]["PartSheet"] } };
 export type Snapshot = {
   version: number;
   sheet: PublishedSheet;
@@ -40,16 +42,18 @@ export type Snapshot = {
   materials: { material: Item; unit: Item }[];
   product: Item;
   output?: { materialCode: string; materialName: string; unitCode: string } | null;
+  /** Ausente no formato antigo, em que o roteiro e o corte estão na linha da peça. */
+  partSheets?: FrozenPart[];
 };
 
 /** No editor a quantidade de material é texto decimal: `0.1` não passa por ponto flutuante até o servidor. */
 export type MaterialLine = { materialId: string; quantity: string; unitId: string };
 export type SheetLine = { key: number; item: Piece | MaterialLine };
-export type EditableSheet = { lines: SheetLine[]; output?: Output; productSteps: RouteStep[] };
+/** Composição, 6.4: o editor não tem destino da produção; a ficha antiga com destino continua lida pela publicação. */
+export type EditableSheet = { lines: SheetLine[]; productSteps: RouteStep[] };
 type SheetRequest = {
   pieces: Piece[];
   materials: { materialId: string; quantity: JsonDecimal; unitId: string }[];
-  output?: Output;
   productSteps: RouteStep[];
 };
 
@@ -81,6 +85,9 @@ export const blankMaterial = (): MaterialLine => ({ materialId: "", quantity: "1
 export const firstSheet = (): EditableSheet => ({ lines: [{ key: 1, item: blankPiece() }], productSteps: [] });
 export const isPiece = (item: Piece | MaterialLine): item is Piece => "partId" in item;
 export const stepName = (step: StoredStep) => (typeof step === "string" ? step : step.name);
+/** Tempo da etapa: a soma dos parâmetros de tempo. */
+export const stepMinutes = (step: RouteStep) =>
+  (step.parameters ?? []).reduce((sum, p) => sum + (p.kind === "time" ? (p.minutes ?? 0) : 0), 0);
 
 const sectorKey = (text: string) => text.trim().toLocaleLowerCase("pt-BR");
 
@@ -106,14 +113,47 @@ export function normalizeSteps(
   });
 }
 
+/** A linha do formato antigo traz o roteiro; a sem roteiro segue a ficha publicada da peça (composição, 4.1). */
+export const isRouted = (piece: { steps: unknown[] }) => piece.steps.length > 0;
+/** A linha antiga que perde todas as etapas passa a seguir a ficha da peça: fica só a peça e a quantidade por kit. */
+export const lineRoute = (piece: Piece): Piece =>
+  isRouted(piece) ? piece : { partId: piece.partId, quantity: piece.quantity, steps: [] };
+
+/** A ficha da peça congelada na versão [view] para a linha [piece], se ela segue a ficha da peça. */
+export const frozenPart = (view: Snapshot, piece: { partId: string }) =>
+  view.partSheets?.find((frozen) => frozen.snapshot.part.id === piece.partId);
+
+/**
+ * O roteiro e o corte da peça na versão: os da ficha da peça congelada nela ou, no formato antigo, os da linha, com as
+ * etapas em registro (o texto antigo vira etapa e os minutos antigos, o parâmetro "Tempo da etapa").
+ */
+export function pieceRoute(view: Snapshot, piece: PublishedPiece): CutParameters & { steps: RouteStep[] } {
+  const sheet = frozenPart(view, piece)?.snapshot.sheet;
+  if (!sheet) return { ...piece, steps: editRoute(piece, piece.stageMinutes, []) };
+  const { thicknessMm, piecesPerPlate, minutesPerCut } = sheet;
+  const route = { quantity: piece.quantity, steps: sheet.steps, thicknessMm, piecesPerPlate, minutesPerCut };
+  return { ...route, steps: editRoute(route, sheet.stageMinutes, []) };
+}
+
+/**
+ * As etapas da linha ou da ficha em registro. Com parâmetros de corte, o servidor ignora o minuto antigo da etapa de corte:
+ * vale o tempo calculado, e ele não vira parâmetro.
+ */
+export function editRoute(
+  route: Omit<CutParameters, "steps"> & { steps: StoredStep[] },
+  stageMinutes: Record<string, number> | undefined,
+  sectors: RouteSector[],
+): RouteStep[] {
+  const named = { ...route, steps: normalizeSteps(route.steps, undefined, []) };
+  const cutting = cutCapacity(named) && named.minutesPerCut ? cuttingStep(named.steps) : undefined;
+  const minutes = Object.fromEntries(Object.entries(stageMinutes ?? {}).filter(([name]) => name !== cutting));
+  return normalizeSteps(route.steps, minutes, sectors);
+}
+
 /** O editor mantém a ordem de inclusão entre tipos de item. A API agrupa as linhas por tipo. */
 export function editPublishedSheet(sheet: PublishedSheet, sectors: RouteSector[]): EditableSheet {
   const pieces = structuredClone(sheet.pieces).map(({ stageMinutes, ...stored }): Piece => {
-    // Com parâmetros de corte, o servidor ignora o minuto antigo da etapa de corte: vale o tempo calculado.
-    const named = { ...stored, steps: normalizeSteps(stored.steps, undefined, []) };
-    const cutting = cutCapacity(named) && named.minutesPerCut ? cuttingStep(named.steps) : undefined;
-    const minutes = Object.fromEntries(Object.entries(stageMinutes ?? {}).filter(([name]) => name !== cutting));
-    const piece = { ...stored, steps: normalizeSteps(stored.steps, minutes, sectors) };
+    const piece = { ...stored, steps: editRoute(stored, stageMinutes, sectors) };
     // Fichas antigas guardam peças por corte; o editor trabalha com peças por placa (duas placas por corte).
     if (!piece.piecesPerPlate && piece.piecesPerCut && piece.piecesPerCut % PLATES_PER_CUT === 0)
       piece.piecesPerPlate = piece.piecesPerCut / PLATES_PER_CUT;
@@ -122,14 +162,13 @@ export function editPublishedSheet(sheet: PublishedSheet, sectors: RouteSector[]
   });
   const materials = sheet.materials.map((m) => ({ ...m, quantity: decimalFromNumber(m.quantity) }));
   return {
-    output: sheet.output,
     lines: [...pieces, ...materials].map((item, index) => ({ key: index + 1, item })),
     productSteps: normalizeSteps(sheet.productSteps ?? [], undefined, sectors),
   };
 }
 
 export function toSheet(editor: EditableSheet): SheetRequest {
-  const sheet: SheetRequest = { pieces: [], materials: [], output: editor.output, productSteps: editor.productSteps };
+  const sheet: SheetRequest = { pieces: [], materials: [], productSteps: editor.productSteps };
   for (const { item } of editor.lines) {
     if (isPiece(item)) {
       sheet.pieces.push(item);

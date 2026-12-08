@@ -2,6 +2,7 @@ package erp.stock.adapters.persistence
 
 import erp.engineering.api.MaterialReference
 import erp.shared.kernel.Actor
+import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.plain
 import erp.stock.api.InternalReceipt
@@ -56,4 +57,7 @@ class JdbcMaterialWindows(private val db: JdbcTemplate) : MaterialWindows {
         material == null,
         material,
     ).toMap()
+
+    override fun free(plant: PlantId, materials: Collection<UUID>): Map<UUID, BigDecimal> =
+        materials.distinct().chunked(IN_CHUNK).flatMap { db.freeBalances(plant, it).toList() }.toMap()
 }

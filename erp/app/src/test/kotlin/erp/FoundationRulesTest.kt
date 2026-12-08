@@ -5,6 +5,7 @@ import erp.shared.kernel.DomainError
 import erp.shared.web.ClientAddress
 import erp.shared.web.ErrorHandler
 import erp.shared.web.currentActor
+import erp.shared.web.nonZeroDecimal
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -28,6 +29,23 @@ class FoundationRulesTest {
         assertEquals("2.5".toBigDecimal(), DecimalText.parsePositive("2.5") { "Informe um valor positivo" })
         val error = assertThrows<DomainError.Invalid> { DecimalText.parsePositive("0") { "Informe um valor positivo" } }
         assertEquals("Informe um valor positivo", error.message)
+    }
+
+    /** Composição, 7.3: o ajuste de material tem sinal (a sobra é negativa) e nunca é zero. */
+    @Test fun signedDecimalsKeepTheSignAndRejectZero() {
+        val json = tools.jackson.databind.ObjectMapper()
+        fun read(text: Any) = json.valueToTree<tools.jackson.databind.JsonNode>(text).nonZeroDecimal("formato", "zero")
+        assertEquals(listOf("-1.5", "2"), listOf("-1.5", "2").map { read(it).toPlainString() })
+        for ((bad, message) in listOf(
+            "0" to "zero",
+            "-0.000" to "zero",
+            "--1" to "formato",
+            "-" to "formato",
+            "1.1234567" to "formato",
+            -1 to "formato",
+        )) {
+            assertEquals(message, assertThrows<DomainError.Invalid> { read(bad) }.message, bad.toString())
+        }
     }
 
     @Test fun requestsWithoutTokenAreForbidden() {

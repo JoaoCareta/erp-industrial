@@ -62,7 +62,7 @@ object PermissionCatalog {
             "Planejamento",
             emptyList(),
             Permission.PLANNING_OPEN to "Consultar",
-            Permission.PLANNING_WRITE to "Movimentar peças",
+            Permission.PLANNING_WRITE to "Separar peças para montagem",
         ),
         module(
             "Terceiros",

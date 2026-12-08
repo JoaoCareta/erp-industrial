@@ -1,5 +1,6 @@
 package erp
 
+import erp.access.api.PlantDirectory
 import erp.engineering.application.CatalogService
 import erp.engineering.application.SheetService
 import erp.engineering.domain.ItemInput
@@ -9,6 +10,7 @@ import erp.engineering.domain.PieceLine
 import erp.engineering.domain.Sheet
 import erp.shared.kernel.Actor
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.PlantId
 import erp.shared.kernel.RouteStep
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
@@ -38,6 +40,7 @@ class WorkbookCommercialTest @Autowired constructor(
     private val json: ObjectMapper,
     private val catalog: CatalogService,
     private val sheets: SheetService,
+    private val calendar: PlantDirectory,
 ) {
     private val actor = UUID.randomUUID()
     private val group = "book-$actor"
@@ -242,7 +245,8 @@ class WorkbookCommercialTest @Autowired constructor(
         assertEquals(amount("15!N4", "custo_completo"), simulate("Loja", "K", "L", "M")["price"].asString())
     }
 
-    @Test fun openingCostPricesAMaterialUntilItsFirstPurchase() {
+    /** Composição, 1.4: a simulação usa o preço em uso de Compras: o digitado vale até uma compra de um dia mais recente. */
+    @Test fun aTypedPricePricesAMaterialUntilANewerPurchase() {
         val wood = item(Kind.MATERIAL, "Placa do inventário", plate)
         publish(
             listOf(PieceLine(item(Kind.PART, "Peça de teste"), 1, listOf(RouteStep("Conferência")))),
@@ -255,12 +259,25 @@ class WorkbookCommercialTest @Autowired constructor(
             mapOf("method" to "last", "stages" to listOf(mapOf("name" to "Conferência", "rate" to "0")), "external" to "0"),
         )["materials"].single()["unitCost"]
         assertTrue(unitCost().isNull)
-        val balance = put("stock/materials/$wood/opening-cost", mapOf("unitCost" to "35.9"))
-        assertEquals("35.90", balance["openingCost"].asString())
+        assertEquals("35.90", put("purchases/prices/$wood", mapOf("unitPrice" to "35.9"))["unitPrice"].asString())
+        val balance = get("stock/materials/$wood")
+        assertEquals("35.90", balance["priceInUse"]["unitPrice"].asString())
         assertTrue(balance["showsCosts"].asBoolean())
         assertEquals("500", balance["physical"].asString())
         assertEquals(0, "35.90".toBigDecimal().compareTo(unitCost().asString().toBigDecimal()))
         purchase(wood, plate, BigDecimal.TEN, "140".toBigDecimal())
+        assertEquals(0, "35.90".toBigDecimal().compareTo(unitCost().asString().toBigDecimal()))
+        put(
+            "purchases/${UUID.randomUUID()}",
+            mapOf(
+                "materialId" to wood,
+                "unitId" to plate,
+                "quantity" to "10",
+                "amount" to "140.00",
+                "supplier" to "Fornecedor de teste",
+                "date" to calendar.today(PlantId(plant)),
+            ),
+        )
         assertEquals(0, "14".toBigDecimal().compareTo(unitCost().asString().toBigDecimal()))
     }
 

@@ -1,7 +1,8 @@
 import React, { useRef } from "react";
-import { outputMaterials, type Catalog, type Kind } from "../domain/catalog";
+import type { Catalog, Kind } from "../domain/catalog";
 import { blankPiece, isPiece, type EditableSheet, type Piece, type MaterialLine } from "../domain/sheet";
 import { RouteEditor } from "./RouteEditor";
+import { SheetForm } from "./SheetForm";
 import { SheetLineFields } from "./SheetLineFields";
 
 type Props = {
@@ -14,36 +15,11 @@ type Props = {
   onCatalog: (kind: Kind) => void;
 };
 
-function OutputSelect({ sheet, all, change }: Readonly<Pick<Props, "sheet" | "all" | "change">>) {
-  return (
-    <label>
-      Destino da produção{" "}
-      <select
-        value={sheet.output?.materialId ?? ""}
-        onChange={(e) => {
-          const item = all.material.find((m) => m.id === e.target.value);
-          change({
-            ...sheet,
-            output: item?.value.unitId ? { materialId: item.id, unitId: item.value.unitId } : null,
-          });
-        }}
-      >
-        <option value="">Estoque de kits acabados</option>
-        {outputMaterials(all).map(({ item, unitCode }) => (
-          <option key={item.id} value={item.id}>
-            {item.value.code} · {item.value.name} ({unitCode})
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-/** Legendas numeradas por tipo: "Peça 1", "Material 1", na ordem da composição. */
+/** Legendas numeradas por tipo: "Peça 1", "Item direto 1", na ordem da composição. */
 function legends(sheet: EditableSheet): string[] {
   let pieces = 0;
   let materials = 0;
-  return sheet.lines.map(({ item }) => (isPiece(item) ? "Peça " + ++pieces : "Material " + ++materials));
+  return sheet.lines.map(({ item }) => (isPiece(item) ? "Peça " + ++pieces : "Item direto " + ++materials));
 }
 
 export function SheetEditor({ sheet, all, canPublish, change, submit, cancel, onCatalog }: Readonly<Props>) {
@@ -52,15 +28,8 @@ export function SheetEditor({ sheet, all, canPublish, change, submit, cancel, on
   const replace = (key: number, item: Piece | MaterialLine) =>
     change({ ...sheet, lines: sheet.lines.map((line) => (line.key === key ? { key, item } : line)) });
   return (
-    <form
-      className="sheet-editor"
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit((e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "publish");
-      }}
-    >
+    <SheetForm canPublish={canPublish} submit={submit} cancel={cancel}>
       <h3>Composição do produto</h3>
-      <OutputSelect sheet={sheet} all={all} change={change} />
       {sheet.lines.map(({ key, item }, index) => (
         <SheetLineFields
           key={key}
@@ -100,19 +69,6 @@ export function SheetEditor({ sheet, all, canPublish, change, submit, cancel, on
           onCatalog={onCatalog}
         />
       </fieldset>
-      <div className="row">
-        <button type="submit" value="save">
-          Salvar rascunho
-        </button>
-        {canPublish && (
-          <button type="submit" value="publish">
-            Publicar ficha
-          </button>
-        )}
-        <button type="button" onClick={cancel}>
-          Cancelar edição
-        </button>
-      </div>
-    </form>
+    </SheetForm>
   );
 }

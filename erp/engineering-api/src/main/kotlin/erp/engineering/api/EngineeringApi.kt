@@ -1,6 +1,7 @@
 package erp.engineering.api
 
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Keyed
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import java.util.UUID
@@ -8,9 +9,46 @@ import java.util.UUID
 /** Linguagem publicada de Engenharia: versões imutáveis das fichas e referências de material para os demais contextos. */
 data class PublishedProduct(val productId: UUID, val code: String, val name: String, val version: Int, val outputUnitCode: String? = null)
 
-data class PublishedPiece(val name: String, val perKit: Int, val steps: List<RouteStep>, val partId: UUID? = null)
+/**
+ * Insumo da peça para a baixa automática (composição, 7.1): sai na etapa [step] ("Consumido em"), [perPiece] por peça ou, na
+ * placa do corte, por corte inteiro: [piecesPerPlate] peças por placa e [platesPerCut] placas em cada corte (decisão 2).
+ */
+data class PublishedInput(
+    val materialId: UUID,
+    val step: String,
+    val perPiece: Quantity? = null,
+    val piecesPerPlate: Int? = null,
+    val platesPerCut: Int? = null,
+)
 
-data class PublishedRequirement(val materialId: UUID, val name: String, val unitId: UUID, val unitCode: String, val perKit: Quantity)
+/** Peça do roteiro; [inputs] são os insumos da ficha dela, vazios no formato antigo (a linha com roteiro próprio). */
+data class PublishedPiece(
+    val name: String,
+    val perKit: Int,
+    val steps: List<RouteStep>,
+    val partId: UUID? = null,
+    val inputs: List<PublishedInput> = emptyList(),
+)
+
+/**
+ * A placa do corte de uma peça pela ficha dela (composição, decisão 2): a peça entra [piecesPerKit] vezes no kit, cada placa
+ * rende [piecesPerPlate] peças e cada corte leva [platesPerCut] placas inteiras.
+ */
+data class PublishedCut(val piecesPerKit: Int, val piecesPerPlate: Int, val platesPerCut: Int)
+
+/**
+ * Material da ficha por kit, com as seis casas do estoque. Quando ele é a placa do corte de alguma peça, [cuts] traz cada uma, e
+ * [loosePerKit] é só a parte que não é placa do corte (o item direto, o insumo por peça), que segue a fração.
+ */
+data class PublishedRequirement(
+    val materialId: UUID,
+    val name: String,
+    val unitId: UUID,
+    val unitCode: String,
+    val perKit: Quantity,
+    val cuts: List<PublishedCut> = emptyList(),
+    val loosePerKit: Quantity = perKit,
+)
 
 data class PublishedOutput(
     val materialId: UUID,
@@ -57,11 +95,71 @@ interface ProductionCatalog {
     fun sheets(group: GroupId, versions: Set<SheetVersion>): List<ProductionSheet>
 }
 
+/**
+ * Insumo da ficha publicada de um item, por unidade dele, na unidade do cadastro do insumo, com os nomes da publicação: a
+ * matéria-prima do subproduto ou, na peça, a matéria-prima ou o subproduto (a placa do corte vem como a fração cheia de uma peça).
+ * No kit, a peça pela ficha dela também é uma linha, sem unidade ([unitId] e [unitCode] nulos), pela quantidade por kit.
+ */
+data class CompositionInput(
+    val materialId: UUID,
+    val code: String,
+    val name: String,
+    val unitId: UUID?,
+    val unitCode: String?,
+    val perUnit: Quantity,
+)
+
+/**
+ * A ficha de um item: as matérias-primas e os minutos em cada etapa, tudo por unidade do item; [version] nula no rascunho. No
+ * kit feito de peças, [parts] traz a ficha de cada peça congelada na versão do produto, e a linha dela em [inputs] não tem unidade.
+ */
+data class ItemComposition(
+    val itemId: UUID,
+    val version: Int?,
+    val inputs: List<CompositionInput>,
+    val stageMinutes: Map<String, Quantity>,
+    val parts: List<ItemComposition> = emptyList(),
+)
+
+/** Composição dos itens que outro contexto custeia: o subproduto (Fase 2), a peça (Fase 3) e o kit feito de peças (Fase 4). */
+interface CompositionCatalog {
+    /** A última versão publicada da ficha de cada subproduto e de cada peça entre [items], em lotes; o resto fica de fora. */
+    fun compositions(group: GroupId, items: Set<UUID>): Map<UUID, ItemComposition>
+
+    /**
+     * A ficha de [item] para o custo dele: a última versão publicada ou, com [draft], o rascunho salvo, conferido com os
+     * cadastros de agora. O produto vem pelas peças e pelos itens diretos, com a ficha de cada peça congelada ([kit]).
+     */
+    fun composition(group: GroupId, item: UUID, draft: UUID?): ItemComposition
+
+    /** A versão [version] da ficha do produto [product], com a ficha de cada peça congelada nela, para a simulação do kit. */
+    fun kit(group: GroupId, product: UUID, version: Int): ItemComposition
+}
+
 /** Identificação de um material ou produto nas classificações do Estoque. */
 data class StockItemReference(val id: UUID, val code: String, val name: String)
 
-/** Insumo distinto da ficha vigente de [parent], com a saída intermediária dessa ficha quando existe. */
-data class StockMaterialUse(val input: StockItemReference, val parent: StockItemReference, val output: StockItemReference?)
+/** A ficha que usa um material: a do subproduto, a da peça ou a do produto (composição, 4.9). */
+enum class SheetKind(override val key: String) : Keyed {
+    SUBPRODUCT("subproduct"),
+    PART("part"),
+    PRODUCT("product"),
+    ;
+
+    override fun toString() = key
+}
+
+/**
+ * Insumo distinto da ficha vigente de [parent], do tipo [sheet], com a saída dessa ficha quando existe: a do produto que produz
+ * um intermediário ou, na ficha do subproduto, o próprio subproduto. No produto, os insumos das peças congeladas na versão
+ * contam como insumos dele.
+ */
+data class StockMaterialUse(
+    val input: StockItemReference,
+    val parent: StockItemReference,
+    val output: StockItemReference?,
+    val sheet: SheetKind,
+)
 
 /** Foto de um material ou produto como URL de dados; nula quando o item não tem foto. */
 data class ItemPhoto(val dataUrl: String?)
@@ -81,11 +179,17 @@ interface StockCatalog {
     /** Materiais classificados como subproduto ou já publicados como saída de alguma ficha. */
     fun subproducts(group: GroupId): Set<UUID>
 
-    /** Insumos das fichas vigentes dos produtos ativos ou, com [product], só daquele produto, ativo ou não. */
+    /**
+     * Insumos das fichas vigentes dos subprodutos, das peças e dos produtos ativos ou, com [product], só daquele produto, ativo
+     * ou não (composição, 4.9).
+     */
     fun materialUses(group: GroupId, product: UUID? = null): List<StockMaterialUse>
 
     /** Produtos que podem ter estoque de kits, mais os que já têm conta em [accounts]. */
     fun finishedProducts(group: GroupId, accounts: Set<UUID>, product: UUID? = null): List<StockItemReference>
+
+    /** Peças ativas do grupo, mais as de [accounts], ativas ou não. */
+    fun parts(group: GroupId, accounts: Set<UUID>): List<StockItemReference>
 
     /** Foto de um material ou produto do grupo. Falha com "Item de estoque ausente" para outros cadastros. */
     fun photo(group: GroupId, item: UUID): ItemPhoto

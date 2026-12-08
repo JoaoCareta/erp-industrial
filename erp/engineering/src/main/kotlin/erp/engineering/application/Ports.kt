@@ -5,12 +5,18 @@ import erp.engineering.api.SheetVersion
 import erp.engineering.api.StockItemReference
 import erp.engineering.api.StockMaterialUse
 import erp.engineering.domain.Draft
+import erp.engineering.domain.FrozenPart
 import erp.engineering.domain.Item
+import erp.engineering.domain.ItemDraft
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
+import erp.engineering.domain.PartSheet
+import erp.engineering.domain.PartSnapshot
 import erp.engineering.domain.PhotoContent
 import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
+import erp.engineering.domain.SubproductSheet
+import erp.engineering.domain.SubproductSnapshot
 import erp.shared.kernel.GroupId
 import java.time.LocalDateTime
 import java.util.UUID
@@ -36,14 +42,15 @@ interface CatalogRepository {
     fun delete(group: GroupId, id: UUID, kind: Kind): Boolean
 }
 
-data class StoredPublication(val product: UUID, val version: Int, val snapshot: PublicationSnapshot)
+/** Publicação lida para outro contexto: o cadastro dono da ficha ([product]), a versão e a cópia publicada. */
+data class StoredPublication<S>(val product: UUID, val version: Int, val snapshot: S)
 
 /** Autoria gravada: o assunto do token, o emissor (ausente em publicações antigas) e o nome da pessoa na publicação. */
 data class PublicationAuthor(val subject: String, val issuer: String?, val snapshot: String?)
 
 /** [body] é o JSON gravado na publicação, exatamente como a release que publicou o escreveu. */
-data class PublicationRecord(
-    val snapshot: PublicationSnapshot,
+data class PublicationRecord<S>(
+    val snapshot: S,
     val body: String,
     val version: Int,
     val publishedAt: LocalDateTime,
@@ -53,7 +60,8 @@ data class PublicationRecord(
 interface SheetRepository {
     fun insertDraft(draft: Draft, product: UUID)
 
-    fun lockDraft(product: UUID, id: UUID): Draft?
+    /** O rascunho [id] do produto, publicado ou não; com [lock], travado até o fim da transação. */
+    fun draft(product: UUID, id: UUID, lock: Boolean): Draft?
 
     fun updateDraft(draft: Draft)
 
@@ -79,15 +87,58 @@ interface SheetRepository {
 
     fun versions(group: GroupId, product: UUID): List<Int>
 
-    fun publication(group: GroupId, product: UUID, version: Int): PublicationRecord?
+    fun publication(group: GroupId, product: UUID, version: Int): PublicationRecord<PublicationSnapshot>?
 
     /** Só as [versions] pedidas, das publicações do grupo. */
-    fun publications(group: GroupId, versions: Collection<SheetVersion>): List<StoredPublication>
+    fun publications(group: GroupId, versions: Collection<SheetVersion>): List<StoredPublication<PublicationSnapshot>>
 
     /** As publicações do grupo sem saída intermediária (as de kit); o banco filtra antes de o corpo ser lido. */
-    fun kitPublications(group: GroupId): List<StoredPublication>
+    fun kitPublications(group: GroupId): List<StoredPublication<PublicationSnapshot>>
 
     fun publishedProducts(group: GroupId): List<PublishedProductRow>
+}
+
+/**
+ * Ficha de um cadastro que não é produto (o subproduto [S] = `SubproductSheet`, a peça [S] = `PartSheet`), nas mesmas
+ * tabelas da ficha do produto: `draft` e `publication`, com `product_id` = o cadastro dono e `body.kind` dizendo o tipo.
+ * A trava do catálogo, a versão seguinte e a publicação do rascunho vêm de [SheetRepository].
+ */
+interface ItemSheetRepository<S, P> {
+    fun insertDraft(draft: ItemDraft<S>, owner: UUID)
+
+    fun lockDraft(owner: UUID, id: UUID): ItemDraft<S>?
+
+    /** O rascunho [id] do cadastro, sem trava, publicado ou não. */
+    fun draft(owner: UUID, id: UUID): ItemDraft<S>?
+
+    fun updateDraft(draft: ItemDraft<S>)
+
+    fun openDraft(owner: UUID): ItemDraft<S>?
+
+    fun publish(owner: UUID, version: Int, draft: UUID, author: PublicationAuthor, snapshot: P)
+
+    fun versions(group: GroupId, owner: UUID): List<Int>
+
+    fun publication(group: GroupId, owner: UUID, version: Int): PublicationRecord<P>?
+
+    /** A última versão publicada de cada um dos [owners] do grupo, em lotes de `IN_CHUNK`. */
+    fun latest(group: GroupId, owners: Collection<UUID>): List<StoredPublication<P>>
+}
+
+interface SubproductSheetRepository : ItemSheetRepository<SubproductSheet, SubproductSnapshot> {
+    /** As versões publicadas das fichas de subproduto do grupo, com os nomes da publicação e a unidade de agora (composição, 6.1). */
+    fun publishedSubproducts(group: GroupId): List<PublishedProductRow>
+}
+
+typealias PartSheetRepository = ItemSheetRepository<PartSheet, PartSnapshot>
+
+/** Leituras da composição pelas fichas das peças (composição, 4.5 e 4.7). */
+interface CompositionReads {
+    /** Os produtos ativos do grupo cuja última versão congela a ficha de [part], com a versão congelada, pelo código. */
+    fun frozen(group: GroupId, part: UUID): List<FrozenPart>
+
+    /** A última versão de cada produto ativo do grupo que tem alguma das [parts] numa linha, em lotes de `IN_CHUNK`. */
+    fun citing(group: GroupId, parts: Collection<UUID>): List<SheetVersion>
 }
 
 data class PublishedProductRow(val productId: UUID, val version: Int, val code: String, val name: String, val outputUnit: String?)
@@ -103,10 +154,16 @@ interface MaterialReferenceRepository {
 
     fun subproducts(group: GroupId): Set<UUID>
 
+    /** [material] é matéria-prima da última versão publicada da ficha de algum subproduto do grupo. */
+    fun inSubproductSheet(group: GroupId, material: UUID): Boolean
+
     fun materialUses(group: GroupId, product: UUID?): List<StockMaterialUse>
 
     /** Produtos do grupo (ou só [product]) e se ainda podem abrir estoque de kits: ativos e sem saída intermediária. */
     fun finishedCandidates(group: GroupId, product: UUID?): List<Pair<StockItemReference, Boolean>>
+
+    /** Peças do grupo e se estão ativas. */
+    fun partCandidates(group: GroupId): List<Pair<StockItemReference, Boolean>>
 }
 
 /** Item de estoque encontrado, com a foto se houver. */

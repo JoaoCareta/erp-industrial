@@ -2,6 +2,7 @@ package erp.shared.kernel
 
 import java.math.BigDecimal
 import java.math.BigInteger
+import java.text.Collator
 import java.text.Normalizer
 import java.time.Duration
 import java.time.LocalDate
@@ -87,6 +88,12 @@ object Text {
     /** Chave de comparação sem caixa e sem acento, para unicidade de códigos e nomes. */
     fun key(text: String): String =
         Normalizer.normalize(clean(text), Normalizer.Form.NFD).replace(Regex("""\p{M}+"""), "").lowercase(Locale.ROOT)
+
+    /**
+     * A ordem alfabética do português para as listas por nome: "Árvore" antes de "Telhado" e "corte" entre "Brasagem" e
+     * "Zincagem". Uma instância só, compartilhada: o `compare` do `Collator` do JDK é sincronizado.
+     */
+    val ALPHABETICAL: Comparator<Any?> = Collator.getInstance(Locale.forLanguageTag("pt-BR"))
 }
 
 /** Login do diretório: só minúsculas sem acento, dígitos, ponto, sublinhado e hífen. */

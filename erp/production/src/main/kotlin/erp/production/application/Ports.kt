@@ -1,5 +1,6 @@
 package erp.production.application
 
+import erp.production.api.MaterialShortage
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
@@ -15,6 +16,7 @@ import erp.production.domain.StepTotal
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.notFound
 import java.time.LocalDateTime
@@ -52,6 +54,9 @@ interface OrderRepository {
     /** As OS de montagem liberadas entre [ids]: quem pergunta já sabe quais têm apontamento. */
     fun assemblyOrders(plant: PlantId, ids: Collection<UUID>): List<ProductionOrder>
 
+    /** As liberadas e abertas que ficaram com falta de algum dos [materials], na ordem de liberação (composição, 5.7). */
+    fun waiting(plant: PlantId, materials: Collection<UUID>): List<ProductionOrder>
+
     fun find(plant: PlantId, id: UUID, lock: Boolean): ProductionOrder?
 
     /** A OS desta fábrica; a ausência é erro de recurso não encontrado. */
@@ -61,7 +66,8 @@ interface OrderRepository {
     /** Insere a OS ou mantém a existente com a mesma chave. */
     fun insertIfAbsent(order: NewOrder)
 
-    fun markReleased(plant: PlantId, id: UUID, actor: Actor)
+    /** Marca a OS liberada com a falta que a liberação "mesmo assim" deixou ([shortages]; vazia, nada é gravado). */
+    fun markReleased(plant: PlantId, id: UUID, actor: Actor, shortages: List<MaterialShortage> = emptyList())
 
     fun markClosed(plant: PlantId, id: UUID, actor: Actor, reason: String)
 }
@@ -70,6 +76,9 @@ interface StageReports {
     fun forOrder(plant: PlantId, order: UUID): List<StageReport>
 
     fun forOpenOrders(plant: PlantId): Map<UUID, List<StageReport>>
+
+    /** A soma dos ajustes de material (a perda positiva, a sobra negativa) de cada material de cada uma das [orders]. */
+    fun adjusted(plant: PlantId, orders: Collection<UUID>): Map<UUID, Map<UUID, Quantity>>
 
     /** Apontamentos mais recentes da fábrica, já com o número da OS, a peça e a etapa. */
     fun recent(plant: PlantId, limit: Int): List<StageReportEntry>

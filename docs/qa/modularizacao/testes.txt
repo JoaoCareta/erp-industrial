@@ -108,24 +108,36 @@ e2e|access.spec.ts#troca de operador no mesmo posto
 e2e|assembly.spec.ts#painel abre a ficha de montagem, simula um kit e confirma a separação pela OS
 e2e|assembly.spec.ts#simulação de reposição mantém a ação à direita do formulário
 e2e|channel-pricing.spec.ts#salva a comissão na própria linha e leva o preço negociado ao rascunho da venda
+e2e|conversion.spec.ts#a conversão assistida cria os rascunhos das fichas das peças sem publicar
 e2e|dashboard-layout.spec.ts#o painel alinha as etiquetas por coluna, preserva as palavras e reserva uma linha para terceiros
 e2e|dashboard-live.spec.ts#a reserva e a entrada em outro posto atualizam os materiais no painel aberto
 e2e|dashboard.spec.ts#o painel abre o extrato das 20 placas livres e o Kanban das quatro peças disponíveis
-e2e|engineering.spec.ts#publica V1 e V2 e preserva a composição e o roteiro
+e2e|engineering.spec.ts#publica V1 e V2 pelas fichas das peças e preserva a composição e o roteiro de cada versão
 e2e|financial.spec.ts#a Gestão abre os lançamentos da expedição e do estorno que somam R$ 320
 e2e|history.spec.ts#histórico após reiniciar a API
 e2e|internal.spec.ts#58 placas aprovadas abastecem outra OS e recebem custo final de cinco reais
+e2e|material-use.spec.ts#98 casinhas cortadas baixam sozinhas um corte de 2 placas e a sobra sai a menos
+e2e|order-shortage.spec.ts#a OS de 200 Vilas com 150 caixas avisa a falta antes de criar e na OS em rascunho
+e2e|order-shortage.spec.ts#liberar mesmo assim a OS de 200 Vilas reserva as 150 caixas e mostra a falta
+e2e|outdated-products.spec.ts#a ficha republicada da peça lista o produto desatualizado e publica a nova versão dele
 e2e|outsourcing.spec.ts#lote de 100 kits mantém cinco a entregar e libera R$ 200 uma única vez
 e2e|page-spacing.spec.ts#separa os formulários dos históricos de compras e vendas
+e2e|part-cost.spec.ts#a ficha da peça com subproduto e matéria-prima mostra o custo por peça no rascunho e na versão publicada
 e2e|portrait.spec.ts#retrato das telas por perfil
 e2e|pricing-layout.spec.ts#abre o editor imediatamente após a taxa acionada e devolve o foco ao fechar
 e2e|pricing-layout.spec.ts#alinha o cálculo industrial aos campos e permite a quebra de linha no celular
 e2e|production.spec.ts#conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta
 e2e|production.spec.ts#liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disponíveis
+e2e|production.spec.ts#o Planejamento laser da Vila feita pelas fichas das peças lê o corte congelado na versão
 e2e|production.spec.ts#o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza
-e2e|production.spec.ts#o roteiro do produto aponta Limpeza e Embalagem depois das peças e recebe os kits
+e2e|purchase-price.spec.ts#o preço digitado em Compras vale até uma compra no mesmo dia ou depois
 e2e|stock-item-photo.spec.ts#a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque
 e2e|stock.spec.ts#inventário inicial preserva 100 placas após perder a resposta e reenviar
+e2e|stock.spec.ts#o preço em uso de Compras aparece no Estoque só para leitura
+e2e|stock.spec.ts#peças da Vila Natalina produzidas na OS aparecem no Estoque e o administrador lança o inventário
+e2e|subproduct-cost.spec.ts#a ficha do subproduto calcula o custo por unidade no rascunho salvo e na versão publicada
+e2e|subproduct-order.spec.ts#a falta de 4 PL de placa pintada cria pela OS de kits a OS de subproduto de 4 PL
+e2e|subproduct-order.spec.ts#as 4 PL que a OS de subproduto põe no estoque tiram o aviso de falta da OS de kits
 e2e|user-administration.spec.ts#a sessão da conta existente acompanha concessão, retirada do preço e revogação do Kanban
 e2e|user-administration.spec.ts#a sessão da conta nova acompanha concessão, retirada do preço e revogação do Kanban
 e2e|user-administration.spec.ts#um administrador cadastra outro administrador, que entra, e revoga seu perfil
@@ -141,6 +153,8 @@ integration|erp.AuditTrailTest#eachEntryNamesWhoWhereAndInWhichGroup
 integration|erp.AuditTrailTest#historyAndLedgersOnlyAcceptNewRows
 integration|erp.AuditTrailTest#repeatedDenialsWithinAMinuteBecomeOneLineWithACounter
 integration|erp.AuditTrailTest#theApiAccountCannotChangeTheSchemaOrDropTheGuards
+integration|erp.CommandRacesTest#aConversionRacingTheRemovalOfAnInputKeepsTheInputOrRefuses
+integration|erp.CommandRacesTest#aMoveAndASeparationCannotTakeTheLastFreePartTwice
 integration|erp.CommandRacesTest#aPendingRecountIsResolvedOnce
 integration|erp.CommandRacesTest#aRepeatedPurchaseIsRecordedAndReversedOnce
 integration|erp.CommandRacesTest#aRepeatedReceiptEntersTheStockOnce
@@ -151,29 +165,30 @@ integration|erp.CommandRacesTest#anOrderIsCreatedOnceAndItsKitsAreReceivedAndRec
 integration|erp.CommandRacesTest#draftsRaceWithoutLosingAnEditOrPublishingTwice
 integration|erp.CommandRacesTest#equalPricesAndRatesSavedTogetherAuditOnceAndSimulationsAgree
 integration|erp.CommandRacesTest#kitOpeningsCorrectionsAndCreditsOfASaleRaceSafely
+integration|erp.CommandRacesTest#partDraftsRaceWithoutLosingAnEditOrAnInput
 integration|erp.CommandRacesTest#partialChannelChangesThatRaceKeepBothValues
 integration|erp.CommandRacesTest#peopleRaceToOneLoginOneRevisionAndOneRemoval
 integration|erp.CommandRacesTest#profilesRaceToOneNameOneRevisionAndOneRemoval
 integration|erp.CommandRacesTest#rivalPartMovementsHaveOneWinnerAndASeparationIsCancelledOnce
 integration|erp.CommandRacesTest#rivalShipmentsAndSupplementsOfOneLotHaveOneWinner
 integration|erp.CommandRacesTest#sectorsRaceToOneNameOneMarkAndOneRemoval
+integration|erp.CommandRacesTest#subproductDraftsRaceWithoutLosingAnEditOrARawMaterial
 integration|erp.CommandRacesTest#twoCreationsOfOneCodeHaveOneWinner
+integration|erp.CommandRacesTest#twoRepublicationsOfTheSameVersionPublishOnce
 integration|erp.ContractTest#declaredResponsesAreTheOnesTheRoutesProduce
 integration|erp.ContractTest#directoryRequestsAndProjectedResponsesRemainDistinct
 integration|erp.ContractTest#openApiMatchesHandlers
+integration|erp.ConversionFlowTest#aProductWithoutPublishedVersionHasNothingToConvert
+integration|erp.ConversionFlowTest#aPublishedPartSheetIsChosenWithoutANewDraftOfThePart
+integration|erp.ConversionFlowTest#theConversionProposesAndThenCreatesOnlyDrafts
 integration|erp.DashboardChangesTest#catalogChangesWakeEveryFactoryOfTheGroupAndAdministrationChangesOnlyItsPlant
 integration|erp.DashboardChangesTest#changesWakeOnlyTheFactoryAfterCommittedWrites
-integration|erp.EngineeringTest#aCycleThroughStepMaterialsIsRefused
-integration|erp.EngineeringTest#aStepWithoutNameIsABadRequest
 integration|erp.EngineeringTest#administratorRemovesOnlyUnusedItems
 integration|erp.EngineeringTest#catalogChangesPublishOneFactPerRecordedChange
 integration|erp.EngineeringTest#httpErrorsAndReadiness
-integration|erp.EngineeringTest#legacyStepNamedAfterASectorStillPublishes
 integration|erp.EngineeringTest#materialCanBeClassifiedBeforeItHasAProductionSheet
 integration|erp.EngineeringTest#materialWithoutStockChangesUnitAndUnknownIdIsNotFound
 integration|erp.EngineeringTest#preservesPublishedVersions
-integration|erp.EngineeringTest#publishesStepsWithSectorParametersAndProductRoute
-integration|erp.EngineeringTest#refusesToPublishAStepWithoutAKnownSector
 integration|erp.EngineeringTest#rejectsInvalidCatalogsAndDrafts
 integration|erp.EngineeringTest#stockReadsRequestedVersion
 integration|erp.EngineeringTest#theGroupCatalogNeedsAuthorityInEveryPlantOfTheGroup
@@ -185,9 +200,13 @@ integration|erp.EntryIntegrityTest#malformedRequestsGetAFixedMessage
 integration|erp.EntryIntegrityTest#onlyAnAdministratorCorrectsTheOpeningAndTheReasonIsAudited
 integration|erp.EntryIntegrityTest#theReferencePriceComesFromTheChannelNotFromTheScreen
 integration|erp.FactDisciplineTest#factsNeedAWriteBeforeAndNoneAfter
-integration|erp.IndustrialCostingTest#costCountsStepTimesProductStepsAndStepMaterials
 integration|erp.IndustrialCostingTest#lastCostIsTheNewestStandingPurchaseOfEachMaterial
 integration|erp.IndustrialCostingTest#quotesFrozenVersionsUsingEffectiveWeightedPurchases
+integration|erp.ItemCostTest#aMissingRateOrAHiddenCostShowsNoValue
+integration|erp.ItemCostTest#aSubproductWithAPublishedSheetTakesNoTypedPrice
+integration|erp.ItemCostTest#theKitPricesThePaintedPlateByItsCalculatedCost
+integration|erp.ItemCostTest#thePaintedPlateCostsItsRawMaterialsAndItsPainting
+integration|erp.ItemCostTest#theSavedDraftShowsItsCostBeforePublishing
 integration|erp.ItemPhotoTest#stockReadersCanViewThePhotoWithoutEngineeringAccess
 integration|erp.ItemPhotoTest#storesReplacesAndRemovesPhotosWithoutChangingPublishedOrListResponses
 integration|erp.ItemPhotoTest#validatesContentBeforeSavingAndRequiresAStockItem
@@ -196,16 +215,50 @@ integration|erp.JourneyTest#scopedRoles
 integration|erp.JourneyTest#sectorAndSuspension
 integration|erp.JourneyTest#sectorGrantDoesNotAdvertisePlantManagement
 integration|erp.JourneyTest#teamWithoutThePeopleFieldIsEmpty
+integration|erp.MaterialPriceTest#aTypedPriceIsAuditedWithThePreviousValueAndARepeatChangesNothing
+integration|erp.MaterialPriceTest#competingEqualPricesAuditOnce
+integration|erp.MaterialPriceTest#onlyWhoSeesPricesChangesThem
+integration|erp.MaterialPriceTest#theOpeningCostBecomesATypedPriceOlderThanEveryPurchase
+integration|erp.MaterialPriceTest#thePriceInUseFollowsTheNewestOfTheLastPurchaseAndTheTypedPrice
+integration|erp.MaterialUseFlowTest#eachReportConsumesTheInputsOfItsStepFromTheReservation
+integration|erp.MaterialUseFlowTest#theLossAddsToTheShortageAndTheArrivalCoversIt
+integration|erp.MaterialUseFlowTest#theOperatorAdjustsTheAutomaticUseWithALeftoverOrALoss
+integration|erp.MaterialUseFlowTest#theOrderCopiesTheInputsOfEachPartWithTheirStep
+integration|erp.MaterialUseFlowTest#withoutReservationNorFreeBalanceTheReportIsRefusedWithWhatIsMissing
+integration|erp.OrderShortageFlowTest#releasingAnywayReservesWhatIsFreeAndShowsTheShortage
+integration|erp.OrderShortageFlowTest#theOrderNeedsTheCuttingPlateByWholeCut
+integration|erp.OrderShortageFlowTest#theOrderReleasedWithShortageReservesWhatArrivesOldestFirst
+integration|erp.OrderShortageFlowTest#theOrderShowsWhatIsRequiredAvailableAndMissing
+integration|erp.OutdatedProductsFlowTest#aRepublishedPartListsTheProductsThatFreezeTheOldSheetUntilEachIsRepublished
+integration|erp.PartCostTest#thePartsOfThePlanCostTheirShareOfThePaintedPlate
+integration|erp.PartSheetFlowTest#aPartSheetIsDraftedEditedAndPublishedOnce
+integration|erp.PartSheetFlowTest#anInputOfAPartSheetStaysInTheCatalog
+integration|erp.PartSheetFlowTest#onlyMaterialsOfTheRegistrationGoIntoThePart
+integration|erp.PartSheetFlowTest#theCompositionOfAPartIsItsLastPublishedSheetPerPiece
+integration|erp.PartSheetFlowTest#thePartIsNotAProductOfTheNewOrder
+integration|erp.PartSheetFlowTest#theProductReadingsDoNotShowAPartSheet
+integration|erp.PartStockTest#aPartDetailSplitsProducedAdjustedAndAssembled
+integration|erp.PartStockTest#historyIsPagedAndMarksReversals
+integration|erp.PartStockTest#listsEveryActivePartAndThoseWithStock
+integration|erp.PartStockTest#onlyAdministratorsMovePartsAndStockReadersSeeThem
+integration|erp.PartStockTest#replayingAMoveAnswersTheSameAndPublishesOnce
+integration|erp.PartStockTest#usedInKeepsOnlyTheLatestKitSheetOfActiveProducts
 integration|erp.PlatformCharacterizationTest#everyPooledConnectionReadsCommittedData
 integration|erp.PlatformCharacterizationTest#oneDemandsExactlyOneValueOrRow
 integration|erp.PlatformCharacterizationTest#theServerSwallowsAtMostOneMegabyteAndTrustsTheLocalProxyHeaders
 integration|erp.PlatformCharacterizationTest#unhandledErrorsAnswerWithTheirStatusAndWithoutTheExceptionMessage
+integration|erp.PortContractTest#aMaterialWithoutAccountHasNothingAvailable
 integration|erp.PortContractTest#aMaterialWithoutAccountIsNotStocked
+integration|erp.PortContractTest#aMaterialWithoutPurchaseNorTypedPriceHasNoPriceInUse
 integration|erp.PortContractTest#accountNamesAnswerNullForUnknownAccounts
+integration|erp.PortContractTest#anItemWithoutAPublishedSheetUsesNoMaterial
+integration|erp.PortContractTest#anOrderWithoutReservationIsLeftOutOfTheReserved
 integration|erp.PortContractTest#boardFinancesOmitOrdersWithoutValues
+integration|erp.PortContractTest#compositionsOmitItemsWithoutAPublishedSheet
 integration|erp.PortContractTest#externalBacklogIsZeroWithoutShipments
 integration|erp.PortContractTest#internalCostGateRefusesOrdersWithoutEstimate
-integration|erp.PortContractTest#openingCostsListOnlyCostedMaterials
+integration|erp.PortContractTest#noOrderWaitsForAMaterialInANewPlant
+integration|erp.PortContractTest#partsAreEmptyForANewPlant
 integration|erp.PortContractTest#pendingServicesAreEmptyWithoutLots
 integration|erp.PortContractTest#plantSectorsAreEmptyForANewPlant
 integration|erp.PortContractTest#plantSectorsCarryTheProductionStepMark
@@ -213,6 +266,10 @@ integration|erp.PortContractTest#purchasePricesListOnlyBoughtMaterials
 integration|erp.PortContractTest#salesChannelsRefuseUnknownChannels
 integration|erp.PortContractTest#stageLocatorAnswersEmptyForUnknownReports
 integration|erp.PortContractTest#trustedIssuersIgnoreUnknownIssuers
+integration|erp.ProductOfPartsFlowTest#aPartWithoutPublishedSheetOrInactiveRefusesThePublication
+integration|erp.ProductOfPartsFlowTest#theEditorPreviewsTheKitOfTheSavedDraft
+integration|erp.ProductOfPartsFlowTest#theKitOfThePlanCostsTheSameByItsPartsAndInTheSimulation
+integration|erp.ProductOfPartsFlowTest#thePublicationFreezesThePartSheetsAndProductionReadsTheKit
 integration|erp.ProductionOrderTest#assemblyChoicesReadTheReceivedKitsOfEveryOrderAtOnce
 integration|erp.ProductionOrderTest#backdatedKitDeliveryReconcilesDailySupplierStockBeforeRecognizingTheWholeLot
 integration|erp.ProductionOrderTest#cancellingAPartialSeparationPreservesUsedPiecesUntilRecount
@@ -234,6 +291,7 @@ integration|erp.ProductionOrderTest#costsUsePublishedTimesAndRoundAfterSumming
 integration|erp.ProductionOrderTest#currentDashboardExplainsStagesAndRollingMaterialShortages
 integration|erp.ProductionOrderTest#cuttingTheVillageConsumesTwelveWhitePlatesOnce
 integration|erp.ProductionOrderTest#dashboardAggregatesOnlyTheStagesVisibleInBothModules
+integration|erp.ProductionOrderTest#entriesRacingAReleaseCoverTheOldestShortageFirstWithoutOverReserving
 integration|erp.ProductionOrderTest#externalShipmentRejectsExcessAndConflictingReplays
 integration|erp.ProductionOrderTest#factoryCalendarIncludesLocalMidnightAndPreservesExplicitLegacyOffset
 integration|erp.ProductionOrderTest#filtersPurchasesAndCalculatesReplenishmentFromActualMovements
@@ -260,17 +318,12 @@ integration|erp.ProductionOrderTest#migratedPieceLotsRetainTheirOriginalLossAndS
 integration|erp.ProductionOrderTest#mixedKitLotsAndLocalReceiptsConsumeSeparatedPartsOnce
 integration|erp.ProductionOrderTest#operatorScopeProtectsKanbanReportsOrderAndPrintableRouting
 integration|erp.ProductionOrderTest#orderCommandsPublishEachFactOnceAndAuditReleaseAndClosure
-integration|erp.ProductionOrderTest#orderCopiesProductStepsAndSummedMaterials
-integration|erp.ProductionOrderTest#ordersCreatedWithTextStepsStillReportAndShowTheirStages
 integration|erp.ProductionOrderTest#outsourcingListReadsThePageOrdersAtOnce
-integration|erp.ProductionOrderTest#partHistoryIsPagedFilteredAndMarksReversals
 integration|erp.ProductionOrderTest#pieceMoveRefusesAReasonMadeOnlyOfInvisibleCharacters
 integration|erp.ProductionOrderTest#pieceMovementsProtectHeldStockAndTraceReversals
-integration|erp.ProductionOrderTest#pieceSectorOperatorCannotReportTheProductRoute
 integration|erp.ProductionOrderTest#plantGrantsCanBeChangedWithoutReplacingTheSession
 integration|erp.ProductionOrderTest#preservesSheetAndReplaysCreationAndRelease
 integration|erp.ProductionOrderTest#previewShowsVisibleAuthorsAndFinishedCardsOnlyAfterTheLastRealStep
-integration|erp.ProductionOrderTest#productRouteIsReportedByItsSectorAndBoundsTheKitsReceived
 integration|erp.ProductionOrderTest#purchaseHistorySearchesSuppliersWithUpTo100Characters
 integration|erp.ProductionOrderTest#purchaseQuantityIsAPositiveDecimalWithUpToSixPlaces
 integration|erp.ProductionOrderTest#purchaseReversalCannotTakeStockAlreadyReservedForAnOrder
@@ -281,12 +334,13 @@ integration|erp.ProductionOrderTest#rejectsInvalidConsumptionAndScopesStageRepor
 integration|erp.ProductionOrderTest#rejectsUnpublishedSheetsAndNonIntegralKitCounts
 integration|erp.ProductionOrderTest#rejectsUnrepresentableLotBeforeCreatingOrder
 integration|erp.ProductionOrderTest#releasesOneHundredKitsReservingThirtyOfOneHundredPlates
+integration|erp.ProductionOrderTest#releasingAnywayRacesAPlainReleaseWithoutOverReserving
 integration|erp.ProductionOrderTest#removingAnAuthorMarksOnlyTheirOwnHistoricalReports
 integration|erp.ProductionOrderTest#repeatedRecountsUseTheEffectiveRevisionAndPreserveHistory
 integration|erp.ProductionOrderTest#replenishmentCountsActualConsumptionInTheSelectedInterval
 integration|erp.ProductionOrderTest#replenishmentWithoutOffsetUsesTheFactoryCalendar
-integration|erp.ProductionOrderTest#reportHistoryNamesProductSteps
 integration|erp.ProductionOrderTest#reportsOnlyAvailablePiecesInTheirPublishedRoute
+integration|erp.ProductionOrderTest#reportsRacingForTheLastFreePlateNeverOverdraw
 integration|erp.ProductionOrderTest#returnedIntermediateCreditsSixExactlyOnceAndLossCreditsNothing
 integration|erp.ProductionOrderTest#returnsStayWithinEachDispatchAndOnlyGoodKitsCanBeSoldAgain
 integration|erp.ProductionOrderTest#returnsToSupplierLedgerLeaveFortyPiecesOutstanding
@@ -295,7 +349,6 @@ integration|erp.ProductionOrderTest#saleReducesOnlyFinishedStockAndReplayIsSafe
 integration|erp.ProductionOrderTest#salesLedgersOnlyAcceptNewRowsWithTheCorrectionMessage
 integration|erp.ProductionOrderTest#salesListEveryProductBalanceInOneRead
 integration|erp.ProductionOrderTest#scopedReadersCannotActOnForeignOrdersOrConsumeUnitWideStock
-integration|erp.ProductionOrderTest#sectorTeamReportsStepsNamedDifferentlyFromTheSector
 integration|erp.ProductionOrderTest#separationMovesSharedCapacityAndReceiptConsumesItOnce
 integration|erp.ProductionOrderTest#shiftDashboardLeavesACancelledSaleOutOfTheSoldKits
 integration|erp.ProductionOrderTest#shiftDashboardTracesReceivedKitsToTheirOrder
@@ -334,12 +387,8 @@ integration|erp.StockLedgerRegressionTest#protectedInternalLotsReconcileConsumpt
 integration|erp.StockLedgerRegressionTest#rollingReplenishmentUsesTheLast168HoursAtTheEvaluationInstant
 integration|erp.StockTest#checksPrecisionUnitAndHistoricalCatalog
 integration|erp.StockTest#competingConsumptionCannotOverdrawTheOrderReservation
-integration|erp.StockTest#competingEqualOpeningCostsAuditOnce
 integration|erp.StockTest#consumesOnlyTheReservationOfTheReportingOrder
 integration|erp.StockTest#isolatesPlantsAndLimitsStockGrants
-integration|erp.StockTest#openingCostIsSetAfterTheInventoryAndAuditedOnlyWhenItChanges
-integration|erp.StockTest#openingCostIsShownWithTheCostsFieldAndChangedOnlyByAdministrators
-integration|erp.StockTest#openingCostOfAMissingMaterialIsNotFound
 integration|erp.StockTest#opensOneHundredPlatesOnce
 integration|erp.StockTest#postingsPublishOneFactAndReplaysPublishNone
 integration|erp.StockTest#protectsPhysicalStockAlreadyReservedForOrders
@@ -347,6 +396,20 @@ integration|erp.StockTest#reconcilesReceiptsAndLinkedReversals
 integration|erp.StockTest#rejectsIncompatibleReservationsWithoutHoldingMaterial
 integration|erp.StockTest#serializesCompetingFirstMovements
 integration|erp.StockTest#serializesReservationAndReversalOfTheSameStock
+integration|erp.StockTest#thePriceInUseIsShownOnlyWithTheCostsField
+integration|erp.SubproductOrderFlowTest#theSubproductOrderEstimateComesFilledWithTheCalculatedCost
+integration|erp.SubproductOrderFlowTest#theSubproductOrderOpenedFromTheShortageCoversIt
+integration|erp.SubproductOrderFlowTest#theSubproductSheetOpensAnOrderThatProducesTheSubproduct
+integration|erp.SubproductSheetFlowTest#aRawMaterialOfAPublishedSubproductIsNotReclassified
+integration|erp.SubproductSheetFlowTest#aRawMaterialOfAPublishedSubproductIsNotTheOutputOfAProductSheet
+integration|erp.SubproductSheetFlowTest#aRawMaterialOfASubproductSheetStaysInTheCatalog
+integration|erp.SubproductSheetFlowTest#aSubproductReclassifiedAsRawKeepsItsSheetStoredButUnused
+integration|erp.SubproductSheetFlowTest#aSubproductSheetIsDraftedEditedAndPublishedOnce
+integration|erp.SubproductSheetFlowTest#onlyRawMaterialsOfTheRegistrationGoIntoTheSubproduct
+integration|erp.SubproductSheetFlowTest#theCompositionIsTheLastPublishedSubproductSheet
+integration|erp.SubproductSheetFlowTest#theProductSheetRoutesDoNotShowASubproductSheet
+integration|erp.SubproductSheetFlowTest#theProductionCatalogReadsTheSubproductSheetAsItsOwnOutput
+integration|erp.SubproductSheetFlowTest#theStockReadingsSeeTheSubproductSheetAsItsOwnOutput
 integration|erp.TenantIsolationTest#aSuspendedClientLosesAccessAtOnceAndComesBackWhenReactivated
 integration|erp.TenantIsolationTest#aTokenOfOneClientReachesNoPlantOfTheOther
 integration|erp.TenantIsolationTest#anAccountOnlyCountsWithTheIssuerOfItsOwnGroup
@@ -362,6 +425,8 @@ integration|erp.UnitFieldProjectionTest#aCustomLegacyGrantNeverMakesItsOwnerAnAd
 integration|erp.UnitFieldProjectionTest#operationalReadsRemainAvailableWithoutMoneyAndSectorGrantsDoNotExposePlantWideRecords
 integration|erp.UnitFieldProjectionTest#pricesCommissionsAndSimulationUseIndependentPermissions
 integration|erp.UnitFieldProjectionTest#receiptAndVendorLotKeepQuantitiesWhenTheirFinancialFieldsAreHidden
+integration|erp.UsedInFlowTest#aCycleThroughThePartSheetOfAnotherProductIsRefused
+integration|erp.UsedInFlowTest#eachMaterialListsTheSubproductsPartsAndProductsThatUseIt
 integration|erp.UserAdministrationTest#aLoginAlreadyUsedByAnotherAccountIsAConflict
 integration|erp.UserAdministrationTest#aTeamNameRepeatedInTheSectorIsAConflict
 integration|erp.UserAdministrationTest#aTeamReadsItsMembersInABatchAndLegacyMembersKeepTheirRules
@@ -389,10 +454,10 @@ integration|erp.UserAdministrationTest#teamInheritanceIndividualDenialPromotionR
 integration|erp.UserAdministrationTest#theDirectoryReadsEveryTeamWithItsRightsAndMembersAtOnce
 integration|erp.UserAdministrationTest#theEmailForPasswordRecoveryIsSavedChangedAndCleared
 integration|erp.UserAdministrationTest#theServerChoosesTheIdSoAKeyFromAnotherGroupRevealsNothing
+integration|erp.WorkbookCommercialTest#aTypedPricePricesAMaterialUntilANewerPurchase
 integration|erp.WorkbookCommercialTest#costOfIntermediateAndChannelPricesUseAllPricedMaterials
 integration|erp.WorkbookCommercialTest#laborUsesTheElevenLaserTimesOfTheUnassembledVariant
 integration|erp.WorkbookCommercialTest#lastSaleRowHasAValueAndEntersManagementOnDispatch
-integration|erp.WorkbookCommercialTest#openingCostPricesAMaterialUntilItsFirstPurchase
 integration|erp.WorkbookCommercialTest#partialExternalServiceHasAValueWhileTheContractAwaitsCompletion
 integration|erp.WorkbookCommercialTest#purchaseSummaryFilterAndWeightedCostMatchThePurchasedMaterial
 integration|erp.WorkbookOperationsTest#completingFiveSourceCardsMatchesTheRecalculatedBottleneckUntilASeparation
@@ -407,7 +472,9 @@ portrait|erp.portrait.HttpPortraitTest#readsAndDenialsMatchTheRecordedPortrait
 portrait|erp.portrait.PersonasTest#applicationRunsOnThePortraitClock
 portrait|erp.portrait.PersonasTest#everyPersonaReadsAStableContext
 portrait|erp.portrait.SystemPortraitTest#systemMatchesTheRecordedPortrait
+ui|tests/account-context.test.tsx#a releitura do contexto que não responde expira e a seguinte volta a valer
 ui|tests/catalog-feedback.test.tsx#a aba Matéria-prima abre o cadastro da Engenharia com o tipo certo
+ui|tests/catalog-feedback.test.tsx#a aba Peças abre o cadastro da Engenharia com o tipo certo
 ui|tests/catalog-feedback.test.tsx#a aba Produtos abre o cadastro da Engenharia com o tipo certo
 ui|tests/catalog-feedback.test.tsx#a aba Subprodutos abre o cadastro da Engenharia com o tipo certo
 ui|tests/catalog-feedback.test.tsx#a falha ao ler o catálogo aparece no aviso da página, e Fechar cadastros recolhe o painel
@@ -417,13 +484,18 @@ ui|tests/catalog-feedback.test.tsx#confirma o cadastro novo e a alteração dent
 ui|tests/catalog-feedback.test.tsx#depois do cadastro o estoque abre a aba do item gravado ({ kind: 'material', value: [Object] })
 ui|tests/catalog-feedback.test.tsx#depois do cadastro o estoque abre a aba do item gravado ({ kind: 'product', value: {} })
 ui|tests/catalog-feedback.test.tsx#depois do cadastro o estoque abre a aba do item gravado ({ kind: 'unit', value: {} })
+ui|tests/catalog-feedback.test.tsx#em branco o preço fica como está em Compras, e quem não altera preços não vê o campo
 ui|tests/catalog-feedback.test.tsx#excluído pelo cadastro do estoque, o material sai do menu de materiais
 ui|tests/catalog-feedback.test.tsx#mostra o erro do servidor no painel e mantém o que foi digitado
 ui|tests/catalog-feedback.test.tsx#o + ao lado da unidade cadastra a unidade nova e já a escolhe no material
 ui|tests/catalog-feedback.test.tsx#o administrador confirma a exclusão, e Manter cadastro desiste sem chamar o servidor
 ui|tests/catalog-feedback.test.tsx#o cadastro do estoque avisa quando o catálogo não carrega
 ui|tests/catalog-feedback.test.tsx#o estoque relê a lista e abre o material cadastrado
+ui|tests/catalog-feedback.test.tsx#o preço por unidade vai para Compras na fábrica em uso, depois de salvar a matéria-prima
+ui|tests/catalog-feedback.test.tsx#o subproduto com ficha publicada não leva preço no cadastro: o aviso diz que o custo é calculado pela ficha
 ui|tests/catalog-feedback.test.tsx#quem só consulta o estoque não vê o botão de cadastro
+ui|tests/catalog-feedback.test.tsx#se Compras recusa o preço, o painel avisa que o cadastro foi salvo sem ele
+ui|tests/catalog-feedback.test.tsx#se a compra do mesmo dia continua valendo, o cadastro diz isso junto com o salvo
 ui|tests/catalog-feedback.test.tsx#só o administrador vê Excluir cadastro
 ui|tests/channel-pricing.test.tsx#a gestão salva o R$/hora, que volta preenchido ao reabrir o produto com o ponto virando vírgula
 ui|tests/channel-pricing.test.tsx#cadastro com resposta perdida pode ser reenviado usando o mesmo ID
@@ -466,6 +538,12 @@ ui|tests/domain-access.test.ts#regras de acesso > applyRule substitui só a regr
 ui|tests/domain-access.test.ts#regras de acesso > isAllowed usa a exceção da mesma permissão e setor, senão a base
 ui|tests/domain-access.test.ts#regras de acesso > setAllowed grava só a diferença para a base
 ui|tests/domain-access.test.ts#rótulo da ação ou a própria chave
+ui|tests/domain-conversion.test.ts#conversão para as fichas das peças > a ficha publicada da peça vem primeiro e é o padrão; escolhida, a peça fica fora do pedido e não ganha rascunho
+ui|tests/domain-conversion.test.ts#conversão para as fichas das peças > começa pelo roteiro desta ficha em cada peça, sem insumos, com todos os itens mantidos diretos
+ui|tests/domain-conversion.test.ts#conversão para as fichas das peças > escolher outro roteiro troca o roteiro e mantém os insumos; o insumo da etapa que saiu volta ao padrão
+ui|tests/domain-conversion.test.ts#conversão para as fichas das peças > o item direto fica no produto ou vai para as peças, sem repetir
+ui|tests/domain-conversion.test.ts#conversão para as fichas das peças > o pedido leva a ficha de cada peça pelo id e os itens mantidos; a recusa do editor diz de qual peça é
+ui|tests/domain-conversion.test.ts#conversão para as fichas das peças > os roteiros lado a lado: o desta ficha e os de outros produtos, com etapas, minutos e corte
 ui|tests/domain-costs.test.ts#arredondamento > as contas de dinheiro das telas moram no @erp/shared
 ui|tests/domain-costs.test.ts#arredondamento > percentageOf com resultados positivos, nulos e negativos
 ui|tests/domain-costs.test.ts#arredondamento > portion arredonda ao centavo mais próximo, meio centavo para cima
@@ -509,18 +587,16 @@ ui|tests/domain-dashboard.test.ts#indicadores > plural simples
 ui|tests/domain-dashboard.test.ts#indicadores > totais em centavos ou inteiros
 ui|tests/domain-engineering.test.ts#catálogo > a classificação só acompanha materiais
 ui|tests/domain-engineering.test.ts#catálogo > busca por código e nome sem diferenciar maiúsculas
-ui|tests/domain-engineering.test.ts#catálogo > destinos de produção exigem material ativo com unidade ativa
 ui|tests/domain-engineering.test.ts#catálogo > itens por tipo do formulário
 ui|tests/domain-engineering.test.ts#catálogo > rótulos, tipos e valores iniciais
 ui|tests/domain-engineering.test.ts#corte > capacidade do corte
 ui|tests/domain-engineering.test.ts#corte > etapa de corte pelo nome ou a primeira do roteiro
 ui|tests/domain-engineering.test.ts#corte > minutos por kit só na etapa de corte com rendimento e tempo
-ui|tests/domain-engineering.test.ts#ficha técnica > a ficha só publica com o setor de cada etapa, das peças e do produto
-ui|tests/domain-engineering.test.ts#ficha técnica > com parâmetros de corte, os minutos antigos da etapa de corte ficam de fora, como no servidor
-ui|tests/domain-engineering.test.ts#ficha técnica > editor volta agrupado por tipo com decimais exatos e o roteiro do produto
-ui|tests/domain-engineering.test.ts#ficha técnica > ficha publicada vira editor com peças por placa e etapas em registro
-ui|tests/domain-engineering.test.ts#ficha técnica > material repetido entre etapas soma no total previsto
-ui|tests/domain-engineering.test.ts#ficha técnica > normaliza etapas antigas, leva o tempo para parâmetro e acha o setor pelo nome
+ui|tests/domain-engineering.test.ts#ficha técnica > a linha sem roteiro segue a ficha da peça; a antiga que perde as etapas também
+ui|tests/domain-engineering.test.ts#ficha técnica > editor volta agrupado por tipo com decimais exatos
+ui|tests/domain-engineering.test.ts#ficha técnica > ficha publicada vira editor com peças por placa
+ui|tests/domain-engineering.test.ts#ficha técnica > o roteiro e o corte da peça vêm da ficha congelada na versão ou, no formato antigo, da linha
+ui|tests/domain-engineering.test.ts#ficha técnica > trocar etapas descarta minutos de etapas removidas
 ui|tests/domain-engineering.test.ts#ficha técnica > valores iniciais
 ui|tests/domain-engineering.test.ts#plano do laser > cortes completos por peça e minutos totais
 ui|tests/domain-engineering.test.ts#plano do laser > lote válido entre 1 e o maior inteiro do contrato
@@ -550,8 +626,15 @@ ui|tests/domain-operations.test.ts#plural > singular só para um
 ui|tests/domain-operations.test.ts#remessas > rótulos e serviços
 ui|tests/domain-operations.test.ts#remessas > texto do pagamento
 ui|tests/domain-operations.test.ts#remessas > totais, perdas e conclusão
+ui|tests/domain-part.test.ts#ficha da peça no editor > Consumido em, sem escolha, é a etapa de corte para a placa e a primeira etapa para os demais
+ui|tests/domain-part.test.ts#ficha da peça no editor > abre a versão publicada com a quantidade por peça em texto e a placa sem quantidade
+ui|tests/domain-part.test.ts#ficha da peça no editor > começa com um insumo em branco e sem etapas, com o roteiro de uma peça
+ui|tests/domain-part.test.ts#ficha da peça no editor > envia a quantidade por peça como número JSON exato; a placa vai sem quantidade e o padrão sem etapa
+ui|tests/domain-part.test.ts#ficha da peça no editor > recusa a quantidade por peça fora do formato antes de enviar
+ui|tests/domain-part.test.ts#ficha da peça no editor > tirar do roteiro a etapa escolhida em Consumido em volta o insumo ao padrão
+ui|tests/domain-production.test.ts#OS de subproduto pela falta (composição, 6.3) > a Nova OS abre com a última versão e a quantidade; sem ficha, em branco
+ui|tests/domain-production.test.ts#OS de subproduto pela falta (composição, 6.3) > só a falta de um subproduto com ficha vira OS, pela quantidade inteira para cima
 ui|tests/domain-production.test.ts#execução > material consumido na unidade da reserva
-ui|tests/domain-production.test.ts#execução > material previsto do cartão segue a quantidade do cartão
 ui|tests/domain-production.test.ts#execução > número da OS e peças no lote
 ui|tests/domain-production.test.ts#execução > percentual truncado da etapa
 ui|tests/domain-production.test.ts#intenção de apontamento > perda e consumo voltam como foram guardados
@@ -582,26 +665,48 @@ ui|tests/domain-production.test.ts#intenção de criar OS > rejeita produto inv�
 ui|tests/domain-production.test.ts#intenção de criar OS > rejeita quantidade zero
 ui|tests/domain-production.test.ts#intenção de criar OS > rejeita versão zero
 ui|tests/domain-production.test.ts#kanban > chave da raia
-ui|tests/domain-production.test.ts#kanban > raias do produto vêm depois das peças mesmo com o mesmo nome
 ui|tests/domain-production.test.ts#kanban > raias por etapa e concluídos pela última etapa do roteiro inteiro
 ui|tests/domain-production.test.ts#ordem de produção > produtos pela versão mais recente e revisões da mais nova para a mais antiga
 ui|tests/domain-production.test.ts#ordem de produção > rótulos e unidade do lote
 ui|tests/domain-production.test.ts#ordem de produção > texto da liberação
 ui|tests/domain-production.test.ts#ordem de produção > título da liberação
+ui|tests/domain-subproduct.test.ts#custo por unidade > diz o que falta para calcular, preços antes das etapas
+ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > abre a versão publicada com quantidades e minutos em texto
+ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > começa com uma matéria-prima em branco e sem etapas
+ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > envia quantidade e minutos como número JSON exato; a etapa sem minutos fica de fora e conta zero
+ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > recusa quantidade ou minutos fora do formato antes de enviar
+ui|tests/domain-subproduct.test.ts#ficha do subproduto no editor > tirar uma etapa do roteiro descarta os minutos dela
+ui|tests/engineering-conversion.test.tsx#a conversão mostra os roteiros lado a lado, leva os itens diretos à escolha e cria só os rascunhos
+ui|tests/engineering-conversion.test.tsx#a conversão mostra que está consultando enquanto a proposta não chega
+ui|tests/engineering-conversion.test.tsx#a peça com ficha publicada usa essa ficha por padrão, sem rascunho; criar rascunho novo é escolha explícita
+ui|tests/engineering-conversion.test.tsx#a quantidade inválida não sai da tela e a recusa diz de qual peça é; cancelar volta à ficha
+ui|tests/engineering-conversion.test.tsx#quem não edita fichas não vê a conversão
+ui|tests/engineering-conversion.test.tsx#só converte a última versão do formato antigo, e só quem edita fichas
 ui|tests/engineering-draft.test.tsx#o rascunho esquecido pode ser excluído depois de confirmar
 ui|tests/engineering-draft.test.tsx#o rascunho salvo volta depois de recarregar e continua na mesma revisão
 ui|tests/engineering-draft.test.tsx#quem não edita fichas não consulta o rascunho
 ui|tests/engineering-editor.test.tsx#Cadastrar peça traz o painel de cadastros até quem clicou, já no tipo peça
-ui|tests/engineering-editor.test.tsx#Excluir etapa tira a etapa digitada errada do roteiro e da tela
-ui|tests/engineering-editor.test.tsx#a etapa nova pede setor e a ficha só publica com setor
+ui|tests/engineering-editor.test.tsx#a composição não tem destino da produção: a ficha antiga com destino vira rascunho sem ele (composição, 6.4)
+ui|tests/engineering-editor.test.tsx#a etapa nova digitada numa linha antiga vira opção nas outras linhas antigas
+ui|tests/engineering-editor.test.tsx#a linha antiga reordena o roteiro arrastando e pelo teclado e deriva o tempo do corte
+ui|tests/engineering-editor.test.tsx#a peça nova leva só a peça e a quantidade por kit; a linha antiga sem etapas passa a seguir a ficha da peça
 ui|tests/engineering-editor.test.tsx#adiciona o item ao fim da composição mista e permite trocar seu tipo no lugar
 ui|tests/engineering-editor.test.tsx#cancelar Novo fecha o cadastro e mantém as alterações da composição
 ui|tests/engineering-editor.test.tsx#cancelar a composição volta à publicação e preserva somente o rascunho salvo
 ui|tests/engineering-editor.test.tsx#cancelar a primeira composição permite recomeçar no mesmo produto
 ui|tests/engineering-editor.test.tsx#classifica um material já cadastrado como subproduto
-ui|tests/engineering-editor.test.tsx#inclui parâmetros de tempo, material e informativo e envia no rascunho
-ui|tests/engineering-editor.test.tsx#o roteiro do produto aceita Limpeza e Embalagem depois das peças
-ui|tests/engineering-editor.test.tsx#o setor gravado fora da lista aparece no cartão como está no estado
+ui|tests/engineering-editor.test.tsx#com peça sem ficha publicada, o custo do kit fica fora da tela até publicar a ficha
+ui|tests/engineering-editor.test.tsx#o rascunho salvo mostra os materiais e os minutos do kit calculados e o custo do kit
+ui|tests/engineering-editor.test.tsx#o roteiro da linha antiga oferece os setores-etapa da fábrica e inclui etapa nova sem enviar a ficha
+ui|tests/engineering-part.test.tsx#a etapa nova digitada numa peça vira opção na outra; tirá-la do roteiro volta o insumo ao padrão
+ui|tests/engineering-part.test.tsx#a ficha da peça leva subproduto e matéria-prima, com Consumido em e a placa do corte, e grava a publicação
+ui|tests/engineering-part.test.tsx#a peça republicada lista os produtos que usam a ficha anterior e publica a nova versão de cada um
+ui|tests/engineering-part.test.tsx#a versão publicada mostra os insumos, onde são consumidos e o custo por peça
+ui|tests/engineering-part.test.tsx#quem não publica fichas vê os produtos desatualizados sem o botão
+ui|tests/engineering-subproduct.test.tsx#a ficha do subproduto leva só matéria-prima, as etapas com minutos, e grava rascunho e publicação
+ui|tests/engineering-subproduct.test.tsx#a versão publicada mostra a composição e o custo por unidade a quem vê custos
+ui|tests/engineering-subproduct.test.tsx#o rascunho salvo mostra o custo antes de publicar; sem o campo de custos o bloco some
+ui|tests/engineering-subproduct.test.tsx#quem não abre Custos não consulta o custo calculado
 ui|tests/factory-dashboard.test.tsx#etapa formata a quantidade inteira das três ordens sem arredondar as últimas peças
 ui|tests/factory-dashboard.test.tsx#operador vê etapas e uma falha pode ser recuperada sem apresentar saldo zero
 ui|tests/factory-dashboard.test.tsx#reabre expedição, liberação e compra estornada e recupera a consulta da Gestão
@@ -626,21 +731,25 @@ ui|tests/industrial.test.tsx#custos exigem taxas por etapa e identificam materia
 ui|tests/industrial.test.tsx#ficha aberta pelo painel simula, separa componentes pela OS e libera o restante
 ui|tests/industrial.test.tsx#lançamento retoma a mesma chave após perder resposta e descarta rejeição definitiva
 ui|tests/industrial.test.tsx#mostra módulos liberados no menu do posto
+ui|tests/industrial.test.tsx#o subproduto com ficha publicada entra pelo custo calculado; o indeterminado diz o que falta
 ui|tests/industrial.test.tsx#painel filtra datas, abre origem e só exibe áreas autorizadas
-ui|tests/industrial.test.tsx#planejamento exige OS para simular, explica o movimento e mostra a reposição antes do resumo
-ui|tests/industrial.test.tsx#planejamento mostra o gargalo, movimenta peças, estorna e simula reposição
+ui|tests/industrial.test.tsx#planejamento exige OS para simular e mostra a reposição antes do resumo
+ui|tests/industrial.test.tsx#planejamento mostra o gargalo e simula reposição
 ui|tests/industrial.test.tsx#reposição recupera a consulta e mostra saldo acima do consumo
 ui|tests/industrial.test.tsx#resumo de reposição atualiza quando a primeira baixa sai da janela sem outra operação
 ui|tests/industrial.test.tsx#só o administrador corrige o inventário inicial de kits, com motivo
 ui|tests/industrial.test.tsx#terceiros exibem remessa parcial e lançam o retorno
 ui|tests/industrial.test.tsx#terceiros somam as perdas do lote e mostram datas no formato brasileiro
 ui|tests/industrial.test.tsx#vendas abre inventário inicial e filtra o histórico
+ui|tests/intermediate-cost.test.tsx#a OS de subproduto traz a estimativa preenchida com o custo calculado da ficha
 ui|tests/intermediate-cost.test.tsx#o administrador corrige a estimativa da OS aberta, com motivo
 ui|tests/intermediate-cost.test.tsx#sem administração, ou com a OS encerrada, a correção da estimativa não aparece
 ui|tests/item-photo.test.tsx#a foto salva que não carrega oferece Tentar novamente e aparece na nova consulta
 ui|tests/item-photo.test.tsx#descarta a leitura com erro sem reenviar a seleção anterior
 ui|tests/item-photo.test.tsx#mostra a foto, preserva ao salvar dados e remove somente por ação explícita
 ui|tests/item-photo.test.tsx#valida formato e tamanho e envia a nova foto junto com o cadastro
+ui|tests/kanban.test.tsx#UI-KAN OS antiga sem baixa automática não oferece a sobra
+ui|tests/kanban.test.tsx#UI-KAN ajuste de sobra envia a quantidade negativa
 ui|tests/kanban.test.tsx#UI-KAN corte da Casinha Branca consome 12 placas e libera peças para limpeza
 ui|tests/kanban.test.tsx#a perda de acesso à etapa entre a lista e o detalhe permite voltar ao quadro
 ui|tests/kanban.test.tsx#a perda de acesso à peça entre a lista e o detalhe permite voltar ao quadro
@@ -651,8 +760,6 @@ ui|tests/kanban.test.tsx#campos liberados da etapa aparecem no cartão e no deta
 ui|tests/kanban.test.tsx#consulta permite filtrar o quadro e abrir o histórico das peças concluídas
 ui|tests/kanban.test.tsx#duas peças no mesmo corte compartilham a coluna e um envio pendente identifica a etapa original
 ui|tests/kanban.test.tsx#ligação entre OS e quadro preserva a seleção e mostra as reservas após consumo
-ui|tests/kanban.test.tsx#o apontamento mostra tempo, material previsto e informativos da etapa
-ui|tests/kanban.test.tsx#o cartão do produto mostra o nome do produto
 ui|tests/kanban.test.tsx#o histórico de apontamentos fica oculto para quem só aponta
 ui|tests/kanban.test.tsx#quem administra os acessos consulta o histórico de apontamentos com pessoa e perdas
 ui|tests/kanban.test.tsx#uma confirmação perdida pode ser recuperada após recarregar e reenviar a mesma chave
@@ -660,6 +767,7 @@ ui|tests/kanban.test.tsx#valida quantidade e consumo, atualiza saldos recusados 
 ui|tests/laser.test.tsx#arredonda cada peça para cortes inteiros antes de somar os minutos
 ui|tests/laser.test.tsx#contabiliza somente as operações de corte do roteiro
 ui|tests/laser.test.tsx#explica parâmetros incompletos e lote inválido
+ui|tests/laser.test.tsx#lê o corte da peça congelado na versão ao lado da linha antiga, que traz o próprio corte
 ui|tests/laser.test.tsx#recalcula cortes inteiros por peça nos limites de fichas atuais e antigas
 ui|tests/lint-rules.test.ts#lint do front > não deixa comentário calar uma regra
 ui|tests/lint-rules.test.ts#lint do front > reprova conta de dinheiro fora de @erp/shared
@@ -669,6 +777,8 @@ ui|tests/lint-rules.test.ts#lint do front > reprova o ! de não nulo também em 
 ui|tests/lint-rules.test.ts#lint do front > reprova soma, desconto e texto de dinheiro montados fora de @erp/shared
 ui|tests/material-preview.test.tsx#abre e corrige o arquivo de prévia
 ui|tests/material-preview.test.tsx#prévia de materiais por linha
+ui|tests/material-totals.test.tsx#a OS antiga mostra só o consumo apontado
+ui|tests/material-totals.test.tsx#a OS mostra a baixa automática e o ajuste em separado
 ui|tests/new-unit-dialog.test.tsx#Esc tira o foco do ⓘ da família, e as outras teclas não
 ui|tests/new-unit-dialog.test.tsx#no modo estrito a janela abre uma vez só e, sem unidades, diz que não há nenhuma
 ui|tests/new-unit-dialog.test.tsx#o erro do servidor fica na janela e Cancelar fecha sem escolher unidade
@@ -679,14 +789,16 @@ ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > D5: depend�
 ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > aceita o grafo válido
 ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > o contexto exporta só o index.ts, com o nome da pasta
 ui|tests/package-graph.test.ts#pacotes do front > seguem D1 a D5
+ui|tests/production-intents.test.ts#apontamento offline aceita ajuste de sobra negativo
 ui|tests/production-intents.test.ts#apontamento offline aceita só perda e recusa contagens vazias ou negativas
 ui|tests/production.test.tsx#UI-OS conferir 30 kits e retomar a entrada após perder a resposta
 ui|tests/production.test.tsx#UI-OS criar e liberar a ordem de 100 kits confirma a reserva de 30 placas
 ui|tests/production.test.tsx#UI-OS recupera a consulta e atualiza o saldo após recusar um lote
-ui|tests/production.test.tsx#a OS impressa lista o roteiro do produto depois das peças
+ui|tests/production.test.tsx#a OS sem saldo mostra o necessário, o disponível e a falta, também antes de criar
 ui|tests/production.test.tsx#a correção da conferência e a fila de divergências só aparecem a quem corrige na unidade inteira
 ui|tests/production.test.tsx#a fila de divergências abre a OS correspondente
 ui|tests/production.test.tsx#a impressão de uma OS setorial usa apenas seu roteiro e omite os totais de materiais da unidade
+ui|tests/production.test.tsx#a liberação recusada por falta oferece liberar mesmo assim e a OS mostra a falta
 ui|tests/production.test.tsx#consulta a diferença do custeio no encerramento da produção conferida
 ui|tests/production.test.tsx#criação rejeitada libera a correção dos dados para uma nova tentativa
 ui|tests/production.test.tsx#dois acionamentos antes da resposta enviam uma só criação e liberação
@@ -698,8 +810,13 @@ ui|tests/production.test.tsx#ordem consultada usa a ficha da criação e separa 
 ui|tests/production.test.tsx#ordem sem matéria-prima informa que a ficha dispensa reserva
 ui|tests/production.test.tsx#recupera a criação após perda de resposta usando a mesma chave e os mesmos dados
 ui|tests/production.test.tsx#registra a estimativa do custeio, confere 58 placas e registra a avaria
+ui|tests/purchases-summary.test.tsx#Alterar preço grava o preço digitado em reais e relê o preço em uso
+ui|tests/purchases-summary.test.tsx#Alterar preço mostra a recusa do servidor
 ui|tests/purchases-summary.test.tsx#o resumo de compras espera a digitação do fornecedor, como a lista
 ui|tests/purchases-summary.test.tsx#o resumo de compras mostra último preço e custo médio em reais
+ui|tests/purchases-summary.test.tsx#o resumo mostra o preço em uso com a origem; sem o campo de preços, não mostra preço nenhum
+ui|tests/purchases-summary.test.tsx#o subproduto com ficha publicada tem o custo calculado: Compras não mostra preço em uso nem oferece alterar
+ui|tests/purchases-summary.test.tsx#se a compra do mesmo dia continua valendo, Alterar preço diz isso em vez de só confirmar
 ui|tests/purchases.test.tsx#a compra com resposta perdida é reenviada com a mesma chave e os mesmos dados
 ui|tests/purchases.test.tsx#o histórico de compras anda para as mais antigas pelo cursor e volta às mais recentes
 ui|tests/reload-tab.test.tsx#clicar de novo na aba aberta recarrega a tela sem perguntar quando nada foi alterado
@@ -734,8 +851,13 @@ ui|tests/shared.test.tsx#dinheiro preserva centavos além do inteiro seguro
 ui|tests/shared.test.tsx#formatos e chaves > chave pelo conteúdo numera as repetições
 ui|tests/shared.test.tsx#formatos e chaves > quantidade agrupa milhares e corta zeros finais
 ui|tests/shared.test.tsx#o pedido nunca sai de /api/ na própria origem
+ui|tests/shared.test.tsx#preço em uso > ao salvar, diz quando a compra continua valendo no lugar do preço digitado
+ui|tests/shared.test.tsx#preço em uso > mostra reais por unidade e a origem: a compra, na data dela, ou o digitado, no dia em que foi digitado
+ui|tests/shared.test.tsx#preço em uso > o subproduto com ficha publicada não tem preço em Compras: o custo é calculado pela ficha
+ui|tests/shared.test.tsx#preço em uso > sem compra nem preço digitado, diz que não há preço
 ui|tests/shared.test.tsx#refresh mantém o valor na tela até a nova leitura; reload volta a consultar
 ui|tests/shared.test.tsx#rotas na URL > ida e volta de { page: 'kanban', stage: '#finished' }
+ui|tests/shared.test.tsx#rotas na URL > ida e volta de { page: 'newOrder', …(2) }
 ui|tests/shared.test.tsx#rotas na URL > ida e volta de { page: 'order', orderId: 'os/1' }
 ui|tests/shared.test.tsx#rotas na URL > ida e volta de { page: 'planning', …(2) }
 ui|tests/shared.test.tsx#rotas na URL > ida e volta de { page: 'sales', saleId: 's', …(1) }
@@ -746,24 +868,29 @@ ui|tests/shift-navigation.test.tsx#compra aberta pelo painel mantém a origem, p
 ui|tests/shift-navigation.test.tsx#painel com acesso parcial abre a compra histórica e distingue uma entrega singular
 ui|tests/shift-navigation.test.tsx#produção interna identifica a OS, a conferência e a pessoa no extrato do intermediário
 ui|tests/stock.test.tsx#UI-EST abrir 100 placas atualiza os saldos e o extrato do material
-ui|tests/stock.test.tsx#as três abas funcionam mesmo quando uma categoria está vazia ou indisponível
-ui|tests/stock.test.tsx#atalho para subproduto abre a aba correta, sua foto, um saldo e os produtos pai
+ui|tests/stock.test.tsx#aba Peças filtra pelo produto e mostra em estoque, reservadas e livres
+ui|tests/stock.test.tsx#aba Peças pede de novo a lista e o detalhe que falharam
+ui|tests/stock.test.tsx#administrador lança e estorna peças; quem não é administrador só consulta
+ui|tests/stock.test.tsx#as quatro abas funcionam mesmo quando uma categoria está vazia ou indisponível
+ui|tests/stock.test.tsx#atalho para subproduto abre a aba correta, sua foto, um saldo e onde ele é usado
 ui|tests/stock.test.tsx#conflito descarta a tentativa recusada e consulta o saldo atualizado
 ui|tests/stock.test.tsx#consulta sem concessão de escrita preserva casas decimais e ignora leitura atrasada
 ui|tests/stock.test.tsx#consumo no corte mostra a baixa e protege o vínculo com a OS
-ui|tests/stock.test.tsx#custo do inventário inicial mostra a recusa do servidor e, sem custo, 'não informado' para quem só consulta
-ui|tests/stock.test.tsx#custo do inventário inicial some sem o campo de custos e é só leitura para quem não é administrador
-ui|tests/stock.test.tsx#custo do inventário inicial é salvo em reais e volta com duas casas
 ui|tests/stock.test.tsx#encerramento identifica a OS e a quantidade liberada no extrato
 ui|tests/stock.test.tsx#entrada decimal e estorno confirmado conservam valor e origem
 ui|tests/stock.test.tsx#erro de consulta permite nova tentativa e trata lista vazia ou material inativo
 ui|tests/stock.test.tsx#extrato anda pelas páginas antigas e um lançamento volta para a mais recente
+ui|tests/stock.test.tsx#histórico da peça anda pelas páginas e volta à mais recente
 ui|tests/stock.test.tsx#mostra a conferência, a OS e o responsável pela entrada de produção interna
 ui|tests/stock.test.tsx#o item recém-cadastrado abre na aba da sua categoria
+ui|tests/stock.test.tsx#o preço em uso de Compras aparece só para leitura a quem vê os custos do Estoque
+ui|tests/stock.test.tsx#o subproduto com ficha publicada não mostra o preço de Compras: o custo é calculado pela ficha
 ui|tests/stock.test.tsx#permite reler separadamente o saldo do produto e sua foto
 ui|tests/stock.test.tsx#recuperação por extrato reconhece entrada já registrada pelo servidor
 ui|tests/stock.test.tsx#uma resposta antiga de abertura preserva o reenvio pendente de uma entrada posterior
 ui|tests/stock.test.tsx#uma resposta perdida conserva a intenção após recarregar, incluindo o estorno
+ui|tests/subproduct-order.test.tsx#a OS em rascunho oferece a OS de subproduto pela falta; sem criar OS, o atalho não aparece
+ui|tests/subproduct-order.test.tsx#a OS liberada com falta da placa pintada cria a OS de subproduto com a falta arredondada para cima
 ui|tests/tenant.test.ts#endereço sem empresa não inicia login, e falha da API não vira empresa
 ui|tests/tenant.test.ts#o endereço leva à empresa e ao realm do seu login
 ui|tests/ui.test.tsx#Estoque e Ordens de produção seguem a ação antiga na unidade legada e a do perfil na gerenciada
@@ -846,9 +973,27 @@ unit|erp.AuthorityTest#storedKeysResolveAndAnUnknownOneIsCorruptData
 unit|erp.AuthorityTest#theWorkstationShowsAdvertisedActionsOrTheLegacyOnesWithAdministration
 unit|erp.AuthorityTest#unitFlagsDoNotAdvertiseDashboardFieldsHiddenInAnySector
 unit|erp.AuthorityTest#withoutASectorTheGrantMustReachTheWholePlant
+unit|erp.ConversionTest#aDistributedItemMustGoIntoSomePart
+unit|erp.ConversionTest#aLegacyCutByPiecesPerCutBecomesTheMinutesOfTheCuttingStep
+unit|erp.ConversionTest#aPartWithAPublishedSheetIsOfferedAndUsedWithoutANewDraft
+unit|erp.ConversionTest#aRoutedLineBecomesAPartSheetWithTheMinutesPerPiece
+unit|erp.ConversionTest#eachPartSheetIsCheckedAndTheRefusalNamesThePart
+unit|erp.ConversionTest#onlyARoutedProductIsConvertedAndEveryRoutedPartGetsASheet
+unit|erp.ConversionTest#theConvertedSheetPointsEachRoutedLineToThePartSheetAndKeepsTheChosenDirectItems
+unit|erp.ConversionTest#theProposalShowsTheRoutedPartsTheOtherRoutesAndTheDirectItems
+unit|erp.CostRollupTest#aMissingPriceLeavesTheCostIndeterminateNeverZero
+unit|erp.CostRollupTest#aMissingRateLeavesTheCostIndeterminateNeverZero
+unit|erp.CostRollupTest#aPartCostsItsShareOfTheSubproductAtTheCalculatedCost
+unit|erp.CostRollupTest#aRawMaterialOfThePartEntersAtItsPrice
+unit|erp.CostRollupTest#anIndeterminateSubproductLeavesThePartIndeterminate
+unit|erp.CostRollupTest#laborIsTheMinutesAtTheStageRate
+unit|erp.CostRollupTest#theCostKeepsFullPrecisionUntilTheOutput
+unit|erp.CostRollupTest#theKitPricesASubproductByItsCalculatedCost
+unit|erp.CostRollupTest#thePaintedPlateCostsFortyFourReaisAndTenCents
+unit|erp.CostRollupTest#thePriceMethodIsTheSimulationOne
+unit|erp.CostRollupTest#theSubproductGoesUpWithFullPrecision
 unit|erp.CostRulesTest#aBasePriceIsPositiveUpToTheCap
 unit|erp.CostRulesTest#aProductListingOverridesThePlantChannelAndTheBasePriceFillsTheGap
-unit|erp.CostRulesTest#aPurchasePricesTheMaterialBeforeItsOpeningCost
 unit|erp.CostRulesTest#channelChangesValidateNameAndRatesBeforeSaving
 unit|erp.CostRulesTest#channelPercentagesTakeUpToSixDecimals
 unit|erp.CostRulesTest#hiddenFieldsLeaveOnlyTheRecipe
@@ -872,10 +1017,10 @@ unit|erp.DirectoryIdentityTest#directoryFailuresKeepTheirMeaningAndNeverAcceptAn
 unit|erp.DirectoryIdentityTest#eachClientIsAdministeredInItsOwnRealmWithItsOwnSecret
 unit|erp.DirectoryIdentityTest#firstLoginRequiresAPasswordChangeAndRetriesDoNotClaimExistingUsers
 unit|erp.DomainJsonContractTest#domainJsonMatchesTheRecordedContract
+unit|erp.EngineeringRulesTest#aRawMaterialOfAPublishedSubproductIsNotReclassified
 unit|erp.EngineeringRulesTest#aRemovedAuthorKeepsTheRecordedName
 unit|erp.EngineeringRulesTest#aRepeatedCodeIsAConflict
 unit|erp.EngineeringRulesTest#aSheetNamesItsReferencesAndThePickChecksTheKind
-unit|erp.EngineeringRulesTest#aStepIsKnownByItsSectorOrByTheNameOfASingleSector
 unit|erp.EngineeringRulesTest#aStockedMaterialKeepsItsUnit
 unit|erp.EngineeringRulesTest#catalogRulesDependOnTheKind
 unit|erp.EngineeringRulesTest#draftEditsAdvanceTheRevisionUntilPublished
@@ -887,10 +1032,12 @@ unit|erp.EngineeringRulesTest#photosAbove4MegapixelsAreRefused
 unit|erp.EngineeringRulesTest#publishedSheetListsStepsOnceInRouteOrder
 unit|erp.EngineeringRulesTest#routeStepsFollowThePortugueseAlphabet
 unit|erp.EngineeringRulesTest#snapshotCopiesActiveRegistrationsAndSumsStageMinutes
-unit|erp.EngineeringRulesTest#snapshotSumsStepMaterialsAndProductStepMinutes
 unit|erp.EngineeringRulesTest#staleDraftRevisionConflicts
 unit|erp.EngineeringRulesTest#theRouteOffersTheProductionStepSectors
 unit|erp.ErpSchemaTest#demoOnlyWhenEnabled
+unit|erp.EstimateSuggestionTest#onlyAnOpenOrderWithoutEstimateWantsTheSuggestion
+unit|erp.EstimateSuggestionTest#theSuggestionIsTheCalculatedCostRoundedOnlyAtTheEnd
+unit|erp.EstimateSuggestionTest#withoutACalculatedCostThereIsNoSuggestion
 unit|erp.FactoryChangesLimitTest#eachPersonKeepsAtMostTenWaits
 unit|erp.FactoryChangesLimitTest#theFactoryKeepsAtMostTwoHundredWaits
 unit|erp.FilteredQueryTest#onlyTheFiltersWithAValueEnterTheTextAndTheArguments
@@ -898,6 +1045,7 @@ unit|erp.FoundationRulesTest#applicationClockIsUtc
 unit|erp.FoundationRulesTest#clientAddressIsTheCurrentRequestAddressUpTo45Characters
 unit|erp.FoundationRulesTest#positiveDecimalsRejectZero
 unit|erp.FoundationRulesTest#requestsWithoutTokenAreForbidden
+unit|erp.FoundationRulesTest#signedDecimalsKeepTheSignAndRejectZero
 unit|erp.FoundationRulesTest#unavailableDependencyAnswers503WithMessage
 unit|erp.KernelInputsTest#aCeilingIsWrittenInBillions
 unit|erp.KernelInputsTest#aPeriodStartsNoLaterThanItEnds
@@ -922,6 +1070,16 @@ unit|erp.KernelValuesTest#reasonDropsInvisibleCharacters
 unit|erp.KernelValuesTest#reasonRefusalNamesTheLimit
 unit|erp.KernelValuesTest#unitCostKeepsTheIntermediatePrecision
 unit|erp.KernelValuesTest#wholeDivisionRoundsHalfAwayFromZero
+unit|erp.KitCostTest#theKitOfThePlanCostsFiveReaisAndFourteenCents
+unit|erp.KitCostTest#theLaborOfThePartsCountsInTheKitStages
+unit|erp.KitCostTest#theSimulationSumsTheKitMaterialsWithFullPrecision
+unit|erp.MaterialUseTest#anOldOrderWithoutInputsKeepsTheInformedConsumption
+unit|erp.MaterialUseTest#eachInputLeavesOnlyAtItsStepForTheDoneAndLostPieces
+unit|erp.MaterialUseTest#theAdjustmentAddsALossOrSubtractsALeftoverUpToTheAutomaticUse
+unit|erp.MaterialUseTest#theCuttingPlateLeavesByWholeCutAsTheCutsAreReported
+unit|erp.MaterialUseTest#theDirectItemLeavesAtTheLastStepByTheFinishedKits
+unit|erp.MaterialUseTest#theNetLossOfTheOrderIsAddedToItsShortage
+unit|erp.MaterialUseTest#theOrderShowsTheAutomaticUseAndTheAdjustmentsApart
 unit|erp.MigrationsTest#platformFirstAndOnlyItRefusesAnUnknownDatabase
 unit|erp.MigrationsTest#twoModulesWithTheSameKeyAreRefused
 unit|erp.OutsourcingRulesTest#aRepeatedDispatchMustCarryTheSameData
@@ -943,6 +1101,17 @@ unit|erp.OutsourcingRulesTest#theLastReturnCompletesTheContractOnTheLatestReturn
 unit|erp.OutsourcingRulesTest#theOrderSendsWhatItStillHasDiscountingWhatIsWithPartners
 unit|erp.OutsourcingRulesTest#thePieceOfTheOrderGoesOrTheKitsDo
 unit|erp.OutsourcingRulesTest#theReturnEntersTheMaterialOrTheOrderKits
+unit|erp.PartSheetTest#aPartNeedsAStepAndAnInput
+unit|erp.PartSheetTest#anInputIsAnActiveMaterialInItsUnit
+unit|erp.PartSheetTest#anInputIsNotRepeatedAndItsQuantityFitsTheStock
+unit|erp.PartSheetTest#eachInputIsConsumedAtAStepOfTheRoute
+unit|erp.PartSheetTest#onlyAPartHasAPartSheet
+unit|erp.PartSheetTest#theCutMinutesComeFromTwoPlatesPerCut
+unit|erp.PartSheetTest#theCutParametersFollowTheProductSheetRules
+unit|erp.PartSheetTest#thePartDraftKeepsTheRevisionRules
+unit|erp.PartSheetTest#thePlateIsCountedByThePiecesPerPlate
+unit|erp.PartSheetTest#thePlateOfTheCutNeedsThePiecesPerPlate
+unit|erp.PartSheetTest#thePublishedCopyKeepsTheRegistrationsInForce
 unit|erp.PermissionRulesTest#aJoiningMemberKeepsTheRulesItsLegacyRecordShows
 unit|erp.PermissionRulesTest#legacyRulesAreMaterializedForTheFirstEdit
 unit|erp.PermissionRulesTest#oldActionsTranslateToTheCatalogAndBack
@@ -960,6 +1129,13 @@ unit|erp.PhotoContentTest#acceptsPngAndJpegMatchingTheDeclaredFormat
 unit|erp.PhotoContentTest#pixelsAreLimitedTo4Megapixels
 unit|erp.PhotoContentTest#sizeIsLimitedTo512KiBIncludingTheLastByte
 unit|erp.PhotoContentTest#unreadableContentIsRejected
+unit|erp.ProductOfPartsTest#aCycleCountsTheInputsOfTheParts
+unit|erp.ProductOfPartsTest#aPartWithoutPublishedSheetRefusesThePublication
+unit|erp.ProductOfPartsTest#eachPartTellsTheOrderWhatItConsumesAtWhichStep
+unit|erp.ProductOfPartsTest#theDraftPreviewLeavesOutThePartsWithoutPublishedSheet
+unit|erp.ProductOfPartsTest#theKitTellsWhichMaterialIsTheCuttingPlateOfEachPart
+unit|erp.ProductOfPartsTest#theOldFormatLineKeepsItsRouteBesideAPartOfItsSheet
+unit|erp.ProductOfPartsTest#thePublicationFreezesThePartSheetsAndCalculatesTheKit
 unit|erp.ProductionRulesTest#aKitReceiptHasNoLossesAndAtLeastOneKit
 unit|erp.ProductionRulesTest#closingNeedsAReleasedOrderWithNothingAtPartners
 unit|erp.ProductionRulesTest#completedPartsCountTheLastStepOfEachOrderByRegisteredPart
@@ -973,33 +1149,29 @@ unit|erp.ProductionRulesTest#recountIsAppliedOrHeldByTheAvailableBalance
 unit|erp.ProductionRulesTest#stageLossLeavesTheStepWithoutReachingTheNextOne
 unit|erp.ProductionRulesTest#statusFollowsReleaseAndClosure
 unit|erp.ProductionRulesTest#theBalanceOfAnOrderLeavesOutReceivedLostAndPartnerKits
+unit|erp.ProductionRulesTest#theCuttingPlateCountsByWholeCut
+unit|erp.ProductionRulesTest#theOrderReleasedWithShortageShowsIt
+unit|erp.ProductionRulesTest#thePreviewTakesTheLotOfTheCreation
+unit|erp.ProductionRulesTest#theShortageIsWhatTheFreeBalanceDoesNotCover
+unit|erp.ProductionRulesTest#theShortageShrinksAsTheOrderReservesWhatArrives
 unit|erp.ProductionRulesTest#uncheckedKitsAreTheRoutingAndTheSeparationsLessWhatWasCheckedInternally
+unit|erp.PublishedBodyTest#aBodyWithoutKindIsAProductSheetAndStaysAsRecorded
 unit|erp.PublishedBodyTest#actorIsLeftOutWithoutPeopleAccess
 unit|erp.PublishedBodyTest#publishedBodyIsReturnedAsRecorded
+unit|erp.PublishedBodyTest#theFormatByPartSheetsReadsTheSame
+unit|erp.PublishedBodyTest#theOldFormatWithRouteOnThePieceReadsTheSame
 unit|erp.ReadinessTest#notReadyWhileAnyModuleLacksMigrations
 unit|erp.ReadinessTest#notReadyWithAFailedMigration
 unit|erp.ReadinessTest#notReadyWithoutAppliedMigrationsOrDirectory
 unit|erp.ReadinessTest#readyOnlyWithMigrationsAndDirectory
 unit|erp.ReportGateTest#reportsBeyondTheSlotsWaitAndThenGiveUp
 unit|erp.ReportGateTest#whoWaitsForASlotHoldsNoConnection
-unit|erp.RouteStepJsonTest#aStepWithoutNameReadsAsEmptyForTheRuleToRefuse
-unit|erp.RouteStepJsonTest#readsLegacyStringStepsAndNewRecords
-unit|erp.RouteStepJsonTest#sumsTimesAndPicksMaterials
-unit|erp.RouteStepJsonTest#writesStepsAsRecords
-unit|erp.RouteTest#fieldsAndKindKeys
-unit|erp.RouteTest#materialsAreOnlyTheMaterialParameters
-unit|erp.RouteTest#minutesSumOnlyTheTimeParameters
+unit|erp.RepublicationTest#aProductIsOutdatedWhenItFreezesAnEarlierVersionOfThePart
+unit|erp.RepublicationTest#onlyTheLatestVersionOfTheProductIsRepublished
 unit|erp.RoutingRulesTest#aRepeatedKeyIsAcceptedOnlyWithTheSameData
-unit|erp.RoutingRulesTest#acceptsProductStepReportsWithinBalance
 unit|erp.RoutingRulesTest#eachStepReceivesWhatThePreviousOneCompleted
-unit|erp.RoutingRulesTest#finalColumnHoldsOnlyFinishedKitsWhenThereIsAProductRoute
-unit|erp.RoutingRulesTest#finishedFollowsTheLastProductStepWithLosses
 unit|erp.RoutingRulesTest#kanbanColumnsFollowTheRouteAndCollectFinishedPieces
-unit|erp.RoutingRulesTest#productColumnsComeAfterPiecesEvenWithTheSameName
-unit|erp.RoutingRulesTest#productRouteReceivesTheKitsThePiecesCompleted
 unit|erp.RoutingRulesTest#reportsStayWithinTheStepBalance
-unit|erp.RoutingRulesTest#routeIsThePieceStepsOrTheProductStepsAfterTheLastPiece
-unit|erp.RoutingRulesTest#sameStepWithDifferentSectorsSharesOneColumn
 unit|erp.SaleOutcomeTest#aMissingRateLeavesTotalNetAndMarginUnavailable
 unit|erp.SaleOutcomeTest#aZeroPriceHasNoMargin
 unit|erp.SaleOutcomeTest#anUnknownChannelIsNotFound
@@ -1008,23 +1180,17 @@ unit|erp.SaleOutcomeTest#feesNetAndMarginFollowThePrice
 unit|erp.SaleOutcomeTest#priceAndCostStayWithinTheUnitPriceCap
 unit|erp.SaleOutcomeTest#theProductFixedFeeReplacesTheChannelOne
 unit|erp.SaleOutcomeTest#whoDoesNotSeeTheChannelRatesGetsNoFees
+unit|erp.SheetTest#aPieceWithoutRouteFollowsItsPartSheet
 unit|erp.SheetTest#acceptsOrderedStepsAndPositiveQuantities
-unit|erp.SheetTest#anIncompleteMaterialParameterIsRefusedByValidateAndNeverBreaksReferences
-unit|erp.SheetTest#legacyStageMinutesStillCount
 unit|erp.SheetTest#limitsAreInclusiveAndErrorsNameThePosition
 unit|erp.SheetTest#materialPrecisionMatchesStock
-unit|erp.SheetTest#parameterRules
-unit|erp.SheetTest#productStepsFollowTheSameNameRules
 unit|erp.SheetTest#publishingRefusesACycleBetweenSheets
 unit|erp.SheetTest#rejectsBlankSteps
 unit|erp.SheetTest#rejectsDuplicateParts
-unit|erp.SheetTest#requireSectorsNamesTheFirstStepWithout
 unit|erp.SheetTest#routingTimesUseTwoPlatesAndKeepOtherStages
-unit|erp.SheetTest#sameMaterialInTwoStepsAndTheProductListIsSummed
 unit|erp.SheetTest#sheetsHaveCeilingsAndNoRepeatedOrSelfConsumedLines
-unit|erp.SheetTest#stepMaterialsJoinReferencesAndTheCycleCheck
 unit|erp.SheetTest#theFirstStepMentioningCutOrLaserTakesTheCuttingTime
-unit|erp.SheetTest#timeParametersAddToTheStageAndTheCuttingStepAddsThemToTheCalculatedTime
+unit|erp.SheetTest#theOutputIsNotARawMaterialOfAPublishedSubproduct
 unit|erp.StageProjectionTest#aPartialReporterReportsOnlyInItsSectorsAndWithoutConsumption
 unit|erp.StageProjectionTest#aPieceFinishesOnTheLastStepOfTheWholeRouting
 unit|erp.StageProjectionTest#aProductionViewProjectsItsFieldsAndWhoMayReport
@@ -1032,15 +1198,19 @@ unit|erp.StageProjectionTest#inSectorNeedsAResolvedSectorThatPassesTheCheck
 unit|erp.StageProjectionTest#keepsOnlyPermittedStepsAndReportsWithoutReindexingOrSharingOrderWideData
 unit|erp.StageProjectionTest#matchesOnlyOneKnownSectorAndKeepsUnmappedLegacyRoutesForUnrestrictedUsers
 unit|erp.StageProjectionTest#onlyTheWholeUnitSeesMaterialConsumption
-unit|erp.StageProjectionTest#productLanesFollowThePieceLanesEvenWithTheSameName
-unit|erp.StageProjectionTest#productStepsAreFilteredAndReportedLikeAnyOther
-unit|erp.StageProjectionTest#recordedSectorWinsOverTheName
 unit|erp.StageProjectionTest#removesUnknownAndAmbiguousStepsAndOrphanReports
-unit|erp.StageProjectionTest#sectorialExecutionKeepsTheProductSegment
 unit|erp.StageProjectionTest#sectorialOrdersKeepOnlyPermittedStepsAndLeaveOrderWideDataOut
-unit|erp.StageProjectionTest#unknownSectorAndWithoutMatchOnlyWholePlantSees
-unit|erp.StageProjectionTest#unknownSectorFallsBackToTheName
 unit|erp.StageRatesTest#keepsCentsAndRejectsMoreDecimalsOrInvalidNames
+unit|erp.SubproductSheetTest#aRawMaterialIsNotRepeatedAndItsQuantityFitsTheStock
+unit|erp.SubproductSheetTest#aSubproductNeedsARawMaterialAndAStep
+unit|erp.SubproductSheetTest#onlyAClassifiedSubproductHasASubproductSheet
+unit|erp.SubproductSheetTest#onlyRawMaterialsGoIntoASubproduct
+unit|erp.SubproductSheetTest#thePaintedPlateNamesItsReferencesAndMinutes
+unit|erp.SubproductSheetTest#thePublishedCopyKeepsTheRegistrationsInForce
+unit|erp.SubproductSheetTest#thePublishedSubproductReadsAsAProductionSheet
+unit|erp.SubproductSheetTest#theStepsFollowTheRouteRules
+unit|erp.SubproductSheetTest#theSubproductDraftKeepsTheRevisionRules
+unit|erp.SubproductSheetTest#theUnitIsTheRegisteredOneAndEverythingIsActive
 unit|erp.TenantLoginsTest#aSingleClientAnswersAnyAddressButNotWhenAnotherIsSuspended
 unit|erp.TenantLoginsTest#theAddressChoosesItsClientIgnoringCase
 unit|erp.TenantLoginsTest#theLoginCarriesTheShownNameAndTheRealm
@@ -1050,7 +1220,6 @@ unit|erp.UnitProjectionGuardTest#missingAuthenticationAndUnboundPlantFailBeforeD
 unit|erp.UnitProjectionGuardTest#theControllerModuleGoesToTheWholeRecordsCheck
 unit|erp.WebErrorsTest#aDuplicateKeyIsAConflictThatDoesNotQuoteTheKey
 unit|erp.WebErrorsTest#malformedInputGetsAFixedMessage
-unit|erp.dashboard.domain.DashboardRulesTest#columnsShowOnlyCardsOfPermittedSectors
 unit|erp.dashboard.domain.DashboardRulesTest#onlyAManagedAccountNeedsTheDashboardField
 unit|erp.dashboard.domain.DashboardRulesTest#shiftKindsFollowTheDashboardTheBoardAndTheSourceScopes
 unit|erp.dashboard.domain.DashboardRulesTest#shiftPeriodLastsAtMostOneYear
@@ -1058,20 +1227,27 @@ unit|erp.dashboard.domain.DashboardRulesTest#shiftPeriodUsesThePlantCalendarOrAL
 unit|erp.dashboard.domain.DashboardRulesTest#stagesShowOnlyWhereTheDashboardAndTheBoardReach
 unit|erp.dashboard.domain.PanelWaitsTest#eachPersonKeepsAtMostTenWaitsAndTheFactoryTwoHundred
 unit|erp.dashboard.domain.PanelWaitsTest#whoIsBehindGetsTheCurrentRevisionAndWhoIsUpToDateWaitsForTheNext
-unit|erp.planning.domain.PlanningRulesTest#aPartBalanceAddsTheRoutingAndManualMovesAndTakesWhatSeparationsUsed
 unit|erp.planning.domain.PlanningRulesTest#capacityIsLimitedByTheScarcestPart
 unit|erp.planning.domain.PlanningRulesTest#everyPartOfTheKitNeedsFreeBalance
-unit|erp.planning.domain.PlanningRulesTest#movesApplyTheirEffectWithinFreeAndManualReserve
-unit|erp.planning.domain.PlanningRulesTest#partHistoryTravelsWithEachEffectAndTheReversalMark
-unit|erp.planning.domain.PlanningRulesTest#pieceMovesExplainWhichBalanceIsMissing
-unit|erp.planning.domain.PlanningRulesTest#replaysAndReversalsAreExact
-unit|erp.planning.domain.PlanningRulesTest#theBalancesJoinEveryReading
-unit|erp.planning.domain.PlanningRulesTest#theHistoryFiltersUpToTheLinesOfASheet
+unit|erp.planning.domain.PlanningRulesTest#kitPartsComeFromThePublishedLinesAndEachLinePointsToItsPart
+unit|erp.planning.domain.PlanningRulesTest#planningListsOnlyKitSheets
 unit|erp.planning.domain.PlanningRulesTest#theOrderSeparatesOnlyWhatIsStillMissing
 unit|erp.planning.domain.PlanningRulesTest#theRestockQueryChecksTheRequestAndComparesTheChosenBalance
+unit|erp.purchasing.domain.PurchasingRulesTest#aPriceTypedAfterTheLastPurchaseIsUsedByBothMethods
+unit|erp.purchasing.domain.PurchasingRulesTest#aPurchaseAfterTheTypedPriceUsesTheChosenMethod
+unit|erp.purchasing.domain.PurchasingRulesTest#aSubproductWithAPublishedSheetHasACalculatedPriceInUse
+unit|erp.purchasing.domain.PurchasingRulesTest#aSubproductWithAPublishedSheetTakesNoTypedPrice
+unit|erp.purchasing.domain.PurchasingRulesTest#aTypedPriceKeepsCentsAndNamesThePreviousValue
+unit|erp.purchasing.domain.PurchasingRulesTest#onATieThePurchaseWins
 unit|erp.purchasing.domain.PurchasingRulesTest#purchaseHistoryTravelsWithItsAmountsAndTheReversalMark
 unit|erp.purchasing.domain.PurchasingRulesTest#purchasePricesUseTheNewestOrTheWeightedAverage
+unit|erp.purchasing.domain.PurchasingRulesTest#repeatingAPriceOvertakenByAPurchaseStoresItAgain
+unit|erp.purchasing.domain.PurchasingRulesTest#repeatingAPriceTiedWithThePurchaseStoresItAgain
+unit|erp.purchasing.domain.PurchasingRulesTest#repeatingThePriceInUseChangesNothing
+unit|erp.purchasing.domain.PurchasingRulesTest#thePriceInUseNamesItsSource
 unit|erp.purchasing.domain.PurchasingRulesTest#theSummaryWindowDefaultsToTheLastYear
+unit|erp.purchasing.domain.PurchasingRulesTest#theTypedDayIsThePlantDay
+unit|erp.purchasing.domain.PurchasingRulesTest#withoutPurchasesTheTypedPriceIsUsed
 unit|erp.sales.domain.SalesRulesTest#aReturnPointsToAShipmentOfThisSale
 unit|erp.sales.domain.SalesRulesTest#aSaleAlwaysComesFromARegisteredChannel
 unit|erp.sales.domain.SalesRulesTest#channelRatesTravelAsBasisPointsAndReachTheScreenAsNumbers
@@ -1094,6 +1270,22 @@ unit|erp.shared.web.ValueJsonTest#shownLabelsAreWrittenHere
 unit|erp.shared.web.ValueJsonTest#shownMoneyIsWrittenInBrazilianPortugueseWithThousands
 unit|erp.shared.web.ValueJsonTest#valuesTravelAsDecimalText
 unit|erp.stock.application.MaterialWindowQueryTest#aWindowOfOneMaterialReadsOnlyThatMaterial
+unit|erp.stock.application.ReleaseLocksTest#theClosureLocksEveryAccountOfTheOrderInOneRead
+unit|erp.stock.domain.PartStockRulesTest#aPartBalanceAddsTheRoutingAndManualMovesAndTakesWhatSeparationsUsed
+unit|erp.stock.domain.PartStockRulesTest#aPartDetailSplitsWhereThePhysicalCameFrom
+unit|erp.stock.domain.PartStockRulesTest#movesApplyTheirEffectWithinFreeAndManualReserve
+unit|erp.stock.domain.PartStockRulesTest#namesFollowThePortugueseAlphabet
+unit|erp.stock.domain.PartStockRulesTest#partHistoryTravelsWithEachEffectAndTheReversalMark
+unit|erp.stock.domain.PartStockRulesTest#partUsesKeepTheLatestVersionOfEachProduct
+unit|erp.stock.domain.PartStockRulesTest#pieceMovesExplainWhichBalanceIsMissing
+unit|erp.stock.domain.PartStockRulesTest#replaysAndReversalsAreExact
+unit|erp.stock.domain.PartStockRulesTest#theBalancesJoinEveryReading
+unit|erp.stock.domain.ReportDebitTest#theReservationGoesFirstAndTheFreeBalanceTakesWhatPassesIt
+unit|erp.stock.domain.ReportDebitTest#withoutReservationNorFreeBalanceTheReportIsRefusedWithWhatIsMissing
+unit|erp.stock.domain.ShortageCoverTest#nothingIsCoveredWithoutFreeBalanceAccountOrTheSameUnit
+unit|erp.stock.domain.ShortageCoverTest#theCoverNeverGoesBeyondTheShortageNorTheFreeBalance
+unit|erp.stock.domain.ShortageCoverTest#theOldestOrderIsCoveredFirstAndTheNewestTakesWhatIsLeft
+unit|erp.stock.domain.StockDomainTest#aPartialReservationTakesWhatIsFree
 unit|erp.stock.domain.StockDomainTest#aReservationChecksEveryLineAgainstTheAccountsReadAtOnce
 unit|erp.stock.domain.StockDomainTest#assemblyAllocationFillsOldestAndReturnsNewestFirst
 unit|erp.stock.domain.StockDomainTest#availableIsThePhysicalThatIsNotReserved
@@ -1101,10 +1293,7 @@ unit|erp.stock.domain.StockDomainTest#conditionalDebitsAndMissingAccountsAreRefu
 unit|erp.stock.domain.StockDomainTest#finishedDebitsThatFoundNoBalanceAreConflicts
 unit|erp.stock.domain.StockDomainTest#incomingPostingsRespectUnitOpeningAndReplay
 unit|erp.stock.domain.StockDomainTest#lotsAreConsumedFirstInFirstOut
-unit|erp.stock.domain.StockDomainTest#openingCostKeepsCentsAndSkipsTheValueAlreadyStored
 unit|erp.stock.domain.StockDomainTest#reversalIsUniqueAndKeepsAvailableAndInternalUnits
 unit|erp.stock.domain.StockDomainTest#stockListKeepsTheBalanceUnitButShowsTheCurrentName
 unit|erp.stock.domain.StockDomainTest#theLedgerTrustsTheSummedBalanceAndAsksOnlyForThePostingKeys
 unit|erp.stock.domain.StockDomainTest#theOpeningCorrectionKeepsWhatSalesAndRecountsHold
-unit|erp.stock.domain.StockDomainTest#theOpeningCostNeedsAnAccount
-unit|erp.stock.domain.StockDomainTest#theOpeningCostNeedsTheStockCostField

@@ -81,6 +81,6 @@ class PermissionKeysTest {
         private val UNIT = Regex("\\w+\\.(write\\.|stock\\.|simulate\\.|correct\\.)?unit")
 
         /** Textos com cara de chave que não são permissão: nomes dos comandos de envio do front (rascunho e reenvio). */
-        private val NOT_PERMISSIONS = setOf("outsourcing.dispatch", "sales.sale", "sales.opening", "planning.pieces", "purchases.register")
+        private val NOT_PERMISSIONS = setOf("outsourcing.dispatch", "sales.sale", "sales.opening", "purchases.register")
     }
 }

@@ -1,15 +1,16 @@
-package erp.planning.adapters.persistence
+package erp.stock.adapters.persistence
 
-import erp.planning.application.PieceMovements
-import erp.planning.domain.PartBalance
-import erp.planning.domain.PartEntry
-import erp.planning.domain.PartEvent
-import erp.planning.domain.PartMoveKind
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.pageCursor
 import erp.shared.kernel.stored
+import erp.stock.api.PartBalance
+import erp.stock.application.PieceMovements
+import erp.stock.domain.PartEntry
+import erp.stock.domain.PartEvent
+import erp.stock.domain.PartMoveKind
+import erp.stock.domain.PartMoveTotal
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
@@ -21,9 +22,9 @@ import java.util.UUID
 @Repository
 class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedParameterJdbcTemplate) : PieceMovements {
     private companion object {
-        /** SQL fixo: o filtro de peças e o cursor entram só como parâmetros. */
+        /** SQL fixo: a peça e o cursor entram só como parâmetros. */
         const val PAGE = """select m.*,exists(select 1 from piece_movement r where r.plant_id=m.plant_id and r.origin=m.id) reversed
-            from piece_movement m where m.plant_id=:plant and (:allParts or m.part_id in (:parts))
+            from piece_movement m where m.plant_id=:plant and m.part_id=:part
             and (:first or (m.created_at,m.id)<(:at,:id)) order by m.created_at desc,m.id desc limit :size"""
     }
 
@@ -48,21 +49,19 @@ class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedP
         part,
     )
 
-    override fun page(plant: PlantId, parts: Set<UUID>?, cursor: String?): Page<PartEntry> {
+    override fun page(plant: PlantId, part: UUID, cursor: String?): Page<PartEntry> {
         val after = pageCursor(cursor, 2) { listOf(LocalDateTime.parse(it[0]), UUID.fromString(it[1])) }
-        if (parts?.isEmpty() == true) return Page(emptyList(), null)
-        val rows = named.query(PAGE, pageArgs(plant, parts, after)) { row, n ->
+        val rows = named.query(PAGE, pageArgs(plant, part, after)) { row, n ->
             entry(row, n) to
                 row.getObject("created_at", LocalDateTime::class.java)
         }
         return Page.ofKeyed(rows) { entry, created -> listOf(created, entry.id) }
     }
 
-    /** Sem filtro de peças, `allParts`; sem cursor, `first`. O `in` nunca fica vazio. */
-    private fun pageArgs(plant: PlantId, parts: Set<UUID>?, after: List<Any>?) = mapOf(
+    /** Sem cursor, `first`. */
+    private fun pageArgs(plant: PlantId, part: UUID, after: List<Any>?) = mapOf(
         "plant" to plant.value,
-        "allParts" to (parts == null),
-        "parts" to (parts ?: setOf(UUID(0, 0))),
+        "part" to part,
         "first" to (after == null),
         "at" to after?.get(0),
         "id" to after?.get(1),
@@ -77,6 +76,22 @@ class JdbcPieceMovements(private val db: JdbcTemplate, private val named: NamedP
             where plant_id=:plant and (:allParts or part_id in (:parts)) group by part_id""",
         mapOf("plant" to plant.value, "allParts" to (parts == null), "parts" to parts.orEmpty().ifEmpty { setOf(UUID(0, 0)) }),
     ) { row, _ -> row.getObject("part_id", UUID::class.java) to PartBalance(row.getLong("physical"), row.getLong("reserved")) }.toMap()
+
+    override fun byKind(plant: PlantId, part: UUID): List<PartMoveTotal> = db.query(
+        """select m.kind,o.kind origin_kind,sum(m.physical_delta) physical,sum(m.reserved_delta) reserved from piece_movement m
+            left join piece_movement o on o.plant_id=m.plant_id and o.id=m.origin
+            where m.plant_id=? and m.part_id=? group by m.kind,o.kind""",
+        { row, _ ->
+            PartMoveTotal(
+                stored(row.getString("kind")),
+                row.getString("origin_kind")?.let { stored<PartMoveKind>(it) },
+                row.getLong("physical"),
+                row.getLong("reserved"),
+            )
+        },
+        plant.value,
+        part,
+    )
 
     override fun insert(plant: PlantId, event: PartEvent, actor: Actor) = with(event) {
         db.update(

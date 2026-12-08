@@ -103,6 +103,17 @@ object CatalogRules {
         }
     }
 
+    /**
+     * A matéria-prima da ficha publicada de um subproduto ([inSubproductSheet]) não vira subproduto, porque não existe
+     * subproduto de subproduto (composição, decisão 3). Só pergunta quando um cadastro gravado passa a subproduto.
+     */
+    fun requireRawKept(current: Item?, input: ItemInput, inSubproductSheet: (UUID) -> Boolean) {
+        if (current == null || current.value.isSubproduct == true || input.isSubproduct != true) return
+        ensureNoConflict(!inSubproductSheet(current.id)) {
+            "Esta matéria-prima entra na ficha publicada de um subproduto e não pode virar subproduto"
+        }
+    }
+
     fun normalized(input: ItemInput) =
         input.copy(code = Text.clean(input.code), name = Text.clean(input.name), dimension = Text.clean(input.dimension))
 }
@@ -115,11 +126,25 @@ data class Draft(val id: UUID, val revision: Int, val sheet: Sheet) {
     }
 
     /** Editar ou excluir pede a revisão que a pessoa viu e um rascunho ainda não publicado (a publicação o referencia). */
-    fun requireChangeable(expectedRevision: Int, published: Boolean) {
-        if (revision != expectedRevision || published) conflict("O rascunho foi alterado ou já publicado")
+    fun requireChangeable(expectedRevision: Int, published: Boolean) = requireChangeable(revision, expectedRevision, published)
+
+    fun requireRevision(expected: Int) = requireRevision(revision, expected)
+}
+
+/** Rascunho da ficha de um subproduto ou de uma peça ([sheet]), com a mesma revisão do rascunho da ficha do produto. */
+data class ItemDraft<S>(val id: UUID, val revision: Int, val sheet: S) {
+    fun edit(expectedRevision: Int, published: Boolean, next: S): ItemDraft<S> {
+        requireChangeable(revision, expectedRevision, published)
+        return ItemDraft(id, revision + 1, next)
     }
 
-    fun requireRevision(expected: Int) {
-        if (revision != expected) conflict("O rascunho foi alterado")
-    }
+    fun requireRevision(expected: Int) = requireRevision(revision, expected)
+}
+
+private fun requireChangeable(revision: Int, expected: Int, published: Boolean) {
+    if (revision != expected || published) conflict("O rascunho foi alterado ou já publicado")
+}
+
+private fun requireRevision(revision: Int, expected: Int) {
+    if (revision != expected) conflict("O rascunho foi alterado")
 }

@@ -32,6 +32,9 @@ export type MaterialUse = {
   initial: string;
   consumed: string;
   remaining: string;
+  /** Composição, 7.4: a baixa automática dos insumos das peças e os ajustes do operador, em separado. */
+  automatic?: string;
+  adjusted?: string;
 };
 export type Consumption = { materialId: string; quantity: string };
 export type ReportData = {

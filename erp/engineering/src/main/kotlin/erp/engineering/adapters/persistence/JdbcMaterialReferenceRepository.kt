@@ -1,6 +1,7 @@
 package erp.engineering.adapters.persistence
 
 import erp.engineering.api.MaterialReference
+import erp.engineering.api.SheetKind
 import erp.engineering.api.StockItemReference
 import erp.engineering.api.StockMaterialUse
 import erp.engineering.application.CatalogRepository
@@ -19,9 +20,11 @@ import erp.engineering.domain.Kind
 import erp.engineering.domain.PhotoContent
 import erp.engineering.domain.PublicationSnapshot
 import erp.engineering.domain.Sheet
+import erp.shared.adapters.persistence.one
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.conflict
+import erp.shared.kernel.stored
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
@@ -33,7 +36,7 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 /** Um UUID em texto, como a coluna `char(36)` dos ids. */
-private const val UUID_TEXT = 36
+internal const val UUID_TEXT = 36
 
 @Repository
 class JdbcMaterialReferenceRepository(private val db: JdbcTemplate) : MaterialReferenceRepository {
@@ -83,20 +86,39 @@ class JdbcMaterialReferenceRepository(private val db: JdbcTemplate) : MaterialRe
 
     private val latestPublication = "p.version=(select max(v.version) from publication v where v.product_id=i.id)"
 
-    /** O detalhe de um acabado histórico também pode consultar a ficha de seu próprio cadastro inativo. */
+    /** Só a ficha do subproduto tem um material como dono; a do produto, que também lista materiais, fica de fora. */
+    override fun inSubproductSheet(group: GroupId, material: UUID): Boolean = db.one(
+        """select exists(select 1 from item i join publication p on p.product_id=i.id and $latestPublication
+           cross join json_table(p.body, '$.sheet.materials[*]' columns(material_id char($UUID_TEXT) path '$.materialId')) used
+           where i.group_id=? and i.kind='material' and used.material_id=?)""",
+        Boolean::class.java,
+        group.value,
+        material.toString(),
+    )
+
+    /**
+     * O detalhe de um acabado histórico também pode consultar a ficha de seu próprio cadastro inativo. A ficha do produto e a
+     * do subproduto listam `sheet.materials`; a da peça, `sheet.inputs`; a versão do produto pelas fichas das peças leva os
+     * insumos delas congelados em `partSheets`, e as etapas das peças e do roteiro do produto, os parâmetros de material.
+     * A saída do subproduto é ele mesmo; a peça não tem saída (composição, 4.9).
+     */
     override fun materialUses(group: GroupId, product: UUID?): List<StockMaterialUse> = db.query(
         """select distinct m.id as input_id,m.code as input_code,m.name as input_name,i.id,i.code,i.name,
+                  if(i.kind='material','subproduct',i.kind) as sheet_kind,
                   output_item.id as output_id,output_item.code as output_code,output_item.name as output_name
            from item i join publication p on p.product_id=i.id and $latestPublication
-           cross join json_table(p.body, '$.sheet' columns(
-               nested path '$.materials[*]' columns(line_id char($UUID_TEXT) path '$.materialId'),
-               nested path '$.pieces[*].steps[*].parameters[*]' columns(piece_step_id char($UUID_TEXT) path '$.materialId'),
-               nested path '$.productSteps[*].parameters[*]' columns(product_step_id char($UUID_TEXT) path '$.materialId'))) used
-           join item m on m.id=coalesce(used.line_id,used.piece_step_id,used.product_step_id) and m.group_id=i.group_id and m.kind='material'
-           left join item output_item on output_item.id=json_value(p.body,'$.output.materialId')
-               and output_item.group_id=i.group_id and output_item.kind='material'
-           where i.group_id=? and i.kind='product' and ((? is null and i.active) or i.id=?)
-           order by i.code,i.id,m.code,m.id""",
+           cross join json_table(p.body, '$' columns(
+               nested path '$.sheet.materials[*]' columns(listed char($UUID_TEXT) path '$.materialId'),
+               nested path '$.sheet.inputs[*]' columns(input char($UUID_TEXT) path '$.materialId'),
+               nested path '$.partSheets[*].snapshot.sheet.inputs[*]' columns(frozen char($UUID_TEXT) path '$.materialId'),
+               nested path '$.sheet.pieces[*].steps[*].parameters[*]' columns(piece_step char($UUID_TEXT) path '$.materialId'),
+               nested path '$.sheet.productSteps[*].parameters[*]' columns(product_step char($UUID_TEXT) path '$.materialId'))) used
+           join item m on m.id=coalesce(used.listed,used.input,used.frozen,used.piece_step,used.product_step) and m.group_id=i.group_id and m.kind='material'
+           left join item output_item on output_item.group_id=i.group_id and output_item.kind='material'
+               and output_item.id=if(i.kind='material',i.id,json_value(p.body,'$.output.materialId'))
+           where i.group_id=? and (i.kind in ('product','part') or (i.kind='material' and i.is_subproduct))
+               and ((? is null and i.active) or i.id=?)
+           order by field(i.kind,'material','part','product'),i.code,i.id,m.code,m.id""",
         { row, _ ->
             StockMaterialUse(
                 StockItemReference(row.getObject("input_id", UUID::class.java), row.getString("input_code"), row.getString("input_name")),
@@ -104,6 +126,7 @@ class JdbcMaterialReferenceRepository(private val db: JdbcTemplate) : MaterialRe
                 row.getObject("output_id", UUID::class.java)?.let {
                     StockItemReference(it, row.getString("output_code"), row.getString("output_name"))
                 },
+                stored<SheetKind>(row.getString("sheet_kind")),
             )
         },
         group.value,
@@ -122,5 +145,14 @@ class JdbcMaterialReferenceRepository(private val db: JdbcTemplate) : MaterialRe
         group.value,
         product,
         product,
+    )
+
+    override fun partCandidates(group: GroupId): List<Pair<StockItemReference, Boolean>> = db.query(
+        "select id,code,name,active from item where group_id=? and kind='part' order by code,id",
+        { row, _ ->
+            StockItemReference(row.getObject("id", UUID::class.java), row.getString("code"), row.getString("name")) to
+                row.getBoolean("active")
+        },
+        group.value,
     )
 }

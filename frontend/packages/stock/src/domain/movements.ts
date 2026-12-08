@@ -1,16 +1,17 @@
 import { isDecimal, isKey, isRecord } from "@erp/shared/commands/intent";
+import type { PriceInUse } from "@erp/shared/domain/priceInUse";
 
 export type StockItem = { id: string; code: string; name: string };
-export type StockCategory = "raw" | "subproduct" | "product";
+export type StockCategory = "raw" | "subproduct" | "product" | "part";
+/** A ficha vigente que usa o material: a do subproduto, a da peça ou a do produto. */
+export type UsedIn = StockItem & { kind: "subproduct" | "part" | "product" };
 export type StockMaterial = StockItem & {
   unitId: string;
   unitCode: string;
   canReceive: boolean;
   category: "raw" | "subproduct";
-  /** Produtos cuja ficha vigente usa o subproduto. */
-  parents: StockItem[];
-  /** Subprodutos gerados a partir desta matéria-prima. */
-  subproducts: StockItem[];
+  /** Subprodutos, peças e produtos cuja ficha vigente usa o material. */
+  usedIn: UsedIn[];
 };
 /** Saldo de produto acabado em kits, com os subprodutos da ficha vigente. */
 export type ProductBalance = {
@@ -46,8 +47,8 @@ export type Balance = {
   movementCount: number;
   next: string | null;
   releases?: { orderId: string; quantity: string }[];
-  /** Custo unitário do inventário inicial (`35.90`), presente só quando `showsCosts`. */
-  openingCost?: string | null;
+  /** Preço em uso da matéria-prima em Compras, só para leitura e presente só quando `showsCosts`. */
+  priceInUse?: PriceInUse | null;
   showsCosts?: boolean;
 };
 /** A unidade da entrada é a do material na hora do envio: nada que veio do servidor fica guardado na aba. */

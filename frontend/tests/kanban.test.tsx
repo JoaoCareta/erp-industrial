@@ -117,6 +117,46 @@ test.each([
   expect(await screen.findByRole("button", { name: cut })).toBeTruthy();
 });
 
+/** Composição, 7.3: a sobra sai a menos que a baixa automática; o formulário envia o ajuste negativo. */
+test("UI-KAN ajuste de sobra envia a quantidade negativa", async () => {
+  let sent: unknown;
+  const automatic = { ...initial, materials: [{ ...initial.materials[0], automatic: "0", adjusted: "0" }] };
+  portal((path, method, body) => {
+    if (path === board) return [automatic];
+    if (path === execution) return automatic;
+    sent = JSON.parse(checkNotNull(body, "corpo do apontamento")).consumption;
+    return afterCut;
+  });
+  await click("Kanban");
+  await click(cut);
+  await change("Peças concluídas", "60");
+  await change("Ajuste de material (sobra ou perda)", "branca");
+  expect((await screen.findByLabelText("Tipo do ajuste")) as HTMLSelectElement).toHaveProperty("value", "perda");
+  await change("Tipo do ajuste", "sobra");
+  await change("Quantidade do ajuste", "1,5");
+  await click("Registrar apontamento");
+  expect(await screen.findByText("Apontamento registrado.")).toBeTruthy();
+  expect(sent).toEqual({ materialId: "branca", quantity: "-1.5" });
+});
+
+/**
+ * Correção 1 da Fase 7: a OS antiga, sem baixa automática, não oferece a sobra, que o servidor sempre recusa.
+ * Revisão final do PR #44: nela o operador informa o consumo, com os textos de antes e só o material ainda reservado.
+ */
+test("UI-KAN OS antiga sem baixa automática não oferece a sobra", async () => {
+  const spent = { ...initial.materials[0], materialId: "tinta", name: "Tinta gasta", remaining: "0" };
+  const old = { ...initial, materials: [...initial.materials, spent] };
+  portal((path) => (path === board ? [old] : old));
+  await click("Kanban");
+  await click(cut);
+  const select = await screen.findByRole("combobox", { name: "Material consumido" });
+  expect(within(select).getByRole("option", { name: "Sem consumo de material" })).toBeTruthy();
+  expect(within(select).queryByRole("option", { name: "Tinta gasta" })).toBeNull();
+  await change("Material consumido", "branca");
+  expect(await screen.findByLabelText("Quantidade consumida")).toBeTruthy();
+  expect(screen.queryByLabelText("Tipo do ajuste")).toBeNull();
+});
+
 test("UI-KAN corte da Casinha Branca consome 12 placas e libera peças para limpeza", async () => {
   let saved = false;
   portal((path, method, body) => {

@@ -50,6 +50,8 @@ class MaterialWindowQueryTest {
             mapOf(paper.id to LedgerTotals(BigDecimal("5"), BigDecimal("1"), null))
 
         override fun reservedByMaterial(plant: PlantId, material: UUID?) = mapOf(paper.id to BigDecimal("2"))
+
+        override fun free(plant: PlantId, materials: Collection<UUID>): Map<UUID, BigDecimal> = error("fora do caso")
     }
 
     @Test fun aWindowOfOneMaterialReadsOnlyThatMaterial() {

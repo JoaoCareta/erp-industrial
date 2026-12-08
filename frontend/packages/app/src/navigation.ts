@@ -15,6 +15,14 @@ function planning(text: Read): Route {
     : { page: "planning" };
 }
 
+function newOrder(text: Read): Route {
+  const quantity = Number(text("quantity"));
+  const productId = text("productId");
+  return productId && Number.isSafeInteger(quantity) && quantity > 0
+    ? { page: "newOrder", productId, quantity }
+    : { page: "newOrder" };
+}
+
 function order(text: Read): Route {
   const orderId = text("orderId");
   return orderId ? { page: "order", orderId } : { page: "orders" };
@@ -34,7 +42,7 @@ const parsers: Record<Page, (text: Read) => Route> = {
   stock: (text) => ({ page: "stock", materialId: text("materialId") }),
   kanban: (text) => ({ page: "kanban", orderId: text("orderId"), stage: text("stage") }),
   orders: () => ({ page: "orders" }),
-  newOrder: () => ({ page: "newOrder" }),
+  newOrder,
   order,
 };
 

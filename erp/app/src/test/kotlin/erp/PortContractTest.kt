@@ -4,7 +4,12 @@ import erp.access.api.AccountNames
 import erp.access.api.PlantSector
 import erp.access.api.PlantSectors
 import erp.costs.api.SalesChannelDirectory
+import erp.engineering.api.CompositionCatalog
+import erp.engineering.api.StockCatalog
 import erp.engineering.api.StockedMaterials
+import erp.engineering.application.CatalogService
+import erp.engineering.domain.ItemInput
+import erp.engineering.domain.Kind
 import erp.outsourcing.api.PendingServices
 import erp.production.api.BoardFinances
 import erp.production.api.ExternalKitBacklog
@@ -17,8 +22,14 @@ import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
 import erp.shared.web.TrustedIssuers
-import erp.stock.api.OpeningCosts
+import erp.stock.api.AvailableMaterials
+import erp.stock.api.CompletedParts
+import erp.stock.api.PartStock
+import erp.stock.api.PricesInUse
+import erp.stock.api.StockReservations
+import erp.stock.api.WaitingOrders
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -44,13 +55,21 @@ class PortContractTest @Autowired constructor(
     private val stages: StageLocator,
     private val totals: StageTotals,
     private val prices: PurchasePrices,
-    private val openingCosts: OpeningCosts,
+    private val inUse: PricesInUse,
+    private val completed: CompletedParts,
+    private val parts: PartStock,
+    private val partCatalog: StockCatalog,
+    private val compositions: CompositionCatalog,
     private val services: PendingServices,
     private val sectors: PlantSectors,
     private val accounts: AccountNames,
     private val channels: SalesChannelDirectory,
     private val stocked: StockedMaterials,
+    private val available: AvailableMaterials,
+    private val waiting: WaitingOrders,
+    private val reservations: StockReservations,
     private val issuers: TrustedIssuers,
+    private val catalog: CatalogService,
     private val db: JdbcTemplate,
 ) {
     private val plant = PlantId("contrato-" + UUID.randomUUID())
@@ -64,6 +83,18 @@ class PortContractTest @Autowired constructor(
 
     /** O Cadastro só aceita trocar a unidade de um material que nunca abriu conta de estoque. */
     @Test fun aMaterialWithoutAccountIsNotStocked() = assertEquals(false, stocked.stocked(UUID.randomUUID()))
+
+    /** A Produção mostra a falta da OS (composição, 5.2): o material sem conta na fábrica vem com o disponível zerado. */
+    @Test fun aMaterialWithoutAccountHasNothingAvailable() {
+        val material = UUID.randomUUID()
+        assertEquals(mapOf(material to Quantity.ZERO), available.available(plant, listOf(material)))
+    }
+
+    /** O Estoque cobre a falta das OS a cada entrada (composição, 5.7): sem OS liberada com falta, ninguém espera. */
+    @Test fun noOrderWaitsForAMaterialInANewPlant() = assertTrue(waiting.waiting(plant, listOf(UUID.randomUUID())).isEmpty())
+
+    /** A Produção mostra a falta que resta pelo reservado (composição, 5.7): a OS sem reserva fica fora do mapa. */
+    @Test fun anOrderWithoutReservationIsLeftOutOfTheReserved() = assertTrue(reservations.reserved(plant, listOf(order)).isEmpty())
 
     /** O Kanban mostra só as OS presentes no mapa; sem estimativa nem preço publicado, a OS fica de fora. */
     @Test fun boardFinancesOmitOrdersWithoutValues() {
@@ -85,14 +116,48 @@ class PortContractTest @Autowired constructor(
         assertTrue(totals.rows(plant).isEmpty())
     }
 
-    /** A simulação de custos trata material sem compra como sem preço, nunca como zero. */
+    /** A simulação de custos trata material sem compra nem preço digitado como sem preço, nunca como zero. */
     @Test fun purchasePricesListOnlyBoughtMaterials() {
         for (method in PriceMethod.entries) assertEquals(emptyMap<UUID, Any>(), prices.unitCosts(plant, method, setOf(UUID.randomUUID())))
     }
 
-    /** Material sem custo do inventário inicial fica fora do mapa, e a simulação o trata como sem preço. */
-    @Test fun openingCostsListOnlyCostedMaterials() {
-        assertEquals(emptyMap<UUID, Any>(), openingCosts.unitCosts(plant, setOf(UUID.randomUUID())))
+    /** O Estoque mostra "sem preço" para o material sem compra nem preço digitado: o preço em uso é nulo, nunca zero. */
+    @Test fun aMaterialWithoutPurchaseNorTypedPriceHasNoPriceInUse() {
+        assertNull(inUse.inUse(GroupId("mundo-eduk"), plant, UUID.randomUUID()))
+    }
+
+    /** Sem OS concluída nem lançamento, a peça fica fora dos mapas e conta com saldo zero; sem cadastro, o catálogo vem vazio. */
+    @Test fun partsAreEmptyForANewPlant() {
+        val group = GroupId("mundo-eduk")
+        assertEquals(emptyMap<UUID, Long>(), completed.completed(group, plant))
+        assertEquals(emptyMap<UUID, Any>(), parts.balances(group, plant))
+        assertEquals(emptyMap<UUID, Any>(), parts.balances(group, plant, setOf(UUID.randomUUID())))
+        assertEquals(emptyList<Any>(), partCatalog.parts(group, setOf(UUID.randomUUID())))
+    }
+
+    /** O "Usado em" do Estoque (composição, 4.9): o item sem ficha vigente não usa material, e a lista vem vazia, nunca com erro. */
+    @Test fun anItemWithoutAPublishedSheetUsesNoMaterial() =
+        assertEquals(emptyList<Any>(), partCatalog.materialUses(GroupId("mundo-eduk"), UUID.randomUUID()))
+
+    /**
+     * Custos trata o item sem ficha publicada como sem composição: ele fica fora do mapa, e o custo fica indeterminado. Vale
+     * para o subproduto e para a peça (composição, 3.3).
+     */
+    @Test fun compositionsOmitItemsWithoutAPublishedSheet() {
+        val group = GroupId("mundo-eduk")
+        val part = catalog.save(group, Kind.PART, ItemInput("PECA-${UUID.randomUUID().toString().take(8)}", "Peça sem ficha"), null).id
+        assertEquals(emptyMap<UUID, Any>(), compositions.compositions(group, emptySet()))
+        assertEquals(emptyMap<UUID, Any>(), compositions.compositions(group, setOf(UUID.randomUUID(), part)))
+        // O custo do rascunho salvo: sem o rascunho, ausente; o item que não é subproduto, peça nem produto não tem ficha.
+        val missing = assertThrows<DomainError.NotFound> { compositions.composition(group, UUID.randomUUID(), UUID.randomUUID()) }
+        assertEquals("Cadastro ausente: subproduto", missing.message)
+        val draft = assertThrows<DomainError.NotFound> { compositions.composition(group, part, UUID.randomUUID()) }
+        assertEquals("Rascunho ausente", draft.message)
+        // Sem ficha publicada, nem a última versão: o custo fica indeterminado, e a versão pedida ao kit, ausente.
+        val unpublished = assertThrows<DomainError.NotFound> { compositions.composition(group, part, null) }
+        assertEquals("Ficha publicada ausente", unpublished.message)
+        val version = assertThrows<DomainError.NotFound> { compositions.kit(group, UUID.randomUUID(), 1) }
+        assertEquals("Versão publicada ausente", version.message)
     }
 
     @Test fun pendingServicesAreEmptyWithoutLots() = assertTrue(services.groups(plant).isEmpty())

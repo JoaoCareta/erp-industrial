@@ -1,15 +1,21 @@
 import React from "react";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
 import { PurchasesPage } from "../packages/purchasing/src";
 import { renderWithPlant } from "./support/renderWithPlant";
 
-const material = { id: "mdf", name: "Placa", unitId: "un", unitCode: "PL", canReceive: true };
+afterEach(cleanup);
 
-function api() {
-  return vi.fn(async (path: string) => {
+const material = { id: "mdf", name: "Placa", unitId: "un", unitCode: "PL", canReceive: true };
+const bought = { unitPrice: "14.00", source: "purchase", date: "2026-12-05" };
+
+/** O resumo traz o preço em uso que [priceInUse] lê na hora; um PUT do preço responde [put] ou lança o erro. */
+function api(priceInUse: () => unknown = () => bought, put: (body: unknown) => unknown = () => ({})) {
+  return vi.fn(async (path: string, method?: string, body?: unknown) => {
+    if (method === "PUT") return put(body);
     if (path === "purchases/materials") return [material];
-    if (path.startsWith("purchases/summary")) return { quantity: "10", amount: "240", last: "14", average: "12.5" };
+    if (path.startsWith("purchases/summary"))
+      return { quantity: "10", amount: "240", last: "14", average: "12.5", priceInUse: priceInUse() };
     return { items: [], next: null };
   });
 }
@@ -36,4 +42,80 @@ test("o resumo de compras mostra último preço e custo médio em reais", async 
   renderWithPlant(<PurchasesPage />, { api: api() });
   await field("Material", "mdf");
   expect(await screen.findByText("Último preço: R$ 14,00 · Custo médio: R$ 12,50", { exact: false })).toBeTruthy();
+});
+
+test("o resumo mostra o preço em uso com a origem; sem o campo de preços, não mostra preço nenhum", async () => {
+  const view = renderWithPlant(<PurchasesPage />, { api: api() });
+  await field("Material", "mdf");
+  expect(await screen.findByText("Preço em uso: R$ 14,00 por PL · compra de 05/12/2026")).toBeTruthy();
+  expect(screen.queryByText("Alterar preço")).toBeNull();
+  view.unmount();
+  const hidden = vi.fn(async (path: string) => {
+    if (path === "purchases/materials") return [material];
+    if (path.startsWith("purchases/summary"))
+      return { quantity: "10", amount: null, last: null, average: null, priceInUse: null };
+    return { items: [], next: null };
+  });
+  renderWithPlant(<PurchasesPage />, { api: hidden });
+  await field("Material", "mdf");
+  await screen.findByText("Quantidade: 10");
+  expect(screen.queryByText(/Preço em uso/)).toBeNull();
+});
+
+test("Alterar preço grava o preço digitado em reais e relê o preço em uso", async () => {
+  let current: unknown = null;
+  const fn = api(
+    () => current,
+    () => (current = { unitPrice: "12.50", source: "typed", date: "2026-12-07" }),
+  );
+  renderWithPlant(<PurchasesPage />, { api: fn, actions: ["purchases.write"] });
+  await field("Material", "mdf");
+  expect(await screen.findByText("Preço em uso: sem preço")).toBeTruthy();
+  fireEvent.click(screen.getByText("Alterar preço"));
+  fireEvent.click(screen.getByRole("button", { name: "Salvar preço" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("Informe o preço por unidade.");
+  await field("Preço por unidade (R$ por PL)", "12,5");
+  fireEvent.click(screen.getByRole("button", { name: "Salvar preço" }));
+  expect(await screen.findByText("Preço salvo.")).toBeTruthy();
+  expect(fn).toHaveBeenCalledWith("purchases/prices/mdf", "PUT", { unitPrice: "12.5" });
+  expect(await screen.findByText("Preço em uso: R$ 12,50 por PL · digitado em 07/12/2026")).toBeTruthy();
+});
+
+test("o subproduto com ficha publicada tem o custo calculado: Compras não mostra preço em uso nem oferece alterar", async () => {
+  const calculated = { unitPrice: null, source: "calculated", date: null };
+  renderWithPlant(<PurchasesPage />, { api: api(() => calculated), actions: ["purchases.write"] });
+  await field("Material", "mdf");
+  expect(await screen.findByText("Preço em uso: custo calculado pela ficha publicada do subproduto")).toBeTruthy();
+  expect(screen.queryByText("Alterar preço")).toBeNull();
+});
+
+test("se a compra do mesmo dia continua valendo, Alterar preço diz isso em vez de só confirmar", async () => {
+  renderWithPlant(<PurchasesPage />, {
+    api: api(undefined, () => ({ unitPrice: "13.00", source: "purchase", date: "2026-12-07" })),
+    actions: ["purchases.write"],
+  });
+  await field("Material", "mdf");
+  fireEvent.click(await screen.findByText("Alterar preço"));
+  await field("Preço por unidade (R$ por PL)", "11");
+  fireEvent.click(screen.getByRole("button", { name: "Salvar preço" }));
+  expect(await screen.findByText("Preço salvo, mas a compra de 07/12/2026 continua valendo.")).toBeTruthy();
+});
+
+test("Alterar preço mostra a recusa do servidor", async () => {
+  const refusals = [new Error("Informe o preço por unidade em reais, com até duas casas decimais"), new Error("")];
+  renderWithPlant(<PurchasesPage />, {
+    api: api(undefined, () => {
+      throw refusals.shift();
+    }),
+    actions: ["purchases.write"],
+  });
+  await field("Material", "mdf");
+  fireEvent.click(await screen.findByText("Alterar preço"));
+  await field("Preço por unidade (R$ por PL)", "1");
+  fireEvent.click(screen.getByRole("button", { name: "Salvar preço" }));
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Informe o preço por unidade em reais, com até duas casas decimais",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Salvar preço" }));
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Não foi possível salvar o preço."));
 });

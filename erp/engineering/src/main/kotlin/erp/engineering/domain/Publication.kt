@@ -1,19 +1,59 @@
 package erp.engineering.domain
 
+import erp.engineering.api.PublishedCut
+import erp.engineering.api.PublishedInput
+import erp.shared.kernel.Limits
+import erp.shared.kernel.RouteStep
+import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.minutes
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.util.UUID
 
 /** Nomes vigentes de uma linha de material no momento da publicação. */
-data class MaterialNames(val material: Item, val unit: Item, val category: Item)
+data class MaterialNames(val material: Item, val unit: Item, val category: Item) {
+    companion object {
+        /** O material de uma linha ([line], "Insumo 2"), ativo e na unidade do cadastro dele, com os nomes de agora. */
+        fun of(line: String, materialId: UUID, unitId: UUID, lookup: (UUID, Kind) -> Item): MaterialNames {
+            val material = lookup(materialId, Kind.MATERIAL).usable()
+            ensure(material.value.unitId == unitId) { "$line: confira a unidade" }
+            val unit = lookup(unitId, Kind.UNIT).usable()
+            return MaterialNames(material, unit, lookup(checkNotNull(material.value.categoryId), Kind.CATEGORY))
+        }
+    }
+}
 
 /** Destino da produção copiado do cadastro, com código e unidade vigentes na publicação. */
 data class OutputMaterial(val materialId: UUID, val materialCode: String, val materialName: String, val unitId: UUID, val unitCode: String)
 
+/** A ficha publicada de uma peça, congelada na versão do produto que a usa (composição, 4.2; ADR 0004). */
+data class PartVersion(val version: Int, val snapshot: PartSnapshot)
+
+/**
+ * Material do kit calculado da ficha: os nomes da publicação e a quantidade por kit, com a precisão cheia. Na placa do corte de
+ * uma peça, [cuts] traz o corte de cada peça (composição, 5.3), e [loose] é só a parte que não é placa do corte.
+ */
+data class KitMaterial(
+    val names: MaterialNames,
+    val perKit: BigDecimal,
+    val loose: BigDecimal = perKit,
+    val cuts: List<PublishedCut> = emptyList(),
+) {
+    /**
+     * A quantidade por kit que a OS reserva, com as seis casas do estoque: a OS a multiplica pelos kits e o resultado cabe no
+     * razão de materiais. O custo do kit usa a cheia ([perKit]), e só a saída arredonda (ADR 0008).
+     */
+    fun ledger(): BigDecimal = perKit.setScale(Limits.LEDGER_SCALE, RoundingMode.HALF_UP)
+
+    /** A parte que não é placa do corte ([loose]), com as seis casas do estoque, como [ledger]. */
+    fun looseLedger(): BigDecimal = loose.setScale(Limits.LEDGER_SCALE, RoundingMode.HALF_UP)
+}
+
 /**
  * Cópia imutável de uma ficha publicada, com os cadastros vigentes naquele momento.
- * Uma OS fixa esta cópia; mudanças posteriores no cadastro não alteram versões já publicadas.
+ * Uma OS fixa esta cópia; mudanças posteriores no cadastro não alteram versões já publicadas. A peça pela ficha dela leva a
+ * ficha publicada congelada em [partSheets]; no formato antigo, a lista fica vazia.
  */
 data class PublicationSnapshot(
     val product: Item,
@@ -21,13 +61,71 @@ data class PublicationSnapshot(
     val parts: List<Item>,
     val materials: List<MaterialNames>,
     val output: OutputMaterial? = null,
+    val partSheets: List<PartVersion> = emptyList(),
 ) {
-    /** Minutos por kit somados por etapa entre todas as peças do roteiro, mais as etapas do produto. */
-    fun stageMinutes(): Map<String, BigDecimal> {
+    private fun frozen(piece: PieceLine): PartSnapshot? = partSheets.firstOrNull { it.snapshot.part.id == piece.partId }?.snapshot
+
+    /** Os insumos da peça para a baixa na OS (composição, 7.1): os da ficha congelada; no formato antigo, nenhum. */
+    fun inputs(piece: PieceLine): List<PublishedInput> = frozen(piece)?.sheet?.published().orEmpty()
+
+    /** O roteiro da peça: o da ficha congelada dela ou, no formato antigo, o da linha. */
+    fun steps(piece: PieceLine): List<RouteStep> = frozen(piece)?.sheet?.steps ?: piece.steps
+
+    /**
+     * Minutos por kit somados por etapa entre as [pieces] (todas as peças, sem elas) e o roteiro do produto: a quantidade por
+     * kit × os minutos por peça da ficha congelada ou, no formato antigo, os minutos da linha; e os do roteiro do produto, por kit.
+     */
+    fun stageMinutes(pieces: List<PieceLine> = sheet.pieces): Map<String, BigDecimal> {
         val minutes = mutableMapOf<String, BigDecimal>()
-        sheet.pieces.forEach { piece -> piece.minutesPerKit().forEach { (step, time) -> minutes.merge(step, time, BigDecimal::add) } }
+        pieces.forEach { piece ->
+            val perKit = frozen(piece)?.sheet?.minutesPerPiece()?.mapValues { it.value * piece.quantity.toBigDecimal() }
+            (perKit ?: piece.minutesPerKit()).forEach { (step, time) -> minutes.merge(step, time, BigDecimal::add) }
+        }
         sheet.productSteps.forEach { step -> minutes.merge(step.name, step.minutes(), BigDecimal::add) }
         return minutes
+    }
+
+    /**
+     * Os materiais do kit (composição, 4.2): os itens diretos mais a quantidade por kit × o insumo por peça de cada ficha
+     * congelada, somados por material, com a precisão cheia (a placa entra como a fração das peças por placa).
+     */
+    fun kitMaterials(): List<KitMaterial> {
+        val direct = sheet.materials.zip(materials) { line, names -> KitMaterial(names, line.quantity) }
+        val fromParts = sheet.pieces.flatMap { piece ->
+            val part = frozen(piece) ?: return@flatMap emptyList()
+            val pieces = piece.quantity.toBigDecimal()
+            part.sheet.inputs.zip(part.materials) { input, names ->
+                val consumed = part.sheet.consumed(input, pieces)
+                val cut = part.sheet.piecesPerPlate?.takeIf {
+                    input.plate
+                }?.let { PublishedCut(piece.quantity, it, PLATES_PER_CUT.toInt()) }
+                cut?.let { KitMaterial(names, consumed, BigDecimal.ZERO, listOf(it)) } ?: KitMaterial(names, consumed)
+            }
+        }
+        return (direct + fromParts).groupBy { it.names.material.id }.values.map { lines ->
+            fun sum(amount: (KitMaterial) -> BigDecimal) = lines.fold(BigDecimal.ZERO) { total, line -> total + amount(line) }
+            KitMaterial(lines.first().names, sum { it.perKit }, sum { it.loose }, lines.flatMap { it.cuts })
+        }
+    }
+
+    /**
+     * A cópia com a ficha publicada ([published]) de cada peça sem roteiro na linha, congelada na versão (composição, 4.2). A
+     * peça sem ficha publicada recusa a publicação do produto (4.3).
+     */
+    fun freezing(published: Map<UUID, PartVersion>): PublicationSnapshot {
+        val (frozen, pending) = previewing(published)
+        pending.firstOrNull()?.let { conflict("Publique a ficha da peça $it antes de publicar o produto") }
+        return frozen
+    }
+
+    /**
+     * A prévia do kit no editor (composição, 4.8): a cópia com as peças que já têm ficha publicada ([published]) e o nome das
+     * que ainda não têm, que ficam fora da conta.
+     */
+    fun previewing(published: Map<UUID, PartVersion>): Pair<PublicationSnapshot, List<String>> {
+        val (frozen, pending) = sheet.pieces.zip(parts).filterNot { (line, _) -> line.routed() }
+            .partition { (line, _) -> line.partId in published }
+        return copy(partSheets = frozen.map { (line, _) -> published.getValue(line.partId) }) to pending.map { it.second.value.name }
     }
 
     companion object {
@@ -35,11 +133,8 @@ data class PublicationSnapshot(
         fun of(product: Item, sheet: Sheet, lookup: (UUID, Kind) -> Item): PublicationSnapshot {
             sheet.validate()
             val parts = sheet.pieces.map { lookup(it.partId, Kind.PART).usable() }
-            val materials = sheet.materialTotals().map { line ->
-                val material = lookup(line.materialId, Kind.MATERIAL).usable()
-                ensure(material.value.unitId == line.unitId) { "Material ${material.value.name}: confira a unidade" }
-                val unit = lookup(line.unitId, Kind.UNIT).usable()
-                MaterialNames(material, unit, lookup(checkNotNull(material.value.categoryId), Kind.CATEGORY))
+            val materials = sheet.materialTotals().mapIndexed { index, line ->
+                MaterialNames.of("Material ${index + 1}", line.materialId, line.unitId, lookup)
             }
             val productItem = product.usable()
             val output = sheet.output?.let { target ->

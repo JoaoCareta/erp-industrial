@@ -166,6 +166,10 @@ test("troca de operador no mesmo posto", async ({ page }) => {
   const blocked = page.getByRole("heading", { name: "Nenhuma unidade liberada" });
   await expect(blocked).toBeVisible();
   await page.goBack();
+  // Voltar passa de novo pelo Keycloak, que devolve ao ERP com o código na URL, e pela consulta do cliente: o goto só
+  // depois do estado final (o ERP sem o código, já bloqueado), ou ele aborta a navegação que ainda corre.
+  await page.waitForURL((url) => !url.pathname.startsWith("/auth/") && !url.href.includes("code="));
+  await expect(blocked).toBeVisible();
   await expect(previousMember).toHaveCount(0);
   await page.goto("/");
   // A tela consulta o cliente antes do Keycloak: recarregar só depois que ela assentar, ou o reload aborta o redirecionamento.

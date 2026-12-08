@@ -4,13 +4,12 @@ import erp.engineering.application.CatalogService
 import erp.engineering.domain.ItemInput
 import erp.engineering.domain.Kind
 import erp.harness.Races
-import erp.shared.adapters.persistence.one
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
+import erp.stock.api.AvailableMaterials
 import erp.stock.api.MaterialPosted
-import erp.stock.api.OpeningCostChanged
 import erp.stock.api.ReservationLine
 import erp.stock.api.StockReservations
 import org.junit.jupiter.api.AfterEach
@@ -47,6 +46,7 @@ class StockTest @Autowired constructor(
     val db: JdbcTemplate,
     val json: ObjectMapper,
     val reservations: StockReservations,
+    val available: AvailableMaterials,
     transactions: PlatformTransactionManager,
 ) {
     private val releaseTransaction = TransactionTemplate(transactions).apply {
@@ -56,6 +56,9 @@ class StockTest @Autowired constructor(
     private val regional = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000006").issuer(System.getenv("OIDC_ISSUER")) }
     private val createdItems = mutableListOf<UUID>()
     private val secondPlant = "stock-test-" + UUID.randomUUID()
+    private fun plateLine(material: UUID, unit: UUID, quantity: String) =
+        ReservationLine(material, unit, Quantity.of(quantity.toBigDecimal()), "Placa", "PL")
+
     private fun path(material: UUID, plant: String = "eduk") = "/api/units/$plant/stock/materials/$material"
     private fun put(path: String, input: Any, status: Int = 200, actor: RequestPostProcessor = admin): JsonNode {
         val response = mvc.put(path) {
@@ -92,6 +95,7 @@ class StockTest @Autowired constructor(
             }
             db.update("delete from stock_reservation where material_id=?", id)
             db.update("delete from stock_account where material_id=?", id)
+            db.update("delete from material_price where material_id=?", id)
             db.update("delete from item where id=?", id)
         }
         db.update("delete from plant where id=?", secondPlant)
@@ -139,7 +143,7 @@ class StockTest @Autowired constructor(
         put("$path/opening/$opening", incoming(unit))
         for (quantity in listOf("12.000001", "17.9999990")) {
             releaseTransaction.executeWithoutResult {
-                val line = ReservationLine(plate, unit, Quantity.of(quantity.toBigDecimal()))
+                val line = ReservationLine(plate, unit, Quantity.of(quantity.toBigDecimal()), "Placa", "PL")
                 reservations.reserve(PlantId("eduk"), UUID.randomUUID(), listOf(line))
             }
         }
@@ -148,6 +152,9 @@ class StockTest @Autowired constructor(
         assertEquals("30", balance["reserved"].stringValue())
         assertEquals("70", balance["available"].stringValue())
         assertEquals(1, balance["movements"].size())
+        val absent = UUID.randomUUID()
+        val free = available.available(PlantId("eduk"), listOf(plate, absent)).mapValues { "${it.value}" }
+        assertEquals(mapOf(plate to "70", absent to "0"), free)
         put("$path/reversals/${UUID.randomUUID()}", reverse(opening), 409)
         assertEquals(balance, get(path))
         val receipt = UUID.randomUUID()
@@ -163,8 +170,8 @@ class StockTest @Autowired constructor(
         val order = UUID.randomUUID()
         val otherOrder = UUID.randomUUID()
         releaseTransaction.executeWithoutResult {
-            reservations.reserve(PlantId("eduk"), order, listOf(ReservationLine(plate, unit, Quantity.of("30".toBigDecimal()))))
-            reservations.reserve(PlantId("eduk"), otherOrder, listOf(ReservationLine(plate, unit, Quantity.of("10".toBigDecimal()))))
+            reservations.reserve(PlantId("eduk"), order, listOf(plateLine(plate, unit, "30")))
+            reservations.reserve(PlantId("eduk"), otherOrder, listOf(plateLine(plate, unit, "10")))
         }
         fun consume(owner: UUID, amount: String, key: UUID = UUID.randomUUID(), plant: String = "eduk") {
             releaseTransaction.executeWithoutResult {
@@ -172,8 +179,7 @@ class StockTest @Autowired constructor(
                     PlantId(plant),
                     owner,
                     key,
-                    plate,
-                    Quantity.of(amount.toBigDecimal()),
+                    listOf(plateLine(plate, unit, amount)),
                     erp.shared.kernel.Actor("local", "operator"),
                     java.time.LocalDateTime.now(java.time.ZoneOffset.UTC),
                 )
@@ -203,16 +209,17 @@ class StockTest @Autowired constructor(
         )
         put("$materialPath/reversals/${UUID.randomUUID()}", reverse(movementId), 409)
         assertThrows(org.springframework.dao.DuplicateKeyException::class.java) { consume(order, "12", stockKey) }
-        for (amount in listOf("19", "0", "-1", "0.0000001", "1000000000000")) {
+        // Composição, 7.2: o que passa da reserva sai do livre; além dos dois (18 reservadas + 60 livres), nada sai.
+        for (amount in listOf("79", "0", "-1", "0.0000001", "1000000000000")) {
             assertThrows(DomainError.Conflict::class.java) { consume(order, amount) }
         }
-        assertThrows(DomainError.Conflict::class.java) { consume(UUID.randomUUID(), "1") }
+        assertThrows(DomainError.Conflict::class.java) { consume(UUID.randomUUID(), "61") }
         assertThrows(DomainError.Conflict::class.java) { consume(order, "1", plant = secondPlant) }
         assertEquals(balance, get(materialPath))
         consume(order, "18")
         consume(otherOrder, "10")
         balances("60", "0", "60")
-        assertThrows(DomainError.Conflict::class.java) { consume(order, "0.000001") }
+        assertThrows(DomainError.Conflict::class.java) { consume(order, "60.000001") }
     }
 
     @Test fun competingConsumptionCannotOverdrawTheOrderReservation() {
@@ -220,7 +227,7 @@ class StockTest @Autowired constructor(
         val order = UUID.randomUUID()
         put("${path(plate)}/opening/${UUID.randomUUID()}", incoming(unit))
         releaseTransaction.executeWithoutResult {
-            reservations.reserve(PlantId("eduk"), order, listOf(ReservationLine(plate, unit, Quantity.of("30".toBigDecimal()))))
+            reservations.reserve(PlantId("eduk"), order, listOf(plateLine(plate, unit, "30")))
         }
         val barrier = CyclicBarrier(2)
         val outcomes = Executors.newFixedThreadPool(2).use { pool ->
@@ -234,8 +241,7 @@ class StockTest @Autowired constructor(
                                     PlantId("eduk"),
                                     order,
                                     UUID.randomUUID(),
-                                    plate,
-                                    Quantity.of("20".toBigDecimal()),
+                                    listOf(plateLine(plate, unit, "60")),
                                     erp.shared.kernel.Actor("local", "operator"),
                                     java.time.LocalDateTime.now(java.time.ZoneOffset.UTC),
                                 )
@@ -250,7 +256,7 @@ class StockTest @Autowired constructor(
         }
         assertEquals(listOf(200, 409), outcomes)
         val balance = get(path(plate))
-        assertEquals(listOf("80", "10", "70"), listOf("physical", "reserved", "available").map { balance[it].stringValue() })
+        assertEquals(listOf("40", "0", "40"), listOf("physical", "reserved", "available").map { balance[it].stringValue() })
         assertEquals(2, balance["movements"].size())
     }
 
@@ -267,7 +273,7 @@ class StockTest @Autowired constructor(
                     reservations.reserve(
                         PlantId("eduk"),
                         UUID.randomUUID(),
-                        listOf(line, ReservationLine(first, firstUnit, Quantity.of("1".toBigDecimal()))),
+                        listOf(line, plateLine(first, firstUnit, "1")),
                     )
                 }
             }
@@ -276,10 +282,10 @@ class StockTest @Autowired constructor(
             assertEquals("0", get(path(second))["reserved"].stringValue())
         }
         for (invalid in listOf("0", "1000000000000", "0.0000001", "101")) {
-            rejects(ReservationLine(second, secondUnit, Quantity.of(invalid.toBigDecimal())))
+            rejects(ReservationLine(second, secondUnit, Quantity.of(invalid.toBigDecimal()), "Placa", "PL"))
         }
-        rejects(ReservationLine(second, firstUnit, Quantity.of("1".toBigDecimal())))
-        rejects(ReservationLine(UUID.randomUUID(), secondUnit, Quantity.of("1".toBigDecimal())))
+        rejects(plateLine(second, firstUnit, "1"))
+        rejects(ReservationLine(UUID.randomUUID(), secondUnit, Quantity.of("1".toBigDecimal()), "Placa", "PL"))
     }
 
     @Test
@@ -298,7 +304,7 @@ class StockTest @Autowired constructor(
                         reservations.reserve(
                             PlantId("eduk"),
                             UUID.randomUUID(),
-                            listOf(ReservationLine(plate, unit, Quantity.of("30".toBigDecimal()))),
+                            listOf(plateLine(plate, unit, "30")),
                         )
                     }
                     200
@@ -443,39 +449,12 @@ class StockTest @Autowired constructor(
         put("${path(UUID.randomUUID())}/receipts/$key", incoming(unit), 404)
     }
 
-    private fun costAudits(material: UUID) = db.one(
-        "select count(*) from access_audit where action='stock.opening-cost.change' and target=?",
-        Int::class.java,
-        "eduk/$material",
-    )
-
-    @Test fun openingCostIsSetAfterTheInventoryAndAuditedOnlyWhenItChanges(events: ApplicationEvents) {
-        val (id, unit) = material()
-        val cost = "${path(id)}/opening-cost"
-        put(cost, mapOf("unitCost" to "35.90"), 409)
-        put("${path(id)}/opening/${UUID.randomUUID()}", incoming(unit))
-        assertTrue(get(path(id))["openingCost"].isNull)
-        assertEquals("35.90", put(cost, mapOf("unitCost" to "35.9"))["openingCost"].stringValue())
-        put(cost, mapOf("unitCost" to "35.90"))
-        assertEquals(1, costAudits(id))
-        assertEquals("40.00", put(cost, mapOf("unitCost" to "40"))["openingCost"].stringValue())
-        assertEquals(2, costAudits(id))
-        assertEquals(2, events.stream(OpeningCostChanged::class.java).filter { it.materialId == id }.count())
-        for (body in listOf(mapOf("unitCost" to "1.001"), mapOf("unitCost" to "-1"), mapOf("unitCost" to 40))) put(cost, body, 400)
-        assertEquals("40.00", get(path(id))["openingCost"].stringValue())
-    }
-
-    /** B8: o material que não existe responde 404 antes de pedir o inventário inicial. */
-    @Test fun openingCostOfAMissingMaterialIsNotFound() {
-        val missing = put("${path(UUID.randomUUID())}/opening-cost", mapOf("unitCost" to "1"), 404)
-        assertEquals("Material ausente", missing["error"].stringValue())
-    }
-
-    /** Ver o custo pede o campo `stock.data.costs`; alterar, além disso, só o administrador. */
-    @Test fun openingCostIsShownWithTheCostsFieldAndChangedOnlyByAdministrators() {
+    /** Composição, 1.4: o extrato mostra o preço em uso de Compras, só para leitura, a quem vê `stock.data.costs`. */
+    @Test fun thePriceInUseIsShownOnlyWithTheCostsField() {
         val (id, unit) = material()
         put("${path(id)}/opening/${UUID.randomUUID()}", incoming(unit))
-        put("${path(id)}/opening-cost", mapOf("unitCost" to "12.50"))
+        assertTrue(get(path(id))["priceInUse"].isNull)
+        put("/api/units/eduk/purchases/prices/$id", mapOf("unitPrice" to "12.5"))
         val member = "00000000-0000-4000-8000-000000000001"
         val ana = jwt().jwt { it.subject(member).issuer(System.getenv("OIDC_ISSUER")) }
         fun grant(key: String) = db.update(
@@ -488,44 +467,16 @@ class StockTest @Autowired constructor(
             grant("stock.open")
             grant("stock.write")
             val hidden = get(path(id), actor = ana)
-            assertTrue(hidden["openingCost"].isNull)
+            assertTrue(hidden["priceInUse"].isNull)
             assertFalse(hidden["showsCosts"].booleanValue())
-            put("${path(id)}/opening-cost", mapOf("unitCost" to "1"), 403, ana)
             grant("stock.data.costs")
             val shown = get(path(id), actor = ana)
             assertTrue(shown["showsCosts"].booleanValue())
-            assertEquals("12.50", shown["openingCost"].stringValue())
-            put("${path(id)}/opening-cost", mapOf("unitCost" to "1"), 403, ana)
-            assertEquals("12.50", get(path(id))["openingCost"].stringValue())
+            assertEquals(listOf("12.50", "typed"), listOf("unitPrice", "source").map { shown["priceInUse"][it].stringValue() })
         } finally {
             db.update("delete from person_rule where plant_id='eduk' and account_id=?", member)
             db.update("delete from user_policy where plant_id='eduk' and account_id=?", member)
         }
-    }
-
-    @Test
-    @Tag("concurrency")
-    @Races("PUT /api/units/{plant}/stock/materials/{materialId}/opening-cost")
-    fun competingEqualOpeningCostsAuditOnce() {
-        val (id, unit) = material()
-        put("${path(id)}/opening/${UUID.randomUUID()}", incoming(unit))
-        val start = CyclicBarrier(2)
-        val statuses = Executors.newFixedThreadPool(2).use { pool ->
-            pool.invokeAll(
-                List(2) {
-                    Callable {
-                        start.await(10, TimeUnit.SECONDS)
-                        mvc.put("${path(id)}/opening-cost") {
-                            with(admin)
-                            contentType = MediaType.APPLICATION_JSON
-                            content = """{"unitCost":"7.25"}"""
-                        }.andReturn().response.status
-                    }
-                },
-            ).map { it.get(15, TimeUnit.SECONDS) }
-        }
-        assertEquals(listOf(200, 200), statuses)
-        assertEquals(1, costAudits(id))
     }
 
     @Test

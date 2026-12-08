@@ -8,7 +8,6 @@ import {
   kindLabels,
   kinds,
   matches,
-  outputMaterials,
   storedKind,
   withClassification,
   type Catalog,
@@ -37,9 +36,14 @@ import {
   materialTotals,
   normalizeSteps,
   requireSectors,
+  frozenPart,
+  isRouted,
+  lineRoute,
+  pieceRoute,
   standardSteps,
   stepName,
   toSheet,
+  type Snapshot,
 } from "../packages/engineering/src/domain/sheet";
 import { JsonDecimal } from "../packages/shared/src/domain/decimal";
 
@@ -74,25 +78,6 @@ describe("catálogo", () => {
     expect(emptyCatalog()).toStrictEqual({ category: [], unit: [], material: [], product: [], part: [] });
     expect(storedKind("subproduct")).toBe("material");
     expect(storedKind("part")).toBe("part");
-  });
-
-  test("destinos de produção exigem material ativo com unidade ativa", () => {
-    const kg = item("u1", "unit", { code: "KG" });
-    const catalog: Catalog = {
-      ...emptyCatalog(),
-      unit: [kg, item("u2", "unit", { code: "L", active: false }), item("u3", "unit", { code: "PC" })],
-      material: [
-        item("m1", "material", { unitId: "u1" }),
-        item("m2", "material", { unitId: "u1", active: false }),
-        item("m3", "material", { unitId: "u2" }),
-        item("m4", "material", { unitId: "u9" }),
-        item("m5", "material", { unitId: "u3" }),
-      ],
-    };
-    expect(outputMaterials(catalog)).toEqual([
-      { item: catalog.material[0], unitCode: "KG" },
-      { item: catalog.material[4], unitCode: "PC" },
-    ]);
   });
 
   test("itens por tipo do formulário", () => {
@@ -260,8 +245,8 @@ describe("ficha técnica", () => {
       productSteps: ["Embalagem"],
     };
     const before = structuredClone(sheet);
+    // Composição, 6.4: o editor não tem destino da produção; a versão nova de uma ficha antiga com destino sai sem ele.
     expect(editPublishedSheet(sheet, sectors)).toStrictEqual({
-      output: { materialId: "m9", unitId: "u9" },
       lines: [
         { key: 1, item: { partId: "a", quantity: 1, steps: [], piecesPerPlate: 2 } },
         { key: 2, item: { partId: "b", quantity: 1, steps: [] } },
@@ -312,7 +297,6 @@ describe("ficha técnica", () => {
   test("editor volta agrupado por tipo com decimais exatos e o roteiro do produto", () => {
     const piece = { partId: "a", quantity: 2, steps: [step("corte")] };
     const editor = {
-      output: null,
       productSteps: [step("Embalagem", "pintura")],
       lines: [
         { key: 1, item: { materialId: "m1", quantity: " 0,5 ", unitId: "u1" } },
@@ -322,7 +306,6 @@ describe("ficha técnica", () => {
     expect(toSheet(editor)).toEqual({
       pieces: [piece],
       materials: [{ materialId: "m1", quantity: new JsonDecimal("0.5"), unitId: "u1" }],
-      output: null,
       productSteps: [step("Embalagem", "pintura")],
     });
     const zero = { productSteps: [], lines: [{ key: 1, item: { materialId: "m1", quantity: "0", unitId: "u1" } }] };
@@ -378,5 +361,37 @@ describe("ficha técnica", () => {
       { materialId: "caixa", unitId: "u-caixa", quantity: 1 },
     ]);
     expect(materialTotals({ pieces: [], materials: [] })).toEqual([]);
+  });
+
+  test("a linha sem roteiro segue a ficha da peça; a antiga que perde as etapas também", () => {
+    const old = { partId: "p", quantity: 2, steps: [step("corte")], piecesPerPlate: 4, minutesPerCut: 3 };
+    expect([isRouted(old), isRouted(blankPiece())]).toEqual([true, false]);
+    expect(lineRoute(old)).toBe(old);
+    expect(lineRoute({ ...old, steps: [] })).toStrictEqual({ partId: "p", quantity: 2, steps: [] });
+  });
+
+  test("o roteiro e o corte da peça vêm da ficha congelada na versão ou, no formato antigo, da linha", () => {
+    const part = item("chale", "part", {});
+    const sheet = { inputs: [], steps: ["Corte Laser", "Limpeza"], stageMinutes: { Limpeza: 1 }, thicknessMm: 2.5 };
+    const frozen = { version: 3, snapshot: { part, sheet: { ...sheet, piecesPerPlate: 33, minutesPerCut: 60 } } };
+    const old = { partId: "casa", quantity: 2, steps: ["corte"], piecesPerCut: 98, minutesPerCut: 57 };
+    const view = { partSheets: [frozen] } as unknown as Snapshot;
+    const line = { partId: "chale", quantity: 1, steps: [] };
+    expect(frozenPart(view, line)).toBe(frozen);
+    expect(pieceRoute(view, line)).toStrictEqual({
+      quantity: 1,
+      steps: [
+        step("Corte Laser"),
+        step("Limpeza", null, [{ kind: "time", name: "Tempo da etapa", minutes: 1 }] as never),
+      ],
+      thicknessMm: 2.5,
+      piecesPerPlate: 33,
+      minutesPerCut: 60,
+    });
+    // A ficha antiga traz o texto e os minutos na linha; o minuto antigo do corte calculado fica de fora, como no servidor.
+    const legacy = { ...old, stageMinutes: { corte: 9 } };
+    expect(pieceRoute(view, legacy)).toStrictEqual({ ...legacy, steps: [step("corte")] });
+    expect(pieceRoute({} as Snapshot, line)).toStrictEqual(line);
+    expect(frozenPart({} as Snapshot, line)).toBeUndefined();
   });
 });

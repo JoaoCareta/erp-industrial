@@ -9,19 +9,26 @@ import { checkNotNull } from "./support/checkNotNull";
 const product = { id: "kit", value: { code: "KIT", name: "Kit", active: true } };
 const material = { id: "mdf", value: { code: "MDF", name: "Madeira", active: true, unitId: "pl" } };
 const unit = { id: "pl", value: { code: "PL", name: "Placa", active: true } };
-const part = { id: "lat", value: { code: "LAT", name: "Lateral", active: true } };
 const savedMaterial = { materialId: "mdf", quantity: 2, unitId: "pl" };
+const house = { id: "casa", kind: "part", value: { code: "CASA", name: "Casinha", active: true } };
+const roof = { id: "telhado", kind: "part", value: { code: "TEL", name: "Telhado", active: true } };
+/** Linhas do formato antigo, com o roteiro e o corte na linha da peça. */
+const routed = [
+  { partId: "casa", quantity: 2, steps: ["corte"], piecesPerPlate: 4, minutesPerCut: 3 },
+  { partId: "telhado", quantity: 1, steps: ["corte"] },
+];
 const button = (name: string) => screen.getByRole("button", { name });
 const change = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
 
-async function openProduct(published = true, sheet: object = { pieces: [], materials: [savedMaterial] }) {
+/** Abre o Kit em edição; [pieces] são as peças da V1 publicada, e [reads] completa as leituras do servidor. */
+async function openProduct(published = true, pieces: object[] = [], more: Record<string, unknown> = {}) {
   const write = vi.fn();
   const reads: Record<string, unknown> = {
     "catalog/product": [product],
     "catalog/material": [material],
     "catalog/unit": [unit],
-    "catalog/part": [part],
+    "catalog/part": [house, roof],
     "route-steps": [
       { id: "pintura", name: "Pintura" },
       { id: "estampa", name: "Estampa" },
@@ -30,15 +37,17 @@ async function openProduct(published = true, sheet: object = { pieces: [], mater
     "products/kit/versions/1": {
       version: 1,
       product,
-      sheet,
-      parts: [part],
+      sheet: { pieces, materials: [savedMaterial] },
+      parts: [house, roof].slice(0, pieces.length),
       materials: [{ material, unit }],
     },
+    "products/kit/drafts/draft/preview": { materials: [], stageMinutes: {}, pending: [] },
+    ...more,
   };
   renderWithPlant(<EngineeringPage />, {
-    actions: ["engineering.edit", "engineering.publish"],
+    actions: ["engineering.edit", "engineering.publish", "costs.read"],
     api: async <T,>(path: string, method?: string, data?: unknown) => {
-      if (method) {
+      if (method && method !== "GET") {
         write(path, method, JSON.parse(toJson(data)));
         return { id: "draft", revision: 1 } as T;
       }
@@ -71,6 +80,26 @@ test("adiciona o item ao fim da composição mista e permite trocar seu tipo no 
   expect(write).not.toHaveBeenCalled();
 });
 
+test("a composição não tem destino da produção: a ficha antiga com destino vira rascunho sem ele (composição, 6.4)", async () => {
+  const old = {
+    version: 1,
+    product,
+    sheet: { pieces: [], materials: [savedMaterial], output: { materialId: "mdf", unitId: "pl" } },
+  };
+  const write = await openProduct(true, [], {
+    "products/kit/versions/1": { ...old, parts: [], materials: [{ material, unit }] },
+  });
+  expect(screen.queryByLabelText("Destino da produção")).toBeNull();
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  expect(write).toHaveBeenCalledWith("products/kit/drafts", "POST", {
+    pieces: [],
+    materials: [savedMaterial],
+    productSteps: [],
+  });
+});
+
 test("classifica um material já cadastrado como subproduto", async () => {
   const write = await openProduct();
   fireEvent.click(button("Novo"));
@@ -89,7 +118,7 @@ test("classifica um material já cadastrado como subproduto", async () => {
 
 test("cancelar Novo fecha o cadastro e mantém as alterações da composição", async () => {
   const write = await openProduct();
-  change("Quantidade por produto", "8");
+  change("Quantidade por kit", "8");
   fireEvent.click(button("Novo"));
   change("Código", "ACIDENTAL");
   fireEvent.click(button("Cancelar cadastro"));
@@ -102,13 +131,13 @@ test("cancelar Novo fecha o cadastro e mantém as alterações da composição",
 
 test("cancelar a composição volta à publicação e preserva somente o rascunho salvo", async () => {
   const write = await openProduct();
-  change("Quantidade por produto", "8");
+  change("Quantidade por kit", "8");
   fireEvent.click(button("Cancelar edição"));
   expect(screen.getByText("Madeira · 2 PL")).toBeTruthy();
   expect(write).not.toHaveBeenCalled();
   fireEvent.click(button("Editar composição"));
   expect(screen.getByDisplayValue("2")).toBeTruthy();
-  change("Quantidade por produto", "3");
+  change("Quantidade por kit", "3");
   await act(async () => {
     fireEvent.click(button("Salvar rascunho"));
   });
@@ -156,19 +185,12 @@ const routes = () => screen.getAllByRole("list", { name: "Prévia do roteiro" })
 const stepNames = (route = 0) => [...routes()[route].querySelectorAll("legend")].map((legend) => legend.textContent);
 const card = (name: string) => within(screen.getByRole("group", { name }));
 const piece = () => card("Peça 1");
+/** A linha antiga com o corte, como ela volta no rascunho salvo. */
+const oldLine = { partId: "casa", quantity: 2, piecesPerPlate: 4, minutesPerCut: 3 };
+const corte = { name: "corte", sectorId: null, parameters: [] };
 
-/** Abre a ficha publicada com uma peça nova escolhida, pronta para receber etapas. */
-async function openPiece() {
-  const write = await openProduct();
-  fireEvent.click(button("Adicionar item"));
-  change("Peça do kit", "LAT");
-  fireEvent.click(button("LAT · Lateral"));
-  return write;
-}
-
-test("Excluir etapa tira a etapa digitada errada do roteiro e da tela", async () => {
-  const write = await openProduct();
-  fireEvent.click(button("Adicionar item"));
+test("o roteiro da linha antiga oferece os setores-etapa e as digitadas; Excluir etapa tira a digitada da tela", async () => {
+  const write = await openProduct(true, routed.slice(0, 1));
   const choices = () =>
     [...piece().getAllByRole("checkbox")].map((box) => checkNotNull(box.closest("label"), "rótulo").textContent);
   expect(choices()).toEqual(["corte", "lixamento", "pintura", "montagem", "Estampa"]);
@@ -182,23 +204,175 @@ test("Excluir etapa tira a etapa digitada errada do roteiro e da tela", async ()
   fireEvent.keyDown(newStep(), { key: "Enter" });
   fireEvent.change(newStep(), { target: { value: "   " } });
   fireEvent.click(piece().getByRole("button", { name: "Incluir etapa" }));
-  expect(choices()).toEqual(["corte", "lixamento", "pintura", "montagem", "Estampa"]);
-  expect(stepNames()).toEqual(["Estampa", "Serigrafia manual"]);
+  expect(stepNames()).toEqual(["corte", "Estampa", "Serigrafia manual"]);
   expect(card("Estampa").getByLabelText<HTMLSelectElement>("Setor").value).toBe("estampa");
   expect(card("Serigrafia manual").getByLabelText<HTMLSelectElement>("Setor").value).toBe("");
   fireEvent.click(card("Serigrafia manual").getByRole("button", { name: "Excluir etapa" }));
-  expect(stepNames()).toEqual(["Estampa"]);
+  expect(stepNames()).toEqual(["corte", "Estampa"]);
   expect(screen.queryByText("Serigrafia manual")).toBeNull();
   fireEvent.click(piece().getByRole("checkbox", { name: "pintura" }));
-  expect(stepNames()).toEqual(["pintura", "Estampa"]);
+  expect(stepNames()).toEqual(["corte", "pintura", "Estampa"]);
   fireEvent.click(piece().getByRole("checkbox", { name: "Estampa" }));
-  expect(stepNames()).toEqual(["pintura"]);
+  expect(stepNames()).toEqual(["corte", "pintura"]);
   expect(write).not.toHaveBeenCalled();
 });
 
-test("a etapa nova pede setor e a ficha só publica com setor", async () => {
-  const write = await openPiece();
-  fireEvent.click(piece().getByRole("checkbox", { name: "corte" }));
+test("a etapa nova digitada numa linha antiga vira opção nas outras linhas antigas", async () => {
+  await openProduct(true, routed);
+  const first = within(screen.getByRole("group", { name: "Peça 1" }));
+  fireEvent.change(first.getByLabelText("Nova etapa"), { target: { value: "Serigrafia" } });
+  fireEvent.click(first.getByRole("button", { name: "Incluir etapa" }));
+  const second = within(screen.getByRole("group", { name: "Peça 2" }));
+  expect(second.getByRole<HTMLInputElement>("checkbox", { name: "Serigrafia" }).checked).toBe(false);
+});
+
+test("a peça nova leva só a peça e a quantidade por kit; a linha antiga sem etapas passa a seguir a ficha da peça", async () => {
+  const write = await openProduct(true, routed.slice(0, 1));
+  fireEvent.click(button("Adicionar item"));
+  const added = within(screen.getByRole("group", { name: "Peça 2" }));
+  expect(added.queryByLabelText("Nova etapa")).toBeNull();
+  expect(added.queryByText("Parâmetros de corte")).toBeNull();
+  fireEvent.change(added.getByLabelText("Peça do kit"), { target: { value: "tel" } });
+  fireEvent.click(added.getByRole("button", { name: "TEL · Telhado" }));
+  fireEvent.change(added.getByLabelText("Quantidade por kit"), { target: { value: "3" } });
+  const old = within(screen.getByRole("group", { name: "Peça 1" }));
+  expect(old.getByText("Parâmetros de corte")).toBeTruthy();
+  fireEvent.click(old.getByRole("checkbox", { name: "corte" }));
+  expect(old.queryByLabelText("Nova etapa")).toBeNull();
+  const direct = within(screen.getByRole("group", { name: "Item direto 1" }));
+  expect(direct.getByLabelText<HTMLInputElement>("Item direto").value).toBe("MDF · Madeira");
+  expect(direct.getByLabelText<HTMLInputElement>("Quantidade por kit").value).toBe("2");
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  expect(write).toHaveBeenCalledWith("products/kit/drafts", "POST", {
+    pieces: [
+      { partId: "casa", quantity: 2, steps: [] },
+      { partId: "telhado", quantity: 3, steps: [] },
+    ],
+    materials: [savedMaterial],
+    productSteps: [],
+  });
+});
+
+test("o rascunho salvo mostra os materiais e os minutos do kit calculados e o custo do kit", async () => {
+  const line = (name: string, quantity: string, unitCode: string | null, unitCost: string, amount: string) => ({
+    materialId: name,
+    code: name,
+    name,
+    unitCode,
+    quantity,
+    unitCost,
+    amount,
+  });
+  const cost = {
+    version: null,
+    inputs: [line("Chalé A Branca", "1", null, "1.34", "1.34"), line("Caixa", "1", "CX", "2.00", "2.00")],
+    // O corte do Chalé sobe para as etapas do kit: a peça é cortada na OS do kit (correção 1 da Fase 4A).
+    stages: [{ name: "Corte Laser", minutes: "0.1", rate: "60.00", amount: "0.10" }],
+    materials: "3.34",
+    labor: "0.10",
+    total: "3.44",
+    missing: [],
+  };
+  await openProduct(true, [], {
+    "products/kit/drafts/draft/preview": {
+      materials: [
+        { materialId: "cx", code: "CX", name: "Caixa", unitCode: "CX", perKit: "1" },
+        { materialId: "pbp", code: "PBP", name: "Placa branca pintada", unitCode: "PL", perKit: "0.071119" },
+      ],
+      stageMinutes: { "Corte Laser": "0.30303030303", Montagem: "2" },
+      pending: [],
+    },
+    "costs/items/kit?method=average&draft=draft": { cost },
+  });
+  expect(screen.queryByRole("region", { name: "Materiais do kit (calculado)" })).toBeNull();
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  const materials = within(await screen.findByRole("region", { name: "Materiais do kit (calculado)" }));
+  expect(materials.getAllByRole("row").map((row) => row.textContent)).toEqual([
+    "MaterialPor kit",
+    "CX · Caixa1 CX",
+    "PBP · Placa branca pintada0,071119 PL",
+  ]);
+  const minutes = within(screen.getByRole("region", { name: "Minutos por etapa (calculado)" }));
+  expect(minutes.getAllByRole("row").map((row) => row.textContent)).toEqual([
+    "EtapaMinutos por kit",
+    "Corte Laser0,3 min",
+    "Montagem2 min",
+  ]);
+  const kit = within(screen.getByRole("region", { name: "Custo do kit" }));
+  expect(kit.getByRole("heading", { name: "Custo do kit" })).toBeTruthy();
+  expect(kit.getAllByRole("row").map((row) => row.textContent)).toEqual([
+    "ItemPor kitCusto unitárioValor",
+    "Chalé A Branca1R$ 1,34R$ 1,34",
+    "Caixa1 CXR$ 2,00R$ 2,00",
+    "Corte Laser0,1 minR$ 60,00/hR$ 0,10",
+  ]);
+  const sums = ["Materiais", "Mão de obra", "Total por kit"].map(
+    (name) => kit.getByText(name).nextSibling?.textContent,
+  );
+  expect(sums).toEqual(["R$ 3,34", "R$ 0,10", "R$ 3,44"]);
+});
+
+/**
+ * Revisão final do PR #44: logo depois da conversão as peças ainda não têm ficha publicada e o servidor recusa o custo do
+ * kit. O calculado cita as peças fora da conta e o custo do kit fica fora da tela até elas serem publicadas.
+ */
+test("com peça sem ficha publicada, o custo do kit fica fora da tela até publicar a ficha", async () => {
+  await openProduct(true, [], {
+    "products/kit/drafts/draft/preview": { materials: [], stageMinutes: {}, pending: ["Casinha", "Telhado"] },
+  });
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  const materials = within(await screen.findByRole("region", { name: "Materiais do kit (calculado)" }));
+  expect(materials.getByText("Fora da conta até publicar a ficha da peça: Casinha e Telhado.")).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Custo do kit" })).toBeNull();
+});
+
+test("a linha antiga reordena o roteiro arrastando e pelo teclado e mostra o tempo calculado do corte", async () => {
+  const write = await openProduct(true, routed.slice(0, 1));
+  const toggle = (step: string) => fireEvent.click(piece().getByRole("checkbox", { name: step }));
+  toggle("pintura");
+  toggle("montagem");
+  toggle("montagem");
+  const paint = button("pintura"),
+    cut = button("corte");
+  fireEvent.dragStart(paint, { dataTransfer: { setData: vi.fn() } });
+  fireEvent.dragOver(cut);
+  fireEvent.drop(cut);
+  fireEvent.dragEnd(paint);
+  expect(stepNames()).toEqual(["pintura", "corte"]);
+  fireEvent.keyDown(paint, { key: "ArrowRight" });
+  fireEvent.keyDown(cut, { key: "ArrowLeft" });
+  expect(stepNames()).toEqual(["corte", "pintura"]);
+  for (const label of ["Espessura (mm)", "Peças por placa", "Minutos por corte"]) change(label, "2");
+  fireEvent.click(card("pintura").getByRole("button", { name: "Incluir parâmetro" }));
+  fireEvent.change(card("pintura").getByLabelText("Nome do parâmetro"), { target: { value: "Secagem" } });
+  fireEvent.change(card("pintura").getByLabelText("Minutos por kit"), { target: { value: "3" } });
+  change("Espessura (mm)", "");
+  await act(async () => {
+    fireEvent.click(button("Salvar rascunho"));
+  });
+  const secagem = { kind: "time", name: "Secagem", minutes: 3 };
+  expect(write).toHaveBeenCalledWith("products/kit/drafts", "POST", {
+    pieces: [
+      {
+        ...oldLine,
+        steps: [corte, { name: "pintura", sectorId: "pintura", parameters: [secagem] }],
+        piecesPerPlate: 2,
+        minutesPerCut: 2,
+      },
+    ],
+    materials: [savedMaterial],
+    productSteps: [],
+  });
+});
+
+test("a etapa sem setor pede setor e a ficha só publica com setor", async () => {
+  const write = await openProduct(true, routed.slice(0, 1));
   expect(card("corte").getByRole("option", { name: "Escolha o setor" })).toBeTruthy();
   await act(async () => {
     fireEvent.click(button("Publicar ficha"));
@@ -210,7 +384,7 @@ test("a etapa nova pede setor e a ficha só publica com setor", async () => {
     fireEvent.click(button("Publicar ficha"));
   });
   expect(write).toHaveBeenCalledWith("products/kit/drafts", "POST", {
-    pieces: [{ partId: "lat", quantity: 1, steps: [{ name: "corte", sectorId: "estampa", parameters: [] }] }],
+    pieces: [{ ...oldLine, steps: [{ ...corte, sectorId: "estampa" }] }],
     materials: [savedMaterial],
     productSteps: [],
   });
@@ -218,7 +392,7 @@ test("a etapa nova pede setor e a ficha só publica com setor", async () => {
 });
 
 test("inclui parâmetros de tempo, material e informativo e envia no rascunho", async () => {
-  const write = await openPiece();
+  const write = await openProduct(true, routed.slice(0, 1));
   fireEvent.click(piece().getByRole("checkbox", { name: "pintura" }));
   const paint = () => card("pintura");
   for (let i = 0; i < 4; i++) fireEvent.click(paint().getByRole("button", { name: "Incluir parâmetro" }));
@@ -243,9 +417,9 @@ test("inclui parâmetros de tempo, material e informativo e envia no rascunho", 
   expect(write).toHaveBeenCalledWith("products/kit/drafts", "POST", {
     pieces: [
       {
-        partId: "lat",
-        quantity: 1,
+        ...oldLine,
         steps: [
+          corte,
           {
             name: "pintura",
             sectorId: "pintura",
@@ -264,8 +438,7 @@ test("inclui parâmetros de tempo, material e informativo e envia no rascunho", 
 });
 
 test("o roteiro do produto aceita Limpeza e Embalagem depois das peças", async () => {
-  const write = await openPiece();
-  fireEvent.click(piece().getByRole("checkbox", { name: "pintura" }));
+  const write = await openProduct(true, routed.slice(0, 1));
   const route = screen.getByRole("group", { name: "Roteiro do produto" });
   const line = screen.getByRole("group", { name: "Peça 1" });
   expect(line.compareDocumentPosition(route) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -296,10 +469,7 @@ test("o roteiro do produto aceita Limpeza e Embalagem depois das peças", async 
 });
 
 test("o setor gravado fora da lista aparece no cartão como está no estado", async () => {
-  await openProduct(true, {
-    pieces: [{ partId: "lat", quantity: 1, steps: [{ name: "Solda", sectorId: "antigo" }] }],
-    materials: [],
-  });
+  await openProduct(true, [{ partId: "casa", quantity: 1, steps: [{ name: "Solda", sectorId: "antigo" }] }]);
   const sector = card("Solda").getByLabelText<HTMLSelectElement>("Setor");
   expect(sector.value).toBe("antigo");
   expect(card("Solda").getByRole("option", { name: "antigo (fora da lista)" })).toBeTruthy();

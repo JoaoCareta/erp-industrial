@@ -1,16 +1,31 @@
 package erp.production.application
 
 import erp.engineering.api.ProductionCatalog
+import erp.engineering.api.ProductionSheet
 import erp.engineering.api.SheetVersion
+import erp.production.api.MaterialAvailability
+import erp.production.api.OrderMaterial
 import erp.production.api.OrderView
 import erp.production.api.ProductionOrders
+import erp.production.domain.MaterialNeed
 import erp.production.domain.ProductionOrder
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
+import erp.stock.api.AvailableMaterials
+import erp.stock.api.CompletedParts
+import erp.stock.api.StockReservations
+import erp.stock.api.WaitingOrders
+import erp.stock.api.WaitingReservation
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
+
+/** Os materiais de [quantity] kits da ficha publicada, com a placa do corte pelo corte inteiro (composição, decisão 2). */
+internal fun ProductionSheet.orderMaterials(quantity: Int): List<OrderMaterial> = ProductionOrder.materials(
+    materials.map { MaterialNeed(it.materialId, it.name, it.unitId, it.unitCode, it.perKit, it.loosePerKit, it.cuts) },
+    quantity,
+)
 
 /** Leitura e bloqueio das OS, também para os outros módulos. Criar, liberar e encerrar ficam em [OrderLifecycle]. */
 @Service
@@ -19,21 +34,42 @@ class OrderService(
     private val reports: StageReports,
     private val receipts: KitReceiptRepository,
     private val catalog: ProductionCatalog,
-) : ProductionOrders {
+    private val stock: AvailableMaterials,
+    private val reservations: StockReservations,
+) : ProductionOrders,
+    CompletedParts {
     fun aggregate(plant: PlantId, id: UUID, lock: Boolean = false): ProductionOrder = orders.required(plant, id, lock)
 
-    override fun released(plant: PlantId): List<OrderView> = orders.released(plant).map { it.view() }
+    override fun released(plant: PlantId): List<OrderView> = views(plant, orders.released(plant))
 
     override fun assemblyChoices(plant: PlantId, product: UUID, version: Int): List<OrderView> =
-        orders.assemblyChoices(plant, product, version).map { it.view() }
+        views(plant, orders.assemblyChoices(plant, product, version))
 
     override fun numbers(plant: PlantId, ids: Set<UUID>): Map<UUID, Long> = orders.numbers(plant, ids)
 
-    fun page(plant: PlantId, before: Long?, limit: Int): List<OrderView> = orders.page(plant, before, limit).map { it.view() }
+    fun page(plant: PlantId, before: Long?, limit: Int): List<OrderView> = views(plant, orders.page(plant, before, limit))
 
-    override fun get(plant: PlantId, id: UUID): OrderView = aggregate(plant, id).view()
+    override fun get(plant: PlantId, id: UUID): OrderView = views(plant, listOf(aggregate(plant, id))).single()
 
-    override fun views(plant: PlantId, ids: Set<UUID>): Map<UUID, OrderView> = orders.orders(plant, ids).associate { it.id to it.view() }
+    /** A falta que resta das OS liberadas com falta, pelo reservado de agora, lido de uma vez (composição, 5.7). */
+    fun views(plant: PlantId, list: List<ProductionOrder>): List<OrderView> {
+        val waiting = list.filter { it.waits }.map { it.id }
+        val reserved = reservations.reserved(plant, waiting)
+        val adjusted = reports.adjusted(plant, waiting)
+        return list.map { it.view(reserved[it.id].orEmpty(), adjusted[it.id].orEmpty()) }
+    }
+
+    /** O necessário, o disponível e a falta de cada material da OS (composição, 5.4). */
+    fun availability(plant: PlantId, id: UUID): List<MaterialAvailability> = availability(plant, aggregate(plant, id).materials)
+
+    /** A mesma conta antes de criar a OS: os materiais de [quantity] kits da [version] de [product]. */
+    fun availability(group: GroupId, plant: PlantId, product: UUID, version: Int, quantity: Int): List<MaterialAvailability> =
+        availability(plant, catalog.sheet(group, product, version).orderMaterials(ProductionOrder.lot(quantity)))
+
+    private fun availability(plant: PlantId, materials: List<OrderMaterial>) =
+        MaterialNeed.availability(materials, stock.available(plant, materials.map { it.materialId }))
+
+    override fun views(plant: PlantId, ids: Set<UUID>): Map<UUID, OrderView> = views(plant, orders.orders(plant, ids)).associateBy { it.id }
 
     /** Comandos operacionais bloqueiam a OS antes dos materiais e do produto acabado. */
     @Transactional(propagation = Propagation.MANDATORY)
@@ -45,7 +81,7 @@ class OrderService(
         receipts.received(plant, ids).let { found -> ids.associateWith { found[it] ?: 0 } }
 
     /** Uma peça de montagem entra na última etapa. A OS de intermediário abastece exclusivamente o material na conferência. */
-    override fun completedParts(group: GroupId, plant: PlantId): Map<UUID, Long> {
+    override fun completed(group: GroupId, plant: PlantId): Map<UUID, Long> {
         val progress = reports.assemblyProgress(plant).groupBy { it.order }
         val reported = orders.assemblyOrders(plant, progress.keys)
         val legacy = catalog.sheets(group, reported.filter { it.lacksPartIds() }.map { SheetVersion(it.productId, it.version) }.toSet())
@@ -53,5 +89,17 @@ class OrderService(
         return ProductionOrder.completedParts(reported, progress) { order ->
             legacy.getValue(SheetVersion(order.productId, order.version)).pieces.map { it.partId }
         }
+    }
+}
+
+/** Implementa a fila do Estoque (ADR 0002): as OS liberadas com falta dos materiais, na ordem de liberação (composição, 5.7). */
+@Service
+class OrderWaitingList(private val orders: OrderRepository, private val reports: StageReports) : WaitingOrders {
+    /** O necessário de cada OS soma a perda líquida dela, para o que chega cobrir também a perda (Correção 1 da Fase 7). */
+    override fun waiting(plant: PlantId, materials: Collection<UUID>): List<WaitingReservation> {
+        val among = materials.toSet()
+        val waiting = orders.waiting(plant, among)
+        val adjusted = reports.adjusted(plant, waiting.map { it.id })
+        return waiting.flatMap { it.waiting(among, adjusted[it.id].orEmpty()) }
     }
 }

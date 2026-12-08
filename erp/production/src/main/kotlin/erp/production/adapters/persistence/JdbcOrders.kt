@@ -1,5 +1,6 @@
 package erp.production.adapters.persistence
 
+import erp.production.api.MaterialShortage
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderOutput
 import erp.production.api.OrderPiece
@@ -29,6 +30,7 @@ class JdbcOrders(private val db: JdbcTemplate, private val json: ObjectMapper) :
             row.getString("stock_output")?.let {
                 json.readValue<OrderOutput>(it)
             },
+            row.getString("shortage")?.let { json.readValue<List<MaterialShortage>>(it) }.orEmpty(),
             row.getString("product_steps")?.let { json.readValue<List<RouteStep>>(it) }.orEmpty(),
         )
     }
@@ -84,6 +86,19 @@ class JdbcOrders(private val db: JdbcTemplate, private val json: ObjectMapper) :
         )
     }
 
+    override fun waiting(plant: PlantId, materials: Collection<UUID>): List<ProductionOrder> =
+        materials.distinct().chunked(IN_CHUNK).flatMap { chunk ->
+            db.query(
+                """select * from production_order where plant_id=? and released_at is not null and closed_at is null
+                    and shortage is not null and (${chunk.joinToString(" or ") {
+                    "json_contains(shortage,json_object('materialId',?))"
+                }})""",
+                order,
+                plant.value,
+                *chunk.map(UUID::toString).toTypedArray(),
+            )
+        }.distinctBy { it.id }.sortedWith(compareBy({ it.releasedAt }, { it.number }))
+
     override fun find(plant: PlantId, id: UUID, lock: Boolean): ProductionOrder? = db.query(
         "select * from production_order where plant_id=? and id=?" + if (lock) " for update" else "",
         order,
@@ -103,11 +118,12 @@ class JdbcOrders(private val db: JdbcTemplate, private val json: ObjectMapper) :
         Unit
     }
 
-    override fun markReleased(plant: PlantId, id: UUID, actor: Actor) {
+    override fun markReleased(plant: PlantId, id: UUID, actor: Actor, shortages: List<MaterialShortage>) {
         db.update(
-            "update production_order set released_at=utc_timestamp(6),released_by=?,released_issuer=? where plant_id=? and id=?",
+            "update production_order set released_at=utc_timestamp(6),released_by=?,released_issuer=?,shortage=? where plant_id=? and id=?",
             actor.subject,
             actor.issuer,
+            shortages.takeIf { it.isNotEmpty() }?.let(json::writeValueAsString),
             plant.value,
             id,
         )

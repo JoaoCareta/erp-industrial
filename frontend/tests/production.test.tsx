@@ -25,8 +25,14 @@ const base = "production-orders";
 const page = (items: unknown[]) => ({ items, next: null });
 const catalog = base + "/products";
 type Handler = (path: string, init: RequestInit) => unknown;
+const covered = [
+  { materialId: "mdf", name: "Placa de MDF", unitCode: "PL", required: "30", available: "100", shortage: "0" },
+];
+/** Necessário, disponível e falta que o servidor devolve para a OS e para a prévia da criação (composição, 5.4). */
+let availability: unknown = covered;
 
 afterEach(() => {
+  availability = covered;
   cleanup();
   sessionStorage.clear();
   vi.unstubAllGlobals();
@@ -42,6 +48,8 @@ function portal(handler: Handler, actions = grants, managed = false) {
       if (!actions.includes("production.receive") && url.endsWith("/finished-receipts"))
         return new Response(JSON.stringify({ received: 0, remaining: 100, stock: 0 }));
       if (url.endsWith("/team")) return new Response("[]");
+      if (/production-orders\/(materials\?|[^/]+\/materials$)/.test(url))
+        return new Response(JSON.stringify(availability));
       if (url.endsWith("/execution"))
         return new Response(
           JSON.stringify({
@@ -569,4 +577,65 @@ test("lista de OS anda pelas páginas pelo cursor do servidor e volta às mais r
   expect(screen.queryByRole("button", { name: "Mais antigos" })).toBeNull();
   await click("Mais recentes");
   expect(await screen.findByText("OS-0019")).toBeTruthy();
+});
+
+const short = [
+  { materialId: "mdf", name: "Placa de MDF", unitCode: "PL", required: "30", available: "6", shortage: "24" },
+  { materialId: "box", name: "Caixa", unitCode: "CX", required: "100", available: "100", shortage: "0" },
+];
+
+test("a OS sem saldo mostra o necessário, o disponível e a falta, também antes de criar", async () => {
+  availability = short;
+  const reads: string[] = [];
+  portal((path) => {
+    reads.push(path);
+    if (path === base) return page([draft]);
+    if (path === catalog) return [product];
+    return draft;
+  });
+  await newOrder();
+  const preview = await screen.findByRole("region", { name: "Faltam materiais" });
+  expect(preview.textContent).toContain("24 PL de Placa de MDF");
+  expect(preview.textContent).not.toContain("Caixa");
+  await click("Voltar para ordens");
+  await click(/OS-0019/);
+  const materials = await screen.findByRole("region", { name: "Materiais da ordem" });
+  expect((await within(materials).findByRole("region", { name: "Faltam materiais" })).textContent).toContain(
+    "24 PL de Placa de MDF",
+  );
+  expect(within(materials).getByText("Disponível")).toBeTruthy();
+  expect(within(materials).getByText("6 PL")).toBeTruthy();
+  expect(within(materials).getByText("24 PL")).toBeTruthy();
+  expect(reads).not.toContain(base + "/materials?productId=toy&version=1&quantity=0");
+});
+
+test("a liberação recusada por falta oferece liberar mesmo assim e a OS mostra a falta", async () => {
+  availability = short;
+  const bodies: unknown[] = [];
+  const withShortage = {
+    ...released,
+    shortages: [{ materialId: "mdf", name: "Placa de MDF", unitCode: "PL", quantity: "24" }],
+  };
+  portal(
+    (path, init) => {
+      if (path === base) return page([draft]);
+      if (init.method !== "PUT") return draft;
+      bodies.push(init.body === undefined ? null : JSON.parse(String(init.body)));
+      if (bodies.length === 1)
+        return new Response(JSON.stringify({ error: "Faltam 24 PL de Placa de MDF para reservar" }), { status: 409 });
+      return withShortage;
+    },
+    ["production.read", "production.release"],
+  );
+  await open();
+  await click(/OS-0019/);
+  await click("Liberar OS");
+  expect(screen.queryByRole("button", { name: "Liberar mesmo assim" })).toBeNull();
+  await click("Confirmar liberação");
+  expect((await screen.findByRole("alert")).textContent).toContain("Faltam 24 PL de Placa de MDF");
+  await click("Liberar mesmo assim");
+  await click("Confirmar liberação com falta");
+  expect(await screen.findByText("Liberada", { exact: true })).toBeTruthy();
+  expect(screen.getByText("Liberada com falta: 24 PL de Placa de MDF.")).toBeTruthy();
+  expect(bodies).toEqual([null, { withShortage: true }]);
 });

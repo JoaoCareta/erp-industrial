@@ -1,0 +1,104 @@
+import { useContext, useState } from "react";
+import { useApi, usePermission } from "@erp/shared/session/PlantSession";
+import { itemSheetApi, type DraftRef, type SheetOwner } from "../api";
+import type { RouteSector } from "../domain/sheet";
+import { SectorSteps } from "./SectorSteps";
+import type { Run } from "./useRun";
+
+/**
+ * Como a ficha de um tipo de cadastro vai e volta do editor ([E]): o publicado ([S]) vira editor, a primeira ficha começa
+ * em branco e o editor vira o pedido do contrato. A etapa sem setor gravado pega o setor da fábrica ([RouteSector]) pelo nome.
+ */
+export type SheetModel<E, S> = {
+  owner: SheetOwner;
+  edit: (sheet: S, sectors: RouteSector[]) => E;
+  first: () => E;
+  request: (editor: E) => unknown;
+};
+
+type Draft<E> = DraftRef & { saved: E; baseVersion?: number };
+
+/**
+ * Estado da ficha de um subproduto ou de uma peça, como o da ficha do produto: versões publicadas, versão em consulta ([V])
+ * e rascunho em edição. O rascunho gravado no servidor volta ao escolher o cadastro e só é retomado sobre a versão que o
+ * originou.
+ */
+export function useItemSheet<E, S, V extends { version: number; sheet: S }>(run: Run, model: SheetModel<E, S>) {
+  const sheets = itemSheetApi(useApi(), model.owner);
+  const canEdit = usePermission("engineering.edit");
+  const sectors = useContext(SectorSteps);
+  const [item, setItem] = useState("");
+  const [sheet, setSheet] = useState<E | null>(null);
+  const [draft, setDraft] = useState<Draft<E> | null>(null);
+  const [versions, setVersions] = useState<number[] | null>(null);
+  const [view, setView] = useState<V | null>(null);
+  const resumable = draft && draft.baseVersion === view?.version ? draft : null;
+  const latest = versions?.length ? Math.max(...versions) : undefined;
+
+  const showLatest = async (id: string) => {
+    const list = await sheets.versions(id);
+    setVersions(list);
+    if (list.length) setView(await sheets.version<V>(id, Math.max(...list)));
+    return list;
+  };
+  /** Rascunho em aberto do servidor; quem não edita fichas não o consulta. */
+  const loadDraft = async (id: string, base?: number) => {
+    const open = canEdit ? (await sheets.openDraft<S>(id)).draft : null;
+    const loaded = open ? { ...open, saved: model.edit(open.sheet, sectors), baseVersion: base } : null;
+    setDraft(loaded);
+    return loaded;
+  };
+  const choose = (id: string) => {
+    setItem(id);
+    setSheet(null);
+    setDraft(null);
+    setView(null);
+    setVersions(null);
+    if (id)
+      void run(async () => {
+        const list = await showLatest(id);
+        const loaded = await loadDraft(id, list.length ? Math.max(...list) : undefined);
+        if (!list.length) setSheet(loaded?.saved ?? model.first());
+      });
+  };
+  const submit = (publish: boolean) =>
+    void run(async () => {
+      if (!sheet) return;
+      const next = draft?.saved === sheet ? draft : await sheets.saveDraft(item, draft, model.request(sheet));
+      setDraft({ id: next.id, revision: next.revision, saved: sheet, baseVersion: view?.version });
+      if (!publish) return;
+      await sheets.publishDraft(item, next);
+      setDraft(null);
+      setSheet(null);
+      await showLatest(item);
+    });
+  const consult = (version: number) =>
+    run(async () => {
+      setView(await sheets.version<V>(item, version));
+      setSheet(null);
+    });
+  const edit = () => {
+    setDraft(resumable);
+    setSheet(resumable?.saved ?? (view ? model.edit(view.sheet, sectors) : model.first()));
+  };
+  let editLabel = "Criar composição";
+  if (resumable) editLabel = "Retomar rascunho";
+  else if (view) editLabel = "Editar composição";
+  return {
+    item,
+    sheet,
+    draft,
+    versions,
+    view,
+    latest,
+    setSheet,
+    choose,
+    submit,
+    consult,
+    edit,
+    editLabel,
+    canStartEditing: !sheet && (!!view || versions?.length === 0),
+  };
+}
+
+export type ItemSheet<E, S, V extends { version: number; sheet: S }> = ReturnType<typeof useItemSheet<E, S, V>>;

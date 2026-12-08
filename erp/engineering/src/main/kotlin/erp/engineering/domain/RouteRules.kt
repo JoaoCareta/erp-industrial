@@ -10,7 +10,8 @@ import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.materials
 import java.math.BigDecimal
 
-private const val DECIMAL_PLACES = 6
+/** Casas decimais dos minutos e dos parâmetros de corte da ficha. */
+internal const val DECIMAL_PLACES = 6
 
 internal fun BigDecimal.fits(max: BigDecimal) = this <= max && stripTrailingZeros().scale() <= DECIMAL_PLACES
 
@@ -54,5 +55,16 @@ internal object RouteRules {
                 "$label: o informativo da etapa $step deve ter de 1 a ${SheetLimits.INFO} caracteres"
             }
         }
+    }
+}
+
+/**
+ * Roteiro de [owner] ("Peça 2", "Subproduto"): as regras das etapas ([RouteRules]) e o tempo antigo ([stageMinutes]) só em etapa
+ * dele, com teto. Quantas etapas o roteiro precisa ter fica com quem chama.
+ */
+internal fun requireRoute(owner: String, steps: List<RouteStep>, stageMinutes: Map<String, BigDecimal>) {
+    RouteRules.validate(steps, owner)
+    ensure(stageMinutes.all { (step, time) -> steps.any { it.name == step } && time.signum() >= 0 && time.fits(SheetLimits.MINUTES) }) {
+        "Tempo de etapa inválido: até ${SheetLimits.MINUTES} minutos com seis casas"
     }
 }

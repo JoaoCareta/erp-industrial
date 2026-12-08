@@ -46,12 +46,15 @@ class StageProjection(
         return sector(step.name, step.sectorId)
     }
 
-    /** Visão setorial guarda só as etapas permitidas; materiais, encerramento e intermediário valem para a OS inteira. */
+    /**
+     * Visão setorial guarda só as etapas permitidas; materiais, insumos das peças, falta, encerramento e intermediário valem para
+     * a OS inteira.
+     */
     fun order(order: OrderView): OrderView? {
         if (unrestricted) return fullOrder(order)
         val pieces = order.pieces.mapNotNull { piece ->
             val steps = piece.steps.filter { permits(it.name, it.sectorId) }
-            if (steps.isEmpty()) null else piece.copy(steps = steps)
+            if (steps.isEmpty()) null else piece.copy(steps = steps, inputs = emptyList())
         }
         val product = order.productSteps.filter { permits(it.name, it.sectorId) }
         if (pieces.isEmpty() && product.isEmpty()) return null
@@ -62,6 +65,7 @@ class StageProjection(
             closureReason = null,
             output = null,
             partial = true,
+            shortages = emptyList(),
         )
     }
 

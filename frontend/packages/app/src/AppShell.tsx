@@ -36,15 +36,17 @@ function useAccountContext(token: () => Promise<string>) {
     async function refresh() {
       if (pending) return;
       pending = true;
+      // Uma resposta retida no caminho não trava as releituras seguintes: cada uma expira no intervalo da conferência.
+      const request = AbortSignal.any([signal, AbortSignal.timeout(CONTEXT_CHECK_MS)]);
       try {
-        const next = await api<Context>("me/context", "GET", undefined, signal);
+        const next = await api<Context>("me/context", "GET", undefined, request);
         const current = next.units.length === 1 ? next.units[0] : rememberedPlant(next.accountId, next.units);
         setSelected(current?.id ?? "");
         if (!current) forgetPlant(next.accountId);
         setContext(next);
         setMessage("");
       } catch (error) {
-        if (signal.aborted) return;
+        if (request.aborted) return;
         setContext(null);
         setMessage((error as Error).message);
       } finally {

@@ -1,0 +1,52 @@
+package erp.purchasing.domain
+
+import erp.shared.kernel.Caps
+import erp.shared.kernel.Money
+import erp.shared.kernel.ensureNoConflict
+import erp.shared.kernel.moneyText
+import erp.stock.api.PriceInUse
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+
+/**
+ * Preço por unidade de uma matéria-prima, digitado para a fábrica, em reais com duas casas (ADR 0008), e o instante em que
+ * foi digitado ([setAt], em UTC). Vale sobre as compras só quando é mais recente que a última delas ([prevailsOver]).
+ */
+data class MaterialPrice(val unitPrice: Money, val setAt: LocalDateTime) {
+    /** O dia em que o preço foi digitado, no fuso da fábrica: é ele que se compara com a data da compra. */
+    fun date(zone: ZoneId): LocalDate = setAt.atOffset(ZoneOffset.UTC).atZoneSameInstant(zone).toLocalDate()
+
+    /** Digitado num dia depois da última compra ([last]), vale ele; no mesmo dia é empate, e o empate fica com a compra. */
+    fun prevailsOver(last: Purchase?, zone: ZoneId) = last == null || date(zone) > last.date
+
+    companion object {
+        const val INVALID = "Informe o preço por unidade em reais, com até duas casas decimais"
+        const val NOT_TYPABLE = "O custo deste subproduto é calculado pela ficha publicada; ele não aceita preço digitado"
+
+        /**
+         * Composição, decisão 6: o subproduto com ficha publicada ([calculated]) tem o custo calculado pela ficha e recusa o
+         * preço digitado. O subproduto ainda sem ficha publicada aceita, como o preço que a V7 copiou do inventário.
+         */
+        fun requireTypable(calculated: Boolean) = ensureNoConflict(!calculated) { NOT_TYPABLE }
+
+        /**
+         * O preço em uso que Compras e o Estoque mostram. O subproduto com ficha publicada ([calculated]) tem o custo
+         * calculado em Custos: o preço digitado antes da ficha, ou o de uma compra, não vale mais e nem é lido ([stored]).
+         */
+        fun inUse(calculated: Boolean, stored: () -> PriceInUse?): PriceInUse? = if (calculated) PriceInUse.CALCULATED else stored()
+
+        /**
+         * O preço a gravar, ou `null` quando [text] repete o preço [current] e ele já está em uso (vence a última compra
+         * [last]): essa repetição não grava nem audita. Vale o mais recente: o mesmo valor que uma compra passou para trás,
+         * ou empatou no mesmo dia, grava de novo, com novo instante.
+         */
+        fun change(current: MaterialPrice?, text: String, last: Purchase?, zone: ZoneId): Money? =
+            moneyText(text, Caps.UNIT_PRICE) { INVALID }
+                .takeUnless { current != null && it == current.unitPrice && current.prevailsOver(last, zone) }
+
+        /** O que a auditoria registra: o preço anterior e o novo. */
+        fun audited(current: MaterialPrice?, price: Money) = "${current?.unitPrice ?: "sem preço"} -> $price"
+    }
+}

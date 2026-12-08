@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
-import { addCatalogItem, countingUnit, loginToFactory } from "./catalog";
+import { addCatalogItem, countingUnit, finishRouting, loginToFactory } from "./catalog";
+import { plant, prepareVillage } from "./village";
 
 test("inventário inicial preserva 100 placas após perder a resposta e reenviar", async ({ page }, testInfo) => {
   test.slow(); // Includes a new login, recovery after a lost reply, reload and two viewport captures.
@@ -121,4 +122,66 @@ test("inventário inicial preserva 100 placas após perder a resposta e reenviar
   expect(putPaths[0]).toBe(materialPath + "/opening/" + opening?.requestId);
   expect(receipt?.quantity).toBe("12");
   expect(reversal).toMatchObject({ quantity: "-12", sourceId: receipt?.requestId });
+});
+
+test("o preço em uso de Compras aparece no Estoque só para leitura", async ({ page }) => {
+  const authorization = await loginToFactory(page);
+  const suffix = randomUUID().slice(0, 8);
+  const categoryId = await addCatalogItem(page.request, authorization, "category", {
+    code: "MAD-" + suffix,
+    name: "Madeira",
+  });
+  const unitId = await countingUnit(page.request, authorization, "PL", "Placa");
+  const materialId = await addCatalogItem(page.request, authorization, "material", {
+    code: "MDF-" + suffix,
+    name: "Placa de MDF",
+    categoryId,
+    unitId,
+  });
+  const price = await page.request.put("/api/units/eduk/purchases/prices/" + materialId, {
+    headers: { authorization },
+    data: { unitPrice: "35.90" },
+  });
+  expect(price.ok(), await price.text()).toBe(true);
+
+  await page.getByRole("button", { name: "Estoque", exact: true }).click();
+  await page.getByRole("combobox", { name: "Material", exact: true }).selectOption(materialId);
+  await expect(
+    page.getByText(/^Preço em uso: R\$ 35,90 por PL · digitado em \d{2}\/\d{2}\/\d{4}\. O preço muda em Compras\.$/),
+  ).toBeVisible();
+  // O custo do inventário inicial saiu do Estoque: nada de campo de preço aqui.
+  await page.getByLabel("Quantidade inicial", { exact: true }).fill("10");
+  await page.getByRole("button", { name: "Registrar inventário" }).click();
+  await expect(page.getByRole("table", { name: "Extrato de movimentos" }).getByRole("row")).toHaveCount(2);
+  await expect(page.getByText(/Custo do inventário inicial|Custo unitário/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Salvar (custo|preço)/ })).toHaveCount(0);
+  await expect(page.getByText("Alterar preço", { exact: true })).toHaveCount(0);
+});
+
+test("peças da Vila Natalina produzidas na OS aparecem no Estoque e o administrador lança o inventário", async ({
+  page,
+}) => {
+  test.slow(); // Publishes a 12-line sheet, finishes an order's routing and then drives the stock tab.
+  const authorization = await loginToFactory(page);
+  const headers = { authorization };
+  const { productId } = await prepareVillage(page.request, authorization);
+  const orderPath = plant + "/production-orders/" + randomUUID();
+  const create = await page.request.put(orderPath, { headers, data: { productId, version: 1, quantity: 10 } });
+  expect(create.ok()).toBe(true);
+  expect((await page.request.put(orderPath + "/release", { headers })).ok()).toBe(true);
+  await finishRouting(page.request, authorization, orderPath);
+
+  await page.getByRole("button", { name: "Estoque", exact: true }).click();
+  await page.getByRole("tab", { name: "Peças", exact: true }).click();
+  await page.getByRole("combobox", { name: "Produto", exact: true }).selectOption(productId);
+  // O nome da Vila se repete no banco do E2E: só o id escolhe a certa, e só ela fica na tabela.
+  const row = page.getByRole("row").filter({ has: page.getByText("Chalé A Branca", { exact: true }) });
+  await expect(row.getByRole("cell").nth(1)).toHaveText("10");
+  await row.getByRole("button", { name: "Ver Chalé A Branca", exact: true }).click();
+  await expect(page.getByText("Produzidas nas OS 10", { exact: false })).toBeVisible();
+  await page.getByLabel("Operação", { exact: true }).selectOption({ label: "Inventário inicial" });
+  await page.getByLabel("Quantidade de peças", { exact: true }).fill("5");
+  await page.getByLabel("Motivo", { exact: true }).fill("Contagem do dia");
+  await page.getByRole("button", { name: "Lançar movimento", exact: true }).click();
+  await expect(row.getByRole("cell").nth(1)).toHaveText("15");
 });

@@ -7,6 +7,7 @@ import { fromSearch, toSearch } from "../packages/app/src/navigation";
 import { ApiError, apiUrl, createHttpClient } from "../packages/shared/src/api/http";
 import { forgetAllCommands, useIdempotentCommand } from "../packages/shared/src/commands/useIdempotentCommand";
 import { parseDecimal, parsePositiveDecimal } from "../packages/shared/src/domain/decimal";
+import { isCalculated, priceInUseText, priceSavedText } from "../packages/shared/src/domain/priceInUse";
 import { currentWeek, isoWeek, todayIn, withinYear } from "../packages/shared/src/format/dates";
 import { money } from "../packages/shared/src/format/money";
 import { displayQuantity } from "../packages/shared/src/format/quantity";
@@ -23,6 +24,33 @@ describe("decimal", () => {
   test("positivo exige um dígito diferente de zero", () => {
     expect(parsePositiveDecimal("0,000001")).toBe("0.000001");
     expect(parsePositiveDecimal("0.000000")).toBeNull();
+  });
+});
+
+describe("preço em uso", () => {
+  test("mostra reais por unidade e a origem: a compra, na data dela, ou o digitado, no dia em que foi digitado", () => {
+    const price = { unitPrice: "1234.5", source: "purchase", date: "2026-12-05" } as const;
+    expect(priceInUseText(price, "PL")).toBe("R$ 1.234,50 por PL · compra de 05/12/2026");
+    expect(priceInUseText({ ...price, source: "typed", date: "2026-12-07" }, "KG")).toBe(
+      "R$ 1.234,50 por KG · digitado em 07/12/2026",
+    );
+  });
+  test("o subproduto com ficha publicada não tem preço em Compras: o custo é calculado pela ficha", () => {
+    const calculated = { unitPrice: null, source: "calculated", date: null } as const;
+    expect(priceInUseText(calculated, "PL")).toBe("custo calculado pela ficha publicada do subproduto");
+    expect(isCalculated(calculated)).toBe(true);
+    expect(isCalculated({ unitPrice: "1.00", source: "typed", date: "2026-12-07" })).toBe(false);
+    expect(isCalculated(null)).toBe(false);
+  });
+  test("sem compra nem preço digitado, diz que não há preço", () => {
+    expect(priceInUseText(null, "PL")).toBe("sem preço");
+    expect(priceInUseText(undefined, "PL")).toBe("sem preço");
+  });
+  test("ao salvar, diz quando a compra continua valendo no lugar do preço digitado", () => {
+    expect(priceSavedText({ unitPrice: "11.00", source: "typed", date: "2026-12-08" })).toBe("Preço salvo.");
+    expect(priceSavedText({ unitPrice: "13.00", source: "purchase", date: "2026-12-07" })).toBe(
+      "Preço salvo, mas a compra de 07/12/2026 continua valendo.",
+    );
   });
 });
 
@@ -60,6 +88,7 @@ describe("rotas na URL", () => {
     { page: "kanban", stage: "#finished" },
     { page: "order", orderId: "os/1" },
     { page: "stock", materialId: "mdf" },
+    { page: "newOrder", productId: "pintada", quantity: 4 },
   ];
   test.each(samples)("ida e volta de %o", (route) => {
     expect(fromSearch(toSearch(route))).toMatchObject(route);
@@ -67,6 +96,8 @@ describe("rotas na URL", () => {
   test("parâmetros inválidos caem na página-base", () => {
     expect(fromSearch("?page=planning&productId=vila&version=0")).toEqual({ page: "planning" });
     expect(fromSearch("?page=order")).toEqual({ page: "orders" });
+    expect(fromSearch("?page=newOrder&productId=pintada&quantity=0")).toEqual({ page: "newOrder" });
+    expect(fromSearch("?page=newOrder&quantity=4")).toEqual({ page: "newOrder" });
     expect(fromSearch("?page=toString")).toEqual({ page: "team" });
     expect(fromSearch("")).toEqual({ page: "team" });
   });

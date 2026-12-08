@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { createContext, useContext, useRef, useState } from "react";
 import { ItemSearch } from "@erp/shared/ui/ItemSearch";
 import type { Catalog, Kind } from "../domain/catalog";
 import { cleanText, INFO_MAX, MINUTES_MAX, PARAMETERS_MAX, STEP_NAME_MAX, type StepParameter } from "../domain/sheet";
@@ -11,16 +11,22 @@ type ValueProps = Catalogs & {
   replace: (parameter: StepParameter) => void;
 };
 
+/** Por quanto valem o tempo e o material da etapa: o kit na ficha do produto, a peça ou a unidade do subproduto. */
+export type Per = "kit" | "peça" | "unidade";
+/** A unidade dos parâmetros e se a etapa aceita material, definidos pelo roteiro que monta os cartões. */
+export const StepUnit = createContext<{ per: Per; materials: boolean }>({ per: "kit", materials: true });
+
 /** Menor quantidade com seis casas, como o servidor aceita. */
 const SMALLEST = 0.000001;
 const kindLabels: Record<StepParameter["kind"], string> = { time: "Tempo", material: "Material", info: "Informativo" };
 const numberOrNone = (text: string) => (text ? Number(text) : undefined);
 
 function ParameterValue({ parameter, used, replace, all, onCatalog }: Readonly<ValueProps>) {
+  const { per } = useContext(StepUnit);
   if (parameter.kind === "time")
     return (
       <label>
-        Minutos por kit{" "}
+        Minutos por {per}{" "}
         <input
           type="number"
           required
@@ -60,7 +66,7 @@ function ParameterValue({ parameter, used, replace, all, onCatalog }: Readonly<V
         create={{ label: "Cadastrar matéria-prima", open: () => onCatalog("material") }}
       />
       <label>
-        Quantidade do material por kit{" "}
+        Quantidade do material por {per}{" "}
         <input
           type="number"
           required
@@ -75,8 +81,10 @@ function ParameterValue({ parameter, used, replace, all, onCatalog }: Readonly<V
   );
 }
 
-/** Parâmetros da etapa: tempo por kit, material consumido por kit ou informação para o operador. */
+/** Parâmetros da etapa: tempo, material consumido (só na ficha do produto) ou informação para o operador. */
 export function StepParameters({ parameters, update, all, onCatalog }: Readonly<Props>) {
+  const { materials } = useContext(StepUnit);
+  const kinds = Object.entries(kindLabels).filter(([kind]) => materials || kind !== "material");
   // Chaves locais: o nome do parâmetro muda a cada letra e não serve de chave.
   const next = useRef(parameters.length);
   const [keys, setKeys] = useState(() => parameters.map((_, i) => i));
@@ -93,7 +101,7 @@ export function StepParameters({ parameters, update, all, onCatalog }: Readonly<
               value={parameter.kind}
               onChange={(e) => replace(index, { kind: e.target.value as StepParameter["kind"], name: parameter.name })}
             >
-              {Object.entries(kindLabels).map(([kind, label]) => (
+              {kinds.map(([kind, label]) => (
                 <option key={kind} value={kind}>
                   {label}
                 </option>

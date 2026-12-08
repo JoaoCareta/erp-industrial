@@ -196,6 +196,7 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
       return 1;
     }
     if (path.endsWith("/draft")) return { draft: null };
+    if (path.endsWith("/preview")) return { materials: [], stageMinutes: {}, pending: [] };
     if (path.endsWith("versions")) return published.has(productId) ? [1] : [];
     if (path.endsWith("versions/1"))
       return {
@@ -242,74 +243,48 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
   await click("part · part");
   await click("Cadastrar peça");
   await click("Fechar cadastros");
-  field("Quantidade por kit", "2");
-  const toggle = (step: string) => fireEvent.click(screen.getAllByRole("checkbox", { name: step })[0]);
-  const stepCard = (step: string) => within(screen.getByRole("group", { name: step }));
-  const route = () => [...document.querySelectorAll(".route-preview legend")].map((l) => l.textContent).join("");
-  const stepMinutes = (step: string) =>
-    stepCard(step).queryByLabelText<HTMLInputElement>("Minutos por kit")?.value ?? "";
-  const setMinutes = (step: string, value: string) => {
-    if (!stepCard(step).queryByLabelText("Minutos por kit")) {
-      fireEvent.click(stepCard(step).getByRole("button", { name: "Incluir parâmetro" }));
-      fireEvent.change(stepCard(step).getByLabelText("Nome do parâmetro"), { target: { value: "Tempo" } });
-    }
-    fireEvent.change(stepCard(step).getByLabelText("Minutos por kit"), { target: { value } });
+  const line = (name: string) => within(screen.getByRole("group", { name }));
+  const perKit = (name: string, value?: string) => {
+    const input = line(name).getByLabelText<HTMLInputElement>("Quantidade por kit");
+    if (value !== undefined) fireEvent.change(input, { target: { value } });
+    return input.value;
   };
-  toggle("pintura");
-  toggle("corte");
-  toggle("montagem");
-  toggle("montagem");
-  const paint = button("pintura"),
-    cut = button("corte");
-  fireEvent.dragStart(paint, { dataTransfer: { setData: vi.fn() } });
-  fireEvent.dragOver(cut);
-  fireEvent.drop(cut);
-  fireEvent.dragEnd(paint);
-  fireEvent.keyDown(paint, { key: "ArrowRight" });
-  fireEvent.keyDown(cut, { key: "ArrowLeft" });
-  expect(route()).toBe("cortepintura");
-  for (const k of ["Espessura (mm)", "Peças por placa", "Minutos por corte"]) field(k, "2");
-  expect(stepCard("corte").getByText(/Tempo calculado do corte: 1 min por kit/)).toBeTruthy();
-  setMinutes("pintura", "3");
-  field("Espessura (mm)", "");
+  perKit("Peça 1", "2");
+  // A peça nova segue a ficha publicada dela: sem roteiro nem corte na linha.
+  expect(line("Peça 1").queryByLabelText("Nova etapa")).toBeNull();
   await click("Adicionar item");
   fireEvent.change(checkNotNull(screen.getAllByLabelText("Tipo de item").at(-1), "último tipo de item"), {
     target: { value: "material" },
   });
-  await click("Remover material");
+  await click("Remover item direto");
   await click("Adicionar item");
   fireEvent.change(checkNotNull(screen.getAllByLabelText("Tipo de item").at(-1), "último tipo de item"), {
     target: { value: "material" },
   });
-  field("Matéria-prima do produto", "ausente");
+  field("Item direto", "ausente");
   expect(screen.getByText("Nenhum item encontrado")).toBeTruthy();
-  field("Matéria-prima do produto", "material");
+  field("Item direto", "material");
   await click("material · material");
   await click("Cadastrar matéria-prima");
   await click("Fechar cadastros");
-  field("Quantidade por produto", "0.5");
+  perKit("Item direto 1", "0.5");
   await click("Salvar rascunho");
-  field("Quantidade por kit", "3");
-  field("Quantidade por kit", "2");
+  perKit("Peça 1", "3");
+  perKit("Peça 1", "2");
   await click("Salvar rascunho");
   await click("Publicar ficha");
   await click("Consultar V1");
   expect(screen.getByText("product · V1")).toBeTruthy();
   await click("Editar composição");
-  expect((screen.getByLabelText("Quantidade por kit") as HTMLInputElement).value).toBe("2");
-  expect(stepMinutes("pintura")).toBe("3");
-  field("Matéria-prima do produto", "");
+  expect(perKit("Peça 1")).toBe("2");
+  expect(perKit("Item direto 1")).toBe("0.5");
+  field("Item direto", "");
   await act(async () => {
     field("Produto pai", "second-product");
   });
   field("Peça do kit", "part");
   await click("part · part");
-  toggle("corte");
-  toggle("pintura");
-  expect(stepMinutes("corte")).toBe("");
-  expect(stepMinutes("pintura")).toBe("");
-  setMinutes("corte", "6");
-  setMinutes("pintura", "1.5");
+  perKit("Peça 1", "4");
   await click("Publicar ficha");
   expect(screen.getByText("Segundo kit · V1")).toBeTruthy();
   await act(async () => {
@@ -317,13 +292,12 @@ test("UI-E2 cadastros, rascunho e histórico consultável", { timeout: 15_000 },
   });
   expect(screen.getByText("product · V1")).toBeTruthy();
   await click("Editar composição");
-  expect(stepMinutes("pintura")).toBe("3");
+  expect(perKit("Peça 1")).toBe("2");
   await act(async () => {
     field("Produto pai", "second-product");
   });
   await click("Editar composição");
-  expect(stepMinutes("corte")).toBe("6");
-  expect(stepMinutes("pintura")).toBe("1.5");
+  expect(perKit("Peça 1")).toBe("4");
   await act(async () => {
     field("Produto pai", "");
   });

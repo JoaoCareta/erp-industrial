@@ -85,6 +85,25 @@ class EngineeringRulesTest {
         assertEquals(listOf(null, null, null, null), listOf(Kind.CATEGORY, Kind.UNIT, Kind.PRODUCT, Kind.PART).map { it.subproduct(true) })
     }
 
+    /**
+     * Composição, lacuna da Fase 2: a matéria-prima da ficha publicada de um subproduto não vira subproduto, porque não existe
+     * subproduto de subproduto (decisão 3). O cadastro novo, o que fica matéria-prima e o que já é subproduto nem perguntam.
+     */
+    @Test fun aRawMaterialOfAPublishedSubproductIsNotReclassified() {
+        val asked = mutableListOf<UUID>()
+        val used = { id: UUID -> true.also { asked += id } }
+        val reclassified = material.value.copy(isSubproduct = true)
+        CatalogRules.requireRawKept(null, reclassified, used)
+        CatalogRules.requireRawKept(material, material.value.copy(isSubproduct = false), used)
+        CatalogRules.requireRawKept(material, material.value, used)
+        CatalogRules.requireRawKept(material.copy(value = reclassified), reclassified, used)
+        assertEquals(emptyList<UUID>(), asked)
+        CatalogRules.requireRawKept(material, reclassified) { false }
+        val refused = assertThrows<DomainError.Conflict> { CatalogRules.requireRawKept(material, reclassified, used) }
+        assertEquals("Esta matéria-prima entra na ficha publicada de um subproduto e não pode virar subproduto", refused.message)
+        assertEquals(listOf(material.id), asked)
+    }
+
     /** Volta ao 10/10, 4.6: material com estoque lançado não troca de unidade; os novos e os demais cadastros não têm a trava. */
     @Test fun aStockedMaterialKeepsItsUnit() {
         val other = material.value.copy(unitId = UUID.randomUUID())
@@ -228,7 +247,7 @@ class EngineeringRulesTest {
         invalid { PublicationSnapshot.of(product, wrongUnit) { id, _ -> withOther.getValue(id) } }
         val secondWrong = sheet.copy(materials = sheet.materials + MaterialLine(glue.id, otherUnit.id, "1".toBigDecimal()))
         val second = invalid { PublicationSnapshot.of(product, secondWrong) { id, _ -> withOther.getValue(id) } }
-        assertEquals("Material ${glue.value.name}: confira a unidade", second.message)
+        assertEquals("Material 2: confira a unidade", second.message)
 
         // Duas peças na mesma etapa somam os minutos por kit.
         val roof = Item(UUID.randomUUID(), Kind.PART, ItemInput("TEL", "Telhado"))

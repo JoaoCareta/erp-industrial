@@ -3,14 +3,15 @@ package erp.engineering.domain
 import erp.access.api.PlantSector
 import erp.engineering.api.SHEET_LINES
 import erp.shared.kernel.RouteStep
+import erp.shared.kernel.Text
 import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
+import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.fitsMaterialLedger
 import erp.shared.kernel.materials
 import erp.shared.kernel.minutes
 import java.math.BigDecimal
 import java.math.MathContext
-import java.text.Collator
 import java.util.Locale
 import java.util.UUID
 
@@ -20,14 +21,15 @@ const val PLATES_PER_CUT = 2L
 private val cuttingNames = listOf("cort", "laser")
 
 /**
- * Linha de peça da ficha: quantidade por kit, roteiro em ordem e tempos por etapa. O tempo da etapa é a soma dos
- * parâmetros de tempo mais o [stageMinutes] das fichas antigas.
- * Os parâmetros de corte calculam o tempo da etapa de corte pelo rendimento da placa.
+ * Linha de peça da ficha: quantidade por kit e, no formato antigo, roteiro em ordem, tempos por etapa e parâmetros de corte,
+ * que calculam o tempo da etapa de corte pelo rendimento da placa. A linha sem roteiro é a peça pela ficha publicada dela
+ * (composição, 4.1): etapas, corte, minutos e insumos vêm da ficha da peça. O tempo da etapa é a soma dos parâmetros de
+ * tempo mais o [stageMinutes] das fichas antigas.
  */
 data class PieceLine(
     val partId: UUID,
     val quantity: Int,
-    val steps: List<RouteStep>,
+    val steps: List<RouteStep> = emptyList(),
     val thicknessMm: BigDecimal? = null,
     val piecesPerPlate: Int? = null,
     val piecesPerCut: Int? = null,
@@ -37,46 +39,73 @@ data class PieceLine(
     /** Peças por ciclo de corte. Fichas antigas guardam só a capacidade por corte. */
     fun cutCapacity(): Long? = piecesPerPlate?.toLong()?.times(PLATES_PER_CUT) ?: piecesPerCut?.toLong()
 
-    /**
-     * Etapa que recebe o tempo calculado pelo rendimento do corte. O roteiro é texto livre;
-     * a primeira etapa cujo nome menciona corte ou laser é a etapa de corte, ou a primeira etapa do roteiro.
-     */
-    fun cuttingStep(): String =
-        steps.firstOrNull { step -> cuttingNames.any { step.name.contains(it, ignoreCase = true) } }?.name ?: steps.first().name
+    fun cuttingStep(): String = cuttingStep(steps)
 
     /**
      * Minutos por kit em cada etapa. Com os parâmetros de corte, a etapa de corte leva o tempo calculado pelo rendimento
      * mais os parâmetros de tempo dela, e o [stageMinutes] antigo dela é ignorado.
      */
-    fun minutesPerKit(): Map<String, BigDecimal> {
-        val times = steps.associate { it.name to (stageMinutes[it.name] ?: BigDecimal.ZERO) + it.minutes() }.toMutableMap()
-        val capacity = cutCapacity() ?: return times
-        val duration = minutesPerCut ?: return times
-        val cutting = cuttingStep()
-        val calculated = duration.multiply(quantity.toBigDecimal()).divide(capacity.toBigDecimal(), MathContext.DECIMAL128)
-        times[cutting] = calculated + steps.first { it.name == cutting }.minutes()
-        return times
-    }
+    fun minutesPerKit(): Map<String, BigDecimal> = routeMinutes(steps, stageMinutes, quantity.toBigDecimal(), cutCapacity(), minutesPerCut)
+
+    /** A linha do formato antigo traz o roteiro; a sem roteiro segue a ficha publicada da peça. */
+    fun routed(): Boolean = steps.isNotEmpty()
 
     fun validate(position: Int) {
-        ensure(quantity in 1..SheetLimits.PIECES_PER_KIT && steps.size in 1..SheetLimits.STEPS) {
+        ensure(quantity in 1..SheetLimits.PIECES_PER_KIT && steps.size <= SheetLimits.STEPS) {
             "Peça $position: confira a quantidade e use de 1 a ${SheetLimits.STEPS} etapas"
         }
-        RouteRules.validate(steps, "Peça $position")
-        ensure(stageMinutes.all { (step, time) -> steps.any { it.name == step } && time.signum() >= 0 && time.fits(SheetLimits.MINUTES) }) {
-            "Tempo de etapa inválido: até ${SheetLimits.MINUTES} minutos com seis casas"
+        ensure(routed() || stageMinutes.isEmpty() && listOfNotNull(thicknessMm, piecesPerPlate, piecesPerCut, minutesPerCut).isEmpty()) {
+            "Peça $position: o roteiro e o corte vêm da ficha da peça"
         }
+        requireRoute("Peça $position", steps, stageMinutes)
         ensure(piecesPerCut == null || piecesPerCut.toLong() == piecesPerPlate?.toLong()?.times(PLATES_PER_CUT)) {
             "O corte utiliza duas placas"
         }
-        val cut = listOfNotNull(thicknessMm, minutesPerCut, piecesPerPlate?.toBigDecimal(), piecesPerCut?.toBigDecimal())
-        ensure(cut.all { it.signum() > 0 }) { "Peça $position: parâmetros de corte devem ser positivos" }
-        ensure(
-            thicknessMm?.fits(SheetLimits.THICKNESS_MM) != false && minutesPerCut?.fits(SheetLimits.MINUTES) != false &&
-                (piecesPerPlate ?: 0) <= SheetLimits.PIECES_PER_PLATE,
-        ) {
-            "Peça $position: confira espessura, minutos por corte e peças por placa"
-        }
+        requireCut("Peça $position", thicknessMm, minutesPerCut, piecesPerPlate, piecesPerCut)
+    }
+}
+
+/**
+ * Etapa que recebe o tempo calculado pelo rendimento do corte. O roteiro é texto livre;
+ * a primeira etapa cujo nome menciona corte ou laser é a etapa de corte, ou a primeira etapa do roteiro.
+ */
+internal fun cuttingStep(steps: List<RouteStep>): String =
+    steps.firstOrNull { step -> cuttingNames.any { step.name.contains(it, ignoreCase = true) } }?.name ?: steps.first().name
+
+/**
+ * Minutos de [quantity] peças em cada etapa: o [stageMinutes] antigo mais os parâmetros de tempo. Com [capacity] peças por corte de
+ * [minutesPerCut], o corte é o calculado pelo rendimento mais os parâmetros de tempo dele, e o [stageMinutes] antigo dele é ignorado.
+ */
+internal fun routeMinutes(
+    steps: List<RouteStep>,
+    stageMinutes: Map<String, BigDecimal>,
+    quantity: BigDecimal,
+    capacity: Long?,
+    minutesPerCut: BigDecimal?,
+): Map<String, BigDecimal> {
+    val times = steps.associate { it.name to (stageMinutes[it.name] ?: BigDecimal.ZERO) + it.minutes() }.toMutableMap()
+    if (capacity == null || minutesPerCut == null) return times
+    val cutting = cuttingStep(steps)
+    val calculated = minutesPerCut.multiply(quantity).divide(capacity.toBigDecimal(), MathContext.DECIMAL128)
+    times[cutting] = calculated + steps.first { it.name == cutting }.minutes()
+    return times
+}
+
+/** Parâmetros de corte de [owner] ("Peça 2", "Peça"): positivos, com teto e até seis casas. */
+internal fun requireCut(
+    owner: String,
+    thicknessMm: BigDecimal?,
+    minutesPerCut: BigDecimal?,
+    piecesPerPlate: Int?,
+    piecesPerCut: Int? = null,
+) {
+    val cut = listOfNotNull(thicknessMm, minutesPerCut, piecesPerPlate?.toBigDecimal(), piecesPerCut?.toBigDecimal())
+    ensure(cut.all { it.signum() > 0 }) { "$owner: parâmetros de corte devem ser positivos" }
+    ensure(
+        thicknessMm?.fits(SheetLimits.THICKNESS_MM) != false && minutesPerCut?.fits(SheetLimits.MINUTES) != false &&
+            (piecesPerPlate ?: 0) <= SheetLimits.PIECES_PER_PLATE,
+    ) {
+        "$owner: confira espessura, minutos por corte e peças por placa"
     }
 }
 
@@ -99,8 +128,8 @@ object SheetLimits {
 }
 
 /**
- * Composição do produto: peças com roteiro, materiais, o destino opcional da produção e as etapas do produto
- * inteiro (embalagem, conferência), que valem uma vez por kit.
+ * Composição do produto: peças, materiais, o destino opcional da produção e as etapas do produto inteiro (embalagem,
+ * conferência), que valem uma vez por kit.
  */
 data class Sheet(
     val pieces: List<PieceLine>,
@@ -163,7 +192,7 @@ data class Sheet(
 object Routing {
     /** Setores da fábrica marcados como etapa da produção, na ordem alfabética do português. */
     fun sectorSteps(sectors: List<PlantSector>): List<PlantSector> =
-        sectors.filter { it.productionStep }.sortedWith(compareBy(Collator.getInstance(Locale.forLanguageTag("pt-BR"))) { it.name })
+        sectors.filter { it.productionStep }.sortedWith(compareBy(Text.ALPHABETICAL) { it.name })
 
     /**
      * Etapa com setor conhecido: o `sectorId` é de um setor de produção da fábrica ou (sem setor ou com setor de outra
@@ -182,16 +211,34 @@ object Routing {
  * uma ficha que fecha um ciclo faria uma OS gerar material do nada (auditoria N2).
  */
 object Composition {
-    /** [uses] liga cada material consumido às saídas das fichas que o consomem, sem a ficha sendo publicada. */
-    fun requireAcyclic(sheet: Sheet, uses: Map<UUID, Set<UUID>>) {
+    /**
+     * [uses] liga cada material consumido às saídas das fichas que o consomem, sem a ficha sendo publicada. [inputs] são os
+     * materiais que a ficha consome: os itens diretos, os das etapas e, na peça pela ficha dela, os insumos da peça
+     * (composição, 4.2).
+     */
+    fun requireAcyclic(
+        sheet: Sheet,
+        uses: Map<UUID, Set<UUID>>,
+        inputs: Set<UUID> = sheet.materialTotals().map { it.materialId }.toSet(),
+    ) {
         val output = sheet.output?.materialId ?: return
-        val inputs = sheet.materialTotals().map { it.materialId }.toSet()
         val seen = mutableSetOf<UUID>()
         val pending = ArrayDeque(listOf(output))
         while (pending.isNotEmpty()) {
             val material = pending.removeFirst()
             if (material in inputs) conflict("A ficha forma um ciclo com outra ficha publicada")
             if (seen.add(material)) pending.addAll(uses[material].orEmpty())
+        }
+    }
+
+    /**
+     * A saída da ficha vira subproduto; a matéria-prima da ficha publicada de um subproduto ([inSubproductSheet]) não pode
+     * sê-lo, porque não existe subproduto de subproduto (composição, decisão 3). A ficha de kit, sem saída, nem pergunta.
+     */
+    fun requireOutputNotRaw(sheet: Sheet, inSubproductSheet: (UUID) -> Boolean) {
+        val output = sheet.output?.materialId ?: return
+        ensureNoConflict(!inSubproductSheet(output)) {
+            "O material de saída entra na ficha publicada de um subproduto e não pode ser produzido por esta ficha"
         }
     }
 }

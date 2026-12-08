@@ -29,8 +29,6 @@ import erp.shared.kernel.Limits
 import erp.shared.kernel.Money
 import erp.shared.kernel.Quantity
 import erp.shared.kernel.Shown
-import erp.shared.kernel.UnitCost
-import erp.shared.kernel.plain
 import erp.shared.web.ValueJson
 import erp.shared.web.keyedEnums
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -96,11 +94,12 @@ class CostRulesTest {
 
     @Test fun quoteTravelsWithEachMaterialLineAndStageCost() {
         assertEquals(
-            """{"materials":[{"name":"MDF","quantity":"0.5","unit":"PL","unitCost":"10.00","amount":"5.00"},""" +
-                """{"name":"Cola","quantity":"0.25","unit":"g","unitCost":"4.00","amount":"1.00"}],""" +
+            """{"materials":[{"name":"MDF","quantity":"0.5","unit":"PL","unitCost":"10.00","amount":"5.00","calculated":false},""" +
+                """{"name":"Cola","quantity":"0.25","unit":"g","unitCost":"4.00","amount":"1.00","calculated":false}],""" +
                 """"stages":[{"name":"Corte","minutes":"3","rate":"60","amount":"3.00"},""" +
                 """{"name":"Pintura","minutes":"1.5","rate":"40","amount":"1.00"}],""" +
-                """"method":"average","external":"1.00","channel":"Loja","materialTotal":"6.00","labor":"4.00","direct":"11.00","price":"15.00"}""",
+                """"method":"average","external":"1.00","channel":"Loja","materialTotal":"6.00","labor":"4.00","direct":"11.00",""" +
+                """"price":"15.00","missing":[]}""",
             json.writeValueAsString(quote()),
         )
     }
@@ -232,13 +231,13 @@ class CostRulesTest {
                 """"lost":2,"provisionalValue":"12.50","adjustment":"-1.50","remainingQuantity":"7","remainingValue":"7.70",""" +
                 """"consumptions":[{"orderId":"00000000-0000-0000-0000-000000000001","reportId":"00000000-0000-0000-0000-000000000002",""" +
                 """"movementId":"00000000-0000-0000-0000-000000000003","quantity":"3","value":"3.30","adjustment":"-0.45"}],""" +
-                """"lossValue":"0.00"}""",
+                """"lossValue":"0.00","suggestion":null}""",
             json.writeValueAsString(closed),
         )
         assertEquals(
             """{"estimatedUnitCost":null,"estimateSource":null,"finalTotal":null,"finalUnitCost":null,"received":0,"lost":0,""" +
                 """"provisionalValue":"0.00","adjustment":"0.00","remainingQuantity":"0","remainingValue":"0.00","consumptions":[],""" +
-                """"lossValue":"0.00"}""",
+                """"lossValue":"0.00","suggestion":null}""",
             json.writeValueAsString(InternalCost.value(null, 0, 0, emptyList())),
         )
     }
@@ -292,14 +291,6 @@ class CostRulesTest {
         assertThrows<DomainError.Invalid> {
             CostSimulation.quote(listOf(material), listOf("Corte"), minutes, estimate.copy(margin = "85"), emptyMap(), CostFields.ALL)
         }
-    }
-
-    @Test fun aPurchasePricesTheMaterialBeforeItsOpeningCost() {
-        val (bought, opened, missing) = List(3) { id() }
-        fun cost(text: String) = UnitCost.of(text.toBigDecimal())
-        val prices = CostSimulation.prices(mapOf(bought to cost("14")), mapOf(bought to cost("9.00"), opened to cost("35.90")))
-        assertEquals(mapOf(bought to "14", opened to "35.9"), prices.mapValues { it.value.plain() })
-        assertNull(prices[missing])
     }
 
     @Test fun storedChannelsReplaceDefaultsInPlaceAndCustomOnesFollow() {

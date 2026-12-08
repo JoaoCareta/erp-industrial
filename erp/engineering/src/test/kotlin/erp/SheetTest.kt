@@ -9,7 +9,9 @@ import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.StepParameter
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
@@ -90,6 +92,30 @@ class SheetTest {
             problem(Sheet(listOf(wheel), materials)),
         )
         assertEquals("Inclua uma peça", problem(Sheet(emptyList(), emptyList())))
+    }
+
+    /**
+     * Composição, 4.1: a linha sem roteiro é a peça pela ficha publicada dela, só com a quantidade por kit; etapas, corte e
+     * minutos vêm da ficha da peça. A linha com roteiro é a do formato antigo e continua valendo, inclusive ao lado da outra.
+     */
+    @Test fun aPieceWithoutRouteFollowsItsPartSheet() {
+        fun problem(sheet: Sheet) = assertThrows(erp.shared.kernel.DomainError::class.java) { sheet.validate() }.message
+        val chalet = PieceLine(UUID.randomUUID(), 1)
+        Sheet(listOf(chalet, wheel), emptyList()).validate()
+        Sheet(listOf(chalet.copy(quantity = 100_000)), emptyList()).validate()
+        assertFalse(chalet.routed())
+        assertTrue(wheel.routed())
+        for (line in listOf(
+            chalet.copy(thicknessMm = 3.toBigDecimal()),
+            chalet.copy(piecesPerPlate = 33),
+            chalet.copy(piecesPerCut = 66),
+            chalet.copy(minutesPerCut = 1.toBigDecimal()),
+            chalet.copy(stageMinutes = mapOf("Corte" to 1.toBigDecimal())),
+        )) {
+            assertEquals("Peça 1: o roteiro e o corte vêm da ficha da peça", problem(Sheet(listOf(line), emptyList())), line.toString())
+        }
+        val none = Sheet(listOf(wheel, chalet.copy(quantity = 0)), emptyList())
+        assertEquals("Peça 2: confira a quantidade e use de 1 a 50 etapas", problem(none))
     }
 
     @Test fun rejectsBlankSteps() {
@@ -317,5 +343,25 @@ class SheetTest {
         }
         assertEquals("Escolha o setor da etapa Embalagem", product.message)
         sheet.requireSectors { true }
+    }
+
+    /**
+     * Composição, lacuna da Fase 2: a saída da ficha vira subproduto, e a matéria-prima da ficha publicada de um subproduto
+     * não pode sê-lo. A ficha de kit, sem saída, nem pergunta.
+     */
+    @Test fun theOutputIsNotARawMaterialOfAPublishedSubproduct() {
+        val (raw, cut) = List(2) { UUID.randomUUID() }
+        val asked = mutableListOf<UUID>()
+        val used = { id: UUID -> (id == raw).also { asked += id } }
+        fun producing(output: UUID) = Sheet(listOf(wheel), emptyList(), StockOutput(output, UUID.randomUUID()))
+        Composition.requireOutputNotRaw(Sheet(listOf(wheel), emptyList()), used)
+        assertEquals(emptyList<UUID>(), asked)
+        Composition.requireOutputNotRaw(producing(cut), used)
+        val refused = assertThrows(erp.shared.kernel.DomainError.Conflict::class.java) {
+            Composition.requireOutputNotRaw(producing(raw), used)
+        }
+        val message = "O material de saída entra na ficha publicada de um subproduto e não pode ser produzido por esta ficha"
+        assertEquals(message, refused.message)
+        assertEquals(listOf(cut, raw), asked)
     }
 }

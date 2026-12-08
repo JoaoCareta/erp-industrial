@@ -1,17 +1,22 @@
 import React, { useContext, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import type { Catalog, Kind } from "../domain/catalog";
 import { cleanText, normalizeSteps, standardSteps, stepChoices, STEP_NAME_MAX, type RouteStep } from "../domain/sheet";
-import { SectorSteps } from "./SectorSteps";
+import { SectorSteps, TypedSteps } from "./SectorSteps";
 import { StepCard } from "./StepCard";
+import { StepUnit, type Per } from "./StepParameters";
 
 type Props = {
-  title: string;
+  title?: string;
   steps: RouteStep[];
   update: (steps: RouteStep[]) => void;
   all: Catalog;
   onCatalog: (kind: Kind) => void;
   /** Campos a mais no cartão de uma etapa, como os do corte. */
   extra?: (step: RouteStep) => ReactNode;
+  /** Unidade do tempo e do material dos parâmetros: por kit no produto, por peça ou por unidade do subproduto. */
+  per?: Per;
+  /** A ficha da peça e a do subproduto não têm material na etapa: o insumo da peça marca onde é consumido. */
+  materials?: boolean;
 };
 
 const same = (a: string, b: string) => a.toLocaleLowerCase("pt-BR") === b.toLocaleLowerCase("pt-BR");
@@ -59,19 +64,39 @@ function NewStep({ add }: Readonly<{ add: (step: string) => void }>) {
 }
 
 /**
- * Roteiro em cartões, na ordem de execução. As escolhas são as etapas padrão e os setores-etapa da fábrica; a etapa
- * digitada só existe no roteiro, então "Excluir etapa" a tira da tela.
+ * Roteiro em cartões, na ordem de execução. As escolhas são as etapas padrão, os setores-etapa da fábrica e as etapas
+ * digitadas nos roteiros da página; a etapa digitada excluída pelo cartão sai também da lista.
  */
-export function RouteEditor({ title, steps, update, all, onCatalog, extra }: Readonly<Props>) {
+export function RouteEditor({
+  title = "Etapas da peça",
+  steps,
+  update,
+  all,
+  onCatalog,
+  extra,
+  per = "kit",
+  materials = true,
+}: Readonly<Props>) {
   const sectors = useContext(SectorSteps);
+  const typed = useContext(TypedSteps);
   const choices = stepChoices(
     standardSteps,
     sectors.map((sector) => sector.name),
+    typed.steps,
   );
   const has = (name: string) => steps.some((step) => same(step.name, name));
   function add(name: string) {
-    const choice = choices.find((c) => same(c, name)) ?? name;
-    if (!has(choice)) update(insertStep(steps, choices, normalizeSteps([choice], undefined, sectors)[0]));
+    const known = choices.find((c) => same(c, name));
+    if (!known) typed.add(name);
+    const choice = known ?? name;
+    if (!has(choice)) update(insertStep(steps, [...choices, name], normalizeSteps([choice], undefined, sectors)[0]));
+  }
+  const uncheck = (name: string) => update(steps.filter((s) => !same(s.name, name)));
+  /** "Excluir etapa" tira a etapa e, se foi digitada, também a opção dela; desmarcar só a tira do roteiro. */
+  function remove(name: string) {
+    uncheck(name);
+    const typedName = typed.steps.find((s) => same(s, name));
+    if (typedName) typed.remove(typedName);
   }
   const dragged = useRef<number | null>(null);
   function move(from: number, to: number) {
@@ -102,39 +127,39 @@ export function RouteEditor({ title, steps, update, all, onCatalog, extra }: Rea
     },
   });
   return (
-    <div className="route-editor">
-      <strong>{title}</strong>
-      <div className="route-choices">
-        {choices.map((choice) => (
-          <label key={choice}>
-            <input
-              type="checkbox"
-              checked={has(choice)}
-              onChange={(event) =>
-                event.target.checked ? add(choice) : update(steps.filter((s) => !same(s.name, choice)))
-              }
-            />
-            {choice}
-          </label>
-        ))}
+    <StepUnit.Provider value={{ per, materials }}>
+      <div className="route-editor">
+        <strong>{title}</strong>
+        <div className="route-choices">
+          {choices.map((choice) => (
+            <label key={choice}>
+              <input
+                type="checkbox"
+                checked={has(choice)}
+                onChange={(event) => (event.target.checked ? add(choice) : uncheck(choice))}
+              />
+              {choice}
+            </label>
+          ))}
+        </div>
+        <NewStep add={add} />
+        <p>Escolha o setor de cada etapa: a equipe dele vê e aponta a etapa no painel. Arraste para alterar a ordem.</p>
+        <ol className="route-preview" aria-label="Prévia do roteiro">
+          {steps.map((step, i) => (
+            <StepCard
+              key={step.name}
+              step={step}
+              handle={handle(i, step.name)}
+              update={(next) => update(steps.map((s, j) => (j === i ? next : s)))}
+              remove={() => remove(step.name)}
+              all={all}
+              onCatalog={onCatalog}
+            >
+              {extra?.(step)}
+            </StepCard>
+          ))}
+        </ol>
       </div>
-      <NewStep add={add} />
-      <p>Escolha o setor de cada etapa: a equipe dele vê e aponta a etapa no painel. Arraste para alterar a ordem.</p>
-      <ol className="route-preview" aria-label="Prévia do roteiro">
-        {steps.map((step, i) => (
-          <StepCard
-            key={step.name}
-            step={step}
-            handle={handle(i, step.name)}
-            update={(next) => update(steps.map((s, j) => (j === i ? next : s)))}
-            remove={() => update(steps.filter((_, j) => j !== i))}
-            all={all}
-            onCatalog={onCatalog}
-          >
-            {extra?.(step)}
-          </StepCard>
-        ))}
-      </ol>
-    </div>
+    </StepUnit.Provider>
   );
 }

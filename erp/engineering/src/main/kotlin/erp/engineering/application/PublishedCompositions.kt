@@ -1,0 +1,88 @@
+package erp.engineering.application
+
+import erp.engineering.api.CompositionCatalog
+import erp.engineering.api.CompositionInput
+import erp.engineering.api.ItemComposition
+import erp.engineering.domain.Kind
+import erp.engineering.domain.MaterialNames
+import erp.engineering.domain.PartSnapshot
+import erp.engineering.domain.PieceLine
+import erp.engineering.domain.PublicationSnapshot
+import erp.engineering.domain.SubproductSnapshot
+import erp.shared.kernel.GroupId
+import erp.shared.kernel.Quantity
+import erp.shared.kernel.notFound
+import org.springframework.stereotype.Service
+import java.math.BigDecimal
+import java.util.UUID
+
+/**
+ * A composição publicada para Custos: a última ficha de cada subproduto e de cada peça, com os nomes e as unidades da
+ * publicação, por unidade do subproduto e por peça. A placa do corte vira a fração de uma peça (1/33), cheia, para a conta.
+ * O kit vem da versão do produto, com a ficha de cada peça congelada nela.
+ */
+@Service
+class PublishedCompositions(
+    private val subproducts: SubproductSheetRepository,
+    private val parts: PartSheetRepository,
+    private val subproductSheets: SubproductSheetService,
+    private val partSheets: PartSheetService,
+    private val products: SheetService,
+    private val catalog: CatalogService,
+) : CompositionCatalog {
+    override fun compositions(group: GroupId, items: Set<UUID>): Map<UUID, ItemComposition> =
+        subproducts.latest(group, items).associate { it.product to it.snapshot.composition(it.product, it.version) } +
+            parts.latest(group, items).associate { it.product to it.snapshot.composition(it.product, it.version) }
+
+    /**
+     * Sem rascunho, a última ficha publicada do subproduto, da peça ou do produto. O rascunho do produto e o da peça são lidos
+     * nas fichas deles; o de qualquer outro cadastro, na do subproduto, que recusa o que não é.
+     */
+    override fun composition(group: GroupId, item: UUID, draft: UUID?): ItemComposition =
+        if (draft != null) drafted(group, item, draft) else compositions(group, setOf(item))[item] ?: latestKit(group, item)
+
+    private fun drafted(group: GroupId, item: UUID, draft: UUID): ItemComposition {
+        val kind = catalog.found(group, setOf(item))[item]?.kind
+        if (kind == Kind.PRODUCT) return products.draftSnapshot(group, item, draft).kit(item, null)
+        return if (kind == Kind.PART) {
+            partSheets.draftSnapshot(group, item, draft).composition(item, null)
+        } else {
+            subproductSheets.draftSnapshot(group, item, draft).composition(item, null)
+        }
+    }
+
+    override fun kit(group: GroupId, product: UUID, version: Int): ItemComposition =
+        products.version(group, product, version).snapshot.kit(product, version)
+
+    private fun latestKit(group: GroupId, product: UUID): ItemComposition =
+        kit(group, product, products.versions(group, product).lastOrNull() ?: notFound("Ficha publicada ausente"))
+
+    /**
+     * O kit pela versão: cada peça pela ficha dela é uma linha sem unidade, pela quantidade por kit, com a ficha congelada em
+     * [ItemComposition.parts]; os itens diretos, pela quantidade por kit; os minutos, só os das linhas do formato antigo.
+     */
+    private fun PublicationSnapshot.kit(item: UUID, version: Int?): ItemComposition {
+        val perPart = sheet.pieces.zip(parts).filterNot { (line, _) -> line.routed() }.map { (line, part) ->
+            CompositionInput(part.id, part.value.code, part.value.name, null, null, Quantity.of(line.quantity.toBigDecimal()))
+        }
+        val direct = sheet.materials.zip(materials) { line, names -> input(names, line.materialId, line.unitId, line.quantity) }
+        val minutes = stageMinutes(sheet.pieces.filter(PieceLine::routed)).mapValues { Quantity.of(it.value) }
+        val frozen = partSheets.map { it.snapshot.composition(it.snapshot.part.id, it.version) }
+        return ItemComposition(item, version, perPart + direct, minutes, frozen)
+    }
+
+    private fun SubproductSnapshot.composition(item: UUID, version: Int?): ItemComposition {
+        val inputs = sheet.materials.zip(materials) { line, names -> input(names, line.materialId, line.unitId, line.perUnit) }
+        return ItemComposition(item, version, inputs, sheet.minutesPerUnit().mapValues { Quantity.of(it.value) })
+    }
+
+    private fun PartSnapshot.composition(item: UUID, version: Int?): ItemComposition {
+        val inputs = sheet.inputs.zip(materials) { line, names ->
+            input(names, line.materialId, line.unitId, sheet.consumed(line, BigDecimal.ONE))
+        }
+        return ItemComposition(item, version, inputs, sheet.minutesPerPiece().mapValues { Quantity.of(it.value) })
+    }
+
+    private fun input(names: MaterialNames, material: UUID, unit: UUID, perUnit: BigDecimal) =
+        CompositionInput(material, names.material.value.code, names.material.value.name, unit, names.unit.value.code, Quantity.of(perUnit))
+}
