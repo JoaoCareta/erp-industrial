@@ -60,8 +60,10 @@ export function SubproductSheetPage({ all, catalog, run, onCatalog }: Readonly<P
       per="unidade"
       state={state}
       catalog={catalog}
-      published={(view) => <PublishedSubproduct view={view} />}
-      fields={(sheet, change) => <SubproductEditor sheet={sheet} all={all} change={change} onCatalog={onCatalog} />}
+      published={state.view && <PublishedSubproduct view={state.view} />}
+      fields={
+        state.sheet && <SubproductEditor sheet={state.sheet} all={all} change={state.setSheet} onCatalog={onCatalog} />
+      }
     />
   );
 }
