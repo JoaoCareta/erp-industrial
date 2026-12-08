@@ -172,6 +172,7 @@
         ],
         "columns": [],
         "fields": [
+          "Ficha de",
           "Produto pai"
         ]
       },
@@ -346,6 +347,7 @@
         "buttons": [],
         "columns": [],
         "fields": [
+          "Ficha de",
           "Produto pai"
         ]
       }
