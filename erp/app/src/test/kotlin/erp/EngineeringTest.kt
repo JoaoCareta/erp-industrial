@@ -21,6 +21,7 @@ import erp.shared.kernel.GroupId
 import erp.shared.kernel.ParameterKind
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.StepParameter
+import org.hamcrest.Matchers.endsWith
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -37,6 +38,8 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.node.ArrayNode
+import tools.jackson.databind.node.ObjectNode
 import tools.jackson.module.kotlin.readValue
 import java.util.UUID
 
@@ -140,6 +143,25 @@ class EngineeringTest @Autowired constructor(
         val product = item(Kind.PRODUCT)
         publishRequest(product, Sheet(listOf(PieceLine(part.id, 1, listOf(RouteStep("Pintura")))), emptyList()))
             .andExpect { status { isOk() } }
+    }
+
+    /** Uma etapa sem nome (objeto sem `name` ou um número) é recusada com a mensagem da regra, nunca um erro 500. */
+    @Test fun aStepWithoutNameIsABadRequest() {
+        val part = item(Kind.PART)
+        val product = item(Kind.PRODUCT)
+        val valid = json.writeValueAsString(Sheet(listOf(PieceLine(part.id, 1, listOf(RouteStep("Corte", "corte")))), emptyList()))
+        for (step in listOf("""{"sectorId":"corte"}""", "7")) {
+            val node = json.readTree(valid) as ObjectNode
+            (node["pieces"][0]["steps"] as ArrayNode).set(0, json.readTree(step))
+            mvc.post("/api/units/eduk/products/${product.id}/drafts") {
+                with(actor)
+                contentType = MediaType.APPLICATION_JSON
+                content = node.toString()
+            }.andExpect {
+                status { isBadRequest() }
+                jsonPath("$.error") { value(endsWith("use nomes de etapa com até 80 caracteres")) }
+            }
+        }
     }
 
     /** R4: o insumo de uma etapa conta nos usos do material, então um ciclo por parâmetro de etapa é recusado. */

@@ -101,7 +101,7 @@ object RouteStepText : ValueDeserializer<RouteStep>() {
         val node = ctxt.readTree(p)
         if (node.isString) return RouteStep(node.asString())
         return RouteStep(
-            node.get("name").asString(),
+            node.path("name").asString(""),
             node.get("sectorId")?.takeUnless { it.isNull }?.asString(),
             node.path("parameters").let { list -> List(list.size()) { ctxt.readTreeAsValue(list.get(it), StepParameter::class.java) } },
         )

@@ -37,6 +37,13 @@ class RouteStepJsonTest {
     }
 
     @Test
+    fun aStepWithoutNameReadsAsEmptyForTheRuleToRefuse() {
+        val steps = json.readValue("""[{"sectorId":"corte"},7]""", object : TypeReference<List<RouteStep>>() {})
+
+        assertEquals(listOf(RouteStep("", "corte"), RouteStep("")), steps)
+    }
+
+    @Test
     fun writesStepsAsRecords() {
         assertEquals("Corte", json.readTree(json.writeValueAsString(RouteStep("Corte"))).get("name").asString())
     }
