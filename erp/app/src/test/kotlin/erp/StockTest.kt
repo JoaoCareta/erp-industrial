@@ -54,6 +54,9 @@ class StockTest @Autowired constructor(
     private val regional = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000006").issuer(System.getenv("OIDC_ISSUER")) }
     private val createdItems = mutableListOf<UUID>()
     private val secondPlant = "stock-test-" + UUID.randomUUID()
+    private fun plateLine(material: UUID, unit: UUID, quantity: String) =
+        ReservationLine(material, unit, Quantity.of(quantity.toBigDecimal()), "Placa", "PL")
+
     private fun path(material: UUID, plant: String = "eduk") = "/api/units/$plant/stock/materials/$material"
     private fun put(path: String, input: Any, status: Int = 200, actor: RequestPostProcessor = admin): JsonNode {
         val response = mvc.put(path) {
@@ -138,7 +141,7 @@ class StockTest @Autowired constructor(
         put("$path/opening/$opening", incoming(unit))
         for (quantity in listOf("12.000001", "17.9999990")) {
             releaseTransaction.executeWithoutResult {
-                val line = ReservationLine(plate, unit, Quantity.of(quantity.toBigDecimal()))
+                val line = ReservationLine(plate, unit, Quantity.of(quantity.toBigDecimal()), "Placa", "PL")
                 reservations.reserve(PlantId("eduk"), UUID.randomUUID(), listOf(line))
             }
         }
@@ -162,8 +165,8 @@ class StockTest @Autowired constructor(
         val order = UUID.randomUUID()
         val otherOrder = UUID.randomUUID()
         releaseTransaction.executeWithoutResult {
-            reservations.reserve(PlantId("eduk"), order, listOf(ReservationLine(plate, unit, Quantity.of("30".toBigDecimal()))))
-            reservations.reserve(PlantId("eduk"), otherOrder, listOf(ReservationLine(plate, unit, Quantity.of("10".toBigDecimal()))))
+            reservations.reserve(PlantId("eduk"), order, listOf(plateLine(plate, unit, "30")))
+            reservations.reserve(PlantId("eduk"), otherOrder, listOf(plateLine(plate, unit, "10")))
         }
         fun consume(owner: UUID, amount: String, key: UUID = UUID.randomUUID(), plant: String = "eduk") {
             releaseTransaction.executeWithoutResult {
@@ -219,7 +222,7 @@ class StockTest @Autowired constructor(
         val order = UUID.randomUUID()
         put("${path(plate)}/opening/${UUID.randomUUID()}", incoming(unit))
         releaseTransaction.executeWithoutResult {
-            reservations.reserve(PlantId("eduk"), order, listOf(ReservationLine(plate, unit, Quantity.of("30".toBigDecimal()))))
+            reservations.reserve(PlantId("eduk"), order, listOf(plateLine(plate, unit, "30")))
         }
         val barrier = CyclicBarrier(2)
         val outcomes = Executors.newFixedThreadPool(2).use { pool ->
@@ -266,7 +269,7 @@ class StockTest @Autowired constructor(
                     reservations.reserve(
                         PlantId("eduk"),
                         UUID.randomUUID(),
-                        listOf(line, ReservationLine(first, firstUnit, Quantity.of("1".toBigDecimal()))),
+                        listOf(line, plateLine(first, firstUnit, "1")),
                     )
                 }
             }
@@ -275,10 +278,10 @@ class StockTest @Autowired constructor(
             assertEquals("0", get(path(second))["reserved"].stringValue())
         }
         for (invalid in listOf("0", "1000000000000", "0.0000001", "101")) {
-            rejects(ReservationLine(second, secondUnit, Quantity.of(invalid.toBigDecimal())))
+            rejects(ReservationLine(second, secondUnit, Quantity.of(invalid.toBigDecimal()), "Placa", "PL"))
         }
-        rejects(ReservationLine(second, firstUnit, Quantity.of("1".toBigDecimal())))
-        rejects(ReservationLine(UUID.randomUUID(), secondUnit, Quantity.of("1".toBigDecimal())))
+        rejects(plateLine(second, firstUnit, "1"))
+        rejects(ReservationLine(UUID.randomUUID(), secondUnit, Quantity.of("1".toBigDecimal()), "Placa", "PL"))
     }
 
     @Test
@@ -297,7 +300,7 @@ class StockTest @Autowired constructor(
                         reservations.reserve(
                             PlantId("eduk"),
                             UUID.randomUUID(),
-                            listOf(ReservationLine(plate, unit, Quantity.of("30".toBigDecimal()))),
+                            listOf(plateLine(plate, unit, "30")),
                         )
                     }
                     200

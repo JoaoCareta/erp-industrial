@@ -132,7 +132,8 @@ interface MaterialBalances {
     fun between(group: GroupId, plant: PlantId, start: Instant, end: Instant, material: UUID? = null): MaterialWindow
 }
 
-data class ReservationLine(val materialId: UUID, val unitId: UUID, val quantity: Quantity)
+/** Uma linha da reserva de uma OS, com o nome e a unidade que a recusa usa para dizer o que falta (composição, 5.1). */
+data class ReservationLine(val materialId: UUID, val unitId: UUID, val quantity: Quantity, val name: String, val unitCode: String)
 
 /** Reservas de material por OS. Todos os métodos rodam na transação do chamador. */
 interface StockReservations {

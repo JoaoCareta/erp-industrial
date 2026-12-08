@@ -1,7 +1,7 @@
 package erp.stock.domain
 
-import erp.shared.kernel.conflict
 import erp.shared.kernel.ensureNoConflict
+import erp.shared.kernel.plain
 import erp.stock.api.ReservationLine
 import java.math.BigDecimal
 import java.util.UUID
@@ -18,16 +18,24 @@ fun requireReservedConsumed(consumed: Boolean) = ensureNoConflict(consumed) { "S
 /**
  * As linhas da reserva de uma OS, na ordem dos materiais, conferidas contra as contas travadas ([accounts]: só os
  * materiais com conta na fábrica). Uma linha conta o que as anteriores do mesmo material já tomaram, como quando cada
- * uma gravava antes da conferência da seguinte.
+ * uma gravava antes da conferência da seguinte. O material sem conta tem o livre zerado, e a recusa diz o que falta de cada
+ * material (composição, 5.1).
  */
 fun reservable(lines: List<ReservationLine>, accounts: Map<UUID, ReservableAccount>): List<ReservationLine> {
     val taken = mutableMapOf<UUID, BigDecimal>()
-    return lines.sortedBy { it.materialId }.onEach { (material, unit, line) ->
-        val quantity = line.value
+    val missing = mutableListOf<String>()
+    lines.sortedBy { it.materialId }.forEach { line ->
+        val quantity = line.quantity.value
         requireLedgerQuantity(quantity)
-        val account = accounts[material] ?: conflict("Material sem saldo nesta fábrica")
-        ensureNoConflict(unit == account.unitId) { "A unidade de medida da ficha difere da unidade do estoque" }
-        ensureNoConflict(quantity <= account.free - (taken[material] ?: BigDecimal.ZERO)) { "Saldo disponível insuficiente para a reserva" }
-        taken.merge(material, quantity, BigDecimal::add)
+        val account = accounts[line.materialId]
+        ensureNoConflict(account == null || line.unitId == account.unitId) { "A unidade de medida da ficha difere da unidade do estoque" }
+        val free = (account?.free ?: BigDecimal.ZERO) - (taken[line.materialId] ?: BigDecimal.ZERO)
+        if (quantity > free) missing += line.missing(quantity - free.max(BigDecimal.ZERO))
+        taken.merge(line.materialId, quantity, BigDecimal::add)
     }
+    ensureNoConflict(missing.isEmpty()) { "Faltam ${missing.joinToString(" e ")} para reservar" }
+    return lines.sortedBy { it.materialId }
 }
+
+/** O que falta da linha, como a recusa o escreve: "4 PL de Placa branca pintada", com vírgula decimal. */
+private fun ReservationLine.missing(quantity: BigDecimal) = "${quantity.plain().replace('.', ',')} $unitCode de $name"

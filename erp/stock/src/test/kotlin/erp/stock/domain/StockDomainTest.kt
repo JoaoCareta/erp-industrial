@@ -154,19 +154,26 @@ class StockDomainTest {
         assertEquals(stored, removed)
     }
 
-    /** Volta ao 10/10, 3.13: a reserva confere todas as linhas com as contas e saldos lidos de uma vez, na ordem dos materiais. */
+    private fun line(material: UUID, quantity: String, unitId: UUID = unit, name: String = "Placa branca pintada") =
+        ReservationLine(material, unitId, q(quantity), name, "PL")
+
+    /**
+     * Volta ao 10/10, 3.13: a reserva confere todas as linhas com as contas e saldos lidos de uma vez, na ordem dos materiais.
+     * Composição, 5.1: a recusa diz o que falta de cada material, e o material sem conta na fábrica falta inteiro.
+     */
     @Test fun aReservationChecksEveryLineAgainstTheAccountsReadAtOnce() {
         val (first, second) = listOf(id(), id()).sorted()
         val accounts = mapOf(first to ReservableAccount(unit, BigDecimal("10")), second to ReservableAccount(unit, BigDecimal("3")))
-        val lines = listOf(ReservationLine(second, unit, q("3")), ReservationLine(first, unit, q("4")))
+        val lines = listOf(line(second, "3"), line(first, "4"))
         assertEquals(listOf(first, second), reservable(lines, accounts).map { it.materialId })
         fun refused(vararg asked: ReservationLine) = assertThrows<DomainError.Conflict> { reservable(asked.toList(), accounts) }.message
-        assertEquals("Material sem saldo nesta fábrica", refused(ReservationLine(id(), unit, q("1"))))
-        assertEquals("A unidade de medida da ficha difere da unidade do estoque", refused(ReservationLine(first, id(), q("1"))))
-        assertEquals("Saldo disponível insuficiente para a reserva", refused(ReservationLine(second, unit, q("3.000001"))))
+        assertEquals("Faltam 1 PL de Caixa para reservar", refused(line(id(), "1", name = "Caixa")))
+        assertEquals("A unidade de medida da ficha difere da unidade do estoque", refused(line(first, "1", unitId = id())))
+        assertEquals("Faltam 0,000001 PL de Placa branca pintada para reservar", refused(line(second, "3.000001")))
+        assertEquals("Faltam 1 PL de Placa branca pintada para reservar", refused(line(first, "6"), line(first, "5")))
         assertEquals(
-            "Saldo disponível insuficiente para a reserva",
-            refused(ReservationLine(first, unit, q("6")), ReservationLine(first, unit, q("5"))),
+            "Faltam 2 PL de Caixa e 4 PL de Placa branca pintada para reservar",
+            refused(line(second, "7"), line(first, "12", name = "Caixa")),
         )
     }
 
