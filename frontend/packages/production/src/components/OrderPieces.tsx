@@ -2,13 +2,21 @@ import React from "react";
 import { displayInteger, integerFormat } from "@erp/shared/format/quantity";
 import { keyed } from "@erp/shared/ui/keyed";
 import { orderNumber, piecesInLot } from "../domain/execution";
-import type { Order } from "../domain/order";
+import { stepName, type Order } from "../domain/order";
 
 const printTitles = ["Peça", "Por kit", "No lote", "Roteiro", "Assinatura"];
 
-/** Roteiro impresso com coluna de assinatura por peça e a lista de peças da tela. */
+/**
+ * Roteiro impresso com coluna de assinatura por peça e a lista de peças da tela. O roteiro do produto vem depois das
+ * peças, com o nome do produto e um por kit.
+ */
 export function OrderPieces({ order }: Readonly<{ order: Order }>) {
-  const pieces = keyed(order.pieces, (piece) => piece.name);
+  const productSteps = order.productSteps ?? [];
+  const route = [
+    ...order.pieces,
+    ...(productSteps.length ? [{ name: order.productName, perKit: 1, steps: productSteps }] : []),
+  ].map((piece) => ({ ...piece, steps: piece.steps.map(stepName) }));
+  const pieces = keyed(route, (piece) => piece.name);
   return (
     <>
       <table className="print-routing">
@@ -30,7 +38,7 @@ export function OrderPieces({ order }: Readonly<{ order: Order }>) {
               <th>{piece.name}</th>
               <td>{piece.perKit}</td>
               <td>{displayInteger(piecesInLot(piece.perKit, order.quantity))}</td>
-              <td>{piece.steps.map((step) => step.name).join(" → ")}</td>
+              <td>{piece.steps.join(" → ")}</td>
               <td className="routing-signature" />
             </tr>
           ))}
@@ -47,8 +55,8 @@ export function OrderPieces({ order }: Readonly<{ order: Order }>) {
                 <small>{displayInteger(piecesInLot(piece.perKit, order.quantity))} no lote</small>
               </span>
               <ol aria-label={"Roteiro de " + piece.name}>
-                {keyed(piece.steps, (step) => step.name).map(({ key: stepKey, item: step }) => (
-                  <li key={stepKey}>{step.name}</li>
+                {keyed(piece.steps, (step) => step).map(({ key: stepKey, item: step }) => (
+                  <li key={stepKey}>{step}</li>
                 ))}
               </ol>
             </li>

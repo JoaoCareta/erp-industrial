@@ -19,6 +19,7 @@ import erp.production.domain.ProductionView
 import erp.production.domain.StageCommand
 import erp.production.domain.StageProjection
 import erp.production.domain.finishing
+import erp.production.domain.stageLanes
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
 import erp.shared.kernel.PlantId
@@ -101,12 +102,14 @@ class ProductionVisibility(
         return BoardPreview(true, lanes(board(plant, ProductionView.BOARD.projection(sectors(plant), scope), execution.board(plant))))
     }
 
-    /** Uma raia por etapa, na ordem em que aparecem, e a raia Concluído no fim quando algum trecho que fecha a OS terminou. */
+    /** Uma raia por roteiro e etapa ([stageLanes]) e a raia Concluído no fim quando algum trecho que fecha a OS terminou. */
     private fun lanes(work: List<Execution>): List<PreviewLane> {
-        val stages = work.flatMap { order -> order.pieces.flatMap { piece -> piece.steps.map { Triple(order, piece, it) } } }
-        val lanes = stages.groupBy({ it.third.name }) { (order, piece, step) ->
-            step.takeIf { !it.available.isZero }?.let { previewCard(order, piece, it, it.available) }
-        }.map { (name, cards) -> PreviewLane(Shown.Plain(name), cards.filterNotNull()) }
+        val lanes = work.stageLanes().map { stages ->
+            val cards = stages.mapNotNull { (order, piece, step) ->
+                step.takeIf { !it.available.isZero }?.let { previewCard(order, piece, it, it.available) }
+            }
+            PreviewLane(Shown.Plain(stages.first().third.name), cards)
+        }
         val finished = work.flatMap { order -> order.finishing().map { (piece, step) -> previewCard(order, piece, step, step.completed) } }
         return lanes + listOfNotNull(PreviewLane(Shown.Finished, finished).takeIf { finished.isNotEmpty() })
     }

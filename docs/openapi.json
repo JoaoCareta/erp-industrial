@@ -6592,7 +6592,7 @@
           },
           "product": {
             "type": "boolean",
-            "description": "Roteiro do produto: vem por último, com pieceIndex igual ao número de peças, o nome do produto e o lote como total. Omitido nas peças."
+            "description": "Roteiro do produto: vem por último, com pieceIndex igual ao número de peças da OS inteira, também na visão setorial, o nome do produto e o lote como total. Omitido nas peças."
           }
         }
       },
@@ -7043,7 +7043,7 @@
             "items": {
               "$ref": "#/components/schemas/RouteStep"
             },
-            "description": "Roteiro do produto, apontado no índice de peça igual ao número de peças; na visão setorial, só as etapas permitidas. Omitido quando a OS não tem."
+            "description": "Roteiro do produto, apontado no índice original na OS inteira; na visão setorial use a execução, e aqui ficam só as etapas permitidas. Omitido quando a OS não tem."
           }
         }
       },

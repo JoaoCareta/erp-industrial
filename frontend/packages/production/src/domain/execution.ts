@@ -1,4 +1,7 @@
+import type { components } from "@erp/shared/api/schema";
 import { displayQuantity } from "@erp/shared/format/quantity";
+
+export type StepParameter = components["schemas"]["StepParameter"];
 
 /** Campos da etapa liberados pelo perfil (`fields`) e se o setor pode apontá-la (`canReport`). */
 export type StepProgress = {
@@ -8,6 +11,9 @@ export type StepProgress = {
   available: string;
   canReport?: boolean;
   fields?: { label: string; value: string }[];
+  /** Setor gravado na etapa; omitido na etapa antiga, que resolve o setor pelo nome. */
+  sectorId?: string;
+  parameters?: StepParameter[];
 };
 /** `includesLastStep: false`: o setor vê só parte do roteiro, então a peça não entra em Concluído. */
 export type PieceProgress = {
@@ -15,6 +21,8 @@ export type PieceProgress = {
   name: string;
   total: string;
   includesLastStep?: boolean;
+  /** Roteiro do produto: vem por último, com o nome do produto e o lote em kits como total. */
+  product?: boolean;
   steps: StepProgress[];
 };
 export type MaterialUse = {
@@ -67,3 +75,17 @@ export function consumptionLabel(materials: MaterialUse[], consumed: Consumption
   const material = materials.find((item) => item.materialId === consumed.materialId);
   return material ? material.name + " · " + displayQuantity(consumed.quantity, material.unitCode) : "";
 }
+
+/** Previsto para o cartão: o valor por kit vezes as unidades do cartão, divididas pelas peças por kit (produto: 1). */
+const forCard = (perKitValue: number, cardQuantity: number, perKit: number) => (perKitValue * cardQuantity) / perKit;
+
+/** Material previsto para as unidades do cartão; nome e unidade do material vêm de `Execution.materials`. */
+export const plannedMaterial = (param: StepParameter, cardQuantity: number, perKit: number): number =>
+  forCard(param.quantity ?? 0, cardQuantity, perKit);
+
+/** Minutos previstos para as unidades do cartão. */
+export const plannedMinutes = (param: StepParameter, cardQuantity: number, perKit: number): number =>
+  forCard(param.minutes ?? 0, cardQuantity, perKit);
+
+/** Peças da peça por kit; o roteiro do produto anda em kits. */
+export const perKitOf = (piece: PieceProgress, kits: number) => (piece.product ? 1 : Number(piece.total) / kits);

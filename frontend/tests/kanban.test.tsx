@@ -202,6 +202,47 @@ test("consulta permite filtrar o quadro e abrir o histórico das peças concluí
   await screen.findByRole("region", { name: "Concluído" });
 });
 
+test("o cartão do produto mostra o nome do produto", async () => {
+  const kit = {
+    pieceIndex: 1,
+    name: "Vila Natalina",
+    total: "150",
+    product: true,
+    steps: [{ stepIndex: 0, name: "Limpeza", available: "40", completed: "0" }],
+  };
+  const routed = { ...initial, pieces: [...initial.pieces, kit] };
+  portal((path) => (path === board ? [routed] : routed), ["production.read"]);
+  await click("Kanban");
+  const lane = await screen.findByRole("region", { name: "Limpeza (produto)" });
+  const card = within(lane).getByRole("button", { name: "OS-0001 · Vila Natalina · Limpeza (produto)" });
+  expect(card.querySelector(".card-product")).toBeNull();
+  expect(screen.getByRole("region", { name: "Limpeza" })).toBeTruthy();
+  await change("Filtrar por etapa", "#product:Limpeza");
+  expect(screen.queryByRole("region", { name: "Limpeza" })).toBeNull();
+  fireEvent.click(card);
+  expect(await screen.findByText("Kits no lote")).toBeTruthy();
+  expect(screen.getByText("150 kits")).toBeTruthy();
+});
+
+test("o apontamento mostra tempo, material previsto e informativos da etapa", async () => {
+  const parameters = [
+    { kind: "time", name: "Tempo da etapa", minutes: 0.5 },
+    { kind: "material", name: "Placa do corte", materialId: "branca", quantity: 0.2 },
+    { kind: "info", name: "Cor", text: "Branca" },
+  ];
+  const step = { ...initial.pieces[0].steps[0], available: "60", parameters };
+  const work = { ...initial, pieces: [{ ...initial.pieces[0], steps: [step, initial.pieces[0].steps[1]] }] };
+  portal((path) => (path === board ? [work] : work));
+  await click("Kanban");
+  await click(cut);
+  const totals = (await screen.findByText("Tempo da etapa")).closest("dl");
+  const read = (label: string) =>
+    checkNotNull(within(checkNotNull(totals, "totais")).getByText(label).nextSibling, label);
+  expect(read("Tempo da etapa").textContent).toBe("15 min");
+  expect(read("Placa do corte").textContent).toBe("Placa branca · 6 PL");
+  expect(read("Cor").textContent).toBe("Branca");
+});
+
 test("ausência de ordem liberada e falha da consulta permitem atualizar o quadro", async () => {
   let reads = 0;
   portal(() => (++reads === 1 ? new Response("", { status: 503 }) : []));

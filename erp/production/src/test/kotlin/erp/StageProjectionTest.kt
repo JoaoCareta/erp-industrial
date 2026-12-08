@@ -19,6 +19,7 @@ import erp.production.domain.ProductionView
 import erp.production.domain.StageCommand
 import erp.production.domain.StageProjection
 import erp.production.domain.finishing
+import erp.production.domain.stageLanes
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Quantity
@@ -272,5 +273,17 @@ class StageProjectionTest {
         assertEquals(listOf(clean, packed), packer.pieces.single().steps)
         assertEquals(listOf(packed), packer.finishing().map { it.second })
         assertNull(ProductionView.BOARD.projection(packing, scope(false, "outro")).execution(both))
+    }
+
+    /** Etapas 8: a prévia do Kanban separa a raia do produto da raia de peça com o mesmo nome e a põe depois das peças. */
+    @Test fun productLanesFollowThePieceLanesEvenWithTheSameName() {
+        val packing = StageProgress(0, "Montagem", q("1"), q("0"))
+        val product = PieceProgress(1, "Carrinho", q("6"), listOf(packing), product = true)
+        val other = work.copy(pieces = listOf(piece.copy(steps = listOf(cut))))
+        val lanes = listOf(work.copy(pieces = listOf(product, piece)), other).stageLanes()
+        assertEquals(listOf("Corte", "Pintura", "Montagem", "Montagem"), lanes.map { it.first().third.name })
+        assertEquals(listOf(false, false, false, true), lanes.map { it.first().second.product })
+        assertEquals(2, lanes.first().size)
+        assertEquals(listOf(packing), lanes.last().map { it.third })
     }
 }

@@ -1,3 +1,9 @@
+import type { components } from "@erp/shared/api/schema";
+
+/** A etapa gravada antes do setor e dos parâmetros era só o nome, em texto. */
+export type OrderStep = string | components["schemas"]["RouteStep"];
+export const stepName = (step: OrderStep) => (typeof step === "string" ? step : step.name);
+
 export type OutputMaterial = {
   materialId: string;
   materialCode: string;
@@ -30,7 +36,9 @@ export type Order = CreateOrder & {
   createdAt: string;
   releasedAt: string | null;
   materials: OrderMaterial[];
-  pieces: { name: string; perKit: number; steps: { name: string; sectorId?: string | null }[] }[];
+  pieces: { name: string; perKit: number; steps: OrderStep[] }[];
+  /** Roteiro do produto, depois das peças; ausente quando a OS não tem. */
+  productSteps?: OrderStep[];
   output?: OutputMaterial | null;
 };
 export type Correction = { id: string; orderId: string; state: string; reason: string };

@@ -2,13 +2,16 @@ import { describe, expect, test } from "vitest";
 import {
   consumptionLabel,
   orderNumber,
+  perKitOf,
   piecesInLot,
+  plannedMaterial,
+  plannedMinutes,
   stepPercent,
   type Execution,
   type MaterialUse,
 } from "../packages/production/src/domain/execution";
 import { parseCreate, parseReceipt, parseReport } from "../packages/production/src/domain/intents";
-import { finishedLabel, laneKey, lanesFor } from "../packages/production/src/domain/kanban";
+import { finishedLabel, laneKey, lanesFor, stageLabel } from "../packages/production/src/domain/kanban";
 import {
   lotUnit,
   publishedChoices,
@@ -211,6 +214,18 @@ describe("execução", () => {
     expect(consumptionLabel(materials, { materialId: "m1", quantity: "1" })).toBe("Chapa MDF · 1 PL");
     expect(consumptionLabel(materials, { materialId: "m3", quantity: "1" })).toBe("");
   });
+
+  test("material previsto do cartão segue a quantidade do cartão", () => {
+    const glue = { kind: "material" as const, name: "Cola", materialId: "m2", quantity: 0.3 };
+    expect(plannedMaterial(glue, 60, 4)).toBe(4.5);
+    expect(plannedMaterial(glue, 10, 1)).toBe(3);
+    expect(plannedMaterial({ kind: "info", name: "Cor", text: "azul" }, 10, 1)).toBe(0);
+    expect(plannedMinutes({ kind: "time", name: "Tempo", minutes: 2 }, 6, 3)).toBe(4);
+    expect(plannedMinutes({ kind: "info", name: "Cor", text: "azul" }, 6, 3)).toBe(0);
+    const piece = { pieceIndex: 0, name: "Roda", total: "12", steps: [] };
+    expect(perKitOf(piece, 3)).toBe(4);
+    expect(perKitOf({ ...piece, product: true }, 3)).toBe(1);
+  });
 });
 
 describe("kanban", () => {
@@ -263,5 +278,37 @@ describe("kanban", () => {
   test("chave da raia", () => {
     expect(laneKey({ name: "Concluído", cards: [], finished: true })).toBe("#finished");
     expect(laneKey({ name: "corte", cards: [], finished: false })).toBe("corte");
+    expect(laneKey({ name: "#corte", cards: [], finished: false })).toBe("##corte");
+    expect(laneKey({ name: "corte", cards: [], finished: false, product: true })).toBe("#product:corte");
+    expect(stageLabel("corte", true)).toBe("corte (produto)");
+    expect(stageLabel("corte")).toBe("corte");
+  });
+
+  test("raias do produto vêm depois das peças mesmo com o mesmo nome", () => {
+    const kit = {
+      pieceIndex: 1,
+      name: "Kit",
+      total: "2",
+      product: true,
+      steps: [step(0, "embalagem", "1", "1"), step(1, "inspeção", "1", "0"), step(2, "expedição", "1", "0")],
+    };
+    const piece = { pieceIndex: 0, name: "A", total: "4", steps: [step(0, "embalagem", "4", "0")] };
+    const routed: Execution = { ...execution, pieces: [kit, piece] };
+    expect(lanesFor([routed])).toEqual([
+      { name: "embalagem", finished: false, cards: [] },
+      {
+        name: "embalagem",
+        finished: false,
+        product: true,
+        cards: [{ order: routed, piece: kit, step: kit.steps[0], finished: false }],
+      },
+      { name: "inspeção", finished: false, product: true, cards: [] },
+      { name: "expedição", finished: false, product: true, cards: [] },
+      { name: "Concluído", finished: true, cards: [{ order: routed, piece: kit, step: kit.steps[2], finished: true }] },
+    ]);
+    expect(lanesFor([routed]).map((lane) => lane.product)).toEqual([undefined, true, true, true, undefined]);
+    // O setor que não vê o roteiro do produto recebe o trecho vazio: as peças prontas não viram kits concluídos.
+    const sector: Execution = { ...routed, pieces: [piece, { ...kit, steps: [], includesLastStep: false }] };
+    expect(lanesFor([sector]).at(-1)?.cards).toEqual([]);
   });
 });

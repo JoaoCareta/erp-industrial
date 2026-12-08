@@ -61,7 +61,7 @@ data class OrderView(
     /** A OS aparece recortada pelos setores da pessoa: sem materiais, encerramento e intermediário. */
     @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val partial: Boolean = false,
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val canSeeInternalCosts: Boolean? = null,
-    /** Roteiro do produto, copiado da ficha; apontado no índice de peça igual ao número de peças. */
+    /** Roteiro do produto, copiado da ficha; apontado no índice original na OS inteira; na visão setorial use a execução. */
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val productSteps: List<RouteStep> = emptyList(),
 ) {
     fun route(pieceIndex: Int) = routeAt(pieces, productSteps, pieceIndex)
@@ -124,7 +124,7 @@ data class StageProgress(
 
 /**
  * Trecho do roteiro na execução; [product] marca o roteiro do produto, que vem por último, com `pieceIndex` igual ao número
- * de peças.
+ * de peças da OS inteira, também na visão setorial.
  */
 data class PieceProgress(
     val pieceIndex: Int,

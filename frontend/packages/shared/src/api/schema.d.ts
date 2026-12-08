@@ -8352,7 +8352,7 @@ export interface components {
             steps: components["schemas"]["OrderStage"][];
             /** @description Indica se a última etapa real está incluída na projeção da peça. */
             includesLastStep?: boolean;
-            /** @description Roteiro do produto: vem por último, com pieceIndex igual ao número de peças, o nome do produto e o lote como total. Omitido nas peças. */
+            /** @description Roteiro do produto: vem por último, com pieceIndex igual ao número de peças da OS inteira, também na visão setorial, o nome do produto e o lote como total. Omitido nas peças. */
             product?: boolean;
         };
         ExecutionMaterial: {
@@ -8492,7 +8492,7 @@ export interface components {
             partial: boolean;
             /** @description Indica a visibilidade de custos internos quando aplicável à OS. */
             canSeeInternalCosts?: boolean;
-            /** @description Roteiro do produto, apontado no índice de peça igual ao número de peças; na visão setorial, só as etapas permitidas. Omitido quando a OS não tem. */
+            /** @description Roteiro do produto, apontado no índice original na OS inteira; na visão setorial use a execução, e aqui ficam só as etapas permitidas. Omitido quando a OS não tem. */
             productSteps?: components["schemas"]["RouteStep"][];
         };
         /** @description Saldos do material na fábrica consultada e extrato em ordem de lançamento. */

@@ -92,6 +92,22 @@ test("a impressão de uma OS setorial usa apenas seu roteiro e omite os totais d
   expect(document.querySelector(".print-materials")).toBeNull();
   expect(screen.queryByText("Recebimento de kits")).toBeNull();
 });
+test("a OS impressa lista o roteiro do produto depois das peças", async () => {
+  const routed = {
+    ...released,
+    pieces: [{ ...draft.pieces[0], steps: ["Corte", { name: "Pintura", sectorId: "pintura" }] }],
+    productSteps: [{ name: "Embalagem", sectorId: "expedicao", parameters: [] }],
+  };
+  vi.stubGlobal("print", vi.fn());
+  portal((path) => (path === base ? page([routed]) : routed), ["production.read"]);
+  await click("Ordens de produção");
+  await click(/OS-0019/);
+  await click("Imprimir OS");
+  const rows = [...document.querySelectorAll(".print-routing tbody tr")].map((row) => row.textContent);
+  expect(rows).toEqual(["Roda4400Corte → Pintura", "Carrinho de madeira1100Embalagem"]);
+  const product = screen.getByRole("list", { name: "Roteiro de Carrinho de madeira" });
+  expect(within(product).getByText("Embalagem")).toBeTruthy();
+});
 async function open() {
   await click("Ordens de produção");
 }

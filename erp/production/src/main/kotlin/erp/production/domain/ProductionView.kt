@@ -65,3 +65,13 @@ fun Execution.finishing(): List<Pair<PieceProgress, StageProgress>> {
     return pieces.filter { it.product == routed && it.includesLastStep != false }
         .mapNotNull { piece -> piece.steps.lastOrNull()?.takeUnless { it.completed.isZero }?.let { piece to it } }
 }
+
+/**
+ * As etapas do Kanban em raias, como as colunas de [RoutingProgress.columns]: a raia é o roteiro mais o nome, na ordem em
+ * que aparecem, e as do roteiro do produto vêm depois das das peças, mesmo com o nome de uma etapa de peça.
+ */
+fun List<Execution>.stageLanes(): List<List<Triple<Execution, PieceProgress, StageProgress>>> =
+    flatMap { order -> order.pieces.flatMap { piece -> piece.steps.map { Triple(order, piece, it) } } }
+        .sortedBy { it.second.product }
+        .groupBy { it.second.product to it.third.name }
+        .values.toList()

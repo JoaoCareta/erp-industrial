@@ -32,8 +32,12 @@ export const routes = {
   kanban: (filter: { orderId?: string; stage?: string }): Route => ({ page: "kanban", ...filter }),
 };
 
-/** Os nomes livres do roteiro podem começar com `#`, inclusive uma etapa chamada `#finished`. */
-export function stageFilter(stage: string | null): string {
+/**
+ * Os nomes livres do roteiro podem começar com `#`, inclusive uma etapa chamada `#finished`: o nome escapado começa com
+ * `##`. A etapa do roteiro do produto (`product`) leva `#product:` antes do nome, separada da etapa de peça.
+ */
+export function stageFilter(stage: string | null, product?: boolean): string {
   if (stage === null) return "#finished";
+  if (product) return "#product:" + stage;
   return stage.startsWith("#") ? "#" + stage : stage;
 }
