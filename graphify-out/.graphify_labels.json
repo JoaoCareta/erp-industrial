@@ -1,6 +1,5 @@
 {
   "0": "Front: produção",
-  "1": "Front: shell e testes",
   "12": "Front: editor de canais",
   "14": "Script do diretório (Keycloak)",
   "15": "Vendas: persistência",
@@ -43,7 +42,6 @@
   "193": "frontend/packages/stock: @erp/engineering@*",
   "194": "frontend/packages/planning: @erp/production@*",
   "195": ".github/workflows: name",
-  "206": "frontend/package.json: scripts",
   "207": "compose.yaml: compose.yaml",
   "212": "docs/fluxo-entrada-grupo-unidade.png: Tela de trabalho mostra Grupo ",
   "215": "docs/ui: Entregas recebidas (entregas p",
