@@ -73,6 +73,7 @@ class ProductionOrderTest @Autowired constructor(
     val json: ObjectMapper,
     val catalog: CatalogService,
     val sheets: SheetService,
+    val production: ProductionCatalog,
     val finished: FinishedStock,
     val transactions: TransactionTemplate,
 ) {
@@ -595,7 +596,7 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals(listOf(physical, reserved, available), listOf("physical", "reserved", "available").map { current[it].stringValue() })
     }
 
-    @Test fun checksPartialInternalProductionAndReconcilesTheConsumedPlatesAtClosure(@Autowired catalog: ProductionCatalog) {
+    @Test fun checksPartialInternalProductionAndReconcilesTheConsumedPlatesAtClosure() {
         val plates = plate()
         val producer = item(Kind.PRODUCT, "Placa interna")
         val draft = sheets.create(
@@ -614,7 +615,7 @@ class ProductionOrderTest @Autowired constructor(
         val planning = "/api/units/$plant/planning"
         assertTrue(get("/api/units/$plant/dashboard/current/assembly")["rows"].isEmpty)
         // Volta ao 10/10, 9.4: a ficha com saída intermediária fica de fora já na leitura, sem desserializar o corpo.
-        assertTrue(catalog.kitSheets(GroupId(group)).none { it.product.productId == producer })
+        assertTrue(production.kitSheets(GroupId(group)).none { it.product.productId == producer })
         assertTrue(get("$planning/products/$producer/versions/1/orders").isEmpty)
         put("$planning/orders/$id/separations/${UUID.randomUUID()}", mapOf("quantity" to 1), 409)
         val receipt = UUID.randomUUID()
