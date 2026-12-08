@@ -22,7 +22,7 @@ export function PartFilter({
   if (!Array.isArray(rows) || !rows.length) return null;
   return (
     <label className="stock-picker">
-      Produto
+      <span>Produto</span>
       <select value={product} onChange={(e) => choose(e.target.value)}>
         <option value="">Todos os produtos</option>
         {productsOf(rows).map(([id, name]) => (
