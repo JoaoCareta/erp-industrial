@@ -15,7 +15,7 @@ A navegação fica na URL (`?page=<página>`, `?page=order&orderId=<id>`). O men
 | Compras | Registrar compra; Histórico de compras | Registrar compra | Matéria-prima (com unidade); Fornecedor; Data da compra; Quantidade comprada; Valor total (R$); Pesquisar fornecedor; Data inicial; Data final; Material do resumo | — |
 | Vendas | Registrar venda; Histórico de vendas | Registrar venda | Produto; Data; Canal (Shopee, Mercado Livre, TikTok Shop, Site próprio); Quantidade; Preço unitário (R$); Filtrar por produto, canal ou data | Produto, Inicial, Produzido líquido, Expedido, Devolvido aproveitável, Físico, Reservado à venda, Disponível |
 | Engenharia | Ficha do produto e roteiro; versão escolhida | Novo; Consultar V<n>; Editar composição | Produto pai | — |
-| Estoque | abas Matéria-prima / Subprodutos / Produtos; material escolhido; Utilizada nos subprodutos; Inventário inicial | Cadastrar material; Registrar inventário | Material; Quantidade inicial | — |
+| Estoque | abas Matéria-prima / Subprodutos / Produtos; material escolhido; Usado em; Inventário inicial | Cadastrar material; Registrar inventário | Material; Quantidade inicial | — |
 | Kanban | Kanban de produção; uma coluna por etapa (6 + Concluído) | Atualizar quadro | Filtrar por OS; Filtrar por etapa | — |
 | Ordens de produção | lista de OS; ao abrir: situação, Materiais da ordem, Conferência de kits, Peças e roteiro | Nova OS; ‹ Ordens de produção; Imprimir OS; Acompanhar etapas; Conferir kits | — | — |
 

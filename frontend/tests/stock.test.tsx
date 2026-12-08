@@ -15,8 +15,7 @@ const material = {
   unitCode: "PL",
   canReceive: true,
   category: "raw",
-  parents: [],
-  subproducts: [],
+  usedIn: [],
 };
 const empty = {
   physical: "0",
@@ -60,19 +59,20 @@ const parents = [
   { id: "quadro", code: "PA-021", name: "Quadro de rotina" },
   { id: "prancha", code: "PA-037", name: "Prancha do alfabeto" },
 ];
+const chalet = { id: "chale", code: "PC-001", name: "Chalé A Branca", kind: "part" };
 const painted = {
   ...material,
   id: "branca",
   code: "SP-014",
   name: "Placa 2,5 mm branca UF",
   category: "subproduct",
-  parents,
+  usedIn: [chalet, ...parents.map((p) => ({ ...p, kind: "product" }))],
 };
 const photo = "data:image/png;base64,iVBORw0KGgo=";
 
-test("atalho para subproduto abre a aba correta, sua foto, um saldo e os produtos pai", async () => {
+test("atalho para subproduto abre a aba correta, sua foto, um saldo e onde ele é usado", async () => {
   const api = vi.fn(async (path: string) => {
-    if (path === "stock/materials") return [{ ...material, subproducts: [painted] }, painted];
+    if (path === "stock/materials") return [{ ...material, usedIn: [{ ...painted, kind: "subproduct" }] }, painted];
     if (path === "stock/items/branca/photo") return { dataUrl: photo };
     if (path === "stock/materials/branca") return { ...empty, physical: "48", reserved: "12", available: "36" };
     if (path === "stock/products") return parents;
@@ -89,12 +89,12 @@ test("atalho para subproduto abre a aba correta, sua foto, um saldo e os produto
   expect((screen.getByLabelText("Subproduto") as HTMLSelectElement).value).toBe("branca");
   expect(screen.queryByRole("option", { name: /Placa MDF/ })).toBeNull();
   expect((await screen.findByRole("img", { name: "Foto de " + painted.name })).getAttribute("src")).toBe(photo);
-  const usage = screen.getByRole("region", { name: /Produtos pai/ });
+  const usage = screen.getByRole("region", { name: "Usado em" });
   expect(
     within(usage)
       .getAllByRole("listitem")
       .map((li) => li.textContent),
-  ).toEqual(parents.map((p) => p.code + " · " + p.name));
+  ).toEqual(["Peça · PC-001 · Chalé A Branca", ...parents.map((p) => "Produto · " + p.code + " · " + p.name)]);
   expect(screen.getAllByText("36 PL")).toHaveLength(1);
   expect(screen.queryByRole("option", { name: /Quadro/ })).toBeNull();
   fireEvent.keyDown(subTab, { key: "ArrowRight" });
@@ -107,15 +107,15 @@ test("atalho para subproduto abre a aba correta, sua foto, um saldo e os produto
   expect(screen.getByText(/2 kits em disputa/)).toBeTruthy();
   expect(screen.queryByRole("img")).toBeNull();
   expect(screen.queryByText("Registrar entrada")).toBeNull();
-  expect(screen.queryByRole("region", { name: /Produtos pai/ })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Usado em" })).toBeNull();
   const inputs = screen.getByRole("region", { name: "Subprodutos utilizados" });
   expect(within(inputs).getByRole("listitem").textContent).toBe(painted.code + " · " + painted.name);
   fireEvent.keyDown(checkNotNull(document.activeElement, "campo em foco"), { key: "Home" });
   await screen.findByRole("option", { name: /Placa MDF/ });
   expect(screen.queryByRole("option", { name: /branca UF/ })).toBeNull();
   enter("Material", "mdf");
-  const outputs = await screen.findByRole("region", { name: "Utilizada nos subprodutos" });
-  expect(within(outputs).getByRole("listitem").textContent).toBe(painted.code + " · " + painted.name);
+  const outputs = await screen.findByRole("region", { name: "Usado em" });
+  expect(within(outputs).getByRole("listitem").textContent).toBe("Subproduto · " + painted.code + " · " + painted.name);
 });
 
 test("as quatro abas funcionam mesmo quando uma categoria está vazia ou indisponível", async () => {
@@ -194,7 +194,7 @@ test("mostra a conferência, a OS e o responsável pela entrada de produção in
   );
   await openStock();
   const row = checkNotNull((await screen.findByText("Produção interna")).closest("tr"), "linha do extrato");
-  expect(screen.getByText("Nenhuma ficha vigente usa esta matéria-prima para produzir um subproduto.")).toBeTruthy();
+  expect(screen.getByText("Nenhuma ficha vigente usa esta matéria-prima.")).toBeTruthy();
   expect(within(row).getByText("OS os-10 · Conferência lote-60 · Líder de corte")).toBeTruthy();
   expect(within(row).queryByRole("button")).toBeNull();
 });

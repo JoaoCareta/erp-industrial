@@ -1,6 +1,7 @@
 package erp.engineering.api
 
 import erp.shared.kernel.GroupId
+import erp.shared.kernel.Keyed
 import erp.shared.kernel.Quantity
 import java.util.UUID
 
@@ -96,8 +97,27 @@ interface CompositionCatalog {
 /** Identificação de um material ou produto nas classificações do Estoque. */
 data class StockItemReference(val id: UUID, val code: String, val name: String)
 
-/** Insumo distinto da ficha vigente de [parent], com a saída intermediária dessa ficha quando existe. */
-data class StockMaterialUse(val input: StockItemReference, val parent: StockItemReference, val output: StockItemReference?)
+/** A ficha que usa um material: a do subproduto, a da peça ou a do produto (composição, 4.9). */
+enum class SheetKind(override val key: String) : Keyed {
+    SUBPRODUCT("subproduct"),
+    PART("part"),
+    PRODUCT("product"),
+    ;
+
+    override fun toString() = key
+}
+
+/**
+ * Insumo distinto da ficha vigente de [parent], do tipo [sheet], com a saída dessa ficha quando existe: a do produto que produz
+ * um intermediário ou, na ficha do subproduto, o próprio subproduto. No produto, os insumos das peças congeladas na versão
+ * contam como insumos dele.
+ */
+data class StockMaterialUse(
+    val input: StockItemReference,
+    val parent: StockItemReference,
+    val output: StockItemReference?,
+    val sheet: SheetKind,
+)
 
 /** Foto de um material ou produto como URL de dados; nula quando o item não tem foto. */
 data class ItemPhoto(val dataUrl: String?)
@@ -117,7 +137,10 @@ interface StockCatalog {
     /** Materiais classificados como subproduto ou já publicados como saída de alguma ficha. */
     fun subproducts(group: GroupId): Set<UUID>
 
-    /** Insumos das fichas vigentes dos produtos ativos ou, com [product], só daquele produto, ativo ou não. */
+    /**
+     * Insumos das fichas vigentes dos subprodutos, das peças e dos produtos ativos ou, com [product], só daquele produto, ativo
+     * ou não (composição, 4.9).
+     */
     fun materialUses(group: GroupId, product: UUID? = null): List<StockMaterialUse>
 
     /** Produtos que podem ter estoque de kits, mais os que já têm conta em [accounts]. */

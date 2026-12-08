@@ -9640,10 +9640,15 @@ export interface components {
         InventoryMaterial: components["schemas"]["StockMaterial"] & {
             /** @enum {string} */
             category: "raw" | "subproduct";
-            /** @description Produtos ativos cuja última ficha publicada utiliza o material. */
-            parents: components["schemas"]["StockItemReference"][];
-            /** @description Subprodutos gerados por fichas vigentes que utilizam o material. */
-            subproducts: components["schemas"]["StockItemReference"][];
+            /** @description Fichas vigentes que usam o material: a do subproduto, a da peça e a do produto ativos (no produto, também os insumos das fichas das peças congeladas na versão), nessa ordem. */
+            usedIn: components["schemas"]["UsedIn"][];
+        };
+        UsedIn: components["schemas"]["StockItemReference"] & {
+            /**
+             * @description A ficha que usa o material.
+             * @enum {string}
+             */
+            kind: "subproduct" | "part" | "product";
         };
         InventoryProductBalance: components["schemas"]["KitBalance"] & {
             /** @description Subprodutos utilizados na versão publicada mais recente do produto. */

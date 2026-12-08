@@ -5,6 +5,7 @@ import erp.engineering.adapters.web.SubproductEditRequest
 import erp.engineering.api.CompositionCatalog
 import erp.engineering.api.CompositionInput
 import erp.engineering.api.ProductionCatalog
+import erp.engineering.api.SheetKind
 import erp.engineering.api.SheetVersion
 import erp.engineering.api.StockCatalog
 import erp.engineering.application.CatalogService
@@ -175,10 +176,15 @@ class SubproductSheetFlowTest @Autowired constructor(
         mvc.get("/api/units/eduk/products/${painted.id}/versions/1") { with(actor) }.andExpect { status { isNotFound() } }
     }
 
-    /** Composição, 2.2: as leituras do estoque (`JdbcMaterialReferenceRepository`) já filtravam o cadastro do produto. */
-    @Test fun theStockReadingsKeepOnlyProductSheets() {
+    /**
+     * Composição, 4.9: as leituras do estoque (`JdbcMaterialReferenceRepository`) leem os insumos da ficha do subproduto, que
+     * produz ele mesmo; ele não vira acabado.
+     */
+    @Test fun theStockReadingsSeeTheSubproductSheetAsItsOwnOutput() {
         publishBoth()
-        assertTrue(stock.materialUses(group).none { it.parent.id == painted.id })
+        val uses = stock.materialUses(group).filter { it.parent.id == painted.id }
+        assertEquals(setOf(raw.id, paint.id), uses.map { it.input.id }.toSet())
+        assertTrue(uses.all { it.sheet == SheetKind.SUBPRODUCT && it.output?.id == painted.id })
         assertTrue(stock.finishedProducts(group, emptySet()).none { it.id == painted.id })
         assertTrue(painted.id in stock.subproducts(group))
     }

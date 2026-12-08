@@ -10,7 +10,7 @@ afterEach(cleanup);
 const unit = { id: "un", kind: "unit", value: { code: "UN", name: "Unidade", active: true, dimension: "contagem" } };
 const category = { id: "cat", kind: "category", value: { code: "CAT", name: "Chapas", active: true, dimension: "" } };
 const raw = { id: "mdf", code: "MDF", name: "Placa MDF", unitId: "un", unitCode: "UN", canReceive: true };
-const stockMaterial = { ...raw, category: "raw", parents: [], subproducts: [] };
+const stockMaterial = { ...raw, category: "raw", usedIn: [] };
 
 /** API em memória: o catálogo responde às leituras e `write` decide o resultado da gravação. */
 function catalogApi(write: (path: string, body: { code: string }) => unknown, materials = [stockMaterial]) {

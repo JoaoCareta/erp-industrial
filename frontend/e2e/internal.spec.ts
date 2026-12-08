@@ -111,7 +111,8 @@ test("58 placas aprovadas abastecem outra OS e recebem custo final de cinco reai
   // O servidor grava a foto codificada de novo; o formato e o tamanho se mantêm.
   await expect(photo).toHaveAttribute("src", /^data:image\/png;base64,/);
   await expect.poll(() => photo.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBe(2);
-  await expect(page.getByRole("region", { name: /Produtos pai/ })).toContainText("Kit consumidor " + prefix);
+  await expect(page.getByRole("region", { name: "Usado em" })).toContainText("Produto · ");
+  await expect(page.getByRole("region", { name: "Usado em" })).toContainText("Kit consumidor " + prefix);
   const rows = page.getByRole("row").filter({ hasText: "Produção interna" });
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText("Conferência");

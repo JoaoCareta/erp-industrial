@@ -4,6 +4,7 @@ import erp.engineering.adapters.web.RevisionRequest
 import erp.engineering.api.CompositionCatalog
 import erp.engineering.api.CompositionInput
 import erp.engineering.api.ProductionCatalog
+import erp.engineering.api.SheetKind
 import erp.engineering.api.SheetVersion
 import erp.engineering.api.StockCatalog
 import erp.engineering.application.CatalogService
@@ -183,12 +184,17 @@ class PartSheetFlowTest @Autowired constructor(
         assertThrows<DomainError.NotFound> { production.sheet(group, chalet.id, 1) }
     }
 
-    /** As rotas da ficha do produto e as leituras do estoque não mostram a ficha da peça. */
+    /**
+     * As rotas da ficha do produto não mostram a ficha da peça. O estoque lê os insumos dela como da peça, sem saída
+     * (composição, 4.9), e não a trata como acabado nem como subproduto.
+     */
     @Test fun theProductReadingsDoNotShowAPartSheet() {
         publishBoth()
         assertEquals("[]", read("/api/units/eduk/products/${chalet.id}/versions").toString())
         mvc.get("/api/units/eduk/products/${chalet.id}/versions/1") { with(actor) }.andExpect { status { isNotFound() } }
-        assertTrue(stock.materialUses(group).none { it.parent.id == chalet.id })
+        val uses = stock.materialUses(group).filter { it.parent.id == chalet.id }
+        assertEquals(setOf(painted.id, glue.id), uses.map { it.input.id }.toSet())
+        assertTrue(uses.all { it.sheet == SheetKind.PART && it.output == null })
         assertTrue(stock.finishedProducts(group, emptySet()).none { it.id == chalet.id })
         assertFalse(chalet.id in stock.subproducts(group))
     }

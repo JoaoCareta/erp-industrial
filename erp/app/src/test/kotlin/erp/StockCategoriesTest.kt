@@ -73,11 +73,12 @@ class StockCategoriesTest @Autowired constructor(
             sheets.publish(group, product, draft.id, draft.revision, Actor("teste", "engenharia"))
         }
         fun material(id: UUID) = read("materials").single { it["id"].stringValue() == id.toString() }
+        fun usedIn(id: UUID) = material(id)["usedIn"].values().map { it["id"].stringValue() }.toSet()
         val rawLine = MaterialLine(raw, unit, 1.toBigDecimal())
         val coatingSheet = blankSheet.copy(materials = listOf(rawLine), output = StockOutput(plate, unit))
         sheets.create(group, coating, coatingSheet)
         assertEquals("subproduct", material(prepainted)["category"].stringValue())
-        assertTrue(material(prepainted)["parents"].isEmpty)
+        assertTrue(material(prepainted)["usedIn"].isEmpty)
         assertEquals("raw", material(plate)["category"].stringValue())
         publish(coating, coatingSheet)
         publish(board.id, blankSheet.copy(materials = listOf(plateLine)))
@@ -86,42 +87,36 @@ class StockCategoriesTest @Autowired constructor(
         assertEquals("subproduct", subproduct["category"].stringValue())
         val inputMaterial = material(raw)
         assertEquals("raw", inputMaterial["category"].stringValue())
-        assertEquals(plate.toString(), inputMaterial["subproducts"].single()["id"].stringValue())
-        assertEquals("Placa 2,5 mm branca UF", inputMaterial["subproducts"].single()["name"].stringValue())
-        assertTrue(subproduct["subproducts"].isEmpty)
+        val rawUses = inputMaterial["usedIn"].values().map { it["id"].stringValue() to it["kind"].stringValue() }
+        assertEquals(listOf(coating.toString() to "product"), rawUses)
         assertEquals(plate.toString(), read("products/${board.id}")["subproducts"].single()["id"].stringValue())
         assertEquals(
             listOf(board, alphabet).sortedBy { it.value.code }.map { it.id.toString() },
-            subproduct["parents"].values().map { it["id"].stringValue() },
+            subproduct["usedIn"].values().map { it["id"].stringValue() },
         )
         assertTrue(
-            subproduct["parents"].any {
+            subproduct["usedIn"].any {
                 it["code"].stringValue() == board.value.code && it["name"].stringValue() == board.value.name
             },
         )
         assertTrue(read("products").none { it["id"].stringValue() == coating.toString() })
         val alternative = item(Kind.PRODUCT, "Pintura alternativa").id
         publish(alternative, coatingSheet)
-        assertEquals(plate.toString(), material(raw)["subproducts"].single()["id"].stringValue())
+        assertEquals(setOf(coating.toString(), alternative.toString()), usedIn(raw))
         publish(alternative, coatingSheet.copy(output = StockOutput(prepainted, unit)))
-        assertEquals(
-            setOf(plate.toString(), prepainted.toString()),
-            material(raw)["subproducts"].values().map {
-                it["id"].stringValue()
-            }.toSet(),
-        )
+        assertEquals(setOf(coating.toString(), alternative.toString()), usedIn(raw))
         publish(alternative, blankSheet)
         read("products/$coating", 404)
         db.update("insert into finished_stock(plant_id,product_id,opening) values('eduk',?,2)", coating)
         assertEquals(2L, read("products/$coating")["physical"].longValue())
         publish(board.id, blankSheet.copy(materials = listOf(rawLine, MaterialLine(prepainted, unit, 1.toBigDecimal()))))
         publish(coating, blankSheet)
-        assertTrue(material(raw)["subproducts"].isEmpty)
+        assertEquals(setOf(board.id.toString()), usedIn(raw))
         assertEquals(prepainted.toString(), read("products/${board.id}")["subproducts"].single()["id"].stringValue())
         assertEquals("subproduct", material(plate)["category"].stringValue())
-        assertEquals(alphabet.id.toString(), material(plate)["parents"].single()["id"].stringValue())
+        assertEquals(setOf(alphabet.id.toString()), usedIn(plate))
         catalog.save(group, Kind.PRODUCT, alphabet.value.copy(active = false), alphabet.id)
-        assertTrue(material(plate)["parents"].isEmpty)
+        assertTrue(material(plate)["usedIn"].isEmpty)
     }
 
     @Test fun usesFinishedAccountsInTheSelectedPlantAndPreservesInactiveStock() {

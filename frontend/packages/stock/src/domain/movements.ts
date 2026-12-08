@@ -3,15 +3,15 @@ import type { PriceInUse } from "@erp/shared/domain/priceInUse";
 
 export type StockItem = { id: string; code: string; name: string };
 export type StockCategory = "raw" | "subproduct" | "product" | "part";
+/** A ficha vigente que usa o material: a do subproduto, a da peça ou a do produto. */
+export type UsedIn = StockItem & { kind: "subproduct" | "part" | "product" };
 export type StockMaterial = StockItem & {
   unitId: string;
   unitCode: string;
   canReceive: boolean;
   category: "raw" | "subproduct";
-  /** Produtos cuja ficha vigente usa o subproduto. */
-  parents: StockItem[];
-  /** Subprodutos gerados a partir desta matéria-prima. */
-  subproducts: StockItem[];
+  /** Subprodutos, peças e produtos cuja ficha vigente usa o material. */
+  usedIn: UsedIn[];
 };
 /** Saldo de produto acabado em kits, com os subprodutos da ficha vigente. */
 export type ProductBalance = {

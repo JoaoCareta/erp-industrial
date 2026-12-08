@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonUnwrapped
 import erp.access.api.Permission
 import erp.access.api.RecordScope
 import erp.engineering.api.ItemPhoto
+import erp.engineering.api.SheetKind
 import erp.engineering.api.StockCatalog
 import erp.engineering.api.StockItemReference
 import erp.shared.kernel.GroupId
@@ -29,16 +30,11 @@ enum class StockCategory(override val key: String) : Keyed {
     override fun toString() = key
 }
 
-/**
- * Material com a classificação do estoque. Um subproduto lista as fichas que o usam ([parents]);
- * uma matéria-prima lista também os intermediários que as fichas vigentes produzem a partir dela.
- */
-data class InventoryMaterial(
-    @get:JsonUnwrapped val material: StockMaterial,
-    val category: StockCategory,
-    val parents: List<StockItemReference>,
-    val subproducts: List<StockItemReference>,
-)
+/** Uma ficha vigente que usa o material: a do subproduto, a da peça ou a do produto (composição, 4.9). */
+data class UsedIn(@get:JsonUnwrapped val item: StockItemReference, val kind: SheetKind)
+
+/** Material com a classificação do estoque e as fichas vigentes que o usam ([usedIn]), na ordem subproduto, peça, produto. */
+data class InventoryMaterial(@get:JsonUnwrapped val material: StockMaterial, val category: StockCategory, val usedIn: List<UsedIn>)
 
 data class InventoryProduct(@get:JsonUnwrapped val balance: KitBalance, val subproducts: List<StockItemReference>)
 
@@ -54,22 +50,10 @@ class StockInventoryService(
 ) {
     fun materials(group: GroupId, plant: PlantId): List<InventoryMaterial> {
         val intermediate = catalog.subproducts(group)
-        val byInput = catalog.materialUses(group).groupBy { it.input.id }
+        val byInput = catalog.materialUses(group).groupBy({ it.input.id }) { UsedIn(it.parent, it.sheet) }
         return stock.list(group, plant).map { material ->
-            val uses = byInput[material.id].orEmpty()
-            val parents = uses.map { it.parent }
-            if (material.id in intermediate) {
-                InventoryMaterial(material, StockCategory.SUBPRODUCT, parents, emptyList())
-            } else {
-                InventoryMaterial(
-                    material,
-                    StockCategory.RAW,
-                    parents,
-                    uses.mapNotNull {
-                        it.output
-                    }.distinctBy { it.id }.sortedBy { it.code },
-                )
-            }
+            val category = if (material.id in intermediate) StockCategory.SUBPRODUCT else StockCategory.RAW
+            InventoryMaterial(material, category, byInput[material.id].orEmpty())
         }
     }
 

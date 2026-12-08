@@ -1,6 +1,7 @@
 package erp.engineering.adapters.persistence
 
 import erp.engineering.api.MaterialReference
+import erp.engineering.api.SheetKind
 import erp.engineering.api.StockItemReference
 import erp.engineering.api.StockMaterialUse
 import erp.engineering.application.CatalogRepository
@@ -23,6 +24,7 @@ import erp.shared.adapters.persistence.one
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.IN_CHUNK
 import erp.shared.kernel.conflict
+import erp.shared.kernel.stored
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
@@ -94,17 +96,26 @@ class JdbcMaterialReferenceRepository(private val db: JdbcTemplate) : MaterialRe
         material.toString(),
     )
 
-    /** O detalhe de um acabado histórico também pode consultar a ficha de seu próprio cadastro inativo. */
+    /**
+     * O detalhe de um acabado histórico também pode consultar a ficha de seu próprio cadastro inativo. A ficha do produto e a
+     * do subproduto listam `sheet.materials`; a da peça, `sheet.inputs`; a versão do produto pelas fichas das peças leva os
+     * insumos delas congelados em `partSheets`. A saída do subproduto é ele mesmo; a peça não tem saída (composição, 4.9).
+     */
     override fun materialUses(group: GroupId, product: UUID?): List<StockMaterialUse> = db.query(
         """select distinct m.id as input_id,m.code as input_code,m.name as input_name,i.id,i.code,i.name,
+                  if(i.kind='material','subproduct',i.kind) as sheet_kind,
                   output_item.id as output_id,output_item.code as output_code,output_item.name as output_name
            from item i join publication p on p.product_id=i.id and $latestPublication
-           cross join json_table(p.body, '$.sheet.materials[*]' columns(material_id char($UUID_TEXT) path '$.materialId')) used
-           join item m on m.id=used.material_id and m.group_id=i.group_id and m.kind='material'
-           left join item output_item on output_item.id=json_value(p.body,'$.output.materialId')
-               and output_item.group_id=i.group_id and output_item.kind='material'
-           where i.group_id=? and i.kind='product' and ((? is null and i.active) or i.id=?)
-           order by i.code,i.id,m.code,m.id""",
+           cross join json_table(p.body, '$' columns(
+               nested path '$.sheet.materials[*]' columns(listed char($UUID_TEXT) path '$.materialId'),
+               nested path '$.sheet.inputs[*]' columns(input char($UUID_TEXT) path '$.materialId'),
+               nested path '$.partSheets[*].snapshot.sheet.inputs[*]' columns(frozen char($UUID_TEXT) path '$.materialId'))) used
+           join item m on m.id=coalesce(used.listed,used.input,used.frozen) and m.group_id=i.group_id and m.kind='material'
+           left join item output_item on output_item.group_id=i.group_id and output_item.kind='material'
+               and output_item.id=if(i.kind='material',i.id,json_value(p.body,'$.output.materialId'))
+           where i.group_id=? and (i.kind in ('product','part') or (i.kind='material' and i.is_subproduct))
+               and ((? is null and i.active) or i.id=?)
+           order by field(i.kind,'material','part','product'),i.code,i.id,m.code,m.id""",
         { row, _ ->
             StockMaterialUse(
                 StockItemReference(row.getObject("input_id", UUID::class.java), row.getString("input_code"), row.getString("input_name")),
@@ -112,6 +123,7 @@ class JdbcMaterialReferenceRepository(private val db: JdbcTemplate) : MaterialRe
                 row.getObject("output_id", UUID::class.java)?.let {
                     StockItemReference(it, row.getString("output_code"), row.getString("output_name"))
                 },
+                stored<SheetKind>(row.getString("sheet_kind")),
             )
         },
         group.value,

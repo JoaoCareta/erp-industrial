@@ -7,7 +7,6 @@ import { useRead } from "@erp/shared/reads/useRead";
 import { useAllowed, useApi, useTimeZone } from "@erp/shared/session/PlantSession";
 import { ReadError } from "@erp/shared/ui/ReadError";
 import { stockPaths } from "../api";
-import { relatedItems } from "../domain/categories";
 import { originLabels as labelsOf, STOCK_READ_ERROR, type Balance, type StockMaterial } from "../domain/movements";
 import { MaterialLedger } from "./MaterialLedger";
 import { StockEntry } from "./StockEntry";
@@ -80,7 +79,7 @@ export function MaterialStock({ material }: Readonly<{ material: StockMaterial }
         reserved={display(balance.reserved, balance.unitCode)}
         available={display(balance.available, balance.unitCode)}
       />
-      <RelatedItems category={material.category} items={relatedItems(material)} />
+      <RelatedItems category={material.category} items={material.usedIn} />
       <PriceInUseLine balance={balance} />
       {notice && <StatusLine>{notice}</StatusLine>}
       {canWrite && (
