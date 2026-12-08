@@ -116,6 +116,10 @@ class PortContractTest @Autowired constructor(
         assertEquals(emptyList<Any>(), partCatalog.parts(group, setOf(UUID.randomUUID())))
     }
 
+    /** O "Usado em" do Estoque (composição, 4.9): o item sem ficha vigente não usa material, e a lista vem vazia, nunca com erro. */
+    @Test fun anItemWithoutAPublishedSheetUsesNoMaterial() =
+        assertEquals(emptyList<Any>(), partCatalog.materialUses(GroupId("mundo-eduk"), UUID.randomUUID()))
+
     /**
      * Custos trata o item sem ficha publicada como sem composição: ele fica fora do mapa, e o custo fica indeterminado. Vale
      * para o subproduto e para a peça (composição, 3.3).
