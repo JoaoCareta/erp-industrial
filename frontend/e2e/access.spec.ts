@@ -166,6 +166,9 @@ test("troca de operador no mesmo posto", async ({ page }) => {
   const blocked = page.getByRole("heading", { name: "Nenhuma unidade liberada" });
   await expect(blocked).toBeVisible();
   await page.goBack();
+  // Voltar passa de novo pelo Keycloak e pela consulta do cliente: o goto só depois que a volta assentar (na tela do
+  // ERP ou no login), ou ele aborta a navegação que ainda corre.
+  await expect(blocked.or(page.locator("#username"))).toBeVisible();
   await expect(previousMember).toHaveCount(0);
   await page.goto("/");
   // A tela consulta o cliente antes do Keycloak: recarregar só depois que ela assentar, ou o reload aborta o redirecionamento.
