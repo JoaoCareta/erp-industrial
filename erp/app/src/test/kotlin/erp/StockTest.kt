@@ -8,6 +8,7 @@ import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
+import erp.stock.api.AvailableMaterials
 import erp.stock.api.MaterialPosted
 import erp.stock.api.ReservationLine
 import erp.stock.api.StockReservations
@@ -45,6 +46,7 @@ class StockTest @Autowired constructor(
     val db: JdbcTemplate,
     val json: ObjectMapper,
     val reservations: StockReservations,
+    val available: AvailableMaterials,
     transactions: PlatformTransactionManager,
 ) {
     private val releaseTransaction = TransactionTemplate(transactions).apply {
@@ -150,6 +152,9 @@ class StockTest @Autowired constructor(
         assertEquals("30", balance["reserved"].stringValue())
         assertEquals("70", balance["available"].stringValue())
         assertEquals(1, balance["movements"].size())
+        val absent = UUID.randomUUID()
+        val free = available.available(PlantId("eduk"), listOf(plate, absent)).mapValues { "${it.value}" }
+        assertEquals(mapOf(plate to "70", absent to "0"), free)
         put("$path/reversals/${UUID.randomUUID()}", reverse(opening), 409)
         assertEquals(balance, get(path))
         val receipt = UUID.randomUUID()

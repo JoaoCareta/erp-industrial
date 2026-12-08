@@ -135,6 +135,14 @@ interface MaterialBalances {
 /** Uma linha da reserva de uma OS, com o nome e a unidade que a recusa usa para dizer o que falta (composição, 5.1). */
 data class ReservationLine(val materialId: UUID, val unitId: UUID, val quantity: Quantity, val name: String, val unitCode: String)
 
+/**
+ * O saldo livre (o físico menos o reservado) de cada material na fábrica, para o aviso de falta da OS (composição, 5.2). Todo
+ * material pedido vem no mapa; o que não tem conta na fábrica vem com zero.
+ */
+fun interface AvailableMaterials {
+    fun available(plant: PlantId, materialIds: Collection<UUID>): Map<UUID, Quantity>
+}
+
 /** Reservas de material por OS. Todos os métodos rodam na transação do chamador. */
 interface StockReservations {
     fun reserve(plant: PlantId, orderId: UUID, lines: List<ReservationLine>)

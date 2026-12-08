@@ -85,6 +85,9 @@ interface MaterialWindows {
 
     /** Com [material], só as reservas dele. */
     fun reservedByMaterial(plant: PlantId, material: UUID? = null): Map<UUID, BigDecimal>
+
+    /** O saldo livre (físico menos reservado) dos materiais entre [materials] que têm movimento ou reserva na fábrica. */
+    fun free(plant: PlantId, materials: Collection<UUID>): Map<UUID, BigDecimal>
 }
 
 interface Reservations {

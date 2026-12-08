@@ -5,6 +5,7 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.Quantity
 import erp.stock.api.AssemblyEffect
 import erp.stock.api.AssemblyStock
+import erp.stock.api.AvailableMaterials
 import erp.stock.api.FinishedStock
 import erp.stock.api.InternalProductionStock
 import erp.stock.api.InternalReceipt
@@ -26,14 +27,24 @@ import erp.stock.domain.reservable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation.MANDATORY
 import org.springframework.transaction.annotation.Transactional
+import java.math.BigDecimal
 import java.time.Clock
 import java.time.LocalDateTime
 import java.util.UUID
 
 /** Reservas por OS. As contas são bloqueadas na mesma ordem estável dos lançamentos físicos. */
 @Service
-class ReservationService(private val accounts: MaterialAccounts, private val reservations: Reservations, private val lots: InternalLots) :
-    StockReservations {
+class ReservationService(
+    private val accounts: MaterialAccounts,
+    private val reservations: Reservations,
+    private val lots: InternalLots,
+    private val windows: MaterialWindows,
+) : StockReservations,
+    AvailableMaterials {
+    /** Leitura sem trava, para o aviso de falta: a reserva confere de novo, com as contas travadas. */
+    override fun available(plant: PlantId, materialIds: Collection<UUID>): Map<UUID, Quantity> =
+        windows.free(plant, materialIds).let { free -> materialIds.associateWith { Quantity.of(free[it] ?: BigDecimal.ZERO) } }
+
     /** O chamador bloqueou a OS e conferiu que ela ainda é rascunho. */
     @Transactional(propagation = MANDATORY)
     override fun reserve(plant: PlantId, orderId: UUID, lines: List<ReservationLine>) {

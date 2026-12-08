@@ -22,7 +22,9 @@ import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
 import erp.shared.kernel.Money
 import erp.shared.kernel.PlantId
+import erp.shared.kernel.Quantity
 import erp.shared.web.TrustedIssuers
+import erp.stock.api.AvailableMaterials
 import erp.stock.api.CompletedParts
 import erp.stock.api.PartStock
 import erp.stock.api.PricesInUse
@@ -61,6 +63,7 @@ class PortContractTest @Autowired constructor(
     private val accounts: AccountNames,
     private val channels: SalesChannelDirectory,
     private val stocked: StockedMaterials,
+    private val available: AvailableMaterials,
     private val issuers: TrustedIssuers,
     private val catalog: CatalogService,
     private val db: JdbcTemplate,
@@ -76,6 +79,12 @@ class PortContractTest @Autowired constructor(
 
     /** O Cadastro só aceita trocar a unidade de um material que nunca abriu conta de estoque. */
     @Test fun aMaterialWithoutAccountIsNotStocked() = assertEquals(false, stocked.stocked(UUID.randomUUID()))
+
+    /** A Produção mostra a falta da OS (composição, 5.2): o material sem conta na fábrica vem com o disponível zerado. */
+    @Test fun aMaterialWithoutAccountHasNothingAvailable() {
+        val material = UUID.randomUUID()
+        assertEquals(mapOf(material to Quantity.ZERO), available.available(plant, listOf(material)))
+    }
 
     /** O Kanban mostra só as OS presentes no mapa; sem estimativa nem preço publicado, a OS fica de fora. */
     @Test fun boardFinancesOmitOrdersWithoutValues() {
