@@ -662,6 +662,11 @@ class|erp.engineering.domain.Sheet
 class|erp.engineering.domain.SheetKt
 class|erp.engineering.domain.SheetLimits
 class|erp.engineering.domain.StockOutput
+class|erp.engineering.domain.SubproductMaterial
+class|erp.engineering.domain.SubproductSheet
+class|erp.engineering.domain.SubproductSheetKt
+class|erp.engineering.domain.SubproductSnapshot
+class|erp.engineering.domain.SubproductSnapshot$Companion
 class|erp.outsourcing.adapters.persistence.JdbcExternalLots
 class|erp.outsourcing.adapters.persistence.JdbcExternalLotsKt
 class|erp.outsourcing.adapters.web.OutsourcingController

@@ -52,13 +52,7 @@ data class PieceLine(
         ensure(quantity in 1..SheetLimits.PIECES_PER_KIT && steps.size in 1..SheetLimits.STEPS) {
             "Peça $position: confira a quantidade e use de 1 a ${SheetLimits.STEPS} etapas"
         }
-        ensure(steps.all { it.isNotEmpty() && it.length <= Limits.STEP_NAME && Text.clean(it) == it }) {
-            "Peça $position: use nomes de etapa com até ${Limits.STEP_NAME} caracteres"
-        }
-        ensure(steps.toSet().size == steps.size) { "Peça $position: etapa repetida no roteiro" }
-        ensure(stageMinutes.all { (step, time) -> step in steps && time.signum() >= 0 && time.fits(SheetLimits.MINUTES) }) {
-            "Tempo de etapa inválido: até ${SheetLimits.MINUTES} minutos com seis casas"
-        }
+        requireRoute("Peça $position", steps, stageMinutes)
         ensure(piecesPerCut == null || piecesPerCut.toLong() == piecesPerPlate?.toLong()?.times(PLATES_PER_CUT)) {
             "O corte utiliza duas placas"
         }
@@ -92,6 +86,17 @@ object SheetLimits {
 private const val DECIMAL_PLACES = 6
 
 private fun BigDecimal.fits(max: BigDecimal) = this <= max && stripTrailingZeros().scale() <= DECIMAL_PLACES
+
+/** Roteiro de [owner] ("Peça 2", "Subproduto"): nomes de etapa limpos e sem repetição, tempo só em etapa dele e com teto. */
+internal fun requireRoute(owner: String, steps: List<String>, stageMinutes: Map<String, BigDecimal>) {
+    ensure(steps.all { it.isNotEmpty() && it.length <= Limits.STEP_NAME && Text.clean(it) == it }) {
+        "$owner: use nomes de etapa com até ${Limits.STEP_NAME} caracteres"
+    }
+    ensure(steps.toSet().size == steps.size) { "$owner: etapa repetida no roteiro" }
+    ensure(stageMinutes.all { (step, time) -> step in steps && time.signum() >= 0 && time.fits(SheetLimits.MINUTES) }) {
+        "Tempo de etapa inválido: até ${SheetLimits.MINUTES} minutos com seis casas"
+    }
+}
 
 /** Composição do produto: peças com roteiro, materiais e o destino opcional da produção. */
 data class Sheet(val pieces: List<PieceLine>, val materials: List<MaterialLine>, val output: StockOutput? = null) {
