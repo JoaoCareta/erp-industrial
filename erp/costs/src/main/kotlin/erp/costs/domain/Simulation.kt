@@ -51,7 +51,8 @@ data class Quote(
 /** Material da ficha publicada, por kit, na unidade de referência. */
 data class RoutedMaterial(val materialId: UUID, val name: String, val unitCode: String, val perKit: Quantity)
 
-private val HOUR = 60.toBigDecimal()
+/** Minutos numa hora: o R$/hora da etapa vale por minuto dividido por isto. */
+internal val HOUR = 60.toBigDecimal()
 
 private fun String.amount() = DecimalText.parse(this) { "Informe valores com até seis casas decimais" }
 

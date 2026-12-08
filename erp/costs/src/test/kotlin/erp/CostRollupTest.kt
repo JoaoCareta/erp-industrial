@@ -1,0 +1,117 @@
+package erp
+
+import erp.costs.domain.CostGap
+import erp.costs.domain.CostRollup
+import erp.costs.domain.InputCost
+import erp.costs.domain.MissingCost
+import erp.costs.domain.StageLabor
+import erp.engineering.api.CompositionInput
+import erp.engineering.api.ItemComposition
+import erp.purchasing.api.PriceMethod
+import erp.shared.kernel.DomainError
+import erp.shared.kernel.Money
+import erp.shared.kernel.Quantity
+import erp.shared.kernel.UnitCost
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import java.math.BigDecimal
+import java.util.UUID
+
+/** Composição, Fase 2: o custo por unidade do subproduto sai da ficha publicada, dos preços em uso e do R$/hora das etapas. */
+@Tag("unit")
+class CostRollupTest {
+    private val raw = CompositionInput(UUID.randomUUID(), "MDF", "Placa MDF crua 2,5 mm", UUID.randomUUID(), "PL", quantity("1"))
+    private val paint = CompositionInput(UUID.randomUUID(), "TB", "Tinta branca", UUID.randomUUID(), "L", quantity("0.15"))
+    private val prices = mapOf(raw.materialId to cost("39.60"), paint.materialId to cost("30.00"))
+
+    private fun quantity(text: String) = Quantity.of(text.toBigDecimal())
+
+    private fun cost(text: String) = UnitCost.of(text.toBigDecimal())
+
+    private fun money(text: String) = Money.of(text.toBigDecimal())
+
+    /** A placa branca pintada do plano: 1 PL de placa crua e 0,15 L de tinta, com [minutes] de pintura por placa. */
+    private fun plate(minutes: String = "0") =
+        ItemComposition(UUID.randomUUID(), 3, listOf(raw, paint), mapOf("Pintura" to quantity(minutes)))
+
+    @Test fun thePaintedPlateCostsFortyFourReaisAndTenCents() {
+        val composition = plate()
+        val cost = CostRollup.of(composition, PriceMethod.LAST, prices, emptyMap())
+        assertEquals(composition.itemId, cost.itemId)
+        assertEquals(3, cost.version)
+        assertEquals(PriceMethod.LAST, cost.method)
+        assertEquals(
+            listOf(
+                InputCost(raw.materialId, "MDF", "Placa MDF crua 2,5 mm", "PL", quantity("1"), money("39.60"), money("39.60")),
+                InputCost(paint.materialId, "TB", "Tinta branca", "L", quantity("0.15"), money("30.00"), money("4.50")),
+            ),
+            cost.inputs,
+        )
+        // Etapa sem minutos não custa nada e não pede R$/hora.
+        assertEquals(listOf(StageLabor("Pintura", quantity("0"), null, Money.ZERO)), cost.stages)
+        assertEquals(money("44.10"), cost.materials)
+        assertEquals(Money.ZERO, cost.labor)
+        assertEquals(money("44.10"), cost.total)
+        assertEquals(emptyList<MissingCost>(), cost.missing)
+    }
+
+    @Test fun laborIsTheMinutesAtTheStageRate() {
+        val rates = mapOf("Pintura" to "30.00".toBigDecimal(), "Corte" to BigDecimal.TEN)
+        val cost = CostRollup.of(plate("10"), PriceMethod.AVERAGE, prices, rates)
+        assertEquals(listOf(StageLabor("Pintura", quantity("10"), money("30.00"), money("5.00"))), cost.stages)
+        assertEquals(money("5.00"), cost.labor)
+        assertEquals(money("49.10"), cost.total)
+        assertEquals(PriceMethod.AVERAGE, cost.method)
+    }
+
+    @Test fun aMissingPriceLeavesTheCostIndeterminateNeverZero() {
+        val cost = CostRollup.of(plate("10"), PriceMethod.LAST, prices - paint.materialId, mapOf("Pintura" to "30".toBigDecimal()))
+        assertEquals(InputCost(paint.materialId, "TB", "Tinta branca", "L", quantity("0.15"), null, null), cost.inputs[1])
+        assertEquals(money("39.60"), cost.inputs[0].amount)
+        assertNull(cost.materials)
+        assertEquals(money("5.00"), cost.labor)
+        assertNull(cost.total)
+        assertEquals(listOf(MissingCost(CostGap.PRICE, "Tinta branca")), cost.missing)
+    }
+
+    @Test fun aMissingRateLeavesTheCostIndeterminateNeverZero() {
+        val cost = CostRollup.of(plate("10"), PriceMethod.LAST, prices, mapOf("Corte" to BigDecimal.TEN))
+        assertEquals(listOf(StageLabor("Pintura", quantity("10"), null, null)), cost.stages)
+        assertEquals(money("44.10"), cost.materials)
+        assertNull(cost.labor)
+        assertNull(cost.total)
+        assertEquals(listOf(MissingCost(CostGap.RATE, "Pintura")), cost.missing)
+        val nothing = CostRollup.of(plate("10"), PriceMethod.LAST, emptyMap(), emptyMap())
+        val all = listOf(MissingCost(CostGap.PRICE, raw.name), MissingCost(CostGap.PRICE, paint.name), MissingCost(CostGap.RATE, "Pintura"))
+        assertEquals(all, nothing.missing)
+    }
+
+    /** Cada linha mostra centavos, mas os subtotais e o total somam a precisão cheia e arredondam uma vez só (ADR 0008). */
+    @Test fun theCostKeepsFullPrecisionUntilTheOutput() {
+        val crumbs = (1..3).map { CompositionInput(UUID.randomUUID(), "M$it", "Miúdo $it", raw.unitId, "PL", quantity("0.001")) }
+        val composition = ItemComposition(UUID.randomUUID(), 1, crumbs, mapOf("Lixa" to quantity("7"), "Pintura" to quantity("7")))
+        val rates = mapOf("Lixa" to BigDecimal.TEN, "Pintura" to BigDecimal.TEN)
+        val cost = CostRollup.of(composition, PriceMethod.LAST, crumbs.associate { it.materialId to cost("5") }, rates)
+        assertEquals(List(3) { money("0.01") }, cost.inputs.map { it.amount })
+        assertEquals(money("0.02"), cost.materials)
+        assertEquals(List(2) { money("1.17") }, cost.stages.map { it.amount })
+        assertEquals(money("2.33"), cost.labor)
+        assertEquals(money("2.35"), cost.total)
+        // O preço médio mostra 30,03, mas a linha usa 30,0349: 0,15 L dá 4,505235, que vira 4,51 (e não 4,50).
+        val precise = CostRollup.of(plate(), PriceMethod.AVERAGE, prices + (paint.materialId to cost("30.0349")), emptyMap())
+        assertEquals(money("30.03"), precise.inputs[1].unitCost)
+        assertEquals(money("4.51"), precise.inputs[1].amount)
+        assertEquals(money("44.11"), precise.total)
+    }
+
+    @Test fun thePriceMethodIsTheSimulationOne() {
+        assertEquals(PriceMethod.LAST, CostRollup.method("last"))
+        assertEquals(PriceMethod.AVERAGE, CostRollup.method("average"))
+        for (text in listOf(null, "", "LAST", "média")) {
+            assertEquals("Confira o método de preço", assertThrows<DomainError.Invalid> { CostRollup.method(text) }.message)
+        }
+    }
+}
