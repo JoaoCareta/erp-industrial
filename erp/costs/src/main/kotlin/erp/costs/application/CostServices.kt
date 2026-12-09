@@ -10,6 +10,7 @@ import erp.access.api.PlantLock
 import erp.costs.api.InternalCostEstimated
 import erp.costs.api.StageRatesChanged
 import erp.costs.domain.CostFields
+import erp.costs.domain.CostRollup
 import erp.costs.domain.CostSimulation
 import erp.costs.domain.Estimate
 import erp.costs.domain.InternalCost
@@ -121,11 +122,14 @@ class CostingService(
     }
 }
 
-/** O custo médio que a Produção grava no apontamento é o preço em uso de Compras no método da média, o mesmo da simulação. */
+/** O custo médio que a Produção grava no apontamento é o da simulação: o preço em uso de Compras, com o subproduto pelo custo calculado. */
 @Service
-class AverageMaterialCosts(private val prices: PurchasePrices) : MaterialCosts {
-    override fun average(plant: PlantId, materials: Set<UUID>): Map<UUID, UnitCost> =
-        prices.unitCosts(plant, PriceMethod.AVERAGE, materials)
+class AverageMaterialCosts(private val prices: PurchasePrices, private val itemCosts: ItemCostService) : MaterialCosts {
+    override fun average(group: GroupId, plant: PlantId, materials: Set<UUID>): Map<UUID, UnitCost> {
+        val purchased = prices.unitCosts(plant, PriceMethod.AVERAGE, materials).mapValues { it.value.amount }
+        val calculated = itemCosts.calculated(group, plant, PriceMethod.AVERAGE, materials)
+        return CostRollup.priced(purchased, calculated).mapValues { UnitCost.of(it.value) }
+    }
 }
 
 /**

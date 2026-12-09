@@ -224,7 +224,7 @@ class IndustrialCostingTest @Autowired constructor(
         buy("10", "20.00")
         buy("30", "120.00")
         typedPrices.setPrice(GroupId(group), PlantId(plant), typed, "1.50", admin)
-        val average = materialCosts.average(PlantId(plant), setOf(bought, typed, none))
+        val average = materialCosts.average(GroupId(group), PlantId(plant), setOf(bought, typed, none))
         assertEquals(mapOf(bought to "3.5", typed to "1.5"), average.mapValues { it.value.toString() })
         assertEquals(purchases.unitCosts(PlantId(plant), PriceMethod.AVERAGE, setOf(bought, typed, none)), average)
     }

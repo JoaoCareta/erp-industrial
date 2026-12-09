@@ -139,7 +139,7 @@ class PortContractTest @Autowired constructor(
 
     /** O custo médio para a Produção também deixa o material sem compra nem preço digitado fora do mapa, nunca como zero. */
     @Test fun materialCostsListOnlyPricedMaterials() {
-        assertEquals(emptyMap<UUID, Any>(), materialCosts.average(plant, setOf(UUID.randomUUID())))
+        assertEquals(emptyMap<UUID, Any>(), materialCosts.average(GroupId("mundo-eduk"), plant, setOf(UUID.randomUUID())))
     }
 
     /** O Estoque mostra "sem preço" para o material sem compra nem preço digitado: o preço em uso é nulo, nunca zero. */

@@ -3,6 +3,7 @@ package erp.production.api
 import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonInclude
 import erp.shared.kernel.Actor
+import erp.shared.kernel.GroupId
 import erp.shared.kernel.Keyed
 import erp.shared.kernel.Money
 import erp.shared.kernel.PlantEvent
@@ -326,9 +327,12 @@ fun interface BoardFinances {
     fun values(plant: PlantId, orders: Map<UUID, UUID>): Map<UUID, List<BoardAmount>>
 }
 
-/** Implementado por Custos: o custo médio de cada material (compras na média ou preço digitado), como a simulação; sem custo, fora do mapa. */
+/**
+ * Implementado por Custos: o custo médio de cada material como a simulação o usa (compras na média ou preço digitado; o subproduto
+ * com ficha publicada, pelo custo calculado dela); sem custo, fora do mapa.
+ */
 fun interface MaterialCosts {
-    fun average(plant: PlantId, materials: Set<UUID>): Map<UUID, UnitCost>
+    fun average(group: GroupId, plant: PlantId, materials: Set<UUID>): Map<UUID, UnitCost>
 }
 
 /** Implementado por Custos: a estimativa e o custo final das OS de intermediário. */
