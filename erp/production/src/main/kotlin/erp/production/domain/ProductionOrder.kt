@@ -109,6 +109,12 @@ data class ProductionOrder(
 
     val producesIntermediate get() = output != null
 
+    /**
+     * OS de subproduto: produz o próprio subproduto, numa peça sem cadastro. O produto com saída também é de intermediário,
+     * mas a peça dele é cadastrada e o excedente dela segue a rota do kit.
+     */
+    val producesSubproduct get() = output?.materialId == productId
+
     /** Roteiro de um índice de peça dos apontamentos, como em [OrderView.route]. */
     fun route(pieceIndex: Int) = routeAt(pieces, productSteps, pieceIndex)
 

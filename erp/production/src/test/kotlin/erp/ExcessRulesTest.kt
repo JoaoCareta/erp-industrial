@@ -142,12 +142,31 @@ class ExcessRulesTest {
         assertFalse(RoutingProgress.excessStock(order, command(2, 100)))
     }
 
+    /** A OS de subproduto produz o próprio subproduto, cuja peça (uma por unidade) não é cadastrada. */
+    private val subproduct = order.copy(output = OrderOutput(order.productId, "PN", "Painel", UUID.randomUUID(), "un"))
+
+    /**
+     * Produto com saída: a OS é de intermediário, mas a peça é cadastrada, e o excedente segue a rota da peça, como no kit
+     * (estoque de peças em qualquer etapa); a conferência não o conta. A peça sem etapas não quebra a conta.
+     */
+    @Test fun aProductWithOutputRoutesItsExcessByThePart() {
+        val withOutput = order.copy(output = OrderOutput(UUID.randomUUID(), "INT", "Intermediário", UUID.randomUUID(), "un"))
+        assertTrue(accepts(command(0, 100, excess = 5, to = STOCK), on = withOutput))
+        assertTrue(RoutingProgress.excessStock(withOutput, command(0, 100, excess = 5, to = STOCK)))
+        assertTrue(RoutingProgress.excessStock(withOutput, command(2, 100, excess = 3)))
+        val ready = bentWithExcess + report(2, 100, excess = 3)
+        assertEquals(0L, RoutingProgress.readyExcess(withOutput, ready))
+        val stepless = withOutput.copy(pieces = listOf(panel, panel.copy(steps = emptyList())))
+        assertEquals(0L, RoutingProgress.readyExcess(stepless, ready))
+        assertEquals(0L, RoutingProgress.readyExcess(subproduct.copy(pieces = stepless.pieces), ready))
+    }
+
     /**
      * Subproduto: não há estoque de subproduto pela metade, então no meio do roteiro o excedente só segue. Pronto, na última
      * etapa, ele entra pela conferência no estoque do próprio subproduto, nunca no de peças.
      */
     @Test fun intermediateExcessGoesToStockOnlyReady() {
-        val intermediate = order.copy(output = OrderOutput(UUID.randomUUID(), "INT", "Intermediário", UUID.randomUUID(), "un"))
+        val intermediate = subproduct
         val middle = refusal(command(0, 100, excess = 5, to = STOCK), on = intermediate)
         assertEquals("O excedente do subproduto só vai ao estoque pronto", middle)
         assertTrue(accepts(command(0, 100, excess = 5, to = NEXT), on = intermediate))

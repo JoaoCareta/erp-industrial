@@ -97,12 +97,12 @@ object RoutingProgress {
 
     /**
      * O excedente pronto do subproduto, em unidades: o concluído na última etapa das peças, que entra pela conferência além
-     * do lote. Na OS de kit, zero: a peça pronta vai ao estoque de peças e nunca vira kit.
+     * do lote. Nas outras OS (kit e produto com saída), zero: a peça pronta vai ao estoque de peças e nunca vira kit.
      */
     fun readyExcess(order: ProductionOrder, reports: List<StageReport>): Long {
-        if (!order.producesIntermediate || order.productSteps.isNotEmpty()) return 0
-        // A peça do subproduto é uma só, uma por unidade, e sempre tem roteiro.
-        return balances(order, reports).take(order.pieces.size).minOfOrNull { it.last().excessDone } ?: 0
+        if (!order.producesSubproduct || order.productSteps.isNotEmpty()) return 0
+        // A peça do subproduto é uma por unidade (SubproductSheet.production): o excedente dela já está em unidades.
+        return balances(order, reports).take(order.pieces.size).minOfOrNull { it.lastOrNull()?.excessDone ?: 0 } ?: 0
     }
 
     /** O destino do excedente digitado, pela chave; sem chave, nenhum. */

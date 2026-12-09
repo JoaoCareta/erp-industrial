@@ -20,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
 import org.springframework.test.web.servlet.MockHttpServletRequestDsl
 import org.springframework.test.web.servlet.MockMvc
@@ -46,6 +47,7 @@ class ExcessStockFlowTest @Autowired constructor(
     val catalog: CatalogService,
     val negative: NegativeStock,
     val partSheets: PartSheetService,
+    val db: JdbcTemplate,
 ) {
     private val group = GroupId("mundo-eduk")
     private val admin = jwt().jwt { it.subject("00000000-0000-4000-8000-000000000002").issuer(System.getenv("OIDC_ISSUER")) }
@@ -85,7 +87,7 @@ class ExcessStockFlowTest @Autowired constructor(
     }
 
     /** Publica o kit, dá preço à tinta, grava as taxas e abre [paintStock] L; devolve a OS de 100 kits liberada. */
-    private fun releasedOrder(paintStock: String = "300"): String {
+    private fun releasedOrder(paintStock: String = "300", output: Item? = null): String {
         fun time(name: String, minutes: Int) = mapOf("kind" to "time", "name" to name, "minutes" to minutes)
         val painting = mapOf("kind" to "material", "name" to "Tinta", "materialId" to paint.id, "unitId" to liter.id, "quantity" to 2)
         val steps = listOf(
@@ -93,7 +95,8 @@ class ExcessStockFlowTest @Autowired constructor(
             mapOf("name" to "Pintura", "parameters" to listOf(time("Pintura", 1))),
         )
         val piece = mapOf("partId" to part.id, "quantity" to 1, "steps" to steps)
-        val sheet = mapOf("pieces" to listOf(piece), "materials" to emptyList<Any>())
+        val produced = output?.let { mapOf("materialId" to it.id, "unitId" to liter.id) }
+        val sheet = mapOf("pieces" to listOf(piece), "materials" to emptyList<Any>(), "output" to produced).filterValues { it != null }
         val draft = send("$units/products/${product.id}/drafts", sheet, post = true)["id"].stringValue()
         send("$units/products/${product.id}/drafts/$draft/publication", mapOf("revision" to 1), post = true)
         send("$units/purchases/prices/${paint.id}", mapOf("unitPrice" to "1"))
@@ -234,5 +237,24 @@ class ExcessStockFlowTest @Autowired constructor(
         send("$order/reports/${UUID.randomUUID()}", body)
         val row = read(parts).single { it["partId"].stringValue() == sheeted.id.toString() }
         assertEquals("3.00", row["stages"].single { it["stage"].stringValue() == "Corte" }["averageCost"].asString())
+    }
+
+    /**
+     * Produto com saída (OS de intermediário cuja peça é cadastrada): o excedente pronto vai ao estoque de peças, como no kit,
+     * e a conferência não o conta. Uma peça sem etapas (OS antiga) não derruba a conferência nem o estorno.
+     */
+    @Test fun aProductWithOutputSendsItsExcessToThePartStock() {
+        val order = releasedOrder(output = item(Kind.MATERIAL, "Placa pronta", liter))
+        val id = UUID.fromString(order.substringAfterLast('/'))
+        val stepless = "json_object('name','Sem etapas','perKit',1,'steps',json_array())"
+        db.update("update production_order set pieces=json_array_append(pieces,'$',$stepless) where id=?", id)
+        report(order, 0, "next")
+        val ready = report(order, 1)
+        assertEquals(5L, row()["physical"].longValue())
+        send("$units/costs/internal-orders/$id/estimate", mapOf("unitCost" to "4", "source" to "Ensaio"))
+        val receipts = "$order/finished-receipts"
+        send("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 101, "lost" to 0), 409)
+        send("$receipts/${UUID.randomUUID()}", mapOf("quantity" to 100, "lost" to 0))
+        reverse(order, ready, 409)
     }
 }
