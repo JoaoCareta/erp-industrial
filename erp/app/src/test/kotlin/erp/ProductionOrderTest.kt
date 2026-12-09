@@ -3409,6 +3409,9 @@ class ProductionOrderTest @Autowired constructor(
         val reversed = put(reversal, mapOf("reportId" to report))
         assertEquals(reversed, put(reversal, mapOf("reportId" to report)))
         assertTrue(reversed["reports"].single()["reversed"].booleanValue())
+        assertTrue(get("$base/reports").values().single()["reversed"].booleanValue())
+        val lanes = get("/api/units/$plant/user-administration/people/$account/preview")["lanes"].values()
+        assertFalse(lanes.single { it["name"].stringValue() == "Corte" }.toString().contains("Responsável"))
         val cut = reversed["pieces"][0]["steps"][0]
         assertEquals(listOf("400", "0"), listOf(cut["available"], cut["completed"]).map { it.stringValue() })
         assertEquals("0", reversed["materials"].single()["consumed"].stringValue())

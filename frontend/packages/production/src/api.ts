@@ -53,6 +53,10 @@ export const closeOrder = (api: ApiClient, id: string, body: unknown) => api(ord
 export const reportStage = (api: ApiClient, intent: ReportIntent) =>
   api<Execution>(order(intent.orderId) + "/" + urlPath("reports", intent.requestId), "PUT", intent.data);
 
+/** Estorno do apontamento [reportId] (Economia): devolve as peças à etapa e o consumo ao estoque; [requestId] o torna repetível. */
+export const reverseReport = (api: ApiClient, orderId: string, requestId: string, reportId: string) =>
+  api<Execution>(order(orderId) + "/" + urlPath("report-reversals", requestId), "PUT", { reportId });
+
 export const receiveKits = (api: ApiClient, orderId: string, intent: ReceiptIntent) =>
   api<FinishedBalance>(productionPaths.finishedReceipts(orderId) + "/" + urlPath(intent.id), "PUT", {
     quantity: intent.quantity,

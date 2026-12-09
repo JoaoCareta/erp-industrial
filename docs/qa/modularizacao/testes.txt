@@ -677,7 +677,9 @@ ui|tests/domain-production.test.ts#OS de subproduto pela falta (composição, 6.
 ui|tests/domain-production.test.ts#OS de subproduto pela falta (composição, 6.3) > só a falta de um subproduto com ficha vira OS, pela quantidade inteira para cima
 ui|tests/domain-production.test.ts#execução > material consumido na unidade da reserva
 ui|tests/domain-production.test.ts#execução > material previsto do cartão segue a quantidade do cartão
+ui|tests/domain-production.test.ts#execução > material zerado vai no apontamento como zero
 ui|tests/domain-production.test.ts#execução > número da OS e peças no lote
+ui|tests/domain-production.test.ts#execução > o consumo previsto acompanha concluídas mais perdidas
 ui|tests/domain-production.test.ts#execução > percentual truncado da etapa
 ui|tests/domain-production.test.ts#intenção de apontamento > perda e consumo voltam como foram guardados
 ui|tests/domain-production.test.ts#intenção de apontamento > rejeita consumo ausente
@@ -800,23 +802,28 @@ ui|tests/item-photo.test.tsx#a foto salva que não carrega oferece Tentar novame
 ui|tests/item-photo.test.tsx#descarta a leitura com erro sem reenviar a seleção anterior
 ui|tests/item-photo.test.tsx#mostra a foto, preserva ao salvar dados e remove somente por ação explícita
 ui|tests/item-photo.test.tsx#valida formato e tamanho e envia a nova foto junto com o cadastro
-ui|tests/kanban.test.tsx#UI-KAN OS antiga com material de etapa ajusta a tinta e informa a placa
-ui|tests/kanban.test.tsx#UI-KAN OS antiga sem baixa automática não oferece a sobra
-ui|tests/kanban.test.tsx#UI-KAN ajuste de sobra envia a quantidade negativa
+ui|tests/kanban.test.tsx#Estornar não aparece sem orders.correct
+ui|tests/kanban.test.tsx#Estornar pede confirmação, devolve as peças e marca o apontamento como estornado
 ui|tests/kanban.test.tsx#UI-KAN corte da Casinha Branca consome 12 placas e libera peças para limpeza
 ui|tests/kanban.test.tsx#a perda de acesso à etapa entre a lista e o detalhe permite voltar ao quadro
 ui|tests/kanban.test.tsx#a perda de acesso à peça entre a lista e o detalhe permite voltar ao quadro
 ui|tests/kanban.test.tsx#apontamento registra só a perda da etapa e mostra as perdas no histórico
+ui|tests/kanban.test.tsx#apontar sem material envia lista vazia
 ui|tests/kanban.test.tsx#ausência de ordem liberada e falha da consulta permitem atualizar o quadro
 ui|tests/kanban.test.tsx#bloqueia clique duplo e conserva um apontamento posterior no armazenamento
 ui|tests/kanban.test.tsx#campos liberados da etapa aparecem no cartão e no detalhe do operador sem acesso às ordens
 ui|tests/kanban.test.tsx#consulta permite filtrar o quadro e abrir o histórico das peças concluídas
+ui|tests/kanban.test.tsx#consumo acima do reservado é enviado e confirmado como qualquer apontamento
 ui|tests/kanban.test.tsx#duas peças no mesmo corte compartilham a coluna e um envio pendente identifica a etapa original
+ui|tests/kanban.test.tsx#incluir outro material da OS só aparece para quem vê a OS inteira
 ui|tests/kanban.test.tsx#ligação entre OS e quadro preserva a seleção e mostra as reservas após consumo
+ui|tests/kanban.test.tsx#o apontamento já traz os materiais da etapa com o previsto e envia o real corrigido
 ui|tests/kanban.test.tsx#o apontamento mostra tempo, material previsto e informativos da etapa
 ui|tests/kanban.test.tsx#o cartão do produto mostra o nome do produto
+ui|tests/kanban.test.tsx#o histórico da fábrica marca o apontamento estornado
 ui|tests/kanban.test.tsx#o histórico de apontamentos fica oculto para quem só aponta
 ui|tests/kanban.test.tsx#quem administra os acessos consulta o histórico de apontamentos com pessoa e perdas
+ui|tests/kanban.test.tsx#recusa do estorno mostra a mensagem do servidor
 ui|tests/kanban.test.tsx#uma confirmação perdida pode ser recuperada após recarregar e reenviar a mesma chave
 ui|tests/kanban.test.tsx#valida quantidade e consumo, atualiza saldos recusados e registra uma etapa sem material
 ui|tests/laser.test.tsx#arredonda cada peça para cortes inteiros antes de somar os minutos
@@ -846,6 +853,8 @@ ui|tests/package-graph.test.ts#casos negativos do grafo de pacotes > o contexto 
 ui|tests/package-graph.test.ts#pacotes do front > seguem D1 a D5
 ui|tests/production-intents.test.ts#apontamento offline aceita ajuste de sobra negativo
 ui|tests/production-intents.test.ts#apontamento offline aceita só perda e recusa contagens vazias ou negativas
+ui|tests/production-intents.test.ts#intenção guardada com consumption objeto continua o ajuste antigo
+ui|tests/production-intents.test.ts#lista com material repetido é descartada
 ui|tests/production.test.tsx#UI-OS conferir 30 kits e retomar a entrada após perder a resposta
 ui|tests/production.test.tsx#UI-OS criar e liberar a ordem de 100 kits confirma a reserva de 30 placas
 ui|tests/production.test.tsx#UI-OS recupera a consulta e atualiza o saldo após recusar um lote
@@ -1249,12 +1258,14 @@ unit|erp.ReadinessTest#notReadyWithoutAppliedMigrationsOrDirectory
 unit|erp.ReadinessTest#readyOnlyWithMigrationsAndDirectory
 unit|erp.ReportGateTest#reportsBeyondTheSlotsWaitAndThenGiveUp
 unit|erp.ReportGateTest#whoWaitsForASlotHoldsNoConnection
+unit|erp.ReportMaterialsTest#eachStepCarriesThePlannedOfItsAvailable
 unit|erp.ReportMaterialsTest#emptyListIsAccepted
 unit|erp.ReportMaterialsTest#plannedFollowsCompletedAndLostPieces
 unit|erp.ReportMaterialsTest#remainingReserveNeverGoesBelowZero
 unit|erp.ReportMaterialsTest#repeatedMaterialInOneReportIsRefused
 unit|erp.ReportMaterialsTest#replayWithTheListInAnotherOrderIsTheSameReport
 unit|erp.ReportMaterialsTest#sectorOperatorConsumesOnlyTheMaterialsOfTheStep
+unit|erp.ReportMaterialsTest#sectorOperatorTypesTheMaterialTheBoardShowedForTheStep
 unit|erp.ReportMaterialsTest#theLegacyAdjustmentChangesThePlanned
 unit|erp.RepublicationTest#aProductIsOutdatedWhenItFreezesAnEarlierVersionOfThePart
 unit|erp.RepublicationTest#onlyTheLatestVersionOfTheProductIsRepublished
@@ -1328,6 +1339,7 @@ unit|erp.StageProjectionTest#recordedSectorWinsOverTheName
 unit|erp.StageProjectionTest#removesUnknownAndAmbiguousStepsAndOrphanReports
 unit|erp.StageProjectionTest#sectorialExecutionKeepsTheProductSegment
 unit|erp.StageProjectionTest#sectorialOrdersKeepOnlyPermittedStepsAndLeaveOrderWideDataOut
+unit|erp.StageProjectionTest#theResponsibleIsTheLatestReportThatWasNotReversed
 unit|erp.StageProjectionTest#unknownSectorAndWithoutMatchOnlyWholePlantSees
 unit|erp.StageProjectionTest#unknownSectorFallsBackToTheName
 unit|erp.StageRatesTest#keepsCentsAndRejectsMoreDecimalsOrInvalidNames

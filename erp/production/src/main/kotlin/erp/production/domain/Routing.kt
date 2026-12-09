@@ -93,6 +93,7 @@ object RoutingProgress {
                         lost = Quantity.of(step.lost.toBigDecimal()),
                         sectorId = route[stepIndex].sectorId,
                         parameters = route[stepIndex].parameters,
+                        planned = MaterialUse.plan(order, reports, pieceIndex, stepIndex, step.available),
                     )
                 },
                 product = piece == null,

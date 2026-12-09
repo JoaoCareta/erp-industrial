@@ -21,6 +21,7 @@ import erp.production.domain.ProductionView
 import erp.production.domain.StageCommand
 import erp.production.domain.StageProjection
 import erp.production.domain.finishing
+import erp.production.domain.responsible
 import erp.production.domain.stageLanes
 import erp.shared.kernel.DomainError
 import erp.shared.kernel.GroupId
@@ -51,6 +52,15 @@ class StageProjectionTest {
         listOf(report(0), report(1)), productId = UUID.randomUUID(),
     )
     private val labels = StageSectors(listOf("cut" to "Corte", "paint" to "Pintura", "assm" to "Montagem"))
+
+    /** O "Responsável" da prévia é o autor do apontamento mais recente da etapa que não foi estornado. */
+    @Test fun theResponsibleIsTheLatestReportThatWasNotReversed() {
+        val reversed = report(0).copy(actor = "Estornado", reversed = true)
+        val history = work.copy(reports = listOf(reversed, report(0).copy(actor = "Ana"), report(1)))
+        assertEquals("Ana", history.responsible(0, 0))
+        assertNull(work.copy(reports = listOf(reversed)).responsible(0, 0))
+        assertNull(history.responsible(0, 2))
+    }
 
     @Test fun keepsOnlyPermittedStepsAndReportsWithoutReindexingOrSharingOrderWideData() {
         val filter = StageProjection(labels, false, { it == "paint" }, { _, _ -> false })

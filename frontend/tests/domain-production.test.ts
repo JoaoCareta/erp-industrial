@@ -6,7 +6,9 @@ import {
   piecesInLot,
   plannedMaterial,
   plannedMinutes,
+  prefilledConsumption,
   stepPercent,
+  typedConsumption,
   type Execution,
   type MaterialUse,
 } from "../packages/production/src/domain/execution";
@@ -228,6 +230,45 @@ describe("execução", () => {
     expect(perKitOf(piece, 3)).toBe(4);
     expect(perKitOf({ ...piece, product: true }, 3)).toBe(1);
     expect(perKitOf(piece, 0)).toBe(1);
+  });
+
+  /** Economia: o servidor manda o previsto do disponível inteiro; a tela o reparte pelas concluídas mais as perdidas. */
+  test("o consumo previsto acompanha concluídas mais perdidas", () => {
+    const paint = { materialId: "tinta", name: "Tinta", unitCode: "L", quantity: "1" };
+    const plate = { materialId: "placa", name: "Placa", unitCode: "PL", quantity: "0.333333" };
+    const step = { stepIndex: 1, name: "Pintura", completed: "0", available: "20", planned: [paint, plate] };
+    const line = ({ materialId, name, unitCode }: typeof paint, planned: string) => ({
+      materialId,
+      name,
+      unitCode,
+      planned,
+    });
+    expect(prefilledConsumption(step, 8)).toEqual([line(paint, "0.4"), line(plate, "0.13")]);
+    expect(prefilledConsumption(step, 20)).toEqual([line(paint, "1"), line(plate, "0.33")]);
+    expect(
+      prefilledConsumption({ ...step, available: "1", planned: [{ ...paint, quantity: "0.025" }] }, 1)[0].planned,
+    ).toBe("0.03");
+    expect(prefilledConsumption({ ...step, planned: undefined }, 8)).toEqual([]);
+    expect(prefilledConsumption(step, 0).map((l) => l.planned)).toEqual(["0", "0"]);
+  });
+
+  /** O operador pode zerar o previsto: o zero vai explícito, e o servidor não baixa nada daquele material. */
+  test("material zerado vai no apontamento como zero", () => {
+    expect(
+      typedConsumption([
+        { materialId: "tinta", real: "0" },
+        { materialId: "cola", real: "1,5" },
+      ]),
+    ).toEqual([
+      { materialId: "tinta", quantity: "0" },
+      { materialId: "cola", quantity: "1.5" },
+    ]);
+    expect(typedConsumption([])).toEqual([]);
+    expect(typedConsumption([{ materialId: "tinta", real: "1,125" }])).toBe("Informe no máximo 2 casas decimais");
+    for (const real of ["", "-1", "abc"])
+      expect(typedConsumption([{ materialId: "tinta", real }])).toBe(
+        "Informe o consumo real de cada material com até duas casas decimais.",
+      );
   });
 });
 

@@ -1,5 +1,5 @@
 import { isDecimal, isInteger, isKey, isRecord, isText } from "@erp/shared/commands/intent";
-import type { ReportData } from "./execution";
+import type { Consumption, ReportData } from "./execution";
 import type { CreateOrder } from "./order";
 
 const PRODUCT_NAME_MAX = 512;
@@ -20,9 +20,24 @@ export function parseCreate(raw: unknown): CreateIntent | null {
   return { id: raw.id, productName: raw.productName, unit, data: { productId, version, quantity } };
 }
 
+/** Um item da lista do consumo real: material e quantidade não negativa com até duas casas. */
+function parseUse(raw: unknown): Consumption | undefined {
+  return isRecord(raw) && isKey(raw.materialId) && isDecimal(raw.quantity)
+    ? { materialId: raw.materialId, quantity: raw.quantity }
+    : undefined;
+}
+
+/**
+ * A lista do consumo real (Economia), sem material repetido. O objeto único e o nulo vêm da intenção guardada antes da lista e
+ * voltam como estavam: o objeto é o ajuste com sinal (composição, 7.3), que o servidor ainda entende.
+ */
 function parseConsumption(raw: unknown): ReportData["consumption"] | undefined {
   if (raw === null) return null;
-  // Composição, 7.3: o ajuste guarda o sinal da sobra.
+  if (Array.isArray(raw)) {
+    const uses = raw.map(parseUse).filter((use) => use !== undefined);
+    const distinct = new Set(uses.map((use) => use.materialId)).size;
+    return uses.length === raw.length && distinct === uses.length ? uses : undefined;
+  }
   return isRecord(raw) &&
     isKey(raw.materialId) &&
     typeof raw.quantity === "string" &&

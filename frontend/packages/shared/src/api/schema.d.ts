@@ -10080,6 +10080,16 @@ export interface components {
             /** @description Setor gravado na etapa; a etapa antiga, só com o nome, resolve o setor pelo nome */
             sectorId?: string | null;
             parameters?: components["schemas"]["StepParameter"][];
+            /** @description O que a baixa automática leva de cada material se todo o disponível da etapa for apontado; o Kanban preenche o apontamento com ele, repartido pelas peças apontadas. Omitido quando vazio. */
+            planned?: components["schemas"]["PlannedMaterial"][];
+        };
+        PlannedMaterial: {
+            /** Format: uuid */
+            materialId: string;
+            name: string;
+            unitCode: string;
+            /** @description Previsto do material, em texto decimal na unidade de referência do material da OS. */
+            quantity: string;
         };
         ExecutionPiece: {
             /** Format: int32 */
@@ -10121,6 +10131,8 @@ export interface components {
             actor: string;
             /** Format: date-time */
             occurredAt: string;
+            /** @description O apontamento foi estornado; ausente quando não foi. */
+            reversed?: boolean;
         };
         StageReport: {
             /** Format: uuid */

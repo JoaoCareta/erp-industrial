@@ -3,6 +3,8 @@ package erp
 import erp.production.api.Consumption
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderPiece
+import erp.production.api.PieceInput
+import erp.production.api.PlannedMaterial
 import erp.production.api.StageReport
 import erp.production.domain.ProductionOrder
 import erp.production.domain.ReportMaterial
@@ -106,6 +108,36 @@ class ReportMaterialsTest {
         val material = RoutingProgress.of(order, listOf(recorded(use(paint, "1.5")))).materials.first()
         val shown = listOf(material.consumed, material.remaining, material.automatic, material.adjusted).map { it.toString() }
         assertEquals(listOf("1.5", "0", "0.4", "1.1"), shown)
+    }
+
+    /**
+     * O Kanban preenche o apontamento com o previsto do servidor: cada etapa traz o que a baixa automática leva se todo o
+     * disponível for apontado. 20 Casas cortadas deixam 20 para a Pintura (1 L de tinta); 8 pintadas, 4 kits para a Embalagem
+     * (0,2 L de verniz). Etapa sem material, ou sem disponível, não traz nada.
+     */
+    @Test fun eachStepCarriesThePlannedOfItsAvailable() {
+        val cut = StageReport(UUID.randomUUID(), 0, 0, 20, emptyList(), "Ana", now)
+        val painted = StageReport(UUID.randomUUID(), 0, 1, 8, emptyList(), "Ana", now)
+        val work = RoutingProgress.of(order, listOf(cut, painted))
+        fun planned(piece: Int, step: Int) = work.pieces[piece].steps[step].planned
+        assertEquals(listOf(PlannedMaterial(paint.materialId, "Tinta", "L", q("0.6"))), planned(0, 1))
+        assertEquals(listOf(PlannedMaterial(varnish.materialId, "Verniz", "L", q("0.2"))), planned(1, 0))
+        assertEquals(emptyList<PlannedMaterial>(), planned(0, 0))
+        assertEquals(emptyList<PlannedMaterial>(), RoutingProgress.of(order, emptyList()).pieces[0].steps[1].planned)
+    }
+
+    /**
+     * O operador do setor informa o material que o Kanban lhe mostrou na etapa, mesmo quando este apontamento não leva nada
+     * dele: com 5 Casas por placa e 1 já cortada, mais 2 não abrem placa nova, mas as 9 disponíveis abririam.
+     */
+    @Test fun sectorOperatorTypesTheMaterialTheBoardShowedForTheStep() {
+        val plate = OrderMaterial(UUID.randomUUID(), "Placa", UUID.randomUUID(), "PL", q("0.2"), q("2"))
+        val cut = OrderPiece("Casa", 1, listOf(RouteStep("Corte")), inputs = listOf(PieceInput(plate.materialId, "Corte", null, 5, 1)))
+        val plates = order.copy(pieces = listOf(cut), materials = listOf(plate), productSteps = emptyList())
+        val first = StageReport(UUID.randomUUID(), 0, 0, 1, emptyList(), "Ana", now)
+        val typed = StageCommand(0, 0, 2, listOf(use(plate, "0.22")))
+        val materials = ReportMaterials.of(plates, listOf(first), typed, wholePlant = false)
+        assertEquals(listOf(ReportMaterial(plate.materialId, q("0"), q("0.22"))), materials)
     }
 
     /** O operador de um setor informa só o material previsto na etapa; quem aponta na fábrica inteira, qualquer material da OS. */

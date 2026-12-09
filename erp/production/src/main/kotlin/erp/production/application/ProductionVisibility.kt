@@ -20,6 +20,7 @@ import erp.production.domain.ProductionView
 import erp.production.domain.StageCommand
 import erp.production.domain.StageProjection
 import erp.production.domain.finishing
+import erp.production.domain.responsible
 import erp.production.domain.stageLanes
 import erp.shared.kernel.Actor
 import erp.shared.kernel.Page
@@ -128,8 +129,7 @@ class ProductionVisibility(
                 PreviewField(Shown.Label.Product, Shown.Plain(order.productName)),
             )
         fields.addAll(step.fields)
-        order.reports.firstOrNull { it.pieceIndex == piece.pieceIndex && it.stepIndex == step.stepIndex }
-            ?.actor?.let { fields.add(PreviewField(Shown.Label.Responsible, Shown.Plain(it))) }
+        order.responsible(piece.pieceIndex, step.stepIndex)?.let { fields.add(PreviewField(Shown.Label.Responsible, Shown.Plain(it))) }
         return PreviewCard(OrderLabel.of(order.number), piece.name, fields)
     }
 

@@ -8142,6 +8142,38 @@
             "items": {
               "$ref": "#/components/schemas/StepParameter"
             }
+          },
+          "planned": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannedMaterial"
+            },
+            "description": "O que a baixa automática leva de cada material se todo o disponível da etapa for apontado; o Kanban preenche o apontamento com ele, repartido pelas peças apontadas. Omitido quando vazio."
+          }
+        }
+      },
+      "PlannedMaterial": {
+        "type": "object",
+        "required": [
+          "materialId",
+          "name",
+          "unitCode",
+          "quantity"
+        ],
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unitCode": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string",
+            "description": "Previsto do material, em texto decimal na unidade de referência do material da OS."
           }
         }
       },
@@ -8281,6 +8313,10 @@
           "occurredAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "reversed": {
+            "type": "boolean",
+            "description": "O apontamento foi estornado; ausente quando não foi."
           }
         }
       },

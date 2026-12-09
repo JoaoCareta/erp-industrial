@@ -75,3 +75,7 @@ fun List<Execution>.stageLanes(): List<List<Triple<Execution, PieceProgress, Sta
         .sortedBy { it.second.product }
         .groupBy { it.second.product to it.third.name }
         .values.toList()
+
+/** O "Responsável" da etapa na prévia: quem fez o apontamento mais recente dela que não foi estornado. */
+fun Execution.responsible(pieceIndex: Int, stepIndex: Int): String? =
+    reports.firstOrNull { !it.reversed && it.pieceIndex == pieceIndex && it.stepIndex == stepIndex }?.actor

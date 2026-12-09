@@ -21,7 +21,8 @@ data class ReportMaterial(val materialId: UUID, val planned: Quantity, val actua
 object ReportMaterials {
     /**
      * Previsto e real de cada material da OS no [command], sobre os apontamentos já gravados [reports]. Sem [wholePlant], o
-     * operador do setor só informa material previsto na etapa.
+     * operador do setor só informa material previsto na etapa: o deste apontamento ou o que o Kanban mostrou nela
+     * (`StageProgress.planned`, o do disponível inteiro), que a tela preenche mesmo quando este apontamento não leva nada dele.
      */
     fun of(order: ProductionOrder, reports: List<StageReport>, command: StageCommand, wholePlant: Boolean = true): List<ReportMaterial> {
         val planned = MaterialUse.planned(order, reports, command)
@@ -35,7 +36,9 @@ object ReportMaterials {
             ReportMaterial(id, Quantity.of(expected), Quantity.of(real)).takeUnless { expected.signum() == 0 && real.signum() == 0 }
         }
         if (!wholePlant) {
-            val step = materials.filter { it.planned > Quantity.ZERO }.map { it.materialId }.toSet()
+            val shown = RoutingProgress.of(order, reports).pieces.firstOrNull { it.pieceIndex == command.pieceIndex }
+                ?.steps?.firstOrNull { it.stepIndex == command.stepIndex }?.planned.orEmpty().map { it.materialId }
+            val step = materials.filter { it.planned > Quantity.ZERO }.map { it.materialId }.toSet() + shown
             if ((typed.keys + listOfNotNull(adjustment?.materialId)).any { it !in step }) forbidden()
         }
         return materials

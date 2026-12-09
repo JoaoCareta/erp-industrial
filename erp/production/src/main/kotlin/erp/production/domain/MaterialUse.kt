@@ -3,8 +3,10 @@ package erp.production.domain
 import erp.production.api.OrderMaterial
 import erp.production.api.OrderPiece
 import erp.production.api.PieceInput
+import erp.production.api.PlannedMaterial
 import erp.production.api.StageReport
 import erp.shared.kernel.Limits
+import erp.shared.kernel.Quantity
 import erp.shared.kernel.RouteStep
 import erp.shared.kernel.materials
 import java.math.BigDecimal
@@ -124,5 +126,18 @@ object MaterialUse {
             StageReport(UUID(0, 0), command.pieceIndex, command.stepIndex, command.quantity, emptyList(), "", Instant.EPOCH, command.lost)
         return automatic(order, command.pieceIndex, command.stepIndex, before, command.quantity.toLong() + command.lost)
             .plus(direct(order, reports, reports + reported))
+    }
+
+    /**
+     * O previsto que o Kanban preenche no apontamento: o [planned] de [available] peças (ou kits) na etapa, com nome e unidade
+     * do material. A tela o reparte pelo que o operador apontar; com o disponível inteiro, é o previsto exato do servidor.
+     */
+    fun plan(order: ProductionOrder, reports: List<StageReport>, pieceIndex: Int, stepIndex: Int, available: Long): List<PlannedMaterial> {
+        if (available <= 0) return emptyList()
+        val planned = planned(order, reports, StageCommand(pieceIndex, stepIndex, minOf(available, Int.MAX_VALUE.toLong()).toInt()))
+        return order.materials.mapNotNull { material ->
+            planned[material.materialId]?.takeIf { it.signum() > 0 }
+                ?.let { PlannedMaterial(material.materialId, material.name, material.unitCode, Quantity.of(it)) }
+        }
     }
 }

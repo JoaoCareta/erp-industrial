@@ -1,7 +1,10 @@
 import type { components } from "@erp/shared/api/schema";
+import { decimalRefusal, parseDecimal, typedDecimal } from "@erp/shared/domain/decimal";
 import { displayQuantity } from "@erp/shared/format/quantity";
 
 export type StepParameter = components["schemas"]["StepParameter"];
+/** O que a baixa automática leva de um material se todo o disponível da etapa for apontado (Economia). */
+export type PlannedMaterial = components["schemas"]["PlannedMaterial"];
 
 /** Campos da etapa liberados pelo perfil (`fields`) e se o setor pode apontá-la (`canReport`). */
 export type StepProgress = {
@@ -14,6 +17,7 @@ export type StepProgress = {
   /** Setor gravado na etapa; omitido na etapa antiga, que resolve o setor pelo nome. */
   sectorId?: string;
   parameters?: StepParameter[];
+  planned?: PlannedMaterial[];
 };
 /** `includesLastStep: false`: o setor vê só parte do roteiro, então a peça não entra em Concluído. */
 export type PieceProgress = {
@@ -41,7 +45,11 @@ export type ReportData = {
   pieceIndex: number;
   stepIndex: number;
   quantity: number;
-  consumption: Consumption | null;
+  /**
+   * O consumo real de cada material (Economia). O objeto único e o nulo só vêm de intenção guardada antes da lista: o objeto é
+   * o ajuste com sinal sobre o previsto, e o servidor ainda o entende.
+   */
+  consumption: Consumption[] | Consumption | null;
   /** Só vai ao servidor quando há perda: peças perdidas saem da etapa e não seguem no roteiro. */
   lost?: number;
 };
@@ -51,6 +59,8 @@ export type StageReport = Omit<ReportData, "consumption"> & {
   requestId: string;
   actor?: string;
   occurredAt: string;
+  /** Estornado: as peças voltaram à etapa e o consumo ao estoque. */
+  reversed?: boolean;
 };
 export type Execution = {
   orderId: string;
@@ -99,3 +109,49 @@ export const plannedMinutes = (param: StepParameter, cardQuantity: number, perKi
 /** Peças da peça por kit; o roteiro do produto anda em kits, e a OS sem kits conta 1. */
 export const perKitOf = (piece: PieceProgress, kits: number) =>
   piece.product || !kits ? 1 : Number(piece.total) / kits;
+
+/** Uma linha de material do apontamento: o previsto pelas peças apontadas, no formato do campo digitado. */
+export type PlannedLine = { materialId: string; name: string; unitCode: string; planned: string };
+
+/** Casas do previsto que o servidor manda, as do razão (`Limits.LEDGER_SCALE`). */
+const LEDGER_DIGITS = 6;
+/** Três casas: a terceira decide o meio para cima do `typedDecimal`. */
+const SHARE_DIGITS = 3;
+/** A base decimal das casas. */
+const TEN = 10n;
+
+/** `quantity × pieces ÷ available` truncado a três casas, sem ponto flutuante. */
+function share(quantity: string, pieces: number, available: string): string {
+  const [whole, fraction = ""] = quantity.split(".");
+  const scaled = BigInt(whole + fraction.padEnd(LEDGER_DIGITS, "0").slice(0, LEDGER_DIGITS));
+  const units =
+    (scaled * BigInt(pieces) * TEN ** BigInt(SHARE_DIGITS)) / (TEN ** BigInt(LEDGER_DIGITS) * BigInt(available));
+  const digits = units.toString().padStart(SHARE_DIGITS + 1, "0");
+  return digits.slice(0, -SHARE_DIGITS) + "." + digits.slice(-SHARE_DIGITS);
+}
+
+/**
+ * O previsto de cada material para [pieces] concluídas mais perdidas: o servidor manda o previsto do disponível inteiro da
+ * etapa (o mesmo da baixa automática), e a tela o reparte pelas peças, a duas casas. Com o disponível inteiro, é o exato.
+ */
+export function prefilledConsumption(step: StepProgress, pieces: number): PlannedLine[] {
+  const available = step.available === "0" ? "1" : step.available;
+  return (step.planned ?? []).map(({ materialId, name, unitCode, quantity }) => ({
+    materialId,
+    name,
+    unitCode,
+    planned: typedDecimal(share(quantity, pieces, available)),
+  }));
+}
+
+/** O consumo real digitado de cada material, zero incluído, ou a recusa do primeiro valor fora do formato. */
+export function typedConsumption(lines: { materialId: string; real: string }[]): Consumption[] | string {
+  const consumption: Consumption[] = [];
+  for (const { materialId, real } of lines) {
+    const quantity = parseDecimal(real);
+    if (quantity === null)
+      return decimalRefusal(real, "Informe o consumo real de cada material com até duas casas decimais.");
+    consumption.push({ materialId, quantity });
+  }
+  return consumption;
+}

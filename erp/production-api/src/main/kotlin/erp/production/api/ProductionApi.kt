@@ -147,7 +147,11 @@ data class StageReportEntry(
     val consumption: List<Consumption>,
     val actor: String,
     val occurredAt: Instant,
+    @get:JsonInclude(JsonInclude.Include.NON_DEFAULT) val reversed: Boolean = false,
 )
+
+/** O que a baixa automática leva de um material se todo o disponível da etapa for apontado (Economia, apontamento no Kanban). */
+data class PlannedMaterial(val materialId: UUID, val name: String, val unitCode: String, val quantity: Quantity)
 
 data class StageProgress(
     val stepIndex: Int,
@@ -159,6 +163,7 @@ data class StageProgress(
     val lost: Quantity = Quantity.ZERO,
     @get:JsonInclude(JsonInclude.Include.NON_NULL) val sectorId: String? = null,
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val parameters: List<StepParameter> = emptyList(),
+    @get:JsonInclude(JsonInclude.Include.NON_EMPTY) val planned: List<PlannedMaterial> = emptyList(),
 )
 
 /**
