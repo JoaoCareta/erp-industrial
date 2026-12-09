@@ -112,7 +112,7 @@ e2e|conversion.spec.ts#a conversão assistida cria os rascunhos das fichas das p
 e2e|dashboard-layout.spec.ts#o painel alinha as etiquetas por coluna, preserva as palavras e reserva uma linha para terceiros
 e2e|dashboard-live.spec.ts#a reserva e a entrada em outro posto atualizam os materiais no painel aberto
 e2e|dashboard.spec.ts#o painel abre o extrato das 20 placas livres e o Kanban das quatro peças disponíveis
-e2e|engineering.spec.ts#publica V1 e V2 e preserva a composição e o roteiro
+e2e|engineering.spec.ts#publica V1 e V2 pelas fichas das peças e preserva a composição e o roteiro de cada versão
 e2e|financial.spec.ts#a Gestão abre os lançamentos da expedição e do estorno que somam R$ 320
 e2e|history.spec.ts#histórico após reiniciar a API
 e2e|internal.spec.ts#58 placas aprovadas abastecem outra OS e recebem custo final de cinco reais
@@ -128,11 +128,14 @@ e2e|pricing-layout.spec.ts#abre o editor imediatamente após a taxa acionada e d
 e2e|pricing-layout.spec.ts#alinha o cálculo industrial aos campos e permite a quebra de linha no celular
 e2e|production.spec.ts#conferir 30 kits da Vila dá entrada parcial e mantém a OS aberta
 e2e|production.spec.ts#liberar a Vila Natalina reserva 30 de 100 placas brancas e mantém 70 disponíveis
+e2e|production.spec.ts#o Planejamento laser da Vila feita pelas fichas das peças lê o corte congelado na versão
 e2e|production.spec.ts#o corte de 60 casinhas consome 12 placas uma única vez e libera a limpeza
 e2e|production.spec.ts#o roteiro do produto aponta Limpeza e Embalagem depois das peças e recebe os kits
 e2e|purchase-price.spec.ts#o preço digitado em Compras vale até uma compra no mesmo dia ou depois
 e2e|stock-item-photo.spec.ts#a foto da placa cadastrada em Engenharia acompanha o subproduto no Estoque
 e2e|stock.spec.ts#inventário inicial preserva 100 placas após perder a resposta e reenviar
+e2e|stock.spec.ts#o preço em uso de Compras aparece no Estoque só para leitura
+e2e|stock.spec.ts#peças da Vila Natalina produzidas na OS aparecem no Estoque e o administrador lança o inventário
 e2e|subproduct-cost.spec.ts#a ficha do subproduto calcula o custo por unidade no rascunho salvo e na versão publicada
 e2e|subproduct-order.spec.ts#a falta de 4 PL de placa pintada cria pela OS de kits a OS de subproduto de 4 PL
 e2e|subproduct-order.spec.ts#as 4 PL que a OS de subproduto põe no estoque tiram o aviso de falta da OS de kits
@@ -181,12 +184,17 @@ integration|erp.ConversionFlowTest#aPublishedPartSheetIsChosenWithoutANewDraftOf
 integration|erp.ConversionFlowTest#theConversionProposesAndThenCreatesOnlyDrafts
 integration|erp.DashboardChangesTest#catalogChangesWakeEveryFactoryOfTheGroupAndAdministrationChangesOnlyItsPlant
 integration|erp.DashboardChangesTest#changesWakeOnlyTheFactoryAfterCommittedWrites
+integration|erp.EngineeringTest#aCycleThroughStepMaterialsIsRefused
+integration|erp.EngineeringTest#aStepWithoutNameIsABadRequest
 integration|erp.EngineeringTest#administratorRemovesOnlyUnusedItems
 integration|erp.EngineeringTest#catalogChangesPublishOneFactPerRecordedChange
 integration|erp.EngineeringTest#httpErrorsAndReadiness
+integration|erp.EngineeringTest#legacyStepNamedAfterASectorStillPublishes
 integration|erp.EngineeringTest#materialCanBeClassifiedBeforeItHasAProductionSheet
 integration|erp.EngineeringTest#materialWithoutStockChangesUnitAndUnknownIdIsNotFound
 integration|erp.EngineeringTest#preservesPublishedVersions
+integration|erp.EngineeringTest#publishesStepsWithSectorParametersAndProductRoute
+integration|erp.EngineeringTest#refusesToPublishAStepWithoutAKnownSector
 integration|erp.EngineeringTest#rejectsInvalidCatalogsAndDrafts
 integration|erp.EngineeringTest#stockReadsRequestedVersion
 integration|erp.EngineeringTest#theGroupCatalogNeedsAuthorityInEveryPlantOfTheGroup
@@ -198,6 +206,7 @@ integration|erp.EntryIntegrityTest#malformedRequestsGetAFixedMessage
 integration|erp.EntryIntegrityTest#onlyAnAdministratorCorrectsTheOpeningAndTheReasonIsAudited
 integration|erp.EntryIntegrityTest#theReferencePriceComesFromTheChannelNotFromTheScreen
 integration|erp.FactDisciplineTest#factsNeedAWriteBeforeAndNoneAfter
+integration|erp.IndustrialCostingTest#costCountsStepTimesProductStepsAndStepMaterials
 integration|erp.IndustrialCostingTest#lastCostIsTheNewestStandingPurchaseOfEachMaterial
 integration|erp.IndustrialCostingTest#quotesFrozenVersionsUsingEffectiveWeightedPurchases
 integration|erp.ItemCostTest#aMissingRateOrAHiddenCostShowsNoValue
@@ -230,6 +239,7 @@ integration|erp.OrderShortageFlowTest#theOrderShowsWhatIsRequiredAvailableAndMis
 integration|erp.OutdatedProductsFlowTest#aRepublishedPartListsTheProductsThatFreezeTheOldSheetUntilEachIsRepublished
 integration|erp.PartCostTest#thePartsOfThePlanCostTheirShareOfThePaintedPlate
 integration|erp.PartSheetFlowTest#aPartSheetIsDraftedEditedAndPublishedOnce
+integration|erp.PartSheetFlowTest#aPartSheetPublishesOnlyWithTheSectorOfEachStep
 integration|erp.PartSheetFlowTest#anInputOfAPartSheetStaysInTheCatalog
 integration|erp.PartSheetFlowTest#onlyMaterialsOfTheRegistrationGoIntoThePart
 integration|erp.PartSheetFlowTest#theCompositionOfAPartIsItsLastPublishedSheetPerPiece
@@ -268,6 +278,7 @@ integration|erp.ProductOfPartsFlowTest#aPartWithoutPublishedSheetOrInactiveRefus
 integration|erp.ProductOfPartsFlowTest#theEditorPreviewsTheKitOfTheSavedDraft
 integration|erp.ProductOfPartsFlowTest#theKitOfThePlanCostsTheSameByItsPartsAndInTheSimulation
 integration|erp.ProductOfPartsFlowTest#thePublicationFreezesThePartSheetsAndProductionReadsTheKit
+integration|erp.ProductRouteCostTest#theKitCostTakesTheProductRouteTimeAndTheStepMaterials
 integration|erp.ProductionOrderTest#assemblyChoicesReadTheReceivedKitsOfEveryOrderAtOnce
 integration|erp.ProductionOrderTest#backdatedKitDeliveryReconcilesDailySupplierStockBeforeRecognizingTheWholeLot
 integration|erp.ProductionOrderTest#cancellingAPartialSeparationPreservesUsedPiecesUntilRecount
@@ -316,12 +327,16 @@ integration|erp.ProductionOrderTest#migratedPieceLotsRetainTheirOriginalLossAndS
 integration|erp.ProductionOrderTest#mixedKitLotsAndLocalReceiptsConsumeSeparatedPartsOnce
 integration|erp.ProductionOrderTest#operatorScopeProtectsKanbanReportsOrderAndPrintableRouting
 integration|erp.ProductionOrderTest#orderCommandsPublishEachFactOnceAndAuditReleaseAndClosure
+integration|erp.ProductionOrderTest#orderCopiesProductStepsAndSummedMaterials
+integration|erp.ProductionOrderTest#ordersCreatedWithTextStepsStillReportAndShowTheirStages
 integration|erp.ProductionOrderTest#outsourcingListReadsThePageOrdersAtOnce
 integration|erp.ProductionOrderTest#pieceMoveRefusesAReasonMadeOnlyOfInvisibleCharacters
 integration|erp.ProductionOrderTest#pieceMovementsProtectHeldStockAndTraceReversals
+integration|erp.ProductionOrderTest#pieceSectorOperatorCannotReportTheProductRoute
 integration|erp.ProductionOrderTest#plantGrantsCanBeChangedWithoutReplacingTheSession
 integration|erp.ProductionOrderTest#preservesSheetAndReplaysCreationAndRelease
 integration|erp.ProductionOrderTest#previewShowsVisibleAuthorsAndFinishedCardsOnlyAfterTheLastRealStep
+integration|erp.ProductionOrderTest#productRouteIsReportedByItsSectorAndBoundsTheKitsReceived
 integration|erp.ProductionOrderTest#purchaseHistorySearchesSuppliersWithUpTo100Characters
 integration|erp.ProductionOrderTest#purchaseQuantityIsAPositiveDecimalWithUpToSixPlaces
 integration|erp.ProductionOrderTest#purchaseReversalCannotTakeStockAlreadyReservedForAnOrder
@@ -337,6 +352,7 @@ integration|erp.ProductionOrderTest#removingAnAuthorMarksOnlyTheirOwnHistoricalR
 integration|erp.ProductionOrderTest#repeatedRecountsUseTheEffectiveRevisionAndPreserveHistory
 integration|erp.ProductionOrderTest#replenishmentCountsActualConsumptionInTheSelectedInterval
 integration|erp.ProductionOrderTest#replenishmentWithoutOffsetUsesTheFactoryCalendar
+integration|erp.ProductionOrderTest#reportHistoryNamesProductSteps
 integration|erp.ProductionOrderTest#reportsOnlyAvailablePiecesInTheirPublishedRoute
 integration|erp.ProductionOrderTest#reportsRacingForTheLastFreePlateNeverOverdraw
 integration|erp.ProductionOrderTest#returnedIntermediateCreditsSixExactlyOnceAndLossCreditsNothing
@@ -347,6 +363,7 @@ integration|erp.ProductionOrderTest#saleReducesOnlyFinishedStockAndReplayIsSafe
 integration|erp.ProductionOrderTest#salesLedgersOnlyAcceptNewRowsWithTheCorrectionMessage
 integration|erp.ProductionOrderTest#salesListEveryProductBalanceInOneRead
 integration|erp.ProductionOrderTest#scopedReadersCannotActOnForeignOrdersOrConsumeUnitWideStock
+integration|erp.ProductionOrderTest#sectorTeamReportsStepsNamedDifferentlyFromTheSector
 integration|erp.ProductionOrderTest#separationMovesSharedCapacityAndReceiptConsumesItOnce
 integration|erp.ProductionOrderTest#shiftDashboardLeavesACancelledSaleOutOfTheSoldKits
 integration|erp.ProductionOrderTest#shiftDashboardTracesReceivedKitsToTheirOrder
@@ -375,6 +392,7 @@ integration|erp.SalesChannelSettingsTest#validatesTheProductAgainstThePlantsGrou
 integration|erp.ServerCollationTest#migratesADatabaseCreatedWithTheServerDefaultCollation
 integration|erp.StageRateSettingsTest#onlyWhoWritesCostsSavesTheRates
 integration|erp.StageRateSettingsTest#savesOnlyChangedRatesAndKeepsTheOthers
+integration|erp.StepMaterialFlowTest#theStepMaterialLeavesAtItsReportOnceAndNotAgainAtTheEnd
 integration|erp.StockCategoriesTest#distinguishesAnIntermediateFromItsParentsAcrossPublications
 integration|erp.StockCategoriesTest#usesFinishedAccountsInTheSelectedPlantAndPreservesInactiveStock
 integration|erp.StockLedgerRegressionTest#aMaterialWindowReadsOnlyThatMaterial
@@ -403,6 +421,7 @@ integration|erp.SubproductSheetFlowTest#aRawMaterialOfAPublishedSubproductIsNotT
 integration|erp.SubproductSheetFlowTest#aRawMaterialOfASubproductSheetStaysInTheCatalog
 integration|erp.SubproductSheetFlowTest#aSubproductReclassifiedAsRawKeepsItsSheetStoredButUnused
 integration|erp.SubproductSheetFlowTest#aSubproductSheetIsDraftedEditedAndPublishedOnce
+integration|erp.SubproductSheetFlowTest#aSubproductSheetPublishesOnlyWithTheSectorOfEachStep
 integration|erp.SubproductSheetFlowTest#onlyRawMaterialsOfTheRegistrationGoIntoTheSubproduct
 integration|erp.SubproductSheetFlowTest#theCompositionIsTheLastPublishedSubproductSheet
 integration|erp.SubproductSheetFlowTest#theProductSheetRoutesDoNotShowASubproductSheet
@@ -754,6 +773,7 @@ ui|tests/item-photo.test.tsx#a foto salva que não carrega oferece Tentar novame
 ui|tests/item-photo.test.tsx#descarta a leitura com erro sem reenviar a seleção anterior
 ui|tests/item-photo.test.tsx#mostra a foto, preserva ao salvar dados e remove somente por ação explícita
 ui|tests/item-photo.test.tsx#valida formato e tamanho e envia a nova foto junto com o cadastro
+ui|tests/kanban.test.tsx#UI-KAN OS antiga com material de etapa ajusta a tinta e informa a placa
 ui|tests/kanban.test.tsx#UI-KAN OS antiga sem baixa automática não oferece a sobra
 ui|tests/kanban.test.tsx#UI-KAN ajuste de sobra envia a quantidade negativa
 ui|tests/kanban.test.tsx#UI-KAN corte da Casinha Branca consome 12 placas e libera peças para limpeza
@@ -1242,9 +1262,10 @@ unit|erp.StageProjectionTest#sectorialOrdersKeepOnlyPermittedStepsAndLeaveOrderW
 unit|erp.StageProjectionTest#unknownSectorAndWithoutMatchOnlyWholePlantSees
 unit|erp.StageProjectionTest#unknownSectorFallsBackToTheName
 unit|erp.StageRatesTest#keepsCentsAndRejectsMoreDecimalsOrInvalidNames
-unit|erp.StepMaterialUseTest#anOrderWithStepMaterialsHasAutomaticUse
+unit|erp.StepMaterialUseTest#anOrderWithPartSheetInputsKeepsEveryMaterialAutomatic
+unit|erp.StepMaterialUseTest#inTheOldFormatOnlyTheStepMaterialIsAutomatic
 unit|erp.StepMaterialUseTest#thePieceStepMaterialLeavesPerReportedPiece
-unit|erp.StepMaterialUseTest#theProductStepMaterialLeavesPerKitAndNotAgainAtTheEnd
+unit|erp.StepMaterialUseTest#theProductStepMaterialLeavesPerKitAndTheDirectRestStaysInformed
 unit|erp.SubproductSheetTest#aRawMaterialIsNotRepeatedAndItsQuantityFitsTheStock
 unit|erp.SubproductSheetTest#aSubproductNeedsARawMaterialAndAStep
 unit|erp.SubproductSheetTest#onlyAClassifiedSubproductHasASubproductSheet
