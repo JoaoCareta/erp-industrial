@@ -7,14 +7,20 @@ import { ProductionError } from "./common";
 
 type Usage = Pick<StepUsage, "planned" | "actual" | "amount" | "uncosted">;
 
-/** Previsto, real, diferença e, com custos, o R$ de uma linha; sem custo gravado, "sem custo". */
+/** O R$ da linha; sem custo gravado, "sem custo"; com só parte sem custo, o R$ do resto e o aviso. */
+function amountText({ amount, uncosted }: Usage) {
+  if (amount === null) return "sem custo";
+  return money(amount) + (uncosted ? " (parte sem custo)" : "");
+}
+
+/** Previsto, real, diferença e, com custos, o R$ de uma linha. */
 function Cells({ usage, unitCode, costs }: Readonly<{ usage: Usage; unitCode: string; costs: boolean }>) {
   return (
     <>
       <td data-label="Previsto">{displayQuantity(usage.planned, unitCode)}</td>
       <td data-label="Real">{displayQuantity(usage.actual, unitCode)}</td>
       <td data-label="Diferença">{displayQuantity(quantityDifference(usage.actual, usage.planned), unitCode)}</td>
-      {costs && <td data-label="R$">{usage.amount === null ? "sem custo" : money(usage.amount)}</td>}
+      {costs && <td data-label="R$">{amountText(usage)}</td>}
     </>
   );
 }
@@ -84,7 +90,7 @@ const tabs: { id: OrderTab; label: string }[] = [
   { id: "order", label: "Ordem" },
   { id: "consumption", label: "Consumo" },
 ];
-/** O painel das abas da OS, ligado a cada aba pelo `aria-controls`. */
+/** Prefixo dos painéis das abas da OS (`order-tab-panel-order`, `-consumption`), ligados pelo `aria-controls`. */
 export const ORDER_PANEL = "order-tab-panel";
 const keys: Record<string, OrderTab> = {
   ArrowLeft: "order",
@@ -111,7 +117,7 @@ export function OrderTabs({ tab, choose }: Readonly<{ tab: OrderTab; choose: (ne
           id={"order-tab-" + id}
           key={id}
           aria-selected={id === tab}
-          aria-controls={ORDER_PANEL}
+          aria-controls={ORDER_PANEL + "-" + id}
           tabIndex={id === tab ? 0 : -1}
           onClick={() => choose(id)}
           onKeyDown={navigate}

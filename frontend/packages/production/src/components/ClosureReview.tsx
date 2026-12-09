@@ -4,7 +4,14 @@ import { useApi } from "@erp/shared/session/PlantSession";
 import { EntryForm, type EntryField } from "@erp/shared/ui/EntryForm";
 import { closeOrder } from "../api";
 import type { Consumption, Execution } from "../domain/execution";
-import { closureDefaults, closureLosses, type ClosureRow, type ConsumptionSummary, type Order } from "../domain/order";
+import {
+  closureDefaults,
+  closureLeftover,
+  closureLosses,
+  type ClosureRow,
+  type ConsumptionSummary,
+  type Order,
+} from "../domain/order";
 
 /** A perda de cada material, congelada no primeiro envio para que o reenvio repita a mesma carga. */
 const LOSSES = "losses";
@@ -35,9 +42,9 @@ function ReviewTable({ rows, change }: Readonly<{ rows: ClosureRow[]; change: (i
           {rows.map((row) => (
             <tr key={row.materialId}>
               <th scope="row">{row.name}</th>
-              <td data-label="Previsto">{displayQuantity(row.planned, row.unitCode)}</td>
+              <td data-label="Previsto">{row.planned === null ? "—" : displayQuantity(row.planned, row.unitCode)}</td>
               <td data-label="Já baixado">{displayQuantity(row.actual, row.unitCode)}</td>
-              <td data-label="Sobra">{displayQuantity(row.leftover, row.unitCode)}</td>
+              <td data-label="Sobra">{displayQuantity(closureLeftover(row.leftover, row.loss), row.unitCode)}</td>
               <td data-label="Perda">
                 <input
                   type="text"
@@ -57,7 +64,7 @@ function ReviewTable({ rows, change }: Readonly<{ rows: ClosureRow[]; change: (i
 }
 
 /**
- * Encerrar OS (Economia): por material, o previsto, o já baixado, a sobra (a reserva restante, que volta ao livre) e a perda,
+ * Encerrar OS (Economia): por material, o previsto, o já baixado, a sobra (a reserva restante menos a perda digitada, que volta ao livre) e a perda,
  * vazia quando não há. Só a perda maior que zero vai ao servidor, que a baixa antes de devolver a reserva. O intermediário
  * continua pedindo o custo total.
  */

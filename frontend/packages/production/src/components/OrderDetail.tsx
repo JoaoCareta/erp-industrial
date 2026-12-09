@@ -136,7 +136,7 @@ function LoadedOrder({ order, progress, update, reload }: Readonly<Loaded>) {
   const consumption = useRead<ConsumptionSummary>(useApi(), tracked ? productionPaths.consumption(order.id) : null);
   const [tab, setTab] = useState<OrderTab>("order");
   const summary = consumption.value;
-  const panel = tracked ? { role: "tabpanel", id: ORDER_PANEL, "aria-labelledby": "order-tab-order" } : {};
+  const panel = tracked ? { role: "tabpanel", id: ORDER_PANEL + "-order", "aria-labelledby": "order-tab-order" } : {};
   const closed = () => {
     reload();
     consumption.refresh();
@@ -150,22 +150,26 @@ function LoadedOrder({ order, progress, update, reload }: Readonly<Loaded>) {
       <Summary order={order} />
       {summary && summary !== "error" && <ConsumptionBadge summary={summary} open={() => setTab("consumption")} />}
       {tracked && <OrderTabs tab={tab} choose={setTab} />}
-      {tab === "consumption" ? (
-        <div role="tabpanel" id={ORDER_PANEL} aria-labelledby="order-tab-consumption">
+      {tracked && (
+        <div
+          role="tabpanel"
+          id={ORDER_PANEL + "-consumption"}
+          aria-labelledby="order-tab-consumption"
+          hidden={tab !== "consumption"}
+        >
           <OrderConsumption summary={summary} retry={consumption.reload} />
         </div>
-      ) : (
-        <div className="order-columns" {...panel}>
-          <OrderRelease key={"stage-" + order.status} order={order} started={started} update={update} />
-          {!order.partial && (
-            <>
-              <OrderMaterials key={"materials-" + order.status} order={order} progress={progress} />
-              <ExecutionSections order={order} reload={closed} closure={closureRows(summary, progress.value)} />
-            </>
-          )}
-          <OrderPieces order={order} />
-        </div>
       )}
+      <div className="order-columns" {...panel} hidden={tab !== "order"}>
+        <OrderRelease key={"stage-" + order.status} order={order} started={started} update={update} />
+        {!order.partial && (
+          <>
+            <OrderMaterials key={"materials-" + order.status} order={order} progress={progress} />
+            <ExecutionSections order={order} reload={closed} closure={closureRows(summary, progress.value)} />
+          </>
+        )}
+        <OrderPieces order={order} />
+      </div>
     </div>
   );
 }

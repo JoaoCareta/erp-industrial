@@ -735,6 +735,14 @@ test("sem orders.data.costs a aba mostra só quantidades", async () => {
   expect(screen.queryByRole("button", { name: /Economia líquida/ })).toBeNull();
 });
 
+test("material com parte sem custo mostra o R$ e avisa a parte sem custo", async () => {
+  economy = { ...costed, materials: [{ ...costed.materials[0], uncosted: true, steps: [] }] };
+  await openReleased();
+  fireEvent.click(await screen.findByRole("tab", { name: "Consumo" }));
+  const table = await screen.findByRole("table", { name: "Consumo da ordem" });
+  expect(within(table).getByText("R$ -20,00 (parte sem custo)")).toBeTruthy();
+});
+
 test("material sem custo mostra sem custo", async () => {
   economy = { ...costed, materials: [{ ...costed.materials[0], amount: null, uncosted: true, steps: [] }] };
   await openReleased();
@@ -766,7 +774,13 @@ test("Encerrar OS abre a conferência e envia a perda por material", async () =>
   await enter("Perda de Placa de MDF", "1,555");
   expect(await screen.findByText("Informe no máximo 2 casas decimais")).toBeTruthy();
   await enter("Perda de Placa de MDF", "1,5");
+  expect(row?.textContent).toContain("28,5 PL");
   await enter("Motivo do encerramento", "Fim do turno");
+  fireEvent.click(screen.getByRole("tab", { name: "Consumo" }));
+  expect(screen.queryByRole("table", { name: "Conferência dos materiais" })).toBeNull();
+  fireEvent.click(screen.getByRole("tab", { name: "Ordem" }));
+  expect(screen.getByLabelText<HTMLInputElement>("Perda de Placa de MDF").value).toBe("1,5");
+  expect(screen.getByLabelText<HTMLInputElement>("Motivo do encerramento").value).toBe("Fim do turno");
   await click("Confirmar encerramento");
   await waitFor(() =>
     expect(bodies).toEqual([{ reason: "Fim do turno", materials: [{ materialId: "mdf", quantity: "1.5" }] }]),

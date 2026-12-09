@@ -678,6 +678,7 @@ ui|tests/domain-production.test.ts#OS de subproduto pela falta (composição, 6.
 ui|tests/domain-production.test.ts#OS de subproduto pela falta (composição, 6.3) > só a falta de um subproduto com ficha vira OS, pela quantidade inteira para cima
 ui|tests/domain-production.test.ts#conferência do encerramento (Economia) > a conferência começa sem perda e a sobra pelo reservado restante
 ui|tests/domain-production.test.ts#conferência do encerramento (Economia) > a diferença é o real menos o previsto, sem ponto flutuante
+ui|tests/domain-production.test.ts#conferência do encerramento (Economia) > a sobra mostrada desconta a perda digitada, sem ficar negativa
 ui|tests/domain-production.test.ts#conferência do encerramento (Economia) > a sobra nunca fica negativa
 ui|tests/domain-production.test.ts#conferência do encerramento (Economia) > o encerramento envia só a perda maior que zero e recusa a terceira casa
 ui|tests/domain-production.test.ts#execução > material consumido na unidade da reserva
@@ -881,6 +882,7 @@ ui|tests/production.test.tsx#encerramento preserva recebimentos e permite consul
 ui|tests/production.test.tsx#liberação recusada preserva o rascunho e a mesma OS pode ser reenviada após falha de rede
 ui|tests/production.test.tsx#lista de OS anda pelas páginas pelo cursor do servidor e volta às mais recentes
 ui|tests/production.test.tsx#listas e detalhe permitem tentar novamente, incluindo uma unidade sem fichas
+ui|tests/production.test.tsx#material com parte sem custo mostra o R$ e avisa a parte sem custo
 ui|tests/production.test.tsx#material sem custo mostra sem custo
 ui|tests/production.test.tsx#o topo da OS mostra Economia, Excesso e Economia líquida e abre a aba Consumo
 ui|tests/production.test.tsx#ordem consultada usa a ficha da criação e separa consulta, criação e liberação

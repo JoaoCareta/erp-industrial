@@ -139,14 +139,15 @@ export function quantityDifference(actual: string, planned: string): string {
 
 /** Um material na conferência do encerramento: o previsto, o já baixado, a sobra que volta ao livre e a perda digitada. */
 export type ClosureRow = Pick<MaterialUse, "materialId" | "name" | "unitCode"> & {
-  planned: string;
+  /** Nulo no material reservado sem apontamento: o resumo não o traz. */
+  planned: string | null;
   actual: string;
   leftover: string;
   loss: string;
 };
 
 /**
- * A conferência abre sem perda, com cada material reservado da OS: o previsto dos apontamentos (zero no material sem
+ * A conferência abre sem perda, com cada material reservado da OS: o previsto dos apontamentos (nulo no material sem
  * apontamento), o já baixado e a sobra, que é a reserva restante e nunca fica negativa.
  */
 export function closureDefaults(summary: ConsumptionSummary, materials: MaterialUse[]): ClosureRow[] {
@@ -154,7 +155,7 @@ export function closureDefaults(summary: ConsumptionSummary, materials: Material
     materialId,
     name,
     unitCode,
-    planned: summary.materials.find((m) => m.materialId === materialId)?.planned ?? "0",
+    planned: summary.materials.find((m) => m.materialId === materialId)?.planned ?? null,
     actual: consumed,
     leftover: remaining.startsWith("-") ? "0" : remaining,
     loss: "",
@@ -171,4 +172,15 @@ export function closureLosses(rows: { materialId: string; loss: string }[]): Con
     if (/[1-9]/.test(quantity)) losses.push({ materialId, quantity });
   }
   return losses;
+}
+
+/**
+ * A sobra que volta ao livre depois da perda digitada: o servidor baixa a perda da reserva primeiro, então é
+ * `max(sobra − perda, 0)`; a perda vazia ou fora do formato não desconta nada.
+ */
+export function closureLeftover(leftover: string, loss: string): string {
+  const typed = parseDecimal(loss);
+  if (typed === null) return leftover;
+  const rest = quantityDifference(leftover, typed);
+  return rest.startsWith("-") ? "0" : rest;
 }

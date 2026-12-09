@@ -16,6 +16,7 @@ import { parseCreate, parseReceipt, parseReport } from "../packages/production/s
 import { finishedLabel, laneKey, lanesFor, stageLabel } from "../packages/production/src/domain/kanban";
 import {
   closureDefaults,
+  closureLeftover,
   closureLosses,
   initialChoice,
   quantityDifference,
@@ -426,12 +427,19 @@ describe("conferência do encerramento (Economia)", () => {
         leftover: "18.5",
         loss: "",
       },
-      { materialId: "box", name: "Caixa", unitCode: "PL", planned: "0", actual: "0", leftover: "100", loss: "" },
+      { materialId: "box", name: "Caixa", unitCode: "PL", planned: null, actual: "0", leftover: "100", loss: "" },
     ]);
   });
 
   test("a sobra nunca fica negativa", () => {
     expect(closureDefaults(summary, [use("mdf", "31", "-1")])[0].leftover).toBe("0");
+  });
+
+  test("a sobra mostrada desconta a perda digitada, sem ficar negativa", () => {
+    expect(closureLeftover("18.5", "")).toBe("18.5");
+    expect(closureLeftover("18.5", "1,5")).toBe("17");
+    expect(closureLeftover("18.5", "20")).toBe("0");
+    expect(closureLeftover("18.5", "1.555")).toBe("18.5");
   });
 
   test("o encerramento envia só a perda maior que zero e recusa a terceira casa", () => {

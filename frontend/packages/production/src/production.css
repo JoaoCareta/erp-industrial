@@ -502,3 +502,9 @@ fieldset.order-confirm {
 .consumption-step td:first-child {
   padding-left: 1.5rem;
 }
+/* A aba Ordem fica montada e só escondida na aba Consumo (o digitado não se perde); na impressão, sempre aparece. */
+@media print {
+  .order-detail .order-columns[hidden] {
+    display: block;
+  }
+}
