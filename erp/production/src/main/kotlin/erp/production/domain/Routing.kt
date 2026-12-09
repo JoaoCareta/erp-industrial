@@ -158,7 +158,9 @@ object RoutingProgress {
      * Valida o estorno [request] do apontamento [report]. Devolve falso quando a mesma chave já estornou o mesmo apontamento
      * ([reversals]: chave do estorno → apontamento). As peças do apontamento já seguiram no roteiro quando, sem ele, alguma
      * etapa fica com saldo negativo ou a conferência da OS tirou do roteiro mais do que ele termina: [unchecked] dá, para o
-     * total terminado, o que sobra dele depois da conferência ([ReceiptPolicy.unchecked] nos kits).
+     * total terminado, o que sobra dele depois da conferência ([ReceiptPolicy.unchecked] nos kits). Na mesma etapa, estorna-se do
+     * mais novo para o mais antigo ([reports] vem do mais novo): o previsto de cada apontamento conta os anteriores, e a placa
+     * do corte, que sai por corte inteiro, pode ter sido paga só pelo mais antigo (revisão final da Economia, I1).
      */
     fun acceptsReversal(
         order: ProductionOrder,
@@ -178,6 +180,10 @@ object RoutingProgress {
         val after = reports.map { if (it.requestId == report) it.copy(reversed = true) else it }
         ensureNoConflict(balances(order, after).flatten().all { it.available >= 0 } && unchecked(finished(order, after)) >= 0) {
             "As peças deste apontamento já seguiram no roteiro"
+        }
+        val newer = reports.takeWhile { it.requestId != report }
+        ensureNoConflict(newer.none { !it.reversed && it.pieceIndex == target.pieceIndex && it.stepIndex == target.stepIndex }) {
+            "Estorne antes os apontamentos mais recentes desta etapa"
         }
         return true
     }

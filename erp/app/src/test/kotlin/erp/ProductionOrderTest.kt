@@ -3557,7 +3557,10 @@ class ProductionOrderTest @Autowired constructor(
         assertEquals("-16.00", get("$path/consumption", actor = operator)["net"].stringValue())
     }
 
-    /** Os kits que voltaram de terceiros não passaram pelo roteiro: o corte que a etapa seguinte não usou ainda se estorna. */
+    /**
+     * Os kits que voltaram de terceiros não passaram pelo roteiro: o corte que a etapa seguinte não usou ainda se estorna. Na
+     * mesma etapa, estorna-se do apontamento mais novo para o mais antigo (revisão final da Economia, I1).
+     */
     @Test fun kitsReturnedByPartnersDoNotHoldTheReversal() {
         publish()
         val id = UUID.randomUUID()
@@ -3570,6 +3573,10 @@ class ProductionOrderTest @Autowired constructor(
         put("$shipment/returns/${UUID.randomUUID()}", mapOf("date" to "2026-11-27", "returned" to 5, "lost" to 0, "note" to "Tudo"))
         val cut = UUID.randomUUID()
         put("$path/reports/$cut", work(quantity = 4))
+        val newer = UUID.randomUUID().also { put("$path/reports/$it", work(quantity = 2)) }
+        val older = put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to cut), 409)
+        assertEquals("Estorne antes os apontamentos mais recentes desta etapa", older["error"].stringValue())
+        put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to newer))
         val reversed = put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to cut))
         assertEquals("0", reversed["pieces"][0]["steps"][0]["completed"].stringValue())
     }
@@ -3595,7 +3602,7 @@ class ProductionOrderTest @Autowired constructor(
         val assembled = List(2) { UUID.randomUUID().also { put("$path/reports/$it", work(step = 1, quantity = 4)) } }
         put("$separations/${UUID.randomUUID()}", mapOf("quantity" to 1))
         put("$separations/${UUID.randomUUID()}", mapOf("quantity" to 1))
-        val separated = put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to assembled[0]), 409)
+        val separated = put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to assembled[1]), 409)
         assertEquals("As peças deste apontamento já seguiram no roteiro", separated["error"].stringValue())
         val last = UUID.randomUUID().also { put("$path/reports/$it", work(step = 1, quantity = 4)) }
         val statuses = raced(

@@ -306,7 +306,8 @@ class StockLedgerRegressionTest @Autowired constructor(
             return window.rows.single().consumed.toString()
         }
         assertEquals("3", consumed())
-        for (report in listOf(recent, old)) {
+        // Na mesma etapa, o estorno vai do apontamento mais novo ao mais antigo (revisão final da Economia, I1).
+        for (report in listOf(old, recent)) {
             reversals.reverse(GroupId(group), PlantId(plant), order, UUID.randomUUID(), report, operator, "Operador")
         }
         assertEquals("0", consumed())
