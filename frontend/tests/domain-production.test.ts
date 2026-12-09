@@ -15,13 +15,17 @@ import {
 import { parseCreate, parseReceipt, parseReport } from "../packages/production/src/domain/intents";
 import { finishedLabel, laneKey, lanesFor, stageLabel } from "../packages/production/src/domain/kanban";
 import {
+  closureDefaults,
+  closureLosses,
   initialChoice,
+  quantityDifference,
   lotUnit,
   publishedChoices,
   subproductOrders,
   releaseHeading,
   releaseText,
   statusLabels,
+  type ConsumptionSummary,
   type Order,
 } from "../packages/production/src/domain/order";
 
@@ -381,5 +385,73 @@ describe("OS de subproduto pela falta (composição, 6.3)", () => {
     });
     expect(initialChoice(published, { productId: "sumiu", quantity: 4 })).toEqual(blank);
     expect(initialChoice(published)).toEqual(blank);
+  });
+});
+
+describe("conferência do encerramento (Economia)", () => {
+  const use = (materialId: string, consumed: string, remaining: string): MaterialUse => ({
+    materialId,
+    name: materialId === "mdf" ? "Placa de MDF" : "Caixa",
+    unitCode: "PL",
+    initial: "30",
+    consumed,
+    remaining,
+  });
+  const summary: ConsumptionSummary = {
+    saving: null,
+    excess: null,
+    net: null,
+    materials: [
+      {
+        materialId: "mdf",
+        name: "Placa de MDF",
+        unitCode: "PL",
+        planned: "12",
+        actual: "11.5",
+        amount: null,
+        uncosted: false,
+        steps: [],
+      },
+    ],
+  };
+
+  test("a conferência começa sem perda e a sobra pelo reservado restante", () => {
+    expect(closureDefaults(summary, [use("mdf", "11.5", "18.5"), use("box", "0", "100")])).toEqual([
+      {
+        materialId: "mdf",
+        name: "Placa de MDF",
+        unitCode: "PL",
+        planned: "12",
+        actual: "11.5",
+        leftover: "18.5",
+        loss: "",
+      },
+      { materialId: "box", name: "Caixa", unitCode: "PL", planned: "0", actual: "0", leftover: "100", loss: "" },
+    ]);
+  });
+
+  test("a sobra nunca fica negativa", () => {
+    expect(closureDefaults(summary, [use("mdf", "31", "-1")])[0].leftover).toBe("0");
+  });
+
+  test("o encerramento envia só a perda maior que zero e recusa a terceira casa", () => {
+    expect(
+      closureLosses([
+        { materialId: "mdf", loss: "1,5" },
+        { materialId: "box", loss: "" },
+        { materialId: "cola", loss: "0" },
+      ]),
+    ).toEqual([{ materialId: "mdf", quantity: "1.5" }]);
+    expect(closureLosses([{ materialId: "mdf", loss: "1.555" }])).toBe("Informe no máximo 2 casas decimais");
+    expect(closureLosses([{ materialId: "mdf", loss: "-1" }])).toBe(
+      "Informe a perda de cada material com até duas casas decimais.",
+    );
+  });
+
+  test("a diferença é o real menos o previsto, sem ponto flutuante", () => {
+    expect(quantityDifference("11.5", "12")).toBe("-0.5");
+    expect(quantityDifference("0.3", "0.1")).toBe("0.2");
+    expect(quantityDifference("12", "12")).toBe("0");
+    expect(quantityDifference("1.000001", "0")).toBe("1.000001");
   });
 });

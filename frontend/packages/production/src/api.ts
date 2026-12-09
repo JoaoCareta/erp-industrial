@@ -37,6 +37,8 @@ export const productionPaths = {
   receiptLines: (id: string) => order(id) + "/receipt-lines",
   /** Necessário, disponível e falta de cada material da OS (composição, 5.4). */
   materials: (id: string) => order(id) + "/materials",
+  /** Economia, Excesso e Economia líquida da OS, por material e etapa (Economia). */
+  consumption: (id: string) => order(id) + "/consumption",
   /** O previsto exato de concluídas e perdidas na etapa, pela conta da baixa automática (Economia). */
   plannedMaterials: (id: string, at: { pieceIndex: number; stepIndex: number; quantity: number; lost: number }) =>
     order(id) +

@@ -676,6 +676,10 @@ ui|tests/domain-part.test.ts#ficha da peça no editor > recusa a quantidade por 
 ui|tests/domain-part.test.ts#ficha da peça no editor > tirar do roteiro a etapa escolhida em Consumido em volta o insumo ao padrão
 ui|tests/domain-production.test.ts#OS de subproduto pela falta (composição, 6.3) > a Nova OS abre com a última versão e a quantidade; sem ficha, em branco
 ui|tests/domain-production.test.ts#OS de subproduto pela falta (composição, 6.3) > só a falta de um subproduto com ficha vira OS, pela quantidade inteira para cima
+ui|tests/domain-production.test.ts#conferência do encerramento (Economia) > a conferência começa sem perda e a sobra pelo reservado restante
+ui|tests/domain-production.test.ts#conferência do encerramento (Economia) > a diferença é o real menos o previsto, sem ponto flutuante
+ui|tests/domain-production.test.ts#conferência do encerramento (Economia) > a sobra nunca fica negativa
+ui|tests/domain-production.test.ts#conferência do encerramento (Economia) > o encerramento envia só a perda maior que zero e recusa a terceira casa
 ui|tests/domain-production.test.ts#execução > material consumido na unidade da reserva
 ui|tests/domain-production.test.ts#execução > material previsto do cartão segue a quantidade do cartão
 ui|tests/domain-production.test.ts#execução > material zerado vai no apontamento como zero
@@ -857,26 +861,33 @@ ui|tests/production-intents.test.ts#apontamento offline aceita ajuste de sobra n
 ui|tests/production-intents.test.ts#apontamento offline aceita só perda e recusa contagens vazias ou negativas
 ui|tests/production-intents.test.ts#intenção guardada com consumption objeto continua o ajuste antigo
 ui|tests/production-intents.test.ts#lista com material repetido é descartada
+ui|tests/production.test.tsx#Encerrar OS abre a conferência e envia a perda por material
 ui|tests/production.test.tsx#UI-OS conferir 30 kits e retomar a entrada após perder a resposta
 ui|tests/production.test.tsx#UI-OS criar e liberar a ordem de 100 kits confirma a reserva de 30 placas
 ui|tests/production.test.tsx#UI-OS recupera a consulta e atualiza o saldo após recusar um lote
+ui|tests/production.test.tsx#a OS de intermediário continua pedindo o custo total
 ui|tests/production.test.tsx#a OS impressa lista o roteiro do produto depois das peças
 ui|tests/production.test.tsx#a OS sem saldo mostra o necessário, o disponível e a falta, também antes de criar
 ui|tests/production.test.tsx#a correção da conferência e a fila de divergências só aparecem a quem corrige na unidade inteira
 ui|tests/production.test.tsx#a fila de divergências abre a OS correspondente
 ui|tests/production.test.tsx#a impressão de uma OS setorial usa apenas seu roteiro e omite os totais de materiais da unidade
 ui|tests/production.test.tsx#a liberação recusada por falta oferece liberar mesmo assim e a OS mostra a falta
+ui|tests/production.test.tsx#a linha do material expande o detalhe por etapa e a linha Encerramento
 ui|tests/production.test.tsx#consulta a diferença do custeio no encerramento da produção conferida
 ui|tests/production.test.tsx#criação rejeitada libera a correção dos dados para uma nova tentativa
 ui|tests/production.test.tsx#dois acionamentos antes da resposta enviam uma só criação e liberação
+ui|tests/production.test.tsx#economia líquida negativa aparece como Excesso líquido em vermelho
 ui|tests/production.test.tsx#encerramento preserva recebimentos e permite consultar o motivo
 ui|tests/production.test.tsx#liberação recusada preserva o rascunho e a mesma OS pode ser reenviada após falha de rede
 ui|tests/production.test.tsx#lista de OS anda pelas páginas pelo cursor do servidor e volta às mais recentes
 ui|tests/production.test.tsx#listas e detalhe permitem tentar novamente, incluindo uma unidade sem fichas
+ui|tests/production.test.tsx#material sem custo mostra sem custo
+ui|tests/production.test.tsx#o topo da OS mostra Economia, Excesso e Economia líquida e abre a aba Consumo
 ui|tests/production.test.tsx#ordem consultada usa a ficha da criação e separa consulta, criação e liberação
 ui|tests/production.test.tsx#ordem sem matéria-prima informa que a ficha dispensa reserva
 ui|tests/production.test.tsx#recupera a criação após perda de resposta usando a mesma chave e os mesmos dados
 ui|tests/production.test.tsx#registra a estimativa do custeio, confere 58 placas e registra a avaria
+ui|tests/production.test.tsx#sem orders.data.costs a aba mostra só quantidades
 ui|tests/purchases-summary.test.tsx#Alterar preço grava o preço digitado em reais e relê o preço em uso
 ui|tests/purchases-summary.test.tsx#Alterar preço mostra a recusa do servidor
 ui|tests/purchases-summary.test.tsx#o resumo de compras espera a digitação do fornecedor, como a lista

@@ -1,5 +1,7 @@
 import type { components } from "@erp/shared/api/schema";
+import { decimalRefusal, parseDecimal } from "@erp/shared/domain/decimal";
 import { displayQuantity } from "@erp/shared/format/quantity";
+import type { Consumption, MaterialUse } from "./execution";
 
 /** A etapa gravada antes do setor e dos parâmetros era só o nome, em texto. */
 export type OrderStep = string | components["schemas"]["RouteStep"];
@@ -110,4 +112,63 @@ export function releaseText(order: Order): string | undefined {
     return "Liberada com falta: " + shortageText(order.shortages) + ".";
   if (order.status === "released") return "Acompanhe os saldos de material e as etapas das peças desta OS.";
   return "A liberação reserva os materiais da ficha para este lote e mantém o saldo físico.";
+}
+
+/** Economia, Excesso e Economia líquida da OS, por material e etapa; o R$ vem nulo sem `orders.data.costs` (Economia). */
+export type ConsumptionSummary = components["schemas"]["ConsumptionSummary"];
+export type MaterialUsage = components["schemas"]["MaterialUsage"];
+export type StepUsage = components["schemas"]["StepUsage"];
+
+/** Casas das quantidades que o servidor manda, as do razão (`Limits.LEDGER_SCALE`). */
+const LEDGER_DIGITS = 6;
+const scaled = (text: string) => {
+  const [whole, fraction = ""] = text.replace(/^-/, "").split(".");
+  const units = BigInt(whole + fraction.padEnd(LEDGER_DIGITS, "0").slice(0, LEDGER_DIGITS));
+  return text.startsWith("-") ? -units : units;
+};
+
+/** `real − previsto` de uma quantidade do servidor, em decimal exato, sem zeros à direita. */
+export function quantityDifference(actual: string, planned: string): string {
+  const units = scaled(actual) - scaled(planned);
+  const digits = (units < 0n ? -units : units).toString().padStart(LEDGER_DIGITS + 1, "0");
+  let end = digits.length;
+  while (end > digits.length - LEDGER_DIGITS && digits[end - 1] === "0") end--;
+  const fraction = digits.slice(-LEDGER_DIGITS, end);
+  return (units < 0n ? "-" : "") + digits.slice(0, -LEDGER_DIGITS) + (fraction ? "." + fraction : "");
+}
+
+/** Um material na conferência do encerramento: o previsto, o já baixado, a sobra que volta ao livre e a perda digitada. */
+export type ClosureRow = Pick<MaterialUse, "materialId" | "name" | "unitCode"> & {
+  planned: string;
+  actual: string;
+  leftover: string;
+  loss: string;
+};
+
+/**
+ * A conferência abre sem perda, com cada material reservado da OS: o previsto dos apontamentos (zero no material sem
+ * apontamento), o já baixado e a sobra, que é a reserva restante e nunca fica negativa.
+ */
+export function closureDefaults(summary: ConsumptionSummary, materials: MaterialUse[]): ClosureRow[] {
+  return materials.map(({ materialId, name, unitCode, consumed, remaining }) => ({
+    materialId,
+    name,
+    unitCode,
+    planned: summary.materials.find((m) => m.materialId === materialId)?.planned ?? "0",
+    actual: consumed,
+    leftover: remaining.startsWith("-") ? "0" : remaining,
+    loss: "",
+  }));
+}
+
+/** A perda de cada material com valor maior que zero, para o encerramento; o vazio e o zero não perdem nada. */
+export function closureLosses(rows: { materialId: string; loss: string }[]): Consumption[] | string {
+  const losses: Consumption[] = [];
+  for (const { materialId, loss } of rows) {
+    if (loss.trim() === "") continue;
+    const quantity = parseDecimal(loss);
+    if (quantity === null) return decimalRefusal(loss, "Informe a perda de cada material com até duas casas decimais.");
+    if (/[1-9]/.test(quantity)) losses.push({ materialId, quantity });
+  }
+  return losses;
 }
