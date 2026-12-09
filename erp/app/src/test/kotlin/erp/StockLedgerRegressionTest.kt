@@ -12,6 +12,7 @@ import erp.planning.application.PartPlanning
 import erp.production.api.Consumption
 import erp.production.application.ExecutionService
 import erp.production.application.OrderLifecycle
+import erp.production.application.ReportReversals
 import erp.production.domain.StageCommand
 import erp.shared.kernel.Actor
 import erp.shared.kernel.DomainError
@@ -52,6 +53,7 @@ class StockLedgerRegressionTest @Autowired constructor(
     private val windows: MaterialBalances,
     private val orders: OrderLifecycle,
     private val execution: ExecutionService,
+    private val reversals: ReportReversals,
     private val catalog: CatalogService,
     private val sheets: SheetService,
     private val mvc: MockMvc,
@@ -278,6 +280,34 @@ class StockLedgerRegressionTest @Autowired constructor(
         // A baixa de 167h59 ainda conta. Um minuto depois cruza o limite inferior exclusivo.
         check(asOf, "3", true)
         check(asOf.plusSeconds(60), "1", false)
+    }
+
+    /**
+     * Economia: o estorno devolve a baixa ao estoque e a janela de consumo deixa de contá-la. A devolução desconta no instante
+     * da baixa: o estorno de hoje de uma baixa anterior à janela não deixa o consumo da janela negativo.
+     */
+    @Test fun aReversedReportLeavesTheConsumptionWindow() {
+        publish(BigDecimal.ONE)
+        stock.open(GroupId(group), PlantId(plant), material, UUID.randomUUID(), actor, 10.toBigDecimal(), unit)
+        val order = createOrder(product, 5)
+        orders.release(PlantId(plant), order, operator)
+        val (recent, old) = UUID.randomUUID() to UUID.randomUUID()
+        for ((report, quantity) in listOf(recent to 3, old to 2)) {
+            val used = StageCommand(0, 0, 1, listOf(Consumption(material, Quantity.of(quantity.toBigDecimal()))))
+            execution.report(GroupId(group), PlantId(plant), order, report, used, operator, "Operador")
+        }
+        val before = LocalDateTime.now(ZoneOffset.UTC).minusDays(30)
+        db.rewritingLedger("stock_movement") {
+            db.update("update stock_movement set occurred_at=? where plant_id=? and report_id=?", before, plant, old)
+        }
+        fun consumed(): String {
+            val now = Instant.now()
+            val window = windows.between(GroupId(group), PlantId(plant), now.minus(1, ChronoUnit.HOURS), now.plusSeconds(60), material)
+            return window.rows.single().consumed.toString()
+        }
+        assertEquals("3", consumed())
+        for (report in listOf(recent, old)) reversals.reverse(PlantId(plant), order, UUID.randomUUID(), report, operator, "Operador")
+        assertEquals("0", consumed())
     }
 
     /** Volta ao 10/10, 9.4: a reposição de um material lê só o extrato e as reservas dele, com o mesmo saldo. */

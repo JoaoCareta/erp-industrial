@@ -118,7 +118,8 @@ object MaterialUse {
      * real sai da lista do operador ([ReportMaterials]).
      */
     fun planned(order: ProductionOrder, reports: List<StageReport>, command: StageCommand): Map<UUID, BigDecimal> {
-        val before = reports.filter { it.pieceIndex == command.pieceIndex && it.stepIndex == command.stepIndex }.sumOf { it.pieces() }
+        val before = reports.filter { !it.reversed && it.pieceIndex == command.pieceIndex && it.stepIndex == command.stepIndex }
+            .sumOf { it.pieces() }
         val reported =
             StageReport(UUID(0, 0), command.pieceIndex, command.stepIndex, command.quantity, emptyList(), "", Instant.EPOCH, command.lost)
         return automatic(order, command.pieceIndex, command.stepIndex, before, command.quantity.toLong() + command.lost)

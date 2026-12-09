@@ -118,6 +118,7 @@ fun interface CorrectionAudit {
 enum class AuditedOperation(override val key: String) : Keyed {
     ORDER_RELEASE("production.release"),
     ORDER_CLOSE("production.close"),
+    STAGE_REPORT_REVERSAL("production.report.reverse"),
     SEPARATION_CANCEL("planning.separation.cancel"),
     STOCK_REVERSAL("stock.reverse"),
 

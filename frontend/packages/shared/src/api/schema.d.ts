@@ -1352,6 +1352,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units/{plant}/production-orders/{id}/report-reversals/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Estornar um apontamento errado, com orders.open e orders.correct na unidade inteira (como a recontagem). As peças voltam à etapa e o consumo volta ao estoque: primeiro à reserva da OS, até o que saiu dela, e o resto ao saldo livre; o alerta de estoque negativo fecha sozinho quando o livre volta a zero ou mais. O apontamento continua na lista com reversed. Reenviar a mesma chave com o mesmo apontamento devolve a execução sem estornar de novo. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    plant: string;
+                    id: string;
+                    requestId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReportReversalInput"];
+                };
+            };
+            responses: {
+                /** @description Estorno confirmado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrderExecution"];
+                    };
+                };
+                /** @description Dados inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Credencial inválida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Ação não concedida nesta fábrica */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description OS ausente nesta unidade ou apontamento ausente nesta OS */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description OS encerrada, apontamento já estornado, peças do apontamento já seguiram no roteiro ou chave reutilizada com outros dados */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/units/{plant}/production-orders/{id}/reports/{requestId}": {
         parameters: {
             query?: never;
@@ -9839,6 +9918,13 @@ export interface components {
             /** @description Versão anterior: ajuste do operador sobre o previsto do material (composição, 7.3), na unidade de referência do material da OS: positivo na perda, negativo na sobra, nunca zero. O consumo real é o previsto mais o ajuste. */
             quantity: string;
         } | null;
+        ReportReversalInput: {
+            /**
+             * Format: uuid
+             * @description Chave do apontamento estornado.
+             */
+            reportId: string;
+        };
         ReportStageInput: {
             /** Format: int32 */
             pieceIndex: number;

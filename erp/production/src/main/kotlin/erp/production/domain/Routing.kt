@@ -14,6 +14,7 @@ import erp.shared.kernel.conflict
 import erp.shared.kernel.ensure
 import erp.shared.kernel.ensureNoConflict
 import erp.shared.kernel.ensureNotNull
+import erp.shared.kernel.notFound
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -33,7 +34,8 @@ data class StageCommand(
 /**
  * Saldo de cada etapa do roteiro. A etapa pode receber o volume concluído na anterior, descontadas as peças já apontadas nela;
  * a primeira etapa de cada peça recebe o lote inteiro. O roteiro do produto, quando existe, é o último trecho (índice igual
- * ao número de peças): a primeira etapa dele recebe os kits que as peças completaram, contados um a um.
+ * ao número de peças): a primeira etapa dele recebe os kits que as peças completaram, contados um a um. O apontamento
+ * estornado não conta nos saldos nem no consumo.
  */
 object RoutingProgress {
     /** Saldo numérico de uma etapa; o contrato o leva como texto para não perder precisão no navegador. */
@@ -41,7 +43,7 @@ object RoutingProgress {
 
     /** Saldos de cada etapa de cada peça e, por último, do roteiro do produto, pela ordem do roteiro. */
     private fun balances(order: ProductionOrder, reports: List<StageReport>): List<List<StepBalance>> {
-        val byStep = reports.groupBy { it.pieceIndex to it.stepIndex }
+        val byStep = reports.filterNot { it.reversed }.groupBy { it.pieceIndex to it.stepIndex }
         fun route(index: Int, steps: List<RouteStep>, start: Long): List<StepBalance> {
             var received = start
             return steps.indices.map { stepIndex ->
@@ -96,9 +98,10 @@ object RoutingProgress {
                 product = piece == null,
             )
         }
-        val consumed = reports.flatMap { it.consumption }.groupBy { it.materialId }
+        val live = reports.filterNot { it.reversed }
+        val consumed = live.flatMap { it.consumption }.groupBy { it.materialId }
             .mapValues { (_, uses) -> uses.fold(Quantity.ZERO) { sum, use -> sum + use.quantity } }
-        val automatic = MaterialUse.automatic(order, reports)
+        val automatic = MaterialUse.automatic(order, live)
         val materials = order.materials.map { material ->
             val used = consumed.getOrDefault(material.materialId, Quantity.ZERO)
             val auto = Quantity.of(automatic[material.materialId] ?: BigDecimal.ZERO)
@@ -146,6 +149,33 @@ object RoutingProgress {
         }
         ensureNoConflict(command.quantity.toLong() + command.lost <= step.available) {
             "Peças concluídas e perdidas acima do saldo disponível nesta etapa (${step.available})"
+        }
+        return true
+    }
+
+    /**
+     * Valida o estorno [request] do apontamento [report]. Devolve falso quando a mesma chave já estornou o mesmo apontamento
+     * ([reversals]: chave do estorno → apontamento). As peças do apontamento já seguiram no roteiro quando, sem ele, alguma
+     * etapa fica com saldo negativo ou o roteiro termina menos unidades que as [delivered] (recebidas e perdidas na conferência).
+     */
+    fun acceptsReversal(
+        order: ProductionOrder,
+        reports: List<StageReport>,
+        reversals: Map<UUID, UUID>,
+        request: UUID,
+        report: UUID,
+        delivered: Long,
+    ): Boolean {
+        reversals[request]?.let { reversed ->
+            ensureNoConflict(reversed == report) { "Chave de estorno reutilizada com outros dados" }
+            return false
+        }
+        ensureNoConflict(order.closedAt == null) { "OS encerrada" }
+        val target = reports.find { it.requestId == report } ?: notFound("Apontamento ausente nesta OS")
+        ensureNoConflict(!target.reversed) { "Apontamento já estornado" }
+        val after = reports.map { if (it.requestId == report) it.copy(reversed = true) else it }
+        ensureNoConflict(balances(order, after).flatten().all { it.available >= 0 } && finished(order, after) >= delivered) {
+            "As peças deste apontamento já seguiram no roteiro"
         }
         return true
     }

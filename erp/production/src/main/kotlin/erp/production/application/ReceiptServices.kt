@@ -46,7 +46,8 @@ class ReceiptService(
         return FinishedBalance.of(order.quantity, received, Quantity.of(finished.balance(plant, order.productId).available.toBigDecimal()))
     }
 
-    private fun balance(plant: PlantId, order: ProductionOrder): FinishedBalance {
+    /** O saldo da conferência da OS já carregada: kits acabados ou, na OS de intermediário, o razão de materiais. */
+    fun balance(plant: PlantId, order: ProductionOrder): FinishedBalance {
         val output = order.output ?: return balance(plant, order.view())
         return intermediates.balance(plant, order, output)
     }

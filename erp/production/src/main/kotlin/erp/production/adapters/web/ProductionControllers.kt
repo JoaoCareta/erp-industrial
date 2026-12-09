@@ -24,6 +24,7 @@ import erp.production.application.ReceiptLine
 import erp.production.application.ReceiptService
 import erp.production.application.RecountRequest
 import erp.production.application.RecountService
+import erp.production.application.ReportReversals
 import erp.production.domain.RecountState
 import erp.production.domain.StageCommand
 import erp.shared.kernel.Caps
@@ -64,6 +65,9 @@ data class ReportInput(
     val consumption: JsonNode? = null,
     val lost: JsonNode? = null,
 )
+
+/** O apontamento que o estorno desfaz. */
+data class ReportReversal(val reportId: UUID)
 
 data class CheckedKits(val quantity: JsonNode, val lost: JsonNode? = null)
 
@@ -152,7 +156,11 @@ class ProductionOrderController(
 @RestController
 @RequestMapping("/api/units/{plant}/production-orders")
 @UnitRoutes(UnitModule.ORDERS)
-class ExecutionController(private val visibility: ProductionVisibility, private val execution: ExecutionService) {
+class ExecutionController(
+    private val visibility: ProductionVisibility,
+    private val execution: ExecutionService,
+    private val reversals: ReportReversals,
+) {
     @ScopedProjection
     @GetMapping("/kanban")
     fun board(@PathVariable plant: String): List<Execution> = visibility.board(currentActor(), PlantId(plant))
@@ -187,6 +195,12 @@ class ExecutionController(private val visibility: ProductionVisibility, private 
         )
         return visibility.report(currentActor(), PlantId(plant), id, requestId, command)
     }
+
+    /** Estorno do apontamento errado; sem projeção, como a recontagem: unidade inteira com todos os campos. */
+    @PutMapping("/{id}/report-reversals/{requestId}")
+    @RequiresAction(Permission.ORDERS_OPEN, Permission.ORDERS_CORRECT)
+    fun reverse(access: PlantAccess, @PathVariable id: UUID, @PathVariable requestId: UUID, @RequestBody input: ReportReversal): Execution =
+        reversals.reverse(access.plant, id, requestId, input.reportId, access.actor, access.actorName)
 
     /** O ajuste do operador sobre a baixa automática: a perda é positiva, a sobra negativa (composição, 7.3). */
     private fun JsonNode.consumed() = nonZeroDecimal("Informe o ajuste em até duas casas decimais", "Informe um ajuste diferente de zero")

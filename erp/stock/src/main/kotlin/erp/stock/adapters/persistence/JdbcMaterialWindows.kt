@@ -31,11 +31,14 @@ import java.util.UUID
 
 @Repository
 class JdbcMaterialWindows(private val db: JdbcTemplate) : MaterialWindows {
+    /** A devolução de um estorno (Economia) desconta a baixa que desfez, no instante dela: o apontamento estornado sai da janela. */
     override fun totals(plant: PlantId, start: Instant, end: Instant, material: UUID?): Map<UUID, LedgerTotals> = db.query(
-        """select material_id,sum(quantity) physical,
-                sum(case when consumption_at is not null then -quantity else 0 end) consumed,min(consumption_at) first_consumption_at
-            from (select material_id,quantity,case when kind='consumption' and occurred_at>? and occurred_at<=?
-                  then occurred_at end consumption_at from stock_movement where plant_id=? and (? or material_id=?)) movements
+        """select material_id,sum(quantity) physical,sum(case when used_at is not null then -quantity else 0 end) consumed,
+                min(case when kind='consumption' then used_at end) first_consumption_at
+            from (select material_id,quantity,kind,case when used_at>? and used_at<=? then used_at end used_at from (
+                select m.material_id,m.quantity,m.kind,case m.kind when 'consumption' then m.occurred_at when 'return' then s.occurred_at
+                end used_at from stock_movement m left join stock_movement s on m.kind='return' and s.plant_id=m.plant_id
+                and s.material_id=m.material_id and s.request_id=m.source_id where m.plant_id=? and (? or m.material_id=?)) dated) movements
             group by material_id""",
         { row, _ ->
             row.getObject("material_id", UUID::class.java) to LedgerTotals(

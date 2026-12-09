@@ -95,6 +95,11 @@ interface StageReports {
     /** O previsto, o real e o custo de cada material de cada apontamento da OS, pela chave do apontamento. */
     fun materials(plant: PlantId, order: UUID): Map<UUID, List<ReportMaterial>>
 
+    /** O apontamento estornado por cada estorno da OS, pela chave do estorno. */
+    fun reversals(plant: PlantId, order: UUID): Map<UUID, UUID>
+
+    fun reverse(plant: PlantId, order: UUID, request: UUID, report: UUID, actor: Actor, actorName: String, at: LocalDateTime)
+
     fun insert(
         plant: PlantId,
         order: UUID,

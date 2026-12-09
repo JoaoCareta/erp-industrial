@@ -10,6 +10,7 @@ import erp.production.api.StageCard
 import erp.production.api.StageProgress
 import erp.production.api.StageReport
 import erp.production.api.StageTotal
+import erp.production.domain.MaterialUse
 import erp.production.domain.ProductionOrder
 import erp.production.domain.RoutingProgress
 import erp.production.domain.StageCommand
@@ -247,5 +248,88 @@ class RoutingRulesTest {
         val cards = listOf(card(0, "A", 0, "12", sector = "s1"), card(1, "B", 0, "5", sector = "s2"))
         assertEquals(StageTotal("Pintura", cards), columns.first())
         assertEquals(listOf("Pintura", null), columns.map { it.stage })
+    }
+
+    private fun reverses(report: StageReport, on: List<StageReport> = reports, delivered: Long = 0, key: UUID = UUID.randomUUID()) =
+        RoutingProgress.acceptsReversal(order, on, emptyMap(), key, report.requestId, delivered)
+
+    private fun reversing(report: StageReport) = reports.map { if (it == report) it.copy(reversed = true) else it }
+
+    private fun refusal(block: () -> Unit) = conflict(block).message
+
+    @Test fun reversalGivesThePiecesBackToTheStage() {
+        val painting = reports[1]
+        assertTrue(reverses(painting))
+        val after = RoutingProgress.of(order, reversing(painting))
+        val step = after.pieces[0].steps[1]
+        assertEquals(listOf(q("12"), q("0")), listOf(step.available, step.completed))
+        assertEquals(listOf(false, true, false), after.reports.map { it.reversed })
+        assertEquals(2L, RoutingProgress.finished(order, reports))
+        assertEquals(0L, RoutingProgress.finished(order, reversing(painting)))
+    }
+
+    @Test fun reversalReturnsTheConsumptionAndThePlannedUse() {
+        val wheels = reports[2]
+        assertTrue(reverses(wheels))
+        val material = RoutingProgress.of(order, reversing(wheels)).materials.single()
+        assertEquals(listOf(q("1.5"), q("3.5")), listOf(material.consumed, material.remaining))
+        val again = StageCommand(1, 0, 10, emptyList())
+        assertTrue(RoutingProgress.accepts(order, RoutingProgress.of(order, reversing(wheels)), UUID.randomUUID(), again))
+        assertEquals(
+            MaterialUse.planned(order, reports - wheels, again),
+            MaterialUse.planned(order, reversing(wheels), again),
+        )
+    }
+
+    @Test fun reversalIsRefusedWhenTheNextStageUsedThePieces() {
+        assertEquals("As peças deste apontamento já seguiram no roteiro", refusal { reverses(reports[0]) })
+    }
+
+    @Test fun reversalIsRefusedWhenKitsWereAlreadyReceived() {
+        assertEquals("As peças deste apontamento já seguiram no roteiro", refusal { reverses(reports[2], delivered = 1) })
+        assertTrue(reverses(reports[1], delivered = 0))
+        assertEquals("As peças deste apontamento já seguiram no roteiro", refusal { reverses(reports[1], delivered = 1) })
+    }
+
+    @Test fun reversalIsRefusedOnAClosedOrder() {
+        val closed = order.copy(closedAt = now)
+        val message = refusal { RoutingProgress.acceptsReversal(closed, reports, emptyMap(), UUID.randomUUID(), reports[1].requestId, 0) }
+        assertEquals("OS encerrada", message)
+    }
+
+    @Test fun reversalIsRefusedTwiceAndItsKeyOnlyRepeatsTheSameReport() {
+        val painting = reports[1]
+        val key = UUID.randomUUID()
+        val reversed = reversing(painting)
+        val done = mapOf(key to painting.requestId)
+        assertFalse(RoutingProgress.acceptsReversal(order, reversed, done, key, painting.requestId, 0))
+        assertFalse(RoutingProgress.acceptsReversal(order.copy(closedAt = now), reversed, done, key, painting.requestId, 0))
+        assertEquals(
+            "Apontamento já estornado",
+            refusal { RoutingProgress.acceptsReversal(order, reversed, done, UUID.randomUUID(), painting.requestId, 0) },
+        )
+        assertEquals(
+            "Chave de estorno reutilizada com outros dados",
+            refusal { RoutingProgress.acceptsReversal(order, reversed, done, key, reports[2].requestId, 0) },
+        )
+    }
+
+    @Test fun reversalOfAMissingReportOrOfAReversalIsNotFound() {
+        val key = UUID.randomUUID()
+        val done = mapOf(key to reports[1].requestId)
+        for (missing in listOf(UUID.randomUUID(), key)) {
+            val error = assertThrows<DomainError.NotFound> {
+                RoutingProgress.acceptsReversal(order, reversing(reports[1]), done, UUID.randomUUID(), missing, 0)
+            }
+            assertEquals("Apontamento ausente nesta OS", error.message)
+        }
+    }
+
+    @Test fun reversalOfAReportWithoutMaterialWorks() {
+        val painting = reports[1]
+        assertTrue(painting.consumption.isEmpty())
+        assertTrue(reverses(painting))
+        val material = RoutingProgress.of(order, reversing(painting)).materials.single()
+        assertEquals(listOf(q("2"), q("3")), listOf(material.consumed, material.remaining))
     }
 }

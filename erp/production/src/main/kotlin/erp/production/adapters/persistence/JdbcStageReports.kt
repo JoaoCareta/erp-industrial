@@ -48,8 +48,13 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
             row.getString("display_actor"),
             row.moment("occurred_at"),
             row.getInt("lost"),
+            row.getBoolean("reversed"),
         )
     }
+
+    /** Condição SQL do apontamento [alias] ainda não estornado: as somas no banco deixam o estornado de fora. */
+    private fun live(alias: String) = "not exists(select 1 from production_report_reversal v where v.plant_id=$alias.plant_id " +
+        "and v.order_id=$alias.order_id and v.report_id=$alias.request_id)"
 
     private fun material(row: ResultSet) = row.getObject("request_id", UUID::class.java) to ReportMaterial(
         row.getObject("material_id", UUID::class.java),
@@ -98,10 +103,10 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
             val marks = chunk.joinToString(",") { "?" }
             db.query(
                 """select order_id,material_id,sum(amount) from (
-                    select order_id,material_id,consumed as amount from production_stage_report
-                    where plant_id=? and material_id is not null and order_id in ($marks)
-                    union all select order_id,material_id,actual-planned from production_report_material
-                    where plant_id=? and order_id in ($marks)) adjusted group by order_id,material_id""",
+                    select order_id,material_id,consumed as amount from production_stage_report r
+                    where plant_id=? and material_id is not null and order_id in ($marks) and ${live("r")}
+                    union all select order_id,material_id,actual-planned from production_report_material r
+                    where plant_id=? and order_id in ($marks) and ${live("r")}) adjusted group by order_id,material_id""",
                 { row, _ ->
                     Triple(row.getObject(1, UUID::class.java), row.getObject(2, UUID::class.java), Quantity.of(row.getBigDecimal(3)))
                 },
@@ -141,7 +146,7 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
     override fun assemblyProgress(plant: PlantId): List<StepTotal> = db.query(
         """select r.order_id,r.piece_index,r.step_index,sum(r.quantity) as amount from production_stage_report r
             join production_order o on o.id=r.order_id and o.plant_id=r.plant_id where r.plant_id=? and o.stock_output is null
-            group by r.order_id,r.piece_index,r.step_index""",
+            and ${live("r")} group by r.order_id,r.piece_index,r.step_index""",
         { row, _ ->
             StepTotal(
                 row.getObject("order_id", UUID::class.java),
@@ -167,6 +172,21 @@ class JdbcStageReports(private val db: JdbcTemplate) : StageReports {
                 *requests.toTypedArray(),
             )
         }.mapNotNull { (key, stage) -> stage?.let { key to it } }.filter { it.first in wanted }.toMap()
+    }
+
+    override fun reversals(plant: PlantId, order: UUID): Map<UUID, UUID> = db.query(
+        "select request_id,report_id from production_report_reversal where plant_id=? and order_id=?",
+        { row, _ -> row.getObject("request_id", UUID::class.java) to row.getObject("report_id", UUID::class.java) },
+        plant.value,
+        order,
+    ).toMap()
+
+    override fun reverse(plant: PlantId, order: UUID, request: UUID, report: UUID, actor: Actor, actorName: String, at: LocalDateTime) {
+        db.update(
+            """insert into production_report_reversal(plant_id, order_id, request_id, report_id, actor_name, actor_issuer, actor_subject,
+            occurred_at) values(?,?,?,?,?,?,?,?)""",
+            plant.value, order, request, report, actorName, actor.issuer, actor.subject, at,
+        )
     }
 
     override fun insert(

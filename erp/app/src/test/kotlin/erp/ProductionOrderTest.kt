@@ -22,6 +22,7 @@ import erp.production.api.OrderCreated
 import erp.production.api.OrderReleased
 import erp.production.api.ReceiptRecounted
 import erp.production.api.RecountResolved
+import erp.production.api.StageReportReversed
 import erp.production.api.StageReported
 import erp.purchasing.api.PurchaseRecorded
 import erp.purchasing.api.PurchaseReversed
@@ -36,6 +37,7 @@ import erp.shared.kernel.PlantId
 import erp.shared.kernel.Reason
 import erp.shared.kernel.RouteStep
 import erp.stock.api.FinishedStock
+import erp.stock.api.NegativeStock
 import erp.stock.api.PartMoved
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
@@ -77,6 +79,7 @@ class ProductionOrderTest @Autowired constructor(
     val production: ProductionCatalog,
     val finished: FinishedStock,
     val transactions: TransactionTemplate,
+    val negative: NegativeStock,
 ) {
     private val account = UUID.randomUUID()
     private val group = "os-group-$account"
@@ -3382,6 +3385,90 @@ class ProductionOrderTest @Autowired constructor(
         val reports = orders.map { "$it/reports/${UUID.randomUUID()}" to work(material = plates, used = "31") }
         assertEquals(listOf(200, 200), raced(*reports.toTypedArray()))
         balances(plates, "-1", "0", "-1")
+    }
+
+    /**
+     * Economia, estorno: a OS reservou 18 placas e apontou 20 (1 do livre e 1 além dele, estoque negativo). O estorno devolve
+     * 18 à reserva e 2 ao livre, o alerta fecha, o extrato mostra a devolução ligada à baixa e a auditoria grava uma vez.
+     */
+    @Test fun reversalReturnsConsumptionToTheReserveThenTheFree(events: ApplicationEvents) {
+        val plates = plate()
+        open(plates, "19")
+        publish(plates to "0.18")
+        val id = UUID.randomUUID()
+        val path = "$base/$id"
+        put(path, command())
+        put("$path/release")
+        val report = UUID.randomUUID()
+        val plateUse = listOf(mapOf("materialId" to plates, "quantity" to "20"))
+        put("$path/reports/$report", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 4, "consumption" to plateUse))
+        balances(plates, "-1", "0", "-1")
+        assertTrue(negative.alerts(PlantId(plant)).any { it.materialId == plates })
+        val reversal = "$path/report-reversals/${UUID.randomUUID()}"
+        val reversed = put(reversal, mapOf("reportId" to report))
+        assertEquals(reversed, put(reversal, mapOf("reportId" to report)))
+        assertTrue(reversed["reports"].single()["reversed"].booleanValue())
+        val cut = reversed["pieces"][0]["steps"][0]
+        assertEquals(listOf("400", "0"), listOf(cut["available"], cut["completed"]).map { it.stringValue() })
+        assertEquals("0", reversed["materials"].single()["consumed"].stringValue())
+        balances(plates, "19", "18", "1")
+        assertTrue(negative.alerts(PlantId(plant)).none { it.materialId == plates })
+        val returned = get(stock(plates))["movements"].first()
+        assertEquals(listOf("return", "20", report.toString()), listOf("kind", "quantity", "reportId").map { returned[it].stringValue() })
+        val consumption = db.queryForObject(
+            "select request_id from stock_movement where plant_id=? and report_id=? and kind='consumption'",
+            UUID::class.java,
+            plant,
+            report,
+        )
+        assertEquals(consumption.toString(), returned["sourceId"].stringValue())
+        val audited = db.queryForList(
+            "select reason from access_audit where action='production.report.reverse' and target=?",
+            String::class.java,
+            "$plant/$id",
+        )
+        assertEquals(listOf("Estorno do apontamento $report"), audited)
+        assertEquals(1, events.stream(StageReportReversed::class.java).filter { it.reportId == report }.count())
+        val twice = put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to report), 409)
+        assertEquals("Apontamento já estornado", twice["error"].stringValue())
+        put("$path/report-reversals/${UUID.randomUUID()}", mapOf("reportId" to UUID.randomUUID()), 404)
+        put("$path/closure", mapOf("reason" to "Fim do lote"))
+        put(reversal, mapOf("reportId" to report))
+    }
+
+    /**
+     * O estorno e o apontamento da etapa seguinte travam a mesma OS: um dos dois é recusado e nenhuma etapa fica com saldo
+     * negativo. Dois estornos do mesmo apontamento com chaves diferentes devolvem o consumo uma vez só.
+     */
+    @Test
+    @Tag("concurrency")
+    @Races(
+        "PUT /api/units/{plant}/production-orders/{id}/report-reversals/{requestId}",
+        "PUT /api/units/{plant}/production-orders/{id}/reports/{requestId}",
+    )
+    fun reversalRacingTheNextStageNeverLeavesNegativePieces() {
+        val plates = plate()
+        open(plates)
+        publish(plates to "0.30")
+        val path = "$base/${UUID.randomUUID()}"
+        put(path, command(kits = 10))
+        put("$path/release")
+        val used = UUID.randomUUID()
+        val plateUse = listOf(mapOf("materialId" to plates, "quantity" to "2"))
+        put("$path/reports/$used", mapOf("pieceIndex" to 0, "stepIndex" to 0, "quantity" to 1, "consumption" to plateUse))
+        balances(plates, "98", "1", "97")
+        val twice = List(2) { "$path/report-reversals/${UUID.randomUUID()}" to mapOf("reportId" to used) }
+        assertEquals(listOf(200, 409), raced(*twice.toTypedArray()))
+        balances(plates, "100", "3", "97")
+        val cut = UUID.randomUUID()
+        put("$path/reports/$cut", work(quantity = 4))
+        val statuses = raced(
+            "$path/report-reversals/${UUID.randomUUID()}" to mapOf("reportId" to cut),
+            "$path/reports/${UUID.randomUUID()}" to work(step = 1, quantity = 4),
+        )
+        assertEquals(listOf(200, 409), statuses)
+        val steps = get("$path/execution")["pieces"][0]["steps"]
+        assertTrue(steps.all { it["available"].stringValue().toInt() >= 0 }, steps.toString())
     }
 
     @Test fun releasesOneHundredKitsReservingThirtyOfOneHundredPlates() {

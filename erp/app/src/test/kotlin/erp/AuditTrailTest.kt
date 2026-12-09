@@ -73,5 +73,5 @@ private val LEDGERS = listOf(
     "access_audit", "stock_movement", "production_stage_report", "piece_movement", "assembly_receipt", "internal_receipt",
     "external_return", "sale_dispatch", "sale_return_event", "material_purchase", "internal_consumption", "external_supplement",
     "product_sale", "finished_kit_receipt", "kit_correction", "assembly_separation", "external_shipment", "removed_record",
-    "production_report_material",
+    "production_report_material", "production_report_reversal",
 )
